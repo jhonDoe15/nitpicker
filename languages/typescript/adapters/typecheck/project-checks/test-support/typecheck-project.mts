@@ -1,6 +1,5 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { vi } from 'vitest';
@@ -14,7 +13,7 @@ const resolveHeadPolicy: (
   projectRoot: string,
 ) => unknown = untypedResolveHeadPolicy;
 
-const PROJECTS_FOLDER = path.join(tmpdir(), `nitpicker-typecheck-fp-${randomUUID()}`);
+const PROJECTS_FOLDER = path.join(tmpdir(), `nitpicker-typecheck-fp-${String(process.pid)}`);
 
 export function removeTypecheckProjects(): void {
   vi.unstubAllEnvs();

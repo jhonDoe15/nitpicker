@@ -1,16 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
-import { createProject, presetModule } from '../../test-support/oxlint-project.mts';
+import { findEngine } from '../../../../../../../shared/engine/engine-binary.mts';
+import { createProject, presetModule } from '../../../test-support/oxlint-project.mts';
 import {
   removedAfterAll,
   reportedLines,
   writeStubEngine,
-} from '../../test-support/engine-stub.mts';
+} from '../../../test-support/engine-stub.mts';
 
 const FIXTURES = new URL(
-  '../../../../../../engine/tests/fixtures/typescript-jsx-a11y/',
+  '../../../../../../../engine/tests/fixtures/typescript-jsx-a11y/',
   import.meta.url,
 );
 

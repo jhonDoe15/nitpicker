@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
-import { createProject, presetModule } from '../../test-support/oxlint-project.mts';
-import { removedAfterAll, reportedRows } from '../../test-support/engine-stub.mts';
+import { findEngine } from '../../../../../../../shared/engine/engine-binary.mts';
+import { createProject, presetModule } from '../../../test-support/oxlint-project.mts';
+import { removedAfterAll, reportedRows } from '../../../test-support/engine-stub.mts';
 
 const FIXTURES = new URL(
-  '../../../../../../engine/tests/fixtures/typescript-regexp/',
+  '../../../../../../../engine/tests/fixtures/typescript-regexp/',
   import.meta.url,
 );
 

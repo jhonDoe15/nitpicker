@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { normalizeEslintResults } from './normalize.mts';
+import { normalizeEslintResults } from '../normalize.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-report-only-')));
 const file = path.join(root, 'src/a.ts');

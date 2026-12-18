@@ -1,10 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
-import { fieldOf } from '../../../../../../shared/values/readers.mts';
-import { spawnJsonAsync } from '../../oxlint-process.mts';
-import { createProject, lintProject } from '../../test-support/oxlint-project.mts';
-import { removedAfterAll, reportedRows, writeStubEngine } from '../../test-support/engine-stub.mts';
+import { findEngine } from '../../../../../../../shared/engine/engine-binary.mts';
+import { fieldOf } from '../../../../../../../shared/values/readers.mts';
+import { spawnJsonAsync } from '../../../oxlint-process.mts';
+import { createProject, lintProject } from '../../../test-support/oxlint-project.mts';
+import {
+  removedAfterAll,
+  reportedRows,
+  writeStubEngine,
+} from '../../../test-support/engine-stub.mts';
 
 type Runner = {
   readonly name: string;
@@ -65,7 +69,7 @@ function policyOf({ name, pluginPackage, validExpect }: Runner): string {
 
 function projectOf(runner: Runner): string {
   const fixtures = new URL(
-    `../../../../../../engine/tests/fixtures/typescript-${runner.name}/`,
+    `../../../../../../../engine/tests/fixtures/typescript-${runner.name}/`,
     import.meta.url,
   );
   const fixture = (file: string): string => readFileSync(new URL(file, fixtures), 'utf8');

@@ -79,8 +79,8 @@ function results(
 }
 
 function keptLines(value: unknown): number[] {
-  const [result] = Array.isArray(value) ? value : [];
-  const messages: unknown = fieldOf(result, 'messages');
+  const files: unknown[] = Array.isArray(value) ? value : [];
+  const messages: unknown = fieldOf(files[0], 'messages');
   const lines = (Array.isArray(messages) ? messages : []).map((message) =>
     fieldOf(message, 'line'),
   );

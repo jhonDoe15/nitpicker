@@ -77,17 +77,15 @@ function namespaceRulesOnEngine(
   isOnEngine: OnEngine,
 ): string[] {
   const everywhere = new Map<string, boolean>();
-  for (const group of groups) {
-    for (const entry of Object.entries(group.rules)) {
-      if (entry[0].startsWith(prefix)) {
-        everywhere.set(entry[0], (everywhere.get(entry[0]) ?? true) && isOnEngine(entry));
-      }
-    }
+  const entries = groups.flatMap((group) =>
+    Object.entries(group.rules).filter(([ruleId]) => ruleId.startsWith(prefix)),
+  );
+  for (const entry of entries) {
+    everywhere.set(entry[0], (everywhere.get(entry[0]) ?? true) && isOnEngine(entry));
   }
   return [...everywhere].filter(([, onEngine]) => onEngine).map(([ruleId]) => ruleId);
 }
 
-/** The regexp rules every group gives in a form the engine runs. */
 function regexpRulesOnEngine(
   groups: readonly PlanGroup[],
   { isRegexpRuleOnEngine }: EngineRequests,
@@ -109,7 +107,6 @@ export function functionalRulesOnEngine(
   return tuned ? onEngine.filter((ruleId) => !TYPE_RATING_RULES.has(ruleId)) : onEngine;
 }
 
-/** The jsx-a11y rules the engine runs in every group that gives them: the preset's options, no plugin settings. */
 function jsxA11yRulesOnEngine(
   groups: readonly PlanGroup[],
   { isJsxA11yRuleOnEngine }: EngineRequests,
@@ -135,10 +132,6 @@ function isBrowserTestRule(ruleId: string): boolean {
   return BROWSER_TEST_NAMESPACES.some((namespace) => ruleId.startsWith(namespace));
 }
 
-/**
- * The Cypress and Playwright rules the engine runs for every group that enables them: a group that gives a rule
- * options, or gives the Playwright plugin settings (aliases, messages), leaves that rule to the plugin everywhere.
- */
 function browserTestRulesOnEngine(
   groups: readonly PlanGroup[],
   { isBrowserTestRuleOnEngine }: EngineRequests,

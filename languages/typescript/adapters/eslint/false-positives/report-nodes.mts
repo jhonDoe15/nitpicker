@@ -2,7 +2,7 @@ import type TypeScript from 'typescript';
 import type { EslintMessage } from '../typed/engine.mts';
 import { findReportedNode } from '../syntax.mts';
 import { reportedPositions } from '../messages/message-positions.mts';
-import { parentOf, typescriptApi } from '../../typed/typescript-program.mts';
+import { chainOf, parentOf, typescriptApi } from '../../typed/typescript-program.mts';
 
 type Node = TypeScript.Node;
 
@@ -44,14 +44,7 @@ export function reportOf(
 }
 
 export function ancestorsOf(node: Node): Node[] {
-  const lineage = [node];
-  for (const current of lineage) {
-    const parent = parentOf(current);
-    if (parent !== undefined) {
-      lineage.push(parent);
-    }
-  }
-  return lineage.slice(1);
+  return chainOf(parentOf(node), parentOf);
 }
 
 export function isFunctionNode(node: Node): node is TypeScript.FunctionLikeDeclaration {
@@ -126,20 +119,27 @@ export function enclosingCall(node: Node): TypeScript.CallExpression | undefined
   return undefined;
 }
 
+function commentRangesAround(text: string, node: Node): TypeScript.CommentRange[] {
+  return [
+    ...(ts.getLeadingCommentRanges(text, node.pos) ?? []),
+    ...(ts.getTrailingCommentRanges(text, node.end) ?? []),
+  ];
+}
+
 export function commentTexts(sourceFile: TypeScript.SourceFile, node: Node): string[] {
   const { text } = sourceFile;
+  const start = node.getStart(sourceFile);
   const seen = new Map<number, string>();
   const pending = [node];
   for (const current of pending) {
-    for (const range of [
-      ...(ts.getLeadingCommentRanges(text, current.pos) ?? []),
-      ...(ts.getTrailingCommentRanges(text, current.end) ?? []),
-    ]) {
-      if (range.pos >= node.getStart(sourceFile) && range.end <= node.end) {
+    for (const range of commentRangesAround(text, current)) {
+      if (range.pos >= start && range.end <= node.end) {
         seen.set(range.pos, text.slice(range.pos, range.end));
       }
     }
-    pending.push(...current.getChildren(sourceFile));
+    for (const child of current.getChildren(sourceFile)) {
+      pending.push(child);
+    }
   }
   return [...seen.values()];
 }

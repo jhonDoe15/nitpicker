@@ -106,8 +106,8 @@ const EXPECTED_OXLINT_LEGACY = [
   `${LEGACY}no-unsafe-member-access`,
 ];
 
-function expectOnlyLegacyReports(found: readonly string[], expected: readonly string[]): void {
-  expect([...found].sort()).toEqual(expected);
+function sorted(found: readonly string[]): string[] {
+  return [...found].sort();
 }
 
 describe('unsafe-any reports on error-typed values', () => {
@@ -129,8 +129,8 @@ describe('unsafe-any reports on error-typed values', () => {
       }),
     );
 
-    expectOnlyLegacyReports(fromEslint, EXPECTED_ESLINT_LEGACY);
-    expectOnlyLegacyReports(fromOxlint, EXPECTED_OXLINT_LEGACY);
+    expect(sorted(fromEslint)).toEqual(EXPECTED_ESLINT_LEGACY);
+    expect(sorted(fromOxlint)).toEqual(EXPECTED_OXLINT_LEGACY);
   });
 
   it('keeps reports of other rules and of an any type that is not an error type', () => {
