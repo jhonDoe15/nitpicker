@@ -183,4 +183,26 @@ abstract class Base<T extends Base<T>> {
       reported({ ...FILES, 'Base.java': base }, ['tag(...)', 'mark(...)', 'pass(...)']),
     ).toEqual(['pass(...)']);
   });
+
+  it('accepts fluent method references passed to a Consumer and keeps non-fluent ones', () => {
+    const caller = `package demo;
+class Caller {
+  void run(java.util.List<String> names, java.util.Optional<String> maybe, Label label) {
+    names.forEach(label::addName);
+    maybe.ifPresent(label::rename);
+    names.forEach(label::copy);
+    maybe.ifPresent(label::pick);
+  }
+}
+`;
+
+    expect(
+      reported({ ...FILES, 'Caller.java': caller }, [
+        'addName(...)',
+        'rename(...)',
+        'copy(...)',
+        'pick(...)',
+      ]),
+    ).toEqual(['copy(...)', 'pick(...)']);
+  });
 });

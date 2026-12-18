@@ -446,3 +446,74 @@ fn mockito_do_setup_skips_spies() {
     assert_eq!(lines("MockitoDoSetup", &files, &[]), vec![37, 38, 39, 41]);
 }
 
+const FLUENT_REFS: &str = "package e;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import lombok.Setter;
+import lombok.experimental.Accessors;
+
+class FluentRefs {
+  static class Builder {
+    final List<String> parts = new ArrayList<>();
+    String label;
+    Builder addPart(String p) { parts.add(p); return this; }
+    Builder label(String l) { this.label = l; return (this); }
+    Builder copy(String p) { return new Builder().addPart(p); }
+    Builder pick(String p) { if (p.isEmpty()) return this; return new Builder(); }
+    String format(String p) { return p.trim(); }
+    static Builder start() { return new Builder(); }
+  }
+
+  abstract static class Base<T extends Base<T>> {
+    @SuppressWarnings(\"unchecked\")
+    T self() { return (T) this; }
+    T tag(String t) { return self(); }
+  }
+
+  static class Sub extends Base<Sub> {}
+
+  @Accessors(chain = true)
+  @Setter
+  static class Chained {
+    String label;
+  }
+
+  @Accessors(fluent = true)
+  @Setter
+  static class Fluent {
+    String label;
+  }
+
+  void skipped(List<String> partsList, Optional<String> maybeLabel, Builder builder, Sub sub, Chained chained, Fluent fluent) {
+    partsList.forEach(builder::addPart);
+    maybeLabel.ifPresent(builder::label);
+    maybeLabel.ifPresent(sub::tag);
+    maybeLabel.ifPresent(chained::setLabel);
+    maybeLabel.ifPresent(fluent::label);
+  }
+
+  void reported(List<String> partsList, Optional<String> maybeLabel, Builder builder) {
+    partsList.forEach(builder::copy);
+    maybeLabel.ifPresent(builder::pick);
+    maybeLabel.ifPresent(builder::format);
+    Runnable made = Builder::new;
+    Runnable started = Builder::start;
+    made.run();
+    started.run();
+  }
+}
+";
+
+#[test]
+fn check_return_value_skips_fluent_method_references() {
+    let files = [
+        ("lombok/Setter.java", "package lombok; public @interface Setter {}"),
+        ("lombok/experimental/Accessors.java", "package lombok.experimental; public @interface Accessors { boolean chain() default false; boolean fluent() default false; }"),
+        ("e/FluentRefs.java", FLUENT_REFS),
+    ];
+    assert_eq!(lines("CheckReturnValue", &files, &["--checkreturnvalue-packages", "e", "--lombok"]), vec![50, 51, 52, 53, 54]);
+}
+
+

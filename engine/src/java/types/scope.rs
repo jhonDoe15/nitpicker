@@ -673,6 +673,56 @@ impl<'a> Resolver<'a> {
         names.map(|written| self.class_name(declaration, written).unwrap_or_else(|| written.to_string())).collect()
     }
 
+    /// Whether every return statement in the method body returns `this`, a cast/parenthesised `this`, or a call to a
+    /// zero-argument helper on `this` in `self_returners`.
+    fn returns_only_this(file: &SourceFile, member: Node, self_returners: &[&str]) -> bool {
+        if member.kind() != "method_declaration" || super::super::helpers::has_modifier(member, "static") {
+            return false;
+        }
+        let Some(body) = member.child_by_field_name("body") else { return false };
+        let mut saw_return = false;
+        let mut all_this = true;
+        fn scan(file: &SourceFile, node: Node, self_returners: &[&str], saw: &mut bool, ok: &mut bool) {
+            if !*ok {
+                return;
+            }
+            match node.kind() {
+                "lambda_expression"
+                | "class_body"
+                | "class_declaration"
+                | "interface_declaration"
+                | "enum_declaration"
+                | "record_declaration"
+                | "annotation_type_declaration" => return,
+                "return_statement" => {
+                    *saw = true;
+                    let Some(mut expr) = named_children(node).into_iter().find(|part| !part.kind().ends_with("comment")) else {
+                        *ok = false;
+                        return;
+                    };
+                    while matches!(expr.kind(), "parenthesized_expression" | "cast_expression") {
+                        let Some(inner) = expr.child_by_field_name("value").or_else(|| expr.named_child(0)) else { break };
+                        expr = inner;
+                    }
+                    let is_self_call = expr.kind() == "method_invocation"
+                        && expr.child_by_field_name("object").is_none_or(|object| object.kind() == "this")
+                        && expr.child_by_field_name("arguments").is_some_and(|args| named_children(args).iter().all(|part| part.kind().ends_with("comment")))
+                        && expr.child_by_field_name("name").is_some_and(|name| self_returners.contains(&file.text_of(name)));
+                    if expr.kind() != "this" && !is_self_call {
+                        *ok = false;
+                    }
+                    return;
+                }
+                _ => {}
+            }
+            for child in children(node) {
+                scan(file, child, self_returners, saw, ok);
+            }
+        }
+        scan(file, body, self_returners, &mut saw_return, &mut all_this);
+        saw_return && all_this
+    }
+
     /// Modifiers and annotations of a method or constructor, the way a class file would hold them.
     fn detail(&self, member: Node, interface: bool) -> super::model::Detail {
         let has = super::super::helpers::has_modifier;
@@ -719,6 +769,7 @@ impl<'a> Resolver<'a> {
             immutable_type_parameters: Self::marks_type_parameter(member, |name| self.file.text_of(name), "ImmutableTypeParameter"),
             nullness_marks: false,
             generated: false,
+            returns_this: Self::returns_only_this(self.file, member, &[]),
         }
     }
 
@@ -1254,6 +1305,7 @@ impl<'a> Resolver<'a> {
         };
         let mut members = children(body);
         members.extend(children(body).into_iter().filter(|child| child.kind() == "enum_body_declarations").flat_map(children));
+        let mut method_nodes: Vec<(usize, Node)> = Vec::new();
         for member in members {
             match member.kind() {
                 "field_declaration" | "constant_declaration" => {
@@ -1340,6 +1392,10 @@ impl<'a> Resolver<'a> {
                             info.bounded_members.push(BoundedMember { name: self.file.text_of(name).to_string(), parameters: Some(parameters.clone()), kind, formals });
                         }
                     }
+                    let detail = self.detail(member, info.is_interface);
+                    if member.kind() == "method_declaration" && !detail.returns_this && !has(member, "static") && member.field("body").is_some() {
+                        method_nodes.push((info.methods.len(), member));
+                    }
                     info.methods.push(Method {
                         name: self.file.text_of(name).to_string(),
                         parameters,
@@ -1371,7 +1427,7 @@ impl<'a> Resolver<'a> {
                         starts: self.starts(member),
                         flags: bits(member) | self.open_varargs(member) | if member.field("body").is_none() && info.is_interface { super::model::flag::ABSTRACT } else { 0 },
                         throws: self.thrown(member),
-                        detail: self.detail(member, info.is_interface),
+                        detail,
                     });
                 }
                 "constructor_declaration" => {
@@ -1390,6 +1446,22 @@ impl<'a> Resolver<'a> {
                     });
                 }
                 _ => {}
+            }
+        }
+        if !method_nodes.is_empty() {
+            let self_returners: Vec<String> = info
+                .methods
+                .iter()
+                .filter(|method| !method.is_static && method.parameters.is_empty() && !method.varargs && method.detail.returns_this)
+                .map(|method| method.name.clone())
+                .collect();
+            if !self_returners.is_empty() {
+                let names: Vec<&str> = self_returners.iter().map(String::as_str).collect();
+                for (at, member) in method_nodes {
+                    if Self::returns_only_this(self.file, member, &names) {
+                        info.methods[at].detail.returns_this = true;
+                    }
+                }
             }
         }
         let own = Type::class(&info.name);

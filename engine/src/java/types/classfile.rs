@@ -1180,6 +1180,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                     immutable_type_parameters,
                     nullness_marks: false,
                     generated: false,
+                    returns_this: false,
                 },
                 shown: show_parameters(written.unwrap_or(descriptor), flags & ACC_VARARGS != 0).unwrap_or_default(),
                 nullable_parameters: {

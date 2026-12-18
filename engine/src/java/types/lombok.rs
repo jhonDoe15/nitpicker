@@ -231,6 +231,7 @@ impl Resolver<'_> {
                 if let Some(access) = add_setter {
                     let returns = if naming.chain && !is_static { chained.clone() } else { Type::Primitive("void") };
                     let mut method = accessor(&write, vec![field.kind.clone()], returns.clone(), returns, access | statics);
+                    method.detail.returns_this = naming.chain && !is_static;
                     method.generic_parameters = vec![field.generic.clone()];
                     method.names = vec![name.to_string()];
                     info.methods.push(method);

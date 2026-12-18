@@ -110,11 +110,14 @@ pub fn add_written_classes(index: &mut TypeIndex, compiled: &HashMap<String, Com
         let Some(class) = compiled.get(&binary) else { continue };
         for member in &class.members {
             let Some(written) = compiled.get(member).filter(|written| written.generated) else { continue };
-            let Some(info) = written.info.clone() else { continue };
+            let Some(mut info) = written.info.clone() else { continue };
             let simple = member.rsplit('$').next().unwrap_or(member);
             let named = format!("{name}.{simple}");
             if binaries.contains_key(member) || index.get(&named).is_some() {
                 continue;
+            }
+            for method in &mut info.methods {
+                method.detail.generated = true;
             }
             index.put(ClassInfo { name: named.clone(), ..info });
             binaries.insert(member.clone(), named.clone());

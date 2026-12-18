@@ -952,6 +952,12 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   object is a spy declared with `@Spy`, `@SpyBean` or `@MockitoSpyBean` (including inherited fields), or created with
   `Mockito.spy(...)` (including inline). Plain mocks (`@Mock`, `@MockBean`, `@MockitoBean`, `Mockito.mock(...)`) stay
   reported.
+- `CheckReturnValue` (#4181): a method reference passed to a consumer functional interface (void return with at least
+  one parameter, such as `forEach`, `ifPresent` and similar) is not reported when the method is checked via package
+  defaults (not an explicit `@CheckReturnValue` on the method or class) and either every return in its source body
+  returns `this` (including casts, parentheses or a zero-argument `self()` helper that returns `this`) or it is a
+  Lombok-generated builder or chained setter returning its owner. Method references to methods returning other values,
+  constructors, static factories and zero-argument `Runnable` references stay reported.
 
 ## Checks spared in annotated classes
 

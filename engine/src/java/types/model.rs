@@ -303,6 +303,9 @@ pub struct Detail {
     /// Lombok wrote the method: re-derived from its annotations (`types/lombok.rs`) or read from a class file as
     /// `@lombok.Generated` (`types/compiled_members.rs`), where the class file replaces what was re-derived.
     pub generated: bool,
+    /// Every return in the source method body returns `this` (or a cast/parenthesised `this`, or a zero-argument
+    /// helper on the same class that does), or Lombok synthesized the method as a chained setter.
+    pub returns_this: bool,
 }
 
 /// Stands in `Detail::annotations` for JSR-305 `@Nonnull(when = MAYBE | UNKNOWN | NEVER)` read from a source file.

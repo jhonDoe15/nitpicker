@@ -155,6 +155,41 @@ pub fn referenced<'c>(context: &'c Context, qualifier: Node, name: &str, arity: 
     }
 }
 
+/// Whether the method or one of its enclosing classes carries an explicit `@CheckReturnValue` (or AutoValue/AutoBuilder
+/// requirement), as opposed to being checked only because its package is in `--checkreturnvalue-packages` or marked in
+/// `package-info.java`.
+fn explicitly_checked_member(index: &TypeIndex, declaring: &ClassInfo, method: &Method) -> bool {
+    if let Some(decided) = method_rules(index, declaring, method) {
+        return decided;
+    }
+    let marked = |flags: u32| match flags & (flag::CHECK_RESULT | flag::IGNORE_RESULT) {
+        0 => None,
+        bits => Some(bits & flag::CHECK_RESULT != 0),
+    };
+    let mut class = declaring.name.as_str();
+    while class.len() > declaring.package.len() {
+        if let Some(decided) = index.get(class).and_then(|info| marked(info.flags)) {
+            return decided;
+        }
+        class = class.rsplit_once('.').map_or("", |(outer, _)| outer);
+    }
+    false
+}
+
+/// A fluent method whose result may be ignored when passed as a method reference to a consumer functional interface
+/// (void return, at least one parameter): every return in its body returns `this`, or it is a Lombok-generated builder
+/// or chained setter returning its owner.
+fn fluent_reference(index: &TypeIndex, declaring: &ClassInfo, method: &Method) -> bool {
+    if method.is_static || explicitly_checked_member(index, declaring, method) {
+        return false;
+    }
+    if method.detail.returns_this {
+        return true;
+    }
+    let returned = method.returns.name();
+    method.detail.generated && returned != "java.lang.Object" && index.is_subtype(&declaring.name, &returned)
+}
+
 fn reference(context: &Context, node: Node) {
     let parts = children(node);
     let (Some(qualifier), Some(last)) = (parts.first().copied(), parts.last().copied()) else { return };
@@ -164,13 +199,14 @@ fn reference(context: &Context, node: Node) {
     if function.returns != VOID || throwing_type(context, &target.name()) {
         return;
     }
+    let consumer = !function.parameters.is_empty();
     let constructor = last.kind() == "new";
     let name = if constructor { "<init>" } else { context.text(last) };
     let map = index.member_map(&target, &functional.name);
     let taken: Vec<Type> = function.generic_parameters.iter().map(|kind| kind.substitute(&map)).collect();
     if let Some(call) = super::reference_choice::chosen(context, node, &taken) {
         if let Some(declaring) = index.get(&call.declaring) {
-            chosen_reference(context, node, qualifier, constructor, (declaring, &call.method));
+            chosen_reference(context, node, qualifier, constructor, consumer, (declaring, &call.method));
         }
         return;
     }
@@ -183,7 +219,7 @@ fn reference(context: &Context, node: Node) {
         candidates.retain(|(_, method)| !method.varargs);
     }
     let verdict = |(class, method): &(&ClassInfo, &Method)| {
-        let nothing = !constructor && (method.returns == VOID || method.returns.name() == "java.lang.Void");
+        let nothing = !constructor && (method.returns == VOID || method.returns.name() == "java.lang.Void" || (consumer && fluent_reference(index, class, method)));
         (!nothing && expected(index, class, method), method.parameters.is_empty())
     };
     let Some(first) = candidates.first().map(verdict) else { return };
@@ -207,9 +243,9 @@ fn reference(context: &Context, node: Node) {
     report(context, node, node.start_byte(), &format!("{short}{}", parens(first.1)), &fixes);
 }
 
-fn chosen_reference(context: &Context, node: Node, qualifier: Node, constructor: bool, (class, method): (&ClassInfo, &Method)) {
+fn chosen_reference(context: &Context, node: Node, qualifier: Node, constructor: bool, consumer: bool, (class, method): (&ClassInfo, &Method)) {
     let index = context.resolver.index;
-    let nothing = !constructor && (method.returns == VOID || method.returns.name() == "java.lang.Void");
+    let nothing = !constructor && (method.returns == VOID || method.returns.name() == "java.lang.Void" || (consumer && fluent_reference(index, class, method)));
     if nothing || !expected(index, class, method) {
         return;
     }

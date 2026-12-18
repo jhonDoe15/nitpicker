@@ -480,6 +480,61 @@ fn super_wildcard(node: Node) -> bool {
     node.kind() == "wildcard" && crate::engine::source::children(node).iter().any(|part| part.kind() == "super")
 }
 
+/// Keeps `return this;` (and cast/parenthesised `this`, or a zero-argument `self()` call on `this`) inside a blanked
+/// instance method body when every return of the method has that shape, so `Resolver::members` can mark fluent methods.
+fn keep_fluent_returns(file: &SourceFile, method: Node, body: Node, bytes: &mut [u8]) {
+    if method.kind() != "method_declaration" || crate::java::helpers::has_modifier(method, "static") {
+        return;
+    }
+    let mut kept: Vec<(usize, usize)> = Vec::new();
+    let mut all_fluent = true;
+    fn scan(node: Node, kept: &mut Vec<(usize, usize)>, ok: &mut bool) {
+        if !*ok {
+            return;
+        }
+        match node.kind() {
+            "lambda_expression"
+            | "class_body"
+            | "class_declaration"
+            | "interface_declaration"
+            | "enum_declaration"
+            | "record_declaration"
+            | "annotation_type_declaration" => return,
+            "return_statement" => {
+                let Some(mut expr) = crate::engine::source::named_children(node).into_iter().find(|part| !part.kind().ends_with("comment")) else {
+                    *ok = false;
+                    return;
+                };
+                while matches!(expr.kind(), "parenthesized_expression" | "cast_expression") {
+                    let Some(inner) = expr.child_by_field_name("value").or_else(|| expr.named_child(0)) else { break };
+                    expr = inner;
+                }
+                let zero_arg_self = expr.kind() == "method_invocation"
+                    && expr.child_by_field_name("object").is_none_or(|object| object.kind() == "this")
+                    && expr.child_by_field_name("arguments").is_some_and(|args| {
+                        crate::engine::source::named_children(args).iter().all(|part| part.kind().ends_with("comment"))
+                    });
+                if expr.kind() == "this" || zero_arg_self {
+                    kept.push((node.start_byte(), node.end_byte()));
+                } else {
+                    *ok = false;
+                }
+                return;
+            }
+            _ => {}
+        }
+        for child in crate::engine::source::children(node) {
+            scan(child, kept, ok);
+        }
+    }
+    scan(body, &mut kept, &mut all_fluent);
+    if all_fluent {
+        for (start, end) in kept {
+            bytes[start..end].copy_from_slice(&file.text.as_bytes()[start..end]);
+        }
+    }
+}
+
 /// The file with the bodies of methods, constructors and initializers blanked, unless a class is declared inside, a
 /// `? super` wildcard is written inside, or a unicode escape is (it can spell `super`).
 /// Every byte keeps its place, so what is left sits at the same line and column.
@@ -487,13 +542,13 @@ pub fn outline(file: &SourceFile) -> String {
     let mut bytes = file.text.as_bytes().to_vec();
     let mut pending = vec![file.tree.root_node()];
     while let Some(node) = pending.pop() {
-        let body = matches!(node.kind(), "block" | "constructor_body")
-            && node.up().is_some_and(|parent| {
-                matches!(
-                    parent.kind(),
-                    "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "static_initializer" | "class_body"
-                )
-            });
+        let holder = node.up().filter(|parent| {
+            matches!(
+                parent.kind(),
+                "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "static_initializer" | "class_body"
+            )
+        });
+        let body = matches!(node.kind(), "block" | "constructor_body") && holder.is_some();
         if body && node.end_byte() - node.start_byte() >= 2 {
             let mut keep = file.text[node.start_byte()..node.end_byte()].contains("\\u");
             walk(node, |inner| keep |= CLASS_BODIES.contains(&inner.kind()) || super_wildcard(inner));
@@ -504,6 +559,9 @@ pub fn outline(file: &SourceFile) -> String {
                     }
                 }
                 keep_class_objects(file, node, &mut bytes);
+                if let Some(method) = holder {
+                    keep_fluent_returns(file, method, node, &mut bytes);
+                }
             }
             continue;
         }
