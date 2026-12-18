@@ -1,6 +1,5 @@
 //! The one read of the class path's class files that an Error Prone call makes: the marks, the guards and the class
 //! files' `? super` names come from the same bytes, read on the first ask of any of them.
-use super::super::classfile;
 use super::super::guards::GUARDED_BY;
 use super::super::model::ClassInfo;
 use super::super::super_wildcards::{self, Placed};
@@ -114,8 +113,7 @@ fn visit<'a>(entry: &Entry<'a>, wildcards: bool, found: &mut Found<'a>) {
     if !(marks || guards) {
         return;
     }
-    let parse = || bytes.as_deref().map(classfile::parse).unwrap_or_else(|| read_bytes(&stored.origin).and_then(|bytes| classfile::parse(&bytes)));
-    if let Some(class) = stored.parsed.get_or_init(parse).as_ref() {
+    if let Some(class) = stored.parse(|| bytes.or_else(|| read_bytes(&stored.origin))) {
         if marks {
             found.marked.push(class);
         }

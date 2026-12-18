@@ -30,9 +30,7 @@ impl Args {
     /// The paths a flag names: the lines of the file it names, or, when no such file exists, the value itself split
     /// at newlines and `:`.
     pub fn paths(&mut self, flag: &str) -> Vec<std::path::PathBuf> {
-        let value = self.value(flag);
-        let listed = std::fs::read_to_string(&value).unwrap_or(value);
-        listed.split(['\n', ':']).map(str::trim).filter(|entry| !entry.is_empty()).map(std::path::PathBuf::from).collect()
+        path_list(self.value(flag))
     }
 
     /// An argument that is not a flag, for commands that take folders or files as they are.
@@ -50,6 +48,13 @@ impl Args {
     pub fn required<T>(&self, value: Option<T>, flag: &str) -> T {
         value.unwrap_or_else(|| fail(&format!("{}: {flag} is required", self.command)))
     }
+}
+
+/// The paths a value names: the lines of the file it names, or, when no such file exists, the value itself split at
+/// newlines and `:`.
+pub fn path_list(value: String) -> Vec<std::path::PathBuf> {
+    let listed = std::fs::read_to_string(&value).unwrap_or(value);
+    listed.split(['\n', ':']).map(str::trim).filter(|entry| !entry.is_empty()).map(std::path::PathBuf::from).collect()
 }
 
 /// Exit status of a finished run.

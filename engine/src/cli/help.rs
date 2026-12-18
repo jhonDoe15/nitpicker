@@ -93,10 +93,16 @@ nitpicker-engine java-structure --structure <out> --classes <out> --project <fol
     public("java-reuse", "near-duplicate units, definitions and imports per listed Java file, as JSON lines", "\
 nitpicker-engine java-reuse --files <list> [--out <file>]"),
     public("java-module", "every rule family of one Java source set in one process", "\
-nitpicker-engine [settings] java-module <request.json>
+nitpicker-engine [settings] java-module [--session <inbox>] <request.json>
   {handBack: <file>, families: [{name, command: java|cpd|java-structure|java-reuse|java-design-facts|spring-arch,
   arguments: [...]}]}: each family writes what its own command writes; the hand-back file lists the families that
-  stopped, with the exit status of their own command. --debug module-view=separate runs them one by one"),
+  stopped, with the exit status of their own command. --debug module-view=separate runs them one by one.
+  --session hands the request to the session serving <inbox>, and serves it here when there is none"),
+    public("session", "one process serving the Java source sets of a whole build inside a memory budget", "\
+nitpicker-engine [settings] session --inbox <folder> [--memory-budget-mb <n>] [--idle-seconds <n>]
+  serves the java-module requests callers drop into <folder> (java-module --session <folder> does that) until a
+  file named finish appears there and every request is answered, or nothing arrives for --idle-seconds (600).
+  --memory-budget-mb defaults to half the machine's memory; --debug build-stats=<file> counts each unit"),
     public("effects", "what Java methods do, from class files", "\
 nitpicker-engine effects <request.json> | effects --input <input.txt> --output <effects.json> [--dump <file>]"),
     public("spring-arch", "Spring architecture rules on class files", "\

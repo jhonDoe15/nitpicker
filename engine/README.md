@@ -179,6 +179,60 @@ written the hand-back file, and 2 when the request itself cannot be read. `--deb
 family as its own command would, one after another in the process, for comparing; `tests/java_module.rs` checks that
 both ways write the same bytes as separate calls.
 
+### A build session (`session`)
+
+`nitpicker-engine [settings] session --inbox <folder> [--memory-budget-mb <n>] [--idle-seconds <n>]` serves the
+`java-module` requests of a whole build from one process (`src/engine/session/`, #4443, design in #4434). The build
+starts it once, before the first compile ends, with the settings every request shares; callers then run
+`java-module --session <folder> <request.json>` instead of `java-module <request.json>`. That caller hands the request
+to the session and exits as `java-module` would once the session has written the hand-back file; when there is no
+session in the folder, the session runs with another fingerprint, it ends before answering, or it answers that it
+could not serve the request, the caller serves the request in its own process and says why on stderr, so a build
+never loses a source set to the session (a request the session failed on fails the same way there, with the exit
+status of its own `java-module` call). The fingerprint is every setting and debug switch (`--debug build-stats`
+aside), the working folder (relative paths in a request) and `JAVA_HOME`.
+
+The inbox is plain files, the same on every platform and from Gradle workers, the Maven runner or Node:
+
+| File | Written by | Meaning |
+| --- | --- | --- |
+| `session.json` | session | `{"pid", "fingerprint"}`; written when the session is ready, removed when it ends |
+| `alive` | session | the time in milliseconds since 1970, rewritten every half second. Where `/proc` exists, a `pid` with no process means the session is gone, and a `pid` still there waits up to 120 s for the next beat (a suspended machine or stopped process); elsewhere an `alive` older than 10 s does. A caller in another process namespace than the session's never sees its process and serves its requests itself |
+| `<id>.java-module.json` | caller | a `java-module` request file; written as `<id>.java-module.json.part` and renamed, so the session never reads half a file |
+| `<id>.java-module.json.taken` | session | the request, renamed when the session claims it; removed after the answer |
+| `<id>.answer.json` | session | `{"status": "done"}`, or `{"status": "failed", "exit", "reason"}` with the exit status `java-module` would have stopped with; renamed from `.part` once whole; the caller removes it |
+| `finish` | the build | the session serves every request already in the inbox, removes its files, answers a request that arrived meanwhile as failed (its caller serves it) and exits 0 |
+
+The session also ends when nothing arrives for `--idle-seconds` (600) or the folder is removed, so a build that dies
+leaves no process behind. Each unit runs on a thread and a worker pool of its own, so thread caches never cross units,
+and its files are those of a `java-module` process of its own (`tests/java_session.rs` checks the bytes, with units
+in a shuffled order, several in flight, and two class paths that order a shadowed class differently). Class path
+entries are listed once for the session (`types::index::entries`) and kept between units, so later source sets reuse
+the listings and decoded classes of earlier ones. A jar is kept under its canonical path, size and time; a class
+folder under the bytes, the count and the latest time of the files under it, so a folder that the build recompiles
+between two units is listed again. The scheduler and the inbox (`src/engine/session/`) know no language: a kind of
+unit (`session::Units`, here `src/java/module/unit.rs`) says how to estimate, serve and keep what its units share.
+#4444 makes the Gradle and the Maven runners use the session the same way.
+
+**Budget.** `--memory-budget-mb` defaults to half the machine's memory (4 GB where it is unknown). A unit's footprint
+is estimated as 48 MB plus 40 times the bytes of its source files (each counted once: `--files` lists and source
+folders given as they are) plus an eighth of the bytes of the jars on its class path (a class folder counts none), scaled by what earlier units that ran alone added to the resident memory. A waiting unit is admitted
+while the resident memory, what the running units may still add to it and its footprint fit the budget, and at most
+one unit per core runs; one unit always runs, so a budget below two units runs them one at a time. Before admitting
+under pressure, the session drops the class path entries used longest ago that no waiting or running unit names (the
+JDK stays) and hands freed pages back to the system. Parsed source trees are not kept between units yet: nothing reads
+them after their unit until the build phase of #4434 does.
+
+**Counters.** `--debug build-stats=<file>` writes one JSON line per unit (`unit`, `status`, `line` with what
+`java-module` prints, `waitedMs`, `ms`, `files`, `parts`, `inFlight`, `estimateMb`, `rssStartMb`, `rssEndMb`,
+`peakMb`, `budgetMb`, `classesRead`, `store`). `parts` times `<family> setup` for each `java` family (reading its
+arguments and listing its files), `shared visit` for each visit that the `java` families and the joined
+`java-structure` share (their checks and reports), and each other family by its name. Each eviction gets a line
+(`evicted`, `freedMb`, `rssMb`), and the session a last one (`session` units, `ms`, `peakMb`, `evicted`, `freedMb`,
+`store`). `store` holds `entriesListed`, `hits` (listings reused), `evictions`, `entriesKept`, `heldMb` (an estimate:
+listed classes plus four times the bytes of the class files decoded), `classesParsed` and `classBytesParsedMb`. Memory
+numbers are the process's (Linux), so with several units in flight a unit's peak and classes read include the others'.
+
 ## Custom rules
 
 A project can write its own rules as YAML or JSON files, one rule per file, without Rust (design in issue #3107;
