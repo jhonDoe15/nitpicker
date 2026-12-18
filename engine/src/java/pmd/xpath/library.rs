@@ -719,6 +719,9 @@ impl<'a, 't> Machine<'a, 't> {
             }
             built
         };
+        if let Some(answer) = super::facts::call(self, name, &arguments, focus) {
+            return answer;
+        }
         match (name, arguments.len()) {
             // PMD takes a nested class by its binary name (`Outer$Inner`) or its canonical name (`Outer.Inner`).
             ("pmd-java:typeIs", 1) => Seq::flag(self.type_is(focus, &text(0).replace('$', "."), false)),

@@ -141,6 +141,8 @@ fn yes_or_no(predicate: &Expr) -> bool {
             name.as_ref(),
             "not" | "exists" | "empty" | "starts-with" | "ends-with" | "contains" | "matches" | "boolean" | "true" | "false"
                 | "pmd-java:typeIs" | "pmd-java:typeIsExactly" | "pmd-java:matchesSig" | "pmd-java:hasAnnotation" | "pmd-java:nodeIs"
+                | "nitpicker:runsAt" | "nitpicker:writtenOnlyAt" | "nitpicker:changedOnlyAt" | "nitpicker:injected"
+                | "nitpicker:polling"
         ),
         _ => false,
     }
@@ -378,7 +380,7 @@ fn unfocused(expr: &Expr) -> bool {
         Expr::Whole(_) | Expr::Real(_) | Expr::Text(_) | Expr::Fixed(_) | Expr::Variable(_) | Expr::Inline(_) | Expr::Reference(..) => true,
         Expr::Path(base, _) | Expr::Filter(base, _) | Expr::Each(base, _) => unfocused(base),
         Expr::Lookup(base, key) => unfocused(base) && !matches!(key, Key::Computed(_)),
-        Expr::Call(name, arguments) => !arguments.is_empty() && !name.starts_with("pmd-java:") && arguments.iter().all(unfocused),
+        Expr::Call(name, arguments) => !arguments.is_empty() && !name.starts_with("pmd-java:") && !name.starts_with("nitpicker:") && arguments.iter().all(unfocused),
         Expr::Dynamic(function, arguments) => unfocused(function) && arguments.iter().all(unfocused),
         Expr::Sequence(parts) | Expr::Array(parts) => parts.iter().all(unfocused),
         Expr::Map(entries) => entries.iter().all(|(key, value)| unfocused(key) && unfocused(value)),

@@ -168,9 +168,10 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   the machine's memory and the number of tool JVMs.
 - **SpotBugs beside the engine.** SpotBugs starts while nitpicker's engine still checks the
   patterns it has rebuilt, with those patterns left out. When the engine fails, the task stops that
-  SpotBugs JVM at once, drops any report it began, and runs SpotBugs again with nothing left out;
-  the two JVMs never run at the same time. An engine that failed before SpotBugs starts leaves only
-  the full run. When the engine succeeds, nothing changes.
+  SpotBugs JVM at once, drops any report it began, and runs SpotBugs again with only the detectors
+  and patterns nitpicker drops on purpose left out, so a failed engine reports what a working one
+  does; the two JVMs never run at the same time. An engine that failed before SpotBugs starts
+  leaves only that run. When the engine succeeds, nothing changes.
 - **Isolated Projects.** When the build's `gradle.properties` or the one in the Gradle user home
   turns Isolated Projects on (`org.gradle.isolated-projects`, or its earlier name
   `org.gradle.unsafe.isolated-projects`), nitpicker turns it off for its own run with the same

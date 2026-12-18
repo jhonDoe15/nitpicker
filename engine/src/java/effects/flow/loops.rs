@@ -7,7 +7,8 @@
 //! reads.
 use super::method::MethodFlow;
 use super::origins::Origins;
-use crate::java::bytecode::code::opcodes::{GOTO, IRETURN, JSR, RETURN};
+use crate::java::bytecode::code::opcodes::{GOTO, IRETURN, JSR, LOOKUPSWITCH, PUTFIELD, PUTSTATIC, RETURN, TABLESWITCH};
+use crate::java::context::lifecycle::{signal_owner, worker_body, ATOMIC_FLAG, STOP_SIGNALS};
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -18,6 +19,10 @@ pub struct Loop {
     /// Node ranges `[from, to)` of the retry attempts.
     pub attempts: Vec<(usize, usize)>,
     pub fixed: bool,
+    /// The loop runs for the life of the worker whose body it is: the method is a worker body
+    /// (`context::lifecycle::worker_body`) and every exit of the loop tests a stop signal (a boolean field, or a
+    /// call of `context::lifecycle::STOP_SIGNALS`), or the loop has no conditional exit.
+    pub polling: bool,
 }
 
 impl Loop {
@@ -103,6 +108,32 @@ impl Region<'_> {
         taken.peek().is_some() && taken.all(fixed) && exits.peek().is_some() && exits.all(bound)
     }
 
+    /// Whether every conditional exit tests only a stop signal: a boolean field the loop does not write, or a JDK
+    /// stop-signal call; a loop that switches is not read.
+    fn polls(&self) -> bool {
+        let range = || self.start..=self.end;
+        let written = |name: &str| {
+            range().any(|index| [PUTFIELD, PUTSTATIC].map(i32::from).contains(&self.flow.opcode(index)) && self.flow.field(index).is_some_and(|field| &*field.name == name))
+        };
+        let flag = ATOMIC_FLAG.replace('.', "/");
+        let signal = |producer: u32| {
+            let at = producer as usize;
+            self.flow.field(at).is_some_and(|field| &*field.desc == "Z" && !written(&field.name))
+                || self.flow.call(at).is_some_and(|call| {
+                    &*call.desc == "()Z"
+                        && ((STOP_SIGNALS.contains(&&*call.name) && signal_owner(&call.owner))
+                            || (&*call.name == "get" && *call.owner == *flag))
+                })
+        };
+        let switches = range().any(|index| [TABLESWITCH, LOOKUPSWITCH].map(i32::from).contains(&self.flow.opcode(index)));
+        !switches
+            && range().filter(|index| self.conditional(*index) && self.exits(*index)).all(|index| {
+                let operands = self.flow.operands(index);
+                !operands.is_empty()
+                    && operands.iter().all(|operand| !operand.is_empty() && operand.iter().all(|at| signal(*at)))
+            })
+    }
+
     fn leaves_on_success(&self, from: usize, to: usize) -> bool {
         for index in from..to.min(self.flow.len()) {
             if returns(self.flow.opcode(index)) || self.flow.jump(index).is_some_and(|target| !self.inside(target)) {
@@ -141,7 +172,8 @@ pub fn find(flow: &MethodFlow, tests: [&dyn Fn(usize) -> bool; 4]) -> Vec<Loop> 
     let found = |(start, end): (&usize, &usize)| {
         let region = Region { flow, start: *start, end: *end };
         let (paging, attempts) = (region.paging(io, element), region.attempts());
-        Loop { start: *start, end: *end, paging, attempts, fixed: region.fixed([element, fixed, bound]) }
+        let polling = worker_body(&flow.def().name, &*flow.def().desc == "()V") && flow.analyzed() && region.polls();
+        Loop { start: *start, end: *end, paging, attempts, fixed: region.fixed([element, fixed, bound]), polling }
     };
     regions.iter().map(found).collect()
 }
