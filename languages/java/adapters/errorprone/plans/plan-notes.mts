@@ -33,7 +33,12 @@ function narrowedMessage(record: unknown, set: string, of: number): string | und
   }
   const files = `${String(numberOr(fieldOf(record, 'files'), 0))} of ${String(of)} files`;
   const count = `${String(checks.length)} checks the engine does not run`;
-  return `Error Prone compiled ${files} of ${set} for ${count}: ${checksText(checks)}.`;
+  const planned = textsOf(fieldOf(record, 'planned'));
+  const why =
+    planned.length === 0
+      ? ''
+      : ` The engine planned only ${checksText(planned)}; no level flags keep only those checks.`;
+  return `Error Prone compiled ${files} of ${set} for ${count}: ${checksText(checks)}.${why}`;
 }
 
 function planMessage(record: unknown, where: string): string | undefined {

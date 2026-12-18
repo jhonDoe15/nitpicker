@@ -1,4 +1,11 @@
-import { knownName, NOT_DISABLEABLE, type CheckLevels, type Severity } from './check-levels.mts';
+import type { SourceSetPlan } from '../skip/source-set-plan.mts';
+import {
+  checksNamed,
+  knownName,
+  NOT_DISABLEABLE,
+  type CheckLevels,
+  type Severity,
+} from './check-levels.mts';
 import { lombokOff, runnerLevels, type RunnerGroup } from './runner-levels.mts';
 
 const LEVEL_NAMES: Readonly<Record<Severity, string>> = {
@@ -54,17 +61,7 @@ function nextFlags(
     : [...flags, ...(more ?? [])];
 }
 
-/**
- * The level flags that make a narrowed Error Prone run keep only the planned checks, each at the level the whole run
- * gives it. Turning a check off by name also turns off the checks that carry that name, so the flags are checked
- * against Error Prone's option rules and fixed until they settle.
- */
-export function narrowedFlags(
-  head: readonly string[],
-  checks: readonly string[],
-  wanted: CheckLevels,
-): string[] {
-  const narrowing = { head, kept: new Set(checks), wanted };
+function settledFlags(narrowing: Narrowing): string[] | undefined {
   const attempts: string[][] = [[]];
   for (const flags of attempts) {
     const next = nextFlags(narrowing, flags);
@@ -75,5 +72,62 @@ export function narrowedFlags(
       attempts.push(next);
     }
   }
-  throw new Error('a narrowed Error Prone run cannot keep only the planned checks');
+  return undefined;
+}
+
+function sharesName(check: string, kept: ReadonlySet<string>): boolean {
+  return (
+    checksNamed(check).some((named) => kept.has(named)) ||
+    [...kept].some((named) => checksNamed(named).includes(check))
+  );
+}
+
+function namedTogether(checks: readonly string[], wanted: CheckLevels): Set<string> {
+  const grown = new Set(checks);
+  let size = 0;
+  while (size !== grown.size) {
+    size = grown.size;
+    for (const check of [...wanted.keys()].filter((name) => sharesName(name, grown))) {
+      grown.add(check);
+    }
+  }
+  return grown;
+}
+
+type NarrowedRun = { readonly checks: readonly string[]; readonly flags: readonly string[] };
+
+/**
+ * The checks a narrowed Error Prone run keeps and the level flags that keep only them, each at the level the whole run
+ * gives it. Turning a check off by name also turns off the checks that carry that name, so the flags are checked
+ * against Error Prone's option rules and fixed until they settle. When they cannot settle on the planned checks, the
+ * run also keeps the checks of the whole run that share a name with them. When even that cannot settle, it keeps
+ * every check of the whole run with no level flags, so the narrowed files get what a whole run gives them.
+ */
+export function narrowedRun(
+  head: readonly string[],
+  checks: readonly string[],
+  wanted: CheckLevels,
+): NarrowedRun {
+  const planned = settledFlags({ head, kept: new Set(checks), wanted });
+  if (planned !== undefined) {
+    return { checks, flags: planned };
+  }
+  const grown = namedTogether(checks, wanted);
+  const widened = settledFlags({ head, kept: grown, wanted });
+  return widened === undefined
+    ? { checks: [...new Set([...checks, ...wanted.keys()])].toSorted(), flags: [] }
+    : { checks: [...grown].toSorted(), flags: widened };
+}
+
+/** The plan Error Prone runs and its level flags: a narrowed plan's checks grow to what `narrowedRun` keeps. */
+export function narrowedPlan(
+  head: readonly string[],
+  plan: SourceSetPlan,
+  wanted: CheckLevels,
+): { readonly plan: SourceSetPlan; readonly flags: readonly string[] } {
+  if (plan.kind === 'none') {
+    return { plan, flags: [] };
+  }
+  const { checks, flags } = narrowedRun(head, plan.checks, wanted);
+  return { plan: { ...plan, checks }, flags };
 }
