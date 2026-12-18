@@ -165,7 +165,10 @@ impl<'a, 't> Machine<'a, 't> {
                 };
                 let declared = Declared { name: &name, parameters, is_static, annotations: &annotations, events: &events };
                 let mut moments: BTreeSet<Moment> = lifecycle::moments_of(&declared, &|kind| self.node_type_is(owner, kind, false)).into_iter().collect();
-                if bound.contains(&*name) || self.binds(owner, &name, parameters, is_static) {
+                if bound.contains(&*name) {
+                    moments.extend([Moment::Init, Moment::PostConstruct]);
+                }
+                if self.binds(owner, &name, parameters, is_static) {
                     moments.insert(Moment::Init);
                 }
                 Unit { moments, per_instance: false, class_init: false }
