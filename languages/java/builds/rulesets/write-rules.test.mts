@@ -98,7 +98,7 @@ describe('write-rules', () => {
 
     expect(readFileSync(path.join(reportDir, PMD_RUN_RULESETS_LIST), 'utf8').split(',')).toEqual([
       '/project/pmd.xml',
-      path.join(reportDir, 'pmd-guards-main.xml'),
+      path.join(reportDir, 'pmd-safe-pmd-guards-main.xml'),
     ]);
   });
 
