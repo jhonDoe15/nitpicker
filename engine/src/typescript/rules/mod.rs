@@ -31,10 +31,12 @@ mod errors;
 mod falsy_errors;
 mod escaping;
 mod eslint_core;
+mod functional;
 mod esquery;
 mod events;
 mod existence;
 mod fan_out;
+mod formatjs;
 mod forwarding;
 mod handlers;
 mod http_values;
@@ -43,6 +45,7 @@ mod header_values;
 mod io_loops;
 mod jobs;
 mod json_values;
+mod jsx_a11y;
 mod lazy_relations;
 mod layout;
 mod literals;
@@ -80,11 +83,14 @@ mod record_scope;
 mod query_rows;
 mod query_text;
 mod react;
+mod react_hooks;
+mod react_x;
+mod react_web_api;
 mod react_tests;
 mod recursion;
 mod operands;
 mod redirects;
-mod regexp;
+pub(crate) mod regexp;
 mod rendering;
 mod subscriptions;
 mod request_inputs;
@@ -130,6 +136,7 @@ mod text_splits;
 mod whole_lists;
 mod repeated_runs;
 mod collection_merges;
+mod browser_tests;
 mod repeated_work;
 mod resolvers;
 mod service_locator;
@@ -147,6 +154,7 @@ pub mod typed;
 mod union_members;
 mod unknown_types;
 mod urls;
+mod vitest;
 mod whole_rows;
 mod widening;
 mod wildcards;
@@ -228,7 +236,7 @@ impl<'a> Context<'a, '_> {
     }
 
     /// Line and 1-based UTF-16 column, as ESLint counts them: it drops a byte order mark before it counts.
-    fn place(&self, offset: u32) -> (usize, usize) {
+    pub fn place(&self, offset: u32) -> (usize, usize) {
         let line = self.file.lines.line(offset) as usize;
         let column = self.file.lines.column_utf16(self.file.text, offset) as usize + 1;
         let mark = usize::from(line == 1 && self.file.text.starts_with('\u{feff}') && offset > 0);
@@ -238,6 +246,13 @@ impl<'a> Context<'a, '_> {
     /// Reports from `start`, up to `end` when the rule reports a range and not a point.
     pub fn report_range(&mut self, rule: &str, start: u32, end: Option<u32>, message: String) {
         self.report_when(rule, start, end, message, Vec::new());
+    }
+
+    /// Reports between two places given as ESLint's lines and 1-based columns, for a rule that works out its own `loc`.
+    pub fn report_between(&mut self, rule: &str, (line, column): (usize, usize), end: (usize, usize), message: String) {
+        let rule = reported_name(rule);
+        let finding = Finding { file: self.display.to_string(), line, column, rule, message, symbol: None, priority: None, arguments: None, end: None };
+        self.findings.push(Reported { finding, end: Some(end), conditions: Vec::new(), offered: Default::default(), halves: None });
     }
 
     /// Reports at line 0, column 0, the place typescript-eslint gives a problem of the whole project.
@@ -484,7 +499,7 @@ pub const ALL: &[(&str, Rule)] = &[
 ];
 
 pub(crate) fn known() -> impl Iterator<Item = (&'static str, Rule)> {
-    ALL.iter().copied().chain(runtime::RULES.iter().copied()).chain(value_caches::RULES.iter().copied()).chain(value_checks::RULES.iter().copied()).chain(value_collections::RULES.iter().copied()).chain(react::RULES.iter().copied()).chain(effect_code::RULES.iter().copied()).chain(testing_library::RULES.iter().map(|name| (*name, testing_library::check as Rule))).chain(regexp::RULES.iter().map(|name| (*name, regexp::check as Rule))).chain(typed::TYPED.iter().copied()).chain(eslint_core::RULES.iter().copied())
+    ALL.iter().copied().chain(runtime::RULES.iter().copied()).chain(value_caches::RULES.iter().copied()).chain(value_checks::RULES.iter().copied()).chain(value_collections::RULES.iter().copied()).chain(react::RULES.iter().copied()).chain(effect_code::RULES.iter().copied()).chain(testing_library::RULES.iter().map(|name| (*name, testing_library::check as Rule))).chain(browser_tests::RULES.iter().map(|name| (*name, browser_tests::check as Rule))).chain(regexp::RULES.iter().map(|name| (*name, regexp::check as Rule))).chain(jsx_a11y::RULES.iter().map(|name| (*name, jsx_a11y::check as Rule))).chain(react_x::RULES.iter().map(|name| (*name, react_x::check as Rule))).chain(react_web_api::RULES.iter().map(|name| (*name, react_web_api::check as Rule))).chain(react_hooks::RULES.iter().map(|name| (*name, react_hooks::check as Rule))).chain(vitest::RULES.iter().map(|name| (*name, vitest::check as Rule))).chain(vitest::JEST_RULES.iter().chain(&vitest::NODE_TEST_RULES).chain(&vitest::MOCHA_RULES).map(|name| (*name, vitest::check as Rule))).chain(typed::TYPED.iter().copied()).chain(eslint_core::RULES.iter().copied()).chain(functional::RULES.iter().copied()).chain(formatjs::RULES.iter().map(|name| (*name, formatjs::check as Rule)))
 }
 
 pub struct Selection {
@@ -508,7 +523,7 @@ pub fn selected(only: Option<&[String]>) -> Selection {
         }
     }
     let typed = chosen.iter().filter(|(name, _)| typed::is_typed(name)).map(|(_, rule)| *rule).collect();
-    let view = chosen.iter().any(|(name, _)| ON_VIEW.contains(name) || runtime::RULES.iter().chain(value_caches::RULES).chain(value_checks::RULES).chain(value_collections::RULES).chain(react::RULES).chain(effect_code::RULES).any(|(rule, _)| rule == name) || name.starts_with("testing-library/") || name.starts_with("regexp/") || name.starts_with("eslint/"));
+    let view = chosen.iter().any(|(name, _)| ON_VIEW.contains(name) || runtime::RULES.iter().chain(value_caches::RULES).chain(value_checks::RULES).chain(value_collections::RULES).chain(react::RULES).chain(effect_code::RULES).any(|(rule, _)| rule == name) || name.starts_with("testing-library/") || name.starts_with("cypress/") || name.starts_with("playwright/") || name.starts_with("regexp/") || name.starts_with("vitest/") || name.starts_with("jest/") || name.starts_with("node-test/") || name.starts_with("mocha/") || name.starts_with("jsx-a11y/") || name.starts_with("eslint/") || react_x::RULES.contains(name) || react_web_api::RULES.contains(name) || react_hooks::RULES.contains(name) || name.starts_with("functional/") || name.starts_with("formatjs/"));
     Selection { names: chosen.iter().map(|(name, _)| *name).collect(), rules, typed, view }
 }
 
@@ -615,33 +630,53 @@ fn guarded(file: &Listed, rules: (&[&'static str], &[Rule], bool)) -> Vec<Report
 /// Lints every file with the untyped rules, in parallel, then with the typed ones against `types`, one file after
 /// another. Without `types` the typed rules are left to the caller.
 pub fn lint_files(files: &[Listed], rules: &Selection, types: Option<typed::types::Types>) -> Vec<Reported> {
+    lint_files_typed_by(files, rules, |typed_files| match types {
+        Some(types) => typed_findings(typed_files, rules, &std::cell::RefCell::new(types)),
+        None => without_types(typed_files, "the TypeScript 7 compiler did not open the project"),
+    })
+}
+
+/// The findings of every rule, with the typed rules' findings on the files they run on from `typed`.
+pub fn lint_files_typed_by(files: &[Listed], rules: &Selection, typed: impl FnOnce(&[&Listed]) -> Vec<Reported>) -> Vec<Reported> {
     let untyped = (&rules.names[..], &rules.rules[..], rules.view);
     let mut findings: Vec<Reported> = files.par_iter().flat_map_iter(|file| guarded(file, untyped)).collect();
-    match types {
-        Some(types) if rules.has_typed() => {
-            let types = std::cell::RefCell::new(types);
-            let mut failed: Option<String> = None;
-            for file in files.iter().filter(|file| rules.runs_on(file, true)) {
-                if let Some(reason) = &failed {
-                    findings.extend(unparsed(&file.display, "!types", reason));
-                    continue;
-                }
-                let typed = || lint_file(&file.path, &file.display, &file.settings, (&rules.names, &rules.typed, true), Some(&types));
-                match crate::engine::guard::file("typescript-lint types", &file.display, typed) {
-                    Ok(found) => findings.extend(found),
-                    Err(reason) => {
-                        findings.extend(unparsed(&file.display, "!types", &reason));
-                        failed = Some(format!("the compiler session was left unusable on {}", file.display));
-                    }
-                }
-            }
-            if crate::engine::settings::debugging("trace") {
-                eprintln!("compiler round trips: {}", types.borrow().session.server.channel.round_trips);
+    if rules.has_typed() {
+        let typed_files: Vec<&Listed> = files.iter().filter(|file| rules.runs_on(file, true)).collect();
+        findings.extend(typed(&typed_files));
+    }
+    sorted(findings)
+}
+
+/// A `!types` row for each file: the typed rules on it are left to ESLint.
+pub fn without_types(files: &[&Listed], reason: &str) -> Vec<Reported> {
+    files.iter().flat_map(|file| unparsed(&file.display, "!types", reason)).collect()
+}
+
+/// The typed rules' findings on the files, one file after another against one compiler session.
+pub fn typed_findings(files: &[&Listed], rules: &Selection, types: &std::cell::RefCell<typed::types::Types>) -> Vec<Reported> {
+    let mut findings = Vec::new();
+    let mut failed: Option<String> = None;
+    for file in files {
+        if let Some(reason) = &failed {
+            findings.extend(unparsed(&file.display, "!types", reason));
+            continue;
+        }
+        let typed = || lint_file(&file.path, &file.display, &file.settings, (&rules.names, &rules.typed, true), Some(types));
+        match crate::engine::guard::file("typescript-lint types", &file.display, typed) {
+            Ok(found) => findings.extend(found),
+            Err(reason) => {
+                findings.extend(unparsed(&file.display, "!types", &reason));
+                failed = Some(format!("the compiler session was left unusable on {}", file.display));
             }
         }
-        _ if rules.has_typed() => findings.extend(files.iter().filter(|file| rules.runs_on(file, true)).flat_map(|file| unparsed(&file.display, "!types", "the TypeScript 7 compiler did not open the project"))),
-        _ => {}
     }
+    if crate::engine::settings::debugging("trace") {
+        eprintln!("compiler round trips: {}", types.borrow().session.server.channel.round_trips);
+    }
+    findings
+}
+
+fn sorted(mut findings: Vec<Reported>) -> Vec<Reported> {
     findings.sort_by(|left, right| {
         let (left, right) = (&left.finding, &right.finding);
         left.file.cmp(&right.file).then(left.line.cmp(&right.line)).then(left.column.cmp(&right.column))

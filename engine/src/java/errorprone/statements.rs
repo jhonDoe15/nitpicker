@@ -147,7 +147,9 @@ pub fn assignment_expression(context: &Context, node: Node) {
 
 pub fn protected_members_in_final_class(context: &Context, node: Node) {
     const NAME: &str = "ProtectedMembersInFinalClass";
-    if !(node.kind() == "record_declaration" || (node.kind() == "class_declaration" && has_modifier(node, "final"))) {
+    // javac makes the class of an enum constant's body final, and writes that into the tree's modifiers.
+    let constant_body = node.kind() == "enum_constant";
+    if !(constant_body || node.kind() == "record_declaration" || (node.kind() == "class_declaration" && has_modifier(node, "final"))) {
         return;
     }
     let Some(body) = node.child_by_field_name("body") else { return };

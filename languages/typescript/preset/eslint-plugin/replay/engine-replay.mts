@@ -6,6 +6,7 @@ import { cachedValue } from '../../../../../shared/values/caching/cached-value.m
 import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { FINDING_KIND, handBackKey, isSetKind, type SetKind } from './replay-file.mts';
 import { type Offered, offeredOf, offerOf } from './replay-fixes.mts';
+import { PLAIN_REPLAY, withReplayDecoration } from './decorations/replay-decoration.mts';
 
 type Place = { readonly line: number; readonly column: number };
 type Conditions = readonly (readonly [string, string])[];
@@ -152,7 +153,7 @@ export function replayedByEngine(
   rule: Rule.RuleModule,
   holds: Holds = withoutConditions,
 ): Rule.RuleModule {
-  return {
+  const replayed: Rule.RuleModule = {
     ...rule,
     create(context) {
       if (!engineCovers(ruleId, context)) {
@@ -174,4 +175,7 @@ export function replayedByEngine(
       };
     },
   };
+  return holds === withoutConditions
+    ? withReplayDecoration(replayed, () => PLAIN_REPLAY)
+    : replayed;
 }

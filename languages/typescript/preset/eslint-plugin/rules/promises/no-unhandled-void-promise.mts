@@ -8,6 +8,30 @@ type Options = readonly [{ readonly runners?: readonly string[] }?];
 const MESSAGE =
   '`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, "report failed"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `"typescript.detachedWorkRunners": ["runDetached"]`.';
 
+const SETTLED_LIBRARY =
+  /[\\/]node_modules[\\/](?:@tanstack[\\/](?:query-core|react-query|vue-query|solid-query|svelte-query)|nuqs)[\\/]/u;
+const SETTLED_METHODS = new Set([
+  'invalidateQueries',
+  'refetchQueries',
+  'prefetchQuery',
+  'prefetchInfiniteQuery',
+  'cancelQueries',
+  'resetQueries',
+  'refetch',
+  'fetchNextPage',
+  'fetchPreviousPage',
+]);
+const NUQS_PACKAGE = /[\\/]node_modules[\\/]nuqs[\\/]/u;
+
+function isCaughtChain(callee: TSESTree.Node, call: TSESTree.CallExpression): boolean {
+  const name = calleeName(callee);
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    ((name === 'catch' && call.arguments.length > 0) ||
+      (name === 'then' && call.arguments.length > 1))
+  );
+}
+
 function calleeName(callee: TSESTree.Node): string | undefined {
   const inner = unwrapOf(callee, NULLISH_WRAPPERS);
   if (inner.type === AST_NODE_TYPES.Identifier) {
@@ -56,7 +80,20 @@ export const rule: TSESLint.RuleModule<
       }
       return (
         runners.has(calleeName(call.callee) ?? '') ||
+        isCaughtChain(unwrapOf(call.callee, NULLISH_WRAPPERS), call) ||
+        settlesInLibrary(call) ||
         calleeCannotReject(checker, esTreeNodeToTSNodeMap.get(call.callee))
+      );
+    }
+
+    function settlesInLibrary(call: TSESTree.CallExpression): boolean {
+      const declaration = checker.getResolvedSignature(
+        esTreeNodeToTSNodeMap.get(call),
+      )?.declaration;
+      const file = declaration?.getSourceFile().fileName ?? '';
+      return (
+        SETTLED_LIBRARY.test(file) &&
+        (NUQS_PACKAGE.test(file) || SETTLED_METHODS.has(calleeName(call.callee) ?? ''))
       );
     }
 

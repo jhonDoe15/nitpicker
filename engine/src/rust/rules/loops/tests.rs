@@ -1,7 +1,8 @@
 use super::early_exit::WorkBeforeEarlyExit;
+use super::front_shift::VecFrontShift;
 use super::keyed_scan::RepeatedKeyedScan;
 use super::pairing::FilteredPositionalPairing;
-use crate::rust::rules::{lines, messages};
+use crate::rust::rules::{lines, messages, places};
 
 const EXITS: &str = r#"
 fn sizes(paths: &[PathBuf]) -> Vec<usize> {
@@ -142,4 +143,123 @@ fn bounded(files: &[File], people: &[Person]) {
 #[test]
 fn scans_in_short_loops_are_left_alone() {
     assert!(lines(&RepeatedKeyedScan, "src/a.rs", BOUNDED).is_empty());
+}
+
+const IN_MACROS: &str = r#"
+fn sizes(paths: &[PathBuf]) {
+    println!("{}", paths.iter().filter_map(|path| {
+        let parsed = parse_file(path)?;
+        if path.starts_with("target") { return None; }
+        Some(parsed)
+    }).count());
+}
+fn owners(files: &[File], people: &[Person]) {
+    for file in files {
+        println!("{:?}", people.iter().find(|person| person.id == file.owner));
+    }
+}
+fn pairs(names: Vec<String>, sizes: Vec<u64>) {
+    let kept: Vec<&String> = names.iter().filter(|name| !name.is_empty()).collect();
+    println!("{:?}", kept.iter().zip(sizes.iter()).collect::<Vec<_>>());
+}
+"#;
+
+#[test]
+fn findings_inside_macro_arguments_point_at_their_place_in_the_file() {
+    assert_eq!(places(&WorkBeforeEarlyExit, IN_MACROS), [(4, 22)]);
+    assert_eq!(places(&RepeatedKeyedScan, IN_MACROS), [(11, 26)]);
+    assert_eq!(places(&FilteredPositionalPairing, IN_MACROS), [(16, 22)]);
+}
+
+const FRONT_SHIFTS: &str = r#"
+fn drain(start: Vec<Node>, rows: &mut Vec<Row>, state: &mut State) -> Vec<u32> {
+    let mut worklist = start;
+    while !worklist.is_empty() {
+        let current = worklist.remove(0);
+        worklist.extend(next(current));
+    }
+    let mut pending = vec![1, 2, 3];
+    while let Some(x) = (!pending.is_empty()).then(|| pending.remove(0)) {
+        use_it(x);
+    }
+    let mut out = Vec::new();
+    for row in rows.iter() {
+        out.insert(0, row.id);
+    }
+    loop {
+        if rows.is_empty() || rows[0].keep { break; }
+        rows.remove(0);
+    }
+    for _ in 0..3 {
+        state.queue.remove(0);
+    }
+    out
+}
+impl Queue {
+    fn run(&mut self) {
+        while !self.items.is_empty() {
+            self.items.remove(0);
+        }
+    }
+}
+"#;
+
+#[test]
+fn front_removals_and_inserts_in_a_loop_are_reported() {
+    assert_eq!(lines(&VecFrontShift, "src/a.rs", FRONT_SHIFTS), [5, 9, 14, 18, 21, 28]);
+    let found = messages(&VecFrontShift, FRONT_SHIFTS);
+    assert!(found[0].contains("`worklist.remove(0)` runs on every pass of the loop and shifts every element of `worklist`"), "{}", found[0]);
+    assert!(lines(&VecFrontShift, "src/tests.rs", FRONT_SHIFTS).is_empty());
+}
+
+const FRONT_GUARDS: &str = r#"
+fn guards(rows: Vec<Row>, lists: &mut [Vec<u8>], deque: &mut VecDeque<u8>, pending: Vec<Vec<u8>>) {
+    let mut first = rows.clone();
+    first.remove(0);
+    for row in &rows {
+        let mut parts = row.split();
+        parts.remove(0);
+        row.cells.remove(0);
+    }
+    for i in 0..lists.len() {
+        lists[i].remove(0);
+    }
+    for item in pending.remove(0) {
+        use_it(item);
+    }
+    let mut queue: VecDeque<u8> = VecDeque::new();
+    let mut small = smallvec![1, 2];
+    let mut map = HashMap::new();
+    loop {
+        queue.remove(0);
+        deque.remove(0);
+        small.remove(0);
+        map.insert(0, 1);
+        first.remove(1);
+        first.swap_remove(0);
+        first.drain(..1);
+        first.insert(0);
+        remove(0);
+        if done() { break; }
+    }
+    first.remove(0);
+}
+"#;
+
+#[test]
+fn fresh_vectors_one_off_removals_and_cheap_fronts_are_left_alone() {
+    assert!(lines(&VecFrontShift, "src/a.rs", FRONT_GUARDS).is_empty());
+}
+
+const FRONT_IN_MACROS: &str = r#"
+fn trim(mut lines: Vec<String>) {
+    loop {
+        println!("{:?}", lines.remove(0));
+    }
+}
+"#;
+
+#[test]
+fn front_removals_inside_macro_arguments_point_at_their_place_in_the_file() {
+    assert_eq!(places(&VecFrontShift, FRONT_IN_MACROS), [(4, 26)]);
 }

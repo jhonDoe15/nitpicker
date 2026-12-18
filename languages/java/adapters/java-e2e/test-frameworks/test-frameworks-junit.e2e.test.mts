@@ -7,7 +7,7 @@ import { collectJavaFindings } from '../../java-diff.mts';
 import {
   ARCHUNIT_FINDING,
   CALC,
-  CALC_FINDINGS,
+  PRESET_CALC_FINDINGS,
   NAMING_ARCH_TEST,
   enabled,
   gradle,
@@ -24,7 +24,7 @@ describe.skipIf(!enabled)('Java preset on JUnit and ArchUnit test frameworks', (
     'measures coverage and mutants, and runs archunit-junit4 rules, of a JUnit 4 project on %s',
     (build) => {
       expect(summary(findingsOf('junit4', build))).toEqual(
-        [...CALC_FINDINGS, `archunit servicesOnly ${CALC} demo.Calc`].sort(),
+        [...PRESET_CALC_FINDINGS, `archunit servicesOnly ${CALC} demo.Calc`].sort(),
       );
     },
   );

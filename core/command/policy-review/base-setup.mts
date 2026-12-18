@@ -22,6 +22,7 @@ import type { NitpickerConfig, ProjectOverlay } from '../../../shared/values/con
 type Warn = (message: string) => unknown;
 
 type ResolverOptions = {
+  readonly environment: NodeJS.ProcessEnv;
   readonly headConfig: NitpickerConfig;
   readonly headPolicy?: unknown;
   readonly injectedAnalyzers?: readonly Analyzer[] | undefined;
@@ -47,6 +48,7 @@ type MeasuredBase = Omit<
 };
 
 type BaseSetupCli = {
+  readonly environment: NodeJS.ProcessEnv;
   readonly currentProjectRoot?: string | undefined;
   readonly injectedAnalyzers: readonly Analyzer[] | undefined;
   readonly baseConfigOverlay?: ProjectOverlay | undefined;
@@ -99,6 +101,7 @@ export function baseSetupResolver(
   return createBaseSetupResolver({
     headConfig,
     headPolicy,
+    environment: cli.environment,
     liveProjectRoot: cli.currentProjectRoot,
     injectedAnalyzers: cli.injectedAnalyzers,
     overlay: cli.baseConfigOverlay,
@@ -124,6 +127,7 @@ export function createBaseSetupResolver(
 }
 
 function configuredBaseSetup({
+  environment,
   headConfig,
   headPolicy,
   injectedAnalyzers,
@@ -139,6 +143,7 @@ function configuredBaseSetup({
     return baseConfig === undefined || unchanged
       ? {}
       : measuredBase({
+          environment,
           baseConfig,
           headConfig,
           headPolicy,
@@ -173,6 +178,7 @@ function sameMode(base: ProfiledAnalyzer, head: Analyzer): ProfiledAnalyzer {
 }
 
 function measuredBase({
+  environment,
   baseConfig,
   headConfig,
   headPolicy,
@@ -188,7 +194,10 @@ function measuredBase({
   );
   const configured = new Map(
     applyRunProfile(
-      configureAll(presetAnalyzers(measured, injectedAnalyzers), measured, baseHeadPolicy),
+      configureAll(presetAnalyzers(measured, injectedAnalyzers, environment), measured, {
+        headPolicy: baseHeadPolicy,
+        environment,
+      }),
       { ...profile, analyzerNames: [] },
     ).analyzers.map((analyzer) => [analyzer.name, analyzer]),
   );

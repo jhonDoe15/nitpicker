@@ -596,7 +596,7 @@ pub fn different_name_but_same(context: &Context, node: Node) {
             return;
         }
         let Some(holder) = crate::engine::source::parent(part) else { return };
-        if CHAINS.contains(&holder.kind()) && (holder.named_child(0) != Some(part) || named_class(context, holder).is_some()) {
+        if CHAINS.contains(&holder.kind()) && (holder.named_child(0) != Some(part) || (chain && named_class(context, holder).is_some())) {
             return;
         }
         let referenced = holder.kind() == "method_reference" && holder.named_child(0) == Some(part);

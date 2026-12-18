@@ -27,8 +27,6 @@ export type AnalyzeRequest = MavenRun & {
   readonly since: number;
   readonly project: unknown;
   readonly testsSkipped: boolean;
-  readonly effectsOptions: unknown;
-  readonly effectsDone: ReadonlySet<string>;
   readonly environment: JavaEnvironment;
 };
 export type ToolsRequest = {
@@ -56,6 +54,8 @@ export type MavenPresetRun = {
   readonly formatAdvice: unknown;
   readonly notAffected: string[];
   readonly failedModules: readonly FailedModule[];
+  /** Whether the run holds the whole reactor: every module that builds classes was checked. */
+  readonly complete: boolean;
 };
 export type Prepared = {
   readonly modules: MavenModule[];

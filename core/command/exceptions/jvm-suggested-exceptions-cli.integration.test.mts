@@ -41,15 +41,8 @@ const notesSource = (docLines: readonly string[]) =>
 const NOTES_SOURCE = {
   [NOTES_FILE]: notesSource(['Reads the cache settings that the build writes.']),
 };
-const LONG_DOC_SOURCE = {
-  [NOTES_FILE]: notesSource([
-    'Reads the cache settings that the build writes.',
-    'The settings come from the build directory.',
-    'Missing settings fall back to the defaults.',
-    'Unknown keys are ignored without a warning.',
-    'The result is cached for the whole run.',
-    'A second call returns the cached result.',
-  ]),
+const RESTATING_DOC_SOURCE = {
+  [NOTES_FILE]: notesSource(['Settings.']),
 };
 const LIFTABLE_RULES = ['test-only-export', 'test-console-output', 'doc-comment-content'];
 
@@ -83,8 +76,8 @@ describe.each(CASES)(
       );
     }
     function changed(root: string): string {
-      writeFiles(root, { ...TEST_REPORTS, ...LONG_DOC_SOURCE });
-      commit(root, 'add test-only use, console output and a long doc comment');
+      writeFiles(root, { ...TEST_REPORTS, ...RESTATING_DOC_SOURCE });
+      commit(root, 'add test-only use, console output and a restating doc comment');
       return root;
     }
     function snapshotFindings(root: string): readonly unknown[] {

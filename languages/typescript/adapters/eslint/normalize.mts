@@ -22,7 +22,7 @@ import {
 } from './typed/engine.mts';
 import { routedEslintFields, withoutFatalDirectives } from '../hints/eslint-hints.mts';
 import { nonRuleDiagnosticId } from './messages/non-rule-diagnostics.mts';
-import { carriesUpgradeNote } from '../../preset/dependency-versions/upgrade-note.mts';
+import { isReportOnly } from './report-only/report-only.mts';
 import { withoutSupersededMessages } from '../lint-engine/overlapping-reports.mts';
 import {
   type RatchetPlan,
@@ -36,6 +36,8 @@ import { collapseAnyChains } from './chains/any-chain.mts';
 import { withCatchParameterWording } from './messages/catch-parameter.mts';
 import { type Positions, reportedPositions } from './messages/message-positions.mts';
 import { isFatal, unparsedNotes } from './messages/unparsed-file.mts';
+import { withoutErrorTypedReports } from './messages/error-typed-reports.mts';
+import { withoutKnownFalsePositives } from './false-positives/report-filters.mts';
 
 type NormalizedMessage = {
   readonly finding: EslintFinding;
@@ -59,16 +61,6 @@ type MessageContext = {
 };
 
 const ts = typescriptApi();
-
-const REPORT_ONLY_RULES = new Set([
-  'nitpicker/no-presence-truthiness',
-  'nitpicker/no-empty-every-signal',
-  'nitpicker/promise-wait-deadline',
-  'nitpicker/no-check-then-write',
-  'nitpicker/no-sequential-independent-reads',
-  'nitpicker/no-early-wait-on-started-work',
-  'nitpicker/react-no-hydration-mismatch',
-]);
 
 export function normalizeEslintResults({
   value,
@@ -109,7 +101,9 @@ function normalizeResult({
     throw new TypeError(`ESLint result ${String(resultIndex)} must contain messages`);
   }
   const projectFile = validatedProjectFile(projectRoot, result.filePath);
-  const unsuperseded = withoutFatalDirectives(withoutSupersededMessages(result.messages));
+  const unsuperseded = withoutErrorTypedReports(
+    withoutFatalDirectives(withoutSupersededMessages(result.messages)),
+  );
   if (unsuperseded.length === 0) {
     return [];
   }
@@ -152,7 +146,8 @@ function normalizeRuleMessages({
     true,
     scriptKind(relativePath),
   );
-  return collapseAnyChains(messages, sourceFile).map((message, messageIndex) =>
+  const kept = withoutKnownFalsePositives(messages, sourceFile, projectFile);
+  return collapseAnyChains(kept, sourceFile).map((message, messageIndex) =>
     normalizeMessage({
       message,
       context: `${context} message ${String(messageIndex)}`,
@@ -192,10 +187,7 @@ function normalizeMessage({
       sourceFile,
     }),
     location: { line: positions.line, column: positions.column },
-    classification:
-      REPORT_ONLY_RULES.has(ruleId) || carriesUpgradeNote(ruleId, messageText)
-        ? 'descriptive'
-        : 'enforceable',
+    classification: isReportOnly(ruleId, messageText) ? 'descriptive' : 'enforceable',
   };
   if (symbol !== undefined) {
     finding.symbol = symbol;

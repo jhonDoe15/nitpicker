@@ -1,4 +1,5 @@
-import { ingestCheckstyle as untypedIngestCheckstyle } from '../../ingest/formatting/checkstyle.mts';
+import { reviewJavadoc } from './checkstyle-javadoc.mts';
+import { ingestCheckstyle } from '../../ingest/formatting/checkstyle.mts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ingestFormatCheck as untypedIngestFormatCheck } from '../../../../shared/ingest/format-check.mts';
@@ -27,10 +28,6 @@ type CheckstyleRequest = {
   readonly mainCheckstyle: string | undefined;
 };
 
-const ingestCheckstyle: (
-  xml: string,
-  options: { readonly root: string },
-) => { readonly findings: readonly FormatFinding[] } = untypedIngestCheckstyle;
 const ingestFormatCheck: (
   text: string,
   options: { readonly tool: string; readonly message: string },
@@ -39,6 +36,7 @@ const projectRelative: (uri: string, roots: readonly string[]) => string | undef
   untypedProjectRelative;
 
 export const FORMAT_ERRORS = 'format-errors.txt';
+export { FORMAT_FILES, withoutRefutedFormat } from './skips/refuted-formatter.mts';
 const FORMATTER_ERROR = /^(?<file>.+):(?<line>\d+):(?<column>\d+): error: (?<message>.*)$/u;
 const JVM_NOTE = /^(?:NOTE: )?Picked up /u;
 const CARET = /^\s*\^\s*$/u;
@@ -136,13 +134,16 @@ export function checkstyleFindings({
     .filter((name) => CHECKSTYLE_SOURCE_SET_REPORT.test(name))
     .sort()
     .map((name) => readFileSync(containedFilePath(reportRoot, name), 'utf8'));
+  const review = reviewJavadoc((file) =>
+    readFileSync(containedFilePath(projectRoot, file), 'utf8'),
+  );
   return [mainCheckstyle, ...sourceSetReports]
     .filter((checkstyle): checkstyle is string => Boolean(checkstyle))
     .flatMap((checkstyle) =>
       roots.flatMap((root) =>
-        ingestCheckstyle(checkstyle, { root }).findings.filter((finding) =>
-          existsSync(containedFilePath(projectRoot, finding.path)),
-        ),
+        ingestCheckstyle(checkstyle, { root })
+          .findings.filter((finding) => existsSync(containedFilePath(projectRoot, finding.path)))
+          .flatMap(review),
       ),
     );
 }

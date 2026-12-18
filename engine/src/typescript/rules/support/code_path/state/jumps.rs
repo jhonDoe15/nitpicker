@@ -159,13 +159,23 @@ impl State {
         found.map_or(Leaving::Path, Leaving::Try)
     }
 
-    /// Adds leaving segments to the returned or thrown fork of a try statement; the code path's own lists of final
-    /// segments are not kept.
-    fn leave(&self, graph: &mut Graph, target: Leaving, returned: bool, segments: Vec<SegmentId>) {
-        if let Leaving::Try(at) = target {
-            let context = &self.tries[at];
-            let fork = if returned { context.returned.expect("returned fork") } else { context.thrown };
-            graph.add(fork, segments);
+    /// Adds leaving segments to the returned or thrown fork of a try statement, or to the code path's own ends.
+    fn leave(&mut self, graph: &mut Graph, target: Leaving, returned: bool, segments: Vec<SegmentId>) {
+        match target {
+            Leaving::Try(at) => {
+                let context = &self.tries[at];
+                let fork = if returned { context.returned.expect("returned fork") } else { context.thrown };
+                graph.add(fork, segments);
+            }
+            Leaving::Path => self.ends.add(returned, &segments),
+        }
+    }
+
+    /// `makeFinal`: the reachable segments the path ends in return.
+    pub fn make_final(&mut self, graph: &Graph) {
+        let segments = self.current.clone();
+        if segments.first().is_some_and(|segment| graph.segment(*segment).reachable) {
+            self.ends.add(true, &segments);
         }
     }
 
@@ -190,7 +200,7 @@ impl State {
         if !graph.is_empty(context.thrown) {
             return;
         }
-        if context.position != Position::Try && (context.position != Position::Catch || !context.has_finalizer) {
+        if context.position != Position::Try && (self.bundled || context.position != Position::Catch || !context.has_finalizer) {
             return;
         }
         let thrown = context.thrown;

@@ -19,6 +19,7 @@ import {
 import { withLockEvidence } from '../../../messages/locking/lock-evidence.mts';
 import { withProjectTypeMocks } from '../../../messages/mocks/project-mocks.mts';
 import { dropNetworkInIntegrationTests } from '../../../messages/isolation/unit-tests.mts';
+import { dropRestoredBySuperclass } from '../../../messages/isolation/inherited-restores.mts';
 import { withGeneratedMembers } from '../../../messages/generated-members/generated-members.mts';
 import { dropComputedReads } from '../../spring/queries/persistent-reads.mts';
 import {
@@ -28,6 +29,7 @@ import {
 import { withoutUnconstrainedBodies } from '../../spring/web/request-body-constraints.mts';
 import { withCrossedFetches } from '../../jpa/fetches/fetch-filter.mts';
 import { withUnindexedForeignKeys } from '../../jpa/foreign-keys/key-filter.mts';
+import { withInverseOneToOneAdvice } from '../../jpa/inverse-one-to-one.mts';
 import { withoutMysqlSequenceIds } from '../../jpa/sequence-ids.mts';
 import { withoutSpringCoveredReads } from '../../spring/configuration/covered-reads.mts';
 import { withPmdLevels } from './pmd-levels.mts';
@@ -40,6 +42,8 @@ import { readPmdReport } from './engine/pmd-engine-findings.mts';
 import { readSpotbugsReport } from './engine/spotbugs-engine-findings.mts';
 import { withoutLineReferences } from '../../../../../shared/ingest/line-references.mts';
 import { withoutClassesWithoutSource } from './spotbugs-sources.mts';
+import { withTracedLogForging } from '../../security/log-forging/log-forging.mts';
+import { withInitCyclesGrouped } from './init-cycles.mts';
 import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
 import { callUntyped, findingsOf, type JavaFinding } from '../../typed/java-values.mts';
 import {
@@ -207,8 +211,10 @@ function withProjectFilters(findings: unknown, context: SarifContext): unknown {
       },
     ],
     [dropInheritedVersions, { projectRoot, sourceRoots: allSourceRoots }],
+    [withInverseOneToOneAdvice, { projectRoot }],
     [withProjectTypeMocks, { projectRoot, mainRoots }],
     [dropNetworkInIntegrationTests, { projectRoot, testRoots }],
+    [dropRestoredBySuperclass, { projectRoot, roots: [...testRoots, ...mainRoots] }],
     [dropSleepsInFakes, { rule: FIXED_SLEEP_RULE, projectRoot, mainRoots }],
     [withWaitAdvice, { manifest, projectRoot }],
     [withFanOutDetails, { projectRoot }],
@@ -225,14 +231,14 @@ export function sarifFindings(context: SarifContext): unknown[] {
     (result) => securitySubject(result, spotbugsSubject(result)),
   );
   const spotbugsFilter = context['spotbugsFilter'];
-  const withSources = withoutClassesWithoutSource(
-    dropEntityAssociations(spotbugs, projectRoot),
-    projectRoot,
+  const withSources = withInitCyclesGrouped(
+    withoutClassesWithoutSource(dropEntityAssociations(spotbugs, projectRoot), projectRoot),
   );
   const filtered: unknown =
     typeof spotbugsFilter === 'function' ? callUntyped(spotbugsFilter, withSources) : withSources;
-  const secured = withSecurityMessages(
-    withoutDuplicateSites(isSarifLog(filtered) ? filtered : EMPTY_SARIF, pmd),
+  const secured = withTracedLogForging(
+    withSecurityMessages(withoutDuplicateSites(isSarifLog(filtered) ? filtered : EMPTY_SARIF, pmd)),
+    { projectRoot, resourceRoots: logResourceRoots(context['manifest']) },
   );
   return [
     ...listOf(withProjectFilters(pmdFindings(pmd, context), context)),
@@ -243,6 +249,14 @@ export function sarifFindings(context: SarifContext): unknown[] {
     ...pmdLogRuleCrashes(context.reportRoot, projectRoot),
     ...ingestSarif(fieldsOf(secured), { tool: 'spotbugs' }).findings,
   ];
+}
+
+function logResourceRoots(manifest: unknown): string[] {
+  const declared = textsOf(fieldOf(manifest, 'resourceRoots'));
+  const beside = textsOf(fieldOf(manifest, 'sourceRoots')).map((root) =>
+    root.replace(/[\\/](?:java|kotlin)[\\/]?$/u, '/resources'),
+  );
+  return [...new Set([...declared, ...beside, 'src/main/resources'])];
 }
 
 function spotbugsSubject(result: SarifResult): string | undefined {

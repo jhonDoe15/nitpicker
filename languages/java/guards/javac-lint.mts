@@ -56,8 +56,11 @@ const TEST_SET: SourceSet = {
   sources: 'the test sources, the test compile class path',
   checked: 'raw types, unchecked operations, removed calls and redundant casts',
 };
-const WARNING = /^(.+\.java):(\d+): warning: \[(\w+)\] (.+)$/;
+const WARNING = /^(.+\.java):(\d+): warning: \[([\w-]+)\] (.+)$/;
 export const LINT_ADVICE: Record<string, string> = {
+  'dep-ann': 'Add @Deprecated to the declaration with the @deprecated Javadoc tag.',
+  strictfp: 'Remove the redundant strictfp modifier.',
+  synchronization: 'Synchronize on a dedicated lock object instead of a value-based instance.',
   rawtypes: 'Add the type arguments, as in List<String>.',
   unchecked:
     'Use a typed API, a checked conversion or a generic method instead of the unchecked operation.',

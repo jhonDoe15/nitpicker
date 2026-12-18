@@ -11,6 +11,7 @@ export const RUST_ANALYZER_COMMAND = 'rust-analysis';
 export const RUST_TESTS_ANALYZER_NAME = 'rust-tests';
 export const RUST_MUTATION_ANALYZER_NAME = 'mutation';
 export const RUST_DEPENDENCIES_ANALYZER_NAME = 'rust-dependencies';
+export const RUST_BUILD_PART = 'build';
 export const RUST_LINT_TOOLS: readonly string[] = ['clippy', 'rustc'];
 export const CARGO_DENY_TOOL = 'cargo-deny';
 export const RUST_RULES_TOOL = 'rust-rules';

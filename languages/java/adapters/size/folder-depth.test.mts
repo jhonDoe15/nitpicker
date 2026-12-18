@@ -32,6 +32,12 @@ describe('Java folder depth', () => {
     );
   });
 
+  it('takes the root from the listed files when the list of root files is empty', () => {
+    expect(findings([source('com/example/shop/orders/a/b/c/d/e')], { rootEntries: [] })).toEqual(
+      [],
+    );
+  });
+
   it('takes the root from every file, so a single deep package is its own root', () => {
     expect(findings([source('com/example/shop/orders/a/b/c/d/e')])).toEqual([]);
     expect(findings([source('x/a/b/c/d/e'), source('y')])).toHaveLength(1);
@@ -69,6 +75,34 @@ describe('Java folder depth', () => {
     expect(findings([...head, source('db/migration/a/b/c/d')], { rootEntries: base })).toHaveLength(
       1,
     );
+  });
+
+  it('still counts every level below the prefix the main tree shares, however its files spread', () => {
+    const deep = Array.from({ length: 4 }, (_, index) =>
+      source(`com/acme/impl/a/b/c/d/e`, `A${String(index)}.java`),
+    );
+    expect(findings([...deep, source('com/acme/util')])).toHaveLength(1);
+  });
+
+  it('leaves out a stray top-level package when choosing the root', () => {
+    const app = 'org/example/app';
+    const real = ['web', 'service', 'store', 'model'].map((part) => source(`${app}/${part}/a/b/c`));
+    expect(findings([...real, source('sample')])).toEqual([]);
+    expect(findings([...real, source('sample'), source(`${app}/web/a/b/c/d`)])).toHaveLength(1);
+  });
+
+  it('measures a package outside the root from the part it shares with the root', () => {
+    const app = 'org/example/app';
+    const real = ['web', 'service', 'store', 'model'].map((part) => source(`${app}/${part}`));
+    expect(findings([...real, source('org/example/tools/a/b/c')])).toEqual([]);
+    expect(findings([...real, source('org/example/tools/a/b/c/d')])).toHaveLength(1);
+  });
+
+  it('keeps the shared prefix when no package holds three quarters of the files', () => {
+    const shop = 'com/acme';
+    const files = [source(`${shop}/billing/a/b/c`), source(`${shop}/shipping/x`)];
+    expect(findings([...files, source(`${shop}/billing/y`)])).toEqual([]);
+    expect(findings([...files, source(`${shop}/billing/a/b/c/d`)])).toHaveLength(1);
   });
 
   it('has nothing to check without code', () => {

@@ -27,14 +27,37 @@ const TEST_RUNNER_PLUGINS = [
 ];
 
 const NODE_PRODUCTION_ENTRIES = ['server.js'];
+const TEST_SUPPORT_GLOBS = [
+  '**/__mocks__/**',
+  '**/{setupTests,setup-tests,test-setup,jest.setup,vitest.setup}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+];
 
 function isProductionEntry(pattern: string, layout: ProductionLayout): boolean {
   const underTestRoot = layout.testRoots.some((root) => pattern.startsWith(`${root}/`));
-  return !(underTestRoot || TEST_RUNNER_CONFIG.test(path.posix.basename(pattern)));
+  return !(
+    underTestRoot ||
+    TEST_RUNNER_CONFIG.test(path.posix.basename(pattern)) ||
+    testEntryGlobs(layout).includes(pattern)
+  );
 }
 
 function testAndStoryGlobs(layout: ProductionLayout): string[] {
   return [...layout.testGlobs, ...layout.sourceTestDirectoryGlobs, ...storyGlobs];
+}
+
+export function testFileEntryGlobs(layout: ProductionLayout): string[] {
+  return [
+    ...new Set([
+      ...(layout.runnableTestGlobs ?? []),
+      ...layout.sourceTestDirectoryGlobs,
+      ...storyGlobs,
+      ...TEST_SUPPORT_GLOBS,
+    ]),
+  ];
+}
+
+function testEntryGlobs(layout: ProductionLayout): string[] {
+  return [...new Set([...testAndStoryGlobs(layout), ...TEST_SUPPORT_GLOBS])];
 }
 
 export function layoutProductionMatcher(layout: ProductionLayout): (relative: string) => boolean {
@@ -69,7 +92,7 @@ export function layoutKnipProductionConfig(
   config: KnipConfig,
   layout: ProductionLayout,
 ): KnipConfig {
-  const tests = [...testAndStoryGlobs(layout), ...TEST_RUNNER_CONFIG_GLOBS];
+  const tests = [...testEntryGlobs(layout), ...TEST_RUNNER_CONFIG_GLOBS];
   const workspaces = Object.entries(fieldsOf(config['workspaces'])).map(([name, workspace]) => [
     name,
     productionWorkspace(workspace, { layout, tests }),

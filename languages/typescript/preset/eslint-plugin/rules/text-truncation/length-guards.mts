@@ -1,14 +1,10 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { orderedOperandsOf } from '../typed/syntax-views.mts';
 import type { SourceCode } from '../typed/node-views.mts';
-import { ancestorsOf } from '../typed/node-views.mts';
+import { ancestorsOf, contains } from '../typed/node-views.mts';
 
 const OVER = new Set(['>', '>=']);
 const UNDER = new Set(['<', '<=']);
-
-function contains(outer: TSESTree.Node, inner: TSESTree.Node): boolean {
-  return outer.range[0] <= inner.range[0] && inner.range[1] <= outer.range[1];
-}
 
 function lengthOf(node: TSESTree.Node, receiver: string, sourceCode: SourceCode): boolean {
   return (

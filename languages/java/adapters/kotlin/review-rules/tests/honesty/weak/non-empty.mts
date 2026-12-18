@@ -5,7 +5,9 @@ import { trimmedEnd } from '../../discovery/text-scan.mts';
 import {
   argumentCalls,
   ASSERT_ROOT,
+  assertedSubject,
   dotReceiver,
+  exactlyCheckedLater,
   isLast,
   isSizeExpression,
   receiverStart,
@@ -19,6 +21,7 @@ const EMPTY_CALL = /^.+\.is(?:Empty|Blank)\(\)$/u;
 const COMPARISON = /^(.+?)(>=|>|!=)(\d+)L?$/u;
 const REVERSED = /^(\d+)L?(<=|<|!=)(.+)$/u;
 const ZERO = /^0L?$/u;
+const STRING_START = /^"/u;
 const KOTEST_NOT_EMPTY = new Set(['shouldNotBeEmpty', 'shouldNotBeBlank']);
 const SIZE_ASSERT_ROOT = /^(?:\w+\.)*assertThat\w*\s*\((.+)\)$/u;
 const ASSERTJ_NOT_EMPTY = new Set(['isNotEmpty', 'isNotBlank']);
@@ -96,10 +99,12 @@ function kotestCall(scanned: TestScanned, call: ArgCall): boolean {
   return listed && resultUnused(scanned, receiver.start, call.close);
 }
 
+type InfixForm = Form & { operand: string; end: number };
+
 function kotestInfix(
   scanned: TestScanned,
-  { verb, value, start }: { verb: string; value: string; start: number },
-): Form | undefined {
+  { verb, value, start, end }: { verb: string; value: string; start: number; end: number },
+): InfixForm | undefined {
   const left = receiverStart(scanned, start);
   const operand = scanned.code.slice(left, trimmedEnd(scanned, start)).trim();
   const bounded =
@@ -110,25 +115,52 @@ function kotestInfix(
   const sizeSubject = !verb.startsWith('shouldBeGreater') || isSizeExpression(operand);
   const emptied = verb === 'shouldNotBe' && EMPTY_VALUE.test(value);
   return operand !== '' && sizeSubject && (bounded || emptied)
-    ? { offset: left, form: verb }
+    ? { offset: left, form: verb, operand, end }
     : undefined;
 }
 
-function infixMatches(scanned: TestScanned, body: Span): Form[] {
+function infixMatches(scanned: TestScanned, body: Span): InfixForm[] {
   return [...scanned.code.slice(body.start, body.end).matchAll(KOTEST_INFIX)].flatMap((match) => {
     const entry = kotestInfix(scanned, {
       verb: groupOf(match, 1),
       value: groupOf(match, 2),
       start: body.start + match.index,
+      end: body.start + match.index + match[0].length,
     });
     return entry === undefined ? [] : [entry];
   });
 }
 
+function argumentSubject(call: ArgCall): string | undefined {
+  return call.args.find(
+    (argument) => !STRING_START.test(argument.trim()) && /[A-Za-z_]/u.test(argument),
+  );
+}
+
+function subjectOf(scanned: TestScanned, call: ArgCall): string | undefined {
+  if (assertionCall(call)) {
+    return argumentSubject(call);
+  }
+  const receiver = dotReceiver(scanned, call.offset)?.text;
+  return receiver !== undefined && assertJ(scanned, call) ? assertedSubject(receiver) : receiver;
+}
+
+function weakCall(scanned: TestScanned, call: ArgCall): boolean {
+  return assertionCall(call) || assertJ(scanned, call) || kotestCall(scanned, call);
+}
+
 export function nonEmptyChecks(scanned: TestScanned, body: Span): Form[] {
   const calls = argumentCalls(scanned, body).flatMap((call) => {
-    const matched = assertionCall(call) || assertJ(scanned, call) || kotestCall(scanned, call);
-    return matched ? [{ offset: reportOffset(scanned, call.offset), form: call.name }] : [];
+    const later = { start: call.close, end: body.end };
+    function confirmed(): boolean {
+      return exactlyCheckedLater(scanned, later, subjectOf(scanned, call));
+    }
+    return weakCall(scanned, call) && !confirmed()
+      ? [{ offset: reportOffset(scanned, call.offset), form: call.name }]
+      : [];
   });
-  return [...calls, ...infixMatches(scanned, body)];
+  const infix = infixMatches(scanned, body).filter(
+    ({ operand, end }) => !exactlyCheckedLater(scanned, { start: end, end: body.end }, operand),
+  );
+  return [...calls, ...infix.map(({ offset, form }) => ({ offset, form }))];
 }

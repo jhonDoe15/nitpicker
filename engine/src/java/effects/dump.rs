@@ -1,5 +1,5 @@
-//! The debug dump of one module's flow facts, as text that `parity/effects/Subset.java` prints from the Java pass
-//! for the same input: per method the loops (with the paging flag and the retry attempts), the function objects
+//! The debug dump of one module's flow facts, as text that the Java pass printed for the same input before it was
+//! removed (#3160): per method the loops (with the paging flag and the retry attempts), the function objects
 //! with their consumers, the summary, and the producers of the operands of every call.
 use super::flow::method::MethodFlow;
 use super::flow::program::{self, Program};

@@ -13,6 +13,30 @@ mod typescript;
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+#[cfg(target_env = "musl")]
+unsafe extern "C" {
+    fn mi_collect(force: bool);
+}
+
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+unsafe extern "C" {
+    fn malloc_trim(pad: usize) -> std::ffi::c_int;
+}
+
+/// Hands the memory the allocator holds free back to the system, where the allocator offers that (musl builds with
+/// mimalloc, glibc builds). A process that answers many calls keeps the high-water mark of its largest call
+/// otherwise: freed pages stay with the allocator until later calls reuse them.
+pub fn release_freed_memory() {
+    #[cfg(target_env = "musl")]
+    unsafe {
+        mi_collect(true);
+    }
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    unsafe {
+        malloc_trim(0);
+    }
+}
+
 fn main() {
     let (command, rest) = cli::command(std::env::args().skip(1).collect());
     engine::guard::start().unwrap_or_else(|problem| cli::fail(&problem));
@@ -44,17 +68,22 @@ fn run(command: &str, rest: &[String]) {
         "typescript-typed-serve" => cli::typescript::typed_serve(rest),
         "cpd" => java::cpd::run(rest),
         "java-structure" => java::structure::run(rest),
+        "java-reuse" => cli::java::reuse(rest),
+        "java-design-facts" => java::design_facts::run(rest),
         "effects" => java::effects::run(rest),
         "spring-arch" => java::spring_arch::run(rest),
         "typescript-estree" => cli::typescript::estree(rest),
         "typescript-gather-sources" => typescript::imports::gather::run(rest),
         "typescript-knip-plugins" => typescript::knip::run(rest),
+        "typescript-knip-unused-files" => typescript::knip::unused_files::run(rest),
+        "typescript-knip-unused-exports" => typescript::knip::unused_exports::run(rest),
         "typescript-knip-script-inputs" => typescript::knip::scripts::run_lines(),
         "typescript-knip-load" => typescript::knip::configs::load_lines(),
         "typescript-knip-picomatch" => typescript::knip::picomatch::run_lines(),
         "typescript-knip-glob" => typescript::knip::files::run_lines(),
         "typescript-type-replay" => cli::typescript::type_replay(rest),
         "near-duplicate-search" => near::near_duplicate_search(rest),
+        "logic-decide" => solver::cli::run(rest),
         "checkstyle-javadoc-trees" => java::checkstyle::dump(rest),
         "bytecode-dump" => java::bytecode::dump::run(rest),
         other => unreachable!("{other} is listed in cli::help but not run"),

@@ -1,5 +1,7 @@
 //! FutureReturnValueIgnored: a future is dropped, nested in another future, or handed on as a plain `Object`.
+//! Departs from Error Prone (#4063): see `future_outcomes` for the dropped futures that cannot hide a failure.
 use super::Context;
+use super::future_outcomes::handles_own_outcome;
 use super::ignored_fix::report_dropped;
 use super::hierarchy::super_methods;
 use super::returns::referenced;
@@ -87,7 +89,30 @@ fn exempt(context: &Context, class: &str) -> bool {
 }
 
 fn object_lambda(context: &Context, lambda: Node) -> bool {
-    gives_object(context, lambda).is_some_and(|target| !exempt(context, &target.name()))
+    gives_object(context, lambda).is_some_and(|target| !exempt(context, &target.name())) && !decided_by_body(context, lambda)
+}
+
+/// Whether the lambda is an argument whose function result is a type variable of the called method that javac infers
+/// from the lambda's own `return` values, so the result is not `Object` (`SingletonSupplier.of(() -> future)` assigned
+/// to `SingletonSupplier<?>`).
+fn decided_by_body(context: &Context, lambda: Node) -> bool {
+    let Some(list) = parent(lambda).filter(|list| list.kind() == "argument_list") else { return false };
+    let Some(call) = parent(list).filter(|call| call.kind() == "method_invocation") else { return false };
+    let Some(position) = named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).position(|part| part.id() == lambda.id()) else {
+        return false;
+    };
+    let Some(resolved) = context.resolver.resolve_call(call) else { return false };
+    let method = &resolved.method;
+    if method.varargs && position + 1 >= method.generic_parameters.len() {
+        return false;
+    }
+    let Some(formal) = method.generic_parameters.get(position) else { return false };
+    let Some((_, written)) = context.resolver.function_type(formal) else { return false };
+    if !matches!(&written, Type::Variable(name) if method.type_parameters.contains(name)) {
+        return false;
+    }
+    let map = context.resolver.call_map(&resolved, call, true);
+    matches!(written.substitute(&map), Type::Class(name, _) if name != OBJECT)
 }
 
 fn nested(context: &Context, node: Node, at: usize, resolved: &crate::java::types::expr::Call) -> bool {
@@ -131,7 +156,8 @@ fn call(context: &Context, node: Node) {
     let allowed = || mocking(context, node) || exception_testing(context, node);
     if matched {
         if let Some(place) = dropped(node) {
-            if (place.id() == node.id() || function_returns_void(context, place) == Some(true)) && !allowed() {
+            let unseen = !handles_own_outcome(context, node);
+            if (place.id() == node.id() || function_returns_void(context, place) == Some(true)) && !allowed() && unseen {
                 report_dropped(context, NAME, node, at, SUMMARY, Vec::new());
                 return;
             }

@@ -1,5 +1,8 @@
-import { frameAt, splitTopLevel } from '../max-value-sums/source/source-file.mts';
-import type { Frame, SourceFile } from '../max-value-sums/sum-types.mts';
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { partnerAt } from '../hidden-fields/own-regions.mts';
+import { frameAt } from '../max-value-sums/source/source-file.mts';
+import { callTarget } from './overloads.mts';
+import type { Frame, SourceFile, Span } from '../max-value-sums/sum-types.mts';
 
 export type Call = {
   readonly line: number;
@@ -40,18 +43,8 @@ const DEFERRING = new Set([
   'setTimeout',
 ]);
 
-function arityOf(source: SourceFile, open: number): number {
-  const close = source.partner[open] ?? open;
-  return splitTopLevel(source, { from: open + 1, to: close }).length;
-}
-
 function framesByName(source: SourceFile): Map<string, Frame[]> {
   return Map.groupBy(source.frames, ({ name }) => name);
-}
-
-function unambiguous(frames: readonly Frame[], arity: number): Frame | undefined {
-  const matching = frames.filter(({ params }) => params.length === arity);
-  return matching.length === 1 ? matching[0] : undefined;
 }
 
 function isDeferred(source: SourceFile, index: number): boolean {
@@ -72,15 +65,20 @@ const TYPE_TOKENS = new Set(['<', '>', ',', '[', ']', '?', '.', '&']);
 const TYPE_SPAN = 6;
 const CLASS_KEYWORDS = new Set(['class', 'object', 'record', 'enum', 'interface']);
 const CLASS_HEADER = 30;
+const TYPE_NAME = /^[A-Za-z_$][\w$]*$/;
+const PACKAGE_PART = /^[a-z_][\w$]*$/;
 
 function isTypeToken(source: SourceFile, index: number): boolean {
   const token = source.tokens[index];
   return token !== undefined && (token.kind === 'identifier' || TYPE_TOKENS.has(token.text));
 }
 
-function declaredAs(source: SourceFile, name: string, className: string): boolean {
+type Declaration = { readonly name: string; readonly className: string };
+
+function declaredAs(source: SourceFile, { name, className }: Declaration, scope: Span): boolean {
   const { tokens } = source;
-  return tokens.some((token, index) => {
+  return tokens.slice(scope.from, scope.to).some((token, offset) => {
+    const index = scope.from + offset;
     if (token.text !== name || tokens[index - 1]?.text === '.') {
       return false;
     }
@@ -94,22 +92,34 @@ function declaredAs(source: SourceFile, name: string, className: string): boolea
   });
 }
 
-function classNames(source: SourceFile, index: number): string[] {
-  const names: string[] = [];
+type OwnClass = { readonly name: string; readonly scope: Span };
+
+function classAt(source: SourceFile, open: number): OwnClass | undefined {
+  const header = source.tokens.slice(Math.max(0, open - CLASS_HEADER), open);
+  const keyword = header.findLastIndex(({ text }) => CLASS_KEYWORDS.has(text));
+  const name = textAt(header, keyword + 1);
+  const declared = textAt(header, keyword - 1) !== '.' && TYPE_NAME.test(name);
+  if (keyword < 0 || !declared || source.tokens[open]?.text !== '{') {
+    return undefined;
+  }
+  const start = open - header.length + keyword;
+  return { name, scope: { from: start, to: partnerAt(source, open) + 1 } };
+}
+
+function enclosingClasses(source: SourceFile, index: number): OwnClass[] {
+  const classes: OwnClass[] = [];
   const opens = [source.opener[index] ?? -1];
   for (const open of opens) {
     if (open < 0) {
-      return names;
+      return classes;
     }
-    const header = source.tokens.slice(Math.max(0, open - CLASS_HEADER), open);
-    const keyword = header.findLastIndex(({ text }) => CLASS_KEYWORDS.has(text));
-    const name = header[keyword + 1]?.text;
-    if (keyword >= 0 && name !== undefined && source.tokens[open]?.text === '{') {
-      names.push(name);
+    const found = classAt(source, open);
+    if (found !== undefined) {
+      classes.push(found);
     }
     opens.push(source.opener[open] ?? -1);
   }
-  return names;
+  return classes;
 }
 
 function elementSources(source: SourceFile, index: number, receiver: string): string[] {
@@ -118,7 +128,7 @@ function elementSources(source: SourceFile, index: number, receiver: string): st
   const opens = [source.opener[index] ?? -1];
   for (const open of opens) {
     if (open < 0) {
-      return found;
+      break;
     }
     const own =
       receiver === 'it' || (tokens[open + 1]?.text === receiver && tokens[open + 2]?.text === '->');
@@ -133,22 +143,72 @@ function elementSources(source: SourceFile, index: number, receiver: string): st
   return loop >= 0 ? [...found, tokens[loop + 2]?.text ?? ''] : found;
 }
 
-function sameClassReceiver(source: SourceFile, index: number): boolean {
-  const receiver = source.tokens[index - 2]?.text ?? '';
-  const classes = classNames(source, index);
-  if (classes.includes(receiver)) {
-    return true;
+function isPackagePart(source: SourceFile, at: number): boolean {
+  return PACKAGE_PART.test(textAt(source.tokens, at));
+}
+
+function qualifiedOwner(source: SourceFile, index: number, classes: readonly OwnClass[]): boolean {
+  let at = index - 2;
+  for (const owner of classes) {
+    if (source.tokens[at]?.text !== owner.name) {
+      return false;
+    }
+    if (source.tokens[at - 1]?.text !== '.') {
+      return true;
+    }
+    at -= 2;
   }
-  return classes.some(
-    (className) =>
-      declaredAs(source, receiver, className) ||
+  return classes.length > 0 && isPackagePart(source, at);
+}
+
+function declaredInOwners(
+  source: SourceFile,
+  index: number,
+  { receiver, owners }: { receiver: string; owners: readonly OwnClass[] },
+): boolean {
+  return owners.some(
+    ({ name: className, scope }) =>
+      declaredAs(source, { name: receiver, className }, scope) ||
       elementSources(source, index, receiver).some((collection) =>
-        declaredAs(source, collection, className),
+        declaredAs(source, { name: collection, className }, scope),
       ),
   );
 }
 
-function ownCall(source: SourceFile, index: number): boolean {
+type ReceiverUse = {
+  readonly receiver: string;
+  readonly classes: readonly OwnClass[];
+  readonly qualified: boolean;
+};
+
+function receiverOwned(
+  source: SourceFile,
+  index: number,
+  { receiver, classes, qualified }: ReceiverUse,
+): boolean {
+  if (source.kotlin && (qualified || classes.some(({ name }) => name === receiver))) {
+    return !qualified;
+  }
+  if (qualified || classes[0]?.name === receiver) {
+    return qualifiedOwner(source, index, classes);
+  }
+  const owners = source.kotlin ? classes : classes.slice(0, 1);
+  return declaredInOwners(source, index, { receiver, owners });
+}
+
+function sameClassReceiver(source: SourceFile, index: number, caller: Frame): boolean {
+  const receiver = source.tokens[index - 2];
+  if (receiver?.kind !== 'identifier') {
+    return false;
+  }
+  return receiverOwned(source, index, {
+    receiver: receiver.text,
+    classes: enclosingClasses(source, caller.open),
+    qualified: textAt(source.tokens, index - QUALIFIER_END) === '.',
+  });
+}
+
+function ownCall(source: SourceFile, index: number, caller: Frame): boolean {
   const { tokens } = source;
   const before = tokens[index - 1]?.text;
   const receiver = tokens[index - 2]?.text;
@@ -158,7 +218,7 @@ function ownCall(source: SourceFile, index: number): boolean {
   if (receiver === 'this') {
     return tokens[index - QUALIFIER_END]?.text !== '.';
   }
-  return tokens[index - QUALIFIER_END]?.text !== '.' && sameClassReceiver(source, index);
+  return sameClassReceiver(source, index, caller);
 }
 
 function isPlain(source: SourceFile, index: number, caller: Frame): boolean {
@@ -179,14 +239,21 @@ export function callsOf(source: SourceFile): Call[] {
       source.tokens[open]?.text !== '(' ||
       opens.has(open) ||
       NOT_CALLEES.has(previous) ||
-      !ownCall(source, index) ||
       isDeferred(source, index)
     ) {
       return [];
     }
-    const target = unambiguous(frames, arityOf(source, open));
     const caller = frameAt(source, index);
-    return target === undefined || caller === undefined
+    if (caller === undefined || !ownCall(source, index, caller)) {
+      return [];
+    }
+    const local = source.kotlin
+      ? frames
+      : frames.filter(
+          ({ open: declaration }) => source.opener[declaration] === source.opener[caller.open],
+        );
+    const target = callTarget(source, caller, { frames: local, open });
+    return target === undefined
       ? []
       : [
           {

@@ -1,6 +1,11 @@
 import { type Server, type Socket, createServer } from 'node:net';
+import { availableParallelism } from 'node:os';
 import { findEngine } from '../engine-binary.mts';
-import { sharedCompilerLimitMegabytes } from '../../processes/memory/node-heap.mts';
+import {
+  admissionMemoryMegabytes,
+  sharedCompilerLimitMegabytes,
+} from '../../processes/memory/node-heap.mts';
+import { type Semaphore, pendingLease } from '../../processes/memory/memory-lease.mts';
 import {
   boundSocket,
   closeServer,
@@ -12,9 +17,13 @@ import { type Engine, type Served, type State, accept } from './typed-queue.mts'
 export const TYPED_SERVER_VARIABLE = 'NITPICKER_TYPED_SERVER';
 export const TYPED_CALL_LIMIT_MS = 20 * 60 * 1000;
 const SWITCH_OFF = 'off';
+const NO_ADDRESS = new Set(['', SWITCH_OFF]);
+/** How long a call that waits for its turn on the shared server may take. */
+export const QUEUED_CALL_LIMIT_MS = TYPED_CALL_LIMIT_MS * (availableParallelism() + 1);
 const SERVE = 'typescript-typed-serve';
 const STOP_GRACE_MS = 5000;
 const GO_MEMORY_LIMIT = 'GOMEMLIMIT';
+const SERVER_PROCESS_MEGABYTES = 512;
 
 export type TypedServer = {
   readonly environment: Readonly<Record<string, string>>;
@@ -27,6 +36,7 @@ export type TypedServerOptions = {
   readonly arguments?: readonly string[];
   readonly limitMs?: number;
   readonly memoryMegabytes?: number;
+  readonly memory?: Semaphore | undefined;
 };
 
 type Listening = {
@@ -80,16 +90,28 @@ function compilerEnvironment(environment: Environment, megabytes: number): Envir
     : environment;
 }
 
+function reservation(memory: Semaphore | undefined, compilerMegabytes: number): Served['reserve'] {
+  return memory === undefined
+    ? undefined
+    : () =>
+        pendingLease(
+          memory,
+          Math.min(
+            compilerMegabytes + SERVER_PROCESS_MEGABYTES,
+            Math.floor(admissionMemoryMegabytes() / 2),
+          ),
+        );
+}
+
 function servedBy(binary: string, environment: Environment, options: TypedServerOptions): Served {
+  const compilerMegabytes = options.memoryMegabytes ?? sharedCompilerLimitMegabytes();
   return {
     state: { queue: [], running: undefined, engine: undefined, closed: false },
     binary,
     arguments: options.arguments ?? [SERVE],
-    environment: compilerEnvironment(
-      environment,
-      options.memoryMegabytes ?? sharedCompilerLimitMegabytes(),
-    ),
+    environment: compilerEnvironment(environment, compilerMegabytes),
     limitMs: options.limitMs ?? TYPED_CALL_LIMIT_MS,
+    reserve: reservation(options.memory, compilerMegabytes),
   };
 }
 
@@ -119,4 +141,10 @@ export async function startTypedServer(
     environment: { [TYPED_SERVER_VARIABLE]: chosen.address },
     close: () => closeAll(served.state, listening),
   };
+}
+
+/** The address of the run's shared typed server, when the run started one. */
+export function sharedTypedServer(environment: Environment): string | undefined {
+  const address = environment[TYPED_SERVER_VARIABLE];
+  return address === undefined || NO_ADDRESS.has(address) ? undefined : address;
 }

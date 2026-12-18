@@ -2,6 +2,8 @@
         message="This catch only logs the failure or returns a default, and carries on, so the caller never learns that the work failed. Rethrow it with the cause (throw new OrderException(message, e)), return a failure result that carries the exception, or answer with an error response. A catch that has to swallow the failure is the exception: say why in a suppression.">
     <priority>3</priority>
     <properties>
+      <property name="failureSinks" type="List[String]" value="addError,reject,rejectValue,setRollbackOnly"
+                description="Methods that record a failure for the caller to see (a validation error, a rolled-back transaction), so a catch that calls one handles the failure."/>
       <property name="xpath">
         <value><![CDATA[
 //CatchClause
@@ -11,6 +13,115 @@
          [parent::Block/parent::*[self::WhileStatement or self::ForStatement or self::DoStatement
                                   or self::ForeachStatement]]
          [Block//*[self::ReturnStatement or self::BreakStatement]])]
+  [let $catch := .,
+       $try := parent::TryStatement,
+       $types := CatchParameter//ClassType,
+       $work := parent::TryStatement/Block/*,
+       $own := function($node) as xs:boolean { $node/ancestor::CatchClause[1] is $catch },
+       $body := ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody][1],
+       $member := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression
+                              or self::Initializer][. >> $body][last()],
+       $locals := $member//(LocalVariableDeclaration | FormalParameter | LambdaParameter)//VariableId/@Name,
+       $fields := $body/FieldDeclaration/VariableDeclarator/VariableId/@Name,
+       $field := function($n) as xs:boolean {
+         exists($n[self::FieldAccess[ThisExpression][@Name = $fields]
+                   or self::VariableAccess[@Name = $fields][not(@Name = $locals)]])
+       },
+       $counts := function($s) as xs:boolean {
+         exists($s/self::ExpressionStatement/(UnaryExpression[@Operator = '++'][*[1][$field(.)]]
+                | AssignmentExpression[@Operator = '+='][*[1][$field(.)]][*[2][self::NumericLiteral][@ValueAsDouble gt 0]]
+                | MethodCall[@MethodName = ('incrementAndGet', 'getAndIncrement', 'increment')]
+                    [*[1][$field(.)][pmd-java:typeIs('java.util.concurrent.atomic.AtomicInteger')
+                                     or pmd-java:typeIs('java.util.concurrent.atomic.AtomicLong')
+                                     or pmd-java:typeIs('java.util.concurrent.atomic.LongAdder')
+                                     or pmd-java:typeIs('io.micrometer.core.instrument.Counter')]]))
+       },
+       $logs := function($s) as xs:boolean {
+         exists($s/self::ExpressionStatement/MethodCall
+                  [*[1][pmd-java:typeIs('org.slf4j.Logger') or pmd-java:typeIs('org.apache.logging.log4j.Logger')
+                        or pmd-java:typeIs('java.util.logging.Logger') or pmd-java:typeIs('java.lang.System.Logger')]])
+       },
+       $reads := exists($try/Block//MethodCall[@MethodName = ('readValue', 'readValues', 'readTree', 'fromJson')
+                                                or starts-with(@MethodName, 'parse')])
+                 and empty($try/Block//MethodCall[starts-with(@MethodName, 'write') or @MethodName = 'toJson']),
+       $lookup := count($work) le 2
+                  and empty($work[not(self::ReturnStatement or self::LocalVariableDeclaration
+                                      or self::ExpressionStatement[AssignmentExpression])]),
+       $sentinel := $work[last()]/self::ExpressionStatement/AssignmentExpression[@Operator = '=']
+                      /*[1][self::VariableAccess]/@Name
+                      [. = $try/preceding-sibling::LocalVariableDeclaration/VariableDeclarator[NullLiteral]/VariableId/@Name],
+       (: $names comes in as an argument: PMD's Saxon refuses to load a rule whose inline function captures a
+          let value built with a comparison. :)
+       $absent := function($test, $names) as xs:boolean {
+         exists($test[self::InfixExpression[@Operator = '=='][NullLiteral][VariableAccess/@Name = $names]
+                      or self::MethodCall[@MethodName = 'isEmpty'][ArgumentList/@Size = 0]
+                           [*[1][self::VariableAccess][@Name = $names]]])
+       },
+       $tidy := function($call) as xs:boolean {
+         exists($call[@MethodName = 'close'][*[1][pmd-java:typeIs('java.io.InputStream') or pmd-java:typeIs('java.io.Reader')
+                  or pmd-java:typeIs('java.util.Scanner') or pmd-java:typeIs('java.util.zip.ZipFile')
+                  or pmd-java:typeIs('java.sql.Connection') or pmd-java:typeIs('java.sql.Statement')
+                  or pmd-java:typeIs('java.sql.ResultSet') or pmd-java:typeIs('java.net.ServerSocket')
+                  or pmd-java:typeIs('java.nio.channels.Selector') or pmd-java:typeIs('java.util.stream.BaseStream')]
+                  [not(pmd-java:typeIs('java.io.Flushable'))]]
+              | $call[@MethodName = 'unlock'][*[1][pmd-java:typeIs('java.util.concurrent.locks.Lock')]]
+              | $call[@MethodName = 'release'][*[1][pmd-java:typeIs('java.util.concurrent.Semaphore')]]
+              | $call[@MethodName = ('shutdown', 'shutdownNow')][*[1][pmd-java:typeIs('java.util.concurrent.ExecutorService')]]
+              | $call[@MethodName = 'cancel'][*[1][pmd-java:typeIs('java.util.concurrent.Future')]]
+              | $call[@MethodName = 'disconnect'][*[1][pmd-java:typeIs('java.net.HttpURLConnection')]]
+              | $call[@MethodName = ('destroy', 'destroyForcibly')][*[1][pmd-java:typeIs('java.lang.Process')]])
+         or exists($call[pmd-java:matchesSig('java.io.File#delete()')
+              or pmd-java:matchesSig('java.nio.file.Files#delete(java.nio.file.Path)')
+              or pmd-java:matchesSig('java.nio.file.Files#deleteIfExists(java.nio.file.Path)')])
+         or exists($call[@MethodName = 'increment'][*[1][pmd-java:typeIs('io.micrometer.core.instrument.Counter')]]
+              | $call[@MethodName = 'record'][*[1][pmd-java:typeIs('io.micrometer.core.instrument.Timer')]]
+                  [ArgumentList[@Size = 2 or *[1][pmd-java:typeIs('java.time.Duration')]]]
+              | $call[@MethodName = 'record'][*[1][pmd-java:typeIs('io.micrometer.core.instrument.DistributionSummary')]]
+              | $call[@MethodName = 'stop'][*[1][pmd-java:typeIs('io.micrometer.core.instrument.Timer.Sample')
+                                                 or pmd-java:typeIs('io.micrometer.core.instrument.Timer$Sample')]]
+              | $call[@MethodName = 'end'][*[1][pmd-java:typeIs('io.opentelemetry.api.trace.Span')]]
+              | $call[@MethodName = 'finish'][*[1][pmd-java:typeIs('io.opentracing.Span')]])
+       },
+       $returns := Block//ReturnStatement[$own(.)]
+   return not(
+     exists(Block//MethodCall[@MethodName = $failureSinks][$own(.)])
+     or (empty($returns) and count(Block/*[$counts(.)]) = 1 and empty(Block/*[not($counts(.) or $logs(.))]))
+     or (empty($types[not(pmd-java:typeIs('java.lang.NumberFormatException')
+                          or pmd-java:typeIs('java.time.format.DateTimeParseException')
+                          or pmd-java:typeIs('java.text.ParseException')
+                          or pmd-java:typeIs('java.net.MalformedURLException')
+                          or pmd-java:typeIs('java.net.URISyntaxException')
+                          or pmd-java:typeIs('java.net.UnknownHostException')
+                          or (pmd-java:typeIs('com.fasterxml.jackson.core.JsonProcessingException')
+                              or pmd-java:typeIs('com.google.gson.JsonParseException')) and $reads
+                          or pmd-java:typeIs('com.google.protobuf.InvalidProtocolBufferException')
+                          or pmd-java:typeIs('org.json.JSONException')
+                          or pmd-java:typeIsExactly('java.lang.IllegalArgumentException')
+                             and exists($try/Block//MethodCall[@MethodName = 'valueOf'][*[1][pmd-java:typeIs('java.lang.Enum')]]
+                                        | $try/Block//MethodCall[pmd-java:matchesSig('java.util.UUID#fromString(java.lang.String)')]))])
+         and $lookup)
+     or (empty($types[not(pmd-java:typeIs('javax.persistence.NoResultException')
+                         or pmd-java:typeIs('jakarta.persistence.NoResultException')
+                         or pmd-java:typeIs('javax.persistence.EntityNotFoundException')
+                         or pmd-java:typeIs('jakarta.persistence.EntityNotFoundException')
+                         or pmd-java:typeIs('org.springframework.dao.EmptyResultDataAccessException')
+                         or pmd-java:typeIs('java.util.NoSuchElementException'))])
+         and $lookup)
+     or (empty($returns)
+         and empty(Block//AssignmentExpression[$own(.)]/*[1][self::VariableAccess][@Name = $sentinel])
+         and exists($try/following-sibling::*[1][self::IfStatement]
+               [$absent(*[1], $sentinel) or *[1][self::InfixExpression[@Operator = '||']][empty(*[not($absent(., $sentinel))])]]
+               [*[2]/(self::* | self::Block/*[last()])
+                  [self::ThrowStatement or self::ReturnStatement[empty(*)]]]))
+     or (exists(ancestor::*[self::MethodDeclaration or self::LambdaExpression or self::ConstructorDeclaration][1]
+                  [self::MethodDeclaration][PrimitiveType[@Kind = 'boolean']]
+                  [matches(@Name, '^(isValid|can[A-Z]|is[A-Z][A-Za-z0-9]*(Allowed|Permitted)$)')])
+         and exists($returns) and empty($returns[not(BooleanLiteral[@True = false()])]))
+     or (exists($work) and empty($work[not(self::ExpressionStatement/MethodCall[$tidy(.)])]))
+     or (empty($returns) and exists($work[last()][self::ReturnStatement])
+         and exists($try/following-sibling::*[1][self::ReturnStatement]/MethodCall
+               [@MethodName = $work[last()]/MethodCall/@MethodName]
+               [*[1]/@Name][not(*[1]/@Name = $work[last()]/MethodCall/*[1]/@Name)])))]
   [let $catch := .,
        $caught := string(CatchParameter/VariableId/@Name),
        $reports := function($call) as xs:boolean {
@@ -28,6 +139,13 @@
                                                 'setStatusCode', 'forStatus', 'forStatusAndDetail', 'fail')
                                  or starts-with(@MethodName, 'assert')])
      and empty(Block//MethodCall[pmd-java:matchesSig('java.lang.System#exit(int)')])
+     and empty(Block//MethodCall[@MethodName = 'exit'][*[1][self::TypeExpression or self::AmbiguousName[matches(@Name, '^[A-Z]')]]])
+     and empty(Block//MethodCall[@MethodName = 'halt'][*[1][self::MethodCall][@MethodName = 'getRuntime']])
+     and empty(Block//MethodCall[ancestor::CatchClause[1] is $catch][not($reports(.))]
+       [parent::ReturnStatement or (parent::ExpressionStatement and empty(*[not(self::ArgumentList or self::ThisExpression)]))]
+       [not(*[1][self::VariableAccess][@Name = $caught])]
+       [not(matches(@MethodName, '^(empty|emptyList|emptyMap|emptySet|of|ofNullable|valueOf|singleton|singletonList|singletonMap|asList|copyOf|none|absent|format|toString|equals|hashCode|name|ordinal|size|length|success|ok|just|completedFuture|noContent|fail)$|^(get|is|has)[A-Z]|^empty[A-Z]|[Dd]efault'))]
+       [not(matches(@MethodName, '^(assert|print|log|warn|info|debug|trace|error|report|record|ignore|swallow|track|count|increment|metric|audit|alert|notify|emit)'))])
      and empty(Block//ClassType[@SimpleName = 'ResponseEntity'])
      and empty(Block//AmbiguousName[@Name = 'ResponseEntity'])
      and empty(Block//VariableAccess[@Name = $caught]

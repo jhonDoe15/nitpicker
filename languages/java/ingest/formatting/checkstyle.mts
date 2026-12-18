@@ -26,6 +26,8 @@ const TRACE_BREAK = /\r?\n|\t|(?:&|\b)#x9;/u;
 const CAUSE = /^Caused by: [\w.$]+(?:: (?<detail>.*))?$/u;
 const POSITION = /^(?<line>\d+):(?<column>\d+): /u;
 const MAX_CAUSE_LENGTH = 240;
+const JAVADOC_PARSE = 'JavadocParse';
+const JAVADOC_PARSE_ERROR = /^Javadoc comment at column \d+ has parse error\b/u;
 
 export function ingestCheckstyle(
   xml: string,
@@ -58,23 +60,43 @@ function fileFindings(file: XmlElement, options: CheckstyleOptions): JavaFinding
     return [];
   }
   const unique = identityCounter();
-  return childrenNamed(file, ERROR).map((error): JavaFinding => {
+  return onceParseErrors(childrenNamed(file, ERROR)).map((error): JavaFinding => {
     if (error.attrs['source'] === CHECKER) {
       return processingError(filePath, error.attrs['message'] ?? '', options);
     }
-    const rule = nonEmpty(error.attrs['source'], CHECKSTYLE);
-    const message = nonEmpty(error.attrs['message'], rule);
+    const source = nonEmpty(error.attrs['source'], CHECKSTYLE);
+    const detail = nonEmpty(error.attrs['message'], source);
+    const parseError = JAVADOC_PARSE_ERROR.test(detail);
+    const rule = parseError ? JAVADOC_PARSE : source;
     return {
       tool: options.tool ?? CHECKSTYLE,
       rule,
       path: filePath,
-      identity: unique(hashIdentity(CHECKSTYLE, [rule, message.replace(LINE_NUMBER, 'line')])),
-      message,
+      identity: unique(hashIdentity(CHECKSTYLE, [rule, detail.replace(LINE_NUMBER, 'line')])),
+      message: detail,
       classification: ENFORCEABLE_SEVERITIES.has(error.attrs['severity'] ?? ERROR)
         ? 'enforceable'
         : 'descriptive',
       ...errorLocation(error.attrs),
     };
+  });
+}
+
+function onceParseErrors(errors: readonly XmlElement[]): XmlElement[] {
+  const seen = new Map<string, Set<string>>();
+  return errors.filter(({ attrs }) => {
+    const message = attrs['message'] ?? '';
+    if (!JAVADOC_PARSE_ERROR.test(message)) {
+      return true;
+    }
+    const line = attrs['line'] ?? '';
+    const messages = seen.get(line) ?? new Set<string>();
+    seen.set(line, messages);
+    if (messages.has(message)) {
+      return false;
+    }
+    messages.add(message);
+    return true;
   });
 }
 

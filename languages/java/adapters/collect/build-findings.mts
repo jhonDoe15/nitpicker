@@ -25,14 +25,16 @@ import { startGradleReuse, startMavenReuse } from '../../builds/reuse-ahead/reus
 import { openGradleHosts } from '../../builds/host/gradle/gradle-hosts.mts';
 import {
   type FailedToolRecord,
+  type FailedToolTasks,
   failedToolRecord,
   keptModuleFindings,
   skippedModuleFindings,
 } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
-import { checkedModules } from './checked-modules.mts';
-import { finishGradleEffects } from '../../builds/effects/gradle-effects.mts';
+import { checkedModules, isWholeBuild } from './checked-modules.mts';
+import { startGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
 import { errorPronePlanNotes } from '../errorprone/plans/plan-notes.mts';
+import { withFrozenListings } from '../../../../shared/project-files/listing-cache.mts';
 
 type KotlinArgumentsRun = (kotlinArguments: readonly string[]) => void;
 type PresetRun = JavaRunOptions & {
@@ -121,7 +123,6 @@ function runJavaPreset(
         testsFailedModules,
         testsSkipped,
         budget,
-        environment,
       });
       const checkTests = testsFailedModules.length === 0 && !testsSkipped;
       const run = { gradle, budget, reportBase, policy, spawn, environment, failedTools };
@@ -153,14 +154,59 @@ function testsFailuresOrStopped(
   }
 }
 
-function finishEffects(
-  modules: readonly { readonly reportRoot: string }[],
+type FinishedGradle = {
+  readonly reportBase: string;
+  readonly kotlinRun: unknown;
+  readonly failedTools: FailedToolTasks;
+  readonly testsFailures: ReturnType<typeof failingTestsUnlessStopped>;
+};
+
+function reportsAfterGradleExited(
+  projectRoot: string,
   options: JavaRunOptions,
-): void {
-  finishGradleEffects(
-    modules.map((module) => module.reportRoot),
-    { environment: options.environment ?? {}, log: options.warn },
-  );
+  { reportBase, kotlinRun, failedTools, testsFailures }: FinishedGradle,
+): JavaReport {
+  const preset = options.policy?.preset ?? 'java';
+  const report = checkedModules(failedTools, { reportBase, preset, projectRoot });
+  const reportRoots = report.modules.map((module) => module.reportRoot);
+  const awaitEffects = startGradleEffects(reportRoots, { environment: options.environment ?? {} });
+  try {
+    startGradleReuse(projectRoot, report, options.policy);
+    const duplicates = {
+      reportRoot: reportBase,
+      manifest: fieldOf(report, 'manifest'),
+      skippedFolders: options.policy?.duplicateSkippedFolders,
+      analyzeGeneratedSources: options.policy?.analyzeGeneratedSources === true,
+      environment: options.environment,
+    };
+    callUntyped(runJavaDuplicates, projectRoot, duplicates);
+    if (preset === 'kotlin') {
+      runKotlinDuplicates(projectRoot, duplicates);
+    }
+    const read = readJavaFindings(projectRoot, {
+      ...readOptions(options.policy),
+      formatAdvice: fieldOf(kotlinRun, 'advice'),
+      reportBase,
+      report,
+      completeBuild: isWholeBuild(report, failedTools, projectRoot),
+      awaitEffects,
+    });
+    const design = gradleDesignFindings({ projectRoot, report, options, reportBase });
+    return {
+      findings: [
+        ...findingsOf(read.findings),
+        ...design,
+        ...keptModuleFindings(report.modules, failedTools),
+        ...skippedModuleFindings(report.skipped, failedTools),
+      ],
+      imports: read.imports,
+      testsFailures: withRootSourceRoots(testsFailures, report.modules),
+      notAffected: readNotAffected(reportBase),
+      runNotes: errorPronePlanNotes(report.modules),
+    };
+  } finally {
+    awaitEffects();
+  }
 }
 
 function gradleFindings(
@@ -168,7 +214,6 @@ function gradleFindings(
   options: JavaRunOptions,
   reportBase: string,
 ): JavaReport {
-  const preset = options.policy?.preset ?? 'java';
   const kotlinRun: unknown = resolveKotlinRun(projectRoot, options.policy);
   const record = failedToolRecord();
   const testsFailures = testsFailuresOrStopped(projectRoot, {
@@ -177,40 +222,8 @@ function gradleFindings(
     kotlinRun,
     failedTools: record,
   });
-  const failedTools = record.current();
-  const report = checkedModules(failedTools, { reportBase, preset, projectRoot });
-  finishEffects(report.modules, options);
-  startGradleReuse(projectRoot, report, options.policy);
-  const duplicates = {
-    reportRoot: reportBase,
-    manifest: fieldOf(report, 'manifest'),
-    skippedFolders: options.policy?.duplicateSkippedFolders,
-    analyzeGeneratedSources: options.policy?.analyzeGeneratedSources === true,
-    environment: options.environment,
-  };
-  callUntyped(runJavaDuplicates, projectRoot, duplicates);
-  if (preset === 'kotlin') {
-    runKotlinDuplicates(projectRoot, duplicates);
-  }
-  const read: unknown = readJavaFindings(projectRoot, {
-    ...readOptions(options.policy),
-    formatAdvice: fieldOf(kotlinRun, 'advice'),
-    reportBase,
-    report,
-  });
-  const design = gradleDesignFindings({ projectRoot, report, options, reportBase });
-  return {
-    findings: [
-      ...findingsOf(fieldOf(read, 'findings')),
-      ...design,
-      ...keptModuleFindings(report.modules, failedTools),
-      ...skippedModuleFindings(report.skipped, failedTools),
-    ],
-    imports: fieldOf(read, 'imports'),
-    testsFailures: withRootSourceRoots(testsFailures, report.modules),
-    notAffected: readNotAffected(reportBase),
-    runNotes: errorPronePlanNotes(report.modules),
-  };
+  const finished = { reportBase, kotlinRun, failedTools: record.current(), testsFailures };
+  return withFrozenListings(() => reportsAfterGradleExited(projectRoot, options, finished));
 }
 
 function withGradleReports(projectRoot: string, options: JavaRunOptions): JavaReport {
@@ -249,6 +262,7 @@ function mavenFindings(projectRoot: string, options: JavaRunOptions): JavaReport
     ...readOptions(options.policy),
     formatAdvice: run.formatAdvice,
     reportDirectory: MAVEN_REPORT_DIRECTORY,
+    completeBuild: run.complete,
   });
   const design = mavenDesignFindings(projectRoot, moduleDirs, options);
   return {

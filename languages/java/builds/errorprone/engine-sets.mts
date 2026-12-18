@@ -1,0 +1,142 @@
+import { availableParallelism } from 'node:os';
+import { machineMemory } from '../../../../shared/processes/machine-capacity.mts';
+import type {
+  EngineEnvironment,
+  EngineHooks,
+  EngineLaunch,
+  EngineLog,
+} from '../../../../shared/engine/engine-run.mts';
+import { toolSlots } from '../../maven/parallel/slots/tool-slots.mts';
+import { messageOf } from '../../../../shared/values/readers.mts';
+import type { EngineDiagnostic } from './engine-diagnostics.mts';
+import { wholeRecordOfFile, type PlanRecord } from './skip/plan-record.mts';
+
+/**
+ * `cpus` and `memory` (bytes) size the pool and default to the machine's (see `poolWidth`). A
+ * `launch` hook starts one engine call and returns its wait; a `run` hook runs each call to its end
+ * before the next starts.
+ */
+export type ErrorProneHooks = EngineHooks & {
+  readonly cpus?: number;
+  readonly memory?: number;
+};
+
+const MIB = 1024 ** 2;
+const ENGINE_CALL_PEAK_BYTES = 384 * MIB;
+const TOOL_SLOTS_MEMORY_SHARE = 0.75;
+
+/** What one source set's engine step reads and writes: its own plan records and log lines. */
+export type SetSetting = {
+  readonly binary: string;
+  readonly environment: EngineEnvironment;
+  readonly launch: EngineLaunch;
+  readonly javaHome: string;
+  readonly records: PlanRecord[];
+  readonly log: { write(text: string): unknown };
+};
+
+/** Starts the engine on one arguments file; the returned function waits and returns its rows. */
+export type SetStart = (file: string, setting: SetSetting) => () => EngineDiagnostic[];
+
+export type SetOutcome = {
+  readonly diagnostics: readonly EngineDiagnostic[];
+  readonly records: readonly PlanRecord[];
+  readonly lines: readonly string[];
+};
+
+function wholeAfter(file: string, error: unknown, setting: SetSetting): EngineDiagnostic[] {
+  const reason = messageOf(error);
+  setting.log.write(
+    `nitpicker: the engine did not run its Error Prone checks, Error Prone runs them: ${reason}\n`,
+  );
+  setting.records.push(wholeRecordOfFile(file, reason));
+  return [];
+}
+
+function startedOrWhole(file: string, setting: SetSetting, start: SetStart) {
+  try {
+    return start(file, setting);
+  } catch (error) {
+    const none = wholeAfter(file, error, setting);
+    return () => none;
+  }
+}
+
+function startSet(
+  file: string,
+  shared: Omit<SetSetting, 'records' | 'log'>,
+  start: SetStart,
+): () => SetOutcome {
+  const records: PlanRecord[] = [];
+  const lines: string[] = [];
+  const setting = { ...shared, records, log: { write: (text: string) => lines.push(text) } };
+  const finish = startedOrWhole(file, setting, start);
+  return () => {
+    try {
+      return { diagnostics: finish(), records, lines };
+    } catch (error) {
+      return { diagnostics: wholeAfter(file, error, setting), records, lines };
+    }
+  };
+}
+
+function waitedInStartOrder<T>(starts: readonly (() => () => T)[], width: number): T[] {
+  const running = starts.slice(0, width).map((start) => start());
+  const waiting = starts.slice(width);
+  const results: T[] = [];
+  for (const wait of running) {
+    results.push(wait());
+    const next = waiting.shift();
+    if (next !== undefined) {
+      running.push(next());
+    }
+  }
+  return results;
+}
+
+/**
+ * How many engine calls of one project run at once: at most half the cores, and what fits in the
+ * memory of one tool slot. The step runs in one of the toolSlots() workers a build runs at once, so
+ * parallel projects share memory through the slots. A call peaks at 384 MiB: the engine measured
+ * 230-280 MB on Error Prone calls, plus its node helper (about 40 MB), rounded up.
+ */
+export function poolWidth(
+  sets: number,
+  { cpus, memory }: { cpus: number; memory: number },
+): number {
+  const slotMemory = (memory * TOOL_SLOTS_MEMORY_SHARE) / toolSlots(cpus, memory);
+  const byMemory = Math.floor(slotMemory / ENGINE_CALL_PEAK_BYTES);
+  return Math.max(1, Math.min(sets, Math.floor(cpus / 2), byMemory));
+}
+
+/**
+ * Runs the engine step of every arguments file at once, as many as `poolWidth` allows: the calls
+ * share no file, and many sets at a few hundred MB each must not run the machine out of memory.
+ * Outcomes and log lines come back in arguments-file order whatever order the calls finish in.
+ * A set that fails while starting or waiting is recorded whole for Error Prone; others still report.
+ */
+export function runSets(
+  files: readonly string[],
+  shared: Omit<SetSetting, 'records' | 'log'>,
+  {
+    start,
+    cpus = availableParallelism(),
+    memory = machineMemory(),
+    log,
+  }: {
+    start: SetStart;
+    cpus?: number | undefined;
+    memory?: number | undefined;
+    log?: EngineLog | undefined;
+  },
+): readonly SetOutcome[] {
+  const width = poolWidth(files.length, { cpus, memory });
+  const outcomes = waitedInStartOrder(
+    files.map((file) => () => startSet(file, shared, start)),
+    width,
+  );
+  for (const line of outcomes.flatMap((outcome) => outcome.lines)) {
+    log?.write(line);
+  }
+  return outcomes;
+}

@@ -3,6 +3,7 @@ import { fieldOf, isText, parseJson, textOf } from '../../shared/values/readers.
 import {
   parseJsonArray,
   parseJsonObject,
+  parseJsonTexts,
   type JsonObject,
 } from './runner-options/json-options.mts';
 
@@ -32,7 +33,9 @@ export type RunnerPolicy = {
   readonly kotlinFormatter: string | undefined;
   readonly buildTool: string | undefined;
   readonly analyzeGeneratedSources?: true;
+  readonly neverReturns?: string[] | undefined;
   readonly mutationOff?: true;
+  readonly buildOff?: true;
   readonly kotlinDetektConfig: string | undefined;
   readonly duplicateSkippedFolders: string[] | undefined;
   readonly mutationScope: string[] | undefined;
@@ -46,10 +49,13 @@ function isTextList(value: unknown): value is string[] {
 const PROJECT_ROOT_OPTION = '--project-root';
 const CRAP_LIMIT_OPTION = '--crap-limit';
 const EXCLUDE_OPTION = '--exclude';
+const NEVER_RETURNS_OPTION = '--never-returns';
 const EXCEPTION_OPTION = '--exception';
 const FILE_LIMITS_OPTION = '--file-limits';
 const TEST_SECONDS_OPTION = '--test-seconds';
 const TEST_CONSOLE_OPTION = '--test-console-allow';
+const MUTATION_OPTION = '--mutation';
+const BUILD_OPTION = '--build';
 export const MUTATION_SCOPE_OPTION = '--mutation-scope';
 
 const SCOPE_USAGE = `${MUTATION_SCOPE_OPTION} must be a JSON array of project-relative paths`;
@@ -203,7 +209,9 @@ export function parseRunnerArguments(
       ...(values.get('--analyze-generated-sources') === 'true'
         ? { analyzeGeneratedSources: true }
         : {}),
-      ...parseMutation(values.get('--mutation')),
+      neverReturns: parseJsonTexts(values.get(NEVER_RETURNS_OPTION), NEVER_RETURNS_OPTION),
+      ...(switchedOff(values, MUTATION_OPTION) ? { mutationOff: true } : {}),
+      ...(switchedOff(values, BUILD_OPTION) ? { buildOff: true } : {}),
       kotlinDetektConfig: values.get('--kotlin-detekt-config'),
       duplicateSkippedFolders: parseSkippedFolders(values.get('--duplicate-skipped-folders')),
       mutationScope: values.has(MUTATION_SCOPE_OPTION)
@@ -224,11 +232,12 @@ function parseCrapLimit(values: ReadonlyMap<string, string>): number | undefined
   return crapLimit;
 }
 
-function parseMutation(mutation: string | undefined): { mutationOff?: true } {
-  if (mutation !== undefined && mutation !== 'off') {
-    throw new Error('--mutation must be: off');
+function switchedOff(values: ReadonlyMap<string, string>, option: string): boolean {
+  const value = values.get(option);
+  if (value !== undefined && value !== 'off') {
+    throw new Error(`${option} must be: off`);
   }
-  return mutation === 'off' ? { mutationOff: true } : {};
+  return value === 'off';
 }
 
 function parseMode(mode = 'full'): { quick?: true } {
@@ -271,7 +280,9 @@ const RUNNER_OPTIONS = [
   '--kotlin-formatter',
   '--build-tool',
   '--analyze-generated-sources',
-  '--mutation',
+  NEVER_RETURNS_OPTION,
+  MUTATION_OPTION,
+  BUILD_OPTION,
   '--kotlin-detekt-config',
   FILE_LIMITS_OPTION,
   TEST_SECONDS_OPTION,

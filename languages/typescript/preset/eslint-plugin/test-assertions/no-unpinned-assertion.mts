@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { chainOf, requiredLiteral } from '../rules/typed/node-views.mts';
 import { isExpectCall, memberName } from '../rules/analysis/test-code-analysis.mts';
 import { EXCEPTION_ROUTE } from './messages/exception-route.mts';
+import { isNarrowingGuard } from './unpinned/narrowing-guard.mts';
 
 type MessageId = 'unpinned' | 'unpinnedFailure' | 'literalSubject' | 'bareCall';
 type Verdict = {
@@ -177,6 +178,28 @@ function isTerminal(node: TSESTree.MemberExpression): boolean {
   );
 }
 
+type Context = Readonly<TSESLint.RuleContext<MessageId, []>>;
+
+function reportVerdict(context: Context, node: TSESTree.Node, verdict: Verdict | undefined): void {
+  if (verdict !== undefined) {
+    const { messageId, ...data } = verdict;
+    context.report({ node, messageId, data });
+  }
+}
+
+function reportUnpinnedFailure(
+  context: Context,
+  node: TSESTree.CallExpression,
+  callee: TSESTree.MemberExpression,
+): void {
+  const links = chaiLinks(callee.object);
+  const name = memberName(callee);
+  const pinsNothing = name !== undefined && ASSERT_THROWS.has(name) && node.arguments.length === 0;
+  if (links !== undefined && pinsNothing && !links.includes('not')) {
+    reportVerdict(context, callee.property, { messageId: UNPINNED_FAILURE, form: `.${name}()` });
+  }
+}
+
 export const rule: TSESLint.RuleModule<MessageId> = {
   meta: {
     type: 'problem',
@@ -191,12 +214,6 @@ export const rule: TSESLint.RuleModule<MessageId> = {
   },
   create(context) {
     const bindings: Bindings = new Map();
-    function reportVerdict(node: TSESTree.Node, verdict: Verdict | undefined): void {
-      if (verdict !== undefined) {
-        const { messageId, ...data } = verdict;
-        context.report({ node, messageId, data });
-      }
-    }
     return {
       ImportDeclaration(node) {
         rememberImport(bindings, node);
@@ -210,16 +227,13 @@ export const rule: TSESLint.RuleModule<MessageId> = {
           callee.type === AST_NODE_TYPES.MemberExpression &&
           !isAssertNamespace(bindings, callee.object)
         ) {
-          const links = chaiLinks(callee.object);
-          const name = memberName(callee);
-          const pinsNothing =
-            name !== undefined && ASSERT_THROWS.has(name) && node.arguments.length === 0;
-          if (links !== undefined && pinsNothing && !links.includes('not')) {
-            reportVerdict(callee.property, { messageId: UNPINNED_FAILURE, form: `.${name}()` });
-          }
+          reportUnpinnedFailure(context, node, callee);
           return;
         }
-        reportVerdict(node, assertVerdict(bindings, node));
+        const verdict = assertVerdict(bindings, node);
+        if (verdict?.form !== 'assert.ok' || !isNarrowingGuard(context.sourceCode, node)) {
+          reportVerdict(context, node, verdict);
+        }
       },
       MemberExpression(node) {
         if (!isTerminal(node)) {
@@ -227,7 +241,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
         }
         const links = chaiLinks(node.object);
         if (links !== undefined) {
-          reportVerdict(node.property, chaiPropertyVerdict(memberName(node), links));
+          reportVerdict(context, node.property, chaiPropertyVerdict(memberName(node), links));
         }
       },
     };

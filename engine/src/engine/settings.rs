@@ -37,6 +37,8 @@ pub const SETTINGS: &[Setting] = &[
     setting("--spotbugs-context-roots", "NP_SB_CONTEXT_ROOTS", Some("<paths>"), "source folders SpotBugs reads as aux classes but does not check"),
     setting("--spotbugs-audit-classes", "NP_SB_AUDIT_CLASSES", Some("<paths>"), "as --errorprone-audit-classes, for SpotBugs"),
     setting("--spotbugs-low-priority", "NP_SB_LOW", None, "report SpotBugs patterns at low priority too"),
+    setting("--spotbugs-exact", "", None, "report what SpotBugs reports, without the engine's false-positive hardening (parity checks)"),
+    setting("--main-roots", "", Some("<paths>"), "the main source folders: ThreadLocalNeverRemoved reads only the files under them (default: every file)"),
     setting("--deeply-nested-max-depth", "NP_DEEPLY_NESTED_MAX_DEPTH", Some("<n>"), "Error Prone DeeplyNested's maxDepth"),
 ];
 
@@ -65,11 +67,12 @@ pub const DEBUG: &[Debug] = &[
     debug("errorprone-profile", "NP_EP_PROFILE", ": time per Error Prone check"),
     debug("nullness", "NP_EP_NULLNESS", "=<file>: the nullness dataflow's values"),
     debug("nullness-lost", "NP_LOST", ": where the nullness dataflow loses a value"),
+    debug("javac-lint", "", ": where _JavacLint leaves a file to javac, and why"),
     debug("javac-tree-out", "NP_JAVAC_TREE_OUT", "=<folder>: javac's tree as DeeplyNested sees it"),
     debug("spotbugs-calls", "NP_SB_CALLS", "=<file>: the call edges SpotBugs' summaries use"),
     debug("test-panic", "NITPICKER_ENGINE_TEST_PANIC", "=<text>: panic on every file whose path holds the text (tests)"),
     debug("estree-view", "", "=json|compare: build the ESTree view from oxc's JSON text as before, or both and name differences"),
-    debug("effects-view", "", "=consumer: effects analyses each module of a build on its own, as the Java pass does"),
+    debug("effects-view", "", "=consumer: effects analyses each module of a build on its own, as the removed Java pass did"),
 ];
 
 #[derive(Default)]

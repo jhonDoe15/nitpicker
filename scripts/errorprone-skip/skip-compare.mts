@@ -18,6 +18,7 @@ import {
   type SetSteps,
   type Timed,
 } from './skip-compare-steps.mts';
+import { auditStep } from './skip-compare-audit.mts';
 import { differenceList, setTable, summary, timeOf, type Cost } from './skip-compare-tables.mts';
 
 const GRADLE_ERRORPRONE = path.resolve(
@@ -99,6 +100,7 @@ function setSteps(
       ).cost,
     engine: engineStep(javaHome, environment),
     toCompile: argumentFilesToCompile,
+    audit: auditStep(javaHome, environment),
   };
 }
 

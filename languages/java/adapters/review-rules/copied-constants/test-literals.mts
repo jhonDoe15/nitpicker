@@ -2,11 +2,19 @@ import { isTrivialValue as untypedIsTrivialValue } from '../../../../../shared/r
 import type { Parsed, Token } from '../../reuse/jvm-reuse-types.mts';
 import type { Literal, TestLiteral } from './constant-types.mts';
 import { tokenValue } from './jvm-values.mts';
+import {
+  DEPTH_STEP,
+  IDENTIFIER,
+  NAME_WINDOW,
+  STATEMENT_WINDOW,
+  identifiersOf,
+  methodScopes,
+} from './method-scopes.mts';
 
 const isTrivialValue: (value: Literal) => boolean = untypedIsTrivialValue;
 
 const STATEMENT_ENDS = new Set([';', '{', '}']);
-const VALUE_BEFORE = new Set(['identifier', 'number', 'string', 'char']);
+const VALUE_BEFORE = new Set([IDENTIFIER, 'number', 'string', 'char']);
 const CLOSES_VALUE = new Set([')', ']']);
 const CONTINUES_AFTER = new Set([
   '(',
@@ -33,7 +41,7 @@ const CONTINUES_AFTER = new Set([
   '>=',
 ]);
 const CONTINUES_BEFORE = new Set(['.', '?.', '?:', '&&', '||', ')', ']']);
-const TEST_NAME_CALLS = new Set([
+const TEST_NAME_CALLS: ReadonlySet<string | undefined> = new Set([
   'test',
   'it',
   'xit',
@@ -54,22 +62,13 @@ const TEST_NAME_CALLS = new Set([
   'dynamicContainer',
 ]);
 
-const STATEMENT_WINDOW = 400;
 const ANNOTATION_WINDOW = 4000;
-const NAME_WINDOW = 64;
-const DEPTH_STEP = new Map<string, number>([
-  ['(', 1],
-  ['[', 1],
-  [')', -1],
-  [']', -1],
-]);
-
 function indexes(from: number, to: number): number[] {
   return Array.from({ length: Math.max(0, to - from) }, (_, offset) => from + offset);
 }
 
 function isAnnotationName(token: Token | undefined): boolean {
-  return token?.kind === 'identifier' || token?.text === '.' || token?.text === ':';
+  return token?.kind === IDENTIFIER || token?.text === '.' || token?.text === ':';
 }
 
 function closingParen(tokens: readonly Token[], open: number): number {
@@ -93,23 +92,22 @@ function annotationEnd(tokens: readonly Token[], at: number): number {
 function annotationRanges(tokens: readonly Token[]): Set<number> {
   return new Set(
     [...tokens.entries()].flatMap(([index, token]) => {
-      const isAnnotation = token.text === '@' && tokens[index - 1]?.kind !== 'identifier';
+      const isAnnotation = token.text === '@' && tokens[index - 1]?.kind !== IDENTIFIER;
       return isAnnotation ? indexes(index, annotationEnd(tokens, index) + 1) : [];
     }),
   );
 }
 
-function isTestName(tokens: readonly Token[], index: number, kotlin: boolean): boolean {
-  const before = tokens[index - 1];
+function opensSpecBody(tokens: readonly Token[], index: number): boolean {
   const after = tokens[index + 1];
+  const bodyNext = tokens[index + 2]?.text === '{';
+  return after?.text === '{' || (bodyNext && (after?.text === '-' || after?.kind === IDENTIFIER));
+}
+
+function isTestName(tokens: readonly Token[], index: number, kotlin: boolean): boolean {
   const isFirstArgument =
-    before?.text === '(' && TEST_NAME_CALLS.has(tokens[index - 2]?.text ?? '');
-  const isSpecName =
-    kotlin &&
-    (after?.text === '{' ||
-      (after?.text === '-' && tokens[index + 2]?.text === '{') ||
-      (after?.kind === 'identifier' && tokens[index + 2]?.text === '{'));
-  return isFirstArgument || isSpecName;
+    tokens[index - 1]?.text === '(' && TEST_NAME_CALLS.has(tokens[index - 2]?.text);
+  return isFirstArgument || (kotlin && opensSpecBody(tokens, index));
 }
 
 function isNegation(tokens: readonly Token[], index: number): boolean {
@@ -169,11 +167,9 @@ function statementEnd(tokens: readonly Token[], index: number, kotlin: boolean):
 }
 
 function statementNames(tokens: readonly Token[], index: number, kotlin: boolean): Set<string> {
-  const statement = tokens.slice(
-    statementStart(tokens, index, kotlin),
-    statementEnd(tokens, index, kotlin),
+  return identifiersOf(
+    tokens.slice(statementStart(tokens, index, kotlin), statementEnd(tokens, index, kotlin)),
   );
-  return new Set(statement.filter(({ kind }) => kind === 'identifier').map(({ text }) => text));
 }
 
 function literalAt(tokens: readonly Token[], index: number, kotlin: boolean): Literal | undefined {
@@ -189,6 +185,7 @@ function literalAt(tokens: readonly Token[], index: number, kotlin: boolean): Li
 export function testLiterals(parsed: Parsed, { kotlin }: { kotlin: boolean }): TestLiteral[] {
   const { tokens, headerEnd } = parsed;
   const skipped = annotationRanges(tokens);
+  const scopeOf = methodScopes(tokens);
   return indexes(headerEnd, tokens.length).flatMap((index) => {
     const value = skipped.has(index) ? undefined : literalAt(tokens, index, kotlin);
     return value === undefined || isTestName(tokens, index, kotlin)
@@ -198,6 +195,7 @@ export function testLiterals(parsed: Parsed, { kotlin }: { kotlin: boolean }): T
             value,
             line: tokens[index]?.line ?? 0,
             names: () => statementNames(tokens, index, kotlin),
+            scope: () => scopeOf(index),
           },
         ];
   });

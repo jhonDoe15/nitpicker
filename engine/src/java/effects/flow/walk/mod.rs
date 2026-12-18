@@ -39,11 +39,18 @@ pub trait Visitor {
     fn skips(&mut self, _flow: &Rc<MethodFlow>, _lambda: &Use) -> bool {
         false
     }
+
+    /// A method or function-object body the walk enters, with what the caller's context makes of it, before its
+    /// calls are visited.
+    fn enter(&mut self, _flow: &Rc<MethodFlow>, _ctx: Ctx) {}
 }
 
 pub struct Walker<'a> {
     program: &'a Program,
     tracking: bool,
+    /// Whether a loop over a collection the code fixes runs its body a fixed number of times rather than once per
+    /// item (`flow::fixed`), which only the loop rule asks for: a job still needs each item kept apart.
+    fixed: bool,
 }
 
 fn bare(name: &str) -> &str {
@@ -52,7 +59,12 @@ fn bare(name: &str) -> &str {
 
 impl<'a> Walker<'a> {
     pub fn new(program: &'a Program, tracking: bool) -> Walker<'a> {
-        Walker { program, tracking }
+        Walker { program, tracking, fixed: false }
+    }
+
+    /// The walker for a rule that counts a loop over a fixed collection as a fixed number of calls.
+    pub fn sparing_fixed(self) -> Walker<'a> {
+        Walker { fixed: true, ..self }
     }
 
     pub fn walk(&self, flow: &Rc<MethodFlow>, ctx: Ctx, visitor: &mut dyn Visitor) {
@@ -64,6 +76,7 @@ impl<'a> Walker<'a> {
         if !path.insert(flow.id) || path.len() > 8 {
             return;
         }
+        visitor.enter(flow, ctx);
         for index in 0..flow.len() {
             if let Some(call) = flow.call(index) {
                 visitor.visit(flow, index, call, self.at(flow, index, ctx));
@@ -94,7 +107,9 @@ impl<'a> Walker<'a> {
         if !self.tracking || ctx.element {
             return ctx;
         }
-        let repeats = |found: &super::loops::Loop| found.contains(index) && !found.paging && !found.attempt(index);
+        let repeats = |found: &super::loops::Loop| {
+            found.contains(index) && !found.paging && !(self.fixed && found.fixed) && !found.attempt(index)
+        };
         if self.program.loops(flow).iter().any(repeats) { Ctx::each(ctx.concurrent) } else { ctx }
     }
 
@@ -104,7 +119,8 @@ impl<'a> Walker<'a> {
         else {
             return base;
         };
-        if self.matches(ITERATING, call) {
+        let fixed = || self.fixed && self.program.fixed_source(flow, flow.receiver(consumer), 0);
+        if self.matches(ITERATING, call) && !fixed() {
             let concurrent = PARALLEL.contains(&bare(&call.name)) || self.parallel(flow, consumer, 0);
             return Ctx::each(base.concurrent || concurrent);
         }

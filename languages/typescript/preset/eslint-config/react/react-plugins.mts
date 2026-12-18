@@ -1,7 +1,6 @@
 import type { TSESLint } from '@typescript-eslint/utils';
 import type { Rule } from 'eslint';
 import accessibility from 'eslint-plugin-jsx-a11y-x';
-import hooks from 'eslint-plugin-react-hooks';
 import reactDom from 'eslint-plugin-react-dom';
 import reactWebApi from 'eslint-plugin-react-web-api';
 import reactX from 'eslint-plugin-react-x';
@@ -9,33 +8,30 @@ import testingLibrary from 'eslint-plugin-testing-library';
 import { inReactTestFilesOnly } from '../../eslint-plugin/rules/react-tests/react-test-files.mts';
 import { projectRunnerVocabulary } from '../../test-runner/vocabulary/typed-vocabulary.mts';
 import { engineCovers, replayedByEngine } from '../../eslint-plugin/replay/engine-replay.mts';
+import { isTypedReactXRule } from './rules/react-x/react-x-engine.mts';
 import { accessibilityRuleNames, testingLibraryHintsFor } from './react-rules.mts';
-import { accessibilityHints, accessibilityOptionOverrides } from './rules/accessibility-rules.mts';
 import {
-  reactDomHints,
-  reactWebApiHints,
-  reactXHints,
-  typedReactXRules,
-} from './rules/third-party-rules.mts';
+  accessibilityHints,
+  accessibilityOptionOverrides,
+} from './rules/accessibility/accessibility-rules.mts';
+import { reactDomHints, reactWebApiHints, reactXHints } from './rules/third-party-rules.mts';
 import { reactMajorFrom } from '../../dependency-versions/upgrade-note.mts';
 import { untilReactUpgrade } from './rules/upgrade/until-upgrade.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { ruleNamed, withHint, withoutFixes } from '../typed/rule-views.mts';
 import { createdByCallOnly } from './rules/static-components.mts';
+import { hooksRule } from './rules/hooks-engine.mts';
+import { reactXRuleSource } from './rules/engine/unstable-values.mts';
 import { perPolicy } from '../../head-policy.mts';
 import { outsideKeyAttributes } from './rules/purity-outside-keys.mts';
 import { outsideRecords } from './rules/filters/records/list-records.mts';
 import { stringsByPlatform } from './rules/filters/string-operands.mts';
-
-type Node = MemberExpression['object'];
-type Program = Parameters<NonNullable<Rule.RuleListener['Program']>>[0];
-type CallExpression = Parameters<NonNullable<Rule.RuleListener['CallExpression']>>[0];
-type ImportDeclaration = Extract<Program['body'][number], { type: 'ImportDeclaration' }>;
-type MemberExpression = Extract<CallExpression['callee'], { type: 'MemberExpression' }>;
+import { withHookExemptions } from './rules/filters/hooks/hook-exemptions.mts';
+import { keepingDecoration } from '../../eslint-plugin/replay/decorations/replay-decoration.mts';
+import { preferUserEventSetup } from './rules/testing-library/user-event-setup.mts';
 
 type RuleTable = Readonly<Record<string, Rule.RuleModule>>;
 type Hints = Readonly<Record<string, string>>;
-type Locals = { readonly named: string | undefined; readonly namespace: string | undefined };
 
 type PluginContext = Readonly<TSESLint.RuleContext<string, unknown[]>>;
 
@@ -64,18 +60,16 @@ const accessibilityRulePrefix = 'jsx-a11y-x';
 
 function typeChecked(rule: Rule.RuleModule): Rule.RuleModule {
   const docs = { ...rule.meta?.docs, requiresTypeChecking: true };
-  return {
-    ...rule,
-    meta: { ...rule.meta, docs },
-  };
+  return keepingDecoration({ ...rule, meta: { ...rule.meta, docs } }, () => rule);
 }
 
-function hintedRules(rules: unknown, hints: Hints, typedNames: readonly string[] = []): RuleTable {
+function hintedRules(prefix: string, rules: unknown, hints: Hints): RuleTable {
   return Object.fromEntries(
     Object.entries(hints).map(([name, hint]) => {
-      const typed = typedNames.includes(name);
+      const ruleId = `${prefix}/${name}`;
+      const typed = isTypedReactXRule(ruleId);
       const upstream = ruleNamed(rules, name);
-      const source = typed ? replayedByEngine(`react-x/${name}`, upstream) : upstream;
+      const source = reactXRuleSource(ruleId, upstream);
       const rule = withoutFixes(withHint(source, hint));
       return [name, typed ? typeChecked(rule) : rule];
     }),
@@ -94,19 +88,20 @@ function versionGated(prefix: string, rules: RuleTable): RuleTable {
 export const reactPlugins: Readonly<Record<string, { readonly rules: RuleTable }>> = {
   'react-hooks': {
     rules: {
-      'rules-of-hooks': ruleNamed(hooks.rules, 'rules-of-hooks'),
+      'rules-of-hooks': withHookExemptions(hooksRule('rules-of-hooks')),
       'exhaustive-deps': withHint(
-        ruleNamed(hooks.rules, 'exhaustive-deps'),
+        hooksRule('exhaustive-deps'),
         ' An exception fits only when a dependency is deliberately left out.',
       ),
     },
   },
-  'react-dom': { rules: hintedRules(reactDom.rules, reactDomHints) },
-  'react-web-api': { rules: hintedRules(reactWebApi.rules, reactWebApiHints) },
+  'react-dom': { rules: hintedRules('react-dom', reactDom.rules, reactDomHints) },
+  'react-web-api': { rules: hintedRules('react-web-api', reactWebApi.rules, reactWebApiHints) },
   'react-x': {
     rules: versionGated(
       'react-x',
       hintedRules(
+        'react-x',
         {
           ...reactX.rules,
           purity: outsideKeyAttributes(ruleNamed(reactX.rules, 'purity')),
@@ -117,7 +112,6 @@ export const reactPlugins: Readonly<Record<string, { readonly rules: RuleTable }
           ),
         },
         reactXHints,
-        typedReactXRules,
       ),
     ),
   },
@@ -134,7 +128,9 @@ export const reactPlugins: Readonly<Record<string, { readonly rules: RuleTable }
 };
 
 function accessibilityRule(name: string): Rule.RuleModule {
-  return ruleNamed(fieldOf(accessibility, 'rules'), name);
+  const ruleId = `jsx-a11y/${name}`;
+  const rule = ruleNamed(fieldOf(accessibility, 'rules'), name);
+  return replayedByEngine(ruleId, rule);
 }
 
 function accessibilityHintFor(name: string): string | undefined {
@@ -159,112 +155,22 @@ export const accessibilityRuleOptions = Object.fromEntries(
   ]),
 );
 
-const USER_EVENT_MODULE = '@testing-library/user-event';
-
-function isUserEventImport(statement: Program['body'][number]): statement is ImportDeclaration {
-  return statement.type === 'ImportDeclaration' && statement.source.value === USER_EVENT_MODULE;
-}
-
-function userEventImports(program: Program): ImportDeclaration[] {
-  return program.body.filter(isUserEventImport);
-}
-
-function namedUserEvent(declaration: ImportDeclaration): string | undefined {
-  return declaration.specifiers.find(
-    (specifier) =>
-      specifier.type === 'ImportSpecifier' &&
-      specifier.imported.type === 'Identifier' &&
-      specifier.imported.name === 'userEvent',
-  )?.local.name;
-}
-
-function namespaceUserEvent(declaration: ImportDeclaration): string | undefined {
-  return declaration.specifiers.find(({ type }) => type === 'ImportNamespaceSpecifier')?.local.name;
-}
-
-const namespaceMembers = new Set(['userEvent', 'default']);
-
-function propertyName(property: MemberExpression['property']): string | undefined {
-  return 'name' in property ? property.name : undefined;
-}
-
-function isUserEventReceiver(node: Node, locals: Locals): boolean {
-  if (node.type === 'Identifier') {
-    return node.name === locals.named;
-  }
-  return (
-    node.type === 'MemberExpression' &&
-    !node.computed &&
-    node.object.type === 'Identifier' &&
-    node.object.name === locals.namespace &&
-    namespaceMembers.has(String(propertyName(node.property)))
-  );
-}
-
-function directCall(node: CallExpression, locals: Locals): MemberExpression | undefined {
-  const { callee } = node;
-  return callee.type === 'MemberExpression' &&
-    !callee.computed &&
-    isUserEventReceiver(callee.object, locals) &&
-    propertyName(callee.property) !== 'setup'
-    ? callee
-    : undefined;
-}
-
-function withNamedUserEventImport(rule: Rule.RuleModule): Rule.RuleModule {
-  return {
-    ...rule,
-    create(context) {
-      const upstream = rule.create(context);
-      const imports = userEventImports(context.sourceCode.ast);
-      const hasDefault = imports.some((declaration) =>
-        declaration.specifiers.some(({ type }) => type === 'ImportDefaultSpecifier'),
-      );
-      const locals = {
-        named: imports.map(namedUserEvent).find((name) => name !== undefined),
-        namespace: imports.map(namespaceUserEvent).find((name) => name !== undefined),
-      };
-      if (hasDefault || (locals.named === undefined && locals.namespace === undefined)) {
-        return upstream;
-      }
-      return {
-        ...upstream,
-        CallExpression(node) {
-          upstream.CallExpression?.(node);
-          const callee = directCall(node, locals);
-          if (callee !== undefined) {
-            context.report({
-              node: callee,
-              messageId: 'preferUserEventSetup',
-              data: { method: String(propertyName(callee.property)) },
-            });
-          }
-        },
-      };
-    },
-  };
-}
-
-const extendedTestingLibraryRules = {
-  'prefer-user-event-setup': withNamedUserEventImport(
-    ruleNamed(testingLibrary.rules, 'prefer-user-event-setup'),
-  ),
-};
-
 function testingLibraryRule(name: string, hint: string): Rule.RuleModule {
   const upstream =
     name === 'prefer-user-event-setup'
-      ? extendedTestingLibraryRules['prefer-user-event-setup']
+      ? preferUserEventSetup
       : ruleNamed(testingLibrary.rules, name);
   const ruleId = `testing-library/${name}`;
-  const replayed = replayedByEngine(ruleId, upstream);
-  const rule = withoutFixes(withHint(replayed, hint));
+  const rule = withoutFixes(withHint(replayedByEngine(ruleId, upstream), hint));
   const inTestFiles = testFilesOnly(rule);
-  return {
-    ...rule,
-    create: (context) =>
-      engineCovers(ruleId, context) ? rule.create(context) : inTestFiles(context),
-  };
+  return keepingDecoration(
+    {
+      ...rule,
+      create: (context) =>
+        engineCovers(ruleId, context) ? rule.create(context) : inTestFiles(context),
+    },
+    () => rule,
+  );
 }
 
 const testingLibraryRules = perPolicy((): Record<string, Rule.RuleModule> =>
@@ -277,12 +183,18 @@ const testingLibraryRules = perPolicy((): Record<string, Rule.RuleModule> =>
 );
 
 function currentTestingLibraryRule(name: string): Rule.RuleModule {
-  return {
-    get meta() {
-      return { ...ruleNamed(testingLibraryRules(), name).meta };
+  function current(): Rule.RuleModule {
+    return ruleNamed(testingLibraryRules(), name);
+  }
+  return keepingDecoration(
+    {
+      get meta() {
+        return { ...current().meta };
+      },
+      create: (context) => current().create(context),
     },
-    create: (context) => ruleNamed(testingLibraryRules(), name).create(context),
-  };
+    current,
+  );
 }
 
 const TESTING_LIBRARY_RULE_NAMES = Object.keys(

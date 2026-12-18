@@ -1,0 +1,209 @@
+[
+ [
+  "expects.test.ts",
+  "jest/valid-expect",
+  10,
+  3,
+  "Expect has an unknown modifier",
+  10,
+  37
+ ],
+ [
+  "expects.test.ts",
+  "jest/valid-expect",
+  11,
+  3,
+  "Expect has an unknown modifier",
+  11,
+  24
+ ],
+ [
+  "expects.test.ts",
+  "jest/valid-expect",
+  12,
+  3,
+  "Async assertions must be awaited or returned",
+  12,
+  46
+ ],
+ [
+  "expects.test.ts",
+  "jest/valid-expect",
+  14,
+  3,
+  "Promises which return async assertions must be awaited or returned",
+  14,
+  106
+ ],
+ [
+  "expects.test.ts",
+  "jest/valid-expect",
+  2,
+  3,
+  "Expect must have a corresponding matcher call",
+  2,
+  11
+ ],
+ [
+  "expects.test.ts",
+  "jest/valid-expect",
+  3,
+  9,
+  "Expect requires at least 1 argument",
+  3,
+  10
+ ],
+ [
+  "expects.test.ts",
+  "jest/valid-expect",
+  4,
+  13,
+  "Expect takes at most 1 argument",
+  4,
+  17
+ ],
+ [
+  "expects.test.ts",
+  "jest/valid-expect",
+  5,
+  13,
+  "Expect takes at most 1 argument",
+  5,
+  16
+ ],
+ [
+  "expects.test.ts",
+  "jest/valid-expect",
+  6,
+  3,
+  "Expect must have a corresponding matcher call",
+  6,
+  12
+ ],
+ [
+  "expects.test.ts",
+  "jest/valid-expect",
+  7,
+  13,
+  "Matchers must be called to assert",
+  7,
+  17
+ ],
+ [
+  "expects.test.ts",
+  "jest/valid-expect",
+  8,
+  13,
+  "Expect must have a corresponding matcher call",
+  8,
+  16
+ ],
+ [
+  "expects.test.ts",
+  "jest/valid-expect",
+  9,
+  3,
+  "Expect has an unknown modifier",
+  9,
+  28
+ ],
+ [
+  "imports.test.ts",
+  "jest/expect-expect",
+  15,
+  3,
+  "Test has no assertions",
+  15,
+  5
+ ],
+ [
+  "imports.test.ts",
+  "jest/expect-expect",
+  5,
+  3,
+  "Test has no assertions",
+  5,
+  5
+ ],
+ [
+  "structure.test.ts",
+  "jest/expect-expect",
+  2,
+  3,
+  "Test has no assertions",
+  2,
+  5
+ ],
+ [
+  "structure.test.ts",
+  "jest/expect-expect",
+  9,
+  3,
+  "Test has no assertions",
+  9,
+  10
+ ],
+ [
+  "structure.test.ts",
+  "jest/no-conditional-expect",
+  16,
+  7,
+  "Avoid calling `expect` conditionally`",
+  16,
+  24
+ ],
+ [
+  "structure.test.ts",
+  "jest/no-conditional-expect",
+  23,
+  7,
+  "Avoid calling `expect` conditionally`",
+  23,
+  24
+ ],
+ [
+  "structure.test.ts",
+  "jest/no-conditional-in-test",
+  15,
+  5,
+  "Avoid having conditionals in tests",
+  17,
+  6
+ ],
+ [
+  "structure.test.ts",
+  "jest/no-conditional-in-test",
+  18,
+  19,
+  "Avoid having conditionals in tests",
+  18,
+  40
+ ],
+ [
+  "structure.test.ts",
+  "jest/no-identical-title",
+  33,
+  10,
+  "Describe block title is used multiple times in the same describe block",
+  33,
+  17
+ ],
+ [
+  "structure.test.ts",
+  "jest/no-identical-title",
+  34,
+  10,
+  "Describe block title is used multiple times in the same describe block",
+  34,
+  17
+ ],
+ [
+  "structure.test.ts",
+  "jest/no-identical-title",
+  6,
+  6,
+  "Test title is used multiple times in the same describe block",
+  6,
+  15
+ ]
+]

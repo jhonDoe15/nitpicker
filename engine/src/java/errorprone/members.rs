@@ -220,20 +220,46 @@ pub(super) fn printed_type(context: &Context, node: Node) -> String {
         }
         "array_type" => {
             let element = node.child_by_field_name("element").map(|element| printed_type(context, element)).unwrap_or_default();
-            let dimensions = node.child_by_field_name("dimensions").map(|part| context.text(part).matches('[').count()).unwrap_or(1);
-            format!("{element}{}", "[]".repeat(dimensions))
+            let dimensions = node.child_by_field_name("dimensions").map(|part| super::type_use::tree_dimensions(context, part)).unwrap_or_else(|| vec![Vec::new()]);
+            format!("{element}{}", dimensions.iter().map(|annotations| super::type_use::tree_brackets(annotations)).collect::<String>())
+        }
+        "annotated_type" => {
+            let mut text = String::new();
+            for part in named_children(node) {
+                if matches!(part.kind(), "annotation" | "marker_annotation") {
+                    text.push_str(&super::type_use::tree_annotation(context, part));
+                    text.push(' ');
+                } else if !part.kind().ends_with("comment") {
+                    text.push_str(&printed_type(context, part));
+                }
+            }
+            text
         }
         "wildcard" => {
             let bound = named_children(node).into_iter().find(|part| !part.kind().contains("annotation") && part.kind() != "super");
+            let question = children(node).into_iter().find(|part| part.kind() == "?").map_or(usize::MAX, |part| part.start_byte());
+            let marks: String = super::type_use::annotations_in(node)
+                .into_iter()
+                .filter(|annotation| annotation.start_byte() < question)
+                .map(|annotation| format!("{} ", super::type_use::tree_annotation(context, annotation)))
+                .collect();
             match bound {
-                Some(bound) if children(node).iter().any(|part| part.kind() == "super") => format!("? super {}", printed_type(context, bound)),
-                Some(bound) => format!("? extends {}", printed_type(context, bound)),
-                None => "?".to_string(),
+                Some(bound) if children(node).iter().any(|part| part.kind() == "super") => format!("{marks}? super {}", printed_type(context, bound)),
+                Some(bound) => format!("{marks}? extends {}", printed_type(context, bound)),
+                None => format!("{marks}?"),
             }
         }
         "scoped_type_identifier" => {
-            let parts: Vec<String> =
-                named_children(node).into_iter().filter(|part| !part.kind().contains("annotation")).map(|part| printed_type(context, part)).collect();
+            let mut parts: Vec<String> = Vec::new();
+            let mut pending = String::new();
+            for part in named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")) {
+                if matches!(part.kind(), "annotation" | "marker_annotation") {
+                    pending.push_str(&super::type_use::tree_annotation(context, part));
+                    pending.push(' ');
+                } else {
+                    parts.push(format!("{}{}", std::mem::take(&mut pending), printed_type(context, part)));
+                }
+            }
             parts.join(".")
         }
         _ => context.text(node).split_whitespace().collect(),
@@ -244,6 +270,7 @@ struct Parameter {
     name: String,
     printed: String,
     varargs: bool,
+    unprintable: bool,
 }
 
 fn parameters_of(context: &Context, method: Node) -> Vec<Parameter> {
@@ -260,15 +287,24 @@ fn parameters_of(context: &Context, method: Node) -> Vec<Parameter> {
         .filter_map(|part| match part.kind() {
             "formal_parameter" | "record_component" => {
                 let name = part.child_by_field_name("name")?;
-                let extra = part.child_by_field_name("dimensions").map(|dimensions| context.text(dimensions).matches('[').count()).unwrap_or(0);
-                let printed = format!("{}{}", printed_type(context, part.child_by_field_name("type")?), "[]".repeat(extra));
-                Some(Parameter { name: context.text(name).to_string(), printed, varargs: false })
+                let extra = part.child_by_field_name("dimensions").map(|dimensions| super::type_use::tree_dimensions(context, dimensions)).unwrap_or_default();
+                let brackets: String = extra.iter().map(|annotations| super::type_use::tree_brackets(annotations)).collect();
+                let printed = format!("{}{brackets}", printed_type(context, part.child_by_field_name("type")?));
+                Some(Parameter { name: context.text(name).to_string(), printed, varargs: false, unprintable: false })
             }
             "spread_parameter" => {
                 let kind = named_children(part).into_iter().find(|inner| !matches!(inner.kind(), "modifiers" | "variable_declarator"))?;
                 let declarator = named_children(part).into_iter().find(|inner| inner.kind() == "variable_declarator")?;
                 let name = declarator.child_by_field_name("name")?;
-                Some(Parameter { name: context.text(name).to_string(), printed: format!("{}...", printed_type(context, kind)), varargs: true })
+                let (printed, unprintable) = match crate::java::annotations_run::before_spread(&context.file.text, kind.end_byte()) {
+                    None => (format!("{}...", printed_type(context, kind)), false),
+                    Some((written, _)) => {
+                        let bare = written.iter().all(|one| one.end == one.name.1) && kind.kind() != "array_type";
+                        let names: Vec<String> = written.iter().map(|one| format!("@{} ", context.file.text[one.name.0..one.name.1].split_whitespace().collect::<String>())).collect();
+                        (format!("{} {}...", printed_type(context, kind), names.concat()), !bare)
+                    }
+                };
+                Some(Parameter { name: context.text(name).to_string(), printed, varargs: true, unprintable })
             }
             _ => None,
         })
@@ -343,12 +379,15 @@ pub fn inconsistent_overloads(context: &Context, node: Node) {
         if methods.len() < 2 {
             continue;
         }
+        if let Some((method, _)) = methods.iter().find(|(_, parameters)| parameters.iter().any(|parameter| parameter.unprintable)) {
+            context.hand_back("InconsistentOverloads", *method);
+            continue;
+        }
         methods.sort_by_key(|(method, parameters)| (parameters.len(), method.start_byte()));
         let mut trie = Trie::default();
         for (method, parameters) in &methods {
             let Some(expected) = trie_order(&mut trie, parameters) else { continue };
-            let overriding = super::hierarchy::declared_method(context, *method)
-                .is_some_and(|(origin, own)| super::hierarchy::super_method(context, origin, own).is_some());
+            let overriding = super::hierarchy::declared_method(context, *method).is_some() && super::hierarchy::overrides(context, *method);
             if overriding {
                 continue;
             }

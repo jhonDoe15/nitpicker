@@ -12,7 +12,7 @@ nothing. The rules read base and head the same way, so only a pattern a change a
 | Guard                                                                                                                          | Rule as printed                                                                                                                                                                                                                   | Allowed form                                                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Package cycles                                                                                                                 | `coupling/package-cycle`                                                                                                                                                                                                          | Move shared types down, or invert one dependency behind an interface                                                         |
-| `Optional.get()`; `Optional` as field, parameter or record component; `Optional<List<..>>`                                     | `pmd/OptionalGet`, `pmd/OptionalAsFieldOrParameter`, `pmd/OptionalOfCollection`                                                                                                                                                   | `orElseThrow()`, `orElse`, `map`, `ifPresent`; return an empty collection                                                    |
+| `Optional.get()`; `Optional` as field, parameter or record component; `Optional<List<..>>`                                     | `pmd/OptionalGet` (not after an `isPresent()` guard on the same field, call or `&&` operand), `pmd/OptionalAsFieldOrParameter`, `pmd/OptionalOfCollection`                                                                        | `orElseThrow()`, `orElse`, `map`, `ifPresent`; return an empty collection                                                    |
 | Raw types, unchecked casts, deprecated and removed APIs (`deprecation` in main sources only), redundant casts                  | `javac/rawtypes`, `javac/unchecked`, `javac/deprecation`, `javac/removal`, `javac/cast`                                                                                                                                           | Type arguments, typed APIs, the replacement the Javadoc names                                                                |
 | `instanceof` followed by a cast                                                                                                | `pmd/InstanceofThenCast`                                                                                                                                                                                                          | Pattern matching (`x instanceof Circle c`) or a `switch` over a sealed type                                                  |
 | Non-private fields, mutable static state, `@SneakyThrows`                                                                      | `checkstyle/VisibilityModifier`, `errorprone/NonFinalStaticField`, `pmd/MutableStaticCollection`, `pmd/SneakyThrows`                                                                                                              | Private fields, a `record`, immutable `List.of` and `Map.of`, a declared exception                                           |
@@ -82,6 +82,8 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   `Exception`), `getObject()` of a `FactoryBean`, `main(String[])` and the methods of a
   `@FunctionalInterface` (a `Callable`-like type whose lambdas may throw anything).
   `MutableStaticCollection` skips a private static concurrent collection used as a cache, a blocking queue included.
+  It also skips a private static collection that only startup code changes and that every other use only
+  reads (see "Shared-state findings on startup-only state" in the tools and reports page).
 - **Checkstyle.** `rules/checkstyle-all.xml` (`ConstantName`) is added to the `google_checks.xml`
   rules for main and test sources; `rules/checkstyle-main.xml` (`MagicNumber` with `-1`, `0`, `1`
   and `2` allowed and `hashCode` and annotations ignored, `VisibilityModifier` with public final
@@ -109,7 +111,10 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   there, because tests deliberately exercise deprecated and legacy framework APIs; the
   test lint keeps its own base cache in `nitpicker-lint/test/`, and a test lint compile that fails
   is a `javac/lint-not-run` notice with the identity `test-lint-not-run`, scoped to the test source
-  roots. The same runner serves Maven, which passes the module's test sources, test output directory
+  roots. Both reports also keep the warnings javac enables by default, including `javac/dep-ann`
+  for missing `@Deprecated` annotations, `javac/strictfp` for redundant modifiers and
+  `javac/synchronization` for locking on value-based instances.
+  The same runner serves Maven, which passes the module's test sources, test output directory
   and `testCompile` settings. It compiles a copy in which every `@SuppressWarnings(...)` is blanked out (same
   lines and columns), with the project's compiler, release (or `-source`/`-target` from the source
   and target compatibility when no release is set) and compiler arguments (without `-Werror`,
@@ -268,7 +273,11 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   in transitively) and whether a main class references a class in them. The references are read
   from the class files' constant pools, which include annotation and generic signature types, so
   a library used only for its annotations counts as used. A dependency with artifacts and no
-  reference is `unused-declared-dependency`; starters, BOMs and platforms are never reported, and
+  reference is `unused-declared-dependency`; starters, BOMs and platforms are never reported, nor
+  are Quarkus artifacts (`io.quarkus`, `io.quarkiverse`) that the Quarkus build wires in: every Quarkus artifact of a module whose build writes
+  `META-INF/quarkus-extension.yaml`, `quarkus-extension.properties` or `quarkus-build-steps.list`
+  (a departure from `maven-dependency-plugin:analyze`, which reports them; the maintainers decided
+  this in #3900), and
   `runtimeOnly`, `compileOnly` and test configurations are not checked. The finding sits on the
   build file. On a Maven build see [Maven builds](#maven-builds) for which dependencies count.
   Versions are not checked: how a project pins its versions is its own choice.
@@ -286,7 +295,8 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   `rangeClosed`, also through `map`, `mapToObj` or `boxed`, but not through `filter`, `limit`, `skip` or
   `takeWhile`, which can leave no element), and so is `do ... while`. A for-each loop or an iterating callback is also
   fine over a literal with at least one element (`List.of("a", "b")`, `Arrays.asList(...)`, `Set.of(...)`,
-  `Stream.of(...)`, an array initializer), over a variable whose size the test asserted before the loop
+  `Stream.of(...)`, an array initializer), over a local of the method declared once with such a literal and never
+  assigned again (`String[] uris = { "http://a", "https://a" };`; for-each only), over a variable whose size the test asserted before the loop
   (for-each and `forEach` only: `assertEquals(3, rows.size())`, `assertFalse(rows.isEmpty())`, `assertThat(rows).hasSize(3)`, `isNotEmpty()`,
   `containsExactly(...)`), and when a variable the loop writes is asserted after it (a found flag or a counter).
   The guarding assertion must itself be unconditional. An `if` with an `else` in which both branches
@@ -324,7 +334,8 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   like production code. A test with no assertion at all is still
   `pmd/UnitTestShouldIncludeAssert`. An assertion inside a lambda of the test counts (a transaction or
   context callback, `dynamicTest(name, () -> assertEquals(...))` in a `@TestFactory`), and so does a snapshot
-  call (`toMatchSnapshot`, `matchesSnapshot`). A test is also taken as verified when it calls a method on an
+  call (`toMatchSnapshot`, `matchesSnapshot`). An Awaitility condition and a Spring `MockRestServiceServer`
+  `expect(...)` with a request matcher count as assertions too. A test is also taken as verified when it calls a method on an
   unannotated parameter and its class registers an extension (`@ExtendWith` or a `@RegisterExtension` field,
   other than Mockito's and Spring's) that implements `AfterEachCallback` or `AfterTestExecutionCallback`:
   a recorder that such an extension injects and compares after the test, as in golden-file suites. An

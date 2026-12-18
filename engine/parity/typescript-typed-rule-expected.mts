@@ -3,7 +3,8 @@
 // `nitpicker-engine typescript-lint --format legacy --files <list> --rules <rule> --project <tsconfig>`.
 // Usage: node engine/parity/typescript-typed-rule-expected.mts <tsconfig> <list> <out.json> <rule> [options] [settings]
 // Each line of the list is the path to read, a tab, and the path to report. `options` is the rule's options array.
-// A `rule` with a `react-x/` prefix is the preset's React rule of that name; `settings` are ESLint's shared settings.
+// A `rule` with a `react-x/` prefix is the preset's React rule of that name, one with a `functional/` prefix the
+// preset's eslint-plugin-functional rule; `settings` are ESLint's shared settings.
 // With NITPICKER_PARITY_FIXES=1, each row also carries the fix and suggestions ESLint gives, in the cells the engine
 // writes after the conditions: `[start, end, text]` and `[[messageId, [start, end, text], data]]`; `data` keeps its
 // text and number values only, the ones the engine replay passes on.
@@ -14,6 +15,7 @@ import { Linter } from 'eslint';
 import { ruleModulesNamed } from '../../languages/typescript/preset/eslint-plugin/plugin-rules.mts';
 import { ruleLoaders } from '../../languages/typescript/preset/eslint-plugin/rules.generated.mts';
 import { reactPlugins } from '../../languages/typescript/preset/eslint-config/react/react-plugins.mts';
+import { functionalPlugin } from '../../languages/typescript/preset/eslint-plugin/type-identity/functional-plugin.mts';
 const directoryRules = await ruleModulesNamed(Object.keys(ruleLoaders));
 
 const [tsconfig, list, out, rule, ruleOptions = '[]', shared = '{}'] = process.argv.slice(2);
@@ -28,16 +30,21 @@ const files = readFileSync(list, 'utf8')
   .filter((line) => line !== '')
   .map((line) => line.split('\t'));
 const react = rule.startsWith('react-x/');
-const ruleId = react ? rule : `nitpicker/${rule}`;
+const functional = rule.startsWith('functional/');
+const ruleId = react || functional ? rule : `nitpicker/${rule}`;
 const plugins = react
   ? { 'react-x': reactPlugins['react-x'] }
-  : { nitpicker: { rules: { [rule]: directoryRules[rule] } } };
+  : functional
+    ? { functional: functionalPlugin }
+    : { nitpicker: { rules: { [rule]: directoryRules[rule] } } };
 const withFixes = process.env['NITPICKER_PARITY_FIXES'] === '1';
 const editCell = (edit: Linter.LintMessage['fix']) =>
   edit === undefined ? null : [edit.range[0], edit.range[1], edit.text];
 const plainData = (data: unknown) =>
   Object.fromEntries(
-    Object.entries(data ?? {}).filter(([, value]) => typeof value === 'string' || typeof value === 'number'),
+    Object.entries(data ?? {}).filter(
+      ([, value]) => typeof value === 'string' || typeof value === 'number',
+    ),
   );
 function fixCells(row: unknown[], message: Linter.LintMessage): unknown[] {
   const suggest = (message.suggestions ?? []).map((suggestion) => [
@@ -65,7 +72,7 @@ for (const [file = '', display = file] of files) {
     readFileSync(file, 'utf8'),
     [
       {
-        files: ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts'],
+        files: ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts', '**/*.js'],
         languageOptions: {
           parser,
           sourceType: 'module',

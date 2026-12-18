@@ -294,8 +294,7 @@ impl<'a> Resolver<'a> {
             if let Some(owner) = class_at(self.scope, node, inner).filter(|_| !header) {
                 for ancestor in self.index.lineage(&owner).iter() {
                     let nested = format!("{ancestor}.{name}");
-                    let hidden = *ancestor != owner && self.index.get(&nested).is_some_and(|info| info.flags & super::model::flag::PRIVATE != 0);
-                    if self.index.has(&nested) && !hidden {
+                    if self.index.has(&nested) && !self.not_inherited(ancestor, &owner, &nested) {
                         return Some(nested);
                     }
                 }
@@ -369,10 +368,27 @@ impl<'a> Resolver<'a> {
     /// The member class a path of names leads to from a class; each step also looks in the supertypes.
     fn member_class(&self, mut name: String, path: &[&str]) -> String {
         for segment in path {
-            let nested = self.index.lineage(&name).iter().map(|ancestor| format!("{ancestor}.{segment}")).find(|candidate| self.index.has(candidate));
+            let nested = self
+                .index
+                .lineage(&name)
+                .iter()
+                .map(|ancestor| (ancestor, format!("{ancestor}.{segment}")))
+                .find(|(ancestor, candidate)| self.index.has(candidate) && !self.not_inherited(ancestor, &name, candidate))
+                .map(|(_, candidate)| candidate);
             name = nested.unwrap_or(format!("{name}.{segment}"));
         }
         name
+    }
+
+    /// Whether the member class `nested` of a supertype `ancestor` of `owner` is left out of what `owner` inherits: a
+    /// private one, or a package-private one of another package than this file's. `java.util.LinkedHashMap.Entry` is
+    /// such a class, so `Entry` in a `LinkedHashMap` subclass elsewhere is `java.util.Map.Entry`. Members of an
+    /// interface are public even when the source does not say so.
+    fn not_inherited(&self, ancestor: &str, owner: &str, nested: &str) -> bool {
+        use super::model::flag;
+        let Some(info) = self.index.get(nested).filter(|_| ancestor != owner) else { return false };
+        let open = info.flags & (flag::PUBLIC | flag::PROTECTED) != 0 || self.index.get(ancestor).is_some_and(|outer| outer.is_interface);
+        info.flags & flag::PRIVATE != 0 || (!open && info.package != self.scope.package)
     }
 
     /// The bound of a type parameter. Several bounds become one class type named `A&B`.
@@ -622,6 +638,12 @@ impl<'a> Resolver<'a> {
         text.unwrap_or_default()
     }
 
+    /// `NULLABLE_VARARGS` when the array of the variable arity parameter may be null.
+    fn open_varargs(&self, member: Node) -> u32 {
+        let last = member.child_by_field_name("parameters").map(children).unwrap_or_default().into_iter().rfind(|part| part.is_named() && !part.kind().ends_with("comment"));
+        if last.is_some_and(|last| super::super::helpers::spread_marked_nullable(self.file, last)) { super::model::flag::NULLABLE_VARARGS } else { 0 }
+    }
+
     fn nullable_parameters(&self, member: Node) -> u64 {
         let list = member.child_by_field_name("parameters").map(children).unwrap_or_default();
         let listed = list.into_iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"));
@@ -680,6 +702,7 @@ impl<'a> Resolver<'a> {
             .collect();
         let parameter_kept = formal.iter().map(|parameter| self.kept_annotations(*parameter)).collect();
         let mut annotations = self.annotation_names(member);
+        annotations.extend(super::deprecation::marks(self.file, member));
         if self.nonnull_maybe(member) {
             annotations.push(super::model::NONNULL_MAYBE.to_string());
         }
@@ -695,6 +718,7 @@ impl<'a> Resolver<'a> {
             result_marks: Vec::new(),
             immutable_type_parameters: Self::marks_type_parameter(member, |name| self.file.text_of(name), "ImmutableTypeParameter"),
             nullness_marks: false,
+            generated: false,
         }
     }
 
@@ -861,7 +885,8 @@ impl<'a> Resolver<'a> {
             })
             .collect();
         let (container_of, immutable_parameters) = self.immutable_marks(declaration);
-        let (class_annotations, do_not_mock) = self.class_marks(declaration);
+        let (mut class_annotations, do_not_mock) = self.class_marks(declaration);
+        class_annotations.extend(super::deprecation::marks(self.file, declaration));
         ClassInfo {
             name,
             superclass: parent.as_ref().map(Type::name),
@@ -999,6 +1024,7 @@ impl<'a> Resolver<'a> {
     /// The full names of the annotations on a field, and `com.google.inject.Inject#optional` for `@Inject(optional = true)`.
     fn field_annotations(&self, declaration: Node) -> Vec<String> {
         let mut names = self.class_marks(declaration).0;
+        names.extend(super::deprecation::marks(self.file, declaration));
         let optional = super::super::helpers::modifiers(declaration).map(children).unwrap_or_default().into_iter().any(|part| {
             part.kind() == "annotation"
                 && part.child_by_field_name("name").is_some_and(|name| self.class_name(declaration, self.file.text_of(name)).as_deref() == Some("com.google.inject.Inject"))
@@ -1236,7 +1262,7 @@ impl<'a> Resolver<'a> {
                         let Some(kind) = self.declared(member, Some(declarator), false) else { continue };
                         if member.field("type").is_some_and(|written| self.file.text_of(written).contains('?')) {
                             if let Some(kept) = self.wildcards().declared(member, Some(declarator), true) {
-                                info.bounded_members.push(BoundedMember { name: self.file.text_of(name).to_string(), parameters: None, kind: kept });
+                                info.bounded_members.push(BoundedMember { name: self.file.text_of(name).to_string(), parameters: None, kind: kept, formals: Vec::new() });
                             }
                         }
                         info.fields.push(Field {
@@ -1280,7 +1306,7 @@ impl<'a> Resolver<'a> {
                             strict: false,
                             is_private: false,
                             mock: false,
-                            annotations: Vec::new(),
+                            annotations: super::deprecation::marks(self.file, member),
                             guards: self.guard_exprs(member),
                             folded: None,
                             null_constant: false,
@@ -1301,11 +1327,17 @@ impl<'a> Resolver<'a> {
                         self.with_dimensions(member, kind.unwrap_or(unknown.clone()))
                     };
                     let (parameters, generic_parameters, varargs) = self.parameters(member.field("parameters"));
-                    if let Some(written) = member.field("type").filter(|written| self.file.text_of(*written).contains('?')) {
+                    let wild_formals = member.field("parameters").is_some_and(|list| self.file.text_of(list).contains('?'));
+                    let wild_result = member.field("type").filter(|written| self.file.text_of(*written).contains('?'));
+                    if wild_formals || wild_result.is_some() {
                         let wild = self.wildcards();
-                        if let Some(kept) = wild.written(written, true) {
-                            let kind = wild.with_dimensions(member, kept);
-                            info.bounded_members.push(BoundedMember { name: self.file.text_of(name).to_string(), parameters: Some(parameters.clone()), kind });
+                        let kept = match wild_result {
+                            Some(written) => wild.written(written, true).map(|kept| wild.with_dimensions(member, kept)),
+                            None => Some(returned(true)),
+                        };
+                        let formals = if wild_formals { wild.parameters(member.field("parameters")).1 } else { Vec::new() };
+                        if let Some(kind) = kept {
+                            info.bounded_members.push(BoundedMember { name: self.file.text_of(name).to_string(), parameters: Some(parameters.clone()), kind, formals });
                         }
                     }
                     info.methods.push(Method {
@@ -1337,7 +1369,7 @@ impl<'a> Resolver<'a> {
                         names: self.parameter_names(member),
                         contract: self.contract(member),
                         starts: self.starts(member),
-                        flags: bits(member) | if member.field("body").is_none() && info.is_interface { super::model::flag::ABSTRACT } else { 0 },
+                        flags: bits(member) | self.open_varargs(member) | if member.field("body").is_none() && info.is_interface { super::model::flag::ABSTRACT } else { 0 },
                         throws: self.thrown(member),
                         detail: self.detail(member, info.is_interface),
                     });
@@ -1349,7 +1381,7 @@ impl<'a> Resolver<'a> {
                         varargs,
                         throws: self.thrown(member),
                         names: self.parameter_names(member),
-                        flags: bits(member) | if has(member, "private") { super::model::flag::PRIVATE } else { 0 },
+                        flags: bits(member) | self.open_varargs(member) | if has(member, "private") { super::model::flag::PRIVATE } else { 0 },
                         detail: self.detail(member, false),
                         shown: self.shown_parameters(member),
                         nullable_parameters: self.nullable_parameters(member),
@@ -1407,15 +1439,18 @@ impl<'a> Resolver<'a> {
                 let generic = element(true).unwrap_or(kind.clone());
                 if !spread && self.file.text_of(component).contains('?') {
                     if let Some(kept) = self.wildcards().declared(component, None, true) {
-                        info.bounded_members.push(BoundedMember { name: name.clone(), parameters: None, kind: kept.clone() });
-                        info.bounded_members.push(BoundedMember { name: name.clone(), parameters: Some(Vec::new()), kind: kept });
+                        info.bounded_members.push(BoundedMember { name: name.clone(), parameters: None, kind: kept.clone(), formals: Vec::new() });
+                        info.bounded_members.push(BoundedMember { name: name.clone(), parameters: Some(Vec::new()), kind: kept, formals: Vec::new() });
                     }
                 }
                 info.fields.push(Field { name: name.clone(), kind: kind.erased(), generic: generic.clone(), constant: None, number: None, fixed: None, strict: false, is_private: true, mock: false, annotations: Vec::new(), guards: self.guard_exprs(component), folded: None, null_constant: false, type_marks: Vec::new(), flags: super::model::flag::FINAL | bits(component) & (super::model::flag::NULLABLE | super::model::flag::CHECK_FOR_NULL) });
                 info.record_components.get_or_insert_with(Vec::new).push(generic.clone());
                 let accessor = plain(&name, Vec::new(), kind.erased());
-                let detail = super::model::Detail { guards: self.guard_exprs(component), ..accessor.detail.clone() };
-                info.methods.push(Method { detail, generic_returns: generic, flags: accessor.flags | bits(component) & (super::model::flag::NULLABLE | super::model::flag::CHECK_FOR_NULL), ..accessor });
+                let annotations = if super::deprecation::annotated(self.file, component) { super::deprecation::marks(self.file, component) } else { Vec::new() };
+                let deprecated = if super::deprecation::annotated(self.file, component) { super::model::flag::DEPRECATED } else { 0 };
+                let detail = super::model::Detail { guards: self.guard_exprs(component), annotations, ..accessor.detail.clone() };
+                let flags = accessor.flags | deprecated | bits(component) & (super::model::flag::NULLABLE | super::model::flag::CHECK_FOR_NULL);
+                info.methods.push(Method { detail, generic_returns: generic, flags, ..accessor });
             }
         }
     }

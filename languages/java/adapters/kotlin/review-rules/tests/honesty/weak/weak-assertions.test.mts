@@ -91,6 +91,10 @@ describe('weak assertions in JUnit tests', () => {
         other shouldHaveSize 3`,
     ],
     [
+      'a check on a literal that names no value to follow later',
+      `        assertTrue("abc".isNotEmpty()) // weak`,
+    ],
+    [
       'a check that only says something is there',
       `        assertTrue(items.isNotEmpty()) // weak
         assertTrue(text.isNotBlank()) // weak
@@ -116,6 +120,36 @@ describe('weak assertions in JUnit tests', () => {
         assertThat(rows2).hasSizeGreaterThanOrEqualTo(1) // weak
         assertThat(data.size).isPositive() // weak
         assertThat(data.size).isGreaterThan(0) // weak`,
+    ],
+    [
+      'a guard followed by an exact check on the same value, next to guards that stay weak',
+      `        assertThat(result).isNotNull()
+        assertThat(result.count).isEqualTo(3)
+        assertTrue(items.isNotEmpty())
+        assertThat(items).isNotEmpty()
+        assertThat(items).containsExactly("a")
+        tags.shouldNotBeEmpty()
+        tags shouldContainExactly listOf("x")
+        assertThat(timer).isNotNull() // weak
+        assertTrue(timer.count >= 1)
+        assertThat(rows).isNotEmpty() // weak
+        assertEquals(2, others.size)
+        assertEquals(1, cols.size)
+        assertFalse(cols.isEmpty()) // weak`,
+    ],
+    [
+      'a guard whose later check is not an exact check of the same value',
+      `        assertThat(order).isNotNull() // weak
+        assertEquals(3, other.count, "order $order")
+        assertThat(user).isNotNull() // weak
+        assertTrue(user.active && other.count == 1)
+        assertThat(page).isNotNull() // weak
+        val empty = page.lines.isEmpty()
+        assertThat(cart).isNotNull()
+        assertThat(cart.total)
+            .isEqualTo(3)
+        assertThat(job).isNotNull() // weak
+        assertNull(job)`,
     ],
     [
       'a check on the contents or the exact length',

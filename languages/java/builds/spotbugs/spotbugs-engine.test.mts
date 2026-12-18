@@ -13,13 +13,19 @@ import {
   startSpotbugsOnEngine,
   type SpotbugsEnginePlan,
 } from './spotbugs-engine.mts';
-import { EXCLUDE_FILE, spotbugsArgumentsFor } from './detectors/spotbugs-detectors.mts';
-import { DROPPED_DETECTORS } from './detectors/spotbugs-dropped.mts';
+import {
+  EXCLUDE_FILE,
+  FILTERED_DETECTORS,
+  spotbugsArgumentsFor,
+} from './detectors/spotbugs-detectors.mts';
+import { DROPPED_DETECTORS, DROPPED_PATTERNS } from './detectors/spotbugs-dropped.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-engine-');
 
 const environment = { NITPICKER_ENGINE: process.execPath };
-const DROPPED = Object.keys(DROPPED_DETECTORS).join(',');
+const ALWAYS_OMITTED = [...Object.keys(DROPPED_DETECTORS), ...Object.keys(FILTERED_DETECTORS)].join(
+  ',',
+);
 const UNRESOLVED_RELEASE = `\${java.version}`;
 const RETURNED = 'p.A.get() may expose internal representation by returning A.date';
 const THROWN =
@@ -105,7 +111,7 @@ describe('spotbugsOnEngine', () => {
 
     expect(added.slice(0, 3)).toStrictEqual([
       '-omitVisitors',
-      `MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,FormatStringChecker,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindUnsatisfiedObligation,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,FindReturnRef,LdapInjectionDetector,XssServletDetector,HttpResponseSplittingDetector,ObjectDeserializationDetector,ReDosDetector,SamlIgnoreCommentsDetector,LoadOfKnownNullValue,NoteUnconditionalParamDerefs,CheckRelaxingNullnessAnnotation,${DROPPED}`,
+      `MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,FormatStringChecker,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindUnsatisfiedObligation,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,FindReturnRef,LdapInjectionDetector,XssServletDetector,HttpResponseSplittingDetector,ObjectDeserializationDetector,ReDosDetector,SamlIgnoreCommentsDetector,CipherWithNoIntegrityDetector,CustomMessageDigestDetector,DesUsageDetector,HashUnsafeEqualsDetector,InsufficientKeySizeBlowfishDetector,InsufficientKeySizeRsaDetector,NullCipherDetector,RsaNoPaddingDetector,StaticIvDetector,WeakMessageDigestDetector,HazelcastSymmetricEncryptionDetector,BadHexadecimalConversionDetector,PredictableRandomDetector,XxeDetector,SchemaFactoryDetector,TransformerFactoryDetector,ValidatorDetector,XmlStreamReaderDetector,XmlDecoderDetector,WeakTLSDetector,WeakTrustManagerDetector,UnencryptedSocketDetector,UnencryptedServerSocketDetector,CookieFlagsDetector,PersistentCookieDetector,CommandInjectionDetector,PathTraversalDetector,SqlInjectionDetector,LdapEntryPoisoningDetector,ConstantPasswordDetector,IntuitiveHardcodePasswordDetector,HardcodePasswordInMapDetector,HardcodedPasswordEqualsDetector,JschPasswordDetector,RuntimeExceptionCapture,EsapiEncryptorDetector,InsecureSmtpSslDetector,UnvalidatedRedirectDetector,UrlRewritingDetector,FindPublicAttributes,LoadOfKnownNullValue,NoteUnconditionalParamDerefs,CheckRelaxingNullnessAnnotation,${ALWAYS_OMITTED}`,
       '-exclude',
     ]);
     expect(sarifResults(plan).map((result) => fieldOf(result, 'ruleId'))).toStrictEqual([
@@ -242,7 +248,7 @@ describe('spotbugsOnEngine', () => {
     expect(added[1]?.split(',').includes('ConstructorThrow')).toBe(true);
     expect(added[1]?.split(',').includes('MutableEnum')).toBe(false);
     expect(plain[1]).toBe(
-      `MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,FormatStringChecker,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindUnsatisfiedObligation,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,FindReturnRef,LdapInjectionDetector,XssServletDetector,HttpResponseSplittingDetector,ObjectDeserializationDetector,ReDosDetector,SamlIgnoreCommentsDetector,LoadOfKnownNullValue,NoteUnconditionalParamDerefs,CheckRelaxingNullnessAnnotation,${DROPPED}`,
+      `MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,FormatStringChecker,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindUnsatisfiedObligation,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,FindReturnRef,LdapInjectionDetector,XssServletDetector,HttpResponseSplittingDetector,ObjectDeserializationDetector,ReDosDetector,SamlIgnoreCommentsDetector,CipherWithNoIntegrityDetector,CustomMessageDigestDetector,DesUsageDetector,HashUnsafeEqualsDetector,InsufficientKeySizeBlowfishDetector,InsufficientKeySizeRsaDetector,NullCipherDetector,RsaNoPaddingDetector,StaticIvDetector,WeakMessageDigestDetector,HazelcastSymmetricEncryptionDetector,BadHexadecimalConversionDetector,PredictableRandomDetector,XxeDetector,SchemaFactoryDetector,TransformerFactoryDetector,ValidatorDetector,XmlStreamReaderDetector,XmlDecoderDetector,WeakTLSDetector,WeakTrustManagerDetector,UnencryptedSocketDetector,UnencryptedServerSocketDetector,CookieFlagsDetector,PersistentCookieDetector,CommandInjectionDetector,PathTraversalDetector,SqlInjectionDetector,LdapEntryPoisoningDetector,ConstantPasswordDetector,IntuitiveHardcodePasswordDetector,HardcodePasswordInMapDetector,HardcodedPasswordEqualsDetector,JschPasswordDetector,RuntimeExceptionCapture,EsapiEncryptorDetector,InsecureSmtpSslDetector,UnvalidatedRedirectDetector,UrlRewritingDetector,FindPublicAttributes,LoadOfKnownNullValue,NoteUnconditionalParamDerefs,CheckRelaxingNullnessAnnotation,${ALWAYS_OMITTED}`,
     );
     expect(started.map(({ argumentList }) => argumentList.includes('--lombok'))).toStrictEqual([
       true,
@@ -381,13 +387,13 @@ describe('spotbugsOnEngine', () => {
 
     expect(
       spotbugsArgumentsFor(plan.reportDir, ['CT_CONSTRUCTOR_THROW', ...exposed]),
-    ).toStrictEqual(['-omitVisitors', `ConstructorThrow,${DROPPED}`, '-exclude', exclude]);
+    ).toStrictEqual(['-omitVisitors', `ConstructorThrow,${ALWAYS_OMITTED}`, '-exclude', exclude]);
     expect(readFileSync(exclude, 'utf8')).toBe(
       [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<FindBugsFilter>',
         '  <Match>',
-        '    <Bug pattern="EI_EXPOSE_REP,MS_EXPOSE_REP,UUF_UNUSED_FIELD,UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/>',
+        `    <Bug pattern="EI_EXPOSE_REP,MS_EXPOSE_REP,${DROPPED_PATTERNS.join(',')}"/>`,
         '  </Match>',
         '</FindBugsFilter>',
         '',
@@ -434,7 +440,8 @@ describe('startSpotbugsOnEngine', () => {
     expect(engine?.arguments[0]).toBe('-omitVisitors');
     const exclude = readFileSync(path.join(plan.reportDir, EXCLUDE_FILE), 'utf8');
     const listed = /pattern="([^"]*)"/.exec(exclude)?.[1]?.split(',') ?? [];
-    expect(listed.includes('PATH_TRAVERSAL_IN')).toBe(true);
+    expect(listed.includes('URLCONNECTION_SSRF_FD')).toBe(true);
+    expect(listed.includes('SQL_INJECTION_JDBC')).toBe(false);
     expect(listed.includes('CT_CONSTRUCTOR_THROW')).toBe(false);
     expect(engine?.finish()).toBe(true);
     expect(sarifResults(plan).map((result) => fieldOf(result, 'ruleId'))).toStrictEqual([

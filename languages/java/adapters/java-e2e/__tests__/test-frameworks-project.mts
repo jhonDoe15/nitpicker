@@ -5,6 +5,7 @@ import { afterAll } from 'vitest';
 import type { JavaFinding, JavaPolicy } from '../../typed/java-values.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { collectJavaFindings } from '../../java-diff.mts';
+import { withoutEngine } from '../../effects/test-support/effects-not-run.mts';
 
 export const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 export const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
@@ -26,6 +27,12 @@ export const CALC_FINDINGS = [
   `pit mutant-nocoverage ${CALC} Calc|half(I)I|PrimitiveReturnsMutator|replaced int return with 0 for Calc::half#1`,
   'pit mutation-summary . status:Killed 2',
   'pit mutation-summary . status:NoCoverage 2',
+];
+
+/** What a whole preset run finds in the project: the test tools' rows and, without an engine, the effects notice. */
+export const PRESET_CALC_FINDINGS = [
+  ...withoutEngine('effects effects-unavailable . effects-unavailable'),
+  ...CALC_FINDINGS,
 ];
 
 export function withRuleClassOf(root: string, framework: string): string {

@@ -58,6 +58,7 @@ export const POLICY_FILES = [
   'languages/typescript/preset/libraries/project-libraries.mjs',
   'languages/typescript/preset/libraries/schema-calls.mjs',
   'languages/typescript/preset/libraries/validation-libraries.mjs',
+  'languages/typescript/preset/eslint-config/i18n/i18n-engine.mjs',
   'languages/typescript/preset/eslint-config/i18n/i18n-filters.mjs',
   'languages/typescript/preset/eslint-config/i18n/i18n-plugin.mjs',
   'languages/typescript/preset/eslint-config/i18n/i18n-rules.mjs',

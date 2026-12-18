@@ -16,10 +16,14 @@ import {
   textsOf,
 } from '../../../../shared/values/readers.mts';
 import {
+  checkModules,
   nitpickerCheckstyleConfig,
   reportingCheckstyleConfig,
+  withCheckModules,
   withGuardChecks,
+  type Formatting,
 } from './checkstyle-config.mts';
+import { unformattedCheckstyle } from '../../adapters/tool-config/checkstyle/unformatted-checks.mts';
 import { checkstyleXml, fileElements, type CheckstyleRow } from './checkstyle-xml.mts';
 import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
 
@@ -30,7 +34,13 @@ export type CheckstyleEnginePlan = {
   readonly files: string;
   readonly engineReport: string;
   readonly left: string;
+  readonly leftConfig: string;
   readonly version: string;
+};
+
+type CheckstyleShare = {
+  readonly engine: string;
+  readonly checkstyle: string | undefined;
 };
 
 const UNPARSED = 'CheckstyleUnparsed';
@@ -48,20 +58,39 @@ export function checkstyleEnginePlanOf(plan: unknown): CheckstyleEnginePlan {
     files: planText(plan, 'files'),
     engineReport: planText(plan, 'engineReport'),
     left: planText(plan, 'left'),
+    leftConfig: planText(plan, 'leftConfig'),
     version: planText(plan, 'version'),
   };
 }
 
-export function engineCoversConfig(
+const UNFORMATTED_INDENTATIONS = [undefined, 'tab', '4'] as const;
+
+export function checkstyleShare(
   config: string,
   bundled: string,
   guards: readonly string[],
-): boolean {
-  const covered = withGuardChecks(
-    reportingCheckstyleConfig(nitpickerCheckstyleConfig(bundled), 'formatted'),
-    guards,
-  );
-  return config === covered;
+): CheckstyleShare | undefined {
+  const nitpicker = nitpickerCheckstyleConfig(bundled);
+  function written(text: string, formatting: Formatting): string {
+    return withGuardChecks(reportingCheckstyleConfig(text, formatting), guards);
+  }
+  function unformatted(indentation: string | undefined): string {
+    return written(unformattedCheckstyle(nitpicker, indentation), 'unformatted');
+  }
+  const formatted = written(nitpicker, 'formatted');
+  if (
+    config !== formatted &&
+    config !== written(nitpicker, 'spring') &&
+    !UNFORMATTED_INDENTATIONS.some((indentation) => config === unformatted(indentation))
+  ) {
+    return undefined;
+  }
+  const answered = new Set(checkModules(formatted));
+  const checkstyle = withCheckModules(config, (module) => !answered.has(module));
+  return {
+    engine: withCheckModules(config, (module) => answered.has(module)),
+    checkstyle: checkModules(checkstyle).length > 0 ? checkstyle : undefined,
+  };
 }
 
 function moduleOf(source: string): string {
@@ -154,7 +183,9 @@ function writeEngineReport(
   writeFileSync(plan.engineReport, checkstyleXml(plan.version, fileElements(handled, kept)));
 }
 
-function engineFindings(plan: CheckstyleEnginePlan, config: string, call: EngineCall): string[] {
+type EngineRun = { readonly files: readonly string[]; readonly unparsed: readonly string[] };
+
+function engineFindings(plan: CheckstyleEnginePlan, config: string, call: EngineCall): EngineRun {
   const files = readFileSync(plan.files, 'utf8')
     .split(LINE_BREAK)
     .filter((file) => file !== '' && !isFileNameFilteredByCheckstyle(file));
@@ -171,7 +202,22 @@ function engineFindings(plan: CheckstyleEnginePlan, config: string, call: Engine
     throw new Error('the engine did not read every file');
   }
   writeEngineReport(plan, config, { handled: files.filter((file) => !unparsed.has(file)), rows });
-  return files.filter((file) => unparsed.has(file));
+  return { files, unparsed: files.filter((file) => unparsed.has(file)) };
+}
+
+function leftToCheckstyle(
+  plan: CheckstyleEnginePlan,
+  { checkstyle }: CheckstyleShare,
+  { files, unparsed }: EngineRun,
+): readonly string[] {
+  if (checkstyle === undefined) {
+    return unparsed;
+  }
+  if (unparsed.length > 0) {
+    throw new Error(`the engine could not parse ${unparsed.join(', ')}`);
+  }
+  writeFileSync(plan.leftConfig, checkstyle);
+  return files;
 }
 
 function readable(file: string): string | undefined {
@@ -181,6 +227,20 @@ function readable(file: string): string | undefined {
 function removeOutputs(plan: CheckstyleEnginePlan): void {
   rmSync(plan.engineReport, { force: true });
   rmSync(plan.left, { force: true });
+  rmSync(plan.leftConfig, { force: true });
+}
+
+function runOnShare(
+  plan: CheckstyleEnginePlan,
+  { config, bundled, call }: { config: string; bundled: string; call: EngineCall },
+): string[] | undefined {
+  const share = checkstyleShare(config, bundled, plan.guards);
+  if (share === undefined) {
+    return undefined;
+  }
+  const left = leftToCheckstyle(plan, share, engineFindings(plan, share.engine, call));
+  writeFileSync(plan.left, left.join('\n'));
+  return [...left];
 }
 
 export function checkstyleOnEngine(
@@ -196,12 +256,7 @@ export function checkstyleOnEngine(
     return undefined;
   }
   try {
-    if (!engineCoversConfig(config, bundled, plan.guards)) {
-      return undefined;
-    }
-    const left = engineFindings(plan, config, { binary, environment, run });
-    writeFileSync(plan.left, left.join('\n'));
-    return left;
+    return runOnShare(plan, { config, bundled, call: { binary, environment, run } });
   } catch (error) {
     removeOutputs(plan);
     log?.write(

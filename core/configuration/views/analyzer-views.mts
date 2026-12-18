@@ -3,6 +3,7 @@ import {
   type Analyzer,
   type ProfiledAnalyzer,
 } from '../../../shared/values/analyzers.mts';
+import type { Environment } from '../../../shared/processes/environment.mts';
 import { callUntyped } from '../../../shared/values/boundaries/untyped-call.mts';
 import { applyAnalyzerTimeouts as untypedApplyAnalyzerTimeouts } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import {
@@ -12,6 +13,7 @@ import {
   applyThresholds as untypedApplyThresholds,
 } from '../../../languages/typescript/preset/diff/configured-analyzers.mts';
 import { applyCustomRules as untypedApplyCustomRules } from '../../../languages/typescript/preset/diff/custom-rules.mts';
+import { applyCompilerVersion as untypedApplyCompilerVersion } from '../../../languages/typescript/preset/diff/compiler/compiler-version.mts';
 
 export const applyAnalyzerTimeouts: (
   analyzers: readonly ProfiledAnalyzer[],
@@ -22,8 +24,9 @@ export const applyAnalyzerTimeouts: (
 export function applyLayout(
   analyzers: readonly Analyzer[],
   headPolicy: object | undefined,
+  environment: Environment,
 ): Analyzer[] {
-  return analyzersOf(callUntyped(untypedApplyLayout, analyzers, headPolicy));
+  return analyzersOf(callUntyped(untypedApplyLayout, analyzers, headPolicy, environment));
 }
 
 export function applyTestRunner(
@@ -31,6 +34,14 @@ export function applyTestRunner(
   headPolicy: object | undefined,
 ): Analyzer[] {
   return analyzersOf(callUntyped(untypedApplyTestRunner, analyzers, headPolicy));
+}
+
+export function applyCompilerVersion(
+  analyzers: readonly Analyzer[],
+  headPolicy: object | undefined,
+  environment: Environment,
+): Analyzer[] {
+  return analyzersOf(callUntyped(untypedApplyCompilerVersion, analyzers, headPolicy, environment));
 }
 
 export function applyCustomRules(
@@ -42,10 +53,10 @@ export function applyCustomRules(
 
 export function applyThresholds(
   analyzers: readonly Analyzer[],
-  thresholds: object | undefined,
-  headPolicy: object | undefined,
+  request: { readonly thresholds: object | undefined; readonly headPolicy: object | undefined },
+  environment: Environment,
 ): Analyzer[] {
-  return analyzersOf(callUntyped(untypedApplyThresholds, analyzers, thresholds, headPolicy));
+  return analyzersOf(callUntyped(untypedApplyThresholds, analyzers, request, environment));
 }
 
 function isProfiled(value: unknown): value is ProfiledAnalyzer {

@@ -41,11 +41,18 @@ const COLLECTING: Readonly<Record<Language, string>> = {
     '`map`, `flatMap`, `associate`, `groupBy`, `buildList`, or one mutable collection filled in the loop',
 };
 
-const ONE_QUERY = '`findAllById`, `saveAll`, `WHERE id IN (...)`';
+const ONE_QUERY = '`findAllById`, `WHERE id IN (...)`';
+const FETCH_ALL = `Fetch all items at once (${ONE_QUERY}, or a helper that takes the whole list):`;
+const ROW_WRITES = [
+  'Change the rows with one statement when they all get the same value (`UPDATE ... WHERE id IN (...)`,',
+  '`deleteAllByIdInBatch`); a row write with its own value stays one statement per row (`saveAll` alone does not',
+  'change that), and a JDBC batch (`batchUpdate`, `addBatch`, `hibernate.jdbc.batch_size`) cuts the round trips:',
+].join(' ');
 const LOOPS_FINE =
   'Paging, polling and retry loops are fine; a loop the rule misjudges (a cursor kept in an object or array, a page count read first) goes in `exceptions`.';
 
 const REDIS_BATCH = '`MGET` (`opsForValue().multiGet(keys)`) or a pipeline (`executePipelined`)';
+const ROW_WRITE = /\.(?:save|persist|merge|remove|delete|executeUpdate|update|insert)\w*\(\)$/u;
 
 function loopIo({ method, kind, form, path, store }: LoopIoFact, language: Language): string {
   const where = `${code(`${method}()`)} ${callPath(path)}`;
@@ -55,10 +62,11 @@ function loopIo({ method, kind, form, path, store }: LoopIoFact, language: Langu
       `${where} once per loop item, one round trip each. ${LOOPS_FINE}`,
     ].join(' ');
   }
+  const rowWrite = ROW_WRITE.test(path.join('\n'));
   if (form === 'concurrent') {
     return [
-      `Fetch or write the items in one query (${ONE_QUERY}): ${where} for each item,`,
-      'and running them concurrently still sends one query per item.',
+      rowWrite ? ROW_WRITES : `Fetch the items in one query (${ONE_QUERY}):`,
+      `${where} for each item, and running them concurrently still sends one query per item.`,
     ].join(' ');
   }
   if (kind === REMOTE) {
@@ -67,10 +75,7 @@ function loopIo({ method, kind, form, path, store }: LoopIoFact, language: Langu
       `${BOUNDED[language]}: ${where} once per loop item, one request each. ${LOOPS_FINE}`,
     ].join(' ');
   }
-  return [
-    'Fetch or write all items at once (`findAllById`, `saveAll`, `deleteAllById`, `WHERE id IN (...)`,',
-    `or a helper that takes the whole list): ${where} once per loop item, one query each. ${LOOPS_FINE}`,
-  ].join(' ');
+  return `${rowWrite ? ROW_WRITES : FETCH_ALL} ${where} once per loop item, one query each. ${LOOPS_FINE}`;
 }
 
 function accumulatorCopy({ method, variable, form }: AccumulatorFact, language: Language): string {

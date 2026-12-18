@@ -29,6 +29,7 @@ import { exportedNameCollisionFindings } from '../reuse/name-collisions.mts';
 import { uniqueFindings } from '../reuse/reuse-finding.mts';
 import { siblingCopyEditFindings } from '../reuse/sibling-copy-edits.mts';
 import { nearDuplicateFindings } from '../near-duplicates/near-duplicates.mts';
+import { proveSameLogicWith } from '../../near-duplicates/proof/prove.mts';
 import { decidedConditionFindings } from '../decided/decided-conditions.mts';
 import { resultSlipFindings } from '../slips/slip-findings.mts';
 import { integerSlipFindings } from '../decided/slips/integer-slips.mts';
@@ -40,10 +41,11 @@ import { FACT_RULE_LISTS, registeredFactRules } from '../../project-rules/fact-r
 import { reuseModules, withImportRoles } from './reuse-modules.mts';
 import { validateFacts } from './schema.mts';
 import { DESIGN_EVALUATORS } from '../design/design-findings.mts';
-import { decidedAhead } from '../../logic/sync/ahead/decided-ahead.mts';
+import { decidedAhead, type DecidedAheadOptions } from '../../logic/sync/ahead/decided-ahead.mts';
+import { solverAnswers } from './solver/engine-answers.mts';
 import type { ReuseModule } from './typed/reuse-module-types.mts';
 import type { DecidedUnit } from '../decided/typed/decided-types.mts';
-import type { BaselineSource, Facts } from './typed/fact-types.mts';
+import type { BaselineSource, Facts, FactUnit } from './typed/fact-types.mts';
 import type {
   EvaluatorInput,
   EvaluatorOptions,
@@ -67,15 +69,22 @@ function fixForOf(value: unknown): ((importer: string) => string | undefined) | 
   return isFixFor(value) ? value : undefined;
 }
 
-function namedUnits({ nearDuplicateUnits }: Facts): DecidedUnit[] {
-  return (nearDuplicateUnits ?? []).map((unit) => ({
+function unitsOf({ nearDuplicateUnits }: Facts): readonly FactUnit[] {
+  return [nearDuplicateUnits].flat().filter((unit) => unit !== undefined);
+}
+
+function namedUnits(facts: Facts): DecidedUnit[] {
+  return unitsOf(facts).map((unit) => ({
     ...unit,
     id: `${unit.file}#${unit.name}`,
   }));
 }
 
-function decisionOptions({ decisionWorkers }: EvaluatorOptions): { decisionWorkers?: number } {
-  return typeof decisionWorkers === 'number' ? { decisionWorkers } : {};
+function decisionOptions({ decisionWorkers }: EvaluatorOptions): DecidedAheadOptions {
+  return {
+    ...(typeof decisionWorkers === 'number' ? { decisionWorkers } : {}),
+    answerFirst: solverAnswers(),
+  };
 }
 
 const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
@@ -96,14 +105,13 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
       acrossPackages: options.siblingCopiesAcrossPackages === true,
     }),
   'near-duplicate': ({ facts, context }) =>
-    nearDuplicateFindings(facts.nearDuplicateUnits ?? [], context),
+    nearDuplicateFindings(unitsOf(facts), context, proveSameLogicWith(solverAnswers())),
   'decided-condition': ({ facts, context, options }) =>
     decidedAhead(
       () => decidedConditionFindings(namedUnits(facts), context),
       decisionOptions(options),
     ),
-  'duplicate-branch': ({ facts, context }) =>
-    duplicateBranchFindings(facts.nearDuplicateUnits ?? [], context),
+  'duplicate-branch': ({ facts, context }) => duplicateBranchFindings(unitsOf(facts), context),
   'result-slip': ({ facts, context }) => resultSlipFindings(namedUnits(facts), context),
   'integer-slip': ({ facts, context }) => integerSlipFindings(namedUnits(facts), context),
   'shorter-condition': ({ facts, context, options }) =>

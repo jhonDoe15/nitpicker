@@ -4,7 +4,7 @@ pub mod cache;
 pub mod chars;
 pub mod first;
 pub mod lengths;
-pub mod sets;
+pub mod reorder;
 
 use super::ast::{Id, Kind, Look, Pattern};
 
@@ -33,7 +33,7 @@ fn character_is_empty(pattern: &Pattern, id: Id, flags: Flags) -> bool {
             node.unicode_sets && !node.negate && !node.children.is_empty() && node.children.iter().all(|child| character_is_empty(pattern, *child, flags))
         }
         Kind::ExpressionCharacterClass => !node.negate && character_is_empty(pattern, node.children[0], flags),
-        Kind::ClassIntersection | Kind::ClassSubtraction => sets::only_empty_string(pattern, id, flags),
+        Kind::ClassIntersection | Kind::ClassSubtraction => chars::element::unicode_set(pattern, id, flags).is_some_and(|set| set.length_range() == Some((0.0, 0.0))),
         Kind::ClassStringDisjunction => node.children.iter().all(|child| character_is_empty(pattern, *child, flags)),
         Kind::StringAlternative => node.children.is_empty(),
         _ => false,

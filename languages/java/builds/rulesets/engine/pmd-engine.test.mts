@@ -1,9 +1,16 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
-import { ENGINE_LOG, ENGINE_SARIF, enginePlanOf, pmdRulesetsWithEngine } from './pmd-engine.mts';
+import {
+  ENGINE_LOG,
+  ENGINE_SARIF,
+  THREAD_LOCAL_RULE,
+  enginePlanOf,
+  pmdRulesetsWithEngine,
+} from './pmd-engine.mts';
 import { engineWriting, type Started } from '../../test-support/engine-writing.mts';
 import {
   engineProjectSetup,
@@ -135,6 +142,55 @@ describe('pmdRulesetsWithEngine', () => {
         `<rule ref="${plan.rulesets[0] ?? ''}/Coded"/>`,
       ]),
     );
+  });
+
+  it('runs ThreadLocalNeverRemoved over the main sources in the same engine call', () => {
+    const { plan, environment } = setup();
+    const root = path.dirname(plan.reportDir);
+    const file = path.join(root, 'src/main/Holder.java');
+    const mainSources = [path.join(root, 'src/main'), path.join(root, 'src/generated')];
+    const started: Started[] = [];
+
+    pmdRulesetsWithEngine({ ...plan, mainSources }, environment, {
+      run: engineWriting(
+        {
+          findings: [{ file, rule: THREAD_LOCAL_RULE, line: 4, column: 38, message: 'x' }],
+          syntaxErrorFiles: [],
+        },
+        started,
+      ),
+      loadCheck: loadsFine,
+    });
+
+    const argumentList = started[0]?.argumentList ?? [];
+    expect(argumentList.slice(plan.sources.length, plan.sources.length + 4)).toEqual([
+      ...['--rules', `_XPath,${THREAD_LOCAL_RULE}`],
+      ...['--main-roots', mainSources.join(path.delimiter)],
+    ]);
+    const sarif = parseJson(readFileSync(path.join(plan.reportDir, ENGINE_SARIF), 'utf8'));
+    expect(sarif).toEqual({
+      version: '2.1.0',
+      runs: [
+        {
+          tool: { driver: { name: 'PMD', rules: [] } },
+          results: [
+            {
+              ruleId: THREAD_LOCAL_RULE,
+              message: { text: 'x' },
+              level: 'warning',
+              locations: [
+                {
+                  physicalLocation: {
+                    artifactLocation: { uri: pathToFileURL(file).href },
+                    region: { startLine: 4, startColumn: 38 },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
   });
 
   it('hands a file the engine could not parse back to PMD, with the rules that cover it', () => {
@@ -416,6 +472,7 @@ describe('enginePlanOf', () => {
           pmdJar: '/pmd-java.jar',
           javaHome: '/jdk',
           suppressMarker: 'X',
+          mainSources: ['/src/main'],
         },
         '/report',
         ['/guards.xml'],
@@ -431,6 +488,7 @@ describe('enginePlanOf', () => {
       pmdJar: '/pmd-java.jar',
       javaHome: '/jdk',
       suppressMarker: 'X',
+      mainSources: ['/src/main'],
     });
   });
 });

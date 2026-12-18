@@ -1,3 +1,4 @@
+import { textAt } from '../../../reuse/source/jvm-members.mts';
 import { forward } from '../source/source-file.mts';
 import type {
   CarrierState,
@@ -66,11 +67,13 @@ export function refAt(source: SourceFile, index: number): Ref | undefined {
   const { tokens } = source;
   const { parts, at } = chainAt(tokens, index);
   const accessor = tokens[at]?.text === '(' && tokens[at + 1]?.text === ')';
-  if (parts.length === 0 || (!accessor && NOT_A_REFERENCE.has(tokens[at]?.text ?? ''))) {
+  if (parts.length === 0 || (!accessor && NOT_A_REFERENCE.has(textAt(tokens, at)))) {
     return undefined;
   }
+  const callee = parts.reduce((_, part) => part, '');
   return {
-    name: accessor ? accessorName(parts.at(-1) ?? '') : (parts.at(-1) ?? ''),
+    name: accessor ? accessorName(callee) : callee,
+    callee: accessor ? callee : '',
     qualifier: accessor ? MEMBER : qualifierOf(parts),
     max: MAX_NAMES.get(parts.join('.')),
     start: index,
@@ -116,6 +119,19 @@ function declaresLocal(source: SourceFile, frame: Frame, name: string): boolean 
     .some((token, offset) => token.text === name && declaresAt(source, first + offset));
 }
 
+function declaredInFile(
+  state: CarrierState,
+  source: SourceFile,
+  { name, callee }: Ref,
+): NumberKind | undefined {
+  if (callee === '') {
+    return state.files.get(source.file)?.get(name);
+  }
+  return source.frames.some((frame) => frame.name === callee)
+    ? state.fields.get(callee)
+    : undefined;
+}
+
 export function lookup(
   state: CarrierState,
   { source, frame }: Context,
@@ -124,9 +140,12 @@ export function lookup(
   if (ref.max !== undefined) {
     return ref.max;
   }
-  if (ref.qualifier === MEMBER || ref.qualifier === 'type') {
+  if (ref.qualifier === 'type') {
+    return state.fields.get(ref.name);
+  }
+  if (ref.qualifier === MEMBER) {
     const paged = frame === undefined ? undefined : state.frames.get(frame)?.get(`.${ref.name}`);
-    return paged ?? state.fields.get(ref.name);
+    return paged ?? declaredInFile(state, source, ref);
   }
   const own = state.files.get(source.file)?.get(ref.name);
   if (ref.qualifier === 'this') {

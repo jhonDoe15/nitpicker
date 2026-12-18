@@ -37,6 +37,11 @@ const TOOLING_PATHS = [
 ];
 const KEY_FILE = /^id_(?:rsa|dsa|ecdsa|ed25519)$|\.(?:p12|pfx|jks|keystore|ppk)$/iu;
 const TRUST_STORE = /truststore|cacerts/iu;
+const TEST_ASSET_FOLDER = new RegExp(
+  String.raw`(?:^|\/)(?:tests?|__tests__|testdata|test-?resources|fixtures?|__fixtures__|testFixtures|e2e|` +
+    String.raw`src\/(?:test|[a-z][a-z0-9]*Test|test[A-Z]\w*))\/`,
+  'u',
+);
 const LOCAL_PROTOCOL = /^(?:file|link|portal):/u;
 const RELATIVE_PATH = /^\.\.?\//u;
 const BARE_ARCHIVE = /^[\w.-]+(?:\/[\w.-]+)*\.(?:tgz|tar\.gz)$/u;
@@ -49,6 +54,10 @@ const DEPENDENCY_SECTIONS = [
 
 export function isLockFile(base: string): boolean {
   return LOCK_FILES.has(base);
+}
+
+export function isTestAsset(file: string): boolean {
+  return TEST_ASSET_FOLDER.test(file);
 }
 
 export function isKeyFileName(base: string): boolean {

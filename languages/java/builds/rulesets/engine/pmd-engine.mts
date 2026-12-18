@@ -50,6 +50,12 @@ export type PmdEnginePlan = {
   readonly pmdJar: string;
   readonly javaHome: string;
   readonly suppressMarker: string;
+  /**
+   * The module's main source folders. When there are any, the same engine call runs
+   * `ThreadLocalNeverRemoved`, an engine rule PMD has no counterpart of, over the main files only;
+   * its rows print as PMD rows.
+   */
+  readonly mainSources?: readonly string[];
 };
 export type PmdEngineHooks = EngineHooks & { readonly loadCheck?: LoadCheck };
 export const ENGINE_SARIF = 'pmd-engine.sarif';
@@ -57,6 +63,8 @@ export const ENGINE_LOG = 'pmd-engine-log.txt';
 const ENGINE_RULES = 'pmd-engine-rules.json';
 const ENGINE_REPORT = 'pmd-engine-report.json';
 const XPATH_RULE_KIND = '_XPath';
+/** Reads every main file of a module before it reports: it runs where the engine reads them all. */
+export const THREAD_LOCAL_RULE = 'ThreadLocalNeverRemoved';
 
 export function enginePlanOf(
   plan: unknown,
@@ -77,7 +85,17 @@ export function enginePlanOf(
     pmdJar: textOf(fieldOf(plan, 'pmdJar')),
     javaHome: textOf(fieldOf(plan, 'javaHome')),
     suppressMarker: textOf(fieldOf(plan, 'suppressMarker')),
+    mainSources: textsOf(fieldOf(plan, 'mainSources')),
   };
+}
+
+function engineRuleArguments({ mainSources = [] }: PmdEnginePlan): string[] {
+  return mainSources.length === 0
+    ? ['--rules', XPATH_RULE_KIND]
+    : [
+        ...['--rules', `${XPATH_RULE_KIND},${THREAD_LOCAL_RULE}`],
+        ...['--main-roots', mainSources.join(path.delimiter)],
+      ];
 }
 
 function pmdRulesets(
@@ -131,7 +149,8 @@ function engineStart(plan: PmdEnginePlan, { binary, environment, run }: EngineCa
   return run(
     [
       ...plan.sources,
-      ...['--rules', XPATH_RULE_KIND, '--classpath', plan.auxClasspath],
+      ...engineRuleArguments(plan),
+      ...['--classpath', plan.auxClasspath],
       ...['--xpath-rules', path.join(plan.reportDir, ENGINE_RULES)],
       ...['--suppress-marker', plan.suppressMarker, '--jdk', plan.javaHome],
       ...['--out', path.join(plan.reportDir, ENGINE_REPORT)],

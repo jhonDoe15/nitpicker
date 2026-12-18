@@ -146,6 +146,14 @@ fn concurrency_and_value_rules_report_what_pmd_reports() {
     same_as_pmd("values", "all");
 }
 
+/// The test rules leave alone the shapes that are not order- or clock-dependent (a loop over a literal array, a
+/// shifted clock read, a constant reset, a web-less application, an object-local reflection setter) and still
+/// report their twins. PMD read the stubs of the fixture from their compiled classes.
+#[test]
+fn test_rules_leave_false_positive_shapes_alone() {
+    same_as_pmd("testfp", "all");
+}
+
 fn same_as_error_prone((found, expected): (Rows, Rows), checks: usize) {
     let found: BTreeMap<Row, _> = found.into_iter().filter(|(row, _)| row.1 != "NullAway" && row.1 != "_HandBack").collect();
     let missed: Vec<&Row> = expected.iter().filter(|(row, count)| found.get(*row).unwrap_or(&0) < count).map(|(row, _)| row).collect();
@@ -512,7 +520,7 @@ fn null_away_reads_type_annotations_from_class_files() {
     let _ = std::fs::remove_dir_all(&classes);
     let (missed, extra, count) = result;
     assert!(missed.is_empty() && extra.is_empty(), "missed {missed:?}, extra {extra:?}");
-    assert_eq!(count, 39);
+    assert_eq!(count, 69);
 }
 
 #[test]

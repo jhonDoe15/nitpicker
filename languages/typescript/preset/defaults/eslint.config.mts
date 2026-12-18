@@ -18,6 +18,7 @@ import {
   fileNameRuleOptions,
   i18nRuleIds,
   i18nScopeConfigFor,
+  literalGlob,
   isI18nProject,
   isNestProject,
   isReactProject,
@@ -78,7 +79,7 @@ const testEnvironments = testEnvironmentsFromVariables(process.env);
 const security = securityFactsFor(analyzedProjectRoot(), (file) => layout.isSourceFile(file));
 const server = isServerProject(analyzedProjectRoot());
 const nest = isNestProject(analyzedProjectRoot());
-const { sourceGlobs, testGlobs, excludedGlobs, unitTestGlobs } = layout;
+const { sourceGlobs, testGlobs, unitTestGlobs } = layout;
 const parserOptions: ParserOptions = {
   project: './tsconfig.quality.json',
   tsconfigRootDir: import.meta.dirname,
@@ -91,12 +92,18 @@ const vitestTypeTestEntries: Entry[] = [
   { files: VITEST_TYPE_TEST_FILES, rules: { 'vitest/expect-expect': 'off' } },
 ];
 
+const endToEndFiles = [
+  ...layout.endToEndGlobs,
+  ...policy.playwrightFiles
+    .filter((file) => layout.isSourceFile(file) || layout.isTestFile(file))
+    .map(literalGlob),
+];
 const endToEndEntries: Entry[] =
-  layout.endToEndGlobs.length === 0
+  endToEndFiles.length === 0
     ? []
     : [
         {
-          files: [...layout.endToEndGlobs],
+          files: endToEndFiles,
           rules: {
             'no-empty-pattern': ['error', { allowObjectPatternsAsParameters: true }],
           },
@@ -105,7 +112,7 @@ const endToEndEntries: Entry[] =
 
 const presetConfig = defineConfig(
   {
-    ignores: [...excludedGlobs, '.stryker-tmp/**'],
+    ignores: [...layout.lintIgnoredGlobs, '.stryker-tmp/**'],
   },
   eslint.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
@@ -128,6 +135,10 @@ const presetConfig = defineConfig(
       '@typescript-eslint/ban-ts-comment': [
         'error',
         { 'ts-expect-error': true, 'ts-ignore': true, 'ts-nocheck': true, 'ts-check': false },
+      ],
+      '@typescript-eslint/prefer-promise-reject-errors': [
+        'error',
+        { allowThrowingAny: true, allowThrowingUnknown: true },
       ],
     },
   },
@@ -214,6 +225,7 @@ const presetConfig = defineConfig(
       ...runnerConfig.rules,
       ...runnerConfig.typedRules,
       '@typescript-eslint/no-unused-vars': ['error', UNUSED_PARAMETERS],
+      'no-template-curly-in-string': 'off',
       'nitpicker/integration-test-uses-approved-harness': 'error',
       'nitpicker/container-pause-requires-finally-unpause': 'error',
       'nitpicker/bounded-container-teardown': 'error',

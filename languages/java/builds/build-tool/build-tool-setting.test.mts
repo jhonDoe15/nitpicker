@@ -37,6 +37,58 @@ describe('java.analyzeGeneratedSources', () => {
       validateJavaBuildSetting({ preset: 'java', java: { analyzeGeneratedSources: 'yes' } });
     }).toThrow(/"java.analyzeGeneratedSources" must be true or false/);
   });
+
+  it('reaches the runner as --analyze-generated-sources', () => {
+    const base = {
+      name: 'java',
+      configurationHash: 'hash',
+      createInvocation: () => ({ args: [] }),
+    };
+    const { args } = configureJavaAnalyzer(base, {
+      java: { analyzeGeneratedSources: true },
+    }).createInvocation({ projectRoot: '.', toolRoot: '.' });
+
+    expect(args.slice(0, 2)).toEqual(['--analyze-generated-sources', 'true']);
+  });
+});
+
+describe('java.neverReturns', () => {
+  it('accepts <class>.<method> names', () => {
+    const config = { preset: 'java', java: { neverReturns: ['com.example.web.Responses.fail'] } };
+
+    expect(validateConfig(config)).toEqual(config);
+  });
+
+  it.each([['com.example.Responses.fail'], [['fail']], [[3]]])(
+    'rejects %j, which is not a list of <class>.<method> names',
+    (neverReturns) => {
+      expect(() => {
+        validateJavaBuildSetting({ preset: 'java', java: { neverReturns } });
+      }).toThrow(/"java.neverReturns" must be an array of "<class>.<method>" names/);
+    },
+  );
+
+  it('reaches the runner as --never-returns and into the policy', () => {
+    const base = {
+      name: 'java',
+      configurationHash: 'hash',
+      createInvocation: () => ({ args: [] }),
+    };
+    const names = ['com.example.web.Responses.fail'];
+    const { args } = configureJavaAnalyzer(base, {
+      java: { analyzeGeneratedSources: false, neverReturns: names },
+    }).createInvocation({ projectRoot: '.', toolRoot: '.' });
+
+    expect(
+      parseJavaRunnerArguments(['--project-root', '.', ...args]).policy['neverReturns'],
+    ).toEqual(names);
+    expect(
+      parseJavaRunnerArguments(['--project-root', '.']).policy['neverReturns'],
+    ).toBeUndefined();
+    expect(() =>
+      parseJavaRunnerArguments(['--project-root', '.', '--never-returns', '[3]']),
+    ).toThrow('--never-returns must be a JSON array of strings');
+  });
 });
 
 describe('java.buildTool', () => {

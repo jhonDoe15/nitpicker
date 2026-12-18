@@ -178,8 +178,10 @@ OS_OPEN_STREAM_EXCEPTION_PATH	spotbugs/OS_OPEN_STREAM_EXCEPTION_PATH	Method may 
 PADDING_ORACLE	own	CBC mode with PKCS5 padding, open to padding oracle attacks.
 PATH_TRAVERSAL_IN	own	A file opened for reading at a path built from a value the code does not control.
 PATH_TRAVERSAL_OUT	own	A file opened for writing at a path built from a value the code does not control.
+PA_PUBLIC_ARRAY_ATTRIBUTE	spotbugs/PA_PUBLIC_ARRAY_ATTRIBUTE	Array type field is public
 PA_PUBLIC_PRIMITIVE_ATTRIBUTE	spotbugs/PA_PUBLIC_PRIMITIVE_ATTRIBUTE	Primitive field is public
 PREDICTABLE_RANDOM	own	java.util.Random or Math.random where the value may need to be unguessable.
+PREDICTABLE_RANDOM_SCALA	own	scala.util.Random where the value may need to be unguessable.
 RANGE_ARRAY_INDEX	spotbugs/RANGE_ARRAY_INDEX	Array index is out of bounds
 RANGE_ARRAY_LENGTH	spotbugs/RANGE_ARRAY_LENGTH	Array length is out of bounds
 RANGE_ARRAY_OFFSET	spotbugs/RANGE_ARRAY_OFFSET	Array offset is out of bounds
@@ -190,7 +192,7 @@ RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE	spotbugs/RCN_REDUNDANT_NULLCHECK_W
 RC_REF_COMPARISON	spotbugs/RC_REF_COMPARISON	Suspicious reference comparison
 RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	spotbugs/RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	Suspicious reference comparison of boolean values
 REC_CATCH_EXCEPTION	spotbugs/REC_CATCH_EXCEPTION	Exception is caught when exception is not thrown
-REDOS	own	A regular expression with nested repetition that can take exponential time on some inputs.
+REDOS	own	A regular expression with nested or overlapping repetition whose matching time grows at least polynomially, and for some patterns exponentially, with the input length.
 RR_NOT_CHECKED	spotbugs/RR_NOT_CHECKED	Method ignores results of inputstream read
 RSA_KEY_SIZE	own	An RSA key generator set up with fewer than 2048 bits.
 RSA_NO_PADDING	own	RSA asked for with NoPadding, which encrypts without any padding; use OAEP.
@@ -217,6 +219,8 @@ SA_LOCAL_SELF_COMPUTATION	spotbugs/SA_LOCAL_SELF_COMPUTATION	Nonsensical self co
 SBSC_USE_STRINGBUFFER_CONCATENATION	spotbugs/SBSC_USE_STRINGBUFFER_CONCATENATION	Method concatenates strings using in a loop
 SCALA_COMMAND_INJECTION	own	A Scala process command built from a value the code does not control.
 SCALA_PATH_TRAVERSAL_IN	own	A Scala source read from a path built from a value the code does not control.
+SCALA_SQL_INJECTION_ANORM	own	An Anorm query built from a value the code does not control.
+SCALA_SQL_INJECTION_SLICK	own	A Slick query built from a value the code does not control.
 SC_START_IN_CTOR	spotbugs/SC_START_IN_CTOR	Constructor invokes thread start
 SE_BAD_FIELD	spotbugs/SE_BAD_FIELD	Non transient non serializable instance field in serializable class
 SE_COMPARATOR_SHOULD_BE_SERIALIZABLE	spotbugs/SE_COMPARATOR_SHOULD_BE_SERIALIZABLE	Comparator doesn't implement serializable
@@ -231,9 +235,14 @@ SING_SINGLETON_IMPLEMENTS_CLONEABLE	spotbugs/SING_SINGLETON_IMPLEMENTS_CLONEABLE
 SING_SINGLETON_IMPLEMENTS_CLONE_METHOD	spotbugs/SING_SINGLETON_IMPLEMENTS_CLONE_METHOD	Class using singleton design pattern implements clone method without being an unconditional clonenotsupportedexception thrower
 SING_SINGLETON_IMPLEMENTS_SERIALIZABLE	spotbugs/SING_SINGLETON_IMPLEMENTS_SERIALIZABLE	Class using singleton design pattern directly or indirectly implements serializable interface
 SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE	spotbugs/SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE	Class using singleton design pattern indirectly implements cloneable interface
+SQL_INJECTION	own	An SQL query built from a value the code does not control.
+SQL_INJECTION_HIBERNATE	own	A Hibernate HQL or SQL query built from a value the code does not control.
 SQL_INJECTION_JDBC	own	A JDBC query built from a value the code does not control.
+SQL_INJECTION_JDO	own	A JDO query built from a value the code does not control.
 SQL_INJECTION_JPA	own	A JPA query built from a value the code does not control.
 SQL_INJECTION_SPRING_JDBC	own	A Spring JDBC query built from a value the code does not control.
+SQL_INJECTION_TURBINE	own	A Turbine peer query built from a value the code does not control.
+SQL_INJECTION_VERTX	own	A Vert.x SQL client query built from a value the code does not control.
 SR_NOT_CHECKED	spotbugs/SR_NOT_CHECKED	Method ignores results of inputstream skip
 SSL_CONTEXT	own	An SSLContext asked for SSL instead of TLS.
 SS_SHOULD_BE_STATIC	spotbugs/SS_SHOULD_BE_STATIC	Unread field should this field be static

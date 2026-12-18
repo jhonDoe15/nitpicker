@@ -131,9 +131,9 @@ describe('copied constants in JVM tests', () => {
   it('tells apart owners of the same name in different packages', () => {
     const found = findings({
       'src/main/java/other/Limits.java':
-        'package other;\npublic class Limits { public static final int MAX_ITEMS = 60; public static final int MIN_ITEMS = 3; }',
+        'package other;\npublic class Limits { public static final int MAX_ITEMS = 60; public static final int MIN_ITEMS = 30; }',
       'src/test/java/other/LimitsTest.java':
-        'package other;\nclass T { void x() { Limits l; assertEquals(50, a()); assertEquals(60, b()); assertEquals(3, c()); } }',
+        'package other;\nclass T { void x() { Limits l; assertEquals(50, a()); assertEquals(60, b()); assertEquals(30, c()); } }',
     });
 
     expect(linesOf(found)).toEqual([
@@ -149,7 +149,7 @@ describe('copied constants in JVM tests', () => {
       '  public static final class Paging { public static final int PAGE_SIZE = 25; }',
       '  interface Headers { String TRACE = "x-trace-id"; }',
       '  private static final class Secret { static final int CODE = 4242; }',
-      '  public enum Mode { ON; public static final int RETRY_CAP = 7; }',
+      '  public enum Mode { ON; public static final int RETRY_CAP = 17; }',
       '}',
     ].join('\n');
     const test = (header: string, body: string) => ({
@@ -160,7 +160,7 @@ describe('copied constants in JVM tests', () => {
     const samePackage = findings({
       'src/main/java/shop/Api.java': api,
       ...javaTest(
-        '  void x() { Api.of(); f(25); f("x-trace-id"); f(4242); f(7); f(25, Api.Paging.PAGE_SIZE); }',
+        '  void x() { Api.of(); f(25); f("x-trace-id"); f(4242); f(17); f(25, Api.Paging.PAGE_SIZE); }',
       ),
     });
 
@@ -173,8 +173,8 @@ describe('copied constants in JVM tests', () => {
       count('package other;\nimport shop.Api.Paging;', 'Paging.of(); f(25);'),
       count('package other;\nimport shop.Api.*;', 'Paging.of(); f(25);'),
       count('package other;\nimport shop.Api;', 'Api.of(); f(25);'),
-      count('package other;\nimport static shop.Api.Paging.PAGE_SIZE;', 'f(25);'),
-      count('package other;\nimport static shop.Api.Paging.*;', 'f(25);'),
+      count('package other;\nimport static shop.Api.Paging.PAGE_SIZE;', 'f(25); g(PAGE_SIZE);'),
+      count('package other;\nimport static shop.Api.Paging.*;', 'f(25); g(PAGE_SIZE);'),
       count('package other;\nimport shop.*;', 'Paging.of(); f(25);'),
       count('package other;\nimport shop.Api.Paging;', 'f(25);'),
     ]).toEqual([1, 1, 1, 1, 1, 0, 0]);
@@ -209,6 +209,24 @@ describe('copied constants in JVM tests', () => {
     ]);
   });
 
+  it('skips Kotest container names written with a dash or a keyword before the block', () => {
+    const found = findings({
+      'src/main/kotlin/shop/Config.kt': [
+        'package shop',
+        'const val HOME_REGION = "us-east-2"',
+      ].join('\n'),
+      'src/test/kotlin/shop/ConfigTest.kt': [
+        'package shop',
+        'class ConfigTest : FreeSpec({',
+        '  "us-east-2" - { }',
+        '  "us-east-2" When { region() shouldBe "us-east-2" }',
+        '})',
+      ].join('\n'),
+    });
+
+    expect(linesOf(found)).toEqual(['4 This literal copies HOME_REGION']);
+  });
+
   it('reads Kotlin constants and Kotlin tests, with Kotest names skipped', () => {
     const found = findings({
       'src/main/kotlin/shop/Config.kt': [
@@ -234,6 +252,7 @@ describe('copied constants in JVM tests', () => {
         '    Limits.MAX_ITEMS shouldBe 50',
         '    limit() shouldBe 50',
         '  }',
+        '  "port" { usePort(PORT) }',
         '})',
       ].join('\n'),
     });
@@ -283,10 +302,70 @@ describe('copied constants in JVM tests', () => {
     ]);
   });
 
+  it('leaves small counts alone and needs the owner of a number in the same method', () => {
+    const found = findings({
+      'src/main/java/shop/Tags.java': [
+        'package shop;',
+        'public final class Tags {',
+        '  public static final int MAX_TAG_COUNT = 5;',
+        '  public static final String KIND = "tag-kind";',
+        '}',
+      ].join('\n'),
+      ...javaTest(
+        [
+          '  void putsOne() { store.put(key, 5L); store.wait(50); f("tag-kind"); }',
+          '  void capped() { assertTrue(tags.size() <= Tags.MAX_TAG_COUNT); }',
+          '  void timeout() { Limits.of(); wait(50); }',
+        ].join('\n'),
+      ),
+    });
+
+    expect(linesOf(found)).toEqual([
+      '3 This literal copies Tags.KIND',
+      '5 This literal copies Limits.MAX_ITEMS',
+    ]);
+  });
+
+  it('reads a method of a record, a Kotlin class body and a field as their own scopes', () => {
+    const found = findings({
+      'src/test/kotlin/shop/KotlinTest.kt': [
+        'package shop',
+        'class KT(val x: Int) {',
+        '  fun t() { val a = 50; val q = Limits.MAX_ITEMS }',
+        '  fun u() { val b = 50 }',
+        '}',
+      ].join('\n'),
+      ...javaTest(
+        [
+          '  record Row(int x) { int y() { return 50; } }',
+          '  int field = 50;',
+          '  void uses() { Limits.of(); }',
+        ].join('\n'),
+      ),
+    });
+
+    expect(found.map(({ file, line }) => `${file}:${String(line)}`)).toEqual([
+      'src/test/kotlin/shop/KotlinTest.kt:3',
+    ]);
+  });
+
+  it('keeps a method body that the source never closes as one scope to the end', () => {
+    const found = findings({
+      'src/test/java/shop/LimitsTest.java': [
+        'package shop;',
+        'class LimitsTest {',
+        '  void cut() { Limits.of(); wait(50);',
+      ].join('\n'),
+    });
+
+    expect(linesOf(found)).toEqual(['3 This literal copies Limits.MAX_ITEMS']);
+  });
+
   it('skips test sources outside the Kotlin preset and excluded files', () => {
     const files = {
       'src/main/kotlin/shop/Config.kt': 'package shop\nconst val PORT = 8080',
-      'src/test/kotlin/shop/ConfigTest.kt': 'package shop\nfun t() { port() shouldBe 8080 }',
+      'src/test/kotlin/shop/ConfigTest.kt':
+        'package shop\nfun t() { use(PORT)\n port() shouldBe 8080 }',
       ...javaTest('  void x() { Limits l; assertEquals(50, l.max()); }'),
     };
 

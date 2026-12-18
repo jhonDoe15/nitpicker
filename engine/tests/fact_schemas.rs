@@ -21,6 +21,15 @@ fn path(path: &Path) -> &str {
     path.to_str().expect("path")
 }
 
+/// A file list of one Java source with a method, a field and a lambda field.
+fn java_list(folder: &Path) -> PathBuf {
+    let source = folder.join("Sample.java");
+    std::fs::write(&source, "package p;\nclass Sample {\n    int f;\n    Runnable r = () -> { };\n    int get() { return f; }\n}\n").expect("java");
+    let list = folder.join("java-list.txt");
+    std::fs::write(&list, format!("{}\tSample.java", source.display())).expect("list");
+    list
+}
+
 /// A file list of the custom-rule TypeScript sources and one file no parser reads.
 fn typescript_list(folder: &Path) -> PathBuf {
     let sources = Path::new(ROOT).join("tests/fixtures/custom-rules/typescript/src");
@@ -49,6 +58,7 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     let mut found = vec![
         ("typescript-structure", false, engine(&["typescript-structure", "--files", list])),
         ("typescript-reuse", true, engine(&["typescript-reuse", "--files", list])),
+        ("java-reuse", true, engine(&["java-reuse", "--files", path(&java_list(folder))])),
         ("typescript-imports", true, engine(&["typescript-imports", "--files", list])),
         ("typescript-import-extract", true, engine(&["typescript-import-extract", "--files", list, "--extensions", ".ts,.js"])),
     ];
@@ -56,6 +66,11 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     engine(&["java-structure", "--structure", path(&structure), "--classes", path(&classes), "--project", "tests/fixtures/java-structure", "."]);
     found.push(("java-structure", false, read(&structure)));
     found.push(("java-structure-classes", false, read(&classes)));
+    let design = folder.join("design.json");
+    let design_files = folder.join("design-files.txt");
+    std::fs::write(&design_files, "src/main/java/sale/Basket.java\nsrc/main/java/sale/Label.java\nsrc/main/java/sale/Receipt.java\nsrc/main/java/sale/Till.java\n").expect("list");
+    engine(&["java-design-facts", "--out", path(&design), "--project", "../languages/java/adapters/design/fixtures/lombok", "--files", path(&design_files)]);
+    found.push(("java-design-facts", false, read(&design)));
     let effects_classes = Path::new(ROOT).join("tests/fixtures/effects/classes");
     let input = folder.join("effects-input.txt");
     let unreadable = folder.join("unreadable");

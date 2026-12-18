@@ -2,13 +2,12 @@ import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'n
 import path from 'node:path';
 import { engineReadsJdk, findEngine } from '../../../../shared/engine/engine-binary.mts';
 import {
-  runEngineSync,
-  type EngineCall,
+  engineLaunch,
   type EngineEnvironment as Environment,
-  type EngineHooks,
 } from '../../../../shared/engine/engine-run.mts';
 import { engineArguments, writeInputs } from './engine-inputs.mts';
 import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
+import { runSets, type ErrorProneHooks, type SetSetting as Setting } from './engine-sets.mts';
 import {
   argumentSetOf,
   generatedRoots,
@@ -48,12 +47,7 @@ import {
   survivingRows,
 } from './skip/plan-rows.mts';
 import { auditArguments, contextRoots, rewrittenOf } from './processors/processor-sources.mts';
-import {
-  planRecord,
-  wholeRecord,
-  wholeRecordOfFile,
-  type PlanRecord,
-} from './skip/plan-record.mts';
+import { planRecord, wholeRecord, wholeRecordOfFile } from './skip/plan-record.mts';
 import {
   plannedArguments,
   planLine,
@@ -62,16 +56,12 @@ import {
   type SourceSetPlan,
 } from './skip/source-set-plan.mts';
 import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
+import { archiveLookup, type EntryHolds } from '../spotbugs/processors/processor-entries.mts';
 
 export type ErrorProneEnginePlan = {
   readonly reportDir: string;
   readonly argumentFiles: readonly string[];
   readonly javaHome: string;
-};
-type Setting = EngineCall & {
-  readonly javaHome: string;
-  readonly records: PlanRecord[];
-  readonly log?: { write(text: string): unknown } | undefined;
 };
 type Selected = EngineChecks &
   ArgumentSet & {
@@ -96,10 +86,10 @@ export function javaHomeOf(java: string): string {
     : '';
 }
 
-function engineReport(
+function startReport(
   { file, head, sources, checks, packages, remaining, levels }: Selected,
-  { binary, javaHome, environment, run }: Setting,
-): unknown {
+  { binary, javaHome, environment, launch }: Setting,
+): () => unknown {
   const inputs = writeInputs(file, head, sources);
   const report = `${file}.engine-report.json`;
   rmSync(report, { force: true });
@@ -120,11 +110,14 @@ function engineReport(
     ...['--jdk', javaHome],
   ];
   const listed = engineArguments({ head, lombokVersion }, { ...inputs, classes }, report);
-  const { status, stderr } = run(withSettings(listed, settings), { binary, environment });
-  if (status !== 0) {
-    throw new Error(stderr.trim());
-  }
-  return javaReport(parseJson(readFileSync(report, 'utf8')));
+  const wait = launch(withSettings(listed, settings), { binary, environment });
+  return () => {
+    const { status, stderr } = wait();
+    if (status !== 0) {
+      throw new Error(stderr.trim());
+    }
+    return javaReport(parseJson(readFileSync(report, 'utf8')));
+  };
 }
 
 type Planned = {
@@ -142,7 +135,7 @@ function announcePlan(file: string, planned: Planned & { name: string }, setting
   const { set, plan, name } = planned;
   writePlan(file, planned);
   setting.records.push(planRecord(name, set, plan));
-  setting.log?.write(planLine(name, set, plan));
+  setting.log.write(planLine(name, set, plan));
 }
 
 function unreadHandBacks(
@@ -165,14 +158,14 @@ type EngineSet = {
   readonly levels: CheckLevels;
 };
 
-function engineSetOf(file: string, setting: Setting): EngineSet | undefined {
+function engineSetOf(file: string, setting: Setting, holds: EntryHolds): EngineSet | undefined {
   const text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file));
   const set = argumentSetOf(text);
   const name = path.basename(file, '.args');
-  const levels = sourceSetLevels(set);
+  const levels = sourceSetLevels(set, holds);
   const whole = wholeReason(set, levels);
   if (whole !== undefined) {
-    setting.log?.write(`nitpicker: Error Prone compiles ${name} whole: ${whole}\n`);
+    setting.log.write(`nitpicker: Error Prone compiles ${name} whole: ${whole}\n`);
     setting.records.push(wholeRecord(name, set.sources.length, whole));
   } else if (set.sources.length === 0) {
     setting.records.push(planRecord(name, set, { kind: 'none' }));
@@ -190,7 +183,7 @@ function changedClass(report: unknown, { set, name }: EngineSet, setting: Settin
   const [rewritten] = rewrittenOf(report);
   if (rewritten !== undefined) {
     const reason = `a class file does not match its source (${rewritten})`;
-    setting.log?.write(`nitpicker: Error Prone compiles ${name} whole: ${reason}\n`);
+    setting.log.write(`nitpicker: Error Prone compiles ${name} whole: ${reason}\n`);
     setting.records.push(wholeRecord(name, set.sources.length, reason));
   }
   return rewritten !== undefined;
@@ -205,22 +198,20 @@ function loggedRewrites(
   const rewrites = lombokRewritesOf(report, checks);
   if (feature !== undefined) {
     const files = `${String(rewrites.size)} files of ${name}`;
-    setting.log?.write(
+    setting.log.write(
       `nitpicker: Error Prone checks ${files} where Lombok rewrites written code (${feature})\n`,
     );
   }
   return rewrites;
 }
 
-function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
-  const engineSet = engineSetOf(file, setting);
-  if (engineSet === undefined) {
-    return [];
-  }
+function diagnosticsFrom(
+  report: unknown,
+  { engineSet, selected }: { engineSet: EngineSet; selected: Selected },
+  setting: Setting,
+): EngineDiagnostic[] {
   const { set, name, levels } = engineSet;
-  const selected = engineChecksFor(set, levels);
-  const remaining = remainingChecks(set, selected.checks, levels);
-  const report = engineReport({ file, ...set, ...selected, remaining, levels }, setting);
+  const { file, remaining } = selected;
   const unread = unreadHandBacks(report, selected.checks);
   if (changedClass(report, engineSet, setting)) {
     return [];
@@ -248,15 +239,32 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
   );
 }
 
+function startDiagnostics(holds: EntryHolds) {
+  return (file: string, setting: Setting): (() => EngineDiagnostic[]) => {
+    const engineSet = engineSetOf(file, setting, holds);
+    if (engineSet === undefined) {
+      return () => [];
+    }
+    const { set, levels } = engineSet;
+    const checks = engineChecksFor(set, levels);
+    const remaining = remainingChecks(set, checks.checks, levels);
+    const selected = { file, ...set, ...checks, remaining, levels };
+    const collect = startReport(selected, setting);
+    return () => diagnosticsFrom(collect(), { engineSet, selected }, setting);
+  };
+}
+
 /**
  * Runs the engine's Error Prone checks per arguments file and writes its rows to `errorprone-engine.json`, and
  * the plan of every arguments file with its reason to `errorprone-plan.json` beside it, so the reason Error Prone
  * starts can be read after the run. The Java report turns the plan file into one run note per source set.
+ * The source sets run at once (see `runSets`); the files keep arguments-file order. The sets share one
+ * `archiveLookup`, so a class path jar they have in common is read once for the run and never after it.
  */
 export function errorProneOnEngine(
   plan: ErrorProneEnginePlan,
   environment: Environment,
-  { run = (argumentList, options) => runEngineSync(argumentList, options), log }: EngineHooks = {},
+  hooks: ErrorProneHooks = {},
 ): void {
   const reportFile = path.join(plan.reportDir, ENGINE_REPORT);
   const planFile = path.join(plan.reportDir, PLAN_RECORD);
@@ -265,26 +273,20 @@ export function errorProneOnEngine(
   if (binary === undefined || !engineReadsJdk(plan.javaHome)) {
     const reason = binary === undefined ? 'no engine' : 'no jmods or lib/modules';
     const unrun = plan.argumentFiles.map((file) => wholeRecordOfFile(file, reason));
-    log?.write(`nitpicker: Error Prone compiles every source set whole: ${reason}\n`);
+    hooks.log?.write(`nitpicker: Error Prone compiles every source set whole: ${reason}\n`);
     writeFileSync(planFile, JSON.stringify(unrun));
     return;
   }
-  const records: PlanRecord[] = [];
-  const setting = { binary, javaHome: plan.javaHome, environment, run, log, records };
-  const diagnostics = plan.argumentFiles.flatMap((file) => {
-    try {
-      return diagnosticsOf(file, setting);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      log?.write(
-        `nitpicker: the engine did not run its Error Prone checks, Error Prone runs them: ${reason}\n`,
-      );
-      records.push(wholeRecordOfFile(file, reason));
-      return [];
-    }
-  });
-  writeFileSync(reportFile, JSON.stringify(diagnostics));
-  writeFileSync(planFile, JSON.stringify(records));
+  const shared = {
+    binary,
+    javaHome: plan.javaHome,
+    environment,
+    launch: engineLaunch(hooks, 'detached'),
+  };
+  const start = startDiagnostics(archiveLookup());
+  const sets = runSets(plan.argumentFiles, shared, { ...hooks, start });
+  writeFileSync(reportFile, JSON.stringify(sets.flatMap((set) => set.diagnostics)));
+  writeFileSync(planFile, JSON.stringify(sets.flatMap((set) => set.records)));
 }
 
 /** The arguments files that still list sources for Error Prone after the engine step. */

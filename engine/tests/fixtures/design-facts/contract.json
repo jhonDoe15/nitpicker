@@ -1,0 +1,15 @@
+{
+  "modules": [
+    {"file": "src/main/java/zoo/Animal.java", "role": "production"},
+    {"file": "src/main/java/zoo/Zoo.java", "role": "production"},
+    {"file": "src/main/java/zoo/one/Tag.java", "role": "production"},
+    {"file": "src/main/java/zoo/two/Tag.java", "role": "production"}
+  ],
+  "types": [
+    {"id": "src/main/java/zoo/Animal.java#Animal", "file": "src/main/java/zoo/Animal.java", "name": "Animal", "line": 6, "kind": "class", "exported": true, "fields": [{"name": "noises", "mutable": true, "private": true}]},
+    {"id": "src/main/java/zoo/Zoo.java#Zoo", "file": "src/main/java/zoo/Zoo.java", "name": "Zoo", "line": 3, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/zoo/Zoo.java#Zoo.Keeper", "file": "src/main/java/zoo/Zoo.java", "name": "Keeper", "line": 20, "kind": "class", "exported": false, "fields": []},
+    {"id": "src/main/java/zoo/one/Tag.java#Tag", "file": "src/main/java/zoo/one/Tag.java", "name": "Tag", "line": 3, "kind": "data", "exported": true, "fields": []},
+    {"id": "src/main/java/zoo/two/Tag.java#Tag", "file": "src/main/java/zoo/two/Tag.java", "name": "Tag", "line": 3, "kind": "data", "exported": true, "fields": []}
+  ]
+}

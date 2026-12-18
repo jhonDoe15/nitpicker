@@ -70,7 +70,7 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
       '--rules',
       'no-mutating-method-in-domain,no-silent-catch',
       '--compiler',
-      nativeCompilerPath(),
+      nativeCompilerPath({ compiler: 'tsrs' }),
       '--project',
       path.join(root, 'tsconfig.json'),
       '--out',
@@ -97,6 +97,35 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
         '',
       ].join('\n'),
     );
+  });
+
+  it.each([
+    ['/tmp/nitpicker-typed.sock', ['--server', '/tmp/nitpicker-typed.sock']],
+    ['off', []],
+  ])('names the run shared typed server %s to the typed rules', async (address, expected) => {
+    const pass = enginePass(path.join(root, 'tsconfig.json'));
+    await withEngineLint(
+      { ...pass, environment: { ...pass.environment, NITPICKER_TYPED_SERVER: address } },
+      () => Promise.resolve(undefined),
+    );
+
+    const engineArguments = readFileSync(argumentsFile, 'utf8').trim().split(' ');
+    const project = engineArguments.indexOf('--project');
+    expect(engineArguments.slice(project + 2, -2)).toEqual(expected);
+  });
+
+  it('gives the typed rules queued behind the run shared typed server more time than the pass allows', async () => {
+    const pass = enginePass(path.join(root, 'tsconfig.json'));
+    const { coverage } = await withEngineLint(
+      {
+        ...pass,
+        timeoutMs: 1,
+        environment: { ...pass.environment, NITPICKER_TYPED_SERVER: '/tmp/nitpicker-typed.sock' },
+      },
+      (engine) => Promise.resolve(engine),
+    );
+
+    expect(coverage.rules).toEqual(new Set([TYPED_RULE]));
   });
 
   it('hands the engine a TypeScript 7 copy of a config with removed options and removes it after', async () => {
@@ -217,14 +246,14 @@ describe.skipIf(process.platform === 'win32')('testing-library rules on the engi
 
   it('leaves the testing-library rules the engine lacks to the bridge', async () => {
     const { engineArguments, listed } = await run({
-      rules: { [RULE]: 'error', 'testing-library/no-wait-for-snapshot': 'error' },
+      rules: { [RULE]: 'error', 'testing-library/no-container': 'error' },
     });
     expect(engineArguments).toEqual(ENGINE_ARGUMENTS);
     expect(listed).toBe('<root>/src/a.ts\tsrc/a.ts\ttesting-library/fallback-utils-module=\n');
   });
 
   it('starts no engine run when the engine has none of the testing-library rules', async () => {
-    const outcome = await run({ rules: { 'testing-library/no-wait-for-snapshot': 'error' } });
+    const outcome = await run({ rules: { 'testing-library/no-container': 'error' } });
     expect(outcome).toEqual({ engineArguments: [], listed: '' });
   });
 

@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import {
   KOTLIN_EFFECTS,
@@ -19,10 +19,15 @@ import { collectJavaFindings } from '../test-support/views/kotlin-e2e-views.mts'
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { finishGradleEffects } from '../../../builds/effects/gradle-effects.mts';
 
 await loadLanguages(['java']);
 
 const enabled = process.env['NITPICKER_KOTLIN_E2E'] === '1';
+// The rules run only on the engine, which the e2e jobs may not carry. The cases skip at run time so
+// the suite flag still lists them.
+const engineOn = findEngine(process.env) !== undefined;
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 const LOOPS = 'src/main/kotlin/shop/reports/LoopImports.kt';
 const HELD = 'src/main/kotlin/shop/held/HeldScopes.kt';
@@ -38,7 +43,17 @@ function copyFixture(prefix: string): string {
 describe.skipIf(!enabled)('the effects engine on a Kotlin project', () => {
   let projectRoot: string;
 
+  beforeEach((context) => {
+    context.skip(
+      !engineOn,
+      'the effects rules run only on the engine, and this job has no engine binary',
+    );
+  });
+
   beforeAll(() => {
+    if (!engineOn) {
+      return;
+    }
     projectRoot = copyFixture('nitpicker-kotlin-effects-');
     const result = spawnSync(
       gradle,
@@ -55,6 +70,9 @@ describe.skipIf(!enabled)('the effects engine on a Kotlin project', () => {
     if (result.status !== 0) {
       throw new Error(`Gradle failed: ${result.stderr}`);
     }
+    finishGradleEffects([path.join(projectRoot, 'build', 'nitpicker')], {
+      environment: process.env,
+    });
   }, 180_000);
 
   afterAll(() => {
@@ -110,7 +128,17 @@ describe.skipIf(!enabled)('the effects engine in the Kotlin preset', () => {
   let config: unknown;
   let findings: Finding[];
 
+  beforeEach((context) => {
+    context.skip(
+      !engineOn,
+      'the effects rules run only on the engine, and this job has no engine binary',
+    );
+  });
+
   beforeAll(() => {
+    if (!engineOn) {
+      return;
+    }
     projectRoot = copyFixture('nitpicker-kotlin-effects-preset-');
     writeFileSync(
       path.join(projectRoot, 'nitpicker.config.json'),

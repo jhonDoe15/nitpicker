@@ -40,10 +40,12 @@ const KEPT_MODULE = /(?:Filter|Holder)$/u;
 const SUPPRESSIONS = {
   formatted: 'checkstyle-suppressions.xml',
   unformatted: 'checkstyle-suppressions-unformatted.xml',
+  spring: 'checkstyle-suppressions-spring.xml',
 } as const;
 const SUPPRESSION_PATHS = {
   formatted: path.join(GRADLE_DIRECTORY, SUPPRESSIONS.formatted),
   unformatted: path.join(GRADLE_DIRECTORY, SUPPRESSIONS.unformatted),
+  spring: path.join(GRADLE_DIRECTORY, SUPPRESSIONS.spring),
 } as const;
 export type Formatting = keyof typeof SUPPRESSIONS;
 type Edit = {
@@ -52,9 +54,29 @@ type Edit = {
   readonly name: string;
 };
 
+const TEST_ANNOTATION =
+  "[matches(@text, '^(Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)$')]";
+const ABBREVIATION = 'AbbreviationAsWordInName';
+const JMX_PREFIX = "replace(@text, 'MX?Bean$', '')";
+const NAME_WORDS = `if (parent::INTERFACE_DEF) then ${JMX_PREFIX} else @text`;
+const WITHOUT_ARTICLES = `replace(${NAME_WORDS}, 'A\\p{Lu}\\p{Ll}{2}', 'Word')`;
 const SCOPED_CHECKS: readonly (readonly [string, string])[] = [
   ['Indentation', '//TEXT_BLOCK_LITERAL_END'],
   [FIELD_RULE, "//VARIABLE_DEF/IDENT[matches(@text, '^[a-z]$')]"],
+  [
+    ABBREVIATION,
+    "//OBJBLOCK/VARIABLE_DEF/IDENT[contains(@text, '_') and matches(@text, '^[\\p{Lu}0-9_]+$')]",
+  ],
+  [
+    ABBREVIATION,
+    "//IDENT[contains(@text, 'A') or parent::INTERFACE_DEF]" +
+      `[not(matches(${WITHOUT_ARTICLES}, '\\p{Lu}{2}'))]`,
+  ],
+  [
+    'MethodName',
+    `//METHOD_DEF[./MODIFIERS/ANNOTATION[./IDENT${TEST_ANNOTATION} or ./DOT/IDENT[last()]${TEST_ANNOTATION}]]` +
+      "/IDENT[matches(@text, '^[a-z][a-zA-Z0-9]+(_[a-zA-Z0-9]+)*$')]",
+  ],
 ];
 
 function moduleElement(name: string): RegExp {
@@ -141,6 +163,13 @@ export function withGuardChecks(config: string, files: readonly string[]): strin
     .replace(TREE_WALKER, () => `${TREE_WALKER}\n${modules}`);
 }
 
+export function formattingOf(javaStyle: unknown): Formatting {
+  if (javaStyle === 'none') {
+    return 'unformatted';
+  }
+  return javaStyle === 'spring' ? 'spring' : 'formatted';
+}
+
 export function suppressionsFile(formatting: Formatting): string {
   return SUPPRESSIONS[formatting];
 }
@@ -156,10 +185,25 @@ function checkClass(name: string): string {
   return simple.endsWith('Check') ? simple : `${simple}Check`;
 }
 
+export function withCheckModules(
+  config: string,
+  keep: (module: string, name: string) => boolean,
+): string {
+  return config.replaceAll(LEAF_MODULE, (module: string, name: string) =>
+    KEPT_MODULE.test(name) || keep(module, name) ? module : '',
+  );
+}
+
+export function checkModules(config: string): string[] {
+  return [...config.matchAll(LEAF_MODULE)]
+    .filter(([, name]) => !KEPT_MODULE.test(String(name)))
+    .map(([module]) => module);
+}
+
 export function withoutSuppressedChecks(config: string, suppressions: string): string {
   const checks = alwaysSuppressed(suppressions);
-  return config.replaceAll(LEAF_MODULE, (module: string, name: string) =>
-    !KEPT_MODULE.test(name) && checks.some((check) => check.test(checkClass(name))) ? '' : module,
+  return withCheckModules(config, (_module, name) =>
+    checks.every((check) => !check.test(checkClass(name))),
   );
 }
 

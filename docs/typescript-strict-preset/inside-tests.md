@@ -71,6 +71,10 @@ hop, and type-only imports do not count. Its message sends a shared helper to a 
 not run as a test, named the runner's way: not `*.test.*` or `*.spec.*` (and not under `__tests__`
 for Jest), not one of Node's default patterns (`*-test.*`, `test/`, ...) for `node:test`, outside
 the spec for Mocha.
+A module of the test's own package counts as production code wherever the source roots are, when
+the import resolves to it (a relative path, a `baseUrl` or `paths` alias, the package's own name)
+and it is not a test, test helper, fixture or generated file; the `test-runtime` analysis also
+counts code of another workspace package.
 
 - `nitpicker/no-git-repository-per-test`: no `git init` or `git clone` per test. This covers direct
   `child_process`/`execa` calls and same-file wrappers such as `git(root, ['init'])` or
@@ -609,7 +613,9 @@ the spec for Mocha.
   runner's own test files, the same set the gate reads (Vitest's `include` plus `*.test-d.*` and
   `*.spec-d.*` type tests, Jest's `testMatch`/`testRegex`, Mocha's spec, which is
   `test/*.{js,cjs,mjs}` and not recursive by default, and the `node --test` patterns, where a
-  `*.spec.*` name is not a default). Rename or move the file as the message says. The structure check reports the same rule on the
+  `*.spec.*` name is not a default). A collected test can also load suites through direct or
+  transitive runtime imports. Type-only imports do not run a suite. Rename or move an uncollected
+  file as the message says. The structure check reports the same rule on the
   `package.json` of a workspace package (npm, yarn or pnpm workspaces) that has test files but no
   `test` script, when the root test config does not include it either: a root Vitest config's
   `test.projects` (read as literals; a glob or a path to the package or its config counts), its
@@ -629,6 +635,11 @@ the spec for Mocha.
   leave them out.
 - `nitpicker/no-internal-module-mocks` also reports `vi.spyOn(namespace, ...)` on a namespace import
   (`import * as domain`) of production code.
+- `nitpicker/no-mocking-subject-under-test`: mocking a collaborator is allowed when the test
+  imports at least two runtime production modules or loads the subject another way (dynamic
+  `import()`, `require`, `vi.importActual`, `jest.requireActual`); when it statically imports only
+  one, mocking that module is reported whatever its name. A mock of a module named like the test
+  file is always reported.
 - `nitpicker/no-production-imports-in-setup-files`: a setup file may not import production code (a
   setup file runs before every test file, so calls made there would count as covered). The setup
   files come from the runner's own config: Vitest's or Vite's `setupFiles` and `globalSetup`, Jest's

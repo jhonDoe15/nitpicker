@@ -62,7 +62,9 @@ describe('conventions in a run', () => {
     expect(exitCode, out).toBe(0);
     expect(out).toContain(
       "Following this project's conventions:\n" +
-        '  Java indentation: 4 spaces (used by 1 of 1 measured files)\n',
+        '  Java formatter: no Java formatter runs (from the Java files: no formatter is declared and the vote is not clear (no file votes; a formatter needs 75% of at least 10); pin "conventions.java.formatter" to "google" or "palantir" to check one)\n' +
+        '  Java indentation: 4 spaces (used by 1 of 1 measured files)\n' +
+        '  Java line length: 120 columns (from nitpicker\'s default with no formatter: no clear width in 1 measured files; pin "conventions.java.lineLength" to change it)\n',
     );
   });
 
@@ -95,7 +97,7 @@ describe('conventions in a run', () => {
   it('gives the base the head conventions when the base has its own config', () => {
     const { root } = createGitRepository({ 'nitpicker.config.json': '{ "preset": "java" }\n' });
     const resolve = baseSetupResolver(
-      { injectedAnalyzers: [], options: {}, stderr: { write: () => undefined } },
+      { environment: {}, injectedAnalyzers: [], options: {}, stderr: { write: () => undefined } },
       { preset: 'java', exclude: ['build/**'] },
       { conventions: { 'java.indentation': '4' } },
     );
@@ -119,6 +121,7 @@ describe('conventions in a run', () => {
     const analyzer = (name: string) => ({ name, version: '1', configurationHash: name });
     const resolve = baseSetupResolver(
       {
+        environment: {},
         injectedAnalyzers: [analyzer('first'), analyzer('second')],
         options: {},
         stderr: { write: (text: string) => warnings.push(text) },

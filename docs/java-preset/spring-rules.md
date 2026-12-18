@@ -529,12 +529,21 @@ true)` class in the same file converts, directly or through a generic base class
   file names, and in a private helper (two levels deep) that only those call.
   `SmartInitializingSingleton.afterSingletonsInstantiated()` runs once every singleton is ready, so
   I/O there is accepted. `SpringNoServiceLocator` skips an `ApplicationContextInitializer` or
-  `EnvironmentPostProcessor`, which runs before the context exists and has no injection.
+  `EnvironmentPostProcessor`, which runs before the context exists and has no injection, and
+  reports a class only when it looks a bean up (`getBean`, `getBeansOfType`, `getBeanProvider`,
+  `containsBean` and the other lookup calls, also in a nested class) or keeps the context in a
+  `static` field for other code to read; a class that holds the context only to publish events or
+  read the environment passes.
 
 **Limits.** `JpaVersion` checks each `@Entity` or `@MappedSuperclass` that declares the `@Id`,
 and each entity without a superclass, so the `@Version` field belongs next to the `@Id`. A finding
 is dropped when a superclass found in the project's sources declares `@Version`; a superclass from
-a library counts as having none. `AbstractClassWithoutAbstractMethod` skips `@MappedSuperclass`
+a library counts as having none. An entity mapped to a database system schema (`@Table(schema = ...)` of
+`mysql`, `information_schema`, `performance_schema`, `sys` or `pg_catalog`) is not reported, since the
+application only reads it. The inverse side of a `@OneToOne` (`mappedBy`) stays
+reported by `JpaLazyFetching` even when it already says `fetch = FetchType.LAZY`, since `LAZY` there needs
+bytecode enhancement; the finding names the fixes that work without it.
+`AbstractClassWithoutAbstractMethod` skips `@MappedSuperclass`
 classes, which are abstract to stop instantiation. The JPA and Spring rules match each `jakarta.*` type and its `javax.*` twin, so Spring Boot 2
 code gets them too. `SpringDataDerivedQuery` leaves redeclared CRUD methods alone (`findById`, `findAll`, `save`,
 `deleteById` and the rest of `ListCrudRepository`, `ListPagingAndSortingRepository`,

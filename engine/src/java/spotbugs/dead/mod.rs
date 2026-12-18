@@ -185,9 +185,9 @@ struct Unit<'a> {
 
 /// The flow graph of bodies run one after the other, as the static initializer blocks of a class are.
 fn chained<'a>(context: &Context<'a>, bodies: &[Node<'a>]) -> Cfg<'a> {
-    let mut all = cfg::build_with(context.file, bodies[0], &|_| false, true);
+    let mut all = cfg::build_with(context.file, bodies[0], &|_| Vec::new(), true);
     for body in &bodies[1..] {
-        let next = cfg::build_with(context.file, *body, &|_| false, true);
+        let next = cfg::build_with(context.file, *body, &|_| Vec::new(), true);
         let shift = all.blocks.len();
         let moved = |block: &mut usize| *block += shift;
         all.blocks[all.end].exit = Exit::Jump(shift);

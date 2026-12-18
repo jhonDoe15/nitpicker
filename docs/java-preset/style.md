@@ -3,15 +3,17 @@
 Part of the [Java preset guide](../java-preset.md).
 
 The formatter owns layout, and nitpicker follows the formatter the project uses. The
-`java.formatter` convention is `google` (google-java-format, the default), `palantir`
+`java.formatter` convention is `google` (google-java-format), `palantir`
 (palantir-java-format, Apache-2.0, pinned like google-java-format and resolved the same way on Gradle
 and Maven), `spring` (Spring Java Format, which the build runs and nitpicker does not) or `none` (no
-format check, and nitpicker's layout checks stay on). It comes, in this order, from:
+format check, and nitpicker's layout checks stay on; what a project gets when nothing below names a
+formatter). It comes, in this order, from:
 
 1. A pin in `"conventions": { "java.formatter": "..." }`.
 2. The build files, with no opt-in: Spotless `googleJavaFormat()` or `palantirJavaFormat()` in
    Gradle, `spotless-maven-plugin` with `<googleJavaFormat>` or `<palantirJavaFormat>`,
-   `fmt-maven-plugin`, the `com.palantir.java-format` plugin, or either formatter's artifact in a
+   `fmt-maven-plugin`, `git-code-format-maven-plugin` or `googleformatter-maven-plugin` (they run
+   google-java-format), the `com.palantir.java-format` plugin, or either formatter's artifact in a
    version catalog. `googleJavaFormat().aosp()`, `.style("AOSP")` and a `<style>aosp</style>` read as
    google-java-format with 4 spaces; `palantirJavaFormat().style("GOOGLE")` reads as google (with
    `"AOSP"`, google with 4 spaces); `eclipse()` and `prettier()` in a Spotless `java` block read as
@@ -26,15 +28,35 @@ format check, and nitpicker's layout checks stay on). It comes, in this order, f
    removed by a reader that knows string literals (`//` and `/* */` only outside quotes in Gradle
    files, `#` in TOML; the XML parser skips pom comments), so a glob such as `'**/*.java'` or
    `**/*Test.java` around the plugin does not hide it. Within a file palantir wins when both are
-   named; across files the most common declaration wins and a tie declares nothing.
+   named; across files the most common declaration wins, and a tie goes to the formatter more Java
+   files follow, then to palantir as within a file.
+   When no build file names a formatter, one the project runs outside the build counts as declared
+   too: a `.pre-commit-config.yaml` hook (`pretty-format-java`, with `--aosp` or `--palantir`, or a
+   local hook that calls either formatter), a CI file (`.github/workflows/*.yml`, `.gitlab-ci.yml`,
+   `Jenkinsfile`, `.circleci/config.yml`, `azure-pipelines.yml`, `bitbucket-pipelines.yml`), a git
+   hook script under `.githooks/`, `.git-hooks/` or `.husky/`, or an IntelliJ plugin turned on in a
+   checked-in `.idea/google-java-format.xml` (its `AOSP` style reads as 4 spaces) or
+   `.idea/palantir-java-format.xml`. Lines that start with `#` or `//` are skipped, and the printed
+   line names the file, for example `(from .pre-commit-config.yaml)`. A pinned width that this
+   formatter would contradict turns it off (`none`) instead of failing the run.
 3. The Java files, when the build names nothing: each file votes from a call the formatter wrapped
    after `(`, never from its longest line, and a file with no such call votes for nothing. Two spaces
    or four spaces wrapped at 100 vote `google`, four spaces wrapped at 120 `palantir`, and block
    indentation with tabs, 140 columns or two spaces at 120 vote `none` (tabs inside text blocks and
-   comments do not count). The winner needs at least 3 voting files and more than half of the
-   votes. With weaker or no evidence the choice stays `google`, and the measured indentation picks
-   `--aosp`. An IntelliJ project with four spaces and 120 columns looks like palantir-java-format to
-   the measure; pin `java.formatter` to `none` for it.
+   comments do not count). The winner needs at least 10 voting files and 75% of the votes: code a
+   formatter rewrote votes for it in 94% or more of its voting files, while hand-written code gives
+   any formatter little more than half, and the margin leaves room for vendored or generated
+   tab-indented files, which vote `none`. With weaker or no evidence no formatter runs (`none`), and
+   the run prints the vote counts and how to pin `java.formatter` to check one. A formatter the vote
+   chose prints how many of the sampled Java files had wrapped code to vote on, and the run then checks
+   the vote against the format check itself: when more than half of the Java files it checks (summed
+   over all modules) are not formatted with that formatter, the code does not follow it, so the format
+   findings are dropped and one descriptive `unconfirmed-formatter` finding says so, with the counts.
+   `--fix --all` does the same before it writes: when the voted formatter would change more than half
+   of the Java files, it rewrites none and its note says why. A declared or pinned formatter is never
+   dropped this way. The width the voted formatter set stays. A project without
+   Java files keeps the default and prints nothing. An IntelliJ project with four spaces and 120
+   columns looks like palantir-java-format to the measure; pin `java.formatter` to `none` for it.
 
 The formatter a build file declares (`googleJavaFormat()`, `palantirJavaFormat()`, `aosp()`, a style
 name, the Maven plugins) is a fact about which formatter the project uses, so it is detected without
@@ -85,7 +107,7 @@ any whole number of columns from 10 to 999 (`"100"`, `"120"` and `"140"` are the
 it drives the limit of `line-length-limit` for Java files. When the formatter comes from a pin or the
 build file, a pin that contradicts what it fixes is a config error that names where the formatter
 came from (`"conventions.java.lineLength" is "120", but google-java-format (declared in your build
-file) fixes it at "100"`). When the formatter is only the default or was measured, the contradiction
+file) fixes it at "100"`). When the formatter was measured, the contradiction
 means the project does not use it: the formatter becomes `none` and the run prints why (`from your
 conventions.java.lineLength pin in nitpicker.config.json`). A repository without Java files never
 fails on this.
@@ -101,12 +123,14 @@ parses every Java 25 form.
 
 With `java.formatter` set to `none`, `java.lineLength` is measured from wrapped
 code the way `kotlin.lineLength` is (unbreakable lines, such as imports, URLs, string literals and
-text blocks, do not vote).
+text blocks, do not vote). A file votes only when it breaks 100 columns, so the width needs at least
+10 voting files, and a few long test lines do not set it. When no width can be measured it is 120, the limit of the other presets
+(100 is only google-java-format's width), and the run says how to pin `java.lineLength`.
 
 When `tools.checkstyle.precedence` lists `"project"` and `config/checkstyle/checkstyle.xml` has a
 `LineLength` module, its `max` (any number; Checkstyle's default 80 for a module without one) wins
 over the formatter and the files (the project overrides only what it sets). A formatter that was
-only the default or measured gives way to it and becomes `none`; a declared or pinned one stays, and
+measured gives way to it and becomes `none`; a declared or pinned one stays, and
 runs at the Checkstyle width, because listing `"project"` is the project's own decision about the
 width. A `LineLength` module with `severity` `ignore` is not read, and a `max` outside 10 to 999 is
 ignored with a printed note. Checkstyle's own `LineLength` stays suppressed, so the limit is checked once, by

@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  formattingOf,
   nitpickerCheckstyleConfig,
   reportingCheckstyleConfig,
   suppressionsFile,
@@ -84,8 +85,8 @@ function checkstyleSetup(
   );
   const google = bundledGoogleChecks(jar);
   const bundled = textOf(nitpickerCheckstyleConfig(google));
-  const unformatted = fieldOf(style, 'javaStyle') === 'none';
-  const formatting = unformatted ? 'unformatted' : 'formatted';
+  const formatting = formattingOf(fieldOf(style, 'javaStyle'));
+  const unformatted = formatting === 'unformatted';
   const declared = fieldsOf(fieldOf(configs, CHECKSTYLE));
   const directory = path.join(reportDir, test ? 'checkstyle-test-config' : 'checkstyle-config');
   const guards = ['checkstyle-all.xml', ...(test ? [] : ['checkstyle-main.xml'])];
@@ -169,7 +170,7 @@ function checkstyleReport(options: ReportRequest): void {
     mainClass: 'com.puppycrawl.tools.checkstyle.Main',
     args: [
       '-c',
-      setup.config,
+      existsSync(leftConfigOf(setup)) ? leftConfigOf(setup) : setup.config,
       '-p',
       setup.properties,
       '-f',
@@ -192,6 +193,10 @@ function engineReportOf(setup: EngineSetup): string {
   return path.join(path.dirname(setup.config), 'checkstyle-engine.xml');
 }
 
+function leftConfigOf(setup: EngineSetup): string {
+  return path.join(path.dirname(setup.config), 'checkstyle-left.xml');
+}
+
 function leftByEngine(
   { module, setup, pinned, environment }: ReportRequest,
   files: readonly string[],
@@ -208,6 +213,7 @@ function leftByEngine(
       files: list,
       engineReport: engineReportOf(setup),
       left: path.join(directory, 'left.txt'),
+      leftConfig: leftConfigOf(setup),
       version: pinned.checkstyle,
     },
     environment,

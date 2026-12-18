@@ -1888,12 +1888,6 @@
     },
     {
       "tool": "pmd",
-      "rule": "CatchOnlyLogsOrReturnsDefault",
-      "path": "src/main/java/probe/C7Names.java",
-      "line": 11
-    },
-    {
-      "tool": "pmd",
       "rule": "OverrideBothEqualsAndHashcode",
       "path": "src/main/java/probe/C8Equals.java",
       "line": 7
@@ -2173,12 +2167,6 @@
       "rule": "ReturnEmptyCollectionRatherThanNull",
       "path": "src/main/java/probe/NullColl.java",
       "line": 11
-    },
-    {
-      "tool": "pmd",
-      "rule": "ReturnEmptyCollectionRatherThanNull",
-      "path": "src/main/java/probe/NullColl.java",
-      "line": 18
     },
     {
       "tool": "pmd",
@@ -3086,6 +3074,13 @@
     },
     {
       "tool": "spotbugs",
+      "rule": "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION",
+      "path": "src/main/java/probe/GuardOverlaps.java",
+      "line": 26,
+      "symbol": "probe.GuardOverlaps.fail()"
+    },
+    {
+      "tool": "spotbugs",
       "rule": "OBJECT_DESERIALIZATION",
       "path": "src/main/java/probe/GuardOverlaps.java",
       "line": 42,
@@ -3401,6 +3396,13 @@
       "rule": "STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE",
       "path": "src/main/java/probe/Shared.java",
       "symbol": "probe.Shared.DAY"
+    },
+    {
+      "tool": "spotbugs",
+      "rule": "ISC_INSTANTIATE_STATIC_CLASS",
+      "path": "src/main/java/probe/Single.java",
+      "line": 10,
+      "symbol": "probe.Single.get()"
     },
     {
       "tool": "spotbugs",

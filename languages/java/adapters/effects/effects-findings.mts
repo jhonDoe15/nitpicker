@@ -20,6 +20,7 @@ import { reportOf, type EffectsReport, type LocatedFact } from './effects-types.
 
 type Locator = (packageDirectory: string, fileName: string) => string | undefined;
 type Resolve = (className: string, fileName: string | undefined) => string | undefined;
+type ReadOptions = { resolvePath: Resolve; kotlin?: true | false };
 type Spans = Map<string, { first: number; last: number }[]>;
 type EffectsContext = {
   readonly manifest: { readonly effects?: unknown; readonly kotlinSourceRoots?: unknown };
@@ -80,8 +81,8 @@ function skippedNotice({ skipped, unreadableLibraries }: EffectsReport): Finding
     [
       `The effects engine could not read ${String(skipped)} class files of this module and`,
       `${String(unreadableLibraries)} library classes, so its rules did not check that code; class files`,
-      "newer than the engine's ASM release are the usual cause: build with a JDK that ASM reads, or raise",
-      'the pinned ASM version.',
+      'of a newer Java release than the engine reads are the usual cause: compile for an older release, or',
+      'upgrade nitpicker.',
     ].join(' '),
   );
 }
@@ -112,8 +113,12 @@ function classpathNotice({ unresolved }: EffectsReport): Finding[] {
   );
 }
 
-function unavailableNotice({ unavailable }: EffectsReport): Finding[] {
-  return unavailable === undefined ? [] : notice(UNAVAILABLE_RULE, unavailable);
+function unavailableNotice({ unavailable, failed }: EffectsReport): Finding[] {
+  if (unavailable === undefined) {
+    return [];
+  }
+  const found = notice(UNAVAILABLE_RULE, unavailable);
+  return failed ? found.map((finding) => ({ ...finding, classification: 'tool-error' })) : found;
 }
 
 function noticesOf(report: EffectsReport): Finding[] {
@@ -128,7 +133,7 @@ function noticesOf(report: EffectsReport): Finding[] {
 function requireReadableClasses({ classes, skipped }: EffectsReport): void {
   if (classes === 0 && skipped > 0) {
     throw new Error(
-      `The effects engine could not read any of the ${String(skipped)} class files of the module, so it checked nothing; class files newer than the engine's ASM release are the usual cause: build with a JDK that ASM reads, or raise the pinned ASM version`,
+      `The effects engine could not read any of the ${String(skipped)} class files of the module, so it checked nothing; class files of a newer Java release than the engine reads are the usual cause: compile for an older release, or upgrade nitpicker`,
     );
   }
 }
@@ -155,7 +160,7 @@ function locatedFacts(
 
 export function readEffectsReport(
   reportRoot: string,
-  { resolvePath, kotlin = false }: { resolvePath: Resolve; kotlin?: true | false },
+  { resolvePath, kotlin = false }: ReadOptions,
 ): { findings: Finding[]; covered: LocatedFact[] } {
   const report = readReport(reportRoot);
   function resolve(className: string, fileName: string): string | undefined {
@@ -201,10 +206,7 @@ function withoutFirstLine<Subject extends JavaFinding>(finding: Subject): Subjec
   return kept;
 }
 
-export function readEffectsFindings(
-  reportRoot: string,
-  options: { resolvePath: Resolve; kotlin?: true | false },
-): Finding[] {
+export function readEffectsFindings(reportRoot: string, options: ReadOptions): Finding[] {
   return readEffectsReport(reportRoot, options).findings.map(withoutFirstLine);
 }
 

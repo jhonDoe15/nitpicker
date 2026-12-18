@@ -138,6 +138,9 @@ public final class ErrorProneReport {
     }
     namesIn(checks, "enable").forEach(check -> flags.add("-Xep:" + check + ":WARN"));
     namesIn(checks, "disable").forEach(check -> flags.add("-Xep:" + check + ":OFF"));
+    if (test) {
+      namesIn(checks, "testOff").forEach(check -> flags.add("-Xep:" + check + ":OFF"));
+    }
     if (lombokUnsuppressed) {
       namesIn(checks, "lombokUnsuppressedOff").forEach(check -> flags.add("-Xep:" + check + ":OFF"));
     }
@@ -578,15 +581,70 @@ public final class ErrorProneReport {
     if (failedSilently(ToolProvider.getSystemJavaCompiler(), job.options(), job.sources(), outcome.entries(),
         outcome.errors(), outcome.crashes())) {
       outcome.errors().add("javac failed on " + job.argumentsFile() + " without reporting an error");
+    } else if (outcome.errors().isEmpty() && !outcome.crashes().isEmpty()) {
+      outcome.entries().addAll(crashedChecksElsewhere(job, outcome.crashes()));
     }
     return outcome;
+  }
+
+  /**
+   * The findings of the checks that crashed, on the files they did not crash on. The compile that turned them off
+   * kept the other checks' findings; this one runs only the crashed checks with the files they crashed on excluded,
+   * so a check that crashes on one declaration still checks the rest of the source set. A file it crashes on in
+   * this compile is excluded too and noted in {@code crashes}.
+   */
+  private static List<String> crashedChecksElsewhere(Job job, Map<String, String> crashes) throws IOException {
+    while (true) {
+      List<String> options = new ArrayList<>(job.options());
+      options.set(options.size() - 1, onlyCrashedChecks(options.getLast(), crashes.keySet()));
+      List<String> entries = new ArrayList<>();
+      Map<String, String> again = new LinkedHashMap<>();
+      failedSilently(ToolProvider.getSystemJavaCompiler(), options, job.sources(), entries, new ArrayList<>(), again);
+      again.keySet().removeAll(crashes.keySet());
+      if (again.isEmpty()) {
+        Set<String> checks = crashes.keySet().stream().map(ErrorProneReport::crashedCheck).collect(Collectors.toSet());
+        return entries.stream()
+            .filter(entry -> checks.stream().anyMatch(check -> entry.contains("\"message\":\"[" + check + "]")))
+            .toList();
+      }
+      again.forEach(crashes::putIfAbsent);
+    }
+  }
+
+  /**
+   * The plugin argument with only the crashed checks on, at warning level, and the files they crashed on added to
+   * the excluded paths. Every {@code -Xep:<Check>} level goes, since Error Prone applies them after
+   * {@code -XepDisableAllChecks}.
+   */
+  static String onlyCrashedChecks(String plugin, Collection<String> crashed) {
+    List<String> flags = new ArrayList<>();
+    List<String> excluded = new ArrayList<>();
+    for (String flag : plugin.split(" ")) {
+      if (flag.startsWith("-XepExcludedPaths:")) {
+        excluded.add("(?:" + flag.substring("-XepExcludedPaths:".length()) + ")");
+      } else if (!flag.startsWith("-Xep:")) {
+        flags.add(flag);
+      }
+    }
+    flags.add("-XepDisableAllChecks");
+    crashed.stream().map(ErrorProneReport::crashedCheck).distinct()
+        .forEach(check -> flags.add("-Xep:" + check + ":WARN"));
+    crashed.stream().map(key -> pathPattern(key.substring(key.indexOf(' ') + 1))).distinct()
+        .forEach(file -> excluded.add("(?:" + file + ")"));
+    flags.add("-XepExcludedPaths:" + String.join("|", excluded));
+    return String.join(" ", flags);
+  }
+
+  /** The check of a {@code crashes} key, {@code <check> <path of the file it crashed on>}. */
+  private static String crashedCheck(String key) {
+    return key.substring(0, key.indexOf(' '));
   }
 
   private static boolean failedSilently(JavaCompiler compiler, List<String> options, List<String> sources,
       List<String> entries, List<String> errors, Map<String, String> crashes) throws IOException {
     List<String> run = new ArrayList<>(options);
-    run.set(run.size() - 1, run.getLast() + crashes.keySet().stream().map(check -> " -Xep:" + check + ":OFF")
-        .collect(Collectors.joining()));
+    run.set(run.size() - 1, run.getLast() + crashes.keySet().stream().map(key -> " -Xep:" + crashedCheck(key) + ":OFF")
+        .distinct().collect(Collectors.joining()));
     DiagnosticCollector<JavaFileObject> collected = new DiagnosticCollector<>();
     List<Diagnostic<? extends JavaFileObject>> diagnostics;
     boolean compiled;
@@ -610,8 +668,9 @@ public final class ErrorProneReport {
       if (code.endsWith(".error.prone") && diagnostic.getSource() != null && isFile(diagnostic.getSource())) {
         entries.add(entry(diagnostic, classes, ends));
       } else if (code.endsWith(".error.prone.crash") && diagnostic.getSource() != null && crash.find()) {
-        crashes.putIfAbsent(crash.group(1), "{\"crash\":" + json(crash.group(1)) + ",\"cause\":"
-            + json(Objects.toString(crash.group(2), "").strip()) + "," + entry(diagnostic, Map.of(), null).substring(1));
+        crashes.putIfAbsent(crash.group(1) + " " + diagnostic.getSource().toUri().getPath(), "{\"crash\":"
+            + json(crash.group(1)) + ",\"cause\":" + json(Objects.toString(crash.group(2), "").strip()) + ","
+            + entry(diagnostic, Map.of(), null).substring(1));
       } else if (diagnostic.getKind() == Diagnostic.Kind.ERROR) {
         errors.add(location(diagnostic) + diagnostic.getMessage(Locale.ROOT));
       }

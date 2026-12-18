@@ -2,6 +2,8 @@
 // with many subprojects pays each tool's JVM start and warm-up once. Every hand-off falls back to a
 // JVM of its own: when the run has no hosts directory, on a build with fewer than three projects,
 // when the host is busy with another subproject, or when it cannot take the job.
+import org.gradle.api.services.BuildServiceParameters
+
 def gradleDirectory = buildscript.sourceFile.parentFile.parentFile
 def hostsDirectory = gradle.startParameter.projectProperties['nitpicker.toolHosts']?.toString()
 def nodeCommand = gradle.startParameter.projectProperties['nitpicker.node']?.toString() ?: 'node'
@@ -30,7 +32,7 @@ def ask = { String command, Map job ->
 def prepared = { project ->
     synchronized (session) {
         if (session.prepared == null) {
-            def libraries = project.configurations.findByName('nitpickerEffects')
+            def libraries = project.configurations.findByName('nitpickerToolHost')
             if (hostsDirectory == null || jobScript == null || project.rootProject.allprojects.size() < minimumProjects) {
                 session.prepared = false
             } else if (libraries != null) {
@@ -51,6 +53,8 @@ def hosted = { String command, project, Map job ->
     def reply = ask(command, job)
     reply?.hosted ? reply : null
 }
+
+def hostTurns = new java.util.concurrent.ConcurrentHashMap<String, Object>()
 
 def forked = { Map job ->
     def classpath = job.classpath.isEmpty() ? [] : ['-cp', job.classpath.join(File.pathSeparator)]
@@ -103,11 +107,96 @@ def compiled = { String name, Collection<File> sources, Collection<File> librari
     classes
 }
 
+// The tool work a task hands to a Gradle worker thread (inWorker below). The work items of one project
+// run at once even without --parallel: a task whose last action handed its work over lets the project's
+// next task start. The closure goes through this map because worker parameters hold only plain values.
+interface NitpickerToolWorkParameters extends WorkParameters {
+    Property<String> getKey()
+}
+
+abstract class NitpickerToolWork implements WorkAction<NitpickerToolWorkParameters> {
+    static final Map<String, Closure> PENDING = new java.util.concurrent.ConcurrentHashMap<>()
+
+    @javax.inject.Inject
+    abstract ExecOperations getExecOperations()
+
+    @Override
+    void execute() {
+        PENDING.remove(parameters.key.get()).call(execOperations)
+    }
+}
+
+abstract class NitpickerToolWorkers {
+    @javax.inject.Inject
+    abstract WorkerExecutor getExecutor()
+}
+
+// The keys this build put into PENDING. Gradle closes the service when the build finishes, so a work
+// item that never ran (a cancelled build) does not keep its closure, and the project it holds, in the daemon.
+abstract class NitpickerToolWorkKeys implements BuildService<BuildServiceParameters.None>, AutoCloseable {
+    final Set<String> keys = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    @Override
+    void close() {
+        keys.each { NitpickerToolWork.PENDING.remove(it) }
+    }
+}
+
+def workKeys = gradle.sharedServices.registerIfAbsent('nitpickerToolWorkKeys', NitpickerToolWorkKeys) {}
+
 gradle.ext.nitpickerToolHost = [
+    // Runs body on a Gradle worker thread after the calling action returns; the task ends, and fails,
+    // with it, and --continue keeps the project's other tasks going. Call it from the task's last
+    // action: a later action would wait for the project lock until the project's other tasks are done.
+    // body must not resolve the build model (configurations, task properties): the calling action reads
+    // those first; reading the report directory's provider is fine. The hosts are prepared here, on the
+    // task's thread, because that resolves a configuration. body gets Gradle's ExecOperations, which starts
+    // a JVM the way JavaExec does.
+    inWorker   : { Task task, Closure body ->
+        prepared(task.project)
+        def key = "${task.path}#${UUID.randomUUID()}".toString()
+        workKeys.get().keys << key
+        NitpickerToolWork.PENDING[key] = body
+        try {
+            task.project.objects.newInstance(NitpickerToolWorkers).executor.noIsolation()
+                .submit(NitpickerToolWork) { it.key.set(key) }
+        } catch (Throwable notSubmitted) {
+            NitpickerToolWork.PENDING.remove(key)
+            throw notSubmitted
+        }
+    },
     // The node environment that lets a script nitpicker starts reach the hosts; empty without them.
     environment: { project -> prepared(project) ? hostEnvironment : [:] },
     // Runs a main class in a warm JVM, or in a JVM of its own: [status, stdout, stderr].
     java       : { project, Map job -> hosted('run', project, job) ?: forked(job) },
+    // The worker form of exec below, for a tool task that used to be a JavaExec: a warm JVM first, else
+    // Gradle's ExecOperations starts the JVM the way JavaExec did. The job is java's, without jvmArgs:
+    // javaexec adds JavaExec's own defaults. Returns [status, stdout, stderr]. A host runs one job at a
+    // time, so the same tool's work items of several projects take their turn at it, as their tasks did
+    // before, instead of finding it busy and starting a JVM each.
+    javaExec   : { project, ExecOperations exec, Map job ->
+        def turn = hostTurns.computeIfAbsent([job.java, job.classpath, job.mainClass].toString()) { new Object() }
+        def reply
+        synchronized (turn) {
+            reply = hosted('run', project, job + [jvmArgs: []])
+        }
+        if (reply != null) {
+            return [status: reply.status as int, stdout: reply.stdout.toString(), stderr: reply.stderr.toString()]
+        }
+        def stdout = new ByteArrayOutputStream()
+        def stderr = new ByteArrayOutputStream()
+        def result = exec.javaexec { spec ->
+            spec.executable = job.java
+            spec.classpath(job.classpath)
+            spec.mainClass.set(job.mainClass)
+            spec.args(job.args)
+            spec.workingDir = job.cwd
+            spec.standardOutput = stdout
+            spec.errorOutput = stderr
+            spec.ignoreExitValue = true
+        }
+        [status: result.exitValue, stdout: stdout.toString('UTF-8'), stderr: stderr.toString('UTF-8')]
+    },
     // Runs a JDK tool (javac, jdeps) in a warm JVM, or null when the caller has to start it.
     tool       : { project, Map job -> hosted('tool', project, job) },
     compiled   : compiled,

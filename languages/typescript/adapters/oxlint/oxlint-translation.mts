@@ -43,10 +43,18 @@ const NATIVE_PREFIXES = new Map<string, readonly string[]>([
   ['@typescript-eslint', ['typescript', 'eslint']],
   ['vitest', ['vitest']],
 ]);
+const JEST_RULES_NATIVE_WITH_SAME_MESSAGE: ReadonlySet<string> = new Set([
+  'jest/no-interpolation-in-snapshots',
+  'jest/no-restricted-matchers',
+  'jest/no-unneeded-async-expect-function',
+  'jest/prefer-called-with',
+  'jest/require-to-throw-message',
+]);
 export const PARITY_BRIDGED_RULES = new Set([
   'vitest/expect-expect',
   'vitest/no-conditional-expect',
   'vitest/no-conditional-in-test',
+  'vitest/no-focused-tests',
   'vitest/no-identical-title',
   'vitest/valid-expect',
 ]);
@@ -91,14 +99,19 @@ function pluginAlias(namespace: string): string {
   return `js-${sanitized.length === 0 ? 'eslint-core' : sanitized}`;
 }
 
+function nativeCandidates(ruleId: string, namespace: string, rule: string): string[] {
+  if (JEST_RULES_NATIVE_WITH_SAME_MESSAGE.has(ruleId)) {
+    return [ruleId];
+  }
+  return (NATIVE_PREFIXES.get(namespace) ?? []).map((scope) => `${scope}/${rule}`);
+}
+
 export function translateRule(
   ruleId: string,
   { nativeRules, bridgedRules = new Set() }: RuleContext,
 ): TranslatedRule {
   const { namespace, rule } = splitRuleId(ruleId);
-  const candidates = bridgedRules.has(ruleId)
-    ? []
-    : [...(NATIVE_PREFIXES.get(namespace) ?? []).map((scope) => `${scope}/${rule}`)];
+  const candidates = bridgedRules.has(ruleId) ? [] : nativeCandidates(ruleId, namespace, rule);
   const nativeName = candidates.find((candidate) => nativeRules.has(candidate));
   const native = nativeName === undefined ? undefined : nativeRules.get(nativeName);
   if (nativeName !== undefined && native !== undefined) {
@@ -195,6 +208,13 @@ export function translatePlan(
     replayed: new Map(
       plan.groups.flatMap(({ files, replayRules = [] }) =>
         replayRules.length === 0 ? [] : files.map((file) => [file, replayRules] as const),
+      ),
+    ),
+    replayDecorations: new Map(
+      plan.groups.flatMap(({ files, replayRules = [], replayDecorations }) =>
+        replayRules.length === 0 || replayDecorations === undefined
+          ? []
+          : files.map((file) => [file, replayDecorations] as const),
       ),
     ),
   };

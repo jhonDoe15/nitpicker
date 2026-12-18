@@ -1,6 +1,11 @@
 import { Linter, type Rule } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../../../../shared/values/readers.mts';
+import {
+  withReplayDecoration,
+  replayDecorationOf,
+  PLAIN_REPLAY,
+} from '../../../../eslint-plugin/replay/decorations/replay-decoration.mts';
 import { upgradeNote } from '../../../../dependency-versions/upgrade-note.mts';
 import { untilReactUpgrade } from './until-upgrade.mts';
 
@@ -102,5 +107,21 @@ describe('untilReactUpgrade', () => {
       linter.verify('foo;', config(wrapped, settings)).map((message) => message.message);
 
     expect(run()).toEqual(run());
+  });
+
+  it('gives the replay decoration of the wrapped rule, with the note when React is raised', () => {
+    const replayable = withReplayDecoration({ ...idRule }, () => PLAIN_REPLAY);
+    const decorationFor = (rule: Rule.RuleModule, version: string) =>
+      replayDecorationOf(untilReactUpgrade(rule, 18), {
+        options: [],
+        settings: { [REACT_SETTINGS]: { version } },
+      });
+
+    expect([
+      decorationFor(replayable, '17.0.0'),
+      decorationFor(replayable, '18.3.1'),
+      decorationFor(idRule, '17.0.0'),
+      decorationFor(idRule, '18.3.1'),
+    ]).toEqual([{ ...PLAIN_REPLAY, suffixes: [note] }, PLAIN_REPLAY, undefined, undefined]);
   });
 });

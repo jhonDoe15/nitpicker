@@ -23,7 +23,8 @@ type Bypass = {
 };
 type BypassReport = { readonly publicAlternativeBypasses: readonly Bypass[] };
 
-const configuredAnalyzers: () => { readonly name: string }[] = configuredAnalyzersJs;
+const configuredAnalyzers: (environment: Record<string, string>) => { readonly name: string }[] =
+  configuredAnalyzersJs;
 const analyzeEntryPoints: (
   graph: { readonly modules: readonly Module[] },
   sourceRoot: string,
@@ -36,7 +37,7 @@ const createEntryPointAnalyzer: (options: {
   readonly sourceRoots: readonly string[];
   readonly shardWeight: number;
 }) => unknown = createEntryPointAnalyzerJs;
-const packageAnalyzers = configuredAnalyzers();
+const packageAnalyzers = configuredAnalyzers({});
 const packageRoot = path.resolve(fileURLToPath(new URL('../../', import.meta.url)), '../..');
 
 describe('entry-point differential adapter', () => {

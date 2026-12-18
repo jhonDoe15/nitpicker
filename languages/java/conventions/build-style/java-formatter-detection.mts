@@ -19,6 +19,7 @@ import type { Reading } from './declarations/formatter-values.mts';
 import { declaredInPom, pomProperties } from './declarations/maven-formatter-declarations.mts';
 import { parsedXml } from './declarations/parsed-xml.mts';
 import { gradleValue } from './declarations/value-references.mts';
+import { outsideBuildDeclarations } from './declarations/outside-build-declarations.mts';
 import {
   declaresSpringJavaFormat,
   SPRING_JAVA_FORMAT,
@@ -27,7 +28,7 @@ import { appendAll } from '../../../../shared/lists/items.mjs';
 import type { Optional } from '../typed/optional.mts';
 import type { ConventionSource } from '../../../../core/conventions/typed/convention-types.mts';
 
-export type Declared = FormatterEntry & { aosp: boolean };
+export type Declared = FormatterEntry & { aosp: boolean; outside?: string };
 type Declaration = Declared & { file: string };
 type DeclaredFile = { entries: FormatterEntry[]; notes: string[]; failure?: string | undefined };
 type Context = {
@@ -158,14 +159,31 @@ function declaredIn(file: BuildFile, context: Context): DeclaredFile {
   return declaredInCode(file, context);
 }
 
-function pluralityDeclaration(declarations: Declaration[], notes: string[]): Declared | undefined {
+function preferenceRank(formatter: string): number {
+  return PREFERENCE.indexOf(formatter);
+}
+
+function pluralityDeclaration(
+  declarations: Declaration[],
+  { notes, votes }: { notes: string[]; votes: Readonly<Record<string, number>> },
+): Declared | undefined {
   const counts = Object.groupBy(declarations, ({ formatter }) => formatter);
   const ranked = Object.entries(counts)
     .flatMap(([name, group]) => (group === undefined ? [] : [[name, group] as const]))
-    .sort(([, left], [, right]) => right.length - left.length);
+    .sort(
+      ([leftName, left], [rightName, right]) =>
+        right.length - left.length ||
+        (votes[rightName] ?? 0) - (votes[leftName] ?? 0) ||
+        preferenceRank(leftName) - preferenceRank(rightName),
+    );
   const [first, second] = ranked;
-  if (first === undefined || second?.[1].length === first[1].length) {
+  if (first === undefined) {
     return undefined;
+  }
+  if (second?.[1].length === first[1].length) {
+    notes.push(
+      `The build files declare ${first[0]} and ${second[0]} as often; checking ${first[0]}, which more Java files follow or a single build file prefers`,
+    );
   }
   const clash = disagree(first[1]);
   if (clash !== undefined) {
@@ -178,6 +196,18 @@ function pluralityDeclaration(declarations: Declaration[], notes: string[]): Dec
     aosp: first[1].some(({ aosp }) => aosp),
     ...mergedDetails(first[1]),
   };
+}
+
+function outsideDeclaration(
+  source: ConventionSource,
+  votes: Readonly<Record<string, number>>,
+): Declared | undefined {
+  const found = outsideBuildDeclarations(source);
+  const declared = pluralityDeclaration(found, { notes: [], votes });
+  const where = found.find(({ formatter }) => formatter === declared?.formatter)?.file;
+  return declared === undefined || where === undefined
+    ? undefined
+    : { ...declared, outside: where };
 }
 
 function readingContext(source: ConventionSource, files: BuildFile[]): Context {
@@ -194,7 +224,10 @@ function readingContext(source: ConventionSource, files: BuildFile[]): Context {
   };
 }
 
-export function declaredJavaFormatter(source: ConventionSource): {
+export function declaredJavaFormatter(
+  source: ConventionSource,
+  votes: Readonly<Record<string, number>> = {},
+): {
   declared: Declared | undefined;
   notes: string[];
 } {
@@ -208,7 +241,8 @@ export function declaredJavaFormatter(source: ConventionSource): {
     return declaration === undefined ? [] : [declaration];
   });
   return {
-    declared: pluralityDeclaration(declarations, notes),
+    declared:
+      pluralityDeclaration(declarations, { notes, votes }) ?? outsideDeclaration(source, votes),
     notes: [
       ...notes,
       ...results

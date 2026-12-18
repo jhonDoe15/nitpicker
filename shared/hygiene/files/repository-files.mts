@@ -12,7 +12,7 @@ import { exceptionHint } from '../rules.mts';
 import { committedSizes } from '../tracked-files.mts';
 import { buildOutputFolders } from './build-output.mts';
 import { holdsNoSecrets, isEnvFileName } from './env-files.mts';
-import { committedTooling, isKeyFileName, isLockFile } from './known-files.mts';
+import { committedTooling, isKeyFileName, isLockFile, isTestAsset } from './known-files.mts';
 import { startSchemaPushes, startSchemaPushMessage } from './start-scripts.mts';
 import { GIT_TIMEOUT_MS } from '../../processes/deadlines.mts';
 import type { PathFinding, RepositoryContext } from '../check-types.mts';
@@ -32,6 +32,55 @@ const BINARY_EXTENSION =
 const MAX_GREP_BYTES = 64 * 1024 * 1024;
 const MEGABYTE = 1024 * 1024;
 
+type KnownRepository = {
+  readonly projectRoot: string;
+  readonly keyFiles: ReadonlySet<string>;
+  readonly sizes: ReadonlyMap<string, number>;
+  readonly isTooling: (file: string) => boolean;
+  readonly output: { readonly files: ReadonlySet<string> };
+};
+
+function secretProblem(
+  { projectRoot, keyFiles }: KnownRepository,
+  file: string,
+  base: string,
+): PathFinding | undefined {
+  if (isEnvFileName(base) && !isSecretFreeEnvFile(projectRoot, file)) {
+    return problem('committedEnvFile', file, envMessage(file));
+  }
+  const keyHeld = keyHolding(keyFiles.has(file), base);
+  return keyHeld !== undefined && !isTestAsset(file)
+    ? problem('committedPrivateKey', file, keyMessage(file, keyHeld))
+    : undefined;
+}
+
+function sizeProblem(
+  sizes: ReadonlyMap<string, number>,
+  file: string,
+  base: string,
+): PathFinding | undefined {
+  const size = sizes.get(file) ?? 0;
+  return size > LARGE_FILE_BYTES && !isLockFile(base)
+    ? problem('largeFile', file, largeMessage(file, size))
+    : undefined;
+}
+
+function fileProblems(repository: KnownRepository, file: string): PathFinding[] {
+  const base = path.posix.basename(file);
+  const secret = secretProblem(repository, file, base);
+  if (secret !== undefined) {
+    return [secret];
+  }
+  if (repository.isTooling(file) || repository.output.files.has(file)) {
+    return [];
+  }
+  if (BINARY_EXTENSION.test(base)) {
+    return isTestAsset(file) ? [] : [problem('committedBinary', file, binaryMessage(file))];
+  }
+  const large = sizeProblem(repository.sizes, file, base);
+  return large === undefined ? [] : [large];
+}
+
 export function collectRepositoryFindings({
   projectRoot,
   files,
@@ -40,28 +89,8 @@ export function collectRepositoryFindings({
   const sizes = committedSizes(projectRoot);
   const isTooling = committedTooling(projectRoot, files);
   const output = buildOutputFolders(projectRoot, files);
-  const fileFindings = files.flatMap((file) => {
-    const base = path.posix.basename(file);
-    if (isEnvFileName(base) && !isSecretFreeEnvFile(projectRoot, file)) {
-      return [problem('committedEnvFile', file, envMessage(file))];
-    }
-    if (keyFiles.has(file)) {
-      return [problem('committedPrivateKey', file, keyMessage(file, 'holds'))];
-    }
-    if (isKeyFileName(base)) {
-      return [problem('committedPrivateKey', file, keyMessage(file, 'may hold'))];
-    }
-    if (isTooling(file) || output.files.has(file)) {
-      return [];
-    }
-    if (BINARY_EXTENSION.test(base)) {
-      return [problem('committedBinary', file, binaryMessage(file))];
-    }
-    const size = sizes.get(file) ?? 0;
-    return size > LARGE_FILE_BYTES && !isLockFile(base)
-      ? [problem('largeFile', file, largeMessage(file, size))]
-      : [];
-  });
+  const known = { projectRoot, keyFiles, sizes, isTooling, output };
+  const fileFindings = files.flatMap((file) => fileProblems(known, file));
   const pushes = startSchemaPushes(projectRoot, files).map((push) => ({
     ...problem('startSchemaPush', push.file, startSchemaPushMessage(push)),
     identity: `${push.file}|${push.script}|start-schema-push`,
@@ -123,6 +152,13 @@ function readEnvText(filePath: string): string {
 
 function envMessage(file: string): string {
   return `Environment file ${file} is committed and holds secret values. Remove it, rotate what it held, and commit a .env.example with placeholder values.`;
+}
+
+function keyHolding(listed: boolean, base: string): string | undefined {
+  if (listed) {
+    return 'holds';
+  }
+  return isKeyFileName(base) ? 'may hold' : undefined;
 }
 
 function keyMessage(file: string, verb: string): string {

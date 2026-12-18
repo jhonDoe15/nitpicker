@@ -15,13 +15,14 @@ import { memoryScaleOf as untypedMemoryScaleOf } from '../../../../languages/typ
 
 const memoryScaleOf: (
   name: string,
+  environment: Record<string, string>,
 ) => { readonly perThousandFilesMegabytes: number; readonly baseMegabytes?: number } | undefined =
   untypedMemoryScaleOf;
 const GIB = 1024 ** 3;
 const LARGE_PROJECT_THOUSAND_FILES = 15.3;
 
 function estimated(name: string): AnalyzerTask {
-  const scale = memoryScaleOf(name);
+  const scale = memoryScaleOf(name, {});
   const perThousand = scale?.perThousandFilesMegabytes ?? 0;
   return sized(
     name,
@@ -192,6 +193,30 @@ describe('analyzer memory errors', () => {
       )?.groups?.['megabytes'],
     );
   }
+
+  it("tells a spawned analyzer where the scheduler's memory ledger listens", async () => {
+    const report = await executeAnalyzerTask({
+      ...task('probe'),
+      memoryLeases: '/tmp/nitpicker-mb-probe/s',
+      invocation: {
+        command: process.execPath,
+        args: [
+          '-e',
+          [
+            'process.stdout.write(JSON.stringify({findings:[{tool:"probe",rule:"r",path:"a",',
+            'identity:"i",message:process.env.NITPICKER_MEMORY_BROKER ?? "unset",',
+            'classification:"enforceable"}]}))',
+          ].join(''),
+        ],
+        cwd: fileURLToPath(new URL('../', import.meta.url)),
+        env: { PATH: process.env['PATH'], NITPICKER_MEMORY_BROKER: '/tmp/run-broker/s' },
+      },
+    });
+
+    expect(report.findings.map((finding) => fieldOf(finding, 'message'))).toEqual([
+      '/tmp/nitpicker-mb-probe/s',
+    ]);
+  });
 
   it('gives a Node analyzer a heap sized from the machine, and all of it when admitted alone', async () => {
     const shared = await heapOf(undefined);

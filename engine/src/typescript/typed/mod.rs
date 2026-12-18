@@ -4,8 +4,10 @@ pub mod design;
 pub mod plan;
 pub mod public_contracts;
 pub mod replay;
+pub mod report_types;
 pub mod serve;
 pub mod sources;
+pub mod typecheck;
 pub mod unused_api;
 
 use crate::typescript::types::session::Session;
@@ -14,7 +16,7 @@ use sources::Sources;
 use std::path::Path;
 use std::time::Instant;
 
-pub const CHECKS: &[&str] = &["public-contracts", "unused-api", "design"];
+pub const CHECKS: &[&str] = &["public-contracts", "unused-api", "design", "report-types"];
 
 #[derive(Default)]
 pub struct Options {
@@ -49,6 +51,11 @@ fn run_check(name: &str, session: &mut Session, sources: &Sources, options: &Opt
             let path = options.inputs.get(name).ok_or("the design check needs --input design=<file>")?;
             let input: design::Input = read_input(path)?;
             design::check(session, &input)
+        }
+        "report-types" => {
+            let path = options.inputs.get(name).ok_or("the report-types check needs --input report-types=<file>")?;
+            let input: report_types::Input = read_input(path)?;
+            Ok(report_types::check(session, &input))
         }
         other => Err(format!("unknown check {other}")),
     }

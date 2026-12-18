@@ -12,11 +12,17 @@ tester.run('no-shared-test-state', noSharedTestState, {
   valid: [
     'const limit = 3;',
     'let handle; beforeEach(() => { handle = open(); });',
+    'class Suite { run() { registry.#reset(); } #reset() {} }',
     "it('counts', () => { let calls = 0; run(() => { calls += 1; }); expect(calls).toBe(1); });",
     "describe('x', () => { let handle; beforeEach(() => { handle = open(); }); it('a', () => {}); });",
     "describe('x', () => { it('a', () => { let total = 0; expect(total).toBe(0); }); });",
     'for (let index = 0; index < 3; index += 1) { run(index); }',
     "describe('x', () => { if (flag) { let inner = 1; run(inner); } });",
+    "let mockUser = { id: 'u1' }; beforeEach(() => { mockUser = { id: 'u1' }; }); it('a', () => {});",
+    "describe('x', () => { let seen = []; afterEach(() => { seen = []; }); it('a', () => { seen.push(1); }); });",
+    "let mockUser = { id: 'u1' }; jest.mock('./session', () => ({ useUser: () => mockUser }));",
+    "let mockFlag = true; vi.mock('./flags', () => ({ enabled: () => mockFlag }));",
+    "let calls = 0; test.beforeEach(() => { calls = 0; }); test('a', () => { calls += 1; });",
   ],
   invalid: [
     {
@@ -38,6 +44,22 @@ tester.run('no-shared-test-state', noSharedTestState, {
     {
       code: 'let first = 1, second;',
       errors: [{ messageId: 'sharedState', data: { name: 'first' } }],
+    },
+    {
+      code: "let counter = 0; beforeAll(() => { counter = 0; }); it('a', () => { counter += 1; });",
+      errors: [{ messageId: 'sharedState', data: { name: 'counter' } }],
+    },
+    {
+      code: "let seen = []; beforeEach(() => { other = []; }); it('a', () => { seen.push(1); });",
+      errors: [{ messageId: 'sharedState', data: { name: 'seen' } }],
+    },
+    {
+      code: "let runs = 0; beforeEach(() => { runs += 1; }); it('a', () => { expect(runs).toBe(1); });",
+      errors: [{ messageId: 'sharedState', data: { name: 'runs' } }],
+    },
+    {
+      code: "let seen = []; vi.mock('./x', () => ({ seen: 1, list: other.seen }));",
+      errors: [{ messageId: 'sharedState', data: { name: 'seen' } }],
     },
   ],
 });
@@ -116,6 +138,20 @@ tester.run('fake-timers-require-restore', withoutFixes(ruleModule(fakeTimersRequ
       code: "afterEach(vi.unstubAllGlobals); afterEach(() => { vi.unstubAllEnvs(); }); it('a', () => { vi.stubGlobal('fetch', run); vi.stubEnv('MODE', 'x'); });",
       options: [{ globals: true, envs: true }],
     },
+    {
+      code: "beforeEach(() => { vi.unstubAllEnvs(); }); it('uses a stub', () => { vi.stubEnv('MODE', 'x'); });",
+      options: [{ globals: true, envs: true }],
+    },
+    {
+      code: "describe('x', () => { beforeEach(vi.unstubAllGlobals); it('a', () => { vi.stubGlobal('fetch', run); }); });",
+      options: [{ globals: true, envs: true }],
+    },
+    {
+      code: "test('a', (t) => { vi.stubEnv('MODE', 'x'); t.after(() => vi.unstubAllEnvs()); });",
+      options: [{ globals: true, envs: true }],
+    },
+    "vi.useFakeTimers(); it('a', () => { vi.advanceTimersByTime(10); });",
+    "beforeEach(() => { vi.useRealTimers(); }); it('a', () => { vi.useFakeTimers(); });",
   ],
   invalid: [
     {
@@ -149,6 +185,11 @@ tester.run('fake-timers-require-restore', withoutFixes(ruleModule(fakeTimersRequ
     {
       code: "it('a', () => { vi.stubGlobal('fetch', run); vi.stubEnv('MODE', 'x'); });",
       options: [{ globals: false, envs: true }],
+      errors: [{ messageId: 'unrestoredEnv' }],
+    },
+    {
+      code: "beforeEach(() => { vi.unstubAllGlobals(); }); it('a', () => { vi.stubEnv('MODE', 'x'); });",
+      options: [{ globals: true, envs: true }],
       errors: [{ messageId: 'unrestoredEnv' }],
     },
   ],
@@ -191,10 +232,20 @@ tester.run('fake-timers-require-restore under every runner', fakeTimersRequireRe
     "it('a', () => { jest.useFakeTimers(); try { run(); } finally { jest.useRealTimers(); } });",
     'export const mochaHooks = { beforeEach() { this.clock = sinon.useFakeTimers(); }, afterEach() { this.clock.restore(); } };',
     "import { useFakeTimers } from 'sinon'; let clock; beforeEach(() => { clock = useFakeTimers(); }); afterEach(() => clock.restore());",
+    "jest.useFakeTimers(); it('a', () => { jest.advanceTimersByTime(10); });",
+    "import { jest } from '@jest/globals'; jest.useFakeTimers({ now: 0 });",
   ],
   invalid: [
     {
       code: "import { useFakeTimers } from 'sinon'; beforeEach(() => { useFakeTimers(); });",
+      errors: [{ messageId: 'unrestored' }],
+    },
+    {
+      code: "import sinon from 'sinon'; sinon.useFakeTimers();",
+      errors: [{ messageId: 'unrestored' }],
+    },
+    {
+      code: "import { mock } from 'node:test'; mock.timers.enable();",
       errors: [{ messageId: 'unrestored' }],
     },
     {

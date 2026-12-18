@@ -4,7 +4,8 @@ import {
   canonicalExceptions,
   routeFields,
 } from '../route-views.mts';
-import type { Finding, Route } from '../route-views.mts';
+import type { OpenFinding } from '../../../shared/values/findings.mts';
+import type { Route } from '../route-views.mts';
 import { fieldOf, fieldsOf, textOf } from '../../../shared/values/readers.mts';
 import { validateConfig } from '../../configuration/validate.mts';
 
@@ -17,7 +18,7 @@ function configFor(preset: string, { entry, key }: Route) {
     : { preset, exceptions: [accepted] };
 }
 
-function remaining(finding: Finding, config: object, key: string | undefined) {
+function remaining(finding: OpenFinding, config: object, key: string | undefined) {
   const exceptions = canonicalExceptions(config, key);
   return key === 'python.exceptions'
     ? applyPythonExceptions([finding], exceptions)
@@ -33,7 +34,7 @@ function validationProblem(config: object) {
   }
 }
 
-export function routeProblems(finding: Finding, message: string, preset: string): string[] {
+export function routeProblems(finding: OpenFinding, message: string, preset: string): string[] {
   const { exception, exceptionList } = routeFields(message);
   if (exception === undefined) {
     return ['the message does not end with an exception route'];
@@ -49,7 +50,7 @@ export function routeProblems(finding: Finding, message: string, preset: string)
     : ['the route does not lift the finding'];
 }
 
-export function withoutRouteFields(findings: readonly Finding[]): Record<string, unknown>[] {
+export function withoutRouteFields(findings: readonly OpenFinding[]): Record<string, unknown>[] {
   return findings.map((finding) =>
     Object.fromEntries(
       Object.entries(finding).filter(([key]) => key !== 'exception' && key !== 'exceptionList'),

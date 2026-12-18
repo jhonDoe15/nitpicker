@@ -138,6 +138,81 @@ describe('atomic updates', () => {
     expect(messages(code)).toEqual([]);
   });
 
+  it.each([
+    [
+      'a saved environment value',
+      'export async function check(run) { const saved = process.env.MODE; process.env.MODE = "test"; try { await run(); } finally { process.env.MODE = saved; } }',
+    ],
+    [
+      'a global saved at module level',
+      'const original = globalThis.fetch; export async function check(run, stub) { globalThis.fetch = stub; await run(); globalThis.fetch = original; }',
+    ],
+    [
+      'a binding saved by assignment',
+      'let shared = 0; let saved; export async function check(run) { saved = shared; shared = 1; await run(); shared = saved; }',
+    ],
+    [
+      'a binding saved twice from the same place',
+      'let total = 0; export async function check(run) { let saved = total; saved = total; await run(); total = saved; }',
+    ],
+    [
+      'a saved element of an object',
+      'export async function check(state, run) { const saved = state.total; await run(); state.total = saved; }',
+    ],
+  ])('allows restoring %s', (_name, code) => {
+    expect(messages(code)).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a value saved from another place',
+      'let shared = 0; export async function check(state, run) { const saved = state.total; await run(); state.total = shared + saved; }',
+      'nonAtomicObjectUpdate',
+    ],
+    [
+      'a saved value changed before it is written',
+      'let total = 0; export async function check(run) { let saved = total; await run(); saved += 1; total = saved; }',
+      'nonAtomicUpdate',
+    ],
+    [
+      'a saved value replaced by another place',
+      'let total = 0; export async function check(run) { let saved = total; saved = other; await run(); total = saved; }',
+      'nonAtomicUpdate',
+    ],
+    [
+      'a saved value replaced by destructuring',
+      'let total = 0; export async function check(run) { let saved = total; ({ saved } = other); await run(); total = saved; }',
+      'nonAtomicUpdate',
+    ],
+    [
+      'a value saved by destructuring',
+      'let total = 0; export async function check(run) { const { value: saved } = { value: total }; await run(); total = saved; }',
+      'nonAtomicUpdate',
+    ],
+    [
+      'a value saved by assignment and changed',
+      'let total = 0; export async function check(run) { let saved; saved = total + 1; await run(); total = saved; }',
+      'nonAtomicUpdate',
+    ],
+    [
+      'a saved value that is computed',
+      'let total = 0; export async function check(run) { const saved = total + 1; await run(); total = saved; }',
+      'nonAtomicUpdate',
+    ],
+    [
+      'an array destructuring target',
+      'let total = 0; export async function check(run) { const saved = total; await run(); [total] = [saved + 1]; }',
+      'nonAtomicObjectUpdate',
+    ],
+    [
+      'a saved value with a computed key',
+      'export async function check(state, run) { const saved = state[key]; await run(); state[key] = saved; }',
+      'nonAtomicObjectUpdate',
+    ],
+  ])('still reports restoring %s', (_name, code, messageId) => {
+    expect(messages(code)).toEqual([{ ruleId: rule, messageId }]);
+  });
+
   it('does not recognize a lock around the update', () => {
     const locked =
       'export async function update(state, mutex, load) { await mutex.runExclusive(async () => { state.total += await load(); }); }';

@@ -44,8 +44,17 @@ const POLICY_PLUGINS: ReadonlyMap<string, PolicyRules> = new Map<string, PolicyR
     async () =>
       (await import('../../preset/eslint-config/regexp/regexp-plugin.mts')).regexpPlugin.rules,
   ],
+  ['cypress', async () => (await browserTestPlugins()).cypress.rules],
+  ['playwright', async () => (await browserTestPlugins()).playwright.rules],
+  ['vitest', async () => (await import('@vitest/eslint-plugin')).default.rules],
 ]);
 const runState = { shared: false };
+
+async function browserTestPlugins() {
+  return (
+    await import('../../preset/eslint-config/test-honesty/browser-tests/browser-test-rules.mts')
+  ).browserTestPlugins;
+}
 
 export async function bridgedPlugin({
   namespace,

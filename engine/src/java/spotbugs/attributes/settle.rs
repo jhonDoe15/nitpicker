@@ -22,7 +22,7 @@
 //!   They sit on the first store of the static initializer, or on no line.
 use super::super::order::Visits;
 use super::Phase;
-use super::{Notes, Write, initializes, sets_inside};
+use super::{Notes, Write, initializes};
 use crate::engine::finding::Finding;
 use crate::java::types::index::TypeIndex;
 use crate::java::types::model::{ClassInfo, Field, Type, flag};
@@ -34,6 +34,7 @@ type Key = (String, String);
 #[derive(Default)]
 pub struct Attributes {
     writes: Mutex<HashMap<Key, Vec<Write>>>,
+    elements: Mutex<HashMap<Key, Vec<Write>>>,
     quiet: Mutex<HashMap<Key, (String, Vec<&'static str>)>>,
     names: OnceLock<HashSet<String>>,
 }
@@ -82,9 +83,13 @@ impl Attributes {
             let mut found = HashSet::new();
             for info in classes.keys().filter_map(|class| index.get(class)) {
                 let plain = plain_class(info);
+                let open = super::elements::counted_class(info);
                 let counts = |field: &&Field| {
                     let is = |bit: u32| field.flags & bit != 0;
-                    (is(flag::STATIC) && is(flag::PUBLIC | flag::PROTECTED)) || (plain && is(flag::PUBLIC) && !is(flag::FINAL)) || !is(flag::STATIC | flag::FINAL)
+                    (is(flag::STATIC) && is(flag::PUBLIC | flag::PROTECTED))
+                        || (plain && is(flag::PUBLIC) && !is(flag::FINAL))
+                        || (open && is(flag::PUBLIC))
+                        || !is(flag::STATIC | flag::FINAL)
                 };
                 found.extend(info.fields.iter().filter(counts).map(|field| field.name.clone()));
             }
@@ -99,6 +104,12 @@ impl Attributes {
                 all.entry(write.key.clone()).or_default().push(write);
             }
         }
+        if !notes.elements.is_empty() {
+            let mut all = self.elements.lock().expect("elements");
+            for write in notes.elements {
+                all.entry(write.key.clone()).or_default().push(write);
+            }
+        }
         self.quiet.lock().expect("quiet").extend(notes.quiet);
     }
 
@@ -108,6 +119,7 @@ impl Attributes {
             return;
         }
         let writes = self.writes.lock().expect("writes");
+        let elements = self.elements.lock().expect("elements");
         let mut visits = Some(visits);
         let mut ranked: Option<Visits> = None;
         let mut keys: Vec<&Key> = quiet.keys().collect();
@@ -119,16 +131,21 @@ impl Attributes {
             let name = format!("{}.{}", binary(index, &info.name), key.1);
             let place = format!("member:{name}");
             let is = |bit: u32| declared.flags & bit != 0;
-            let rule = "PA_PUBLIC_PRIMITIVE_ATTRIBUTE";
             let mut first_of = |accesses: &mut dyn Iterator<Item = &Write>| {
                 let visits = ranked.get_or_insert_with(|| (visits.take().expect("visits once"))());
                 let rank = |write: &Write| (visits.rank(&write.by).unwrap_or((true, u32::MAX)), write.order, write.file.clone());
                 accesses.min_by_key(|write| rank(write)).cloned()
             };
-            if !off.contains(&rule) && plain_class(info) && is(flag::PUBLIC) && !is(flag::FINAL) && stores.iter().any(sets_inside) {
+            let primitive = plain_class(info) && is(flag::PUBLIC) && !is(flag::FINAL);
+            let element_stores: &[Write] = elements.get(key).map_or(&[], Vec::as_slice);
+            if let Some(rule) = super::elements::decide(info, declared, stores, element_stores, primitive).filter(|rule| !off.contains(rule)) {
                 let first = first_of(&mut stores.iter());
                 let first = first.as_ref().ok_or(declared_in);
-                let message = format!("Primitive field {name} is public and set from inside the class, which makes it too exposed. Consider making it private to limit external accessibility.");
+                let message = if rule == super::elements::ARRAY {
+                    format!("Array-type field {name} is public, which makes it too exposed. Consider making it private to limit external accessibility.")
+                } else {
+                    format!("Primitive field {name} is public and set from inside the class, which makes it too exposed. Consider making it private to limit external accessibility.")
+                };
                 out.push(finding(rule, message, first, place.clone(), 2, name.clone(), &info.package));
             }
             if let Some((rule, priority)) = mutable_static(index, info, declared, stores).filter(|(rule, _)| !off.contains(rule)) {

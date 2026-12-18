@@ -1,12 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { textOf } from '../../../../shared/values/readers.mts';
 
+const WARNING_HEAD_LINES = 3;
 const WARNING = /^(.+\.java):\d+: warning: \[/u;
 const SOURCE_HEADER = /^.+?\.java(?=:\d+: )/gmu;
 const WARNING_COUNT = /^\d+ warnings?$/mu;
 const LINT_DIAGNOSTIC = /^.+\.java:\d+: [^:]+: \[\w+\]/u;
 const PRINTED_WARNING = /^(?:.+\.java:\d+: )?warning: /mu;
 const BLOCK_END = /^\d+ warnings?$|^Note: /u;
+const INDENTED = /^\s/u;
 const ANNOTATION = /^@\s*([\w.]+)/u;
 const LOMBOK_IMPORT = /^\s*import\s+(lombok(?:\.\w+)*)\.(\w+|\*)\s*;/gmu;
 const OTHER_IMPORT = /^\s*import\s+(?!lombok\.)[\w.]+\.(\w+)\s*;/gmu;
@@ -88,12 +91,22 @@ export function relocated(log: string, { staged, from, to }: Relocation): string
 export function lintedWarnings(log: string, context: Relocation): string {
   const importsOf = importReader();
   const stagedPrefix = `${posixPath(context.staged)}/`;
+  const printed = new Set<string>();
   const kept = blocks(log).filter((block) => {
     const warning = WARNING.exec(block[0] ?? '');
+    if (warning === null) {
+      return true;
+    }
+    const text = block
+      .filter((line, index) => index < WARNING_HEAD_LINES || INDENTED.test(line))
+      .join('')
+      .trimEnd();
+    const repeated = printed.has(text);
+    printed.add(text);
     return (
-      warning === null ||
-      (posixPath(warning[1] ?? '').startsWith(stagedPrefix) &&
-        !lombokAnnotationAt(block, importsOf))
+      !repeated &&
+      posixPath(textOf(warning[1])).startsWith(stagedPrefix) &&
+      !lombokAnnotationAt(block, importsOf)
     );
   });
   return relocated(kept.flat().join(''), context);

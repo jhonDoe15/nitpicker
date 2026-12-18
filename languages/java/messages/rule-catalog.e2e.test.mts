@@ -32,6 +32,7 @@ const EXTRA_PMD_RULES = [
 ];
 const EXTRA_CHECKSTYLE_RULES = [
   'ConstantName',
+  'JavadocParse',
   'MagicNumber',
   'UnusedImports',
   'VisibilityModifier',

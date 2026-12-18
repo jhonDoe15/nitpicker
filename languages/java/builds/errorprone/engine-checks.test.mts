@@ -31,6 +31,7 @@ const IN_REACH = ENGINE_CHECKS.filter(
   (check) => !(IMMUTABLE_NAMED.includes(check) || QUIET.includes(check)),
 );
 const WITHOUT_NULL_AWAY = IN_REACH.filter((check) => check !== NULL_AWAY);
+const ON_TESTS = WITHOUT_NULL_AWAY.filter((check) => !CHECKS.testOff.includes(check));
 const projectWith = useTempProjects('nitpicker-errorprone-checks-');
 
 function classesIn(...packages: readonly string[]): string {
@@ -66,6 +67,17 @@ describe('engineChecksFor', () => {
     });
   });
 
+  it('leaves the checks meant for production code, SystemOut among them, off test sources', () => {
+    const own = classesIn('demo');
+
+    expect(IN_REACH.filter((check) => !ON_TESTS.includes(check))).toStrictEqual([
+      'SystemOut',
+      NULL_AWAY,
+    ]);
+    expect(engineChecksFor(setOf(headWith(own))).checks).toStrictEqual(IN_REACH);
+    expect(engineChecksFor(setOf(headWith(own, '--test-only'))).checks).toStrictEqual(ON_TESTS);
+  });
+
   it('runs the engine checks whatever the encoding of the sources', () => {
     const own = classesIn('demo');
 
@@ -78,7 +90,7 @@ describe('engineChecksFor', () => {
     const own = classesIn('demo');
 
     expect(engineChecksFor(setOf(headWith(own, '--test-only')))).toStrictEqual({
-      checks: WITHOUT_NULL_AWAY,
+      checks: ON_TESTS,
       packages: [],
     });
     expect(engineChecksFor(setOf(headWith(path.join(own, 'missing')))).checks).toStrictEqual(

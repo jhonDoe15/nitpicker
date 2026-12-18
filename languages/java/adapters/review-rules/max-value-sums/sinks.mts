@@ -74,3 +74,21 @@ export function usedLater(
     );
   });
 }
+
+const OPENERS = new Set(['(', '[', '{']);
+const CLOSERS = new Set([')', ']', '}']);
+
+function depthChange(text: string): number {
+  if (OPENERS.has(text)) {
+    return 1;
+  }
+  return CLOSERS.has(text) ? -1 : 0;
+}
+
+export function joinsText(source: SourceFile, { from, to }: Span): boolean {
+  let depth = 0;
+  return source.tokens.slice(from, to).some(({ kind, text }) => {
+    depth += depthChange(text);
+    return depth === 0 && kind === 'string';
+  });
+}

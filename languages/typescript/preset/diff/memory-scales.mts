@@ -1,6 +1,7 @@
 import { codeExtensionNames } from '../layout.mts';
 import { typecheckProgramRoots } from '../modules/program-reach/program-roots.mts';
 import { holdsProgram, programReachRoots } from '../modules/program-reach/workspace-reach.mts';
+import { sharedTypedServer } from '../../../../shared/engine/typed-server/typed-server.mts';
 
 type ProgramRoots = (projectRoot: string) => readonly string[];
 const PROGRAM_ROOTS = new Map<string, ProgramRoots>([
@@ -15,6 +16,8 @@ type Sizing = {
 
 const NODE_PROCESS_MEGABYTES = 300;
 const TYPED_TOOLS_MEGABYTES = 400;
+
+const SERVED_PROGRAM_CHECKS = new Set(['structure']);
 
 const SIZINGS = new Map<string, Sizing>([
   ['eslint-lint', { perThousandFiles: 600, base: TYPED_TOOLS_MEGABYTES, program: 1750 }],
@@ -49,9 +52,9 @@ function withProgramRoots<Scale>(analyzerName: string, scale: Scale): Scale {
 
 export function withSizeScales<
   Analyzer extends { readonly name: string; timeoutScale?: unknown; memoryScale?: MemoryScale },
->(analyzer: Analyzer): Analyzer {
+>(analyzer: Analyzer, environment: Environment): Analyzer {
   const timeoutScale = withProgramRoots(analyzer.name, analyzer.timeoutScale);
-  const memoryScale = memoryScaleOf(analyzer.name);
+  const memoryScale = memoryScaleOf(analyzer.name, environment);
   return {
     ...analyzer,
     ...(timeoutScale === undefined ? {} : { timeoutScale }),
@@ -59,13 +62,34 @@ export function withSizeScales<
   };
 }
 
-function programScale(program: number | undefined): Partial<MemoryScale> {
-  return program === undefined
-    ? {}
-    : { roots: programReachRoots, programMegabytes: program, holdsProgram };
+type Environment = Readonly<Record<string, string | undefined>>;
+
+function ownProgramCheck(
+  servedProgram: boolean,
+  environment: Environment,
+): (projectRoot: string) => boolean {
+  return (projectRoot) =>
+    !(servedProgram && sharedTypedServer(environment) !== undefined) && holdsProgram(projectRoot);
 }
 
-export function memoryScaleOf(analyzerName: string): MemoryScale | undefined {
+function programScale(
+  analyzerName: string,
+  sizing: Sizing,
+  environment: Environment,
+): Partial<MemoryScale> {
+  return sizing.program === undefined
+    ? {}
+    : {
+        roots: programReachRoots,
+        programMegabytes: sizing.program,
+        holdsProgram: ownProgramCheck(SERVED_PROGRAM_CHECKS.has(analyzerName), environment),
+      };
+}
+
+export function memoryScaleOf(
+  analyzerName: string,
+  environment: Environment,
+): MemoryScale | undefined {
   const sizing = SIZINGS.get(analyzerName);
   return sizing === undefined
     ? undefined
@@ -73,6 +97,6 @@ export function memoryScaleOf(analyzerName: string): MemoryScale | undefined {
         perThousandFilesMegabytes: sizing.perThousandFiles,
         baseMegabytes: sizing.base,
         extensions: codeExtensionNames,
-        ...programScale(sizing.program),
+        ...programScale(analyzerName, sizing, environment),
       };
 }

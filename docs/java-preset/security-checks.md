@@ -5,7 +5,9 @@ Part of the [Java preset guide](../java-preset.md).
 SpotBugs runs with the [find-sec-bugs](https://find-sec-bugs.github.io/) plugin, pinned exactly in
 the init script's map (`findSecBugs`) and downloaded at run time like the other tools; it is
 LGPL-3.0, run unmodified (see [CONTRIBUTING.md](../../CONTRIBUTING.md#licenses)). It is on for every
-Java project, at the same `-medium` confidence as SpotBugs itself, and costs about two seconds of CPU
+Java project, at the same confidence as SpotBugs itself (`-medium`, plus the priority-3 rows of the
+patterns `languages/java/gradle/security/low-priority.xml` names, such as `CRLF_INJECTION_LOGS`,
+`TDES_USAGE`, `LDAP_ANONYMOUS` and `IMPROPER_UNICODE`), and costs about two seconds of CPU
 on a small project plus a taint analysis that grows with the code. Its findings print as
 `spotbugs/<PATTERN>` (for example `spotbugs/SQL_INJECTION_SPRING_JDBC`), which is also the `rule` of a
 config exception.
@@ -37,9 +39,20 @@ two patterns that nitpicker's own PMD rules already report, so a violation would
 `SPRING_CSRF_PROTECTION_DISABLED` (it catches only `csrf().disable()` and flags stateless APIs;
 `pmd/SpringCsrfDisabled` catches every form and allows a stateless chain). Everything else the plugin has stays on, including detectors for
 frameworks a project may not use (Struts, Android, JSP): they find nothing without those APIs and
-cost nothing. Rules that can flag correct code stay on and carry the exception route; the two
-common cases are `PREDICTABLE_RANDOM` for `Random` or `ThreadLocalRandom` used for jitter or
-sampling, and `WEAK_MESSAGE_DIGEST_MD5` or `_SHA1` for an ETag or a legacy interface.
+cost nothing. Rules that can flag correct code stay on and carry the exception route; the
+common case is `WEAK_MESSAGE_DIGEST_MD5` or `_SHA1` for an ETag or a legacy interface.
+
+**Where the engine reports less than find-sec-bugs.** The maintainers decided in #3900 to drop
+false positives even where that departs from the plugin (see the engine README, "Known differences
+from SpotBugs"): `PREDICTABLE_RANDOM` is reported only where the generated numbers may become a
+secret (a token, password, key, salt, nonce, session, code, id and similar names), never for
+`new Random(seed)` with a literal or constant seed, so jitter, sampling, benchmarks and test data
+pass; `PATH_TRAVERSAL_IN` and `URLCONNECTION_SSRF_FD` are reported only for a value traced to
+request input, not for a directory or endpoint that comes from a parameter, a field or configuration;
+`REDOS` is dropped only for an anchored pattern (`String.matches` or a leading `^`) that both regex
+engines read alike, that matches every input in one way only (a deterministic position automaton,
+no double empty match) and that `BacktrackingRegex`'s check finds linear, and a `text.matches(p)` after a check that caps `text`'s length at 256 or less is
+reported at priority 3 instead of 2 when that automaton check proves the pattern linear.
 
 `languages/java/adapters/java-e2e/preset/security/java-preset-security.e2e.test.mts` (gated like the
 other Java e2e tests) runs the plugin through Gradle on the `gradle-project` fixture and expects
@@ -68,8 +81,21 @@ that find-sec-bugs cannot see is constant (an `in (?, ?)` list joined from `nCop
 two literals) is still reported when no PMD finding covers it; bind a collection as `in (:ids)` or
 choose the column from a fixed set. Identity ignores the counters of lambdas and anonymous classes
 (`lambda$run$3` is `lambda$run`), so an unrelated new lambda does not re-report old findings.
-`IMPROPER_UNICODE` is below the `-medium` threshold and not reported, while `CRLF_INJECTION_LOGS`
-is reported for a log line built from a tainted value. Not detected: a view or response body
+`IMPROPER_UNICODE` is reported at low priority. `CRLF_INJECTION_LOGS` (log forging) fails the run when the
+logged value comes from outside the program: find-sec-bugs traced it from a request, or the logged statement
+names a value nitpicker finds in the source: a parameter bound from the request or a message
+(`@RequestParam`, `@RequestHeader`, `@RequestBody`, `@PathVariable`, `@Payload`, JAX-RS, Micronaut and Quarkus
+parameters and the like), a text parameter of a request handler (`@GetMapping` and the other mappings) or of a
+`@KafkaListener`, `@RabbitListener`, `@JmsListener` or similar method, a lambda parameter of a functional
+`Consumer` or `Function` bean, a request, record or message object the method receives (`HttpServletRequest`,
+`ConsumerRecord`, a messaging `Message`), a local assigned from one of those, or a parameter that a method of
+the same file passes one of those to. That check makes up for taint find-sec-bugs loses on string
+concatenation, on getters of a request body and on `jakarta.servlet` reads. Numbers, dates and broker headers
+(`KafkaHeaders.*`) do not count. Other log arguments (internal ids, configuration values, columns) are not
+reported, so a request value that reaches a log call through a class in another file is missed. When every
+logging configuration of the project writes JSON (Logstash or ECS encoders, Log4j 2 JSON layouts, or Spring
+Boot `logging.structured.format.console` outside a profile), the findings stay as notes that say so, since
+the encoder escapes line breaks. Not detected: a view or response body
 written from input in a `@ResponseBody` string, a value stored in a field and used later, and
 taint that leaves the analyzed classes through a library call.
 

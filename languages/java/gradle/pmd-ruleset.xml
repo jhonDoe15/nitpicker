@@ -19,6 +19,12 @@
     <exclude name="CloseResource"/>
     <exclude name="AvoidLiteralsInIfCondition"/>
     <exclude name="AssignmentInOperand"/>
+    <exclude name="AvoidUsingOctalValues"/>
+    <exclude name="ConstructorCallsOverridableMethod"/>
+    <exclude name="ReturnEmptyCollectionRatherThanNull"/>
+    <exclude name="UseProperClassLoader"/>
+    <!-- Repeated test data is the readable fixture an assertion checks: pmd-main-ruleset.xml runs it on main sources. -->
+    <exclude name="AvoidDuplicateLiterals"/>
     <!-- The forbiddenapis legacy-date-time signature bans the same classes in every declaration and call, with the
          java.time replacement and the toInstant() conversion in its message; these two add a second finding on the
          declaration line of a local, next to the one on its first use, and nothing else. -->
@@ -29,12 +35,159 @@
     <properties>
       <property name="allowedResourceTypes"
                 value="java.io.ByteArrayOutputStream,java.io.ByteArrayInputStream,java.io.StringWriter,java.io.CharArrayWriter,java.io.StringReader,java.io.CharArrayReader,java.util.stream.Stream,java.util.stream.IntStream,java.util.stream.LongStream,java.util.stream.DoubleStream,java.util.concurrent.ExecutorService,java.util.concurrent.ScheduledExecutorService,java.util.concurrent.ThreadPoolExecutor,java.util.concurrent.ScheduledThreadPoolExecutor,java.util.concurrent.ForkJoinPool"/>
+      <!-- A local is not reported only on positive evidence at a fixed position in the code that the method does not
+           own it; XPath cannot follow control flow, so whatever these conditions cannot prove stays reported.
+           Positional clauses also need a declaration with one declarator. While the local is never reassigned: a
+           Mockito mock (Mockito.mock, or mock under a single-static import of Mockito.mock when the file declares no
+           method named mock and no enclosing class has extends or implements; also from a private, static or final
+           helper, the only method of that name in a top-level class without extends or implements, whose returns are
+           mocks or its one mock-initialised local); a get or peek on a ThreadLocal, map, list, queue or atomic
+           reference held in a field or parameter that the method never reassigns and otherwise only reads, or a
+           reflective Field.get; a field read; Log4j's LogManager.getContext, Hibernate's Session.getSessionFactory or
+           JPA's EntityManager.getEntityManagerFactory; a chain of calls on a parameter where each call returns its
+           receiver (a Gson JsonWriter, or a method of the receiver's own class in this file, a class without extends
+           that implements nothing but Closeable or AutoCloseable, that cannot be overridden and only returns this); and
+           an input-side JDK wrapper that holds nothing but its delegate and whose constructor cannot throw (one-
+           argument BufferedReader, BufferedInputStream, InputStreamReader, DataInputStream, PushbackInputStream,
+           PushbackReader, LineNumberReader or Scanner, or InputStreamReader with a Charset) over a resource of the
+           method's own enclosing try, or over another such wrapper of a stream the caller passed in. It is also not
+           reported, while nothing else in its block (a nested class body or a lambda) declares the same name, when the
+           statement right after its declaration puts it in a map, adds it to a list or deque, pushes it onto a deque or
+           sets it on a ThreadLocal, atomic reference or list held in a field or parameter that the method never
+           reassigns and otherwise only reads (get, peek, contains, size, isEmpty), or assigns such a wrapper over it to
+           a field; or when that next statement (after declarations initialised to null only) is a try whose finally
+           starts with a statement that passes it to the class's helper (as above, called unqualified, on this or on the
+           class's own name) whose first action on that parameter is close() (a null check aside), or ends a metric
+           timer with observeDuration(). A local initialised to null and assigned once, directly in that try's block,
+           counts as not reassigned there. Output-side wrappers stay reported: closing what they wrap neither flushes
+           them nor writes their trailer. -->
       <property name="violationSuppressXPath">
         <value><![CDATA[
 let $name := string(@Name),
     $scope := ancestor::Block[1],
     $init := parent::VariableDeclarator/*[2],
-    $fields := ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator/VariableId/@Name
+    $value := ($init/self::CastExpression/*[last()], $init)[1],
+    $unit := ancestor::CompilationUnit,
+    $class := ancestor::ClassBody[1],
+    $body := ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody][1],
+    $method := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1],
+    $fields := $class/FieldDeclaration/VariableDeclarator/VariableId/@Name,
+    $locals := $method//VariableId/@Name,
+    $params := $method/FormalParameters/FormalParameter/VariableId/@Name,
+    $streams := $method/FormalParameters/FormalParameter[ClassType[pmd-java:typeIs('java.lang.AutoCloseable')]]
+                  /VariableId/@Name,
+    $reassigned := $method//AssignmentExpression/*[1]/@Name,
+    $uses := $scope//VariableAccess[@Name = $name],
+    $twr := ancestor::TryStatement[count(ancestor::ClassBody[1] | $class) = 1]/ResourceList//VariableId/@Name,
+    $fixed := not($name = $reassigned),
+    $self := .,
+    $shadowed := exists($scope//VariableId[@Name = $name][count(. | $self) = 2]),
+    $declaration := ancestor::LocalVariableDeclaration[1][parent::Block][count(VariableDeclarator) = 1],
+    $next := $declaration/following-sibling::*[1],
+    $owningTry := ($declaration/following-sibling::*[not(self::LocalVariableDeclaration
+                     [every $d in VariableDeclarator satisfies exists($d/*[2][self::NullLiteral])])])[1]
+                    [self::TryStatement],
+    $assignedOnce := exists($init[self::NullLiteral])
+                     and count($method//AssignmentExpression[*[1]/@Name = $name]) = 1
+                     and exists($owningTry/Block/ExpressionStatement/AssignmentExpression
+                                  [*[1][self::VariableAccess][@Name = $name]]),
+    $closedHere := not($shadowed) and ($fixed or $assignedOnce),
+    $mockito := exists($unit/ImportDeclaration[@Static = true()][@ImportedName = 'org.mockito.Mockito.mock'])
+                and empty($unit//MethodDeclaration[@Name = 'mock']),
+    $field := function($n) {
+      exists($n[self::FieldAccess or self::VariableAccess[@Name = $fields][not(@Name = $locals)]])
+    },
+    $owner := function($n) {
+      $field($n) or exists($n[self::VariableAccess][@Name = $params][not(@Name = $reassigned)])
+    },
+    $sealed := function($m) {
+      exists($m[pmd-java:modifiers() = ('private', 'static', 'final')])
+      or exists($m/ancestor::*[self::ClassDeclaration or self::RecordDeclaration][1]
+                  [self::RecordDeclaration or pmd-java:modifiers() = 'final'])
+    },
+    $helpers := function($call) {
+      let $named := $class[count(. | $body) = 1]
+                      [parent::ClassDeclaration[not(ExtendsList) and not(ImplementsList)]
+                                               [empty(ancestor::*[self::ClassBody or self::EnumBody
+                                                                  or self::RecordBody])]]
+                      /MethodDeclaration[@Name = $call/@MethodName]
+      return $named[count($named) = 1][FormalParameters/@Size = count($call/ArgumentList/*)]
+    },
+    $mock := function($n) {
+      exists($n[self::MethodCall][@MethodName = 'mock']
+        [*[1][pmd-java:typeIsExactly('org.mockito.Mockito')]
+         or *[1][self::ArgumentList] and $mockito
+            and empty($n/ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody]
+                        [not(parent::*[self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration]
+                                      [not(ExtendsList) and not(ImplementsList)])])])
+    },
+    $declared := function($a) {
+      let $own := $method//VariableDeclarator[VariableId/@Name = $a[self::VariableAccess]/@Name]
+                    [count(ancestor::ClassBody[1] | $class) = 1]
+      return $own[count($own) = 1][not(VariableId/@Name = $reassigned)]/*[2]
+    },
+    $closesDelegate := function($n) {
+      exists($n[self::ConstructorCall][count(ArgumentList/*) = 1]
+               [pmd-java:typeIsExactly('java.io.BufferedReader')
+                or pmd-java:typeIsExactly('java.io.BufferedInputStream')
+                or pmd-java:typeIsExactly('java.io.InputStreamReader')
+                or pmd-java:typeIsExactly('java.io.DataInputStream')
+                or pmd-java:typeIsExactly('java.io.PushbackInputStream')
+                or pmd-java:typeIsExactly('java.io.PushbackReader')
+                or pmd-java:typeIsExactly('java.io.LineNumberReader')
+                or pmd-java:typeIsExactly('java.util.Scanner')])
+      or exists($n[self::ConstructorCall][count(ArgumentList/*) = 2]
+                  [ArgumentList/*[2][pmd-java:typeIs('java.nio.charset.Charset')]]
+                  [pmd-java:typeIsExactly('java.io.InputStreamReader')])
+    },
+    $first := function($node, $p) {
+      exists($node[self::Block or self::ExpressionStatement or self::TryStatement or self::IfStatement]
+                  [parent::IfStatement[*[1][self::InfixExpression[@Operator = '!='][VariableAccess/@Name = $p]
+                                                                [NullLiteral]]]
+                     [not(*[3])]
+                   or empty(preceding-sibling::*)])
+    },
+    $closes := function($call, $at) {
+      exists($helpers($call)) and (every $m in $helpers($call) satisfies $sealed($m)
+        and (some $p in $m/FormalParameters/FormalParameter[$at]/VariableId/@Name satisfies
+              empty($m//AssignmentExpression/*[1][@Name = $p])
+              and (some $close in $m/Block//MethodCall[@MethodName = 'close'][*[1][self::VariableAccess[@Name = $p]]]
+                   satisfies $close[empty(preceding-sibling::*)]
+                     and (every $a in $close/ancestor::*[count(. | $m/Block/ancestor-or-self::*)
+                                                         != count($m/Block/ancestor-or-self::*)]
+                          satisfies $first($a, $p)))))
+    },
+    $selfReturning := function($c) {
+      exists($c[pmd-java:typeIs('com.google.gson.stream.JsonWriter')]
+               /*[1][pmd-java:typeIs('com.google.gson.stream.JsonWriter')])
+      or (let $decls := $unit//ClassDeclaration[not(ExtendsList)]
+                          [every $t in ImplementsList/ClassType satisfies
+                             exists($t[pmd-java:typeIsExactly('java.io.Closeable')
+                                       or pmd-java:typeIsExactly('java.lang.AutoCloseable')])]
+                          [some $owner in @CanonicalName
+                           satisfies exists($c/*[1][pmd-java:typeIsExactly(string($owner))])]
+                          /ClassBody/MethodDeclaration[@Name = $c/@MethodName]
+                                                      [FormalParameters/@Size = count($c/ArgumentList/*)]
+          return exists($decls) and (every $m in $decls satisfies $sealed($m) and exists($m//ReturnStatement)
+                   and empty($m//ReturnStatement[not(*[1][self::ThisExpression])])))
+    },
+    $keeps := function($call) {
+      let $holder := $call/*[1], $held := string($call/*[1]/@Name)
+      return not($held = $reassigned)
+        and (every $x in $method//*[self::VariableAccess or self::FieldAccess][@Name = $held][count(. | $holder) = 2]
+             satisfies exists($x/parent::MethodCall[count(*[1] | $x) = 1]
+                                [@MethodName = ('get', 'peek', 'contains', 'containsKey', 'containsValue', 'size',
+                                                'isEmpty')]))
+    },
+    $chain := function($n, $self) {
+      if (exists($n[self::MethodCall])) then ($n, $self($n/*[1], $self)) else ()
+    },
+    $finalStep := function($call) {
+      exists($owningTry)
+      and exists($call/parent::ExpressionStatement[empty(preceding-sibling::*)]/parent::Block/parent::FinallyClause
+                  /parent::TryStatement[count(. | $owningTry) = 1])
+    },
+    $own := $uses[not($shadowed)]
 return .[
   $init[self::ConstructorCall][pmd-java:typeIsExactly('java.util.Formatter')]
     [empty(ArgumentList/*) or ArgumentList/*[1][pmd-java:typeIs('java.lang.StringBuilder')
@@ -50,7 +203,73 @@ return .[
   or exists($scope//AssignmentExpression[*[2][self::VariableAccess[@Name = $name]]]
        [*[1][self::FieldAccess[*[1][self::ThisExpression]]]
         or *[1][self::VariableAccess[@Name = $fields]]])
+  or $fixed and $mock($value)
+  or $fixed and (let $call := $value[self::MethodCall][*[1][self::ArgumentList or self::ThisExpression]]
+      return exists($helpers($call)) and (every $m in $helpers($call) satisfies $sealed($m)
+        and exists($m//ReturnStatement)
+        and (every $r in $m//ReturnStatement/*[1] satisfies $mock($r)
+             or (let $same := $m//VariableDeclarator[VariableId/@Name = $r[self::VariableAccess]/@Name]
+                 return count($same) = 1 and $mock($same/*[2])
+                        and not($r/@Name = $m//AssignmentExpression/*[1]/@Name)))))
+  or $fixed and exists($value[self::MethodCall][@MethodName = ('get', 'peek')]
+       [*[1][$owner(.)][pmd-java:typeIs('java.lang.ThreadLocal') or pmd-java:typeIs('java.util.Map')
+             or pmd-java:typeIs('java.util.List') or pmd-java:typeIs('java.util.Queue')
+             or pmd-java:typeIs('java.util.concurrent.atomic.AtomicReference')]][$keeps(.)])
+  or $fixed and exists($value[self::MethodCall][@MethodName = 'get']
+                             [*[1][pmd-java:typeIs('java.lang.reflect.Field')]])
+  or $fixed and $field($value) and not($value/@Name = $reassigned)
+  or $fixed and exists($value[self::MethodCall]
+       [pmd-java:matchesSig('org.apache.logging.log4j.LogManager#getContext(boolean)')
+        or pmd-java:matchesSig('org.apache.logging.log4j.LogManager#getContext()')
+        or pmd-java:matchesSig('org.hibernate.Session#getSessionFactory()')
+        or pmd-java:matchesSig('jakarta.persistence.EntityManager#getEntityManagerFactory()')
+        or pmd-java:matchesSig('javax.persistence.EntityManager#getEntityManagerFactory()')])
+  or $fixed and (let $calls := $chain($value, $chain)
+      return exists($calls[last()]/*[1][self::VariableAccess][@Name = $params][not(@Name = $reassigned)])
+        and (every $c in $calls satisfies $selfReturning($c)))
+  or $fixed and not($shadowed)
+     and exists($next/self::ExpressionStatement/MethodCall[ArgumentList/VariableAccess/@Name = $name][*[1][$owner(.)]]
+       [@MethodName = 'put' and *[1][pmd-java:typeIs('java.util.Map')]
+        or @MethodName = 'add' and *[1][pmd-java:typeIs('java.util.List') or pmd-java:typeIs('java.util.Deque')]
+        or @MethodName = ('addFirst', 'addLast', 'push') and *[1][pmd-java:typeIs('java.util.Deque')]
+        or @MethodName = 'set' and *[1][pmd-java:typeIs('java.lang.ThreadLocal') or pmd-java:typeIs('java.util.List')
+                                        or pmd-java:typeIs('java.util.concurrent.atomic.AtomicReference')]]
+       [$keeps(.)])
+  or $fixed and not($shadowed)
+     and exists($next/self::ExpressionStatement/AssignmentExpression[$field(*[1])]
+                  /*[2][$closesDelegate(.)][ArgumentList/*[1][self::VariableAccess][@Name = $name]])
+  or $closedHere and (some $u in $own[parent::ArgumentList/parent::MethodCall[$finalStep(.)]
+       [*[1][self::ArgumentList or self::ThisExpression]
+        or *[1]/self::TypeExpression/ClassType[not(*)][@SimpleName = $class/parent::ClassDeclaration/@SimpleName]]]
+      satisfies $closes($u/../.., count($u/preceding-sibling::*) + 1))
+  or $closedHere and exists($own[not(preceding-sibling::*)]/parent::MethodCall[@MethodName = 'observeDuration']
+                                                                            [$finalStep(.)])
+     and exists(.[pmd-java:typeIs('io.prometheus.client.Histogram.Timer')
+                  or pmd-java:typeIs('io.prometheus.client.Summary.Timer')
+                  or pmd-java:typeIs('io.prometheus.metrics.core.datapoints.Timer')])
+  or $fixed and exists($value[$closesDelegate(.)]/ArgumentList/VariableAccess[@Name = $twr])
+  or $fixed and (some $inner in (for $v in $value[$closesDelegate(.)]/ArgumentList/VariableAccess
+                                 return $declared($v))[$closesDelegate(.)]
+                 satisfies exists($inner/ArgumentList/*[1][self::VariableAccess][@Name = $streams]
+                                                         [not(@Name = $reassigned)]))
 ]
+]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule ref="category/java/errorprone.xml/DetachedTestCase">
+    <properties>
+      <!-- A JUnit 3 class runs its public testXxx methods by name, and a public helper that a method of the
+           class calls is a helper, not a test that lost its annotation. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+.[starts-with(@Name, 'test')]
+  [ancestor::ClassDeclaration[1][pmd-java:typeIs('junit.framework.TestCase')
+                                 or ExtendsList/ClassType[@SimpleName = 'TestCase']]]
+| .[let $name := string(@Name), $method := .
+    return exists(ancestor::ClassBody[1]//MethodCall[@MethodName = $name]
+                    [*[1][self::ArgumentList[@Size = 0] or self::ThisExpression]][ArgumentList/@Size = 0]
+                    [not(ancestor::MethodDeclaration[1] is $method)])]
 ]]></value>
       </property>
     </properties>
@@ -72,7 +291,65 @@ return .[
         message="Use a named constant instead of this literal in the condition (-1, 0, 1 and 2 are allowed).">
     <properties>
       <property name="ignoreMagicNumbers" value="-1,0,1,2"/>
-      <property name="violationSuppressXPath" value=".[self::StringLiteral or self::CharLiteral]"/>
+      <!-- The allowed values are compared as numbers, so 0L, 1L and 0.0 are allowed like 0 and 1. -->
+      <property name="violationSuppressXPath"
+                value=".[self::StringLiteral or self::CharLiteral or self::NumericLiteral[@ValueAsDouble = (0, 1, 2)]]"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/errorprone.xml/ConstructorCallsOverridableMethod">
+    <properties>
+      <!-- Gradle implements a task's or extension's abstract property and service getters at run time and
+           subclasses the class itself, so neither they nor the getters a task inherits from Gradle can be made
+           final. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+let $name := string(@MethodName),
+    $arity := count(ArgumentList/*),
+    $own := ancestor::ClassBody[1]/MethodDeclaration[@Name = $name][@Abstract = true()]
+              [FormalParameters/@Size = $arity]
+return .[empty(*[1][not(self::ArgumentList or self::ThisExpression)])]
+  [exists($own[ModifierList/Annotation[pmd-java:typeIs('javax.inject.Inject')
+                                       or pmd-java:typeIs('jakarta.inject.Inject')]])
+   or exists($own[ClassType[pmd-java:typeIs('org.gradle.api.provider.Provider')
+                            or pmd-java:typeIs('org.gradle.api.file.FileCollection')
+                            or pmd-java:typeIs('org.gradle.api.NamedDomainObjectCollection')]])
+   or (starts-with($name, 'get') and $arity = 0
+       and empty(ancestor::CompilationUnit//MethodDeclaration[@Name = $name])
+       and exists(ancestor::ClassDeclaration[1][pmd-java:typeIs('org.gradle.api.Task')]))]
+]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule ref="category/java/errorprone.xml/AvoidUsingOctalValues">
+    <properties>
+      <!-- A file permission mode (0644, 0755, 0600, 01777) is written in octal on purpose: three digits that are each
+           0, 4, 5, 6 or 7, after an optional special-bits digit. A zero-padded decimal such as 0100 or 0123 stays. -->
+      <property name="violationSuppressXPath" value=".[matches(@Image, '^0[0-7]?[04-7]{3}[lL]?$')]"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/errorprone.xml/ReturnEmptyCollectionRatherThanNull">
+    <properties>
+      <!-- A method that marks its result nullable documents null as a meaningful answer. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+.[ancestor::MethodDeclaration[1]
+   [(ModifierList/Annotation | ClassType/Annotation | ArrayType/(ClassType | PrimitiveType)/Annotation
+     | ArrayType/ArrayDimensions/ArrayTypeDim/Annotation)
+      [@SimpleName = ('Nullable', 'CheckForNull', 'NullableDecl')]]]
+]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule ref="category/java/errorprone.xml/UseProperClassLoader">
+    <properties>
+      <!-- The context class loader matters in a J2EE container only; an identity check needs the defining loader. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+.[not(ancestor::CompilationUnit/ImportDeclaration
+       [matches(@ImportedName, '^(javax|jakarta)\.(servlet|ejb|enterprise|ws\.rs)(\.|$)')])]
+| .[parent::InfixExpression[@Operator = ('==', '!=')]]
+]]></value>
+      </property>
     </properties>
   </rule>
   <rule ref="category/java/errorprone.xml/AssignmentInOperand"
@@ -83,15 +360,113 @@ return .[
   </rule>
   <rule ref="category/java/bestpractices.xml">
     <exclude name="AbstractClassWithoutAbstractMethod"/>
+    <!-- Runs on main sources only (pmd-main-ruleset.xml): a test writes addresses as input data. -->
+    <exclude name="AvoidUsingHardCodedIP"/>
     <exclude name="GuardLogStatement"/>
     <!-- A single-method port or use-case interface that classes implement is a common, valid design, and
          @FunctionalInterface on it would misstate that lambdas are intended. -->
     <exclude name="ImplicitFunctionalInterface"/>
+    <!-- Printing to the standard streams is a production concern: pmd-main-ruleset.xml runs it on main sources. -->
+    <exclude name="SystemPrintln"/>
     <exclude name="UnitTestAssertionsShouldIncludeMessage"/>
     <exclude name="UnitTestContainsTooManyAsserts"/>
     <exclude name="UnitTestShouldIncludeAssert"/>
     <exclude name="UnitTestShouldUseTestAnnotation"/>
     <exclude name="UnusedFormalParameter"/>
+    <exclude name="UnusedLocalVariable"/>
+    <exclude name="UnusedAssignment"/>
+    <exclude name="UseTryWithResources"/>
+    <exclude name="LooseCoupling"/>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/LooseCoupling">
+    <properties>
+      <!-- Only the JDK collections have an interface that does the same job; a library or project class that is
+           a Map or Collection (RenderingHints, a JSON object, a generated list) is used for its own methods. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+let $jdk := ('java.util.ArrayList', 'java.util.LinkedList', 'java.util.Vector', 'java.util.Stack',
+             'java.util.ArrayDeque', 'java.util.PriorityQueue', 'java.util.HashMap', 'java.util.LinkedHashMap',
+             'java.util.TreeMap', 'java.util.Hashtable', 'java.util.IdentityHashMap', 'java.util.WeakHashMap',
+             'java.util.EnumMap', 'java.util.HashSet', 'java.util.LinkedHashSet', 'java.util.TreeSet',
+             'java.util.EnumSet', 'java.util.AbstractCollection', 'java.util.AbstractList',
+             'java.util.AbstractSequentialList', 'java.util.AbstractSet', 'java.util.AbstractMap',
+             'java.util.AbstractQueue', 'java.util.concurrent.ConcurrentHashMap',
+             'java.util.concurrent.ConcurrentSkipListMap', 'java.util.concurrent.ConcurrentSkipListSet',
+             'java.util.concurrent.CopyOnWriteArrayList', 'java.util.concurrent.CopyOnWriteArraySet',
+             'java.util.concurrent.ConcurrentLinkedQueue', 'java.util.concurrent.ConcurrentLinkedDeque',
+             'java.util.concurrent.ArrayBlockingQueue', 'java.util.concurrent.LinkedBlockingQueue',
+             'java.util.concurrent.LinkedBlockingDeque', 'java.util.concurrent.PriorityBlockingQueue',
+             'java.util.concurrent.DelayQueue', 'java.util.concurrent.SynchronousQueue',
+             'java.util.concurrent.LinkedTransferQueue')
+return .[not(some $type in $jdk satisfies pmd-java:typeIsExactly($type))]
+]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/UseTryWithResources">
+    <properties>
+      <!-- Only a local declared before the try, or a parameter, closed unconditionally by a statement of the finally
+           block (alone, after a null check of it, or in a try of its own) can move into the try header; a field, or
+           a resource closed only when owned (if (a != shared) a.close()), cannot. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+let $try := .,
+    $body := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer
+                         or self::LambdaExpression][1],
+    $names := ($body//LocalVariableDeclaration/VariableDeclarator/VariableId[. << $try]/@Name,
+               $body/(FormalParameters/FormalParameter | LambdaParameterList/LambdaParameter)/VariableId/@Name),
+    $closed := function($call) as xs:string* {
+      $call[@MethodName = ('close', 'closeQuietly')]
+        /(*[1][self::VariableAccess] | ArgumentList/*[1][self::VariableAccess])/@Name[. = $names]
+    },
+    $statements := FinallyClause/Block/*,
+    $direct := $statements/self::ExpressionStatement/MethodCall
+               | $statements/self::TryStatement/Block/*[1][self::ExpressionStatement]/MethodCall,
+    $guarded := $statements/self::IfStatement[not(*[3])]
+      [let $tested := *[1][self::InfixExpression][@Operator = '!='][NullLiteral]/VariableAccess/@Name
+       return exists((*[2]/self::ExpressionStatement/MethodCall | *[2]/self::Block[count(*) = 1]/ExpressionStatement
+                        /MethodCall)[$closed(.) = $tested])]
+return .[empty($direct[exists($closed(.))]) and empty($guarded)]
+]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/UnusedAssignment">
+    <properties>
+      <!-- A field written, then a call, a synchronized block or a lambda, then written again: the call, a callback
+           or another thread can read the first value. Locals and parameters stay reported. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+let $me := .,
+    $write := parent::AssignmentExpression[*[2] is $me],
+    $name := string($write/*[1][self::FieldAccess[*[1][self::ThisExpression]] or self::VariableAccess]/@Name),
+    $body := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer
+                         or self::LambdaExpression][1],
+    $inside := function($node) as xs:boolean { exists($node/ancestor::*[. is $body]) },
+    $rewrites := function($node) as xs:boolean {
+      exists($node/(following::AssignmentExpression | descendant::AssignmentExpression)[$inside(.)]
+        [*[1][self::FieldAccess[*[1][self::ThisExpression]] or self::VariableAccess][@Name = $name]])
+    }
+return .[$name != '']
+  [exists(ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator/VariableId[@Name = $name])]
+  [empty($body/(FormalParameters/FormalParameter | LambdaParameterList/LambdaParameter)/VariableId[@Name = $name])]
+  [empty($body//(LocalVariableDeclaration/VariableDeclarator | CatchParameter | Resource/LocalVariableDeclaration
+                 /VariableDeclarator | ForeachStatement/LocalVariableDeclaration/VariableDeclarator)
+           //VariableId[@Name = $name][$inside(.)])]
+  [exists($write/following::*[self::MethodCall or self::ConstructorCall or self::SynchronizedStatement
+                              or self::LambdaExpression or self::MethodReference][$inside(.)][$rewrites(.)])
+   or exists($write/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
+               [$inside(.)]//*[self::MethodCall or self::ConstructorCall or self::SynchronizedStatement
+                               or self::LambdaExpression or self::MethodReference])]
+]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/UnusedLocalVariable">
+    <properties>
+      <!-- A try-with-resources variable kept only for its close() cannot be removed. -->
+      <property name="violationSuppressXPath" value=".[parent::VariableDeclarator/parent::LocalVariableDeclaration/parent::Resource]"/>
+    </properties>
   </rule>
   <rule ref="category/java/bestpractices.xml/UnusedFormalParameter">
     <properties>
@@ -104,6 +479,18 @@ return .[
        and FormalParameters/FormalParameter[1]/*[2][self::ArrayType or ../@Varargs = true()])]
 | ./ancestor-or-self::FormalParameter[ModifierList/Annotation]
 | ./ancestor::MethodDeclaration[@Overridden = true()]
+| ./ancestor::MethodDeclaration[1]
+    [not(pmd-java:modifiers() = ('private', 'static', 'final'))]
+    [ancestor::*[self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration
+                 or self::AnonymousClassDeclaration][1]
+       [self::ClassDeclaration][not(@Interface = true())][not(pmd-java:modifiers() = 'final')]]
+    [Block[empty(*)
+           or (count(*) = 1 and *[1][self::ThrowStatement
+             or self::ReturnStatement[empty(*) or *[1][self::NullLiteral or self::BooleanLiteral
+               or self::NumericLiteral or self::StringLiteral or self::CharLiteral
+               or self::UnaryExpression[@Operator = '-'][NumericLiteral]
+               or self::VariableAccess[matches(@Name, '^[A-Z][A-Z0-9_]*$')]
+               or self::FieldAccess[matches(@Name, '^[A-Z][A-Z0-9_]*$')]]]])]]
 ]]></value>
       </property>
     </properties>
@@ -133,6 +520,10 @@ return .[
     or ModifierList/Annotation[@SimpleName = 'TestMethodProviders']
     or ModifierList/Annotation[@SimpleName = 'RunWith']
          //ClassLiteral/ClassType[@SimpleName = ('RandomizedRunner', 'JUnit38ClassRunner', 'AllTests')]]]
+| .[ModifierList/Annotation[not(@SimpleName = ('Override', 'SuppressWarnings', 'Deprecated', 'Timeout', 'DisplayName', 'Tag',
+                                              'Order', 'Disabled', 'Ignore', 'SafeVarargs', 'Execution')
+                               or starts-with(@SimpleName, 'Enabled') or starts-with(@SimpleName, 'Disabled'))]
+   or FormalParameters/@Size > 0 or not(VoidType)]
 ]]></value>
       </property>
     </properties>
@@ -158,6 +549,34 @@ return .[
       and (some $type in ($classes/ModifierList/Annotation[@SimpleName = 'ExtendWith']//ClassLiteral/ClassType,
                           $classes/ClassBody/FieldDeclaration[ModifierList/Annotation/@SimpleName = 'RegisterExtension']/ClassType)
            satisfies $callback($type))]
+| .[.//MethodCall[@MethodName = 'until']
+      [*[1][pmd-java:typeIs('org.awaitility.core.ConditionFactory')]]
+      [ArgumentList/MethodReference
+       or ArgumentList/LambdaExpression/*[last()]
+          [if (self::Block) then ReturnStatement/*[@CompileTimeConstant = false()]
+           else @CompileTimeConstant = false()]]]
+| .[.//MethodCall[@MethodName = 'untilAsserted']
+      [*[1][pmd-java:typeIs('org.awaitility.core.ConditionFactory')]]
+      [ArgumentList/MethodReference
+       or ArgumentList/LambdaExpression//(ThrowStatement
+          | MethodCall[*[1][self::ArgumentList or self::ThisExpression]
+                       or matches(@MethodName, '^((assert|verify|check|fail|expect).*|then)$')])]]
+| .[.//MethodCall[@MethodName = 'expect']
+      [*[1][pmd-java:typeIs('org.springframework.test.web.client.MockRestServiceServer')]]
+      [ArgumentList/MethodCall[last()]/(self::MethodCall | MethodCall)
+        [pmd-java:matchesSig('org.springframework.test.web.client.match.MockRestRequestMatchers#_(_*)')]
+        [not(@MethodName = 'anything')]]]
+| .[.//AssertStatement]
+| .[let $test := .,
+        $methods := ancestor::ClassBody[1]/MethodDeclaration except $test,
+        $called := function($n) {
+          $methods[some $call in $n//MethodCall[*[1][self::ArgumentList or self::ThisExpression]]
+                   satisfies (@Name = $call/@MethodName and FormalParameters/@Size = $call/ArgumentList/@Size)] },
+        $first := $called($test),
+        $second := $called($first),
+        $third := $called($second)
+    return exists(($first | $second | $third)//(AssertStatement | MethodCall[matches(@MethodName,
+      '^(assert.*|fail|verify.*|andExpect(All)?|should(HaveNo.*)?|expect(Status|Body|Header|Next.*|Complete|Error.*))$')]))]
 ]]></value>
       </property>
     </properties>
@@ -174,6 +593,10 @@ self::MethodCall[@MethodName = 'next'][parent::DoStatement]
      [*[2][self::ReturnStatement or self::ThrowStatement or self::ContinueStatement or self::BreakStatement
            or self::Block/*[last()][self::ReturnStatement or self::ThrowStatement or self::ContinueStatement
                                     or self::BreakStatement]]])]
+| self::MethodCall[parent::ArgumentList/parent::MethodCall
+    [@MethodName = ('assertTrue', 'assertFalse', 'assertEquals', 'assertNotEquals')
+     or (@MethodName = 'assertThat' and
+         (ArgumentList/@Size > 1 or parent::MethodCall[@MethodName = ('isTrue', 'isFalse', 'isEqualTo', 'isNotEqualTo')]))]]
 ]]></value>
       </property>
     </properties>
@@ -185,12 +608,18 @@ self::MethodCall[@MethodName = 'next'][parent::DoStatement]
       <property name="guardsMethods" value="isTraceEnabled,isDebugEnabled,isLoggable"/>
       <property name="violationSuppressXPath">
         <value><![CDATA[
-./MethodCall[ArgumentList/*[1][self::StringLiteral]]
-  [not(ArgumentList/*[position() > 1][not(
-     self::VariableAccess or self::FieldAccess or self::ThisExpression or self::StringLiteral
-     or self::NumericLiteral or self::BooleanLiteral or self::CharLiteral or self::NullLiteral
-     or (self::MethodCall[ArgumentList[@Size = 0]]
-         [*[1][self::VariableAccess or self::FieldAccess or self::ThisExpression]]))])]
+let $plain := function($argument) as xs:boolean {
+      exists($argument[self::VariableAccess or self::FieldAccess or self::ThisExpression or self::StringLiteral
+        or self::NumericLiteral or self::BooleanLiteral or self::CharLiteral or self::NullLiteral
+        or (self::MethodCall[ArgumentList[@Size = 0]]
+            [*[1][self::VariableAccess or self::FieldAccess or self::ThisExpression]])])
+    }
+return ./MethodCall[ArgumentList/*[1][self::StringLiteral]]
+  [every $argument in ArgumentList/*[position() > 1] satisfies $plain($argument)]
+| ./MethodCall[@MethodName = 'log'][ArgumentList[@Size = 3]]
+  [ArgumentList/*[1][self::FieldAccess or self::VariableAccess]][ArgumentList/*[2][self::StringLiteral]]
+  [ArgumentList/*[3][self::ArrayAllocation]/ArrayInitializer
+     [every $element in * satisfies $plain($element)]]
 ]]></value>
       </property>
     </properties>
@@ -205,9 +634,26 @@ self::MethodCall[@MethodName = 'next'][parent::DoStatement]
     <exclude name="TooFewBranchesForSwitch"/>
     <!-- A capacity hint is a micro-optimization; asking for one only adds magic numbers. -->
     <exclude name="InsufficientStringBufferDeclaration"/>
+    <exclude name="UseStringBufferForStringAppends"/>
+  </rule>
+  <rule ref="category/java/performance.xml/UseStringBufferForStringAppends">
+    <properties>
+      <!-- Appends cost quadratic time only when repeated: report an append inside a loop or lambda to a string
+           declared outside it, not a few straight-line appends. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+let $name := string(@Name)
+return .[empty(ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement
+                           or self::DoStatement or self::LambdaExpression]
+                 [empty(.//(LocalVariableDeclaration/VariableDeclarator | LambdaParameter | FormalParameter)
+                          /VariableId[@Name = $name])])]
+]]></value>
+      </property>
+    </properties>
   </rule>
   <rule ref="category/java/multithreading.xml">
     <exclude name="DontCallThreadRun"/>
+    <exclude name="NonThreadSafeSingleton"/>
     <!-- volatile is a valid visibility primitive. -->
     <exclude name="AvoidUsingVolatile"/>
     <!-- The J2EE container restriction does not apply to most applications. -->
@@ -250,6 +696,66 @@ self::MethodCall[@MethodName = 'next'][parent::DoStatement]
     <properties>
       <!-- super.run() in a Thread subclass's run() runs the parent body on the same thread. -->
       <property name="violationSuppressXPath" value=".[*[1][self::SuperExpression]]"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/multithreading.xml/NonThreadSafeSingleton">
+    <properties>
+      <!-- A lazy initialisation whose block is one assignment of a field of an immutable value
+           type (String, a boxed primitive, an enum), from a value every computation gives equally,
+           only computes that value twice in a race. Equal means a literal; a static final field of
+           the class whose type is String, a boxed primitive or an enum, and that no parameter or
+           local of the method shadows; an enum constant; System.getProperty or System.getenv; or
+           valueOf, getInteger, getLong, getBoolean or a parse method of String, a boxed type or
+           an enum, over such values. Anything else, such as a random id, a counter, any other
+           statement in the block, or a field built in several steps, stays: racing threads would
+           see different values, repeat a side effect, or see a half-built value. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+let $values := ('java.lang.String', 'java.lang.Boolean', 'java.lang.Byte', 'java.lang.Character',
+                'java.lang.Short', 'java.lang.Integer', 'java.lang.Long', 'java.lang.Float',
+                'java.lang.Double', 'java.lang.Enum'),
+    $constants := ancestor::ClassBody[1]/FieldDeclaration
+      [pmd-java:modifiers() = 'static'][pmd-java:modifiers() = 'final']/VariableDeclarator/VariableId/@Name,
+    $leaf := function($value) as xs:boolean {
+      exists($value[self::StringLiteral or self::NumericLiteral or self::BooleanLiteral
+                    or self::CharLiteral
+                    or self::VariableAccess[@Name = $constants]
+                         [some $type in $values satisfies pmd-java:typeIs($type)]
+                         [not(ancestor::*[parent::ClassBody][1]//VariableId/@Name = $value/@Name)]
+                    or self::FieldAccess[*[1][self::TypeExpression][pmd-java:typeIs('java.lang.Enum')]]])
+    },
+    $read := function($value) as xs:boolean {
+      exists($value[self::MethodCall]
+        [*[1][self::TypeExpression][pmd-java:typeIs('java.lang.System')]
+           [../@MethodName = ('getProperty', 'getenv')]
+         or *[1][self::TypeExpression][some $type in $values satisfies pmd-java:typeIs($type)]
+           [../@MethodName = ('valueOf', 'getInteger', 'getLong', 'getBoolean', 'parseBoolean',
+                              'parseByte', 'parseShort', 'parseInt', 'parseLong', 'parseFloat',
+                              'parseDouble')]])
+    },
+    $shallow := function($value) as xs:boolean {
+      $leaf($value)
+      or ($read($value) and (every $argument in $value/ArgumentList/* satisfies $leaf($argument)))
+    },
+    $assignments := .//AssignmentExpression,
+    $body := *[2]
+return .[count(*) = 2
+         and exists(($body[self::ExpressionStatement],
+                     $body[self::Block][count(*) = 1]/ExpressionStatement)/AssignmentExpression)
+         and count($assignments) = 1
+         and not(.//UnaryExpression[@Operator = ('++', '--')])
+         and (every $assignment in $assignments satisfies
+                $assignment[@Operator = '='][not(ancestor::SynchronizedStatement)]
+                  [*[1][self::VariableAccess or self::FieldAccess]
+                       [@Name = ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator
+                                  /VariableId/@Name]
+                       [some $type in $values satisfies pmd-java:typeIs($type)]]
+                  [let $value := *[2] return
+                     $leaf($value)
+                     or ($read($value)
+                         and (every $argument in $value/ArgumentList/* satisfies $shallow($argument)))])]
+]]></value>
+      </property>
     </properties>
   </rule>
   <rule ref="category/java/design.xml/AvoidCatchingGenericException"/>
@@ -869,6 +1375,55 @@ return $call[exists($format[pmd-java:typeIs('java.lang.String')])][
         <value><![CDATA[
 //CatchClause
   [CatchParameter//ClassType[pmd-java:typeIs('java.lang.InterruptedException')]]
+  [let $try := parent::TryStatement,
+       $test := (parent::TryStatement/(parent::WhileStatement | parent::Block/parent::WhileStatement)/*[1]
+                 | parent::TryStatement/(parent::DoStatement | parent::Block/parent::DoStatement)/*[2]),
+       $class := ancestor::ClassBody[1],
+       $home := ancestor::MethodDeclaration[1],
+       $field := function($n) as xs:boolean {
+         exists($n[self::FieldAccess[*[1][self::ThisExpression]]
+                   or self::VariableAccess[not(@Name = $n/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration
+                                                                     or self::LambdaExpression]
+                                            //(LocalVariableDeclaration | FormalParameter | LambdaParameter)//VariableId/@Name)]])
+       },
+       $flags := $class/FieldDeclaration[pmd-java:modifiers() = 'volatile'][PrimitiveType[@Kind = 'boolean']]//VariableId/@Name,
+       $atomics := $class/FieldDeclaration[ClassType[pmd-java:typeIs('java.util.concurrent.atomic.AtomicBoolean')]]
+                     //VariableId/@Name,
+       $elsewhere := function($n) as xs:boolean { empty($n/ancestor::MethodDeclaration[1] intersect $home) },
+       $assigns := function($name, $value) as xs:boolean {
+         exists($class//AssignmentExpression[@Operator = '='][*[1][$field(.)][@Name = $name]]
+                  [*[2][self::BooleanLiteral][@True = $value]][$elsewhere(.)])
+       },
+       $sets := function($name, $value) as xs:boolean {
+         exists($class//MethodCall[@MethodName = ('set', 'lazySet', 'compareAndSet', 'getAndSet', 'weakCompareAndSet',
+                                                  'setRelease', 'setOpaque', 'setPlain')]
+                  [*[1][$field(.)][@Name = $name]][ArgumentList/*[last()][self::BooleanLiteral][@True = $value]]
+                  [$elsewhere(.)])
+       },
+       $plain := $test/self::*[$field(.)]/@Name,
+       $negated := $test/self::UnaryExpression[@Operator = '!']/*[1][$field(.)]/@Name,
+       $read := $test/self::MethodCall[@MethodName = 'get'][ArgumentList/@Size = 0]/*[1][$field(.)]/@Name,
+       $unread := $test/self::UnaryExpression[@Operator = '!']/MethodCall[@MethodName = 'get'][ArgumentList/@Size = 0]
+                    /*[1][$field(.)]/@Name,
+       $runner := ancestor::*[self::MethodDeclaration or self::LambdaExpression][1]
+                    [self::MethodDeclaration][@Name = 'run'][FormalParameters/@Size = 0]
+                    [ancestor::*[self::ClassDeclaration or self::AnonymousClassDeclaration or self::EnumDeclaration][1]
+                       [pmd-java:typeIs('java.lang.Thread')]],
+       $around := ($try/parent::* | $try/parent::Block/parent::*)
+                    [self::WhileStatement or self::DoStatement or self::ForStatement or self::ForeachStatement],
+       $last := Block/*[last()]
+   return not(
+     (empty(Block//*[self::ReturnStatement or self::BreakStatement or self::ThrowStatement])
+      and ((some $n in $plain satisfies ($n = $flags and $assigns($n, false())))
+           or (some $n in $negated satisfies ($n = $flags and $assigns($n, true())))
+           or (some $n in $read satisfies ($n = $atomics and $sets($n, false())))
+           or (some $n in $unread satisfies ($n = $atomics and $sets($n, true())))))
+     or (exists($runner) and exists($try/Block//*[self::WhileStatement or self::DoStatement or self::ForStatement
+                                                  or self::ForeachStatement])
+         and ($try is $runner/Block/*[last()] or exists($last[self::ReturnStatement])))
+     or (exists($runner) and exists($around/parent::Block/parent::MethodDeclaration intersect $runner)
+         and (exists($last[self::ReturnStatement])
+              or exists($last[self::BreakStatement[not(@Label)]]) and $around is $runner/Block/*[last()])))]
   [let $caught := string(CatchParameter/VariableId/@Name),
        $levels := ('trace', 'debug', 'info', 'warn', 'warning', 'error', 'fatal', 'severe', 'fine', 'finer',
                    'finest', 'config', 'log', 'atTrace', 'atDebug', 'atInfo', 'atWarn', 'atError', 'v', 'd', 'i',
@@ -881,12 +1436,32 @@ return $call[exists($format[pmd-java:typeIs('java.lang.String')])][
               [matches(@Name, '^(?:log|logger)$', 'i') or matches(@Name, '[a-z0-9](?:Log|Logger)$')
                or matches(@Name, '_(?:log|logger)$', 'i')]
        },
+       $me := .,
+       $loops := ancestor::*[self::WhileStatement or self::DoStatement or self::ForStatement or self::ForeachStatement]
+                   [. >> $me/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression][1]],
+       $end := Block/*[last()],
+       $leaves := empty($loops) or exists($end[self::ReturnStatement or self::ThrowStatement])
+                  or (count($loops) = 1 and exists($end[self::BreakStatement[not(@Label)]])
+                      and exists(($me/../parent::* | $me/../parent::Block/parent::*) intersect $loops)),
+       (: matches, not a comparison: PMD's Saxon refuses to load a rule whose inline function ($cancels) captures a
+          let value built with a comparison. :)
+       $waited := ../Block//MethodCall[matches(@MethodName, '^(?:get|await|awaitTermination|invokeAll|invokeAny)$')]
+                    /*[1][self::VariableAccess]/@Name,
+       $cancels := function($call) as xs:boolean {
+         $leaves and exists($call/*[1][self::VariableAccess][@Name = $waited])
+         and exists($call/parent::ExpressionStatement[parent::Block/parent::CatchClause intersect $me]
+                      [empty(preceding-sibling::*[not(self::ExpressionStatement/MethodCall[$reports(.)])])])
+       },
        $stops := function($call, $scope) as xs:boolean {
          $call[self::MethodCall][@MethodName = 'interrupt'][ArgumentList/@Size = 0]
            [*[1][self::MethodCall][@MethodName = 'currentThread'][ArgumentList/@Size = 0]
               [*[1][self::ArgumentList] or *[1][self::TypeExpression][pmd-java:typeIs('java.lang.Thread')]]
             or (*[1][self::ArgumentList] or *[1][self::ThisExpression])
               and ancestor::ClassDeclaration[1][pmd-java:typeIs('java.lang.Thread')]]
+         or $call[self::MethodCall][@MethodName = 'shutdownNow'][$cancels(.)][ArgumentList/@Size = 0]
+              [*[1][pmd-java:typeIs('java.util.concurrent.ExecutorService')]]
+         or $call[self::MethodCall][@MethodName = 'cancel'][$cancels(.)][ArgumentList[@Size = 1]/BooleanLiteral[@True = true()]]
+              [*[1][pmd-java:typeIs('java.util.concurrent.Future')]]
          or $call[self::MethodCall][pmd-java:matchesSig('org.junit.jupiter.api.Assertions#fail(_*)')
               or pmd-java:matchesSig('org.junit.Assert#fail(_*)')
               or pmd-java:matchesSig('org.assertj.core.api.Assertions#fail(_*)')

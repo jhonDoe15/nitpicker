@@ -97,7 +97,7 @@ pub fn structure(rest: &[String]) {
 }
 
 /// `typescript-lint --files <list> [--rules <a,b>] [--out <file>] [--testing-library-utils-module <suffix>]
-/// [--compiler <tsc of TypeScript 7> --project <tsconfig.json>]`: each line of
+/// [--compiler <tsc of TypeScript 7> --project <tsconfig.json> [--server <address>]]`: each line of
 /// the list is the path to read, the path to report and `key=value` settings for that file, tabs between them; a
 /// setting `<rule>.<fact>=<answer>` is a fact the caller worked out for that rule and file from its options. The
 /// module suffix is `test-utils` unless given, and empty for none; `testing-library/utils-module=<suffix>` sets it for
@@ -109,11 +109,13 @@ pub fn structure(rest: &[String]) {
 /// `--testing-library-scope` has the engine decide both for every file without such settings, by following the file's
 /// imports as the preset does; `--end-to-end-root <folder>` names the folder of browser tests for that decision.
 /// Rules that ask about types run only with `--compiler` and `--project`, on the files of that program; every other
-/// file gets a `!types` row, and so does every file when the compiler's types are not available.
+/// file gets a `!types` row, and so does every file when the compiler's types are not available. With `--server`,
+/// the run's shared compiler server runs the rules that ask about types, when one listens there and no custom rule
+/// is given.
 pub fn lint(rest: &[String]) {
     let mut arguments = Args::new("typescript-lint", rest);
     let (mut list, mut out, mut only) = (None, None, None::<Vec<String>>);
-    let (mut compiler, mut project) = (None, None);
+    let (mut compiler, mut project, mut server) = (None, None, None);
     let mut custom_paths = Vec::new();
     let format = report::Format::given();
     while let Some(argument) = arguments.next() {
@@ -121,6 +123,7 @@ pub fn lint(rest: &[String]) {
             "--files" => list = Some(arguments.value("--files")),
             "--compiler" => compiler = Some(PathBuf::from(arguments.value("--compiler"))),
             "--project" => project = Some(arguments.value("--project")),
+            "--server" => server = Some(arguments.value("--server")),
             "--out" => out = Some(arguments.value("--out")),
             "--rules" => only.get_or_insert_with(Vec::new).extend(arguments.value("--rules").split(',').filter(|name| !name.is_empty()).map(String::from)),
             "--testing-library-utils-module" => {
@@ -155,13 +158,14 @@ pub fn lint(rest: &[String]) {
         crate::custom::typescript::activate(super::java::custom_rules(&custom_paths, only.as_deref(), |language| matches!(language, crate::custom::language::Language::TypeScript | crate::custom::language::Language::JavaScript)));
     }
     let rules = typescript::rules::selected(only.as_deref());
-    let types = match (compiler, project) {
-        (Some(compiler), Some(project)) if rules.has_typed() => typescript::rules::typed::types::Types::open(&compiler, &project)
-            .map_err(|reason| eprintln!("types unavailable: {reason}"))
-            .ok(),
-        _ => None,
+    let custom = !custom_paths.is_empty() || only.iter().flatten().any(|name| name.starts_with("custom/"));
+    let findings = match (compiler, project) {
+        (Some(compiler), Some(project)) if rules.has_typed() => {
+            let server = server.filter(|_| !custom);
+            typescript::rules::lint_files_typed_by(&files, &rules, |typed| typescript::rules::typed::served::findings(typed, &rules, (&compiler, &project), server.as_deref()))
+        }
+        _ => typescript::rules::lint_files(&files, &rules, None),
     };
-    let findings = typescript::rules::lint_files(&files, &rules, types);
     let typed: Vec<String> = rules.names().iter().filter(|name| typescript::rules::typed::is_typed(name)).map(|name| name.to_string()).collect();
     let written = typescript::rules::written(&findings, |findings| {
         let written = match format {

@@ -11,6 +11,7 @@ import { sharedConfigFiles } from '../../configuration/layers/shared-files.mts';
 import { isInside as untypedIsInside } from '../discovery/repository-files.mts';
 import { containedPath as untypedContainedPath } from '../../../shared/paths/contained-path.mts';
 import { derivedSourceRoots } from './layout/derived-roots.mts';
+import { configuredJavaBuildTool } from '../../../languages/java/catalog/discovery/head-cone.mts';
 
 const presetToDeclare: (
   config: NitpickerConfig,
@@ -160,6 +161,12 @@ function presetOf(loaded: Loaded, overlay: ProjectOverlay | undefined): string {
   return loaded.config?.preset ?? overlay?.preset ?? DEFAULT_PRESET;
 }
 
+const TEST_FOLDERS = new Set(['test', 'tests', '__tests__', 'e2e']);
+
+function isTestPackage(folder: string): boolean {
+  return TEST_FOLDERS.has(folder.replace(/\/.*$/u, ''));
+}
+
 function rootsToDerive(
   entry: ProjectEntry,
   { absolute, overlay }: { absolute: string; overlay: ProjectOverlay | undefined },
@@ -167,17 +174,22 @@ function rootsToDerive(
 ): readonly string[] | undefined {
   const unset = loaded.config !== undefined && loaded.config.layout?.sourceRoots === undefined;
   return entry.path !== '.' && unset && SCRIPT_PRESETS.has(presetOf(loaded, overlay))
-    ? derivedSourceRoots(absolute)
+    ? (derivedSourceRoots(absolute) ?? (isTestPackage(entry.path) ? ['.'] : undefined))
     : undefined;
 }
 
 function withSourceRoots(
   overlay: ProjectOverlay | undefined,
   roots: readonly string[],
+  folder: string,
 ): ProjectOverlay {
   const settings = overlay?.settings ?? {};
   const declared = fieldOf(settings, 'layout');
-  const layout = { ...(isPlainObject(declared) ? declared : undefined), sourceRoots: roots };
+  const declaredLayout = isPlainObject(declared) ? declared : undefined;
+  const testPackage = isTestPackage(folder) && fieldOf(declaredLayout, 'testRoots') === undefined;
+  const layout = testPackage
+    ? { ...declaredLayout, sourceRoots: ['.'], testRoots: ['.'] }
+    : { ...declaredLayout, sourceRoots: roots };
   return { ...overlay, settings: { ...settings, layout } };
 }
 
@@ -194,7 +206,7 @@ function withDerivedRoots(
   if (roots === undefined) {
     return { overlay, loaded };
   }
-  const derived = withSourceRoots(overlay, roots);
+  const derived = withSourceRoots(overlay, roots, entry.path);
   return {
     overlay: derived,
     loaded: loadSettings(absolute, derived, repositoryRoot),
@@ -248,6 +260,7 @@ export function describeProject(entry: ProjectEntry, context: PlanContext): Plan
     repoPath: path.posix.normalize(path.posix.join(prefix, folder)),
     origin: entry.origin,
     overlay,
+    ...configuredJavaBuildTool(loaded.config),
     ...plannedSettings(entry, { prefix, absolute, repositoryRoot }, { overlay, loaded, derived }),
   };
 }

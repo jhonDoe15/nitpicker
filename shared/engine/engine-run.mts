@@ -2,6 +2,7 @@ import { execFile, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { TOOL_RUN_CEILING_MS } from '../processes/deadlines.mts';
 
 export type EngineRun = {
   readonly status: number | undefined;
@@ -32,7 +33,12 @@ export type EngineLaunch = (
   options: { readonly binary: string; readonly environment: EngineEnvironment },
 ) => EngineHandle;
 export type EngineLog = { write(text: string): unknown };
-export type EngineHooks = { readonly run?: EngineStart; readonly log?: EngineLog };
+/** `launch` replaces how a call starts (tests); `run` makes every call block until it ends. */
+export type EngineHooks = {
+  readonly run?: EngineStart;
+  readonly launch?: EngineLaunch;
+  readonly log?: EngineLog;
+};
 export type EngineCall = {
   readonly binary: string;
   readonly environment: EngineEnvironment;
@@ -70,16 +76,20 @@ export function runEngineSync(
     : notStarted(result.error);
 }
 
+const NOT_FINISHED = 'the engine did not finish';
 const HELPER_SOURCE = [
   "const { spawnSync } = require('node:child_process');",
   "const { renameSync, writeFileSync } = require('node:fs');",
-  'const [done, binary, ...args] = process.argv.slice(1);',
-  "const run = spawnSync(binary, args, { encoding: 'utf8', maxBuffer: 200 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });",
-  'const stderr = run.error === undefined ? run.stderr : run.error.message;',
+  'const [done, deadline, binary, ...args] = process.argv.slice(1);',
+  'const timeout = Math.max(1, Number(deadline) - Date.now());',
+  "const run = spawnSync(binary, args, { encoding: 'utf8', maxBuffer: 200 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout, killSignal: 'SIGKILL' });",
+  "const late = run.error !== undefined && run.error.code === 'ETIMEDOUT';",
+  `const stderr = late ? ${JSON.stringify(NOT_FINISHED)} : run.error === undefined ? run.stderr : run.error.message;`,
   "writeFileSync(done + '.part', String(run.status) + ' ' + stderr);",
   "renameSync(done + '.part', done);",
 ].join('\n');
 const POLL_MS = 25;
+const HELPER_GRACE_MS = 2000;
 
 const NO_STATUS = 'null';
 
@@ -114,6 +124,12 @@ function recorded(done: string): EngineRun {
   };
 }
 
+/**
+ * Starts the engine in a helper and returns the wait for it. The deadline counts from this call:
+ * the helper's spawnSync kills an engine still running then, even after the caller has died. Both
+ * stay in the caller's process group, so what kills that group ends them. A helper silent past the
+ * grace dies through its ChildProcess, which signals nothing once reaped, so no reused pid is hit.
+ */
 export function startEngine(
   argumentList: readonly string[],
   {
@@ -126,9 +142,11 @@ export function startEngine(
     readonly timeoutMs: number;
   },
 ): EngineHandle {
+  const deadline = Date.now() + timeoutMs;
   const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-'));
   const done = path.join(directory, 'done.json');
-  const child = spawn(process.execPath, ['-e', HELPER_SOURCE, done, binary, ...argumentList], {
+  const helperArguments = ['-e', HELPER_SOURCE, done, String(deadline), binary, ...argumentList];
+  const child = spawn(process.execPath, helperArguments, {
     env: Object.fromEntries(
       Object.entries(environment).filter(
         (entry): entry is [string, string] => entry[1] !== undefined,
@@ -141,17 +159,42 @@ export function startEngine(
   child.unref();
   const started = child.pid !== undefined;
   return () => {
-    const deadline = Date.now() + timeoutMs;
-    for (const pause of pollsUntil(() => !started || existsSync(done), deadline)) {
+    const giveUp = deadline + HELPER_GRACE_MS;
+    for (const pause of pollsUntil(() => !started || existsSync(done), giveUp)) {
       sleep(pause);
     }
     try {
-      return existsSync(done)
-        ? recorded(done)
-        : { status: undefined, stdout: '', stderr: 'the engine did not finish' };
+      if (existsSync(done)) {
+        return recorded(done);
+      }
+      child.kill('SIGKILL');
+      return { status: undefined, stdout: '', stderr: NOT_FINISHED };
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
+  };
+}
+
+/**
+ * The launch a caller's hooks ask for: a test's `launch`, a blocking `run`, or the engine itself.
+ * `detached` starts it in the background under the tool ceiling, for a caller that collects the
+ * waits later; `blocking` runs each call to its end before it returns.
+ */
+export function engineLaunch(
+  { run, launch }: Pick<EngineHooks, 'run' | 'launch'>,
+  mode: 'detached' | 'blocking',
+): EngineLaunch {
+  if (launch !== undefined) {
+    return launch;
+  }
+  if (mode === 'detached' && run === undefined) {
+    return (argumentList, options) =>
+      startEngine(argumentList, { ...options, timeoutMs: TOOL_RUN_CEILING_MS });
+  }
+  const start = run ?? ((argumentList, options) => runEngineSync(argumentList, options));
+  return (argumentList, options) => {
+    const result = start(argumentList, options);
+    return () => result;
   };
 }
 

@@ -45,14 +45,13 @@ describe.each([
   ['python', ['["build"]', undefined, undefined]],
 ])('the base of a %s project', (preset, expected) => {
   const headConfig = { preset, duplicates: { skippedFolders: ['build'] } };
-  const headAnalyzers = configureAnalyzers(
-    presetAnalyzers(headConfig),
-    headConfig,
-    resolveHeadPolicy(headConfig),
-  );
+  const headAnalyzers = configureAnalyzers(presetAnalyzers(headConfig, undefined, {}), headConfig, {
+    headPolicy: resolveHeadPolicy(headConfig),
+    environment: {},
+  });
 
   it('runs its duplicate scan with the head folder list, whatever the base config says', () => {
-    const resolve = createBaseSetupResolver({ headConfig });
+    const resolve = createBaseSetupResolver({ environment: {}, headConfig });
     const analyzersOfBase = (base: object): readonly DuplicateAnalyzer[] => {
       const own = fieldOf(base, 'analyzers');
       return own === undefined ? headAnalyzers : listOf(own).filter(isDuplicateAnalyzer);

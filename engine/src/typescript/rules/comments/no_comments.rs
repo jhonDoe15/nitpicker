@@ -26,6 +26,7 @@ static TOOL_DIRECTIVE: LazyLock<Regex> = LazyLock::new(|| {
 
 fn message(id: &str, data: Option<&str>, validation: &str) -> String {
     let data = data.unwrap_or("");
+    let (data, limit) = data.split_once('/').unwrap_or((data, ""));
     match id {
         "typescriptSuppression" => format!(
             "Fix the type error or narrow the value; TypeScript suppression comments ({data}) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`."
@@ -47,8 +48,7 @@ fn message(id: &str, data: Option<&str>, validation: &str) -> String {
         ),
         "restatingDocComment" => format!("This doc comment only restates {data}. Delete it, or say what the name cannot: a unit, a limit, an edge case or why."),
         "longDocComment" => format!(
-            "This doc comment's description is {data} lines (limit {}). Keep the non-obvious point, a unit, a limit or an edge case, and put the rest in names and types.",
-            doc_text::MAX_DESCRIPTION_LINES
+            "This doc comment's description is {data} lines (limit {limit}). Keep the non-obvious point, a unit, a limit or an edge case, and put the rest in names and types."
         ),
         _ => "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.".to_string(),
     }
@@ -115,9 +115,10 @@ pub fn check(context: &mut Context) {
             continue;
         };
         let lines = doc_text::description_lines(value);
-        match doc_text::problem(api_node::declared_name(node).as_deref(), &lines, doc_text::tags_have_content(value)) {
+        let type_level = api_node::is_type_declaration(node);
+        match doc_text::problem(api_node::declared_name(node).as_deref(), &lines, doc_text::tags_have_content(value), type_level) {
             Some(doc_text::Problem::Restating(name)) => reports.push(report("restatingDocComment", Some(&name))),
-            Some(doc_text::Problem::Long(count)) => reports.push(report("longDocComment", Some(&count.to_string()))),
+            Some(doc_text::Problem::Long { lines, limit }) => reports.push(report("longDocComment", Some(&format!("{lines}/{limit}")))),
             None => {}
         }
     }

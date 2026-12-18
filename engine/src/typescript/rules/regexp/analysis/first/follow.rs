@@ -1,5 +1,5 @@
-//! `followPaths` of regexp-ast-analysis from a start element onwards (`startMode: "next"`): every path after the
-//! element, with a state carried along, joined where paths meet.
+//! `followPaths` of regexp-ast-analysis from a start element onwards (`startMode: "next"`) or into it (`"enter"`):
+//! every path after or through the element, with a state carried along, joined where paths meet.
 use crate::typescript::rules::regexp::ast::{Id, Kind, Look, Pattern};
 
 /// The operations of a walk; `backward` is the matching direction the element is entered in.
@@ -19,6 +19,10 @@ pub trait Ops<S: Clone> {
     }
     fn continue_outside(&mut self, _assertion: Id, _backward: bool) -> bool {
         false
+    }
+    /// What a lookaround makes of the state before it, given the joined state of its alternatives.
+    fn assert(&mut self, state: S, _joined: S) -> S {
+        state
     }
 }
 
@@ -57,8 +61,8 @@ impl<S: Clone, O: Ops<S>> Walk<'_, '_, S, O> {
                         .iter()
                         .map(|alternative| self.alternative(*alternative, state.clone(), inner))
                         .collect();
-                    self.ops.join(states);
-                    state
+                    let joined = self.ops.join(states);
+                    self.ops.assert(state, joined)
                 }
                 Kind::Group | Kind::CapturingGroup => {
                     let states = node
@@ -150,4 +154,24 @@ pub fn follow_after<S: Clone, O: Ops<S>>(pattern: &Pattern, start: Id, initial: 
         }
     }
     walk.after(start, initial)
+}
+
+/// `followPaths(start, "enter", initial, ops, direction)`.
+pub fn follow_entering<S: Clone, O: Ops<S>>(
+    pattern: &Pattern,
+    start: Id,
+    initial: S,
+    ops: &mut O,
+    backward: bool,
+) -> S {
+    let node = pattern.node(start);
+    if node.kind == Kind::Alternative {
+        let (Some(&first), Some(&last)) = (node.children.first(), node.children.last()) else {
+            return follow_after(pattern, start, initial, ops, backward);
+        };
+        return follow_entering(pattern, if backward { last } else { first }, initial, ops, backward);
+    }
+    let mut walk = Walk { pattern, ops, backward, state: std::marker::PhantomData };
+    let state = walk.enter(start, initial, backward);
+    walk.after(start, state)
 }

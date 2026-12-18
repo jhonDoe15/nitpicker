@@ -131,7 +131,6 @@ node RecordDeclaration
 node RecordPattern
 node Resource
 node ResourceList
-node ResultType
 node ReturnStatement
 node StatementExpressionList
 node StringLiteral
@@ -159,6 +158,7 @@ node VoidType
 node WhileStatement
 node WildcardType
 node YieldStatement
+attr AmbiguousName@Name
 attr Annotation@SimpleName
 attr AnnotationTypeDeclaration@SimpleName
 attr ArgumentList@ConstValue
@@ -196,7 +196,12 @@ attr ArrayTypeDim@MethodName
 attr ArrayTypeDim@Name
 attr ArrayTypeDim@SimpleName
 attr ArrayTypeDim@ValueAsInt
+attr AssignmentExpression@Image
+attr AssignmentExpression@MethodName
+attr AssignmentExpression@Name
 attr AssignmentExpression@Operator
+attr AssignmentExpression@SimpleName
+attr AssignmentExpression@ValueAsInt
 attr Block@Size
 attr BooleanLiteral@ConstValue
 attr BooleanLiteral@Image
@@ -216,6 +221,11 @@ attr ClassDeclaration@Nested
 attr ClassDeclaration@RegularClass
 attr ClassDeclaration@SimpleName
 attr ClassDeclaration@Visibility
+attr ClassLiteral@Image
+attr ClassLiteral@MethodName
+attr ClassLiteral@Name
+attr ClassLiteral@SimpleName
+attr ClassLiteral@ValueAsInt
 attr ClassType@ArrayDepth
 attr ClassType@ConstValue
 attr ClassType@Image
@@ -253,12 +263,16 @@ attr FieldAccess@Name
 attr FieldAccess@Operator
 attr FieldAccess@SimpleName
 attr FieldAccess@True
+attr FieldAccess@ValueAsInt
 attr FieldDeclaration@Static
 attr FieldDeclaration@Visibility
 attr FormalParameter@Varargs
 attr FormalParameters@Size
 attr IfStatement@Else
+attr ImportDeclaration@ImportOnDemand
 attr ImportDeclaration@ImportedName
+attr ImportDeclaration@ImportedSimpleName
+attr ImportDeclaration@PackageName
 attr ImportDeclaration@Static
 attr InfixExpression@CompileTimeConstant
 attr InfixExpression@ConstValue
@@ -305,6 +319,7 @@ attr ModifierList@Name
 attr ModifierList@SimpleName
 attr ModifierList@ValueAsInt
 attr NumericLiteral@ConstValue
+attr NumericLiteral@DoubleLiteral
 attr NumericLiteral@Image
 attr NumericLiteral@IntLiteral
 attr NumericLiteral@MethodName
@@ -340,7 +355,11 @@ attr SwitchLabel@PatternLabel
 attr SwitchStatement@DefaultCase
 attr SwitchStatement@Exhaustive
 attr SwitchStatement@ExhaustiveEnumSwitch
+attr ThisExpression@Image
+attr ThisExpression@MethodName
 attr ThisExpression@Name
+attr ThisExpression@SimpleName
+attr ThisExpression@ValueAsInt
 attr TypeArguments@ArrayDepth
 attr TypeArguments@Kind
 attr TypeArguments@SimpleName

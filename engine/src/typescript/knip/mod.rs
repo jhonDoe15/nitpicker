@@ -10,6 +10,8 @@ mod inputs;
 pub mod picomatch;
 pub mod scripts;
 mod table;
+pub mod unused_exports;
+pub mod unused_files;
 
 #[cfg(test)]
 mod tests;

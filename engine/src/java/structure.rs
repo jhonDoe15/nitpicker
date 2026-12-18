@@ -125,7 +125,7 @@ fn is_class_like(node: Node) -> bool {
 }
 
 /// The text of a name made of tokens (`a.b.C`), without the blanks and comments between them.
-fn compact(file: &SourceFile, node: Node) -> String {
+pub(super) fn compact(file: &SourceFile, node: Node) -> String {
     if node.child_count() == 0 {
         return file.text_of(node).to_string();
     }
@@ -639,6 +639,9 @@ impl<'a, 't> Collector<'a, 't> {
         let mut extra = vec![("parameterTypes", Value::Array(erased))];
         if is_private_empty_constructor(node, parameters.len()) {
             extra.push(("privateEmptyConstructor", Value::Bool(true)));
+        }
+        if super::helpers::annotation_names(self.file, node).iter().any(|name| matches!(*name, "Override" | "java.lang.Override")) {
+            extra.push(("override", Value::Bool(true)));
         }
         let metrics = Metrics {
             name: format!("{owner}.{name}"),

@@ -6,10 +6,15 @@ import {
   type MemoryBroker,
   MEMORY_BROKER_VARIABLE,
   leaseRequests,
+  serveLedger,
   startMemoryBroker,
 } from './memory-broker.mts';
-import { type BrokerSocket, brokerSemaphore, sharedMemoryOf } from './memory-lease.mts';
-import { createWeightedSemaphore } from '../capacity.mts';
+import {
+  type BrokerSocket,
+  brokerSemaphore,
+  sharedMemoryOf,
+} from '../../../../shared/processes/memory/memory-lease.mts';
+import { chainedSemaphore, createWeightedSemaphore } from '../capacity.mts';
 import { runTaskGraph } from '../graph/task-graph.mts';
 import { task } from '../test-support/analyzer-task.mts';
 import type { AnalyzerTask } from '../tasks.mts';
@@ -35,6 +40,14 @@ afterEach(async () => {
     throw new Error('A memory broker did not close', { cause: failure.reason });
   }
 });
+
+async function markWhenGranted(
+  request: Promise<unknown>,
+  state: { granted: boolean },
+): Promise<void> {
+  await request;
+  state.granted = true;
+}
 
 describe('memory broker', () => {
   it('admits leases from several clients against one budget', async () => {
@@ -106,6 +119,38 @@ describe('memory broker', () => {
     expect(most).toBe(2);
   });
 
+  it("makes a task's own processes wait for the memory other tasks hold", async () => {
+    const memory = ledger(1000);
+    const served = await serveLedger(memory);
+    brokers.push(served);
+    const order: string[] = [];
+    const tasks = [
+      { ...task('lint'), memoryMegabytes: 400 },
+      { ...task('structure'), memoryMegabytes: 400 },
+    ];
+
+    await runTaskGraph(tasks, {
+      maxParallel: 4,
+      memory,
+      memoryLeases: served.environment[MEMORY_BROKER_VARIABLE],
+      execute: async ({ name, memoryLeases }: AnalyzerTask) => {
+        if (name === 'lint' && memoryLeases !== undefined) {
+          await settle();
+          const release = await brokerSemaphore(memoryLeases).acquire(600);
+          order.push('lint leased');
+          release();
+        } else {
+          await settle();
+          await settle();
+          order.push(`${name} done`);
+        }
+        return { findings: [] };
+      },
+    });
+
+    expect(order).toEqual(['structure done', 'lint leased']);
+  });
+
   it('reports a failure when no socket folder can be made', async () => {
     vi.stubEnv('TMPDIR', '/nonexistent/nitpicker-tmp');
 
@@ -163,6 +208,25 @@ describe('memory broker', () => {
     expect(socket.sent).toEqual([]);
   });
 
+  it('lets the requests behind a withdrawn request take its place', async () => {
+    const budget = ledger(1000);
+    const releaseHolder = await budget.semaphore.acquire(600);
+    const socket = fakeLeaseSocket();
+    const requests = leaseRequests(socket, budget);
+    requests.handle('{"id":1,"acquire":800}');
+    requests.handle('{"id":2,"acquire":300}');
+    await settle();
+    expect(socket.sent).toEqual([]);
+
+    requests.handle('{"id":1,"release":true}');
+    await settle();
+    expect(socket.sent).toEqual(['{"id":2}\n']);
+
+    releaseHolder();
+    requests.close();
+    expect(await budget.semaphore.acquire(1000)).toBeTypeOf('function');
+  });
+
   it('frees the grant of a client that left while it waited', async () => {
     const budget = ledger(1000);
     const releaseHolder = await budget.semaphore.acquire(1000);
@@ -200,6 +264,138 @@ describe('broker semaphore', () => {
       'unref',
       '{"id":1,"release":true}\n',
     ]);
+  });
+});
+
+describe('resident leases', () => {
+  async function residentBroker(capacity: number): Promise<MemoryBroker> {
+    const started = await startMemoryBroker(capacity);
+    brokers.push(started);
+    return started;
+  }
+
+  it('admits a request for the whole ledger while a resident lease holds part of it', async () => {
+    const started = await residentBroker(1000);
+    const releaseResident = await started.resident?.acquire(300);
+    const client = brokerSemaphore(started.environment[MEMORY_BROKER_VARIABLE] ?? '');
+
+    const releaseWhole = await client.acquire(1000);
+    const later = client.acquire(1);
+    await settle();
+    const state = { granted: false };
+    void markWhenGranted(later, state);
+    await settle();
+    expect(state.granted).toBe(false);
+
+    releaseWhole();
+    (await later)();
+    releaseResident?.();
+  });
+
+  it('gives the whole ledger back once the resident lease ends or is withdrawn', async () => {
+    const started = await residentBroker(1000);
+    const resident = started.resident;
+    const client = brokerSemaphore(started.environment[MEMORY_BROKER_VARIABLE] ?? '');
+    const releaseHolder = await client.acquire(1000);
+    const withdraw = new AbortController();
+    const pending = resident?.acquire(300, withdraw.signal);
+    withdraw.abort();
+    await expect(pending).rejects.toThrow('withdrawn');
+    releaseHolder();
+
+    const releaseResident = await resident?.acquire(300);
+    releaseResident?.();
+    const releaseAll = await client.acquire(1000);
+    const blocked = client.acquire(1);
+    const state = { granted: false };
+    void markWhenGranted(blocked, state);
+    await settle();
+    expect(state.granted).toBe(false);
+    releaseAll();
+    (await blocked)();
+  });
+});
+
+describe('withdrawn broker requests', () => {
+  it('withdraws a waiting request so it no longer holds the process open', async () => {
+    const socket = new FakeBrokerSocket();
+    const withdraw = new AbortController();
+    const acquired = brokerSemaphore('/broker', () => socket).acquire(10, withdraw.signal);
+
+    withdraw.abort();
+    socket.emit('data', '{"id":1}\n');
+
+    await expect(acquired).rejects.toThrow('withdrawn');
+    expect(socket.sent).toEqual([
+      'encoding',
+      'ref',
+      '{"id":1,"acquire":10}\n',
+      'unref',
+      '{"id":1,"release":true}\n',
+    ]);
+  });
+
+  it('grants a request of no weight at once and gives a resident lease back only once', async () => {
+    const started = await startMemoryBroker(1000);
+    brokers.push(started);
+    const none = await createWeightedSemaphore(10).acquire(0);
+    const resident = await started.resident?.acquire(300);
+
+    expect(() => {
+      none();
+      resident?.();
+      resident?.();
+    }).not.toThrow();
+  });
+
+  it('refuses a local request whose signal is already aborted', async () => {
+    const withdraw = new AbortController();
+    withdraw.abort();
+
+    await expect(createWeightedSemaphore(10).acquire(1, withdraw.signal)).rejects.toThrow(
+      'withdrawn',
+    );
+  });
+
+  it('refuses a request whose signal is already aborted', async () => {
+    const opened = vi.fn(() => new FakeBrokerSocket());
+    const withdraw = new AbortController();
+    withdraw.abort();
+
+    await expect(brokerSemaphore('/broker', opened).acquire(10, withdraw.signal)).rejects.toThrow(
+      'withdrawn',
+    );
+    expect(opened).not.toHaveBeenCalled();
+  });
+
+  it('keeps a granted lease when its signal aborts later', async () => {
+    const socket = new FakeBrokerSocket();
+    const withdraw = new AbortController();
+    const acquired = brokerSemaphore('/broker', () => socket).acquire(10, withdraw.signal);
+    socket.emit('data', '{"id":1}\n');
+    const release = await acquired;
+
+    withdraw.abort();
+    release();
+
+    expect(socket.sent.filter((line) => line.includes('release'))).toEqual([
+      '{"id":1,"release":true}\n',
+    ]);
+  });
+
+  it('passes a withdrawal through both ledgers of a chain', async () => {
+    const first = createWeightedSemaphore(1000);
+    const second = createWeightedSemaphore(1000);
+    const releaseSecond = await second.acquire(1000);
+    const withdraw = new AbortController();
+    const acquired = chainedSemaphore(first, second).acquire(500, withdraw.signal);
+    await settle();
+
+    withdraw.abort();
+
+    await expect(acquired).rejects.toThrow('withdrawn');
+    expect(await first.acquire(1000)).toBeTypeOf('function');
+    releaseSecond();
   });
 });
 

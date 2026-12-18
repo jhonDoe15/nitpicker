@@ -31,7 +31,11 @@ const CHECKSTYLE_REPORT = [
 
 const BUNDLED: Record<string, string> = { 'google_checks.xml': GOOGLE_CHECKS };
 
-type Ran = { readonly checked: string[][]; readonly commands: string[] };
+type Ran = {
+  readonly checked: string[][];
+  readonly configs: string[];
+  readonly commands: string[];
+};
 
 function engineAt(root: string, unparsed: string): string {
   const engine = path.join(root, 'engine.cjs');
@@ -59,12 +63,13 @@ function javaSpawn(ran: Ran): JavaSpawn {
     }
     const tokens = argumentFileTokens(readFileSync(String(args[0]).slice(1), 'utf8'));
     writeFileSync(String(tokens[tokens.indexOf('-o') + 1]), CHECKSTYLE_REPORT);
+    ran.configs.push(String(tokens[tokens.indexOf('-c') + 1]));
     ran.checked.push(tokens.slice(tokens.indexOf('-o') + 2));
     return spawnResult({ status: 0 });
   };
 }
 
-function run(unparsed: string, jar = true, engine = true, entries = BUNDLED) {
+function run(unparsed: string, jar = true, engine = true, entries = BUNDLED, style = {}) {
   const basedir = projectWith({
     'src/main/java/A.java': 'class A {}\n',
     'src/main/java/B.java': 'class B {}\n',
@@ -75,7 +80,7 @@ function run(unparsed: string, jar = true, engine = true, entries = BUNDLED) {
     writeFileSync(jarPath, zipOf(entries));
   }
   const tools = jar ? { checkstyle: [jarPath] } : {};
-  const ran: Ran = { checked: [], commands: [] };
+  const ran: Ran = { checked: [], configs: [], commands: [] };
   runCheckstyle({
     module: {
       basedir,
@@ -89,13 +94,15 @@ function run(unparsed: string, jar = true, engine = true, entries = BUNDLED) {
     tools,
     configs: {},
     pinned: { checkstyle: VERSION },
-    style: {},
+    style,
     spawn: javaSpawn(ran),
     environment: { NITPICKER_ENGINE: engine ? engineAt(basedir, unparsed) : 'off', PATH: '' },
   });
   const sources = ['A.java', 'B.java'].map((name) => path.join(basedir, 'src/main/java', name));
   return { ran, report: path.join(reportDir, 'checkstyle.xml'), sources };
 }
+
+const FILTER = 'SuppressionXpathSingleFilter';
 
 describe('runCheckstyle', () => {
   it('keeps the engine report and runs no Checkstyle when the engine reads every file', () => {
@@ -112,9 +119,37 @@ describe('runCheckstyle', () => {
     expect(ran.checked.map((files) => files.map((file) => path.basename(file)))).toEqual([
       ['B.java'],
     ]);
+    expect(ran.configs.map((config) => path.basename(config))).toEqual(['checkstyle.xml']);
     const merged = readFileSync(report, 'utf8');
     const engineFile = fileElements(sources.slice(0, 1), []);
     expect(merged).toBe(CHECKSTYLE_REPORT.replace('</checkstyle>', `${engineFile}\n</checkstyle>`));
+  });
+
+  it('runs only the checks the engine does not answer under javaStyle none, over every file', () => {
+    const { ran, report, sources } = run('none', true, true, BUNDLED, { javaStyle: 'none' });
+
+    expect(ran.checked.map((files) => files.map((file) => path.basename(file)))).toEqual([
+      ['A.java', 'B.java'],
+    ]);
+    expect(ran.configs.map((config) => path.basename(config))).toEqual(['checkstyle-left.xml']);
+    const left = readFileSync(String(ran.configs[0]), 'utf8');
+    expect([...left.matchAll(/<module name="([^"]+)"/gu)].map((match) => match[1])).toEqual([
+      'Checker',
+      'TreeWalker',
+      FILTER,
+      FILTER,
+      FILTER,
+      'UnusedImports',
+      FILTER,
+      FILTER,
+      FILTER,
+      FILTER,
+      FILTER,
+    ]);
+    const engineFiles = fileElements(sources, []);
+    expect(readFileSync(report, 'utf8')).toBe(
+      CHECKSTYLE_REPORT.replace('</checkstyle>', `${engineFiles}\n</checkstyle>`),
+    );
   });
 
   it('runs Checkstyle on every file when the engine is off', () => {

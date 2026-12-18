@@ -88,6 +88,40 @@ fn usage(cast: Node) -> Node {
     }
 }
 
+/// Whether a written type uses a type variable, which javac keeps apart from its erasure (`T[]` is not `Object[]`).
+fn names_type_variable(context: &Context, kind: Node) -> bool {
+    let mut found = false;
+    walk(kind, |part| {
+        found |= part.kind() == "type_identifier" && crate::java::types::scope::type_parameter(context.file, part, context.text(part)).is_some();
+    });
+    found
+}
+
+/// A raw cast that is a branch of `?:`: Error Prone stops there when the `instanceof` is the conditional's own test,
+/// and otherwise when the conditional's target type is not raw. A raw target, `var` or no target at all (a receiver,
+/// a loop iterable) leaves the cast as it is.
+fn conditional_branch(context: &Context, test: Node, cast: Node) -> bool {
+    let mut at = cast;
+    while let Some(holder) = parent(at) {
+        if holder.kind() == "ternary_expression" && holder.child_by_field_name("condition") != Some(at) {
+            let condition = holder.child_by_field_name("condition");
+            if condition.is_some_and(|condition| condition.start_byte() <= test.start_byte() && test.end_byte() <= condition.end_byte()) {
+                return true;
+            }
+            let mut outer = holder;
+            while let Some(around) = parent(outer).filter(|around| around.kind() == "parenthesized_expression") {
+                outer = around;
+            }
+            return context.resolver.expected(outer).is_some_and(|target| !is_raw(context, &target));
+        }
+        if holder.kind() != "parenthesized_expression" {
+            return false;
+        }
+        at = holder;
+    }
+    false
+}
+
 fn is_raw(context: &Context, kind: &Type) -> bool {
     match kind {
         Type::Class(name, arguments) => arguments.is_empty() && context.resolver.index.get(name).is_some_and(|info| !info.type_parameters.is_empty()),
@@ -195,7 +229,7 @@ pub fn pattern_matching_instanceof(context: &Context, node: Node) {
                 return;
             }
             let (Some(kind), Some(castee)) = (inner.child_by_field_name("type"), inner.child_by_field_name("value")) else { return };
-            if constants.expression(castee).is_some_and(|found| found.key == constant.key) && context.resolver.type_node(kind).as_ref() == Some(&target)
+            if constants.expression(castee).is_some_and(|found| found.key == constant.key) && context.resolver.type_node(kind).as_ref() == Some(&target) && !names_type_variable(context, kind)
                 && outer_arguments(context, kind) == outer_arguments(context, written)
             {
                 let used = usage(inner);
@@ -214,7 +248,7 @@ pub fn pattern_matching_instanceof(context: &Context, node: Node) {
     }
     // Error Prone leaves a raw `instanceof` alone when its raw cast is the iterable of an enhanced `for`:
     // `if (x instanceof List) { for (Object e : (List) x) ... }` would need `List<?>` only to be walked again.
-    if parameters != 0 && casts.iter().any(|cast| iterated_raw(*cast)) {
+    if parameters != 0 && casts.iter().any(|cast| iterated_raw(*cast) || conditional_branch(context, node, *cast)) {
         return;
     }
     let mut fix = Fix::new();

@@ -1,14 +1,19 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import type { Socket } from 'node:net';
-import type { Environment } from '../../processes/environment.mts';
+import { type Environment, definedEntries } from '../../processes/environment.mts';
 import { valueOr } from '../../values/attempt/attempt.mts';
+import { noRelease } from '../../values/no-ops/no-ops.mts';
 import { fieldOf, parseJson } from '../../values/readers.mts';
 
 type Job = { readonly socket: Socket; readonly line: string };
 
 type Running = { readonly job: Job; readonly timer: NodeJS.Timeout };
 
-export type Engine = { readonly child: ChildProcessWithoutNullStreams; pending: string };
+export type Engine = {
+  readonly child: ChildProcessWithoutNullStreams;
+  pending: string;
+  readonly release: () => void;
+};
 
 export type State = {
   queue: readonly Job[];
@@ -23,6 +28,7 @@ export type Served = {
   readonly arguments: readonly string[];
   readonly environment: Environment;
   readonly limitMs: number;
+  readonly reserve?: (() => () => void) | undefined;
 };
 
 function answerLine(status: number, stderr: string): string {
@@ -31,14 +37,6 @@ function answerLine(status: number, stderr: string): string {
 
 function reply(socket: Socket, line: string): void {
   socket.end(`${line}\n`);
-}
-
-function definedEntries(environment: Environment): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(environment).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined,
-    ),
-  );
 }
 
 function finish(served: Served, line: string | undefined): void {
@@ -72,8 +70,13 @@ function isAnswer(line: string): boolean {
 
 function readAnswers(served: Served, engine: Engine): (chunk: string) => void {
   return (chunk) => {
-    const lines = `${engine.pending}${chunk}`.split('\n');
-    engine.pending = lines.splice(-1).join('');
+    const end = chunk.lastIndexOf('\n');
+    if (end < 0) {
+      engine.pending += chunk;
+      return;
+    }
+    const lines = `${engine.pending}${chunk.slice(0, end)}`.split('\n');
+    engine.pending = chunk.slice(end + 1);
     for (const line of lines) {
       if (served.state.engine !== engine) {
         return;
@@ -99,15 +102,17 @@ function startedEngine(served: Served): Engine {
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
   });
-  const engine: Engine = { child, pending: '' };
+  const engine: Engine = { child, pending: '', release: served.reserve?.() ?? noRelease };
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', readAnswers(served, engine));
   child.stderr.resume();
   child.stdin.on('error', () => undefined);
   child.on('error', () => {
+    engine.release();
     stopIfCurrent(served, engine);
   });
   child.on('exit', () => {
+    engine.release();
     stopIfCurrent(served, engine);
   });
   return engine;
@@ -156,20 +161,20 @@ function leave(served: Served, socket: Socket): void {
 
 /** Queues the first line a caller sends and answers it once the shared engine has run it. */
 export function accept(served: Served, socket: Socket): void {
-  let received = '';
+  const received: string[] = [];
   socket.setEncoding('utf8');
   socket.on('error', () => undefined);
   socket.on('close', () => {
     leave(served, socket);
   });
   socket.on('data', (chunk: string) => {
-    received += chunk;
-    const end = received.indexOf('\n');
+    const end = chunk.indexOf('\n');
     if (end < 0) {
+      received.push(chunk);
       return;
     }
     socket.removeAllListeners('data');
-    enqueue(served.state, { socket, line: received.slice(0, end) });
+    enqueue(served.state, { socket, line: [...received, chunk.slice(0, end)].join('') });
     next(served);
   });
 }

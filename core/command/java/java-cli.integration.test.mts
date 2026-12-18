@@ -10,6 +10,7 @@ import {
 } from '../../diff/reporting/test-support/output-expectations.mts';
 import { commit, fixtureGit } from '../../diff/git/test-support/git-repository.mts';
 import {
+  JAVA_CONFIG,
   unusedFieldConsoleEntry,
   unusedFieldFields,
   unusedFieldMessage,
@@ -52,6 +53,11 @@ const CLONE_MESSAGE = [
   'src/main/java/demo/Second.java to "exclude" in nitpicker.config.json.',
 ].join(' ');
 
+// The fake Maven build runs the effects step, and with the engine off it reports the rules as not run;
+// the fake Gradle build writes its reports directly and has no effects step.
+const EFFECTS_NOT_RUN =
+  '  effects/effects-unavailable . The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform';
+
 const UNUSED_FIELD_HELP_URI = docsUrl('docs/rules/java-pmd.md', 'pmd-unusedprivatefield');
 
 const addedFieldOutput: unknown = expect.stringMatching(exactText`Base: comparison-base (argument)
@@ -65,7 +71,7 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
 describe.each([
   ['a Gradle build', useGradleFixtures, 'none'],
   ['a Maven build', useMavenFixtures, 'error-prone'],
-] as const)('nitpicker with "preset": "java" on %s', (_name, useFixtures, runNotes) => {
+] as const)('nitpicker with "preset": "java" on %s', (name, useFixtures, runNotes) => {
   const { build, run, runCli, temporaryRoot, ...fixtures } = useFixtures(nitpickerCli);
   const repository = (files: Readonly<Record<string, string>> = {}) =>
     fixtures.repository({ ...EMPTY_JDEPS, ...files });
@@ -411,7 +417,7 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
   it('lets an exception entry for the rule and path allow a new finding', () => {
     const root = repository();
     const config = `${JSON.stringify({
-      preset: 'java',
+      ...JAVA_CONFIG,
       exceptions: [
         {
           rule: 'pmd/UnusedPrivateField',
@@ -449,6 +455,7 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
     });
   });
   it('gates a snapshot with --all', () => {
+    const effectsNotes = name === 'a Maven build' ? [EFFECTS_NOT_RUN] : [];
     const root = repository();
     const reports = path.join(temporaryRoot('nitpicker-java-snapshot-'), 'reports');
     const out = { text: '' };
@@ -468,12 +475,13 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
         'Quality snapshot summary',
         '✖ 1 enforceable finding',
         unusedFieldConsoleEntry('legacy', 3),
-        'Design notes for review (not failing): 3 in the snapshot',
+        `Design notes for review (not failing): ${String(3 + effectsNotes.length)} in the snapshot`,
+        ...effectsNotes,
         '  coupling/coupling . dependencies summary (dependencies 0)',
         '  coupling/coupling . modules summary (modules 0)',
         '  coupling/coupling . packages summary (packages 0)',
         'By analyzer:',
-        '  java: 1 enforceable, 3 descriptive',
+        `  java: 1 enforceable, ${String(3 + effectsNotes.length)} descriptive`,
         '  1 analyzer ran clean',
         'Full diagnostics: <path>',
         '',

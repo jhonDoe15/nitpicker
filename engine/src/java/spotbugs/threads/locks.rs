@@ -50,7 +50,7 @@ impl Held {
         if !text.contains("lock") {
             return Held { at };
         }
-        let graph = cfg::build(context.file, body, &|_| false);
+        let graph = cfg::build(context.file, body, &|_| Vec::new());
         if !graph.blocks.iter().flat_map(|block| &block.steps).any(|step| change(context, *step).is_some()) {
             return Held { at };
         }

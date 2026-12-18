@@ -16,6 +16,10 @@ import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { ENGINE_FINDINGS_FILE } from '../../../../../shared/engine/engine-findings-file.mts';
+import {
+  QUEUED_CALL_LIMIT_MS,
+  sharedTypedServer,
+} from '../../../../../shared/engine/typed-server/typed-server.mts';
 import { trackTemporaryPath, untrackTemporaryPath } from '../../typed/tooling.mts';
 import { isFile } from '../../../../../shared/filesystem.mts';
 import { withTypescript7Config } from '../../typecheck/removed-options/typescript7-config.mts';
@@ -24,12 +28,13 @@ import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
 import { residualRules, type TypedCoverage, typedGroups } from '../plan/typed-groups.mts';
 import { reactSettings } from '../plan/react-version.mts';
 import { answeredOutside } from './outside-project/outside-project.mts';
+import { refusedByEveryParser, refusedLine } from './refused/refused-files.mts';
 import { type NodeReplay, writtenReplay } from './replay/node-replay.mts';
 import {
   type EngineRequests,
   engineRequests,
   importEngineRequests,
-  regexpRulesOnEngine,
+  thirdPartyRulesOnEngine,
 } from './requests/engine-requests.mts';
 
 type EnginePass = {
@@ -86,6 +91,10 @@ function listedLine(
     ...fallback,
     ...reactSettings(group, projectRoot, chosen),
     ...requests.regexpSettings(group, chosen),
+    ...requests.vitestSettings(group, chosen),
+    ...requests.jestSettings(group, chosen),
+    ...requests.formatjsSettings(group, chosen),
+    ...requests.browserTestSettings(group, chosen),
   ].join('\t');
 }
 
@@ -130,7 +139,7 @@ function engineRulesOf(pass: EnginePass): EngineRules {
   const plugin = [
     ...pluginRulesOnEngine(plan.groups, requests),
     ...new Set(ruleIds.filter(requests.isReactXRuleOnEngine)),
-    ...regexpRulesOnEngine(plan.groups, requests),
+    ...thirdPartyRulesOnEngine(plan.groups, requests),
   ];
   const groups = typedGroups(
     plan,
@@ -174,7 +183,13 @@ function engineArguments(
   const types =
     rules.types === undefined
       ? []
-      : ['--compiler', rules.types.compiler, '--project', rules.types.project];
+      : [
+          '--compiler',
+          rules.types.compiler,
+          '--project',
+          rules.types.project,
+          ...serverArguments(pass),
+        ];
   return {
     argumentList: [
       'typescript-lint',
@@ -194,10 +209,24 @@ function engineArguments(
   };
 }
 
+function serverArguments({ environment }: EnginePass): string[] {
+  const server = sharedTypedServer(environment);
+  return server === undefined ? [] : ['--server', server];
+}
+
+function callLimitMs(
+  { environment, timeoutMs }: EnginePass,
+  rules: EngineRules,
+): number | undefined {
+  const queued = rules.types !== undefined && sharedTypedServer(environment) !== undefined;
+  return queued && timeoutMs !== undefined ? Math.max(timeoutMs, QUEUED_CALL_LIMIT_MS) : timeoutMs;
+}
+
 function runEngine(pass: EnginePass, rules: EngineRules, binary: string) {
+  const timeoutMs = callLimitMs(pass, rules);
   function launch(given: EngineRules) {
     const { argumentList, files, out } = engineArguments(pass, given);
-    return { files, out, run: runEngineSync(argumentList, { binary, timeoutMs: pass.timeoutMs }) };
+    return { files, out, run: runEngineSync(argumentList, { binary, timeoutMs }) };
   }
   const { types } = rules;
   return types === undefined
@@ -207,7 +236,7 @@ function runEngine(pass: EnginePass, rules: EngineRules, binary: string) {
       );
 }
 
-function engineLint(pass: EnginePass): EngineLint {
+async function engineLint(pass: EnginePass): Promise<EngineLint> {
   const unchanged = { environment: pass.environment, coverage: NO_COVERAGE };
   const rules = engineRulesOf(pass);
   const binary = findEngine(pass.environment);
@@ -218,16 +247,18 @@ function engineLint(pass: EnginePass): EngineLint {
   return run.status === 0 ? engineOutput(pass, rules, { files, out }) : unchanged;
 }
 
-function engineOutput(
+async function engineOutput(
   pass: EnginePass,
   rules: EngineRules,
   { files, out }: Pick<ReturnType<typeof runEngine>, 'files' | 'out'>,
-): EngineLint {
+): Promise<EngineLint> {
   const findings = readEngineFindings(out);
   const outside = answeredOutside(pass, findings);
-  traceLines(pass.trace, fallbackLines(findings, outside));
+  const refused = await refusedByEveryParser(pass.projectRoot, findings);
+  const handedBack = findings.filter(({ file }) => !refused.has(file));
+  traceLines(pass.trace, [...fallbackLines(handedBack, outside), ...[...refused].map(refusedLine)]);
   const typed = rules.ids.filter(pass.requests.isTypedOnEngine);
-  const answered = typedFiles(files, findings, outside);
+  const answered = [...typedFiles(files, findings, outside), ...refused];
   const covered = answered.filter((file) => rules.typedFiles.has(file));
   const replay = path.join(pass.directory, 'replay.jsonl');
   const file = parsedFiles(files, findings);

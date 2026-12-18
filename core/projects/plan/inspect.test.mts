@@ -1,3 +1,4 @@
+import { fieldOf } from '../../../shared/values/readers.mts';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
@@ -26,6 +27,16 @@ const PYPROJECT = '[project]\nname = "x"\nversion = "0.1.0"\n';
 describe('inspectRepository', () => {
   it('is nothing for a repository with one project', () => {
     expect(plan({ 'package.json': MANIFEST, 'src/a.ts': 'export {};\n' })).toBeUndefined();
+  });
+
+  it('carries the configured Java build tool of a project that sets one', () => {
+    const found = planned({
+      'nitpicker.config.json': JSON.stringify({ projects: ['books', 'ledger'] }),
+      'books/nitpicker.config.json': '{"preset":"java","java":{"buildTool":"maven"}}',
+      'ledger/nitpicker.config.json': '{"preset":"java"}',
+    });
+
+    expect(found.projects.map(({ javaBuildTool }) => javaBuildTool)).toEqual(['maven', undefined]);
   });
 
   it('lists the projects of the config and gives each its preset and shared files', () => {
@@ -119,6 +130,26 @@ describe('inspectRepository', () => {
       ['packages/lib', undefined],
     ]);
     expect(found.projects[0]?.overlay?.settings).toEqual({ layout: { sourceRoots: ['.'] } });
+  });
+
+  it('treats every file of a workspace package inside a test folder as a test', () => {
+    const found = planned({
+      'package.json': '{"workspaces":["packages/*","test","tests/js"]}',
+      'packages/app/package.json': MANIFEST,
+      'packages/app/src/a.ts': 'export {};\n',
+      'test/package.json': '{"name":"test","private":true}',
+      'test/regressions/index.jsx': 'export {};\n',
+      'tests/js/package.json': '{"name":"js-tests","private":true}',
+      'tests/js/src/setup.ts': 'export {};\n',
+    });
+
+    expect(
+      found.projects.map(({ path: p, overlay }) => [p, fieldOf(overlay?.settings, 'layout')]),
+    ).toEqual([
+      ['packages/app', undefined],
+      ['test', { sourceRoots: ['.'], testRoots: ['.'] }],
+      ['tests/js', { sourceRoots: ['.'], testRoots: ['.'] }],
+    ]);
   });
 
   it('keeps the layout settings a project entry declares next to the derived source roots', () => {

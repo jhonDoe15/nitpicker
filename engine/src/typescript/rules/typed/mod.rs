@@ -6,6 +6,7 @@ pub mod callbacks;
 pub mod contracts;
 pub mod effects;
 pub mod handles;
+pub mod immutability;
 pub mod lookups;
 pub mod numbers;
 pub mod offsets;
@@ -15,6 +16,7 @@ pub mod regex;
 pub mod relations;
 pub mod retries;
 pub mod rows;
+pub mod served;
 pub mod streams;
 pub mod time;
 pub mod types;
@@ -126,6 +128,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("shorter-boolean-logic", super::shorter_logic::check),
     ("react-no-dropped-effect-handle", react::handles::dropped_effect_handle::check),
     ("react-x/no-leaked-conditional-rendering", rendering::no_leaked_conditional_rendering::check),
+    (super::functional::immutable::RULE, super::functional::immutable::check),
 ];
 
 pub fn is_typed(name: &str) -> bool {

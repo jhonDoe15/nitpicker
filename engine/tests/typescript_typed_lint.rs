@@ -33,7 +33,7 @@ fn lint(arguments: &[&std::ffi::OsStr], name: &str) -> Vec<Row> {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/typescript-typed-lint");
     let list = std::env::temp_dir().join(format!("nitpicker-engine-typed-lint-{name}-{}.tsv", std::process::id()));
     let out = std::env::temp_dir().join(format!("nitpicker-engine-typed-lint-{name}-{}.json", std::process::id()));
-    let lines: Vec<String> = ["src/domain/record.ts", "src/signatures/parameters.ts", "src/defaults/fallbacks.ts", "src/arguments/calls.ts", "src/delegation/methods.ts", "src/spreads/lists.ts", "src/spreads/keys.ts", "src/promises/detached.ts", "src/forwarding/aliases.ts", "src/edges/globals.ts", "src/edges/underscores.ts", "src/presence/in_checks.ts", "src/presence/lookups.ts", "src/numbers/blank.ts", "src/lists/signals.ts", "src/patterns/strings.ts", "src/time/zones.ts", "src/chunks/streams.ts", "src/chunks/guarded.ts", "src/collections/accumulators.ts", "src/unions/members.ts", "src/unions/predicates.ts", "src/versions/usage.ts", "src/unknown/domain.ts", "src/unknown/scopes.ts", "src/unknown/shapes.ts", "src/dropped_callbacks/dropped.test.ts", "src/handles/effects.ts", "src/memo/cache.ts", "src/subscriptions/handles.ts", "src/waterfalls/waits.ts", "src/json/stringify.ts", "outside.ts"].iter().map(|file| format!("{}\t{file}", fixture.join(file).display())).collect();
+    let lines: Vec<String> = ["src/domain/record.ts", "src/signatures/parameters.ts", "src/defaults/fallbacks.ts", "src/arguments/calls.ts", "src/delegation/methods.ts", "src/spreads/lists.ts", "src/spreads/keys.ts", "src/promises/detached.ts", "src/forwarding/aliases.ts", "src/forwarding/type_named.ts", "src/edges/globals.ts", "src/edges/underscores.ts", "src/presence/in_checks.ts", "src/presence/lookups.ts", "src/numbers/blank.ts", "src/lists/signals.ts", "src/patterns/strings.ts", "src/time/zones.ts", "src/chunks/streams.ts", "src/chunks/guarded.ts", "src/collections/accumulators.ts", "src/unions/members.ts", "src/unions/predicates.ts", "src/versions/usage.ts", "src/unknown/domain.ts", "src/unknown/scopes.ts", "src/unknown/shapes.ts", "src/dropped_callbacks/dropped.test.ts", "src/handles/effects.ts", "src/memo/cache.ts", "src/subscriptions/handles.ts", "src/waterfalls/waits.ts", "src/json/stringify.ts", "outside.ts"].iter().map(|file| format!("{}\t{file}", fixture.join(file).display())).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["typescript-lint", "--format", "legacy", "--rules", "exhaustive-union-predicate,no-accumulator-concat,no-array-spread-arguments,no-blank-number-coercion,no-chunkwise-stream-text,no-dropped-delegate-result,no-empty-every-signal,no-expanding-replacement-string,no-falsy-default,no-forwarding-method-alias,no-forwarding-wrapper,no-in-presence-check,no-local-time-zone,no-lookup-as-presence,no-mutating-method-in-domain,no-parameter-mutation,react-no-dropped-effect-handle,no-shadowed-spread-key,no-string-as-regex,no-swapped-arguments,no-unhandled-void-promise,no-union-order-dependence,no-unknown-in-domain,no-unversioned-orm-entity,no-dropped-test-callback,no-cached-rejection,no-dropped-subscription-handle,no-early-wait-on-started-work,no-lossy-json-stringify", "--files"])
@@ -69,6 +69,60 @@ fn every_file_stays_with_the_plugin_without_the_compiler() {
     let missing = std::env::temp_dir().join("nitpicker-engine-no-such-compiler");
     let rows = lint(&[std::ffi::OsStr::new("--compiler"), missing.as_os_str()], "missing");
     let rules: Vec<&str> = rows.iter().map(|row| row[1].as_str().unwrap_or_default()).collect();
-    assert_eq!(rules, ["!types"; 33]);
+    assert_eq!(rules, ["!types"; 34]);
     assert!(rows.iter().all(|row| row[4].as_str().is_some_and(|message| !message.is_empty())), "{rows:?}");
+}
+
+/// Hands each connection's job line to the server and its answer line back, and tells `jobs` what it handed on.
+#[cfg(unix)]
+fn relay(listener: std::os::unix::net::UnixListener, mut server: std::process::Child, jobs: std::sync::mpsc::Sender<String>) {
+    use std::io::{BufRead, BufReader, Write};
+    let mut input = server.stdin.take().expect("stdin");
+    let mut output = BufReader::new(server.stdout.take().expect("stdout"));
+    for stream in listener.incoming() {
+        let mut stream = stream.expect("connection");
+        let mut job = String::new();
+        BufReader::new(&stream).read_line(&mut job).expect("job");
+        input.write_all(job.as_bytes()).expect("to server");
+        input.flush().expect("flush");
+        let mut answer = String::new();
+        output.read_line(&mut answer).expect("answer");
+        jobs.send(format!("{job}{answer}")).expect("jobs");
+        stream.write_all(answer.as_bytes()).expect("to caller");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn the_shared_server_runs_the_typed_rules_as_the_call_itself_would() {
+    let Some(compiler) = compiler() else {
+        eprintln!("no TypeScript 7 compiler installed; the served typed lint rules are not compared");
+        return;
+    };
+    let socket = std::env::temp_dir().join(format!("nitpicker-engine-typed-lint-{}.sock", std::process::id()));
+    let _ = std::fs::remove_file(&socket);
+    let listener = std::os::unix::net::UnixListener::bind(&socket).expect("socket");
+    let server = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg("typescript-typed-serve")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("server");
+    let pid = server.id();
+    let (sender, jobs) = std::sync::mpsc::channel();
+    std::thread::spawn(move || relay(listener, server, sender));
+
+    let alone = lint(&[std::ffi::OsStr::new("--compiler"), compiler.as_os_str()], "alone");
+    let served = [compiler.as_os_str(), std::ffi::OsStr::new("--server"), socket.as_os_str()];
+    let served = |name| lint(&[&[std::ffi::OsStr::new("--compiler")][..], &served[..]].concat(), name);
+    assert_eq!(served("served"), alone);
+    assert_eq!(served("served-again"), alone);
+
+    let handed: Vec<String> = jobs.try_iter().collect();
+    assert_eq!(handed.len(), 2, "{handed:?}");
+    assert!(handed.iter().all(|job| job.contains(r#""command":"typescript-lint""#)), "{handed:?}");
+    let answered = |exchange: &String| exchange.contains(r#"{"status":0,"#) && exchange.contains(r#""findings":[{"#);
+    assert!(handed.iter().all(answered), "{handed:?}");
+    let _ = Command::new("kill").arg(pid.to_string()).status();
+    let _ = std::fs::remove_file(&socket);
 }

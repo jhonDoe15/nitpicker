@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Nitpicker's PMD rules for main sources only: API design rules and the class-load effect rule
-     that, like their TypeScript counterparts, leave test code alone, the inline resource rule, and
-     the security category, since a test encrypts with a fixed key and IV to check known output.
+     that, like their TypeScript counterparts, leave test code alone, the inline resource rule,
+     SystemPrintln (printing to the standard streams is a production concern), AvoidDuplicateLiterals
+     (in tests a repeated value is the fixture the assertion reads, as in the other presets), and the security
+     category, since a test encrypts with a fixed key and IV to check known output.
      Gradle and Maven reference this file from a generated ruleset that excludes the test source
      roots. docs/java-preset.md lists the rules and why each exists. -->
 <ruleset name="nitpicker-main-rules"
@@ -10,3 +12,13 @@
          xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
   <description>Nitpicker's PMD rules for main sources.</description>
   <rule ref="category/java/security.xml"/>
+  <!-- Tests write addresses as input for parsers and validators, as loopback hosts and as fake peers, so the
+       rule runs on main sources only. A loopback address names no deployment. -->
+  <rule ref="category/java/bestpractices.xml/AvoidUsingHardCodedIP">
+    <properties>
+      <property name="violationSuppressXPath"
+                value="self::StringLiteral[@Image = ('&quot;127.0.0.1&quot;', '&quot;::1&quot;', '&quot;0:0:0:0:0:0:0:1&quot;')]"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/SystemPrintln"/>
+  <rule ref="category/java/errorprone.xml/AvoidDuplicateLiterals"/>

@@ -39,6 +39,7 @@ type ReferenceCli = {
   readonly stdout: TextOutput;
   readonly stderr: TextOutput;
   readonly currentProjectRoot?: string | undefined;
+  readonly environment: NodeJS.ProcessEnv;
 };
 
 type RulesOptions = { preset?: string; tool?: string; fixable: boolean; labels: string[] };
@@ -197,8 +198,12 @@ function configRootFrom(start: string): string | undefined {
   return directories.find((directory) => existsSync(path.join(directory, CONFIG_FILE_NAME)));
 }
 
-function enabledAnalyzers(preset: string, config: NitpickerConfig): ReadonlySet<string> {
-  const analyzers = presetAnalyzers({ ...config, preset });
+function enabledAnalyzers(
+  preset: string,
+  config: NitpickerConfig,
+  environment: NodeJS.ProcessEnv,
+): ReadonlySet<string> {
+  const analyzers = presetAnalyzers({ ...config, preset }, undefined, environment);
   const configured = config.preset === preset ? config : {};
   return new Set(analyzersOf(applyDisable(analyzers, configured)).map(({ name }) => name));
 }
@@ -215,9 +220,14 @@ function summaryLine(entry: RuleEntry, root: string | undefined): string {
 function listedEntries(
   preset: string,
   config: NitpickerConfig,
-  { tool, fixable, labels }: RulesOptions,
+  {
+    tool,
+    fixable,
+    labels,
+    environment,
+  }: RulesOptions & { readonly environment: NodeJS.ProcessEnv },
 ): readonly RuleEntry[] {
-  const enabled = enabledAnalyzers(preset, config);
+  const enabled = enabledAnalyzers(preset, config, environment);
   const filter = labelFilter(labels);
   return readReferenceEntries()
     .filter(({ analyzers }) => reportsFor(analyzers[preset], enabled))
@@ -265,6 +275,7 @@ export function runRulesCommand({
   stdout,
   stderr,
   currentProjectRoot,
+  environment,
 }: ReferenceCli): ExitCode {
   if (commandArguments.includes('--help')) {
     stdout.write(RULES_USAGE);
@@ -277,7 +288,7 @@ export function runRulesCommand({
   }
   const { preset, config } = rulesPreset(read.options, currentProjectRoot);
   return withLanguages([preset], () => {
-    const listed = listedEntries(preset, config, read.options);
+    const listed = listedEntries(preset, config, { ...read.options, environment });
     stdout.write(rulesText(preset, listed, read.options));
     return 0;
   });

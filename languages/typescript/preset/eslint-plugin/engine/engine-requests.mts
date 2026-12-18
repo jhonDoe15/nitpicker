@@ -1,11 +1,44 @@
 import type { FactProject, FileFacts } from './typed/rule-facts.mts';
 import { ENGINE_PLUGIN_RULES, PLUGIN_RULE_PREFIX } from './engine-rules.mts';
+import { TYPED_REACT_X_RULES } from '../../eslint-config/react/rules/react-x/react-x-engine.mts';
+import { isTypedFunctionalRule, optionsOf } from '../type-identity/functional-engine.mts';
 
 export {
   ENGINE_REGEXP_RULES,
   isRegexpRuleOnEngine,
   regexpSettings,
 } from '../../eslint-config/regexp/regexp-engine.mts';
+export {
+  ENGINE_FUNCTIONAL_RULES,
+  isFunctionalRuleOnEngine,
+} from '../type-identity/functional-engine.mts';
+export {
+  ENGINE_REACT_X_RULES,
+  isReactXRuleOnEngine,
+} from '../../eslint-config/react/rules/react-x/react-x-engine.mts';
+export {
+  ENGINE_JSX_A11Y_RULES,
+  isJsxA11yRuleOnEngine,
+} from '../../eslint-config/react/rules/accessibility/accessibility-engine.mts';
+export {
+  ENGINE_JEST_RULES,
+  jestRulesOnEngine,
+  jestSettings,
+} from '../../eslint-config/test-runner-engine/jest-engine.mts';
+export {
+  ENGINE_FORMATJS_RULES,
+  formatjsRulesOnEngine,
+  formatjsSettings,
+} from '../../eslint-config/i18n/i18n-engine.mts';
+export {
+  ENGINE_VITEST_RULES,
+  vitestRulesOnEngine,
+  vitestSettings,
+} from '../../eslint-config/vitest/vitest-engine.mts';
+export {
+  browserTestSettings,
+  isBrowserTestRuleOnEngine,
+} from '../../eslint-config/test-honesty/browser-tests/browser-test-engine.mts';
 
 type Asked = readonly (readonly [string, string])[] | undefined;
 
@@ -14,18 +47,17 @@ export const ENGINE_TESTING_LIBRARY_RULES: ReadonlySet<string> = new Set([
   'testing-library/await-async-queries',
   'testing-library/await-async-utils',
   'testing-library/no-debugging-utils',
+  'testing-library/no-global-regexp-flag-in-query',
   'testing-library/no-manual-cleanup',
   'testing-library/no-node-access',
   'testing-library/no-test-id-queries',
   'testing-library/no-unnecessary-act',
+  'testing-library/no-wait-for-side-effects',
+  'testing-library/no-wait-for-snapshot',
   'testing-library/prefer-presence-queries',
   'testing-library/prefer-screen-queries',
   'testing-library/prefer-user-event',
   'testing-library/prefer-user-event-setup',
-]);
-
-export const ENGINE_REACT_X_RULES: ReadonlySet<string> = new Set([
-  'react-x/no-leaked-conditional-rendering',
 ]);
 
 export const ENGINE_FIX_RULES: ReadonlySet<string> = new Set([
@@ -55,6 +87,7 @@ export const ENGINE_FIX_RULES: ReadonlySet<string> = new Set([
 ]);
 
 export const ENGINE_CORE_RULES: ReadonlySet<string> = new Set([
+  'no-dupe-args',
   'no-octal',
   'no-restricted-syntax',
   'preserve-caught-error',
@@ -64,10 +97,6 @@ const CORE_RULE_PREFIX = 'eslint/';
 
 export function fixesOnEngine(ruleId: string): boolean {
   return ENGINE_FIX_RULES.has(ruleId);
-}
-
-export function isReactXRuleOnEngine(ruleId: string): boolean {
-  return ENGINE_REACT_X_RULES.has(ruleId);
 }
 
 export function isTestingLibraryRuleOnEngine(ruleId: string): boolean {
@@ -89,13 +118,10 @@ export function engineRuleName(ruleId: string): string {
 
 export function isTypedOnEngine(ruleId: string): boolean {
   return (
-    isReactXRuleOnEngine(ruleId) ||
+    TYPED_REACT_X_RULES.has(ruleId) ||
+    isTypedFunctionalRule(ruleId) ||
     ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.needs === 'types'
   );
-}
-
-function optionsOf(setting: unknown): readonly unknown[] {
-  return Array.isArray(setting) ? setting.slice(1) : [];
 }
 
 function factsOf(ruleId: string): FileFacts | undefined {

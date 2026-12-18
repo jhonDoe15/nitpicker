@@ -51,13 +51,18 @@ function topOf(node: TSESTree.Node): TSESTree.Node {
   return chain.at(-1) ?? node;
 }
 
-export const rule: TSESLint.RuleModule<'shorter'> = {
+export const rule: TSESLint.RuleModule<
+  'shorter',
+  readonly [],
+  { readonly requiresTypeChecking: boolean }
+> = {
   meta: {
     type: 'suggestion',
     fixable: 'code',
     docs: {
       description:
         'Report a condition that has an exactly equivalent form with fewer operands, print it, and write it',
+      requiresTypeChecking: true,
     },
     schema: [],
     messages: {

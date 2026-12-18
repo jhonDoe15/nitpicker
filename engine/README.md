@@ -48,8 +48,8 @@ type question the resolver gave up on.
 What changes the findings of a run is a flag that every command takes (`src/engine/settings.rs`, listed by
 `nitpicker-engine --help`): `--xpath-rules`, `--suppress-marker`, `--jdk`, `--slow-files`, `--nullaway-packages`, `--checkreturnvalue-packages`,
 `--errorprone-may-report`, `--errorprone-quiet-generated`, `--errorprone-context-roots`,
-`--errorprone-audit-classes`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`, `--spotbugs-low-priority`,
-`--deeply-nested-max-depth`, `--errorprone-only`, `--spotbugs-only` and `--xpath-only`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
+`--errorprone-audit-classes`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`, `--spotbugs-low-priority`, `--spotbugs-exact`,
+`--main-roots`, `--deeply-nested-max-depth`, `--errorprone-only`, `--spotbugs-only` and `--xpath-only`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
 adds to the list. Debug and tracing switches go under one flag, `--debug <name>[=<value>],...` (`trace`,
 `xpath-stats`, `slow-xpath`, `resolver`, `steps`, `tree-out`, `cpd-tokens`, `errorprone-profile`, `nullness`,
 `custom-stats`, `test-panic` and more; a part that names no switch belongs to the value before it).
@@ -127,8 +127,8 @@ The commands that write facts rather than findings start their JSON with the sam
   `spring-arch`): the header, `handBacks`, then the command's fields. `java-structure`'s structure file holds its
   entries as `functions`; nitpicker reads that file and the bare list StructureMetrics writes alike. `effects` hands
   back the project class files it cannot read.
-- JSON lines (`typescript-reuse`, `typescript-imports`, `typescript-import-extract`): the header is the first line;
-  a file the engine cannot read is a line `{"handBack": {file, reason, detail}}`.
+- JSON lines (`typescript-reuse`, `java-reuse`, `typescript-imports`, `typescript-import-extract`): the header is the
+  first line; a file the engine cannot read is a line `{"handBack": {file, reason, detail}}`.
 
 `cpd` keeps PMD CPD's XML report, which nitpicker reads as CPD's own.
 
@@ -315,6 +315,11 @@ generated rulesets. The engine reads the same source folders and class path file
 on (`--jdk`), and takes PMD's `--suppress-marker` as its own `--suppress-marker`. Its findings are written
 as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the reports are read.
 
+- `ThreadLocalNeverRemoved`, an engine rule with no PMD counterpart, runs in the same engine call when the plan
+  lists the module's main source folders (`mainSources`): `--rules _XPath,ThreadLocalNeverRemoved` and
+  `--main-roots`. It reads every main file of the module before it reports a private or package-private
+  `ThreadLocal` field that is set and never removed, and its rows print as `pmd/ThreadLocalNeverRemoved`. When the
+  engine run falls back to PMD, the rule does not run: PMD has no implementation of it.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
   inside `src/java/pmd/xpath/vouched.txt`, which records every XPath function (name/arity), element name,
   (node, attribute) pair and `{0}` message node type the parity-tested rules use. A rule that uses anything outside
@@ -691,6 +696,13 @@ cannot read the way the TypeScript compiler does is handed back, and nitpicker r
 whose path holds a tab or a line break, with the JavaScript analyzer. `NITPICKER_STRUCTURE_ENGINE=off` reads every
 file that way; `NITPICKER_STRUCTURE_ENGINE=required` fails instead when the engine is missing or stops.
 
+`java-reuse` writes the near-duplicate units of each listed Java file (`nearDuplicateUnits`: methods, constructors and
+lambda fields as language-neutral trees, in the shape the Java analyzer builds with web-tree-sitter), and its reuse
+definitions and imports (`packageName`, `imports`, `tokens`, `headerEnd`, `declaredTypes`, `memberNames`,
+`definitions`: what `readJvmDefinitions` returns for Java, from a port of its tokenizer, in `src/java/reuse/definitions/`).
+Nitpicker reads Kotlin files, files the engine hands back and every file when the engine is off or fails with
+web-tree-sitter and the TypeScript scanner as before.
+
 ## Rust
 
 `src/rust/` reads `.rs` files with tree-sitter-rust (MIT) for what clippy does not do; type-aware Rust checks stay
@@ -719,6 +731,9 @@ with clippy. A walk of folders leaves out `target`, `node_modules` and hidden fo
   `block`, `if`, `foreach`, `while` for `while` and `loop`, `call`, `member`, `name` bound or free...), so
   `near-duplicate-search` compares Rust functions with the same rules. `match` is a `statement` with `case`
   children; a block's last expression is a `return` in a function body.
+- `logic-decide --in <jsonl> --out <jsonl>`: answers `shared/logic` decide questions (`conditions`, `query`, `options`
+  per line) with the engine solver, one `{"result": ...}` line each in input order. `open` means the engine did not
+  settle it; `shared/logic` then asks Z3.
 
 On the engine's own source (2,221 files, 318k lines) `rust-structure` takes about 1.2 s and `rust
 --duplicates 100` about 1.7 s (release build, 4 cores).
@@ -734,7 +749,8 @@ the TypeScript version its tables were generated from (`src/typescript/types/com
 
 ```
 nitpicker-engine typescript-typed --compiler <tsc of TypeScript 7> --project <tsconfig.json> --checks <name,name>
-    [--input <check>=<json file>] [--all-reads] [--out <file>]
+    [--input <check>=<json file>] [--all-reads] [--out <file>] [--server <address>]
+nitpicker-engine typescript-typed-serve
 nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.json> --questions <jsonl> --kinds <json>
 ```
 
@@ -743,9 +759,22 @@ nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.jso
 | `public-contracts` | The public contract usage check of `coding-standards`. It asks the compiler only about member reads named like a contract method; `--all-reads` asks about every read. An optional `--input` names the own root (`{"ownRoot": "<folder>"}`), for a workspace package whose program holds the whole workspace: contracts then come only from classes and interfaces under it, and uses still count from every production file. |
 | `unused-api` | The unused option and unused prop check. nitpicker decides which files the program has and what role each plays and passes that with `--input`; the engine returns the targets, their members and the references it found, and nitpicker turns them into findings. |
 | `design` | The facts of the design signals check: the project's types with their fields, and its callables with their parameters, calls, reads and decisions (`src/typescript/typed/design/`). nitpicker names the files that count with `--input`, marks what is published and evaluates the rules. |
+| `report-types` | Type questions about single lint reports whose rule cannot see types (`src/typescript/typed/report_types.rs`). `--input` lists questions of a file and UTF-16 extent: `promise-context` (whether an async function, or the method `member` of an object literal, sits where a function returning a thenable is expected) and `string-type` (whether an expression is a string, `any` or `unknown`). The answer is one `true`, `false` or `null` per question; nitpicker drops the report on `true`. |
 
 `structure` asks for `unused-api` and `design` in one call when both build the same project, so the program is
 loaded once and types both checks ask about are computed once.
+
+A parallel run starts one `typescript-typed-serve` and keeps its compiler for the whole run, so a file that
+several packages' programs hold is parsed once. `typescript-typed --server <address>` and `typescript-lint
+--server <address>` hand their calls to it and wait for the answer; when nothing answers there, the call runs
+alone. `typescript-lint` runs its untyped rules itself and hands only the files its typed rules run on, and gets
+their findings back in the answer, so it starts no compiler of its own. It sends each distinct list of file settings
+once (`settings`), and each file names its list by index. A lint call with custom rules always runs alone. The diff
+type check sends the server a `{"command": "typescript-typecheck", "args": ["--compiler", <tsc>, "--project",
+<tsconfig>, "--scoped", <tsconfig>]}` line (`--scoped` optional); the server opens the tsconfig, answers with the
+compiler's own diagnostics (`configErrors`, `program`, `diagnostics`, `rootFiles`, and the program's and the scoped
+tsconfig's `files`), and nitpicker turns them into findings as it does with a compiler of the check's own, which it
+opens when no answer comes.
 
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option
@@ -798,6 +827,25 @@ members or properties in the type text, or in the escaping of names that start w
 (0.08%) differ in substance (index-signature symbols, the declaration node of a property assigned onto a
 function, standard library versions).
 
+### `functional/prefer-immutable-types`
+
+The engine runs eslint-plugin-functional's `prefer-immutable-types` only with the options the domain preset
+gives it (`enforcement: "ReadonlyDeep"`, `variables.ignoreInFunctions`), rating types the way is-immutable-type
+does from the compiler's answers (`src/typescript/rules/functional/immutable/`), and gives the plugin's
+`readonly` suggestion for class properties and parameter properties. A file goes back to the plugin rule when a
+type nests type arguments deeper than the plugin wrapper tells apart, when the compiler answers an error type,
+when a mapped type renames its keys, or when a mapped property is readonly in only some of the types it maps.
+
+Known differences:
+
+- is-immutable-type lowers the rating of an object that has nothing of its own to walk (only readonly index
+  signatures, say) by whatever value the type walked just before it left, often a sibling in a union whose order
+  follows type ids. Such an object can come out Mutable or ReadonlyShallow because of an unrelated type, and
+  the result changes with the declarations around it. The engine does not read that value, so it reports fewer
+  findings there (2 of 9,326 findings on this repository's own files).
+- TypeScript 6 and 7 can infer different parameter types for a callback whose context the checker has not
+  resolved yet (one parameter of 9,326 findings on this repository's own files); the engine follows TypeScript 7.
+
 ## The solver (`src/solver/`)
 
 `nitpicker/no-decided-condition` asks whether the conditions before a test already decide it. The JavaScript
@@ -812,7 +860,8 @@ moves to the engine in a later change.
 1. `formula/encode.rs` gives every node of a term a number, a not-a-number flag and a truth value, exactly as
    `decide.mts` does: unknowns by term key (a fresh one per occurrence for calls that may answer differently),
    whole-number marks for sizes, indexes and whole literals, bounds for value models, and "different text,
-   different value" for literals. Terms with a fixed bit width (the Java, Kotlin and Go checks) are not read yet.
+   different value" for literals. Terms with a fixed bit width (the Java, Kotlin and Go checks) are read as
+   `bitvectors/encode.mts` reads them; see below.
 2. `formula/lower.rs` pushes negations down to facts: yes/no unknowns and sums compared with zero. A choice
    inside a sum becomes one case per way it can fall; a product of unknowns becomes an unknown of its own.
 3. `search.rs` looks for an assignment of the facts that makes every formula true. Facts a formula forces are
@@ -830,6 +879,27 @@ below, and, for a whole factor, that the product is that many times the other fa
 "true" and "false" are proofs. A step budget ends a search that grows too far, and the answer is then "open",
 as when Z3 runs out of its resource limit.
 
+### Fixed-width numbers (`formula/vectors/`)
+
+A term with `bits` (and `signed`) is a Java, Kotlin or Go `byte`, `short`, `char`, `int` or `long`, or an unsigned
+width. The engine reads it as the whole number its bits stand for, in that width's range, instead of as bits:
+
+- A result that leaves the range (a sum, difference, product, negation, cast, or an operand extended or cut to
+  another width) wraps around: `r = x - 2^bits * k` with a fresh whole `k`. Every value carries the least and most
+  it can be, so a result that cannot leave the range needs no `k`, and constants are worked out at once.
+- Division and remainder round toward zero; a zero divisor gives what the SMT-LIB bit-vector operations give
+  (-1 or 1, unsigned all ones; the remainder is the dividend) unless `nonZeroDivisors` rules it out.
+- Shift counts are masked to the width; shifts by a constant multiply or divide by a power of two, and an
+  unknown count is a choice over the counts it can be.
+- `&`, `|` and `^` with a mask of low bits are remainders; anything else is said bit by bit (`a | b` is
+  `a + b - (a & b)`). Comparisons extend both sides to at least 32 bits and compare signed when either side is.
+
+These definitions hold for every operand, so their facts hold globally. When the search finds numbers whose
+products are wrong, each added unknown is worked out again from the values it comes from (`vectors/derived.rs`)
+before any further rules are added. A product of two bounded factors also gets the planes through the corners
+of its bounds. A search step over many unknowns costs more, so fixed-width questions weigh their steps by the
+square of their size over 16 unknowns, from a budget of 20,000 steps. A counterexample is searched for once per finding rather than once per condition, so its search gets ten times the steps and three times the product rounds before it ends as unknown.
+
 ### Compared with Z3
 
 `cargo test solver::` replays `tests/fixtures/solver/*.jsonl`: the 58 questions the rule's own tests put to Z3
@@ -845,8 +915,10 @@ table, `needsValues` and `solveFacts`. `NITPICKER_SOLVER_CORPUS=<file>:<file>` a
 | Random: whole-number sums (`whole`, seed 7) | 4,000 | 1 |
 | Random: one product of two unknowns per question (`product`, seed 7) | 4,000 | 0 |
 | Random: several nested products per question (`products`, seed 2026) | 3,000 | 44 |
+| Java and Go facts tests (fixed widths, `java-go-tests.jsonl`) | 118 | 0 |
+| Random fixed-width questions (`bits`, seeds 7, 11, 23, 2026; open answers 30% kept) | 2,400 | 21 |
 
-The answers differ in three kinds of question, and none of the three projects asks any of them.
+The answers differ in four kinds of question, and none of the three projects asks any of them.
 
 - Two whole-number unknowns that differ. From `a.length < b.length` the engine knows `a.length + 1 <= b.length`;
   Z3, asked the way the plugin asks it (real numbers marked as whole), spends its whole budget on that
@@ -858,6 +930,13 @@ The answers differ in three kinds of question, and none of the three projects as
   and four unknowns, or a product whose factors an equality ties together. Z3 is not steady on such questions
   either: it answered one of them differently in two calls in a row, and gave up on another after 31 seconds
   that the engine proves from its sums alone.
+- Fixed widths. Four answers differ because Z3 ran out of its resource limit when the corpus was written: asked
+  again without a limit, Z3 gives the engine's answer. In the other seventeen the engine says less than Z3:
+  sixteen it leaves open and one it calls "false" where the facts cannot hold at all. Z3 decides them by
+  reasoning over bits, such as `a * a << 2 == 32` for a `byte` never holding (a product of two unknowns compared
+  exactly after a wrap-around), or `&`, `|`, `^` of two unknowns. The engine never answers where Z3 without a
+  limit answers differently; two reviews checked about 34,000 more questions against Z3 and against every value
+  of small widths. `tests/fixtures/solver/bits.jsonl` keeps 400 of the questions that both answer at once.
 
 ## Error Prone checks
 
@@ -1007,7 +1086,9 @@ With the build's class directories (`--classes`), the engine reads what Lombok w
 made (`src/java/types/compiled.rs`): the methods and fields marked `@lombok.Generated`, the member classes Lombok
 wrote whole (builders, with all their methods), the calls and field accesses in that code, and the modifiers it
 changed (`@UtilityClass` makes members static). The type index gets the written methods and classes
-(`src/java/types/compiled_members.rs`), so a call to a builder setter Lombok wrote resolves; Error Prone checks
+(`src/java/types/compiled_members.rs`) and the fields Lombok wrote, such as the logger of every Lombok log annotation
+(`@Log`, `@Log4j2`, `@CommonsLog`, ...), typed from the class file, so a call on `log` resolves, and a call to a
+builder setter Lombok wrote resolves; Error Prone checks
 count written members (`src/java/errorprone/compiled.rs`): a class whose only member is a Lombok logger is a
 utility class, a private method that only a generated `toString` or delegate calls is used, a member class
 `@UtilityClass` made static is not reported by `ClassCanBeStatic`, and a `this` inside a member class's
@@ -1174,7 +1255,113 @@ pattern is rebuilt from its documented meaning and from what SpotBugs reports on
 purpose, and its source is not read. A finding carries the SpotBugs pattern name, line and message;
 `@SuppressFBWarnings` with the pattern name, or without a value, hides it. `--rules <pattern,...>` runs some (`--spotbugs-only` narrows `_SpotBugs`).
 
-When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before.
+### Known differences from SpotBugs
+
+The maintainers decided in #3900 to harden patterns against false positives even where the result then differs from
+SpotBugs. `--spotbugs-exact` turns these off, so `tests/spotbugs.rs` still compares the rebuilt patterns with what
+SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a still-reported twin for each.
+
+- `REDOS` (#4047): a pattern is dropped only on closed evidence that it runs in linear time, all four of: it is
+  built from constructs both engines read alike (`src/java/spotbugs/taint/alike.rs`); it is strongly
+  one-unambiguous, every input having one derivation per match (`shape.rs` states the claim and checks each
+  construct): its Glushkov position automaton is deterministic, no follow edge is reached in two ways (which rules
+  out a repetition directly around another, such as `(a+)+`), and no sub-expression matches empty in two ways
+  (`(?:y?)?`, `(?:|)`); a counted repetition with a variable count sits on one atom outside every repeated group,
+  and a repeated group whose body can be empty, a lazy or possessive quantifier, lookaround or a
+  backreference leaves it undecided; as in `(#[0-9]+;)*` and `(?::[A-F]+)*`; the site is anchored, a
+  `matches` call or a pattern starting with `^`, so a `find()` cannot retry from every start; and
+  `regexp/no-super-linear-backtracking` (the check behind `BacktrackingRegex`) finds no trade within one attempt.
+  Anything short of that keeps FindSecBugs' verdict. `text.matches(p)`, `text` a parameter or local nothing
+  reassigns, after a check that caps `text.length()` or `text.getBytes(..).length` at 256 or less on every path
+  (the left side of `&&` or `||`, the `if` or `else` around the call, an earlier `if` that returns or throws),
+  placed after `text`'s declaration, is reported at priority 3 when `shape.rs` proves the pattern linear (one the
+  other conditions still keep, such as one with a character past ASCII); without that proof a cap bounds nothing, as
+  an exponential pattern behind 64 characters still runs for seconds. A line keeps its most urgent call. The message
+  says the time grows at least polynomially with the input length and asks for a cap.
+  `tests/redos_false_positives.rs` holds the cases.
+- `CT_CONSTRUCTOR_THROW` (#3880): a class whose declared constructors are all private, and that has no Lombok
+  annotation writing one, is not reported unless a class or anonymous class of the same file extends it: nothing
+  else can subclass it to catch the half-built object.
+- `PREDICTABLE_RANDOM` (#3872): `new Random(seed)` with a literal or constant seed is never reported, and another
+  generator only where its numbers may become a secret: the statement, method or class around it, or around a use
+  of the variable it or its number is stored in, names a token, password, secret, salt, nonce, key, session, OTP,
+  code, CSRF value, UUID, id, PIN, reset, invite, JWT or challenge (`generateOTPCode`, `apiKey` and `apikey` all
+  count). Jitter, sampling, benchmarks and test data are left alone, as the pattern's own message allows.
+- `RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT` (#3862): an abstract method of a public or protected interface or
+  abstract class that is not sealed, nested only in such types, is an extension point, so a call on it is never
+  taken as free of side effects because the only implementation the run has is pure.
+- `PATH_TRAVERSAL_IN`, `URLCONNECTION_SSRF_FD` (#3805): reported only for a value the taint model marks as input
+  (a request parameter, header, cookie or body, and the other sources it lists); FindSecBugs reports a value of
+  unknown origin (a parameter, field or configuration value) at medium priority too. A string joined with `+` from
+  such input stays input, where FindSecBugs takes it for unknown.
+- `EI_EXPOSE_REP`, `EI_EXPOSE_REP2`, `MS_EXPOSE_REP` (#3781): only a value the caller could copy counts as
+  mutable: arrays, JDK classes with setters and the JDK's collections and maps (not throwables, threads, futures,
+  executors, streams or `InetAddress`), a library's or the project's collections and maps, and another class
+  outside the JDK that is not an interface and offers a copy route (a public copy constructor, `clone()`, `copy()`
+  or `copyOf`). Services, entities and nested configuration beans are shared on purpose.
+- `RC_REF_COMPARISON`, `RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN` (#4076, #4082): a comparison Error Prone's
+  `BoxedPrimitiveEquality` and `ReferenceEquality` leave alone is not reported either, through the decision they
+  share (`equality_skipped`): `Boolean.TRUE` or `Boolean.FALSE` against a value that can only be one of them, two
+  values that can only be cached boxes, `==` OR'ed with a value test of the same pair (behind null tests of the pair
+  at most), and the branch where one of two locals is null. `tests/errorprone_value_false_positives.rs` holds the
+  fixture; a deserialized `Boolean`, a `new Boolean` local, two large boxes and boxes reassigned through parentheses
+  are the still-reported twins.
+- `EQ_DOESNT_OVERRIDE_EQUALS` (#4044): judged from the source of the class that declares the inherited `equals`,
+  read closed: every field it reads is one of that class's own, directly or through a getter that only returns
+  it, and every other call resolves to a JDK comparison (`equals(Object)` on a value, `Object.getClass`,
+  `Class.isAssignableFrom`, `Objects.equals`/`deepEquals`, `Arrays.equals`/`deepEquals`, a boxed type's
+  `compare`). Not reported then: an `@Entity`, `@MappedSuperclass` or `@Embeddable` class (javax or jakarta)
+  whose `equals` a mapped class declares and compares only `@Id` or `@EmbeddedId` fields; and a class whose
+  `equals` tests `getClass()` of the receiver against the argument's and keeps a closed key apart from a field of
+  its own state. The key is closed when every compared field is private or final, of a primitive, boxed or
+  `String` type, initialised by nothing or a literal, and written only with `=` from a literal or from a parameter
+  its method uses nowhere else; a left-out field holds state when it is private or final and written the same way.
+  Any other write to a compared field (compound, `++`, an expression, a call, a field or a local, inside a lambda or
+  a nested class) keeps the finding. Neither shape applies when the reported class, or a class between it and the
+  declaring one, declares its own `hashCode()`. A field written in `hashCode()` or `toString()` (a cache) does not
+  count; any other field left out, one never written in the class among them, keeps the finding, as do a class read
+  only from a class file, a value `equals` on a mapped base, a `super.equals` call, a project method named like a
+  JDK comparison, or any other call.
+- `AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE`, `AT_STALE_THREAD_WRITE_OF_PRIMITIVE`, `AT_NONATOMIC_64BIT_PRIMITIVE`
+  (#4057, #4058): a read does not count against a write when both run under one job entry, `run()` of a
+  `Runnable` (a `Thread` is one) or `call()` of a `Callable`, found by type, and nothing else can touch the field:
+  - the entry itself or private methods only it calls, which no other code of the top-level class names;
+  - no code of the top-level class calls the entry directly, on the class, a supertype or an unresolved receiver
+    (not `super`), since that runs it on the caller's thread too;
+  - the job class holds no lambda, method reference, anonymous class or local class, which may run elsewhere;
+  - no class of the file extends the job class, which could call its `run()` through `super`;
+  - the field is a private instance field (a static one is shared by every job instance, each on its own thread),
+    and the top-level class names it nowhere but bare or on `this` in the job class itself.
+
+  The rest of the file is read once per top-level class, and only for a class that has a job entry.
+
+  Any other public method of a shared object may run on several threads, so it still counts. Missed on purpose:
+  one job instance handed to several threads at once. A field read by a public getter is still reported, since the
+  analyzer cannot see which thread calls it.
+
+When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
+`languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,
+`NoteDirectlyRelevantTypeQualifiers`, `FunctionsThatMightBeMistakenForProcedures`, `BuildObligationPolicyDatabase`,
+`CalledMethods`, `BuildAccessMethodsDatabase`, `BuildStringPassthruGraph`, `ExplicitSerialization`,
+`NoteSuppressedWarnings`, `FindBugsSummaryStats`, `NoteAnnotationRetention`, `NoteJCIPAnnotation`, `Methods`,
+`NoteCheckReturnValueAnnotations`, `NoteNonnullReturnValues`, `ReflectiveClasses`, `PotentialValueTracker`) run while
+a reporting detector does and do not keep SpotBugs running on their own. `ReflectiveClasses` declares no pattern;
+leaving it and `PotentialValueTracker` out changed no row on commons-lang, mybatis-3, jackson-databind or 163 lab
+fixtures (#2962, #3086).
+
+Patterns nobody sees count as covered too, so a detector that reports only them is omitted with no visible change.
+`FILTERED_PATTERNS` are the patterns of `languages/java/gradle/security/exclude.xml`, which every run passes.
+That omits the endpoint and cookie-read detectors (`FILTERED_DETECTORS` in
+`languages/java/builds/spotbugs/detectors/spotbugs-detectors.mts`: `CookieReadDetector`, `JaxRsEndpointDetector`,
+`JaxWsEndpointDetector`, `ServletEndpointDetector`, `SpringCsrfProtectionDisabledDetector`,
+`SpringCsrfUnrestrictedRequestMappingDetector`, `SpringMvcEndpointDetector`, `Struts2EndpointDetector`).
+`HIDDEN_AT_MEDIUM` lists patterns a `-medium` run never shows: an entry needs a fixture for each documented shape of
+the pattern where a `-low` run gives it priority 3 and a `-medium` run shows nothing. One shape at priority 1 or 2, or
+another detector reporting the same pattern at priority 1 or 2, keeps the pattern off the list (it becomes a port).
+Runs pass `-low` with `languages/java/gradle/security/low-priority.xml`, which keeps priority 3 only for the patterns
+it names (#3759); those patterns are shown, so they never go on `HIDDEN_AT_MEDIUM` and a port reports their
+priority-3 shapes too.
+Both lists live in `languages/java/builds/spotbugs/detectors/spotbugs-dropped.mts`.
 
 Dropped, not ported (#3024): the maintainers decided to remove the low-value detectors from the default run
 instead of rebuilding them. `DROPPED_DETECTORS` (`languages/java/builds/spotbugs/detectors/spotbugs-dropped.mts`)
@@ -1192,8 +1379,21 @@ declarations and style (`CheckImmutableAnnotation`, `CheckTypeQualifiers`, `Dont
 `FindFinalizeInvocations`, `FindMaskedFields`, `FindRoughConstants`, `FindUncalledPrivateMethods`,
 `OverridingMethodsMustInvokeSuperDetector`, `SerializableIdiom`, `SuspiciousThreadInterrupted`,
 `UncallableMethodOfAnonymousClass`, `UnnecessaryEnvUsage`, `UselessSuppressionDetector`, `XMLFactoryBypass`).
-`DROPPED_PATTERNS` (`UUF_UNUSED_FIELD`, `UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD`) belong to `UnreadFields`, which
-stays: they are filtered out and count as covered when that detector is omitted. Duplicate branches, uncalled
+The same list holds the detectors #3041 drops because they cannot fire on what nitpicker analyses: precompiled
+JSP classes (`JspSpringEvalDetector`, `JstlExpressionWhiteLister`, `JstlOutDetector`, `XslTransformJspDetector`),
+JUnit test classes (`DontAssertInstanceofInTests`, `InvalidJUnitTest`), Scala and Play code
+(`PlayUnvalidatedRedirectDetector`, `ScalaSensitiveDataExposureDetector`, `XssTwirlDetector`), identifiers javac
+rejects (`DontUseEnum`), a sink config nitpicker never passes (`CustomInjectionDetector`), Struts 1 and Wicket
+forms and components (`StrutsValidatorFormDetector`, `WicketXssComponentDetector`), and the Struts 1, Tapestry and
+Wicket endpoint markers, whose documented patterns `exclude.xml` already hides (`Struts1EndpointDetector`,
+`TapestryEndpointDetector`, `WicketEndpointDetector`; no single-detector run has confirmed they report nothing
+else). `XssJspDetector` keeps running until the 11 `XSS_SERVLET` rows #3041 names are traced to it or to
+`XssServletDetector`.
+`DROPPED_PATTERNS` are filtered out of every run and count as covered: `UUF_UNUSED_FIELD` and
+`UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD` belong to `UnreadFields`, which stays, and the five
+`US_USELESS_SUPPRESSION_ON_*` patterns are what SpotBugs reports for a `@SuppressFBWarnings` that matched no row,
+which every omitted detector causes (#3915). That also hides a suppression that is useless for a detector that still
+runs; useless suppressions were dropped with `UselessSuppressionDetector` above. Duplicate branches, uncalled
 private methods and unused fields stay covered by the structure and PMD rules. The engine's own rows of
 `SE_BAD_FIELD` and `SE_NO_SERIALVERSIONID` are kept. The micro-performance checks
 (`SIC_INNER_SHOULD_BE_STATIC`, `HSC_HUGE_SHARED_STRING_CONSTANT`) are kept and are to be ported.
@@ -1879,7 +2079,12 @@ initializers too. Measured (`tests/fixtures/spotbugs/values_reads*`, `values_uni
 ### Hard-coded passwords and keys
 
 `src/java/spotbugs/values/secrets/` rebuilds `HARD_CODE_PASSWORD` and `HARD_CODE_KEY`, which four FindSecBugs
-detectors report. Both run on the engine in real runs; SpotBugs filters them out. Measured
+detectors report. Both run on the engine in real runs; `ConstantPasswordDetector`,
+`IntuitiveHardcodePasswordDetector` and `HardcodePasswordInMapDetector` are left out of SpotBugs (#2961).
+`PotentialValueTracker` declares these and the DES and weak-digest patterns but reported no row of its own on
+commons-lang, mybatis-3, jackson-databind or 163 lab fixtures; it is a silent pass now (#3086).
+`HardcodedPasswordEqualsDetector` and `JschPasswordDetector` are left out too (#3918). `GoogleApiKeyDetector` and
+the two Kotlin detectors still run: no lab made them report. Measured
 (`tests/fixtures/spotbugs/secrets_*`):
 
 - Each class is followed method by method: the static initializer, then the constructors and methods in source
@@ -1900,8 +2105,17 @@ detectors report. Both run on the engine in real runs; SpotBugs filters them out
 - `HARD_CODE_PASSWORD` at priority 2 on the calling method for a constant handed to a method named `password` or
   `pwd` with one `String` parameter, or one whose name starts with `set` and holds one of them; to `put`, `putIfAbsent` or
   `setProperty` returning `Object` with a constant key holding `password` or `pwd`; and as the passphrase of
-  `JSch.addIdentity(String, String)`. A constant here also follows the taint table's one-source JDK methods and
+  `JSch.addIdentity`: the last argument of an overload with two or more parameters, a `String` constant or, for
+  `byte[]`, `getBytes()` of a constant (also through a local). A constant here also follows the taint table's one-source JDK methods and
   methods of the file that return a constant or their argument.
+- `HARD_CODE_PASSWORD` at priority 2, once per line and method, for `String.equals(Object)` between a non-empty
+  constant (folded, so `"x" + 1` counts) and a local or parameter whose name holds `password` or `pwd` in any case,
+  or a value made from one: an array element, a cast, a JDK call or constructor whose taint table row
+  (`jdk-taint.tsv`) takes its result from that receiver or argument (`trim()`, `String.valueOf(Object)`,
+  `new String(String)`; not `Map.get(key)`, `valueOf(int)`, `Objects.toString` or `strip()`), and for release 8 and
+  older a string `+` with a non-primitive side. Fields and empty strings report nothing. SpotBugs also follows
+  `String.valueOf(char[])`, `Collections.singletonList` and `singletonMap`, methods of the file that return their
+  argument and `getBytes().toString()`; the engine does not yet (#3941).
 - Not measured: fields of other files, sinks of libraries beyond the stubs in `secrets_libraries`.
 
 ### Useless conditions
@@ -2063,6 +2277,8 @@ What was measured (fixtures `tests/fixtures/spotbugs/stmt_*`):
 - `PREDICTABLE_RANDOM`: `new Random(...)`, `ThreadLocalRandom.current()`, `Math.random()`, also inside lambdas, and
   every constructor of a class that extends `java.util.Random` (at `super(...)`, or at the constructor or class
   line when the call is implicit).
+- `PREDICTABLE_RANDOM_SCALA`: `new scala.util.Random(...)` and the `next*` methods of the `scala.util.Random`
+  object (`scala.util.Random$`), also in classes that extend it; the message names the Scala generator.
 - `VO_VOLATILE_INCREMENT`: `++`, `--`, `+= 1`, `-= 1` (only `+= 1` for `long`) and `f = f + 1` on a volatile
   `int` or `long` instance field, when the value is not used.
 - `WMI_WRONG_MAP_ITERATOR`: a `get(key)` on the map whose `keySet()` produced the key (enhanced `for`, an
@@ -2100,12 +2316,15 @@ tainted side is the sink, reported at priority 2 on the method and the line of t
 parameters, `MessageDigest.digest` results and `hashCode()` are no sources; `trim`, `toLowerCase`, `substring`,
 `valueOf`, `String.format` and builder calls keep the taint, other calls and a string `+` drop it. The engine
 follows locals without regard to statement order and reads called methods of the same file only. The fixture
-`tests/fixtures/spotbugs/hash_equals` is written from the lab measurements; it was not recompared with SpotBugs.
+`tests/fixtures/spotbugs/hash_equals` is written from the lab measurements. Recompared with SpotBugs 4.9.8 (#2959):
+the same lines; SpotBugs lists line 48 twice (two comparisons on it) and the engine once, as findings with one
+pattern and message on one line of a method are one.
 
 ### Injection patterns (FindSecBugs)
 
 `PATH_TRAVERSAL_IN`, `PATH_TRAVERSAL_OUT`, `SQL_INJECTION_JDBC`, `SQL_INJECTION_SPRING_JDBC`, `SQL_INJECTION_JPA`,
-`COMMAND_INJECTION`, `LDAP_INJECTION`, `SCALA_PATH_TRAVERSAL_IN` and `SCALA_COMMAND_INJECTION` (#2528) run on the taint layer (`src/java/spotbugs/taint/`, model in its
+`COMMAND_INJECTION`, `LDAP_INJECTION`, `SCALA_PATH_TRAVERSAL_IN` and `SCALA_COMMAND_INJECTION` (#2528), and the SQL
+patterns of other libraries (#3912, below), run on the taint layer (`src/java/spotbugs/taint/`, model in its
 `mod.rs`). FindSecBugs 1.14.0 is LGPL and its configuration files were not read: the sinks in
 `taint/injection-sinks.tsv` were found by calling every public method and constructor of the JDK, servlet, JPA,
 Spring JDBC and Spring LDAP classes with a parameter value and keeping those it reported, together with the sink
@@ -2130,11 +2349,48 @@ files nitpicker hands FindSecBugs (a test checks that each of their rows is in t
   `Process$.apply` (String or Seq command, and the Seq arguments or environment, not the directory) and the
   `package$` conversions `stringToProcess` and `stringSeqToProcess` are `SCALA_COMMAND_INJECTION`. `fromFile(File, ...)`,
   `fromURI`, `fromURL`, the `Process.apply(File|URL|ProcessBuilder)` overloads and the `!`, `!!`, `run` and
-  `lazyLines` methods report nothing. The engine reads Java sources and does not resolve a call on a class named
-  `package$`, so those two rows have no fixture.
-- The detectors of these patterns stay on SpotBugs until #2633 lets `PathTraversalDetector`,
-  `CommandInjectionDetector` and `LdapInjectionDetector` be omitted in Java runs; every pattern of the three is now
-  on the engine.
+  `lazyLines` methods report nothing. A lower-case qualifier such as `scala.sys.process.package$` resolves to a class
+  when one by that name exists and no variable takes the name.
+- `CommandInjectionDetector` and `LdapInjectionDetector` are left out of SpotBugs (#2961). `PathTraversalDetector`
+  is left out too (#3911). For class files of release 8 or older, javac builds a `+` of strings with a
+  `StringBuilder`, and FindSecBugs then merges the taint of both sides (a constant and a parameter give priority 3,
+  hidden); from release 9 the concatenation is `invokedynamic` and unknown (priority 2). The engine takes the
+  release from `--release` or `--source` (`tests/fixtures/spotbugs/taint_release8`).
+  `SqlInjectionDetector` is left out too (#3912): all ten of its patterns are on the engine.
+- A sink row may name the method's erased return type; a call matches it only when the method it names returns
+  that type, since FindSecBugs looks up the whole JVM descriptor. Hibernate 5 and 6 `Session` and OpenJPA's
+  `OpenJPAEntityManager` narrow `createQuery(String)` and `createNativeQuery` to their own query types, so those
+  calls are no `SQL_INJECTION_JPA`; `createQuery(String, Class)` of OpenJPA returns `TypedQuery` and is one.
+
+#### Hibernate, JDO, Turbine, Vert.x, Slick and Anorm (#3912)
+
+`SQL_INJECTION_HIBERNATE`, `SQL_INJECTION_JDO`, `SQL_INJECTION_TURBINE`, `SQL_INJECTION_VERTX`,
+`SCALA_SQL_INJECTION_SLICK`, `SCALA_SQL_INJECTION_ANORM` and the generic `SQL_INJECTION` use the same layer and
+rules. Labs called every public method and constructor of the release jars (Hibernate 3.6, 4.3, 5.6 and 6.6, JDO
+3.1, Turbine 2.1 and 2.3, Torque 3.3 and 5.1, Vert.x SQL client 4.5 and SQL common 3.9, Slick 3.3 and 3.5, Anorm
+2.5 and 2.7) with an unknown value, then each sink with a constant and a request parameter. Fixtures
+`taint_sql_hibernate`, `taint_sql_hibernate3`, `taint_sql_libraries` and `taint_sql_scala` hold stubs with the
+jars' descriptors. What was measured:
+
+- Hibernate: `Session.createQuery(String)` returning `org.hibernate.Query` (3, 4) or `org.hibernate.query.Query`
+  (5, 6), `createSQLQuery(String)` only where it returns `SQLQuery` (3, 4), and the three
+  `Restrictions.sqlRestriction` overloads (position 0; `Expression` inherits them).
+- JDO: the five `PersistenceManager.newQuery` overloads that take a query or filter string (the string's
+  position), `Query.setFilter` and `Query.setGrouping`.
+- Turbine: the six `org.apache.turbine.om.peer.BasePeer.executeQuery` overloads of Turbine 2.1 (position 0, also
+  through a peer subclass). Torque's own `BasePeer` and Turbine 2.3 or later report nothing of this pattern.
+- Vert.x: `SqlClient.query` and `preparedQuery`, and `SqlConnection.prepare(String)` and
+  `prepare(String, Handler)` of the 4.x client (pools and connections through their interfaces). The 3.x
+  `SQLConnection` reports nothing.
+- Slick: the `SQLActionBuilder(Seq, SetParameter)` constructor of Slick 3.3 (position 0); Slick 3.5 changed it and
+  reports nothing. `Seq$.apply` and `Predef$.wrapRefArray` keep the taint of what they are handed; `List$.apply`
+  gives an unknown value.
+- Anorm: the receiver of `SimpleSql.as`, `execute`, `executeInsert`, `executeQuery` and `executeUpdate`, and
+  position 0 of `BatchSql$.apply(String, Seq, Seq)` (2.5 only). `package$.SQL(String)` and `sqlToSimple` keep the
+  taint of the statement, so a constant statement reports nothing; `SimpleSql.on` gives an unknown value.
+- Generic `SQL_INJECTION`: no API of these libraries or of Hibernate 2, R2DBC, Commons DbUtils, Jdbi, Sql2o,
+  MyBatis, Spring R2DBC, jOOQ, Ebean, Querydsl SQL, Cayenne, iBATIS 2, the DataStax driver and OpenJPA reports it;
+  the message was read from a run with a sink file that names the pattern.
 
 #### Redirects and outgoing requests (#2529)
 
@@ -2160,9 +2416,9 @@ What was measured:
 - Every `URL` constructor carries its string and URL arguments into the receiver (`jdk-taint.tsv`), so
   `new URL(tainted).openStream()` is priority 1; `URI.create`, `new URI(String)` and `toURL()` carry it too. A
   concatenation with a tainted part is unknown, priority 2.
-- The detectors (`SSRFDetector`, `UnvalidatedRedirectDetector`) are FindSecBugs plugin detectors that
-  `-omitVisitors` cannot name until #2633, so they keep running in SpotBugs and the engine's patterns are excluded
-  there, as for the other injection patterns.
+- `SSRFDetector` keeps running in SpotBugs for `SCALA_PLAY_SSRF`, which is not on the engine (#3913); its
+  `URLCONNECTION_SSRF_FD` rows are excluded there, as for the other injection patterns. `UnvalidatedRedirectDetector`
+  is left out (#3917).
 
 Measured on the labs (2,149 findings, one lab difference below) and six code bases, same / missed / extra:
 commons-lang 11 / 0 / 0, mybatis 27 / 0 / 0, jackson-databind 4 / 0 / 0, javaparser-core 5 / 0 / 0, Guava
@@ -2217,17 +2473,21 @@ on lab code and left to the engine; fixtures `objectdeserializationdetector_dese
 - REDOS (priority 2): a constant handed to `Pattern.compile(String)` or `String.matches(String)` whose text the
   check in `redos.rs` flags (a quantified group closed around another quantified group). The check reads the text
   character by character; on about 9,000 generated expressions it matches FindSecBugs but for one shape with
-  braces after a bracket (#3613).
+  braces after a bracket (#3613). Hardened, see "Known differences from SpotBugs".
 - SAML_IGNORE_COMMENTS (priority 1): `setIgnoreComments(false)` on OpenSAML 2's `BasicParserPool` or
   `StaticBasicParserPool`, as the call names the class, with the constant `false` (a local holding it too).
 - `DESERIALIZATION_GADGET` stays on SpotBugs: real classes are reported that no measured rule explains (#3612).
 
 ### Crypto patterns (FindSecBugs)
 
-Ten FindSecBugs detectors that look at one call, constructor or class (#2534, `src/java/spotbugs/crypto/`), labs in
+Crypto patterns of FindSecBugs detectors that look at one call, constructor or class (#2534,
+`src/java/spotbugs/crypto/`), labs in
 `tests/fixtures/spotbugs/crypto_*`. FindSecBugs 1.14.0 is LGPL: what follows was measured on labs, its code and
-configuration were not read. The detectors still run in SpotBugs (on Gradle `-omitVisitors` cannot name plugin
-detectors yet, #2633); their patterns are excluded there and come from the engine.
+configuration were not read. The twelve detectors of the crypto patterns are left out of SpotBugs
+(`-omitVisitors` names plugin detectors when `-pluginList` comes first) and their patterns come from the engine
+(#2959); `EsapiEncryptorDetector` and `PredictableRandomDetector` are left out too (#3917, #3913).
+`SSRFDetector` still runs: its `SCALA_PLAY_SSRF` gave no row on any lab (stubs, Play WS 2.5 and 2.8, the standalone
+client, Scala class attributes), so the engine has nothing measured to match.
 
 - WEAK_MESSAGE_DIGEST_MD5 (priority 1) and WEAK_MESSAGE_DIGEST_SHA1 (priority 2): `MessageDigest.getInstance` and
   Commons Codec `DigestUtils.getDigest(String)` of a name that is `MD2`, `MD4`, `MD5` or `SHA`, `SHA1`, `SHA-1` in
@@ -2282,6 +2542,8 @@ mybatis-3 0 / 0 / 0. Elasticsearch could not be built for this run.
 
 Eight FindSecBugs patterns of TLS, sockets, mail and LDAP settings (#2534, `src/java/spotbugs/tls/`), labs in
 `tests/fixtures/spotbugs/tls_*`, measured the same way as the crypto patterns and left to the engine the same way.
+`WeakTLSDetector`, `WeakTrustManagerDetector` and the two socket detectors are left out of SpotBugs (#2960).
+`LdapEntryPoisoningDetector` and `InsecureSmtpSslDetector` are left out too (#2961, #3917).
 
 - WEAK_TRUST_MANAGER and WEAK_HOSTNAME_VERIFIER (priority 2): in a class or interface that is an
   `X509TrustManager` (directly, through a superclass or a subinterface; `TrustManager` alone does not count), each
@@ -2315,6 +2577,8 @@ and UNENCRYPTED_SERVER_SOCKET 1, same / missed / extra 4 / 0 / 0.
 
 Four FindSecBugs cookie patterns (#2534, `src/java/spotbugs/cookies/`), labs in `tests/fixtures/spotbugs/cookies`,
 measured and left to the engine like the crypto patterns. Servlet's `javax` and `jakarta` classes behave the same.
+`CookieFlagsDetector` and `PersistentCookieDetector` are left out of SpotBugs (#2960), `UrlRewritingDetector` too
+(#3917).
 
 - HTTPONLY_COOKIE and INSECURE_COOKIE (priority 2): each `new Cookie(..)` (the class itself) stored straight into a
   local, unless `setHttpOnly(true)` or `setSecure(true)` is called later in the method's code on a local in the
@@ -2338,6 +2602,7 @@ Labs: all findings and places the same. Nacos: HTTPONLY_COOKIE 2 and INSECURE_CO
 
 Ten FindSecBugs patterns of XML parsers, factories and `XMLDecoder` (#2534, `src/java/spotbugs/xml/`), labs in
 `tests/fixtures/spotbugs/xml_parsers` and `xml_factories`, measured and left to the engine like the crypto patterns.
+The six detectors of these patterns are left out of SpotBugs (#2960).
 
 - XXE_DOCUMENT `DocumentBuilder.parse`, XXE_SAXPARSER `SAXParser.parse`, XXE_XMLREADER `XMLReader.parse` and
   XXE_XPATH `XPathExpression.evaluate` with an `InputSource` (priority 2, on the line of the call): every overload,
@@ -2432,6 +2697,11 @@ also knows what Lombok writes that the lock and map-iterator patterns need (#240
   `prefix` (a field without one of the prefixes gets none); a `lombok.config` that changes accessor names
   (`lombok.accessors.fluent`, `prefix`, `capitalization`, `lombok.getter.noIsPrefix`) runs SpotBugs alone.
 - `val` and `var` from Lombok take the type of their value, like Java's `var`.
+
+With `--classes`, a source class that has a class file takes the getters, setters, `equals` and `hashCode` from it
+instead (`src/java/types/compiled_members.rs`): what the class file does not hold goes, so `lombok.config` and the
+Lombok version count as javac saw them; a private accessor, which the type index does not read from class files,
+stays as re-derived.
 
 With `--lombok --classes <class directories>` (real runs pass the build's class directories of the module), the
 engine reads the class files javac wrote for the sources (`src/java/types/compiled.rs`) and takes from them what
@@ -2769,6 +3039,11 @@ that does not start with `this(...)`. A load or store gets the line of the last 
 statement, else of the statement's start (a field initializer: the field's name; `this(...)`, an enum constant and
 a `switch` written as a statement each start a statement of their own).
 
+- PA_PUBLIC_ARRAY_ATTRIBUTE, priority 2, level `note`: a public field (final or static too) of a top-level class,
+  interface or record (not an enum or annotation) whose element of a non-primitive array type is stored into by a
+  method of that class, also through a cast or a local holding the field. A field gets one PA row: the first store
+  of the field or of an element decides between this pattern and PA_PUBLIC_PRIMITIVE_ATTRIBUTE.
+  PA_PUBLIC_MUTABLE_OBJECT_ATTRIBUTE is always priority 3 and hidden.
 - PA_PUBLIC_PRIMITIVE_ATTRIBUTE, priority 2, level `note`: a public non-final field (any type, static too) of a
   top-level class that is not an enum, interface or annotation, stored into by a method of that class: a lambda
   counts; a constructor, the static initializer, a method named `init` or `initialize`, and nested, local or
@@ -2809,8 +3084,8 @@ difference is the line of `PotentialCreators.propertiesBased`: SpotBugs visits `
 `POJOPropertiesCollector`, the visiting order model puts both off and visits them the other way round.
 A `@SuppressFBWarnings` on a method also covers these patterns for the fields of its class and of the classes
 nested in it; #2493 lists the suppression cases the engine does not match yet.
-`FindPublicAttributes` and `UnreadFields` still run in SpotBugs for their other patterns; `MutableStaticFields` is
-omitted from SpotBugs.
+`UnreadFields` still runs in SpotBugs for its other patterns; `FindPublicAttributes` (#3914) and
+`MutableStaticFields` are omitted from SpotBugs.
 
 ### Boolean reference comparisons
 
@@ -3115,7 +3390,8 @@ labs (`no_side_effect` and the lab notes):
   switch with its padding, `$SwitchMap` for enums of other classes, the slots of earlier `case` groups); `switch`
   expressions and `String`, pattern, `null`-label and qualified-enum switches still count as large (`assert`, the `goto` after an `if` whose then part cannot complete, and the sizes of hex, negative and `2f`-style literals are modelled). A size next to 30 or 300 bytes can be
   judged wrong.
-The SpotBugs detectors behind these patterns still run in SpotBugs for their other patterns.
+The SpotBugs detectors behind these patterns still run in SpotBugs for their other patterns, except
+`RuntimeExceptionCapture`, which reports only REC_CATCH_EXCEPTION and is left out (#2962).
 
 ### Checked return values and format strings
 

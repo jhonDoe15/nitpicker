@@ -69,3 +69,40 @@ legacy method does not take its base.
   (`src/test`, `src/integrationTest`, ...): with `wildcard`, only star findings on a
   `import static` line of a test file are dropped, and the ban stays everywhere else. Pin either in
   `conventions` (see [Configuration](../usage.md#configuration)).
+
+## Known differences from Checkstyle
+
+The maintainers decided in #3900 that a rule is hardened against false positives even where its result then
+differs from the original tool's:
+
+- **A Javadoc parse error is reported once.** Checkstyle reports a comment its Javadoc parser rejects once for
+  every check that reads the parsed comment (up to ten rules at the same line). `ingestCheckstyle` turns these
+  into one `JavadocParse` finding per file and line, carrying Checkstyle's own detail text. The advice on fixing
+  it comes from the rule catalog.
+- **Layout checks skip detached doc comments.** A doc comment that is not attached to a declaration is not
+  checked by the Javadoc layout checks. This covers a license header before the `package` line, the earlier of two
+  consecutive doc comments, and a comment at the end of a file. A `package-info.java` comment, and a comment
+  separated from its declaration only by `//` lines, are still checked.
+- **Identifier-shaped first words in SummaryJavadoc.** A summary whose first word looks like an identifier is
+  not reported by `SummaryJavadoc`, where Checkstyle would flag it.
+- **Own-line braces in four-space code.** google_checks sets the `Indentation` check's `braceAdjustment` to 2 for
+  its two-space layout. When an unformatted project is indented with four spaces, nitpicker scales the offsets to
+  4 and sets `braceAdjustment` to 0, so a brace on its own line (`if (x)` then `{` below it) is expected at the
+  level of its statement, not two columns further in. A brace at any other column is still reported.
+- **Underscores in test method names.** google_checks lets a method annotated with a test annotation join
+  lowerCamelCase parts with underscores, but only parts that start with a lowercase letter and a lowercase letter or
+  digit (`parse_rejectsEmpty`). nitpicker keeps that rule for the first part and lets the later parts be any
+  letters and digits (`testElection_CleanStart`, `canStart_1_1_Configs`) on a method annotated `@Test`,
+  `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory` or `@TestTemplate`, in Checkstyle and on the engine. Any
+  other method, `@VisibleForTesting` ones included, keeps google_checks' rule. The first part of such a test
+  method may also be a single letter (`aMissingFile_throws`).
+- **Abbreviations that are words.** `AbbreviationAsWordInName` does not count the article `A` before a capitalised
+  word (`takesATurn`, `retriesAFailedUpload`), skips constant-style names such as `ORDER_2_ID` that the field name
+  rule already reports, and ignores the `MBean` and `MXBean` suffixes on interfaces, which JMX requires, while still
+  checking the rest of the name. `userIDs`, `wifiAPs` and `HTTPProbeMBean` are still reported, in Checkstyle and on
+  the engine.
+- **Javadoc layout under Spring Java Format.** Spring Java Format puts `<p>` alone on its own line and block tags
+  directly after the description, the opposite of what `JavadocParagraph` and
+  `RequireEmptyLineBeforeBlockTagGroup` ask for. When the project's formatter is Spring Java Format
+  (`javaStyle` `spring`), both checks are suppressed (`checkstyle-suppressions-spring.xml`), in Gradle, in Maven and
+  on the engine. Projects with any other formatter, or none, keep them.

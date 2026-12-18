@@ -13,6 +13,7 @@ import {
   configuredAnalyzers,
   javascriptAnalyzers,
 } from '../../languages/typescript/preset/diff/configured-analyzers.mts';
+import type { Environment } from '../../shared/processes/environment.mts';
 import { checkoutModuleUrl } from '../../shared/paths/checkout-module.mts';
 
 export const configureAll: (
@@ -25,12 +26,13 @@ const historyAnalyzers = analyzersOf(createHistoryAnalyzers(entryPath));
 
 export function presetAnalyzers(
   config: NitpickerConfig,
-  injected?: readonly Analyzer[],
+  injected: readonly Analyzer[] | undefined,
+  environment: Environment,
 ): readonly Analyzer[] {
   if (injected !== undefined) {
     return injected;
   }
-  const language = languageAnalyzers(config);
+  const language = languageAnalyzers(config, environment);
   return [...language, ...hygieneAnalyzers, ...optInAnalyzers(config, language)];
 }
 
@@ -45,13 +47,15 @@ export function withRepositoryChecks<T extends { readonly name: string }>(
     : analyzers;
 }
 
-function languageAnalyzers(config: NitpickerConfig): readonly Analyzer[] {
+function languageAnalyzers(config: NitpickerConfig, environment: Environment): readonly Analyzer[] {
   const entry = languageEntry(config.preset);
   if (entry !== undefined) {
     return entry.analyzers(config);
   }
   return analyzersOf(
-    config.preset === 'javascript' ? javascriptAnalyzers() : configuredAnalyzers(),
+    config.preset === 'javascript'
+      ? javascriptAnalyzers(environment)
+      : configuredAnalyzers(environment),
   );
 }
 

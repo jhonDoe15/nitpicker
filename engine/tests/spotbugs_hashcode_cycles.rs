@@ -16,7 +16,7 @@ fn hashcode_patterns_end_on_a_superclass_loop() {
     let mut child = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["--format", "legacy"])
         .arg(&dir)
-        .args(["--rules", "_SpotBugs", "--spotbugs-only", patterns, "--out"])
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--spotbugs-only", patterns, "--out"])
         .arg(&out)
         .spawn()
         .expect("engine runs");

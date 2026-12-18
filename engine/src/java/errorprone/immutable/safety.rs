@@ -107,7 +107,7 @@ pub fn thread_safe(context: &Context, allow: bool, containers: &[String], kind: 
     let held: &[String] = if allow { containers } else { &[] };
     let (name, given) = match kind {
         Written::Primitive(_) => return None,
-        Written::Array(_) => return Some(vec!["arrays are mutable".to_string()]),
+        Written::Array(..) => return Some(vec!["arrays are mutable".to_string()]),
         Written::Variable(name, decl) => {
             if held.contains(name) || variable_safe(context, name, decl, held, rec) {
                 return None;

@@ -65,6 +65,16 @@ describe('transactions inherited from a project supertype', () => {
     ]);
   });
 
+  it('reads a supertype whose body is never closed', () => {
+    expect(
+      kept({
+        [SERVICE]: service('public class Orders extends Base'),
+        'src/main/java/shop/Base.java': 'package shop;\n@Transactional\npublic class Base {\n',
+        [REPOSITORY]: repository('interface OrderRepository extends JpaRepository<Order, Long>'),
+      }),
+    ).toEqual(['SpringDataWriteWithoutTransaction', 'SpringCacheWriteInTransaction']);
+  });
+
   it('runs with the cache filter over the Java, manifest and Kotlin source roots', () => {
     const projectRoot = project(
       {

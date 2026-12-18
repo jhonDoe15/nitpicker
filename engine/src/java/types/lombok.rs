@@ -1,5 +1,7 @@
 //! What Lombok adds to source classes when javac runs it: the getters and setters it writes, and the types of `val` and
-//! `var` locals. Used only for runs over code compiled with Lombok (`Options::lombok`).
+//! `var` locals. Used only for runs over code compiled with Lombok (`Options::lombok`). With the build's class files
+//! (`--classes`), `compiled_members::add_written` replaces the re-derived methods of a class that has one with what
+//! the class file holds and drops those it does not, so the re-derivation only stands in for runs without class files.
 use super::model::{ClassInfo, Detail, Field, Method, Type, flag};
 use super::scope::Resolver;
 use crate::engine::source::children;
@@ -14,6 +16,7 @@ struct Asked {
     setter: Option<Option<u16>>,
     data: bool,
     value: bool,
+    equals: bool,
     naming: Option<Naming>,
 }
 
@@ -51,7 +54,7 @@ fn accessor(name: &str, parameters: Vec<Type>, returns: Type, generic: Type, acc
         flags: flags | if is_static { flag::STATIC } else { 0 },
         throws: Vec::new(),
         names: Vec::new(),
-        detail: Detail { access, ..Detail::default() },
+        detail: Detail { access, generated: true, ..Detail::default() },
         contract: String::new(),
         starts: false,
     }
@@ -154,6 +157,7 @@ impl Resolver<'_> {
                 _ if self.lombok_name(name, "Setter") => asked.setter = Some(level(arguments)),
                 _ if self.lombok_name(name, "Data") => asked.data = true,
                 _ if self.lombok_name(name, "Value") => asked.value = true,
+                _ if self.lombok_name(name, "EqualsAndHashCode") => asked.equals = true,
                 _ if self.lombok_name(name, "Accessors") => asked.naming = Some(naming(arguments)),
                 _ => {}
             }
@@ -187,7 +191,8 @@ impl Resolver<'_> {
         });
     }
 
-    /// Adds the getters and setters Lombok writes for `declaration` to `info`, which already holds its own members.
+    /// Adds the getters and setters Lombok writes for `declaration` to `info`, which already holds its own members,
+    /// marked `Detail::generated` so that a class file can replace them.
     pub fn lombok_members(&self, declaration: Node, info: &mut ClassInfo) {
         if !self.index.lombok || !matches!(declaration.kind(), "class_declaration" | "enum_declaration") {
             return;
@@ -231,6 +236,13 @@ impl Resolver<'_> {
                     info.methods.push(method);
                 }
             }
+        }
+        let declared = |name: &str, count: usize| info.methods.iter().any(|known| !known.is_static && known.name == name && known.parameters.len() == count);
+        if (class.data || class.value || class.equals) && !declared("equals", 1) && !declared("hashCode", 0) {
+            let object = Type::class(super::model::OBJECT);
+            let boolean = Type::Primitive("boolean");
+            info.methods.push(accessor("equals", vec![object], boolean.clone(), boolean, 1));
+            info.methods.push(accessor("hashCode", Vec::new(), Type::Primitive("int"), Type::Primitive("int"), 1));
         }
         let own = Type::class(&info.name);
         info.setter_like |= info.methods.iter().any(|method| !method.is_static && super::model::setter_name(&method.name) && method.returns != own);

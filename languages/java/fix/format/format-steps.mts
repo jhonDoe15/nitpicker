@@ -8,6 +8,7 @@ import {
   javaFormatterFlags,
   javaFormatterSettings,
   javaStyle,
+  javaStyleVoted,
 } from '../../adapters/style/java-style.mts';
 import { readPinnedTools } from '../../catalog/java-build.mts';
 import { formatterJava } from '../../maven/errorprone/maven-jdk.mts';
@@ -16,7 +17,7 @@ import { fieldOf, optionalText, textOf, textsOf } from '../../../../shared/value
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { type Classpaths, resolveToolClasspaths } from '../tools/tool-classpath.mts';
 import type { FormatterPlan } from './formatter-run.mts';
-import { javaFormat, javaFormatterPlan } from './java-format.mts';
+import { javaFormat, javaFormatterPlan, unlessRefuted } from './java-format.mts';
 import { kotlinFormat, kotlinFormatterPlan } from './kotlin-format.mts';
 
 export type FormatSettings = {
@@ -34,6 +35,7 @@ type FormatStep = {
   readonly plan: FormatterPlan;
   readonly touchedLinesOnly: boolean;
   readonly formatWith: (classpaths: Classpaths) => unknown;
+  readonly refuted?: () => readonly string[];
 };
 type Planned = FixStep & { readonly step: FormatStep | undefined };
 
@@ -42,7 +44,7 @@ const KOTLIN_FILE = /\.kt$/u;
 const CONVENTIONS = 'conventions';
 const FORMATTER = 'formatter';
 const NO_JAVA_FORMATTER =
-  'No Java formatter runs for this project (conventions "java.formatter" is "none"), so Java files were not rewritten';
+  'No Java formatter runs for this project (conventions "java.formatter" is "none"), so Java files were not rewritten: pin "conventions.java.formatter" to "google" or "palantir" in nitpicker.config.json to format them';
 const BUILD_JAVA_FORMATTER =
   'The build enforces Spring Java Format (conventions "java.formatter" is "spring"), which nitpicker does not run, so Java files were not rewritten: run its apply goal or format task';
 const NO_KOTLIN_FORMATTER =
@@ -61,12 +63,15 @@ function javaStep(
   if (plan === undefined) {
     return style === 'spring' ? BUILD_JAVA_FORMATTER : NO_JAVA_FORMATTER;
   }
+  const refuted: { notes?: () => readonly string[] } = {};
+  const voted = settings.allFiles && javaStyleVoted(fieldOf(headPolicy, 'votedConventions'));
   return {
     files,
     plan,
     touchedLinesOnly: false,
-    formatWith: (classpaths: Classpaths) =>
-      javaFormat({
+    refuted: () => refuted.notes?.() ?? [],
+    formatWith: (classpaths: Classpaths) => {
+      const format = javaFormat({
         style,
         flags: textsOf(callUntyped(javaFormatterFlags, conventions)),
         classpath: classpaths['java-format'],
@@ -76,7 +81,14 @@ function javaStep(
           environment: settings.environment ?? {},
         }),
         executeFixCommand,
-      }),
+      });
+      if (!voted) {
+        return format;
+      }
+      const checked = unlessRefuted(format, plan.label);
+      refuted.notes = checked.notes;
+      return checked.format;
+    },
   };
 }
 
@@ -159,7 +171,8 @@ function applyStep(step: FormatStep, classpaths: Classpaths, scope: object): Fix
       keepLineEndings: true,
       tool: step.plan.label,
     });
-    return { toolErrors: [], notes: textsOf(callUntyped(formatNotes, step.plan.label, rewritten)) };
+    const notes = textsOf(callUntyped(formatNotes, step.plan.label, rewritten));
+    return { toolErrors: [], notes: [...notes, ...(step.refuted?.() ?? [])] };
   } catch (error) {
     return fixerErrors(step.plan.operation, error);
   }

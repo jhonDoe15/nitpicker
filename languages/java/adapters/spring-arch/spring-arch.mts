@@ -4,6 +4,12 @@ import { createIdentityCounter } from '../../../../shared/ingest/report-records.
 import { exceptionHint as hintFor } from '../../../../shared/rules/exceptions.mts';
 import { isIntegrationTest } from '../test-times/integration-tests.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
+import {
+  isLayerPackage,
+  type LayerPackage,
+  layerPackageMessage,
+  layerPackages,
+} from './layer-packages.mts';
 import { CONTRACT_RULE, contractEntry, keepsContract, simpleName } from './contract-types.mts';
 import type {
   ArchEntry,
@@ -82,7 +88,7 @@ export const SPRING_ARCH_MESSAGES: Readonly<Record<string, ArchMessage | undefin
     return `Map ${error} to a status: ${simple}.${method} can throw it${through}, and no @ExceptionHandler, @ResponseStatus or ResponseStatusException maps it, so the client gets a 500. Add an @ExceptionHandler for it (or a base class) in a @RestControllerAdvice, or annotate it with @ResponseStatus. An exception fits a class that only signals a server fault.`;
   },
   'spring-test-placement': ({ simple }) =>
-    `Test ${simple} with new and mocks, or run it as an integration test: name it ${simple.replace(/Tests?$/u, '')}IT (Failsafe runs *IT on Maven) or put it in an integration test source set. Both keep its package, so package-private classes stay visible; a package named integration or it also counts.`,
+    `Run ${simple} as an integration test. Move it to an integration test source set or rename it ${simple.replace(/Tests?$/u, '')}IT for Maven Failsafe. Both options preserve package-private access. A package named integration, it or e2e also counts.`,
   'spring-no-dirties-context': ({ simple }) =>
     `Reset state in ${simple} itself, or test the class without a Spring context: @DirtiesContext rebuilds the context and slows the suite.`,
 };
@@ -90,6 +96,7 @@ export const SPRING_ARCH_MESSAGES: Readonly<Record<string, ArchMessage | undefin
 export const SPRING_ARCH_RULES = Object.keys(SPRING_ARCH_MESSAGES);
 
 const PLACEMENT = 'spring-test-placement';
+const DEMO_SKIPPED = new Set(['spring-layout', PLACEMENT]);
 const REQUEST_STATE = 'spring-request-state';
 const TYPED_FIELD = 'spring-typed-request-field';
 const UNMAPPED = 'spring-unmapped-exception';
@@ -132,6 +139,16 @@ function targetOf(detail: string, root: string): ArchTarget {
   return { packageName, rootPackage: `${root}.${segment}` };
 }
 
+function layerPackageEntry({ first, classes }: LayerPackage, root: string): ArchEntry {
+  const layer = first.detail;
+  const single = describeEntry(first, root);
+  return {
+    key: layer,
+    symbol: single.symbol,
+    message: classes.length === 1 ? single.message : layerPackageMessage(layer, classes, root),
+  };
+}
+
 function describeEntry({ rule, className, detail }: ArchViolation, root: string): ArchEntry {
   if (rule === CONTRACT_RULE) {
     return contractEntry(className, detail);
@@ -155,23 +172,33 @@ function describeEntry({ rule, className, detail }: ArchViolation, root: string)
   };
 }
 
+function isUnitSource(file: string): boolean {
+  const sourceSet = /(?:^|[/\\])src[/\\]([^/\\]+)[/\\](?:java|kotlin|groovy)[/\\]/u.exec(file)?.[1];
+  return sourceSet === undefined || sourceSet === 'test' || sourceSet === 'main';
+}
+
+function keepsRule(violation: ArchViolation, filePath: string, options: ArchKeptOptions): boolean {
+  const { rule, className } = violation;
+  return (
+    (options.spring !== false || !rule.startsWith(SPRING_RULE_PREFIX)) &&
+    !(options.demoModule && DEMO_SKIPPED.has(rule)) &&
+    !(rule === PLACEMENT && isIntegrationTest({ className, unitSource: isUnitSource(filePath) })) &&
+    !(rule === BOUNDARY && options.shown.has(dependencyKey(violation)))
+  );
+}
+
 function isKept(
   violation: ArchViolation,
   filePath: string | undefined,
   options: ArchKeptOptions,
 ): boolean {
-  const { rule, className, detail } = violation;
   if (filePath === undefined) {
     return false;
   }
-  if (rule === CONTRACT_RULE) {
-    return keepsContract(detail, filePath, options.isFeatureFace ?? (() => false));
+  if (violation.rule === CONTRACT_RULE) {
+    return keepsContract(violation.detail, filePath, options.isFeatureFace ?? (() => false));
   }
-  return (
-    (options.spring !== false || !rule.startsWith(SPRING_RULE_PREFIX)) &&
-    !(rule === PLACEMENT && isIntegrationTest({ className, unitSource: true })) &&
-    !(rule === BOUNDARY && options.shown.has(dependencyKey(violation)))
-  );
+  return keepsRule(violation, filePath, options);
 }
 
 function violationPath(
@@ -221,14 +248,27 @@ export function readSpringArchFindings(reportRoot: string, options: ArchOptions)
   const root = typeof rootValue === 'string' ? rootValue : '';
   const violations = listOf(fieldOf(report, 'violations')).map(violationOf);
   const shown = shownDependencies(violations, resolvePath, isExcepted);
+  const layers = layerPackages(violations, (violation) => {
+    const kept = violationPath(resolvePath, violation);
+    return kept === undefined ||
+      !isKept(violation, kept, { ...options, shown }) ||
+      isExcepted(`${TOOL}/${violation.rule}`, kept)
+      ? undefined
+      : kept;
+  });
   const counters = new Map<string | undefined, (identity: string) => string>();
   return violations.flatMap((violation) => {
     const { rule } = violation;
     const filePath = violationPath(resolvePath, violation);
-    const entry = describeEntry(violation, root);
     if (filePath === undefined || !isKept(violation, filePath, { ...options, shown })) {
       return [];
     }
+    const layer = isLayerPackage(violation) ? layers.get(violation.detail) : undefined;
+    if (layer !== undefined && layer.first !== violation) {
+      return [];
+    }
+    const entry =
+      layer === undefined ? describeEntry(violation, root) : layerPackageEntry(layer, root);
     const unique = counters.get(filePath) ?? newCounter();
     counters.set(filePath, unique);
     return [

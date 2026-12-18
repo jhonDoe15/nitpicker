@@ -42,9 +42,34 @@ import {
   WRONG_MAP_ITERATOR,
 } from '../spotbugs-patterns.mts';
 import { VALUE_DETECTORS } from '../values/spotbugs-values-placed.mts';
-import { DROPPED_DETECTORS, DROPPED_PATTERNS } from './spotbugs-dropped.mts';
+import {
+  DROPPED_DETECTORS,
+  DROPPED_PATTERNS,
+  FILTERED_PATTERNS,
+  HIDDEN_AT_MEDIUM,
+} from './spotbugs-dropped.mts';
 
 export const EXCLUDE_FILE = 'spotbugs-engine-exclude.xml';
+const HARD_CODE_PASSWORD = 'HARD_CODE_PASSWORD';
+export const FILTERED_DETECTORS: Readonly<Record<string, readonly string[]>> = {
+  CookieReadDetector: ['COOKIE_USAGE'],
+  JaxRsEndpointDetector: ['JAXRS_ENDPOINT'],
+  JaxWsEndpointDetector: ['JAXWS_ENDPOINT'],
+  ServletEndpointDetector: [
+    'SERVLET_CONTENT_TYPE',
+    'SERVLET_HEADER',
+    'SERVLET_HEADER_REFERER',
+    'SERVLET_HEADER_USER_AGENT',
+    'SERVLET_PARAMETER',
+    'SERVLET_QUERY_STRING',
+    'SERVLET_SERVER_NAME',
+    'SERVLET_SESSION_ID',
+  ],
+  SpringCsrfProtectionDisabledDetector: ['SPRING_CSRF_PROTECTION_DISABLED'],
+  SpringCsrfUnrestrictedRequestMappingDetector: ['SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING'],
+  SpringMvcEndpointDetector: ['SPRING_ENDPOINT'],
+  Struts2EndpointDetector: ['STRUTS2_ENDPOINT'],
+};
 const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   MultipleInstantiationsOfSingletons: [
     'SING_SINGLETON_GETTER_NOT_SYNCHRONIZED',
@@ -121,6 +146,62 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   ObjectDeserializationDetector: ['OBJECT_DESERIALIZATION'],
   ReDosDetector: ['REDOS'],
   SamlIgnoreCommentsDetector: ['SAML_IGNORE_COMMENTS'],
+  CipherWithNoIntegrityDetector: ['ECB_MODE', 'PADDING_ORACLE', 'CIPHER_INTEGRITY'],
+  CustomMessageDigestDetector: ['CUSTOM_MESSAGE_DIGEST'],
+  DesUsageDetector: ['DES_USAGE'],
+  HashUnsafeEqualsDetector: ['UNSAFE_HASH_EQUALS'],
+  InsufficientKeySizeBlowfishDetector: ['BLOWFISH_KEY_SIZE'],
+  InsufficientKeySizeRsaDetector: ['RSA_KEY_SIZE'],
+  NullCipherDetector: ['NULL_CIPHER'],
+  RsaNoPaddingDetector: ['RSA_NO_PADDING'],
+  StaticIvDetector: ['STATIC_IV'],
+  WeakMessageDigestDetector: ['WEAK_MESSAGE_DIGEST_MD5', 'WEAK_MESSAGE_DIGEST_SHA1'],
+  HazelcastSymmetricEncryptionDetector: ['HAZELCAST_SYMMETRIC_ENCRYPTION'],
+  BadHexadecimalConversionDetector: ['BAD_HEXA_CONVERSION'],
+  PredictableRandomDetector: ['PREDICTABLE_RANDOM', 'PREDICTABLE_RANDOM_SCALA'],
+  XxeDetector: ['XXE_SAXPARSER', 'XXE_XMLREADER', 'XXE_DOCUMENT', 'XXE_XPATH'],
+  SchemaFactoryDetector: ['XXE_SCHEMA_FACTORY'],
+  TransformerFactoryDetector: ['XXE_DTD_TRANSFORM_FACTORY', 'XXE_XSLT_TRANSFORM_FACTORY'],
+  ValidatorDetector: ['XXE_VALIDATOR'],
+  XmlStreamReaderDetector: ['XXE_XMLSTREAMREADER'],
+  XmlDecoderDetector: ['XML_DECODER'],
+  WeakTLSDetector: ['DEFAULT_HTTP_CLIENT', 'SSL_CONTEXT'],
+  WeakTrustManagerDetector: ['WEAK_TRUST_MANAGER', 'WEAK_HOSTNAME_VERIFIER'],
+  UnencryptedSocketDetector: ['UNENCRYPTED_SOCKET'],
+  UnencryptedServerSocketDetector: ['UNENCRYPTED_SERVER_SOCKET'],
+  CookieFlagsDetector: ['INSECURE_COOKIE', 'HTTPONLY_COOKIE'],
+  PersistentCookieDetector: ['COOKIE_PERSISTENT'],
+  CommandInjectionDetector: ['COMMAND_INJECTION', 'SCALA_COMMAND_INJECTION'],
+  PathTraversalDetector: ['PATH_TRAVERSAL_IN', 'PATH_TRAVERSAL_OUT', 'SCALA_PATH_TRAVERSAL_IN'],
+  SqlInjectionDetector: [
+    'SQL_INJECTION',
+    'SQL_INJECTION_VERTX',
+    'SQL_INJECTION_TURBINE',
+    'SQL_INJECTION_HIBERNATE',
+    'SQL_INJECTION_JDO',
+    'SQL_INJECTION_JPA',
+    'SQL_INJECTION_JDBC',
+    'SQL_INJECTION_SPRING_JDBC',
+    'SCALA_SQL_INJECTION_SLICK',
+    'SCALA_SQL_INJECTION_ANORM',
+  ],
+  SSRFDetector: ['SCALA_PLAY_SSRF', 'URLCONNECTION_SSRF_FD'],
+  LdapEntryPoisoningDetector: ['LDAP_ENTRY_POISONING'],
+  ConstantPasswordDetector: [HARD_CODE_PASSWORD, 'HARD_CODE_KEY'],
+  IntuitiveHardcodePasswordDetector: [HARD_CODE_PASSWORD],
+  HardcodePasswordInMapDetector: [HARD_CODE_PASSWORD],
+  HardcodedPasswordEqualsDetector: [HARD_CODE_PASSWORD],
+  JschPasswordDetector: [HARD_CODE_PASSWORD],
+  RuntimeExceptionCapture: ['REC_CATCH_EXCEPTION'],
+  EsapiEncryptorDetector: ['ESAPI_ENCRYPTOR'],
+  InsecureSmtpSslDetector: ['INSECURE_SMTP_SSL'],
+  UnvalidatedRedirectDetector: ['UNVALIDATED_REDIRECT'],
+  UrlRewritingDetector: ['URL_REWRITING'],
+  FindPublicAttributes: [
+    'PA_PUBLIC_PRIMITIVE_ATTRIBUTE',
+    'PA_PUBLIC_ARRAY_ATTRIBUTE',
+    'PA_PUBLIC_MUTABLE_OBJECT_ATTRIBUTE',
+  ],
   LoadOfKnownNullValue: ['NP_LOAD_OF_KNOWN_NULL_VALUE'],
   NoteUnconditionalParamDerefs: [
     'NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT',
@@ -131,6 +212,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'NP_METHOD_RETURN_RELAXING_ANNOTATION',
   ],
   ...DROPPED_DETECTORS,
+  ...FILTERED_DETECTORS,
 };
 
 export function omittedDetectorNames(patterns: readonly string[]): string[] {
@@ -138,7 +220,12 @@ export function omittedDetectorNames(patterns: readonly string[]): string[] {
 }
 
 function omittedDetectors(patterns: readonly string[]): [string, readonly string[]][] {
-  const covered = new Set([...patterns, ...DROPPED_PATTERNS]);
+  const covered = new Set([
+    ...patterns,
+    ...DROPPED_PATTERNS,
+    ...FILTERED_PATTERNS,
+    ...HIDDEN_AT_MEDIUM,
+  ]);
   return Object.entries(DETECTORS).filter(([, reported]) =>
     reported.every((pattern) => covered.has(pattern)),
   );

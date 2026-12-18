@@ -7,6 +7,7 @@ import {
 import { stylingApproachFor } from '../eslint-config/react/react-styling.mts';
 import { resolveLayoutFor } from '../layout.mts';
 import { markedGeneratedFiles } from '../layout/generated-files.mts';
+import { playwrightFiles } from '../layout/end-to-end-policy/playwright-files.mts';
 import type { HeadPolicyFile, ScopeSettings } from './head-policy-types.mts';
 import { customRulesFact } from '../../../../shared/custom-rules/rule-files.mts';
 
@@ -26,6 +27,7 @@ export function withDetectedScopes(
   const generatedFiles = markedGeneratedFiles(projectRoot);
   return {
     generatedFiles,
+    playwrightFiles: playwrightFiles(projectRoot),
     ...detectedScopes({ ...policy, generatedFiles }, projectRoot),
     ...customRulesFact(projectRoot, customRules, { preset }),
   };

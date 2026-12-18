@@ -1,5 +1,5 @@
   <rule name="UnorderedQuery" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This query takes a page of rows (setMaxResults, setFirstResult, an unsorted PageRequest passed to findAll, or SQL LIMIT, OFFSET or FETCH) or builds an array_agg, json_agg or jsonb_agg list with no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key, or add a tie-breaker after a non-unique key: order by a.createdAt desc, a.id in the query text, criteria.orderBy(...), PageRequest.of(page, size, Sort.by(&quot;createdAt&quot;, &quot;id&quot;)), or json_agg(t.name order by t.name). setMaxResults(1) or LIMIT 1 is fine when the query selects only a constant or a count. setMaxResults(1) or (2) is fine when the result is only tested with isEmpty() or size(). An exception fits only a query whose rows come back in one order anyway, or a nested list that is a set whose callers never depend on its order.">
+        message="This query takes a page of rows (setMaxResults, setFirstResult, an unsorted PageRequest passed to findAll, or SQL LIMIT, OFFSET or FETCH) or builds an array_agg, json_agg or jsonb_agg list with no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key, or add a tie-breaker after a non-unique key: order by a.createdAt desc, a.id in the query text, criteria.orderBy(...), PageRequest.of(page, size, Sort.by(&quot;createdAt&quot;, &quot;id&quot;)), or json_agg(t.name order by t.name). Offset paging without an order skips or repeats rows between pages. setMaxResults(1) or LIMIT 1 is fine when the query selects only a constant or a count; setMaxResults(1) or (2) is fine when the result is only tested with isEmpty(), size(), stream().count(), findAny().isPresent() or findFirst().isPresent(), and an SQL limit is fine when its rows are only counted in literal query text with a single select (no subquery). An exception fits only a query whose rows come back in one order anyway, or a nested list that is a set whose callers never depend on its order.">
     <priority>3</priority>
     <properties>
       <property name="xpath">
@@ -57,20 +57,51 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
     $tested := function($list) {
   exists($list/parent::MethodCall[@MethodName = ('isEmpty', 'size')][*[1] is $list])
   or (let $stream := $list/parent::MethodCall[@MethodName = 'stream'][*[1] is $list],
-          $any := $stream/parent::MethodCall[@MethodName = 'findAny'][*[1] is $stream]
-      return exists($stream/parent::MethodCall[@MethodName = ('count', 'anyMatch', 'noneMatch')][*[1] is $stream])
+          $any := $stream/parent::MethodCall[@MethodName = ('findAny', 'findFirst')][*[1] is $stream]
+      return exists($stream/parent::MethodCall[@MethodName = 'count'][*[1] is $stream])
         or exists($any/parent::MethodCall[@MethodName = 'isPresent'][*[1] is $any]))
+},
+    $method := function($node) { $node/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1] },
+    $held := function($list) { $list/parent::VariableDeclarator/VariableId/@Name },
+    $uses := function($list) { $method($list)//VariableAccess[@Name = $held($list)] },
+    $onlyTested := function($list) {
+  $tested($list)
+  or (exists($held($list)) and exists($method($list)) and (every $use in $uses($list) satisfies $tested($use)))
+},
+    $offset := function($call) {
+  let $statement := $call/ancestor::*[self::ExpressionStatement or self::ReturnStatement
+                                      or self::LocalVariableDeclaration or self::LambdaExpression][1],
+      $query := $call/*[1]/self::VariableAccess/@Name
+  return exists($statement//MethodCall[@MethodName = 'setFirstResult'][not(ArgumentList/NumericLiteral/@Image = '0')])
+    or exists($method($call)//MethodCall[@MethodName = 'setFirstResult'][*[1][self::VariableAccess[@Name = $query]]])
+},
+    $setters := ('setParameter', 'setParameterList', 'setMaxResults', 'setFirstResult', 'setHint', 'setFlushMode',
+                 'setLockMode', 'setTimeout', 'setFetchSize', 'setReadOnly', 'setCacheable'),
+    $lists := function($call) {
+  let $local := $call[parent::ExpressionStatement]/*[1]/self::VariableAccess,
+      $query := $local[some $declaration in $method($local)//LocalVariableDeclaration[VariableDeclarator/VariableId/@Name = $local/@Name]
+                       satisfies exists($declaration/following-sibling::*/descendant-or-self::MethodCall[. is $call])]/@Name,
+      $reads := for $read in $method($call)//VariableAccess[@Name = $query]
+                return $read[not(parent::MethodCall[@MethodName = $setters][parent::ExpressionStatement][*[1] is $read])]
+  return ($call/ancestor::MethodCall[@MethodName = 'getResultList'][*[1]/descendant-or-self::*[. is $call]][1],
+          if (every $read in $reads satisfies exists($read/parent::MethodCall[@MethodName = 'getResultList'][*[1] is $read]))
+          then $reads/parent::MethodCall
+          else $call)
 },
     $probed := function($call) {
   $call/@MethodName = 'setMaxResults' and $call/ArgumentList/NumericLiteral/@Image = ('1', '2')
-  and (let $list := $call/ancestor::MethodCall[@MethodName = 'getResultList'][*[1]/descendant-or-self::*[. is $call]][1]
-       return exists($list) and (
-         $tested($list)
-         or (let $held := $call/ancestor::VariableDeclarator[*[2] is $list][1],
-                 $name := $held/VariableId/@Name
-             return exists($held)
-               and (every $use in $held/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]//VariableAccess[@Name = $name]
-                    satisfies $tested($use)))))
+  and (let $lists := $lists($call)
+       return exists($lists) and empty($lists[. is $call])
+         and (every $list in $lists satisfies $onlyTested($list)))
+},
+    $countedSql := function($node) {
+  let $creator := $node/parent::ArgumentList/parent::MethodCall[@MethodName = $creators],
+      $list := $creator/ancestor::MethodCall[@MethodName = 'getResultList'][*[1]/descendant-or-self::*[. is $creator]][1]
+  return exists($list) and $onlyTested($list)
+    and empty($node/descendant-or-self::*[not(self::StringLiteral or self::InfixExpression[@Operator = '+'])])
+    and (let $sql := $text($node)
+         return not(matches($sql, '(^|\W)offset(\W|$)', 'i'))
+           and not(matches($sql, '(^|\W)select\W.*(^|\W)select(\W|$)', 'is')))
 },
     $unorderedPage := function($call) {
   let $query := $created($call),
@@ -80,7 +111,8 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
       $single := $call/@MethodName = 'setMaxResults' and $call/ArgumentList/NumericLiteral/@Image = '1'
   return exists($query) and not($probed($call))
     and not($call/@MethodName = 'setFirstResult' and $call/ArgumentList/NumericLiteral/@Image = '0')
-    and (if (not($dynamic($text))) then not($ordered($text)) and not($single and $countOrConstant($text))
+    and (if (not($dynamic($text)))
+         then not($ordered($text)) and not($single and $countOrConstant($text))
          else exists($criteria)
               and not($call/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
                        //MethodCall[@MethodName = 'orderBy'][*[1]/descendant-or-self::VariableAccess[@Name = $argument/@Name]]))
@@ -91,9 +123,9 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
       return exists($page/ancestor::MethodDeclaration[1]//MethodCall[@MethodName = 'findAll']/ArgumentList/VariableAccess[@Name = $name]))
 }
 return (
-  //StringLiteral[not(parent::InfixExpression[@Operator = '+'])][$unorderedSql(string(@ConstValue))]
+  //StringLiteral[not(parent::InfixExpression[@Operator = '+'])][$unorderedSql(string(@ConstValue))][not($countedSql(.))]
   | //InfixExpression[@Operator = '+'][not(parent::InfixExpression[@Operator = '+'])][descendant::StringLiteral]
-      [$unorderedSql($text(.))]
+      [$unorderedSql($text(.))][not($countedSql(.))]
   | //MethodCall[@MethodName = ('setMaxResults', 'setFirstResult')][$unorderedPage(.)]/ArgumentList
   | //MethodCall[@MethodName = 'of'][count(ArgumentList/*) = 2]
       [*[1][self::TypeExpression/ClassType[@SimpleName = 'PageRequest']]][$toFindAll(.)]

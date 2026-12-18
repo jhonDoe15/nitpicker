@@ -12,7 +12,35 @@ pub const TYPE_SCOPES: &[&str] = &[
     "object_creation_expression",
 ];
 
+/// The node kinds tree-sitter-java's grammar lets hold a `modifiers` child, and `ERROR`, which may hold anything.
+const WITH_MODIFIERS: &[&str] = &[
+    "annotation_type_declaration",
+    "annotation_type_element_declaration",
+    "catch_formal_parameter",
+    "class_declaration",
+    "compact_constructor_declaration",
+    "constant_declaration",
+    "constructor_declaration",
+    "enhanced_for_statement",
+    "enum_constant",
+    "enum_declaration",
+    "field_declaration",
+    "formal_parameter",
+    "interface_declaration",
+    "local_variable_declaration",
+    "method_declaration",
+    "record_declaration",
+    "resource",
+    "spread_parameter",
+    "ERROR",
+];
+
+/// The `modifiers` child of a declaration. Other nodes, such as a class body or a block, are not read child by child,
+/// so a walk up from a node through a class with thousands of members stays linear.
 pub fn modifiers<'t>(declaration: Node<'t>) -> Option<Node<'t>> {
+    if !WITH_MODIFIERS.contains(&declaration.kind()) {
+        return None;
+    }
     children(declaration).into_iter().find(|child| child.kind() == "modifiers")
 }
 
@@ -59,6 +87,18 @@ pub fn report(out: &mut Vec<Finding>, file: &SourceFile, at: Node, rule: &str, m
 
 pub fn declarators<'t>(declaration: Node<'t>) -> Vec<Node<'t>> {
     children(declaration).into_iter().filter(|child| child.kind() == "variable_declarator").collect()
+}
+
+/// Whether the array of a variable arity parameter may be null: `Object @Nullable ... rest`, an annotation NullAway
+/// reads as "may be null" written before the `...`, which the grammar does not see.
+pub fn spread_marked_nullable(file: &SourceFile, parameter: Node) -> bool {
+    if parameter.kind() != "spread_parameter" {
+        return false;
+    }
+    let parts = children(parameter);
+    let Some(kind) = parts.iter().find(|part| part.is_named() && !matches!(part.kind(), "modifiers" | "variable_declarator")) else { return false };
+    let Some((found, _)) = crate::java::annotations_run::before_spread(&file.text, kind.end_byte()) else { return false };
+    found.iter().any(|written| matches!(file.text[written.name.0..written.name.1].rsplit('.').next().map(str::trim), Some("Nullable" | "CheckForNull" | "ParametricNullness")))
 }
 
 /// Whether a declaration carries an annotation that NullAway reads as "may be null". An annotation that can

@@ -1,3 +1,4 @@
+import tseslint from 'typescript-eslint';
 import { configuredRuleTester } from '../../../test-support/rule-tester.mts';
 import { rule } from '../report-module-load-effects.mts';
 
@@ -28,6 +29,10 @@ const valid = [
   ].join('\n'),
   'var app = exports = module.exports = {};\napp.init = function init() { this.cache = {}; };',
   "var req = Object.create(require('http').IncomingMessage.prototype);\nreq.get = function get() {};",
+  'function Tabs() { return null; }\nfunction TabItem() { return null; }\nTabs.Item = TabItem;',
+  'function Tabs() { return null; }\nTabs.displayName = `Tabs`;',
+  'function Tabs() { return null; }\nTabs.Item = shared.TabItem;',
+  'function Tabs() { return null; }\nTabs.Item = TabItem;\nvar TabItem = createItem();',
 ].map((code) => ({ filename, code }));
 
 const invalid = [
@@ -43,6 +48,10 @@ const invalid = [
   'function Shape() {}\nShape.prototype.size = registry.size = function size() {};',
   'const app = express();\napp.get = function get() {};',
   'function build() { function Inner() {} return Inner; }\nconst Shape = build();\nShape.prototype.a = function a() {};',
+  "function Tabs() { return null; }\nTabs.prefetch = fetch('/data');",
+  'function Tabs() { return null; }\nTabs.items = loadItems();',
+  'function Tabs() { return null; }\nTabs.title = `Tabs ${count()}`;',
+  'function Tabs() { return null; }\nTabs.Item = items[pick()];',
 ].map((code) => ({ filename, code, errors: expression }));
 
 configuredRuleTester({
@@ -61,4 +70,22 @@ configuredRuleTester({
   invalid: invalid
     .filter(({ code }) => !code.includes('require'))
     .map((entry) => ({ ...entry, filename: '/repo/src/shape.mjs' })),
+});
+
+configuredRuleTester({
+  languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
+}).run('report-module-load-effects for typed member definitions', rule, {
+  valid: [
+    'function Tabs() { return null; }\nTabs.Item = TabItem as Item;',
+    'function Tabs() { return null; }\nTabs.Item = TabItem!;',
+    'function Tabs() { return null; }\nTabs.Item = TabItem satisfies Item;',
+    'function Tabs() { return null; }\nTabs.Item = <Item>TabItem;',
+  ].map((code) => ({ filename: '/repo/src/tabs.ts', code })),
+  invalid: [
+    {
+      filename: '/repo/src/tabs.ts',
+      code: 'function Tabs() { return null; }\nTabs.Item = createItem() as Item;',
+      errors: expression,
+    },
+  ],
 });

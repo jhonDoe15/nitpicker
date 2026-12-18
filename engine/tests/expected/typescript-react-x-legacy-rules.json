@@ -1,0 +1,545 @@
+[
+ [
+  "no-class-component/01.tsx",
+  "react-x/no-class-component",
+  2,
+  14,
+  "Avoid using class components. Use function components instead.",
+  2,
+  19
+ ],
+ [
+  "no-class-component/01.tsx",
+  "react-x/no-class-component",
+  13,
+  14,
+  "Avoid using class components. Use function components instead.",
+  13,
+  23
+ ],
+ [
+  "no-class-component/01.tsx",
+  "react-x/no-class-component",
+  16,
+  16,
+  "Avoid using class components. Use function components instead.",
+  16,
+  21
+ ],
+ [
+  "no-class-component/01.tsx",
+  "react-x/no-class-component",
+  17,
+  7,
+  "Avoid using class components. Use function components instead.",
+  17,
+  17
+ ],
+ [
+  "no-class-component/01.tsx",
+  "react-x/no-class-component",
+  18,
+  10,
+  "Avoid using class components. Use function components instead.",
+  18,
+  15
+ ],
+ [
+  "no-class-component/01.tsx",
+  "react-x/no-class-component",
+  21,
+  7,
+  "Avoid using class components. Use function components instead.",
+  21,
+  16
+ ],
+ [
+  "no-context-provider/01.tsx",
+  "react-x/no-context-provider",
+  2,
+  24,
+  "In React 19, you can render '<Context>' as a provider instead of '<Context.Provider>'.",
+  2,
+  86
+ ],
+ [
+  "no-context-provider/01.tsx",
+  "react-x/no-context-provider",
+  4,
+  24,
+  "In React 19, you can render '<Context>' as a provider instead of '<Context.Provider>'.",
+  4,
+  62
+ ],
+ [
+  "no-create-ref/01.tsx",
+  "react-x/no-create-ref",
+  3,
+  15,
+  "[Deprecated] Use 'useRef' instead.",
+  3,
+  44
+ ],
+ [
+  "no-create-ref/01.tsx",
+  "react-x/no-create-ref",
+  7,
+  10,
+  "[Deprecated] Use 'useRef' instead.",
+  7,
+  27
+ ],
+ [
+  "no-create-ref/01.tsx",
+  "react-x/no-class-component",
+  9,
+  14,
+  "Avoid using class components. Use function components instead.",
+  9,
+  17
+ ],
+ [
+  "no-create-ref/01.tsx",
+  "react-x/no-create-ref",
+  17,
+  25,
+  "[Deprecated] Use 'useRef' instead.",
+  17,
+  36
+ ],
+ [
+  "no-duplicate-key/01.tsx",
+  "react-x/no-duplicate-key",
+  9,
+  31,
+  "The 'key' prop must be unique to its sibling elements.",
+  9,
+  38
+ ],
+ [
+  "no-duplicate-key/01.tsx",
+  "react-x/no-duplicate-key",
+  9,
+  46,
+  "The 'key' prop must be unique to its sibling elements.",
+  9,
+  53
+ ],
+ [
+  "no-duplicate-key/01.tsx",
+  "react-x/no-duplicate-key",
+  9,
+  61,
+  "The 'key' prop must be unique to its sibling elements.",
+  9,
+  68
+ ],
+ [
+  "no-duplicate-key/01.tsx",
+  "react-x/no-duplicate-key",
+  10,
+  53,
+  "The 'key' prop must be unique to its sibling elements.",
+  10,
+  65
+ ],
+ [
+  "no-duplicate-key/01.tsx",
+  "react-x/no-duplicate-key",
+  19,
+  68,
+  "The 'key' prop must be unique to its sibling elements.",
+  19,
+  78
+ ],
+ [
+  "no-forward-ref/01.tsx",
+  "react-x/no-forward-ref",
+  2,
+  14,
+  "In React 19, 'forwardRef' is no longer necessary. Pass 'ref' as a prop instead.",
+  2,
+  19
+ ],
+ [
+  "no-forward-ref/01.tsx",
+  "react-x/no-forward-ref",
+  3,
+  14,
+  "In React 19, 'forwardRef' is no longer necessary. Pass 'ref' as a prop instead.",
+  3,
+  19
+ ],
+ [
+  "no-forward-ref/01.tsx",
+  "react-x/no-forward-ref",
+  4,
+  16,
+  "In React 19, 'forwardRef' is no longer necessary. Pass 'ref' as a prop instead.",
+  4,
+  38
+ ],
+ [
+  "no-forward-ref/01.tsx",
+  "react-x/no-forward-ref",
+  5,
+  17,
+  "In React 19, 'forwardRef' is no longer necessary. Pass 'ref' as a prop instead.",
+  5,
+  21
+ ],
+ [
+  "no-nested-component-definitions/01.tsx",
+  "react-x/no-nested-component-definitions",
+  4,
+  17,
+  "Do not nest component definitions inside other components or props. Move it to the top level..",
+  4,
+  30
+ ],
+ [
+  "no-nested-component-definitions/01.tsx",
+  "react-x/no-nested-component-definitions",
+  5,
+  3,
+  "Do not nest component definitions inside other components or props. Move it to the top level..",
+  5,
+  40
+ ],
+ [
+  "no-nested-component-definitions/01.tsx",
+  "react-x/no-nested-component-definitions",
+  6,
+  21,
+  "Do not nest component definitions inside other components or props. Move it to the top level..",
+  6,
+  32
+ ],
+ [
+  "no-nested-component-definitions/01.tsx",
+  "react-x/no-nested-component-definitions",
+  7,
+  32,
+  "Do not nest component definitions inside other components or props. Move it to the top level..",
+  7,
+  43
+ ],
+ [
+  "no-nested-component-definitions/01.tsx",
+  "react-x/no-nested-component-definitions",
+  8,
+  35,
+  "Do not nest component definitions inside other components or props. Move it to the top level..",
+  8,
+  46
+ ],
+ [
+  "no-nested-component-definitions/01.tsx",
+  "react-x/no-nested-component-definitions",
+  9,
+  26,
+  "Do not nest component definitions inside other components or props. Move it to the top level or pass it as a prop..",
+  9,
+  38
+ ],
+ [
+  "no-nested-component-definitions/01.tsx",
+  "react-x/no-nested-component-definitions",
+  10,
+  3,
+  "Do not nest component definitions inside other components or props. Move it to the top level..",
+  10,
+  36
+ ],
+ [
+  "no-nested-component-definitions/01.tsx",
+  "react-x/no-class-component",
+  10,
+  9,
+  "Avoid using class components. Use function components instead.",
+  10,
+  15
+ ],
+ [
+  "no-nested-component-definitions/01.tsx",
+  "react-x/no-nested-component-definitions",
+  11,
+  97,
+  "Do not nest component definitions inside other components or props. Move it to the top level or pass it as a prop..",
+  11,
+  108
+ ],
+ [
+  "no-nested-component-definitions/01.tsx",
+  "react-x/no-class-component",
+  13,
+  14,
+  "Avoid using class components. Use function components instead.",
+  13,
+  18
+ ],
+ [
+  "no-nested-component-definitions/01.tsx",
+  "react-x/no-nested-component-definitions",
+  15,
+  18,
+  "Do not nest component definitions inside other components or props. Move it to the top level..",
+  15,
+  32
+ ],
+ [
+  "no-nested-lazy-component-declarations/01.tsx",
+  "react-x/no-nested-lazy-component-declarations",
+  4,
+  17,
+  "Do not declare lazy components inside other components or hooks. Instead, always declare them at the top level of your module.",
+  4,
+  46
+ ],
+ [
+  "no-nested-lazy-component-declarations/01.tsx",
+  "react-x/no-nested-lazy-component-declarations",
+  8,
+  10,
+  "Do not declare lazy components inside other components or hooks. Instead, always declare them at the top level of your module.",
+  8,
+  91
+ ],
+ [
+  "no-nested-lazy-component-declarations/01.tsx",
+  "react-x/no-class-component",
+  10,
+  14,
+  "Avoid using class components. Use function components instead.",
+  10,
+  17
+ ],
+ [
+  "no-nested-lazy-component-declarations/01.tsx",
+  "react-x/no-nested-lazy-component-declarations",
+  11,
+  10,
+  "Do not declare lazy components inside other components or hooks. Instead, always declare them at the top level of your module.",
+  11,
+  39
+ ],
+ [
+  "no-script-url/01.tsx",
+  "react-dom/no-script-url",
+  4,
+  13,
+  "Using a `javascript:` URL is a security risk and should be avoided.",
+  4,
+  33
+ ],
+ [
+  "no-script-url/01.tsx",
+  "react-dom/no-script-url",
+  5,
+  13,
+  "Using a `javascript:` URL is a security risk and should be avoided.",
+  5,
+  34
+ ],
+ [
+  "no-script-url/01.tsx",
+  "react-dom/no-script-url",
+  6,
+  13,
+  "Using a `javascript:` URL is a security risk and should be avoided.",
+  6,
+  18
+ ],
+ [
+  "no-script-url/01.tsx",
+  "react-dom/no-script-url",
+  7,
+  13,
+  "Using a `javascript:` URL is a security risk and should be avoided.",
+  7,
+  34
+ ],
+ [
+  "no-script-url/01.tsx",
+  "react-dom/no-script-url",
+  9,
+  17,
+  "Using a `javascript:` URL is a security risk and should be avoided.",
+  9,
+  36
+ ],
+ [
+  "no-script-url/01.tsx",
+  "react-dom/no-script-url",
+  10,
+  18,
+  "Using a `javascript:` URL is a security risk and should be avoided.",
+  10,
+  37
+ ],
+ [
+  "no-script-url/01.tsx",
+  "react-dom/no-script-url",
+  12,
+  13,
+  "Using a `javascript:` URL is a security risk and should be avoided.",
+  12,
+  31
+ ],
+ [
+  "no-unstable-context-value/01.tsx",
+  "react-x/no-unstable-context-value",
+  4,
+  17,
+  "A/an 'object expression' passed as the value prop to the context provider should not be constructed. It will change on every render. Consider wrapping it in a useMemo hook..",
+  4,
+  26
+ ],
+ [
+  "no-unstable-context-value/01.tsx",
+  "react-x/no-unstable-context-value",
+  6,
+  20,
+  "A/an 'arrow function expression' passed as the value prop to the context provider should not be constructed. It will change on every render. Consider wrapping it in a useCallback hook..",
+  6,
+  28,
+  [
+   [
+    "react-major-at-least",
+    "19"
+   ]
+  ]
+ ],
+ [
+  "no-unstable-context-value/01.tsx",
+  "react-x/no-context-provider",
+  8,
+  5,
+  "In React 19, you can render '<Context>' as a provider instead of '<Context.Provider>'.",
+  22,
+  29
+ ],
+ [
+  "no-unstable-context-value/01.tsx",
+  "react-x/no-unstable-context-value",
+  8,
+  35,
+  "A/an 'object expression' passed as the value prop to the context provider should not be constructed. It will change on every render. Consider wrapping it in a useMemo hook..",
+  8,
+  44
+ ],
+ [
+  "no-unstable-context-value/01.tsx",
+  "react-x/no-unstable-context-value",
+  11,
+  32,
+  "A/an 'array expression' passed as the value prop to the context provider should not be constructed. It will change on every render. Consider wrapping it in a useMemo hook..",
+  11,
+  39,
+  [
+   [
+    "react-major-at-least",
+    "19"
+   ]
+  ]
+ ],
+ [
+  "no-unstable-context-value/01.tsx",
+  "react-x/no-unstable-context-value",
+  13,
+  38,
+  "A/an 'call expression' passed as the value prop to the context provider should not be constructed. It will change on every render. Consider wrapping it in a useMemo hook..",
+  13,
+  44
+ ],
+ [
+  "no-unstable-context-value/01.tsx",
+  "react-x/no-context-provider",
+  14,
+  17,
+  "In React 19, you can render '<Context>' as a provider instead of '<Context.Provider>'.",
+  16,
+  41
+ ],
+ [
+  "no-unstable-context-value/01.tsx",
+  "react-x/no-unstable-context-value",
+  15,
+  42,
+  "A/an 'new expression' passed as the value prop to the context provider should not be constructed. It will change on every render. Consider wrapping it in a useMemo hook..",
+  15,
+  51
+ ],
+ [
+  "no-unstable-context-value/02.tsx",
+  "react-x/no-unstable-context-value",
+  18,
+  9,
+  "A/an 'object expression' passed as the value prop to the context provider should not be constructed. It will change on every render. Consider wrapping it in a useMemo hook..",
+  18,
+  11
+ ],
+ [
+  "no-unstable-default-props/01.tsx",
+  "react-x/no-unstable-default-props",
+  3,
+  32,
+  "A/an 'array expression' as default prop. This could lead to potential infinite render loop in React. Use a variable instead of 'array expression'.",
+  3,
+  34
+ ],
+ [
+  "no-unstable-default-props/01.tsx",
+  "react-x/no-unstable-default-props",
+  3,
+  44,
+  "A/an 'object expression' as default prop. This could lead to potential infinite render loop in React. Use a variable instead of 'object expression'.",
+  3,
+  46
+ ],
+ [
+  "no-unstable-default-props/01.tsx",
+  "react-x/no-unstable-default-props",
+  3,
+  58,
+  "A/an 'arrow function expression' as default prop. This could lead to potential infinite render loop in React. Use a variable instead of 'arrow function expression'.",
+  3,
+  66
+ ],
+ [
+  "no-unstable-default-props/01.tsx",
+  "react-x/no-unstable-default-props",
+  3,
+  100,
+  "A/an 'regexp literal' as default prop. This could lead to potential infinite render loop in React. Use a variable instead of 'regexp literal'.",
+  3,
+  104
+ ],
+ [
+  "no-unstable-default-props/01.tsx",
+  "react-x/no-unstable-default-props",
+  3,
+  113,
+  "A/an 'new expression' as default prop. This could lead to potential infinite render loop in React. Use a variable instead of 'new expression'.",
+  3,
+  122
+ ],
+ [
+  "no-unstable-default-props/01.tsx",
+  "react-x/no-unstable-default-props",
+  7,
+  18,
+  "A/an 'object expression' as default prop. This could lead to potential infinite render loop in React. Use a variable instead of 'object expression'.",
+  7,
+  20
+ ],
+ [
+  "no-unstable-default-props/01.tsx",
+  "react-x/no-unstable-default-props",
+  10,
+  33,
+  "A/an 'call expression' as default prop. This could lead to potential infinite render loop in React. Use a variable instead of 'call expression'.",
+  10,
+  52
+ ]
+]

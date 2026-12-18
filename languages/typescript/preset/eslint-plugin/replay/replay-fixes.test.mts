@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { replayEngineFindingsFrom } from '../../../../../shared/engine/engine-findings-file.mts';
 import { replayedByEngine } from './engine-replay.mts';
 import { writeReplay } from './replay-file.mts';
-import { offeredOf } from './replay-fixes.mts';
+import { offerOf, offeredOf } from './replay-fixes.mts';
 
 const SOURCE = '﻿const value = 1; // 😀 note\nlet other = value;\n';
 const COMMENT = SOURCE.indexOf('//') - 1;
@@ -133,6 +133,15 @@ describe('fixes replayed from the engine', () => {
     ).toEqual({
       fix: undefined,
       suggest: [{ messageId: 'ok', edit: { range: [1, 2], text: 'x' }, data: undefined }],
+    });
+  });
+
+  it('offers a suggestion described by its text when it has no message id', () => {
+    const offered = offeredOf(undefined, [['', [1, 2, 'x'], { desc: 'Use x' }]]);
+    const [suggestion] = offerOf(offered).suggest ?? [];
+    expect({ ...suggestion, fix: typeof suggestion?.fix }).toEqual({
+      desc: 'Use x',
+      fix: 'function',
     });
   });
 });

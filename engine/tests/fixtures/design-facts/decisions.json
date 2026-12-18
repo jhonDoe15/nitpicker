@@ -1,0 +1,12 @@
+{
+  "modules": [
+    {"file": "src/main/java/rules/Account.java", "role": "production"},
+    {"file": "src/main/java/rules/Kind.java", "role": "production"},
+    {"file": "src/main/java/rules/Policy.java", "role": "production"}
+  ],
+  "types": [
+    {"id": "src/main/java/rules/Account.java#Account", "file": "src/main/java/rules/Account.java", "name": "Account", "line": 5, "kind": "class", "exported": true, "fields": [{"name": "kind"}, {"name": "tier"}, {"name": "region", "private": true}, {"name": "level", "private": true}]},
+    {"id": "src/main/java/rules/Kind.java#Kind", "file": "src/main/java/rules/Kind.java", "name": "Kind", "line": 3, "kind": "enum", "exported": true, "fields": [{"name": "rank", "private": true}], "cases": ["BASIC", "PLUS", "PRO", "TRIAL"]},
+    {"id": "src/main/java/rules/Policy.java#Policy", "file": "src/main/java/rules/Policy.java", "name": "Policy", "line": 3, "kind": "class", "exported": true, "fields": []}
+  ]
+}

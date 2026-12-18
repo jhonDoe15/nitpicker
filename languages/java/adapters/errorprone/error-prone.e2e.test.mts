@@ -1,7 +1,6 @@
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import {
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -14,210 +13,32 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isFile } from '../../../../shared/filesystem.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
-import { GRADLE_DIRECTORY, INIT_SCRIPT } from '../../catalog/java-build.mts';
-import { GRADLE_STEP_TIMEOUT_MS } from '../test-support/gradle-e2e.mts';
-import { JOBS, JOBS_CHECK, SAMPLES } from './test-support/jobs-sources.mts';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
+import { JOBS_CHECK, SAMPLES } from './test-support/jobs-sources.mts';
+import { runInitScriptGradle, writeJobsProject } from './test-support/jobs-project.mts';
+import {
+  WIRED,
+  OWNER,
+  BEAN,
+  APPLICATION,
+  CONFIGURATION,
+  NAMES,
+  MIGRATION,
+  STEPS,
+  DEPENDENCIES,
+  SEGMENTS,
+  LEVEL_FORMS,
+} from './test-support/e2e-sources.mts';
 import { readErrorProneFindings } from './java-errorprone.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 
-const WIRED = `package demo;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-
-public class Wired {
-  @Autowired private Jobs jobs;
-
-  @Value("\${jobs.name}")
-  private String name;
-
-  public String describe() {
-    return name + jobs.count();
-  }
-}
-`;
-
-const OWNER = `package demo;
-
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-
-@Entity
-public class Owner {
-  @Id private Long id;
-  private String name;
-
-  public Long getId() {
-    return id;
-  }
-
-  public String getName() {
-    return name;
-  }
-
-  public void setName(String name) {
-    this.name = name;
-  }
-
-  public String nickname() {
-    return null;
-  }
-}
-`;
-
-const BEAN = `package demo;
-
-public class Bean {
-  private String name;
-
-  public String getName() {
-    return name;
-  }
-
-  public void setName(String name) {
-    this.name = name;
-  }
-}
-`;
-
-const APPLICATION = `package demo;
-
-import org.springframework.boot.autoconfigure.SpringBootApplication;
-
-@SpringBootApplication
-public class DemoApplication {
-  public static void main(String[] args) {
-    System.setProperty("demo", "on");
-  }
-}
-`;
-
-const CONFIGURATION = `package demo;
-
-import org.springframework.context.annotation.Configuration;
-
-@Configuration
-public class Beans {
-  @org.springframework.context.annotation.Bean
-  static StringBuilder builder() {
-    return new StringBuilder();
-  }
-
-  static final class Sizes {
-    static int empty() {
-      return 0;
-    }
-  }
-}
-`;
-
-const NAMES = `package demo;
-
-import java.util.Locale;
-
-public class Names {
-  public static String upper(String name) {
-    return name.toUpperCase(Locale.ROOT);
-  }
-}
-`;
-
-const DEPENDENCIES = `
-repositories { mavenCentral() }
-dependencies {
-    compileOnly 'org.springframework.boot:spring-boot-autoconfigure:3.5.5'
-    compileOnly 'org.springframework:spring-context:6.2.10'
-    compileOnly 'jakarta.persistence:jakarta.persistence-api:3.1.0'
-}
-`;
-
-const SEGMENTS = `package demo;
-
-public final class Segments {
-  sealed interface Segment permits And, Leaf {}
-
-  record And(Segment left, Segment right) implements Segment {}
-
-  record Leaf(String value) implements Segment {}
-  private Segments() {}
-
-  static int count(Segment segment) {
-    return switch (segment) {
-      case And(var left, var right) -> count(left) + count(right);
-      case Leaf leaf -> 1;
-    };
-  }
-}
-`;
-
 const BREAK_ONLY_THE_EXTRA_COMPILE = `
-tasks.named('nitpickerErrorProne') {
+tasks.named('nitpickerErrorProneEngine') {
     doFirst { file('src/main/java/demo/Broken.java').text = 'package demo; class Broken { int x = "s"; }' }
 }
 `;
-
-const LEVEL_FORMS: readonly (readonly [string, string, Readonly<Record<string, string>>])[] = [
-  [
-    '--enable-preview with --release',
-    `tasks.withType(JavaCompile).configureEach {
-    options.release = JavaVersion.current().majorVersion as int
-    options.compilerArgs += ['--enable-preview']
-}
-`,
-    {},
-  ],
-  [
-    'an --add-exports of a JDK module',
-    `tasks.withType(JavaCompile).configureEach {
-    options.compilerArgs += ['--add-exports', 'java.base/sun.nio.ch=ALL-UNNAMED']
-}
-`,
-    {
-      'src/main/java/demo/Buffers.java': `package demo;
-
-final class Buffers {
-  static boolean direct(Object buffer) {
-    return buffer instanceof sun.nio.ch.DirectBuffer;
-  }
-}
-`,
-    },
-  ],
-  [
-    'a --patch-module of java.base',
-    `def stubs = layout.buildDirectory.dir('stubs')
-tasks.register('stubClasses', JavaCompile) {
-    source = fileTree('stubs')
-    classpath = files()
-    destinationDirectory = stubs
-    options.compilerArgs += ['--patch-module', "java.base=\${file('stubs')}"]
-}
-tasks.named('compileJava') {
-    dependsOn 'stubClasses'
-    options.compilerArgs += ['--patch-module', "java.base=\${stubs.get().asFile}"]
-}
-`,
-    {
-      'stubs/java/lang/Patched.java':
-        'package java.lang;\n\npublic final class Patched {\n  private Patched() {}\n\n' +
-        '  public static int one() {\n    return 1;\n  }\n}\n',
-      'src/main/java/demo/Patches.java':
-        'package demo;\n\nfinal class Patches {\n  private Patches() {}\n\n' +
-        '  static int one() {\n    return Patched.one();\n  }\n}\n',
-    },
-  ],
-  [
-    '-source and -target 8',
-    `java {
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
-}
-`,
-    {},
-  ],
-];
 
 const NULLAWAY_FORM =
   'Annotate what may be null with the @Nullable the project already uses ' +
@@ -241,18 +62,11 @@ const FULL_PROJECT = {
 };
 
 function writeProject(build: string, sources: Readonly<Record<string, string>>): string {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-errorprone-e2e-')));
-  projects.push(root);
-  const files = {
-    'settings.gradle': "rootProject.name = 'jobs'\n",
+  const root = writeJobsProject('nitpicker-errorprone-e2e-', {
     'build.gradle': `plugins {\n    id 'java'\n}\n${build}`,
-    'src/main/java/demo/Jobs.java': JOBS,
     ...sources,
-  };
-  for (const [file, content] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-    writeFileSync(path.join(root, file), content);
-  }
+  });
+  projects.push(root);
   return root;
 }
 
@@ -261,11 +75,7 @@ function project(extraBuild = '') {
 }
 
 function runGradle(root: string, ...tasks: readonly string[]): SpawnSyncReturns<string> {
-  return spawnSync(
-    gradle,
-    ['--console=plain', '--quiet', '--no-configuration-cache', '-I', INIT_SCRIPT, ...tasks],
-    { cwd: root, encoding: 'utf8', timeout: GRADLE_STEP_TIMEOUT_MS },
-  );
+  return runInitScriptGradle(gradle, root, ...tasks);
 }
 
 function regularClass(root: string): Buffer {
@@ -465,8 +275,38 @@ describe.skipIf(!enabled)('Error Prone through the init script', () => {
         .map((finding) => finding['message']),
     ).toEqual([
       "Error Prone's ForEachIterable check crashed on src/main/java/demo/Segments.java:13 " +
-        '(java.lang.AssertionError: isSameType UNKNOWN), so it was turned off for this run and the ' +
-        'findings of the other checks are kept. The crash is an Error Prone bug, not a problem in this code.',
+        '(java.lang.AssertionError: isSameType UNKNOWN), so it did not check that file; its findings in the ' +
+        'other files and the findings of the other checks are kept. The crash is an Error Prone bug, not a ' +
+        'problem in this code.',
+    ]);
+  }, 180_000);
+
+  it('keeps IdentifierName on the other files when it crashes on a private enum, and reports the enum', () => {
+    const crashing = writeProject(DEPENDENCIES, {
+      'src/main/java/demo/Migration.java': MIGRATION,
+      'src/main/java/demo/Steps.java': STEPS,
+    });
+    const result = runGradle(crashing, 'nitpickerErrorProne');
+    const findings = readErrorProneFindings({
+      reportRoot: path.join(crashing, 'build/nitpicker'),
+      roots: [crashing],
+      lintedRoots: ['src/main/java'],
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(
+      findings
+        .filter((finding) => ['IdentifierName', 'check-crashed'].includes(textOf(finding['rule'])))
+        .map((finding) => [
+          finding['rule'],
+          finding['path'],
+          fieldOf(finding['location'], 'line'),
+          finding['classification'],
+        ]),
+    ).toEqual([
+      ['IdentifierName', 'src/main/java/demo/Migration.java', 5, 'enforceable'],
+      ['IdentifierName', 'src/main/java/demo/Steps.java', 4, 'enforceable'],
+      ['check-crashed', '.', undefined, 'descriptive'],
     ]);
   }, 180_000);
 

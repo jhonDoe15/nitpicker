@@ -6,6 +6,10 @@ function isList(value: unknown): value is unknown[] {
   return Array.isArray(value);
 }
 
+function isTextList(value: unknown): value is string[] {
+  return isList(value) && value.every((item) => typeof item === 'string');
+}
+
 function parseJsonOf<Value>(
   text: string | undefined,
   {
@@ -29,4 +33,11 @@ export function parseJsonObject(text: string | undefined, option: string): JsonO
 
 export function parseJsonArray(text: string | undefined, option: string): unknown[] | undefined {
   return parseJsonOf(text, { accepts: isList, expected: `${option} must be a JSON array` });
+}
+
+export function parseJsonTexts(text: string | undefined, option: string): string[] | undefined {
+  return parseJsonOf(text, {
+    accepts: isTextList,
+    expected: `${option} must be a JSON array of strings`,
+  });
 }

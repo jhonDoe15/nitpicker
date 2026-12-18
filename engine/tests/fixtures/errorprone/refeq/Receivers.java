@@ -112,4 +112,9 @@ class Receivers {
     return a == b || Objects.equals(a, b);
   }
 
+  @Override
+  @SuppressWarnings("EqualsHashCode")
+  public boolean equals(Object other) {
+    return other instanceof Receivers;
+  }
 }

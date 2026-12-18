@@ -553,7 +553,16 @@ return
         message="Inject the bean you need through the constructor instead of looking it up in the ApplicationContext or BeanFactory. Use ObjectProvider for optional or prototype beans.">
     <priority>2</priority>
     <properties><property name="xpath"><value><![CDATA[
-//ClassDeclaration[not(ModifierList/Annotation[
+let $lookups := ('getBean', 'getBeansOfType', 'getBeanNamesForType', 'getBeanProvider', 'getBeansWithAnnotation',
+      'getBeanNamesForAnnotation', 'containsBean'),
+    $locates := function($class) {
+      exists($class/ClassBody//MethodCall[@MethodName = $lookups])
+      or exists($class/ClassBody//FieldDeclaration[@Static = true()]
+        /ClassType[pmd-java:typeIs('org.springframework.beans.factory.BeanFactory')
+          or pmd-java:typeIs('org.springframework.context.ApplicationContext')])
+    }
+return
+//ClassDeclaration[$locates(.)][not(ModifierList/Annotation[
     pmd-java:typeIs('org.springframework.context.annotation.Configuration')
     or pmd-java:typeIs('org.springframework.boot.autoconfigure.SpringBootApplication')])]
   [not(ImplementsList/ClassType[
@@ -567,7 +576,7 @@ return
     | MethodDeclaration/FormalParameters/FormalParameter
   )/ClassType[pmd-java:typeIs('org.springframework.beans.factory.BeanFactory')]
 |
-//ClassDeclaration/ImplementsList/ClassType[
+//ClassDeclaration[$locates(.)]/ImplementsList/ClassType[
   pmd-java:typeIs('org.springframework.context.ApplicationContextAware')
   or pmd-java:typeIs('org.springframework.beans.factory.BeanFactoryAware')]
 ]]></value></property></properties>
@@ -659,7 +668,9 @@ return (
     <priority>2</priority>
     <properties><property name="xpath"><value><![CDATA[
 //Annotation[(pmd-java:typeIs('jakarta.persistence.ManyToOne') or pmd-java:typeIs('javax.persistence.ManyToOne')) or (pmd-java:typeIs('jakarta.persistence.OneToOne') or pmd-java:typeIs('javax.persistence.OneToOne'))]
-  [not(AnnotationMemberList/MemberValuePair[@Name = 'fetch'][.//*[@Name = 'LAZY']])]
+  [not(AnnotationMemberList/MemberValuePair[@Name = 'fetch'][.//*[@Name = 'LAZY']])
+   or ((pmd-java:typeIs('jakarta.persistence.OneToOne') or pmd-java:typeIs('javax.persistence.OneToOne'))
+       and AnnotationMemberList/MemberValuePair[@Name = 'mappedBy'])]
 |
 //Annotation[(pmd-java:typeIs('jakarta.persistence.OneToMany') or pmd-java:typeIs('javax.persistence.OneToMany')) or (pmd-java:typeIs('jakarta.persistence.ManyToMany') or pmd-java:typeIs('javax.persistence.ManyToMany'))
     or (pmd-java:typeIs('jakarta.persistence.ElementCollection') or pmd-java:typeIs('javax.persistence.ElementCollection'))]
@@ -762,7 +773,7 @@ return
 ]]></value></property></properties>
   </rule>
   <rule name="JpaVersion" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Add a @Version field next to the @Id, so concurrent updates fail instead of overwriting each other. Mark entities that are never updated with @Immutable.">
+        message="Add a @Version field next to the @Id when this entity is updated after it is inserted, so concurrent updates fail instead of overwriting each other; mark it @Immutable instead when it is only inserted and read. On a @MappedSuperclass that most entities extend, @Version turns silent overwrites into OptimisticLockException errors for all of them, so decide it for the whole model rather than as a drop-in fix.">
     <priority>2</priority>
     <properties><property name="xpath"><value><![CDATA[
 //ClassDeclaration[ModifierList/Annotation[(pmd-java:typeIs('jakarta.persistence.Entity') or pmd-java:typeIs('javax.persistence.Entity')) or (pmd-java:typeIs('jakarta.persistence.MappedSuperclass') or pmd-java:typeIs('javax.persistence.MappedSuperclass'))]]
@@ -770,6 +781,9 @@ return
    or ClassBody/(FieldDeclaration | MethodDeclaration)/ModifierList/Annotation[
      (pmd-java:typeIs('jakarta.persistence.Id') or pmd-java:typeIs('javax.persistence.Id')) or (pmd-java:typeIs('jakarta.persistence.EmbeddedId') or pmd-java:typeIs('javax.persistence.EmbeddedId'))]]
   [not(ModifierList/Annotation[pmd-java:typeIs('org.hibernate.annotations.Immutable')])]
+  [not(ModifierList/Annotation[pmd-java:typeIs('jakarta.persistence.Table') or pmd-java:typeIs('javax.persistence.Table')]
+     /AnnotationMemberList/MemberValuePair[@Name = 'schema']/StringLiteral
+       [lower-case(@ConstValue) = ('mysql', 'information_schema', 'performance_schema', 'sys', 'pg_catalog')])]
   [not(ClassBody/(FieldDeclaration | MethodDeclaration)/ModifierList/Annotation[(pmd-java:typeIs('jakarta.persistence.Version') or pmd-java:typeIs('javax.persistence.Version'))])]
   /ModifierList/Annotation[(pmd-java:typeIs('jakarta.persistence.Entity') or pmd-java:typeIs('javax.persistence.Entity'))
     or (pmd-java:typeIs('jakarta.persistence.MappedSuperclass') or pmd-java:typeIs('javax.persistence.MappedSuperclass'))]
@@ -2085,7 +2099,7 @@ return //MethodCall[
 ]]></value></property></properties>
   </rule>
   <rule name="SpringComposedMapping" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Use @GetMapping, @PostMapping, @PutMapping, @PatchMapping or @DeleteMapping on methods. @RequestMapping belongs only on the class, for the path prefix.">
+        message="Use @GetMapping, @PostMapping, @PutMapping, @PatchMapping or @DeleteMapping on methods, one per HTTP verb. A method-level @RequestMapping without a single method accepts every verb it lists, or all of them, so a state-changing handler also answers GET. @RequestMapping belongs only on the class, for the path prefix.">
     <priority>2</priority>
     <properties><property name="xpath"><value><![CDATA[
 //MethodDeclaration/ModifierList/Annotation[pmd-java:typeIs('org.springframework.web.bind.annotation.RequestMapping')]

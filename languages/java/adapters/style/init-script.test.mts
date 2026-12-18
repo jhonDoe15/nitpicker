@@ -96,6 +96,7 @@ describe('the Gradle init script and the formatter style', () => {
       'reportDir.get().asFile.mkdirs()',
       "reportDir.get().file('format.txt').asFile.text = ''",
       "reportDir.get().file('format-errors.txt').asFile.text = ''",
+      "reportDir.get().file('format-files.txt').asFile.text = '0'",
       'false',
       '}',
       'ignoreExitValue = true',
@@ -134,6 +135,7 @@ describe('the Gradle init script and the formatter style', () => {
       'doFirst {',
       'reportDir.get().asFile.mkdirs()',
       "standardOutput = new FileOutputStream(reportDir.get().file('format.txt').asFile)",
+      "reportDir.get().file('format-files.txt').asFile.text = javaFiles().size().toString()",
       "args(['--dry-run'] + ([aosp: ['--aosp'], palantir: ['--palantir']][javaStyle] ?: []) + javaFormatterFlags + javaFiles()*.absolutePath)",
       '}',
       'doLast {',
@@ -166,7 +168,8 @@ describe('the Gradle init script and the formatter style', () => {
       "inputs.property('javaIndentation', javaIndentation)",
     ]);
     expect(linesContaining('checkstyle-suppressions')).toEqual([
-      "? 'checkstyle-suppressions-unformatted.xml' : 'checkstyle-suppressions.xml').absolutePath]",
+      "new File(initScriptDir, [none: 'checkstyle-suppressions-unformatted.xml',",
+      "spring: 'checkstyle-suppressions-spring.xml'][javaStyle] ?: 'checkstyle-suppressions.xml').absolutePath]",
     ]);
   });
 

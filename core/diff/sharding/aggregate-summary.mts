@@ -14,8 +14,7 @@ import {
   sortByToolAndPath as sortEntries,
   summaryFields,
 } from '../reporting/report-model.mts';
-import { configuredAnalyzers as untypedConfiguredAnalyzers } from '../../../languages/typescript/preset/diff/configured-analyzers.mts';
-import { type Analyzer, analyzersOf } from '../../../shared/values/analyzers.mts';
+import type { Analyzer } from '../../../shared/values/analyzers.mts';
 import type { TextOutput } from '../../cli-context.mts';
 import type { ReportData } from '../../../shared/values/findings.mts';
 import { textsOf } from '../../../shared/values/readers.mts';
@@ -37,7 +36,7 @@ type Warn = (message: string) => unknown;
 export type AggregateRequest = {
   readonly inputRoot: string;
   readonly outputRoot: string;
-  readonly analyzers?: readonly Analyzer[];
+  readonly analyzers: readonly Analyzer[];
   readonly shardCount: number;
   readonly liveProjectRoot?: string | undefined;
   readonly policyRoot?: string | undefined;
@@ -93,6 +92,7 @@ export type ConfiguredTarget = {
   readonly configOverlay: ProjectOverlay | undefined;
   readonly outputRoot: string;
   readonly analyzers: readonly Analyzer[] | undefined;
+  readonly environment: NodeJS.ProcessEnv;
   readonly warn: Warn;
 };
 
@@ -113,10 +113,6 @@ type SummaryRequest = {
   readonly toolErrors: readonly Entry[];
   readonly metadata?: MetadataMap;
 };
-
-export function configuredAnalyzers(): readonly Analyzer[] {
-  return analyzersOf(untypedConfiguredAnalyzers());
-}
 
 export function readUnchangedShards(
   inputRoot: string,

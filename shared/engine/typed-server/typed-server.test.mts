@@ -1,11 +1,12 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { connect } from 'node:net';
+import { connect, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fieldOf, parseJson, textOf } from '../../values/readers.mts';
 import { sharedCompilerLimitMegabytes } from '../../processes/memory/node-heap.mts';
 import { TYPED_SERVER_VARIABLE, type TypedServer, startTypedServer } from './typed-server.mts';
+import type { Semaphore } from '../../processes/memory/memory-lease.mts';
 
 const servers: TypedServer[] = [];
 
@@ -23,6 +24,9 @@ const FAKE_ENGINE = [
   '  }',
   "  if (args[0] === 'noise') { process.stdout.write('noise\\n'); return; }",
   '  if (args[0] === \'noisy\') { process.stdout.write(\'noise\\n{"status":0,"stderr":"late"}\\n\'); return; }',
+  "  if (args[0] === 'big') {",
+  "    process.stdout.write(JSON.stringify({ status: 0, stderr: 'x'.repeat(4e6) }) + '\\n'); return;",
+  '  }',
   "  if (args[0] === 'argv') { process.stdout.write(JSON.stringify({ status: 0, stderr: process.argv.slice(2).join(' ') }) + '\\n'); return; }",
   "  if (args[0] === 'quit') {",
   "    process.stdout.write(JSON.stringify({ status: 0, stderr: 'bye' }) + '\\n', () => process.exit(0));",
@@ -41,8 +45,22 @@ const FAKE_ENGINE = [
 type Started = {
   readonly limitMs?: number;
   readonly memoryMegabytes?: number;
+  readonly memory?: Semaphore;
   readonly environment?: Record<string, string>;
 };
+
+function ledger(): Semaphore & { readonly events: string[] } {
+  const events: string[] = [];
+  return {
+    events,
+    acquire: (weight) => {
+      events.push(`lease ${String(weight)}`);
+      return Promise.resolve(() => {
+        events.push('release');
+      });
+    },
+  };
+}
 
 async function started({ environment = {}, ...options }: Started = {}): Promise<string> {
   const server = await startTypedServer(environment, {
@@ -66,7 +84,7 @@ function answerOf(value: unknown): Answer {
   return { status: Number(fieldOf(value, 'status')), stderr: textOf(fieldOf(value, 'stderr')) };
 }
 
-function call(address: string, first: string): Promise<Answer> {
+function exchange(address: string, send: (socket: Socket) => void): Promise<Answer> {
   return new Promise((resolve) => {
     const socket = connect(address);
     let text = '';
@@ -78,7 +96,21 @@ function call(address: string, first: string): Promise<Answer> {
       resolve(text === '' ? NO_ANSWER : answerOf(parseJson(text)));
     });
     socket.on('error', () => undefined);
+    send(socket);
+  });
+}
+
+function call(address: string, first: string): Promise<Answer> {
+  return exchange(address, (socket) => {
     socket.write(`${JSON.stringify({ args: [first] })}\n`);
+  });
+}
+
+function callInPieces(address: string, padding: number): Promise<Answer> {
+  return exchange(address, (socket) => {
+    const line = `${JSON.stringify({ args: ['pieces'], padding: 'p'.repeat(padding) })}\n`;
+    const half = Math.floor(line.length / 2);
+    socket.write(line.slice(0, half), () => socket.write(line.slice(half)));
   });
 }
 
@@ -119,6 +151,28 @@ describe('typed server', () => {
     expect((await call(limited, 'limit')).stderr).toBe('2560MiB');
     const chosen = await started({ memoryMegabytes: 2560, environment: { GOMEMLIMIT: '4GiB' } });
     expect((await call(chosen, 'limit')).stderr).toBe('4GiB');
+  });
+
+  it("leases the compiler's limit from the run's ledger while an engine runs", async () => {
+    const memory = ledger();
+    const address = await started({ memoryMegabytes: 2560, memory });
+    expect(memory.events).toEqual([]);
+
+    await Promise.all([call(address, 'a'), call(address, 'b')]);
+    expect(memory.events).toEqual(['lease 3072']);
+
+    expect((await call(address, 'quit')).stderr).toBe('bye');
+    await vi.waitFor(() => {
+      expect(memory.events).toEqual(['lease 3072', 'release']);
+    });
+    await call(address, 'c');
+    expect(memory.events).toEqual(['lease 3072', 'release', 'lease 3072']);
+  });
+
+  it('answers typed calls while its lease still waits for memory', async () => {
+    const waiting: Semaphore = { acquire: () => new Promise(() => undefined) };
+    const address = await started({ memory: waiting });
+    expect((await call(address, 'a')).status).toBe(0);
   });
 
   it('sizes the compiler limit from machine memory, 2 GiB at least', () => {
@@ -247,4 +301,18 @@ describe('typed server', () => {
       expect([server.environment, server.failure?.split(':')[0]]).toEqual([{}, 'Error']);
     },
   );
+});
+
+describe('large lines', () => {
+  it('reads a job line that arrives in many pieces', async () => {
+    const address = await started();
+    const answer = await callInPieces(address, 8e6);
+    expect(answer.stderr.split(' pid ')[0]).toBe('pieces');
+  });
+
+  it('passes on an answer that arrives in many pieces', async () => {
+    const address = await started();
+    const answer = await call(address, 'big');
+    expect(answer.stderr).toHaveLength(4e6);
+  });
 });

@@ -5,7 +5,12 @@ import {
   dependencyOrder,
   indexTasks,
 } from '../tasks.mts';
-import { type Release, type Semaphore, createWeightedSemaphore } from '../capacity.mts';
+import {
+  type Release,
+  type Semaphore,
+  chainedSemaphore,
+  createWeightedSemaphore,
+} from '../capacity.mts';
 import { createProgressReporter, writeToDescriptor } from '../progress.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { resolveMaxParallel } from '../../../../shared/processes/machine-capacity.mts';
@@ -27,10 +32,14 @@ type Executor = (task: AnalyzerTask) => unknown;
 
 type OnSettled = ((event: ProgressEvent) => unknown) | undefined;
 
+export type MemoryLedger = { readonly semaphore: Semaphore; readonly capacity: number };
+
 type GraphOptions = {
   readonly maxParallel?: number;
   readonly memoryMegabytes?: number;
+  readonly memory?: MemoryLedger | undefined;
   readonly sharedMemory?: Semaphore | undefined;
+  readonly memoryLeases?: string | undefined;
   readonly execute?: unknown;
   readonly signal?: AbortSignal | undefined;
   readonly onSettled?: OnSettled;
@@ -38,11 +47,7 @@ type GraphOptions = {
 
 type TaskRun = {
   readonly semaphore: Semaphore;
-  readonly memory: {
-    readonly semaphore: Semaphore;
-    readonly capacity: number;
-    readonly shared: Semaphore | undefined;
-  };
+  readonly memory: MemoryLedger;
   readonly groupSemaphores: Map<string, Semaphore>;
   readonly maxParallel: number;
   readonly execute: Executor;
@@ -66,7 +71,9 @@ export async function runTaskGraph(
   {
     maxParallel = resolveMaxParallel({}),
     memoryMegabytes = admissionMemoryMegabytes(),
+    memory = localLedger(memoryMegabytes),
     sharedMemory,
+    memoryLeases,
     execute = executeAnalyzerTask,
     signal,
     onSettled = descriptorProgress(tasks),
@@ -85,14 +92,10 @@ export async function runTaskGraph(
   const taskPromises = scheduleTasks(orderedTasks, {
     run: {
       semaphore: createWeightedSemaphore(maxParallel),
-      memory: {
-        semaphore: createWeightedSemaphore(memoryMegabytes),
-        capacity: memoryMegabytes,
-        shared: sharedMemory,
-      },
+      memory: { ...memory, semaphore: chainedSemaphore(memory.semaphore, sharedMemory) },
       groupSemaphores: new Map<string, Semaphore>(),
       maxParallel,
-      execute,
+      execute: memoryLeases === undefined ? execute : (task) => execute({ ...task, memoryLeases }),
       signal,
     },
     onSettled,
@@ -104,6 +107,11 @@ export async function runTaskGraph(
     }),
   );
   return summarizeOutcomes(outcomes);
+}
+
+/** The memory a scheduler admits its own tasks against, before any run-wide broker. */
+export function localLedger(megabytes: number = admissionMemoryMegabytes()): MemoryLedger {
+  return { semaphore: createWeightedSemaphore(megabytes), capacity: megabytes };
 }
 
 function scheduleTasks(
@@ -188,12 +196,9 @@ async function acquireSlots(
 ): Promise<Release> {
   const megabytes = Math.min(task.memoryMegabytes ?? 0, memory.capacity);
   const releaseMemory = await memory.semaphore.acquire(megabytes);
-  const releaseShared = await (memory.shared?.acquire(megabytes) ??
-    Promise.resolve(() => undefined));
   const releaseCapacity = await semaphore.acquire(Math.min(task.concurrencyWeight, maxParallel));
   return () => {
     releaseCapacity();
-    releaseShared();
     releaseMemory();
   };
 }

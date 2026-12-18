@@ -3,6 +3,9 @@ import path from 'node:path';
 import { fieldOf, fieldsOf, listOf, stringsIn } from '../../../../../shared/values/readers.mts';
 import type { Layout } from '../../typed/head-policy.mts';
 import type { KnipConfig } from '../typed/policy.mts';
+import { testFileEntryGlobs } from '../../../preset/unused-api/test-only/production-config.mts';
+import { bundlerEntries, conventionalEntries } from './entries/bundler-entries.mts';
+import { siblingImportEntries } from './entries/sibling-entries.mts';
 import {
   compareText,
   hasProjectFile,
@@ -28,8 +31,10 @@ const OUTPUT_FOLDERS = new Set([
 ]);
 const ENTRY_FIELDS = ['main', 'module', 'types', 'typings', 'bin', 'exports'];
 const OUTPUT_FILE = /\.(?:d\.)?[cm]?[jt]sx?$/u;
+const SOURCE_FILE = /(?<!\.d)\.[cm]?tsx?$/u;
 const SOURCE_EXTENSIONS = '{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
 const SKIPPED_FOLDERS = new Set(['node_modules', '.git']);
+const FIXTURE_GLOBS = ['**/{fixtures,__fixtures__,testdata}/**'];
 
 function readManifest(directory: string): unknown {
   const file = path.join(directory, 'package.json');
@@ -45,8 +50,7 @@ function readManifest(directory: string): unknown {
 }
 
 function withoutOutputFolders(segments: string[]): string[] {
-  const first = segments.findIndex((segment) => !OUTPUT_FOLDERS.has(segment));
-  return first === -1 ? [] : segments.slice(first);
+  return segments.slice(segments.findIndex((segment) => !OUTPUT_FOLDERS.has(segment)));
 }
 
 const BUILD_CONFIGS = ['tsconfig.json', 'tsconfig.build.json'];
@@ -94,16 +98,12 @@ function sourcePattern(
     return configured;
   }
   const segments = path.posix.normalize(entry).split('/').filter(Boolean);
-  if (
-    segments[0] === '..' ||
-    !OUTPUT_FILE.test(entry) ||
-    OUTPUT_FOLDERS.has(segments.at(-1) ?? '')
-  ) {
+  if (segments[0] === '..' || !OUTPUT_FILE.test(entry)) {
     return [];
   }
   const rest = withoutOutputFolders(segments);
-  if (rest.length === 0 || rest.length === segments.length) {
-    return [];
+  if (rest.length === segments.length) {
+    return SOURCE_FILE.test(entry) ? [segments.join('/')] : [];
   }
   const stem = rest.join('/').replace(OUTPUT_FILE, '');
   return sourceRoots.map((root) => path.posix.join(root, `${stem}.${SOURCE_EXTENSIONS}`));
@@ -171,7 +171,15 @@ export function withPackageEntries(
   );
   return {
     ...config,
-    entry: [...listOf(config['entry']), ...publishedSourceEntries(projectRoot, layout.sourceRoots)],
+    entry: [
+      ...listOf(config['entry']),
+      ...publishedSourceEntries(projectRoot, layout.sourceRoots),
+      ...bundlerEntries(projectRoot),
+      ...siblingImportEntries(projectRoot, layout),
+      ...conventionalEntries(layout.sourceRoots),
+      ...testFileEntryGlobs(layout),
+    ],
+    ignoreFiles: [...listOf(config['ignoreFiles']), ...FIXTURE_GLOBS],
     ...(nested.length === 0
       ? {}
       : { ignoreWorkspaces: [...listOf(config['ignoreWorkspaces']), ...nested] }),

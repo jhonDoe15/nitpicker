@@ -53,13 +53,19 @@ Part of the [Java preset guide](../java-preset.md).
 - **A check that crashes.** When a check throws, Error Prone reports an unhandled exception with
   the `BugPattern: <Check>` it came from; the runner then turns that check off with
   `-Xep:<Check>:OFF` and compiles the source set again, for as many checks as crash, so the other
-  checks' findings are kept. Each crashed check is one more report entry,
-  `{crash, cause, file, line, ...}`, and one `errorprone/check-crashed` tool error that names the
-  check, the file and line it crashed on and the exception, and says that it is an Error Prone bug.
+  checks' findings are kept. It then compiles the source set once more with only the crashed
+  checks on and the files they crashed on in `-XepExcludedPaths`, so a crashed check still checks
+  every other file; a file it crashes on in that compile is excluded too. Each file a check
+  crashed on is one more report entry, `{crash, cause, file, line, ...}`, and each crashed check
+  one `errorprone/check-crashed` tool error that names the check, the files and lines it crashed
+  on (and so did not check) and the exception, and says that it is an Error Prone bug.
   A crash nitpicker knows as an Error Prone bug is a descriptive notice instead, so it does not
   change the exit code of a clean project: `UnnecessarilyFullyQualified` throwing a
   `ClassCastException` (`JCIdent` cannot be cast to `MemberSelectTree`), seen on classes with fully
-  qualified Lombok annotations. Any other crash of that check stays a tool error.
+  qualified Lombok annotations, and `IdentifierName` throwing a `SourcePositionException` while it
+  builds the rename of a private enum whose name is not UpperCamelCase and that has a constant.
+  For the latter nitpicker reports the `IdentifierName` finding itself, on the nearest enum
+  declaration above the line of the crash. Any other crash of those checks stays a tool error.
   The two checks seen crashing on real projects, `ForEachIterable` and `FieldCanBeStatic`, are
   off (see below); a project that turns one back on gets this tool error where it crashes.
 - **Which JDK.** Error Prone needs JDK 21 or newer. On Gradle the runner uses the JVM that runs
@@ -373,6 +379,16 @@ run may still report. The engine runs:
   or sets a `-XepOpt` key the check reads. NullAway's companion checks run only when the project raises them above
   their default suggestion level. Check levels, `-XepOpt` keys with known readers, `-XepExcludedPaths`,
   `-XepDisableWarningsInGeneratedCode` and `-XepCompilingTestOnlyCode` on test sources are followed on the engine.
+
+On Gradle the step is two tasks: `nitpickerErrorProneEngine` reads the build model and runs the engine on a worker,
+then `nitpickerErrorProne` resolves Error Prone's jars only when a source set is left for Error Prone, and runs it. A
+build's own `dependsOn`, `mustRunAfter` and `shouldRunAfter` on `nitpickerErrorProne` apply to the engine step too,
+`-x nitpickerErrorProne` leaves both out, and turning `nitpickerErrorProne` off (`enabled = false`) skips both. An
+`onlyIf` or a `doFirst` on `nitpickerErrorProne` takes effect after the engine step has read the sources; one that
+must change what Error Prone compiles goes on `nitpickerErrorProneEngine`. An `onlyIf` on `nitpickerErrorProne` alone
+does not stop the engine step, which still runs and rewrites the report files in `build/nitpicker`; to skip Error
+Prone, put it on `nitpickerErrorProneEngine`. When the engine step is skipped, `nitpickerErrorProne`
+runs no checks and writes an empty report, so the build goes on with no Error Prone findings.
 
 For every other check that is on, the engine says for each file whether the check can report there, and it hands a
 file back for one of its own checks when it cannot answer for that file exactly. The step then gives each source set
@@ -748,7 +764,7 @@ The pairs:
 - line: `errorprone/SystemOut` over `pmd/SystemPrintln`
 - line: `errorprone/StreamResourceLeak` over `pmd/StreamResourceNotClosed`
 - line: `errorprone/PatternMatchingInstanceof` over `pmd/InstanceofThenCast`
-- line: `errorprone/ThrowSpecificExceptions` over `pmd/AvoidThrowingRawExceptionTypes`
+- line: `errorprone/ThrowSpecificExceptions` over `pmd/AvoidThrowingRawExceptionTypes`, `spotbugs/THROWS_METHOD_THROWS_RUNTIMEEXCEPTION`
 - line: `forbiddenapis/legacy-date-time` over `errorprone/JavaUtilDate`
 - line: `forbiddenapis/clock-now` over `errorprone/JavaTimeDefaultTimeZone`
 - line: `forbiddenapis/thread-sleep` over `errorprone/PreferJavaTimeOverload`
@@ -824,6 +840,114 @@ a `PrintStream`, `Writer` or `Appendable` parameter and writes to it, and only t
 method-level scan drops its `mutant-nocoverage` findings; branch coverage still applies. Nothing else
 in the class is spared. `SystemOut` also reports `printStackTrace()`, which Error Prone gives the
 same message as `System.out`; a line of the body that calls `printStackTrace()` stays a finding.
+
+Both rules check main sources only. Their message is about production code, and printing from a test
+or benchmark is not, so test source sets compile with `-Xep:SystemOut:OFF` (`testOff` in
+`languages/java/gradle/errorprone/checks.json`) and `SystemPrintln` sits in `pmd-main-ruleset.xml`.
+Known difference: Error Prone and PMD report both in any source they read; the maintainers decided in
+#3900 to drop false positives even where that departs from the original tool.
+
+## Known differences from Error Prone
+
+The maintainers decided in #3900 to harden checks against false positives even where the result then differs
+from Error Prone. Each difference below has a fixture and a still-reported twin in
+`engine/tests/errorprone_false_positives.rs`, except `FutureReturnValueIgnored` and `InterruptedExceptionSwallowed`,
+whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tested in
+`engine/tests/errorprone_concurrency_false_positives.rs`.
+
+- `FutureReturnValueIgnored` (#4063): a dropped future is not reported when the call submits a task to an executor
+  (`submit` or `schedule...` on an `ExecutorService` or `ScheduledExecutorService`) whose body
+  (a lambda, or an anonymous class whose every method does the same) is one `try` without `finally`, with a catch of
+  `Exception` or `Throwable`, whose catches only call a logger, `System.out`/`System.err`, a `CompletableFuture` or
+  the exception; or when the call is handed a lambda or anonymous class with a `Throwable` parameter that its body
+  reads (`whenComplete((value, failure) -> log(failure))`, a client callback whose `failed(Exception)` reads it). A
+  stage such as `thenAccept` with the same guarded lambda stays reported: its future also carries the failure of the
+  stage before, which the lambda never sees. So do a narrower catch, a rethrow, a catch that does other work, work
+  outside the `try`, a callback that never reads the failure, other future types completed in the catch, and the
+  launch of a framework job whose base class catches and logs, which the call does not show.
+- `InterruptedExceptionSwallowed` (#4050): a method that declares `throws Exception` or `throws Throwable` while its
+  body can throw `InterruptedException` is not reported, as nothing is caught there. A catch of `Exception` or
+  `Throwable` is not reported where losing the interrupt costs nothing: the catch's first statement after logging
+  calls `shutdownNow()` or `cancel(true)` on the very executor or future (same name) the `try` waits on, and no loop
+  runs on after it (there is none around the `try`, the catch returns or throws, or it breaks out of the one loop the
+  `try` sits in); every call of the `try`, resources included, that can throw the interruption is
+  `get()` on the very future a completion callback was handed (its parameter has the receiver's exact type); or the
+  interrupt ends the `run()` loop of a `Thread` subclass (the loop inside the `try`, or the catch returning, or
+  breaking out of a loop that ends `run()`). These match `pmd/SwallowedInterrupt`, except that the PMD rule cannot
+  match a callback's parameter to its future and keeps reporting that case. A catch that stays in a loop says what
+  the swallow costs: a loop that stops on the interrupt flag, on a stop flag of its own or never keeps the thread
+  running, a loop over items keeps working through them. Flag loops are ranked here rather than skipped, as #4050
+  asks, while `pmd/SwallowedInterrupt` skips them per #4069 when another method of the class writes the value that ends the loop and the catch stays in it. Error Prone findings
+  carry no severity of their own, so this ranking lives in the message.
+- `ReturnValueIgnored` (#3890): a dropped call is not reported when it is BDDMockito's verification
+  (`then(mock).should().m(...)`, like `verify`), the one expression statement of a `try` block that has a `catch`
+  and otherwise only `return`, `break`, `continue` or `throw` (a probe such as `type.getDeclaredConstructor()` run
+  for what it throws; not a call on a `String`, a stream or an `Optional`), or `owner.getItems().size();` where the
+  getter of another object returns a collection or a map, which loads a lazy collection.
+- `ExplicitArrayForVarargs` (#3888): not reported where the unrolled call would not compile or would mean another
+  call: an element whose own type is wider than a `byte`, `short`, `char` or `float` parameter (`1` for a `byte`,
+  `1.0` for a `float`), a sized array of a primitive or of one element (`new int[16]`, `new Item[1]`), a lone
+  `null` (unrolled, it passes a null array) and a lone element that is itself an array
+  (`invoke(null, new Object[] { args })`).
+- `ByteBufferBackingArray` (#3884): a buffer initialized by a call to a `static` or `private` method of the class
+  around the call, with as many parameters as the call has arguments, whose every `return` wraps or allocates a
+  buffer (not a read-only view) counts as wrapped; one level only.
+- `UnusedMethod` (#3874): `readResolve` and `writeReplace` are used in any class (XStream calls them without
+  `Serializable`), a method of a class whose name is the whole string value of an annotation on a method or a
+  type of that class is used (`@ClusterTemplate("configs")`, a repeated `@MethodSource`; not annotations whose
+  strings name something else, such as `@GuardedBy`, `@SuppressWarnings`, Jackson, JPA, qualifier and Spring
+  mapping annotations, nor annotations on fields), and Stapler web methods
+  (`doXxx` taking a `StaplerRequest`) and `@ConstructorBinding` constructors are kept.
+- `JavaUtilDate` (#3871): `new Date(...)` passed for a parameter of a JDK method declared as `java.util.Date`
+  (`SimpleDateFormat.format`, `X509Certificate.checkValidity`), and a call on a `Date` that a JDK method other than
+  `Date`'s own returns (`calendar.getTime().getTime()`), are not reported: the caller cannot use `java.time` there.
+  A method of the project's own that takes a `Date` stays reported, since its signature can change.
+- `DirectInvocationOnMock` (#3857): a field that some place of the file assigns a real object (anything but
+  `mock(...)` or `null`) is not taken as a mock, since the check does not follow which value a call sees. A field
+  initializer does not count when a set-up method (`@BeforeEach`, `@Before`, `setUp`) assigns the mock.
+- `ReferenceEquality` (#3821): `==` on a type outside the JDK, or any type of the run's sources, that declares
+  no `equals` and has no known subtype declaring one is not reported: `Objects.equals` would compare identities
+  too. JDK types (`Number`, `CharSequence`) stay reported, as a subtype the run does not read may compare values.
+  A record, and with Lombok a `@Data`, `@Value` or `@EqualsAndHashCode` class, counts as declaring `equals`.
+- `EqualsIncompatibleType` (#4077): besides Error Prone's `assertFalse(a.equals(b))`, `assertThat(a.equals(b))`
+  (AssertJ, or Truth's `that`) chained to `isFalse()` is not reported: the test checks on purpose that `equals`
+  rejects a foreign type. The same call asserted true or used anywhere else stays reported.
+- `ReferenceEquality` (#4082): not reported on the two boxes `BoxedPrimitiveEquality` below leaves alone, nor
+  when `this` meets each element of a scan (`p != this` on the parameter
+  of a lambda handed to `filter`, `anyMatch` and the like, or on an enhanced `for` variable the loop does not
+  reassign), when `==` is OR'ed (`!=` AND'ed) with a value test of the same pair (`a.equals(b)`,
+  `Objects.equals(a, b)`, `a.compareTo(b) == 0`, also behind null tests of the pair such as `a != null &&`), or in
+  the branch an `if` or `?:` takes when `a == null || b == null` for two locals that branch does not reassign. `this`
+  against a parameter, field or call, a value test behind any other condition (`a == b || (loose && a.equals(b))`),
+  an ordering next to `==` (`a.compareTo(b) < 0 || a == b`), the branch of `a != null || b != null`, strings and
+  other types that declare `equals` compared alone, and fields in the null branch, stay reported.
+- `BoxedPrimitiveEquality` (#4076): `==` against `Boolean.TRUE` or `Boolean.FALSE` is not reported when the other
+  side can only be one of those two instances: one of them written out, `Boolean.valueOf(...)`, an autoboxed
+  `boolean`, or a local never reassigned that starts as one of those. Nor is `==` between two values that can only be
+  cached boxes: a constant from -128 to 127, `Integer.valueOf` of one, a local never reassigned (also not as
+  `(x)++` or `(x) = v`) that starts as one (in an old-style `switch`, never assigned in any case group), or the parameter of the one lambda of `filter`,
+  `anyMatch`, `allMatch`, `noneMatch`, `forEach`, `peek`, `takeWhile` or `dropWhile` called on `Stream.of`,
+  `List.of`, `Set.of` or `Arrays.asList` of such values. The fast path and the null branch of `ReferenceEquality`
+  above are not reported either. A `Boolean` parameter, field, call result, cast or deserialized value against
+  `Boolean.TRUE`, `new Boolean(...)` directly or through a local, two `Boolean` variables, boxed ids read from
+  objects, constants outside the cache, `reduce` accumulators, an ordering next to `==`, the branch of
+  `a != null || b != null` and fields in the null branch stay reported. The same decision (`equality_skipped`)
+  holds for `ReferenceEquality` and, in the engine's default hardened mode, for SpotBugs `RC_REF_COMPARISON` and
+  `RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN`; `--spotbugs-exact` reports them as SpotBugs does. PMD
+  `CompareObjectsWithEquals` has no such skip and still reports the cached boxes, the fast path and the null branch.
+- `ThreadLocalUsage` (#4070): an instance `ThreadLocal` field is not reported when the file proves no value outlives
+  a call: a private field created as a plain `new ThreadLocal<>()` (not an `InheritableThreadLocal`, whose value a
+  thread started meanwhile copies, and no initial value for `get` to store), used only through `get`, `set` and
+  `remove` anywhere in its top-level class, whose every `set` sits in a `try` of the same method whose `finally`
+  calls `remove()` or `set(null)` on it, preceded in that block only by comments and such clears of other final
+  fields of the class made by `new ThreadLocal<>()`, `new InheritableThreadLocal<>()` or `ThreadLocal.withInitial`
+  (anything else before the clear may throw and skip it); the field carries no annotation, and its class and the classes around it none beyond `@SuppressWarnings`,
+  `@Deprecated` and `@FunctionalInterface` (another one, such as Lombok's `@Getter`, may hand the field out). It is
+  also spared when the class owns its only instances: an enum, or a class with only private constructors, no
+  annotation on the class, a constructor or a field, not `Serializable` or `Cloneable`, and no subclass,
+  constructor reference or class literal in the file, which the file creates exactly once, in a static final field
+  of the class itself or of a private static class nested in it (a lazy holder). Everything else keeps the finding
+  (`engine/tests/errorprone_thread_local_usage.rs`).
 
 ## Checks spared in annotated classes
 

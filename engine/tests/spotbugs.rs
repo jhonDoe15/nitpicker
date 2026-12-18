@@ -30,9 +30,10 @@ fn found_findings(case: &Path, name: &str, key: &str) -> Vec<(Row, Vec<String>)>
     let out = std::env::temp_dir().join(format!("nitpicker-engine-spotbugs-{name}-{key}-{}-{run}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(case)
-        .args(["--rules", "_SpotBugs", "--out"])
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
         .args(name.starts_with("lombok").then_some("--lombok"))
+        .args(name.ends_with("release8").then_some(["--release", "8"]).into_iter().flatten())
         .args(compiled_classes(case, name))
         .status()
         .expect("engine runs");
@@ -69,7 +70,7 @@ fn patterns_report_what_spotbugs_reports() {
     let missed: Vec<&Row> = expected.difference(&found).collect();
     let extra: Vec<&Row> = found.difference(&expected).collect();
     assert!(missed.is_empty() && extra.is_empty(), "missed {missed:?}, extra {extra:?}");
-    assert_eq!(expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(), 271);
+    assert_eq!(expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(), 279);
 }
 
 /// SpotBugs names the variable a stored value came from; `tests/expected/spotbugs-variables.json` holds the names
@@ -169,7 +170,8 @@ fn argued(rule: &str) -> bool {
 
 /// FindSecBugs reports a sink at priority 1 for a tainted value and 2 for an unknown one:
 /// `tests/expected/spotbugs-taint.json` holds file, line and priority of each path, SQL, command and LDAP injection,
-/// redirect, outgoing-request, servlet XSS and response-splitting finding it made on the compiled `taint_*` fixtures.
+/// redirect, outgoing-request, servlet XSS, response-splitting and Hibernate, JDO, Turbine, Vert.x, Slick and Anorm
+/// SQL finding it made on the compiled `taint_*` fixtures.
 const INJECTIONS: &[&str] = &[
     "PATH_TRAVERSAL_IN",
     "PATH_TRAVERSAL_OUT",
@@ -184,6 +186,13 @@ const INJECTIONS: &[&str] = &[
     "URLCONNECTION_SSRF_FD",
     "XSS_SERVLET",
     "HTTP_RESPONSE_SPLITTING",
+    "SQL_INJECTION",
+    "SQL_INJECTION_HIBERNATE",
+    "SQL_INJECTION_JDO",
+    "SQL_INJECTION_TURBINE",
+    "SQL_INJECTION_VERTX",
+    "SCALA_SQL_INJECTION_SLICK",
+    "SCALA_SQL_INJECTION_ANORM",
 ];
 
 #[test]
@@ -205,11 +214,11 @@ fn taint_sinks_have_the_priority_findsecbugs_gives() {
     assert_eq!(found, expected);
 }
 
-/// The JVM type names of a method descriptor's parameters, as `injection-sinks.tsv` writes them.
+/// The JVM type names of a method descriptor's parameters, as `injection-sinks.tsv` writes them, and then its return
+/// type.
 fn descriptor_parameters(descriptor: &str) -> Vec<String> {
-    let listed = descriptor.trim_start_matches('(').split(')').next().unwrap_or_default();
+    let mut chars = descriptor.chars().filter(|part| !matches!(part, '(' | ')')).peekable();
     let mut found = Vec::new();
-    let mut chars = listed.chars().peekable();
     while chars.peek().is_some() {
         let mut arrays = 0;
         while chars.peek() == Some(&'[') {
@@ -219,7 +228,7 @@ fn descriptor_parameters(descriptor: &str) -> Vec<String> {
         let name = match chars.next() {
             Some('L') => chars.by_ref().take_while(|part| *part != ';').collect::<String>().replace('/', "."),
             Some(code) => {
-                let names = [('I', "int"), ('J', "long"), ('Z', "boolean"), ('B', "byte"), ('C', "char"), ('S', "short"), ('F', "float"), ('D', "double")];
+                let names = [('I', "int"), ('J', "long"), ('Z', "boolean"), ('B', "byte"), ('C', "char"), ('S', "short"), ('F', "float"), ('D', "double"), ('V', "void")];
                 names.iter().find(|(known, _)| *known == code).map(|(_, name)| name.to_string()).unwrap_or_default()
             }
             None => break,
@@ -230,17 +239,18 @@ fn descriptor_parameters(descriptor: &str) -> Vec<String> {
 }
 
 /// nitpicker hands FindSecBugs sink files of its own; each of their sinks is a row of the engine's sink table. A
-/// position in those files counts from the last parameter.
+/// position in those files counts from the last parameter. A row that names a return type names the sink's.
 #[test]
 fn sink_files_nitpicker_hands_findsecbugs_are_in_the_sink_table() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let table = std::fs::read_to_string(root.join("src/java/spotbugs/taint/injection-sinks.tsv")).expect("table");
-    let rows: BTreeSet<(String, String, String, String, String)> = table
+    let rows: BTreeSet<(String, String, String, String, String, String)> = table
         .lines()
         .filter(|line| !line.starts_with('#') && !line.is_empty())
         .filter_map(|line| match line.split('\t').collect::<Vec<_>>()[..] {
-            [pattern, owner, name, parameters, positions] => Some((pattern.into(), owner.into(), name.into(), parameters.into(), positions.into())),
-            _ => None,
+            [pattern, owner, name, parameters, positions] => Some((pattern.into(), owner.into(), name.into(), parameters.into(), positions.into(), String::new())),
+            [pattern, owner, name, parameters, positions, returns] if !returns.is_empty() => Some((pattern.into(), owner.into(), name.into(), parameters.into(), positions.into(), returns.into())),
+            _ => panic!("a sink row has five columns, or six with a return type: {line}"),
         })
         .collect();
     let security = root.join("../languages/java/gradle/security");
@@ -252,7 +262,8 @@ fn sink_files_nitpicker_hands_findsecbugs_are_in_the_sink_table() {
             let (call, positions) = line.rsplit_once(':').expect("positions");
             let (owner, method) = call.split_once('.').expect("method");
             let (name, descriptor) = method.split_at(method.find('(').expect("descriptor"));
-            let parameters = descriptor_parameters(descriptor);
+            let mut parameters = descriptor_parameters(descriptor);
+            let returns = parameters.pop().expect("return type");
             let counted: Vec<usize> = positions.split(',').map(|position| position.parse().expect("position")).collect();
             assert!(counted.iter().all(|position| *position < parameters.len()), "position beyond the parameters: {line}");
             let mut indexes: Vec<usize> = counted.iter().map(|position| parameters.len() - 1 - position).collect();
@@ -260,7 +271,10 @@ fn sink_files_nitpicker_hands_findsecbugs_are_in_the_sink_table() {
             let listed = indexes.iter().map(usize::to_string).collect::<Vec<_>>().join(",");
             let row = (pattern.to_string(), owner.replace('/', "."), name.to_string(), parameters.join(","), listed);
             checked += 1;
-            if !rows.contains(&row) {
+            let found = rows.iter().any(|(pattern, owner, name, parameters, positions, kind)| {
+                (pattern, owner, name, parameters, positions) == (&row.0, &row.1, &row.2, &row.3, &row.4) && (kind.is_empty() || *kind == returns)
+            });
+            if !found {
                 missing.push(row);
             }
         }

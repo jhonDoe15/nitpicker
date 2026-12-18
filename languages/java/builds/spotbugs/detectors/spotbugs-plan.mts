@@ -118,11 +118,36 @@ function enabledDetectors(environment: Environment): readonly string[] {
   return named === '' ? SPOTBUGS_PLAN : named.split(',').map((name) => name.trim());
 }
 
+/**
+ * Early passes that report nothing and only feed the detectors after them. They run while any
+ * reporting detector does, and never keep SpotBugs running on their own.
+ */
+export const SILENT_PASSES: readonly string[] = [
+  'FindNoSideEffectMethods',
+  'FieldItemSummary',
+  'NoteDirectlyRelevantTypeQualifiers',
+  'FunctionsThatMightBeMistakenForProcedures',
+  'BuildObligationPolicyDatabase',
+  'CalledMethods',
+  'BuildAccessMethodsDatabase',
+  'BuildStringPassthruGraph',
+  'ExplicitSerialization',
+  'NoteSuppressedWarnings',
+  'FindBugsSummaryStats',
+  'NoteAnnotationRetention',
+  'NoteJCIPAnnotation',
+  'Methods',
+  'NoteCheckReturnValueAnnotations',
+  'NoteNonnullReturnValues',
+  'ReflectiveClasses',
+  'PotentialValueTracker',
+];
+
 export function detectorsLeft(
   patterns: readonly string[],
   environment: Environment,
 ): readonly string[] {
-  const omitted = new Set(omittedDetectorNames(patterns));
+  const omitted = new Set([...omittedDetectorNames(patterns), ...SILENT_PASSES]);
   return enabledDetectors(environment).filter((name) => !omitted.has(name));
 }
 

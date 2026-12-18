@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { computeReusePart } from './reuse-ahead.mts';
+import { computeAheadPart } from './reuse-ahead-compute.mts';
 import {
   HEARTBEAT_FILE,
   HEARTBEAT_MS,
@@ -23,7 +23,7 @@ function writeWhole(file: string, value: unknown): void {
 function compute(folder: string): void {
   const request = readFileSync(path.join(folder, REQUEST_FILE), 'utf8');
   const stamps = sourceStamps(request);
-  writeWhole(path.join(folder, RESULT_FILE), { stamps, part: computeReusePart(request) });
+  writeWhole(path.join(folder, RESULT_FILE), { stamps, part: computeAheadPart(request) });
 }
 
 function isAlive(pid: number): boolean {

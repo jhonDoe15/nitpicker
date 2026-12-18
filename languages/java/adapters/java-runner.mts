@@ -6,7 +6,7 @@ import { moduleImportsSection } from '../../../shared/history/co-change/dependen
 import { detectJavaBuild } from '../catalog/java-build.mts';
 import { parseJavaRunnerArguments } from './java-policy.mts';
 import { featureLayout } from '../../../shared/rules/features/feature-roles.mts';
-import { javaStyle } from './style/java-style.mts';
+import { javaStyle, javaStyleVoted } from './style/java-style.mts';
 import { gradleBudget, mavenBudget } from './gradle-wrapper/gradle-budget.mts';
 import { withinOutputLimit } from './reporting/output-limit/output-limit.mts';
 import {
@@ -181,17 +181,29 @@ function failedSnapshot(
   };
 }
 
-export function withHeadPolicy(policy: JavaPolicy, headPolicy: unknown): JavaPolicy {
-  const { conventions, spring, springRoles, featureFolders, layout, kotlin, history } =
-    fieldsOf(headPolicy);
+function springPolicy({
+  spring,
+  featureFolders,
+  layout,
+  springRoles,
+}: Readonly<Record<string, unknown>>): JavaPolicy {
   return {
-    ...policy,
-    conventions,
-    javaStyle: javaStyle(conventions),
     ...(spring === true ? { spring } : {}),
     ...(featureFolders === true ? { featureFolders } : {}),
     ...(layout === undefined ? {} : { layout: featureLayout(objectOf(layout)) }),
     ...(springRoles === undefined ? {} : { springRoles }),
+  };
+}
+
+export function withHeadPolicy(policy: JavaPolicy, headPolicy: unknown): JavaPolicy {
+  const fields = fieldsOf(headPolicy);
+  const { conventions, kotlin, history } = fields;
+  return {
+    ...policy,
+    conventions,
+    javaStyle: javaStyle(conventions),
+    ...(javaStyleVoted(fieldOf(headPolicy, 'votedConventions')) ? { javaStyleVoted: true } : {}),
+    ...springPolicy(fields),
     kotlinFormatter: fieldOf(kotlin, 'formatter') ?? policy.kotlinFormatter,
     ...(kotlin === undefined ? {} : { kotlinFacts: kotlin }),
     ...(history === undefined ? {} : { history }),

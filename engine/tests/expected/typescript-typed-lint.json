@@ -339,28 +339,6 @@
  [
   "src/defaults/fallbacks.ts",
   "nitpicker/no-falsy-default",
-  8,
-  10,
-  "`name` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
-  8,
-  14,
-  null,
-  null,
-  [
-   [
-    "useNullishCoalescing",
-    [
-     229,
-     249,
-     "name ?? 'none'"
-    ],
-    null
-   ]
-  ]
- ],
- [
-  "src/defaults/fallbacks.ts",
-  "nitpicker/no-falsy-default",
   13,
   5,
   "`options.limit` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
@@ -447,6 +425,72 @@
   ]
  ],
  [
+  "src/defaults/fallbacks.ts",
+  "nitpicker/no-falsy-default",
+  34,
+  54,
+  "`prefix` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
+  34,
+  60,
+  null,
+  null,
+  [
+   [
+    "useNullishCoalescing",
+    [
+     1007,
+     1009,
+     "??"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "src/defaults/fallbacks.ts",
+  "nitpicker/no-falsy-default",
+  37,
+  103,
+  "`max` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
+  37,
+  106,
+  null,
+  null,
+  [
+   [
+    "useNullishCoalescing",
+    [
+     1126,
+     1128,
+     "??"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "src/defaults/fallbacks.ts",
+  "nitpicker/no-falsy-default",
+  37,
+  114,
+  "`enabled` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
+  37,
+  121,
+  null,
+  null,
+  [
+   [
+    "useNullishCoalescing",
+    [
+     1141,
+     1143,
+     "??"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
   "src/arguments/calls.ts",
   "nitpicker/no-swapped-arguments",
   16,
@@ -479,60 +523,6 @@
   1,
   1,
   "the file is not in the TypeScript project"
- ],
- [
-  "src/promises/detached.ts",
-  "nitpicker/no-unhandled-void-promise",
-  10,
-  3,
-  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
-  10,
-  20
- ],
- [
-  "src/promises/detached.ts",
-  "nitpicker/no-unhandled-void-promise",
-  11,
-  3,
-  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
-  11,
-  25
- ],
- [
-  "src/promises/detached.ts",
-  "nitpicker/no-unhandled-void-promise",
-  12,
-  3,
-  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
-  12,
-  38
- ],
- [
-  "src/promises/detached.ts",
-  "nitpicker/no-unhandled-void-promise",
-  13,
-  3,
-  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
-  13,
-  19
- ],
- [
-  "src/promises/detached.ts",
-  "nitpicker/no-unhandled-void-promise",
-  14,
-  3,
-  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
-  14,
-  11
- ],
- [
-  "src/promises/detached.ts",
-  "nitpicker/no-unhandled-void-promise",
-  16,
-  3,
-  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
-  18,
-  7
  ],
  [
   "src/spreads/keys.ts",
@@ -749,6 +739,15 @@
   "`loadAsync` only forwards its parameters to `loadLocal` and has the same parameter and return types. Delete it and export `loadLocal` in its place with `export { loadLocal as loadAsync }`, or call `loadLocal` directly.",
   45,
   2
+ ],
+ [
+  "src/forwarding/type_named.ts",
+  "nitpicker/no-forwarding-wrapper",
+  32,
+  14,
+  "`viaMerged` only forwards its parameters to `lookupLocal` and has the same parameter and return types. Delete it and export `lookupLocal` in its place with `export { lookupLocal as viaMerged }`, or call `lookupLocal` directly.",
+  32,
+  63
  ],
  [
   "src/edges/globals.ts",
@@ -3389,5 +3388,122 @@
   "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
   158,
   33
+ ],
+ [
+  "src/promises/detached.ts",
+  "nitpicker/no-unhandled-void-promise",
+  11,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  11,
+  20
+ ],
+ [
+  "src/promises/detached.ts",
+  "nitpicker/no-unhandled-void-promise",
+  12,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  12,
+  25
+ ],
+ [
+  "src/promises/detached.ts",
+  "nitpicker/no-unhandled-void-promise",
+  13,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  13,
+  38
+ ],
+ [
+  "src/promises/detached.ts",
+  "nitpicker/no-unhandled-void-promise",
+  14,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  14,
+  19
+ ],
+ [
+  "src/promises/detached.ts",
+  "nitpicker/no-unhandled-void-promise",
+  15,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  15,
+  11
+ ],
+ [
+  "src/promises/detached.ts",
+  "nitpicker/no-unhandled-void-promise",
+  17,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  19,
+  7
+ ],
+ [
+  "src/promises/detached.ts",
+  "nitpicker/no-unhandled-void-promise",
+  25,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  25,
+  39
+ ],
+ [
+  "src/promises/detached.ts",
+  "nitpicker/no-unhandled-void-promise",
+  26,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  26,
+  27
+ ],
+ [
+  "src/promises/detached.ts",
+  "nitpicker/no-unhandled-void-promise",
+  28,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  28,
+  46
+ ],
+ [
+  "src/promises/detached.ts",
+  "nitpicker/no-unhandled-void-promise",
+  29,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  29,
+  33
+ ],
+ [
+  "src/promises/detached.ts",
+  "nitpicker/no-unhandled-void-promise",
+  47,
+  5,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  47,
+  24
+ ],
+ [
+  "src/promises/detached.ts",
+  "nitpicker/no-unhandled-void-promise",
+  53,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  53,
+  25
+ ],
+ [
+  "src/promises/detached.ts",
+  "nitpicker/no-unhandled-void-promise",
+  55,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  55,
+  28
  ]
 ]

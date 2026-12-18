@@ -1,4 +1,4 @@
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import {
@@ -10,10 +10,11 @@ import type { ToolOptions } from '../../../../core/tooling/typed/tool-types.mts'
 import { isFile } from '../../../../shared/filesystem.mts';
 import { readHeadPolicyFile } from '../../../../shared/head-policy.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
-import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
 export type TypeScriptCompiler = 'tsgo' | 'tsrs';
 
+const PACKAGE_MANIFEST = 'package.json';
 const API_PACKAGE = '@typescript/native';
 const WINDOWS = process.platform === 'win32';
 const COMPILER = WINDOWS ? 'tsc.exe' : 'tsc';
@@ -30,9 +31,21 @@ export type CompilerRoots = {
   readonly environment?: Environment;
 };
 
+export function compilerSetting(policy: unknown): TypeScriptCompiler | undefined {
+  const named = fieldOf(fieldOf(fieldOf(policy, 'tools'), 'typescript'), 'compiler');
+  return named === 'tsrs' || named === 'tsgo' ? named : undefined;
+}
+
+export function compilerOf(policy: unknown, environment: Environment): TypeScriptCompiler {
+  const named = compilerSetting(policy);
+  if (named !== undefined) {
+    return named;
+  }
+  return tsrsCompilerPath(PACKAGE_ROOT, environment) === undefined ? 'tsgo' : 'tsrs';
+}
+
 export function configuredCompiler(environment: Environment): TypeScriptCompiler {
-  const tools = fieldOf(readHeadPolicyFile(environment), 'tools');
-  return fieldOf(fieldOf(tools, 'typescript'), 'compiler') === 'tsrs' ? 'tsrs' : 'tsgo';
+  return compilerOf(readHeadPolicyFile(environment), environment);
 }
 
 function installedApiRoot(tool: ToolOptions | undefined): string | undefined {
@@ -40,7 +53,7 @@ function installedApiRoot(tool: ToolOptions | undefined): string | undefined {
 }
 
 function installedIn(searchFrom: string, name: string, file: string): string | undefined {
-  const folders = createRequire(path.join(searchFrom, 'package.json')).resolve.paths(name);
+  const folders = createRequire(path.join(searchFrom, PACKAGE_MANIFEST)).resolve.paths(name);
   return textsOf(folders)
     .map((folder) => path.join(folder, name, file))
     .find(isFile);
@@ -62,15 +75,32 @@ export function tsrsPlatformPackage(platform: string = process.platform): string
   return `@tsrs/${platform}-${process.arch}${libcSuffix(platform)}`;
 }
 
-function tsrsCompilerPath(searchFrom: string, environment: Environment): string | undefined {
+function overrideOf(environment: Environment): string | undefined {
   const override = environment[TSRS_OVERRIDE];
-  if (override !== undefined && override !== '') {
+  return override === undefined || override === '' ? undefined : override;
+}
+
+function tsrsCompilerPath(searchFrom: string, environment: Environment): string | undefined {
+  const override = overrideOf(environment);
+  if (override !== undefined) {
     return isFile(override) ? override : undefined;
   }
-  const manifest = installedIn(searchFrom, TSRS_PACKAGE, 'package.json');
+  const manifest = installedIn(searchFrom, TSRS_PACKAGE, PACKAGE_MANIFEST);
   return manifest === undefined
     ? undefined
     : installedIn(path.dirname(realpathSync(manifest)), tsrsPlatformPackage(), TSRS_EXECUTABLE);
+}
+
+export function tsrsBuild(environment: Environment, searchFrom: string = PACKAGE_ROOT): string {
+  const override = overrideOf(environment);
+  if (override !== undefined) {
+    const stats = statSync(override, { throwIfNoEntry: false });
+    return `${TSRS_OVERRIDE}=${override}@${String(stats?.size ?? 0)}:${String(stats?.mtimeMs ?? 0)}`;
+  }
+  const manifest = installedIn(searchFrom, TSRS_PACKAGE, PACKAGE_MANIFEST);
+  const parsed: unknown =
+    manifest === undefined ? undefined : JSON.parse(readFileSync(manifest, 'utf8'));
+  return `tsrs@${manifest === undefined ? 'missing' : textOf(fieldOf(parsed, 'version'))}`;
 }
 
 function tsrsCompilerFor(roots: CompilerRoots): string | undefined {

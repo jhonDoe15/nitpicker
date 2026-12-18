@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { counterexample, decide } from './decide.mts';
+import { counterexample, decide, encoded } from './decide.mts';
 import { term } from './terms.mts';
 import {
   and,
@@ -167,5 +167,22 @@ describe('deciding over integers and explaining a refusal', () => {
     const query = or(not(between), binary('>', amount, limit));
 
     await expect(counterexample([], query, { integers: true })).resolves.toBeUndefined();
+  });
+});
+
+describe('encoding conditions for a solver', () => {
+  it('keeps one value atom per name and puts every earlier condition among the facts', async () => {
+    const guard = binary('>', x, number(1));
+    const { encoding, facts } = await encoded(
+      [guard, binary('<', y, number(3))],
+      binary('>', x, y),
+      {},
+    );
+
+    expect([...encoding.atoms.keys()].filter((id) => id.startsWith('value:name:')).sort()).toEqual([
+      'value:name:"x"',
+      'value:name:"y"',
+    ]);
+    expect(facts.length).toBeGreaterThanOrEqual(2);
   });
 });

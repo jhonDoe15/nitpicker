@@ -14,7 +14,7 @@ use std::time::Instant;
 /// Exit status of a call when the compiler's types are not available: the binary is missing, its version is
 /// not supported, or the server failed. The caller runs its own check instead.
 pub const TYPES_UNAVAILABLE: i32 = 3;
-const BAD_REQUEST: i32 = 2;
+pub const BAD_REQUEST: i32 = 2;
 const STOPPED: i32 = 101;
 
 /// The arguments of one `typescript-typed` call.
@@ -37,17 +37,30 @@ pub struct Answer {
     /// The report, when the call named no file to write it to.
     #[serde(skip)]
     pub report: Option<String>,
+    /// What a served call other than `typescript-typed` sends back: the typed rules' findings of a `typescript-lint`
+    /// call, the diagnostics of a `typescript-typecheck` call.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub findings: Option<serde_json::Value>,
 }
 
 impl Answer {
-    fn failed(status: i32, stderr: String) -> Answer {
-        Answer { status, stderr, report: None }
+    pub fn failed(status: i32, stderr: String) -> Answer {
+        Answer { status, stderr, report: None, findings: None }
     }
 }
 
 #[derive(Deserialize)]
 struct Job {
     args: Vec<String>,
+    /// `typescript-lint` for the typed rules of a lint call, `typescript-typecheck` for a type check; a
+    /// `typescript-typed` call names none.
+    #[serde(default)]
+    command: Option<String>,
+    #[serde(default)]
+    files: Vec<crate::typescript::rules::typed::served::ServedFile>,
+    /// The distinct settings lists the files of a lint call name by index.
+    #[serde(default)]
+    settings: Vec<Vec<String>>,
 }
 
 /// The server that answered the last call, kept for the next one.
@@ -55,6 +68,21 @@ pub struct Kept {
     compiler: PathBuf,
     version: String,
     server: Server,
+}
+
+impl Kept {
+    /// A server that answered a call without a session, for the next call.
+    pub(crate) fn new(compiler: &Path, version: String, server: Server) -> Kept {
+        Kept { compiler: compiler.to_path_buf(), version, server }
+    }
+
+    /// The server of a session that is done, for the next call, without the symbols of the session's project.
+    pub fn of(compiler: &Path, session: Session) -> Kept {
+        let version = session.version.clone();
+        let mut server = session.into_server();
+        server.references.forget();
+        Kept { compiler: compiler.to_path_buf(), version, server }
+    }
 }
 
 pub fn parse(args: &[String]) -> Result<Request, String> {
@@ -120,7 +148,7 @@ pub fn answer(request: &Request, kept: &mut Option<Kept>) -> Answer {
     };
     let report = session_for(compiler, project, kept).and_then(|mut session| {
         let report = super::run_on(&mut session, project, &request.checks, &request.options);
-        *kept = Some(Kept { compiler: compiler.clone(), version: session.version.clone(), server: session.into_server() });
+        *kept = Some(Kept::of(compiler, session));
         report
     });
     let report = match report {
@@ -129,24 +157,30 @@ pub fn answer(request: &Request, kept: &mut Option<Kept>) -> Answer {
     };
     let stderr = format!("{} checks; {:.0} ms; {}", request.checks.len(), started.elapsed().as_secs_f64() * 1e3, report["session"]);
     match &request.out {
-        None => Answer { status: 0, stderr, report: Some(report.to_string()) },
+        None => Answer { status: 0, stderr, report: Some(report.to_string()), findings: None },
         Some(out) => match std::fs::write(out, report.to_string()) {
-            Ok(()) => Answer { status: 0, stderr, report: None },
+            Ok(()) => Answer { status: 0, stderr, report: None, findings: None },
             Err(error) => Answer::failed(STOPPED, format!("cannot write {out}: {error}")),
         },
     }
 }
 
-fn session_for(compiler: &Path, project: &str, kept: &mut Option<Kept>) -> Result<Session, String> {
+/// The kept server when it is for the same compiler and still usable, else a new one started in the tsconfig's folder,
+/// with the compiler's version.
+pub(crate) fn server_for(compiler: &Path, project: &str, kept: &mut Option<Kept>) -> Result<(Server, String), String> {
     let reused = kept.take().filter(|kept| kept.compiler == compiler).and_then(|mut kept| kept.server.channel.is_usable().then_some(kept));
-    let (server, version) = match reused {
-        Some(Kept { server, version, .. }) => (server, version),
+    match reused {
+        Some(Kept { server, version, .. }) => Ok((server, version)),
         None => {
             let version = compiler::supported_version(compiler)?;
             let folder = Path::new(&absolute(project)).parent().map(Path::to_path_buf).ok_or("the tsconfig has no folder")?;
-            (Server::start(compiler, &folder)?, version)
+            Ok((Server::start(compiler, &folder)?, version))
         }
-    };
+    }
+}
+
+pub(crate) fn session_for(compiler: &Path, project: &str, kept: &mut Option<Kept>) -> Result<Session, String> {
+    let (server, version) = server_for(compiler, project, kept)?;
     Session::open_on(server, version.clone(), project).map_err(|(error, server)| {
         *kept = Some(Kept { compiler: compiler.to_path_buf(), version, server });
         error
@@ -154,13 +188,22 @@ fn session_for(compiler: &Path, project: &str, kept: &mut Option<Kept>) -> Resul
 }
 
 fn answer_line(line: &str, kept: &mut Option<Kept>) -> Answer {
-    let request = serde_json::from_str::<Job>(line).map_err(|error| error.to_string()).and_then(|job| parse(&job.args));
-    let request = match request {
-        Ok(request) if request.server.is_none() && request.out.is_some() => request,
-        Ok(_) => return Answer::failed(BAD_REQUEST, "a served call names an --out file and no server".to_string()),
-        Err(error) => return Answer::failed(BAD_REQUEST, error),
+    use crate::typescript::rules::typed::served;
+    let job = match serde_json::from_str::<Job>(line) {
+        Ok(job) => job,
+        Err(error) => return Answer::failed(BAD_REQUEST, error.to_string()),
     };
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| answer(&request, kept))).unwrap_or_else(|panic| {
+    let answered: Box<dyn FnOnce(&mut Option<Kept>) -> Answer> = match job.command.as_deref() {
+        Some(served::COMMAND) => Box::new(move |kept| served::answer(&job.args, (job.files, job.settings), kept)),
+        Some(super::typecheck::COMMAND) => Box::new(move |kept| super::typecheck::answer(&job.args, kept)),
+        Some(other) => return Answer::failed(BAD_REQUEST, format!("unknown command {other}")),
+        None => match parse(&job.args) {
+            Ok(request) if request.server.is_none() && request.out.is_some() => Box::new(move |kept| answer(&request, kept)),
+            Ok(_) => return Answer::failed(BAD_REQUEST, "a served call names an --out file and no server".to_string()),
+            Err(error) => return Answer::failed(BAD_REQUEST, error),
+        },
+    };
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| answered(kept))).unwrap_or_else(|panic| {
         let reason = panic.downcast_ref::<String>().cloned().or_else(|| panic.downcast_ref::<&str>().map(|text| text.to_string()));
         Answer::failed(STOPPED, format!("the engine stopped: {}", reason.unwrap_or_default()))
     })
@@ -174,6 +217,8 @@ pub fn serve(input: impl BufRead, mut output: impl Write) -> std::io::Result<()>
         let answer = answer_line(&line?, &mut kept);
         writeln!(output, "{}", serde_json::to_string(&answer).expect("json"))?;
         output.flush()?;
+        drop(answer);
+        crate::release_freed_memory();
     }
     Ok(())
 }
@@ -181,8 +226,12 @@ pub fn serve(input: impl BufRead, mut output: impl Write) -> std::io::Result<()>
 /// Hands a call to the run's server and waits for its answer. An error means no server answered: the caller
 /// runs the checks itself.
 pub fn forward(address: &str, request: &Request) -> std::io::Result<Answer> {
-    let stream = connect(address)?;
-    exchange(stream, &serde_json::json!({ "args": forwarded_args(request) }).to_string())
+    forward_job(address, &serde_json::json!({ "args": forwarded_args(request) }))
+}
+
+/// Hands one job line to the run's server and waits for its answer.
+pub fn forward_job(address: &str, job: &serde_json::Value) -> std::io::Result<Answer> {
+    exchange(connect(address)?, &job.to_string())
 }
 
 fn exchange(mut stream: impl Read + Write, job: &str) -> std::io::Result<Answer> {

@@ -4,6 +4,7 @@ import {
 } from '../../../../../../shared/engine/engine-rows.mts';
 import { handBackKey, writeReplay } from '../../../../preset/eslint-plugin/replay/replay-file.mts';
 import type { OxlintPlan, PlanGroup } from '../../plan/oxlint-shapes.mts';
+import { isNodeReplayed, isOwnRule } from './decorations/replayed-rules.mts';
 
 type Conditions = EngineFinding['conditions'];
 
@@ -24,7 +25,14 @@ type Sections = {
   readonly typedRule: readonly string[];
 };
 
-const NODE_REPLAYED_PREFIX = 'nitpicker/';
+function hostConditions(
+  conditionsHold: NodeReplay['conditionsHold'],
+): NodeReplay['conditionsHold'] {
+  return (ruleId, conditions, filename) =>
+    isOwnRule(ruleId)
+      ? conditionsHold(ruleId, conditions, filename)
+      : (conditions ?? []).length === 0;
+}
 
 function handBacksOf(findings: readonly EngineFinding[]): string[] {
   return findings
@@ -48,7 +56,8 @@ export function writtenReplay(
   const answers = findings.filter(({ rule }) => rule !== HAND_BACK_RULE);
   writeReplay(file, { ...sections, handBack, finding: answers.map(replayRow) });
   const rows = new Map<string, EngineFinding[]>();
-  for (const finding of answers.filter(({ rule }) => rule.startsWith(NODE_REPLAYED_PREFIX))) {
+  const asked = new Set(sections.rule);
+  for (const finding of answers.filter(({ rule }) => asked.has(rule))) {
     const group = rows.get(finding.file) ?? [];
     group.push(finding);
     rows.set(finding.file, group);
@@ -60,7 +69,7 @@ export function writtenReplay(
     plainRules: new Set(sections.rule.filter((ruleId) => !sections.typedRule.includes(ruleId))),
     typedRules: new Set(sections.typedRule),
     handedBack: new Set(handBack),
-    conditionsHold,
+    conditionsHold: hostConditions(conditionsHold),
   };
 }
 
@@ -91,7 +100,7 @@ function replayable(plan: OxlintPlan, group: PlanGroup, replay: NodeReplay): str
   const program = new Set(group.programRules ?? []);
   return Object.keys(group.rules).filter(
     (ruleId) =>
-      ruleId.startsWith(NODE_REPLAYED_PREFIX) &&
+      isNodeReplayed(ruleId, group.replayDecorations) &&
       !typed.has(ruleId) &&
       !program.has(ruleId) &&
       coveredFiles(replay, ruleId) !== undefined,
@@ -122,7 +131,7 @@ function splitGroup(plan: OxlintPlan, group: PlanGroup, replay: NodeReplay): Pla
 }
 
 /**
- * Marks, per group, the own rules whose rows Node replays: every file of the group must be one
+ * Marks, per group, the engine rules whose rows Node replays: every file of the group must be one
  * the engine answered for the rule (parsed, or typed for a typed rule). Files it did not answer
  * stay in a group of their own, where oxlint's plugin host runs the rule as before.
  */

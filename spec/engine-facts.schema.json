@@ -261,6 +261,98 @@
         }
       ]
     },
+    "java-reuse": {
+      "description": "One line of `java-reuse`: the header, a hand-back, or the near-duplicate units, definitions and imports of one file.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["schemaVersion", "engine", "command"],
+          "properties": {
+            "schemaVersion": {
+              "const": 1,
+              "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
+            },
+            "engine": {
+              "$ref": "#/definitions/engine"
+            },
+            "command": {
+              "const": "java-reuse"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/definitions/handBackLine"
+        },
+        {
+          "type": "object",
+          "required": [
+            "path",
+            "nearDuplicateUnits",
+            "packageName",
+            "imports",
+            "tokens",
+            "headerEnd",
+            "declaredTypes",
+            "memberNames",
+            "definitions"
+          ],
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "nearDuplicateUnits": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "packageName": {
+              "type": "string"
+            },
+            "imports": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["path", "wildcard", "static"]
+              }
+            },
+            "tokens": {
+              "description": "The tokens of the file, comments left out, as `{ text, kind, line }`.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["text", "kind", "line"]
+              }
+            },
+            "headerEnd": {
+              "description": "The index of the first token after the package and import declarations.",
+              "type": "integer"
+            },
+            "declaredTypes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "memberNames": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "definitions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name", "kind", "tokens", "text", "start", "end"]
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
     "typescript-imports": {
       "description": "One line of `typescript-imports`: the header, a hand-back, or the modules one file names.",
       "oneOf": [
@@ -491,6 +583,108 @@
       },
       "additionalProperties": false,
       "description": "The `--classes` file of `java-structure`: the facts of each file and its classes."
+    },
+    "java-design-facts": {
+      "type": "object",
+      "required": ["schemaVersion", "engine", "command", "handBacks", "modules", "types"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1,
+          "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
+        },
+        "engine": {
+          "$ref": "#/definitions/engine"
+        },
+        "command": {
+          "const": "java-design-facts"
+        },
+        "handBacks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/handBack"
+          }
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["file", "role"],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "role": {
+                "const": "production"
+              },
+              "entry": {
+                "const": true
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "file", "name", "line", "kind", "exported", "fields"],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "kind": {
+                "enum": ["interface", "enum", "data", "class"]
+              },
+              "exported": {
+                "type": "boolean"
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name"],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "mutable": {
+                      "const": true
+                    },
+                    "private": {
+                      "const": true
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "supertypes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "cases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "`java-design-facts`: the modules (one per listed file, `entry` when a type in it declares `main`) and the types (kind, visibility, fields, supertypes and enum constants) of the Java design rules' facts."
     },
     "effects": {
       "type": "object",

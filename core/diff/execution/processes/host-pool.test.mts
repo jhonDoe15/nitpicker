@@ -1,7 +1,7 @@
 import { ChildProcess, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -11,7 +11,7 @@ import {
   trackChild,
   untrackChild,
 } from './children.mts';
-import { type RunningTask, startHostedTask } from './host-pool.mts';
+import { openedIfPresent, type RunningTask, startHostedTask } from './host-pool.mts';
 
 type Outcome = {
   readonly status: unknown;
@@ -66,6 +66,17 @@ const garbledStatusRunner = script(
   `import { writeSync } from 'node:fs';
 export async function hostedRun() {
   writeSync(3, 'not a status\\n');
+  return 0;
+}
+`,
+);
+
+const retiringRunner = script(
+  'retiring-runner.mjs',
+  `import { writeSync } from 'node:fs';
+export async function hostedRun(args, output) {
+  output.stdout.write(\`\${process.pid}\`);
+  writeSync(3, '{"status":0,"retire":true}\\n');
   return 0;
 }
 `,
@@ -176,6 +187,22 @@ describe('analyzer child processes', () => {
   });
 });
 
+describe('opening a host output file', () => {
+  it('reports a file that does not exist as absent', () => {
+    expect(openedIfPresent(path.join(tmpdir(), randomUUID()))).toBeUndefined();
+  });
+
+  it('rethrows an open error other than a missing file', () => {
+    const denied = Object.assign(new Error('denied'), { code: 'EACCES' });
+
+    expect(() =>
+      openedIfPresent('/denied', () => {
+        throw denied;
+      }),
+    ).toThrow(denied);
+  });
+});
+
 describe('analyzer host pool', () => {
   it('runs consecutive tasks in one host with their own output and environment', async () => {
     const first = await runHosted([echoRunner, 'one', '0'], {
@@ -277,5 +304,40 @@ describe('analyzer host pool', () => {
     const outcome = await runHosted([garbledStatusRunner]);
 
     expect(outcome).toEqual({ status: undefined, signal: undefined, stdout: '', stderr: '' });
+  });
+
+  it('starts a fresh host after a host asks to retire', async () => {
+    const retired = await runHosted([retiringRunner]);
+    const next = await runHosted([retiringRunner]);
+
+    expect([retired.status, next.status]).toEqual([0, 0]);
+    expect(next.stdout).toMatch(/^\d+$/u);
+    expect(next.stdout).not.toBe(retired.stdout);
+  });
+
+  it('gives a host that serves any folder tasks of other folders', async () => {
+    const other = mkdtempSync(path.join(tmpdir(), 'nitpicker-host-pool-other-'));
+    try {
+      const outcomes = [];
+      for (const cwd of [directory, other]) {
+        const stdoutFile = emptyStdoutFile();
+        const run = startHostedTask(
+          {
+            command: process.execPath,
+            args: [echoRunner, 'any', '0'],
+            cwd,
+            env: { PATH: process.env['PATH'] },
+          },
+          stdoutFile,
+          { folders: 'any' },
+        );
+        outcomes.push(await outcomeOf(run, stdoutFile));
+      }
+      const [first, second] = outcomes.map((outcome) => outcome.stdout.split('\n')[1]?.split(' '));
+      expect(second?.[0]).toBe(first?.[0]);
+      expect([first?.[2], second?.[2]]).toEqual([directory, realpathSync(other)]);
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
   });
 });

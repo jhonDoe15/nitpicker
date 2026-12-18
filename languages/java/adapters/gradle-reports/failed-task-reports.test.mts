@@ -9,11 +9,11 @@ const base = scratchTrees('failed-task-reports-');
 
 describe('a failed tool task', () => {
   it('keeps its project except for nitpickerJava and tasks without a not-run reading', () => {
-    expect(['nitpickerPmd', 'nitpickerJacoco', 'nitpickerCpd'].map(toolTaskKeepsProject)).toEqual([
-      true,
-      true,
-      true,
-    ]);
+    expect(
+      ['nitpickerPmd', 'nitpickerJacoco', 'nitpickerCpd', 'nitpickerErrorProneEngine'].map(
+        toolTaskKeepsProject,
+      ),
+    ).toEqual([true, true, true, true]);
     expect(['nitpickerJava', 'nitpickerForbiddenApis'].map(toolTaskKeepsProject)).toEqual([
       false,
       false,
@@ -50,6 +50,16 @@ describe('a failed tool task', () => {
       'its Gradle task nitpickerErrorProne failed',
       '{"version":"2.1.0","runs":[{"results":[1]}]}',
     ]);
+  });
+
+  it('notes Error Prone as not run when its engine step failed', () => {
+    const root = base({});
+
+    markTasksNotRun(root, ['nitpickerErrorProneEngine']);
+
+    expect(readFileSync(path.join(root, 'errorprone-skipped.txt'), 'utf8')).toBe(
+      'its Gradle task nitpickerErrorProneEngine failed',
+    );
   });
 
   it('is cleaned in the kept project only, while the other project is read as it is', () => {

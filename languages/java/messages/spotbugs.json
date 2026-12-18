@@ -756,7 +756,7 @@
     "mayBeIntended": false
   },
   "IC_INIT_CIRCULARITY": {
-    "fix": "Move the shared constants or setup into a third class so the two classes no longer initialize each other.",
+    "fix": "Move the shared constants or setup into a class outside the cycle so its classes no longer initialize each other.",
     "mayBeIntended": false
   },
   "IC_SUPERCLASS_USES_SUBCLASS_DURING_INITIALIZATION": {

@@ -3,7 +3,7 @@ import { vectorBounds, vectorNumber } from './bitvectors/values.mts';
 import { counterexampleOf } from './encoding/explain.mts';
 import { boolAtom, literalValue, numberAtom, vectorAtom } from './encoding/atoms.mts';
 import { isArithmeticOperator, isExactNumber, isIntegral } from './encoding/numbers.mts';
-import { solverContext } from './encoding/solver-context.mts';
+import { inTurn, solverContext } from './encoding/solver-context.mts';
 import { released, satisfiable, solverOf } from './encoding/solver-checks.mts';
 import { boundFacts, boundedModelOf } from './models/models.mts';
 import { foldTerm, isBooleanLiteral, isComparison, isLogical, isNot } from './terms.mts';
@@ -218,7 +218,7 @@ function distinctLiterals(encoding: Encoding): Z3Bool[] {
   return literals.length > 1 ? [encoding.z3.Distinct(...literals)] : [];
 }
 
-async function encoded(
+export async function encoded(
   conditions: readonly Term[],
   query: Term,
   { sameCalls = false, integers = false, nonZeroDivisors = false }: DecideOptions,
@@ -251,16 +251,18 @@ export async function decide(
   options: DecideOptions = {},
 ): Promise<Verdict> {
   const { resourceLimit = DEFAULT_RESOURCE_LIMIT } = options;
-  const { z3, facts, asked } = await encoded(conditions, query, options);
-  const canHold = await satisfiable(z3, [...facts, asked], resourceLimit);
-  const canFail = await satisfiable(z3, [...facts, z3.Not(asked)], resourceLimit);
-  if (canHold === UNSAT && canFail === UNSAT) {
-    return 'unreachable';
-  }
-  if (canFail === UNSAT) {
-    return 'true';
-  }
-  return canHold === UNSAT ? 'false' : 'open';
+  return inTurn(async () => {
+    const { z3, facts, asked } = await encoded(conditions, query, options);
+    const canHold = await satisfiable(z3, [...facts, asked], resourceLimit);
+    const canFail = await satisfiable(z3, [...facts, z3.Not(asked)], resourceLimit);
+    if (canHold === UNSAT && canFail === UNSAT) {
+      return 'unreachable';
+    }
+    if (canFail === UNSAT) {
+      return 'true';
+    }
+    return canHold === UNSAT ? 'false' : 'open';
+  });
 }
 
 export async function counterexample(
@@ -269,9 +271,11 @@ export async function counterexample(
   options: DecideOptions = {},
 ): Promise<string | undefined> {
   const { resourceLimit = DEFAULT_RESOURCE_LIMIT } = options;
-  const { z3, encoding, facts, asked } = await encoded(conditions, query, options);
-  const solver = solverOf(z3, [...facts, z3.Not(asked)], resourceLimit);
-  return released(solver, (result) =>
-    result === 'sat' ? counterexampleOf(encoding, solver.model()) : undefined,
-  );
+  return inTurn(async () => {
+    const { z3, encoding, facts, asked } = await encoded(conditions, query, options);
+    const solver = solverOf(z3, [...facts, z3.Not(asked)], resourceLimit);
+    return released(solver, (result) =>
+      result === 'sat' ? counterexampleOf(encoding, solver.model()) : undefined,
+    );
+  });
 }

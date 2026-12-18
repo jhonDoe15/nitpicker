@@ -2,9 +2,13 @@
 
 Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
 
-The React scope turns on when `react` is in the analyzed project's `dependencies` or
-`devDependencies` (a peer dependency alone does not count), or when `nitpicker.config.json` sets
+The React scope turns on when `react` is in the analyzed project's `dependencies`,
+`devDependencies`, `peerDependencies` or `optionalDependencies` (so a component library that only
+declares React as a peer gets the React rules and PascalCase components), or when `nitpicker.config.json` sets
 `"react": { "enabled": true }`; `"enabled": false` turns it off whatever `package.json` says. A
+published package (not `private`) that declares `react` in `peerDependencies` is checked against the
+lowest React major its range admits, not the installed one, so rules that only apply from React 19
+(`no-forward-ref`, `no-context-provider`) stay off while it still supports React 18. A
 project without React gets none of the rules below and no change to the rules above. The scope covers
 production source under the source roots (every extension the preset lints, `.jsx` included); the test rules at the
 end of this list cover test files. Each rule names the allowed form in its message and, where it can flag legitimate code, says
@@ -468,7 +472,7 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   `jsx-a11y/mouse-events-have-key-events` is configured beyond the recommended default, which only
   checks `onMouseOver`/`onMouseOut`: `onMouseEnter` also needs `onFocus` and `onMouseLeave` also
   needs `onBlur`, so hover-only cards are caught. Each jsx-a11y message ends with the allowed form
-  where one exists (`accessibilityHints` in `eslint-config/react/rules/accessibility-rules.mjs`,
+  where one exists (`accessibilityHints` in `eslint-config/react/rules/accessibility/accessibility-rules.mjs`,
   for example "Give it visible text (`<button>Close</button>`) or `aria-label="Close"`; `title` is
   not a label.") and with the exception route.
 - **`null` for refs and contexts.** `null` stays banned, except as the argument and the type
@@ -579,6 +583,91 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   checkout and written into the head policy for both sides, like `react.enabled`, so a pull request
   that adopts an icon package does not report every old svg. Existing files are baselined by path. A
   new icon or illustration that is a design decision needs an exception for the file.
+
+## Known differences from the original rules
+
+The maintainers decided in #3900 that a rule is hardened against false positives even where it then
+reports less than the plugin it comes from. These are the places where the preset reports less than
+the original rule, each with a fixture for the left-out shape and one for the case that is still
+reported (`engine/tests/fixtures/`, and the rows the plugin reports that the engine leaves out in
+`engine/tests/expected/*-differences.json`):
+
+- `jsx-a11y/control-has-associated-label` ignores `<td>`: a table cell is not a control. A spacer
+  cell, or one whose text sits deeper than the rule looks, was reported as an unlabelled control.
+  `<th>` and `<button type="button"><svg /></button>` are still reported.
+- `jsx-a11y/click-events-have-key-events` and `jsx-a11y/no-static-element-interactions` leave an
+  element alone when each of its handlers only stops the event or moves focus through a ref:
+  `<div onClick={(event) => event.stopPropagation()}>` around a menu, or
+  `<div onClick={() => inputRef.current?.focus()}>` around the input a keyboard user reaches
+  directly. The handler may be inline, a local function or a `const` set to one (or to a
+  `useCallback` of one). A handler that does anything else, `<div onClick={() => save()}>`, is still
+  reported.
+- `jsx-a11y/prefer-tag-over-role` reports only an element of the DOM with a literal `role`. A
+  component (`<Flex role="list">`, `<Menu.Title role="heading">`) passes the role to the element it
+  renders, so the advice to use another tag cannot be followed where it is called, and a computed
+  `role={kind}` is decided at run time. `<div role="list">` is still reported.
+- `jsx-a11y/label-has-associated-control` takes the message components of react-intl and
+  react-i18next (`FormattedMessage`, `FormattedHTMLMessage`, `Trans`) for text, so
+  `<label htmlFor="q"><FormattedMessage defaultMessage="Keywords:" /></label>` has accessible
+  text. The preset's `[A-Z]*` control pattern made them count as controls. An empty label and one
+  that holds only another component (`<label htmlFor="b"><Icon /></label>`) are still reported.
+- `react-x/immutability` leaves `clear()`, `start()`, `stop()`, `cancel()`, `abort()`, `reset()`
+  and `dispose()` alone on what a custom hook returns (`const timer = useTimeout(); timer.clear()`):
+  those act on an imperative handle, not on a value rendering reads. The same calls on a value from
+  one of React's own hooks (`useState`, `useMemo`, `useContext`, ...), and any mutation of props or
+  state, are still reported.
+- `react-x/refs` does not report "Passing a ref to a function" for a name that only looks like a
+  ref: an import, or a value a call that is neither `useRef`/`createRef` nor a hook makes
+  (`const errorApiRef = createApiRef({ id })`, then `apis.get(errorApiRef)`). It also leaves a ref
+  passed to a function of the file that returns a function (`wrapWithRef(nodeRef, handler)`), which
+  reads the ref only when that function runs. `measure(nodeRef)` that reads `ref.current` right away
+  is still reported.
+- `react-x/static-components` leaves a component that a hook returns alone
+  (`const [Root, rootProps] = useSlot('root', Anchor)`), and one a `useMemo` picks from existing
+  components (`useMemo(() => (external ? Anchor : Bold), [external])`): neither is a new type on
+  each render. A `useCallback`, whose callback is the component, a `useMemo` that builds one
+  (`useMemo(() => withTheme(Anchor), [])`) and `withTheme(Bold)` in the render body are still
+  reported.
+- `react-x/no-array-index-key` leaves the index alone as the key of a list with no data:
+  `[...Array(5)]`, `Array(n)` or `new Array(n)` (filled or not), `Array.from({ length: n })`, or a
+  `const` set to one. A loading skeleton or a row of spacers has no other key, and its order never
+  changes. `items.map((item, index) => <Row key={index} />)` is still reported.
+- `react-hooks/rules-of-hooks` leaves four shapes alone. In a `*.stories.*` file, a hook called
+  straight in a story's `render` function or a named function in its `decorators`: Storybook renders
+  both as components. A hook whose only condition is a build-time `process.env.NODE_ENV` comparison
+  with a string (`if (process.env.NODE_ENV !== 'production') useDebugValue(value)`), with no early
+  return before it: one bundle always takes the same branch. A hook in a static `use()` (or
+  `useX()`) method of a class, which is itself a hook. A call of `use` that is a parameter of the
+  enclosing function, as in a Playwright fixture (`async ({ page }, use) => { await use(page); }`).
+  A conditional hook inside a story's `render`, a hook in another function of a story file, a hook
+  behind any other condition and a hook in an instance method are still reported. Files that import
+  `@playwright/test` also get `no-empty-pattern` with `allowObjectPatternsAsParameters`, so the
+  `async ({}, use)` fixture form passes there as it does under `e2e/`.
+
+The preset's own React rules have no original to differ from; these exceptions were added the same
+way, after the same audit:
+
+- `react-no-direct-dom` leaves an element alone that the code is handed rather than takes from the
+  page: a parameter (a ref callback's `node`, a transition callback's `node`, floating-ui's
+  `apply({ elements })`) or a prop, and what is read from it (`elements.floating.style`). An element
+  from `document` (`document.querySelector('#toast').classList.add('open')`) is still reported, and
+  so is `innerHTML` on any element.
+- `react-no-effect-derived-state` leaves a setter alone that is fed a DOM measurement
+  (`setWidth(ref.current.getBoundingClientRect().width)`, `offsetHeight`, `getComputedStyle`), or
+  that runs after the effect started a request, timer or subscription (`startRequest(id);
+setReady(true)`, `setTimeout`, `fetch`, `subscribe`, `dispatch`, ...). A setter that mirrors a prop
+  (`setCopy(value)`), resets state on a prop change, or copies storage with nothing else in the
+  effect is still reported.
+- `react-no-effect-event-handling` leaves a prop callback alone when there is no event handler to
+  move it into: a registration with a parent (`registerSaveAction(handler)`, names starting with
+  `register`, `subscribe` or `attach`), a DOM measurement handed on (`onSize(ref.current.offsetHeight)`),
+  or data that arrived from outside, read in the call's arguments or in the condition that guards it
+  (a value from a custom hook such as `useQuery`, or state that a promise callback or an `async`
+  function sets). `if (submitted) onSave(form)`, where a click sets `submitted`, is still reported.
+- `react-no-hardcoded-colors` leaves the paint of an SVG drawing alone: `fill`, `stroke`,
+  `stopColor`, `floodColor` and `lightingColor` on a lowercase element inside `<svg>` (an
+  illustration, a logo, a gradient stop), and `content` on `<meta>`, which needs a literal. A color
+  on `<svg>` itself, on a component, or in `style`, `sx` and `color` props is still reported.
 
 ## Vite, Next.js and other framework conventions
 

@@ -11,9 +11,13 @@ The findings have tool `structure` and are lifted with the top-level `exceptions
 - **Producer.** `adapters/reuse/jvm-reuse-facts.mts` reads every `.java` file (and `.kt` file with
   `preset: "kotlin"`) under the main source roots the build reports for each module, leaving out
   roots under `build/` and files matched by `exclude`. One tokenizer
-  (`adapters/reuse/source/jvm-tokens.mjs`) serves both languages: each string, text block, raw string
+  (`adapters/reuse/source/tokens/jvm-tokens.mts`) serves both languages: each string, text block, raw string
   or character literal is one token, comments are dropped, Kotlin block comments nest and Kotlin
-  string templates are read for the names they use. A source file is a module and a Gradle or Maven
+  string templates are read for the names they use. The engine's `java-reuse` command reads the
+  definitions and imports of `.java` files from a port of the same tokenizer and definition reader
+  (`engine/src/java/reuse/definitions/`), in the same run that gives their near-duplicate units;
+  Kotlin files, `.java` files the engine hands back, base-snapshot text and every file when the
+  engine is off or fails go through the TypeScript scanner. A source file is a module and a Gradle or Maven
   module is a package, so copies are compared within one build module.
 - **Definitions.** Top-level types (Java `class` and `record` as `class`, `interface`, `enum`,
   `@interface` as `type`; Kotlin classes and `object`s as `class`, `interface`, `enum class`,
@@ -24,8 +28,10 @@ object`. Instance methods are left to the duplicates check, as class methods are
   TypeScript preset. A member is named `Owner.name` (`Money.of`), with its parameter types when it
   is overloaded (`Money.of(long)`), so two classes' copies of a helper stay apart in findings;
   copies are grouped by the plain name. Everything but `private` counts as exported, since
-  package-private Java code is usable from the package. A `main` function, and a type that holds
-  one, is an entry, which `sibling-copy-edit` skips.
+  package-private Java code is usable from the package. A `main` function, a type that holds
+  one, and a type that a framework finds by annotation (`@Extension`, `@Mojo`, `@Plugin`,
+  `@AutoService`, on the type or on a member or nested type in it) is an entry, which
+  `sibling-copy-edit` skips and `test-only-export` counts as used in production.
 - **Uses.** A name in a file resolves the way javac and kotlinc resolve it: an explicit import
   first, then a type (or Kotlin top-level declaration) of the same package, then a star import; a
   fully qualified name (`shop.billing.Money`) resolves directly. `Type.member` and `Type::member`
@@ -109,10 +115,13 @@ object`. Instance methods are left to the duplicates check, as class methods are
   every arm of a complete `if` chain or `when` starts or ends with, when moving them before or after
   it keeps behaviour (pure conditions over locals that the moved statements do not write; a tail
   that reads no local declared earlier in the arm).
-- **`near-duplicate`.** `adapters/near-duplicates/jvm-trees.mts` parses the same `.java` and
-  `.kt` files with tree-sitter (`web-tree-sitter` and the vendored `tree-sitter-java` and
-  `tree-sitter-kotlin` grammars, in a child process) into one tree per method, constructor,
-  accessor and field lambda, and the shared engine (`shared/near-duplicates/`) proves which pairs are copies,
+- **`near-duplicate`.** The engine's `java-reuse` command reads the `.java` files with
+  tree-sitter-java into one tree per method, constructor, accessor and field lambda;
+  `adapters/near-duplicates/jvm-trees.mts` does the same for `.kt` files, for `.java` files the
+  engine hands back, and for every file when the engine is off or fails, with tree-sitter
+  (`web-tree-sitter` and the vendored `tree-sitter-java` and `tree-sitter-kotlin` grammars, in a
+  child process; the `--fix` modes always use it). The shared engine (`shared/near-duplicates/`)
+  proves which pairs of those trees are copies,
   also when one copy is a loop and the other its stream call, one calls a `private`, `static` or
   `final` helper of the same file that the other spells out, or a solver proves their guards and
   locals equal (reordered guards; arithmetic is an opaque value, since `int` and `long` overflow). Each pair is reported

@@ -1,0 +1,73 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { workspaceSourceIn } from './workspace-sources.mts';
+
+vi.mock('node:fs', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:fs')>();
+  return { ...original, realpathSync: vi.fn(original.realpathSync) };
+});
+
+const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-workspace-sources-'));
+const project = path.join(root, 'packages/app');
+for (const file of [
+  'packages/app/src/a.ts',
+  'packages/lib/src/uniq.ts',
+  'packages/lib/src/uniq.test.ts',
+  'packages/lib/test/helpers.ts',
+  'node_modules/left-pad/index.js',
+]) {
+  mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+  writeFileSync(path.join(root, file), 'export {};\n');
+}
+mkdirSync(path.join(project, 'node_modules/@scope'), { recursive: true });
+symlinkSync(path.join(root, 'packages/lib'), path.join(project, 'node_modules/@scope/lib'));
+
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe('a module of another workspace package', () => {
+  const isWorkspaceSource = workspaceSourceIn(project);
+
+  it.each(['../lib/src/uniq.ts', 'node_modules/@scope/lib/src/uniq.ts'])(
+    'is production code a test may reach: %s',
+    (source) => {
+      expect(isWorkspaceSource(source)).toBe(true);
+    },
+  );
+
+  it.each([
+    '../lib/src/uniq.test.ts',
+    '../lib/test/helpers.ts',
+    '../../node_modules/left-pad/index.js',
+    'src/a.ts',
+    '../lib/src/missing.ts',
+  ])(
+    'is not, when it is a test, an installed library, the project itself or missing: %s',
+    (source) => {
+      expect(isWorkspaceSource(source)).toBe(false);
+    },
+  );
+});
+
+describe('a project folder that does not exist', () => {
+  it('still tells the workspace packages next to it from its own files', () => {
+    const isWorkspaceSource = workspaceSourceIn(path.join(root, 'packages/gone'));
+
+    expect([isWorkspaceSource('../lib/src/uniq.ts'), isWorkspaceSource('src/a.ts')]).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it('does not hide a failure that is not a missing file', () => {
+    const isWorkspaceSource = workspaceSourceIn(project);
+    vi.mocked(realpathSync).mockImplementationOnce(() => {
+      throw new Error('disk failure');
+    });
+
+    expect(() => isWorkspaceSource('../lib/src/uniq.ts')).toThrow('disk failure');
+  });
+});

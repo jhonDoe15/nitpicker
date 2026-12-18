@@ -26,6 +26,7 @@ const PAGES: Record<string, string> = {
   checkstyle: 'java-checkstyle',
   spotbugs: 'java-spotbugs',
 };
+const SECOND_HALF: Record<string, string> = { spotbugs: 'java-spotbugs-m-z' };
 const PMD_WHY = [
   "PMD's errorprone, bestpractices, performance and multithreading categories, a broad-catch rule",
   'and the boolean simplification rules run on main and test sources. Each rule names one allowed',
@@ -55,6 +56,7 @@ const CHECKSTYLE_OWN: Record<string, { summary: string; why: string }> = {
     why: "Nitpicker's Checkstyle configuration keeps state behind the class, so a caller cannot change a field in a way the class does not expect; public final fields are allowed.",
   },
 };
+const CHECKSTYLE_SYNTHETIC: Record<string, string> = { JavadocParse: 'javadoc' };
 const LAYOUT_CATEGORIES = new Set(['whitespace', 'indentation', 'blocks', 'sizes']);
 const CHECKSTYLE_DOCUMENTATION = 'https://checkstyle.org/checks';
 const SPOTBUGS_DOCUMENTATION = 'https://spotbugs.readthedocs.io/en/stable/bugDescriptions.html';
@@ -124,6 +126,10 @@ function checkstyleCheck(
   rule: string,
   texts: ToolText<CheckstyleText>,
 ): { name: string; category: string } {
+  const synthetic = CHECKSTYLE_SYNTHETIC[rule];
+  if (synthetic !== undefined) {
+    return { name: rule, category: synthetic };
+  }
   const module = CHECKSTYLE_ID_MODULES[rule] ?? rule;
   const name = Object.keys(texts.rules)
     .filter((check) => module.startsWith(check))
@@ -162,7 +168,7 @@ function spotbugsText(rule: string, texts: ToolText<SpotbugsText>): TextFields {
   const [title, what] = SPOTBUGS_CATEGORIES[text.category] ?? ['', ''];
   return {
     summary: `A SpotBugs ${title} pattern, \`${rule}\`.`,
-    why: `SpotBugs reports ${what}, in the compiled classes of the main sources at medium confidence and above; every pattern it reports fails the gate when the change adds it.`,
+    why: `SpotBugs reports ${what}, in the compiled classes of the main sources at medium confidence and above, plus the low-confidence rows of a chosen list of patterns; every pattern it reports fails the gate when the change adds it.`,
     links: [{ label: 'SpotBugs bug description', url: `${SPOTBUGS_DOCUMENTATION}#${text.anchor}` }],
   };
 }
@@ -187,7 +193,7 @@ function entryOf(
   return ruleEntry({
     tool,
     rule,
-    page: PAGES[tool],
+    page: Object.hasOwn(SECOND_HALF, tool) && rule >= 'M' ? SECOND_HALF[tool] : PAGES[tool],
     analyzers: JVM_ANALYZERS,
     builds: JVM_BUILDS,
     ...describe(rule, fields),

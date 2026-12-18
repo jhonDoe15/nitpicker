@@ -58,7 +58,7 @@ const listedIds = (stdout: string) =>
 const samplesIn = (ids: readonly string[]) => SAMPLES.filter((id) => ids.includes(id));
 
 function idsReportedBy(preset: string, disabled: readonly string[] = []) {
-  const enabled = presetAnalyzers({ preset })
+  const enabled = presetAnalyzers({ preset }, undefined, {})
     .map(({ name }) => name)
     .filter((name) => !disabled.includes(name));
   return ENTRIES.filter(({ analyzers }) => {

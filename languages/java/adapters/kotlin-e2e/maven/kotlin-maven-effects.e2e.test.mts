@@ -1,7 +1,7 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   KOTLIN_EFFECTS,
   KOTLIN_EFFECTS_FIXTURE,
@@ -12,6 +12,7 @@ import type { Finding } from '../../../../../shared/values/findings.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
 import { effectsSummary } from '../effects/test-support/kotlin-effects-views.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 
 await loadLanguages(['java']);
 
@@ -41,11 +42,25 @@ const KOTLIN_FILES = [
   'api/AccountController.kt',
 ];
 
+// The rules run only on the engine, which the e2e jobs may not carry. The cases skip at run time so
+// the suite flag still lists them.
+const engineOn = findEngine(process.env) !== undefined;
+
 describe.skipIf(!kotlinE2eEnabled)('the effects engine on a Kotlin Maven project', () => {
   let root: string;
   let findings: Finding[];
 
+  beforeEach((context) => {
+    context.skip(
+      !engineOn,
+      'the effects rules run only on the engine, and this job has no engine binary',
+    );
+  });
+
   beforeAll(() => {
+    if (!engineOn) {
+      return;
+    }
     root = mkdtempSync(path.join(tmpdir(), 'nitpicker-kotlin-maven-effects-'));
     mkdirSync(path.join(root, KOTLIN_SOURCES), { recursive: true });
     cpSync(path.join(KOTLIN_EFFECTS_FIXTURE, KOTLIN_SOURCES), path.join(root, KOTLIN_SOURCES), {

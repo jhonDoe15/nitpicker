@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Finding } from '../../values/findings.mts';
 import { hygieneCheck } from '../../test-support/hygiene-check.mts';
 import { fieldLimitFindings } from './field-limits.mts';
+import { requestBoundNames } from './request-bound.mts';
 
 const check = hygieneCheck(fieldLimitFindings);
 
@@ -228,6 +229,66 @@ describe('field limits that disagree', () => {
       'app/pets.py:2 PetCreate.name loose',
       'app/schemas.py:2 UserCreate.name loose',
     ]);
+  });
+
+  it('takes Django field limits and serializer or form fields as validation', () => {
+    const findings = check({
+      'app/models.py':
+        'class Note(models.Model):\n    title = models.CharField(max_length=64)\n    slug = models.SlugField(max_length=20)\n',
+      'app/serializers.py':
+        'class NoteSerializer(serializers.Serializer):\n    title = serializers.CharField(max_length=64)\n',
+      'app/forms.py': 'class NoteForm(forms.Form):\n    title = forms.CharField(max_length=64)\n',
+      'app/views.py':
+        '@api_view(["POST"])\ndef add(request):\n    NoteSerializer(data=request.data)\n',
+      'app/validators.py':
+        'class BlockCreateValidator(serializers.Serializer):\n    title = serializers.CharField(max_length=255)\n',
+    });
+
+    expect(findings).toEqual([]);
+  });
+
+  describe('JVM entities bound only through request handler parameters of the same language', () => {
+    const entity = [
+      '@Entity',
+      'public class OrganizationEntity {',
+      '    @Column(name = "ALIAS")',
+      '    private String alias;',
+      '}',
+      '',
+    ].join('\n');
+    const files = {
+      'model/OrganizationEntity.java': entity,
+      'model/changelog.sql': 'CREATE TABLE organization (alias VARCHAR(255));\n',
+      'admin-ui/src/api.ts':
+        'export const save = (organization: Organization) => api.post("/organizations", organization);\n',
+      'rest/OrganizationResource.java':
+        '@Path("/orgs")\nclass OrganizationResource {\n  @GET\n  public OrganizationEntity get() { return organizationEntity; }\n}\n',
+      'rest/OrgController.java':
+        '@RequestMapping("/orgs")\npublic class OrgController {\n  public OrganizationEntity find(OrganizationEntity probe) { return probe; }\n' +
+        '  @RequestMapping(value = "/one", method = RequestMethod.GET)\n  public OrganizationEntity one(OrganizationEntity probe) { return probe; }\n}\n',
+      'client/OrgClient.java':
+        '@FeignClient("orgs")\ninterface OrgClient {\n  @PostMapping("/o")\n  void create(@RequestBody OrganizationEntity organization);\n}\n',
+      'dto/Wrapper.java':
+        'class Wrapper {\n  @Valid\n  private OrganizationEntity organization;\n}\n',
+    };
+
+    it('finds no unbounded field without a handler', () => {
+      expect(check(files)).toEqual([]);
+    });
+
+    it.each([
+      'class Admin {\n  @POST\n  @Consumes("application/json")\n  public void add(OrganizationEntity organization) {}\n}\n',
+      'class Admin {\n  @RequestMapping(value = "/o", method = RequestMethod.POST)\n  void add(@RequestBody OrganizationEntity o) {}\n}\n',
+      'class Admin {\n  @PostMapping\n  @Operation(summary = describe("x"))\n  void add(OrganizationEntity o) {}\n}\n',
+    ])('reports a field bound by the handler %#', (handler) => {
+      expect(summary(check({ ...files, 'rest/Admin.java': handler }))).toEqual([
+        'model/OrganizationEntity.java:4 OrganizationEntity.alias unbounded',
+      ]);
+    });
+  });
+
+  it('binds no name from a source file it cannot read', () => {
+    expect(requestBoundNames(['rest/Admin.java'], () => undefined)).toEqual(new Set());
   });
 
   it('reports Go structs with gorm size and validate tags', () => {

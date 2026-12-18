@@ -165,7 +165,7 @@ pub fn try_fail_refactoring(context: &Context, method: Node) {
     if !is_test_case(context, method) {
         return;
     }
-    let mut namer = Namer::at(context, method);
+    let mut namer: Option<Namer> = None;
     let mut tries = Vec::new();
     walk(method_body, |node| {
         if is_try(node) {
@@ -186,7 +186,8 @@ pub fn try_fail_refactoring(context: &Context, method: Node) {
             }
             continue;
         }
-        if let Some(fix) = try_fail_to_assert_throws(context, tree, &body[..body.len() - 1], &mut namer) {
+        let namer = namer.get_or_insert_with(|| Namer::at(context, method));
+        if let Some(fix) = try_fail_to_assert_throws(context, tree, &body[..body.len() - 1], namer) {
             context.report_fixed("TryFailRefactoring", tree, tree.start_byte(), "Prefer assertThrows to try/fail", &[fix]);
         }
     }

@@ -11,7 +11,7 @@ export const UNTRUSTED_INPUT_PATTERNS: readonly string[] = [
 
 export const UNTRUSTED_INPUT_PLACED: Readonly<Record<string, Placed>> = {
   OBJECT_DESERIALIZATION: { text: 'Object deserialization is used in {1}', levels: LEVELS },
-  REDOS: { text: 'Regex DOS (ReDOS)', levels: LEVELS },
+  REDOS: { text: 'Regex DOS (ReDOS)', levels: { ...LEVELS, 3: 'note' } },
   SAML_IGNORE_COMMENTS: {
     text: 'Ignoring XML comments in SAML may lead to authentication bypass',
     levels: LEVELS,

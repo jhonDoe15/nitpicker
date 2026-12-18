@@ -37,6 +37,78 @@ const NAME_AT_END = new RegExp(
 const ANGLES = /->|[<>]/gu;
 const ANGLE_DEPTH: Readonly<Record<string, number>> = { '<': 1, '>': -1 };
 const SPACE = /\S/gu;
+const ASTERISK_ONLY = /^\*+$/u;
+const MIN_EDGE_ASTERISKS = 2;
+const BANNER_LINES = 3;
+const BANNER_TITLE_MAX_WORDS = 5;
+
+function isShortBannerTitle(text: string): boolean {
+  const trimmed = text.trim();
+  const words = trimmed === '' ? [] : trimmed.split(/\s+/u);
+  return (
+    words.length > 0 &&
+    words.length <= BANNER_TITLE_MAX_WORDS &&
+    !trimmed.includes('@') &&
+    !trimmed.includes('.')
+  );
+}
+
+function edgedMiddle(trimmed: string): string | undefined {
+  const middleStart = trimmed.length - trimmed.replace(/^\*+/u, '').length;
+  const middleEnd = Math.max(middleStart, trimmed.replace(/\*+$/u, '').length);
+  const middle = trimmed.slice(middleStart, middleEnd);
+  const edgesWide =
+    middleStart >= MIN_EDGE_ASTERISKS && trimmed.length - middleEnd >= MIN_EDGE_ASTERISKS;
+  return edgesWide && !middle.includes('*') && !middle.includes('\n') ? middle : undefined;
+}
+
+function isSingleLineBanner(trimmed: string): boolean {
+  if (ASTERISK_ONLY.test(trimmed)) {
+    return true;
+  }
+  const middle = edgedMiddle(trimmed);
+  if (middle === undefined) {
+    return false;
+  }
+  const spaced = /^\s/u.test(middle) && /\s$/u.test(middle);
+  const thick = trimmed.startsWith('***') && trimmed.endsWith('***');
+  return (spaced || thick) && isShortBannerTitle(middle);
+}
+
+function isFramedTitle(lines: readonly string[]): boolean {
+  const [top, title, bottom] = lines;
+  return (
+    lines.length === BANNER_LINES &&
+    top !== undefined &&
+    title !== undefined &&
+    bottom !== undefined &&
+    ASTERISK_ONLY.test(top) &&
+    ASTERISK_ONLY.test(bottom) &&
+    isShortBannerTitle(title)
+  );
+}
+
+export function isAsteriskBanner(body: string): boolean {
+  if (!body.includes('\n')) {
+    return isSingleLineBanner(body.trim());
+  }
+  const lines = body
+    .split('\n')
+    .map((line) =>
+      line
+        .trim()
+        .replace(/^\*(?!\*)\s*/u, '')
+        .trim(),
+    )
+    .filter((line) => line !== '');
+  if (lines.length === 1) {
+    return lines.every((line) => isSingleLineBanner(line));
+  }
+  if (lines.length > 1 && lines.every((line) => ASTERISK_ONLY.test(line))) {
+    return true;
+  }
+  return isFramedTitle(lines);
+}
 
 export function matchesFrom(
   text: string,
@@ -215,5 +287,6 @@ function docComment({ text, marker, line, declared, chain }: DocCommentInput): D
       declared.parameters === undefined ? qualified : `${qualified}(${declared.parameters})`,
     lines: descriptionLines(text, options),
     detailed: tagsHaveContent(text, options),
+    ...(declared.kind === undefined ? {} : { kind: declared.kind }),
   };
 }

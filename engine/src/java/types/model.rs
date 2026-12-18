@@ -300,10 +300,19 @@ pub struct Detail {
     /// From a class file: a nullness type annotation on a type parameter of the method, a bound of one, the result
     /// or a parameter type. javac reads those only from JDK 22 on.
     pub nullness_marks: bool,
+    /// Lombok wrote the method: re-derived from its annotations (`types/lombok.rs`) or read from a class file as
+    /// `@lombok.Generated` (`types/compiled_members.rs`), where the class file replaces what was re-derived.
+    pub generated: bool,
 }
 
 /// Stands in `Detail::annotations` for JSR-305 `@Nonnull(when = MAYBE | UNKNOWN | NEVER)` read from a source file.
 pub const NONNULL_MAYBE: &str = "javax.annotation.Nonnull#maybe";
+
+/// Stands in the annotations of a class, method or field for `@Deprecated(forRemoval = true)`.
+pub const DEPRECATED_FOR_REMOVAL: &str = "java.lang.Deprecated#forRemoval";
+/// Stands in the annotations of a class, method or field that javac takes as deprecated without `@Deprecated`: a
+/// `@deprecated` Javadoc tag in source, or a `Deprecated` attribute in a class file.
+pub const DEPRECATED_BY_TAG: &str = "java.lang.Deprecated#tag";
 
 /// Stand in `ClassInfo::class_annotations` of an annotation type for a JSR-305 `@TypeQualifierDefault` that lists
 /// `PARAMETER` or `METHOD`: the annotation then marks the parameters or the results of what it is put on.
@@ -391,12 +400,20 @@ pub struct BoundedMember {
     pub name: String,
     pub parameters: Option<Vec<Type>>,
     pub kind: Type,
+    /// For a method whose parameter types hold a bounded wildcard: those types with it kept; empty otherwise.
+    pub formals: Vec<Type>,
 }
 
 impl ClassInfo {
     /// The declared type of a field, or the result of a method, with its bounded wildcards kept.
     pub fn bounded_member(&self, name: &str, parameters: Option<&[Type]>) -> Option<&Type> {
         self.bounded_members.iter().find(|member| member.name == name && member.parameters.as_deref() == parameters).map(|member| &member.kind)
+    }
+
+    /// The generic parameter types of a method with their bounded wildcards kept, when one of them holds one.
+    pub fn bounded_formals(&self, name: &str, parameters: &[Type]) -> Option<&[Type]> {
+        let member = self.bounded_members.iter().find(|member| member.name == name && member.parameters.as_deref() == Some(parameters))?;
+        (!member.formals.is_empty()).then_some(member.formals.as_slice())
     }
 }
 

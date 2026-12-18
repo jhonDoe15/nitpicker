@@ -34,6 +34,10 @@ const TESTING_LIBRARY_MODULE = /^@testing-library\//u;
 const VITEST_OBJECTS = new Set(['vi', 'vitest']);
 const EXCEPTION_HINT = 'An exception fits only when a real wait is unavoidable.';
 
+function isTickFlush(delay: TSESTree.Node | undefined): boolean {
+  return delay === undefined || (delay.type === AST_NODE_TYPES.Literal && delay.value === 0);
+}
+
 function isSetTimeout(callee: TSESTree.Node): boolean {
   if (callee.type === AST_NODE_TYPES.Identifier) {
     return callee.name === SET_TIMEOUT;
@@ -84,7 +88,8 @@ function callsResolveTimeout(node: TSESTree.Node, resolveName: string): boolean 
       isNode(current) &&
       current.type === AST_NODE_TYPES.CallExpression &&
       isSetTimeout(current.callee) &&
-      resolvesLater(current.arguments[0], resolveName)
+      resolvesLater(current.arguments[0], resolveName) &&
+      !isTickFlush(current.arguments[1])
     ) {
       return true;
     }
@@ -167,24 +172,30 @@ function isPlaywrightTimeout(node: TSESTree.CallExpression): boolean {
 
 function isPromiseExecutorSleep(argument: TSESTree.Node, timerPromises: ModuleBindings): boolean {
   if (argument.type === AST_NODE_TYPES.NewExpression) {
-    const executor = argument.arguments[0];
-    return (
-      argument.callee.type === AST_NODE_TYPES.Identifier &&
-      argument.callee.name === 'Promise' &&
-      isFunctionNode(executor) &&
-      executor.params[0]?.type === AST_NODE_TYPES.Identifier &&
-      callsResolveTimeout(executor.body, executor.params[0].name)
-    );
+    return isTimeoutExecutor(argument);
   }
-  if (argument.type !== AST_NODE_TYPES.CallExpression) {
-    return false;
-  }
+  return argument.type === AST_NODE_TYPES.CallExpression && isSleepCall(argument, timerPromises);
+}
+
+function isTimeoutExecutor(argument: TSESTree.NewExpression): boolean {
+  const executor = argument.arguments[0];
+  return (
+    argument.callee.type === AST_NODE_TYPES.Identifier &&
+    argument.callee.name === 'Promise' &&
+    isFunctionNode(executor) &&
+    executor.params[0]?.type === AST_NODE_TYPES.Identifier &&
+    callsResolveTimeout(executor.body, executor.params[0].name)
+  );
+}
+
+function isSleepCall(argument: TSESTree.CallExpression, timerPromises: ModuleBindings): boolean {
   const { callee } = argument;
   return (
-    (callee.type === AST_NODE_TYPES.Identifier &&
+    !isTickFlush(argument.arguments[0]) &&
+    ((callee.type === AST_NODE_TYPES.Identifier &&
       ['sleep', 'delay', 'wait'].includes(callee.name)) ||
-    importedCalleeName(callee, timerPromises) === SET_TIMEOUT ||
-    isSchedulerWait(callee, timerPromises)
+      importedCalleeName(callee, timerPromises) === SET_TIMEOUT ||
+      isSchedulerWait(callee, timerPromises))
   );
 }
 

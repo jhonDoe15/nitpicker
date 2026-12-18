@@ -1,13 +1,16 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { readTextIfExists as untypedReadTextIfExists } from '../../../../shared/filesystem.mts';
-import { fieldsOf } from '../../../../shared/values/readers.mts';
+import {
+  repositoryDirectories as untypedRepositoryDirectories,
+  readTextIfExists as untypedReadTextIfExists,
+} from '../../../../shared/filesystem.mts';
+import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import type { ResolvedLayout } from '../typed/layout-types.mts';
 import { codeExtensions } from '../layout.mts';
 import { projectConfigFile } from '../test-environment/config-files.mts';
 import { nestEntryPoints } from './nest/nest-project.mts';
 import { startedFiles } from './started-files/started-files.mts';
-import { detectedMajor } from '../dependency-versions/detected-version.mts';
+import { detectedMajor, lowestPeerMajor } from '../dependency-versions/detected-version.mts';
 
 const REACT_PACKAGE = 'react';
 type Scope = 'react' | 'i18n' | 'icons';
@@ -15,6 +18,7 @@ type Manifest = Readonly<Record<string, unknown>>;
 type FrameworkConventions = { defaultExports: string[]; entryPoints: string[] };
 
 const readTextIfExists: (file: string) => string = untypedReadTextIfExists;
+const repositoryDirectories: (directory: string) => string[] = untypedRepositoryDirectories;
 
 const scopePackages: Readonly<Record<Scope, readonly string[]>> = {
   react: ['react'],
@@ -124,10 +128,29 @@ function viteEntryPoints(projectRoot: string): string[] {
   return conventional === undefined ? [] : [`src/${conventional}`];
 }
 
-function detectedFrameworks(names: readonly string[], entries: ReadonlySet<string>) {
+function repositoryAncestors(projectRoot: string): string[] {
+  return repositoryDirectories(projectRoot).slice(1);
+}
+
+function workspaceUsesStorybook(projectRoot: string): boolean {
+  return repositoryAncestors(projectRoot).some(
+    (directory) =>
+      readDependencyNames(directory).some(isStorybookPackage) ||
+      existsSync(path.join(directory, '.storybook')),
+  );
+}
+
+function detectedFrameworks(
+  projectRoot: string,
+  names: readonly string[],
+  entries: ReadonlySet<string>,
+) {
   return {
     next: names.includes('next') || hasConfigFile(entries, 'next.config'),
-    storybook: names.some(isStorybookPackage) || entries.has('.storybook'),
+    storybook:
+      names.some(isStorybookPackage) ||
+      entries.has('.storybook') ||
+      workspaceUsesStorybook(projectRoot),
     vite: names.includes('vite') || hasConfigFile(entries, 'vite.config'),
     reactRouter:
       names.some((name) => reactRouterPackage.test(name)) ||
@@ -138,6 +161,7 @@ function detectedFrameworks(names: readonly string[], entries: ReadonlySet<strin
 export function frameworkConventions(projectRoot: string): FrameworkConventions {
   const names = readDependencyNames(projectRoot);
   const { next, storybook, vite, reactRouter } = detectedFrameworks(
+    projectRoot,
     names,
     directoryEntries(projectRoot),
   );
@@ -208,8 +232,19 @@ export function isScopePackage(scope: Scope, name: string): boolean {
   return scopePackages[scope].includes(name);
 }
 
+function supportedPackageNames(projectRoot: string): string[] {
+  const manifest = readManifest(projectRoot);
+  return [
+    ...readDependencyNames(projectRoot),
+    ...Object.keys(fieldsOf(manifest['peerDependencies'])).filter(
+      (name) => fieldOf(fieldsOf(manifest['peerDependenciesMeta'])[name], 'optional') !== true,
+    ),
+    ...Object.keys(fieldsOf(manifest['optionalDependencies'])),
+  ];
+}
+
 export function scopePackage(projectRoot: string, scope: Scope): string | undefined {
-  return readDependencyNames(projectRoot).find((name) => scopePackages[scope].includes(name));
+  return supportedPackageNames(projectRoot).find((name) => scopePackages[scope].includes(name));
 }
 
 export function hasScopePackage(projectRoot: string, scope: Scope): boolean {
@@ -219,7 +254,7 @@ export function hasScopePackage(projectRoot: string, scope: Scope): boolean {
 export { detectedMajor as packageMajorOf };
 
 export function reactMajorOf(projectRoot: string): number | undefined {
-  return detectedMajor(projectRoot, REACT_PACKAGE);
+  return lowestPeerMajor(projectRoot, REACT_PACKAGE) ?? detectedMajor(projectRoot, REACT_PACKAGE);
 }
 
 export function isReactProject({

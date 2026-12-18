@@ -1,40 +1,85 @@
-export type Release = () => void;
+import { noRelease } from '../../../shared/values/no-ops/no-ops.mts';
+import {
+  type Release,
+  type Semaphore,
+  withdrawn,
+} from '../../../shared/processes/memory/memory-lease.mts';
 
-export type Semaphore = { readonly acquire: (weight: number) => Promise<Release> };
+export type { Release, Semaphore };
 
 type Waiter = { readonly weight: number; readonly resolve: (release: Release) => void };
 
-export function createWeightedSemaphore(capacity: number): Semaphore {
-  let available = capacity;
-  const waiting: Waiter[] = [];
+type Pool = { available: number; readonly waiting: Waiter[] };
 
-  function release(weight: number): void {
-    available += weight;
-    drain();
-  }
-
-  function drain(): void {
-    for (const waiter of [...waiting]) {
-      if (waiter.weight > available) {
-        return;
-      }
-      waiting.shift();
-      available -= waiter.weight;
-      waiter.resolve(() => {
-        release(waiter.weight);
-      });
+function drain(pool: Pool): void {
+  for (const waiter of [...pool.waiting]) {
+    if (waiter.weight > pool.available) {
+      return;
     }
+    pool.waiting.shift();
+    pool.available -= waiter.weight;
+    waiter.resolve(() => {
+      pool.available += waiter.weight;
+      drain(pool);
+    });
   }
+}
 
+function withdraw(pool: Pool, waiter: Waiter): void {
+  pool.waiting.splice(pool.waiting.indexOf(waiter), 1);
+  drain(pool);
+}
+
+function enqueue(pool: Pool, weight: number, signal: AbortSignal | undefined): Promise<Release> {
+  return new Promise((resolve, reject) => {
+    function onAbort(): void {
+      withdraw(pool, waiter);
+      reject(withdrawn());
+    }
+    const waiter: Waiter = {
+      weight,
+      resolve: (granted) => {
+        signal?.removeEventListener('abort', onAbort);
+        resolve(granted);
+      },
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    pool.waiting.push(waiter);
+    drain(pool);
+  });
+}
+
+export function createWeightedSemaphore(capacity: number): Semaphore {
+  const pool: Pool = { available: capacity, waiting: [] };
   return {
-    acquire(weight: number): Promise<Release> {
-      if (weight === 0) {
-        return Promise.resolve(() => undefined);
+    acquire(weight: number, signal?: AbortSignal): Promise<Release> {
+      if (signal?.aborted === true) {
+        return Promise.reject(withdrawn());
       }
-      return new Promise((resolve) => {
-        waiting.push({ weight, resolve });
-        drain();
-      });
+      if (weight === 0) {
+        return Promise.resolve(noRelease);
+      }
+      return enqueue(pool, weight, signal);
+    },
+  };
+}
+
+/** Takes each weight from `first`, then from `second` when there is one; releases both together. */
+export function chainedSemaphore(first: Semaphore, second: Semaphore | undefined): Semaphore {
+  return {
+    async acquire(weight: number, signal?: AbortSignal): Promise<Release> {
+      const releaseFirst = await first.acquire(weight, signal);
+      let releaseSecond: Release;
+      try {
+        releaseSecond = await (second?.acquire(weight, signal) ?? Promise.resolve(noRelease));
+      } catch (error) {
+        releaseFirst();
+        throw error;
+      }
+      return () => {
+        releaseSecond();
+        releaseFirst();
+      };
     },
   };
 }

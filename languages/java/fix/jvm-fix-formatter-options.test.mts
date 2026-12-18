@@ -14,7 +14,10 @@ const JAVA = 'src/main/java/demo';
 const TOOLS_PROPERTY = '-Pnitpicker.fix.tools=';
 const TEMPORARY = new RegExp(`${tmpdir()}/nitpicker-fix-\\w+`, 'gu');
 
-function fixWith(conventions: object): { args: string[]; tools: string | undefined } {
+function fixWith(
+  conventions: object,
+  extra: { allFiles?: boolean; votedConventions?: string[] } = {},
+): { args: string[]; tools: string | undefined } {
   const repository = createGitRepository(
     { 'build.gradle': "plugins { id 'java' }\n" },
     { baseRef: 'base' },
@@ -22,15 +25,17 @@ function fixWith(conventions: object): { args: string[]; tools: string | undefin
   fixtureGit(repository.root, ['checkout', '-q', '-b', 'topic']);
   writeFiles(repository.root, { [`${JAVA}/New.java`]: 'class  New {}\n' });
   const tools = fakeJvmTools();
-  fixWorkingTree(
-    javaFixOptions({
+  const { allFiles = false, votedConventions } = extra;
+  fixWorkingTree({
+    ...javaFixOptions({
       root: repository.root,
       executeFixCommand: tools.executeFixCommand,
-      headPolicy: { exclude: [], conventions },
+      headPolicy: { exclude: [], conventions, votedConventions },
       config: { preset: 'java' },
       cacheHome: temporaryRoot('nitpicker-fix-cache-'),
     }),
-  );
+    allFiles,
+  });
   const [launch] = tools.launches;
   const [call] = tools.calls;
   const cwd = launch?.cwd ?? '';
@@ -77,5 +82,14 @@ describe('--fix for Java with the formatter version and options the build file p
     expect(tools).toBe(
       `${TOOLS_PROPERTY}java-format=com.palantir.javaformat:palantir-java-format:2.50.0`,
     );
+  });
+
+  it('formats a formatter only the vote chose when it changes few of the files', () => {
+    const { args } = fixWith(
+      { 'java.formatter': 'palantir' },
+      { allFiles: true, votedConventions: ['java.formatter'] },
+    );
+
+    expect(args).toEqual(['--palantir', '--replace', '<cwd>/0/New.java']);
   });
 });

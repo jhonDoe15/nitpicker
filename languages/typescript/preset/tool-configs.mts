@@ -20,9 +20,16 @@ import {
 import { readHeadPolicy } from './head-policy.mts';
 import { policyTestRunner } from './test-runner/policy-runner.mts';
 import { withRunnerTypes } from './test-runner/vocabulary/runner-types.mts';
+import { runnerTypeFiles } from './test-runner/vocabulary/runner-type-files.mts';
 import { libsWithTestDom, withTestDom } from './test-environment/dom-code/test-dom-tsconfig.mts';
 import { filesOutsideRootDir } from './project-configs/typescript/solution-resolution.mts';
 import { coveringAncestorTsconfig } from './project-configs/typescript/ancestor-tsconfig.mts';
+import {
+  ancestorAmbientFiles,
+  nearestAncestorAmbientFiles,
+  withAncestorSourceOptions,
+  withRootFiles as withAddedRootFiles,
+} from './project-configs/typescript/ancestor-options.mts';
 import { selectedProjectTsconfig } from './modules/selected-project-tsconfig.mts';
 import { fieldsOf, parseJson } from '../../../shared/values/readers.mts';
 import { withoutMutantStrictness } from './typed/mutant-strictness.mts';
@@ -60,6 +67,8 @@ type TsconfigTransform = {
   readonly withRootFiles: boolean;
 };
 
+const NULLED_OUTPUT_OPTIONS = fieldsOf(parseJson('{"rootDir":null,"declarationDir":null}'));
+
 function jsonText(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
@@ -80,6 +89,7 @@ function extendedTsconfigText(
           layout,
           projectDirectory,
           withRootFiles,
+          forTypecheck: withRootFiles,
         }),
   );
 }
@@ -87,7 +97,7 @@ function extendedTsconfigText(
 function ancestorTsconfigText(
   text: string,
   projectDirectory: string,
-  { name, layout }: TsconfigTransform,
+  { name, layout, withRootFiles }: TsconfigTransform,
 ): string | undefined {
   const ancestor =
     name === QUALITY_TSCONFIG ? coveringAncestorTsconfig(projectDirectory) : undefined;
@@ -98,31 +108,32 @@ function ancestorTsconfigText(
     layout,
     projectDirectory,
     withRootFiles: false,
+    forTypecheck: withRootFiles,
   });
   const files = ancestor.hasFiles ? { files: [] } : {};
-  return `${JSON.stringify(
-    {
-      ...files,
-      ...layered,
-      compilerOptions: {
-        ...fieldsOf(layered['compilerOptions']),
-        composite: false,
-        rootDir: null,
-        declarationDir: null,
-      },
-    },
-    null,
-    2,
-  )}\n`;
+  const ambient = withRootFiles ? ancestorAmbientFiles(projectDirectory, ancestor.extended) : [];
+  const compilerOptions = {
+    ...fieldsOf(layered['compilerOptions']),
+    ...NULLED_OUTPUT_OPTIONS,
+  };
+  return withAddedRootFiles(jsonText({ ...files, ...layered, compilerOptions }), ambient);
 }
 
 function policyTsconfigText(
   text: string,
   projectDirectory: string,
-  { name, layout, layoutTransform, strictMutants }: TsconfigTransform,
+  { name, layout, layoutTransform, strictMutants, withRootFiles }: TsconfigTransform,
 ): string {
+  const transformed = layoutTransform?.(text) ?? text;
+  const sourced =
+    name === QUALITY_TSCONFIG
+      ? withAddedRootFiles(
+          withAncestorSourceOptions(transformed, projectDirectory),
+          withRootFiles ? nearestAncestorAmbientFiles(projectDirectory) : [],
+        )
+      : transformed;
   const rewritten = withProjectStrictness(
-    withTestDom(layoutTransform?.(text) ?? text, name, { projectDirectory, layout }),
+    withTestDom(sourced, name, { projectDirectory, layout }),
     layout,
   );
   const runner = policyTestRunner(readHeadPolicy(), projectDirectory);
@@ -193,10 +204,12 @@ function javascriptProjectOptions(
 
 const ANALYSIS_OPTIONS = {
   allowJs: true,
+  composite: false,
   isolatedDeclarations: false,
   noCheck: false,
   noEmit: true,
   skipLibCheck: true,
+  ...fieldsOf(parseJson('{"tsBuildInfoFile":null}')),
 };
 
 function projectLayeredMutationTsconfig(
@@ -242,11 +255,21 @@ function projectLayeredTsconfig(
     layout,
     projectDirectory,
     withRootFiles,
-  }: { layout: ToolLayout; projectDirectory: string; withRootFiles: boolean },
+    forTypecheck,
+  }: {
+    layout: ToolLayout;
+    projectDirectory: string;
+    withRootFiles: boolean;
+    forTypecheck: boolean;
+  },
 ): Record<string, unknown> {
   const javascriptOptions = javascriptProjectOptions(layout, projectDirectory, extended);
   const layered = layoutTsconfig(base, layout);
-  const rootFiles = withRootFiles ? projectRootFiles(projectDirectory, extended) : [];
+  const runner = policyTestRunner(readHeadPolicy(), projectDirectory);
+  const rootFiles = [
+    ...(withRootFiles ? projectRootFiles(projectDirectory, extended) : []),
+    ...(forTypecheck ? runnerTypeFiles(runner, { projectDirectory, extended }) : []),
+  ];
   const lib = libsWithTestDom(projectLibs(projectDirectory, extended), QUALITY_TSCONFIG, {
     projectDirectory,
     layout,

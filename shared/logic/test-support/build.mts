@@ -44,3 +44,14 @@ export function member(object: Term, property: string): Term {
 export function call(callee: Term, ...args: Term[]): Term {
   return term('call', undefined, [callee, ...args]);
 }
+
+/** Four `[conditions, query]` questions about one count: false, true, open and false. */
+export function countQuestions(label: string): [Term[], Term][] {
+  const count = name(`${label}Count`);
+  return [
+    [[not(binary('>', count, number('10')))], binary('>', count, number('20'))],
+    [[binary('>', count, number('20'))], binary('>', count, number('10'))],
+    [[binary('>', count, number('10'))], binary('>', count, number('20'))],
+    [[binary('<', count, number('0'))], binary('>', count, number('5'))],
+  ];
+}

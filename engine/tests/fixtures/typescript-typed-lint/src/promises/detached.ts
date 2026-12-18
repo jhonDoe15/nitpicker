@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/query-core';
 import * as jobs from './jobs';
 import { runDetached, sendRaw, sendReport } from './jobs';
 
@@ -16,4 +17,40 @@ export function start(job: Promise<void> | undefined) {
   void (async () => {
     await report('b');
   })();
+}
+
+export function settle(client: QueryClient, local: { invalidateQueries(): Promise<void> }) {
+  void report('c').catch(() => count());
+  void report('d').then(() => count(), () => count());
+  void report('e').then(() => count());
+  void report('f').catch();
+  void client.invalidateQueries({ queryKey: ['a'] });
+  void client.fetchQuery({ queryKey: ['a'] });
+  void local.invalidateQueries();
+}
+
+export class Reports {
+  async send() {
+    try {
+      await report('send');
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  async sendRaw() {
+    await report('raw');
+  }
+
+  start() {
+    void this.send();
+    void this.sendRaw();
+  }
+}
+
+export function startReports(reports: Reports) {
+  void reports.send();
+  void reports.sendRaw();
+  void reports['send']();
+  void reports['sendRaw']();
 }

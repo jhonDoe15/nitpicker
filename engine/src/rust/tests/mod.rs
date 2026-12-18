@@ -1,3 +1,5 @@
+mod macros;
+
 use crate::engine::source::SourceFile;
 use crate::rust::tree::RustTree;
 
@@ -35,6 +37,14 @@ fn macro_arguments_read_as_expressions_and_macro_rules_bodies_are_left_out() {
     let built = RustTree::of(&wide);
     let call = built.nodes.iter().position(|node| node.kind == "call_expression").expect("call");
     assert_eq!(built.place(&wide.text, built.nodes[call].start), (1, 24));
+}
+
+#[test]
+fn a_tree_is_built_once_for_every_rule_that_checks_the_same_text() {
+    let text = "fn f() { g(); }\n";
+    let built = RustTree::shared(&file(text));
+    assert!(std::rc::Rc::ptr_eq(&built, &RustTree::shared(&file(text))));
+    assert!(!std::rc::Rc::ptr_eq(&built, &RustTree::shared(&file("fn h() {}\n"))));
 }
 
 #[test]

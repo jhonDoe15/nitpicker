@@ -1,4 +1,5 @@
 import {
+  dropCodeSamples,
   dropStaticJsxValues,
   dropTagIgnoringCalls,
   dropTextWithoutLetters,
@@ -36,7 +37,7 @@ export const i18nRules = {
   },
   'no-literal-string-in-jsx': {
     setting: 'error',
-    filters: [dropTextWithoutLetters],
+    filters: [dropTextWithoutLetters, dropCodeSamples],
     hint: `. Wrap the text in \`<FormattedMessage defaultMessage="Save" description="Form button" />\`.`,
   },
   'no-missing-icu-plural-one-placeholders': {

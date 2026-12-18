@@ -7,7 +7,6 @@ import {
   readEffectsReport,
   withoutCoveredLines,
 } from './effects-findings.mts';
-import { callPath } from './effects-messages.mts';
 import { JAVA_FILE, exception, sentence } from './test-support/effects-projects.mts';
 
 function reportWith(violations: unknown[], counts: Record<string, unknown> = {}): string {
@@ -37,13 +36,18 @@ function read(violations: unknown[], options: { directory?: string; kotlin?: tru
 const KOTLIN_FILE = 'src/main/kotlin/shop/Import.kt';
 const PATH = '`Import.run()` calls `Loader.load()`, which calls `OrderRepository.findById()`';
 const PER_ITEM = 'once per loop item';
+const ROW_WRITES = [
+  'Change the rows with one statement when they all get the same value (`UPDATE ... WHERE id IN (...)`,',
+  '`deleteAllByIdInBatch`); a row write with its own value stays one statement per row (`saveAll` alone does not',
+  'change that), and a JDBC batch (`batchUpdate`, `addBatch`, `hibernate.jdbc.batch_size`) cuts the round trips:',
+].join(' ');
 const LOOPS_FINE =
   'Paging, polling and retry loops are fine; a loop the rule misjudges (a cursor kept in an object or array, a page count read first) goes in `exceptions`.';
 const BATCH_ENDPOINT =
   "Use the service's batch endpoint for all items, or, when it has none, bound the concurrency with";
 
-const ASM_ADVICE =
-  "class files newer than the engine's ASM release are the usual cause: build with a JDK that ASM reads, or raise the pinned ASM version";
+const READ_ADVICE =
+  'class files of a newer Java release than the engine reads are the usual cause: compile for an older release, or upgrade nitpicker';
 
 describe('readEffectsFindings', () => {
   it('turns a violation into a finding with the call path, the allowed form and the exception', () => {
@@ -54,8 +58,8 @@ describe('readEffectsFindings', () => {
         path: JAVA_FILE,
         identity: 'IoCallInLoop:Import.run|Loader.load()>OrderRepository.findById()',
         message: sentence(
-          'Fetch or write all items at once (`findAllById`, `saveAll`, `deleteAllById`, `WHERE id IN (...)`,',
-          `or a helper that takes the whole list): ${PATH} ${PER_ITEM}, one query each.`,
+          'Fetch all items at once (`findAllById`, `WHERE id IN (...)`, or a helper that takes the whole list):',
+          `${PATH} ${PER_ITEM}, one query each.`,
           LOOPS_FINE,
           exception('IoCallInLoop', JAVA_FILE),
         ),
@@ -77,10 +81,29 @@ describe('readEffectsFindings', () => {
       ),
     ],
     [
+      { path: ['Loader.store()', 'OrderRepository.save()'] },
+      sentence(
+        ROW_WRITES,
+        '`Import.run()` calls `Loader.store()`, which calls `OrderRepository.save()`',
+        `${PER_ITEM}, one query each.`,
+        LOOPS_FINE,
+        exception('IoCallInLoop', JAVA_FILE),
+      ),
+    ],
+    [
       { form: 'concurrent' },
       sentence(
-        'Fetch or write the items in one query (`findAllById`, `saveAll`, `WHERE id IN (...)`):',
+        'Fetch the items in one query (`findAllById`, `WHERE id IN (...)`):',
         `${PATH} for each item, and running them concurrently still sends one query per item.`,
+        exception('IoCallInLoop', JAVA_FILE),
+      ),
+    ],
+    [
+      { form: 'concurrent', path: ['Loader.store()', 'OrderRepository.save()'] },
+      sentence(
+        ROW_WRITES,
+        '`Import.run()` calls `Loader.store()`, which calls `OrderRepository.save()`',
+        'for each item, and running them concurrently still sends one query per item.',
         exception('IoCallInLoop', JAVA_FILE),
       ),
     ],
@@ -341,7 +364,7 @@ describe('readEffectsReport', () => {
         path: '.',
         identity: 'effects-skipped-classes',
         classification: 'descriptive',
-        message: `The effects engine could not read 2 class files of this module and 1 library classes, so its rules did not check that code; ${ASM_ADVICE}.`,
+        message: `The effects engine could not read 2 class files of this module and 1 library classes, so its rules did not check that code; ${READ_ADVICE}.`,
       },
     ]);
   });
@@ -378,6 +401,15 @@ describe('readEffectsReport', () => {
         message: 'The effects engine needs JDK 17 or newer',
       },
     ]);
+    expect(
+      notices({ unavailable: 'The effects rules did not run: the engine failed', failed: true }),
+    ).toEqual([
+      {
+        rule: 'effects-unavailable',
+        classification: 'tool-error',
+        message: 'The effects rules did not run: the engine failed',
+      },
+    ]);
   });
 
   it('fails when the engine could read none of the class files', () => {
@@ -385,7 +417,7 @@ describe('readEffectsReport', () => {
 
     expect(() => readEffectsReport(root, { resolvePath })).toThrow(
       new Error(
-        `The effects engine could not read any of the 4 class files of the module, so it checked nothing; ${ASM_ADVICE}`,
+        `The effects engine could not read any of the 4 class files of the module, so it checked nothing; ${READ_ADVICE}`,
       ),
     );
   });
@@ -462,14 +494,5 @@ describe('withoutCoveredLines', () => {
       at('pmd', 'IoCallInLoop', 7),
       at('pmd', 'IoCallInLoop', 9),
     ]);
-  });
-});
-
-describe('callPath', () => {
-  it('chains the helper calls', () => {
-    expect(callPath(['A.a()', 'B.b()', 'C.c()'])).toBe(
-      'calls `A.a()`, which calls `B.b()`, which calls `C.c()`',
-    );
-    expect(callPath(['Repo.find()'])).toBe('calls `Repo.find()`');
   });
 });

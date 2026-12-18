@@ -16,6 +16,8 @@ export type Finding = {
   readonly [field: string]: unknown;
 };
 
+export type OpenFinding = Readonly<Record<string, unknown>>;
+
 export type ReportEntry = {
   readonly tool?: unknown;
   readonly snapshot?: unknown;

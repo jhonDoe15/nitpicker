@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
-import { normalizeReportPath } from '../../../../shared/ingest/report-records.mts';
 import { ingestErrorProne } from '../../ingest/errorprone/errorprone.mts';
 import { isClassExempt } from './exemptions/class-exemptions.mts';
 import { isFormatterOwned } from './layout/formatter-owned.mts';
@@ -16,6 +15,9 @@ import type { ErrorProneChecks } from './checks/checks-shape.mts';
 import { callUntyped } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { withEngineDiagnostics } from '../../builds/errorprone/engine-diagnostics.mts';
+import { crashNotes, splitCrashes } from './crashes/error-prone-crashes.mts';
+import { projectRelative, toolError } from './crashes/error-prone-places.mts';
+import type { OpenFinding as Finding } from '../../../../shared/values/findings.mts';
 
 type ReportContext = Readonly<Record<string, unknown>> & { readonly reportRoot: string };
 type Placement = {
@@ -23,7 +25,6 @@ type Placement = {
   readonly lintedRoots: readonly string[];
   readonly outside: Set<string>;
 };
-type Finding = Readonly<Record<string, unknown>>;
 
 const ERROR_PRONE_REPORT = 'errorprone.json';
 const SENTENCE_END = /[.?!:]$/u;
@@ -50,8 +51,8 @@ export function readErrorProneFindings(context: ReportContext): Finding[] {
     JSON.parse(readFileSync(reportPath, 'utf8')),
     context.reportRoot,
   );
-  const { diagnostics, crashes } = splitCrashes(report);
-  const readSource: unknown = sourceReader(context.reportRoot);
+  const readSource = sourceReader(context.reportRoot);
+  const { diagnostics, crashes, enumsReported } = splitCrashes(report, readSource);
   const checks = errorProneChecks();
   const exempted = withoutExemptCode(diagnostics, readSource, checks);
   const reportRoots = projectReportRoots(context.reportRoot, context['modules']);
@@ -71,68 +72,8 @@ export function readErrorProneFindings(context: ReportContext): Finding[] {
       (file) => inRoots(file, testRoots),
     ).map((finding) => withExceptionRoute(finding, testRoots, checks)),
     ...(placement.outside.size === 0 ? [] : [unmappedError(placement.outside, roots)]),
-    ...crashes.map((crash) => crashError(crash, roots)),
+    ...crashNotes(crashes, roots, enumsReported),
   ];
-}
-
-function isCrash(diagnostic: unknown): boolean {
-  return typeof fieldOf(diagnostic, 'crash') === 'string';
-}
-
-function splitCrashes(diagnostics: unknown): { diagnostics: unknown; crashes: unknown[] } {
-  if (!Array.isArray(diagnostics)) {
-    return { diagnostics, crashes: [] };
-  }
-  const all = listOf(diagnostics);
-  return {
-    diagnostics: all.filter((diagnostic) => !isCrash(diagnostic)),
-    crashes: all.filter((diagnostic) => isCrash(diagnostic)),
-  };
-}
-
-const KNOWN_CRASHES = new Map([
-  [
-    'UnnecessarilyFullyQualified',
-    /JCIdent cannot be cast to (?:class )?com\.sun\.source\.tree\.MemberSelectTree/u,
-  ],
-]);
-
-function isKnownCrash(check: string, cause: unknown): boolean {
-  return typeof cause === 'string' && KNOWN_CRASHES.get(check)?.test(cause) === true;
-}
-
-function crashError(crash: unknown, roots: readonly string[]): Finding {
-  const file = textOf(fieldOf(crash, 'file'));
-  const [relative = file] = projectRelative(file, roots);
-  const cause = fieldOf(crash, 'cause');
-  const why = typeof cause === 'string' && cause !== '' ? ` (${cause})` : '';
-  const check = textOf(fieldOf(crash, 'crash'));
-  const line = textOf(fieldOf(crash, 'line'));
-  const known = isKnownCrash(check, cause);
-  const consequence = known
-    ? ', a known Error Prone bug, so it was turned off for this run and only its findings are missing. ' +
-      'The crash is not a problem in this code.'
-    : ', so it was turned off for this run and the findings of the other checks are kept. ' +
-      'The crash is an Error Prone bug, not a problem in this code.';
-  return {
-    ...toolError(
-      'check-crashed',
-      `Error Prone's ${check} check crashed on ${relative}:${line}${why}${consequence}`,
-    ),
-    identity: `check-crashed:${check}`,
-    ...(known ? { classification: 'descriptive' } : {}),
-  };
-}
-
-function toolError(rule: string, message: string): Finding {
-  return {
-    tool: 'errorprone',
-    rule,
-    path: '.',
-    identity: rule,
-    message,
-    classification: 'tool-error',
-  };
 }
 
 function unmappedError(outside: ReadonlySet<string>, roots: readonly string[]): Finding {
@@ -209,32 +150,6 @@ function withExceptionRoute(
 
 function inRoots(file: string, roots: readonly string[]): boolean {
   return roots.some((root) => file.startsWith(`${root}/`));
-}
-
-function relativeTo(file: string, root: string): string | undefined {
-  const normalized: unknown = normalizeReportPath(file, root);
-  return typeof normalized === 'string' ? normalized : caseInsensitiveRelative(file, root);
-}
-
-function projectRelative(file: string, roots: readonly string[]): string[] {
-  return roots.map((root) => relativeTo(file, root)).filter((relative) => relative !== undefined);
-}
-
-function slashed(text: string): string {
-  return text.replaceAll('\\', '/');
-}
-
-function caseInsensitiveRelative(file: string, root: string): string | undefined {
-  if (process.platform !== 'win32') {
-    return undefined;
-  }
-  const prefix = `${slashed(root).replace(/\/+$/u, '')}/`;
-  const candidate = slashed(file);
-  if (!candidate.toLowerCase().startsWith(prefix.toLowerCase())) {
-    return undefined;
-  }
-  const normalized: unknown = normalizeReportPath(candidate.slice(prefix.length));
-  return typeof normalized === 'string' ? normalized : undefined;
 }
 
 function lintedPath(file: string, { roots, lintedRoots, outside }: Placement): string | undefined {

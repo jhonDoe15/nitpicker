@@ -44,13 +44,11 @@ function isEngineReport(value: unknown): value is EngineReport {
   return typeof value === 'object' && value !== null && 'violations' in value && 'covered' in value;
 }
 
-export function runEngineOnSamples(options: { maven: string | undefined }): {
+export function runEngineOnSamples(environment: NodeJS.ProcessEnv): {
   work: string;
   report: EngineReport;
 } {
-  const { work, report } = runEngineOnSamplesUntyped(
-    options.maven === undefined ? {} : { maven: options.maven },
-  );
+  const { work, report } = runEngineOnSamplesUntyped(environment);
   if (!isEngineReport(report)) {
     throw new TypeError('The effects engine wrote no report');
   }

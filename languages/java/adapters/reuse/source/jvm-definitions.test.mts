@@ -278,4 +278,51 @@ describe('tokenizeJvm', () => {
       ';',
     ]);
   });
+
+  it('marks a type the framework discovers by annotation as an entry, also through a nested type', () => {
+    const source = [
+      'package plugin;',
+      '',
+      '@hudson.Extension(ordinal = 1)',
+      'public class AuditListener {}',
+      '',
+      '@Mojo(name = "check")',
+      'public class CheckMojo {}',
+      '',
+      'public class Builder {',
+      '  @Extension',
+      '  public static class DescriptorImpl {}',
+      '}',
+      '',
+      '@Deprecated',
+      'public class Helper {}',
+      '',
+      'public class Wiring {',
+      '  @Extension(optional = true) public static Object field;',
+      '  @Plugin void register() {}',
+      '}',
+      '',
+    ].join('\n');
+
+    expect(summary(source)).toEqual([
+      'class AuditListener line 3 exported entry',
+      'class CheckMojo line 6 exported entry',
+      'class Builder line 9 exported entry',
+      'class Helper line 14 exported',
+      'class Wiring line 17 exported',
+    ]);
+  });
+
+  it('reads an entry type whose discovery annotation is followed by more annotations and modifiers', () => {
+    const source = [
+      'package plugin;',
+      '',
+      '@Extension @Named("a") @javax.inject.Singleton public final class Stacked {}',
+      '',
+      '@Extension @Named("b") void notAType() {}',
+      '@Extension',
+    ].join('\n');
+
+    expect(summary(source)).toEqual(['class Stacked line 3 exported entry']);
+  });
 });

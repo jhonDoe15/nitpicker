@@ -1,9 +1,11 @@
+import type { Environment } from '../../shared/processes/environment.mts';
 import { createHash } from 'node:crypto';
 import { configError } from '../../shared/config.mts';
 import { applyDisable } from './config.mts';
 import { CUSTOM_RULES_ANALYZER, RULE_PRESETS } from '../../shared/custom-rules/settings.mts';
 import {
   applyAnalyzerTimeouts,
+  applyCompilerVersion,
   applyCustomRules,
   applyLayout,
   applyLegacyInventory,
@@ -15,13 +17,21 @@ import { fieldOf, objectOf, textOf } from '../../shared/values/readers.mts';
 import type { Analyzer, ProfiledAnalyzer } from '../../shared/values/analyzers.mts';
 import type { CustomAnalyzerEntry, NitpickerConfig } from '../../shared/values/config-types.mts';
 
+export type ConfigureContext = {
+  readonly headPolicy: unknown;
+  readonly environment: Environment;
+};
+
 export function configureAnalyzers(
   analyzers: readonly Analyzer[],
   config: NitpickerConfig,
-  headPolicy: unknown,
+  context: ConfigureContext,
 ): ProfiledAnalyzer[] {
   return applyAnalyzerTimeouts(
-    configuredWithoutTimeouts(analyzers, config, objectOf(headPolicy)),
+    configuredWithoutTimeouts(analyzers, config, {
+      headPolicy: objectOf(context.headPolicy),
+      environment: context.environment,
+    }),
     config.analyzerTimeoutMinutes,
     [...analyzers, ...(config.analyzers ?? []), ...customRulesName(config)].map(({ name }) => name),
   );
@@ -30,18 +40,26 @@ export function configureAnalyzers(
 function configuredWithoutTimeouts(
   analyzers: readonly Analyzer[],
   config: NitpickerConfig,
-  headPolicy: object | undefined,
+  { headPolicy, environment }: { headPolicy: object | undefined; environment: Environment },
 ): ProfiledAnalyzer[] {
   return applyLegacyInventory(
     addCustomAnalyzers(
       applyLanguageConfig(
-        applyTestRunner(
-          applyThresholds(
-            applyLayout(disabledWithCustomRules(analyzers, config, headPolicy), headPolicy),
-            config.thresholds,
+        applyCompilerVersion(
+          applyTestRunner(
+            applyThresholds(
+              applyLayout(
+                disabledWithCustomRules(analyzers, config, headPolicy),
+                headPolicy,
+                environment,
+              ),
+              { thresholds: config.thresholds, headPolicy },
+              environment,
+            ),
             headPolicy,
           ),
           headPolicy,
+          environment,
         ),
         config,
       ),

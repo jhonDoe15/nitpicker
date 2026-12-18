@@ -2,6 +2,7 @@
 //! they are dereferenced. Follows NullAway 0.14.2 (MIT licence, Copyright (c) 2017 Uber Technologies, Inc.):
 //! facts are kept per access path (a local, a field chain, a call without arguments), joined where paths meet.
 use super::Context;
+mod contracts;
 mod fields;
 mod functional;
 pub(super) mod locations;
@@ -11,7 +12,7 @@ mod models;
 mod sites;
 mod streams;
 use crate::engine::source::{children, named_children, parent, walk};
-use crate::java::flow::cfg::{self, Cfg, Exit, unwrap};
+use crate::java::flow::cfg::{self, Cfg, Exit, Guard, unwrap};
 use crate::java::types::expr::{Binding, Call, Receiver};
 use crate::java::types::model::{ClassInfo, Field, Type, flag};
 use std::collections::{HashMap, VecDeque};
@@ -216,8 +217,30 @@ impl<'a, 't> Flow<'a, 't> {
         let node = strip(node);
         match node.kind() {
             "this" | "super" => Some("this".to_string()),
+            // A map read with a variable key ends a path: nothing is known about what is read from its result.
+            "method_invocation" if self.variable_map_read(node) => None,
             _ => self.name_of(node),
         }
+    }
+
+    /// `z ? boxed : 0`: one arm is a primitive number and the other a number too, so javac unboxes the conditional.
+    fn numeric_conditional(&self, expression: Node) -> bool {
+        let resolver = self.context.resolver;
+        let number = |kind: &Type| match kind {
+            Type::Primitive(name) => *name != "boolean",
+            Type::Class(name, _) => matches!(name.as_str(), "java.lang.Integer" | "java.lang.Long" | "java.lang.Short" | "java.lang.Byte" | "java.lang.Character" | "java.lang.Float" | "java.lang.Double"),
+            _ => false,
+        };
+        let arms: Vec<Option<Type>> = ["consequence", "alternative"].into_iter().map(|field| expression.child_by_field_name(field).and_then(|arm| resolver.type_of(arm))).collect();
+        let primitive = arms.iter().any(|arm| matches!(arm, Some(Type::Primitive(_))));
+        let boolean = arms.iter().flatten().all(|arm| matches!(arm, Type::Primitive("boolean")) || matches!(arm, Type::Class(name, _) if name == "java.lang.Boolean"));
+        primitive && (arms.iter().all(|arm| arm.as_ref().is_some_and(number)) || boolean)
+    }
+
+    fn variable_map_read(&self, node: Node) -> bool {
+        let given: Vec<Node> = node.child_by_field_name("arguments").map(named_children).unwrap_or_default();
+        let read = self.context.resolver.resolve_call(node).is_some_and(|call| map_method(self.context.resolver, &call, "get", 1));
+        read && given.first().is_some_and(|key| self.constant(*key).is_none())
     }
 
     fn constant(&self, node: Node) -> Option<String> {
@@ -241,10 +264,19 @@ impl<'a, 't> Flow<'a, 't> {
                 let given: Vec<Node> = plain.child_by_field_name("arguments").map(named_children).unwrap_or_default();
                 match (boxing, given.as_slice()) {
                     (Some(_), [only]) => self.key(*only),
+                    _ if matches!(self.context.resolver.resolve_call(plain), Some(call) if call.declaring.starts_with("java.lang.") && call.method.is_static) => None,
                     _ => self.name_of(node),
                 }
             }
-            _ => self.name_of(node),
+            "unary_expression" if self.text(plain).starts_with('-') => {
+                let operand = plain.child_by_field_name("operand")?;
+                matches!(operand.kind(), "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal").then(|| self.text(plain).to_string())
+            }
+            // NullAway follows a boxed key only through `Integer.valueOf` and `Long.valueOf`.
+            _ if matches!(self.context.resolver.type_of(plain), Some(Type::Primitive(kind)) if !matches!(kind, "int" | "long")) => None,
+            // NullAway keys a map read only by a literal, a boxed literal or an access path.
+            "identifier" | "field_access" | "method_invocation" => self.name_of(node),
+            _ => None,
         }
     }
 
@@ -340,6 +372,16 @@ impl<'a, 't> Flow<'a, 't> {
     }
 
     fn step(&mut self, node: Node<'t>, store: &mut Store) -> u8 {
+        let value = self.step_value(node, store);
+        // The loop reads the iterable once, before its first test: it is not null after the loop either.
+        let iterated = parent(node).filter(|holder| holder.kind() == "enhanced_for_statement").and_then(|holder| holder.child_by_field_name("value"));
+        if iterated.is_some_and(|iterated| iterated.id() == node.id()) {
+            self.settle(store, node, NONNULL);
+        }
+        value
+    }
+
+    fn step_value(&mut self, node: Node<'t>, store: &mut Store) -> u8 {
         let resolver = self.context.resolver;
         match node.kind() {
             "null_literal" => NULL,
@@ -435,13 +477,7 @@ impl<'a, 't> Flow<'a, 't> {
                 }
                 NONNULL
             }
-            "method_reference" => {
-                let object = named_children(node).into_iter().next();
-                if let Some(object) = object.filter(|object| matches!(resolver.receiver(*object), Some(Receiver::Value(_)))) {
-                    self.settle(store, object, NONNULL);
-                }
-                NONNULL
-            }
+            "method_reference" => NONNULL,
             "switch_label" => {
                 let holds_null = |label: Node| named_children(label).into_iter().any(|part| part.kind() == "null_literal" || named_children(part).into_iter().any(|inner| inner.kind() == "null_literal"));
                 let switch = std::iter::successors(parent(node), |above| parent(*above)).find(|parent| matches!(parent.kind(), "switch_expression" | "switch_statement"));
@@ -522,6 +558,17 @@ impl<'a, 't> Flow<'a, 't> {
                 self.settle(store, *argument, NONNULL);
             }
         }
+        for (target, side) in self.contract_updates(&call, &arguments) {
+            if side == contracts::Side::Both {
+                self.settle(store, target, NONNULL);
+            }
+        }
+        if self.carried(&call, &arguments).is_some() {
+            let (holds, fails) = self.sides(node, &store.clone());
+            let mut merged = Some(holds);
+            join(&mut merged, &fails);
+            *store = merged.unwrap_or_default();
+        }
         if (map_method(resolver, &call, "put", 2) || map_method(resolver, &call, "putIfAbsent", 2)) && arguments.len() == 2 {
             let value = self.value(arguments[1]);
             if let Some(path) = self.map_path(node, arguments[0]) {
@@ -555,6 +602,33 @@ impl<'a, 't> Flow<'a, 't> {
             return self.known_or(store, node, NULLABLE);
         }
         NONNULL
+    }
+
+    /// The last argument whose then and else stores a boolean call keeps as its own, as the Checker Framework's
+    /// flow passes a test's two stores on to the next step: none when the varargs array is built for the call.
+    fn carried(&self, call: &Call, arguments: &[Node<'t>]) -> Option<Node<'t>> {
+        if call.method.returns.name() != "boolean" {
+            return None;
+        }
+        let context = self.context;
+        let whole = || arguments.last().is_some_and(|last| whole_array(context, call, *last));
+        if contracts::packed(call, arguments.len(), whole) {
+            return None;
+        }
+        let last = unwrap(*arguments.last()?);
+        let test = match last.kind() {
+            "binary_expression" => last.child_by_field_name("operator").is_some_and(|operator| matches!(operator.kind(), "==" | "!=")),
+            kind => matches!(kind, "instanceof_expression" | "method_invocation"),
+        };
+        test.then_some(last)
+    }
+
+    /// The arguments a contract clause fixes to non-null, with the side where it does; a cast has no access path.
+    fn contract_updates(&self, call: &Call, arguments: &[Node<'t>]) -> Vec<(Node<'t>, contracts::Side)> {
+        let context = self.context;
+        let whole = || arguments.last().is_some_and(|last| whole_array(context, call, *last));
+        let found = contracts::updates(call, arguments, whole, |node| boolean_constant(context, node), |node| self.value(unwrap(node)));
+        found.into_iter().map(|(target, side)| (unwrap(target), side)).filter(|(target, _)| target.kind() != "cast_expression").collect()
     }
 
     fn map_path(&mut self, call: Node, key: Node) -> Option<usize> {
@@ -603,6 +677,9 @@ impl<'a, 't> Flow<'a, 't> {
             "method_invocation" => {
                 let Some(call) = resolver.resolve_call(test) else { return (holds, fails) };
                 let arguments = Self::arguments(test);
+                if let Some(last) = self.carried(&call, &arguments) {
+                    (holds, fails) = self.sides(last, store);
+                }
                 for position in modelled(resolver, models::NULL_IMPLIES_TRUE_PARAMETERS, &call) {
                     if let Some(argument) = arguments.get(position) {
                         self.settle(&mut fails, *argument, NONNULL);
@@ -611,6 +688,13 @@ impl<'a, 't> Flow<'a, 't> {
                 for position in modelled(resolver, models::NULL_IMPLIES_FALSE_PARAMETERS, &call) {
                     if let Some(argument) = arguments.get(position) {
                         self.settle(&mut holds, *argument, NONNULL);
+                    }
+                }
+                for (target, side) in self.contract_updates(&call, &arguments) {
+                    match side {
+                        contracts::Side::Then => self.settle(&mut holds, target, NONNULL),
+                        contracts::Side::Else => self.settle(&mut fails, target, NONNULL),
+                        contracts::Side::Both => {}
                     }
                 }
                 if map_method(resolver, &call, "containsKey", 1) && arguments.len() == 1 {
@@ -798,7 +882,8 @@ impl<'a, 't> Flow<'a, 't> {
                 }
                 None => false,
             },
-            "ternary_expression" | "switch_expression" => true,
+            "ternary_expression" => !matches!(resolver.type_of(expression), Some(Type::Primitive(_))) && !self.numeric_conditional(expression),
+            "switch_expression" => !matches!(resolver.type_of(expression), Some(Type::Primitive(_))),
             "assignment_expression" => expression.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "="),
             _ => false,
         };
@@ -918,11 +1003,19 @@ fn map_method(resolver: &crate::java::types::scope::Resolver, call: &Call, name:
         && (call.declaring == "java.util.Map" || resolver.index.is_subtype(&call.declaring, "java.util.Map"))
 }
 
-/// Guava's `checkState` and `checkArgument`: they throw unless their first argument holds.
-fn guard(context: &Context, call: Node) -> bool {
+/// What the flow graph adds after a call: Guava's `checkState` and `checkArgument` throw unless their first
+/// argument holds, then each `fail` clause of the called method's contract.
+fn guard(context: &Context, call: Node) -> Vec<Guard> {
+    let Some(found) = context.resolver.resolve_call(call) else { return Vec::new() };
     let name = call.child_by_field_name("name").map(|name| context.text(name));
-    matches!(name, Some("checkState" | "checkArgument"))
-        && context.resolver.resolve_call(call).is_some_and(|found| found.declaring == "com.google.common.base.Preconditions")
+    let arguments = Flow::arguments(call);
+    let mut guards = Vec::new();
+    if matches!(name, Some("checkState" | "checkArgument")) && found.declaring == "com.google.common.base.Preconditions" && !arguments.is_empty() {
+        guards.push(Guard::Unless(0));
+    }
+    let whole = || arguments.last().is_some_and(|last| whole_array(context, &found, *last));
+    guards.extend(contracts::guards(&found, arguments.len(), whole));
+    guards
 }
 
 /// The body to analyse for a node that starts one, and where its parameters are.
@@ -1041,7 +1134,12 @@ pub fn null_away(context: &Context, root: Node) {
                     let name = parameter.child_by_field_name("name").or_else(|| {
                         children(parameter).into_iter().find(|part| part.kind() == "variable_declarator").and_then(|part| part.child_by_field_name("name"))
                     });
-                    (name, parameter.kind() == "formal_parameter" && crate::java::helpers::marked_nullable(context.file, parameter))
+                    let nullable = if parameter.kind() == "formal_parameter" {
+                        crate::java::helpers::marked_nullable(context.file, parameter)
+                    } else {
+                        crate::java::helpers::spread_marked_nullable(context.file, parameter)
+                    };
+                    (name, nullable)
                 }
                 _ => (None, false),
             };

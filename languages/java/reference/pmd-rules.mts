@@ -7,6 +7,7 @@ import {
   REVIEW_TOOL,
 } from '../catalog/kotlin/rules/review-rule-names.mts';
 import { readFileSync } from 'node:fs';
+import { textOf } from '../../../shared/values/readers.mts';
 import {
   asSentence,
   counterpartsOf,
@@ -57,6 +58,15 @@ const OWN_RULESETS: OwnRuleset[] = [
   { file: 'rules/guards-ruleset.xml', scope: 'Main sources only.' },
   { file: 'rules/test-honesty-ruleset.xml', scope: 'Test sources only.' },
 ];
+const ENGINE_OWN_RULES: OwnPmdRule[] = [
+  {
+    rule: 'ThreadLocalNeverRemoved',
+    scope: 'Main sources only, every main file of a module read together.',
+    spring: false,
+    message:
+      "Remove the value when the work that set it ends: call remove() in a finally block around that work, or in the afterCompletion callback of the interceptor that set it. The project sets this ThreadLocal and never removes it, so a pooled thread keeps the value for the next request or task, and the value's class loader cannot be unloaded. A per-thread cache belongs in ThreadLocal.withInitial with no set. An exception fits a value meant to live as long as a thread the project starts and ends itself.",
+  },
+];
 const CATEGORY_BLOCK = /<rule\s+ref="category\/java\/\w+\.xml">([\s\S]*?)<\/rule>/gu;
 const EXCLUDED_RULE = /<exclude\s+name="(\w+)"/gu;
 const NAMED_REFERENCE = /<rule\s+ref="category\/java\/\w+\.xml\/(\w+)"/gu;
@@ -90,25 +100,28 @@ function matchesOf(expression: RegExp, text: string): RegExpExecArray[] {
 export function leftOutPmdRules(): string[] {
   const ruleset = readRuleset(NITPICKER_RULESET);
   const excluded = matchesOf(CATEGORY_BLOCK, ruleset).flatMap(([, body]) =>
-    matchesOf(EXCLUDED_RULE, body ?? '').map((match) => match[1] ?? ''),
+    matchesOf(EXCLUDED_RULE, textOf(body)).map((match) => textOf(match[1])),
   );
   const named = new Set(
     OWN_RULESETS.flatMap(({ file }) =>
-      matchesOf(NAMED_REFERENCE, readRuleset(file)).map((match) => match[1] ?? ''),
+      matchesOf(NAMED_REFERENCE, readRuleset(file)).map((match) => textOf(match[1])),
     ),
   );
   return excluded.filter((rule) => !named.has(rule));
 }
 
 export function ownPmdRules(): OwnPmdRule[] {
-  return OWN_RULESETS.flatMap(({ file, scope, spring }) =>
-    matchesOf(OWN_RULE, readRuleset(file)).map(([, rule, message]) => ({
-      rule: rule ?? '',
-      scope,
-      spring: spring === true,
-      message: messageText(message ?? ''),
-    })),
-  );
+  return [
+    ...OWN_RULESETS.flatMap(({ file, scope, spring }) =>
+      matchesOf(OWN_RULE, readRuleset(file)).map(([, rule, message]) => ({
+        rule: textOf(rule),
+        scope,
+        spring: spring === true,
+        message: messageText(textOf(message)),
+      })),
+    ),
+    ...ENGINE_OWN_RULES,
+  ];
 }
 
 export function ownPmdEntry({ rule, scope, spring, message }: OwnPmdRule): RuleEntry {

@@ -15,6 +15,41 @@ handler-entity-type	eslint/nitpicker/handler-entity-type	Keep ORM entities out o
 hermetic-git-in-tests	eslint/nitpicker/hermetic-git-in-tests	Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.
 hover-test-needs-keyboard	eslint/nitpicker/hover-test-needs-keyboard	Require a keyboard test in every component test file that hovers.
 integration-test-uses-approved-harness	eslint/nitpicker/integration-test-uses-approved-harness	Require integration tests to execute an approved production harness.
+jsx-a11y/alt-text	eslint/jsx-a11y/alt-text	Enforce all elements that require alternative text have meaningful information to relay back to end user.
+jsx-a11y/anchor-ambiguous-text	eslint/jsx-a11y/anchor-ambiguous-text	Enforce `<a>` text to not exactly match "click here", "here", "link", or "a link".
+jsx-a11y/anchor-has-content	eslint/jsx-a11y/anchor-has-content	Enforce all anchors to contain accessible content.
+jsx-a11y/anchor-is-valid	eslint/jsx-a11y/anchor-is-valid	Enforce all anchors are valid, navigable elements.
+jsx-a11y/aria-activedescendant-has-tabindex	eslint/jsx-a11y/aria-activedescendant-has-tabindex	Enforce elements with aria-activedescendant are tabbable.
+jsx-a11y/aria-props	eslint/jsx-a11y/aria-props	Enforce all `aria-*` props are valid.
+jsx-a11y/aria-proptypes	eslint/jsx-a11y/aria-proptypes	Enforce ARIA state and property values are valid.
+jsx-a11y/aria-role	eslint/jsx-a11y/aria-role	Enforce that elements with ARIA roles must use a valid, non-abstract ARIA role.
+jsx-a11y/aria-unsupported-elements	eslint/jsx-a11y/aria-unsupported-elements	Enforce that elements that do not support ARIA roles, states, and properties do not have those attributes.
+jsx-a11y/autocomplete-valid	eslint/jsx-a11y/autocomplete-valid	Enforce that autocomplete attributes are used correctly.
+jsx-a11y/click-events-have-key-events	eslint/jsx-a11y/click-events-have-key-events	Enforce a clickable non-interactive element has at least one keyboard event listener.
+jsx-a11y/control-has-associated-label	eslint/jsx-a11y/control-has-associated-label	Enforce that a control (an interactive element) has a text label.
+jsx-a11y/heading-has-content	eslint/jsx-a11y/heading-has-content	Enforce heading (`h1`, `h2`, etc) elements contain accessible content.
+jsx-a11y/html-has-lang	eslint/jsx-a11y/html-has-lang	Enforce `<html>` element has `lang` prop.
+jsx-a11y/iframe-has-title	eslint/jsx-a11y/iframe-has-title	Enforce iframe elements have a title attribute.
+jsx-a11y/img-redundant-alt	eslint/jsx-a11y/img-redundant-alt	Enforce `<img>` alt prop does not contain the word "image", "picture", or "photo".
+jsx-a11y/interactive-supports-focus	eslint/jsx-a11y/interactive-supports-focus	Enforce that elements with interactive handlers like `onClick` must be focusable.
+jsx-a11y/label-has-associated-control	eslint/jsx-a11y/label-has-associated-control	Enforce that a `label` tag has a text label and an associated control.
+jsx-a11y/media-has-caption	eslint/jsx-a11y/media-has-caption	Enforces that `<audio>` and `<video>` elements must have a `<track>` for captions.
+jsx-a11y/mouse-events-have-key-events	eslint/jsx-a11y/mouse-events-have-key-events	Enforce that `onMouseOver`/`onMouseOut` are accompanied by `onFocus`/`onBlur` for keyboard-only users.
+jsx-a11y/no-access-key	eslint/jsx-a11y/no-access-key	Enforce that the `accessKey` prop is not used on any element to avoid complications with keyboard commands used by a screen reader.
+jsx-a11y/no-aria-hidden-on-focusable	eslint/jsx-a11y/no-aria-hidden-on-focusable	Disallow `aria-hidden="true"` from being set on focusable elements.
+jsx-a11y/no-autofocus	eslint/jsx-a11y/no-autofocus	Enforce autoFocus prop is not enabled.
+jsx-a11y/no-distracting-elements	eslint/jsx-a11y/no-distracting-elements	Enforce distracting elements are not used.
+jsx-a11y/no-interactive-element-to-noninteractive-role	eslint/jsx-a11y/no-interactive-element-to-noninteractive-role	Disallow interactive elements being assigned non-interactive roles.
+jsx-a11y/no-noninteractive-element-interactions	eslint/jsx-a11y/no-noninteractive-element-interactions	Disallow non-interactive elements being assigned mouse or keyboard event listeners.
+jsx-a11y/no-noninteractive-element-to-interactive-role	eslint/jsx-a11y/no-noninteractive-element-to-interactive-role	Disallow non-interactive elements being assigned interactive roles.
+jsx-a11y/no-noninteractive-tabindex	eslint/jsx-a11y/no-noninteractive-tabindex	Enforce `tabIndex` only be declared on interactive elements.
+jsx-a11y/no-redundant-roles	eslint/jsx-a11y/no-redundant-roles	Enforce explicit role property is not the same as implicit/default role property on element.
+jsx-a11y/no-static-element-interactions	eslint/jsx-a11y/no-static-element-interactions	Enforce that non-interactive, visible elements (such as `<div>`) that have click handlers use the role attribute.
+jsx-a11y/prefer-tag-over-role	eslint/jsx-a11y/prefer-tag-over-role	Enforces using semantic DOM elements over the ARIA `role` property.
+jsx-a11y/role-has-required-aria-props	eslint/jsx-a11y/role-has-required-aria-props	Enforce that elements with ARIA roles must have all required attributes for that role.
+jsx-a11y/role-supports-aria-props	eslint/jsx-a11y/role-supports-aria-props	Enforce that elements with explicit or implicit roles defined contain only `aria-*` properties supported by that `role`.
+jsx-a11y/scope	eslint/jsx-a11y/scope	Enforce `scope` prop is only used on `<th>` elements.
+jsx-a11y/tabindex-no-positive	eslint/jsx-a11y/tabindex-no-positive	Enforce `tabIndex` value is not greater than zero.
 naming-convention	eslint/nitpicker/naming-convention	Enforce naming conventions for everything across a codebase.
 no-accumulating-group-spread	eslint/nitpicker/no-accumulating-group-spread	Disallow copying a whole group of a Map or object into a new array on every step of a loop.
 no-accumulating-spread	eslint/nitpicker/no-accumulating-spread	Disallow spreading a reduce accumulator or a loop accumulator into its own next value.
@@ -275,8 +310,14 @@ preserve-error-cause	eslint/nitpicker/preserve-error-cause	Preserve the original
 promise-wait-deadline	eslint/nitpicker/promise-wait-deadline	Report a `new Promise` that waits only on network stream or socket events with no deadline.
 public-contracts	own	Methods of exported interfaces that classes implement and no caller reaches through the interface or the class from outside it (needs the compiler's types).
 react-controlled-input	eslint/nitpicker/react-controlled-input	Disallow form fields that are both controlled and uncontrolled, or read-only by accident.
+react-dom/no-dangerously-set-innerhtml	eslint/react-dom/no-dangerously-set-innerhtml	Disallows DOM elements from using 'dangerouslySetInnerHTML'.
+react-dom/no-missing-button-type	eslint/react-dom/no-missing-button-type	Enforces an explicit 'type' attribute for 'button' elements.
+react-dom/no-script-url	eslint/react-dom/no-script-url	Disallows 'javascript:' URLs as attribute values.
+react-dom/no-unsafe-target-blank	eslint/react-dom/no-unsafe-target-blank	Disallows 'target="_blank"' without 'rel="noreferrer noopener"'.
 react-effect-needs-dependencies	eslint/nitpicker/react-effect-needs-dependencies	Disallow an effect without a dependency array that sets state.
 react-field-has-label	eslint/nitpicker/react-field-has-label	Require a label for form fields.
+react-hooks/exhaustive-deps	eslint/react-hooks/exhaustive-deps	Verifies the list of dependencies for Hooks like useEffect and similar.
+react-hooks/rules-of-hooks	eslint/react-hooks/rules-of-hooks	Enforces the Rules of Hooks.
 react-i18next-escape-value	eslint/nitpicker/react-i18next-escape-value	Disallow i18next interpolation values that React escapes a second time.
 react-mutation-drops-failure	eslint/nitpicker/react-mutation-drops-failure	Disallow React Query mutations that handle success but drop failure.
 react-no-direct-dom	eslint/nitpicker/react-no-direct-dom	Disallow changing the DOM directly from a component.
@@ -299,10 +340,27 @@ react-no-unstable-store-subscribe	eslint/nitpicker/react-no-unstable-store-subsc
 react-pure-state-updater	eslint/nitpicker/react-pure-state-updater	Require state updater functions and reducers to be pure.
 react-single-styling-approach	eslint/nitpicker/react-single-styling-approach	Allow one styling approach per project.
 react-test-no-implementation-details	eslint/nitpicker/react-test-no-implementation-details	Disallow React component tests that depend on component or hook internals.
+react-x/immutability	eslint/react-x/immutability	Validates against mutating props, state, and other immutable values, including through functions passed into frozen contexts such as JSX props, hook arguments, and hook return values.
+react-x/no-array-index-key	eslint/react-x/no-array-index-key	Disallows using an item's index in the array as its key.
+react-x/no-class-component	eslint/react-x/no-class-component	Disallows class components except for error boundaries.
+react-x/no-context-provider	eslint/react-x/no-context-provider	Replaces usage of '<Context.Provider>' with '<Context>'.
+react-x/no-create-ref	eslint/react-x/no-create-ref	Disallows 'createRef' in function components and Hooks.
+react-x/no-duplicate-key	eslint/react-x/no-duplicate-key	Prevents duplicate 'key' props on sibling elements when rendering lists.
+react-x/no-forward-ref	eslint/react-x/no-forward-ref	Replaces usage of 'forwardRef' with passing 'ref' as a prop.
 react-x/no-leaked-conditional-rendering	eslint/react-x/no-leaked-conditional-rendering	Prevents problematic leaked values from being rendered.
+react-x/no-missing-key	eslint/react-x/no-missing-key	Disallows missing 'key' on items in list rendering.
+react-x/no-nested-component-definitions	eslint/react-x/no-nested-component-definitions	Disallows nesting component definitions inside other components.
+react-x/no-nested-lazy-component-declarations	eslint/react-x/no-nested-lazy-component-declarations	Disallows nesting lazy component declarations inside other components or hooks.
+react-x/no-unstable-context-value	eslint/react-x/no-unstable-context-value	Prevents non-stable values (i.e., object literals) from being used as a value for 'Context.Provider'.
+react-x/no-unstable-default-props	eslint/react-x/no-unstable-default-props	Prevents using referential-type values as default props in object destructuring.
+react-x/purity	eslint/react-x/purity	Validates that components and hooks are pure by checking that they do not call known-impure functions during render.
+react-x/refs	eslint/react-x/refs	Validates correct usage of refs by checking that 'ref.current' is not read or written during render.
+react-x/set-state-in-render	eslint/react-x/set-state-in-render	Validates against unconditionally setting state during render, which can trigger additional renders and potential infinite render loops.
+react-x/static-components	eslint/react-x/static-components	Validates that components are static, not recreated every render.
 regexp/confusing-quantifier	eslint/regexp/confusing-quantifier	Disallow confusing quantifiers.
 regexp/no-contradiction-with-assertion	eslint/regexp/no-contradiction-with-assertion	Disallow elements that contradict assertions.
 regexp/no-dupe-characters-character-class	eslint/regexp/no-dupe-characters-character-class	Disallow duplicate characters in the RegExp character class.
+regexp/no-dupe-disjunctions	eslint/regexp/no-dupe-disjunctions	Disallow duplicate disjunctions.
 regexp/no-empty-alternative	eslint/regexp/no-empty-alternative	Disallow alternatives without elements.
 regexp/no-empty-capturing-group	eslint/regexp/no-empty-capturing-group	disallow capturing group that captures empty.
 regexp/no-empty-group	eslint/regexp/no-empty-group	Disallow empty group.
@@ -315,6 +373,7 @@ regexp/no-missing-g-flag	eslint/regexp/no-missing-g-flag	Disallow missing `g` fl
 regexp/no-obscure-range	eslint/regexp/no-obscure-range	Disallow obscure character ranges.
 regexp/no-optional-assertion	eslint/regexp/no-optional-assertion	Disallow optional assertions.
 regexp/no-potentially-useless-backreference	eslint/regexp/no-potentially-useless-backreference	Disallow backreferences that reference a group that might not be matched.
+regexp/no-super-linear-backtracking	eslint/regexp/no-super-linear-backtracking	Disallow exponential and polynomial backtracking.
 regexp/no-trivially-nested-assertion	eslint/regexp/no-trivially-nested-assertion	Disallow trivially nested assertions.
 regexp/no-trivially-nested-quantifier	eslint/regexp/no-trivially-nested-quantifier	Disallow nested quantifiers that can be rewritten as one quantifier.
 regexp/no-useless-assertions	eslint/regexp/no-useless-assertions	Disallow assertions that are known to always accept (or reject).
@@ -336,6 +395,7 @@ regexp/prefer-predefined-assertion	eslint/regexp/prefer-predefined-assertion	Pre
 regexp/simplify-set-operations	eslint/regexp/simplify-set-operations	Require simplify set operations.
 release-listeners-on-close	eslint/nitpicker/release-listeners-on-close	Require a close function to release the listeners and timers a long-lived scope registers.
 report-module-load-effects	eslint/nitpicker/report-module-load-effects	Report statements that execute observable work while a module is imported.
+report-types	own	Type questions about single lint reports of rules that cannot see types: whether an async function sits where a Promise-returning function is expected, and whether a test title is a string (needs the compiler's types).
 require-abort-signal-forwarding	eslint/nitpicker/require-abort-signal-forwarding	Report an awaited call that is not given the AbortSignal in scope, and an endless loop that never reads it.
 require-atomic-updates	eslint/nitpicker/require-atomic-updates	Disallow assignments that can lead to race conditions due to usage of `await` or `yield`.
 require-client-timeout	eslint/nitpicker/require-client-timeout	Require a timeout on database and AWS SDK clients.
@@ -359,14 +419,25 @@ strict-boolean-expressions	eslint/nitpicker/strict-boolean-expressions	Disallow 
 structured-catch-logging	eslint/nitpicker/structured-catch-logging	Keep a caught error on the logger call in the shape the project logger reads.
 test-must-use-production-runtime	eslint/nitpicker/test-must-use-production-runtime	Require tests to execute a production runtime dependency.
 test-tsconfig-pins-lib-and-types	eslint/nitpicker/test-tsconfig-pins-lib-and-types	A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.
+cypress/no-assigning-return-values	eslint/cypress/no-assigning-return-values	Disallow assigning return values of `cy` calls.
+cypress/no-async-tests	eslint/cypress/no-async-tests	Disallow using `async`/`await` in Cypress test cases.
+cypress/no-pause	eslint/cypress/no-pause	Disallow using `cy.pause()` calls.
+playwright/missing-playwright-await	eslint/playwright/missing-playwright-await	Identify false positives when async Playwright APIs are not properly awaited.
+playwright/no-element-handle	eslint/playwright/no-element-handle	The use of ElementHandle is discouraged, use Locator instead.
+playwright/no-networkidle	eslint/playwright/no-networkidle	Prevent usage of the networkidle option.
+playwright/no-page-pause	eslint/playwright/no-page-pause	Prevent usage of page.pause().
+playwright/prefer-web-first-assertions	eslint/playwright/prefer-web-first-assertions	Prefer web first assertions.
 testing-library/await-async-events	eslint/testing-library/await-async-events	Enforce promises from async event methods are handled.
 testing-library/await-async-queries	eslint/testing-library/await-async-queries	Enforce promises from async queries to be handled.
 testing-library/await-async-utils	eslint/testing-library/await-async-utils	Enforce promises from async utils to be awaited properly.
 testing-library/no-debugging-utils	eslint/testing-library/no-debugging-utils	Disallow the use of debugging utilities like `debug`.
+testing-library/no-global-regexp-flag-in-query	eslint/testing-library/no-global-regexp-flag-in-query	Disallow the use of the global RegExp flag (/g) in queries.
 testing-library/no-manual-cleanup	eslint/testing-library/no-manual-cleanup	Disallow the use of `cleanup`.
 testing-library/no-node-access	eslint/testing-library/no-node-access	Disallow direct Node access.
 testing-library/no-test-id-queries	eslint/testing-library/no-test-id-queries	Ensure no `data-testid` queries are used.
 testing-library/no-unnecessary-act	eslint/testing-library/no-unnecessary-act	Disallow wrapping Testing Library utils or empty callbacks in `act`.
+testing-library/no-wait-for-side-effects	eslint/testing-library/no-wait-for-side-effects	Disallow the use of side effects in `waitFor`.
+testing-library/no-wait-for-snapshot	eslint/testing-library/no-wait-for-snapshot	Ensures no snapshot is generated inside of a `waitFor` call.
 testing-library/prefer-presence-queries	eslint/testing-library/prefer-presence-queries	Ensure appropriate `get*`/`query*` queries are used with their respective matchers.
 testing-library/prefer-screen-queries	eslint/testing-library/prefer-screen-queries	Suggest using `screen` while querying.
 testing-library/prefer-user-event	eslint/testing-library/prefer-user-event	Suggest using `userEvent` over `fireEvent` for simulating user interactions.
@@ -377,6 +448,70 @@ unbounded-fan-out	eslint/nitpicker/unbounded-fan-out	Bound the concurrency of re
 unbounded-reactive-fan-out	eslint/nitpicker/unbounded-reactive-fan-out	Bound the concurrency of remote calls that RxJS subscribes per element.
 untested-round-trip	eslint/nitpicker/untested-round-trip	Require a test that runs each exported inverse pair on its own output.
 unused-api	own	Options and props that no real caller passes (needs the compiler's types).
+eslint/no-dupe-args	eslint/no-dupe-args	Disallow duplicate arguments in `function` definitions.
 eslint/no-octal	eslint/no-octal	Disallow octal literals.
 eslint/no-restricted-syntax	eslint/no-restricted-syntax	Disallow specified syntax.
 eslint/preserve-caught-error	eslint/preserve-caught-error	Disallow losing originally caught error when re-throwing custom errors.
+functional/no-classes	eslint/functional/no-classes	Disallow classes.
+functional/no-let	eslint/functional/no-let	Disallow mutable variables.
+functional/no-this-expressions	eslint/functional/no-this-expressions	Disallow this access.
+functional/prefer-immutable-types	eslint/functional/prefer-immutable-types	Require function parameters to be typed as certain immutability.
+vitest/expect-expect	eslint/vitest/expect-expect	Enforce having expectation in test body.
+vitest/no-conditional-expect	eslint/vitest/no-conditional-expect	Disallow conditional expects.
+vitest/no-conditional-in-test	eslint/vitest/no-conditional-in-test	Disallow conditional tests.
+vitest/no-identical-title	eslint/vitest/no-identical-title	Disallow identical titles.
+vitest/valid-expect	eslint/vitest/valid-expect	Enforce valid `expect()` usage.
+vitest/no-focused-tests	eslint/vitest/no-focused-tests	Disallow focused tests.
+jest/expect-expect	own	Enforce assertion to be made in a test body
+jest/no-conditional-expect	own	Disallow calling `expect` conditionally
+jest/no-conditional-in-test	own	Disallow conditional logic in tests
+jest/no-identical-title	own	Disallow identical titles
+jest/valid-expect	own	Enforce valid `expect()` usage
+jest/no-focused-tests	own	Disallow focused tests
+jest/no-disabled-tests	own	Disallow disabled tests
+jest/no-commented-out-tests	own	Disallow commented out tests
+jest/no-mocks-import	own	Disallow manually importing from `__mocks__`
+jest/valid-title	own	Enforce valid titles
+jest/valid-describe-callback	own	Enforce valid `describe()` callback
+jest/no-standalone-expect	own	Disallow using `expect` outside of `it` or `test` blocks
+jest/valid-expect-in-promise	own	Require promises that have expectations in their chain to be valid
+node-test/expect-expect	own	Enforce assertion to be made in a test body
+node-test/no-commented-out-tests	own	Disallow commented out tests
+node-test/no-conditional-expect	own	Disallow calling `expect` conditionally
+node-test/no-conditional-in-test	own	Disallow conditional logic in tests
+node-test/no-disabled-tests	own	Disallow disabled tests
+node-test/no-focused-tests	own	Disallow focused tests
+node-test/no-identical-title	own	Disallow identical titles
+node-test/no-standalone-expect	own	Disallow using `expect` outside of `it` or `test` blocks
+node-test/valid-describe-callback	own	Enforce valid `describe()` callback
+node-test/valid-expect-in-promise	own	Require promises that have expectations in their chain to be valid
+node-test/valid-title	own	Enforce valid titles
+mocha/expect-expect	own	Enforce assertion to be made in a test body
+mocha/no-commented-out-tests	own	Disallow commented out tests
+mocha/no-conditional-expect	own	Disallow calling `expect` conditionally
+mocha/no-conditional-in-test	own	Disallow conditional logic in tests
+mocha/no-disabled-tests	own	Disallow disabled tests
+mocha/no-focused-tests	own	Disallow focused tests
+mocha/no-identical-title	own	Disallow identical titles
+mocha/no-standalone-expect	own	Disallow using `expect` outside of `it` or `test` blocks
+mocha/valid-describe-callback	own	Enforce valid `describe()` callback
+mocha/valid-expect-in-promise	own	Require promises that have expectations in their chain to be valid
+mocha/valid-title	own	Enforce valid titles
+formatjs/enforce-default-message	own	Enforce defaultMessage in message descriptor
+formatjs/enforce-description	own	Enforce description in message descriptor
+formatjs/enforce-placeholders	own	Enforce that all messages with placeholders have enough passed-in values
+formatjs/no-complex-selectors	own	Make sure a sentence is not too complex.
+formatjs/no-invalid-icu	own	Make sure ICU messages are formatted correctly with no bad select statements, plurals, etc.
+formatjs/no-literal-string-in-jsx	own	Disallow untranslated literal strings without translation.
+formatjs/no-missing-icu-plural-one-placeholders	own	We use `one {# item}` instead of `one {1 item}` in ICU messages as some locales use the `one` formatting for other similar numbers.
+formatjs/no-multiple-plurals	own	Disallow multiple plural rules in the same message
+formatjs/no-multiple-whitespaces	own	Prevents usage of multiple consecutive whitespaces in message
+formatjs/no-offset	own	Disallow offset in plural rules
+formatjs/no-useless-message	own	Disallow unnecessary formatted message
+formatjs/prefer-full-sentence	own	Detects messages with leading/trailing whitespace, which suggests string concatenation instead of full sentences
+formatjs/prefer-pound-in-plural	own	Prefer using # to reference the count in the plural argument.
+react-web-api/no-leaked-event-listener	eslint/react-web-api/no-leaked-event-listener	Enforces that every 'addEventListener' in a component or custom hook has a corresponding 'removeEventListener'.
+react-web-api/no-leaked-intersection-observer	eslint/react-web-api/no-leaked-intersection-observer	Enforces that every 'IntersectionObserver' created in a component or custom hook has a corresponding 'IntersectionObserver.disconnect()'.
+react-web-api/no-leaked-interval	eslint/react-web-api/no-leaked-interval	Enforces that every 'setInterval' in a component or custom hook has a corresponding 'clearInterval'.
+react-web-api/no-leaked-resize-observer	eslint/react-web-api/no-leaked-resize-observer	Enforces that every 'ResizeObserver' created in a component or custom hook has a corresponding 'ResizeObserver.disconnect()'.
+react-web-api/no-leaked-timeout	eslint/react-web-api/no-leaked-timeout	Enforces that every 'setTimeout' in a component or custom hook has a corresponding 'clearTimeout'.

@@ -25,7 +25,7 @@ const GROUPS: &[(&str, &str)] = &[
 const DEVELOPMENT: &[(&str, &str)] = &[
     ("_CallAudit", "compares the calls the engine resolves with the class files of --audit-calls"),
     ("_JavacNames", "the names javac makes up for lambdas, anonymous and local classes"),
-    ("_JavacLint", "javac -Xlint:rawtypes warnings"),
+    ("_JavacLint", "javac -Xlint:rawtypes, deprecation, removal and cast warnings"),
     ("_PmdTree", "writes PMD's tree of each file (--debug tree-out=<folder>)"),
     ("_ReceiverTypes", "counts the receiver types the engine resolves"),
     ("_Calls", "the method each call resolves to"),

@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { ancestorDirectories } from '../../../../shared/filesystem.mts';
 import { zipEntryOf } from '../../../../shared/archives/zip-entry.mts';
+import { javacSkips } from './processors/processor-entries.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import { LOMBOK_WITHOUT_CLASSES, LOMBOK_WRITES } from './spotbugs-patterns.mts';
 
@@ -78,7 +79,7 @@ function meaningfulLines(text: string): string[] {
 }
 
 function readProcessors(entry: string): string[] {
-  if (!existsSync(entry)) {
+  if (!existsSync(entry) || javacSkips(entry)) {
     return [];
   }
   if (statSync(entry).isDirectory()) {

@@ -1,0 +1,57 @@
+import { compareText } from '../../../../shared/paths/path-order.mts';
+import { listedUpTo } from '../../../../shared/text-order/listed-up-to.mts';
+import { simpleName } from './contract-types.mts';
+import type { ArchViolation } from './spring-arch-types.mts';
+
+const NAMED_CLASSES = 3;
+const LAYOUT = 'spring-layout';
+
+export type LayerPackage = {
+  readonly first: ArchViolation;
+  readonly classes: string[];
+  readonly names: Set<string>;
+};
+
+export function isLayerPackage({ rule, detail }: ArchViolation): boolean {
+  return rule === LAYOUT && detail !== '';
+}
+
+export function layerPackages(
+  violations: readonly ArchViolation[],
+  keptPath: (violation: ArchViolation) => string | undefined,
+): Map<string, LayerPackage> {
+  const kept = violations
+    .filter(isLayerPackage)
+    .flatMap((violation) => {
+      const file = keptPath(violation);
+      return file === undefined ? [] : [{ violation, file }];
+    })
+    .sort((left, right) => compareText(left.file, right.file));
+  const layers = new Map<string, LayerPackage>();
+  for (const { violation } of kept) {
+    const { className, detail } = violation;
+    const layer = layers.get(detail);
+    if (layer === undefined) {
+      layers.set(detail, {
+        first: violation,
+        classes: [simpleName(className)],
+        names: new Set([className]),
+      });
+    } else if (!layer.names.has(className)) {
+      layer.names.add(className);
+      layer.classes.push(simpleName(className));
+    }
+  }
+  return layers;
+}
+
+export function layerPackageMessage(
+  layer: string,
+  classes: readonly string[],
+  root: string,
+): string {
+  const moved = `Move the ${String(classes.length)} classes under ${root}.${layer} (${listedUpTo(classes, NAMED_CLASSES)})`;
+  const target = `into the feature packages they belong to, ${root}.<feature>`;
+  const feature = "each holding that feature's controller, service and repository together";
+  return `${moved} ${target}, ${feature} (pure utilities go to ${root}.shared); "${layer}" is a layer package.`;
+}

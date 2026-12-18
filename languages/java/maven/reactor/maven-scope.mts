@@ -84,3 +84,17 @@ export function mavenScope<T extends ScopeModule>({
         : ['-pl', reported.map((module) => posix(mavenRoot, module.basedir)).join(','), '-am'],
   };
 }
+
+/**
+ * Whether a run holds the whole reactor: every module that builds classes was reported and
+ * checked, none left out by the project folder or the affected-module scope, and none failed.
+ * Facts about the whole build, such as which code runs only at startup, hold only for such a run.
+ */
+export function holdsWholeReactor<T extends { readonly packaging: string }>(run: {
+  readonly reactor: readonly T[];
+  readonly checked: readonly T[];
+}): boolean {
+  return run.reactor
+    .filter((module) => module.packaging !== 'pom')
+    .every((module) => run.checked.includes(module));
+}

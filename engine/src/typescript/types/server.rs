@@ -70,6 +70,8 @@ pub struct Project {
     pub id: u64,
     pub root_dir: Option<String>,
     pub options: Value,
+    /// How many files the tsconfig names, before imports are followed; none when the server did not list them.
+    pub root_files: Option<usize>,
 }
 
 pub struct Server {
@@ -81,18 +83,11 @@ pub struct Server {
     read: HashMap<String, Option<Stamp>>,
     /// When the last project began to load: a file written after that may have been read before the write.
     loading_since: std::time::SystemTime,
-    /// The symbols the server sent, for the questions that name them.
-    references: References,
+    /// The symbols the server sent for the project loaded last, for the questions that name them. A server that
+    /// answers the calls of a whole run would hold every symbol of every project it loaded if they were kept.
+    pub(crate) references: References,
     /// The project of the questions, for symbols that belong to the snapshot rather than a file.
     project: u64,
-}
-
-/// When a file was last written and its length.
-type Stamp = (std::time::SystemTime, u64);
-
-fn stamp(path: &str) -> Option<Stamp> {
-    let metadata = std::fs::metadata(path).ok()?;
-    Some((metadata.modified().ok()?, metadata.len()))
 }
 
 impl Server {
@@ -158,6 +153,7 @@ impl Server {
 
     fn load(&mut self, tsconfig: &str) -> Result<Project, String> {
         self.loading_since = std::time::SystemTime::now();
+        self.references.forget();
         if self.opened.as_deref() == Some(tsconfig) {
             self.update(json!({ "closeProjects": [tsconfig] }))?;
             self.opened = None;
@@ -174,37 +170,22 @@ impl Server {
         let options = &project["parsedCommandLine"]["options"];
         let id = project["handle"].as_u64().ok_or_else(|| format!("{tsconfig} came back without a project number"))?;
         self.project = id;
-        Ok(Project { id, root_dir: options["rootDir"].as_str().map(String::from), options: options.clone() })
+        let root_files = project["parsedCommandLine"]["fileNames"].as_array().map(Vec::len);
+        Ok(Project { id, root_dir: options["rootDir"].as_str().map(String::from), options: options.clone(), root_files })
     }
 
-    /// The files of the program. They and the tsconfig are remembered as read, so that a later project
-    /// on this server sees a file that changed in between.
-    pub fn source_file_names(&mut self, project: &Project, tsconfig: &str) -> Result<Vec<String>, String> {
-        let files: Vec<String> = self.read("getSourceFileNames", json!({ "snapshot": self.snapshot, "project": project.id }))?;
-        for path in files.iter().map(String::as_str).chain([tsconfig]) {
-            if !self.read.contains_key(path) {
-                let seen = stamp(path).map(|(written, length)| if written >= self.loading_since { (std::time::UNIX_EPOCH, u64::MAX) } else { (written, length) });
-                self.read.insert(path.to_string(), seen);
-            }
+    /// Closes the project loaded last and releases its snapshot, so the server holds no program or types until
+    /// the next project is loaded.
+    pub fn close(&mut self) -> Result<(), String> {
+        let Some(tsconfig) = self.opened.take() else {
+            return Ok(());
+        };
+        self.references.forget();
+        let closed = self.update(json!({ "closeProjects": [tsconfig] }));
+        if closed.is_err() {
+            self.channel.mark_broken();
         }
-        Ok(files)
-    }
-
-    /// Files read before that changed or went away since, each forgotten until a program reads it again.
-    fn changed_files(&mut self) -> (Vec<String>, Vec<String>) {
-        let mut changed = Vec::new();
-        let mut deleted = Vec::new();
-        self.read.retain(|path, then| {
-            let now = stamp(path);
-            if now == *then {
-                return true;
-            }
-            if now.is_some() { changed.push(path.clone()) } else { deleted.push(path.clone()) }
-            false
-        });
-        changed.sort();
-        deleted.sort();
-        (changed, deleted)
+        closed.map(|_| ())
     }
 
     pub fn node_table(&mut self, project: &Project, file: &str) -> Result<NodeTable, String> {
@@ -295,3 +276,7 @@ impl Server {
         self.ask(method, parameters)
     }
 }
+
+#[path = "server_files.rs"]
+mod files;
+use files::Stamp;

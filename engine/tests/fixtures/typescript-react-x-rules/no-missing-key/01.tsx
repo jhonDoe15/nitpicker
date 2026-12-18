@@ -1,0 +1,18 @@
+import React, { Children } from 'react';
+declare const items: string[]; declare const children: React.ReactNode; declare const keyed: { key: string };
+export const A = () => <ul>{items.map((item) => <li>{item}</li>)}</ul>;
+export const B = () => <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul>;
+export const C = () => <ul>{items.map((item) => <>{item}</>)}</ul>;
+export const D = () => <ul>{items.map((item) => (item ? <li>{item}</li> : null))}</ul>;
+export const E = () => <ul>{items.map((item) => item && <li>{item}</li>)}</ul>;
+export const F = () => <ul>{items.map(function (item) { if (item) { return <li>{item}</li>; } return <p {...keyed} />; })}</ul>;
+export const G = () => <ul>{items.map((item) => { const render = () => <li>{item}</li>; return render(); })}</ul>;
+export const H = () => <ul>{[<li>a</li>, <li key="b">b</li>, ...[]]}</ul>;
+export const I = () => <ul>{Children.toArray([<li>a</li>, items.map((item) => <li>{item}</li>)])}</ul>;
+export const J = () => <ul>{Array.from(items, (item) => <li>{item}</li>)}</ul>;
+export const K = () => <ul>{items.flatMap((item) => [<li>{item}</li>])}</ul>;
+export const L = () => <ul>{items.map((item) => <React.Fragment>{item}</React.Fragment>)}</ul>;
+export const M = () => <ul>{(items.map as any)((item: string) => <li>{item}</li>)}</ul>;
+export const N = () => <ul>{items.forEach((item) => <li>{item}</li>)}</ul>;
+export const O = () => <ul>{React.Children.toArray(items.map((item) => <li>{item}</li>))}</ul>;
+export const P = () => <ul>{items.map((item) => class { render() { return <li />; } })}</ul>;

@@ -242,7 +242,7 @@ export const ADVICE_GROUPS: AdviceGroup[] = [
   },
   {
     patterns: ['REDOS'],
-    text: 'Use a regex without nested or overlapping quantifiers, and cap the length of the input before matching.',
+    text: 'Cap the length of the input before matching: nested or overlapping quantifiers backtrack in time that grows at least polynomially with it. Or rewrite the regex without them.',
   },
   {
     patterns: ['TRUST_BOUNDARY_VIOLATION'],

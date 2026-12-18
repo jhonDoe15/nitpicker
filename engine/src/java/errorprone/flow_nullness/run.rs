@@ -5,7 +5,7 @@ use super::transfer::{Flow, Store, join};
 use super::{Nullness, Value, Values, calls, inference, places};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::flow::cfg::{self, Exit, unwrap};
-use crate::java::types::model::{ClassInfo, Field, Type};
+use crate::java::types::model::{ClassInfo, Field, Type, flag};
 use std::collections::{HashMap, VecDeque};
 use tree_sitter::Node;
 
@@ -104,6 +104,9 @@ impl<'t> Flow<'_, 't> {
     /// `returnValueNullness`.
     fn result(&self, node: Node, call: &crate::java::types::expr::Call, arguments: usize) -> Value {
         let context = self.context;
+        if calls::primitive_polymorphic(call, node) {
+            return Value::sure(Nullness::NonNull);
+        }
         let marked = calls::declared(call);
         let binary = !context.resolver.index.from_source(&call.declaring);
         let value = self.undeclared(node, call, arguments, binary);
@@ -136,11 +139,16 @@ impl<'t> Flow<'_, 't> {
         }
         let mut value = self.step(node, store, tested);
         self.before = Some((node.id(), value));
-        if places::selected(node) {
+        let guarded = node.kind() == "identifier" && crate::engine::source::ancestor(node, &["guard", "switch_block_statement_group", "switch_rule", "class_body", "lambda_expression"]).is_some_and(|around| around.kind() == "guard");
+        if guarded && self.context.resolver.type_of(node).is_none() {
+            self.doubt(store, node, value);
+        }
+        if places::selected(self.context, node) {
             self.non_null(store, node, value.unsure);
-            if places::boxed(self.context, node) {
-                value = Value { nullness: Nullness::NonNull, unsure: value.unsure };
-            }
+            value = Value { nullness: Nullness::NonNull, unsure: value.unsure };
+        } else if places::selector(node) && self.context.resolver.type_of(node).is_none() {
+            value = value.tainted(true);
+            self.non_null(store, node, true);
         }
         if self.unboxed(node, tested) {
             let unsure = value.unsure || self.unboxed_unsure(node);
@@ -149,6 +157,9 @@ impl<'t> Flow<'_, 't> {
         } else if self.unboxed_unsure(node) {
             self.non_null(store, node, true);
             value = Value { nullness: value.nullness, unsure: true };
+        }
+        if node.kind() == "assignment_expression" && matches!(self.context.resolver.type_of(node), Some(Type::Primitive(_))) {
+            value = Value { nullness: Nullness::NonNull, unsure: value.unsure };
         }
         if self.stringified(node) {
             value = Value { nullness: Nullness::NonNull, unsure: value.unsure || self.context.resolver.type_of(node).is_none() };
@@ -162,12 +173,13 @@ impl<'t> Flow<'_, 't> {
                 self.non_null(store, node, false);
             }
         }
+        let value = value.tainted(super::transfer::poisoned(store));
         self.values.insert((node.id(), self.copy), value);
         if let Some(around) = parent(node).filter(|around| around.kind() == "parenthesized_expression") {
             let raw = self.before.map_or(value, |(_, raw)| raw);
             self.values.insert((around.id(), self.copy), raw);
         }
-        if node.kind() == "switch_label" && !assumed_case(self.context, node) {
+        if node.kind() == "switch_label" {
             for constant in named_children(node).into_iter().filter(|part| !part.kind().contains("pattern") && part.kind() != "guard") {
                 let shown = if constant.kind() == "null_literal" { Nullness::Null } else { Nullness::NonNull };
                 self.values.insert((constant.id(), self.copy), Value::sure(shown));
@@ -200,6 +212,14 @@ impl<'t> Flow<'_, 't> {
 
     fn run(&mut self, start: Store) {
         let count = self.cfg.blocks.len();
+        for block in &self.cfg.blocks {
+            if block.catches.is_empty() {
+                continue;
+            }
+            for node in &block.steps {
+                self.exact.extend(places::landings(self.context, &block.catches, &places::thrown(self.context, *node)));
+            }
+        }
         let mut inputs: Vec<Option<Store>> = vec![None; count];
         inputs[0] = Some(start);
         let mut queued = vec![false; count];
@@ -222,20 +242,33 @@ impl<'t> Flow<'_, 't> {
                 }
             };
             let catches = self.cfg.blocks[block].catches.clone();
+            let broad: std::collections::HashSet<usize> = catches.iter().flatten().filter(|handler| places::broad(self.context, handler)).map(|handler| handler.block).collect();
+            let doubtful = |store: &Store, handler: usize| -> Store { if broad.contains(&handler) { super::transfer::doubted(store, false) } else { store.clone() } };
             let steps = self.cfg.blocks[block].steps.clone();
             let test = match &self.cfg.blocks[block].exit {
                 Exit::Branch(test, _, _) => Some(test.id()),
                 _ => None,
             };
             for (position, node) in steps.iter().enumerate() {
-                if !catches.is_empty() {
-                    for handler in places::landings(self.context, &catches, &places::thrown(self.context, *node)) {
-                        reach(&mut inputs, handler, &store);
+                let late = node.kind() == "array_access" && !written(*node);
+                let landings = if catches.is_empty() { Vec::new() } else { places::landings(self.context, &catches, &places::thrown(self.context, *node)) };
+                for handler in &broad {
+                    let poison = !self.exact.contains(handler);
+                    reach(&mut inputs, *handler, &super::transfer::doubted(&store, poison));
+                }
+                if !late {
+                    for handler in &landings {
+                        reach(&mut inputs, *handler, &doubtful(&store, *handler));
                     }
                 }
                 let tested = position + 1 == steps.len() && test == Some(node.id());
                 self.split = None;
                 self.advance(*node, &mut store, tested);
+                if late {
+                    for handler in &landings {
+                        reach(&mut inputs, *handler, &doubtful(&store, *handler));
+                    }
+                }
             }
             match &self.cfg.blocks[block].exit {
                 Exit::End => {}
@@ -290,15 +323,15 @@ fn start<'t>(flow: &mut Flow<'_, 't>, parameters: Option<Node<'t>>) -> Store {
 pub fn analyse(context: &Context, unit: Node) -> Option<Values> {
     let Some((body, parameters)) = body(unit) else { return Some(Values { by_node: HashMap::new() }) };
     context.nullness.open.borrow_mut().insert(unit.id());
-    let graph = cfg::build_either(context.file, body, &|switch| covered(context, switch));
+    let graph = cfg::build_either(context.file, body, &|switch| enhanced(context, switch).unwrap_or(false));
     let mut flow = Flow::new(context, graph);
     let begin = start(&mut flow, parameters);
     flow.run(begin);
     let mut closing = false;
     crate::engine::source::walk(body, |node| {
-        closing |= node.kind() == "try_with_resources_statement" && named_children(node).iter().any(|part| matches!(part.kind(), "catch_clause" | "finally_clause"));
+        closing |= node.kind() == "try_with_resources_statement" && (handled(node) || caught_outside(node, body));
     });
-    if closing {
+    if closing || undecided(context, body) {
         flow.lose("run:3");
     }
     context.nullness.open.borrow_mut().remove(&unit.id());
@@ -310,28 +343,34 @@ pub fn analyse(context: &Context, unit: Node) -> Option<Values> {
     Some(Values { by_node })
 }
 
-/// An enhanced `switch` without `default` that the compiler checks matches every value: one with patterns or
-/// `case null`, or one with qualified enum constants that names them all.
-fn covered(context: &Context, switch: Node) -> bool {
-    let labels = labels(switch);
-    let parts: Vec<Node> = labels.iter().flat_map(|label| named_children(*label)).collect();
-    let defaulted = labels.iter().any(|label| label.child(0).is_some_and(|word| word.kind() == "default") || named_children(*label).is_empty());
-    if defaulted {
-        return false;
+/// Whether the Checker Framework takes the last case of the `switch` without a test when it has no `default`
+/// (`switchExprOrEnhanced`): a `switch` expression, or an enhanced `switch` statement, one whose selector is not a
+/// primitive, boxed, `String` or enum value or that has `case null` or a pattern. `None` where the selector's type is
+/// unknown and nothing else tells.
+fn enhanced(context: &Context, switch: Node) -> Option<bool> {
+    let parts: Vec<Node> = labels(switch).iter().flat_map(|label| named_children(*label)).collect();
+    if !statement(switch) || parts.iter().any(|part| part.kind().contains("pattern") || part.kind() == "null_literal") {
+        return Some(true);
     }
-    if parts.iter().any(|part| part.kind().contains("pattern") || part.kind() == "null_literal") {
-        return true;
+    let selector = switch.child_by_field_name("condition").map(unwrap)?;
+    match context.resolver.type_of(selector)? {
+        Type::Primitive(_) => Some(false),
+        Type::Class(name, _) if name == "java.lang.String" || places::boxed(context, selector) => Some(false),
+        Type::Class(name, _) => {
+            let class = context.resolver.index.get(&name)?;
+            Some(class.flags & flag::ENUM == 0 && class.enum_constants.is_none())
+        }
+        _ => Some(true),
     }
-    if !parts.iter().any(|part| matches!(part.kind(), "field_access" | "scoped_identifier")) {
-        return false;
-    }
-    let selector = switch.child_by_field_name("condition").map(unwrap);
-    let Some(Type::Class(name, _)) = selector.and_then(|selector| context.resolver.type_of(selector)) else { return false };
-    let Some(count) = context.resolver.index.get(&name).and_then(|class| class.enum_constants) else { return false };
-    let mut names: Vec<&str> = parts.iter().map(|part| context.text(*part).rsplit('.').next().unwrap_or_default()).collect();
-    names.sort_unstable();
-    names.dedup();
-    names.len() >= count as usize
+}
+
+/// Whether the `switch` stands as a statement rather than giving a value.
+fn statement(switch: Node) -> bool {
+    parent(switch).is_none_or(|around| match around.kind() {
+        "block" | "constructor_body" | "switch_block_statement_group" | "labeled_statement" | "expression_statement" | "program" => true,
+        "if_statement" | "while_statement" | "for_statement" | "enhanced_for_statement" | "do_statement" => around.child_by_field_name("condition") != Some(switch),
+        _ => false,
+    })
 }
 
 fn labels(switch: Node) -> Vec<Node> {
@@ -339,18 +378,42 @@ fn labels(switch: Node) -> Vec<Node> {
     cases.iter().flat_map(|case| named_children(*case)).filter(|part| part.kind() == "switch_label").collect()
 }
 
-/// The last case of an exhaustive `switch` is taken without comparing: its constants get no value.
-fn assumed_case(context: &Context, label: Node) -> bool {
-    let Some(case) = parent(label) else { return false };
-    let Some(switch) = parent(case).and_then(parent) else { return false };
-    let cases: Vec<Node> = parent(case).map(named_children).unwrap_or_default().into_iter().filter(|case| matches!(case.kind(), "switch_block_statement_group" | "switch_rule")).collect();
-    let defaulted = labels(switch).iter().any(|label| label.child(0).is_some_and(|word| word.kind() == "default") || named_children(*label).is_empty());
-    let statement = parent(switch).is_none_or(|around| match around.kind() {
-        "block" | "constructor_body" | "switch_block_statement_group" | "labeled_statement" | "expression_statement" | "program" => true,
-        "if_statement" | "while_statement" | "for_statement" | "enhanced_for_statement" | "do_statement" => around.child_by_field_name("condition") != Some(switch),
-        _ => false,
+/// A `switch` whose lowering depends on the selector's type, which the engine does not know.
+fn undecided(context: &Context, body: Node) -> bool {
+    let mut found = false;
+    crate::engine::source::walk(body, |node| {
+        if node.kind() == "switch_expression" && !found {
+            let defaulted = labels(node).iter().any(|label| label.child(0).is_some_and(|word| word.kind() == "default") || crate::engine::source::children(*label).iter().any(|part| part.kind() == "default"));
+            found = !defaulted && enhanced(context, node).is_none();
+        }
     });
-    (!statement && !defaulted || covered(context, switch)) && cases.last() == Some(&case)
+    found
+}
+
+/// A `try` with a `catch` or `finally` clause.
+fn handled(try_statement: Node) -> bool {
+    named_children(try_statement).iter().any(|part| matches!(part.kind(), "catch_clause" | "finally_clause"))
+}
+
+/// Whether the resources of a `try`-with-resources are closed inside the body of an enclosing `try` with handlers: the
+/// flow graph calls `close` after the body, which can throw into those handlers with the store from there, and the
+/// engine leaves those calls out.
+fn caught_outside(resources: Node, body: Node) -> bool {
+    let mut at = resources;
+    while let Some(around) = parent(at) {
+        if around.id() == body.id() || matches!(around.kind(), "lambda_expression" | "class_body") {
+            break;
+        }
+        if matches!(around.kind(), "try_statement" | "try_with_resources_statement") {
+            let in_body = around.child_by_field_name("body") == Some(at) && handled(around);
+            let in_catch = at.kind() == "catch_clause" && named_children(around).iter().any(|part| part.kind() == "finally_clause");
+            if in_body || in_catch {
+                return true;
+            }
+        }
+        at = around;
+    }
+    false
 }
 
 /// An array element that an `=` writes: it is a place, not a value read.

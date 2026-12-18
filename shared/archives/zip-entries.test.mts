@@ -2,12 +2,17 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readZip, type Zip } from './zip-entries.mts';
+import { centralDirectory, readZip, type Zip } from './zip-entries.mts';
 import { zipOf } from '../test-support/archives/zip-writer.mts';
 
 const roots: string[] = [];
 const LAUNCHER = Buffer.from('#!/bin/sh\nexec java -jar "$0"\n');
 const DIRECTORY_SIGNATURE = Buffer.from([0x50, 0x4b, 0x01, 0x02]);
+const ZIP64_END_SIGNATURE = Buffer.from([0x50, 0x4b, 0x06, 0x06]);
+const LOCAL_OFFSET_FIELD = 42;
+const END_RECORD_SIZE = 22;
+const END_SIZE_FIELD = 12;
+const HUGE = 0x7fffffff;
 const MAX_COMMENT = 0xffff;
 const MAX_TRAILING = 0x10000;
 const SIZED_FILES = {
@@ -163,5 +168,71 @@ describe('readZip', () => {
       new Error('demo/lib/Util.class uses zip compression method 9'),
     );
     expect(jar.text('META-INF/MANIFEST.MF')).toBe(FILES['META-INF/MANIFEST.MF']);
+  });
+
+  it('lists nothing for an archive without entries', () => {
+    expect([...readZip(written(zipOf({}))).names]).toEqual([]);
+  });
+
+  it('rejects a zip64 archive whose zip64 end record is gone', () => {
+    const buffer = zipOf(FILES, { zip64: true });
+    buffer.writeUInt32LE(0, buffer.indexOf(ZIP64_END_SIGNATURE));
+
+    expect(() => readZip(written(buffer))).toThrow(
+      new Error('zip64 archive without a zip64 end of central directory record'),
+    );
+  });
+
+  it('rejects the entry whose local offset the archive leaves out, when that entry is read', () => {
+    const buffer = zipOf(FILES);
+    buffer.writeUInt32LE(0xffffffff, directoryOffset(buffer, 0) + LOCAL_OFFSET_FIELD);
+    const jar = readZip(written(buffer));
+
+    expect(() => jar.text('META-INF/MANIFEST.MF')).toThrow(
+      new Error('zip archive has no bytes at NaN'),
+    );
+    expect(jar.text('demo/lib/Util.class')).toBe('class bytes');
+  });
+
+  it('reads a central directory that starts before the end window', () => {
+    const entries = Object.fromEntries(
+      Array.from({ length: 3000 }, (_, index) => [`demo/deep/Class${String(index)}.class`, 'x']),
+    );
+    const big = 'b'.repeat(MAX_COMMENT + MAX_TRAILING);
+    const jar = readZip(written(zipOf({ 'big.bin': big, ...entries, 'last.txt': 'end' })));
+
+    expect(jar.names.size).toBe(3002);
+    expect(jar.text('last.txt')).toBe('end');
+    expect(jar.text('big.bin')).toBe(big);
+  });
+});
+
+describe('centralDirectory', () => {
+  it('changes with an entry whose content changes but whose size does not', () => {
+    const before = centralDirectory(written(zipOf({ 'dep/A.class': 'x' })));
+    const after = centralDirectory(written(zipOf({ 'dep/A.class': 'y' })));
+
+    expect([before.kind, after.kind]).toEqual(['directory', 'directory']);
+    expect(
+      before.kind === 'directory' && after.kind === 'directory' && before.bytes.equals(after.bytes),
+    ).toBe(false);
+  });
+
+  it('says a zip64 archive is zip64, for the caller to read whole', () => {
+    expect(centralDirectory(written(zipOf(FILES, { zip64: true }))).kind).toBe('zip64');
+  });
+
+  it('says an archive whose directory is larger than the file is unreadable', () => {
+    const buffer = zipOf(FILES);
+    buffer.writeUInt32LE(HUGE, buffer.length - END_RECORD_SIZE + END_SIZE_FIELD);
+    const found = centralDirectory(written(buffer));
+
+    expect(found.kind === 'unreadable' && String(found.error)).toBe(
+      `Error: broken zip central directory at byte ${String(buffer.length - END_RECORD_SIZE - HUGE)}`,
+    );
+  });
+
+  it('says a file that is not an archive is unreadable', () => {
+    expect(centralDirectory(written(Buffer.from('plain text'))).kind).toBe('unreadable');
   });
 });

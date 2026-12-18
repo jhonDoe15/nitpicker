@@ -1,5 +1,5 @@
 //! `shared/rules/doc-comments`: the description lines of a doc comment, whether its tags say more than the name, and
-//! whether the description only restates the name or runs longer than five lines.
+//! whether the description only restates the name or runs longer than its line budget.
 use crate::typescript::strings::is_space;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -11,9 +11,11 @@ const STOPWORDS: &[&str] = &[
 const SUFFIXES: [(&str, &str); 4] = [("ing", "e"), ("ed", "e"), ("es", ""), ("s", "")];
 const MIN_STEM_LENGTH: usize = 3;
 const NAMED_TAGS: &[&str] = &["param", "arg", "argument", "prop", "property", "template", "typeparam"];
+const SECTION_TAGS: &[&str] = &["example", "param", "arg", "argument", "return", "returns", "throws", "exception"];
 const THROWS_TAGS: &[&str] = &["throws", "exception"];
 const METADATA_TAGS: &[&str] = &["author", "since", "version", "see", "serial", "serialfield", "serialdata"];
-pub const MAX_DESCRIPTION_LINES: usize = 5;
+pub const MAX_DESCRIPTION_LINES: usize = 10;
+pub const MAX_TYPE_DESCRIPTION_LINES: usize = 20;
 
 static CAMEL: LazyLock<Regex> = LazyLock::new(|| Regex::new("([a-z])([A-Z])").expect("pattern"));
 static CAPITALS: LazyLock<Regex> = LazyLock::new(|| Regex::new("([A-Z]+)([A-Z][a-z])").expect("pattern"));
@@ -27,7 +29,7 @@ static INLINE_TAG: LazyLock<Regex> = LazyLock::new(|| {
 
 pub enum Problem {
     Restating(String),
-    Long(usize),
+    Long { lines: usize, limit: usize },
 }
 
 pub fn js_trim(text: &str) -> &str {
@@ -49,8 +51,29 @@ pub fn block_tag(line: &str) -> Option<&str> {
     after.is_none_or(|character| is_space(character) || character == '{').then(|| &line[..=length])
 }
 
-fn is_example_tag(line: &str) -> bool {
-    line.strip_prefix("@example").is_some_and(|rest| !rest.starts_with(|character: char| is_word_byte(character) || character == '-'))
+fn is_tag_section(line: &str) -> bool {
+    let Some(rest) = line.strip_prefix('@') else { return false };
+    let length = rest.find(|character: char| !is_word_byte(character) && character != '-').unwrap_or(rest.len());
+    SECTION_TAGS.contains(&rest[..length].to_ascii_lowercase().as_str())
+}
+
+fn starts_block_tag(line: &str) -> bool {
+    let Some(rest) = line.strip_prefix('@') else { return false };
+    if !rest.starts_with(|character: char| character.is_ascii_alphabetic()) {
+        return false;
+    }
+    let length = rest.find(|character: char| !(is_word_byte(character) || character == '-')).unwrap_or(rest.len());
+    rest[length..].chars().next().is_none_or(|character| is_space(character) || character == '{' || character == '[')
+}
+
+fn is_bullet(line: &str) -> bool {
+    let digits = line.chars().take_while(char::is_ascii_digit).count();
+    let rest = if digits > 0 {
+        line[digits..].strip_prefix(['.', ')'])
+    } else {
+        line.strip_prefix(['-', '*', '+', '\u{2022}'])
+    };
+    rest.is_some_and(|after| after.starts_with(is_space))
 }
 
 fn is_fence(line: &str) -> bool {
@@ -203,16 +226,16 @@ fn prose_count(lines: &[String]) -> usize {
         } else if fenced {
             true
         } else {
-            let tag = block_tag(line).is_some();
-            example = is_example_tag(line) || (example && !tag);
-            example || tag
+            let tag = starts_block_tag(line);
+            example = is_tag_section(line) || (example && !tag);
+            example || tag || is_bullet(line)
         };
         count += usize::from(!code);
     }
     count
 }
 
-pub fn problem(name: Option<&str>, lines: &[String], detailed: bool) -> Option<Problem> {
+pub fn problem(name: Option<&str>, lines: &[String], detailed: bool, type_level: bool) -> Option<Problem> {
     if let Some(name) = name
         && !detailed
         && restates_name(lines, name)
@@ -220,5 +243,6 @@ pub fn problem(name: Option<&str>, lines: &[String], detailed: bool) -> Option<P
         return Some(Problem::Restating(name.to_string()));
     }
     let counted = prose_count(lines);
-    (counted > MAX_DESCRIPTION_LINES).then_some(Problem::Long(counted))
+    let limit = if type_level { MAX_TYPE_DESCRIPTION_LINES } else { MAX_DESCRIPTION_LINES };
+    (counted > limit).then_some(Problem::Long { lines: counted, limit })
 }

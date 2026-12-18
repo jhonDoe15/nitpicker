@@ -1,8 +1,10 @@
 import type { SpawnSyncReturns } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { EngineStart } from '../../../../../../shared/engine/engine-run.mts';
+import { designTypesOnEngine } from '../../producer/design-facts.mts';
 import { compileDesignProgram, runDesignProgram } from '../../producer/design-program.mts';
 
 type Launch = { readonly command: string; readonly tokens: string[] };
@@ -137,5 +139,121 @@ describe('the design facts program', () => {
     expect(launches.map(({ tokens }) => tokens.slice(0, 4))).toEqual([
       ['"-Xss32m"', '"-cp"', '"/classes"', '"nitpicker.designfacts.DesignFacts"'],
     ]);
+  });
+});
+
+describe('designTypesOnEngine', () => {
+  function engineSetup() {
+    const root = folder();
+    const binary = path.join(root, 'nitpicker-engine');
+    writeFileSync(binary, '');
+    return { root, environment: { NITPICKER_ENGINE: binary } };
+  }
+
+  it('asks the engine for the types of the listed files and keeps only modules and types', () => {
+    const { root, environment } = engineSetup();
+    const calls: { argumentList: readonly string[]; listed: string }[] = [];
+    const run: EngineStart = (argumentList) => {
+      calls.push({ argumentList, listed: readFileSync(String(argumentList[6]), 'utf8') });
+      writeFileSync(
+        String(argumentList[2]),
+        '{"schemaVersion":1,"command":"java-design-facts","handBacks":[],"modules":[{"file":"A.java","role":"production"}],"types":[{"id":"A.java#A"}]}\n',
+      );
+      return { status: 0, stdout: '', stderr: '' };
+    };
+
+    const facts = designTypesOnEngine(
+      { projectRoot: root, files: ['A.java', 'B.java'], environment },
+      { run },
+    );
+
+    expect(facts).toEqual({
+      modules: [{ file: 'A.java', role: 'production' }],
+      types: [{ id: 'A.java#A' }],
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.listed).toBe('A.java\nB.java\n');
+    expect(calls[0]?.argumentList.filter((_, index) => index !== 2 && index !== 6)).toEqual([
+      'java-design-facts',
+      '--out',
+      '--project',
+      root,
+      '--files',
+    ]);
+  });
+
+  it('gives nothing when the engine is off or missing, without starting it', () => {
+    const { root } = engineSetup();
+    const run: EngineStart = () => {
+      throw new Error('the engine must not start');
+    };
+
+    expect(
+      designTypesOnEngine(
+        { projectRoot: root, files: ['A.java'], environment: { NITPICKER_ENGINE: 'off' } },
+        { run },
+      ),
+    ).toBe(undefined);
+    expect(
+      designTypesOnEngine(
+        {
+          projectRoot: root,
+          files: ['A.java'],
+          environment: { NITPICKER_ENGINE: path.join(root, 'none') },
+        },
+        { run },
+      ),
+    ).toBe(undefined);
+  });
+
+  it('gives nothing when the engine hands the project back with status 3', () => {
+    const { root, environment } = engineSetup();
+    const run: EngineStart = () => ({ status: 3, stdout: '', stderr: 'could not parse' });
+
+    expect(
+      designTypesOnEngine({ projectRoot: root, files: ['A.java'], environment }, { run }),
+    ).toBe(undefined);
+  });
+
+  it('gives nothing when the engine writes an unreadable result', () => {
+    const { root, environment } = engineSetup();
+    const run: EngineStart = (argumentList) => {
+      writeFileSync(String(argumentList[2]), '{not json');
+      return { status: 0, stdout: '', stderr: '' };
+    };
+
+    expect(
+      designTypesOnEngine({ projectRoot: root, files: ['A.java'], environment }, { run }),
+    ).toBe(undefined);
+  });
+
+  it('starts no engine by itself when it is off', () => {
+    const { root } = engineSetup();
+
+    expect(
+      designTypesOnEngine({
+        projectRoot: root,
+        files: ['A.java'],
+        environment: { NITPICKER_ENGINE: 'off' },
+      }),
+    ).toBe(undefined);
+  });
+
+  it('starts the engine binary itself when no hook replaces it', () => {
+    const { root } = engineSetup();
+    const binary = path.join(root, 'script-engine');
+    writeFileSync(
+      binary,
+      '#!/bin/sh\nprintf \'{"schemaVersion":1,"modules":[],"types":[{"id":"B"}]}\' > "$3"\n',
+    );
+    chmodSync(binary, 0o755);
+
+    expect(
+      designTypesOnEngine({
+        projectRoot: root,
+        files: ['A.java'],
+        environment: { NITPICKER_ENGINE: binary },
+      }),
+    ).toEqual({ modules: [], types: [{ id: 'B' }] });
   });
 });

@@ -1,6 +1,7 @@
 //! The eslint-plugin-regexp 3.1.1 rules (MIT), on a regexpp-shaped tree of each regular expression the file writes.
 mod analysis;
 pub mod ast;
+mod automata;
 mod checks;
 mod run;
 mod source;
@@ -17,10 +18,11 @@ use source::Source;
 use source::calls::{Globals, regexp_calls};
 use source::values::{dereference_owned, is_regex_literal, string_if_constant};
 
-pub const RULES: [&str; 34] = [
+pub const RULES: [&str; 36] = [
     "regexp/confusing-quantifier",
     "regexp/no-contradiction-with-assertion",
     "regexp/no-dupe-characters-character-class",
+    "regexp/no-dupe-disjunctions",
     "regexp/no-empty-alternative",
     "regexp/no-empty-capturing-group",
     "regexp/no-empty-group",
@@ -33,6 +35,7 @@ pub const RULES: [&str; 34] = [
     "regexp/no-obscure-range",
     "regexp/no-optional-assertion",
     "regexp/no-potentially-useless-backreference",
+    "regexp/no-super-linear-backtracking",
     "regexp/no-trivially-nested-assertion",
     "regexp/no-trivially-nested-quantifier",
     "regexp/no-useless-assertions",
@@ -132,7 +135,7 @@ pub fn check(context: &mut Context) {
 /// ESLint.
 fn verify(context: &mut Context, regexp: Node, source: &Source, flags: &str) -> Result<Option<ast::Pattern>, ()> {
     let flags = Flags::of(flags);
-    if nesting(&source.value) > MAX_NESTING {
+    if nesting(&source.value, flags.unicode_sets) > MAX_NESTING {
         return Err(());
     }
     let Some(pattern) = ast::parse(&source.value, flags.unicode, flags.unicode_sets) else {
@@ -149,24 +152,48 @@ fn verify(context: &mut Context, regexp: Node, source: &Source, flags: &str) -> 
 
 pub const MAX_NESTING: usize = 256;
 
+/// Whether a pattern without flags can backtrack super-linearly, by `regexp/no-super-linear-backtracking`; `None`
+/// when it does not parse as such a pattern, nests too deep or refers back to more than one group.
+pub fn super_linear(source: &str) -> Option<bool> {
+    if nesting(source, false) > MAX_NESTING {
+        return None;
+    }
+    let pattern = ast::parse(source, false, false)?;
+    if pattern.nodes.iter().any(|node| node.kind == ast::Kind::Backreference && node.resolved.len() > 1) {
+        return None;
+    }
+    Some(checks::backtracking::backtracks(&Analysis::new(&pattern, Flags::of(""))))
+}
+
 /// Whether a `v` pattern has a negated class and a string: regexpp 4.12.2 lets a negated class that starts with a
 /// range hold strings, where the engine's parser refuses it, so the plugin reads a pattern the engine cannot.
 fn negated_strings(source: &str, flags: Flags) -> bool {
     flags.unicode_sets && !flags.unicode && source.contains("[^") && source.contains("\\q{")
 }
 
-/// How deep groups and classes nest, read from the text before the parser recurses through them.
-pub fn nesting(source: &str) -> usize {
-    let (mut depth, mut deepest, mut escaped) = (0usize, 0, false);
+/// How deep groups and classes nest, read from the text before the parser recurses through them. Inside a class
+/// parentheses are literal; only a `v` pattern nests classes, elsewhere `[` in a class is literal and the first
+/// `]` closes it.
+pub fn nesting(source: &str, unicode_sets: bool) -> usize {
+    let (mut depth, mut deepest, mut escaped, mut classes) = (0usize, 0, false, 0usize);
     for character in source.chars() {
         match character {
             _ if escaped => escaped = false,
             '\\' => escaped = true,
-            '(' | '[' => {
+            '[' if classes == 0 || unicode_sets => {
+                classes += 1;
                 depth += 1;
                 deepest = deepest.max(depth);
             }
-            ')' | ']' => depth = depth.saturating_sub(1),
+            ']' if classes > 0 => {
+                classes -= 1;
+                depth = depth.saturating_sub(1);
+            }
+            '(' if classes == 0 => {
+                depth += 1;
+                deepest = deepest.max(depth);
+            }
+            ')' if classes == 0 => depth = depth.saturating_sub(1),
             _ => {}
         }
     }
@@ -190,9 +217,22 @@ fn refuse(context: &mut Context) {
 mod tests {
     #[test]
     fn deep_nesting_and_counts_past_the_parser_are_left_to_eslint() {
-        assert_eq!(super::nesting(r"(\((a)[)]\[)"), 2);
-        assert!(super::nesting(&"(".repeat(300)) > super::MAX_NESTING);
+        assert_eq!(super::nesting(r"(\((a)[)]\[)", false), 2);
+        assert!(super::nesting(&"(".repeat(300), false) > super::MAX_NESTING);
         assert!(super::huge_count("a{9007199254740993}"));
         assert!(!super::huge_count("a{0009007199254740}"));
+    }
+
+    #[test]
+    fn brackets_inside_a_class_do_not_hide_group_depth() {
+        // The case from the ticket: each `)` closes inside a class, so the groups really nest 40,000 deep.
+        let hidden = format!("{}[{}]", "(".repeat(200), ")".repeat(200)).repeat(200);
+        assert!(super::nesting(&hidden, false) > super::MAX_NESTING);
+        assert!(super::nesting(&hidden, true) > super::MAX_NESTING);
+        assert_eq!(super::nesting("([)]", false), 2);
+        assert_eq!(super::nesting(r"[\]((]", false), 1);
+        assert_eq!(super::nesting("[[[a]]]", false), 1);
+        assert_eq!(super::nesting("[[[a]]]", true), 3);
+        assert_eq!(super::nesting("a]]](b)", false), 1);
     }
 }

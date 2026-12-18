@@ -148,13 +148,18 @@ function expressionRoot(node: TSESTree.Node): TSESTree.Node | undefined {
     : root;
 }
 
-export const rule: TSESLint.RuleModule<'simpler' | 'swapped'> = {
+export const rule: TSESLint.RuleModule<
+  'simpler' | 'swapped',
+  readonly [],
+  { readonly requiresTypeChecking: boolean }
+> = {
   meta: {
     type: 'suggestion',
     fixable: 'code',
     docs: {
       description:
         'Report boolean logic that has a strictly simpler exact form, print that form, and write it when it keeps every effect',
+      requiresTypeChecking: true,
     },
     schema: [],
     messages: {

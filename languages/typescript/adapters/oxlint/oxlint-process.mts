@@ -12,6 +12,10 @@ import {
   describeProcessEnd,
   failureDetail,
 } from '../../../../shared/processes/process-failure.mts';
+import {
+  RUN_ALONE_STATUS,
+  runOnRunHost,
+} from '../../../../shared/processes/run-hosts/run-host-client.mts';
 
 type Status = SpawnSyncReturns<string>['status'];
 
@@ -29,6 +33,7 @@ type JsonRun = {
   readonly context: string;
   readonly timeoutMs: number | undefined;
   readonly acceptedStatuses?: readonly Status[];
+  readonly host?: typeof runOnRunHost;
 };
 
 type CollectedOutput = {
@@ -97,6 +102,34 @@ export async function spawnJsonAsync(
     timeoutMs,
   });
   return parsedReport(result, { context, acceptedStatuses });
+}
+
+const NO_LIMIT_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Runs a hostable script on one of the run's shared hosts and parses its JSON output, or runs it in a process of
+ * its own when the run has no hosts or the script asks for one.
+ */
+export async function hostedJson(argumentList: readonly string[], run: JsonRun): Promise<unknown> {
+  const [script = '', ...args] = argumentList;
+  const answer = await (run.host ?? runOnRunHost)({
+    script,
+    args,
+    cwd: run.cwd,
+    env: withCompileCache(run.env),
+    timeoutMs: run.timeoutMs ?? NO_LIMIT_MS,
+  });
+  if (answer === undefined || answer.status === RUN_ALONE_STATUS) {
+    return spawnJsonAsync(argumentList, run);
+  }
+  if (answer.status === undefined) {
+    const ending = answer.signal === undefined ? '' : ` (${answer.signal})`;
+    throw new Error(`${run.context} failed on the run's host${ending}: ${answer.stderr.trim()}`);
+  }
+  return parsedReport(
+    { status: answer.status, signal: answer.signal, stdout: answer.stdout, stderr: answer.stderr },
+    { context: run.context, acceptedStatuses: run.acceptedStatuses ?? [0] },
+  );
 }
 
 export function spawnCollected(
