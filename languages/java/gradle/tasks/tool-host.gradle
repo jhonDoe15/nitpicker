@@ -16,6 +16,10 @@ def minimumProjects = 3
 def hostEnvironment = [NITPICKER_TOOL_HOSTS: hostsDirectory]
 
 def ask = { String command, Map job ->
+    def served = gradle.ext.nitpickerNodeCalls.run(jobScript, 'answer', [command, job], hostEnvironment)
+    if (served != null) {
+        return served.status == 0 ? served.value : null
+    }
     try {
         def builder = new ProcessBuilder([nodeCommand, jobScript.absolutePath, command])
             .redirectError(ProcessBuilder.Redirect.DISCARD)

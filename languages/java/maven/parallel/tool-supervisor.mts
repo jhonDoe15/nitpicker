@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
-import { withToolHeap } from './slots/tool-slots.mts';
+import { javaOptions } from './slots/tool-slots.mts';
 
 const TOOL_SOURCE = [
   'const chunks = [];',
@@ -33,11 +33,6 @@ function failureOf(code: ExitStatus, output: ToolOutput): ToolOutcome {
       message: Buffer.concat(output.stderr).toString('utf8').trim() || `exit code ${String(code)}`,
     },
   };
-}
-
-function javaOptions(slots: number): string {
-  const own = (process.env['JDK_JAVA_OPTIONS'] ?? '').split(/\s+/u).filter((flag) => flag !== '');
-  return withToolHeap(own, slots).join(' ');
 }
 
 function runTool(task: ToolTask, slots: number): Promise<ToolOutcome> {
