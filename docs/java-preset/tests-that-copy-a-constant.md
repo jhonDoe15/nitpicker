@@ -21,7 +21,7 @@ sources of every module, because the constants live in other files than the test
   type on its path counts: `Api` seen as above (`Api.Paging.PAGE_SIZE`), or `Paging` imported
   (`import shop.Api.Paging`, `import shop.Api.*`, with an alias). A Kotlin top-level constant is seen
   by a Kotlin test in its package or one that imports it or its package.
-- **Not reported:** the numbers -1, 0, 1 and 2 and strings shorter than 3 characters; a literal whose
+- **Not reported:** integers from -10 to 10 and strings shorter than 3 characters; a literal whose
   statement names the constant (`assertEquals(50, Limits.MAX_ITEMS)` pins a value that is a contract,
   which is the allowed form); annotation arguments; test names (the first argument of `test`, `it`,
   `describe`, `should`, `dynamicTest` and the other spec builders, and a Kotest name before `{`);

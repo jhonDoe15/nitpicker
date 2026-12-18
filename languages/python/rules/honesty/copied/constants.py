@@ -1,11 +1,12 @@
 import ast
+import math
 import re
 from collections import Counter
 
 from checks.common import dotted_name
 
 CONSTANT_NAME = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$")
-TRIVIAL_NUMBERS = {-1, 0, 1, 2}
+SMALL_COUNT = 10
 MIN_TEXT_LENGTH = 3
 ENUM_BASE = re.compile(r"(?:^|\.)\w*(?:Enum|Flag|Choices)$")
 
@@ -32,7 +33,7 @@ def is_trivial(key):
     kind, value = key
     if kind == "str":
         return len(value) < MIN_TEXT_LENGTH or not value.strip()
-    return value in TRIVIAL_NUMBERS
+    return not math.isfinite(value) or (float(value).is_integer() and abs(value) <= SMALL_COUNT)
 
 
 def is_test_named(path):
