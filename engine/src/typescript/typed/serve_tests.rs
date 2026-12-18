@@ -49,7 +49,7 @@ fn answers_each_line_and_refuses_what_it_cannot_serve() {
     let answers: Vec<Answer> = String::from_utf8(output).unwrap().lines().map(|line| serde_json::from_str(line).unwrap()).collect();
     assert_eq!(answers.len(), 4);
     assert!(answers.iter().all(|answer| answer.status == BAD_REQUEST), "{answers:?}");
-    assert!(answers[0].stderr.starts_with("unknown check nothing"));
+    assert!(answers.iter().any(|answer| answer.stderr.starts_with("unknown check nothing")), "{answers:?}");
 }
 
 #[test]

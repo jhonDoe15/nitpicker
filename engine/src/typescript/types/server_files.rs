@@ -15,12 +15,14 @@ impl Server {
     /// on this server sees a file that changed in between.
     pub fn source_file_names(&mut self, project: &Project, tsconfig: &str) -> Result<Vec<String>, String> {
         let files: Vec<String> = self.read("getSourceFileNames", json!({ "snapshot": self.snapshot, "project": project.id }))?;
+        let Ok(mut read) = self.read.lock() else { return Ok(files) };
         for path in files.iter().map(String::as_str).chain([tsconfig]) {
-            if !self.read.contains_key(path) {
+            if !read.contains_key(path) {
                 let seen = stamp(path).map(|(written, length)| if written >= self.loading_since { (std::time::UNIX_EPOCH, u64::MAX) } else { (written, length) });
-                self.read.insert(path.to_string(), seen);
+                read.insert(path.to_string(), seen);
             }
         }
+        drop(read);
         Ok(files)
     }
 
@@ -28,7 +30,8 @@ impl Server {
     pub(super) fn changed_files(&mut self) -> (Vec<String>, Vec<String>) {
         let mut changed = Vec::new();
         let mut deleted = Vec::new();
-        self.read.retain(|path, then| {
+        let Ok(mut read) = self.read.lock() else { return (changed, deleted) };
+        read.retain(|path, then| {
             let now = stamp(path);
             if now == *then {
                 return true;
@@ -36,6 +39,13 @@ impl Server {
             if now.is_some() { changed.push(path.clone()) } else { deleted.push(path.clone()) }
             false
         });
+        if let Some(shared) = self.channel.shared() {
+            shared.changes.record(changed.drain(..).chain(deleted.drain(..)));
+            drop(read);
+            let (paths, seen) = shared.changes.since(self.seen);
+            self.seen = seen;
+            (changed, deleted) = paths.into_iter().partition(|path| std::path::Path::new(path).exists());
+        }
         changed.sort();
         deleted.sort();
         (changed, deleted)

@@ -170,7 +170,7 @@ pub fn answer(args: &[String], (files, settings): (Vec<ServedFile>, Vec<Vec<Stri
     *kept = Some(Kept::of(&call.compiler, session));
     let stderr = format!("{} typed files, {} findings; {:.0} ms; {counts}", listed.len(), findings.len(), started.elapsed().as_secs_f64() * 1e3);
     let findings: Vec<Sent> = findings.into_iter().map(sent).collect();
-    Answer { status: 0, stderr, report: None, findings: Some(serde_json::to_value(findings).expect("json")) }
+    Answer { status: 0, stderr, report: None, findings: Some(serde_json::to_value(findings).expect("json")), id: None }
 }
 
 #[cfg(test)]
