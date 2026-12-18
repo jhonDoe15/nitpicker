@@ -84,22 +84,31 @@ return (//ClassDeclaration[ModifierList/Annotation[
         message="Build the HTTP client once, from the injected RestClient.Builder or RestTemplateBuilder, and keep it in a final field or a @Bean. A client built in each call throws away its connection pool.">
     <priority>2</priority>
     <properties><property name="xpath"><value><![CDATA[
-let $onlyFrom := function($method, $callers) {
-  let $uses := $method/parent::ClassBody//(MethodCall[*[1][self::ArgumentList or self::ThisExpression[not(*)]]]
-      | MethodReference[*[1][self::ThisExpression[not(*)]]])[@MethodName = $method/@Name]
+let $deferred := function($node) {
+  exists($node/ancestor-or-self::*[self::LambdaExpression or self::MethodReference]
+    [not(parent::ArgumentList/parent::MethodCall[@MethodName = 'orElseGet']
+      [*[1][pmd-java:typeIs('java.util.Optional')]])])
+},
+    $onlyFrom := function($method, $callers) {
+  let $owner := string($method/parent::ClassBody/parent::*/@CanonicalName),
+      $uses := $method/parent::ClassBody//(MethodCall | MethodReference)[@MethodName = $method/@Name]
+        [*[1][self::ArgumentList or self::ThisExpression[not(*)] or ($owner != '' and pmd-java:typeIs($owner))]]
   return $method/@Visibility = 'private' and exists($uses)
-    and (every $use in $uses satisfies exists($use/ancestor::* intersect $callers))
+    and (every $use in $uses satisfies not($deferred($use)) and exists($use/ancestor::* intersect $callers))
 },
     $setupMethod := function($method) {
   let $body := $method/parent::ClassBody,
       $starts := ($body/ConstructorDeclaration, $body/Initializer, $body/FieldDeclaration,
-        $body/MethodDeclaration[ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Bean')]]),
+        $body/MethodDeclaration[ModifierList/Annotation[
+          pmd-java:typeIs('org.springframework.context.annotation.Bean')
+          or pmd-java:typeIs('jakarta.annotation.PostConstruct')
+          or pmd-java:typeIs('javax.annotation.PostConstruct')]]),
       $helpers := $body/MethodDeclaration[$onlyFrom(., $starts)]
   return exists($method intersect ($starts, $helpers, $body/MethodDeclaration[$onlyFrom(., ($starts, $helpers))]))
 },
     $setup := function($node) {
   not($node/ancestor::MethodDeclaration)
-  or $setupMethod($node/ancestor::MethodDeclaration[1])
+  or (not($deferred($node)) and $setupMethod($node/ancestor::MethodDeclaration[1]))
   or $node/ancestor::MethodDeclaration[1][pmd-java:modifiers() = 'static']
     [exists($node/ancestor::ReturnStatement[ancestor::MethodDeclaration[1] is $node/ancestor::MethodDeclaration[1]])]
 }
