@@ -16,7 +16,11 @@ function exchange(address: string, chunks: readonly string[]): Promise<string> {
     const socket = createConnection(address);
     const send = chunks.reduceRight<() => void>(
       (next, chunk) => () => {
-        socket.write(chunk, next);
+        socket.write(chunk, () => {
+          setImmediate(() => {
+            setImmediate(next);
+          });
+        });
       },
       () => undefined,
     );

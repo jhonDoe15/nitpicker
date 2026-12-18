@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { RUN_ALONE_STATUS } from '../../../../../shared/processes/run-hosts/run-host-client.mts';
 import { hostedRun } from '../oxlint-plan.mts';
 import { createProject } from '../test-support/oxlint-project.mts';
@@ -131,4 +131,37 @@ describe('a planner process that serves several packages', () => {
     expect(reactFirst.map(({ stdout }) => stdout)).toEqual(alone);
     expect(serverFirst.map(({ stdout }) => stdout)).toEqual([alone[1], alone[0]]);
   }, 60_000);
+});
+
+describe('the planner run as a script', () => {
+  it('plans the package named on its command line', async () => {
+    const written: string[] = [];
+    const stdout = vi.spyOn(process.stdout, 'write').mockImplementation((text) => {
+      written.push(String(text));
+      return true;
+    });
+    const argv = process.argv;
+    const cwd = process.cwd();
+    for (const [name, value] of Object.entries(
+      environmentOf(first, path.join(first, 'policy.mjs')),
+    )) {
+      vi.stubEnv(name, value);
+    }
+    process.argv = [argv[0] ?? '', PLANNER, first, '**/*.ts'];
+    process.chdir(first);
+    try {
+      vi.resetModules();
+      await import('../oxlint-plan.mts');
+      expect(process.exitCode).toBe(0);
+      expect(groupsOf({ status: 0, stdout: written.join(''), stderr: '' })).toEqual([
+        { files: ['src/a.ts'], rules: { 'no-debugger': [2] }, globals: {}, settings: {} },
+      ]);
+    } finally {
+      process.argv = argv;
+      process.chdir(cwd);
+      process.exitCode = undefined;
+      stdout.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
 });

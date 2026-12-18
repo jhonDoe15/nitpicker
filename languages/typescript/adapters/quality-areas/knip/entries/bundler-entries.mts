@@ -62,15 +62,15 @@ export function bundlerEntries(
   list: (folder: string) => string[] = listConfigs,
 ): string[] {
   const root = path.resolve(projectRoot);
-  return list(projectRoot)
-    .filter((name) => BUNDLER_CONFIG.test(name))
-    .flatMap((name) => {
-      const config = path.resolve(root, name);
-      if (!config.startsWith(root + path.sep) || path.dirname(config) !== root) {
-        return [];
-      }
-      return entryPaths(readFileSync(config, 'utf8')).flatMap((entry) => entryGlobs('.', entry));
-    });
+  return list(projectRoot).flatMap((name) => {
+    const config = path.resolve(root, name);
+    if (!config.startsWith(root + path.sep) || path.dirname(config) !== root) {
+      return [];
+    }
+    return BUNDLER_CONFIG.test(name)
+      ? entryPaths(readFileSync(config, 'utf8')).flatMap((entry) => entryGlobs('.', entry))
+      : [];
+  });
 }
 
 export function conventionalEntries(sourceRoots: readonly string[]): string[] {
