@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bucketOf, effectiveSize, scoreLabelChange, scoreOf } from './score.mts';
+import { bucketOf, effectiveSize, LOWEST_BUCKET, scoreLabelChange, scoreOf } from './score.mts';
 
 describe('scoreOf', () => {
   it('multiplies impact by confidence and divides by size', () => {
@@ -48,9 +48,9 @@ describe('bucketOf', () => {
     expect(bucketOf(0.3)).toBe('score: 0.28+');
     expect(bucketOf(0.14)).toBe('score: 0.14+');
     expect(bucketOf(0.0175)).toBe('score: 0.0175+');
-    expect(bucketOf(0.0174)).toBe('score: under 0.0175');
-    expect(bucketOf(0)).toBe('score: under 0.0175');
-    expect(bucketOf(-1)).toBe('score: under 0.0175');
+    expect(bucketOf(0.0174)).toBe(LOWEST_BUCKET);
+    expect(bucketOf(0)).toBe(LOWEST_BUCKET);
+    expect(bucketOf(-1)).toBe(LOWEST_BUCKET);
   });
 });
 
