@@ -137,7 +137,9 @@ of a bean class that a handler builds and uses locally, and an element a predica
 `anyMatch`, ...) only compared with request data. A Kotlin `suspend` handler's `Continuation`
 parameter is not request data, and locals the coroutine state machine saves keep their own data.
 Shared classes are the classes `spring-scope-capture` treats as singletons, the types a singleton
-`@Bean` method returns and the project classes it constructs (for a project return type also its
+`@Bean` method returns and the project classes of that type it constructs (an object of another type
+that the method or its lambdas build, such as a principal made per request, is not shared, and a helper
+it hands the bean is reached through the bean's field; for a project return type also its
 subclasses that are not components themselves), classes named in `@Import`, `@WebFilter`,
 `@WebServlet` and `@WebListener` classes, enums, Kotlin `object`s, and every superclass of these.
 A registry keyed by request data (in-flight keys, per-key locks, pending replies, an unbounded memo
