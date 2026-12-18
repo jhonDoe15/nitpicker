@@ -49,3 +49,17 @@ fn null_ternary_reports_an_inner_null_arm_only_where_the_outer_conditional_is_pr
     let expected = wanted(&[(30, "NullTernary", ""), (35, "NullTernary", "")]);
     assert_eq!(rows("Gauges.java", &["NullTernary"]), expected);
 }
+
+/// `new Source<>() { .. }` takes its type arguments from where it stands, a field's type or a generic method's
+/// parameter, so its `load(Slot)` implements `load(K)`: MissingOverride as with explicit type arguments, and no
+/// EffectivelyPrivate. A method no supertype declares is still effectively private, and one with `@Override` clean.
+#[test]
+fn methods_of_a_diamond_anonymous_class_override_the_inferred_supertype() {
+    let expected = wanted(&[
+        (19, "MissingOverride", "Did you mean '@Override public List<String> load(Slot slot) {'?"),
+        (25, "MissingOverride", "Did you mean '@Override public String load(Slot slot) {'?"),
+        (36, "MissingOverride", "Did you mean '@Override public Integer load(Slot slot) {'?"),
+        (40, "EffectivelyPrivate", "Did you mean 'String extra(Slot slot) {'?"),
+    ]);
+    assert_eq!(rows("Feeds.java", &["MissingOverride", "EffectivelyPrivate"]), expected);
+}
