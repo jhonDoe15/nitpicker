@@ -2,10 +2,10 @@
 //! follows the call on that path is not reached: a dereference after `if (x == null) fail("...")` is not a dereference
 //! of null when `fail` only throws. A method that only loops (no way out and no throw) does not end the path; one
 //! with no way to return that may either loop or throw does. SpotBugs 4.9.8 does so for a method of the same class,
-//! of another class of the run, inherited from a library class, and for a method that only calls such a method. A
-//! call that may run an override counts only when every override in a class of the run below the receiver's type
-//! always throws too: one that returns keeps the path going, while one in a class beside the receiver's type does
-//! not matter. No method of an abstract class or an interface counts (such a body is a default for subclasses to
+//! of another class of the run, inherited from a library class, and for a static method that only calls such a
+//! static method (`relays`). A call that may run an override counts only when every override in a class of the run
+//! below the receiver's type always throws too: one that returns keeps the path going, while one in a class beside
+//! the receiver's type does not matter. A `super.` call runs only the method it names. No method of an abstract class or an interface counts (such a body is a default for subclasses to
 //! replace).
 //!
 //! The null-pointer patterns build their flow graphs (`nulls::effects::Unit`) with `Context::guards`, so all of them
@@ -53,6 +53,12 @@ pub fn declaration<'a>(context: &Context<'a>, class: Node<'a>, method: &Method) 
     })
 }
 
+/// Whether a method invocation is made on `super` (`super.m()` or `Outer.super.m()`): compiled to a call that runs
+/// exactly the named method, never an override.
+fn through_super(call: Node) -> bool {
+    children(call).iter().any(|part| part.kind() == "super")
+}
+
 /// Whether no path through the graph leaves it normally (falls out of its end or reaches a `return`) and some path
 /// throws: ends at a `throw` or at a call that never returns. An exception a block may throw reaches the handlers
 /// around it. A graph whose every path loops forever does not count.
@@ -84,18 +90,27 @@ impl<'a> Context<'a> {
         if self.halts(call) { vec![Guard::Always] } else { Vec::new() }
     }
 
-    /// Whether a call made as a statement never comes back normally.
+    /// Whether a call made as a statement never comes back normally: the method it names always throws, and so does
+    /// every method of the run that the call may run in its place. A `super.` call (also `Outer.super.`) runs exactly
+    /// the method it names, so no override is asked about.
     pub fn halts(&self, call: Node) -> bool {
-        if call.kind() != "method_invocation" || !parent(call).is_some_and(|above| above.kind() == "expression_statement") {
-            return false;
-        }
-        self.resolver.resolve_call(call).is_some_and(|resolved| self.halting(&resolved))
+        self.statement_call(call).is_some_and(|resolved| self.named_halts(&resolved) && (through_super(call) || !self.overridden_by_returning(&resolved)))
     }
 
-    /// Whether a call never returns normally: the method it names always throws, and so does every method of the run
-    /// that the call may run in its place.
-    pub fn halting(&self, call: &Call) -> bool {
-        self.named_halts(call) && !self.overridden_by_returning(call)
+    /// Whether a call in the body of a method being worked out ends the path there. SpotBugs 4.9.8 follows a call
+    /// only from a static method to a static method: an instance method whose body only calls one that always throws
+    /// (through `this`, `super.`, a parameter, or a static method) is taken to return, and so is a static method whose
+    /// body only calls an instance method that always throws.
+    fn relays(&self, method: &Method, call: Node) -> bool {
+        method.is_static && self.statement_call(call).is_some_and(|resolved| resolved.method.is_static && self.named_halts(&resolved))
+    }
+
+    /// The method a call made as a statement names. A call whose result is used is taken to return.
+    fn statement_call(&self, call: Node) -> Option<Call> {
+        if call.kind() != "method_invocation" || !parent(call).is_some_and(|above| above.kind() == "expression_statement") {
+            return None;
+        }
+        self.resolver.resolve_call(call)
     }
 
     /// Whether a class of the run below the receiver's type overrides the called method with one that may return.
@@ -141,7 +156,7 @@ impl<'a> Context<'a> {
             return false;
         };
         self.proving.borrow_mut().push(wanted.clone());
-        let found = always_throws(&cfg::build(self.file, body, &|node| self.guards(node)));
+        let found = always_throws(&cfg::build(self.file, body, &|node| if self.relays(&call.method, node) { vec![Guard::Always] } else { Vec::new() }));
         self.proving.borrow_mut().pop();
         self.halting.borrow_mut().insert(wanted, found);
         found

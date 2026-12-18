@@ -330,6 +330,286 @@ fn the_overrides_of_a_method_of_another_file_follow_each_receiver() {
     assert_eq!(lines("across", &files, None), vec![some_path("Crew.java", 8)]);
 }
 
+const LATCH: &str = "package berth;
+
+public class Latch {
+    public void deny(String why) {
+        throw new IllegalStateException(why);
+    }
+}
+
+class SoftLatch extends Latch {
+    @Override
+    public void deny(String why) {
+        System.out.println(why);
+    }
+
+    int viaSuper(String s) {
+        if (s == null) {
+            super.deny(\"here\");
+        }
+        return s.length();
+    }
+
+    int viaThis(String s) {
+        if (s == null) {
+            deny(\"here\");
+        }
+        return s.length();
+    }
+
+    class Inner {
+        int viaOuterSuper(String s) {
+            if (s == null) {
+                SoftLatch.super.deny(\"inner\");
+            }
+            return s.length();
+        }
+    }
+}
+
+class HardLatch extends Latch {
+    int viaSuperBeside(String s) {
+        if (s == null) {
+            super.deny(\"beside\");
+        }
+        return s.length();
+    }
+}
+
+class LooseLatch extends Latch {
+    @Override
+    public void deny(String why) {
+        super.deny(why);
+    }
+
+    int viaSuperOfLoose(String s) {
+        if (s == null) {
+            super.deny(\"loose\");
+        }
+        return s.length();
+    }
+}
+
+class OpenLoose extends LooseLatch {
+    @Override
+    public void deny(String why) {
+        System.out.println(why);
+    }
+
+    int viaThisOfOpen(String s) {
+        if (s == null) {
+            super.deny(\"open\");
+        }
+        return s.length();
+    }
+}
+";
+
+const MID_LATCH: &str = "package berth;
+
+class Mid extends Latch {
+    int viaSuperAbove(String s) {
+        if (s == null) {
+            super.deny(\"mid\");
+        }
+        return s.length();
+    }
+}
+
+class Low extends Mid {
+    @Override
+    public void deny(String why) {
+        System.out.println(why);
+    }
+}
+
+class Relay extends Latch {
+    void relay() {
+        super.deny(\"relay\");
+    }
+
+    int viaRelay(String s) {
+        if (s == null) {
+            relay();
+        }
+        return s.length();
+    }
+}
+
+class Firm extends Latch {
+    @Override
+    public void deny(String why) {
+        super.deny(why);
+    }
+}
+
+class FirmUser {
+    int viaFirm(Firm g, String s) {
+        if (s == null) {
+            g.deny(\"firm\");
+        }
+        return s.length();
+    }
+}
+";
+
+const STIFF: &str = "package berth;
+
+class Stiff extends Latch {
+    void relay() {
+        deny(\"stiff\");
+    }
+
+    int viaVirtualRelay(String s) {
+        if (s == null) {
+            relay();
+        }
+        return s.length();
+    }
+}
+
+class Shut extends Latch {
+    private void relay() {
+        super.deny(\"shut\");
+    }
+
+    int viaPrivateRelay(String s) {
+        if (s == null) {
+            relay();
+        }
+        return s.length();
+    }
+}
+
+class Plain {
+    void stop(String why) {
+        throw new IllegalStateException(why);
+    }
+
+    private void relay() {
+        stop(\"plain\");
+    }
+
+    int viaPlainRelay(String s) {
+        if (s == null) {
+            relay();
+        }
+        return s.length();
+    }
+}
+
+class Lone extends Plain {
+    void relay() {
+        super.stop(\"lone\");
+    }
+
+    int viaLoneRelay(String s) {
+        if (s == null) {
+            relay();
+        }
+        return s.length();
+    }
+
+    int viaLoneSuper(String s) {
+        if (s == null) {
+            super.stop(\"lone\");
+        }
+        return s.length();
+    }
+}
+";
+
+const MIX: &str = "package berth;
+
+class Mix {
+    static void fail(String why) {
+        throw new IllegalStateException(why);
+    }
+
+    void relayToStatic() {
+        fail(\"inst\");
+    }
+
+    static void relayToInstance(Plain p) {
+        p.stop(\"static\");
+    }
+
+    static void relayToSuperish(Lone l) {
+        l.stop(\"x\");
+    }
+
+    final void finalRelay(Plain p) {
+        p.stop(\"final\");
+    }
+
+    int viaInstanceToStatic(String s) {
+        if (s == null) {
+            relayToStatic();
+        }
+        return s.length();
+    }
+
+    int viaStaticToInstance(Plain p, String s) {
+        if (s == null) {
+            relayToInstance(p);
+        }
+        return s.length();
+    }
+
+    int viaFinal(Plain p, String s) {
+        if (s == null) {
+            finalRelay(p);
+        }
+        return s.length();
+    }
+
+    private void privateToStatic() {
+        fail(\"private\");
+    }
+
+    int viaPrivateToStatic(String s) {
+        if (s == null) {
+            privateToStatic();
+        }
+        return s.length();
+    }
+}
+";
+
+/// A `super.` call runs exactly the method it names, so SpotBugs 4.9.8 ends the path there whatever overrides it,
+/// below the caller (`SoftLatch` itself, `Low` below `Mid`) or beside it (`HardLatch`), also through
+/// `SoftLatch.super.` from an inner class. A plain call in the same class still may run the returning override
+/// (`SoftLatch.viaThis`, line 26). A method whose body only makes such a `super.` call is taken to return
+/// (`LooseLatch.deny` asked through `OpenLoose`, `Relay.relay`, `Firm.deny`).
+#[test]
+fn a_super_call_runs_only_the_method_it_names() {
+    let found = lines("supers", &[("berth/Latch.java", LATCH), ("berth/Mid.java", MID_LATCH)], None);
+    assert_eq!(found, vec![some_path("Latch.java", 26), some_path("Latch.java", 72), some_path("Mid.java", 28), some_path("Mid.java", 44)]);
+}
+
+/// SpotBugs 4.9.8 passes a halt on only from a static method that calls a static method (`Guards.failAgain` in the
+/// first test): an instance method that only calls one that always throws, through `this`, `super.` or a parameter,
+/// or that only calls a static one, is taken to return, and so is a static method that only calls an instance one.
+#[test]
+fn only_a_static_method_that_calls_a_static_method_passes_a_halt_on() {
+    let found = lines("relays", &[("berth/Latch.java", LATCH), ("berth/Stiff.java", STIFF), ("berth/Mix.java", MIX)], None);
+    let relayed = [
+        ("Stiff.java", 12),
+        ("Stiff.java", 25),
+        ("Stiff.java", 42),
+        ("Stiff.java", 55),
+        ("Mix.java", 28),
+        ("Mix.java", 35),
+        ("Mix.java", 42),
+        ("Mix.java", 53),
+    ];
+    let mut expected: Vec<_> = relayed.iter().map(|(file, line)| some_path(file, *line)).collect();
+    expected.extend([some_path("Latch.java", 26), some_path("Latch.java", 72)]);
+    expected.sort();
+    assert_eq!(found, expected);
+}
+
 const BASE: &str = "package kit;
 
 public class Base {
