@@ -220,8 +220,12 @@ function summaryLine(entry: RuleEntry, root: string | undefined): string {
 function listedEntries(
   preset: string,
   config: NitpickerConfig,
-  { tool, fixable, labels }: RulesOptions,
-  environment: NodeJS.ProcessEnv,
+  {
+    tool,
+    fixable,
+    labels,
+    environment,
+  }: RulesOptions & { readonly environment: NodeJS.ProcessEnv },
 ): readonly RuleEntry[] {
   const enabled = enabledAnalyzers(preset, config, environment);
   const filter = labelFilter(labels);
@@ -284,7 +288,7 @@ export function runRulesCommand({
   }
   const { preset, config } = rulesPreset(read.options, currentProjectRoot);
   return withLanguages([preset], () => {
-    const listed = listedEntries(preset, config, read.options, environment);
+    const listed = listedEntries(preset, config, { ...read.options, environment });
     stdout.write(rulesText(preset, listed, read.options));
     return 0;
   });

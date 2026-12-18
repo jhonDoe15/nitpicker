@@ -30,7 +30,7 @@ Part of the [Kotlin preset guide](../kotlin-preset.md).
   (`pit-generated.test.mjs`), and the real PIT 1.17.4 report of the measurement project with the
   facts of its sources (`kotlin-measurement.test.mjs`: the counts of the unfiltered report, the 45
   mutants left out by rule and the 14 that stay, listed one by one).
-  `languages/java/adapters/reporting/kotlin-checks/kotlin-generated-filter.test.mts` reads the mutation facts of a
+  `languages/java/adapters/reporting/kotlin-generated-filter.test.mts` reads the mutation facts of a
   report directory: a good report, the empty report of a module without Kotlin files, a missing
   one and unusable ones. `languages/java/adapters/kotlin/report-names/kotlin-report-contract.test.mts`
   fails when the no-Kotlin-files branch of a build tool lacks one of the three reports.

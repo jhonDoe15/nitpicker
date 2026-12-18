@@ -115,7 +115,7 @@ type SummaryRequest = {
   readonly metadata?: MetadataMap;
 };
 
-export function configuredAnalyzers(environment: NodeJS.ProcessEnv): readonly Analyzer[] {
+function configuredAnalyzers(environment: NodeJS.ProcessEnv): readonly Analyzer[] {
   return analyzersOf(untypedConfiguredAnalyzers(environment));
 }
 

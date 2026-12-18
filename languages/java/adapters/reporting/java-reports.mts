@@ -27,11 +27,7 @@ import { sarifFindings } from './sarif/sarif-reports.mts';
 import { readCustomRuleFindings } from '../custom-rules/custom-rule-findings.mts';
 import { projectWideReport, reportModuleProjects } from '../../builds/project-wide.mts';
 import { applyRuleMessages } from '../../messages/rule-messages.mts';
-import {
-  readKotlinFindings,
-  requireKotlinManifest,
-  sourceLocator,
-} from './kotlin-checks/kotlin-reports.mts';
+import { readKotlinFindings, requireKotlinManifest, sourceLocator } from './kotlin-reports.mts';
 import {
   type Findings,
   type ModuleContext,

@@ -1,4 +1,3 @@
-import { matchingClose } from '../../source-text/brackets/matching-close.mts';
 import { entityKey } from './scanning/names.mts';
 import type { ReadText } from './fact-types.mts';
 
@@ -56,9 +55,20 @@ function wordKeys(text: string): string[] {
   return [...text.matchAll(WORD)].map(([word]) => entityKey(word));
 }
 
+const PAREN_DEPTH: ReadonlyMap<string, number> = new Map([
+  ['(', 1],
+  [')', -1],
+]);
+
 function closingParen(text: string, open: number): number {
-  const close = matchingClose(text, open);
-  return close < 0 ? text.length : close;
+  let depth = 0;
+  for (const [offset, char] of text.slice(open).split('').entries()) {
+    depth += PAREN_DEPTH.get(char) ?? 0;
+    if (depth === 0) {
+      return open + offset;
+    }
+  }
+  return text.length;
 }
 
 function skipArguments(text: string, from: number): number {
