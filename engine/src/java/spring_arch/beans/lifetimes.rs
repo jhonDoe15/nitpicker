@@ -1,6 +1,7 @@
 //! `Lifetimes.singletons` and `Lifetimes.perUseBeans` for the request-state rule: the classes that live as one shared
 //! instance (singleton components, servlet components, singleton `@Import`ed classes, singleton `@Bean` products
-//! with the run's classes their method builds and the products' subclasses) and the beans made per use.
+//! with the run's classes their method builds that are of the product's type, and the products' subclasses) and the
+//! beans made per use. A class the method builds of another type (a per-request value its lambda makes) is not one.
 use super::super::web::Code;
 use super::super::Classes;
 use super::scope::Scopes;
@@ -74,7 +75,7 @@ pub fn singletons(classes: &Classes) -> BTreeSet<String> {
             let code = code.get_or_insert_with(|| Code::read(classes));
             let key = (name.clone(), method.name.clone(), method.descriptor.clone());
             for call in code.unit(&key).map_or(&[][..], |unit| unit.constructor_calls.as_slice()) {
-                if classes.main.get(&call.owner).is_some_and(|built| !is_component(classes, built)) {
+                if classes.main.get(&call.owner).is_some_and(|built| !is_component(classes, built)) && classes.assignable(&call.owner, &made) {
                     found.insert(call.owner.clone());
                 }
             }
