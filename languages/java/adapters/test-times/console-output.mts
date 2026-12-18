@@ -5,7 +5,7 @@ import {
   parseXml,
   type XmlElement,
 } from '../../../../shared/ingest/report-records.mts';
-import { sourceLocator as sourceLocatorUntyped } from '../reporting/kotlin-reports.mts';
+import { sourceLocator as sourceLocatorUntyped } from '../reporting/kotlin-checks/kotlin-reports.mts';
 import { pathInside as pathInsideUntyped } from '../review-rules/java-sources.mts';
 import { TEST_RESULTS_DIRECTORY } from './slow-tests.mts';
 import type { Locate } from './typed/locate-type.mts';

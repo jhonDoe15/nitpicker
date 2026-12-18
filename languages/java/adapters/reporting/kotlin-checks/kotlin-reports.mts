@@ -1,46 +1,46 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { resolveInside as untypedResolveInside } from '../../../../shared/conventions/read-inside.mts';
-import { createGeneratedFilter } from '../../ingest/kotlin-mutants/generated-filter.mts';
-import { KOTLIN_REPORTS } from '../kotlin/report-names/kotlin-report-names.mts';
-import { readKotlinClassLimitFindings } from '../kotlin/kotlin-class-limits.mts';
-import { withDetektCountRatchets } from '../kotlin/detekt/detekt-counts.mts';
-import { functionUnitLocator } from './function-locator.mts';
+import { resolveInside as untypedResolveInside } from '../../../../../shared/conventions/read-inside.mts';
+import { createGeneratedFilter } from '../../../ingest/kotlin-mutants/generated-filter.mts';
+import { KOTLIN_REPORTS } from '../../kotlin/report-names/kotlin-report-names.mts';
+import { readKotlinClassLimitFindings } from '../../kotlin/kotlin-class-limits.mts';
+import { withDetektCountRatchets } from '../../kotlin/detekt/detekt-counts.mts';
+import { functionUnitLocator } from '../function-locator.mts';
 import { detektFindings, formatterFindings } from './kotlin-format-reports.mts';
-import { kotlinFormatAdvice } from '../kotlin/style/kotlin-format-advice.mts';
+import { kotlinFormatAdvice } from '../../kotlin/style/kotlin-format-advice.mts';
 import {
   readKotlinCrapFindings,
   readKotlinMetrics,
   readKotlinStructureFindings,
-} from '../kotlin/kotlin-metrics.mts';
-import { readCompilerFindings } from '../kotlin/rules/kotlin-compiler.mts';
-import { applyKotlinRuleMessages } from '../kotlin/rules/kotlin-messages.mts';
+} from '../../kotlin/kotlin-metrics.mts';
+import { readCompilerFindings } from '../../kotlin/rules/kotlin-compiler.mts';
+import { applyKotlinRuleMessages } from '../../kotlin/rules/kotlin-messages.mts';
 import {
   readCatchLogFindings,
   readTestAssertionFindings,
-} from '../kotlin/rules/kotlin-source-rules.mts';
-import { readSuppressionFindings } from '../kotlin/rules/kotlin-suppressions.mts';
-import { withFrameworkAllowances } from '../kotlin/scan/framework-allowances.mts';
-import { withoutCoveredCasts } from '../kotlin/scan/casts/cast-precedence.mts';
-import { readKotlinSourceFindings } from '../kotlin/scan/kotlin-scan.mts';
+} from '../../kotlin/rules/kotlin-source-rules.mts';
+import { readSuppressionFindings } from '../../kotlin/rules/kotlin-suppressions.mts';
+import { withFrameworkAllowances } from '../../kotlin/scan/framework-allowances.mts';
+import { withoutCoveredCasts } from '../../kotlin/scan/casts/cast-precedence.mts';
+import { readKotlinSourceFindings } from '../../kotlin/scan/kotlin-scan.mts';
 import {
   readKotlinFanOutFindings,
   readKotlinReviewFindings,
-} from '../kotlin/review-rules/review-findings.mts';
-import { withoutCoveredFindings } from '../kotlin/review-rules/finding/review-finding.mts';
+} from '../../kotlin/review-rules/review-findings.mts';
+import { withoutCoveredFindings } from '../../kotlin/review-rules/finding/review-finding.mts';
 import { readKotlinNotes } from './kotlin-notes.mts';
-import { withoutTransactionAwareCacheWrites } from '../spring/transactions/transaction-aware.mts';
-import { springRoots } from '../spring/transactions/transaction-filters.mts';
-import { withoutTransactionalCallers } from '../spring/transactions/transactional-callers.mts';
-import { withoutSpringCoveredReads } from '../spring/configuration/covered-reads.mts';
-import { callUntyped } from '../typed/java-values.mts';
+import { withoutTransactionAwareCacheWrites } from '../../spring/transactions/transaction-aware.mts';
+import { springRoots } from '../../spring/transactions/transaction-filters.mts';
+import { withoutTransactionalCallers } from '../../spring/transactions/transactional-callers.mts';
+import { withoutSpringCoveredReads } from '../../spring/configuration/covered-reads.mts';
+import { callUntyped } from '../../typed/java-values.mts';
 import {
   fieldOf,
   listOf,
   messageOf,
   parseJson,
   textsOf,
-} from '../../../../shared/values/readers.mts';
+} from '../../../../../shared/values/readers.mts';
 
 type KotlinContext = Readonly<Record<string, unknown>> & {
   readonly reportRoot: string;

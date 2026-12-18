@@ -86,11 +86,7 @@ function inside(type: OutlineType, offset: number): boolean {
 
 /** A type and every type that encloses it, innermost first. */
 export function enclosingTypes(type: OutlineType | undefined): OutlineType[] {
-  const chain: OutlineType[] = [];
-  for (let next = type; next !== undefined; next = next.parent) {
-    chain.push(next);
-  }
-  return chain;
+  return type === undefined ? [] : [type, ...enclosingTypes(type.parent)];
 }
 
 /**

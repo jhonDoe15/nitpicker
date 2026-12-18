@@ -1,8 +1,7 @@
+import type { OpenFinding } from '../../../../../shared/values/findings.mts';
 import { normalizeReportPath } from '../../../../../shared/ingest/report-records.mts';
 
-export type Finding = Readonly<Record<string, unknown>>;
-
-export function toolError(rule: string, message: string): Finding {
+export function toolError(rule: string, message: string): OpenFinding {
   return {
     tool: 'errorprone',
     rule,
@@ -14,8 +13,8 @@ export function toolError(rule: string, message: string): Finding {
 }
 
 function relativeTo(file: string, root: string): string | undefined {
-  const normalized: unknown = normalizeReportPath(file, root);
-  return typeof normalized === 'string' ? normalized : caseInsensitiveRelative(file, root);
+  const normalized = normalizeReportPath(file, root);
+  return normalized ?? caseInsensitiveRelative(file, root);
 }
 
 export function projectRelative(file: string, roots: readonly string[]): string[] {
@@ -35,6 +34,6 @@ function caseInsensitiveRelative(file: string, root: string): string | undefined
   if (!candidate.toLowerCase().startsWith(prefix.toLowerCase())) {
     return undefined;
   }
-  const normalized: unknown = normalizeReportPath(candidate.slice(prefix.length));
-  return typeof normalized === 'string' ? normalized : undefined;
+  const normalized = normalizeReportPath(candidate.slice(prefix.length));
+  return normalized;
 }

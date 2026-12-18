@@ -5,7 +5,7 @@ import {
   MANAGE,
   rows,
   useFactsFindings,
-} from './test-support/facts-findings.mts';
+} from '../test-support/facts-findings.mts';
 
 const pythonE2eEnabled = process.env['NITPICKER_PYTHON_E2E'] === '1';
 const findingsOf = useFactsFindings();

@@ -49,11 +49,9 @@ function fileProblems(
     return [problem('committedEnvFile', file, envMessage(file))];
   }
   const testAsset = isTestAsset(file);
-  if (keyFiles.has(file) && !testAsset) {
-    return [problem('committedPrivateKey', file, keyMessage(file, 'holds'))];
-  }
-  if (isKeyFileName(base) && !testAsset) {
-    return [problem('committedPrivateKey', file, keyMessage(file, 'may hold'))];
+  const keyHeld = keyFiles.has(file) ? 'holds' : isKeyFileName(base) ? 'may hold' : undefined;
+  if (keyHeld !== undefined && !testAsset) {
+    return [problem('committedPrivateKey', file, keyMessage(file, keyHeld))];
   }
   if (isTooling(file) || output.files.has(file)) {
     return [];
