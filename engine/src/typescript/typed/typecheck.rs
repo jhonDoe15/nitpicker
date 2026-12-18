@@ -108,7 +108,7 @@ pub fn answer(args: &[String], kept: &mut Option<Kept>) -> Answer {
         Ok(result) => {
             let count = result["diagnostics"].as_array().map_or(0, Vec::len);
             let stderr = format!("type check: {count} diagnostics; {:.0} ms", started.elapsed().as_secs_f64() * 1e3);
-            Answer { status: 0, stderr, report: None, findings: Some(result) }
+            Answer { status: 0, stderr, report: None, findings: Some(result), id: None }
         }
         Err(error) => Answer::failed(serve::TYPES_UNAVAILABLE, format!("types unavailable: {error}")),
     }
