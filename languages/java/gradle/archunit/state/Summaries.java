@@ -35,7 +35,10 @@ final class Summaries {
     Reach reach = new Reach();
     for (MethodFlow.Store store : method.stores.values()) {
       if (hits(store.values, live)) {
-        store.targets.forEach(target -> classify(method, target, store.op, reach));
+        boolean keyed = hits(store.keys, live);
+        store.targets.stream()
+            .filter(target -> keyed || !target.startsWith(Flow.SINGLETON))
+            .forEach(target -> classify(method, target, store.op, reach));
       }
     }
     for (MethodFlow.Call call : calls(method)) {
@@ -138,7 +141,7 @@ final class Summaries {
       if (retainer < call.alias.size()) {
         boolean receiver = instance && retainer == 0;
         call.alias.get(retainer).stream()
-            .filter(target -> !(receiver && target.startsWith(Flow.STATIC)))
+            .filter(target -> !(receiver && target.startsWith(Flow.STATIC)) && !target.startsWith(Flow.SINGLETON))
             .forEach(target -> classify(method, target, call.name, reach));
       }
     }
@@ -160,6 +163,8 @@ final class Summaries {
       reach.retains.add(0);
     } else if (target.startsWith(Flow.STATIC) && !method.name.equals("<clinit>")) {
       reach.sinks.add(new Reach.Sink(method.owner, target.substring(Flow.STATIC.length()), op, false));
+    } else if (target.startsWith(Flow.SINGLETON) && !method.name.equals("<clinit>")) {
+      reach.sinks.add(new Reach.Sink(method.owner, target.substring(Flow.SINGLETON.length()), op, false));
     }
   }
 

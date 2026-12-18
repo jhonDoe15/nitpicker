@@ -13,7 +13,7 @@ import { useTempProjects } from '../../../../shared/test-support/temp-projects.m
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
-import { mavenEffectsOnEngine } from './maven-effects-engine.mts';
+import { startMavenEffects } from './maven-effects-engine.mts';
 import { effectsJava } from './maven-effects.mts';
 
 type Call = { readonly command: string; readonly args: readonly string[] };
@@ -95,7 +95,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe('mavenEffectsOnEngine', () => {
+describe('startMavenEffects', () => {
   it('runs every module in one engine run', () => {
     const root = projectWith({});
     const { module, classpaths, library } = analyzedIn(root);
@@ -103,13 +103,13 @@ describe('mavenEffectsOnEngine', () => {
     const { log, environment } = engineIn(root, 0);
     vi.stubEnv('JAVA_HOME', home);
 
-    mavenEffectsOnEngine({
+    startMavenEffects({
       projectRoot: root,
       environment,
       spawn: javaSpawn(21),
       analyzed: [{ module, classpaths }],
       effectsOptions: ['flag=1', `skipped=2@${path.join(root, 'other')}`],
-    });
+    })();
 
     expect(
       readFileSync(path.join(module.basedir, 'target', 'nitpicker', 'effects.json'), 'utf8'),
@@ -138,7 +138,7 @@ describe('mavenEffectsOnEngine', () => {
     const { log, environment } = engineIn(root, 0);
     vi.stubEnv('JAVA_HOME', jdkIn(root));
 
-    mavenEffectsOnEngine({ environment, spawn: javaSpawn(21), analyzed: [{ module, classpaths }] });
+    startMavenEffects({ environment, spawn: javaSpawn(21), analyzed: [{ module, classpaths }] })();
 
     const [first] = listOf(
       fieldOf(fieldOf(JSON.parse(readFileSync(log, 'utf8')), 'request'), 'modules'),
@@ -153,12 +153,12 @@ describe('mavenEffectsOnEngine', () => {
     const { log, environment } = engineIn(root, 3);
     vi.stubEnv('JAVA_HOME', '');
 
-    mavenEffectsOnEngine({
+    startMavenEffects({
       projectRoot: root,
       environment: { ...environment, JAVA_HOME: home },
       spawn: javaSpawn(21),
       analyzed: [{ module, classpaths }],
-    });
+    })();
 
     expect(unavailableOf(path.join(module.basedir, 'target', 'nitpicker', 'effects.json'))).toBe(
       'The effects rules did not run: the engine failed: exit status 3',
@@ -187,13 +187,13 @@ describe('mavenEffectsOnEngine', () => {
     const { log, environment } = engineIn(root, 0);
     vi.stubEnv('JAVA_HOME', '');
 
-    mavenEffectsOnEngine({ projectRoot: root, environment, spawn: javaSpawn(21), analyzed: [] });
-    mavenEffectsOnEngine({
+    startMavenEffects({ projectRoot: root, environment, spawn: javaSpawn(21), analyzed: [] })();
+    startMavenEffects({
       projectRoot: root,
       environment,
       spawn: javaSpawn(8),
       analyzed: [{ module, classpaths }],
-    });
+    })();
 
     expect(existsSync(log)).toBe(false);
     expect(unavailableOf(path.join(module.basedir, 'target', 'nitpicker', 'effects.json'))).toBe(
@@ -207,12 +207,12 @@ describe('mavenEffectsOnEngine', () => {
     const home = jdkIn(root);
     vi.stubEnv('JAVA_HOME', home);
 
-    mavenEffectsOnEngine({
+    startMavenEffects({
       projectRoot: root,
       environment: { NITPICKER_ENGINE: 'off' },
       spawn: javaSpawn(21),
       analyzed: [{ module, classpaths }],
-    });
+    })();
 
     expect(unavailableOf(path.join(module.basedir, 'target', 'nitpicker', 'effects.json'))).toBe(
       'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform',

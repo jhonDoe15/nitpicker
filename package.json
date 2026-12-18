@@ -1,6 +1,6 @@
 {
   "name": "nitpicker",
-  "version": "0.1.0-rc.4",
+  "version": "0.1.0-rc.5",
   "description": "A quality gate for code written by coding agents. It narrows each language to one allowed way of doing each thing and fails a change only for the problems it adds.",
   "keywords": [
     "quality-gate",
@@ -48,6 +48,7 @@
     "postpack": "node scripts/typescript/emit.mjs --clean",
     "gen:overlap-probe": "node scripts/gen-overlap-probe.mts",
     "measure:shard-weights": "node scripts/shard-weights/measure.mts",
+    "process-log:summary": "node scripts/process-log/summarize.mts",
     "release:changelog": "node scripts/release/changelog.mts",
     "test:installed": "NITPICKER_INSTALLED_TEST=1 vitest run --config vitest.config.mts core/installed.test.mts",
     "test:record-eslint": "node scripts/record-eslint-reports.mts",

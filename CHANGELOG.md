@@ -11,6 +11,63 @@ about your code is explained in [troubleshooting](https://github.com/jhonDoe15/n
 
 ## [Unreleased]
 
+## [0.1.0-rc.5] - 2026-12-18
+
+### Added
+
+- A `rust` preset: rustfmt, one `cargo clippy` build, file limits and nitpicker's own Rust rules,
+  which read the source alone and also run when cargo cannot load the project (#3464, #3489, #3603,
+  #4029, #4030, #4031).
+- Custom rules without writing a plugin: YAML or JSON rule files with type and semantic matchers for
+  TypeScript, JavaScript and Java, `test-rules` and `check-rules` commands, an author guide and
+  example plugins. Complex rules load as WebAssembly plugins (#3130, #3163, #3189, #3229, #3248,
+  #3430, #3447, #3455, #3482, #3576).
+- The native engine works as a standalone command line tool, with rule descriptions, `list-rules`
+  and one findings report (#3280, #3450).
+- tsrs, a faster TypeScript 7 compiler, runs the type check and the type-aware checks by default
+  where a build exists for the platform; tsgo stays the fallback (#3683, #3697, #3897).
+- Rules for catches that only log or that log and rethrow, in every preset (#3541), for `ThreadLocal`
+  values that are set and never removed (#4034), network calls inside a parallel stream (#3403),
+  subtree walks repeated at every visited node (#3468), a `Vec` drained from the front in a loop in
+  Rust (#4036), and TypeScript accumulator copies, value widening and Effect misuse (#3127).
+- Java runs report javac deprecation, removal and cast warnings (#3769).
+- Runs show the detected React version, and rules for a later React major are listed as
+  descriptive (#3436). Runs say why Error Prone started when it does (#3417).
+
+### Changed
+
+- Much more of the analysis runs on the native engine, so fewer separate tools start. Java: most
+  SpotBugs, FindSecBugs and Error Prone checks, NullAway, the javac lint compile, Checkstyle outside
+  the layout checks, PMD for unparsable files, structure metrics, effects and the Spring
+  architecture rules. TypeScript: the residual ESLint pass is gone, React projects start no lint
+  plugin host, and the eslint-plugin-regexp, react-hooks, react-x, jsx-a11y, jest, vitest,
+  testing-library, Cypress, Playwright, node:test, mocha and formatjs rules, knip's unused files
+  and exports and the import graph all run on the engine.
+- Big runs are faster and use less memory. Gradle runs a project's heavy tool tasks at once on its
+  workers and starts its daemon during nitpicker's own start-up; Error Prone starts only for code
+  the engine leaves to it; TypeScript workspaces share one typed compiler server for the diff type
+  check and the lint pass, with a soft memory limit; light analyzers run in reused processes, and
+  one worker serves many packages.
+- SpotBugs no longer runs low-value detectors (naming, serialization declarations, Android and
+  legacy frameworks) or detectors whose findings no report shows (#3400, #3754, #3928, #3943,
+  #4032).
+- With `javaStyle: none`, Checkstyle runs only the layout checks (#4033). On an unclear formatter
+  vote, Java runs apply no formatter instead of google-java-format (#4258).
+- Stricter rules for shared state, tests that pass by chance and Java concurrency can report code
+  that rc.4 passed.
+
+### Fixed
+
+- Hundreds of false positives across the Java, Spring, TypeScript, React, accessibility, i18n,
+  test, dead-code, architecture and hygiene rules, found by running nitpicker on large open-source
+  projects (#3104, #3916, #3919, #3921, #3922, #3923, #3925, #3927, #3945, #3949, #3950, #3958,
+  #4096, #4097, #4098, #4307, #4322, #4323, #4326, #4330).
+- Lint steps no longer stall waiting for memory, the effects pass no longer runs out of memory, hung
+  engines are stopped at their deadline, and Java runs keep going past an unreadable file (#3401,
+  #3957, #4259, #4288).
+- Error Prone checks no longer take exponential time on tables of lambdas or a `pom.xml` on the
+  class path (#3520, #3760).
+
 ## [0.1.0-rc.4] - 2026-12-03
 
 ### Added
@@ -544,7 +601,8 @@ Other changes:
 - One agent skill per preset, shipped in the package.
 - Install from an attached tarball with a checksum, for versions that are not on npm.
 
-[Unreleased]: https://github.com/jhonDoe15/nitpicker/compare/v0.1.0-rc.4...HEAD
+[Unreleased]: https://github.com/jhonDoe15/nitpicker/compare/v0.1.0-rc.5...HEAD
+[0.1.0-rc.5]: https://github.com/jhonDoe15/nitpicker/releases/tag/v0.1.0-rc.5
 [0.1.0-rc.4]: https://github.com/jhonDoe15/nitpicker/releases/tag/v0.1.0-rc.4
 [0.1.0-rc.3]: https://github.com/jhonDoe15/nitpicker/releases/tag/v0.1.0-rc.3
 [0.1.0-rc.2]: https://github.com/jhonDoe15/nitpicker/releases/tag/v0.1.0-rc.2

@@ -23,11 +23,6 @@ final class RequestState {
           "org.springframework.messaging.handler.annotation.MessageMapping",
           "org.springframework.graphql.data.method.annotation.SchemaMapping",
           "org.springframework.graphql.data.method.annotation.BatchMapping",
-          "org.springframework.kafka.annotation.KafkaListener",
-          "org.springframework.amqp.rabbit.annotation.RabbitListener",
-          "org.springframework.jms.annotation.JmsListener",
-          "org.springframework.kafka.annotation.KafkaHandler",
-          "org.springframework.amqp.rabbit.annotation.RabbitHandler",
           "org.springframework.messaging.simp.annotation.SubscribeMapping",
           "org.springframework.web.bind.annotation.ModelAttribute",
           "org.springframework.web.bind.annotation.InitBinder",
@@ -61,11 +56,11 @@ final class RequestState {
           "jakarta.annotation.Resource",
           "javax.annotation.Resource");
 
-  private static final Map<String, String> STARTUP_HOOKS =
-      Map.of(
-          "org.springframework.boot.ApplicationRunner", "run(Lorg/springframework/boot/ApplicationArguments;)V",
-          "org.springframework.boot.CommandLineRunner", "run([Ljava/lang/String;)V",
-          "org.springframework.beans.factory.SmartInitializingSingleton", "afterSingletonsInstantiated()V");
+  private static final List<List<String>> STARTUP_HOOKS =
+      List.of(
+          List.of("org.springframework.boot.ApplicationRunner", "run", "1"),
+          List.of("org.springframework.boot.CommandLineRunner", "run", "1"),
+          List.of("org.springframework.beans.factory.SmartInitializingSingleton", "afterSingletonsInstantiated", "0"));
 
   private RequestState() {}
 
@@ -92,10 +87,12 @@ final class RequestState {
     Summaries summaries = new Summaries(flows, classes, stateful::contains);
     Map<Reach.Sink, String> reported = new TreeMap<>();
     for (MethodFlow flow : flows.values()) {
-      if ((flow.setsUp && !flow.name.equals("<init>")) || startsUp(flow, classes)) {
+      JavaMethod method = declared.get(flow.key());
+      if ((flow.setsUp && !flow.name.equals("<init>")) || startsUp(flow, classes)
+          || (method != null && Evidence.adminOnly(declarations(method)))) {
         continue;
       }
-      for (Map.Entry<String, String> source : sources(flow, declared.get(flow.key()), library).entrySet()) {
+      for (Map.Entry<String, String> source : sources(flow, method, library).entrySet()) {
         for (Reach.Sink found : summaries.reach(flow, Set.of(source.getKey())).sinks) {
           reported.merge(new Reach.Sink(found.owner, found.field, "", false), found.op + ":" + source.getValue(),
               (first, second) -> first.compareTo(second) <= 0 ? first : second);
@@ -110,7 +107,8 @@ final class RequestState {
           .findFirst();
       boolean injected = field.map(held -> Lifetimes.INJECTION_MARKERS.stream().anyMatch(held::isMetaAnnotatedWith))
           .orElse(false);
-      if (!injected && !field.map(held -> holdsPerUseBean(held, perUse, shared)).orElse(false)) {
+      boolean meters = field.map(Evidence::holdsMeters).orElse(false);
+      if (!injected && !meters && !field.map(held -> holdsPerUseBean(held, perUse, shared)).orElse(false)) {
         Found.add(sink, REQUEST_STATE, owner, found.field + ":" + use);
       }
     });
@@ -118,8 +116,10 @@ final class RequestState {
 
   private static boolean startsUp(MethodFlow flow, Map<String, JavaClass> classes) {
     JavaClass owner = classes.get(flow.owner);
-    return owner != null && STARTUP_HOOKS.entrySet().stream()
-        .anyMatch(hook -> (flow.name + flow.desc).equals(hook.getValue()) && owner.isAssignableTo(hook.getKey()));
+    int parameters = Type.getArgumentTypes(flow.desc).length;
+    return owner != null && flow.instance && STARTUP_HOOKS.stream()
+        .anyMatch(hook -> flow.name.equals(hook.get(1)) && parameters == Integer.parseInt(hook.get(2))
+            && owner.isAssignableTo(hook.get(0)));
   }
 
   private static boolean isObject(JavaClass type) {

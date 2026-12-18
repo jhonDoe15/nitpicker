@@ -1,7 +1,7 @@
 //! `state/Summaries.java` and `Reach.java`: for each method and argument, the state an argument's data ends up in
 //! (`sinks`) and the arguments it is kept in (`retains`), settled over the call graph (each method at most 64 times);
 //! `reach` then follows one source through a method with the settled summaries of its callees.
-use super::flow::{id, Call, Id, Ids, MethodFlow, ARG, FIELD, HELD, NEW, SELF, STATIC};
+use super::flow::{id, Call, Id, Ids, MethodFlow, ARG, FIELD, HELD, NEW, SELF, SINGLETON, STATIC};
 use super::flows::Flows;
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
@@ -63,7 +63,8 @@ impl<'s, 'a> Summaries<'s, 'a> {
         let mut reach = Reach::default();
         for store in method.stores.values() {
             if hits(&store.values, &live) {
-                for target in &store.targets {
+                let keyed = hits(&store.keys, &live);
+                for target in store.targets.iter().filter(|target| keyed || !target.starts_with(SINGLETON)) {
                     self.classify(method, target, &store.op, &mut reach);
                 }
             }
@@ -170,7 +171,7 @@ impl<'s, 'a> Summaries<'s, 'a> {
         for retainer in &callee.retains {
             if let Some(targets) = call.alias.get(*retainer) {
                 let receiver = instance && *retainer == 0;
-                for target in targets.iter().filter(|target| !(receiver && target.starts_with(STATIC))) {
+                for target in targets.iter().filter(|target| !(receiver && target.starts_with(STATIC)) && !target.starts_with(SINGLETON)) {
                     self.classify(method, target, &call.name, reach);
                 }
             }
@@ -199,7 +200,7 @@ impl<'s, 'a> Summaries<'s, 'a> {
             } else if !method.holds_state.get() && method.instance {
                 reach.retains.insert(0);
             }
-        } else if let Some(field) = target.strip_prefix(STATIC).filter(|_| method.name != "<clinit>") {
+        } else if let Some(field) = target.strip_prefix(STATIC).or_else(|| target.strip_prefix(SINGLETON)).filter(|_| method.name != "<clinit>") {
             reach.sinks.insert(sink(field, false));
         }
     }

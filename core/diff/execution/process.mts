@@ -146,7 +146,8 @@ function spawnAnalyzer(
 
 function isHosted(task: AnalyzerTask): boolean {
   return (
-    task.invocation.launch === 'hosted' && (task.memoryMegabytes ?? 0) <= HOSTED_TASK_MAX_MEGABYTES
+    task.invocation.launch === 'hosted' &&
+    (task.ownProcessMegabytes ?? task.memoryMegabytes ?? 0) <= HOSTED_TASK_MAX_MEGABYTES
   );
 }
 

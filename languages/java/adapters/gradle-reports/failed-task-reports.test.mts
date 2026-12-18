@@ -20,6 +20,27 @@ describe('a failed tool task', () => {
     ]);
   });
 
+  it("keeps its project when a Checkstyle task's engine step fails, with that task's report blank", () => {
+    const root = base({
+      'checkstyle.xml': '<checkstyle><file',
+      'checkstyle-integrationTest.xml': '<x',
+    });
+
+    markTasksNotRun(root, [
+      'nitpickerCheckstyleMainEngine',
+      'nitpickerCheckstyleIntegrationTestEngine',
+    ]);
+
+    expect(
+      ['nitpickerCheckstyleMainEngine', 'nitpickerCheckstyleTestEngine'].map(toolTaskKeepsProject),
+    ).toEqual([true, true]);
+    expect(
+      ['checkstyle.xml', 'checkstyle-integrationTest.xml'].map((name) =>
+        readFileSync(path.join(root, name), 'utf8'),
+      ),
+    ).toEqual(['<checkstyle></checkstyle>', '<checkstyle></checkstyle>']);
+  });
+
   it('replaces its partial reports with what a tool that did not run leaves', () => {
     const root = base({
       'pmd.sarif': '{"half written',

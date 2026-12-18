@@ -1,4 +1,5 @@
 pub mod bytecode;
+pub mod context;
 pub mod errorprone;
 pub mod checkstyle;
 pub mod cpd;

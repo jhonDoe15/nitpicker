@@ -217,7 +217,7 @@ Details that are decisions rather than the table:
   modules and the test support files (`conftest.py`, the `tests`/`test` folders and `testpaths`, and the
   `testing`, `fixtures`, `mocks` and other support folders that production code does not import, as
   for the security rules) declare no constants; booleans, `None`, bytes
-  and f-strings are not values. Not reported: the numbers -1, 0, 1 and 2, strings shorter than three
+  and f-strings are not values. Not reported: integers from -10 to 10, strings shorter than three
   characters or blank, a literal whose statement also names the constant
   (`assert limits.MAX_ITEMS == 50` pins the value on purpose; a lambda counts as its own statement), docstrings, imports,
   annotations, `ids=` and the argument names of `pytest.mark.parametrize`, and `id=` of

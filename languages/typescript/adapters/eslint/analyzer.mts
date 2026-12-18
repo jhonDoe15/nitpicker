@@ -37,7 +37,7 @@ type EslintInvocationRoots = {
   readonly carried?: readonly string[] | undefined;
 };
 
-type EslintInvocation = { command: string; args: string[]; cwd: string };
+type EslintInvocation = { command: string; args: string[]; cwd: string; launch: 'hosted' };
 
 type OptionalArgumentSettings = {
   readonly liveProjectRoot: string | undefined;
@@ -69,7 +69,7 @@ function invocationOf(
     ...patterns.flatMap((pattern) => ['--pattern', pattern]),
     ...policyFiles.flatMap((policyFile) => ['--policy-file', policyFile]),
   ];
-  return { command: process.execPath, args, cwd: toolRoot };
+  return { command: process.execPath, args, cwd: toolRoot, launch: 'hosted' };
 }
 
 export function createEslintAnalyzer(settings: EslintAnalyzerSettings): {

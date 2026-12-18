@@ -27,7 +27,6 @@ def noLauncher = { String tool, int wanted, Exception cause ->
         "project keeps compiling for its own release. ${cause.message ?: ''}").replaceAll(/\s+/, ' ').trim()
 }
 def skipWithoutLauncher = { Task task, String tool, Provider<Integer> wanted, String skipFile, Closure placeholder ->
-    task.javaLauncher.set(wanted.flatMap { launcherOf(it) })
     task.onlyIf {
         try {
             launcherOf(wanted.get()).get()
@@ -42,7 +41,10 @@ def skipWithoutLauncher = { Task task, String tool, Provider<Integer> wanted, St
     }
 }
 
+project.ext.nitpickerFormatterJava = { launcherOf(formatterJdk.get()).get().executablePath.asFile.absolutePath }
+
 tasks.withType(Checkstyle).configureEach { task ->
+    task.javaLauncher.set(project.provider { checkstyleJdk }.flatMap { launcherOf(it) })
     skipWithoutLauncher(task, 'Checkstyle', project.provider { checkstyleJdk }, 'checkstyle-skipped.txt') { directory ->
         def report = task.reports.xml.outputLocation.get().asFile
         report.parentFile.mkdirs()
