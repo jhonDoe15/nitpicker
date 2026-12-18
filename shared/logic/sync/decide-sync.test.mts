@@ -6,6 +6,8 @@ import { required } from '../typed/term-parts.mts';
 import { counterexampleSync, decideSync } from './decide-sync.mts';
 
 const count = name('count');
+const SLOW_RANGES = 120;
+const SHORT_WAIT_MS = 20;
 const cases: [string, Term[], Term][] = [
   ['decided false', [not(binary('>', count, number('10')))], binary('>', count, number('20'))],
   ['decided true', [binary('>', count, number('20'))], binary('>', count, number('10'))],
@@ -30,9 +32,15 @@ describe('decide for synchronous callers', () => {
   });
 
   it('counts a solver that does not answer in time as open', () => {
-    const flags = Array.from({ length: 30 }, (_, index) => name(`flag${String(index)}`));
-    const deep = flags.reduce((chain, flag) => or(chain, flag));
-    expect(['open', 'true', 'false']).toContain(decideSync([], deep, { timeoutMs: 1 }));
+    const ranges = Array.from({ length: SLOW_RANGES }, (_, index) => {
+      const value = name(`ranged${String(index)}`);
+      return and(
+        binary('>', value, number(String(index))),
+        binary('<', value, number(String(index * 2 + 1))),
+      );
+    });
+    const slow = ranges.reduce((chain, range) => or(chain, range));
+    expect(decideSync([], slow, { timeoutMs: SHORT_WAIT_MS })).toBe('open');
   });
 
   it('answers open while a late answer is pending, then recovers', async () => {
