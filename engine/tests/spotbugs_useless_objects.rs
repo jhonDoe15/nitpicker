@@ -6,7 +6,8 @@
 use std::process::Command;
 
 fn lines(rule: &str, file: &str, source: &str) -> Vec<u64> {
-    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-useless-objects-{}", std::process::id()));
+    let case = file.replace('/', "-");
+    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-useless-objects-{case}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let path = dir.join(file);
     std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
@@ -158,4 +159,76 @@ public class Basket {
 #[test]
 fn objects_of_the_run_only_changed_are_useless() {
     assert_eq!(lines("UC_USELESS_OBJECT", "b/Basket.java", BASKET), vec![58, 73, 86, 92, 119]);
+}
+
+const STALL: &str = "package b;
+
+import java.util.ArrayList;
+import java.util.List;
+
+class Tally {
+    int n;
+
+    void bump(int k) {
+        n = k;
+    }
+}
+
+public class Stall {
+    static Tally make() {
+        return new Tally();
+    }
+
+    Tally fresh() {
+        Tally t = new Tally();
+        t.bump(3);
+        t = new Tally();
+        return t;
+    }
+
+    Tally kept() {
+        Tally t = new Tally();
+        t.bump(3);
+        return t;
+    }
+
+    List<String> listed() {
+        List<String> l = new ArrayList<>();
+        l.add(\"a\");
+        l = new ArrayList<>();
+        return l;
+    }
+
+    Tally branchy(boolean f) {
+        Tally t = new Tally();
+        t.bump(3);
+        if (f) {
+            t = new Tally();
+        }
+        return t;
+    }
+
+    Tally viaCall() {
+        Tally t = new Tally();
+        t.bump(3);
+        t = make();
+        return t;
+    }
+
+    Tally readsFirst() {
+        Tally t = new Tally();
+        t.bump(3);
+        System.out.println(t.n);
+        t = new Tally();
+        return t;
+    }
+}
+";
+
+/// A local changed and then given a fresh value in the same block holds a useless first object, as SpotBugs 4.9.8
+/// reports: 20 (a fresh object of the run), 33 (a fresh list), 49 (the result of a call). Not reported: 26 (kept and
+/// returned), 40 (replaced only in a branch), 56 (read before it is replaced).
+#[test]
+fn an_object_only_changed_before_the_local_is_given_a_fresh_one_is_useless() {
+    assert_eq!(lines("UC_USELESS_OBJECT", "b/Stall.java", STALL), vec![20, 33, 49]);
 }

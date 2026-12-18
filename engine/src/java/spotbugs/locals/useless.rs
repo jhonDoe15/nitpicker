@@ -2,7 +2,8 @@
 //! not from its source):
 //! - UC_USELESS_OBJECT: a local variable set once to a new collection, map, `StringBuilder` or array that the
 //!   method only ever changes: each use is a call on it whose result is thrown away, or (arrays) a store into an
-//!   element. The finding sits on the line of the `new`. A variable that is read, returned, passed on, aliased,
+//!   element, up to a statement of the same block that stores a fresh value into it (`replaced`). The finding sits
+//!   on the line of the `new`. A variable that is read, returned, passed on, aliased,
 //!   used by a lambda or a `synchronized` block, or never used at all is not reported, and nor are the
 //!   thread-safe and atomic classes, `StringBuffer` and arrays of `Object`. An object of a class of the run counts
 //!   too when its constructor has no side effect and each use is a call whose result is thrown away to a method
@@ -162,6 +163,24 @@ fn made_of_run(context: &Context, value: Node) -> bool {
     matches!(context.resolver.type_of(value), Some(Type::Class(name, _)) if context.resolver.index.from_source(&name))
 }
 
+/// Where a statement of the block that declares the variable stores a new value into it without reading it
+/// (`v = new T();`, `v = make();`): uses from there on belong to that value, so SpotBugs calls the first object
+/// useless when it was only changed before. A store in a branch or loop of its own does not count.
+fn replaced(context: &Context, name: &str, value: Node) -> usize {
+    let block = parent(value).and_then(parent).and_then(parent);
+    let statements = block.map(named_children).unwrap_or_default();
+    let store = statements.into_iter().filter(|statement| statement.start_byte() > value.start_byte() && statement.kind() == "expression_statement").find_map(|statement| {
+        let assignment = named_children(statement).into_iter().find(|part| part.kind() == "assignment_expression")?;
+        let left = assignment.child_by_field_name("left")?;
+        let right = assignment.child_by_field_name("right")?;
+        let mut reads = false;
+        walk(right, |part| reads |= part.kind() == "identifier" && context.text(part) == name);
+        let plain = assignment.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=");
+        (left.kind() == "identifier" && context.text(left) == name && plain && !reads).then(|| statement.start_byte())
+    });
+    store.unwrap_or(usize::MAX)
+}
+
 /// The finding on a variable set to a new object of a class of the run, with what it waits for: each use is a call
 /// on it whose result is dropped, a store into a field of it, or a change to what a field holds.
 fn own<'a>(context: &Context<'a>, body: Node<'a>, name: &str, value: Node<'a>, label: &str) -> Option<(returns::Wait, Finding)> {
@@ -169,8 +188,10 @@ fn own<'a>(context: &Context<'a>, body: Node<'a>, name: &str, value: Node<'a>, l
     let mut calls = Vec::new();
     let mut changed = false;
     let mut ok = true;
+    let until = replaced(context, name, value);
     walk(body, |part| {
-        if !ok || part.kind() != "identifier" || context.text(part) != name || part.start_byte() <= value.start_byte() {
+        let outside = part.start_byte() <= value.start_byte() || part.start_byte() >= until;
+        if !ok || part.kind() != "identifier" || context.text(part) != name || outside {
             return;
         }
         if !matches!(context.resolver.binding(part, name), Some(Binding::Local(_))) {
@@ -308,8 +329,9 @@ fn judge<'a>(context: &Context<'a>, body: Node<'a>, name: String, value: Node<'a
     let array = value.kind() != "object_creation_expression";
     let mut uses = Vec::new();
     let mut ok = true;
+    let until = replaced(context, &name, value);
     walk(body, |part| {
-        if part.kind() != "identifier" || context.text(part) != name || part.start_byte() <= value.start_byte() {
+        if part.kind() != "identifier" || context.text(part) != name || part.start_byte() <= value.start_byte() || part.start_byte() >= until {
             return;
         }
         if !matches!(context.resolver.binding(part, &name), Some(Binding::Local(_))) {
