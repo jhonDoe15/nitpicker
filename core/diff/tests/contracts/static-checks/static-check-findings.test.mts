@@ -17,8 +17,9 @@ import {
 import { writeFiles } from '../../../git/test-support/fixture-files.mts';
 import { commit } from '../../../git/test-support/git-repository.mts';
 
-const configuredAnalyzers: () => { readonly name: string }[] = configuredAnalyzersJs;
-const packageAnalyzers = configuredAnalyzers();
+const configuredAnalyzers: (environment: Record<string, string>) => { readonly name: string }[] =
+  configuredAnalyzersJs;
+const packageAnalyzers = configuredAnalyzers({});
 const { createRepository } = useStaticCheckFixtures();
 
 describe('static differential adapters', () => {

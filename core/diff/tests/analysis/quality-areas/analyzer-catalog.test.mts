@@ -10,7 +10,7 @@ import { fieldAt } from '../../../../../scripts/json/fields.mts';
 import { fileURLToPath } from 'node:url';
 import { linkSentence } from '../../../../../shared/messages/test-support/link-sentence.mts';
 
-const packageAnalyzers = configuredAnalyzers();
+const packageAnalyzers = configuredAnalyzers({});
 const EXPECTED_ANALYZER_NAMES = [
   'eslint-lint',
   'eslint-errors',

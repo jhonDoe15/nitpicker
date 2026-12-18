@@ -37,7 +37,7 @@ type Warn = (message: string) => unknown;
 export type AggregateRequest = {
   readonly inputRoot: string;
   readonly outputRoot: string;
-  readonly analyzers?: readonly Analyzer[];
+  readonly analyzers: readonly Analyzer[];
   readonly shardCount: number;
   readonly liveProjectRoot?: string | undefined;
   readonly policyRoot?: string | undefined;
@@ -93,6 +93,7 @@ export type ConfiguredTarget = {
   readonly configOverlay: ProjectOverlay | undefined;
   readonly outputRoot: string;
   readonly analyzers: readonly Analyzer[] | undefined;
+  readonly environment: NodeJS.ProcessEnv;
   readonly warn: Warn;
 };
 
@@ -114,8 +115,8 @@ type SummaryRequest = {
   readonly metadata?: MetadataMap;
 };
 
-export function configuredAnalyzers(): readonly Analyzer[] {
-  return analyzersOf(untypedConfiguredAnalyzers());
+export function configuredAnalyzers(environment: NodeJS.ProcessEnv): readonly Analyzer[] {
+  return analyzersOf(untypedConfiguredAnalyzers(environment));
 }
 
 export function readUnchangedShards(

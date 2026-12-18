@@ -7,7 +7,7 @@ import {
 import { fieldOf, listOf, numberOr, textOf } from '../../../shared/values/readers.mts';
 import { configuredAnalyzers } from './diff/configured-analyzers.mts';
 
-const packageAnalyzers = listOf(configuredAnalyzers()).map((analyzer) => ({
+const packageAnalyzers = listOf(configuredAnalyzers({})).map((analyzer) => ({
   name: textOf(fieldOf(analyzer, 'name')),
   shardWeight: numberOr(fieldOf(analyzer, 'shardWeight'), Number.NaN),
 }));

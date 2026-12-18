@@ -35,7 +35,10 @@ function edit(root: string, relative: string, contents: string): void {
 function pythonHash(config: NitpickerConfig): (root: string) => unknown {
   const full = { preset: 'python', ...config };
   const analyzer = analyzerAt(
-    configureAnalyzers(pythonAnalyzers(), full, resolveHeadPolicy(full)),
+    configureAnalyzers(pythonAnalyzers(), full, {
+      headPolicy: resolveHeadPolicy(full),
+      environment: {},
+    }),
     0,
   );
   return (root: string) => configurationHashOf(analyzer, root);
@@ -44,7 +47,10 @@ function pythonHash(config: NitpickerConfig): (root: string) => unknown {
 function mutationHash(config: NitpickerConfig): (root: string) => unknown {
   const full = { preset: 'python', ...config };
   const analyzer = analyzerAt(
-    configureAnalyzers(pythonAnalyzers(), full, resolveHeadPolicy(full)),
+    configureAnalyzers(pythonAnalyzers(), full, {
+      headPolicy: resolveHeadPolicy(full),
+      environment: {},
+    }),
     1,
   );
   return (root: string) => configurationHashOf(analyzer, root);
@@ -53,11 +59,10 @@ function mutationHash(config: NitpickerConfig): (root: string) => unknown {
 function kotlinHash(config: NitpickerConfig): (root: string) => unknown {
   const full = { preset: 'kotlin', ...config };
   const analyzer = analyzerAt(
-    configureAnalyzers(
-      analyzersOf([createJavaAnalyzer({ kotlin: true })]),
-      full,
-      resolveHeadPolicy(full),
-    ),
+    configureAnalyzers(analyzersOf([createJavaAnalyzer({ kotlin: true })]), full, {
+      headPolicy: resolveHeadPolicy(full),
+      environment: {},
+    }),
     0,
   );
   return (root: string) => configurationHashOf(analyzer, root);

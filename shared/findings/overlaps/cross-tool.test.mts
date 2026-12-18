@@ -159,7 +159,7 @@ describe('analyzers whose findings overlap', () => {
     ['typescript', configuredAnalyzers],
     ['javascript', javascriptAnalyzers],
   ])('are planned into one shard in the %s preset', (_name, analyzersOf) => {
-    const analyzers = analyzersOf();
+    const analyzers = analyzersOf({});
     const names = new Set(analyzers.map(({ name }) => name));
     expect(overlapTools().every((tool) => names.has(tool))).toBe(true);
     const sharing = [2, 3, 4].flatMap((shardCount) => {

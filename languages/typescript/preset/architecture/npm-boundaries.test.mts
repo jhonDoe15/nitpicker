@@ -15,7 +15,9 @@ type Dependencies = 'installed' | 'symlinked' | 'absent';
 type FindingView = { readonly rule: string; readonly path: string; readonly message: string };
 
 const withDefaultAnalyzerParallelism: <T>(run: () => T) => T = untypedParallelism;
-const configuredAnalyzers: () => readonly { readonly name: string }[] = untypedConfiguredAnalyzers;
+const configuredAnalyzers: (
+  environment: Record<string, string>,
+) => readonly { readonly name: string }[] = untypedConfiguredAnalyzers;
 const withHeadPolicyFile: <T>(policy: unknown, operation: (headPolicyFile: string) => T) => T =
   untypedWithHeadPolicyFile;
 
@@ -103,7 +105,7 @@ function architectureFindings(
   const run = withDefaultAnalyzerParallelism(() =>
     withHeadPolicyFile(resolveHeadPolicy({}), (headPolicyFile) =>
       runAnalyzers({
-        analyzers: configuredAnalyzers().filter(({ name }) => name === 'dependency-architecture'),
+        analyzers: configuredAnalyzers({}).filter(({ name }) => name === 'dependency-architecture'),
         projectRoot,
         policyRoot: projectRoot,
         toolRoot: packageRoot,

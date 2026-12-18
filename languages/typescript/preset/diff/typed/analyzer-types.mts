@@ -107,3 +107,8 @@ export type StaticCheckSettings = {
   readonly timeoutScale: unknown;
   readonly shardWeight: number;
 };
+
+export type ThresholdRequest = {
+  readonly thresholds?: { readonly crapLimit?: number | undefined };
+  readonly headPolicy?: HeadPolicyFile;
+};

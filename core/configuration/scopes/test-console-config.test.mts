@@ -74,7 +74,7 @@ describe('testConsole config', () => {
 });
 
 describe('test-console analyzer and disable', () => {
-  const analyzers = analyzersOf(configuredAnalyzers());
+  const analyzers = analyzersOf(configuredAnalyzers({}));
 
   it('is turned off by name', () => {
     const names = applyDisable(analyzers, { disable: ['test-console'] }).map(({ name }) => name);

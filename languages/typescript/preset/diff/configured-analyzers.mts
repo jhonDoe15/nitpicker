@@ -1,7 +1,7 @@
 import type { QualityCheck, QualityChecks } from '../checks/typed/check-types.mts';
 import type { HeadPolicyFile } from '../typed/head-policy-types.mts';
 import type { ResolvedLayout } from '../typed/layout-types.mts';
-import type { AnalyzerBody, PackageAnalyzer } from './typed/analyzer-types.mts';
+import type { AnalyzerBody, PackageAnalyzer, ThresholdRequest } from './typed/analyzer-types.mts';
 import { DEFAULT_LEGACY_INVENTORY } from '../../../../shared/legacy-inventory.mts';
 import { resolveAnalyzerVersion, testRunnerAnalyzerVersion } from '../analyzer-versions.mts';
 import {
@@ -21,6 +21,7 @@ import { eslintVersion } from '../checks/constants.mts';
 import { hashFiles } from '../checks/hash.mts';
 import { EXECUTION_INPUTS } from '../../../../shared/input-sets/inputs.mts';
 import { withSizeScales } from './memory-scales.mts';
+import type { Environment } from '../../../../shared/processes/environment.mts';
 import { sourceInputs, withLegacyInventory } from './typed/shared-views.mts';
 
 const QUALITY_CHECKS_FILE = 'languages/typescript/preset/quality-checks.mjs';
@@ -183,16 +184,16 @@ export const SOURCE_INPUTS = sourceInputs([
   'astro',
 ]);
 
-function withPackagePolicy(analyzer: PackageAnalyzer): PackageAnalyzer {
+function withPackagePolicy(analyzer: PackageAnalyzer, environment: Environment): PackageAnalyzer {
   analyzer.inputs = EXECUTION_ANALYZERS.has(analyzer.name) ? EXECUTION_INPUTS : SOURCE_INPUTS;
   analyzer.resolveVersion = (projectRoot) => resolveAnalyzerVersion(analyzer.name, projectRoot);
   analyzer.policyFromPackage = true;
-  return withSizeScales(analyzer);
+  return withSizeScales(analyzer, environment);
 }
 
-function buildPackageAnalyzers(layout: ResolvedLayout): PackageAnalyzer[] {
+function buildPackageAnalyzers(layout: ResolvedLayout, env: Environment): PackageAnalyzer[] {
   return buildAnalyzers(createQualityChecks(layout))
-    .map(withPackagePolicy)
+    .map((analyzer) => withPackagePolicy(analyzer, env))
     .map((analyzer) =>
       analyzer.name === 'coding-standards'
         ? withLegacyInventory(analyzer, DEFAULT_LEGACY_INVENTORY)
@@ -200,17 +201,21 @@ function buildPackageAnalyzers(layout: ResolvedLayout): PackageAnalyzer[] {
     );
 }
 
-export function configuredAnalyzers(): PackageAnalyzer[] {
-  return buildPackageAnalyzers(resolveLayout());
+export function configuredAnalyzers(environment: Environment): PackageAnalyzer[] {
+  return buildPackageAnalyzers(resolveLayout(), environment);
 }
 
-export function javascriptAnalyzers(): PackageAnalyzer[] {
-  return buildPackageAnalyzers(resolveLayout(undefined, undefined, { javascript: true }));
+export function javascriptAnalyzers(environment: Environment): PackageAnalyzer[] {
+  return buildPackageAnalyzers(
+    resolveLayout(undefined, undefined, { javascript: true }),
+    environment,
+  );
 }
 
 export function applyLayout(
   analyzers: readonly PackageAnalyzer[],
   headPolicy: HeadPolicyFile | undefined,
+  environment: Environment,
 ): readonly PackageAnalyzer[] {
   const customized =
     (headPolicy?.exclude ?? []).length > 0 ||
@@ -219,7 +224,7 @@ export function applyLayout(
     return analyzers;
   }
   const rebuilt = new Map(
-    buildPackageAnalyzers(resolveLayoutFor(headPolicy)).map((analyzer) => [
+    buildPackageAnalyzers(resolveLayoutFor(headPolicy), environment).map((analyzer) => [
       analyzer.name,
       analyzer,
     ]),
@@ -260,8 +265,8 @@ export function applyTestRunner(
 
 export function applyThresholds(
   analyzers: readonly PackageAnalyzer[],
-  thresholds: { readonly crapLimit?: number | undefined } = {},
-  headPolicy: HeadPolicyFile = {},
+  { thresholds = {}, headPolicy = {} }: ThresholdRequest,
+  environment: Environment,
 ): readonly PackageAnalyzer[] {
   const crapCheck = createQualityChecks(resolveLayoutFor(headPolicy)).qualityAreaChecks.find(
     ({ name }) => name === 'crap',
@@ -276,6 +281,7 @@ export function applyThresholds(
             '--crap-score-limit',
             String(thresholds.crapLimit),
           ]),
+          environment,
         )
       : analyzer,
   );

@@ -8,7 +8,7 @@ import type { CliOptions, ExitCode, TextOutput } from '../../cli-context.mts';
 
 const USAGE_PAGE = 'docs/usage.md';
 
-export function projectUsageText(cli: InformationCli = { options: {} }): string {
+export function projectUsageText(cli: InformationCli = { options: {}, environment: {} }): string {
   return usageText({
     analyzers: projectAnalyzers(cli),
     referenceUrl: docsUrl(USAGE_PAGE),

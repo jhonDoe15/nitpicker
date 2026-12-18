@@ -163,6 +163,7 @@ describe('a config that changed between base and head', () => {
     const report = compare(root, {
       headPolicy: { layout: { sourceRoots: ['src'] } },
       resolveBaseSetup: createBaseSetupResolver({
+        environment: {},
         headConfig: { layout: { sourceRoots: ['src'] } },
         injectedAnalyzers: [probeAnalyzer()],
       }),
@@ -187,6 +188,7 @@ describe('a config that changed between base and head', () => {
   it('falls back to the head config when the base has none or it does not load', () => {
     const warnings: string[] = [];
     const resolve = createBaseSetupResolver({
+      environment: {},
       headConfig: { exclude: ['src/vendor/**'] },
       injectedAnalyzers: [probeAnalyzer()],
       warn: (message: string) => warnings.push(message),
@@ -221,6 +223,7 @@ describe('a config that changed between base and head', () => {
     });
     const headOnly = { ...probeAnalyzer(), name: 'head-only' };
     const resolve = createBaseSetupResolver({
+      environment: {},
       headConfig: {},
       injectedAnalyzers: [probeAnalyzer(), { ...probeAnalyzer(), name: 'other' }],
     });
@@ -291,6 +294,7 @@ describe('a change that adds a source root', () => {
     const report = compare(root, {
       headPolicy: headConfig,
       resolveBaseSetup: createBaseSetupResolver({
+        environment: {},
         headConfig,
         injectedAnalyzers: [probeAnalyzer()],
       }),
@@ -327,6 +331,7 @@ describe('a duplicate-scan folder list that changed between base and head', () =
     return compare(root, {
       headPolicy: headConfig,
       resolveBaseSetup: createBaseSetupResolver({
+        environment: {},
         headConfig,
         injectedAnalyzers: [probeAnalyzer()],
       }),
