@@ -13,5 +13,6 @@
   /ClassBody/FieldDeclaration[not(pmd-java:modifiers() = 'final')]
   [not(ModifierList/Annotation[(pmd-java:typeIs('jakarta.persistence.PersistenceContext') or pmd-java:typeIs('javax.persistence.PersistenceContext'))
     or (pmd-java:typeIs('jakarta.persistence.PersistenceUnit') or pmd-java:typeIs('javax.persistence.PersistenceUnit'))])]
+  [not(nitpicker:writtenOnlyAt('setup') and nitpicker:injected())]
 ]]></value></property></properties>
   </rule>

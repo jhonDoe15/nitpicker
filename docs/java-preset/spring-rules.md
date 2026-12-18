@@ -437,7 +437,8 @@ findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all
   a write in the same method (a generated id kept in memory). Code in an anonymous class (a
   `TransactionSynchronization`) or in a lambda passed to a method whose name says commit or
   completion runs later and is left alone.
-- `SpringImmutableBeans` now includes `static` non-final fields. `SpringBeanCollectionState` needs
+- `SpringImmutableBeans` now includes `static` non-final fields. A private field the container injects
+  (`@Value`, `@Autowired`, `@Inject`, `@Resource`) that no code of the class writes is not reported. `SpringBeanCollectionState` needs
   both a plain collection and a write to it after startup. Writes in the constructor, an
   initializer block, a `@PostConstruct` method, `InitializingBean.afterPropertiesSet()`,
   `SmartInitializingSingleton.afterSingletonsInstantiated()`, a method that a `@Bean(initMethod = ...)`

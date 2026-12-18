@@ -1,0 +1,77 @@
+//! Rules that ask the Java context facts (`src/java/context`, the `nitpicker:` XPath functions) instead of keeping their
+//! own lists (#4357). Each fixture under `tests/fixtures/context-facts` holds the shapes a fact clears next to their
+//! true-positive twins. The queries are read from the rule files under `languages/java/gradle/rulesets`, which a Java
+//! run sends.
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static RUNS: AtomicUsize = AtomicUsize::new(0);
+
+fn manifest() -> &'static Path {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn rule_file(name: &str) -> PathBuf {
+    let root = manifest().join("../languages/java/gradle/rulesets");
+    let mut pending = vec![root];
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).expect("rulesets").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else if path.file_name().is_some_and(|file| file.to_string_lossy() == format!("{name}.xml")) {
+                return path;
+            }
+        }
+    }
+    panic!("no rule file {name}.xml");
+}
+
+/// The rule as a Java run sends it: its query and message from its rule file.
+fn rule(name: &str) -> serde_json::Value {
+    let text = std::fs::read_to_string(rule_file(name)).expect("rule file");
+    let query = regex::Regex::new(r#"(?s)name="xpath"\s*>\s*<value><!\[CDATA\[(.*?)\]\]></value>"#).expect("pattern");
+    let xpath = query.captures(&text).unwrap_or_else(|| panic!("no query in {name}"))[1].to_string();
+    serde_json::json!({"name": name, "xpath": xpath, "message": name})
+}
+
+/// The lines `name` reports in the fixture folder `fixture`, as `File.java:line`.
+fn lines(fixture: &str, name: &str) -> Vec<String> {
+    let run = RUNS.fetch_add(1, Ordering::Relaxed);
+    let dir: PathBuf = std::env::temp_dir().join(format!("nitpicker-context-facts-{}-{run}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let (out, rules) = (dir.join("out.json"), dir.join("rules.json"));
+    std::fs::write(&rules, serde_json::Value::Array(vec![rule(name)]).to_string()).expect("write rules");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(manifest().join("tests/fixtures/context-facts").join(fixture))
+        .args(["--rules", "_XPath", "--out"])
+        .arg(&out)
+        .arg("--xpath-rules")
+        .arg(&rules)
+        .output()
+        .expect("run nitpicker-engine");
+    assert!(output.status.success(), "engine failed: {}", String::from_utf8_lossy(&output.stderr));
+    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut found: Vec<(String, u64)> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .map(|finding| {
+            assert_eq!(finding["rule"], name, "unexpected row {finding}");
+            let file = Path::new(finding["file"].as_str().expect("file")).file_name().expect("name").to_string_lossy().to_string();
+            (file, finding["line"].as_u64().expect("line"))
+        })
+        .collect();
+    found.sort();
+    found.into_iter().map(|(file, line)| format!("{file}:{line}")).collect()
+}
+
+/// A field the container injects (`@Value`, `@Autowired`, `@Inject`) and no code writes is not reported (#4150); an
+/// injected field that a public setter also writes still is.
+#[test]
+fn spring_immutable_beans_leaves_injected_fields_alone() {
+    assert_eq!(lines("immutable-beans", "SpringImmutableBeans"), ["Injected.java:14"]);
+}
