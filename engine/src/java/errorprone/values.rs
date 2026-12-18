@@ -1,6 +1,7 @@
 //! Checks on single expressions and statements that ask what a name or a call stands for.
 use super::Context;
 use super::fixes::Fix;
+use super::vars::{Named, named};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::Type;
@@ -259,6 +260,11 @@ fn split_variable(context: &Context, declarator: Node) -> bool {
     let mut fine = true;
     crate::engine::source::walk(around, |part| {
         if part.kind() != "identifier" || context.text(part) != name || !value_name(part) {
+            return;
+        }
+        // Only the uses of this local count: a field of the same name, read before the local or through `this`, is
+        // another variable.
+        if !matches!(named(context, part), Some(Named::Variable(found)) if found.id() == declarator.id()) {
             return;
         }
         let Some(mut holder) = parent(part) else { return };
