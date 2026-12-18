@@ -89,6 +89,8 @@ pub struct Server {
     pub(crate) references: References,
     /// The project of the questions, for symbols that belong to the snapshot rather than a file.
     project: u64,
+    /// How many of a shared compiler's file changes the snapshot holds.
+    seen: usize,
 }
 
 impl Server {
@@ -116,6 +118,7 @@ impl Server {
             loading_since: std::time::SystemTime::now(),
             references: References::default(),
             project: 0,
+            seen: 0,
         }
     }
 
@@ -123,9 +126,10 @@ impl Server {
     /// made, so it parses again only what its own program adds. None for a compiler of this server's own.
     pub fn another(&self) -> Option<Server> {
         let mut server = Server::on(self.channel.another()?, Arc::clone(&self.read));
-        if let Some((snapshot, project)) = server.channel.shared().and_then(|shared| shared.snapshots.join()) {
+        if let Some((snapshot, project, seen)) = server.channel.shared().and_then(|shared| shared.snapshots.join()) {
             server.snapshot = snapshot;
             server.opened = project;
+            server.seen = seen;
         }
         Some(server)
     }
@@ -181,7 +185,7 @@ impl Server {
         let from = std::mem::replace(&mut self.snapshot, snapshot);
         let opened = answer["projects"].as_array().filter(|projects| projects.len() == 1).and_then(|projects| projects[0]["configFileName"].as_str());
         if let Some(shared) = self.channel.shared() {
-            let released = shared.snapshots.adopt(snapshot, opened.map(String::from), from);
+            let released = shared.snapshots.adopt(snapshot, (opened.map(String::from), self.seen), from);
             self.release(&released);
         } else if from != 0 {
             self.ask("release", json!({ "snapshot": from }))?;

@@ -141,9 +141,9 @@ describe('typed server', () => {
 
   it('answers calls at once on one engine, up to the calls it may take', async () => {
     const address = await started({ calls: 2 });
-    const answers = await Promise.all(['a', 'b', 'c'].map((name) => call(address, name)));
-    expect(answers.map(({ stderr }) => stderr.split(' ')[0])).toEqual(['a', 'b', 'c']);
-    expect(answers.filter(({ stderr }) => stderr.includes('overlapping'))).toHaveLength(1);
+    const answers = await Promise.all(['slow', 'b', 'c'].map((name) => call(address, name)));
+    expect(answers.map(({ stderr }) => stderr.split(' ')[0])).toEqual(['slow', 'b', 'c']);
+    expect(answers.map(({ stderr }) => stderr.includes('overlapping'))).toEqual([false, true, true]);
     expect(new Set(answers.map(pidOf)).size).toBe(1);
   });
 

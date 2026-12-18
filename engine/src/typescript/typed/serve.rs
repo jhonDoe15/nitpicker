@@ -9,7 +9,6 @@ use crate::typescript::types::session::Session;
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::time::Instant;
 
 /// Exit status of a call when the compiler's types are not available: the binary is missing, its version is
@@ -104,7 +103,7 @@ impl Kept {
 
 thread_local! {
     /// Whether a new compiler on this thread is to answer several calls at once: true on the threads of `serve`.
-    static SHARING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    pub(super) static SHARING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 pub fn parse(args: &[String]) -> Result<Request, String> {
@@ -210,11 +209,27 @@ pub(crate) fn session_for(compiler: &Path, project: &str, kept: &mut Option<Kept
     })
 }
 
-fn answer_line(line: &str, kept: &mut Option<Kept>) -> Answer {
-    let job = match serde_json::from_str::<Job>(line) {
-        Ok(job) => job,
-        Err(error) => return Answer::failed(BAD_REQUEST, error.to_string()),
-    };
+#[derive(Deserialize)]
+struct Numbered {
+    #[serde(default)]
+    id: Option<u64>,
+}
+
+/// The job of a line, or the answer that refuses it, with the line's number when it has one.
+fn job_of(line: &str) -> Result<Job, Answer> {
+    serde_json::from_str::<Job>(line).map_err(|error| {
+        let id = serde_json::from_str::<Numbered>(line).ok().and_then(|numbered| numbered.id);
+        Answer { id, ..Answer::failed(BAD_REQUEST, error.to_string()) }
+    })
+}
+
+/// The compiler and the tsconfig a job names, to start the run's compiler with before the job runs.
+fn compiler_of(job: &Job) -> Option<(PathBuf, String)> {
+    let value = |name: &str| job.args.iter().position(|arg| arg == name).and_then(|at| job.args.get(at + 1)).cloned();
+    Some((PathBuf::from(value("--compiler")?), value("--project")?))
+}
+
+fn answer_numbered(job: Job, kept: &mut Option<Kept>) -> Answer {
     let id = job.id;
     let answer = answered_job(job, kept);
     Answer { id, ..answer }
@@ -238,57 +253,7 @@ fn answered_job(job: Job, kept: &mut Option<Kept>) -> Answer {
     })
 }
 
-/// `typescript-typed-serve`: answers calls read from standard input, one JSON line each (`{"id": 1, "args": [...]}`),
-/// with one JSON line each (`{"status": 0, "stderr": "...", "id": 1}`), until the input ends. Each call runs on a
-/// thread of its own as soon as it arrives, and all of them ask the same compiler, so answers come in the order the
-/// calls finish; the caller bounds how many it sends at once.
-pub fn serve(input: impl BufRead, output: impl Write + Send) -> std::io::Result<()> {
-    let output = Mutex::new(output);
-    let shared = Mutex::new(None);
-    std::thread::scope(|scope| {
-        for line in input.lines() {
-            let line = line?;
-            let (output, shared) = (&output, &shared);
-            scope.spawn(move || {
-                SHARING.with(|sharing| sharing.set(true));
-                let answer = served(&line, shared);
-                if let Ok(mut output) = output.lock() {
-                    let written = writeln!(output, "{}", serde_json::to_string(&answer).expect("json")).and_then(|()| output.flush());
-                    drop(written);
-                }
-                drop(answer);
-                crate::release_freed_memory();
-            });
-        }
-        Ok(())
-    })
-}
-
-/// Answers one call on its own server of the run's compiler. The first call, and the first after the compiler
-/// stopped or a call left it unfit, starts the compiler while later calls wait for it.
-fn served(line: &str, shared: &Mutex<Option<Kept>>) -> Answer {
-    let Ok(mut current) = shared.lock() else { return Answer::failed(STOPPED, "the typed server stopped".to_string()) };
-    let usable = current.as_mut().is_some_and(|kept| kept.server.channel.is_usable());
-    if !usable {
-        let mut kept = current.take();
-        let answer = answer_line(line, &mut kept);
-        *current = kept.map(Kept::idle);
-        return answer;
-    }
-    let mut kept = current.as_ref().and_then(Kept::another);
-    let started = current.as_ref().map(|kept| (kept.compiler.clone(), kept.server.channel.process_id()));
-    drop(current);
-    let answer = answer_line(line, &mut kept);
-    let ended = kept.as_ref().map(|kept| (kept.compiler.clone(), kept.server.channel.process_id()));
-    if ended != started {
-        if let Ok(mut current) = shared.lock() {
-            if current.as_ref().map(|kept| (kept.compiler.clone(), kept.server.channel.process_id())) == started {
-                *current = kept.map(Kept::idle);
-            }
-        }
-    }
-    answer
-}
+pub use threads::serve;
 
 /// Hands a call to the run's server and waits for its answer. An error means no server answered: the caller
 /// runs the checks itself.
@@ -330,6 +295,9 @@ fn connect(address: &str) -> std::io::Result<std::fs::File> {
         }
     }
 }
+
+#[path = "serve_threads.rs"]
+mod threads;
 
 #[cfg(test)]
 #[path = "serve_tests.rs"]
