@@ -122,3 +122,10 @@ fn spring_http_client_per_call_leaves_set_up_builds_alone() {
 fn spring_no_post_construct_io_leaves_client_builds_alone() {
     assert_eq!(lines("post-construct-io", "SpringNoPostConstructIo"), ["Startup.java:26", "Startup.java:32"]);
 }
+
+/// Enumerating every bean of a type in a start-up hook wires an extension point and is not service-locator use
+/// (#4175). Still reported: a class that also looks up a single bean, and one that enumerates beans at runtime.
+#[test]
+fn spring_no_service_locator_leaves_start_up_enumeration_alone() {
+    assert_eq!(lines("service-locator", "SpringNoServiceLocator"), ["Registrar.java:30", "Registrar.java:49"]);
+}
