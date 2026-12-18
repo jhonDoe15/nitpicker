@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { appendAll } from '../lists/lists.mts';
-import { fieldOf, listOf } from '../values/readers.mts';
+import { fieldOf, fieldsOf, listOf } from '../values/readers.mts';
 import { callModule, parseWithModule } from '../values/parse-module.mts';
 import { containedPath } from '../paths/contained-path.mts';
 
@@ -161,6 +161,20 @@ export function customRulesFact(
   const javaAnalyzer =
     languages.includes(JAVA) && !disabled.includes(JAVA) && !disabled.includes(RULES_ANALYZER);
   return { customRules: { sources, digest, languages, ...(javaAnalyzer ? { javaAnalyzer } : {}) } };
+}
+
+export function withSelectedJavaAnalyzer<Policy extends object>(
+  policy: Policy,
+  selected: readonly string[],
+): Policy {
+  const customRules = fieldOf(policy, 'customRules');
+  if (fieldOf(customRules, 'javaAnalyzer') !== true || selected.includes(JAVA)) {
+    return policy;
+  }
+  const rest = Object.fromEntries(
+    Object.entries(fieldsOf(customRules)).filter(([key]) => key !== 'javaAnalyzer'),
+  );
+  return { ...policy, customRules: rest };
 }
 
 /**

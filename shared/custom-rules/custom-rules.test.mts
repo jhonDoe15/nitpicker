@@ -8,6 +8,7 @@ import {
   customRuleSources,
   customRulesFact,
   missingFromSnapshot,
+  withSelectedJavaAnalyzer,
   RULES_FOLDER,
 } from './rule-files.mts';
 import { CUSTOM_RULES_ANALYZER, ignoredRulesNotes, validateCustomRules } from './settings.mts';
@@ -107,6 +108,17 @@ describe('custom rule files of a project', () => {
     expect(
       customRulesFact(root, undefined, { preset: 'typescript' }).customRules,
     ).not.toHaveProperty('javaAnalyzer');
+  });
+
+  it('drops the Java analyzer hand-off when the run selects analyzers without the Java analyzer', () => {
+    const root = project({ '.nitpicker/rules/a.yaml': 'a' });
+    const policy = customRulesFact(root, undefined, { preset: 'java' });
+
+    expect(
+      withSelectedJavaAnalyzer(policy, [CUSTOM_RULES_ANALYZER]).customRules,
+    ).not.toHaveProperty('javaAnalyzer');
+    expect(withSelectedJavaAnalyzer(policy, [CUSTOM_RULES_ANALYZER, 'java'])).toBe(policy);
+    expect(withSelectedJavaAnalyzer({}, [])).toEqual({});
   });
 
   it('names the rule files the working tree has and the judged snapshot does not', () => {

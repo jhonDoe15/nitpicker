@@ -7,7 +7,7 @@ const WIDE_PROPERTIES: readonly (readonly [string, string])[] = [
   ['basicOffset', '4'],
   ['braceAdjustment', '0'],
   ['caseIndent', '4'],
-  ['arrayInitIndent', '4'],
+  ['arrayInitIndent', '8'],
 ];
 const TAB_MODULES = ['Indentation', 'FileTabCharacter'];
 const WIDE_INDENTATION = '4';

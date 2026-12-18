@@ -344,7 +344,7 @@ public final class ErrorProneReport {
   private static boolean unsuppressedIn(Path directory) throws IOException {
     for (Path current = directory; current != null; current = current.getParent()) {
       Path config = current.resolve("lombok.config");
-      String text = Files.isRegularFile(config) ? Files.readString(config, StandardCharsets.UTF_8) : "";
+      String text = Files.isRegularFile(config) ? new String(Files.readAllBytes(config), StandardCharsets.UTF_8) : "";
       Matcher setting = ADD_SUPPRESS_WARNINGS.matcher(text);
       if (setting.find() || STOP_BUBBLING.matcher(text).find()) {
         return setting.find(0) && setting.group(1).equalsIgnoreCase("false");

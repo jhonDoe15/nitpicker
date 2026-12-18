@@ -1,3 +1,5 @@
+import { isPerLineLayoutRule } from './layout-rules.mts';
+
 export type FloodFinding = {
   readonly tool: string;
   readonly rule: string;
@@ -29,6 +31,13 @@ const MIN_FLOOD_PER_FILE = 100;
 const TOOL_ERROR = 'tool-error';
 const ENFORCEABLE = 'enforceable';
 
+const SOURCE_ROOT_DEPTH = 3;
+
+function packageFolderOf(sourcePath: string): string | undefined {
+  const folders = sourcePath.split('/').slice(0, -1);
+  return folders.length > SOURCE_ROOT_DEPTH ? folders.join('/') : undefined;
+}
+
 function modulePrefixOf(findingPath: string): string | undefined {
   const normalized = findingPath.replaceAll('\\', '/').replace(/^\.\//u, '');
   if (normalized === '' || normalized === '.' || !normalized.includes('/')) {
@@ -38,6 +47,9 @@ function modulePrefixOf(findingPath: string): string | undefined {
   if (srcIndex > 0) {
     return normalized.slice(0, srcIndex);
   }
+  if (normalized.startsWith('src/')) {
+    return packageFolderOf(normalized);
+  }
   const slashIndex = normalized.indexOf('/');
   return slashIndex > 0 ? normalized.slice(0, slashIndex) : undefined;
 }
@@ -45,7 +57,7 @@ function modulePrefixOf(findingPath: string): string | undefined {
 function bucketKeyOf(
   finding: FloodFinding,
 ): { readonly key: string; readonly modulePrefix: string } | undefined {
-  if (finding.classification === TOOL_ERROR) {
+  if (finding.classification === TOOL_ERROR || isPerLineLayoutRule(finding.rule)) {
     return undefined;
   }
   const modulePrefix = modulePrefixOf(finding.path);
