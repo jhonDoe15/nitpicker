@@ -1,13 +1,103 @@
 //! PREDICTABLE_RANDOM: a generator whose numbers can be guessed. SpotBugs reports every call that builds a
 //! `java.util.Random`, including the constructor of a class that extends it, and every `ThreadLocalRandom.current()`
 //! and `Math.random()`. It has no method label, so code in lambdas counts too. The engine reports only generators
-//! whose numbers may become a secret (see `may_make_a_secret`).
+//! whose numbers may become a secret (see `may_make_a_secret`), also through the methods of the run that use it and
+//! whose result a caller in another file keeps as a secret (`Secrets`).
 //! PREDICTABLE_RANDOM_SCALA is the same for `scala.util.Random` (lab on Java stubs of its Scaladoc surface): every
 //! call that builds one, and every `next*` method called on its module, `Random$.MODULE$.nextInt()`. A method called
 //! on another `scala.util.Random` and the static forwarders of the companion class are quiet.
 use super::super::Context;
+use crate::engine::finding::Finding;
 use crate::engine::source::children;
+use std::collections::HashSet;
+use std::sync::Mutex;
 use tree_sitter::Node;
+
+/// A method of the run by class and name: overloads are not told apart.
+type Method = (String, String);
+
+/// Generators the hardened engine found no secret around in their own file, waiting for the whole run: one is
+/// reported when a method that uses it returns a value a caller anywhere in the run keeps as a secret (`String
+/// password = Letters.pick(12);`). One call deep: a caller that hands the value on to a method of a neutral name
+/// is not followed further.
+#[derive(Default)]
+pub struct Secrets {
+    waiting: Mutex<Vec<(Vec<Method>, Finding)>>,
+    secret: Mutex<HashSet<Method>>,
+}
+
+impl Secrets {
+    /// Takes the file's waiting findings and the methods of the run its secret-keeping calls name.
+    pub fn note(&self, context: &Context, waiting: Vec<(Vec<Method>, Finding)>) {
+        self.waiting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).extend(waiting);
+        let found = secret_calls(context);
+        self.secret.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).extend(found);
+    }
+
+    pub fn settle(&self, out: &mut Vec<Finding>) {
+        let waiting = std::mem::take(&mut *self.waiting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
+        let secret = self.secret.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        out.extend(waiting.into_iter().filter(|(users, _)| users.iter().any(|user| secret.contains(user))).map(|(_, finding)| finding));
+    }
+}
+
+/// The methods of the run that the file calls where the result may become a secret: the call sits around a secret
+/// name, or the variable it is stored in is used around one.
+fn secret_calls(context: &Context) -> Vec<Method> {
+    let mut calls = Vec::new();
+    crate::engine::source::walk(context.file.tree.root_node(), |part| {
+        if part.kind() == "method_invocation" {
+            calls.push(part);
+        }
+    });
+    let mut kept: Option<HashSet<String>> = None;
+    let mut found = Vec::new();
+    for call in calls {
+        let secret = around_a_secret(context, call)
+            || stored_in(context, call).is_some_and(|variable| kept.get_or_insert_with(|| secret_names(context)).contains(&variable));
+        if !secret {
+            continue;
+        }
+        let Some(resolved) = context.resolver.resolve_call(call) else { continue };
+        if context.resolver.index.from_source(&resolved.declaring) {
+            found.push((resolved.declaring, resolved.method.name));
+        }
+    }
+    found
+}
+
+/// The names of the file used around a secret.
+fn secret_names(context: &Context) -> HashSet<String> {
+    let mut names = HashSet::new();
+    crate::engine::source::walk(context.file.tree.root_node(), |part| {
+        if part.kind() == "identifier" && !names.contains(context.text(part)) && around_a_secret(context, part) {
+            names.insert(context.text(part).to_string());
+        }
+    });
+    names
+}
+
+/// The methods of the file that return a value and use the generator: the one that makes it, and those that use the
+/// variable it is stored in.
+fn users(context: &Context, node: Node) -> Vec<Method> {
+    let method_of = |at: Node| {
+        let method = crate::engine::source::ancestor(at, &["method_declaration"])?;
+        if method.child_by_field_name("type").is_none_or(|written| written.kind() == "void_type") {
+            return None;
+        }
+        let class = crate::engine::source::ancestor(method, crate::java::types::scope::TYPE_DECLARATIONS)?;
+        Some((context.resolver.scope.names.get(&class.id())?.clone(), context.text(method.child_by_field_name("name")?).to_string()))
+    };
+    let mut found: Vec<Method> = method_of(node).into_iter().collect();
+    if let Some(variable) = stored_in(context, node) {
+        crate::engine::source::walk(context.file.tree.root_node(), |part| {
+            if part.kind() == "identifier" && context.text(part) == variable.as_str() {
+                found.extend(method_of(part).filter(|method| !found.contains(method)));
+            }
+        });
+    }
+    found
+}
 
 const RANDOM: &str = "java.util.Random";
 const SCALA: &str = "scala.util.Random";
@@ -208,6 +298,19 @@ fn scala(context: &Context, node: Node) -> Option<String> {
 pub fn check(context: &Context, node: Node) {
     let Some(generator) = generator(context, node).map(str::to_string).or_else(|| scala(context, node)) else { return };
     if super::super::hardened() && !may_make_a_secret(context, node) {
+        let users = users(context, node);
+        if users.is_empty() || children(node).iter().any(|part| part.kind() == "class_body") {
+            return;
+        }
+        let message = format!("This random generator ({generator}) is predictable");
+        let rule = if generator.starts_with(SCALA) { SCALA_RULE } else { "PREDICTABLE_RANDOM" };
+        let message = if rule == SCALA_RULE { format!("This Scala random generator ({generator}) is predictable") } else { message };
+        for label in super::super::place::methods(context, node) {
+            let place = super::super::place::function(&label);
+            if let Some(finding) = context.finding_listed(rule, node, context.line(node), message.clone(), place, vec![generator.clone()]) {
+                context.random.borrow_mut().push((users.clone(), Finding { priority: Some(2), ..finding }));
+            }
+        }
         return;
     }
     let generator = generator.as_str();

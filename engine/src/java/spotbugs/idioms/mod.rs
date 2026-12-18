@@ -7,7 +7,7 @@ mod control;
 pub mod encoding;
 mod iterators;
 mod outer;
-mod outer_this;
+pub(super) mod outer_this;
 
 use super::statements::{member_label, own_nodes};
 use super::{Context, names, place};

@@ -112,7 +112,8 @@ fn local<'t>(context: &Context, node: Node<'t>) -> Option<String> {
 }
 
 /// The states on the side where a test holds and where it fails. An `instanceof` that cannot hold leaves its
-/// side out, as SpotBugs does not follow it.
+/// side out, as SpotBugs does not follow it. `X.class.isInstance(v)` narrows `v` as `v instanceof X` does: javac
+/// compiles both to a test SpotBugs reads the same way.
 fn narrowed(context: &Context, unit: &Unit, state: &State, test: Node) -> (Option<State>, State) {
     let (mut yes, mut no) = (state.clone(), state.clone());
     let test = unwrap(test);
@@ -120,19 +121,15 @@ fn narrowed(context: &Context, unit: &Unit, state: &State, test: Node) -> (Optio
         "instanceof_expression" => {
             let target = test.child_by_field_name("right").and_then(|right| context.resolver.type_node(right)).map(|kind| kind.erased());
             let left = test.child_by_field_name("left").expect("left");
-            let fact = value(context, unit, state, left);
-            let never = fact.as_ref().zip(target.as_ref()).is_some_and(|(fact, target)| {
-                fact.kind == Type::Null || (!matches!(fact.origin, Origin::Element | Origin::Hidden) && super::judge::impossible(context, fact, target))
-            });
-            if never && local(context, left).is_some() {
+            let plain = test.child_by_field_name("name").is_none() && test.child_by_field_name("pattern").is_none();
+            if !narrow(context, unit, state, &mut yes, left, target, plain) {
                 return (None, no);
             }
-            let plain = test.child_by_field_name("name").is_none() && test.child_by_field_name("pattern").is_none();
-            let name = local(context, left).filter(|_| plain);
-            if let (Some(name), Some(target)) = (name, target) {
-                if let Some(fact) = fact.filter(|fact| !facts::subtype(context, &fact.kind, &target)) {
-                    let generic = context.resolver.index.generic(&target.name());
-                    yes.insert(name, Some(Fact { arguments: fact.arguments.filter(|_| generic), exact: false, callee: None, to_array: false, kind: target, ..fact }));
+        }
+        "method_invocation" => {
+            if let Some((left, target)) = class_test(context, test) {
+                if !narrow(context, unit, state, &mut yes, left, Some(target), true) {
+                    return (None, no);
                 }
             }
         }
@@ -151,6 +148,35 @@ fn narrowed(context: &Context, unit: &Unit, state: &State, test: Node) -> (Optio
         _ => {}
     }
     (Some(yes), no)
+}
+
+/// `X.class.isInstance(v)`: the tested value and the erased `X`.
+fn class_test<'t>(context: &Context, call: Node<'t>) -> Option<(Node<'t>, Type)> {
+    let named = call.child_by_field_name("name").is_some_and(|name| context.text(name) == "isInstance");
+    let literal = call.child_by_field_name("object").map(unwrap).filter(|object| named && object.kind() == "class_literal")?;
+    let written = literal.named_child(0)?;
+    let arguments = call.child_by_field_name("arguments").map(crate::engine::source::named_children).unwrap_or_default();
+    let [argument] = arguments.as_slice() else { return None };
+    Some((*argument, context.resolver.type_node(written)?.erased()))
+}
+
+/// Narrows the local `left` to `target` on the side where the test holds; false when the test cannot hold.
+fn narrow(context: &Context, unit: &Unit, state: &State, yes: &mut State, left: Node, target: Option<Type>, plain: bool) -> bool {
+    let fact = value(context, unit, state, left);
+    let never = fact.as_ref().zip(target.as_ref()).is_some_and(|(fact, target)| {
+        fact.kind == Type::Null || (!matches!(fact.origin, Origin::Element | Origin::Hidden) && super::judge::impossible(context, fact, target))
+    });
+    if never && local(context, left).is_some() {
+        return false;
+    }
+    let name = local(context, left).filter(|_| plain);
+    if let (Some(name), Some(target)) = (name, target) {
+        if let Some(fact) = fact.filter(|fact| !facts::subtype(context, &fact.kind, &target)) {
+            let generic = context.resolver.index.generic(&target.name());
+            yes.insert(name, Some(Fact { arguments: fact.arguments.filter(|_| generic), exact: false, callee: None, to_array: false, kind: target, ..fact }));
+        }
+    }
+    true
 }
 
 fn store(context: &Context, unit: &Unit, state: &mut State, name: Node, declared: Option<Type>, given: Option<Node>) {

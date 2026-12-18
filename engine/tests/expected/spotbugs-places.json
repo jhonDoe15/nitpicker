@@ -13203,6 +13203,7 @@
 ["url_maps1/p/B.java", "UC_USELESS_OBJECT", 8, "function:p.B.sorted(URL)"],
 ["url_maps1/p/B.java", "UC_USELESS_OBJECT", 14, "function:p.B.sorted(URL)"],
 ["url_maps4/p/A.java", "UC_USELESS_OBJECT", 72, "function:p.A.g(URL)"],
+["url_maps4/p/A.java", "UC_USELESS_OBJECT", 77, "function:p.A.h(URL)"],
 ["url_maps4/p/A.java", "UC_USELESS_OBJECT", 98, "function:p.A.i(URL[])"],
 ["url_maps4/p/A.java", "UC_USELESS_OBJECT_STACK", 118, "function:p.A.l(URL)"],
 ["url_maps5/p/A.java", "UC_USELESS_OBJECT", 14, "function:p.A.both2(Set, URL)"],
