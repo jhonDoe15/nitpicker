@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { createConnection } from 'node:net';
+import { Socket } from 'node:net';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -13,7 +13,7 @@ import { startRunHosts } from './run-hosts.mts';
 function exchange(address: string, chunks: readonly string[]): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const received: string[] = [];
-    const socket = createConnection(address);
+    const socket = new Socket();
     const send = chunks.reduceRight<() => void>(
       (next, chunk) => () => {
         socket.write(chunk, () => {
@@ -31,6 +31,7 @@ function exchange(address: string, chunks: readonly string[]): Promise<string> {
       resolve(received.join(''));
     });
     socket.on('connect', send);
+    socket.connect(address);
   });
 }
 
