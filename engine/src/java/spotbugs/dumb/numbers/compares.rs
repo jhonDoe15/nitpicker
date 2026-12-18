@@ -11,7 +11,8 @@
 //!   or by `< 0` or `>= 0` with the 0 written second (priority 2).
 //! A constant is printed as `hexadecimal` says. The place of a bad comparison is the value's local variable, field
 //! or called method, else the method; a local captured by an anonymous or local class is its `val$` field. An `int`
-//! compared with a `long` constant names the method making the comparison, not a method it called for the value.
+//! compared with a `long` constant names its local variable, else the method making the comparison, not a field or a
+//! method it called for the value.
 use super::super::super::Context;
 use super::super::found::{Found, Findings};
 use super::source::{Source, compared_source, placed};
@@ -84,7 +85,7 @@ pub fn check<'a>(context: &Context<'a>, node: Node<'a>, label: &str, narrowed: &
     let widened = unwrap(value).kind() == "cast_expression" && unwrap(value).child_by_field_name("value").is_some_and(narrow);
     let mut add = |pattern, priority, message: String, arguments: Vec<String>| {
         let source = match compared_source(context, value) {
-            Source::Call(_) if pattern == INT_VALUE => Source::Other,
+            Source::Call(_) | Source::Field(..) if pattern == INT_VALUE => Source::Other,
             other => other,
         };
         let place = (pattern != VACUOUS).then(|| placed(context, node, label, &source));

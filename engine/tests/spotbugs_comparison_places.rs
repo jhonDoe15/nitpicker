@@ -1,5 +1,5 @@
-//! The SARIF place of a bad comparison whose value comes from a call: SpotBugs 4.9.8 names the method making the
-//! comparison for an `int` compared with a `long` constant, and the called method for a signed byte or a
+//! The SARIF place of a bad comparison whose value comes from a call or a field: SpotBugs 4.9.8 names the method
+//! making the comparison for an `int` compared with a `long` constant, and the called method for a signed byte or a
 //! nonnegative value. The expected places are what SpotBugs 4.9.8 writes for the same source, compiled.
 use std::process::Command;
 
@@ -33,11 +33,26 @@ public class Gauge {
     boolean local(int x) {
         return x > 3000000000L;
     }
+
+    int size;
+    static int total;
+
+    boolean onField() {
+        return size >= 4000000000L;
+    }
+
+    boolean onStatic() {
+        return total < -3000000000L;
+    }
+
+    boolean onOther(Gauge other) {
+        return other.size == 2147483648L;
+    }
 }
 ";
 
 #[test]
-fn a_call_sourced_comparison_names_the_place_spotbugs_names() {
+fn a_call_or_field_sourced_comparison_names_the_place_spotbugs_names() {
     let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-comparison-places-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("dial")).expect("dir");
@@ -67,6 +82,9 @@ fn a_call_sourced_comparison_names_the_place_spotbugs_names() {
             row(21, "INT_BAD_COMPARISON_WITH_SIGNED_BYTE", "function:dial.Gauge.level()"),
             row(25, "INT_BAD_COMPARISON_WITH_NONNEGATIVE_VALUE", "function:String.charAt(int)"),
             row(29, "INT_BAD_COMPARISON_WITH_INT_VALUE", "variable:dial.Gauge.local(int)#x"),
+            row(36, "INT_BAD_COMPARISON_WITH_INT_VALUE", "function:dial.Gauge.onField()"),
+            row(40, "INT_BAD_COMPARISON_WITH_INT_VALUE", "function:dial.Gauge.onStatic()"),
+            row(44, "INT_BAD_COMPARISON_WITH_INT_VALUE", "function:dial.Gauge.onOther(Gauge)"),
         ]
     );
 }
