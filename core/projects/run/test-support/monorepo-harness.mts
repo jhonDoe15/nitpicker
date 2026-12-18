@@ -55,6 +55,7 @@ export type RunOptions = {
   readonly analyzers?: readonly FixtureAnalyzer[];
   readonly builtInAnalyzers?: true;
   readonly projectWorker?: string;
+  readonly progress?: { readonly write: (text: string) => unknown };
 };
 
 function jsonReader(reports: string): ReportReader {
@@ -162,6 +163,7 @@ export function useMonorepoFixtures(): {
       analyzers = [fakeAnalyzer()],
       builtInAnalyzers,
       projectWorker,
+      progress = { write: () => undefined },
     }: RunOptions = {},
   ): MonorepoRun | Promise<MonorepoRun> {
     const output = captureOutput();
@@ -173,7 +175,7 @@ export function useMonorepoFixtures(): {
       analyzers: builtInAnalyzers === true ? undefined : analyzers,
       stdout: output.stdout,
       stderr: output.stderr,
-      progress: { write: () => undefined },
+      progress,
       runTasks: runTasksInProcess,
       ...(projectWorker === undefined ? {} : { projectWorker }),
     });

@@ -1,6 +1,7 @@
 import { MESSAGES, RULE_IDS } from '../../policy.mts';
 import type { Finding } from '../../values/findings.mts';
 import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
+import { listedUpTo } from '../../text-order/listed-up-to.mts';
 import { exceptionText } from '../exceptions.mts';
 import { messageParts } from '../facts/typed/message-parts.mts';
 import type { CopyFindingContext, ReuseFindingDetails } from './typed/reuse-types.mts';
@@ -35,9 +36,7 @@ export function reuseFinding(
 }
 
 export function listPaths(paths: readonly string[]): string {
-  const listed = paths.slice(0, MAX_LISTED).join(', ');
-  const rest = paths.length - MAX_LISTED;
-  return rest > 0 ? `${listed} and ${String(rest)} more` : listed;
+  return listedUpTo(paths, MAX_LISTED);
 }
 
 export function uniqueFindings(findings: readonly Finding[]): Finding[] {

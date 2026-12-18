@@ -99,26 +99,20 @@ function releaseOnce(connection: Connection, id: number): Release {
   };
 }
 
-function withdraw(connection: Connection, id: number): boolean {
-  if (!connection.waiting.delete(id)) {
-    return false;
-  }
+function withdraw(connection: Connection, id: number): void {
+  connection.waiting.delete(id);
   settleWaiting(connection);
-  if (!connection.lost) {
-    connection.socket?.write(`${JSON.stringify({ id, release: true })}\n`);
-  }
-  return true;
+  connection.socket?.write(`${JSON.stringify({ id, release: true })}\n`);
 }
 
 function requested(connection: Connection, weight: number, signal?: AbortSignal): Promise<Release> {
   const id = connection.nextId;
   connection.nextId += 1;
   return new Promise((resolve, reject) => {
-    const onAbort = (): void => {
-      if (withdraw(connection, id)) {
-        reject(withdrawn());
-      }
-    };
+    function onAbort(): void {
+      withdraw(connection, id);
+      reject(withdrawn());
+    }
     connection.waiting.set(id, () => {
       signal?.removeEventListener('abort', onAbort);
       resolve(connection.lost ? unlimited : releaseOnce(connection, id));
@@ -150,26 +144,39 @@ export function sharedMemoryOf(environment: Environment): Semaphore | undefined 
   return address === undefined || address === '' ? undefined : brokerSemaphore(address);
 }
 
+type Pending = { granted: Release | undefined; failure: unknown };
+
+type Grant = {
+  readonly semaphore: Semaphore;
+  readonly weight: number;
+  readonly withdraw: AbortController;
+  readonly pending: Pending;
+};
+
+async function grantInto({ semaphore, weight, withdraw, pending }: Grant): Promise<void> {
+  try {
+    const release = await semaphore.acquire(weight, withdraw.signal);
+    if (withdraw.signal.aborted) {
+      release();
+    } else {
+      pending.granted = release;
+    }
+  } catch (error) {
+    pending.failure = error;
+  }
+}
+
 /**
  * Asks `semaphore` for `weight` without waiting for it: the caller goes on at once, and the
  * returned release gives the lease back once granted, or withdraws the request if it was not.
  */
 export function pendingLease(semaphore: Semaphore, weight: number): Release {
   const withdraw = new AbortController();
-  let granted: Release | undefined;
-  semaphore.acquire(weight, withdraw.signal).then(
-    (release) => {
-      if (withdraw.signal.aborted) {
-        release();
-        return;
-      }
-      granted = release;
-    },
-    () => undefined,
-  );
+  const pending: Pending = { granted: undefined, failure: undefined };
+  void grantInto({ semaphore, weight, withdraw, pending });
   return () => {
     withdraw.abort();
-    granted?.();
-    granted = undefined;
+    pending.granted?.();
+    pending.granted = undefined;
   };
 }

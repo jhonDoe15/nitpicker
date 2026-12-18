@@ -37,6 +37,19 @@ describe('java.analyzeGeneratedSources', () => {
       validateJavaBuildSetting({ preset: 'java', java: { analyzeGeneratedSources: 'yes' } });
     }).toThrow(/"java.analyzeGeneratedSources" must be true or false/);
   });
+
+  it('reaches the runner as --analyze-generated-sources', () => {
+    const base = {
+      name: 'java',
+      configurationHash: 'hash',
+      createInvocation: () => ({ args: [] }),
+    };
+    const { args } = configureJavaAnalyzer(base, {
+      java: { analyzeGeneratedSources: true },
+    }).createInvocation({ projectRoot: '.', toolRoot: '.' });
+
+    expect(args.slice(0, 2)).toEqual(['--analyze-generated-sources', 'true']);
+  });
 });
 
 describe('java.neverReturns', () => {

@@ -43,12 +43,7 @@ const NATIVE_PREFIXES = new Map<string, readonly string[]>([
   ['@typescript-eslint', ['typescript', 'eslint']],
   ['vitest', ['vitest']],
 ]);
-/**
- * eslint-plugin-jest rules whose oxlint port (shared with the vitest rules mapped above) reports the
- * same places, and whose final message is the same: the plugin's text equals oxlint's, or the test
- * runner hints replace both with one text. The other jest rules stay with the plugin or the engine.
- */
-const NATIVE_JEST_RULES: ReadonlySet<string> = new Set([
+const JEST_RULES_NATIVE_WITH_SAME_MESSAGE: ReadonlySet<string> = new Set([
   'jest/no-interpolation-in-snapshots',
   'jest/no-restricted-matchers',
   'jest/no-unneeded-async-expect-function',
@@ -59,6 +54,7 @@ export const PARITY_BRIDGED_RULES = new Set([
   'vitest/expect-expect',
   'vitest/no-conditional-expect',
   'vitest/no-conditional-in-test',
+  'vitest/no-focused-tests',
   'vitest/no-identical-title',
   'vitest/valid-expect',
 ]);
@@ -104,7 +100,7 @@ function pluginAlias(namespace: string): string {
 }
 
 function nativeCandidates(ruleId: string, namespace: string, rule: string): string[] {
-  if (NATIVE_JEST_RULES.has(ruleId)) {
+  if (JEST_RULES_NATIVE_WITH_SAME_MESSAGE.has(ruleId)) {
     return [ruleId];
   }
   return (NATIVE_PREFIXES.get(namespace) ?? []).map((scope) => `${scope}/${rule}`);

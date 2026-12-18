@@ -20,7 +20,9 @@ members is not reported.
   The Python preset does not ban comments or docstrings; only these two contents are checked, on
   the docstring of every function, method and class (not modules) of production code; test files
   are left alone, as TypeScript test files are, where a docstring that names what the test checks
-  is expected. A docstring restates the name
+  is expected. A docstring over 10 lines of prose is long; the Python scan does not report whether
+  a declaration is a type, so the 20-line budget for type-level docs in other languages does not
+  apply. A docstring restates the name
   when every word of its description, apart from the filler words of the shared rule (`the`,
   `returns`, `function`, `method`, `class`, ...), is a word of the name or a plural, `-ed` or `-ing`
   form of one (`load_users`: "Returns the loaded user."), and nothing else in the docstring says

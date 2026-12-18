@@ -47,12 +47,6 @@ const STYLE_AND_DECLARATIONS: readonly string[] = [
   'XMLFactoryBypass',
 ];
 
-/**
- * Detectors that cannot fire on what nitpicker analyses (#3041): precompiled JSP classes, JUnit
- * test classes, Scala and Play code, identifiers javac rejects, a sink config nitpicker never
- * passes, or Struts 1, Tapestry and Wicket code whose endpoint patterns exclude.xml already hides.
- * `XssJspDetector` waits until the `XSS_SERVLET` rows #3041 names are traced to their detector.
- */
 const OUTSIDE_ANALYSED_CODE: readonly string[] = [
   'CustomInjectionDetector',
   'DontAssertInstanceofInTests',

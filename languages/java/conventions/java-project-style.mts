@@ -26,11 +26,7 @@ import {
 import { formatterNote } from './formatter-notes.mts';
 import type { Current } from './formatter-notes.mts';
 import { declaredToolNotices } from '../adapters/tool-config/declared/declared-choices.mts';
-import {
-  unclearFormatterVote,
-  votedFormatterNote,
-  widthWithoutFormatter,
-} from './no-formatter.mts';
+import { unclearFormatterVote, noFormatterWidth, votedFormatterNote } from './no-formatter.mts';
 
 type Choice = { choice: unknown; from: string };
 type DetectedEntry = {
@@ -209,11 +205,35 @@ function detectedOf(value: unknown): Detected {
   );
 }
 
-function noFormatterWidth(detected: Detected): Record<string, Choice> {
-  const width = detected[JAVA_LINE_LENGTH_ID];
-  return width?.source === 'default' && width.files > 0
-    ? { [JAVA_LINE_LENGTH_ID]: widthWithoutFormatter(width.files) }
-    : {};
+function declaredChoices(declared: Declared | undefined): Record<string, Choice> {
+  return declared === undefined
+    ? {}
+    : {
+        [JAVA_FORMATTER]: { choice: declared.formatter, from: declarationSource(declared) },
+        ...(declared.formatter === 'none' ? {} : declaredDetails(declared)),
+      };
+}
+
+function unclearChoices(entry: DetectedEntry, detected: Detected): Record<string, Choice> {
+  const pins = [JAVA_FORMATTER_VERSION, JAVA_FORMATTER_OPTIONS].filter(
+    (id) => detected[id]?.source === PINNED,
+  );
+  return {
+    [JAVA_FORMATTER]: unclearFormatterVote(entry.counts, pins),
+    ...noFormatterWidth(detected[JAVA_LINE_LENGTH_ID]),
+  };
+}
+
+function formatterOf(entry: DetectedEntry, choices: Record<string, Choice>): unknown {
+  return choices[JAVA_FORMATTER]?.choice ?? entry.choice;
+}
+
+function votedNote(entry: DetectedEntry, choices: Record<string, Choice>): string | undefined {
+  return choices[JAVA_FORMATTER] === undefined &&
+    entry.source === 'majority' &&
+    formatterOf(entry, choices) !== 'none'
+    ? votedFormatterNote(entry)
+    : undefined;
 }
 
 function derivedChoices(
@@ -235,30 +255,16 @@ function derivedChoices(
   appendAll(notes, found ?? []);
   declaration.current = declared;
   if (declared === undefined && entry.source === 'default' && entry.files > 0) {
-    const pins = [JAVA_FORMATTER_VERSION, JAVA_FORMATTER_OPTIONS].filter(
-      (id) => detected[id]?.source === PINNED,
-    );
-    return {
-      [JAVA_FORMATTER]: unclearFormatterVote(entry.counts, pins),
-      ...noFormatterWidth(detected),
-    };
+    return unclearChoices(entry, detected);
   }
-  const origin = formatterOrigin(entry, declared);
   const choices: Record<string, Choice> = {
-    ...(declared === undefined
-      ? {}
-      : {
-          [JAVA_FORMATTER]: { choice: declared.formatter, from: declarationSource(declared) },
-          ...(declared.formatter === 'none' ? {} : declaredDetails(declared)),
-        }),
-    ...formatterChoices(origin, detected),
+    ...declaredChoices(declared),
+    ...formatterChoices(formatterOrigin(entry, declared), detected),
   };
-  const formatter = choices[JAVA_FORMATTER]?.choice ?? entry.choice;
-  declaration.voted =
-    choices[JAVA_FORMATTER] === undefined && entry.source === 'majority' && formatter !== 'none'
-      ? votedFormatterNote(entry)
-      : undefined;
-  return formatter === 'none' ? { ...noFormatterWidth(detected), ...choices } : choices;
+  declaration.voted = votedNote(entry, choices);
+  return formatterOf(entry, choices) === 'none'
+    ? { ...noFormatterWidth(detected[JAVA_LINE_LENGTH_ID]), ...choices }
+    : choices;
 }
 
 export function javaProjectStyle({ config, source }: StyleSource): {

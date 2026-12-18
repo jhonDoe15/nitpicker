@@ -52,7 +52,6 @@ const LOOPS_FINE =
   'Paging, polling and retry loops are fine; a loop the rule misjudges (a cursor kept in an object or array, a page count read first) goes in `exceptions`.';
 
 const REDIS_BATCH = '`MGET` (`opsForValue().multiGet(keys)`) or a pipeline (`executePipelined`)';
-// A path whose last call writes rows, tested on its labels one per line (`$` ends the last label).
 const ROW_WRITE = /\.(?:save|persist|merge|remove|delete|executeUpdate|update|insert)\w*\(\)$/u;
 
 function loopIo({ method, kind, form, path, store }: LoopIoFact, language: Language): string {

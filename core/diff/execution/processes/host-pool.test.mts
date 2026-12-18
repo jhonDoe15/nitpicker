@@ -11,7 +11,7 @@ import {
   trackChild,
   untrackChild,
 } from './children.mts';
-import { type RunningTask, startHostedTask } from './host-pool.mts';
+import { openedIfPresent, type RunningTask, startHostedTask } from './host-pool.mts';
 
 type Outcome = {
   readonly status: unknown;
@@ -184,6 +184,22 @@ describe('analyzer child processes', () => {
         process.off('SIGTERM', listener);
       }
     }
+  });
+});
+
+describe('opening a host output file', () => {
+  it('reports a file that does not exist as absent', () => {
+    expect(openedIfPresent(path.join(tmpdir(), randomUUID()))).toBeUndefined();
+  });
+
+  it('rethrows an open error other than a missing file', () => {
+    const denied = Object.assign(new Error('denied'), { code: 'EACCES' });
+
+    expect(() =>
+      openedIfPresent('/denied', () => {
+        throw denied;
+      }),
+    ).toThrow(denied);
   });
 });
 

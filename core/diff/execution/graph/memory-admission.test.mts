@@ -15,13 +15,14 @@ import { memoryScaleOf as untypedMemoryScaleOf } from '../../../../languages/typ
 
 const memoryScaleOf: (
   name: string,
+  environment: Record<string, string>,
 ) => { readonly perThousandFilesMegabytes: number; readonly baseMegabytes?: number } | undefined =
   untypedMemoryScaleOf;
 const GIB = 1024 ** 3;
 const LARGE_PROJECT_THOUSAND_FILES = 15.3;
 
 function estimated(name: string): AnalyzerTask {
-  const scale = memoryScaleOf(name);
+  const scale = memoryScaleOf(name, {});
   const perThousand = scale?.perThousandFilesMegabytes ?? 0;
   return sized(
     name,

@@ -97,6 +97,11 @@ describe('"disable": ["mutation"] with the java and kotlin presets', () => {
     expect(readOptions({ mutationOff: true })['mutationOff']).toBe(true);
   });
 
+  it('reads the never-returns list only when it is a list', () => {
+    expect(readOptions({ neverReturns: ['fail'] })['neverReturns']).toEqual(['fail']);
+    expect(readOptions({ neverReturns: 'fail' })['neverReturns']).toEqual([]);
+  });
+
   it('plans no mutation of the changed code', () => {
     expect(comparisonMutationPlan('/p', { mutationOff: true, baselineRoot: '/q' })).toBeUndefined();
   });

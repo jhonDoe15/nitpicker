@@ -140,4 +140,17 @@ describe('withoutRefutedFormat', () => {
       ).filter((rule) => rule !== 'format'),
     ).toEqual([REFUTED_FORMATTER_RULE]);
   });
+
+  it('judges a voted style it does not know by the Google formatter', () => {
+    const findings = formatFindings('google-java-format', 8);
+
+    expect(
+      rulesOf(
+        withoutRefutedFormat([() => findings], {
+          modules: [moduleChecking('10')],
+          options: { javaStyle: 'unknown', javaStyleVoted: true },
+        }),
+      ),
+    ).toEqual([REFUTED_FORMATTER_RULE]);
+  });
 });

@@ -5,7 +5,7 @@ import { immutableTypesParts } from './immutable-types-hint.mts';
 import { directive, hinted, withStatedForm } from './stated-form.mts';
 import { runnerWord, testRunnerRewriters } from './test-runner/test-runner-hints.mts';
 import { logicRuleHints } from '../../preset/eslint-config/logic/logic-rule-hints.mts';
-import { ERROR_TYPED_TEXT } from '../eslint/messages/error-typed-reports.mts';
+import { ERROR_TYPED_TEXT } from '../eslint-error-text/error-typed-text.mts';
 import {
   type HintInput,
   type HintedFields,

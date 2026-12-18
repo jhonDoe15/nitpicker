@@ -39,20 +39,21 @@ export function comparisonBase({ repositoryRoot, configuredBase, cli }: BaseQuer
 function analyzerNamesOf(
   project: PlanProject,
   injected: readonly Analyzer[] | undefined,
+  environment: NodeJS.ProcessEnv,
 ): string[] {
   const config: NitpickerConfig = readLayeredConfig(project.absolute, {
     overlay: project.overlay,
   });
   return [
     ...withRepositoryChecks(
-      enabled(presetAnalyzers(config, injected), config),
+      enabled(presetAnalyzers(config, injected, environment), config),
       project.overlay,
     ).map(({ name }) => name),
     ...(config.analyzers ?? []).map(({ name }) => name),
   ];
 }
 
-type AnalyzerRequest = Pick<MonorepoCli, 'analyzers'> & {
+type AnalyzerRequest = Pick<MonorepoCli, 'analyzers' | 'environment'> & {
   readonly options: Pick<MonorepoCli['options'], 'analyzerNames'>;
 };
 
@@ -70,12 +71,14 @@ export function analyzersByProject(
   const byProject = new Map(
     (running.length === 0 ? readable : running).map((project) => [
       project.path,
-      analyzerNamesOf(project, cli.analyzers),
+      analyzerNamesOf(project, cli.analyzers, cli.environment),
     ]),
   );
   const missing = requested.filter((name) => ![...byProject.values()].flat().includes(name));
   if (missing.length > 0) {
-    const known = new Set(readable.flatMap((project) => analyzerNamesOf(project, cli.analyzers)));
+    const known = new Set(
+      readable.flatMap((project) => analyzerNamesOf(project, cli.analyzers, cli.environment)),
+    );
     const unknown = missing.filter((name) => !known.has(name));
     if (unknown.length > 0) {
       throw new Error(

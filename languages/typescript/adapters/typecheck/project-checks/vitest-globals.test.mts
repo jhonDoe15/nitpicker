@@ -102,4 +102,23 @@ describe('Vitest globals under an extended project tsconfig', () => {
       'test/total.test.ts:5 TS2304',
     ]);
   });
+
+  it('leaves out the errors of the Jest globals when the Jest types are not installed', async () => {
+    const root = typecheckProject(
+      {
+        'package.json': JSON.stringify({
+          name: 'widgets',
+          type: 'module',
+          devDependencies: { jest: '*', typescript: '*' },
+        }),
+        'tsconfig.json': BASE([]).replace('"packages"', '"src", "test"'),
+        'src/total.ts':
+          'export const total = (values: readonly number[]): number => values.length;\n',
+        'test/total.test.ts': SPEC,
+      },
+      { linkModules: false },
+    );
+
+    expect(ruleLines(await typecheckFindings(root))).toEqual(['test/total.test.ts:5 TS2304']);
+  });
 });

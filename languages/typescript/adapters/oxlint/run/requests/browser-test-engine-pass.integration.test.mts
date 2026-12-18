@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
+import type { LintMessage } from '../../plan/oxlint-shapes.mts';
 import { createProject, presetModule } from '../../test-support/oxlint-project.mts';
 import {
   removedAfterAll,
@@ -48,15 +49,19 @@ const stub = writeStubEngine(root, [
 
 removedAfterAll(root);
 
+function isBrowserTestRule(ruleId: string | undefined): boolean {
+  return ruleId?.startsWith('cypress/') === true || ruleId?.startsWith('playwright/') === true;
+}
+
+function browserTestLine(file: string, reported: LintMessage): string | undefined {
+  const { ruleId, line, column, endLine, endColumn, message } = reported;
+  const position = [file, line, column, endLine, endColumn];
+  return isBrowserTestRule(ruleId) ? [...position, ruleId, message].join(' | ') : undefined;
+}
+
 async function reported(engine: string): Promise<string[]> {
-  const lines = await reportedLines(
-    { root, patterns: ['src/**/*.{js,ts}'], engine, environment: process.env },
-    (file, { ruleId, line, column, endLine, endColumn, message }) =>
-      ruleId?.startsWith('cypress/') === true || ruleId?.startsWith('playwright/') === true
-        ? [file, line, column, endLine, endColumn, ruleId, message].join(' | ')
-        : undefined,
-  );
-  return lines.sort();
+  const request = { root, patterns: ['src/**/*.{js,ts}'], engine, environment: process.env };
+  return (await reportedLines(request, browserTestLine)).sort();
 }
 
 describe('Cypress and Playwright rules handed to the engine', () => {

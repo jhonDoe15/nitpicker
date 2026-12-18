@@ -69,6 +69,7 @@ describe.skipIf(!enabled).each(springArchPaths(process.env))(
         {
           resolvePath: (className) => `src/main/java/${className.replaceAll('.', '/')}.java`,
           spring: false,
+          demoModule: false,
           isFeatureFace: featureFaceMatcher({ layout: {}, modulePath: '' }),
         },
       );

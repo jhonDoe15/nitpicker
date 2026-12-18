@@ -4,16 +4,16 @@ import {
   type ExceptionEntry,
   applyPythonExceptions as typedApplyPythonExceptions,
 } from '../../languages/python/adapters/configuration/python-exceptions.mts';
+import type { OpenFinding } from '../../shared/values/findings.mts';
 import { fieldOf, listOf, textOf } from '../../shared/values/readers.mts';
 
 export { routeFields } from '../../shared/messages/exception-sentence.mts';
 
 export type Route = { entry: unknown; key: string | undefined };
-export type Finding = Readonly<Record<string, unknown>>;
 
 const PYTHON_KEY = 'python.exceptions';
 
-function routable(finding: Finding) {
+function routable(finding: OpenFinding) {
   return {
     ...finding,
     tool: textOf(finding['tool']),
@@ -37,14 +37,14 @@ export function canonicalExceptions(config: object, key: string | undefined): Ex
 }
 
 export function applyFindingExceptions(
-  findings: readonly Finding[],
+  findings: readonly OpenFinding[],
   exceptions: readonly ExceptionEntry[],
 ): readonly unknown[] {
   return sharedApplyFindingExceptions(findings.map(routable), exceptions);
 }
 
 export function applyPythonExceptions(
-  findings: readonly Finding[],
+  findings: readonly OpenFinding[],
   exceptions: readonly ExceptionEntry[],
 ): unknown[] {
   return typedApplyPythonExceptions(findings.map(routable), exceptions);

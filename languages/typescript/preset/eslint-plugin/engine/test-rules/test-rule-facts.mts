@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { vocabularyOf } from '../../rules/runner-apis/runner-option.mts';
 import { readLayout } from '../../rules/typed/policy-views.mts';
 import { isProductionModule } from '../../rules/test-runtime/assertions/no-mocking-subject-under-test.mts';
@@ -14,7 +14,10 @@ import { domEnvironmentConditions, domEnvironmentFacts } from './dom-environment
 const TOP_LEVEL_TEST_CALL = /^\s*(?:describe|suite|context|it|test|specify|xit|fit|xtest)\b/mu;
 
 function startsTestCall(filename: string): boolean {
-  return existsSync(filename) && TOP_LEVEL_TEST_CALL.test(readFileSync(filename, 'utf8'));
+  return (
+    statSync(filename, { throwIfNoEntry: false })?.isFile() === true &&
+    TOP_LEVEL_TEST_CALL.test(readFileSync(filename, 'utf8'))
+  );
 }
 
 export function runnerWords(...words: readonly (keyof RunnerVocabulary)[]): FileFacts {
@@ -83,6 +86,8 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
       conditions: {
         'production-subject': (value, filename) =>
           isProductionModule(filename.replaceAll('\\', '/'), value),
+        'other-import-is-not-production': (value, filename) =>
+          !isProductionModule(filename.replaceAll('\\', '/'), value),
       },
     },
   ],

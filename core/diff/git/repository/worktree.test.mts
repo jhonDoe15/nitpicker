@@ -167,6 +167,55 @@ describe('withTemporaryWorktree', () => {
     expect(existsSync(path.dirname(worktreeRoot))).toBe(false);
     expect(registeredWorktrees(repository.root)).toEqual([`worktree ${repository.root}`]);
   });
+
+  it('prunes the registration of a locked worktree whose folder it had to delete', () => {
+    const repository = createGitRepository({ 'a.txt': 'a\n' });
+    const warn = vi.fn();
+
+    const worktreeRoot = withTemporaryWorktree(
+      repository.root,
+      { commitSha: repository.baseSha, warn },
+      (root: string) => {
+        runGit(repository.root, ['worktree', 'lock', root]);
+        return root;
+      },
+    );
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(existsSync(path.dirname(worktreeRoot))).toBe(false);
+    expect(registeredWorktrees(repository.root)).toEqual([
+      `worktree ${repository.root}`,
+      `worktree ${worktreeRoot}`,
+    ]);
+  });
+
+  it('warns when git can neither remove nor prune the worktree', () => {
+    const repository = createGitRepository({ 'a.txt': 'a\n' });
+    const warn = vi.fn();
+
+    const worktreeRoot = withTemporaryWorktree(
+      repository.root,
+      { commitSha: repository.baseSha, warn },
+      (root: string) => {
+        actualRmSync(path.join(repository.root, '.git'), { recursive: true, force: true });
+        return root;
+      },
+    );
+
+    expect(existsSync(path.dirname(worktreeRoot))).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes only the folder when git could not add the worktree', () => {
+    const repository = createGitRepository({ 'a.txt': 'a\n' });
+    const warn = vi.fn();
+
+    expect(() =>
+      withTemporaryWorktree(repository.root, { commitSha: 'missing-commit', warn }, () => 'never'),
+    ).toThrow(/missing-commit/u);
+    expect(warn).not.toHaveBeenCalled();
+    expect(registeredWorktrees(repository.root)).toEqual([`worktree ${repository.root}`]);
+  });
 });
 
 const SPLIT_REPOSITORY = {

@@ -1,3 +1,4 @@
+import { captured } from './captures.mts';
 import { blanked } from '../../../reporting/source-facts/java-model.mts';
 import { matchingClose } from '../../../../../../shared/source-text/brackets/matching-close.mts';
 
@@ -48,8 +49,8 @@ const HEADER_LOOKAHEAD = 400;
 const OPENERS = '<([{';
 const CLOSERS = '>)]}';
 
-export function annotationsIn(text: string): string[] {
-  return [...text.matchAll(ANNOTATION_NAME)].map((match) => match[1] ?? '');
+function annotationsIn(text: string): string[] {
+  return [...text.matchAll(ANNOTATION_NAME)].map((match) => captured(match, 1));
 }
 
 export function closeOf(text: string, open: number, pair = '()'): number {
@@ -58,7 +59,7 @@ export function closeOf(text: string, open: number, pair = '()'): number {
 }
 
 function depthStep(text: string, index: number): number {
-  const character = text[index] ?? '';
+  const character = text.charAt(index);
   if (OPENERS.includes(character)) {
     return 1;
   }
@@ -80,16 +81,19 @@ export function splitTopLevel(text: string): string[] {
   return [...parts, text.slice(start)].filter((part) => part.trim() !== '');
 }
 
+function parameterName(plain: string, colon: number): string | undefined {
+  const words = (colon === -1 ? plain : plain.slice(0, colon)).match(IDENTIFIER) ?? [];
+  return colon === -1 ? words.at(-1) : words[0];
+}
+
 function parameterOf(raw: string): Parameter | undefined {
   const plain = raw.replaceAll(ANNOTATION, ' ').replaceAll(MODIFIERS, ' ');
   const colon = plain.indexOf(':');
-  const kotlin = colon !== -1;
-  const words = (kotlin ? plain.slice(0, colon) : plain).match(IDENTIFIER) ?? [];
-  const name = kotlin ? words[0] : words.at(-1);
+  const name = parameterName(plain, colon);
   if (name === undefined) {
     return undefined;
   }
-  const text = kotlin ? plain.slice(colon + 1) : plain.slice(0, plain.lastIndexOf(name));
+  const text = colon === -1 ? plain.slice(0, plain.lastIndexOf(name)) : plain.slice(colon + 1);
   const type =
     text
       .replace(/<[\s\S]*$/u, '')
@@ -149,7 +153,7 @@ export function sourceView(source: string): SourceView {
   const declarations: Declaration[] = [];
   const calls: CallSite[] = [];
   for (const match of clean.matchAll(CANDIDATE)) {
-    const name = match[1] ?? '';
+    const name = captured(match, 1);
     const open = match.index + match[0].length - 1;
     if (KEYWORDS.has(name)) {
       continue;

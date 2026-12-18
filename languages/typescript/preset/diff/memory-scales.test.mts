@@ -1,23 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 import { memoryScaleOf } from './memory-scales.mts';
 import { memoryEstimateMegabytes } from '../../../../core/diff/execution/preparation/project-size.mts';
 
-const folders: string[] = [];
-
-afterEach(() => {
-  for (const folder of folders.splice(0)) {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+const tree = scratchTrees('nitpicker-memory-scales-');
 
 function projectWithTsconfig(): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-memory-scales-'));
-  folders.push(root);
-  writeFileSync(path.join(root, 'tsconfig.json'), '{}');
-  return root;
+  return tree({ 'tsconfig.json': '{}' });
 }
 
 function estimate(name: string, environment: Record<string, string>): number {

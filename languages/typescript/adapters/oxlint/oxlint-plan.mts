@@ -59,26 +59,30 @@ const wrapperConfigPath = fileURLToPath(
 
 type TextSink = { readonly write: (text: string) => unknown };
 
+type PlanOutput = {
+  readonly stdout: TextSink;
+  readonly stderr: TextSink;
+  readonly nativeRules?: typeof listNativeRules;
+  readonly resolver?: typeof configResolver;
+  readonly layout?: typeof readLayout;
+};
+
 if (isInvokedModule(import.meta.url)) {
   process.exitCode = await planned(process.argv.slice(2), process);
 }
 
 /** Plans one package in a host that serves several packages: its configuration modules are evaluated afresh. */
-export async function hostedRun(
-  args: readonly string[],
-  output: { readonly stdout: TextSink; readonly stderr: TextSink },
-): Promise<number> {
+export async function hostedRun(args: readonly string[], output: PlanOutput): Promise<number> {
   process.env[FRESH_MODULES_VARIABLE] = randomUUID();
   return planned(args, output);
 }
 
-async function planned(
-  args: readonly string[],
-  output: { readonly stdout: TextSink; readonly stderr: TextSink },
-): Promise<number> {
+async function planned(args: readonly string[], output: PlanOutput): Promise<number> {
   const [projectRoot = '', ...patterns] = args;
   try {
-    output.stdout.write(`${JSON.stringify(await lintPlan(projectRoot, patterns))}\n`);
+    output.stdout.write(
+      `${JSON.stringify(await lintPlan({ root: projectRoot, patterns }, output))}\n`,
+    );
     return 0;
   } catch (error) {
     if (error instanceof SharedResolverRefused) {
@@ -96,14 +100,20 @@ function planningFailure(error: unknown): string {
   return incompatiblePackageMessage(error.stack ?? '', { cwd: process.cwd() }) ?? error.message;
 }
 
-async function lintPlan(root: string, globs: readonly string[]) {
-  const [nativeRules, plan] = await Promise.all([
-    listNativeRules(process.env),
-    filePlan(root, globs, () =>
-      configResolver(root, wrapperConfigPath, process.env[FRESH_MODULES_VARIABLE]),
+async function lintPlan(
+  { root, patterns }: { readonly root: string; readonly patterns: readonly string[] },
+  { nativeRules = listNativeRules, resolver = configResolver, layout = readLayout }: PlanOutput,
+) {
+  const [listed, plan] = await Promise.all([
+    nativeRules(process.env),
+    filePlan(root, patterns, () =>
+      resolver(root, wrapperConfigPath, process.env[FRESH_MODULES_VARIABLE]),
     ),
   ]);
-  return { ...plan, nativeRules };
+  const endToEnd = layout().isEndToEndTest(`${END_TO_END_ROOT}/`)
+    ? { endToEndRoot: END_TO_END_ROOT }
+    : {};
+  return { ...plan, ...endToEnd, nativeRules: listed };
 }
 
 type ConfigOf = (file: string) => Promise<unknown>;
@@ -113,7 +123,6 @@ type FilePlan = {
   readonly noInlineConfig: readonly string[];
   readonly typedPluginRules: readonly string[];
   readonly ruleMessages: Record<string, unknown>;
-  readonly endToEndRoot?: string;
 };
 
 export function filePlan(
@@ -158,9 +167,6 @@ async function plannedFiles(
     noInlineConfig: plan.noInlineConfig,
     typedPluginRules: [...plan.typedPluginRules],
     ruleMessages: plan.ruleMessages,
-    ...(readLayout().isEndToEndTest(`${END_TO_END_ROOT}/`)
-      ? { endToEndRoot: END_TO_END_ROOT }
-      : {}),
   };
 }
 

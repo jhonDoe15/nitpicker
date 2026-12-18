@@ -26,17 +26,22 @@ export function moduleFile(fromFile: string, specifier: string): string | undefi
   return candidates.find(isFile);
 }
 
+function bindsName(clause: TypeScript.ImportClause | undefined, name: string): boolean {
+  const bindings = clause?.namedBindings;
+  const named =
+    bindings !== undefined &&
+    ts.isNamedImports(bindings) &&
+    bindings.elements.some((element) => element.name.text === name);
+  return named || clause?.name?.text === name;
+}
+
 export function importedFrom(sourceFile: TypeScript.SourceFile, name: string): string | undefined {
   for (const statement of sourceFile.statements) {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
-      continue;
-    }
-    const bindings = statement.importClause?.namedBindings;
-    const named =
-      bindings !== undefined && ts.isNamedImports(bindings)
-        ? bindings.elements.some((element) => element.name.text === name)
-        : false;
-    if (named || statement.importClause?.name?.text === name) {
+    if (
+      ts.isImportDeclaration(statement) &&
+      ts.isStringLiteral(statement.moduleSpecifier) &&
+      bindsName(statement.importClause, name)
+    ) {
       return statement.moduleSpecifier.text;
     }
   }

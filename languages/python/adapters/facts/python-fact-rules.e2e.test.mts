@@ -1,24 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
-import { createFactsProjects } from './test-support/facts-projects.mts';
+import { type Files, MANAGE, rows, useFactsFindings } from './test-support/facts-findings.mts';
 
 const pythonE2eEnabled = process.env['NITPICKER_PYTHON_E2E'] === '1';
 
 const DOC_RULE = 'doc-comment-content';
 const MODULE = 'src/shop/mod.py';
-const { factsOf, cleanup } = createFactsProjects();
-
-afterEach(cleanup);
-
-type Files = Readonly<Record<string, string>>;
-type Options = { base?: Files; moves?: unknown };
-
-function findingsOf(rule: string, files: Files, options?: Options) {
-  return factsOf(files, options)
-    .findings()
-    .filter((finding) => finding.rule === rule);
-}
+const findingsOf = useFactsFindings();
 
 function docFindings(code: string) {
   return findingsOf(DOC_RULE, { [MODULE]: code }).map(({ identity, location }) => [
@@ -96,11 +85,24 @@ describe.skipIf(!pythonE2eEnabled)('doc-comment-content over docstrings', () => 
   const docstring = (lines: readonly string[]) =>
     `def render():\n    """${lines.join('\n    ')}\n    """\n`;
   const longMessage = (lines: number) =>
-    `This doc comment's description is ${String(lines)} lines (limit 5). Keep the non-obvious point, a unit, a limit or an edge case, and put the rest in names and types. ${textOf(exceptionHint(DOC_RULE, MODULE))}`;
+    `This doc comment's description is ${String(lines)} lines (limit 10). Keep the non-obvious point, a unit, a limit or an edge case, and put the rest in names and types. ${textOf(exceptionHint(DOC_RULE, MODULE))}`;
 
-  it('reports more than 5 description lines with the count', () => {
+  it('reports more than 10 description lines with the count', () => {
     const [finding, ...others] = findingsOf(DOC_RULE, {
-      [MODULE]: docstring(['One.', 'Two.', 'Three.', '', 'Four.', 'Five.', 'Six.']),
+      [MODULE]: docstring([
+        'One.',
+        'Two.',
+        'Three.',
+        '',
+        'Four.',
+        'Five.',
+        'Six.',
+        'Seven.',
+        'Eight.',
+        'Nine.',
+        'Ten.',
+        'Eleven.',
+      ]),
     });
 
     expect(others).toEqual([]);
@@ -110,11 +112,18 @@ describe.skipIf(!pythonE2eEnabled)('doc-comment-content over docstrings', () => 
       'render',
       2,
     ]);
-    expect(finding?.message).toBe(longMessage(6));
+    expect(finding?.message).toBe(longMessage(11));
   });
 
   it.each([
-    ['5 lines', ['One.', 'Two.', 'Three.', 'Four.', 'Five.']],
+    [
+      '10 lines',
+      ['One.', 'Two.', 'Three.', 'Four.', 'Five.', 'Six.', 'Seven.', 'Eight.', 'Nine.', 'Ten.'],
+    ],
+    [
+      'a bullet list',
+      ['One.', '', '- a', '- b', '  more b', '* c', '1. d', '2) e', 'Two.', 'Three.'],
+    ],
     [
       'Google sections',
       ['One.', 'Two.', '', 'Args:', '    a: x.', '    b: y.', '    c: z.', 'Returns:', '    w.'],
@@ -173,12 +182,44 @@ describe.skipIf(!pythonE2eEnabled)('doc-comment-content over docstrings', () => 
   });
 
   it.each([
-    ['a bullet list', ['One.', '', '- a', '- b', '  more b', '* c', '1. d', '2) e'], 7],
-    ['a note directive', ['One.', '', '.. note::', '', '    a', '    b', '    c', '    d'], 6],
+    [
+      'a note directive',
+      [
+        'One.',
+        '',
+        '.. note::',
+        '',
+        '    a',
+        '    b',
+        '    c',
+        '    d',
+        '    e',
+        '    f',
+        '    g',
+        '    h',
+        '    i',
+      ],
+      11,
+    ],
     [
       'prose after a doctest',
-      ['One.', '>>> render()', "''", '', 'Two.', 'Three.', 'Four.', 'Five.', 'Six.'],
-      6,
+      [
+        'One.',
+        '>>> render()',
+        "''",
+        '',
+        'Two.',
+        'Three.',
+        'Four.',
+        'Five.',
+        'Six.',
+        'Seven.',
+        'Eight.',
+        'Nine.',
+        'Ten.',
+        'Eleven.',
+      ],
+      11,
     ],
   ])('counts %s', (_name, lines, count) => {
     expect(
@@ -186,49 +227,6 @@ describe.skipIf(!pythonE2eEnabled)('doc-comment-content over docstrings', () => 
     ).toEqual([longMessage(count)]);
   });
 });
-
-const TOTAL = [
-  'def total(items, rate):',
-  '    subtotal = sum(item.price * item.count for item in items)',
-  '    discount = subtotal * rate if subtotal > 100 else 0',
-  '    return round(subtotal - discount, 2)',
-  '',
-].join('\n');
-const EDITED_TOTAL = TOTAL.replace(
-  'round(subtotal - discount, 2)',
-  'round(subtotal - discount, 3)',
-);
-
-describe.skipIf(!pythonE2eEnabled)('sibling-copy-edit over the base facts', () => {
-  const siblingEdits = (files: Files, options?: Options) =>
-    findingsOf('sibling-copy-edit', files, options).map(({ path, identity }) => [path, identity]);
-
-  it('reports an edit to one of two copies that leaves the other as it was', () => {
-    const base = { 'src/shop/a.py': TOTAL, 'src/shop/b.py': TOTAL };
-
-    expect(
-      siblingEdits({ 'src/shop/a.py': EDITED_TOTAL, 'src/shop/b.py': TOTAL }, { base }),
-    ).toEqual([['src/shop/a.py', 'sibling-copy:total']]);
-    expect(siblingEdits({ 'src/shop/a.py': EDITED_TOTAL, 'src/shop/b.py': TOTAL })).toEqual([]);
-    expect(
-      siblingEdits({ 'src/shop/a.py': EDITED_TOTAL, 'src/shop/b.py': EDITED_TOTAL }, { base }),
-    ).toEqual([]);
-  });
-
-  it('follows a moved file to its base copy', () => {
-    const base = { 'src/shop/old.py': TOTAL, 'src/shop/b.py': TOTAL };
-    const head = { 'src/shop/a.py': EDITED_TOTAL, 'src/shop/b.py': TOTAL };
-
-    expect(siblingEdits(head, { base })).toEqual([]);
-    expect(siblingEdits(head, { base, moves: [['src/shop/old.py', 'src/shop/a.py']] })).toEqual([
-      ['src/shop/a.py', 'sibling-copy:total'],
-    ]);
-  });
-});
-
-function rows(findings: readonly { rule: string; path: string; identity: string }[]) {
-  return findings.map(({ rule, path, identity }) => [rule, path, identity]);
-}
 
 const LOADS = 'def loads(text):\n    return text\n';
 const OTHER_LOADS = 'def loads(text):\n    return text.strip()\n';
@@ -321,7 +319,6 @@ describe.skipIf(!pythonE2eEnabled)('duplicate-definition over overloads', () => 
   });
 });
 
-const MANAGE = 'import sys\n\nif __name__ == "__main__":\n    sys.exit(0)\n';
 const DJANGO_APP = {
   'manage.py': MANAGE,
   'src/shop/__init__.py': '',
@@ -415,55 +412,6 @@ describe.skipIf(!pythonE2eEnabled)('test-only-export and modules a framework loa
     ).toEqual([
       ['test-only-export', 'src/shop/helpers.py', 'files:src/shop/helpers.py'],
       ...TEST_ONLY_GET_VERSION,
-    ]);
-  });
-});
-
-describe.skipIf(!pythonE2eEnabled)('copy scope', () => {
-  const COMMAND = `class Command:\n${TOTAL.replace('def total(', 'def handle(self, ')
-    .split('\n')
-    .map((line) => (line === '' ? line : `    ${line}`))
-    .join('\n')}`;
-  const siblingRows = (head: Files, base: Files) =>
-    rows(findingsOf('sibling-copy-edit', head, { base }));
-  const base = {
-    'src/blog/__init__.py': '',
-    'src/blog/a.py': TOTAL,
-    'src/blog/cmd.py': COMMAND,
-    'src/shop/__init__.py': '',
-    'src/shop/a.py': TOTAL,
-    'src/shop/cmd.py': COMMAND,
-  };
-  const head = { ...base, 'src/shop/cmd.py': COMMAND.replace('2)', '3)') };
-
-  it('compares sibling copies across the packages of one distribution', () => {
-    expect(siblingRows({ ...head, 'src/shop/a.py': EDITED_TOTAL }, base)).toEqual([
-      ['sibling-copy-edit', 'src/shop/a.py', 'sibling-copy:total'],
-      ['sibling-copy-edit', 'src/shop/cmd.py', 'sibling-copy:Command'],
-    ]);
-  });
-
-  it('skips the names Django requires in a Django application', () => {
-    expect(siblingRows({ ...head, 'manage.py': MANAGE }, { ...base, 'manage.py': MANAGE })).toEqual(
-      [],
-    );
-  });
-
-  it('keeps sibling copies within a distribution, and duplicates across them', () => {
-    const PYPROJECT = '[project]\nname = "part"\nversion = "1"\n';
-    const parts = {
-      'src/one/pyproject.toml': PYPROJECT,
-      'src/one/a.py': TOTAL,
-      'src/two/pyproject.toml': PYPROJECT,
-      'src/two/a.py': TOTAL,
-      'src/one/main.py': 'from one.a import total\n\nprint(total([], 0))\n',
-      'src/two/main.py': 'from two.a import total\n\nprint(total([], 0))\n',
-    };
-
-    expect(siblingRows({ ...parts, 'src/one/a.py': EDITED_TOTAL }, parts)).toEqual([]);
-    expect(rows(findingsOf('duplicate-definition', parts))).toEqual([
-      ['duplicate-definition', 'src/one/a.py', 'duplicate:total'],
-      ['duplicate-definition', 'src/two/a.py', 'duplicate:total'],
     ]);
   });
 });

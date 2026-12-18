@@ -14,7 +14,6 @@ import {
 import { readErrorProneFindings } from '../errorprone/java-errorprone.mts';
 import { readCommentFindings } from '../comments/comment-findings.mts';
 import { readInlineSuppressionFindings } from '../suppressions/java-suppressions.mts';
-import { readSpringConfigFindings } from '../spring/java-spring.mts';
 import { readGuardFindings } from '../../guards/index.mts';
 import { withEffectsFindings } from '../effects/effects-findings.mts';
 import { readJavaStructureFindings } from '../metrics/java-structure.mts';
@@ -52,8 +51,9 @@ import { withoutBoundFields } from './null-findings/unwritten-fields.mts';
 import { moduleStartupFacts, withoutStartupOnlyState } from './startup-state/startup-state.mts';
 import type { StartupFacts } from './startup-state/startup-only.mts';
 export { lazyStartupFacts } from './startup-state/startup-only.mts';
+import { listsOf, SOURCE_ROOTS, springFindings } from './spring-config/spring-config-findings.mts';
 import { callUntyped } from '../typed/java-values.mts';
-import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
 type Options = Readonly<Record<string, unknown>>;
 type ReportRun = {
@@ -66,18 +66,12 @@ type ModuleRun = ReportRun & {
   modules: readonly unknown[];
   options: Options;
   nullFacts: () => NullFacts;
-  /** Which code runs only at startup, read once per run from the sources of every module. */
   startup: () => StartupFacts;
 };
 type JavaReadout = { readonly findings: unknown; readonly imports: unknown };
 
-const SOURCE_ROOTS = 'sourceRoots';
 const KOTLIN = 'kotlin';
 const MANIFEST = 'manifest';
-
-function listsOf(manifest: unknown, ...lists: readonly string[]): string[] {
-  return lists.flatMap((list) => textsOf(fieldOf(manifest, list)));
-}
 
 function lintedRoots(manifest: unknown): string[] {
   return [...new Set(listsOf(manifest, SOURCE_ROOTS, 'testSourceRoots'))];
@@ -88,24 +82,6 @@ function projectRoots(projectRoot: string): string[] {
   return [...new Set([...roots, realpathSync.native(projectRoot)])];
 }
 
-function baselineRootOf(options: Options): string | undefined {
-  const baseline = options['baseline'];
-  const root = fieldOf(baseline, 'baselineRoot');
-  return fieldOf(baseline, 'snapshot') === 'head' && root !== undefined
-    ? path.join(textOf(root), textOf(options['modulePath'] ?? ''))
-    : undefined;
-}
-
-function springFindings(projectRoot: string, manifest: unknown, options: Options): Findings {
-  return fieldOf(manifest, 'spring') === true
-    ? findingsFrom(readSpringConfigFindings, projectRoot, {
-        ...fieldsOf(manifest),
-        sourceRoots: [...new Set(listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots'))],
-        baselineRoot: baselineRootOf(options),
-      })
-    : [];
-}
-
 function skippedSet(reportRoot: unknown): ReadonlySet<unknown> {
   const files: unknown = callUntyped(skippedFiles, reportRoot);
   return files instanceof Set ? files : new Set();
@@ -113,11 +89,12 @@ function skippedSet(reportRoot: unknown): ReadonlySet<unknown> {
 
 type ModuleFinish = () => Findings;
 
+type LazyFacts = { readonly nullFacts: () => NullFacts; readonly startup: () => StartupFacts };
+
 function readModuleFindings(
   context: ModuleContext,
   crapLimit: unknown,
-  nullFacts: () => NullFacts,
-  startup: () => StartupFacts,
+  { nullFacts, startup }: LazyFacts,
 ): ModuleFinish {
   const { reportRoot, projectRoot, kotlin } = context;
   const testRoots = listsOf(context[MANIFEST], 'testSourceRoots', 'kotlinTestSourceRoots');
@@ -204,7 +181,10 @@ function moduleContextFindings(projectRoot: string, module: unknown, all: Module
     ...reportingOf(options, module, preset),
     mainCheckstyle: callUntyped(readMainCheckstyle, projectRoot, module, preset),
   };
-  const finish = readModuleFindings(context, options['crapLimit'], all.nullFacts, startup);
+  const finish = readModuleFindings(context, options['crapLimit'], {
+    nullFacts: all.nullFacts,
+    startup,
+  });
   const readSource = sourceTextReader(projectRoot);
   return () => listOf(withModuleIdentity(withoutMainMethodFindings(finish(), readSource), module));
 }

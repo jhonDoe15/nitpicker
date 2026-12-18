@@ -1,8 +1,14 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
-import { filePlan } from '../oxlint-plan.mts';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { RUN_ALONE_STATUS } from '../../../../../shared/processes/run-hosts/run-host-client.mts';
+import { FRESH_MODULES_VARIABLE } from '../../../../../shared/processes/run-hosts/fresh-modules.mts';
+import { fieldsOf, parseJson } from '../../../../../shared/values/readers.mts';
+import { filePlan, hostedRun } from '../oxlint-plan.mts';
+import { SharedResolverRefused, type configResolver } from './configs/config-resolver.mts';
+import { readLayout } from '../../../preset/head-policy.mts';
+import type { listNativeRules } from './rule-listing.mts';
 
 const PINNED_LIB = { types: [], lib: ['ES2022'] };
 const METADATA_RULE = '@typescript-eslint/consistent-type-imports';
@@ -140,11 +146,125 @@ describe('planning oxlint groups from the ESLint configs', () => {
     });
   });
 
+  it('reads each tsconfig once for configs that share it', async () => {
+    const configs: Readonly<Record<string, unknown>> = {
+      'src/a.ts': { ...decorated },
+      'src/b.ts': { ...decorated },
+    };
+    const plan = await filePlan(root, ['src/[ab].ts'], () =>
+      Promise.resolve((file) => Promise.resolve(configs[file])),
+    );
+
+    expect(plan.groups.map((group) => group.files)).toEqual([['src/a.ts'], ['src/b.ts']]);
+  });
+
   it('resolves no config when no file matches', async () => {
     const plan = await filePlan(root, ['missing/*.ts'], () => {
       throw new Error('no file needs a config');
     });
 
     expect(plan.groups).toEqual([]);
+  });
+});
+
+type Written = { readonly stdout: string[]; readonly stderr: string[] };
+
+type Seams = {
+  readonly nativeRules: typeof listNativeRules;
+  readonly resolver: typeof configResolver;
+};
+
+const noConfig: typeof configResolver = () => Promise.resolve(() => Promise.resolve(undefined));
+
+function native(rules: readonly string[]): typeof listNativeRules {
+  return () => Promise.resolve([...rules]);
+}
+
+function sinks(seams: Partial<Seams> = {}): {
+  written: Written;
+  output: Parameters<typeof hostedRun>[1];
+} {
+  const written: Written = { stdout: [], stderr: [] };
+  return {
+    written,
+    output: {
+      resolver: noConfig,
+      nativeRules: native([]),
+      ...seams,
+      stdout: { write: (text) => written.stdout.push(text) },
+      stderr: { write: (text) => written.stderr.push(text) },
+    },
+  };
+}
+
+describe('planning as a program', () => {
+  const originalExitCode = process.exitCode;
+  const originalArguments = process.argv;
+
+  afterEach(() => {
+    process.exitCode = originalExitCode;
+    process.argv = originalArguments;
+    Reflect.deleteProperty(process.env, FRESH_MODULES_VARIABLE);
+  });
+
+  it('prints the plan with the native rules and exits with zero', async () => {
+    const { written, output } = sinks({ nativeRules: native(['no-debugger']) });
+
+    await expect(hostedRun([root, 'src/*.ts'], output)).resolves.toBe(0);
+
+    expect(written.stderr).toEqual([]);
+    expect(written.stdout.map((text) => parseJson(text))).toEqual([
+      {
+        endToEndRoot: 'e2e',
+        groups: [],
+        noInlineConfig: [],
+        typedPluginRules: [],
+        ruleMessages: {},
+        nativeRules: ['no-debugger'],
+      },
+    ]);
+    expect(process.env[FRESH_MODULES_VARIABLE]).toMatch(/^[\da-f-]{36}$/u);
+  });
+
+  it('leaves the end-to-end root out of the plan when the layout has no end-to-end tests', async () => {
+    const layout = readLayout();
+    const { written, output } = sinks();
+
+    await hostedRun([root, 'src/*.ts'], {
+      ...output,
+      layout: () => ({ ...layout, isEndToEndTest: () => false }),
+    });
+
+    expect(written.stdout.map((text) => Object.keys(fieldsOf(parseJson(text))))).toEqual([
+      ['groups', 'noInlineConfig', 'typedPluginRules', 'ruleMessages', 'nativeRules'],
+    ]);
+  });
+
+  it('asks to be run alone when the configuration cannot be read in a shared process', async () => {
+    const { written, output } = sinks({
+      resolver: () => Promise.reject(new SharedResolverRefused('cached')),
+    });
+
+    await expect(hostedRun([root, 'src/*.ts'], output)).resolves.toBe(RUN_ALONE_STATUS);
+
+    expect(written).toEqual({ stdout: [], stderr: [] });
+  });
+
+  it.each([
+    ['an error', new Error('policy did not load'), 'policy did not load'],
+    ['a value that is not an error', 'plain text', 'plain text'],
+    [
+      'an error without a stack',
+      Object.assign(new Error('no stack'), { stack: undefined }),
+      'no stack',
+    ],
+  ])('reports %s that fails the planning', async (_, failure, text) => {
+    const { written, output } = sinks({
+      nativeRules: vi.fn().mockRejectedValue(failure),
+    });
+
+    await expect(hostedRun([root, 'src/*.ts'], output)).resolves.toBe(2);
+
+    expect(written).toEqual({ stdout: [], stderr: [`oxlint planning failed: ${text}\n`] });
   });
 });

@@ -25,7 +25,6 @@ export const ENGINE_JEST_RULES: ReadonlySet<string> = new Set([
   'jest/valid-expect-in-promise',
 ]);
 
-/** The eslint-plugin-jest rules the preset also runs in its `node-test` and `mocha` namespaces. */
 const STRUCTURE_RULES = [
   'expect-expect',
   'no-commented-out-tests',
@@ -40,7 +39,6 @@ const STRUCTURE_RULES = [
   'valid-title',
 ];
 
-/** The plugin's namespace in the preset, and the key of its shared `settings`. */
 const JEST = 'jest';
 const NODE_TEST = 'node-test';
 const MOCHA = 'mocha';
@@ -64,11 +62,6 @@ const OPTION_CHECKS: readonly (readonly [string, OptionChecks])[] = [
   ],
 ];
 
-/**
- * The engine side of one namespace of eslint-plugin-jest rules: the jest rules under their own
- * names, the structure rules under `node-test/` and `mocha/` with the `globalPackage` the preset
- * sets there, which the engine's call parser resolves imports against.
- */
 function jestNamespace(
   namespace: string,
   ruleNames: readonly string[],

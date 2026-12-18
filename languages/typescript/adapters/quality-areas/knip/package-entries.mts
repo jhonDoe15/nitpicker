@@ -50,8 +50,7 @@ function readManifest(directory: string): unknown {
 }
 
 function withoutOutputFolders(segments: string[]): string[] {
-  const first = segments.findIndex((segment) => !OUTPUT_FOLDERS.has(segment));
-  return first === -1 ? [] : segments.slice(first);
+  return segments.slice(segments.findIndex((segment) => !OUTPUT_FOLDERS.has(segment)));
 }
 
 const BUILD_CONFIGS = ['tsconfig.json', 'tsconfig.build.json'];
@@ -99,19 +98,12 @@ function sourcePattern(
     return configured;
   }
   const segments = path.posix.normalize(entry).split('/').filter(Boolean);
-  if (
-    segments[0] === '..' ||
-    !OUTPUT_FILE.test(entry) ||
-    OUTPUT_FOLDERS.has(segments.at(-1) ?? '')
-  ) {
+  if (segments[0] === '..' || !OUTPUT_FILE.test(entry)) {
     return [];
   }
   const rest = withoutOutputFolders(segments);
-  if (rest.length === segments.length && SOURCE_FILE.test(entry)) {
-    return [segments.join('/')];
-  }
-  if (rest.length === 0 || rest.length === segments.length) {
-    return [];
+  if (rest.length === segments.length) {
+    return SOURCE_FILE.test(entry) ? [segments.join('/')] : [];
   }
   const stem = rest.join('/').replace(OUTPUT_FILE, '');
   return sourceRoots.map((root) => path.posix.join(root, `${stem}.${SOURCE_EXTENSIONS}`));

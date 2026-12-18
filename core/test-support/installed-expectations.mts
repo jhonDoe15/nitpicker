@@ -136,7 +136,7 @@ export async function checkoutOutput(
 
 export function installedHelpText(links: InstalledLinks, projectRoot: string): string {
   return usageText({
-    analyzers: projectAnalyzers({ options: {}, currentProjectRoot: projectRoot }),
+    analyzers: projectAnalyzers({ options: {}, environment: {}, currentProjectRoot: projectRoot }),
     referenceUrl: `${links.tagRoot}/docs/usage.md`,
   });
 }

@@ -96,11 +96,21 @@ function testLintPlan(
   };
 }
 
+function engineEnvironment(context: GuardContext): Readonly<Record<string, string | undefined>> {
+  return Object.fromEntries(
+    Object.entries(fieldsOf(context['environment'])).map(([name, value]) => [
+      name,
+      typeof value === 'string' ? value : undefined,
+    ]),
+  );
+}
+
 export function runGuards(context: GuardContext, project: unknown): void {
   const reportDir = context.reportDir;
   callUntyped(runJavacLint, lintPlan(context, fieldOf(project, 'projectRoot')), {
     reportDir,
     baselineRoot: fieldOf(project, 'baselineRoot'),
+    engine: { environment: engineEnvironment(context), log: () => undefined },
   });
   runForbiddenApis(context);
   callUntyped(runCpd, context);

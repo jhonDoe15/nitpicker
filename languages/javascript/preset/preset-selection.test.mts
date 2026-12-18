@@ -73,8 +73,8 @@ const entryPath = fileURLToPath(
 const packageRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const javascriptPolicy = resolveHeadPolicy({ preset: 'javascript' });
 
-const packageAnalyzers = configuredAnalyzers();
-const javascriptPackageAnalyzers = javascriptAnalyzers();
+const packageAnalyzers = configuredAnalyzers({});
+const javascriptPackageAnalyzers = javascriptAnalyzers({});
 
 function analyzerNames(analyzers: readonly Analyzer[]): string[] {
   return analyzers.map(({ name }) => name);
@@ -100,12 +100,12 @@ describe('preset selection', () => {
       ...analyzersOf(createHygieneAnalyzers(entryPath)),
     ]);
 
-    expect(fingerprint(presetAnalyzers({ preset: 'typescript' }))).toEqual(expected);
-    expect(fingerprint(presetAnalyzers({}))).toEqual(expected);
+    expect(fingerprint(presetAnalyzers({ preset: 'typescript' }, undefined, {}))).toEqual(expected);
+    expect(fingerprint(presetAnalyzers({}, undefined, {}))).toEqual(expected);
   });
 
   it('runs the JavaScript analyzer set for the javascript preset', () => {
-    const selected = fingerprint(presetAnalyzers({ preset: 'javascript' }));
+    const selected = fingerprint(presetAnalyzers({ preset: 'javascript' }, undefined, {}));
 
     expect(selected).toEqual(
       fingerprint([
@@ -118,14 +118,14 @@ describe('preset selection', () => {
 
   it('adds the repository hygiene checks to every preset', () => {
     const presets = ['typescript', 'javascript', 'java', 'kotlin', 'python'];
-    expect(presets.map((preset) => analyzerNames(presetAnalyzers({ preset })).at(-1))).toEqual(
-      presets.map(() => 'repository-hygiene'),
-    );
+    expect(
+      presets.map((preset) => analyzerNames(presetAnalyzers({ preset }, undefined, {})).at(-1)),
+    ).toEqual(presets.map(() => 'repository-hygiene'));
   });
 
   it('prefers injected analyzers over any preset', () => {
     const injected = [{ name: 'custom' }];
-    expect(presetAnalyzers({ preset: 'javascript' }, injected)).toBe(injected);
+    expect(presetAnalyzers({ preset: 'python' }, injected, {})).toBe(injected);
   });
 
   it('runs the same checks as the TypeScript preset', () => {
@@ -291,7 +291,7 @@ describe('javascript analyzers with a customized policy', () => {
   }
 
   it('rebuild with the project roots and keep the JavaScript pipeline', () => {
-    const rebuilt = applyLayout(javascriptPackageAnalyzers, customized);
+    const rebuilt = applyLayout(javascriptPackageAnalyzers, customized, {});
     expect(rebuilt).not.toBe(javascriptPackageAnalyzers);
     expect(analyzerNames(rebuilt)).toEqual(analyzerNames(javascriptPackageAnalyzers));
     const underLib = (name: string) =>
@@ -307,7 +307,7 @@ describe('javascript analyzers with a customized policy', () => {
   });
 
   it('keep the shared analyzer set when only the preset is chosen', () => {
-    expect(applyLayout(javascriptPackageAnalyzers, javascriptPolicy)).toBe(
+    expect(applyLayout(javascriptPackageAnalyzers, javascriptPolicy, {})).toBe(
       javascriptPackageAnalyzers,
     );
   });
@@ -320,17 +320,21 @@ describe('javascript analyzers with a customized policy', () => {
         return { args: [] };
       },
     };
-    expect(applyLayout([custom], customized)).toEqual([custom]);
-    const rebuiltTypescript = applyLayout(packageAnalyzers, customized);
+    expect(applyLayout([custom], customized, {})).toEqual([custom]);
+    const rebuiltTypescript = applyLayout(packageAnalyzers, customized, {});
     expect(analyzerNames(rebuiltTypescript)).toEqual(analyzerNames(packageAnalyzers));
   });
 
   it('apply the crap limit with the javascript layout', () => {
-    const limited = applyThresholds(javascriptPackageAnalyzers, { crapLimit: 7 }, customized);
+    const limited = applyThresholds(
+      javascriptPackageAnalyzers,
+      { thresholds: { crapLimit: 7 }, headPolicy: customized },
+      {},
+    );
     const crap = limited.find(({ name }) => name === 'crap');
     expect(crap).not.toBe(javascriptPackageAnalyzers.find(({ name }) => name === 'crap'));
-    expect(applyThresholds(javascriptPackageAnalyzers, {}, customized)).toBe(
-      javascriptPackageAnalyzers,
-    );
+    expect(
+      applyThresholds(javascriptPackageAnalyzers, { thresholds: {}, headPolicy: customized }, {}),
+    ).toBe(javascriptPackageAnalyzers);
   });
 });

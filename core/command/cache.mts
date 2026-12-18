@@ -156,8 +156,12 @@ function configuredAnalyzers(
   config: NitpickerConfig,
   policy: unknown,
 ): readonly ProfiledAnalyzer[] {
+  const { environment } = cli;
   return withRepositoryChecks(
-    configureAll(presetAnalyzers(config, cli.analyzers), config, policy),
+    configureAll(presetAnalyzers(config, cli.analyzers, environment), config, {
+      headPolicy: policy,
+      environment,
+    }),
     cli.configOverlay,
   );
 }

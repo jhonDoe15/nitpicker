@@ -7,7 +7,6 @@ import {
   readEffectsReport,
   withoutCoveredLines,
 } from './effects-findings.mts';
-import { callPath } from './effects-messages.mts';
 import { JAVA_FILE, exception, sentence } from './test-support/effects-projects.mts';
 
 function reportWith(violations: unknown[], counts: Record<string, unknown> = {}): string {
@@ -495,14 +494,5 @@ describe('withoutCoveredLines', () => {
       at('pmd', 'IoCallInLoop', 7),
       at('pmd', 'IoCallInLoop', 9),
     ]);
-  });
-});
-
-describe('callPath', () => {
-  it('chains the helper calls', () => {
-    expect(callPath(['A.a()', 'B.b()', 'C.c()'])).toBe(
-      'calls `A.a()`, which calls `B.b()`, which calls `C.c()`',
-    );
-    expect(callPath(['Repo.find()'])).toBe('calls `Repo.find()`');
   });
 });

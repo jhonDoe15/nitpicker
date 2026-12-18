@@ -1,3 +1,4 @@
+import { noRelease } from '../../../shared/values/no-ops/no-ops.mts';
 import {
   type Release,
   type Semaphore,
@@ -6,44 +7,50 @@ import {
 
 export type { Release, Semaphore };
 
-function noRelease(): void {
-  return undefined;
-}
-
 type Waiter = { readonly weight: number; readonly resolve: (release: Release) => void };
 
+type Pool = { available: number; readonly waiting: Waiter[] };
+
+function drain(pool: Pool): void {
+  for (const waiter of [...pool.waiting]) {
+    if (waiter.weight > pool.available) {
+      return;
+    }
+    pool.waiting.shift();
+    pool.available -= waiter.weight;
+    waiter.resolve(() => {
+      pool.available += waiter.weight;
+      drain(pool);
+    });
+  }
+}
+
+function withdraw(pool: Pool, waiter: Waiter): void {
+  pool.waiting.splice(pool.waiting.indexOf(waiter), 1);
+  drain(pool);
+}
+
+function enqueue(pool: Pool, weight: number, signal: AbortSignal | undefined): Promise<Release> {
+  return new Promise((resolve, reject) => {
+    function onAbort(): void {
+      withdraw(pool, waiter);
+      reject(withdrawn());
+    }
+    const waiter: Waiter = {
+      weight,
+      resolve: (granted) => {
+        signal?.removeEventListener('abort', onAbort);
+        resolve(granted);
+      },
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    pool.waiting.push(waiter);
+    drain(pool);
+  });
+}
+
 export function createWeightedSemaphore(capacity: number): Semaphore {
-  let available = capacity;
-  const waiting: Waiter[] = [];
-
-  function release(weight: number): void {
-    available += weight;
-    drain();
-  }
-
-  function drain(): void {
-    for (const waiter of [...waiting]) {
-      if (waiter.weight > available) {
-        return;
-      }
-      waiting.shift();
-      available -= waiter.weight;
-      waiter.resolve(() => {
-        release(waiter.weight);
-      });
-    }
-  }
-
-  function withdraw(waiter: Waiter): boolean {
-    const index = waiting.indexOf(waiter);
-    if (index === -1) {
-      return false;
-    }
-    waiting.splice(index, 1);
-    drain();
-    return true;
-  }
-
+  const pool: Pool = { available: capacity, waiting: [] };
   return {
     acquire(weight: number, signal?: AbortSignal): Promise<Release> {
       if (signal?.aborted === true) {
@@ -52,23 +59,7 @@ export function createWeightedSemaphore(capacity: number): Semaphore {
       if (weight === 0) {
         return Promise.resolve(noRelease);
       }
-      return new Promise((resolve, reject) => {
-        const onAbort = (): void => {
-          if (withdraw(waiter)) {
-            reject(withdrawn());
-          }
-        };
-        const waiter: Waiter = {
-          weight,
-          resolve: (granted) => {
-            signal?.removeEventListener('abort', onAbort);
-            resolve(granted);
-          },
-        };
-        signal?.addEventListener('abort', onAbort, { once: true });
-        waiting.push(waiter);
-        drain();
-      });
+      return enqueue(pool, weight, signal);
     },
   };
 }

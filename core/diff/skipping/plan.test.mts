@@ -29,7 +29,7 @@ function plan(
 }
 
 function typescript(): PlannedAnalyzer[] {
-  return [...configuredAnalyzers(), ...hygiene];
+  return [...configuredAnalyzers({}), ...hygiene];
 }
 
 describe('planAnalyzerRuns on TypeScript', () => {
@@ -191,7 +191,7 @@ describe('planAnalyzerRuns requirements', () => {
 
 describe('planAnalyzerRuns on stylesheets', () => {
   it.each(['src/a.styl', 'src/a.pcss'])('runs the static TypeScript analyzers for %s', (file) => {
-    const result = plan(configuredAnalyzers(), modified(file));
+    const result = plan(configuredAnalyzers({}), modified(file));
 
     expect(result.skipped).toEqual([]);
   });

@@ -20,6 +20,15 @@ describe('ban-ts-comment in type test files', () => {
     expect(keptNeedles('src/Select.test-d.tsx', TYPE_TEST, RULE, reports)).toStrictEqual([]);
   });
 
+  it('drops a described block comment directive in a file calling only helpers', () => {
+    const source = `build()();
+/* @ts-expect-error: value must be a string */
+<Select value={1} />;
+`;
+    const reports = [{ needle: '/* @ts-expect-error: value must be a string */', text: TEXT }];
+    expect(keptNeedles('src/Select.spec.tsx', source, RULE, reports)).toStrictEqual([]);
+  });
+
   it('keeps an undescribed directive, runtime test files and source files', () => {
     const undescribed = [{ needle: '// @ts-expect-error\n', text: TEXT }];
     expect(keptNeedles('src/Select.spec.tsx', TYPE_TEST, RULE, undescribed)).toHaveLength(1);

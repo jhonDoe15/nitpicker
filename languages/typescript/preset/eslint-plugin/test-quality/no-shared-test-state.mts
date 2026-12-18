@@ -23,16 +23,10 @@ function namesIn(
   nodes: readonly TSESTree.Node[],
   pick: (node: TSESTree.Node) => string | undefined,
 ): string[] {
-  const names: string[] = [];
-  for (const start of nodes) {
-    for (const current of depthFirst<object>(start, objectChildren)) {
-      const name = isNode(current) ? pick(current) : undefined;
-      if (name !== undefined) {
-        names.push(name);
-      }
-    }
-  }
-  return names;
+  return nodes
+    .flatMap((start) => [...depthFirst<object>(start, objectChildren)])
+    .map((current) => (isNode(current) ? pick(current) : undefined))
+    .filter((name): name is string => name !== undefined);
 }
 
 function assignedName(node: TSESTree.Node): string | undefined {

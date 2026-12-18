@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { kotlinDocComments as untypedKotlinDocComments } from './kotlin-doc-comments.mts';
 
-const kotlinDocComments: (
-  source: string,
-) => { line: number; qualifier: string; lines: unknown; detailed: unknown }[] =
-  untypedKotlinDocComments;
+const kotlinDocComments: (source: string) => {
+  line: number;
+  qualifier: string;
+  lines: unknown;
+  detailed: unknown;
+  kind?: string | undefined;
+}[] = untypedKotlinDocComments;
 
 function declared(source: string) {
   return kotlinDocComments(source).map(({ line, qualifier }) => [line, qualifier]);
@@ -73,6 +76,11 @@ describe('kotlinDocComments', () => {
       [40, 'Holder'],
       [42, 'quoted name()'],
     ]);
+    expect(
+      kotlinDocComments(ORDERS)
+        .filter(({ kind }) => kind === 'type')
+        .map(({ qualifier }) => qualifier),
+    ).toEqual(['Orders', 'Orders.Companion', 'State', 'Mapper', 'Ids', 'Registry', 'Holder']);
   });
 
   it.each([
@@ -88,6 +96,10 @@ describe('kotlinDocComments', () => {
       'val s = "/** Not one. */"\nval t = """\n/** Nor this. */\n"""\n',
     ],
     ['a destructuring declaration', 'class A {\n  /** Both. */\n  val (a, b) = 1 to 2\n}\n'],
+    [
+      'an asterisk banner divider',
+      'class A {\n  /******** Lists ********/\n  fun push() {}\n  /** *** Lists *** */\n  fun pop() {}\n}\n',
+    ],
   ])('skips %s', (_case, source) => {
     expect(declared(source)).toEqual([]);
   });
@@ -171,5 +183,22 @@ describe('kotlinDocComments', () => {
     expect(kotlinDocComments(source).map(({ lines, detailed }) => [lines, detailed])).toEqual([
       [['Sums.'], true],
     ]);
+  });
+
+  it.each([
+    [
+      'a named companion',
+      '/** Doc. */\nclass A {\n  /** Made. */\n  companion object Factory {\n    /** Builds. */\n    fun make() {}\n  }\n}',
+      [
+        [1, 'A'],
+        [3, 'A.Factory'],
+        [5, 'A.Factory.make()'],
+      ],
+    ],
+    ['a companion without an object', '/** Doc. */\ncompanion', [[1, 'Companion']]],
+    ['a type keyword without a name', '/** Doc. */\nclass', []],
+    ['a function keyword without a name', '/** Doc. */\nfun', []],
+  ])('reads %s', (_name, source, expected) => {
+    expect(declared(source)).toEqual(expected);
   });
 });

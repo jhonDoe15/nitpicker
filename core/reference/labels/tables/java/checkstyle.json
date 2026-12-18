@@ -4,6 +4,7 @@
   "checkstyle/EmptyCatchBlock": ["reliability"],
   "checkstyle/FallThrough": ["bug"],
   "checkstyle/IllegalTokenText": ["style"],
+  "checkstyle/JavadocParse": ["style"],
   "checkstyle/LineLength": ["style"],
   "checkstyle/MissingSwitchDefault": ["bug"],
   "checkstyle/MultipleVariableDeclarations": ["style"],

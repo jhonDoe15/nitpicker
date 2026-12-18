@@ -214,6 +214,19 @@ describe('call audit', () => {
     expect(callAuditIn(path.join(root, 'audit.json'))).toEqual(AUDIT);
   });
 
+  it('counts zero for what a report without audit counts leaves out', () => {
+    const root = projectWith({ 'audit.json': '{"callAudit":{"compared":2}}' });
+
+    expect(callAuditIn(path.join(root, 'audit.json'))).toEqual({
+      compared: 2,
+      matched: 0,
+      differ: 0,
+      unresolved: 0,
+      unmatched: 0,
+      differing: [],
+    });
+  });
+
   it('puts the audit of the original arguments file into the row, outside the planned cost', () => {
     const root = projectWith({ 'main.args': 'A.java\n' });
     const audited: string[] = [];

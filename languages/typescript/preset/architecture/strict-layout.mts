@@ -6,7 +6,7 @@ import {
   typescriptFeatureLayout,
 } from '../coupling/feature-layout.mts';
 import { rootPattern } from '../layout/source-root/root-paths.mts';
-import { SOURCE_TEST_DIRECTORIES, TEST_NAME_SUFFIXES } from '../layout/path-patterns.mts';
+import { SOURCE_TEST_DIRECTORIES, TEST_NAME_SUFFIXES } from '../layout/test-names/test-names.mts';
 import { perLayout, perPolicy } from '../head-policy.mts';
 import type { LayoutFeatures, TestPathLayout } from './typed/rule-types.mts';
 import type { RoleLayout } from '../../../../shared/rules/features/typed/role-types.mts';

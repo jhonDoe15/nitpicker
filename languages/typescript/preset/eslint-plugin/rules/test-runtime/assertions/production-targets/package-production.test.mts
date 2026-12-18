@@ -19,7 +19,11 @@ const PACKAGE = {
   'policy.json': JSON.stringify({ layout: { sourceRoots: ['.'] } }),
   'uniq.ts': 'export function uniq(values: number[]) { return [...new Set(values)]; }',
   'extract.mjs': 'export default function extract() { return 1; }',
-  'tsconfig.json': JSON.stringify({ compilerOptions: { baseUrl: '.', types: [] } }),
+  'tsconfig.json': JSON.stringify({
+    compilerOptions: { baseUrl: '.', lib: ['esnext'], types: [] },
+  }),
+  'data.json': '{}',
+  'decl.d.ts': 'export declare const declared: number;',
   'types.ts': 'export type Row = { readonly id: number };',
   'test/helpers.ts': 'export const rows = [1, 1];',
   'vitest.config.ts': 'export default {};',
@@ -77,6 +81,9 @@ describe('a test in a package analysed from its own folder', () => {
       'only a library and a type',
       "import lib from 'lib';\nimport type { Row } from './types';\nit('a', () => lib);",
     ],
+    ['only a json file', "import data from './data.json';\nit('a', () => data);"],
+    ['only a declaration file', "import { declared } from './decl';\nit('a', () => declared);"],
+    ['only a file of a dependency', "import lib from 'lib/index.js';\nit('a', () => lib);"],
     [
       'only a helper in the test folder',
       "import { rows } from './test/helpers';\nit('a', () => rows);",

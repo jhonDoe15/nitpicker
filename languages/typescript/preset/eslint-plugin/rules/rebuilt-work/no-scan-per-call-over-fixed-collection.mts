@@ -11,15 +11,13 @@ const EQUALITY = new Set(['===', '==']);
 
 function isPropertyName(node: TSESTree.Identifier): boolean {
   const { parent } = node;
-  return (
-    (parent.type === AST_NODE_TYPES.MemberExpression &&
-      parent.property === node &&
-      !parent.computed) ||
-    (parent.type === AST_NODE_TYPES.Property &&
-      parent.key === node &&
-      !parent.computed &&
-      !parent.shorthand)
-  );
+  if (parent.type === AST_NODE_TYPES.MemberExpression) {
+    return parent.property === node && !parent.computed;
+  }
+  if (parent.type === AST_NODE_TYPES.Property) {
+    return parent.key === node && !parent.computed && !parent.shorthand;
+  }
+  return false;
 }
 
 function namesIn(node: TSESTree.Node): Set<string> {

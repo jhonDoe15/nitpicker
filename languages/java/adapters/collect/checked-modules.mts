@@ -6,6 +6,7 @@ import {
   failedProjects,
   failedTasksByProject,
 } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
+import { ancestorDirectories } from '../../../../shared/filesystem.mts';
 
 type ReportPlace = {
   readonly reportBase: string;
@@ -47,8 +48,7 @@ export function checkedModules(failedTools: FailedToolTasks, place: ReportPlace)
 const SETTINGS = ['settings.gradle', 'settings.gradle.kts'];
 
 function ancestorsOf(directory: string): string[] {
-  const parent = path.dirname(directory);
-  return parent === directory ? [] : [parent, ...ancestorsOf(parent)];
+  return ancestorDirectories(directory).slice(1);
 }
 
 function settingsOf(directory: string): { readonly found: boolean; readonly includes: boolean } {

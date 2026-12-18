@@ -97,10 +97,19 @@ tester.run('no-unpinned-assertion', noUnpinnedAssertion, {
     "it('x', () => { const node = find(); assert(node); expect(node.kind).toBe(1); });",
     "it('x', () => { assert.ok(result.value); use(result.value); });",
     "it('x', () => { assert.ok(handler); handler('event'); });",
+    "it('x', () => { switch (kind) { case 'a': assert.ok(result); use(result.value); } });",
     "it('x', () => { assert.ok(items); for (const item of items) { check(items[0], item); } });",
   ],
   invalid: [
     { code: 'assert.ok(result);', errors: [{ messageId: 'unpinned' }] },
+    {
+      code: "it('x', () => { if (ready) assert.ok(result); });",
+      errors: [{ messageId: 'unpinned' }],
+    },
+    {
+      code: "it('x', () => { switch (kind) { case 'a': assert.ok(result); } });",
+      errors: [{ messageId: 'unpinned' }],
+    },
     {
       code: "it('x', () => { assert.ok(count); assert.ok(other.size); });",
       errors: [{ messageId: 'unpinned' }, { messageId: 'unpinned' }],

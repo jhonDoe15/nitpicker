@@ -193,7 +193,6 @@ function engineReportOf(setup: EngineSetup): string {
   return path.join(path.dirname(setup.config), 'checkstyle-engine.xml');
 }
 
-// Written by checkstyleOnEngine when Checkstyle runs only the modules the engine does not answer.
 function leftConfigOf(setup: EngineSetup): string {
   return path.join(path.dirname(setup.config), 'checkstyle-left.xml');
 }

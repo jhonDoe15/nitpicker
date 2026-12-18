@@ -42,7 +42,8 @@ type NamedAnalyzer = PackageAnalyzer;
 
 const withDefaultAnalyzerParallelism: <Result>(run: () => Result) => Result =
   untypedWithDefaultAnalyzerParallelism;
-const configuredAnalyzers: () => NamedAnalyzer[] = untypedConfiguredAnalyzers;
+const configuredAnalyzers: (environment: Record<string, string>) => NamedAnalyzer[] =
+  untypedConfiguredAnalyzers;
 const withHeadPolicyFile: <Result>(
   policy: unknown,
   run: (headPolicyFile: string) => Result,
@@ -276,7 +277,7 @@ function analyze(
   const projectRoot = path.join(temporaryRoot, 'base');
   writeProjectFiles(projectRoot, files);
   const policy = resolveHeadPolicy(config);
-  const analyzers = applyLayout(configuredAnalyzers(), policy).filter(
+  const analyzers = applyLayout(configuredAnalyzers({}), policy, {}).filter(
     ({ name }) => name === 'duplicates',
   );
   return withDefaultAnalyzerParallelism(() =>

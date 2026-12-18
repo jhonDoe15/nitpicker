@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { chainOf, isNode, nameOf, variableNamed, type SourceCode } from '../typed/node-views.mts';
 import { memberKeyOf } from '../typed/syntax-views.mts';
-import { savedValues } from './atomic-updates/saved-values.mts';
+import { savedValuesOf } from './atomic-updates/saved-values.mts';
 import { reportedNode, ruleModule, withReportFilter, type Context } from './report-filter.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
@@ -253,6 +253,14 @@ function chainPath(expression: TSESTree.Node): string[] | undefined {
   return chain === undefined ? undefined : [chain.root.name, ...chain.keys];
 }
 
+function allReadFrom(values: readonly TSESTree.Node[] | undefined, key: string): boolean {
+  return (
+    values !== undefined &&
+    values.length > 0 &&
+    values.every((value) => chainPath(value)?.join('\0') === key)
+  );
+}
+
 function restoresSavedValue(
   assignment: TSESTree.AssignmentExpression,
   sourceCode: SourceCode,
@@ -266,14 +274,7 @@ function restoresSavedValue(
   ) {
     return false;
   }
-  const variable = variableNamed(sourceCode, saved);
-  const values = variable === undefined ? undefined : savedValues(variable);
-  const key = target.join('\0');
-  return (
-    values !== undefined &&
-    values.length > 0 &&
-    values.every((value) => chainPath(value)?.join('\0') === key)
-  );
+  return allReadFrom(savedValuesOf(sourceCode, saved), target.join('\0'));
 }
 
 function keepsReport(

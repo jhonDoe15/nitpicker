@@ -84,6 +84,12 @@ export function ancestorDirectories(directory: string): string[] {
   return found;
 }
 
+export function repositoryDirectories(directory: string): string[] {
+  const chain = ancestorDirectories(directory);
+  const top = chain.findIndex((candidate) => existsSync(path.join(candidate, '.git')));
+  return top === -1 ? [] : chain.slice(0, top + 1);
+}
+
 type Frame = { readonly absolute: string; readonly entry?: Dirent };
 type FilesUnderOptions = {
   readonly skipDirectory?: (absolute: string, entry: Dirent) => boolean;

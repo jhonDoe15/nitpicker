@@ -23,7 +23,11 @@ describe('createBaseSetupResolver', () => {
       'nitpicker.config.json': '{ "thresholds": { "fileLines": 500 } }\n',
       'src/a.ts': 'export {};\n',
     });
-    const resolve = createBaseSetupResolver({ headConfig: {}, injectedAnalyzers: [] });
+    const resolve = createBaseSetupResolver({
+      environment: {},
+      headConfig: {},
+      injectedAnalyzers: [],
+    });
 
     const setup = resolve(snapshotOf(root, []));
 
@@ -49,7 +53,12 @@ describe('createBaseSetupResolver', () => {
       i18n: { enabled: true },
       tools: { prettier: { precedence: ['nitpicker'], projectConfigDigest: 'abc' } },
     };
-    const resolve = createBaseSetupResolver({ headConfig: {}, headPolicy, injectedAnalyzers: [] });
+    const resolve = createBaseSetupResolver({
+      environment: {},
+      headConfig: {},
+      headPolicy,
+      injectedAnalyzers: [],
+    });
 
     const setup = resolve(snapshotOf(root, []));
 
@@ -74,6 +83,7 @@ describe('createBaseSetupResolver', () => {
       'nitpicker.config.json': '{ "preset": "java", "exclude": ["build/**"] }\n',
     });
     const resolve = createBaseSetupResolver({
+      environment: {},
       headConfig: { preset: 'java' },
       headPolicy: { conventions: { 'java.indentation': '4' } },
       injectedAnalyzers: [],
@@ -106,6 +116,7 @@ describe('createBaseSetupResolver', () => {
     });
     const head = { disable: [], analyzerTimeoutMinutes: { custom: 30 } };
     const resolve = createBaseSetupResolver({
+      environment: {},
       headConfig: head,
       injectedAnalyzers: [analyzer('custom'), analyzer('other'), analyzer('crap')],
     });

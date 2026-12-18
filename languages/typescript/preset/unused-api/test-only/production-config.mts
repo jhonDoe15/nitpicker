@@ -56,7 +56,7 @@ export function testFileEntryGlobs(layout: ProductionLayout): string[] {
   ];
 }
 
-export function testEntryGlobs(layout: ProductionLayout): string[] {
+function testEntryGlobs(layout: ProductionLayout): string[] {
   return [...new Set([...testAndStoryGlobs(layout), ...TEST_SUPPORT_GLOBS])];
 }
 

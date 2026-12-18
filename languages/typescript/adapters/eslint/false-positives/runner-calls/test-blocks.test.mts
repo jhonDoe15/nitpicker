@@ -69,4 +69,18 @@ maybe('b', () => { expect(8).toBe(8); });
     ];
     expect(keptNeedles('src/users.test.ts', source, RULE, reports, root)).toHaveLength(8);
   });
+
+  it('keeps expect calls whose runner cannot be traced to a test', () => {
+    const source = `import { shared } from 'other-package';
+const wrapped = makeRunner().extend({});
+wrapped('a', () => { expect(1).toBe(1); });
+makeRunner().skip('b', () => { expect(2).toBe(2); });
+getRunner()('c', () => { expect(3).toBe(3); });
+expect(4).toBe(4);
+shared('d', () => { expect(5).toBe(5); });
+function wrap() { unknownAlias('e', () => { expect(6).toBe(6); }); }
+`;
+    const reports = [1, 2, 3, 4, 5, 6].map((index) => ({ needle: `expect(${String(index)})` }));
+    expect(keptNeedles('src/users.test.ts', source, RULE, reports, root)).toHaveLength(6);
+  });
 });

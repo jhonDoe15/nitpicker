@@ -8,7 +8,7 @@ export const FIXTURE_PATH = new RegExp(
   'u',
 );
 
-export const FIXTURE_GLOBS = [
+const FIXTURE_GLOBS = [
   ...FIXTURE_FOLDERS.map((folder) => `**/${folder}/**/*`),
   '**/*.{actual,expected}.*',
   '**/*.test/{actual,expected}.*',

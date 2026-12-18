@@ -37,7 +37,7 @@ export function isTestPath(file: string): boolean {
   return TEST_PATH.test(file);
 }
 
-export function familyOf(file: string): string | undefined {
+function familyOf(file: string): string | undefined {
   return FAMILIES.find(([, pattern]) => pattern.test(file))?.[0];
 }
 
@@ -55,12 +55,17 @@ function wordKeys(text: string): string[] {
   return [...text.matchAll(WORD)].map(([word]) => entityKey(word));
 }
 
+const PAREN_DEPTH: ReadonlyMap<string, number> = new Map([
+  ['(', 1],
+  [')', -1],
+]);
+
 function closingParen(text: string, open: number): number {
   let depth = 0;
-  for (let index = open; index < text.length; index += 1) {
-    depth += text[index] === '(' ? 1 : text[index] === ')' ? -1 : 0;
+  for (const [offset, char] of text.slice(open).split('').entries()) {
+    depth += PAREN_DEPTH.get(char) ?? 0;
     if (depth === 0) {
-      return index;
+      return open + offset;
     }
   }
   return text.length;
@@ -71,19 +76,29 @@ function skipArguments(text: string, from: number): number {
   return next === null ? from : closingParen(text, from + next[0].length - 1) + 1;
 }
 
+function callsFrom(text: string, from: number): IterableIterator<RegExpExecArray> {
+  const calls = new RegExp(CALL_OPEN);
+  calls.lastIndex = from;
+  return text.matchAll(calls);
+}
+
 function parameterList(text: string, from: number): string {
-  CALL_OPEN.lastIndex = from;
   let gapStart = from;
-  for (let call = CALL_OPEN.exec(text); call !== null; call = CALL_OPEN.exec(text)) {
+  let resume = from;
+  for (const call of callsFrom(text, from)) {
+    if (call.index < resume) {
+      continue;
+    }
     const open = call.index + call[0].length - 1;
     if (NOT_SIGNATURE.test(text.slice(gapStart, call.index))) {
       return '';
     }
-    gapStart = closingParen(text, open) + 1;
+    const close = closingParen(text, open);
+    gapStart = close + 1;
     if (call[1] !== '@') {
-      return text.slice(open + 1, closingParen(text, open));
+      return text.slice(open + 1, close);
     }
-    CALL_OPEN.lastIndex = closingParen(text, open) + 1;
+    resume = close + 1;
   }
   return '';
 }

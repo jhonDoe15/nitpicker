@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useProjects } from '../../../../core/init/test-support/projects.mts';
-import { detectedMajor, detectedVersion } from './detected-version.mts';
+import { detectedMajor, detectedVersion, lowestPeerMajor } from './detected-version.mts';
 
 const project = useProjects();
 
@@ -251,5 +251,30 @@ describe('the detected dependency version', () => {
     const loose = project({ 'lib/index.js': 'x' });
 
     expect(detectedVersion(root, path.join(loose, 'lib/index.js'))).toBeUndefined();
+  });
+});
+
+describe('the lowest peer major', () => {
+  it.each([
+    ['alternatives', '^18 || ^17', 17],
+    ['an upper bound among alternatives', '<17 || ^18', 18],
+    ['a single range', '^19', 19],
+    ['only an upper bound', '<17', undefined],
+  ])('reads %s', (_name, range, major) => {
+    const root = project({
+      'package.json': JSON.stringify({ name: 'lib', peerDependencies: { react: range } }),
+    });
+
+    expect(lowestPeerMajor(root, 'react')).toBe(major);
+  });
+
+  it('reads nothing from a private package or an undeclared peer', () => {
+    const peers = { react: '^18' };
+    const root = project({
+      'package.json': JSON.stringify({ name: 'app', private: true, peerDependencies: peers }),
+    });
+
+    expect(lowestPeerMajor(root, 'react')).toBeUndefined();
+    expect(lowestPeerMajor(root, 'vue')).toBeUndefined();
   });
 });

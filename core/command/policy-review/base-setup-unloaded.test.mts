@@ -12,6 +12,7 @@ describe('createBaseSetupResolver without the base preset language loaded', () =
     });
     const warnings: string[] = [];
     const resolve = createBaseSetupResolver({
+      environment: {},
       headConfig: {},
       injectedAnalyzers: [],
       warn: (message) => warnings.push(message),

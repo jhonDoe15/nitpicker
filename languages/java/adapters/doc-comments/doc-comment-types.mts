@@ -17,6 +17,7 @@ export type Declared = {
   readonly name: string | undefined;
   readonly receiver?: string | undefined;
   readonly parameters?: string | undefined;
+  readonly kind?: 'type' | 'member' | undefined;
 };
 
 export type Header = { readonly text: string; readonly stop: string; readonly at: number };
@@ -27,6 +28,7 @@ export type DocComment = {
   readonly qualifier: string;
   readonly lines: readonly string[];
   readonly detailed: boolean;
+  readonly kind?: 'type' | 'member' | undefined;
 };
 
 export type DocCommentInput = {

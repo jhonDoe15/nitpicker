@@ -6,6 +6,7 @@ import { ENGINE_VITEST_RULES, vitestRulesOnEngine, vitestSettings } from './vite
 const EXPECT_EXPECT = 'vitest/expect-expect';
 const VALID_EXPECT = 'vitest/valid-expect';
 const TITLES = 'vitest/no-identical-title';
+const FOCUSED = 'vitest/no-focused-tests';
 
 describe('the vitest rules on the engine', () => {
   it('knows the vitest rules the engine has, each one a rule of the plugin', () => {
@@ -27,10 +28,11 @@ describe('the vitest rules on the engine', () => {
         [EXPECT_EXPECT]: ['error', { assertFunctionNames: ['expect', 'assert', 'expectTypeOf'] }],
         [VALID_EXPECT]: ['error', { maxArgs: 2 }],
         [TITLES]: 'error',
-        'vitest/no-focused-tests': 'error',
+        [FOCUSED]: ['error', { fixable: true }],
+        'vitest/no-disabled-tests': 'warn',
       },
     };
-    expect(vitestRulesOnEngine([preset])).toEqual([EXPECT_EXPECT, VALID_EXPECT, TITLES]);
+    expect(vitestRulesOnEngine([preset])).toEqual([EXPECT_EXPECT, VALID_EXPECT, TITLES, FOCUSED]);
   });
 
   it('runs a rule on the engine whatever severity a group gives it', () => {
@@ -53,9 +55,7 @@ describe('the vitest rules on the engine', () => {
       { rules: { [TITLES]: ['error', {}] } },
       { rules: { [TITLES]: ['error', { any: 1 }] } },
     ];
-    for (const group of odd) {
-      expect(vitestRulesOnEngine([group])).toEqual([]);
-    }
+    expect(odd.map((group) => vitestRulesOnEngine([group]))).toEqual(odd.map(() => []));
     expect(
       vitestRulesOnEngine([{ rules: { [TITLES]: 'error' } }, odd[4] ?? { rules: {} }]),
     ).toEqual([]);

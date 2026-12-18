@@ -21,6 +21,7 @@ import type { Facts } from './typed/fact-types.mts';
 const ROLES = ['production', 'test'];
 const PERSISTENCE_KINDS = ['entity', 'data-access'];
 const KINDS = ['function', 'class', 'const', 'type', 'interface', 'enum'];
+const DOC_COMMENT_KINDS = ['type', 'member'];
 const SCHEMA_DOCS = 'see "Facts schema" in docs/internals.md';
 const PATH_RULE =
   'paths are project-relative with "/" separators, without "./", ".." or a trailing "/"';
@@ -95,6 +96,7 @@ const SHAPES: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
     qualifier: optional(isNonEmpty),
     lines: isStrings,
     detailed: optional(isBoolean),
+    kind: optional(oneOf(DOC_COMMENT_KINDS)),
   },
   console: { file: isRootOrPath, test: isString, messages: isStrings },
   nearDuplicateUnits: {

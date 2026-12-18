@@ -26,7 +26,7 @@ const TRACE_BREAK = /\r?\n|\t|(?:&|\b)#x9;/u;
 const CAUSE = /^Caused by: [\w.$]+(?:: (?<detail>.*))?$/u;
 const POSITION = /^(?<line>\d+):(?<column>\d+): /u;
 const MAX_CAUSE_LENGTH = 240;
-const JAVADOC_PACKAGE = '.javadoc.';
+const JAVADOC_PARSE = 'JavadocParse';
 const JAVADOC_PARSE_ERROR = /^Javadoc comment at column \d+ has parse error\b/u;
 
 export function ingestCheckstyle(
@@ -64,14 +64,16 @@ function fileFindings(file: XmlElement, options: CheckstyleOptions): JavaFinding
     if (error.attrs['source'] === CHECKER) {
       return processingError(filePath, error.attrs['message'] ?? '', options);
     }
-    const rule = nonEmpty(error.attrs['source'], CHECKSTYLE);
-    const message = nonEmpty(error.attrs['message'], rule);
+    const source = nonEmpty(error.attrs['source'], CHECKSTYLE);
+    const detail = nonEmpty(error.attrs['message'], source);
+    const parseError = JAVADOC_PARSE_ERROR.test(detail);
+    const rule = parseError ? JAVADOC_PARSE : source;
     return {
       tool: options.tool ?? CHECKSTYLE,
       rule,
       path: filePath,
-      identity: unique(hashIdentity(CHECKSTYLE, [rule, message.replace(LINE_NUMBER, 'line')])),
-      message,
+      identity: unique(hashIdentity(CHECKSTYLE, [rule, detail.replace(LINE_NUMBER, 'line')])),
+      message: detail,
       classification: ENFORCEABLE_SEVERITIES.has(error.attrs['severity'] ?? ERROR)
         ? 'enforceable'
         : 'descriptive',
@@ -81,27 +83,21 @@ function fileFindings(file: XmlElement, options: CheckstyleOptions): JavaFinding
 }
 
 function onceParseErrors(errors: readonly XmlElement[]): XmlElement[] {
-  const kept = new Map<string, XmlElement>();
-  for (const error of errors) {
-    const message = error.attrs['message'] ?? '';
+  const seen = new Map<string, Set<string>>();
+  return errors.filter(({ attrs }) => {
+    const message = attrs['message'] ?? '';
     if (!JAVADOC_PARSE_ERROR.test(message)) {
-      continue;
+      return true;
     }
-    const key = `${error.attrs['line'] ?? ''}\u0000${message}`;
-    const current = kept.get(key);
-    if (current === undefined || parseErrorRank(error) < parseErrorRank(current)) {
-      kept.set(key, error);
+    const line = attrs['line'] ?? '';
+    const messages = seen.get(line) ?? new Set<string>();
+    seen.set(line, messages);
+    if (messages.has(message)) {
+      return false;
     }
-  }
-  const chosen = new Set(kept.values());
-  return errors.filter(
-    (error) => !JAVADOC_PARSE_ERROR.test(error.attrs['message'] ?? '') || chosen.has(error),
-  );
-}
-
-function parseErrorRank(error: XmlElement): string {
-  const source = error.attrs['source'] ?? '';
-  return `${source.includes(JAVADOC_PACKAGE) ? 0 : 1}${source}`;
+    messages.add(message);
+    return true;
+  });
 }
 
 function exceptionCause(message: string): string {
