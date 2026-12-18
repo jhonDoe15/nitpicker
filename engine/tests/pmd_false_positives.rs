@@ -346,8 +346,9 @@ fn generic_catch_at_a_scheduler_or_listener_boundary_that_logs_is_not_reported()
 }
 
 /// A `catch (Throwable)` in a health probe that returns the throwable in its status, or hands it to the status
-/// builder, is not reported (#4142). Still reported: a probe that drops the throwable, and a catch outside a probe.
+/// builder, is not reported (#4142). Still reported: a probe that drops the throwable, one that answers UP with it, and
+/// a catch outside a probe.
 #[test]
 fn throwable_caught_by_a_health_probe_into_its_status_is_not_reported() {
-    assert_eq!(lines("probes", "AvoidCatchingThrowable"), ["Probes.java:27", "Probes.java:48"]);
+    assert_eq!(lines("probes", "AvoidCatchingThrowable"), ["Probes.java:27", "Probes.java:48", "Probes.java:63"]);
 }

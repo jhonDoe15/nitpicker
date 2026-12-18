@@ -768,7 +768,8 @@ return .[count(*) = 2
         <value><![CDATA[
 ancestor::CatchClause[1][. ! nitpicker:runsAt('health')]
   [let $caught := CatchParameter/VariableId/@Name
-   return exists(Block//ReturnStatement//VariableAccess[@Name = $caught]
+   return exists(Block//ReturnStatement[.//MethodCall[@MethodName = ('down', 'withException', 'status', 'outOfService', 'unknown')]]
+       //VariableAccess[@Name = $caught]
      | Block//MethodCall[@MethodName = ('down', 'withException', 'status', 'outOfService', 'unknown')]
        /ArgumentList/VariableAccess[@Name = $caught])]
 ]]></value>
