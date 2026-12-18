@@ -28,6 +28,7 @@ export type AnalyzerTask = {
   readonly timeoutMs: number;
   readonly sizeAllowanceMs?: number | undefined;
   readonly memoryMegabytes?: number | undefined;
+  readonly ownProcessMegabytes?: number | undefined;
   readonly memoryLeases?: string | undefined;
   readonly configuredTimeout?: unknown;
   readonly acceptedExitCodes: readonly number[];
@@ -111,12 +112,14 @@ function validateOptionalTaskFields(task: unknown, name: string): void {
   if (tolerated !== undefined && !isStringList(tolerated, isNonEmptyString)) {
     throw new TypeError(`${name} toleratedDependencyErrors must be non-empty strings`);
   }
-  const memory = fieldOf(task, 'memoryMegabytes');
-  if (
-    memory !== undefined &&
-    !(typeof memory === 'number' && Number.isSafeInteger(memory) && memory >= 0)
-  ) {
-    throw new TypeError(`${name} memoryMegabytes must be a non-negative safe integer`);
+  for (const field of ['memoryMegabytes', 'ownProcessMegabytes']) {
+    const memory = fieldOf(task, field);
+    if (
+      memory !== undefined &&
+      !(typeof memory === 'number' && Number.isSafeInteger(memory) && memory >= 0)
+    ) {
+      throw new TypeError(`${name} ${field} must be a non-negative safe integer`);
+    }
   }
   const checkpoint = fieldOf(task, 'checkpoint');
   if (

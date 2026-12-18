@@ -2,6 +2,7 @@ import path from 'node:path';
 import { type EslintOptions, parseArguments } from './eslint/arguments.mts';
 import { realpathSync, statSync } from 'node:fs';
 import {
+  type AdapterOutput,
   isInvokedModule,
   prepareSnapshotDependencies,
   removeSnapshotDependencies,
@@ -48,12 +49,20 @@ function checkoutConfigPath(policyRoot: string, relativePath: string): string {
   return source === packaged ? relativePath : path.relative(policyRoot, source);
 }
 
-if (isInvokedModule(import.meta.url)) {
-  process.exitCode = await writeAdapterFindings(
+export function hostedRun(
+  args: readonly string[],
+  output: AdapterOutput,
+  environment: NodeJS.ProcessEnv,
+): Promise<number> {
+  return writeAdapterFindings(
     'ESLint differential adapter failed',
-    () => runEslint(parseArguments(process.argv.slice(2), process.env)),
-    process,
+    () => runEslint(parseArguments(args, environment)),
+    output,
   );
+}
+
+if (isInvokedModule(import.meta.url)) {
+  process.exitCode = await hostedRun(process.argv.slice(2), process, process.env);
 }
 
 export async function runEslint(options: EslintOptions): Promise<EslintFinding[]> {
