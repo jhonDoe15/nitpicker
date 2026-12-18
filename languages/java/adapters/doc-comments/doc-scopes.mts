@@ -55,10 +55,7 @@ function isShortBannerTitle(text: string): boolean {
 
 function edgedMiddle(trimmed: string): string | undefined {
   const middleStart = trimmed.length - trimmed.replace(/^\*+/u, '').length;
-  let middleEnd = trimmed.length;
-  while (middleEnd > middleStart && trimmed.charAt(middleEnd - 1) === '*') {
-    middleEnd -= 1;
-  }
+  const middleEnd = Math.max(middleStart, trimmed.replace(/\*+$/u, '').length);
   const middle = trimmed.slice(middleStart, middleEnd);
   const edgesWide =
     middleStart >= MIN_EDGE_ASTERISKS && trimmed.length - middleEnd >= MIN_EDGE_ASTERISKS;

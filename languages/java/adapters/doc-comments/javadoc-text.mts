@@ -96,22 +96,21 @@ function listLines(segment: Segment, state: JavadocState): string[] {
   return [...lines, formattedProse(segment.text.slice(start), state.listDepth > 0 || inItem)];
 }
 
+function sectionLines(piece: Segment, state: JavadocState): string[] {
+  return state.insidePre ? [piece.text] : listLines(piece, state);
+}
+
 function preLines(line: Segment, state: JavadocState): string[] {
   const lines: string[] = [];
   let start = 0;
   for (const { index, 0: tag, 1: closing } of line.masked.matchAll(PRE_TAG)) {
     if ((closing === '/') === state.insidePre) {
-      const piece = within(line, start, index);
-      for (const text of state.insidePre ? [piece.text] : listLines(piece, state)) {
-        lines.push(text);
-      }
-      lines.push(FENCE);
+      lines.push(...sectionLines(within(line, start, index), state), FENCE);
       state.insidePre = !state.insidePre;
       start = index + tag.length;
     }
   }
-  const rest = within(line, start);
-  return [...lines, ...(state.insidePre ? [rest.text] : listLines(rest, state))];
+  return [...lines, ...sectionLines(within(line, start), state)];
 }
 
 export function javadocText(text: string): string {

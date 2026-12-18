@@ -7,7 +7,9 @@ export type Options = { base?: Files; moves?: unknown };
 
 export const MANAGE = 'import sys\n\nif __name__ == "__main__":\n    sys.exit(0)\n';
 
-export function rows(findings: readonly { rule: string; path: string; identity: string }[]) {
+export function rows(
+  findings: readonly { rule: string; path: string; identity: string }[],
+): string[][] {
   return findings.map(({ rule, path, identity }) => [rule, path, identity]);
 }
 

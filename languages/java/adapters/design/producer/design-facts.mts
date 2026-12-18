@@ -161,6 +161,30 @@ type DesignTypesRequest = {
   readonly environment: EngineEnvironment;
 };
 
+function designTypesIn(
+  work: string,
+  { projectRoot, files, binary, environment }: DesignTypesRun,
+  run: NonNullable<EngineHooks['run']>,
+): DesignTypes | undefined {
+  const fileList = path.join(work, 'files.txt');
+  const target = path.join(work, 'design-types.json');
+  writeLines(fileList, files, (file) => file);
+  const { status } = run(
+    ['java-design-facts', '--out', target, '--project', projectRoot, '--files', fileList],
+    { binary, environment },
+  );
+  if (status !== 0 || !existsSync(target)) {
+    return undefined;
+  }
+  const { value: facts } = readJson(target);
+  if (facts === undefined) {
+    return undefined;
+  }
+  return { modules: listOf(fieldOf(facts, 'modules')), types: listOf(fieldOf(facts, 'types')) };
+}
+
+type DesignTypesRun = DesignTypesRequest & { readonly binary: string };
+
 export function designTypesOnEngine(
   { projectRoot, files, environment }: DesignTypesRequest,
   { run = (argumentList, options) => runEngineSync(argumentList, options) }: EngineHooks = {},
@@ -171,21 +195,7 @@ export function designTypesOnEngine(
   }
   const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-design-engine-'));
   try {
-    const fileList = path.join(work, 'files.txt');
-    const target = path.join(work, 'design-types.json');
-    writeLines(fileList, files, (file) => file);
-    const { status } = run(
-      ['java-design-facts', '--out', target, '--project', projectRoot, '--files', fileList],
-      { binary, environment },
-    );
-    if (status !== 0 || !existsSync(target)) {
-      return undefined;
-    }
-    const { value: facts } = readJson(target);
-    if (facts === undefined) {
-      return undefined;
-    }
-    return { modules: listOf(fieldOf(facts, 'modules')), types: listOf(fieldOf(facts, 'types')) };
+    return designTypesIn(work, { projectRoot, files, binary, environment }, run);
   } finally {
     removeQuietly(work);
   }

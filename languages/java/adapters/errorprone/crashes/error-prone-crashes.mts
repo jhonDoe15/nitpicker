@@ -1,6 +1,7 @@
 import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { nextColumn, positionIn } from '../../../builds/errorprone/engine-diagnostics.mts';
-import { type Finding, projectRelative, toolError } from './error-prone-places.mts';
+import { projectRelative, toolError } from './error-prone-places.mts';
+import type { OpenFinding as Finding } from '../../../../../shared/values/findings.mts';
 
 type CrashedCheck = {
   readonly check: string;

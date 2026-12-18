@@ -5,7 +5,7 @@ import { exceptionHint as untypedExceptionHint } from '../../../../shared/rules/
 import {
   sourceFileOf as untypedSourceFileOf,
   sourceLocator as untypedSourceLocator,
-} from '../reporting/kotlin-reports.mts';
+} from '../reporting/kotlin-checks/kotlin-reports.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 import {
   fieldOf,

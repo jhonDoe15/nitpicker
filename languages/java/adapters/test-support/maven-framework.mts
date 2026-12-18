@@ -19,7 +19,7 @@ import { copyTestResults } from '../../maven/results/maven-test-results.mts';
 import { ingestArchunit } from '../../ingest/archunit.mts';
 import { ingestJacoco } from '../../ingest/coverage-reports/jacoco.mts';
 import { ingestPit } from '../../ingest/pit.mts';
-import { sourceFileOf, sourceLocator } from '../reporting/kotlin-reports.mts';
+import { sourceFileOf, sourceLocator } from '../reporting/kotlin-checks/kotlin-reports.mts';
 import type { ToolClasspaths } from '../../maven/typed/kotlin-types.mts';
 import { findingsOf, type JavaFinding, type JavaPolicy } from '../typed/java-values.mts';
 import { optionalText } from '../../../../shared/values/readers.mts';

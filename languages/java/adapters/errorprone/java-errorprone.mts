@@ -16,7 +16,8 @@ import { callUntyped } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { withEngineDiagnostics } from '../../builds/errorprone/engine-diagnostics.mts';
 import { crashNotes, splitCrashes } from './crashes/error-prone-crashes.mts';
-import { type Finding, projectRelative, toolError } from './crashes/error-prone-places.mts';
+import { projectRelative, toolError } from './crashes/error-prone-places.mts';
+import type { OpenFinding as Finding } from '../../../../shared/values/findings.mts';
 
 type ReportContext = Readonly<Record<string, unknown>> & { readonly reportRoot: string };
 type Placement = {

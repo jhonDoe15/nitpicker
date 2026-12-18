@@ -160,20 +160,26 @@ function createTable(tokens: readonly Token[], start: number, schema: SchemaFact
   return close;
 }
 
+function actionFacts(
+  table: string | undefined,
+  action: readonly Token[],
+  schema: SchemaFacts,
+): void {
+  if (!isWord(action[0], 'add')) {
+    schema.changes?.push(...alteration(table, action));
+    return;
+  }
+  const body = action.slice(1);
+  const column = isWord(body[0], 'column') ? body.slice(skipped(body, 1, OPTIONAL)) : body;
+  definitionFacts(table, column, schema);
+}
+
 function alterTable(tokens: readonly Token[], start: number, schema: SchemaFacts): number {
   const { name, next } = nameAt(tokens, skipped(tokens, start, OPTIONAL));
   const end = tokens.findIndex((token, index) => index >= next && token.value === ';');
   const actions = topLevelParts(tokens.slice(next, end < 0 ? tokens.length : end));
   for (const action of actions) {
-    if (isWord(action[0], 'add')) {
-      const body = action.slice(1);
-      const column = isWord(body[0], 'column') ? body.slice(skipped(body, 1, OPTIONAL)) : body;
-      definitionFacts(name, column, schema);
-    } else {
-      for (const change of alteration(name, action)) {
-        schema.changes?.push(change);
-      }
-    }
+    actionFacts(name, action, schema);
   }
   return end < 0 ? tokens.length : end;
 }

@@ -25,31 +25,45 @@ type Fan = {
   asking: AbortController | undefined;
 };
 
+function acquireFor(fan: Fan, ask: AbortController): Promise<Release | undefined> {
+  return fan.ledger.acquire(fan.megabytes, ask.signal).then(
+    (release) => release,
+    () => undefined,
+  );
+}
+
+function handOut(fan: Fan, release: Release): void {
+  const next = fan.waiting.shift();
+  if (next === undefined) {
+    release();
+    return;
+  }
+  next(release);
+}
+
 async function askLedger(fan: Fan): Promise<void> {
-  while (fan.asking === undefined && fan.waiting.length > 0) {
-    const ask = new AbortController();
-    fan.asking = ask;
-    let release: Release;
-    try {
-      release = await fan.ledger.acquire(fan.megabytes, ask.signal);
-    } catch {
-      if (fan.asking !== ask) {
-        return;
-      }
-      fan.asking = undefined;
-      continue;
-    }
-    if (fan.asking !== ask) {
-      release();
-      return;
-    }
-    fan.asking = undefined;
-    const next = fan.waiting.shift();
-    if (next === undefined) {
-      release();
-      return;
-    }
-    next(release);
+  if (fan.asking !== undefined || fan.waiting.length === 0) {
+    return;
+  }
+  const ask = new AbortController();
+  fan.asking = ask;
+  const release = await acquireFor(fan, ask);
+  if (fan.asking !== ask) {
+    release?.();
+    return;
+  }
+  fan.asking = undefined;
+  if (release !== undefined) {
+    handOut(fan, release);
+  }
+  await askLedger(fan);
+}
+
+async function askOrReject(fan: Fan, reject: (reason: unknown) => void): Promise<void> {
+  try {
+    await askLedger(fan);
+  } catch (error) {
+    reject(error);
   }
 }
 
@@ -79,9 +93,9 @@ function turn(fan: Fan): Promise<Release> {
       releaseOwn(fan);
     });
   }
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     fan.waiting.push(resolve);
-    void askLedger(fan);
+    void askOrReject(fan, reject);
   });
 }
 

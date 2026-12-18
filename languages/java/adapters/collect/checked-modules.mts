@@ -47,13 +47,8 @@ export function checkedModules(failedTools: FailedToolTasks, place: ReportPlace)
 const SETTINGS = ['settings.gradle', 'settings.gradle.kts'];
 
 function ancestorsOf(directory: string): string[] {
-  const found: string[] = [];
-  let current = directory;
-  for (let parent = path.dirname(current); parent !== current; parent = path.dirname(current)) {
-    found.push(parent);
-    current = parent;
-  }
-  return found;
+  const parent = path.dirname(directory);
+  return parent === directory ? [] : [parent, ...ancestorsOf(parent)];
 }
 
 function settingsOf(directory: string): { readonly found: boolean; readonly includes: boolean } {

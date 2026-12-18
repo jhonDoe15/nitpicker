@@ -150,25 +150,26 @@ export function sharedMemoryOf(environment: Environment): Semaphore | undefined 
   return address === undefined || address === '' ? undefined : brokerSemaphore(address);
 }
 
-type Pending = { granted: Release | undefined };
+type Pending = { granted: Release | undefined; failure: unknown };
 
-async function grantInto(
-  semaphore: Semaphore,
-  weight: number,
-  withdraw: AbortController,
-  pending: Pending,
-): Promise<void> {
-  let release: Release;
+type Grant = {
+  readonly semaphore: Semaphore;
+  readonly weight: number;
+  readonly withdraw: AbortController;
+  readonly pending: Pending;
+};
+
+async function grantInto({ semaphore, weight, withdraw, pending }: Grant): Promise<void> {
   try {
-    release = await semaphore.acquire(weight, withdraw.signal);
-  } catch {
-    return;
+    const release = await semaphore.acquire(weight, withdraw.signal);
+    if (withdraw.signal.aborted) {
+      release();
+    } else {
+      pending.granted = release;
+    }
+  } catch (error) {
+    pending.failure = error;
   }
-  if (withdraw.signal.aborted) {
-    release();
-    return;
-  }
-  pending.granted = release;
 }
 
 /**
@@ -177,8 +178,8 @@ async function grantInto(
  */
 export function pendingLease(semaphore: Semaphore, weight: number): Release {
   const withdraw = new AbortController();
-  const pending: Pending = { granted: undefined };
-  void grantInto(semaphore, weight, withdraw, pending);
+  const pending: Pending = { granted: undefined, failure: undefined };
+  void grantInto({ semaphore, weight, withdraw, pending });
   return () => {
     withdraw.abort();
     pending.granted?.();
