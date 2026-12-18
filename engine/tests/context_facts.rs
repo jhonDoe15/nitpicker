@@ -107,3 +107,10 @@ fn spring_immutable_beans_leaves_plain_volatile_stores_alone() {
 fn spring_bean_collection_state_leaves_set_up_writes_alone() {
     assert_eq!(lines("bean-collections", "SpringBeanCollectionState"), ["Handlers.java:19", "Handlers.java:20"]);
 }
+
+/// A client built in `@PostConstruct`, `afterPropertiesSet` or a private helper only they call is built once and is
+/// not reported (#4252); a client built in a per-call method still is.
+#[test]
+fn spring_http_client_per_call_leaves_set_up_builds_alone() {
+    assert_eq!(lines("http-clients", "SpringHttpClientPerCall"), ["Clients.java:29"]);
+}

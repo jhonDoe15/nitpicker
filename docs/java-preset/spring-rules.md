@@ -458,8 +458,9 @@ findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all
   variable or parameter that shadows the field's name is not a write to the field. The allowed form is a
   collection filled in the constructor and kept as `Map.copyOf`/`List.copyOf`, a
   `ConcurrentHashMap`, or a cache. `SpringHttpClientPerCall` accepts a client built in a field
-  initializer, a constructor, a `@Bean` method, a private helper (two levels deep) that only those
-  call, or returned from a `static` factory method; it also reports `new RestTemplateBuilder()` in
+  initializer or in code the context facts place at set-up (a constructor, a `@Bean` method, `@PostConstruct`,
+  `afterPropertiesSet`, a start-up hook, a private helper that only those call), or returned from a `static`
+  factory method; it also reports `new RestTemplateBuilder()` in
   any other method. `SpringHttpClientTimeouts` checks those places and reports
   `new RestTemplateBuilder()` whose chain has no `connectTimeout`, `readTimeout` (or their `set`
   forms), `requestFactory`, `requestFactorySettings` or `requestFactoryBuilder`, a Reactor Netty
