@@ -11,6 +11,7 @@ export type PlanRecord = {
   readonly files: number;
   readonly of: number;
   readonly checks: readonly string[];
+  readonly planned?: readonly string[];
 };
 
 const NO_CHECK_NEEDED = 'the engine ran every check that can report there';
@@ -20,15 +21,32 @@ export function wholeRecord(set: string, sources: number, reason: string): PlanR
   return { set, plan: 'whole', reason, files: sources, of: sources, checks: ['*'] };
 }
 
-/** The record for the plan the engine's answer gave: none, or narrowed to files and the sorted checks. */
-export function planRecord(name: string, set: ArgumentSet, plan: SourceSetPlan): PlanRecord {
+/**
+ * The record for the plan the engine's answer gave: none, or narrowed to files and the sorted checks. When Error Prone
+ * runs more checks than were `asked`, because no level flags keep only those, `planned` names the asked ones.
+ */
+export function planRecord(
+  name: string,
+  set: ArgumentSet,
+  plan: SourceSetPlan,
+  asked: SourceSetPlan = plan,
+): PlanRecord {
   const of = set.sources.length;
   if (plan.kind === 'none') {
     return { set: name, plan: 'none', reason: NO_CHECK_NEEDED, files: 0, of, checks: [] };
   }
   const checks = plan.checks.toSorted();
   const files = plan.files.length;
-  return { set: name, plan: 'narrowed', reason: checks.join(', '), files, of, checks };
+  const record = {
+    set: name,
+    plan: 'narrowed' as const,
+    reason: checks.join(', '),
+    files,
+    of,
+    checks,
+  };
+  const planned = asked.kind === 'narrowed' ? asked.checks.toSorted() : checks;
+  return planned.length === checks.length ? record : { ...record, planned };
 }
 
 /** The record of an arguments file that stays whole for a reason found before its sources could be read. */
