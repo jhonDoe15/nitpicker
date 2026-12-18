@@ -40,15 +40,18 @@ const BUILDER_METHODS = new Set([
 ]);
 
 function builderRoot(expression: TypeScript.Expression): TypeScript.Node | undefined {
-  let current = unwrapped(expression);
-  while (ts.isCallExpression(current)) {
+  const chain = [unwrapped(expression)];
+  for (const current of chain) {
+    if (!ts.isCallExpression(current)) {
+      return current;
+    }
     const method = current.expression;
-    if (!ts.isPropertyAccessExpression(method) || !BUILDER_METHODS.has(method.name.text)) {
+    if (!(ts.isPropertyAccessExpression(method) && BUILDER_METHODS.has(method.name.text))) {
       return undefined;
     }
-    current = unwrapped(method.expression);
+    chain.push(unwrapped(method.expression));
   }
-  return current;
+  return undefined;
 }
 
 function returnedCall(body: TypeScript.ConciseBody): TypeScript.CallExpression | undefined {
@@ -82,14 +85,17 @@ function returnsBuilder(
 }
 
 function isKnexReceiver(expression: TypeScript.Expression): boolean {
-  let current = unwrapped(expression);
-  while (ts.isCallExpression(current) || ts.isPropertyAccessExpression(current)) {
+  const chain = [unwrapped(expression)];
+  for (const current of chain) {
+    if (!(ts.isCallExpression(current) || ts.isPropertyAccessExpression(current))) {
+      return ts.isIdentifier(current) && current.text === 'knex';
+    }
     if (ts.isPropertyAccessExpression(current) && current.name.text === 'knex') {
       return true;
     }
-    current = unwrapped(current.expression);
+    chain.push(unwrapped(current.expression));
   }
-  return ts.isIdentifier(current) && current.text === 'knex';
+  return false;
 }
 
 export function isQueryBuilderCallback({ node }: Report): boolean {

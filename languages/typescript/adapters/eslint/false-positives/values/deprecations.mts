@@ -11,7 +11,8 @@ const ts = typescriptApi();
 
 const DEPRECATED_MESSAGE = /^`(?<name>[^`]+)` is deprecated\. (?<reason>.*)$/su;
 const EMPTY_LINK = / {2}| [.,;:)]/u;
-const LINK = /\{@link(?:code|plain)?\s+(?<target>[^\s|}]+)(?:[\s|]+(?<label>[^}]*))?\}/gu;
+const LINK =
+  /\{@link(?:code|plain)?\s+(?<target>[^\s|}]+)(?:[\s|]+(?<label>(?:[^\s|}][^}]*)?))?\}/gu;
 
 function deprecatedTag(node: Node): TypeScript.JSDocTag | undefined {
   return ts.isSourceFile(node)
@@ -47,22 +48,26 @@ function declaredName(node: Node): string | undefined {
 }
 
 function deprecationIn(sourceFile: TypeScript.SourceFile, name: string): string | undefined {
-  let found: string | undefined;
-  const visit = (node: Node): void => {
-    const tag =
-      found === undefined && declaredName(node) === name ? deprecatedTag(node) : undefined;
-    if (tag !== undefined) {
-      found = sourceFile.text.slice(tag.getStart(sourceFile), tag.end);
+  const pending: Node[] = [sourceFile];
+  let earliest: { readonly position: number; readonly text: string } | undefined;
+  for (const node of pending) {
+    const tag = declaredName(node) === name ? deprecatedTag(node) : undefined;
+    if (tag !== undefined && (earliest === undefined || node.pos < earliest.position)) {
+      earliest = {
+        position: node.pos,
+        text: sourceFile.text.slice(tag.getStart(sourceFile), tag.end),
+      };
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
-  return found;
+    ts.forEachChild(node, (child) => {
+      pending.push(child);
+    });
+  }
+  return earliest?.text;
 }
 
-const parsedFiles = new Map<string, TypeScript.SourceFile>();
+type ParsedFiles = Map<string, TypeScript.SourceFile>;
 
-function parsed(file: string): TypeScript.SourceFile {
+function parsed(file: string, parsedFiles: ParsedFiles): TypeScript.SourceFile {
   const known = parsedFiles.get(file);
   if (known !== undefined) {
     return known;
@@ -90,23 +95,30 @@ function rendered(tagText: string): string {
     .trim();
 }
 
-function deprecationText(report: Report, name: string): string | undefined {
+function deprecationText(
+  report: Report,
+  name: string,
+  parsedFiles: ParsedFiles,
+): string | undefined {
   const local = deprecationIn(report.sourceFile, name);
   if (local !== undefined) {
     return local;
   }
   const specifier = importedFrom(report.sourceFile, name);
   const file = specifier === undefined ? undefined : moduleFile(report.absolutePath, specifier);
-  return file === undefined ? undefined : deprecationIn(parsed(file), name);
+  return file === undefined ? undefined : deprecationIn(parsed(file, parsedFiles), name);
 }
 
-export function repairedDeprecationMessage(report: Report): string | undefined {
+export function repairedDeprecationMessage(
+  report: Report,
+  parsedFiles: ParsedFiles,
+): string | undefined {
   const groups = DEPRECATED_MESSAGE.exec(report.text)?.groups;
   const name = groups?.['name'];
   if (name === undefined || !EMPTY_LINK.test(groups?.['reason'] ?? '')) {
     return undefined;
   }
-  const text = deprecationText(report, name);
+  const text = deprecationText(report, name, parsedFiles);
   const reason = text === undefined ? '' : rendered(text);
   return reason === '' ? undefined : `\`${name}\` is deprecated. ${reason}`;
 }

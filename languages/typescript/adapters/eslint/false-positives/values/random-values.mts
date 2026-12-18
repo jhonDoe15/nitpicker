@@ -78,11 +78,9 @@ function wordsOf(name: string): string[] {
 }
 
 function isSecretText(text: string): boolean {
-  const singulars = (word: string): string[] => [
-    word,
-    word.replace(/s$/u, ''),
-    word.replace(/es$/u, ''),
-  ];
+  function singulars(word: string): string[] {
+    return [word, word.replace(/s$/u, ''), word.replace(/es$/u, '')];
+  }
   return wordsOf(text).some((word) => singulars(word).some((form) => SECRET_WORDS.has(form)));
 }
 
@@ -211,9 +209,13 @@ function step(value: Node, parent: Node): Outcome {
 export function isRandomOutsideSecrets(report: Report): boolean {
   const member = report.node;
   const call = parentOf(member);
-  let value: Node =
+  const start =
     call !== undefined && ts.isCallExpression(call) && call.expression === member ? call : member;
-  for (let parent = parentOf(value); parent !== undefined; parent = parentOf(value)) {
+  let value: Node = start;
+  for (const parent of ancestorsOf(start)) {
+    if (parent !== parentOf(value)) {
+      continue;
+    }
     const outcome = step(value, parent);
     if (typeof outcome === 'string') {
       return outcome === 'drop';

@@ -28,14 +28,14 @@ export function moduleFile(fromFile: string, specifier: string): string | undefi
 
 export function importedFrom(sourceFile: TypeScript.SourceFile, name: string): string | undefined {
   for (const statement of sourceFile.statements) {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
+    if (!(ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier))) {
       continue;
     }
     const bindings = statement.importClause?.namedBindings;
     const named =
-      bindings !== undefined && ts.isNamedImports(bindings)
-        ? bindings.elements.some((element) => element.name.text === name)
-        : false;
+      bindings !== undefined &&
+      ts.isNamedImports(bindings) &&
+      bindings.elements.some((element) => element.name.text === name);
     if (named || statement.importClause?.name?.text === name) {
       return statement.moduleSpecifier.text;
     }

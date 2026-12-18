@@ -4,14 +4,13 @@ import { keptNeedles } from '../test-support/reports.mts';
 const RULE = '@typescript-eslint/no-misused-promises';
 
 it('accepts synchronous Knex callbacks returning the supplied builder', () => {
-  const callbacks = [
-    'q => q.whereNull("deleted").orderBy("id")',
-    'function () { return this.select("id").from("items"); }',
-    '(builder) => (builder.where("active", true))',
-  ];
-  const source = `knex('items').modify(${callbacks[0]});
-    this.knex.whereExists(${callbacks[1]});
-    knex.where(${callbacks[2]});`;
+  const arrow = 'q => q.whereNull("deleted").orderBy("id")';
+  const method = 'function () { return this.select("id").from("items"); }';
+  const parenthesised = '(builder) => (builder.where("active", true))';
+  const callbacks = [arrow, method, parenthesised];
+  const source = `knex('items').modify(${arrow});
+    this.knex.whereExists(${method});
+    knex.where(${parenthesised});`;
   expect(
     keptNeedles(
       'src/db.ts',

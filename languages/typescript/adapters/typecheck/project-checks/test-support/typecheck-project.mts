@@ -1,4 +1,6 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { vi } from 'vitest';
@@ -12,22 +14,25 @@ const resolveHeadPolicy: (
   projectRoot: string,
 ) => unknown = untypedResolveHeadPolicy;
 
-const roots: string[] = [];
+const PROJECTS_FOLDER = path.join(tmpdir(), `nitpicker-typecheck-fp-${randomUUID()}`);
 
 export function removeTypecheckProjects(): void {
   vi.unstubAllEnvs();
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  rmSync(PROJECTS_FOLDER, { recursive: true, force: true });
 }
 
 export function typecheckProject(
   files: Readonly<Record<string, string>>,
-  { linkModules = true }: { readonly linkModules?: boolean } = {},
+  { linkModules }: { readonly linkModules: boolean } = { linkModules: true },
 ): string {
-  const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-typecheck-fp-')));
-  roots.push(directory);
+  mkdirSync(PROJECTS_FOLDER, { recursive: true });
+  const directory = realpathSync(mkdtempSync(path.join(PROJECTS_FOLDER, 'project-')));
   const root = path.join(directory, 'head');
   for (const [name, text] of Object.entries(files)) {
-    const file = path.join(root, name);
+    const file = path.resolve(root, name);
+    if (!file.startsWith(`${root}${path.sep}`)) {
+      throw new Error(`${name} is outside the project`);
+    }
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, text);
   }
@@ -42,7 +47,7 @@ export async function typecheckFindings(
   config: Readonly<Record<string, unknown>> = {},
 ): Promise<Finding[]> {
   const policy = `${root}.policy.json`;
-  writeFileSync(policy, JSON.stringify(resolveHeadPolicy(config, root)));
+  await writeFile(policy, JSON.stringify(resolveHeadPolicy(config, root)));
   vi.stubEnv('NITPICKER_POLICY', policy);
   return runTypecheck({
     analyzerName: 'typescript-typecheck',

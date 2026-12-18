@@ -33,7 +33,14 @@ export default [
 `;
 
 const TSCONFIG = JSON.stringify({
-  compilerOptions: { strict: true, noEmit: true, types: [], target: 'es2023', module: 'nodenext' },
+  compilerOptions: {
+    strict: true,
+    noEmit: true,
+    types: [],
+    lib: ['es2023'],
+    target: 'es2023',
+    module: 'nodenext',
+  },
   include: ['src'],
 });
 
@@ -82,10 +89,26 @@ function reported(root: string, results: unknown): string[] {
     .map(({ path: file, rule }) => `${file} ${rule}`);
 }
 
-const EXPECTED_LEGACY = [
-  'src/legacy.ts @typescript-eslint/no-unsafe-member-access',
-  'src/legacy.ts @typescript-eslint/no-redundant-type-constituents',
+const LEGACY = 'src/legacy.ts @typescript-eslint/';
+
+const EXPECTED_ESLINT_LEGACY = [
+  `${LEGACY}no-redundant-type-constituents`,
+  `${LEGACY}no-redundant-type-constituents`,
+  `${LEGACY}no-unsafe-member-access`,
+  `${LEGACY}no-unsafe-member-access`,
 ];
+
+const EXPECTED_OXLINT_LEGACY = [
+  `${LEGACY}no-redundant-type-constituents`,
+  `${LEGACY}no-redundant-type-constituents`,
+  `${LEGACY}no-unsafe-argument`,
+  `${LEGACY}no-unsafe-assignment`,
+  `${LEGACY}no-unsafe-member-access`,
+];
+
+function expectOnlyLegacyReports(found: readonly string[], expected: readonly string[]): void {
+  expect([...found].sort()).toEqual(expected);
+}
 
 describe('unsafe-any reports on error-typed values', () => {
   it('drops the reports on an unresolved import and keeps them on a legacy any', async () => {
@@ -106,10 +129,8 @@ describe('unsafe-any reports on error-typed values', () => {
       }),
     );
 
-    for (const found of [fromEslint, fromOxlint]) {
-      expect(found.filter((line) => line.startsWith('src/broken.ts'))).toEqual([]);
-      expect(found).toEqual(expect.arrayContaining(EXPECTED_LEGACY));
-    }
+    expectOnlyLegacyReports(fromEslint, EXPECTED_ESLINT_LEGACY);
+    expectOnlyLegacyReports(fromOxlint, EXPECTED_OXLINT_LEGACY);
   });
 
   it('keeps reports of other rules and of an any type that is not an error type', () => {

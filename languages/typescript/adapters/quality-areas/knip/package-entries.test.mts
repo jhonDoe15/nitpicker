@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { compareText } from '../../../../../shared/paths/path-order.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';
 import { runDeadCode } from '../runners/repository.mts';
@@ -249,17 +249,38 @@ const SUBPATH_WORKSPACE = {
 };
 
 describe('a workspace package that siblings import by subpath', () => {
-  it.each([false, true])('counts the files they import as used (git: %s)', (tracked) => {
-    const root = project(SUBPATH_WORKSPACE);
-    if (tracked) {
-      spawnSync('git', ['init', '-q'], { cwd: root });
-      spawnSync('git', ['add', '-A', 'packages', 'apps'], { cwd: root });
-    }
+  const HERMETIC = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+  const GIT_TIMEOUT_MS = 30_000;
+  const EXPECTED_UNUSED = ['testOnly.ts', 'unused.ts'];
+  const tracked = mkdtempSync(path.join(tmpdir(), 'nitpicker-package-entries-tracked-'));
 
-    expect(unusedFiles(path.join(root, 'packages/lib'), { sourceRoots: ['.'] })).toEqual([
-      'testOnly.ts',
-      'unused.ts',
-    ]);
+  beforeAll(() => {
+    symlinkSync(path.join(packageRoot, 'node_modules'), path.join(tracked, 'node_modules'));
+    writeFiles(tracked, SUBPATH_WORKSPACE);
+    spawnSync('git', ['init', '-q'], { cwd: tracked, env: HERMETIC, timeout: GIT_TIMEOUT_MS });
+    spawnSync('git', ['add', '-A', 'packages', 'apps'], {
+      cwd: tracked,
+      env: HERMETIC,
+      timeout: GIT_TIMEOUT_MS,
+    });
+  });
+
+  afterAll(() => {
+    rmSync(tracked, { recursive: true, force: true });
+  });
+
+  it('counts the files they import as used without git', () => {
+    const root = project(SUBPATH_WORKSPACE);
+
+    expect(unusedFiles(path.join(root, 'packages/lib'), { sourceRoots: ['.'] })).toEqual(
+      EXPECTED_UNUSED,
+    );
+  });
+
+  it('counts the files they import as used in a git repository', () => {
+    expect(unusedFiles(path.join(tracked, 'packages/lib'), { sourceRoots: ['.'] })).toEqual(
+      EXPECTED_UNUSED,
+    );
   });
 });
 

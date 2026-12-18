@@ -85,8 +85,8 @@ describe('ESLint core rules handed to the engine', () => {
       ]);
 
       expect(fromEngine).toEqual(fromRules);
-      expect(fromEngine.filter((line) => line.includes('Unused eslint-disable'))).not.toEqual([]);
-      expect(fromEngine.filter((line) => line.startsWith('directives.ts'))).not.toEqual([]);
+      expect(fromEngine.filter((line) => line.includes('Unused eslint-disable'))).toHaveLength(1);
+      expect(fromEngine.filter((line) => line.startsWith('directives.ts'))).toHaveLength(3);
       expect(fromEngine.filter((line) => line.startsWith('codemod.ts'))).toHaveLength(2);
     },
   );

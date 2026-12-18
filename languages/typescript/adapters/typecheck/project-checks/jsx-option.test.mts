@@ -45,7 +45,7 @@ describe('TSX in a package that no tsconfig covers', () => {
     const root = typecheckProject({
       '.git/HEAD': 'ref: refs/heads/main\n',
       'apps/tsconfig.json': JSON.stringify({
-        compilerOptions: { jsx: 'react-jsx', lib: ['ES2023', 'DOM'] },
+        compilerOptions: { jsx: 'react-jsx', lib: ['ES2023', 'DOM'], types: [] },
         include: ['index.ts'],
       }),
       ...sources('apps/giphy'),

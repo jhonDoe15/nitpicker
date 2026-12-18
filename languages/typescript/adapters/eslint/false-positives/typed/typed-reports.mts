@@ -13,7 +13,7 @@ import { type Report, ancestorsOf, callTaking, reportOf } from '../report-nodes.
 
 type Node = TypeScript.Node;
 
-export type TypeQuestion = {
+type TypeQuestion = {
   readonly file: string;
   readonly start: number;
   readonly end: number;
@@ -52,12 +52,15 @@ function contextualFunction(node: Node): Asking | undefined {
 }
 
 function callOf(node: Node, sourceFile: TypeScript.SourceFile): TypeQuestion['call'] {
-  let argument = node;
-  let holder = parentOf(argument);
-  while (holder !== undefined && ts.isParenthesizedExpression(holder)) {
-    argument = holder;
-    holder = parentOf(argument);
+  const wrapped = [node];
+  for (const current of wrapped) {
+    const outer = parentOf(current);
+    if (outer !== undefined && ts.isParenthesizedExpression(outer)) {
+      wrapped.push(outer);
+    }
   }
+  const argument = wrapped.at(-1) ?? node;
+  const holder = parentOf(argument);
   if (holder === undefined || !(ts.isCallExpression(holder) || ts.isNewExpression(holder))) {
     return undefined;
   }
@@ -72,15 +75,17 @@ function titleArgument(node: Node): Node | undefined {
   });
 }
 
-export function typeQuestion(report: Report): TypeQuestion | undefined {
+function askingAbout(report: Report): Asking | undefined {
+  if (report.ruleId === REQUIRE_AWAIT) {
+    return contextualFunction(report.node);
+  }
   const asksTitle = TITLE_RULES.has(report.ruleId) && report.text.startsWith(TITLE_TEXT);
   const title = asksTitle ? titleArgument(report.node) : undefined;
-  const asking =
-    report.ruleId === REQUIRE_AWAIT
-      ? contextualFunction(report.node)
-      : title === undefined
-        ? undefined
-        : { node: title };
+  return title === undefined ? undefined : { node: title };
+}
+
+function typeQuestion(report: Report): TypeQuestion | undefined {
+  const asking = askingAbout(report);
   if (asking === undefined) {
     return undefined;
   }
