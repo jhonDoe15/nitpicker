@@ -111,6 +111,21 @@
       "reason": "The test checks the process boundary itself: the Gradle init script reads the first stdout line of write-rules.mts to learn that SpotBugs may start while the engine still runs."
     },
     {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": ["shared/processes/process-log/process-log.mts"],
+      "reason": "A deliberate per-process singleton: the counts belong to the process that writes its one log line at exit, and the exit listener has no caller to receive them from."
+    },
+    {
+      "rule": "nitpicker/report-module-load-effects",
+      "paths": ["shared/processes/process-log/process-log-preload.mts"],
+      "reason": "The module is loaded through NODE_OPTIONS --import, which runs it for its effect alone: registering the exit listener at load is its whole job."
+    },
+    {
+      "rule": "nitpicker/no-node-process-per-test",
+      "paths": ["shared/processes/process-log/process-log.test.mts"],
+      "reason": "The test checks the process boundary itself: the preload must load in a real child that inherits NODE_OPTIONS and write its line when that child exits, which no in-process call can show."
+    },
+    {
       "rule": "nitpicker/no-node-process-per-test",
       "paths": ["scripts/ci/affected-suite.test.mts"],
       "reason": "The test runs the job script under a real node process inside a copy of the sparse checkout the path-only workflows use; an in-process import would resolve files that checkout does not contain and prove nothing."

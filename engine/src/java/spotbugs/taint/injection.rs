@@ -221,7 +221,8 @@ pub fn guard(pattern: &str) -> u8 {
     }
 }
 
-/// Patterns reported only for a value the taint model marks as input (request data and its other sources). FindSecBugs reports
+/// Patterns reported only for a value the taint model marks as input (request data and its other sources,
+/// `Level::Input` included). FindSecBugs reports
 /// an unknown origin (a parameter, field or configuration value) at medium priority too, and most such findings
 /// are directories and endpoints from configuration; the engine leaves them out (#3805).
 const INPUT_ONLY: &[&str] = &["PATH_TRAVERSAL_IN", "URLCONNECTION_SSRF_FD"];
@@ -233,7 +234,7 @@ pub fn priority(pattern: &str, level: super::Level) -> Option<u8> {
     let base = match level {
         super::Level::Tainted => 1,
         super::Level::Unknown if INPUT_ONLY.contains(&pattern) && crate::java::spotbugs::hardened() => return None,
-        super::Level::Unknown => 2,
+        super::Level::Unknown | super::Level::Input => 2,
         super::Level::Safe => return None,
     };
     Some(base + shift).filter(|priority| *priority <= 2)

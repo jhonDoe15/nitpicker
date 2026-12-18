@@ -277,32 +277,12 @@ impl<'c, 'a> Shared<'c, 'a> {
     }
 
     fn declaration(&self, class: Node<'a>, method: &Method) -> Option<Node<'a>> {
-        let body = class.child_by_field_name("body")?;
-        let mut members = children(body);
-        members.extend(
-            children(body)
-                .into_iter()
-                .filter(|part| part.kind() == "enum_body_declarations")
-                .flat_map(children),
-        );
-        members.into_iter().find(|member| {
-            let named = match member.kind() {
-                "method_declaration" => member
-                    .child_by_field_name("name")
-                    .is_some_and(|name| self.context.text(name) == method.name),
-                "constructor_declaration" | "compact_constructor_declaration" => method.name == "<init>",
-                _ => false,
-            };
-            named && self.context.resolver.parameters(Self::parameters(class, *member)).0 == method.parameters
-        })
+        super::super::halts::declaration(self.context, class, method)
     }
 
     /// The parameters of a member: those of the record for its compact constructor.
     fn parameters(class: Node<'a>, member: Node<'a>) -> Option<Node<'a>> {
-        match member.kind() {
-            "compact_constructor_declaration" => class.child_by_field_name("parameters"),
-            _ => member.child_by_field_name("parameters"),
-        }
+        super::super::halts::parameters(class, member)
     }
 
     /// Whether the called method never returns null: a JDK method SpotBugs knows so, or a method of this file
@@ -511,7 +491,7 @@ impl<'c, 'a> Unit<'c, 'a> {
         locks: bool,
     ) -> Self {
         let context = shared.context;
-        let cfg = cfg::build_with(context.file, body, &|_| Vec::new(), true);
+        let cfg = cfg::build_with(context.file, body, &|node| context.guards(node), true);
         let mut unit = Unit {
             body,
             finder: Finder::new(context, class),

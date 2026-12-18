@@ -31,6 +31,7 @@ import {
   withRootFiles as withAddedRootFiles,
 } from './project-configs/typescript/ancestor-options.mts';
 import { selectedProjectTsconfig } from './modules/selected-project-tsconfig.mts';
+import { withSelfPackagePaths } from './project-configs/self-package/self-package-paths.mts';
 import { fieldsOf, parseJson } from '../../../shared/values/readers.mts';
 import { withoutMutantStrictness } from './typed/mutant-strictness.mts';
 import {
@@ -144,14 +145,13 @@ function policyTsconfigText(
 function transformedTsconfig(text: string, targetPath: string, transform: TsconfigTransform) {
   const projectDirectory = path.dirname(targetPath);
   const { typescriptProject, exclude } = transform.layout;
-  if (typescriptProject !== undefined) {
-    return selectedProjectTsconfig(projectDirectory, { typescriptProject, exclude });
-  }
-  return (
-    extendedTsconfigText(text, projectDirectory, transform) ??
-    ancestorTsconfigText(text, projectDirectory, transform) ??
-    policyTsconfigText(text, projectDirectory, transform)
-  );
+  const written =
+    typescriptProject === undefined
+      ? (extendedTsconfigText(text, projectDirectory, transform) ??
+        ancestorTsconfigText(text, projectDirectory, transform) ??
+        policyTsconfigText(text, projectDirectory, transform))
+      : selectedProjectTsconfig(projectDirectory, { typescriptProject, exclude });
+  return withSelfPackagePaths(written, projectDirectory);
 }
 
 export function layoutTransformFor(

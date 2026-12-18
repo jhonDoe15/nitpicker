@@ -1231,6 +1231,9 @@ A full run always runs its head.
 - `NITPICKER_TOOL_HOSTS_TRACE`: a file the run appends one line to for each tool job
   (`hosted <tool>`, `fallback <tool>`, `relative <tool>`, or `off <reason>`), for finding out which
   jobs ran in a shared JVM.
+- `NITPICKER_PROCESS_LOG`: a file every Node process of the run appends one JSON line to when it
+  exits: its script, package, CPU time, wall time and peak memory. `npm run process-log:summary -- <file>`
+  sums the file by script. See [the process log](internals.md#process-log).
 
 See [typescript-single-command.md](typescript-single-command.md) for the full model, and
 [a stale or shared cache](troubleshooting.md#a-stale-or-shared-cache) when a cached result looks wrong.
@@ -3578,8 +3581,10 @@ own tools do:
   `types`, the type check adds Vitest's `globals.d.ts` as a root file, so tests that use `describe`,
   `test` and `expect` without importing them are checked against Vitest's types; `types` itself is
   left alone. For a package without its own tsconfig, the ambient files the parent tsconfig loads
-  outside the package (`.d.ts` files and files with a top-level `declare global` or `declare module`
-  block, such as a test setup file that declares a global mock) are added as root files, as the
+  outside the package (`.d.ts` files that are global scripts or hold a `declare global`,
+  `declare module '...'` or `export as namespace` statement, and other files with a top-level
+  `declare global` or `declare module` block, such as a test setup file that declares a global mock;
+  a `.d.ts` that only imports and exports declares nothing global and is left out) are added as root files, as the
   repository's own `tsc` sees them; diagnostics inside those files are not reported. The project keeps its
   `jsx`, `paths`, module resolution and other settings, and nitpicker adds its policy flags on top
   (`strict`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noUncheckedIndexedAccess`,

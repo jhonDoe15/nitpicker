@@ -67,10 +67,20 @@ fn constant_names<'t>(file: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>
     }
 }
 
-fn class_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) {
-    if node.kind() == "class_declaration" {
+fn class_names<'t>(file: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) {
+    if node.kind() == "class_declaration" && !is_nested_test_group(file, node) {
         name_of(node, out);
     }
+}
+
+/// A member class annotated JUnit's `@Nested` (any annotation whose last name is `Nested`, as the Checkstyle
+/// suppression reads it), which a test names after the method it groups (`class findByCustomer`).
+fn is_nested_test_group(file: &SourceFile, node: Node) -> bool {
+    let member = node.parent().is_some_and(|body| body.kind() == "class_body");
+    member
+        && super::helpers::annotation_names(file, node)
+            .iter()
+            .any(|name| name.rsplit('.').next() == Some("Nested"))
 }
 
 fn other_type_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) {

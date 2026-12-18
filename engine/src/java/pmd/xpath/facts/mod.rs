@@ -13,6 +13,7 @@ use std::rc::Rc;
 mod lock_sections;
 mod locks;
 mod polling;
+mod role;
 
 /// The code that runs as one piece: a method, constructor, initializer or field initializer.
 #[derive(Clone, Default, PartialEq)]
@@ -451,15 +452,6 @@ impl<'a, 't> Machine<'a, 't> {
     }
 }
 
-impl<'a, 't> Machine<'a, 't> {
-    /// `nitpicker:injected()`: the container writes the field (`@Autowired`, `@Value`, `@Inject`, `@Resource`, or an
-    /// annotation that carries one of them).
-    pub fn injected(&self, node: u32) -> bool {
-        let Some((declaration, _)) = self.field_of(node) else { return false };
-        self.annotations_on(declaration).iter().any(|carried| carried.iter().any(|name| lifecycle::INJECTED_FIELD_ANNOTATIONS.contains(&name.as_str())))
-    }
-}
-
 #[derive(Clone, Copy, PartialEq)]
 enum Use {
     Read,
@@ -483,6 +475,7 @@ pub fn call(machine: &Machine, name: &str, arguments: &[Seq], focus: &Focus) -> 
         "nitpicker:injected" if names.is_empty() => machine.injected(*node),
         "nitpicker:polling" if names.is_empty() => machine.polling(*node),
         "nitpicker:inMemoryLock" if names.is_empty() => machine.in_memory_lock(*node),
+        "nitpicker:supportClass" if names.is_empty() => machine.support_class(*node),
         _ => return None,
     }))
 }

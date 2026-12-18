@@ -10,6 +10,7 @@ import type { CliInput } from './cli-context.mts';
 import type { Scope } from './scope/scope-findings.mts';
 import { fieldOf, textsOf } from '../shared/values/readers.mts';
 import { withInternalFrames } from '../shared/messages/crashes/internal-error.mts';
+import { enterProcessTask } from '../shared/processes/process-log/process-log.mts';
 
 function scopeOf(value: unknown): Scope | undefined {
   return value === undefined ? undefined : { paths: textsOf(fieldOf(value, 'paths')) };
@@ -101,6 +102,7 @@ export async function workOnJobs(streams: JobStreams, injected: CliInput): Promi
       continue;
     }
     const job = jobOf(line);
+    enterProcessTask(job.input.environment, job.input.workingDirectory ?? process.cwd());
     await markJob(streams, JOB_START_MARKER);
     const result = await settle(job, streams, injected);
     const retire = process.memoryUsage.rss() > RETIRE_ABOVE_RSS_BYTES;

@@ -41,7 +41,7 @@ const MAGIC_NUMBER = `${PACKAGE}.coding.MagicNumberCheck`;
 const ALL = ['checkstyle-all.xml'];
 const LAYOUT = ['LeftCurly', 'LeftCurly', 'UnusedImports', 'WhitespaceAround'];
 const FILTER = 'SuppressionXpathSingleFilter';
-const FILTERS = [FILTER, FILTER, FILTER, FILTER, FILTER, FILTER];
+const FILTERS = [FILTER, FILTER, FILTER, FILTER, FILTER, FILTER, FILTER];
 const SPACED = ['FileTabCharacter', 'Indentation', ...LAYOUT];
 const SPLITS: readonly (readonly [string, string | undefined, readonly string[]])[] = [
   ['the bundled two spaces', undefined, SPACED],

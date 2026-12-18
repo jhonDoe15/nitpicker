@@ -280,14 +280,22 @@ impl<'t> Usages<'_, '_, 't> {
                 if node.child_by_field_name("operator").is_none_or(|operator| self.context.text(operator) != "=") {
                     return self.scan(right);
                 }
+                let kind = kind_of(self.context, right);
+                let made = self.value_of(right) || right.kind() == "object_creation_expression";
+                let plain = primitive(&kind) || (kind.is_some() && made);
                 if let Some(symbol) = self.symbol(left) {
                     self.edits.entry(symbol).or_default().push(Pending::Assignment(right));
-                    let kind = kind_of(self.context, right);
-                    let plain = primitive(&kind) || (kind.is_some() && (self.value_of(right) || right.kind() == "object_creation_expression"));
                     if plain {
                         return self.scan(right);
                     }
                     self.boxed.insert(symbol);
+                    return;
+                }
+                // Error Prone skips the boxed value written into any variable of a wrapper type, a field of another
+                // object or a parameter too: `bin.height = height` is no use that needs `height` boxed. An array
+                // element has no variable symbol, so `slots[0] = height` still scans the value as a use.
+                let variable = matches!(left.kind(), "identifier" | "field_access");
+                if !plain && variable && wrapper(&kind_of(self.context, left)) {
                     return;
                 }
             }

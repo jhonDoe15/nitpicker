@@ -2,7 +2,7 @@
 //! a local holds the worst of what the paths into a block give it.
 use super::calls::{self, Site};
 use super::{Level, THIS, Value, statics};
-use crate::engine::source::{children, named_children};
+use crate::engine::source::{children, named_children, parent};
 use crate::java::flow::cfg::{self, Cfg, Exit, unwrap};
 use crate::java::spotbugs::Context;
 use crate::java::types::expr::Binding;
@@ -35,8 +35,53 @@ impl<'c, 'a> Shared<'c, 'a> {
     }
 }
 
-/// Parameter annotations that make a parameter tainted.
-const SOURCES: &[&str] = &["RequestParam", "PathVariable"];
+/// Parameter annotations that make a parameter tainted, as FindSecBugs 1.14.0 measured: by full name, so one of the
+/// same simple name in another package does not count. `javax.ws.rs.BeanParam` and Spring's `@CookieValue`,
+/// `@RequestAttribute` and `@ModelAttribute` do not taint either.
+const SOURCES: &[&str] = &[
+    "javax.ws.rs.QueryParam", "javax.ws.rs.PathParam", "javax.ws.rs.FormParam", "javax.ws.rs.HeaderParam", "javax.ws.rs.CookieParam",
+    "javax.ws.rs.MatrixParam", "org.springframework.web.bind.annotation.RequestParam", "org.springframework.web.bind.annotation.PathVariable",
+    "org.springframework.web.bind.annotation.RequestHeader", "org.springframework.web.bind.annotation.RequestBody",
+    "org.springframework.web.bind.annotation.MatrixVariable", "org.springframework.web.bind.annotation.RequestPart",
+];
+/// Request input FindSecBugs does not taint, which the hardened engine takes as `Level::Input`.
+const INPUTS: &[&str] = &[
+    "jakarta.ws.rs.QueryParam", "jakarta.ws.rs.PathParam", "jakarta.ws.rs.FormParam", "jakarta.ws.rs.HeaderParam", "jakarta.ws.rs.CookieParam",
+    "jakarta.ws.rs.MatrixParam", "org.springframework.web.bind.annotation.CookieValue",
+];
+/// The Play 1 controller base class: the public static methods of its subclasses are actions, their parameters bound
+/// from the request.
+const PLAY_CONTROLLER: &str = "play.mvc.Controller";
+
+/// Whether one of the annotations, by full name, is listed; a name the run cannot resolve is matched by its simple name.
+fn listed(annotations: &[String], names: &[&str]) -> bool {
+    annotations.iter().any(|written| {
+        if written.contains('.') {
+            names.contains(&written.as_str())
+        } else {
+            names.iter().any(|name| name.rsplit('.').next() == Some(written.as_str()))
+        }
+    })
+}
+
+/// The level a parameter starts with: tainted when FindSecBugs takes it as input, `Input` when the hardened engine
+/// recognises other request input, else the given start.
+fn input(context: &Context, own: &str, parameter: Node, start: Level) -> Level {
+    let annotations = context.resolver.annotation_names(parameter);
+    if listed(&annotations, SOURCES) {
+        return Level::Tainted;
+    }
+    if !crate::java::spotbugs::hardened() || parameter.kind() == "identifier" {
+        return start;
+    }
+    let method = parent(parameter).and_then(parent).filter(|method| method.kind() == "method_declaration");
+    let action = method.is_some_and(|method| {
+        crate::java::helpers::has_modifier(method, "public")
+            && crate::java::helpers::has_modifier(method, "static")
+            && context.resolver.index.superclasses(own).iter().any(|above| above == PLAY_CONTROLLER)
+    });
+    if action || listed(&annotations, INPUTS) { Level::Input } else { start }
+}
 /// Types whose values a call cannot change.
 const FIXED: &[&str] = &[
     "java.lang.String", "java.lang.Integer", "java.lang.Long", "java.lang.Short", "java.lang.Byte", "java.lang.Character", "java.lang.Boolean",
@@ -80,8 +125,7 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
         for parameter in declared.into_iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter" | "identifier")) {
             let name = if parameter.kind() == "identifier" { Some(parameter) } else { crate::java::spotbugs::expose::parameter_name(parameter) };
             let Some(name) = name else { continue };
-            let marked = crate::java::helpers::annotation_names(context.file, parameter).iter().any(|name| SOURCES.contains(&name.rsplit('.').next().unwrap_or(name)));
-            let level = if marked { Level::Tainted } else { start };
+            let level = input(context, own, parameter, start);
             listed.push((context.text(name).to_string(), Value { level, params: 1 << listed.len().min(62), tags: 0 }));
         }
         let this = Value { level: if mode == Mode::Summary { Level::Safe } else { Level::Unknown }, params: THIS, tags: 0 };
@@ -271,14 +315,17 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
         }
     }
 
-    /// A string joined with `+` is of unknown origin, as FindSecBugs sees it. The hardened engine keeps a tainted part
-    /// tainted, so a pattern that reports only input (`PATH_TRAVERSAL_IN`) still sees `"/d/" + request.getParameter(..)`.
+    /// A string joined with `+` is of unknown origin, as FindSecBugs sees it. The hardened engine keeps the worst
+    /// input part, so a pattern that reports only input (`PATH_TRAVERSAL_IN`) still sees `"/d/" + request.getParameter(..)`.
     fn joined(&self, node: Node, copy: usize) -> Value {
         if !crate::java::spotbugs::hardened() {
             return Value::UNKNOWN;
         }
-        let tainted = ["left", "right"].iter().filter_map(|side| node.child_by_field_name(side)).any(|side| self.get(side, copy).level == super::Level::Tainted);
-        if tainted { Value::TAINTED } else { Value::UNKNOWN }
+        let worst = ["left", "right"].iter().filter_map(|side| node.child_by_field_name(side)).map(|side| self.get(side, copy).level).max();
+        match worst {
+            Some(level @ (Level::Tainted | Level::Input)) => Value { level, ..Value::UNKNOWN },
+            _ => Value::UNKNOWN,
+        }
     }
 
     fn string_plus(&self, node: Node) -> bool {

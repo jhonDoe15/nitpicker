@@ -18,7 +18,12 @@ import {
   typescript7Overrides,
   withTypescript7Options,
 } from './removed-options/typescript7-config.mts';
-import { type ProgramFiles, configFailure, isNonFatalConfigCode } from './native-api.mts';
+import {
+  type ProgramFiles,
+  type ReportsFile,
+  configFailure,
+  isNonFatalConfigCode,
+} from './native-api.mts';
 import {
   nativeCompilerPath,
   TSRS_VERSION,
@@ -45,6 +50,7 @@ export type PreEmitRequest = {
   readonly scopedConfigPath?: string | undefined;
   readonly compiler?: TypeScriptCompiler;
   readonly environment?: Environment;
+  readonly reportsFile?: ReportsFile | undefined;
 };
 
 const NO_INPUTS_CODE = 18003;
@@ -101,6 +107,7 @@ async function engineDiagnostics({
   scopedConfigPath,
   compiler = 'tsgo',
   environment = {},
+  reportsFile,
 }: PreEmitRequest): Promise<PreEmitResult> {
   if (engine === 'native') {
     const tsserverPath = compilerServer(compiler, environment);
@@ -110,7 +117,7 @@ async function engineDiagnostics({
         ? undefined
         : await servedCollected({ configPath, scopedConfigPath, compiler, environment });
       if (served !== undefined) {
-        return settledDiagnostics(ts, served);
+        return settledDiagnostics(ts, served, reportsFile);
       }
       return nativeDiagnostics({
         ts,
@@ -119,6 +126,7 @@ async function engineDiagnostics({
         engineHint: projectNative === undefined,
         scopedConfigPath,
         tsserverPath,
+        reportsFile,
       });
     }
     const native = await (projectNative === undefined
@@ -135,6 +143,7 @@ async function engineDiagnostics({
       projectRoot,
       apiRoot: projectNative,
       scopedConfigPath,
+      reportsFile,
     });
   }
   return { diagnostics: projectDiagnostics(ts, configPath, projectRoot) };

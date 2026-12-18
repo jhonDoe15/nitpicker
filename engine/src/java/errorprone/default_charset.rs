@@ -73,6 +73,12 @@ fn uses_guava(context: &Context) -> bool {
 fn variable_type_fix(context: &Context, creation: Node, class: &str, replacement: &str) -> Option<(usize, usize, String)> {
     let holder = parent(creation)?;
     let name = match holder.kind() {
+        // `try (FileReader in = new FileReader(file))`: the resource declares its own type.
+        "resource" => {
+            let written = holder.child_by_field_name("type").filter(|kind| context.text(*kind) != "var")?;
+            let own = context.resolver.type_node(written).is_some_and(|kind| kind.name() == class);
+            return own.then(|| (written.start_byte(), written.end_byte(), replacement.to_string()));
+        }
         "variable_declarator" => holder.child_by_field_name("name")?,
         "assignment_expression" if holder.child_by_field_name("right") == Some(creation) => holder.child_by_field_name("left")?,
         _ => return None,

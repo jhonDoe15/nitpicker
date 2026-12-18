@@ -1485,7 +1485,7 @@ impl<'a> Resolver<'a> {
     fn pick_constructor(&self, creation: Node) -> Option<Call> {
         let owner = self.written_creation(creation)?;
         let info = self.index.get(&owner.name())?;
-        if info.is_interface && children(creation).iter().any(|part| part.kind() == "class_body") {
+        let mut call = if info.is_interface && children(creation).iter().any(|part| part.kind() == "class_body") {
             let void = Type::Primitive("void");
             let method = Method {
                 name: "<init>".to_string(),
@@ -1509,11 +1509,14 @@ impl<'a> Resolver<'a> {
                 contract: String::new(),
                 starts: false,
             };
-            return Some(Call { raw: false, receiver: owner, declaring: info.name.clone(), method });
-        }
-        let candidates: Vec<(&ClassInfo, &Method)> =
-            info.methods.iter().filter(|method| method.name == "<init>").map(|method| (info, method)).collect();
-        let mut call = self.select(owner, &candidates, &self.shapes(creation))?;
+            Call { raw: false, receiver: owner, declaring: info.name.clone(), method }
+        } else {
+            let candidates: Vec<(&ClassInfo, &Method)> =
+                info.methods.iter().filter(|method| method.name == "<init>").map(|method| (info, method)).collect();
+            self.select(owner, &candidates, &self.shapes(creation))?
+        };
+        // A diamond makes the type's own parameters the call's, so the place the creation stands in decides them; an
+        // interface's anonymous class, with no constructor of its own, needs that as much as a class does.
         if matches!(&call.receiver, Type::Class(_, given) if given.is_empty()) {
             call.method.type_parameters.extend(info.type_parameters.iter().map(|(name, _)| name.clone()));
             call.method.type_bounds.extend(info.type_parameters.iter().map(|(_, bound)| bound.clone()));
