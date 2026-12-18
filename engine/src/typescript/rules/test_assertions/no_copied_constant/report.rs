@@ -4,7 +4,7 @@ use super::module::Value;
 use std::cmp::Ordering;
 
 const MINIMUM_STRING_LENGTH: usize = 3;
-const TRIVIAL_NUMBERS: [f64; 4] = [-1.0, 0.0, 1.0, 2.0];
+const SMALL_COUNT: f64 = 10.0;
 
 /// `\s` of a JavaScript regular expression.
 fn is_blank_char(character: char) -> bool {
@@ -14,7 +14,7 @@ fn is_blank_char(character: char) -> bool {
 
 pub fn is_trivial(value: &Value) -> bool {
     match value {
-        Value::Number(number) => !number.is_finite() || TRIVIAL_NUMBERS.contains(number),
+        Value::Number(number) => !number.is_finite() || (number.fract() == 0.0 && number.abs() <= SMALL_COUNT),
         Value::Text(text) => text.encode_utf16().count() < MINIMUM_STRING_LENGTH || text.chars().all(is_blank_char),
     }
 }
