@@ -350,3 +350,102 @@ fn a_call_to_a_library_method_whose_code_never_returns_ends_the_path() {
     let _ = std::fs::remove_dir_all(&classes);
     assert_eq!(found, vec![some_path("Pages.java", 24), some_path("Pages.java", 31)]);
 }
+
+const STALL: &str = "package stall;
+
+public class Stall {
+    public static void spin() {
+        while (true) {
+            Thread.onSpinWait();
+        }
+    }
+
+    public static void boom() {
+        throw new IllegalStateException();
+    }
+
+    public static void spinOrThrow(boolean b) {
+        while (true) {
+            if (b) {
+                throw new IllegalStateException();
+            }
+        }
+    }
+}
+";
+
+const SPIN: &str = "package orchard;
+
+public class Spin {
+    static void spin() {
+        while (true) {
+            Thread.onSpinWait();
+        }
+    }
+
+    static void boom() {
+        throw new IllegalStateException();
+    }
+
+    static void spinOrThrow(boolean b) {
+        while (true) {
+            if (b) {
+                throw new IllegalStateException();
+            }
+        }
+    }
+
+    int afterSpin(String s) {
+        if (s == null) {
+            spin();
+        }
+        return s.length();
+    }
+
+    int afterBoom(String s) {
+        if (s == null) {
+            boom();
+        }
+        return s.length();
+    }
+
+    int afterSpinOrThrow(String s, boolean b) {
+        if (s == null) {
+            spinOrThrow(b);
+        }
+        return s.length();
+    }
+
+    int afterLibrarySpin(String s) {
+        if (s == null) {
+            stall.Stall.spin();
+        }
+        return s.length();
+    }
+
+    int afterLibraryBoom(String s) {
+        if (s == null) {
+            stall.Stall.boom();
+        }
+        return s.length();
+    }
+
+    int afterLibrarySpinOrThrow(String s, boolean b) {
+        if (s == null) {
+            stall.Stall.spinOrThrow(b);
+        }
+        return s.length();
+    }
+}
+";
+
+/// SpotBugs 4.9.8 ends the path only at a method that always throws: after one that loops forever without throwing
+/// the dereference is reported, in the run and in a library; after one that throws, or that loops until it throws,
+/// it is not.
+#[test]
+fn a_call_to_a_method_that_only_loops_does_not_end_the_path() {
+    let classes = library(&[("stall/Stall.java", STALL)]);
+    let found = lines("loops", &[("orchard/Spin.java", SPIN)], Some(&classes));
+    let _ = std::fs::remove_dir_all(&classes);
+    assert_eq!(found, vec![some_path("Spin.java", 26), some_path("Spin.java", 47)]);
+}

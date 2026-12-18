@@ -205,7 +205,7 @@ struct Attributes<'a> {
     names: Vec<u16>,
     /// From the code of a method: the name of each local variable that lives from the first instruction, by slot.
     locals: Vec<(u16, u16)>,
-    /// From the code of a method: no instruction returns (see `never_returns`).
+    /// From the code of a method: no instruction returns and one throws (see `always_throws`).
     halts: bool,
     marks: u32,
     /// Constant pool entries of the strings in `containerOf` of `@Immutable`.
@@ -678,7 +678,7 @@ fn attributes<'a>(reader: &mut Reader<'a>, utf8: &impl Fn(u16) -> Option<&'a [u8
         } else if name == b"Code" {
             reader.skip(4)?;
             let code = reader.u4()? as usize;
-            found.halts = reader.data.get(reader.at..reader.at + code).is_some_and(never_returns);
+            found.halts = reader.data.get(reader.at..reader.at + code).is_some_and(always_throws);
             reader.skip(code)?;
             let handlers = reader.u2()? as usize;
             reader.skip(handlers * 8)?;
@@ -721,18 +721,20 @@ fn attributes<'a>(reader: &mut Reader<'a>, utf8: &impl Fn(u16) -> Option<&'a [u8
     Some(found)
 }
 
-/// Whether a method's code has no instruction that returns (`ireturn` to `return`): every way through it throws or
-/// never ends.
-fn never_returns(code: &[u8]) -> bool {
+/// Whether a method's code has no instruction that returns (`ireturn` to `return`) and one that throws (`athrow`):
+/// SpotBugs ends a path at a call to it. Code that only loops forever does not count.
+fn always_throws(code: &[u8]) -> bool {
     let mut pc = 0;
+    let mut throws = false;
     while pc < code.len() {
         if (0xac..=0xb1).contains(&code[pc]) {
             return false;
         }
+        throws |= code[pc] == 0xbf;
         let Some(width) = super::compiled::width(code, pc) else { return false };
         pc += width;
     }
-    !code.is_empty()
+    throws
 }
 
 /// One type of a descriptor or generic signature, printed the way javac prints a type.
@@ -1333,18 +1335,20 @@ pub fn descriptor_method(descriptor: &str) -> Option<(Vec<Type>, Type)> {
 
 #[cfg(test)]
 mod tests {
-    use super::never_returns;
+    use super::always_throws;
 
     #[test]
-    fn code_without_a_return_instruction_never_returns() {
+    fn code_that_throws_and_has_no_return_instruction_always_throws() {
         // new, dup, invokespecial, athrow
-        assert!(never_returns(&[0xbb, 0, 1, 0x59, 0xb7, 0, 2, 0xbf]));
+        assert!(always_throws(&[0xbb, 0, 1, 0x59, 0xb7, 0, 2, 0xbf]));
         // a branch to a throw, and a return
-        assert!(!never_returns(&[0x2a, 0xc7, 0, 4, 0xbf, 0xb1]));
+        assert!(!always_throws(&[0x2a, 0xc7, 0, 4, 0xbf, 0xb1]));
         // the operand of sipush looks like `return`, but is no instruction
-        assert!(never_returns(&[0x11, 0xb1, 0xb1, 0xbf]));
+        assert!(always_throws(&[0x11, 0xb1, 0xb1, 0xbf]));
+        // a loop that never ends: invokestatic, goto back to it
+        assert!(!always_throws(&[0xb8, 0, 1, 0xa7, 0xff, 0xfd]));
         // no code, and code cut short inside a tableswitch
-        assert!(!never_returns(&[]));
-        assert!(!never_returns(&[0xbf, 0xaa]));
+        assert!(!always_throws(&[]));
+        assert!(!always_throws(&[0xbf, 0xaa]));
     }
 }

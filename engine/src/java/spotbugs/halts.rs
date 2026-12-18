@@ -1,11 +1,12 @@
-//! Calls that never come back normally. SpotBugs ends a path at a call to a method that cannot return (its every
-//! way throws, or never ends), so what follows the call on that path is not reached: a dereference after
-//! `if (x == null) fail("...")` is not a dereference of null when `fail` only throws. SpotBugs 4.9.8 does so for a
-//! method of the same class, of another class of the run, inherited from a library class, and for a method that
-//! only calls such a method. A call that may run an override counts only when no override in a class of the run
-//! below the receiver's type returns: one that does keeps the path going, while one in a class beside the receiver's
-//! type does not matter. No method of an abstract class or an interface counts (such a body is a default for
-//! subclasses to replace).
+//! Calls that never come back normally. SpotBugs ends a path at a call to a method that always throws, so what
+//! follows the call on that path is not reached: a dereference after `if (x == null) fail("...")` is not a dereference
+//! of null when `fail` only throws. A method that never ends without throwing (a loop with no way out) does not end
+//! the path, and nor does one that may either loop or throw. SpotBugs 4.9.8 does so for a method of the same class,
+//! of another class of the run, inherited from a library class, and for a method that only calls such a method. A
+//! call that may run an override counts only when every override in a class of the run below the receiver's type
+//! always throws too: one that returns keeps the path going, while one in a class beside the receiver's type does
+//! not matter. No method of an abstract class or an interface counts (such a body is a default for subclasses to
+//! replace).
 //!
 //! The null-pointer patterns build their flow graphs (`nulls::effects::Unit`) with `Context::guards`, so all of them
 //! agree on where a path ends. Other detectors keep such calls as returning: on library stubs whose methods throw
@@ -52,11 +53,13 @@ pub fn declaration<'a>(context: &Context<'a>, class: Node<'a>, method: &Method) 
     })
 }
 
-/// Whether a path through the graph leaves it normally: falls out of its end or reaches a `return`. An exception a
-/// block may throw reaches the handlers around it.
-fn returns(graph: &Cfg) -> bool {
+/// Whether no path through the graph leaves it normally (falls out of its end or reaches a `return`) and some path
+/// throws: ends at a `throw` or at a call that never returns. An exception a block may throw reaches the handlers
+/// around it. A graph whose every path loops forever does not count.
+fn always_throws(graph: &Cfg) -> bool {
     let mut seen = vec![false; graph.blocks.len()];
     let mut todo = vec![0];
+    let mut throws = false;
     while let Some(at) = todo.pop() {
         if seen.get(at).is_none_or(|known| *known) {
             continue;
@@ -64,14 +67,15 @@ fn returns(graph: &Cfg) -> bool {
         seen[at] = true;
         let block = &graph.blocks[at];
         match &block.exit {
-            Exit::End => {}
+            Exit::End => throws |= at != graph.end && block.steps.last().is_some_and(|last| matches!(last.kind(), "throw_statement" | "method_invocation")),
             Exit::Jump(to) => todo.push(*to),
             Exit::Branch(_, holds, fails) => todo.extend([*holds, *fails]),
             Exit::Any(targets) => todo.extend(targets),
         }
         todo.extend(block.catches.iter().flatten().map(|catch| catch.block));
     }
-    seen.get(graph.end).is_some_and(|reached| *reached) || graph.returns.iter().any(|at| seen[*at])
+    let returns = seen.get(graph.end).is_some_and(|reached| *reached) || graph.returns.iter().any(|at| seen[*at]);
+    throws && !returns
 }
 
 impl<'a> Context<'a> {
@@ -88,8 +92,8 @@ impl<'a> Context<'a> {
         self.resolver.resolve_call(call).is_some_and(|resolved| self.halting(&resolved))
     }
 
-    /// Whether a call never returns normally: neither the method it names nor any method of the run that the call
-    /// may run in its place returns.
+    /// Whether a call never returns normally: the method it names always throws, and so does every method of the run
+    /// that the call may run in its place.
     pub fn halting(&self, call: &Call) -> bool {
         self.named_halts(call) && !self.overridden_by_returning(call)
     }
@@ -115,7 +119,7 @@ impl<'a> Context<'a> {
         })
     }
 
-    /// Whether the method a call names never returns normally, its overrides aside.
+    /// Whether the method a call names always throws, its overrides aside.
     fn named_halts(&self, call: &Call) -> bool {
         let index = self.resolver.index;
         if call.method.is_abstract || index.get(&call.declaring).is_none_or(|info| info.is_interface || info.flags & flag::ABSTRACT != 0) {
@@ -136,7 +140,7 @@ impl<'a> Context<'a> {
             return false;
         };
         self.proving.borrow_mut().push(wanted.clone());
-        let found = !returns(&cfg::build(self.file, body, &|node| self.guards(node)));
+        let found = always_throws(&cfg::build(self.file, body, &|node| self.guards(node)));
         self.proving.borrow_mut().pop();
         self.halting.borrow_mut().insert(wanted, found);
         found
