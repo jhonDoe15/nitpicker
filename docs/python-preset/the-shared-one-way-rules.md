@@ -2505,7 +2505,7 @@ __getattr__` that warns or maps removed names to new ones (a PEP 562 lazy import
   `TRY300` and `TRY301` (`else` after `try`, `raise` inside `try`), and, for `PT`, `PT009` and `PT027` (`unittest` assertions, which `unittest`
   projects use by design). `PT011` and `PT030` ask for a `match` or a more specific class.
 - The pitfall groups `ASYNC`, `DTZ`, `LOG`, `PLE`, `PLW` and `T10` list every stable code of
-  ruff 0.16.8 (the version CI pins) except these, each with its reason at the end of
+  ruff 0.17.7 (the version CI pins) except these, each with its reason at the end of
   `nitpicker-ruff.toml`: `PLW1641` (equality without a hash: a mutable class may be unhashable on
   purpose), `PLE0116` (`continue` in `finally`, which ruff reports only below Python 3.8, and the
   lint always passes `--target-version py38` or later), and the codes another selected rule

@@ -4108,3 +4108,20 @@ Inspect a file with `nitpicker-engine tree file.py`. Run the examples with
 `nitpicker-engine test-rules tests/fixtures/python/print.yaml` and pass that file to the Python
 command with `--custom-rules`. Pattern captures, structural relations and regular expressions use
 the shared matcher. Python rules have no field or type predicates.
+
+### Updating Ruff
+
+The four `=0.0.24` crates and CLI 0.17.7 were published from the same Git revision.
+Keep these dependencies out of automatic updates. For each release:
+
+1. Read the Ruff changelog for parser, target-version and rule changes. Verify that each
+   published crate's `.cargo_vcs_info.json` revision matches the CLI tag.
+2. Change the exact pins in `Cargo.toml`, refresh `Cargo.lock` and update the release pair
+   in `languages/python/reference/ruff-entries.test.mts`. Update the CLI constraint in
+   `.github/python-e2e-constraints.txt` and run `npm run gen:rules -- --refresh-ruff` with
+   the matching Ruff on PATH.
+3. Diff stable and preview findings on the Python fixtures at the same explicit target
+   version before and after the bump. Check rule codes, locations and messages. Run
+   `cargo test --test python` from this folder and the Python fixture suite
+   (`npm run test:python` from the repository root). Compare engine facts on the same corpus
+   and run the rule parity harness once available. Explain every difference in the PR.

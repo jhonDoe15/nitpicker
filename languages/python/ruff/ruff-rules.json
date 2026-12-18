@@ -1,49 +1,49 @@
 {
-  "version": "0.16.8",
+  "version": "0.17.7",
   "rules": [
     {
       "code": "ARG001",
-      "name": "unused-function-argument",
+      "name": "unused-function-parameter",
       "linter": "flake8-unused-arguments",
-      "summary": "Unused function argument: `{name}`",
-      "whatItDoes": "Checks for the presence of unused arguments in function definitions.",
-      "why": "An argument that is defined but not used is likely a mistake, and should be removed to avoid confusion. If a variable is intentionally defined-but-not-used, it should be prefixed with an underscore, or some other value that adheres to the `lint.dummy-variable-rgx` pattern.",
+      "summary": "Unused function parameter: `{name}`",
+      "whatItDoes": "Checks for the presence of unused parameters in function definitions.",
+      "why": "A parameter that is defined but not used is likely a mistake, and should be removed to avoid confusion. If a variable is intentionally defined-but-not-used, it should be prefixed with an underscore, or some other value that adheres to the `lint.dummy-variable-rgx` pattern.",
       "useInstead": "def foo(bar):\n    return bar * 2"
     },
     {
       "code": "ARG002",
-      "name": "unused-method-argument",
+      "name": "unused-method-parameter",
       "linter": "flake8-unused-arguments",
-      "summary": "Unused method argument: `{name}`",
-      "whatItDoes": "Checks for the presence of unused arguments in instance method definitions.",
-      "why": "An argument that is defined but not used is likely a mistake, and should be removed to avoid confusion. If a variable is intentionally defined-but-not-used, it should be prefixed with an underscore, or some other value that adheres to the `lint.dummy-variable-rgx` pattern.",
+      "summary": "Unused method parameter: `{name}`",
+      "whatItDoes": "Checks for the presence of unused parameters in instance method definitions.",
+      "why": "A parameter that is defined but not used is likely a mistake, and should be removed to avoid confusion. If a variable is intentionally defined-but-not-used, it should be prefixed with an underscore, or some other value that adheres to the `lint.dummy-variable-rgx` pattern.",
       "useInstead": "class Class:\n    def foo(self, arg1):\n        print(arg1)"
     },
     {
       "code": "ARG003",
-      "name": "unused-class-method-argument",
+      "name": "unused-class-method-parameter",
       "linter": "flake8-unused-arguments",
-      "summary": "Unused class method argument: `{name}`",
-      "whatItDoes": "Checks for the presence of unused arguments in class method definitions.",
-      "why": "An argument that is defined but not used is likely a mistake, and should be removed to avoid confusion. If a variable is intentionally defined-but-not-used, it should be prefixed with an underscore, or some other value that adheres to the `lint.dummy-variable-rgx` pattern.",
+      "summary": "Unused class method parameter: `{name}`",
+      "whatItDoes": "Checks for the presence of unused parameters in class method definitions.",
+      "why": "A parameter that is defined but not used is likely a mistake, and should be removed to avoid confusion. If a variable is intentionally defined-but-not-used, it should be prefixed with an underscore, or some other value that adheres to the `lint.dummy-variable-rgx` pattern.",
       "useInstead": "class Class:\n    @classmethod\n    def foo(cls, arg1):\n        print(arg1)"
     },
     {
       "code": "ARG004",
-      "name": "unused-static-method-argument",
+      "name": "unused-static-method-parameter",
       "linter": "flake8-unused-arguments",
-      "summary": "Unused static method argument: `{name}`",
-      "whatItDoes": "Checks for the presence of unused arguments in static method definitions.",
-      "why": "An argument that is defined but not used is likely a mistake, and should be removed to avoid confusion. If a variable is intentionally defined-but-not-used, it should be prefixed with an underscore, or some other value that adheres to the `lint.dummy-variable-rgx` pattern.",
+      "summary": "Unused static method parameter: `{name}`",
+      "whatItDoes": "Checks for the presence of unused parameters in static method definitions.",
+      "why": "A parameter that is defined but not used is likely a mistake, and should be removed to avoid confusion. If a variable is intentionally defined-but-not-used, it should be prefixed with an underscore, or some other value that adheres to the `lint.dummy-variable-rgx` pattern.",
       "useInstead": "class Class:\n    @staticmethod\n    def foo(arg1):\n        print(arg1)"
     },
     {
       "code": "ARG005",
-      "name": "unused-lambda-argument",
+      "name": "unused-lambda-parameter",
       "linter": "flake8-unused-arguments",
-      "summary": "Unused lambda argument: `{name}`",
-      "whatItDoes": "Checks for the presence of unused arguments in lambda expression definitions.",
-      "why": "An argument that is defined but not used is likely a mistake, and should be removed to avoid confusion. If a variable is intentionally defined-but-not-used, it should be prefixed with an underscore, or some other value that adheres to the `lint.dummy-variable-rgx` pattern.",
+      "summary": "Unused lambda parameter: `{name}`",
+      "whatItDoes": "Checks for the presence of unused parameters in lambda expression definitions.",
+      "why": "A parameter that is defined but not used is likely a mistake, and should be removed to avoid confusion. If a variable is intentionally defined-but-not-used, it should be prefixed with an underscore, or some other value that adheres to the `lint.dummy-variable-rgx` pattern.",
       "useInstead": "my_list = [1, 2, 3, 4, 5]\nsquares = map(lambda x: x**2, my_list)"
     },
     {
@@ -57,7 +57,7 @@
     },
     {
       "code": "ASYNC105",
-      "name": "trio-sync-call",
+      "name": "trio-call-not-awaited",
       "linter": "flake8-async",
       "summary": "Call to `{method_name}` is not immediately awaited",
       "whatItDoes": "Checks for calls to trio functions that are not immediately awaited.",
@@ -156,7 +156,7 @@
     },
     {
       "code": "ASYNC240",
-      "name": "blocking-path-method-in-async-function",
+      "name": "blocking-path-call-in-async-function",
       "linter": "flake8-async",
       "summary": "Async functions should not perform blocking {path_library} operations",
       "whatItDoes": "Checks that async functions do not call blocking `os.path` functions or `pathlib.Path` methods.",
@@ -209,19 +209,19 @@
     },
     {
       "code": "B005",
-      "name": "strip-with-multi-characters",
+      "name": "strip-with-duplicate-characters",
       "linter": "flake8-bugbear",
-      "summary": "Using `.strip()` with multi-character strings is misleading",
+      "summary": "Using `.{strip}()` with multi-character strings is misleading",
       "whatItDoes": "Checks for uses of multi-character strings in `.strip()`, `.lstrip()`, and `.rstrip()` calls.",
       "why": "All characters in the call to `.strip()`, `.lstrip()`, or `.rstrip()` are removed from the leading and trailing ends of the string. If the string contains multiple characters, the reader may be misled into thinking that a prefix or suffix is being removed, rather than a set of characters. In Python 3.9 and later, you can use `str.removeprefix` and `str.removesuffix` to remove an exact prefix or suffix from a string, respectively, which should be preferred when possible.",
       "useInstead": "\"text.txt\".removesuffix(\".txt\")  # \"text\""
     },
     {
       "code": "B006",
-      "name": "mutable-argument-default",
+      "name": "mutable-parameter-default",
       "linter": "flake8-bugbear",
-      "summary": "Do not use mutable data structures for argument defaults",
-      "whatItDoes": "Checks for uses of mutable objects as function argument defaults.",
+      "summary": "Do not use mutable data structures for parameter defaults",
+      "whatItDoes": "Checks for uses of mutable objects as function parameter defaults.",
       "why": "Function defaults are evaluated once, when the function is defined. The same mutable object is then shared across all calls to the function. If the object is modified, those modifications will persist across calls, which can lead to unexpected behavior.",
       "useInstead": "def add_to_list(item, some_list=None):\n    if some_list is None:\n        some_list = []\n    some_list.append(item)\n    return some_list\n\n\nl1 = add_to_list(0)  # [0]\nl2 = add_to_list(1)  # [1]"
     },
@@ -230,14 +230,14 @@
       "name": "unused-loop-control-variable",
       "linter": "flake8-bugbear",
       "summary": "Loop control variable `{name}` not used within loop body",
+      "safeFix": true,
       "whatItDoes": "Checks for unused variables in loops (e.g., `for` and `while` statements).",
       "why": "Defining a variable in a loop statement that is never used can confuse readers. If the variable is intended to be unused (e.g., to facilitate destructuring of a tuple or other object), prefix it with an underscore to indicate the intent. Otherwise, remove the variable entirely.",
-      "useInstead": "for i, _j in foo:\n    bar(i)",
-      "safeFix": true
+      "useInstead": "for i, _j in foo:\n    bar(i)"
     },
     {
       "code": "B009",
-      "name": "get-attr-with-constant",
+      "name": "getattr-with-constant",
       "linter": "flake8-bugbear",
       "summary": "Do not call `getattr` with a constant attribute value. It is not any safer than normal property access.",
       "whatItDoes": "Checks for uses of `getattr` that take a constant attribute value as an argument (e.g., `getattr(obj, \"foo\")`).",
@@ -246,7 +246,7 @@
     },
     {
       "code": "B010",
-      "name": "set-attr-with-constant",
+      "name": "setattr-with-constant",
       "linter": "flake8-bugbear",
       "summary": "Do not call `setattr` with a constant attribute value. It is not any safer than normal property access.",
       "whatItDoes": "Checks for uses of `setattr` that take a constant attribute value as an argument (e.g., `setattr(obj, \"foo\", 42)`).",
@@ -276,20 +276,20 @@
       "name": "redundant-tuple-in-exception-handler",
       "linter": "flake8-bugbear",
       "summary": "A length-one tuple literal is redundant in exception handlers",
+      "safeFix": true,
       "whatItDoes": "Checks for single-element tuples in exception handlers (e.g., `except (ValueError,):`).",
       "why": "A tuple with a single element can be more concisely and idiomatically expressed as a single value.",
-      "useInstead": "try:\n    ...\nexcept ValueError:\n    ...",
-      "safeFix": true
+      "useInstead": "try:\n    ...\nexcept ValueError:\n    ..."
     },
     {
       "code": "B014",
       "name": "duplicate-handler-exception",
       "linter": "flake8-bugbear",
       "summary": "Exception handler with duplicate exception: `{name}`",
+      "safeFix": true,
       "whatItDoes": "Checks for exception handlers that catch duplicate exceptions.",
       "why": "Including the same exception multiple times in the same handler is redundant, as the first exception will catch the exception, making the second exception unreachable. The same applies to exception hierarchies, as a handler for a parent exception (like `Exception`) will also catch child exceptions (like `ValueError`).",
-      "useInstead": "try:\n    ...\nexcept Exception:\n    ...",
-      "safeFix": true
+      "useInstead": "try:\n    ...\nexcept ValueError:\n    ..."
     },
     {
       "code": "B015",
@@ -311,7 +311,7 @@
     },
     {
       "code": "B017",
-      "name": "assert-raises-exception",
+      "name": "assert-raises-exception-or-base-exception",
       "linter": "flake8-bugbear",
       "summary": "Do not assert blind exception: `{exception}`",
       "whatItDoes": "Checks for `assertRaises` and `pytest.raises` context managers that catch `Exception` or `BaseException`.",
@@ -392,7 +392,7 @@
     },
     {
       "code": "B026",
-      "name": "star-arg-unpacking-after-keyword-arg",
+      "name": "star-arg-after-keyword",
       "linter": "flake8-bugbear",
       "summary": "Star-arg unpacking after a keyword argument is strongly discouraged",
       "whatItDoes": "Checks for function calls that use star-argument unpacking after providing a keyword argument",
@@ -458,14 +458,14 @@
       "name": "duplicate-value",
       "linter": "flake8-bugbear",
       "summary": "Sets should not contain duplicate item `{value}`",
+      "safeFix": true,
       "whatItDoes": "Checks for set literals that contain duplicate items.",
       "why": "In Python, sets are unordered collections of unique elements. Including a duplicate item in a set literal is redundant, as the duplicate item will be replaced with a single item at runtime.",
-      "useInstead": "{1, 2, 3}",
-      "safeFix": true
+      "useInstead": "{1, 2, 3}"
     },
     {
       "code": "B034",
-      "name": "re-sub-positional-args",
+      "name": "re-sub-positional-arguments",
       "linter": "flake8-bugbear",
       "summary": "`{method}` should pass `{param_name}` and `flags` as keyword arguments to avoid confusion due to unintuitive argument positions",
       "whatItDoes": "Checks for calls to `re.sub`, `re.subn`, and `re.split` that pass `count`, `maxsplit`, or `flags` as positional arguments.",
@@ -527,7 +527,7 @@
     },
     {
       "code": "BLE001",
-      "name": "blind-except",
+      "name": "catch-exception-or-base-exception",
       "linter": "flake8-blind-except",
       "summary": "Do not catch blind exception: `{name}`",
       "whatItDoes": "Checks for `except` clauses that catch all exceptions. This includes `except BaseException` and `except Exception`.",
@@ -798,10 +798,10 @@
       "name": "multiple-imports-on-one-line",
       "linter": "pycodestyle",
       "summary": "Multiple imports on one line",
+      "safeFix": true,
       "whatItDoes": "Check for multiple imports on one line.",
       "why": "According to PEP 8, \"imports should usually be on separate lines.\"",
-      "useInstead": "import os\nimport sys",
-      "safeFix": true
+      "useInstead": "import os\nimport sys"
     },
     {
       "code": "E402",
@@ -835,10 +835,10 @@
       "name": "useless-semicolon",
       "linter": "pycodestyle",
       "summary": "Statement ends with an unnecessary semicolon",
+      "safeFix": true,
       "whatItDoes": "Checks for statements that end with an unnecessary semicolon.",
       "why": "A trailing semicolon is unnecessary and should be removed.",
-      "useInstead": "do_four()",
-      "safeFix": true
+      "useInstead": "do_four()"
     },
     {
       "code": "E711",
@@ -863,20 +863,20 @@
       "name": "not-in-test",
       "linter": "pycodestyle",
       "summary": "Test for membership should be `not in`",
+      "safeFix": true,
       "whatItDoes": "Checks for membership tests using `not {element} in {collection}`.",
       "why": "Testing membership with `{element} not in {collection}` is more readable.",
-      "useInstead": "Z = X not in Y\nif X.B not in Y:\n    pass",
-      "safeFix": true
+      "useInstead": "Z = X not in Y\nif X.B not in Y:\n    pass"
     },
     {
       "code": "E714",
       "name": "not-is-test",
       "linter": "pycodestyle",
       "summary": "Test for object identity should be `is not`",
+      "safeFix": true,
       "whatItDoes": "Checks for identity comparisons using `not {foo} is {bar}`.",
       "why": "According to PEP8, testing for an object's identity with `is not` is more readable.",
-      "useInstead": "if X is not Y:\n    pass\nZ = X.B is not Y",
-      "safeFix": true
+      "useInstead": "if X is not Y:\n    pass\nZ = X.B is not Y"
     },
     {
       "code": "E721",
@@ -953,10 +953,10 @@
       "name": "unused-import",
       "linter": "Pyflakes",
       "summary": "`{name}` imported but unused; consider using `importlib.util.find_spec` to test for availability",
+      "safeFix": true,
       "whatItDoes": "Checks for unused imports.",
       "why": "Unused imports add a performance overhead at runtime, and risk creating import cycles. They also increase the cognitive load of reading the code. If an import statement is used to check for the availability or existence of a module, consider using `importlib.util.find_spec` instead.",
-      "useInstead": "def area(radius):\n    return 3.14 * radius**2",
-      "safeFix": true
+      "useInstead": "def area(radius):\n    return 3.14 * radius**2"
     },
     {
       "code": "F402",
@@ -969,7 +969,7 @@
     },
     {
       "code": "F403",
-      "name": "undefined-local-with-import-star",
+      "name": "star-import",
       "linter": "Pyflakes",
       "summary": "`from {name} import *` used; unable to detect undefined names",
       "whatItDoes": "Checks for the use of wildcard imports.",
@@ -987,7 +987,7 @@
     },
     {
       "code": "F406",
-      "name": "undefined-local-with-nested-import-star-usage",
+      "name": "non-module-level-star-import",
       "linter": "Pyflakes",
       "summary": "`from {name} import *` only allowed at module level",
       "whatItDoes": "Check for the use of wildcard imports outside of the module namespace.",
@@ -1004,7 +1004,7 @@
     },
     {
       "code": "F501",
-      "name": "percent-format-invalid-format",
+      "name": "percent-format-invalid-syntax",
       "linter": "Pyflakes",
       "summary": "`%`-format string has invalid format string: {message}",
       "whatItDoes": "Checks for invalid `printf`-style format strings.",
@@ -1031,7 +1031,7 @@
     },
     {
       "code": "F504",
-      "name": "percent-format-extra-named-arguments",
+      "name": "percent-format-unused-named-arguments",
       "linter": "Pyflakes",
       "summary": "`%`-format string has unused named argument(s): {message}",
       "whatItDoes": "Checks for unused mapping keys in `printf`-style format strings.",
@@ -1085,7 +1085,7 @@
     },
     {
       "code": "F521",
-      "name": "string-dot-format-invalid-format",
+      "name": "str-format-invalid-syntax",
       "linter": "Pyflakes",
       "summary": "`.format` call has invalid format string: {message}",
       "whatItDoes": "Checks for `str.format` calls with invalid format strings.",
@@ -1094,16 +1094,16 @@
     },
     {
       "code": "F522",
-      "name": "string-dot-format-extra-named-arguments",
+      "name": "str-format-unused-keyword-arguments",
       "linter": "Pyflakes",
-      "summary": "`.format` call has unused named argument(s): {message}",
+      "summary": "`.format` call has unused keyword argument(s): {message}",
       "whatItDoes": "Checks for `str.format` calls with unused keyword arguments.",
       "why": "Unused keyword arguments are redundant, and often indicative of a mistake. They should be removed.",
       "useInstead": "\"Hello, {name}\".format(name=\"World\")"
     },
     {
       "code": "F523",
-      "name": "string-dot-format-extra-positional-arguments",
+      "name": "str-format-unused-positional-arguments",
       "linter": "Pyflakes",
       "summary": "`.format` call has unused arguments at position(s): {message}",
       "whatItDoes": "Checks for `str.format` calls with unused positional arguments.",
@@ -1112,7 +1112,7 @@
     },
     {
       "code": "F524",
-      "name": "string-dot-format-missing-arguments",
+      "name": "str-format-missing-arguments",
       "linter": "Pyflakes",
       "summary": "`.format` call is missing argument(s) for placeholder(s): {message}",
       "whatItDoes": "Checks for `str.format` calls with placeholders that are missing arguments.",
@@ -1121,7 +1121,7 @@
     },
     {
       "code": "F525",
-      "name": "string-dot-format-mixing-automatic",
+      "name": "str-format-mixed-placeholder-numbering",
       "linter": "Pyflakes",
       "summary": "`.format` string mixes automatic and manual numbering",
       "whatItDoes": "Checks for `str.format` calls that mix automatic and manual numbering.",
@@ -1135,8 +1135,7 @@
       "summary": "f-string without any placeholders",
       "whatItDoes": "Checks for f-strings that do not contain any placeholder expressions.",
       "why": "f-strings are a convenient way to format strings, but they are not necessary if there are no placeholder expressions to format. In this case, a regular string should be used instead, as an f-string without placeholders can be confusing for readers, who may expect such a placeholder to be present. An f-string without any placeholders could also indicate that the author forgot to add a placeholder expression.",
-      "useInstead": "\"Hello, world!\"",
-      "safeFix": true
+      "useInstead": "\"Hello, world!\""
     },
     {
       "code": "F601",
@@ -1186,10 +1185,10 @@
       "name": "is-literal",
       "linter": "Pyflakes",
       "summary": "Use `==` to compare constant literals",
+      "safeFix": true,
       "whatItDoes": "Checks for `is` and `is not` comparisons against literals, like integers, strings, or lists.",
       "why": "The `is` and `is not` comparators operate on identity, in that they check whether two objects are the same object. If the objects are not the same object, the comparison will always be `False`. Using `is` and `is not` with constant literals often works \"by accident\", but are not guaranteed to produce the expected result. As of Python 3.8, using `is` and `is not` with constant literals will produce a `SyntaxWarning`.",
-      "useInstead": "x = 200\nif x == 200:\n    print(\"It's 200!\")",
-      "safeFix": true
+      "useInstead": "x = 200\nif x == 200:\n    print(\"It's 200!\")"
     },
     {
       "code": "F633",
@@ -1263,10 +1262,10 @@
       "name": "redefined-while-unused",
       "linter": "Pyflakes",
       "summary": "Redefinition of unused `{name}` from {row}",
+      "safeFix": true,
       "whatItDoes": "Checks for variable definitions that redefine (or \"shadow\") unused variables.",
       "why": "Redefinitions of unused names are unnecessary and often indicative of a mistake.",
-      "useInstead": "import foo\nimport bar",
-      "safeFix": true
+      "useInstead": "import foo\nimport bar"
     },
     {
       "code": "F821",
@@ -1317,14 +1316,14 @@
       "name": "raise-not-implemented",
       "linter": "Pyflakes",
       "summary": "`raise NotImplemented` should be `raise NotImplementedError`",
+      "safeFix": true,
       "whatItDoes": "Checks for `raise` statements that raise `NotImplemented`.",
       "why": "`NotImplemented` is a special value returned by binary special methods to indicate that an operation is not implemented with respect to a particular type. Because `NotImplemented` is not an exception, it cannot be raised. Raise `NotImplementedError` instead, which is used to indicate that a method is abstract or not implemented in the derived class.",
-      "useInstead": "class Foo:\n    def bar(self):\n        raise NotImplementedError",
-      "safeFix": true
+      "useInstead": "class Foo:\n    def bar(self):\n        raise NotImplementedError"
     },
     {
       "code": "FLY002",
-      "name": "static-join-to-f-string",
+      "name": "unnecessary-str-join",
       "linter": "flynt",
       "summary": "Consider `{expression}` instead of string join",
       "whatItDoes": "Checks for `str.join` calls that can be replaced with f-strings.",
@@ -1342,7 +1341,7 @@
     },
     {
       "code": "G001",
-      "name": "logging-string-format",
+      "name": "logging-str-format",
       "linter": "flake8-logging-format",
       "summary": "Logging statement uses `str.format`",
       "whatItDoes": "Checks for uses of `str.format` to format logging messages.",
@@ -1374,18 +1373,17 @@
       "summary": "Logging statement uses f-string",
       "whatItDoes": "Checks for uses of f-strings to format logging messages.",
       "why": "The `logging` module provides a mechanism for passing additional values to be logged using the `extra` keyword argument. This is more consistent, more efficient, and less error-prone than formatting the string directly. Using f-strings to format a logging message requires that Python eagerly format the string, even if the logging statement is never executed (e.g., if the log level is above the level of the logging statement), whereas using the `extra` keyword argument defers formatting until required.",
-      "useInstead": "import logging\n\nlogging.basicConfig(format=\"%(user_id)s - %(message)s\", level=logging.INFO)\n\nuser = \"Maria\"\n\nlogging.info(\"Something happened\", extra=dict(user_id=user))",
-      "safeFix": true
+      "useInstead": "import logging\n\nlogging.basicConfig(format=\"%(user_id)s - %(message)s\", level=logging.INFO)\n\nuser = \"Maria\"\n\nlogging.info(\"Something happened\", extra=dict(user_id=user))"
     },
     {
       "code": "G010",
       "name": "logging-warn",
       "linter": "flake8-logging-format",
       "summary": "Logging statement uses `warn` instead of `warning`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `logging.warn` and `logging.Logger.warn`.",
       "why": "`logging.warn` and `logging.Logger.warn` are deprecated in favor of `logging.warning` and `logging.Logger.warning`, which are functionally equivalent.",
-      "useInstead": "import logging\n\nlogging.warning(\"Something happened\")",
-      "safeFix": true
+      "useInstead": "import logging\n\nlogging.warning(\"Something happened\")"
     },
     {
       "code": "G101",
@@ -1398,7 +1396,7 @@
     },
     {
       "code": "G201",
-      "name": "logging-exc-info",
+      "name": "logging-error-with-exc-info",
       "linter": "flake8-logging-format",
       "summary": "Logging `.exception(...)` should be used instead of `.error(..., exc_info=True)`",
       "whatItDoes": "Checks for uses of `logging.error` that pass `exc_info=True`.",
@@ -1416,7 +1414,7 @@
     },
     {
       "code": "INT001",
-      "name": "f-string-in-get-text-func-call",
+      "name": "f-string-in-gettext-call",
       "linter": "flake8-gettext",
       "summary": "f-string in plural argument is resolved before function call",
       "whatItDoes": "Checks for f-strings in `gettext` function calls.",
@@ -1425,7 +1423,7 @@
     },
     {
       "code": "INT002",
-      "name": "format-in-get-text-func-call",
+      "name": "str-format-in-gettext-call",
       "linter": "flake8-gettext",
       "summary": "`format` method in plural argument is resolved before function call",
       "whatItDoes": "Checks for `str.format` calls in `gettext` function calls.",
@@ -1434,7 +1432,7 @@
     },
     {
       "code": "INT003",
-      "name": "printf-in-get-text-func-call",
+      "name": "printf-in-gettext-call",
       "linter": "flake8-gettext",
       "summary": "printf-style format in plural argument is resolved before function call",
       "whatItDoes": "Checks for printf-style formatted strings in `gettext` function calls.",
@@ -1452,7 +1450,7 @@
     },
     {
       "code": "LOG002",
-      "name": "invalid-get-logger-argument",
+      "name": "file-path-as-logger-name",
       "linter": "flake8-logging",
       "summary": "Use `__name__` with `logging.getLogger()`",
       "whatItDoes": "Checks for any usage of `__cached__` and `__file__` as an argument to `logging.getLogger()`.",
@@ -1461,7 +1459,7 @@
     },
     {
       "code": "LOG004",
-      "name": "log-exception-outside-except-handler",
+      "name": "logging-exception-outside-except-handler",
       "linter": "flake8-logging",
       "summary": "`.exception()` call outside exception handlers",
       "whatItDoes": "Checks for `.exception()` logging calls outside of exception handlers.",
@@ -1470,7 +1468,7 @@
     },
     {
       "code": "LOG007",
-      "name": "exception-without-exc-info",
+      "name": "logging-exception-with-falsy-exc-info",
       "linter": "flake8-logging",
       "summary": "Use of `logging.exception` with falsy `exc_info`",
       "whatItDoes": "Checks for uses of `logging.exception()` with `exc_info` set to `False`.",
@@ -1479,17 +1477,17 @@
     },
     {
       "code": "LOG009",
-      "name": "undocumented-warn",
+      "name": "logging-warn-constant",
       "linter": "flake8-logging",
       "summary": "Use of undocumented `logging.WARN` constant",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `logging.WARN`.",
       "why": "The `logging.WARN` constant is an undocumented alias for `logging.WARNING`. Although it’s not explicitly deprecated, `logging.WARN` is not mentioned in the `logging` documentation. Prefer `logging.WARNING` instead.",
-      "useInstead": "import logging\n\n\nlogging.basicConfig(level=logging.WARNING)",
-      "safeFix": true
+      "useInstead": "import logging\n\n\nlogging.basicConfig(level=logging.WARNING)"
     },
     {
       "code": "LOG014",
-      "name": "exc-info-outside-except-handler",
+      "name": "logging-exc-info-outside-except-handler",
       "linter": "flake8-logging",
       "summary": "`exc_info=` outside exception handlers",
       "whatItDoes": "Checks for logging calls with `exc_info=` outside exception handlers.",
@@ -1507,7 +1505,7 @@
     },
     {
       "code": "N801",
-      "name": "invalid-class-name",
+      "name": "non-camel-case-class-name",
       "linter": "pep8-naming",
       "summary": "Class name `{name}` should use CapWords convention",
       "whatItDoes": "Checks for class names that do not follow the `CamelCase` convention.",
@@ -1516,25 +1514,25 @@
     },
     {
       "code": "N802",
-      "name": "invalid-function-name",
+      "name": "non-lowercase-function-name",
       "linter": "pep8-naming",
       "summary": "Function name `{name}` should be lowercase",
-      "whatItDoes": "Checks for functions names that do not follow the `snake_case` naming convention.",
+      "whatItDoes": "Checks for function names that are not lowercase.",
       "why": "PEP 8 recommends that function names follow `snake_case`: > Function names should be lowercase, with words separated by underscores as necessary to > improve readability. mixedCase is allowed only in contexts where that’s already the > prevailing style (e.g. threading.py), to retain backwards compatibility.",
       "useInstead": "def my_function():\n    pass"
     },
     {
       "code": "N803",
-      "name": "invalid-argument-name",
+      "name": "non-lowercase-parameter-name",
       "linter": "pep8-naming",
       "summary": "Argument name `{name}` should be lowercase",
-      "whatItDoes": "Checks for argument names that do not follow the `snake_case` convention.",
+      "whatItDoes": "Checks for parameter names that are not lowercase.",
       "why": "PEP 8 recommends that function names should be lower case and separated by underscores (also known as `snake_case`). > Function names should be lowercase, with words separated by underscores > as necessary to improve readability. > > Variable names follow the same convention as function names. > > mixedCase is allowed only in contexts where that’s already the > prevailing style (e.g. threading.py), to retain backwards compatibility.",
       "useInstead": "def my_function(a, my_arg):\n    pass"
     },
     {
       "code": "N804",
-      "name": "invalid-first-argument-name-for-class-method",
+      "name": "class-method-receiver-not-named-cls",
       "linter": "pep8-naming",
       "summary": "First argument of a class method should be named `cls`",
       "whatItDoes": "Checks for class methods that use a name other than `cls` for their first argument.",
@@ -1543,7 +1541,7 @@
     },
     {
       "code": "N805",
-      "name": "invalid-first-argument-name-for-method",
+      "name": "instance-method-receiver-not-named-self",
       "linter": "pep8-naming",
       "summary": "First argument of a method should be named `self`",
       "whatItDoes": "Checks for instance methods that use a name other than `self` for their first argument.",
@@ -1588,7 +1586,7 @@
     },
     {
       "code": "N813",
-      "name": "camelcase-imported-as-lowercase",
+      "name": "camel-case-imported-as-lowercase",
       "linter": "pep8-naming",
       "summary": "Camelcase `{name}` imported as lowercase `{asname}`",
       "whatItDoes": "Checks for `CamelCase` imports that are aliased to lowercase names.",
@@ -1597,7 +1595,7 @@
     },
     {
       "code": "N814",
-      "name": "camelcase-imported-as-constant",
+      "name": "camel-case-imported-as-constant",
       "linter": "pep8-naming",
       "summary": "Camelcase `{name}` imported as constant `{asname}`",
       "whatItDoes": "Checks for `CamelCase` imports that are aliased to constant-style names.",
@@ -1624,7 +1622,7 @@
     },
     {
       "code": "N817",
-      "name": "camelcase-imported-as-acronym",
+      "name": "camel-case-imported-as-acronym",
       "linter": "pep8-naming",
       "summary": "CamelCase `{name}` imported as acronym `{asname}`",
       "whatItDoes": "Checks for `CamelCase` imports that are aliased as acronyms.",
@@ -1633,7 +1631,7 @@
     },
     {
       "code": "N818",
-      "name": "error-suffix-on-exception-name",
+      "name": "exception-class-without-error-suffix",
       "linter": "pep8-naming",
       "summary": "Exception name `{name}` should be named with an Error suffix",
       "whatItDoes": "Checks for custom exception definitions that omit the `Error` suffix.",
@@ -1664,7 +1662,7 @@
       "summary": "When using only the {subset} of a dict use the `{subset}()` method",
       "whatItDoes": "Checks for uses of `dict.items()` that discard either the key or the value when iterating over the dictionary.",
       "why": "If you only need the keys or values of a dictionary, you should use `dict.keys()` or `dict.values()` respectively, instead of `dict.items()`. These specialized methods are more efficient than `dict.items()`, as they avoid allocating tuples for every item in the dictionary. They also communicate the intent of the code more clearly. Note that, as with all `perflint` rules, this is only intended as a micro-optimization, and will have a negligible impact on performance in most cases.",
-      "useInstead": "obj = {\"a\": 1, \"b\": 2}\nfor value in obj.values():\n    print(value)"
+      "useInstead": "obj = {\"a\": 1, \"b\": 2}\nfor key in obj.keys():\n    print(key)\n\nfor value in obj.values():\n    print(value)"
     },
     {
       "code": "PERF203",
@@ -1680,10 +1678,10 @@
       "name": "manual-list-comprehension",
       "linter": "Perflint",
       "summary": "Use {message_str} to create a transformed list",
+      "safeFix": true,
       "whatItDoes": "Checks for `for` loops that can be replaced by a list comprehension.",
       "why": "When creating a transformed list from an existing list using a for-loop, prefer a list comprehension. List comprehensions are more readable and more performant. Using the below as an example, the list comprehension is ~10% faster on Python 3.11, and ~25% faster on Python 3.10.",
-      "useInstead": "original = list(range(10000))\nfiltered = [x for x in original if x % 2]",
-      "safeFix": true
+      "useInstead": "original = list(range(10000))\nfiltered = [x for x in original if x % 2]"
     },
     {
       "code": "PERF402",
@@ -1699,10 +1697,10 @@
       "name": "manual-dict-comprehension",
       "linter": "Perflint",
       "summary": "Use a dictionary comprehension instead of {modifier} for-loop",
+      "safeFix": true,
       "whatItDoes": "Checks for `for` loops that can be replaced by a dictionary comprehension.",
       "why": "When creating or extending a dictionary in a for-loop, prefer a dictionary comprehension. Comprehensions are more readable and more performant. For example, when comparing `{x: x for x in list(range(1000))}` to the `for` loop version, the comprehension is ~10% faster on Python 3.11.",
-      "useInstead": "pairs = ((\"a\", 1), (\"b\", 2))\nresult = {x: y for x, y in pairs if y % 2}",
-      "safeFix": true
+      "useInstead": "pairs = ((\"a\", 1), (\"b\", 2))\nresult = {x: y for x, y in pairs if y % 2}"
     },
     {
       "code": "PIE790",
@@ -1736,10 +1734,10 @@
       "name": "unnecessary-spread",
       "linter": "flake8-pie",
       "summary": "Unnecessary spread `**`",
+      "safeFix": true,
       "whatItDoes": "Checks for unnecessary dictionary unpacking operators (`**`).",
       "why": "Unpacking a dictionary into another dictionary is redundant. The unpacking operator can be removed, making the code more readable.",
-      "useInstead": "foo = {\"A\": 1, \"B\": 2}\nbar = {**foo, \"C\": 3}",
-      "safeFix": true
+      "useInstead": "foo = {\"A\": 1, \"B\": 2}\nbar = {**foo, \"C\": 3}"
     },
     {
       "code": "PIE804",
@@ -1755,20 +1753,20 @@
       "name": "reimplemented-container-builtin",
       "linter": "flake8-pie",
       "summary": "Prefer `{container}` over useless lambda",
+      "safeFix": true,
       "whatItDoes": "Checks for lambdas that can be replaced with the `list` or `dict` builtins.",
       "why": "Using container builtins are more succinct and idiomatic than wrapping the literal in a lambda.",
-      "useInstead": "from dataclasses import dataclass, field\n\n\n@dataclass\nclass Foo:\n    bar: list[int] = field(default_factory=list)\n    baz: dict[str, int] = field(default_factory=dict)",
-      "safeFix": true
+      "useInstead": "from dataclasses import dataclass, field\n\n\n@dataclass\nclass Foo:\n    bar: list[int] = field(default_factory=list)\n    baz: dict[str, int] = field(default_factory=dict)"
     },
     {
       "code": "PIE808",
       "name": "unnecessary-range-start",
       "linter": "flake8-pie",
       "summary": "Unnecessary `start` argument in `range`",
+      "safeFix": true,
       "whatItDoes": "Checks for `range` calls with an unnecessary `start` argument.",
       "why": "`range(0, x)` is equivalent to `range(x)`, as `0` is the default value for the `start` argument. Omitting the `start` argument makes the code more concise and idiomatic.",
-      "useInstead": "range(3)",
-      "safeFix": true
+      "useInstead": "range(3)"
     },
     {
       "code": "PIE810",
@@ -1950,7 +1948,7 @@
     },
     {
       "code": "PLE1205",
-      "name": "logging-too-many-args",
+      "name": "logging-too-many-arguments",
       "linter": "Pylint",
       "summary": "Too many arguments for `logging` format string",
       "whatItDoes": "Checks for too many positional arguments for a `logging` format string.",
@@ -1959,7 +1957,7 @@
     },
     {
       "code": "PLE1206",
-      "name": "logging-too-few-args",
+      "name": "logging-too-few-arguments",
       "linter": "Pylint",
       "summary": "Not enough arguments for `logging` format string",
       "whatItDoes": "Checks for too few positional arguments for a `logging` format string.",
@@ -1968,7 +1966,7 @@
     },
     {
       "code": "PLE1507",
-      "name": "invalid-envvar-value",
+      "name": "invalid-getenv-key",
       "linter": "Pylint",
       "summary": "Invalid type for initial `os.getenv` argument; expected `str`",
       "whatItDoes": "Checks for `os.getenv` calls with an invalid `key` argument.",
@@ -2012,53 +2010,53 @@
     },
     {
       "code": "PLE2510",
-      "name": "invalid-character-backspace",
+      "name": "unescaped-backspace-character",
       "linter": "Pylint",
       "summary": "Invalid unescaped character backspace, use \"\\b\" instead",
+      "safeFix": true,
       "whatItDoes": "Checks for strings that contain the control character `BS`.",
       "why": "Control characters are displayed differently by different text editors and terminals. By using the `\\b` sequence in lieu of the `BS` control character, the string will contain the same value, but will render visibly in all editors.",
-      "useInstead": "x = \"\\b\"",
-      "safeFix": true
+      "useInstead": "x = \"\\b\""
     },
     {
       "code": "PLE2512",
-      "name": "invalid-character-sub",
+      "name": "unescaped-substitute-character",
       "linter": "Pylint",
       "summary": "Invalid unescaped character SUB, use \"\\x1a\" instead",
+      "safeFix": true,
       "whatItDoes": "Checks for strings that contain the raw control character `SUB`.",
       "why": "Control characters are displayed differently by different text editors and terminals. By using the `\\x1a` sequence in lieu of the `SUB` control character, the string will contain the same value, but will render visibly in all editors.",
-      "useInstead": "x = \"\\x1a\"",
-      "safeFix": true
+      "useInstead": "x = \"\\x1a\""
     },
     {
       "code": "PLE2513",
-      "name": "invalid-character-esc",
+      "name": "unescaped-escape-character",
       "linter": "Pylint",
       "summary": "Invalid unescaped character ESC, use \"\\x1b\" instead",
+      "safeFix": true,
       "whatItDoes": "Checks for strings that contain the raw control character `ESC`.",
       "why": "Control characters are displayed differently by different text editors and terminals. By using the `\\x1b` sequence in lieu of the `ESC` control character, the string will contain the same value, but will render visibly in all editors.",
-      "useInstead": "x = \"\\x1b\"",
-      "safeFix": true
+      "useInstead": "x = \"\\x1b\""
     },
     {
       "code": "PLE2514",
-      "name": "invalid-character-nul",
+      "name": "unescaped-null-character",
       "linter": "Pylint",
       "summary": "Invalid unescaped character NUL, use \"\\0\" instead",
+      "safeFix": true,
       "whatItDoes": "Checks for strings that contain the raw control character `NUL` (0 byte).",
       "why": "Control characters are displayed differently by different text editors and terminals. By using the `\\0` sequence in lieu of the `NUL` control character, the string will contain the same value, but will render visibly in all editors.",
-      "useInstead": "x = \"\\0\"",
-      "safeFix": true
+      "useInstead": "x = \"\\0\""
     },
     {
       "code": "PLE2515",
-      "name": "invalid-character-zero-width-space",
+      "name": "unescaped-zero-width-space-character",
       "linter": "Pylint",
       "summary": "Invalid unescaped character zero-width-space, use \"\\u200B\" instead",
+      "safeFix": true,
       "whatItDoes": "Checks for strings that contain the zero width space character.",
       "why": "This character is rendered invisibly in some text editors and terminals. By using the `\\u200B` sequence, the string will contain the same value, but will render visibly in all editors.",
-      "useInstead": "x = \"Dear Sir\\u200b/\\u200bMadam\"  # zero width space",
-      "safeFix": true
+      "useInstead": "x = \"Dear Sir\\u200b/\\u200bMadam\"  # zero width space"
     },
     {
       "code": "PLR0124",
@@ -2066,8 +2064,7 @@
       "linter": "Pylint",
       "summary": "Name compared with itself, consider replacing `{actual}`",
       "whatItDoes": "Checks for operations that compare a name to itself.",
-      "why": "Comparing a name to itself typically results in a truthy value, and is likely a mistake.",
-      "useInstead": "import math\n\nmath.isnan(foo)"
+      "why": "Comparing a name to itself typically results in a truthy value, and is likely a mistake."
     },
     {
       "code": "PLR1711",
@@ -2076,8 +2073,7 @@
       "summary": "Useless `return` statement at end of function",
       "whatItDoes": "Checks for functions that end with an unnecessary `return` or `return None`, and contain no other `return` statements.",
       "why": "Python implicitly assumes a `None` return at the end of a function, making it unnecessary to explicitly write `return None`.",
-      "useInstead": "def f():\n    print(5)",
-      "safeFix": true
+      "useInstead": "def f():\n    print(5)"
     },
     {
       "code": "PLR1714",
@@ -2085,7 +2081,7 @@
       "linter": "Pylint",
       "summary": "Consider merging multiple comparisons: `{expression}`. Use a `set` if the elements are hashable.",
       "whatItDoes": "Checks for repeated equality comparisons that can be rewritten as a membership test.",
-      "why": "To check if a variable is equal to one of many values, it is common to write a series of equality comparisons (e.g., `foo == \"bar\" or foo == \"baz\"`).",
+      "why": "To check if a variable is equal to one of many values, it is common to write a series of equality comparisons (e.g., `foo == \"bar\" or foo == \"baz\"`). Instead, prefer to combine the values into a collection and use the `in` operator to check for membership, which is more performant and succinct. If the items are hashable, use a `set` for efficiency; otherwise, use a `tuple`.",
       "useInstead": "foo in {\"bar\", \"baz\", \"qux\"}"
     },
     {
@@ -2093,8 +2089,8 @@
       "name": "magic-value-comparison",
       "linter": "Pylint",
       "summary": "Magic value used in comparison, consider replacing `{value}` with a constant variable",
-      "whatItDoes": "Checks for the use of unnamed numerical constants (\"magic\") values in comparisons.",
-      "why": "The use of \"magic\" values can make code harder to read and maintain, as readers will have to infer the meaning of the value from the context. Such values are discouraged by PEP 8. For convenience, this rule excludes a variety of common values from the \"magic\" value definition, such as `0`, `1`, `\"\"`, and `\"__main__\"`. It also exempts comparisons against `sys.version`, `sys.version_info`, and `sys.implementation.version`.",
+      "whatItDoes": "Checks for the use of unnamed hard-coded (\"magic\") values in comparisons.",
+      "why": "The use of magic values can make code harder to read and maintain, as readers will have to infer the meaning of the value from the context. Such values are discouraged by PEP 8 and should be replaced with variables or named constants. By default, this rule excludes a variety of common values from the magic value definition, namely `0`, `1`, `-1`, `0.0`, `1.0`, `-1.0`, `\"\"`, and `\"__main__\"`. It also exempts comparisons against `sys.version`, `sys.version_info`, and `sys.implementation.version`.",
       "useInstead": "MAX_DISCOUNT = 100\n\n\ndef apply_discount(price: float) -> float:\n    if price <= MAX_DISCOUNT:\n        return price / 2\n    else:\n        return price"
     },
     {
@@ -2113,8 +2109,7 @@
       "summary": "`else` clause on loop without a `break` statement; remove the `else` and dedent its contents",
       "whatItDoes": "Checks for `else` clauses on loops without a `break` statement.",
       "why": "When a loop includes an `else` statement, the code inside the `else` clause will be executed if the loop terminates \"normally\" (i.e., without a `break`). If a loop always terminates \"normally\" (i.e., does not contain a `break`), then the `else` clause is redundant, as the code inside the `else` clause will always be executed.",
-      "useInstead": "for item in items:\n    print(item)\nprint(\"All items printed\")",
-      "safeFix": true
+      "useInstead": "for item in items:\n    print(item)\nprint(\"All items printed\")"
     },
     {
       "code": "PLW0127",
@@ -2136,7 +2131,7 @@
     },
     {
       "code": "PLW0129",
-      "name": "assert-on-string-literal",
+      "name": "assert-string-literal",
       "linter": "Pylint",
       "summary": "Asserting on an empty string literal will never pass",
       "whatItDoes": "Checks for `assert` statements that use a string literal as the first argument.",
@@ -2171,11 +2166,11 @@
     },
     {
       "code": "PLW0211",
-      "name": "bad-staticmethod-argument",
+      "name": "bad-staticmethod-parameter",
       "linter": "Pylint",
-      "summary": "First argument of a static method should not be named `{argument_name}`",
-      "whatItDoes": "Checks for static methods that use `self` or `cls` as their first argument. This rule also applies to `__new__` methods, which are implicitly static.",
-      "why": "PEP 8 recommends the use of `self` and `cls` as the first arguments for instance methods and class methods, respectively. Naming the first argument of a static method as `self` or `cls` can be misleading, as static methods do not receive an instance or class reference as their first argument.",
+      "summary": "First parameter of a static method should not be named `{argument_name}`",
+      "whatItDoes": "Checks for static methods that use `self` or `cls` as their first parameter. This rule also applies to `__new__` methods, which are implicitly static.",
+      "why": "PEP 8 recommends the use of `self` and `cls` as the first parameters for instance methods and class methods, respectively. Naming the first parameter of a static method as `self` or `cls` can be misleading, as static methods do not receive an instance or class reference as their first argument.",
       "useInstead": "class Wolf:\n    @staticmethod\n    def eat(sheep):\n        pass"
     },
     {
@@ -2183,10 +2178,10 @@
       "name": "super-without-brackets",
       "linter": "Pylint",
       "summary": "`super` call is missing parentheses",
+      "safeFix": true,
       "whatItDoes": "Detects attempts to use `super` without parentheses.",
       "why": "The [`super()` callable](https://docs.python.org/3/library/functions.html#super) can be used inside method definitions to create a proxy object that delegates attribute access to a superclass of the current class. Attempting to access attributes on `super` itself, however, instead of the object returned by a call to `super()`, will raise `AttributeError`.",
-      "useInstead": "class Animal:\n    @staticmethod\n    def speak():\n        return \"This animal says something.\"\n\n\nclass Dog(Animal):\n    @staticmethod\n    def speak():\n        original_speak = super().speak()  # Correct: `super().speak()`\n        return f\"{original_speak} But as a dog, it barks!\"",
-      "safeFix": true
+      "useInstead": "class Animal:\n    @staticmethod\n    def speak():\n        return \"This animal says something.\"\n\n\nclass Dog(Animal):\n    @staticmethod\n    def speak():\n        original_speak = super().speak()  # Correct: `super().speak()`\n        return f\"{original_speak} But as a dog, it barks!\""
     },
     {
       "code": "PLW0406",
@@ -2296,7 +2291,7 @@
     },
     {
       "code": "PLW2901",
-      "name": "redefined-loop-name",
+      "name": "redefined-for-or-with-target",
       "linter": "Pylint",
       "summary": "Outer {outer_kind} variable `{name}` overwritten by inner {inner_kind} target",
       "whatItDoes": "Checks for variables defined in `for` loops and `with` statements that get overwritten within the body, for example by another `for` loop or `with` statement or by direct assignment.",
@@ -2322,7 +2317,7 @@
     },
     {
       "code": "PT002",
-      "name": "pytest-fixture-positional-args",
+      "name": "pytest-fixture-positional-arguments",
       "linter": "flake8-pytest-style",
       "summary": "Configuration for fixture `{function}` specified via positional args, use kwargs",
       "whatItDoes": "Checks for `pytest.fixture` calls with positional arguments.",
@@ -2334,30 +2329,30 @@
       "name": "pytest-extraneous-scope-function",
       "linter": "flake8-pytest-style",
       "summary": "`scope='function'` is implied in `@pytest.fixture()`",
+      "safeFix": true,
       "whatItDoes": "Checks for `pytest.fixture` calls with `scope=\"function\"`.",
       "why": "`scope=\"function\"` can be omitted, as it is the default.",
-      "useInstead": "import pytest\n\n\n@pytest.fixture()\ndef my_fixture(): ...",
-      "safeFix": true
+      "useInstead": "import pytest\n\n\n@pytest.fixture()\ndef my_fixture(): ..."
     },
     {
       "code": "PT006",
       "name": "pytest-parametrize-names-wrong-type",
       "linter": "flake8-pytest-style",
       "summary": "Wrong type passed to first argument of `pytest.mark.parametrize`; expected {expected_string}",
+      "safeFix": true,
       "whatItDoes": "Checks for the type of parameter names passed to `pytest.mark.parametrize`.",
       "why": "The `argnames` argument of `pytest.mark.parametrize` takes a string or a sequence of strings. For a single parameter, it's preferable to use a string. For multiple parameters, it's preferable to use the style configured via the `lint.flake8-pytest-style.parametrize-names-type` setting.",
-      "useInstead": "import pytest\n\n\n@pytest.mark.parametrize(\"param\", [1, 2, 3])\ndef test_foo(param): ...\n\n\n@pytest.mark.parametrize((\"param1\", \"param2\"), [(1, 2), (3, 4)])\ndef test_bar(param1, param2): ...",
-      "safeFix": true
+      "useInstead": "import pytest\n\n\n@pytest.mark.parametrize(\"param\", [1, 2, 3])\ndef test_foo(param): ...\n\n\n@pytest.mark.parametrize((\"param1\", \"param2\"), [(1, 2), (3, 4)])\ndef test_bar(param1, param2): ..."
     },
     {
       "code": "PT007",
       "name": "pytest-parametrize-values-wrong-type",
       "linter": "flake8-pytest-style",
       "summary": "Wrong values type in `pytest.mark.parametrize` expected `{values}`",
+      "safeFix": true,
       "whatItDoes": "Checks for the type of parameter values passed to `pytest.mark.parametrize`.",
       "why": "The `argvalues` argument of `pytest.mark.parametrize` takes an iterator of parameter values, which can be provided as lists or tuples. To aid in readability, it's recommended to use a consistent style for the list of values rows, and, in the case of multiple parameters, for each row of values.",
-      "useInstead": "import pytest\n\n\n@pytest.mark.parametrize(\"param\", [1, 2, 3])\ndef test_foo(param): ...\n\n\n@pytest.mark.parametrize((\"param1\", \"param2\"), [(1, 2), (3, 4)])\ndef test_bar(param1, param2): ...",
-      "safeFix": true
+      "useInstead": "import pytest\n\n\n@pytest.mark.parametrize(\"param\", [1, 2, 3])\ndef test_foo(param): ...\n\n\n@pytest.mark.parametrize((\"param1\", \"param2\"), [(1, 2), (3, 4)])\ndef test_bar(param1, param2): ..."
     },
     {
       "code": "PT008",
@@ -2451,7 +2446,7 @@
     },
     {
       "code": "PT019",
-      "name": "pytest-fixture-param-without-value",
+      "name": "pytest-fixture-parameter-without-value",
       "linter": "flake8-pytest-style",
       "summary": "Fixture `{name}` without value is injected as parameter, use `@pytest.mark.usefixtures` instead",
       "whatItDoes": "Checks for `pytest` test functions that should be decorated with `@pytest.mark.usefixtures`.",
@@ -2463,10 +2458,10 @@
       "name": "pytest-deprecated-yield-fixture",
       "linter": "flake8-pytest-style",
       "summary": "`@pytest.yield_fixture` is deprecated, use `@pytest.fixture`",
+      "safeFix": true,
       "whatItDoes": "Checks for `pytest.yield_fixture` usage.",
       "why": "`pytest.fixture` has supported `yield` since pytest 3.0, which left `pytest.yield_fixture` as a plain alias for it. The alias has been deprecated since pytest 6.2, now raises a `PytestRemovedIn10Warning`, and will be removed in pytest 10. The two are the same function, so switching to `pytest.fixture` is a rename with no other consequence.",
-      "useInstead": "import pytest\n\n\n@pytest.fixture()\ndef my_fixture():\n    obj = SomeClass()\n    yield obj\n    obj.cleanup()",
-      "safeFix": true
+      "useInstead": "import pytest\n\n\n@pytest.fixture()\ndef my_fixture():\n    obj = SomeClass()\n    yield obj\n    obj.cleanup()"
     },
     {
       "code": "PT021",
@@ -2500,37 +2495,37 @@
       "name": "pytest-unnecessary-asyncio-mark-on-fixture",
       "linter": "flake8-pytest-style",
       "summary": "`pytest.mark.asyncio` is unnecessary for fixtures",
+      "safeFix": true,
       "whatItDoes": "Checks for unnecessary `@pytest.mark.asyncio` decorators applied to fixtures.",
       "why": "`pytest.mark.asyncio` is unnecessary for fixtures.",
-      "useInstead": "import pytest\n\n\n@pytest.fixture()\nasync def my_fixture():\n    return 0",
-      "safeFix": true
+      "useInstead": "import pytest\n\n\n@pytest.fixture()\nasync def my_fixture():\n    return 0"
     },
     {
       "code": "PT025",
       "name": "pytest-erroneous-use-fixtures-on-fixture",
       "linter": "flake8-pytest-style",
       "summary": "`pytest.mark.usefixtures` has no effect on fixtures",
+      "safeFix": true,
       "whatItDoes": "Checks for `pytest.mark.usefixtures` decorators applied to `pytest` fixtures.",
       "why": "The `pytest.mark.usefixtures` decorator has no effect on `pytest` fixtures.",
-      "useInstead": "import pytest\n\n\n@pytest.fixture()\ndef a():\n    pass\n\n\n@pytest.fixture()\ndef b(a):\n    pass",
-      "safeFix": true
+      "useInstead": "import pytest\n\n\n@pytest.fixture()\ndef a():\n    pass\n\n\n@pytest.fixture()\ndef b(a):\n    pass"
     },
     {
       "code": "PT026",
-      "name": "pytest-use-fixtures-without-parameters",
+      "name": "pytest-use-fixtures-without-arguments",
       "linter": "flake8-pytest-style",
-      "summary": "Useless `pytest.mark.usefixtures` without parameters",
+      "summary": "Useless `pytest.mark.usefixtures` without arguments",
+      "safeFix": true,
       "whatItDoes": "Checks for `@pytest.mark.usefixtures()` decorators that aren't passed any arguments.",
       "why": "A `@pytest.mark.usefixtures()` decorator that isn't passed any arguments is useless and should be removed.",
-      "useInstead": "def test_something(): ...",
-      "safeFix": true
+      "useInstead": "def test_something(): ..."
     },
     {
       "code": "PT028",
-      "name": "pytest-parameter-with-default-argument",
+      "name": "pytest-parameter-with-default-value",
       "linter": "flake8-pytest-style",
-      "summary": "Test function parameter `{}` has default argument",
-      "whatItDoes": "Checks for parameters of test functions with default arguments.",
+      "summary": "Test function parameter `{}` has a default value",
+      "whatItDoes": "Checks for parameters of test functions with default values.",
       "why": "Such a parameter will always have the default value during the test regardless of whether a fixture with the same name is defined.",
       "useInstead": "def test_foo(a): ..."
     },
@@ -2557,180 +2552,180 @@
       "name": "os-path-abspath",
       "linter": "flake8-use-pathlib",
       "summary": "`os.path.abspath()` should be replaced by `Path.resolve()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.path.abspath`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os.path`. When possible, using `Path` object methods such as `Path.resolve()` can improve readability over the `os.path` module's counterparts (e.g., `os.path.abspath()`).",
-      "useInstead": "from pathlib import Path\n\nfile_path = Path(\"../path/to/file\").resolve()",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nfile_path = Path(\"../path/to/file\").resolve()"
     },
     {
       "code": "PTH101",
       "name": "os-chmod",
       "linter": "flake8-use-pathlib",
       "summary": "`os.chmod()` should be replaced by `Path.chmod()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.chmod`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os`. When possible, using `Path` object methods such as `Path.chmod()` can improve readability over the `os` module's counterparts (e.g., `os.chmod()`).",
-      "useInstead": "from pathlib import Path\n\nPath(\"file.py\").chmod(0o444)",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(\"file.py\").chmod(0o444)"
     },
     {
       "code": "PTH102",
       "name": "os-mkdir",
       "linter": "flake8-use-pathlib",
       "summary": "`os.mkdir()` should be replaced by `Path.mkdir()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.mkdir`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os`. When possible, using `Path` object methods such as `Path.mkdir()` can improve readability over the `os` module's counterparts (e.g., `os.mkdir()`).",
-      "useInstead": "from pathlib import Path\n\nPath(\"./directory/\").mkdir()",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(\"./directory/\").mkdir()"
     },
     {
       "code": "PTH103",
       "name": "os-makedirs",
       "linter": "flake8-use-pathlib",
       "summary": "`os.makedirs()` should be replaced by `Path.mkdir(parents=True)`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.makedirs`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os`. When possible, using `Path` object methods such as `Path.mkdir(parents=True)` can improve readability over the `os` module's counterparts (e.g., `os.makedirs()`.",
-      "useInstead": "from pathlib import Path\n\nPath(\"./nested/directory/\").mkdir(parents=True)",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(\"./nested/directory/\").mkdir(parents=True)"
     },
     {
       "code": "PTH104",
       "name": "os-rename",
       "linter": "flake8-use-pathlib",
       "summary": "`os.rename()` should be replaced by `Path.rename()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.rename`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os`. When possible, using `Path` object methods such as `Path.rename()` can improve readability over the `os` module's counterparts (e.g., `os.rename()`).",
-      "useInstead": "from pathlib import Path\n\nPath(\"old.py\").rename(\"new.py\")",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(\"old.py\").rename(\"new.py\")"
     },
     {
       "code": "PTH105",
       "name": "os-replace",
       "linter": "flake8-use-pathlib",
       "summary": "`os.replace()` should be replaced by `Path.replace()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.replace`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os`. When possible, using `Path` object methods such as `Path.replace()` can improve readability over the `os` module's counterparts (e.g., `os.replace()`). Note that `os` functions may be preferable if performance is a concern, e.g., in hot loops.",
-      "useInstead": "from pathlib import Path\n\nPath(\"old.py\").replace(\"new.py\")",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(\"old.py\").replace(\"new.py\")"
     },
     {
       "code": "PTH106",
       "name": "os-rmdir",
       "linter": "flake8-use-pathlib",
       "summary": "`os.rmdir()` should be replaced by `Path.rmdir()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.rmdir`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os`. When possible, using `Path` object methods such as `Path.rmdir()` can improve readability over the `os` module's counterparts (e.g., `os.rmdir()`).",
-      "useInstead": "from pathlib import Path\n\nPath(\"folder/\").rmdir()",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(\"folder/\").rmdir()"
     },
     {
       "code": "PTH107",
       "name": "os-remove",
       "linter": "flake8-use-pathlib",
       "summary": "`os.remove()` should be replaced by `Path.unlink()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.remove`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os`. When possible, using `Path` object methods such as `Path.unlink()` can improve readability over the `os` module's counterparts (e.g., `os.remove()`).",
-      "useInstead": "from pathlib import Path\n\nPath(\"file.py\").unlink()",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(\"file.py\").unlink()"
     },
     {
       "code": "PTH108",
       "name": "os-unlink",
       "linter": "flake8-use-pathlib",
       "summary": "`os.unlink()` should be replaced by `Path.unlink()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.unlink`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os`. When possible, using `Path` object methods such as `Path.unlink()` can improve readability over the `os` module's counterparts (e.g., `os.unlink()`).",
-      "useInstead": "from pathlib import Path\n\nPath(\"file.py\").unlink()",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(\"file.py\").unlink()"
     },
     {
       "code": "PTH109",
       "name": "os-getcwd",
       "linter": "flake8-use-pathlib",
       "summary": "`os.getcwd()` should be replaced by `Path.cwd()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.getcwd` and `os.getcwdb`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os`. When possible, using `Path` object methods such as `Path.cwd()` can improve readability over the `os` module's counterparts (e.g., `os.getcwd()`).",
-      "useInstead": "from pathlib import Path\n\ncwd = Path.cwd()",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\ncwd = Path.cwd()"
     },
     {
       "code": "PTH110",
       "name": "os-path-exists",
       "linter": "flake8-use-pathlib",
       "summary": "`os.path.exists()` should be replaced by `Path.exists()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.path.exists`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os.path`. When possible, using `Path` object methods such as `Path.exists()` can improve readability over the `os.path` module's counterparts (e.g., `os.path.exists()`).",
-      "useInstead": "from pathlib import Path\n\nPath(\"file.py\").exists()",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(\"file.py\").exists()"
     },
     {
       "code": "PTH111",
       "name": "os-path-expanduser",
       "linter": "flake8-use-pathlib",
       "summary": "`os.path.expanduser()` should be replaced by `Path.expanduser()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.path.expanduser`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os.path`. When possible, using `Path` object methods such as `Path.expanduser()` can improve readability over the `os.path` module's counterparts (e.g., as `os.path.expanduser()`).",
-      "useInstead": "from pathlib import Path\n\nPath(\"~/films/Monty Python\").expanduser()",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(\"~/films/Monty Python\").expanduser()"
     },
     {
       "code": "PTH112",
       "name": "os-path-isdir",
       "linter": "flake8-use-pathlib",
       "summary": "`os.path.isdir()` should be replaced by `Path.is_dir()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.path.isdir`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os.path`. When possible, using `Path` object methods such as `Path.is_dir()` can improve readability over the `os.path` module's counterparts (e.g., `os.path.isdir()`).",
-      "useInstead": "from pathlib import Path\n\nPath(\"docs\").is_dir()",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(\"docs\").is_dir()"
     },
     {
       "code": "PTH113",
       "name": "os-path-isfile",
       "linter": "flake8-use-pathlib",
       "summary": "`os.path.isfile()` should be replaced by `Path.is_file()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.path.isfile`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os.path`. When possible, using `Path` object methods such as `Path.is_file()` can improve readability over the `os.path` module's counterparts (e.g., `os.path.isfile()`).",
-      "useInstead": "from pathlib import Path\n\nPath(\"docs\").is_file()",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(\"docs\").is_file()"
     },
     {
       "code": "PTH114",
       "name": "os-path-islink",
       "linter": "flake8-use-pathlib",
       "summary": "`os.path.islink()` should be replaced by `Path.is_symlink()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.path.islink`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os.path`. When possible, using `Path` object methods such as `Path.is_symlink()` can improve readability over the `os.path` module's counterparts (e.g., `os.path.islink()`).",
-      "useInstead": "from pathlib import Path\n\nPath(\"docs\").is_symlink()",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(\"docs\").is_symlink()"
     },
     {
       "code": "PTH115",
       "name": "os-readlink",
       "linter": "flake8-use-pathlib",
       "summary": "`os.readlink()` should be replaced by `Path.readlink()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.readlink`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os`. When possible, using `Path` object methods such as `Path.readlink()` can improve readability over the `os` module's counterparts (e.g., `os.readlink()`).",
-      "useInstead": "from pathlib import Path\n\nPath(file_name).readlink()",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(file_name).readlink()"
     },
     {
       "code": "PTH116",
       "name": "os-stat",
       "linter": "flake8-use-pathlib",
       "summary": "`os.stat()` should be replaced by `Path.stat()`, `Path.owner()`, or `Path.group()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.stat`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os`. When possible, using `Path` object methods such as `Path.stat()` can improve readability over the `os` module's counterparts (e.g., `os.path.stat()`).",
-      "useInstead": "from pathlib import Path\n\nfile_path = Path(file_name)\nstat = file_path.stat()\nowner_name = file_path.owner()\ngroup_name = file_path.group()",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nfile_path = Path(file_name)\nstat = file_path.stat()\nowner_name = file_path.owner()\ngroup_name = file_path.group()"
     },
     {
       "code": "PTH117",
       "name": "os-path-isabs",
       "linter": "flake8-use-pathlib",
       "summary": "`os.path.isabs()` should be replaced by `Path.is_absolute()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.path.isabs`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os.path`. When possible, using `Path` object methods such as `Path.is_absolute()` can improve readability over the `os.path` module's counterparts (e.g., as `os.path.isabs()`).",
-      "useInstead": "from pathlib import Path\n\nif Path(file_name).is_absolute():\n    print(\"Absolute path!\")",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nif Path(file_name).is_absolute():\n    print(\"Absolute path!\")"
     },
     {
       "code": "PTH118",
@@ -2746,30 +2741,30 @@
       "name": "os-path-basename",
       "linter": "flake8-use-pathlib",
       "summary": "`os.path.basename()` should be replaced by `Path.name`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.path.basename`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os.path`. When possible, using `Path` object methods such as `Path.name` can improve readability over the `os.path` module's counterparts (e.g., `os.path.basename()`).",
-      "useInstead": "from pathlib import Path\n\nPath(__file__).name",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(__file__).name"
     },
     {
       "code": "PTH120",
       "name": "os-path-dirname",
       "linter": "flake8-use-pathlib",
       "summary": "`os.path.dirname()` should be replaced by `Path.parent`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.path.dirname`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os.path`. When possible, using `Path` object methods such as `Path.parent` can improve readability over the `os.path` module's counterparts (e.g., `os.path.dirname()`).",
-      "useInstead": "from pathlib import Path\n\nPath(__file__).parent",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(__file__).parent"
     },
     {
       "code": "PTH121",
       "name": "os-path-samefile",
       "linter": "flake8-use-pathlib",
       "summary": "`os.path.samefile()` should be replaced by `Path.samefile()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.path.samefile`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os.path`. When possible, using `Path` object methods such as `Path.samefile()` can improve readability over the `os.path` module's counterparts (e.g., `os.path.samefile()`).",
-      "useInstead": "from pathlib import Path\n\nPath(\"f1.py\").samefile(\"f2.py\")",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(\"f1.py\").samefile(\"f2.py\")"
     },
     {
       "code": "PTH122",
@@ -2785,10 +2780,10 @@
       "name": "builtin-open",
       "linter": "flake8-use-pathlib",
       "summary": "`open()` should be replaced by `Path.open()`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of the `open()` builtin.",
       "why": "`pathlib` offers a high-level API for path manipulation. When possible, using `Path` object methods such as `Path.open()` can improve readability over the `open` builtin.",
-      "useInstead": "from pathlib import Path\n\nwith Path(\"f1.py\").open(\"wb\") as fp:\n    ...",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nwith Path(\"f1.py\").open(\"wb\") as fp:\n    ..."
     },
     {
       "code": "PTH124",
@@ -2813,40 +2808,40 @@
       "name": "os-path-getsize",
       "linter": "flake8-use-pathlib",
       "summary": "`os.path.getsize` should be replaced by `Path.stat().st_size`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.path.getsize`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os.path`. When possible, using `Path` object methods such as `Path.stat()` can improve readability over the `os.path` module's counterparts (e.g., `os.path.getsize()`).",
-      "useInstead": "from pathlib import Path\n\nPath(__file__).stat().st_size",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(__file__).stat().st_size"
     },
     {
       "code": "PTH203",
       "name": "os-path-getatime",
       "linter": "flake8-use-pathlib",
       "summary": "`os.path.getatime` should be replaced by `Path.stat().st_atime`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.path.getatime`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os.path`. When possible, using `Path` object methods such as `Path.stat()` can improve readability over the `os.path` module's counterparts (e.g., `os.path.getatime()`).",
-      "useInstead": "from pathlib import Path\n\nPath(__file__).stat().st_atime",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(__file__).stat().st_atime"
     },
     {
       "code": "PTH204",
       "name": "os-path-getmtime",
       "linter": "flake8-use-pathlib",
       "summary": "`os.path.getmtime` should be replaced by `Path.stat().st_mtime`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.path.getmtime`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os.path`. When possible, using `Path` object methods such as `Path.stat()` can improve readability over the `os.path` module's counterparts (e.g., `os.path.getmtime()`).",
-      "useInstead": "from pathlib import Path\n\nPath(__file__).stat().st_mtime",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(__file__).stat().st_mtime"
     },
     {
       "code": "PTH205",
       "name": "os-path-getctime",
       "linter": "flake8-use-pathlib",
       "summary": "`os.path.getctime` should be replaced by `Path.stat().st_ctime`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.path.getctime`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os.path`. When possible, using `Path` object methods such as `Path.stat()` can improve readability over the `os.path` module's counterparts (e.g., `os.path.getctime()`).",
-      "useInstead": "from pathlib import Path\n\nPath(__file__).stat().st_ctime",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(__file__).stat().st_ctime"
     },
     {
       "code": "PTH206",
@@ -2871,10 +2866,10 @@
       "name": "os-listdir",
       "linter": "flake8-use-pathlib",
       "summary": "Use `pathlib.Path.iterdir()` instead.",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.listdir`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os`. When possible, using `pathlib`'s `Path.iterdir()` can improve readability over `os.listdir()`.",
-      "useInstead": "p = Path(\".\")\nfor d in p.iterdir():\n    ...\n\nif any(p.iterdir()):\n    ...\n\nif (p / \"file\").exists():\n    ...",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\np = Path(\".\")\nfor d in p.iterdir():\n    ...\n\nif any(p.iterdir()):\n    ...\n\nif any(entry.name == \"file\" for entry in p.iterdir()):\n    ..."
     },
     {
       "code": "PTH210",
@@ -2890,10 +2885,10 @@
       "name": "os-symlink",
       "linter": "flake8-use-pathlib",
       "summary": "`os.symlink` should be replaced by `Path.symlink_to`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `os.symlink`.",
       "why": "`pathlib` offers a high-level API for path manipulation, as compared to the lower-level API offered by `os.symlink`.",
-      "useInstead": "from pathlib import Path\n\nPath(\"tmp/python\").symlink_to(\"usr/bin/python\")",
-      "safeFix": true
+      "useInstead": "from pathlib import Path\n\nPath(\"tmp/python\").symlink_to(\"usr/bin/python\")"
     },
     {
       "code": "RET501",
@@ -2909,70 +2904,70 @@
       "name": "implicit-return-value",
       "linter": "flake8-return",
       "summary": "Do not implicitly `return None` in function able to return non-`None` value",
+      "safeFix": true,
       "whatItDoes": "Checks for the presence of a `return` statement with no explicit value, for functions that return non-`None` values elsewhere.",
       "why": "Including a `return` statement with no explicit value can cause confusion when other `return` statements in the function return non-`None` values. Python implicitly assumes return `None` if no other return value is present. Adding an explicit `return None` can make the code more readable by clarifying intent.",
-      "useInstead": "def foo(bar):\n    if not bar:\n        return None\n    return 1",
-      "safeFix": true
+      "useInstead": "def foo(bar):\n    if not bar:\n        return None\n    return 1"
     },
     {
       "code": "RET503",
       "name": "implicit-return",
       "linter": "flake8-return",
       "summary": "Missing explicit `return` at the end of function able to return non-`None` value",
+      "safeFix": true,
       "whatItDoes": "Checks for missing explicit `return` statements at the end of functions that can return non-`None` values.",
       "why": "The lack of an explicit `return` statement at the end of a function that can return non-`None` values can cause confusion. Python implicitly returns `None` if no other return value is present. Adding an explicit `return None` can make the code more readable by clarifying intent.",
-      "useInstead": "def foo(bar):\n    if not bar:\n        return 1\n    return None",
-      "safeFix": true
+      "useInstead": "def foo(bar):\n    if not bar:\n        return 1\n    return None"
     },
     {
       "code": "RET504",
       "name": "unnecessary-assign",
       "linter": "flake8-return",
       "summary": "Unnecessary assignment to `{name}` before `return` statement",
+      "safeFix": true,
       "whatItDoes": "Checks for variable assignments that immediately precede a `return` of the assigned variable.",
       "why": "The variable assignment is not necessary, as the value can be returned directly.",
-      "useInstead": "def foo():\n    return 1",
-      "safeFix": true
+      "useInstead": "def foo():\n    return 1"
     },
     {
       "code": "RET505",
-      "name": "superfluous-else-return",
+      "name": "unnecessary-else-after-return",
       "linter": "flake8-return",
       "summary": "Unnecessary `{branch}` after `return` statement",
+      "safeFix": true,
       "whatItDoes": "Checks for `else` statements with a `return` statement in the preceding `if` block.",
       "why": "The `else` statement is not needed as the `return` statement will always break out of the enclosing function. Removing the `else` will reduce nesting and make the code more readable.",
-      "useInstead": "def foo(bar, baz):\n    if bar:\n        return 1\n    return baz",
-      "safeFix": true
+      "useInstead": "def foo(bar, baz):\n    if bar:\n        return 1\n    return baz"
     },
     {
       "code": "RET506",
-      "name": "superfluous-else-raise",
+      "name": "unnecessary-else-after-raise",
       "linter": "flake8-return",
       "summary": "Unnecessary `{branch}` after `raise` statement",
+      "safeFix": true,
       "whatItDoes": "Checks for `else` statements with a `raise` statement in the preceding `if` block.",
       "why": "The `else` statement is not needed as the `raise` statement will always break out of the current scope. Removing the `else` will reduce nesting and make the code more readable.",
-      "useInstead": "def foo(bar, baz):\n    if bar == \"Specific Error\":\n        raise Exception(bar)\n    raise Exception(baz)",
-      "safeFix": true
+      "useInstead": "def foo(bar, baz):\n    if bar == \"Specific Error\":\n        raise Exception(bar)\n    raise Exception(baz)"
     },
     {
       "code": "RET507",
-      "name": "superfluous-else-continue",
+      "name": "unnecessary-else-after-continue",
       "linter": "flake8-return",
       "summary": "Unnecessary `{branch}` after `continue` statement",
+      "safeFix": true,
       "whatItDoes": "Checks for `else` statements with a `continue` statement in the preceding `if` block.",
       "why": "The `else` statement is not needed, as the `continue` statement will always continue onto the next iteration of a loop. Removing the `else` will reduce nesting and make the code more readable.",
-      "useInstead": "def foo(bar, baz):\n    for i in bar:\n        if i < baz:\n            continue\n        x = 0",
-      "safeFix": true
+      "useInstead": "def foo(bar, baz):\n    for i in bar:\n        if i < baz:\n            continue\n        x = 0"
     },
     {
       "code": "RET508",
-      "name": "superfluous-else-break",
+      "name": "unnecessary-else-after-break",
       "linter": "flake8-return",
       "summary": "Unnecessary `{branch}` after `break` statement",
+      "safeFix": true,
       "whatItDoes": "Checks for `else` statements with a `break` statement in the preceding `if` block.",
       "why": "The `else` statement is not needed, as the `break` statement will always break out of the loop. Removing the `else` will reduce nesting and make the code more readable.",
-      "useInstead": "def foo(bar, baz):\n    for i in bar:\n        if i > baz:\n            break\n        x = 0",
-      "safeFix": true
+      "useInstead": "def foo(bar, baz):\n    for i in bar:\n        if i > baz:\n            break\n        x = 0"
     },
     {
       "code": "RUF005",
@@ -3003,7 +2998,7 @@
     },
     {
       "code": "RUF008",
-      "name": "mutable-dataclass-default",
+      "name": "mutable-dataclass-field-default",
       "linter": "Ruff-specific rules",
       "summary": "Do not use mutable default values for dataclass attributes",
       "whatItDoes": "Checks for mutable default values in dataclass attributes.",
@@ -3012,7 +3007,7 @@
     },
     {
       "code": "RUF009",
-      "name": "function-call-in-dataclass-default-argument",
+      "name": "function-call-in-dataclass-field-default",
       "linter": "Ruff-specific rules",
       "summary": "Do not perform function call `{name}` in dataclass defaults",
       "whatItDoes": "Checks for function calls in dataclass attribute defaults.",
@@ -3077,30 +3072,30 @@
       "name": "unnecessary-key-check",
       "linter": "Ruff-specific rules",
       "summary": "Unnecessary key check before dictionary access",
+      "safeFix": true,
       "whatItDoes": "Checks for unnecessary key checks prior to accessing a dictionary.",
       "why": "When working with dictionaries, the `get` can be used to access a value without having to check if the dictionary contains the relevant key, returning `None` if the key is not present.",
-      "useInstead": "if dct.get(\"key\"):\n    ...",
-      "safeFix": true
+      "useInstead": "if dct.get(\"key\"):\n    ..."
     },
     {
       "code": "RUF020",
       "name": "never-union",
       "linter": "Ruff-specific rules",
       "summary": "`{never_like} | T` is equivalent to `T`",
+      "safeFix": true,
       "whatItDoes": "Checks for uses of `typing.NoReturn` and `typing.Never` in union types.",
       "why": "`typing.NoReturn` and `typing.Never` are special types, used to indicate that a function never returns, or that a type has no values. Including `typing.NoReturn` or `typing.Never` in a union type is redundant, as, e.g., `typing.Never | T` is equivalent to `T`.",
-      "useInstead": "def func() -> int: ...",
-      "safeFix": true
+      "useInstead": "def func() -> int: ..."
     },
     {
       "code": "RUF021",
-      "name": "parenthesize-chained-operators",
+      "name": "unclear-boolean-precedence",
       "linter": "Ruff-specific rules",
       "summary": "Parenthesize `a and b` expressions when chaining `and` and `or` together, to make the precedence clear",
+      "safeFix": true,
       "whatItDoes": "Checks for chained operators where adding parentheses could improve the clarity of the code.",
       "why": "`and` always binds more tightly than `or` when chaining the two together, but this can be hard to remember (and sometimes surprising). Adding parentheses in these situations can greatly improve code readability, with no change to semantics or performance. For example:",
-      "useInstead": "a, b, c = 1, 0, 2\nx = a or (b and c)\n\nd, e, f = 0, 1, 2\ny = (d and e) or f",
-      "safeFix": true
+      "useInstead": "a, b, c = 1, 0, 2\nx = a or (b and c)\n\nd, e, f = 0, 1, 2\ny = (d and e) or f"
     },
     {
       "code": "RUF022",
@@ -3136,7 +3131,7 @@
       "summary": "`default_factory` is a positional-only argument to `defaultdict`",
       "whatItDoes": "Checks for incorrect usages of `default_factory` as a keyword argument when initializing a `defaultdict`.",
       "why": "The `defaultdict` constructor accepts a callable as its first argument. For example, it's common to initialize a `defaultdict` with `int` or `list` via `defaultdict(int)` or `defaultdict(list)`, to create a dictionary that returns `0` or `[]` respectively when a key is missing. The default factory must be provided as a positional argument, as all keyword arguments to `defaultdict` are interpreted as initial entries in the dictionary. For example, `defaultdict(foo=1, bar=2)` will create a dictionary with `{\"foo\": 1, \"bar\": 2}` as its initial entries.",
-      "useInstead": "defaultdict(int)\ndefaultdict(list)"
+      "useInstead": "from collections import defaultdict\n\ndefaultdict(int)\ndefaultdict(list)"
     },
     {
       "code": "RUF028",
@@ -3162,7 +3157,7 @@
       "summary": "`Decimal()` called with float literal argument",
       "whatItDoes": "Checks for `Decimal` calls passing a float literal.",
       "why": "Float literals have limited precision that can lead to unexpected results. The `Decimal` class is designed to handle numbers with fixed-point precision, so a string literal should be used instead.",
-      "useInstead": "num = Decimal(\"1.2345\")"
+      "useInstead": "from decimal import Decimal\n\nnum = Decimal(\"1.2345\")"
     },
     {
       "code": "RUF033",
@@ -3175,7 +3170,7 @@
     },
     {
       "code": "RUF034",
-      "name": "useless-if-else",
+      "name": "if-expr-with-identical-branches",
       "linter": "Ruff-specific rules",
       "summary": "Useless `if`-`else` condition",
       "whatItDoes": "Checks for useless `if`-`else` conditions with identical arms.",
@@ -3187,10 +3182,10 @@
       "name": "none-not-at-end-of-union",
       "linter": "Ruff-specific rules",
       "summary": "`None` not at the end of the type union.",
+      "safeFix": true,
       "whatItDoes": "Checks for type annotations where `None` is not at the end of a union.",
       "why": "Type annotation unions are commutative, meaning that the order of the elements does not matter. The `None` literal represents the absence of a value. For readability, it's preferred to write the more informative type expressions first.",
-      "useInstead": "def func(arg: int | None): ...",
-      "safeFix": true
+      "useInstead": "def func(arg: int | None): ..."
     },
     {
       "code": "RUF037",
@@ -3203,10 +3198,10 @@
     },
     {
       "code": "RUF040",
-      "name": "invalid-assert-message-literal-argument",
+      "name": "non-string-literal-as-assert-message",
       "linter": "Ruff-specific rules",
       "summary": "Non-string literal used as assert message",
-      "whatItDoes": "Checks for invalid use of literals in assert message arguments.",
+      "whatItDoes": "Checks for non-string literals used as the message of an `assert` statement.",
       "why": "An assert message which is a non-string literal was likely intended to be used in a comparison assertion, rather than as a message.",
       "useInstead": "fruits = [\"apples\", \"plums\", \"pears\"]\nfruits.filter(lambda fruit: fruit.startswith(\"p\"))\nassert len(fruits) == 2"
     },
@@ -3217,7 +3212,7 @@
       "summary": "Unnecessary nested `Literal`",
       "whatItDoes": "Checks for unnecessary nested `Literal`.",
       "why": "Prefer using a single `Literal`, which is equivalent and more concise. Parameterization of literals by other literals is supported as an ergonomic feature as proposed in PEP 586, to enable patterns such as:",
-      "useInstead": "AllModes = Literal[\n    \"r\", \"r+\", \"w\", \"w+\", \"wt\", \"w+t\", \"r+\", \"r+t\", \"a\", \"a+\", \"at\", \"a+t\"\n]"
+      "useInstead": "from typing import Literal\n\nAllModes = Literal[\n    \"r\", \"r+\", \"w\", \"w+\", \"wt\", \"w+t\", \"r+\", \"r+t\", \"a\", \"a+\", \"at\", \"a+t\"\n]"
     },
     {
       "code": "RUF043",
@@ -3259,10 +3254,10 @@
       "name": "if-key-in-dict-del",
       "linter": "Ruff-specific rules",
       "summary": "Use `pop` instead of `key in dict` followed by `del dict[key]`",
+      "safeFix": true,
       "whatItDoes": "Checks for `if key in dictionary: del dictionarykey`.",
       "why": "To remove a key-value pair from a dictionary, it's more concise to use `.pop(..., None)`.",
-      "useInstead": "dictionary = {}\ndictionary.pop(key, None)",
-      "safeFix": true
+      "useInstead": "dictionary = {}\ndictionary.pop(key, None)"
     },
     {
       "code": "RUF053",
@@ -3298,8 +3293,7 @@
       "summary": "Unpacked variable `{name}` is never used",
       "whatItDoes": "Checks for the presence of unused variables in unpacked assignments.",
       "why": "A variable that is defined but never used can confuse readers. If a variable is intentionally defined-but-not-used, it should be prefixed with an underscore, or some other value that adheres to the `lint.dummy-variable-rgx` pattern.",
-      "useInstead": "def foo():\n    x, _ = get_pair()\n    return x",
-      "safeFix": true
+      "useInstead": "def foo():\n    x, _ = get_pair()\n    return x"
     },
     {
       "code": "RUF060",
@@ -3312,13 +3306,13 @@
     },
     {
       "code": "RUF061",
-      "name": "legacy-form-pytest-raises",
+      "name": "pytest-legacy-callable-form",
       "linter": "Ruff-specific rules",
       "summary": "Use context-manager form of `pytest.{}()`",
+      "safeFix": true,
       "whatItDoes": "Checks for non-context-manager use of `pytest.raises`, `pytest.warns`, and `pytest.deprecated_call`.",
       "why": "The context-manager form is more readable, easier to extend, and supports additional keyword arguments.",
-      "useInstead": "import pytest\n\n\nwith pytest.raises(ValueError) as excinfo:\n    int(\"hello\")\nwith pytest.warns(UserWarning):\n    my_function(arg)\nwith pytest.deprecated_call():\n    my_deprecated_function(arg1, arg2)",
-      "safeFix": true
+      "useInstead": "import pytest\n\n\nwith pytest.raises(ValueError) as excinfo:\n    int(\"hello\")\nwith pytest.warns(UserWarning):\n    my_function(arg)\nwith pytest.deprecated_call():\n    my_deprecated_function(arg1, arg2)"
     },
     {
       "code": "RUF063",
@@ -3335,17 +3329,17 @@
       "summary": "Non-octal mode",
       "whatItDoes": "Checks for standard library functions which take a numeric `mode` argument where a non-octal integer literal is passed.",
       "why": "Numeric modes are made up of one to four octal digits. Converting a non-octal integer to octal may not be the mode the author intended.",
-      "useInstead": "os.chmod(\"foo\", 0o644)"
+      "useInstead": "import os\n\nos.chmod(\"foo\", 0o644)"
     },
     {
       "code": "RUF068",
       "name": "duplicate-entry-in-dunder-all",
       "linter": "Ruff-specific rules",
       "summary": "`__all__` contains duplicate entries",
+      "safeFix": true,
       "whatItDoes": "Detects duplicate elements in `__all__` definitions.",
       "why": "Duplicate elements in `__all__` serve no purpose and can indicate copy-paste errors or incomplete refactoring.",
-      "useInstead": "__all__ = [\n    \"DatabaseConnection\",\n    \"Product\",\n    \"User\",\n]",
-      "safeFix": true
+      "useInstead": "__all__ = [\n    \"DatabaseConnection\",\n    \"Product\",\n    \"User\",\n]"
     },
     {
       "code": "RUF071",
@@ -3358,32 +3352,31 @@
     },
     {
       "code": "RUF101",
-      "name": "redirected-noqa",
+      "name": "renamed-rule-in-suppression-comment",
       "linter": "Ruff-specific rules",
       "summary": "`{original}` is a redirect to `{target}`",
       "whatItDoes": "Checks for `noqa` directives that use redirected rule codes.",
-      "why": "When one of Ruff's rule codes has been redirected, the implication is that the rule has been deprecated in favor of another rule or code. To keep your codebase consistent and up-to-date, prefer the canonical rule code over the deprecated code.",
-      "useInstead": "x = eval(command)  # noqa: S307",
-      "safeFix": true
+      "why": "When one of Ruff's rule codes or names has been redirected, the implication is that the rule has been deprecated in favor of another rule, code, or name. To keep your codebase consistent and up-to-date, prefer the canonical rule code or name over the deprecated one.",
+      "useInstead": "x = eval(command)  # noqa: S307"
     },
     {
       "code": "RUF102",
-      "name": "invalid-rule-code",
+      "name": "unknown-rule-in-suppression-comment",
       "linter": "Ruff-specific rules",
-      "summary": "Invalid rule code in {}: {}",
-      "whatItDoes": "Checks for `noqa` codes that are invalid.",
-      "why": "Invalid rule codes serve no purpose and may indicate outdated code suppressions.",
-      "useInstead": "import os"
+      "summary": "Unknown rule in {comment}: {rule}",
+      "whatItDoes": "Checks for unknown rule names and codes in suppression comments.",
+      "why": "Unknown rules in suppression comments serve no purpose and may indicate outdated suppressions.",
+      "useInstead": "import os\nimport sys"
     },
     {
       "code": "RUF103",
       "name": "invalid-suppression-comment",
       "linter": "Ruff-specific rules",
       "summary": "Invalid suppression comment: {msg}",
+      "safeFix": true,
       "whatItDoes": "Checks for invalid suppression comments",
       "why": "Invalid suppression comments are ignored by Ruff, and should either be fixed or removed to avoid confusion.",
-      "useInstead": "# ruff: disable[E501]",
-      "safeFix": true
+      "useInstead": "# ruff: disable[E501]"
     },
     {
       "code": "RUF104",
@@ -3392,7 +3385,7 @@
       "summary": "Suppression comment without matching `#ruff:enable` comment",
       "whatItDoes": "Checks for unmatched range suppression comments",
       "why": "Unmatched range suppression comments can inadvertently suppress violations over larger sections of code than intended, particularly at module scope.",
-      "useInstead": "def foo():\n    # ruff: disable[E501]\n    REALLY_LONG_VALUES = [...]\n    # ruff: enable[E501]\n\n    print(REALLY_LONG_VALUES)"
+      "useInstead": "def foo():\n    # ruff: disable[F841]\n    unused = 1\n    # ruff: enable[F841]\n\n    return 2"
     },
     {
       "code": "RUF200",
@@ -3404,7 +3397,7 @@
     },
     {
       "code": "S102",
-      "name": "exec-builtin",
+      "name": "exec",
       "linter": "flake8-bandit",
       "summary": "Use of `exec` detected",
       "whatItDoes": "Checks for uses of the builtin `exec` function.",
@@ -3424,8 +3417,8 @@
       "name": "request-without-timeout",
       "linter": "flake8-bandit",
       "summary": "Probable use of `{module}` call without timeout",
-      "whatItDoes": "Checks for uses of the Python `requests` or `httpx` module that omit the `timeout` parameter.",
-      "why": "The `timeout` parameter is used to set the maximum time to wait for a response from the server. By omitting the `timeout` parameter, the program may hang indefinitely while awaiting a response.",
+      "whatItDoes": "Checks for uses of the Python `requests` or `httpx` module without timeouts.",
+      "why": "The `timeout` parameter is used to set the maximum time to wait for a response from the server. By omitting the `timeout` parameter or explicitly disabling it, the program may hang indefinitely while awaiting a response. `requests` has no timeout by default, so both omitting the `timeout` argument and setting it to `None` are flagged. `httpx` applies a default timeout, so only an explicit `timeout=None` is flagged.",
       "useInstead": "import requests\n\nrequests.get(\"https://www.example.com/\", timeout=10)"
     },
     {
@@ -3501,7 +3494,7 @@
     },
     {
       "code": "S307",
-      "name": "suspicious-eval-usage",
+      "name": "eval",
       "linter": "flake8-bandit",
       "summary": "Use of possibly insecure function; consider using `ast.literal_eval`",
       "whatItDoes": "Checks for uses of the builtin `eval()` function.",
@@ -3519,7 +3512,7 @@
     },
     {
       "code": "S312",
-      "name": "suspicious-telnet-usage",
+      "name": "suspicious-telnetlib-usage",
       "linter": "flake8-bandit",
       "summary": "Telnet is considered insecure. Use SSH or some other encrypted protocol.",
       "whatItDoes": "Checks for the use of Telnet-related functions.",
@@ -3590,7 +3583,7 @@
     },
     {
       "code": "S321",
-      "name": "suspicious-ftp-lib-usage",
+      "name": "suspicious-ftplib-usage",
       "linter": "flake8-bandit",
       "summary": "FTP-related functions are being called. FTP is considered insecure. Use SSH/SFTP/SCP or some other encrypted protocol.",
       "whatItDoes": "Checks for the use of FTP-related functions.",
@@ -3786,20 +3779,20 @@
       "name": "duplicate-isinstance-call",
       "linter": "flake8-simplify",
       "summary": "Multiple `isinstance` calls for `{name}`, merge into a single call",
+      "safeFix": true,
       "whatItDoes": "Checks for multiple `isinstance` calls on the same target.",
       "why": "To check if an object is an instance of any one of multiple types or classes, it is unnecessary to use multiple `isinstance` calls, as the second argument of the `isinstance` built-in function accepts a tuple of types and classes. Using a single `isinstance` call implements the same behavior with more concise code and clearer intent.",
-      "useInstead": "if isinstance(obj, (int, float)):\n    pass",
-      "safeFix": true
+      "useInstead": "if isinstance(obj, (int, float)):\n    pass"
     },
     {
       "code": "SIM102",
       "name": "collapsible-if",
       "linter": "flake8-simplify",
       "summary": "Use a single `if` statement instead of nested `if` statements",
+      "safeFix": true,
       "whatItDoes": "Checks for nested `if` statements that can be collapsed into a single `if` statement.",
       "why": "Nesting `if` statements leads to deeper indentation and makes code harder to read. Instead, combine the conditions into a single `if` statement with an `and` operator.",
-      "useInstead": "if foo and bar:\n    ...",
-      "safeFix": true
+      "useInstead": "if foo and bar:\n    ..."
     },
     {
       "code": "SIM103",
@@ -3821,13 +3814,13 @@
     },
     {
       "code": "SIM108",
-      "name": "if-else-block-instead-of-if-exp",
+      "name": "if-else-assignment-to-same-variable",
       "linter": "flake8-simplify",
       "summary": "Use ternary operator `{contents}` instead of `if`-`else`-block",
+      "safeFix": true,
       "whatItDoes": "Check for `if`-`else`-blocks that can be replaced with a ternary or binary operator.",
       "why": "`if`-`else`-blocks that assign a value to a variable in both branches can be expressed more concisely by using a ternary or binary operator.",
-      "useInstead": "bar = x if foo else y",
-      "safeFix": true
+      "useInstead": "bar = x if foo else y"
     },
     {
       "code": "SIM109",
@@ -3858,7 +3851,7 @@
     },
     {
       "code": "SIM113",
-      "name": "enumerate-for-loop",
+      "name": "manual-loop-counter",
       "linter": "flake8-simplify",
       "summary": "Use `enumerate()` for index variable `{index}` in `for` loop",
       "whatItDoes": "Checks for `for` loops with explicit loop-index variables that can be replaced with `enumerate()`.",
@@ -3867,17 +3860,17 @@
     },
     {
       "code": "SIM114",
-      "name": "if-with-same-arms",
+      "name": "if-with-identical-branches",
       "linter": "flake8-simplify",
       "summary": "Combine `if` branches using logical `or` operator",
+      "safeFix": true,
       "whatItDoes": "Checks for `if` branches with identical arm bodies.",
       "why": "If multiple arms of an `if` statement have the same body, using `or` better signals the intent of the statement.",
-      "useInstead": "if x == 1 or x == 2:\n    print(\"Hello\")",
-      "safeFix": true
+      "useInstead": "if x == 1 or x == 2:\n    print(\"Hello\")"
     },
     {
       "code": "SIM115",
-      "name": "open-file-with-context-handler",
+      "name": "open-file-without-context-manager",
       "linter": "flake8-simplify",
       "summary": "Use a context manager for opening files",
       "whatItDoes": "Checks for cases where files are opened (e.g., using the builtin `open()` function) without using a context manager.",
@@ -3898,10 +3891,10 @@
       "name": "multiple-with-statements",
       "linter": "flake8-simplify",
       "summary": "Use a single `with` statement with multiple contexts instead of nested `with` statements",
+      "safeFix": true,
       "whatItDoes": "Checks for the unnecessary nesting of multiple consecutive context managers.",
       "why": "In Python 3, a single `with` block can include multiple context managers. Combining multiple context managers into a single `with` statement will minimize the indentation depth of the code, making it more readable.",
-      "useInstead": "with A() as a, B() as b:\n    pass",
-      "safeFix": true
+      "useInstead": "with A() as a, B() as b:\n    pass"
     },
     {
       "code": "SIM118",
@@ -3935,10 +3928,10 @@
       "name": "double-negation",
       "linter": "flake8-simplify",
       "summary": "Use `{expr}` instead of `not (not {expr})`",
+      "safeFix": true,
       "whatItDoes": "Checks for double negations (i.e., multiple `not` operators).",
       "why": "A double negation is redundant and less readable than omitting the `not` operators entirely.",
-      "useInstead": "a",
-      "safeFix": true
+      "useInstead": "a"
     },
     {
       "code": "SIM210",
@@ -3954,78 +3947,78 @@
       "name": "if-expr-with-false-true",
       "linter": "flake8-simplify",
       "summary": "Use `not ...` instead of `False if ... else True`",
+      "safeFix": true,
       "whatItDoes": "Checks for `if` expressions that can be replaced by negating a given condition.",
       "why": "`if` expressions that evaluate to `False` for a truthy condition and `True` for a falsey condition can be replaced with `not` operators, which are more concise and readable.",
-      "useInstead": "not a",
-      "safeFix": true
+      "useInstead": "not a"
     },
     {
       "code": "SIM212",
-      "name": "if-expr-with-twisted-arms",
+      "name": "if-expr-with-negated-else-as-condition",
       "linter": "flake8-simplify",
       "summary": "Use `{expr_else} if {expr_else} else {expr_body}` instead of `{expr_body} if not {expr_else} else {expr_else}`",
-      "whatItDoes": "Checks for `if` expressions that check against a negated condition.",
-      "why": "`if` expressions that check against a negated condition are more difficult to read than `if` expressions that check against the condition directly.",
-      "useInstead": "a if a else b",
-      "safeFix": true
+      "safeFix": true,
+      "whatItDoes": "Checks for `if` expressions that negate a variable in the condition and return that same variable in the `else` branch.",
+      "why": "In these expressions, testing the variable directly and swapping the arms makes the expression easier to read.",
+      "useInstead": "a if a else b"
     },
     {
       "code": "SIM220",
       "name": "expr-and-not-expr",
       "linter": "flake8-simplify",
       "summary": "Use `False` instead of `{name} and not {name}`",
+      "safeFix": true,
       "whatItDoes": "Checks for `and` expressions that include both an expression and its negation.",
-      "why": "An `and` expression that includes both an expression and its negation will always evaluate to `False`.",
-      "safeFix": true
+      "why": "An `and` expression that includes both an expression and its negation will always evaluate to `False`."
     },
     {
       "code": "SIM221",
       "name": "expr-or-not-expr",
       "linter": "flake8-simplify",
       "summary": "Use `True` instead of `{name} or not {name}`",
+      "safeFix": true,
       "whatItDoes": "Checks for `or` expressions that include both an expression and its negation.",
-      "why": "An `or` expression that includes both an expression and its negation will always evaluate to `True`.",
-      "safeFix": true
+      "why": "An `or` expression that includes both an expression and its negation will always evaluate to `True`."
     },
     {
       "code": "SIM222",
       "name": "expr-or-true",
       "linter": "flake8-simplify",
       "summary": "Use `{expr}` instead of `{replaced}`",
+      "safeFix": true,
       "whatItDoes": "Checks for `or` expressions that contain truthy values.",
       "why": "If the expression is used as a condition, it can be replaced in-full with `True`. In other cases, the expression can be short-circuited to the first truthy value.",
-      "useInstead": "if True:\n    pass\n\na = x or [1]",
-      "safeFix": true
+      "useInstead": "if True:\n    pass\n\na = x or [1]"
     },
     {
       "code": "SIM223",
       "name": "expr-and-false",
       "linter": "flake8-simplify",
       "summary": "Use `{expr}` instead of `{replaced}`",
+      "safeFix": true,
       "whatItDoes": "Checks for `and` expressions that contain falsey values.",
       "why": "If the expression is used as a condition, it can be replaced in-full with `False`. In other cases, the expression can be short-circuited to the first falsey value.",
-      "useInstead": "if False:\n    pass\n\na = x and []",
-      "safeFix": true
+      "useInstead": "if False:\n    pass\n\na = x and []"
     },
     {
       "code": "SIM300",
       "name": "yoda-conditions",
       "linter": "flake8-simplify",
       "summary": "Yoda condition detected",
+      "safeFix": true,
       "whatItDoes": "Checks for conditions that position a constant on the left-hand side of the comparison operator, rather than the right-hand side.",
       "why": "These conditions (sometimes referred to as \"Yoda conditions\") are less readable than conditions that place the variable on the left-hand side of the comparison operator. In some languages, Yoda conditions are used to prevent accidental assignment in conditions (i.e., accidental uses of the `=` operator, instead of the `==` operator). However, Python does not allow assignments in conditions unless using the `:=` operator, so Yoda conditions provide no benefit in this regard.",
-      "useInstead": "if foo == \"Foo\":\n    ...",
-      "safeFix": true
+      "useInstead": "if foo == \"Foo\":\n    ..."
     },
     {
       "code": "SIM401",
       "name": "if-else-block-instead-of-dict-get",
       "linter": "flake8-simplify",
       "summary": "Use `{contents}` instead of an `if` block",
+      "safeFix": true,
       "whatItDoes": "Checks for `if` statements that can be replaced with `dict.get` calls.",
       "why": "`dict.get()` calls can be used to replace `if` statements that assign a value to a variable in both branches, falling back to a default value if the key is not found. When possible, using `dict.get` is more concise and more idiomatic. Under [preview mode](https://docs.astral.sh/ruff/preview), this rule will also suggest replacing `if`-`else` expressions with `dict.get` calls.",
-      "useInstead": "foo = {}\nvalue = foo.get(\"bar\", 0)",
-      "safeFix": true
+      "useInstead": "foo = {}\nvalue = foo.get(\"bar\", 0)"
     },
     {
       "code": "SIM905",
@@ -4041,20 +4034,20 @@
       "name": "dict-get-with-none-default",
       "linter": "flake8-simplify",
       "summary": "Use `{expected}` instead of `{actual}`",
+      "safeFix": true,
       "whatItDoes": "Checks for `dict.get()` calls that pass `None` as the default value.",
       "why": "`None` is the default value for `dict.get()`, so it is redundant to pass it explicitly.",
-      "useInstead": "ages = {\"Tom\": 23, \"Maria\": 23, \"Dog\": 11}\nage = ages.get(\"Cat\")",
-      "safeFix": true
+      "useInstead": "ages = {\"Tom\": 23, \"Maria\": 23, \"Dog\": 11}\nage = ages.get(\"Cat\")"
     },
     {
       "code": "SIM911",
       "name": "zip-dict-keys-and-values",
       "linter": "flake8-simplify",
       "summary": "Use `{expected}` instead of `{actual}`",
+      "safeFix": true,
       "whatItDoes": "Checks for use of `zip()` to iterate over keys and values of a dictionary at once.",
       "why": "The `dict` type provides an `.items()` method which is faster and more readable.",
-      "useInstead": "flag_stars = {\"USA\": 50, \"Slovenia\": 3, \"Panama\": 2, \"Australia\": 6}\n\nfor country, stars in flag_stars.items():\n    print(f\"{country}'s flag has {stars} stars.\")",
-      "safeFix": true
+      "useInstead": "flag_stars = {\"USA\": 50, \"Slovenia\": 3, \"Panama\": 2, \"Australia\": 6}\n\nfor country, stars in flag_stars.items():\n    print(f\"{country}'s flag has {stars} stars.\")"
     },
     {
       "code": "T100",
@@ -4074,7 +4067,7 @@
     },
     {
       "code": "T203",
-      "name": "p-print",
+      "name": "pprint",
       "linter": "flake8-print",
       "summary": "`pprint` found",
       "whatItDoes": "Checks for `pprint` statements.",
@@ -4083,7 +4076,7 @@
     },
     {
       "code": "TRY002",
-      "name": "raise-vanilla-class",
+      "name": "raise-exception-or-base-exception",
       "linter": "tryceratops",
       "summary": "Create your own exception",
       "whatItDoes": "Checks for code that raises `Exception` or `BaseException` directly.",
@@ -4119,7 +4112,7 @@
     },
     {
       "code": "TRY400",
-      "name": "error-instead-of-exception",
+      "name": "logging-error-instead-of-exception",
       "linter": "tryceratops",
       "summary": "Use `logging.exception` instead of `logging.error`",
       "whatItDoes": "Checks for uses of `logging.error` instead of `logging.exception` when logging an exception.",
@@ -4128,7 +4121,7 @@
     },
     {
       "code": "TRY401",
-      "name": "verbose-log-message",
+      "name": "redundant-exception-in-logging-message",
       "linter": "tryceratops",
       "summary": "Redundant exception object included in `logging.exception` call",
       "whatItDoes": "Checks for excessive logging of exception objects.",
@@ -4140,20 +4133,20 @@
       "name": "printf-string-formatting",
       "linter": "pyupgrade",
       "summary": "Use format specifiers instead of percent format",
+      "safeFix": true,
       "whatItDoes": "Checks for `printf`-style string formatting, and offers to replace it with `str.format` calls.",
       "why": "`printf`-style string formatting has a number of quirks, and leads to less readable code than using `str.format` calls or f-strings. In general, prefer the newer `str.format` and f-strings constructs over `printf`-style string formatting.",
-      "useInstead": "\"{}, {}\".format(\"Hello\", \"World\")  # \"Hello, World\"",
-      "safeFix": true
+      "useInstead": "\"{}, {}\".format(\"Hello\", \"World\")  # \"Hello, World\""
     },
     {
       "code": "UP032",
-      "name": "f-string",
+      "name": "str-format",
       "linter": "pyupgrade",
       "summary": "Use f-string instead of `format` call",
+      "safeFix": true,
       "whatItDoes": "Checks for `str.format` calls that can be replaced with f-strings.",
       "why": "f-strings are more readable and generally preferred over `str.format` calls.",
-      "useInstead": "f\"{foo}\"",
-      "safeFix": true
+      "useInstead": "f\"{foo}\""
     }
   ]
 }
