@@ -16,6 +16,7 @@ export type ModuleLayout = {
   readonly sourceRoots: string[];
   readonly testSourceRoots: string[];
   readonly resourceRoots: string[];
+  readonly outsideSourceRoots: string[];
 };
 export type JacocoSettings = {
   readonly jacocoDestFiles: string[];
@@ -44,16 +45,26 @@ function rootsInside(basedir: string, roots: readonly string[]): string[] {
   ];
 }
 
+function declaredHelperRoots(plugin: XmlElement | undefined, goal: string): string[] {
+  return plugin === undefined
+    ? []
+    : executionsWithGoal(plugin, goal).flatMap((execution) =>
+        childrenAt(execution, CONFIGURATION, 'sources', 'source').map(
+          (source) => source.text ?? '.',
+        ),
+      );
+}
+
 function helperRoots(plugin: XmlElement | undefined, goal: string, basedir: string): string[] {
-  const sources =
-    plugin === undefined
-      ? []
-      : executionsWithGoal(plugin, goal).flatMap((execution) =>
-          childrenAt(execution, CONFIGURATION, 'sources', 'source').map(
-            (source) => source.text ?? '.',
-          ),
-        );
-  return rootsInside(basedir, sources);
+  return rootsInside(basedir, declaredHelperRoots(plugin, goal));
+}
+
+function outsideHelperRoots(plugin: XmlElement | undefined, basedir: string): string[] {
+  const declared = ['add-source', 'add-test-source'].flatMap((goal) =>
+    declaredHelperRoots(plugin, goal).map((root) => path.resolve(basedir, root)),
+  );
+  const inside = new Set(rootsInside(basedir, declared));
+  return [...new Set(declared.filter((root) => !inside.has(root) && existsSync(root)))];
 }
 
 function groovyTestRoots(plugin: XmlElement | undefined, basedir: string): string[] {
@@ -141,5 +152,6 @@ export function layoutOf({ build, plugins, basedir, buildDirectory }: LayoutRequ
       ...groovyTestRoots(plugins.get(GMAVENPLUS), basedir),
     ],
     resourceRoots: resourceRootsOf(build, basedir),
+    outsideSourceRoots: outsideHelperRoots(plugins.get(BUILD_HELPER), basedir),
   };
 }

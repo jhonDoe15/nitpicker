@@ -18,12 +18,14 @@ import { withEngineDiagnostics } from '../../builds/errorprone/engine-diagnostic
 import { crashNotes, splitCrashes } from './crashes/error-prone-crashes.mts';
 import { projectRelative, toolError } from './crashes/error-prone-places.mts';
 import type { OpenFinding as Finding } from '../../../../shared/values/findings.mts';
+import { isInOutsideRoot } from '../../builds/paths/outside-roots.mts';
 
 type ReportContext = Readonly<Record<string, unknown>> & { readonly reportRoot: string };
 type Placement = {
   readonly roots: readonly string[];
   readonly lintedRoots: readonly string[];
   readonly outside: Set<string>;
+  readonly skipped: (file: string) => boolean;
 };
 
 const ERROR_PRONE_REPORT = 'errorprone.json';
@@ -40,12 +42,14 @@ export function readErrorProneFindings(context: ReportContext): Finding[] {
     return [toolError('missing-report', `Error Prone wrote no report at ${reportPath}.`)];
   }
   const roots = textsOf(context['roots']);
+  const manifest = context['manifest'];
+  const moduleDir = textOf(fieldOf(context['module'], 'moduleDir') ?? '');
   const placement = {
     roots,
     lintedRoots: textsOf(context['lintedRoots']),
     outside: new Set<string>(),
+    skipped: (file: string) => isInOutsideRoot(file, { roots, moduleDir, manifest }),
   };
-  const manifest = context['manifest'];
   const testRoots = textsOf(fieldOf(manifest, 'testSourceRoots'));
   const report = withEngineDiagnostics(
     JSON.parse(readFileSync(reportPath, 'utf8')),
@@ -152,10 +156,13 @@ function inRoots(file: string, roots: readonly string[]): boolean {
   return roots.some((root) => file.startsWith(`${root}/`));
 }
 
-function lintedPath(file: string, { roots, lintedRoots, outside }: Placement): string | undefined {
+function lintedPath(file: string, placement: Placement): string | undefined {
+  const { roots, lintedRoots, outside, skipped } = placement;
   const relatives = projectRelative(file, roots);
   if (relatives.length === 0) {
-    outside.add(file);
+    if (!skipped(file)) {
+      outside.add(file);
+    }
     return undefined;
   }
   return relatives.find((relative) =>

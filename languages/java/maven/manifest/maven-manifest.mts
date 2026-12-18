@@ -47,6 +47,11 @@ function relative(module: MavenModule, roots: readonly string[]): unknown {
   return relativeRoots(module, roots);
 }
 
+function outsideRootsOf(module: MavenModule): Readonly<Record<string, unknown>> {
+  const outside = rootsOf(module, 'outsideSourceRoots');
+  return outside.length === 0 ? {} : { outsideSourceRoots: relative(module, outside) };
+}
+
 export function moduleSourceRoots(module: MavenModule): Readonly<Record<string, unknown>> {
   return {
     sourceRoots: relative(module, rootsOf(module, 'sourceRoots')),
@@ -66,6 +71,7 @@ export function moduleManifest({
     build: 'maven',
     ...moduleSourceRoots(module),
     resourceRoots: relative(module, rootsOf(module, 'resourceRoots')),
+    ...outsideRootsOf(module),
     ...fieldsOf(springFacts(classpaths)),
     springClasspath: springClasspath(classpaths),
     effects: true,
