@@ -592,3 +592,115 @@ fn check_return_value_skips_mocked_static_when_and_verify() {
     ];
     assert_eq!(lines("CheckReturnValue", &files, &["--checkreturnvalue-packages", "e"]), vec![27, 29, 30, 32]);
 }
+
+const ANSWER_MOCKITO: &str = "package org.mockito;
+
+import org.mockito.stubbing.Answer;
+import org.mockito.stubbing.OngoingStubbing;
+import org.mockito.stubbing.Stubber;
+
+public class Mockito {
+  public static <T> T mock(Class<T> type) { return null; }
+  public static Stubber doAnswer(Answer<?> answer) { return null; }
+  public static <T> OngoingStubbing<T> when(T call) { return null; }
+}
+";
+
+const ANSWER_BDD: &str = "package org.mockito;
+
+import org.mockito.stubbing.Answer;
+
+public class BDDMockito {
+  public interface BDDMyOngoingStubbing<T> {
+    BDDMyOngoingStubbing<T> willAnswer(Answer<?> answer);
+    BDDMyOngoingStubbing<T> will(Answer<?> answer);
+  }
+  public interface BDDStubber {
+    <T> T given(T mock);
+  }
+  public static <T> BDDMyOngoingStubbing<T> given(T call) { return null; }
+  public static BDDStubber willAnswer(Answer<?> answer) { return null; }
+}
+";
+
+const ANSWER_ONGOING: &str = "package org.mockito.stubbing;
+
+public interface OngoingStubbing<T> {
+  OngoingStubbing<T> thenReturn(T value);
+  OngoingStubbing<T> thenAnswer(Answer<?> answer);
+  OngoingStubbing<T> then(Answer<?> answer);
+}
+";
+
+const ANSWER_TEST: &str = "package e;
+
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willAnswer;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import java.util.List;
+import org.mockito.invocation.InvocationOnMock;
+import org.mockito.stubbing.Answer;
+
+class AnswerTest {
+  static class Pump { int run(String job) { return 1; } }
+  static class Job { int start() { return 0; } }
+  static class Loader {
+    int loadMany(List<String> keys) { return 0; }
+    int loadSingle(String key) { return 1; }
+  }
+  static class BaseAnswer implements Answer<Integer> {
+    BaseAnswer(int seed) {}
+    @Override public Integer answer(InvocationOnMock inv) { return 0; }
+  }
+  static Answer<Integer> wrap(int value) { return inv -> value; }
+
+  void skipped(List<String> keys) {
+    Pump pump = mock(Pump.class);
+    Job job = mock(Job.class);
+    Loader loader = mock(Loader.class);
+    when(job.start()).thenAnswer(inv -> pump.run(\"a\"));
+    when(loader.loadMany(keys)).thenAnswer(inv -> {
+      int n = 0;
+      for (String k : keys) n += loader.loadSingle(k);
+      return n;
+    });
+    when(job.start()).then(inv -> pump.run(\"b\"));
+    doAnswer(inv -> pump.run(\"c\")).when(job).start();
+    given(job.start()).willAnswer(inv -> pump.run(\"d\"));
+    willAnswer(inv -> pump.run(\"e\")).given(job).start();
+    when(job.start()).thenAnswer(new Answer<Integer>() {
+      @Override public Integer answer(InvocationOnMock inv) {
+        return pump.run(\"f\");
+      }
+    });
+  }
+
+  void reported() {
+    Pump pump = mock(Pump.class);
+    Job job = mock(Job.class);
+    pump.run(\"direct\");
+    when(job.start()).thenAnswer(wrap(pump.run(\"arg\")));
+    when(job.start()).thenAnswer(new BaseAnswer(pump.run(\"ctor\")) {
+      @Override public Integer answer(InvocationOnMock inv) {
+        return pump.run(\"body\");
+      }
+    });
+  }
+}
+";
+
+#[test]
+fn direct_invocation_on_mock_skips_calls_inside_answer_callbacks() {
+    let files = [
+        ("org/mockito/Mockito.java", ANSWER_MOCKITO),
+        ("org/mockito/BDDMockito.java", ANSWER_BDD),
+        ("org/mockito/invocation/InvocationOnMock.java", "package org.mockito.invocation; public interface InvocationOnMock {}"),
+        ("org/mockito/stubbing/Answer.java", "package org.mockito.stubbing; @FunctionalInterface public interface Answer<T> { T answer(org.mockito.invocation.InvocationOnMock invocation); }"),
+        ("org/mockito/stubbing/Stubber.java", MOCKITO_STUBBER),
+        ("org/mockito/stubbing/OngoingStubbing.java", ANSWER_ONGOING),
+        ("e/AnswerTest.java", ANSWER_TEST),
+    ];
+    assert_eq!(lines("DirectInvocationOnMock", &files, &[]), vec![49, 50, 51]);
+}

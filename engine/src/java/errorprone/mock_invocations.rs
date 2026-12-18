@@ -126,6 +126,39 @@ fn is_do_call_real_method(context: &Context, call: Node) -> bool {
         || (on_descendant(context, call, "org.mockito.BDDMockito.BDDStubber", "given") && receiver_is("org.mockito.BDDMockito", "willCallRealMethod"))
 }
 
+/// `thenAnswer`, `then`, `doAnswer`, `willAnswer`, `will`, or `AdditionalAnswers.answer`/`answerVoid`:
+/// a stubbing helper whose lambda or anonymous class runs when the stub is called, not when it is set up.
+fn is_answer_stubbing(context: &Context, call: Node) -> bool {
+    on_descendant(context, call, "org.mockito.stubbing.OngoingStubbing", "thenAnswer")
+        || on_descendant(context, call, "org.mockito.stubbing.OngoingStubbing", "then")
+        || static_on_class(context, call, MOCKITO, &["doAnswer"])
+        || on_descendant(context, call, "org.mockito.stubbing.Stubber", "doAnswer")
+        || static_on_class(context, call, "org.mockito.BDDMockito", &["willAnswer"])
+        || on_descendant(context, call, "org.mockito.BDDMockito.BDDStubber", "willAnswer")
+        || on_descendant(context, call, "org.mockito.BDDMockito.BDDMyOngoingStubbing", "willAnswer")
+        || on_descendant(context, call, "org.mockito.BDDMockito.BDDMyOngoingStubbing", "will")
+        || static_on_class(context, call, "org.mockito.AdditionalAnswers", &["answer", "answerVoid"])
+}
+
+/// A lambda or anonymous-class body passed as an argument to an Answer stubbing call. Checking `class_body` rather
+/// than the enclosing `object_creation_expression` keeps constructor arguments of the anonymous class checked.
+fn is_answer_body(context: &Context, node: Node) -> bool {
+    let mut expr = match node.kind() {
+        "lambda_expression" => node,
+        "class_body" => {
+            let Some(creation) = parent(node).filter(|up| up.kind() == "object_creation_expression") else { return false };
+            creation
+        }
+        _ => return false,
+    };
+    while let Some(up) = parent(expr).filter(|up| matches!(up.kind(), "parenthesized_expression" | "cast_expression")) {
+        expr = up;
+    }
+    let Some(list) = parent(expr).filter(|up| up.kind() == "argument_list") else { return false };
+    let Some(call) = parent(list).filter(|up| up.kind() == "method_invocation") else { return false };
+    is_answer_stubbing(context, call)
+}
+
 /// The parent javac sees: casts are skipped, the qualifier of a call has its method select as parent.
 fn javac_parent<'t>(node: Node<'t>) -> Option<Node<'t>> {
     let mut current = node;
@@ -177,6 +210,9 @@ impl<'a> Scan<'_, 'a> {
 
     fn visit(&mut self, node: Node) {
         let context = self.context;
+        if is_answer_body(context, node) {
+            return;
+        }
         if node.kind() == "method_invocation" && !self.visit_call(node) {
             return;
         }

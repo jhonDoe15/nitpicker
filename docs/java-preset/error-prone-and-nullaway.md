@@ -902,9 +902,12 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   (`SimpleDateFormat.format`, `X509Certificate.checkValidity`), and a call on a `Date` that a JDK method other than
   `Date`'s own returns (`calendar.getTime().getTime()`), are not reported: the caller cannot use `java.time` there.
   A method of the project's own that takes a `Date` stays reported, since its signature can change.
-- `DirectInvocationOnMock` (#3857): a field that some place of the file assigns a real object (anything but
+- `DirectInvocationOnMock` (#3857, #4215): a field that some place of the file assigns a real object (anything but
   `mock(...)` or `null`) is not taken as a mock, since the check does not follow which value a call sees. A field
-  initializer does not count when a set-up method (`@BeforeEach`, `@Before`, `setUp`) assigns the mock.
+  initializer does not count when a set-up method (`@BeforeEach`, `@Before`, `setUp`) assigns the mock. Calls inside a
+  lambda or anonymous-class body passed to Mockito's `thenAnswer`, `then`, `doAnswer`, `willAnswer`, `will`, or
+  `AdditionalAnswers.answer`/`answerVoid` are also skipped as answer-time delegation, while direct calls outside the
+  callback (including arguments evaluated while building the answer) stay reported.
 - `ReferenceEquality` (#3821): `==` on a type outside the JDK, or any type of the run's sources, that declares
   no `equals` and has no known subtype declaring one is not reported: `Objects.equals` would compare identities
   too. JDK types (`Number`, `CharSequence`) stay reported, as a subtype the run does not read may compare values.
