@@ -45,8 +45,8 @@ function sources(report: CruiseReport): string[] {
 }
 
 describe('the shared project graph', () => {
-  it('drops the per-dependency cycle lists that grow with the square of a cycle', () => {
-    const report = loadProjectModules({
+  it('drops the per-dependency cycle lists that grow with the square of a cycle', async () => {
+    const report = await loadProjectModules({
       projectRoot: ringProject(),
       policyRoot: PACKAGE_ROOT,
       patterns: ['src'],
@@ -75,20 +75,20 @@ describe('the shared project graph', () => {
     });
   });
 
-  it('serves the architecture check and the module readers from one cruise', () => {
+  it('serves the architecture check and the module readers from one cruise', async () => {
     const root = ringProject();
     const shared = temporaryDirectory('nitpicker-shared-graph-');
     vi.stubEnv(SHARED_BUILD_DIRECTORY_ENVIRONMENT, shared);
     const request = { projectRoot: root, policyRoot: PACKAGE_ROOT, patterns: ['src'] };
 
-    const architecture = loadDependencyGraph({
+    const architecture = await loadDependencyGraph({
       ...request,
       liveProjectRoot: PACKAGE_ROOT,
       exclude: undefined,
       reportsConfigErrors: true,
     });
-    const entryPoints = loadProjectModules(request);
-    const qualityAreas = loadProjectModules({ ...request, liveProjectRoot: PACKAGE_ROOT });
+    const entryPoints = await loadProjectModules(request);
+    const qualityAreas = await loadProjectModules({ ...request, liveProjectRoot: PACKAGE_ROOT });
 
     expect(readdirSync(shared)).toHaveLength(1);
     expect(sources(architecture).filter((source) => source.startsWith('dist/'))).toEqual([
