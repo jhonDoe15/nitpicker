@@ -13,13 +13,14 @@ import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts'
 import { handWrittenRoots } from '../generated/generated-roots.mts';
 import { mavenModuleOf } from '../typed/maven-values.mts';
 import { environmentOf } from '../../builds/cpd/cpd-engine.mts';
-import { structureOnEngine } from '../../builds/structure/structure-engine.mts';
+import { structureSteps } from '../../builds/structure/structure-engine.mts';
+import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 
 const STRUCTURE_TOOL = 'StructureMetrics';
 
 type MetricsOptions = Readonly<Record<string, unknown>> & { readonly reportDir: string };
 
-export function runStructure(options: MetricsOptions): void {
+export function* structureTask(options: MetricsOptions): EngineSteps<void> {
   const module = mavenModuleOf(options['module']);
   const roots = handWrittenRoots(module, textsOf(module['sourceRoots']), options['configs'])
     .filter((root) => existsSync(root))
@@ -27,7 +28,7 @@ export function runStructure(options: MetricsOptions): void {
   const environment = options['environment'];
   if (
     environment !== undefined &&
-    structureOnEngine(
+    (yield* structureSteps(
       {
         structure: path.join(options.reportDir, 'structure.json'),
         classes: path.join(options.reportDir, 'classes.json'),
@@ -35,11 +36,15 @@ export function runStructure(options: MetricsOptions): void {
         roots,
       },
       environmentOf(environment),
-    )
+    ))
   ) {
     return;
   }
   runStructureWithJdk(options, module, roots);
+}
+
+export function runStructure(options: MetricsOptions): void {
+  runSteps(structureTask(options));
 }
 
 function runStructureWithJdk(

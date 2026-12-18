@@ -7,7 +7,8 @@ import { compiledProgram, programSources } from '../programs/helper-programs.mts
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { environmentOf } from '../../builds/cpd/cpd-engine.mts';
-import { springArchOnEngine } from '../../builds/spring-arch/spring-arch-engine.mts';
+import { springArchSteps } from '../../builds/spring-arch/spring-arch-engine.mts';
+import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 
 type ArchOptions = Readonly<Record<string, unknown>> & { readonly reportDir: string };
@@ -45,7 +46,7 @@ function projectPathOf(module: unknown, classpaths: unknown): string[] {
   ]);
 }
 
-function ranOnEngine(options: ArchOptions, output: string): boolean {
+function* ranOnEngine(options: ArchOptions, output: string): EngineSteps<boolean> {
   const { module, classpaths, springRoles } = options;
   const environment = environmentOf(options['environment']);
   const basedir = textOf(fieldOf(module, BASEDIR));
@@ -59,7 +60,7 @@ function ranOnEngine(options: ArchOptions, output: string): boolean {
     javaHome: jdkHome(environment),
     timeoutMs: typeof options['timeoutMs'] === 'number' ? options['timeoutMs'] : undefined,
   };
-  return springArchOnEngine(plan, environment);
+  return yield* springArchSteps(plan, environment);
 }
 
 function runRules({
@@ -87,6 +88,10 @@ function runRules({
 }
 
 export function runSpringArch(options: ArchOptions): void {
+  runSteps(springArchTask(options));
+}
+
+export function* springArchTask(options: ArchOptions): EngineSteps<void> {
   const { module, tools, classpaths, pinned, springRoles, timeoutMs } = options;
   if (options['archRules'] !== true) {
     return;
@@ -94,7 +99,7 @@ export function runSpringArch(options: ArchOptions): void {
   const spawn = options['spawn'] ?? spawnSync;
   const output = path.join(options.reportDir, 'spring-arch.json');
   rmSync(output, { force: true });
-  if (ranOnEngine(options, output)) {
+  if (yield* ranOnEngine(options, output)) {
     return;
   }
   const rules = options['rules'];

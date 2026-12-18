@@ -14,7 +14,7 @@ import {
 } from './jdk-probe.mts';
 import { largest } from '../../../../shared/lists/lists.mts';
 
-export { isNoFittingJdk, noFittingJdk, skipWithoutJdk } from './jdk-skip.mts';
+export { isNoFittingJdk, noFittingJdk, skipStepsWithoutJdk, skipWithoutJdk } from './jdk-skip.mts';
 
 type ChooseRequest = {
   readonly tool: string;

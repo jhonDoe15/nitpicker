@@ -1,8 +1,8 @@
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 import {
-  runEngineSync,
   type EngineEnvironment,
   type EngineHooks,
   type EngineLog,
@@ -43,11 +43,11 @@ function leftToCpd(plan: CpdEnginePlan, reason: string, log: EngineLog | undefin
   return false;
 }
 
-export function cpdOnEngine(
+export function* cpdSteps(
   plan: CpdEnginePlan,
   environment: EngineEnvironment,
-  { run = (argumentList, options) => runEngineSync(argumentList, options), log }: EngineHooks = {},
-): boolean {
+  log?: EngineLog,
+): EngineSteps<boolean> {
   const logFile = path.join(path.dirname(plan.report), CPD_ENGINE_LOG);
   rmSync(plan.report, { force: true });
   rmSync(logFile, { force: true });
@@ -55,13 +55,22 @@ export function cpdOnEngine(
   if (binary === undefined || plan.directories.length === 0) {
     return false;
   }
-  const { status, stderr } = run(['cpd', '--report', plan.report, ...plan.directories], {
+  const { status, stderr } = yield {
+    argumentList: ['cpd', '--report', plan.report, ...plan.directories],
     binary,
     environment,
-  });
+  };
   if (status !== 0 || !existsSync(plan.report)) {
     return leftToCpd(plan, stderr.trim() || `exit status ${String(status)}`, log);
   }
   writeFileSync(logFile, ENGINE_USED);
   return true;
+}
+
+export function cpdOnEngine(
+  plan: CpdEnginePlan,
+  environment: EngineEnvironment,
+  { run, log }: EngineHooks = {},
+): boolean {
+  return runSteps(cpdSteps(plan, environment, log), run);
 }
