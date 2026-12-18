@@ -17,6 +17,7 @@ import {
 } from '../../builds/spotbugs/detectors/spotbugs-detectors.mts';
 import { runSpotbugs } from '../maven-lint.mts';
 import { parseJson, textsOf } from '../../../../shared/values/readers.mts';
+import { classFile } from '../test-support/class-constants.mts';
 import { sourceModule } from '../__tests__/maven-lint-support.mts';
 
 const EMPTY_SARIF = JSON.stringify({
@@ -44,6 +45,7 @@ function script(file: string, lines: readonly string[]): string {
 function runWith(
   engineFails: boolean,
   extraEnvironment: Record<string, string> = {},
+  addSources?: (source: string, classes: string) => void,
 ): { readonly runs: string[][]; readonly reportDir: string; readonly external: string } {
   const basedir = mkdtempSync(path.join(tmpdir(), 'nitpicker-spotbugs-engine-run-'));
   roots.push(basedir);
@@ -68,6 +70,7 @@ function runWith(
   mkdirSync(classes, { recursive: true });
   writeFileSync(path.join(source, 'A.java'), 'class A {}');
   writeFileSync(path.join(classes, 'A.class'), '');
+  addSources?.(source, classes);
   // A class directory stands in for an external jar: an empty file would read as a jar of unknown content.
   const external = path.join(basedir, 'repository/lib-classes');
   mkdirSync(external, { recursive: true });
@@ -135,6 +138,28 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
     expect(runs).toHaveLength(2);
     expect(runs[0]).toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
     expectFallback(runs[1], reportDir);
+  });
+
+  it('keeps the whole module on the engine when Loggers.java declares only Sample', () => {
+    const { runs, reportDir } = runWith(
+      false,
+      { NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' },
+      (source, classes) => {
+        mkdirSync(path.join(source, 'demo'));
+        mkdirSync(path.join(classes, 'demo'));
+        writeFileSync(path.join(source, 'demo/Loggers.java'), 'package demo; class Sample {}');
+        writeFileSync(
+          path.join(classes, 'demo/Sample.class'),
+          classFile({ sourceFile: 'Loggers.java' }),
+        );
+      },
+    );
+
+    const source = path.resolve(reportDir, '../src');
+    expect(runs).toEqual([]);
+    expect(readFileSync(path.join(reportDir, 'spotbugs-engine-sources.txt'), 'utf8')).toBe(
+      [path.join(source, 'A.java'), path.join(source, 'demo/Loggers.java'), ''].join('\n'),
+    );
   });
 
   it('starts no SpotBugs when the engine covers every enabled detector', () => {
