@@ -178,8 +178,8 @@ function addWorktree(
  * With a `cone` of repository-relative folders, checks out only them and the files beside their
  * parents, with the sparse settings on the command line (`git sparse-checkout set` would turn on
  * extensions.worktreeConfig in the user's repository). A link in the checked-out cone that points
- * out of it, or at a file the cone left out, redoes the worktree as a full checkout, so no caller
- * depends on the cone being predicted right.
+ * at a path the cone left out or filled only in part, or a failure while checking the links,
+ * redoes the worktree as a full checkout, so no caller depends on the cone being predicted right.
  */
 export function addTemporaryWorktree(repositoryRoot: string, request: WorktreeRequest): Worktree {
   const worktree = addWorktree(repositoryRoot, request);
