@@ -1175,19 +1175,25 @@ pub fn null_away(context: &Context, root: Node) {
                 if flow.unboxes(node) {
                     flow.unboxing(node, &mut reported);
                 }
-                let (object, mark) = match node.kind() {
-                    "field_access" | "method_invocation" => (node.child_by_field_name("object"), "."),
-                    "array_access" => (node.child_by_field_name("array"), "["),
-                    "method_reference" => (named_children(node).into_iter().next(), "::"),
+                // `tray.tag = tag` writes through `tray`: the field access on the left is no step of its own, the
+                // assignment is, and the write dereferences `tray` as a read would.
+                let written = node.child_by_field_name("left").filter(|left| left.kind() == "field_access");
+                let site = if node.kind() == "assignment_expression" { written.unwrap_or(node) } else { node };
+                let (object, mark) = match site.kind() {
+                    "field_access" | "method_invocation" => (site.child_by_field_name("object"), "."),
+                    "array_access" => (site.child_by_field_name("array"), "["),
+                    "method_reference" => (named_children(site).into_iter().next(), "::"),
                     _ => continue,
                 };
                 let Some(object) = object else { continue };
-                if !flow.may_be_null(object) || !reported.insert((node.id(), DEREFERENCED)) {
+                if !flow.may_be_null(object) || !reported.insert((site.id(), DEREFERENCED)) {
                     continue;
                 }
-                let sign = children(node).into_iter().find(|part| part.kind() == mark && part.start_byte() >= object.end_byte());
-                let at = sign.filter(|_| mark != "::").map_or(node.start_byte(), |sign| sign.start_byte());
-                context.report("NullAway", node, at, &format!("dereferenced expression '{}' is @Nullable", context.text(object)));
+                let after = |part: &Node| part.kind() == mark && part.start_byte() >= object.end_byte();
+                let sign = children(site).into_iter().find(after);
+                let at = sign.filter(|_| mark != "::").map_or(site.start_byte(), |sign| sign.start_byte());
+                let message = format!("dereferenced expression '{}' is @Nullable", context.text(object));
+                context.report("NullAway", site, at, &message);
             }
         }
         for block in 0..flow.cfg.blocks.len() {

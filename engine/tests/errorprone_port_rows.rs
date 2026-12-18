@@ -106,3 +106,12 @@ fn boolean_literal_reports_statically_imported_constants() {
     ]);
     assert_eq!(rows("Flags.java", &["BooleanLiteral"]), expected);
 }
+
+/// Writing a field through a value that may be null dereferences it, as a read does: `tray.tag = tag` after
+/// `tray = trays.get(key)`, and `trays.get(key).tag = tag`. After `containsKey`, inside a loop over `keySet()` or
+/// after a null check NullAway knows the value is there.
+#[test]
+fn null_away_reports_a_field_write_through_a_nullable_value() {
+    let expected = wanted(&[(15, "NullAway", ""), (21, "NullAway", ""), (47, "NullAway", ""), (52, "NullAway", "")]);
+    assert_eq!(rows("Racks.java", &["NullAway"]), expected);
+}
