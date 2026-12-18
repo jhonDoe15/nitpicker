@@ -8,6 +8,8 @@ final class Library {
   private static final Set<String> MAP_MUTATORS =
       Set.of("put", "putAll", "putIfAbsent", "compute", "computeIfAbsent", "computeIfPresent", "merge", "replace",
           "replaceAll", "setProperty", "add", "addAll", "addIfAbsent", "set", "setAll");
+  private static final Set<String> KEYED_MUTATORS =
+      Set.of("put", "putAll", "putIfAbsent", "compute", "computeIfAbsent", "computeIfPresent", "merge", "replace", "setProperty");
   private static final Set<String> TEXT_MUTATORS =
       Set.of("append", "insert", "replace", "setCharAt", "appendCodePoint");
   private static final Set<String> COLLECTION_MUTATORS =
@@ -57,6 +59,12 @@ final class Library {
         || (is(owner, Map.Entry.class) && name.equals("setValue"))
         || (is(owner, java.util.ListIterator.class) && (name.equals("set") || name.equals("add")))
         || ((is(owner, StringBuilder.class) || is(owner, StringBuffer.class)) && TEXT_MUTATORS.contains(name));
+  }
+
+  Set<String> keyOf(String owner, String name, List<? extends Flow> values) {
+    return is(owner, Map.class) && KEYED_MUTATORS.contains(name) && values.size() > 1
+        ? values.get(1).taint
+        : Set.of();
   }
 
   Optional<Integer> staticTarget(String owner, String name) {

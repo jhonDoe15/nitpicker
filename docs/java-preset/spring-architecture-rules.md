@@ -122,7 +122,12 @@ field, an array element or a collection, map (also `MultiValueMap`, `HttpHeaders
 `Map.Entry`, `ListIterator`, `AtomicReference` or `StringBuilder` mutator. A call on a static field
 whose value is an instance of one of the project's own classes (`Services.audit.record(id)`) is not a
 store into that field, even when that object keeps the value; a static collection or map that is
-filled, or a static field that is assigned, is.
+filled, or a static field that is assigned, is. A map that such a static singleton holds, reached
+through its field or a getter (`Services.registry.rows().put(key, status)`), reports only when request
+data picks the key of a keyed write (`put`, `putAll`, `putIfAbsent`, `compute`, `computeIfAbsent`,
+`computeIfPresent`, `merge`, `replace`, `setProperty`): a constant key is process-wide state the
+singleton shares on purpose, a request-derived key can serve one caller's value to another. Other
+writes into what such a singleton holds (a list it keeps, a field of it) do not report.
 
 Constructors, static initializers, `@PostConstruct`, `afterPropertiesSet`, `@Bean` methods and
 injection methods (`@Autowired`, `@Inject`, `@Resource`) are set-up and never report. In set-up methods

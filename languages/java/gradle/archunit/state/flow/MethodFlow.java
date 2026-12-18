@@ -9,6 +9,7 @@ final class MethodFlow {
   static final class Store {
     final Set<String> targets = new TreeSet<>();
     final Set<String> values = new TreeSet<>();
+    final Set<String> keys = new TreeSet<>();
     final String op;
 
     Store(String op) {
@@ -85,6 +86,10 @@ final class MethodFlow {
     Store store = stores.computeIfAbsent(key, ignored -> new Store(op));
     store.targets.addAll(targets);
     store.values.addAll(values);
+  }
+
+  void keyedBy(int index, Set<String> keys) {
+    stores.get(String.valueOf(index)).keys.addAll(keys);
   }
 
   void call(int index, Call call, List<? extends Flow> arguments) {
