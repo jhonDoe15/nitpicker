@@ -3,6 +3,7 @@ import { type FileHandle, open } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { enterProcessTask } from '../../../../shared/processes/process-log/process-log.mts';
 
 type HostedRequest = {
   readonly script: string;
@@ -165,7 +166,9 @@ export async function serveRequests(
     if (line.trim() === '') {
       continue;
     }
-    const status = await runRequest(requestOf(line), host);
+    const request = requestOf(line);
+    enterProcessTask(request.env, request.cwd);
+    const status = await runRequest(request, host);
     const retire = process.memoryUsage.rss() > (host.retireResidentBytes ?? RETIRE_RESIDENT_BYTES);
     writeStatus(host.statusDescriptor, status, retire);
     if (retire) {
