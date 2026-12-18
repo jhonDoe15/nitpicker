@@ -12,7 +12,11 @@ A release follows these steps in order. Don't skip ahead: each one needs the one
    the CI run on the latest `integration` push passes. Fix failures forward on `integration`.
 2. **Wait for the maintainers' go.** Merging `integration` into `main` needs their explicit
    approval for this release. Then merge it through a pull request from `integration` into `main`.
-   Never turn on auto-merge for that pull request.
+   Never turn on auto-merge for that pull request, and merge it with a merge commit, never squash or
+   rebase, so the merged pull requests stay ancestors of `main`.
+   After the merge, check that the `fixed-on-integration` workflow run on `main` closed the issues
+   labelled `status: fixed-on-integration`, or run
+   `node scripts/release/fixed-on-integration/fixed-on-integration.mts close --apply` yourself.
 3. **Cut the release from `main`**, following [docs/releasing.md](../../../docs/releasing.md):
    bump the version, write the changelog entry, test, tag, and create the GitHub release. Publishing
    to npm (step 6 there) needs the maintainers' OK as well.
