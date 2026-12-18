@@ -160,7 +160,9 @@ in the same format, so nothing that reads them changes.
 The `java` families are lenses over one visit: each file of their union is outlined once for every lens that needs a
 project and parsed once for every lens's rules, and the first `java-structure` family takes its facts from the same
 tree (a file the lenses do not list is parsed for it alone). Each lens keeps its own rules, settings, class path and
-project, built from the outlines of its own files in its own order, so its findings are those of its own call. Lenses
+project, built from the outlines of its own files in its own order, so its findings are those of its own call. As in
+`java-requests`, each class path entry is listed and read once for all the lenses that name it
+(`types::index::entries`), and each lens builds its own index over the listings in its own order. Lenses
 share a visit only when they read files in the same character set; `java-structure` reads UTF-8, so it joins the
 lenses without `--encoding`. Thread caches keep the last `request::cache::KEPT` requests, so lenses that interleave
 on a thread do not refill each other's. `cpd` (its own lexer), `java-reuse` (the tree of the raw text),
@@ -556,6 +558,33 @@ blanked (kept when a class is declared inside). The outlines are dropped before 
 parsed again for its rules and dropped when they are done, so the peak does not grow with the full trees of the
 whole project. Class files are listed at start and read on first use.
 
+### Several Java calls in one process (`java-requests`)
+
+`nitpicker-engine [settings] java-requests --requests <file|-> [--rules <a,b>] [--custom-rules <path>]...` answers
+several Java calls in one process. Each non-empty line of the request file is the JSON array of one call's own
+arguments, as `java` takes them: the sources or `--files`, `--out` (required), `--classpath`, `--module-path`,
+`--spotbugs-classpath`, `--classes`, `--release`, `--source`, `--encoding`, `--lombok`, `--lombok-version`,
+`--android-compatible`, `--test-only` and `--duplicates`, and the settings of a request (`PER_REQUEST`, see above)
+and `--rules`. A line's request settings come on top of the command line's, as if the flag were given once more; a
+line's `--rules` replaces the command line's, which hold for the lines that name none. The other settings, the debug
+switches and `--custom-rules` hold for the whole process and go on the command line once; a line that names one is
+refused with exit status 2, as is `--audit-calls`. Every line is read and checked before the first request runs: its JSON,
+its flags, `--out`, and that its `--files` list or its source folders exist. After each
+request, one JSON line goes to stdout: `{request, out, files, findings, ms, peakMb}` (`peakMb`: the process's peak
+resident memory so far, `null` off Linux). Each request's report is the one a `java` call with the same arguments
+writes.
+
+Each class path entry (a class folder, jar or jmod, the JDK's `lib/modules`, `ct.sym` for a release) is listed once,
+keyed by its canonical path, size and modification time, and each of its class files is read, parsed and scanned
+once, for all the requests that name the entry (`src/java/types/entries.rs`). Each request still builds its own index
+over those listings in the order of its own class path and module path, so two requests whose class paths hold the
+same class in a different order each find their own copy, and the SpotBugs view, the ancestor and nullness caches
+stay per request. An entry is dropped after the last request that names it; the JDK's entries stay until the process
+ends. Each request runs on a worker pool of its own, so nothing a request's workers kept on their threads reaches the
+next request. On stderr, the last line gives the store's totals: entries listed, listings reused, entries dropped and
+kept, and the peak memory. The `custom-stats` debug file is written after each request with the sums of the
+requests so far.
+
 ## Speed rules for engine code
 
 - Ask `engine::source::parent(node)`, never `node.parent()`, in code that runs per node. tree-sitter finds a
@@ -901,6 +930,21 @@ type check sends the server a `{"command": "typescript-typecheck", "args": ["--c
 compiler's own diagnostics (`configErrors`, `program`, `diagnostics`, `rootFiles`, and the program's and the scoped
 tsconfig's `files`), and nitpicker turns them into findings as it does with a compiler of the check's own, which it
 opens when no answer comes.
+
+The served calls run at once. `typescript-typed-serve` reads one job line after another, each with an `id` the
+run's server adds, runs each on a thread of its own and writes each answer with the same `id` when it is done. All
+of them ask one compiler, started in its JSON-RPC mode (`--api --async`), which takes a question while it still
+works on others; each call has its own channel to it and waits only for its own answers. The first call starts the
+compiler, and later calls wait only for the start; a call that leaves the compiler unfit (a type check that failed
+part way) retires it, and the next call starts another. A call's first snapshot is built from the latest one any
+call made (`src/typescript/types/shared/`), so the files both programs hold are parsed once, and a snapshot is
+released once no call uses it and a newer one is the latest. Each snapshot records how many entries of the run's log
+of changed files it holds, so a call that builds on an older snapshot still tells the compiler about every file that
+changed since, even when another call saw the change first. The run's server (`shared/engine/typed-server/`) sends a
+job whenever none runs, and each further one only while fewer than the machine's cores run and the run's memory
+ledger leases room for its program (half the compiler's memory limit); a call that gets no room runs once room is
+leased or no other call runs. The run's server and its job lines are in `docs/internals.md` (Shared typed server).
+A compiler of a call's own, outside the server, still uses the MessagePack pipe.
 
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option

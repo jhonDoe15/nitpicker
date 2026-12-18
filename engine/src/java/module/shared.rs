@@ -3,6 +3,7 @@
 //! that needs a project, and parsed once for every lens's rules and the structure collector. Each lens keeps its own
 //! project, so its findings are those of its own call.
 use crate::cli::java::Call;
+use std::time::Duration;
 use crate::engine::encoding::Charset;
 use crate::engine::runner::{self, Checked, RunResult};
 use crate::engine::source::SourceFile;
@@ -22,8 +23,17 @@ struct Entry {
     structure: Option<usize>,
 }
 
+/// A `java` family: its call, the rule ids it selects, its files, and when it started and how long listing took.
+pub struct JavaLens {
+    pub call: Call,
+    pub only: Option<Vec<String>>,
+    pub files: Vec<PathBuf>,
+    pub started: Instant,
+    pub listed: Duration,
+}
+
 struct Lens<'a> {
-    call: &'a Call,
+    call: &'a JavaLens,
     rules: Vec<Box<dyn FileRule>>,
     project: Box<Project>,
 }
@@ -35,14 +45,14 @@ pub struct Answers {
 
 /// Runs the lenses of `calls`, which read their files in `encoding`, and the structure call when given (it reads
 /// files as UTF-8, so only with no `encoding`).
-pub fn visit(calls: &[&Call], structure: Option<&structure::Call>, encoding: Option<Charset>) -> Answers {
+pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding: Option<Charset>) -> Answers {
     let started = Instant::now();
     let entries = entries(calls, structure);
     let mut lenses: Vec<Result<(Vec<Box<dyn FileRule>>, bool), Stop>> = calls
         .iter()
         .map(|call| {
             stop::family(|| {
-                let rules = runner::rules_of(&Java, &call.options, call.only.as_deref());
+                let rules = runner::rules_of(&Java, &call.call.options, call.only.as_deref());
                 let needed = rules.iter().any(|rule| rule.needs_project());
                 (rules, needed)
             })
@@ -52,7 +62,7 @@ pub fn visit(calls: &[&Call], structure: Option<&structure::Call>, encoding: Opt
         .par_iter()
         .map(|entry| {
             let needed = entry.lenses.iter().any(|(lens, _)| matches!(&lenses[*lens], Ok((_, true))));
-            needed.then(|| runner::outline_of(&entry.path, &Java, &calls[entry.lenses[0].0].options)).flatten()
+            needed.then(|| runner::outline_of(&entry.path, &Java, &calls[entry.lenses[0].0].call.options)).flatten()
         })
         .collect();
     let outline_ms = started.elapsed().as_secs_f64() * 1e3;
@@ -70,7 +80,7 @@ pub fn visit(calls: &[&Call], structure: Option<&structure::Call>, encoding: Opt
             let (rules, needed) = made?;
             stop::family(|| {
                 let outlines: Vec<SourceFile> = if needed { positions.iter().filter_map(|at| outlined[(*at)?].clone()).collect() } else { Vec::new() };
-                let project = Java.project(&outlines, &call.options, needed);
+                let project = Java.project(&outlines, &call.call.options, needed);
                 Lens { call, rules, project }
             })
         })
@@ -94,7 +104,7 @@ pub fn visit(calls: &[&Call], structure: Option<&structure::Call>, encoding: Opt
         .zip(per_lens)
         .map(|(lens, checked)| {
             let lens = lens?;
-            stop::family(|| runner::assemble(checked.into_iter().flatten().collect(), &lens.rules, lens.project.as_ref(), lens.call.min_tokens))
+            stop::family(|| runner::assemble(checked.into_iter().flatten().collect(), &lens.rules, lens.project.as_ref(), lens.call.call.min_tokens))
         })
         .collect();
     eprintln!(
@@ -109,7 +119,7 @@ pub fn visit(calls: &[&Call], structure: Option<&structure::Call>, encoding: Opt
 
 /// The files of every lens and of the structure list, once each: a lens's file by its path as written, and a
 /// structure file with the lens file it is when both name the same absolute path.
-fn entries(calls: &[&Call], structure: Option<&structure::Call>) -> Vec<Entry> {
+fn entries(calls: &[&JavaLens], structure: Option<&structure::Call>) -> Vec<Entry> {
     let mut entries: Vec<Entry> = Vec::new();
     let mut by_path: HashMap<&PathBuf, usize> = HashMap::new();
     for (lens, call) in calls.iter().enumerate() {
@@ -146,7 +156,7 @@ fn visit_entry(entry: &Entry, lenses: &[Result<Lens, Stop>], structure: Option<&
                 Err(_) => Some(runner::lost(&shown)),
                 Ok(None) => None,
                 Ok(Some(file)) => {
-                    let checked = || runner::check(file, &Java, &built.rules, built.project.as_ref(), built.call.min_tokens);
+                    let checked = || runner::check(file, &Java, &built.rules, built.project.as_ref(), built.call.call.min_tokens);
                     Some(guard::file("rules", &shown, checked).unwrap_or_else(|_| runner::lost(&shown)))
                 }
             };

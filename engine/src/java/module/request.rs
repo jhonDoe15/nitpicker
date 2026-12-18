@@ -35,9 +35,8 @@ impl Command {
     pub fn run_alone(self, arguments: &[String], request: Request) {
         match self {
             Command::Java => {
-                if let Some(call) = crate::cli::java::prepare(arguments, request) {
-                    let result = crate::engine::runner::run(&call.files, &crate::java::Java, call.only.as_deref(), call.min_tokens, &call.options);
-                    crate::cli::java::finish(&call, &result);
+                if let Some((call, only)) = crate::cli::java::prepare(arguments, request) {
+                    crate::cli::java::analyze(&call, only.as_deref(), crate::engine::report::Format::given());
                 }
             }
             Command::Cpd => crate::java::cpd::run(arguments),
