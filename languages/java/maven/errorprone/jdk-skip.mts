@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { explainedError } from '../../../../shared/messages/troubleshooting.mts';
 import { fieldOf, messageOf } from '../../../../shared/values/readers.mts';
+import type { EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 
 type SkipRequest = {
   readonly reportDir: string;
@@ -25,19 +26,31 @@ function writeReport(reportDir: string, name: string, content: string): void {
   writeFileSync(full, content);
 }
 
-export function skipWithoutJdk(
-  { reportDir, file, placeholders = {} }: SkipRequest,
-  action: () => void,
-): void {
+function skipped({ reportDir, file, placeholders = {} }: SkipRequest, error: unknown): void {
+  if (!isNoFittingJdk(error)) {
+    throw error;
+  }
+  writeReport(reportDir, file, `${messageOf(error)}\n`);
+  for (const [name, content] of Object.entries(placeholders)) {
+    writeReport(reportDir, name, content);
+  }
+}
+
+export function* skipStepsWithoutJdk(
+  request: SkipRequest,
+  steps: EngineSteps<void>,
+): EngineSteps<void> {
+  try {
+    yield* steps;
+  } catch (error) {
+    skipped(request, error);
+  }
+}
+
+export function skipWithoutJdk(request: SkipRequest, action: () => void): void {
   try {
     action();
   } catch (error) {
-    if (!isNoFittingJdk(error)) {
-      throw error;
-    }
-    writeReport(reportDir, file, `${messageOf(error)}\n`);
-    for (const [name, content] of Object.entries(placeholders)) {
-      writeReport(reportDir, name, content);
-    }
+    skipped(request, error);
   }
 }
