@@ -37,6 +37,8 @@ export type AnalyzerHost = {
   readonly stderrDescriptor: number;
   /** Above this resident size the host answers its task, asks not to be given more and stops. */
   readonly retireResidentBytes?: number;
+  /** Adds the host's resident size in mebibytes to each status line, for the pool that keeps it idle. */
+  readonly reportResident: boolean;
 };
 
 const HOSTED_RUN_EXPORT = 'hostedRun';
@@ -107,8 +109,18 @@ function reportFailure(descriptor: number, error: unknown): void {
 
 const RETIRE_RESIDENT_BYTES = 1.5 * 1024 * 1024 * 1024;
 
-function writeStatus(descriptor: number, status: number, retire: boolean): void {
-  writeSync(descriptor, `${JSON.stringify(retire ? { status, retire } : { status })}\n`);
+const MEBIBYTE = 1024 * 1024;
+
+type Reply = {
+  readonly status: number;
+  readonly resident: number | undefined;
+  readonly retire: boolean;
+};
+
+function writeStatus(descriptor: number, { status, resident, retire }: Reply): void {
+  const megabytes = resident === undefined ? {} : { megabytes: Math.ceil(resident / MEBIBYTE) };
+  const line = { status, ...megabytes, ...(retire ? { retire } : {}) };
+  writeSync(descriptor, `${JSON.stringify(line)}\n`);
 }
 
 async function hostedRunOf(script: string): Promise<HostedRun> {
@@ -169,8 +181,13 @@ export async function serveRequests(
     const request = requestOf(line);
     enterProcessTask(request.env, request.cwd);
     const status = await runRequest(request, host);
-    const retire = process.memoryUsage.rss() > (host.retireResidentBytes ?? RETIRE_RESIDENT_BYTES);
-    writeStatus(host.statusDescriptor, status, retire);
+    const resident = process.memoryUsage.rss();
+    const retire = resident > (host.retireResidentBytes ?? RETIRE_RESIDENT_BYTES);
+    writeStatus(host.statusDescriptor, {
+      status,
+      resident: host.reportResident ? resident : undefined,
+      retire,
+    });
     if (retire) {
       return;
     }
