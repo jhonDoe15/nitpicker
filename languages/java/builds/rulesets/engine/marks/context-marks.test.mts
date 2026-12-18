@@ -29,6 +29,7 @@ describe('context marks', () => {
   it('asks the engine for every mark rule as an XPath rule that reports where a fact clears a line', () => {
     expect(contextMarkRules().map(({ name, port, vouch }) => [name, port, vouch])).toEqual([
       ['NitpickerMarkStartUpThread', '', false],
+      ['NitpickerMarkPacedSleep', '', false],
     ]);
     expect(contextMarkRules().every(({ xpath }) => xpath.includes('nitpicker:'))).toBe(true);
   });
@@ -39,16 +40,16 @@ describe('context marks', () => {
 
     const rows = withoutContextMarks(folder, [
       row('Fast', file, 3),
-      row('NitpickerMarkStartUpThread', file, 9),
+      row('NitpickerMarkPacedSleep', file, 9),
       row('NitpickerMarkStartUpThread', file, 12),
     ]);
     const marked = readContextMarks(folder);
 
     expect(rows.map(({ rule }) => rule)).toEqual(['Fast']);
-    expect(marked('new-thread', file, 9)).toBe(true);
+    expect(marked('thread-sleep', file, 9)).toBe(true);
     expect(marked('new-thread', file, 12)).toBe(true);
-    expect(marked('thread-sleep', file, 9)).toBe(false);
-    expect(marked('new-thread', file, undefined)).toBe(false);
-    expect(readContextMarks(reportDir())('new-thread', file, 9)).toBe(false);
+    expect(marked('new-thread', file, 9)).toBe(false);
+    expect(marked('thread-sleep', file, undefined)).toBe(false);
+    expect(readContextMarks(reportDir())('thread-sleep', file, 9)).toBe(false);
   });
 });

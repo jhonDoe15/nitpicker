@@ -3,5 +3,10 @@
     "name": "NitpickerMarkStartUpThread",
     "guards": "new-thread",
     "xpath": "//MethodCall[@MethodName = ('start', 'startVirtualThread')][nitpicker:runsAt('post-construct', 'startup')]"
+  },
+  {
+    "name": "NitpickerMarkPacedSleep",
+    "guards": "thread-sleep",
+    "xpath": "let $bounded := function($loop) as xs:boolean {\n      exists($loop[self::ForStatement]\n        [let $name := ForInit/LocalVariableDeclaration/VariableDeclarator[NumericLiteral]/VariableId/@Name\n         return count($name) = 1\n           and InfixExpression[@Operator = ('<', '<=')][*[1][self::VariableAccess][@Name = $name]]\n                 [*[2][self::NumericLiteral][@ValueAsInt <= 10]]\n           and ForUpdate/StatementExpressionList/UnaryExpression[@Operator = '++']/VariableAccess[@Name = $name]])\n    }\nreturn //MethodCall[@MethodName = 'sleep']\n  [not(ancestor::SynchronizedStatement)]\n  [not(ancestor::MethodDeclaration[1][pmd-java:modifiers() = 'synchronized'])]\n  [not(nitpicker:runsAt('request'))]\n  [ancestor::*[self::WhileStatement or self::DoStatement or self::ForStatement or self::ForeachStatement or self::LambdaExpression or self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer or self::ClassBody][1][self::WhileStatement or self::DoStatement or self::ForStatement or self::ForeachStatement][nitpicker:polling() or nitpicker:runsAt('shutdown')]\n   or ancestor::*[self::CatchClause or self::WhileStatement or self::DoStatement or self::ForStatement or self::ForeachStatement or self::LambdaExpression or self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer or self::ClassBody][1][self::CatchClause]\n        /ancestor::*[self::WhileStatement or self::DoStatement or self::ForStatement or self::ForeachStatement or self::LambdaExpression or self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer or self::ClassBody][1][$bounded(.)]]"
   }
 ]

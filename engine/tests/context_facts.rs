@@ -202,3 +202,13 @@ fn a_thread_started_at_start_up_is_marked() {
     assert_eq!(lines_of("thread-marks", name, mark_rule(name)), ["Workers.java:20", "Workers.java:48"]);
 }
 
+/// A sleep that paces a worker's polling loop, waits in a shutdown drain loop, or backs off in a retry loop of at most
+/// ten attempts, in its `catch`, is marked so its forbidden-apis `thread-sleep` finding is dropped (#4074). Not marked:
+/// a sleep in a helper or a loop not known to be a worker's, a long retry loop, one under a lock, one on a request
+/// path and a sleep used to wait for other work.
+#[test]
+fn a_pacing_or_backoff_sleep_is_marked() {
+    let name = "NitpickerMarkPacedSleep";
+    let expected = ["Workers.java:64", "Workers.java:92", "Workers.java:106", "Workers.java:155"];
+    assert_eq!(lines_of("thread-marks", name, mark_rule(name)), expected);
+}
