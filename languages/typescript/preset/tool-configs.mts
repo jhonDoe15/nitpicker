@@ -87,6 +87,7 @@ function extendedTsconfigText(
           layout,
           projectDirectory,
           withRootFiles,
+          forTypecheck: withRootFiles,
         }),
   );
 }
@@ -253,12 +254,12 @@ function projectLayeredTsconfig(
     layout,
     projectDirectory,
     withRootFiles,
-    forTypecheck = withRootFiles,
+    forTypecheck,
   }: {
     layout: ToolLayout;
     projectDirectory: string;
     withRootFiles: boolean;
-    forTypecheck?: boolean;
+    forTypecheck: boolean;
   },
 ): Record<string, unknown> {
   const javascriptOptions = javascriptProjectOptions(layout, projectDirectory, extended);

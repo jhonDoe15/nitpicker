@@ -1,5 +1,4 @@
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
@@ -18,11 +17,10 @@ afterEach(() => {
 });
 
 function loggingEngine(real: string): { readonly binary: string; readonly calls: () => string[] } {
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-calls-'));
+  const folder = createProject({ files: { 'calls.log': '' } });
   folders.push(folder);
   const log = path.join(folder, 'calls.log');
   const binary = path.join(folder, 'engine');
-  writeFileSync(log, '');
   writeFileSync(binary, `#!/bin/sh\necho "$@" >> '${log}'\nexec '${real}' "$@"\n`);
   chmodSync(binary, 0o755);
   return { binary, calls: () => readFileSync(log, 'utf8').split('\n').filter(Boolean) };

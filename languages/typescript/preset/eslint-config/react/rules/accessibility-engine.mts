@@ -2,6 +2,11 @@ import { isDeepStrictEqual } from 'node:util';
 import { fieldOf, fieldsOf } from '../../../../../../shared/values/readers.mts';
 import { accessibilityOptionOverrides } from './accessibility-rules.mts';
 
+const KEY_UP = 'onKeyUp';
+const KEY_DOWN = 'onKeyDown';
+const KEY_PRESS = 'onKeyPress';
+const ON_ERROR = 'onError';
+const ON_LOAD = 'onLoad';
 const SETTINGS_KEY = 'jsx-a11y-x';
 const RULE_PREFIX = 'jsx-a11y/';
 const NO_OPTIONS: readonly unknown[] = [];
@@ -19,19 +24,19 @@ const PRESET_OPTIONS: Readonly<Record<string, readonly unknown[]>> = {
     {
       handlers: [
         'onClick',
-        'onError',
-        'onLoad',
+        ON_ERROR,
+        ON_LOAD,
         'onMouseDown',
         'onMouseUp',
-        'onKeyPress',
-        'onKeyDown',
-        'onKeyUp',
+        KEY_PRESS,
+        KEY_DOWN,
+        KEY_UP,
       ],
-      alert: ['onKeyUp', 'onKeyDown', 'onKeyPress'],
-      body: ['onError', 'onLoad'],
-      dialog: ['onKeyUp', 'onKeyDown', 'onKeyPress'],
-      iframe: ['onError', 'onLoad'],
-      img: ['onError', 'onLoad'],
+      alert: [KEY_UP, KEY_DOWN, KEY_PRESS],
+      body: [ON_ERROR, ON_LOAD],
+      dialog: [KEY_UP, KEY_DOWN, KEY_PRESS],
+      iframe: [ON_ERROR, ON_LOAD],
+      img: [ON_ERROR, ON_LOAD],
     },
   ],
   'no-noninteractive-element-to-interactive-role': [
@@ -48,12 +53,11 @@ const PRESET_OPTIONS: Readonly<Record<string, readonly unknown[]>> = {
   'no-static-element-interactions': [
     {
       allowExpressionValues: true,
-      handlers: ['onClick', 'onMouseDown', 'onMouseUp', 'onKeyPress', 'onKeyDown', 'onKeyUp'],
+      handlers: ['onClick', 'onMouseDown', 'onMouseUp', KEY_PRESS, KEY_DOWN, KEY_UP],
     },
   ],
 };
 
-/** The plugin's `defaultOptions` that the preset leaves as they are: ESLint merges them into the options it gives. */
 const PLUGIN_DEFAULTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   'alt-text': { elements: ['img', 'object', 'area', 'input[type="image"]'] },
   'anchor-ambiguous-text': { words: ['click here', 'here', 'link', 'a link', 'learn more'] },
@@ -104,7 +108,6 @@ const PLAIN_RULES = [
   'tabindex-no-positive',
 ];
 
-/** The options as ESLint hands them to the rule: the preset's first object over the plugin's defaults. */
 function effective(name: string, options: readonly unknown[]): readonly unknown[] {
   const defaults = PLUGIN_DEFAULTS[name];
   const [first = {}, ...rest] = options;

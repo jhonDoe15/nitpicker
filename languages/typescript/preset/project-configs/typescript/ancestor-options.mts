@@ -67,6 +67,6 @@ export function withRootFiles(text: string, files: readonly string[]): string {
     return text;
   }
   const config = fieldsOf(parseJson(text));
-  const listed = Array.isArray(config['files']) ? config['files'] : [];
+  const listed: unknown[] = Array.isArray(config['files']) ? (config['files'] as unknown[]) : [];
   return `${JSON.stringify({ ...config, files: [...listed, ...files] }, null, 2)}\n`;
 }

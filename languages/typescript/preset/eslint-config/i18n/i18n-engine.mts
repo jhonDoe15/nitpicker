@@ -25,7 +25,6 @@ function isWholeNumber(value: unknown): boolean {
   return typeof value === 'number' && Number.isInteger(value);
 }
 
-/** The options each rule may take on the engine; a rule not named here takes none. */
 const OPTION_CHECKS: ReadonlyMap<string, OptionCheck> = new Map([
   ['formatjs/enforce-default-message', ([mode]) => MODES.has(mode)],
   ['formatjs/enforce-description', ([mode]) => MODES.has(mode)],
@@ -47,11 +46,6 @@ function supportsOptions(ruleId: string, options: readonly unknown[]): boolean {
   return options.length === 1 && OPTION_CHECKS.get(ruleId)?.(options) === true;
 }
 
-/**
- * The plugin reads `settings.formatjs`, or the whole `settings` without it. The engine reads the
- * two name lists the preset sets there and nothing else: `ignoreTag` or `excludeMessageDeclCalls`
- * there would change what the rules find.
- */
 function supportsSettings(settings: unknown): boolean {
   const given = fieldOf(settings, SETTINGS_KEY);
   if (typeof given !== 'object' || given === null || Array.isArray(given)) {

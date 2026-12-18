@@ -15,15 +15,7 @@ const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.d.ts', '.d.mts'];
 const BUILD_FOLDER = /^(?:\.\/)?(?:dist|lib|build|out)\//u;
 const SCRIPT_EXTENSION = /\.(?:[cm]?js|jsx|d\.[cm]?ts|[cm]?ts|tsx)$/u;
 const MAX_FILES = 2000;
-const packages = new Map<string, ReadonlySet<string> | undefined>();
-
-function readText(file: string): string {
-  try {
-    return readFileSync(file, 'utf8');
-  } catch {
-    return '';
-  }
-}
+type PublicNames = ReadonlyMap<string, ReadonlySet<string>>;
 
 function readManifest(file: string): unknown {
   try {
@@ -33,16 +25,19 @@ function readManifest(file: string): unknown {
   }
 }
 
-function entryTargets(value: unknown): string[] {
-  if (typeof value === 'string') {
-    return [value];
+function entryTargets(root: unknown): string[] {
+  const targets: string[] = [];
+  const pending: unknown[] = [root];
+  for (const value of pending) {
+    if (typeof value === 'string') {
+      targets.push(value);
+    } else if (Array.isArray(value)) {
+      pending.push(...(value as unknown[]));
+    } else if (typeof value === 'object' && value !== null) {
+      pending.push(...Object.values(value));
+    }
   }
-  if (Array.isArray(value)) {
-    return value.flatMap(entryTargets);
-  }
-  return typeof value === 'object' && value !== null
-    ? Object.values(value).flatMap(entryTargets)
-    : [];
+  return targets;
 }
 
 function sourceCandidates(target: string): string[] {
@@ -56,7 +51,7 @@ function sourceCandidates(target: string): string[] {
 function entrySource(directory: string, entry: string): string | undefined {
   const relative = path.posix.normalize(entry.replaceAll('\\', '/'));
   const built = BUILD_FOLDER.exec(relative);
-  const stems = built === null ? [relative] : [relative, relative.replace(BUILD_FOLDER, 'src/')];
+  const stems = built === null ? [relative] : [relative, `src/${relative.slice(built[0].length)}`];
   return stems
     .map((stem) => resolvedSource(path.resolve(directory, stem)))
     .find((source) => source !== undefined);
@@ -110,47 +105,60 @@ function exportedFrom(file: string, wanted: string): Exported[] {
   });
 }
 
-function publicNames(entries: readonly string[]): ReadonlySet<string> {
+function publicNames(entries: readonly string[]): PublicNames {
   const pending: Exported[] = entries.map((file) => ({ file, name: '*' }));
-  const seen = new Set<string>();
+  const seen = new Map<string, Set<string>>();
+  let count = 0;
   for (const { file, name } of pending) {
-    const key = `${file}\0${name}`;
-    if (seen.has(key) || seen.size > MAX_FILES) {
+    const names = seen.get(file) ?? new Set<string>();
+    if (names.has(name) || count > MAX_FILES) {
       continue;
     }
-    seen.add(key);
-    pending.push(...exportedFrom(file, name));
+    names.add(name);
+    seen.set(file, names);
+    count += 1;
+    for (const exported of exportedFrom(file, name)) {
+      pending.push(exported);
+    }
   }
   return seen;
 }
 
-function packageEntries(directory: string): ReadonlySet<string> | undefined {
-  if (packages.has(directory)) {
-    return packages.get(directory);
-  }
-  const manifest = readManifest(path.join(directory, 'package.json'));
-  const entries =
-    fieldOf(manifest, 'private') === true
-      ? []
-      : ENTRY_FIELDS.flatMap((field) => entryTargets(fieldOf(manifest, field)));
-  const sources = [...new Set(entries.flatMap((entry) => entrySource(directory, entry) ?? []))];
-  const names = sources.length === 0 ? undefined : publicNames(sources);
-  packages.set(directory, names);
-  return names;
+function packageEntriesReader(): (directory: string) => PublicNames | undefined {
+  const packages = new Map<string, PublicNames | undefined>();
+  return (directory) => {
+    if (packages.has(directory)) {
+      return packages.get(directory);
+    }
+    const manifest = readManifest(path.join(directory, 'package.json'));
+    const entries =
+      fieldOf(manifest, 'private') === true
+        ? []
+        : ENTRY_FIELDS.flatMap((field) => entryTargets(fieldOf(manifest, field)));
+    const sources = [...new Set(entries.flatMap((entry) => entrySource(directory, entry) ?? []))];
+    const names = sources.length === 0 ? undefined : publicNames(sources);
+    packages.set(directory, names);
+    return names;
+  };
 }
 
-export function isPackageApi(file: string, contract: string): boolean {
+function isPackageApi(
+  file: string,
+  contract: string,
+  packageEntries: (directory: string) => PublicNames | undefined,
+): boolean {
   const directory = ancestorDirectories(path.dirname(file)).find((candidate) =>
     existsSync(path.join(candidate, 'package.json')),
   );
-  const names = directory === undefined ? undefined : packageEntries(directory);
-  return names !== undefined && (names.has(`${file}\0*`) || names.has(`${file}\0${contract}`));
+  const names = directory === undefined ? undefined : packageEntries(directory)?.get(file);
+  return names !== undefined && (names.has('*') || names.has(contract));
 }
 
 export function withoutPackageApi<
   Item extends { readonly file: string; readonly contract: string },
 >(findings: readonly Item[], sourceRoot: string): Item[] {
+  const packageEntries = packageEntriesReader();
   return findings.filter(
-    (item) => !isPackageApi(path.resolve(sourceRoot, item.file), item.contract),
+    (item) => !isPackageApi(path.resolve(sourceRoot, item.file), item.contract, packageEntries),
   );
 }
