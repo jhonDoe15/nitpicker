@@ -37,6 +37,9 @@ pub struct JavaProject {
     pub binaries: HashMap<String, String>,
     /// `--audit-calls`: the class directories `_CallAudit` reads.
     pub audit_classes: Vec<PathBuf>,
+    /// The settings of the request the project was built for, and a number no other project of the process has.
+    pub request: crate::engine::request::Request,
+    pub run: u64,
     /// How the code uses the fields some Error Prone fixes change (see `field_uses`).
     pub field_uses: HashMap<(String, String), u8>,
 }
@@ -142,6 +145,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     index.lombok_shares_annotations = options.lombok && options.lombok_version.as_deref().is_some_and(super::lombok::shares_annotations);
     index.android_compatible = options.android_compatible;
     index.test_only = options.test_only;
+    index.errorprone_checks = crate::java::selection::of(&options.request, "_ErrorProne");
     index.source_level = release.or(options.source).unwrap_or_else(jdk_major);
     let modules = module_entries(&options.module_path);
     let mut entries = [modules.as_slice(), classpath].concat();
@@ -272,7 +276,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     let mut packages: Vec<&String> = scopes.iter().map(|scope| &scope.package).filter(|package| !package.is_empty()).collect();
     packages.sort();
     packages.dedup();
-    index.checked_packages = crate::engine::settings::names("--checkreturnvalue-packages").unwrap_or_else(|| {
+    index.checked_packages = options.request.names("--checkreturnvalue-packages").unwrap_or_else(|| {
         packages.iter().filter(|name| !packages.iter().any(|other| name.starts_with(&format!("{other}.")))).map(|name| (*name).clone()).collect()
     });
     eprintln!(
@@ -308,6 +312,8 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
         binaries,
         field_uses,
         audit_classes: options.audit_calls.clone(),
+        request: options.request.clone(),
+        run: crate::engine::request::cache::next_number(),
         rewritten: Default::default(),
         writers: Default::default(),
         string_fields: Default::default(),

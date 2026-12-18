@@ -179,7 +179,7 @@ impl Classes<'_> {
         if *path == self.context.file.path {
             return self.from_declaration(self.context.file, self.context.resolver.scope, class);
         }
-        let parsed = super::null_check_places::parsed(path)?;
+        let parsed = super::null_check_places::parsed(self.context.project.run, path)?;
         let (file, scope) = &*parsed;
         if file.tree.root_node().has_error() || file.text.contains("\\u") {
             return None;
@@ -198,7 +198,7 @@ impl Classes<'_> {
             return signature_return(&only);
         }
         let path = self.context.project.sources.get(class)?;
-        let parsed = if *path == self.context.file.path { None } else { Some(super::null_check_places::parsed(path)?) };
+        let parsed = if *path == self.context.file.path { None } else { Some(super::null_check_places::parsed(self.context.project.run, path)?) };
         let (file, scope) = match &parsed {
             Some(parsed) => (&parsed.0, &parsed.1),
             None => (self.context.file, self.context.resolver.scope),

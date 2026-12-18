@@ -48,6 +48,7 @@ pub fn call_argument(arguments: &mut Args, argument: &str, call: &mut Call) -> b
 pub fn run(rest: &[String]) {
     let mut arguments = Args::new("java", rest);
     let mut call = Call::default();
+    call.options.request = engine::request::Request::from_settings();
     let mut only: Option<Vec<String>> = None;
     let mut dump = false;
     let mut custom_paths = Vec::new();
@@ -66,7 +67,7 @@ pub fn run(rest: &[String]) {
     if !custom_paths.is_empty() && !call.options.audit_calls.is_empty() {
         args::fail("--custom-rules does not go with --audit-calls");
     }
-    let only = selected(only, &custom_paths);
+    let only = selected(only, &custom_paths, &mut call.options.request);
     let language = java::Java;
     if dump {
         let Some(path) = call.roots.first() else { args::fail("--dump needs a file") };
@@ -80,16 +81,19 @@ pub fn run(rest: &[String]) {
     analyze(&call, only.as_deref(), report::Format::given());
 }
 
-/// Activates the custom rules and resolves the names of `--rules` to the rule ids the runner selects.
-pub fn selected(only: Option<Vec<String>>, custom_paths: &[PathBuf]) -> Option<Vec<String>> {
+/// Activates the custom rules and resolves the names of `--rules` to the rule ids the runner selects; both go into the
+/// request.
+pub fn selected(only: Option<Vec<String>>, custom_paths: &[PathBuf], request: &mut engine::request::Request) -> Option<Vec<String>> {
     let mut only = only;
     if !custom_paths.is_empty() || only.iter().flatten().any(|name| name.starts_with("custom/")) {
-        custom::java::activate(custom_rules(custom_paths, only.as_deref(), |language| language == custom::language::Language::Java));
+        request.custom_java = Some(custom::java::activate(custom_rules(custom_paths, only.as_deref(), |language| language == custom::language::Language::Java)));
         only = only.map(|ids| ids.into_iter().filter(|id| !id.starts_with("custom/")).collect());
     }
     let names = only?;
     let ids: Vec<&'static str> = java::Java::built_in().iter().map(|rule| rule.id()).chain([java::XPATH_RULES]).collect();
-    Some(java::selection::resolve(&names, &ids).unwrap_or_else(|unknown| args::fail(&format!("unknown rules: {}", unknown.join(", ")))))
+    let (ids, named) = java::selection::resolve(&names, &ids).unwrap_or_else(|unknown| args::fail(&format!("unknown rules: {}", unknown.join(", "))));
+    request.named = named;
+    Some(ids)
 }
 
 /// The files of a call: its `--files` list, else the Java files under its roots.
@@ -113,7 +117,7 @@ pub fn analyze(call: &Call, only: Option<&[String]>, format: report::Format) -> 
     let options = &call.options;
     let result = engine::runner::run(&files, &java::Java, only, call.min_tokens, options);
     let analyzed = started.elapsed();
-    custom::java::write_stats();
+    custom::java::write_stats(options.request.custom_java.as_deref());
     let call_audit = (!options.audit_calls.is_empty()).then(java::errorprone::call_audit::counts);
     args::emit(call.out.as_deref(), &serde_json::to_string(&java_report(&result, call_audit, format)).expect("json"));
     eprintln!(

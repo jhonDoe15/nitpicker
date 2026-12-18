@@ -14,7 +14,7 @@ use crate::java::pmd::xpath::parse::{Expr, Parser};
 use crate::custom::plugin::host::{Lines, Tree};
 use crate::custom::plugin::rules::Session;
 use pattern::Pat;
-use std::sync::OnceLock;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub enum M {
@@ -57,9 +57,11 @@ pub struct Compiled {
     plugin: Option<std::sync::Arc<crate::custom::plugin::Plugin>>,
 }
 
-/// The rules as read, shared by every thread; each thread compiles its own copy, since parsed queries and
-/// patterns are not shared between threads.
-struct Active {
+/// The rules of a request as read, shared by every thread; each thread compiles its own copy, since parsed queries
+/// and patterns are not shared between threads.
+pub struct Active {
+    /// Tells the copies of two requests apart.
+    id: u64,
     rules: Vec<Rule>,
     /// Nanoseconds and findings per rule, kept when `NP_CUSTOM_STATS` names a file.
     stats: Option<Vec<(AtomicU64, AtomicU64)>>,
@@ -71,10 +73,8 @@ pub struct Rules {
     queries: Vec<Expr>,
 }
 
-static ACTIVE: OnceLock<Active> = OnceLock::new();
-
 thread_local! {
-    static COMPILED: std::cell::OnceCell<std::rc::Rc<Rules>> = const { std::cell::OnceCell::new() };
+    static COMPILED: std::cell::RefCell<(u64, Option<std::rc::Rc<Rules>>)> = const { std::cell::RefCell::new((u64::MAX, None)) };
 }
 
 fn convert(matcher: &Matcher, names: &[String], queries: &mut Vec<Expr>) -> M {
@@ -154,28 +154,28 @@ fn compile(rule: &Rule, queries: &mut Vec<Expr>) -> Compiled {
     }
 }
 
-/// Compiles the Java rules of `rules` for every file this run checks.
-pub fn activate(rules: Vec<Rule>) -> usize {
+/// The Java rules of `rules`, for the request whose files they check.
+pub fn activate(rules: Vec<Rule>) -> Arc<Active> {
     let rules: Vec<Rule> = rules.into_iter().filter(|rule| rule.language == Language::Java).collect();
     let stats = crate::engine::settings::debug_value("custom-stats").map(|_| rules.iter().map(|_| Default::default()).collect());
-    let count = rules.len();
-    let _ = ACTIVE.set(Active { rules, stats });
-    count
+    Arc::new(Active { id: crate::engine::request::cache::next_number(), rules, stats })
 }
 
 fn compiled(active: &Active) -> std::rc::Rc<Rules> {
     COMPILED.with(|slot| {
-        slot.get_or_init(|| {
-            let mut queries = Vec::new();
-            let rules = active.rules.iter().map(|rule| compile(rule, &mut queries)).collect();
-            std::rc::Rc::new(Rules { rules, queries })
-        })
-        .clone()
+        crate::engine::request::cache::for_request(slot, active.id)
+            .get_or_insert_with(|| {
+                let mut queries = Vec::new();
+                let rules = active.rules.iter().map(|rule| compile(rule, &mut queries)).collect();
+                std::rc::Rc::new(Rules { rules, queries })
+            })
+            .clone()
     })
 }
 
-pub fn active() -> bool {
-    ACTIVE.get().is_some_and(|active| !active.rules.is_empty())
+/// Whether the request has a custom Java rule.
+pub fn active(active: Option<&Active>) -> bool {
+    active.is_some_and(|active| !active.rules.is_empty())
 }
 
 fn applies(rule: &Compiled, path: &str) -> bool {
@@ -203,8 +203,8 @@ fn plugin_reports(eval: &eval::Eval, session: &mut Session, (tree, lines): (&dyn
 
 /// Runs every Java custom rule that applies to the file on its PMD-shaped tree. A rule whose query cannot be
 /// answered, or whose plugin stops, takes back its findings on the file and leaves one `!custom/<id>` row.
-pub fn run(machine: &Machine, out: &mut Vec<Finding>) {
-    let Some(active) = ACTIVE.get().filter(|active| !active.rules.is_empty()) else { return };
+pub fn run(active: Option<&Active>, machine: &Machine, out: &mut Vec<Finding>) {
+    let Some(active) = active.filter(|active| !active.rules.is_empty()) else { return };
     let compiled = compiled(active);
     let (tree, file) = (machine.tree, machine.file);
     let path = super::shown(&file.path);
@@ -251,8 +251,8 @@ pub fn run(machine: &Machine, out: &mut Vec<Finding>) {
 }
 
 /// Writes time and findings per rule to the file `NP_CUSTOM_STATS` names, one tab-separated line per rule.
-pub fn write_stats() {
-    let (Some(active), Some(path)) = (ACTIVE.get(), crate::engine::settings::debug_value("custom-stats")) else { return };
+pub fn write_stats(active: Option<&Active>) {
+    let (Some(active), Some(path)) = (active, crate::engine::settings::debug_value("custom-stats")) else { return };
     let Some(stats) = &active.stats else { return };
     let lines: String = active
         .rules

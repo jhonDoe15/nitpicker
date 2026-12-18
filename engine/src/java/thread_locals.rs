@@ -95,7 +95,7 @@ impl FileRule for ThreadLocalNeverRemoved {
     fn check_in(&self, file: &SourceFile, project: &Project, _out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else { return };
         // With `--main-roots`, only main code counts: a test's set or remove says nothing about a pooled thread.
-        let roots = crate::engine::settings::paths("--main-roots");
+        let roots = project.request.paths("--main-roots");
         if !roots.is_empty() && !under_any(&file.path, &roots) {
             return;
         }
