@@ -494,9 +494,20 @@ return
   </rule>
   <rule name="SpringNoComponentScan" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="Put the @SpringBootApplication class in the top package and let it scan its own packages; do not add @ComponentScan or scanBasePackages.">
+    <description>A library's @AutoConfiguration class that scans only its own package, or packages below it,
+      written as string literals, is a packaging choice of the library and is not reported; a scan that reaches
+      outside the package, names basePackageClasses or names a package through a constant still is.</description>
     <priority>3</priority>
     <properties><property name="xpath"><value><![CDATA[
 //Annotation[pmd-java:typeIs('org.springframework.context.annotation.ComponentScan')]
+  [not(parent::ModifierList/parent::ClassDeclaration
+         /ModifierList/Annotation[pmd-java:typeIs('org.springframework.boot.autoconfigure.AutoConfiguration')]
+       and not(.//MemberValuePair[@Name = 'basePackageClasses'])
+       and not(.//MemberValuePair[@Name = ('value', 'basePackages')]/*[not(self::StringLiteral or self::MemberValueArrayInitializer)])
+       and not(.//MemberValuePair[@Name = ('value', 'basePackages')]/MemberValueArrayInitializer/*[not(self::StringLiteral)])
+       and (let $package := string(ancestor::CompilationUnit/PackageDeclaration/@Name)
+            return every $scanned in .//MemberValuePair[@Name = ('value', 'basePackages')]//StringLiteral/@ConstValue
+                   satisfies ($scanned = $package or starts-with($scanned, concat($package, '.')))))]
 |
 //Annotation[pmd-java:typeIs('org.springframework.boot.autoconfigure.SpringBootApplication')]
   [AnnotationMemberList/MemberValuePair[@Name = ('scanBasePackages', 'scanBasePackageClasses')]]

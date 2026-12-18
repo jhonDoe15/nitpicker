@@ -1717,7 +1717,7 @@
  {
   "name": "SpringNoComponentScan",
   "file": "spring-ruleset.xml",
-  "xpath": "\n//Annotation[pmd-java:typeIs('org.springframework.context.annotation.ComponentScan')]\n|\n//Annotation[pmd-java:typeIs('org.springframework.boot.autoconfigure.SpringBootApplication')]\n  [AnnotationMemberList/MemberValuePair[@Name = ('scanBasePackages', 'scanBasePackageClasses')]]\n",
+  "xpath": "\n//Annotation[pmd-java:typeIs('org.springframework.context.annotation.ComponentScan')]\n  [not(parent::ModifierList/parent::ClassDeclaration\n         /ModifierList/Annotation[pmd-java:typeIs('org.springframework.boot.autoconfigure.AutoConfiguration')]\n       and not(.//MemberValuePair[@Name = 'basePackageClasses'])\n       and not(.//MemberValuePair[@Name = ('value', 'basePackages')]/*[not(self::StringLiteral or self::MemberValueArrayInitializer)])\n       and not(.//MemberValuePair[@Name = ('value', 'basePackages')]/MemberValueArrayInitializer/*[not(self::StringLiteral)])\n       and (let $package := string(ancestor::CompilationUnit/PackageDeclaration/@Name)\n            return every $scanned in .//MemberValuePair[@Name = ('value', 'basePackages')]//StringLiteral/@ConstValue\n                   satisfies ($scanned = $package or starts-with($scanned, concat($package, '.')))))]\n|\n//Annotation[pmd-java:typeIs('org.springframework.boot.autoconfigure.SpringBootApplication')]\n  [AnnotationMemberList/MemberValuePair[@Name = ('scanBasePackages', 'scanBasePackageClasses')]]\n",
   "message": "Put the @SpringBootApplication class in the top package and let it scan its own packages; do not add @ComponentScan or scanBasePackages.",
   "suppress": "",
   "properties": {}
