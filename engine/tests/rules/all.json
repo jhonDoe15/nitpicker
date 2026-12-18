@@ -2247,7 +2247,7 @@
  {
   "name": "OptionalAsFieldOrParameter",
   "file": "rules/guards-ruleset.xml",
-  "xpath": "\n(//FieldDeclaration | //RecordComponent\n  | //FormalParameter[not(ModifierList/Annotation[@SimpleName = ('RequestParam', 'RequestHeader', 'PathVariable',\n      'CookieValue', 'RequestAttribute', 'SessionAttribute', 'MatrixVariable', 'RequestPart')])]\n      [not(ancestor::MethodDeclaration[1][@Overridden = true() or ModifierList/Annotation[@SimpleName = 'Override']])])\n  /ClassType[@SimpleName = 'Optional']\n",
+  "xpath": "\n(//FieldDeclaration[not(nitpicker:injected())] | //RecordComponent\n  | //FormalParameter[not(ModifierList/Annotation[@SimpleName = ('RequestParam', 'RequestHeader', 'PathVariable',\n      'CookieValue', 'RequestAttribute', 'SessionAttribute', 'MatrixVariable', 'RequestPart')])]\n      [not(ancestor::MethodDeclaration[1][@Overridden = true() or ModifierList/Annotation[@SimpleName = 'Override']])]\n      [not(nitpicker:injected())])\n  /ClassType[@SimpleName = 'Optional']\n",
   "message": "Do not use Optional as a field, parameter or record component. Take the plain value (or add an overload) and return Optional only from methods.",
   "suppress": "",
   "properties": {}

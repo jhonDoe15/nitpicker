@@ -12,7 +12,7 @@ fn manifest() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
 
-fn rule_file(name: &str) -> PathBuf {
+fn rule_file(name: &str) -> Option<PathBuf> {
     let root = manifest().join("../languages/java/gradle/rulesets");
     let mut pending = vec![root];
     while let Some(dir) = pending.pop() {
@@ -21,16 +21,31 @@ fn rule_file(name: &str) -> PathBuf {
             if path.is_dir() {
                 pending.push(path);
             } else if path.file_name().is_some_and(|file| file.to_string_lossy() == format!("{name}.xml")) {
-                return path;
+                return Some(path);
             }
         }
     }
-    panic!("no rule file {name}.xml");
+    None
+}
+
+/// The rule's own text: its rule file under `rulesets`, or its element in a ruleset under `rules`.
+fn rule_text(name: &str) -> String {
+    if let Some(path) = rule_file(name) {
+        return std::fs::read_to_string(path).expect("rule file");
+    }
+    let element = regex::Regex::new(&format!(r#"(?s)<rule name="{name}"\s.*?</rule>"#)).expect("pattern");
+    let rules = manifest().join("../languages/java/gradle/rules");
+    std::fs::read_dir(rules)
+        .expect("rules")
+        .flatten()
+        .filter_map(|entry| std::fs::read_to_string(entry.path()).ok())
+        .find_map(|text| element.find(&text).map(|found| found.as_str().to_string()))
+        .unwrap_or_else(|| panic!("no rule {name}"))
 }
 
 /// The rule as a Java run sends it: its query, message and property defaults from its rule file.
 fn rule(name: &str) -> serde_json::Value {
-    let text = std::fs::read_to_string(rule_file(name)).expect("rule file");
+    let text = rule_text(name);
     let query = regex::Regex::new(r#"(?s)name="xpath"\s*>\s*<value><!\[CDATA\[(.*?)\]\]></value>"#).expect("pattern");
     let xpath = query.captures(&text).unwrap_or_else(|| panic!("no query in {name}"))[1].to_string();
     let property = regex::Regex::new(r#"<property name="(\w+)" type="(\w+)" value="([^"]*)""#).expect("pattern");
@@ -164,4 +179,14 @@ fn io_call_in_loop_leaves_worker_polling_loops_alone() {
 #[test]
 fn spring_bean_collection_state_places_helpers_and_stream_steps() {
     assert_eq!(lines("bean-helpers", "SpringBeanCollectionState"), ["Helpers.java:12", "Helpers.java:13"]);
+}
+
+/// An `Optional` the container fills is how Spring injects a bean that may be missing, and is not reported (#4186): the
+/// parameter of a stereotype class's only constructor, of an `@Autowired` constructor, of a `@Bean` method, and an
+/// `@Autowired` field. Still reported: a plain method's parameter, a field no one injects, and the parameters of a
+/// class with no stereotype or of a bean class with two constructors, which the container does not pick on its own.
+#[test]
+fn optional_as_field_or_parameter_leaves_injection_points_alone() {
+    let expected = ["Wiring.java:13", "Wiring.java:16", "Wiring.java:23", "Wiring.java:35", "Wiring.java:42"];
+    assert_eq!(lines("injection-points", "OptionalAsFieldOrParameter"), expected);
 }
