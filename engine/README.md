@@ -519,6 +519,36 @@ whole project. Class files are listed at start and read on first use.
   took 10 s for one SpotBugs pattern before the statement patterns followed this rule;
   `tests/spotbugs_deep_nesting.rs` guards the time.
 
+## Context facts for XPath rules
+
+`src/java/context/` holds the one list of each moment at which framework code runs (set-up, start-up,
+shutdown, a scheduler tick, a message, a request, a health probe); `src/java/pmd/xpath/facts.rs` answers it on
+the PMD tree of a file, so a ruleset rule asks the question instead of spelling its own annotation list
+(#4357). Every function takes only string literals, answers yes or no, and is written where `false` keeps the
+rule as it was: when PMD runs a ruleset (the engine is off, fell back or could not read a file),
+`pmdSafeRulesets` (`languages/java/builds/rulesets/engine/pmd-safe.mts`) hands it a copy in the report folder
+where every call reads `false()`.
+
+- `nitpicker:runsAt('<moment>', ...)`: the node's code runs only at one of the moments. A method has the moments
+  its annotations and overrides give it (`context/lifecycle.rs`); a private method has the moments that every
+  call to it in the file shares (constructors and initializers count as `init`); a lambda has those of its
+  method when it is handed straight to a call that runs it before returning (`forEach`, `computeIfAbsent`,
+  `map` and the like), and none otherwise; an anonymous class has none. Moments: `init` (constructors,
+  initializers, injection methods, `@Bean` methods, the lifecycle callbacks, a `@ConfigurationProperties`
+  setter), `construction` (the part of `init` that runs per instance: constructors and initializers),
+  `post-construct` (`@PostConstruct`, `afterPropertiesSet`, a `@Bean(initMethod)` target), `startup`
+  (`ApplicationRunner`, `CommandLineRunner`, `afterSingletonsInstantiated`, an `@EventListener` of
+  `ApplicationReadyEvent`, `ApplicationStartedEvent` or `ContextRefreshedEvent`), `setup` (`init` and
+  `startup`), `shutdown`, `scheduled`, `listener`, `boundary` (`scheduled` and `listener`), `request` and
+  `health`. A static initializer counts as `init` for static code only.
+- `nitpicker:writtenOnlyAt('<moment>', ...)` on a field (its declaration or name): the field is `private` and
+  every assignment and `++`/`--` of it in the file runs at one of the moments; a static field counts its own
+  static initializers, never a constructor. `nitpicker:changedOnlyAt` also counts each call that changes the
+  collection it holds (`add`, `put`, `clear`, ...) and is `false` once the field is used any other way than
+  read (`get`, `contains`, `size`, `stream`, a for-each loop), at any moment.
+- `nitpicker:injected()` on a field: the container writes it (`@Autowired`, `@Value`, `@Inject`,
+  `@Resource`, or an annotation that carries one).
+
 ## PMD behaviour the engine copies
 
 - A query that fails at run time on a file gives no findings for that rule and file. The report lists it as

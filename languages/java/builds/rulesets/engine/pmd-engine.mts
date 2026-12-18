@@ -35,6 +35,7 @@ import {
   type LoadCheck,
 } from './pmd-fallback.mts';
 import { engineSplits, type Split } from './pmd-splits.mts';
+import { pmdSafeRulesets } from './pmd-safe.mts';
 import { javaReport } from '../../../../../shared/engine/report/engine-report.mts';
 
 export type PmdEnginePlan = {
@@ -253,9 +254,12 @@ export function pmdRulesetsWithEngine(
 ): string[] {
   withoutEngineReports(plan.reportDir);
   try {
-    return rulesetsAfterEngine(plan, environment, { run, log, loadCheck });
+    return pmdSafeRulesets(
+      rulesetsAfterEngine(plan, environment, { run, log, loadCheck }),
+      plan.reportDir,
+    );
   } catch (error) {
     withoutEngineReports(plan.reportDir);
-    return fellBack(plan, log, [messageOf(error)]);
+    return pmdSafeRulesets(fellBack(plan, log, [messageOf(error)]), plan.reportDir);
   }
 }

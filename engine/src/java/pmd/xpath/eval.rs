@@ -31,6 +31,8 @@ pub struct Machine<'a, 't> {
     pub symbolic: std::cell::OnceCell<Resolver<'a>>,
     /// The attributes asked for while a vouched rule (or a recording) runs; `None` the rest of the time.
     pub seen: RefCell<Option<Seen>>,
+    /// The context facts of the file (`facts.rs`), built when a rule first asks for one.
+    pub context: std::cell::OnceCell<super::facts::FileContext>,
 }
 
 /// What a query asked of the attribute axis: each (node name, attribute name) pair, and whether it took
@@ -58,7 +60,7 @@ pub fn in_order(mut items: Vec<Item>) -> Vec<Item> {
 
 impl<'a, 't> Machine<'a, 't> {
     pub fn new(tree: &'a PmdTree<'t>, file: &'a SourceFile, resolver: &'a Resolver<'a>) -> Machine<'a, 't> {
-        Machine { tree, file, resolver, trouble: RefCell::new(None), types: RefCell::new(HashMap::new()), calls: RefCell::new(HashMap::new()), symbolic: std::cell::OnceCell::new(), seen: RefCell::new(None) }
+        Machine { tree, file, resolver, trouble: RefCell::new(None), types: RefCell::new(HashMap::new()), calls: RefCell::new(HashMap::new()), symbolic: std::cell::OnceCell::new(), seen: RefCell::new(None), context: std::cell::OnceCell::new() }
     }
 
     pub fn fail(&self, message: impl FnOnce() -> String) -> Seq {
