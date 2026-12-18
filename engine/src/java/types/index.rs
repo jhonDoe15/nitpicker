@@ -8,6 +8,12 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
+#[path = "class_scan.rs"]
+mod class_scan;
+#[cfg(test)]
+#[path = "class_scan_tests.rs"]
+mod class_scan_tests;
+
 /// Where the bytes of a class not read yet are.
 enum Origin {
     Archive(Arc<Mutex<Archive>>, usize),
@@ -40,14 +46,8 @@ pub struct TypeIndex {
     checked: std::sync::RwLock<HashMap<String, bool>>,
     /// Per method name and number of parameters: the source classes that declare such an instance method.
     declaring: OnceLock<HashMap<(String, usize), Vec<String>>>,
-    /// The names of the fields and methods that carry `@GuardedBy`.
-    guarded: OnceLock<HashSet<String>>,
-    /// The names that calls to methods with annotations some checks look for spell.
-    marked: OnceLock<Marked>,
-    /// The names through which the `? super` arguments of the class files of the run, the JDK's included, that can
-    /// break a bound reach the sources; `None` when one cannot be placed. See `super_wildcards`. Read once, on the
-    /// first ask.
-    class_super_wildcards: OnceLock<Option<std::sync::Arc<ClassFileNames>>>,
+    /// The one read of the class files for the marks, the guards and the wildcard names; see `class_scan`.
+    scan: OnceLock<class_scan::ClassScan>,
     /// The archives of the JDK's own classes.
     jdk_archives: HashSet<usize>,
     /// The class files under `META-INF/versions` of the class path's multi-release jars.
@@ -873,37 +873,10 @@ impl TypeIndex {
         found
     }
 
-    /// The names of the fields and methods, in the sources and on the class path, that carry `@GuardedBy`. Read once:
-    /// the class files that mention the annotation are the only ones parsed.
+    /// The names of the fields and methods, in the sources and on the class path, that carry `@GuardedBy`. Empty when
+    /// no `GuardedBy` annotation is known; else the class files that mention the annotation are the only ones parsed.
     pub fn guarded_names(&self) -> &HashSet<String> {
-        self.guarded.get_or_init(|| {
-            let mut found = HashSet::new();
-            if !super::guards::GUARDED_BY.iter().any(|name| self.has(name)) {
-                return found;
-            }
-            let add = |class: &ClassInfo, found: &mut HashSet<String>| {
-                found.extend(class.fields.iter().filter(|field| !field.guards.is_empty()).map(|field| field.name.clone()));
-                found.extend(class.methods.iter().filter(|method| !method.detail.guards.is_empty()).map(|method| method.name.clone()));
-            };
-            let later: Vec<(&String, &Origin)> = self
-                .classes
-                .iter()
-                .filter_map(|(name, slot)| match slot {
-                    Slot::Ready(class) => {
-                        add(class, &mut found);
-                        None
-                    }
-                    Slot::Later(origin, _) => (!jdk_class(name)).then_some((name, origin)),
-                })
-                .collect();
-            let names: Vec<&String> = later.iter().filter(|(_, origin)| read_bytes(origin).is_some_and(|bytes| mentions_guard(&bytes))).map(|(name, _)| *name).collect();
-            for name in names {
-                if let Some(class) = self.get(name) {
-                    add(class, &mut found);
-                }
-            }
-            found
-        })
+        &self.class_scan().guarded
     }
 
     /// The names that a call, `new`, or method reference to a method or constructor carrying an annotation named
@@ -913,29 +886,17 @@ impl TypeIndex {
     }
 
     /// Whether Error Prone's `UnsafeWildcard` can report in any file of the run: a source site or a class file's can
-    /// break a bound, or the class path names more entries the index does not read. The class files are read once, and
-    /// only when the sources and the manifests leave it open.
+    /// break a bound, or the class path names more entries the index does not read. The class files' part comes from the
+    /// class scan, which reads it only when the sources, the manifests and the selected checks leave it open.
     pub fn super_wildcards_may_report(&self) -> bool {
         self.manifest_paths || self.source_super_wildcards || self.class_wildcard_names().is_none_or(|names| !names.is_empty())
     }
 
-    /// The first ask comes from a file's checks on a worker of the global pool, which must not steal another file's
-    /// checks while it waits for the read: those would wait for the same lock. So the class files are read on a pool
-    /// of their own, from a thread outside both pools. Both get the workers' stack, since the read walks the signatures
-    /// of class files. When a thread or the pool cannot start, every file goes back to Error Prone.
+    /// The names through which the `? super` arguments of the class files of the run, the JDK's included, that can
+    /// break a bound reach the sources; see `super_wildcards`. `None` when one cannot be placed, or when the class scan
+    /// did not read them: `UnsafeWildcard` asks only when they were read.
     fn class_wildcard_names(&self) -> Option<&std::sync::Arc<ClassFileNames>> {
-        self.class_super_wildcards
-            .get_or_init(|| {
-                let read = || super::super_wildcards::class_file_names(self).map(std::sync::Arc::new);
-                let threads = rayon::current_num_threads();
-                let stack = crate::engine::guard::STACK;
-                std::thread::scope(|scope| {
-                    let pool = || rayon::ThreadPoolBuilder::new().num_threads(threads).stack_size(stack).build().ok();
-                    let reader = std::thread::Builder::new().stack_size(stack).spawn_scoped(scope, move || pool()?.install(read));
-                    reader.ok()?.join().ok().flatten()
-                })
-            })
-            .as_ref()
+        self.class_scan().wildcards.as_ref()?.as_ref()
     }
 
     /// The names through which an unsafe `? super` argument of another file or a class file can reach a file: those of
@@ -948,22 +909,15 @@ impl TypeIndex {
     }
 
     /// Runs `scan` over the bytes of every class file the index holds that is not a source class, the JDK's and the
-    /// class path's, and the versioned entries of multi-release jars. The entries of one archive are read together and
-    /// archives in parallel.
+    /// class path's, and the versioned entries of multi-release jars, in the groups of the class scan. The tests' read
+    /// of the wildcard names on its own, which the class scan must match.
+    #[cfg(test)]
     pub(super) fn scan_class_files<T: Send>(&self, scan: impl Fn(&[u8]) -> Vec<T> + Sync) -> Vec<T> {
-        let mut archives: HashMap<usize, Vec<&Origin>> = HashMap::new();
-        let mut files: Vec<&Origin> = Vec::new();
         let later = self.classes.values().filter_map(|slot| match slot {
             Slot::Later(origin, _) => Some(origin),
             Slot::Ready(_) => None,
         });
-        for origin in later.chain(&self.versioned) {
-            match archive_key(origin) {
-                Some(key) => archives.entry(key).or_default().push(origin),
-                None => files.push(origin),
-            }
-        }
-        let groups: Vec<Vec<&Origin>> = archives.into_values().chain(files.chunks(256).map(<[&Origin]>::to_vec)).collect();
+        let groups = class_scan::grouped(later.chain(&self.versioned), |origin| origin);
         groups.par_iter().flat_map_iter(|group| group.iter().filter_map(|origin| read_bytes(origin)).flat_map(|bytes| scan(&bytes)).collect::<Vec<_>>()).collect()
     }
 
@@ -984,32 +938,7 @@ impl TypeIndex {
 
     /// Every class of the sources and every class file outside the JDK whose bytes mention a marking annotation.
     fn marked(&self) -> &Marked {
-        self.marked.get_or_init(|| {
-            let mut found = Marked::default();
-            let from_jdk = |origin: &Origin| archive_key(origin).is_some_and(|key| self.jdk_archives.contains(&key));
-            let later: Vec<&String> = self
-                .classes
-                .iter()
-                .filter_map(|(name, slot)| match slot {
-                    Slot::Ready(class) => {
-                        found.add(class);
-                        None
-                    }
-                    Slot::Later(origin, _) => (!from_jdk(origin) && read_bytes(origin).is_some_and(|bytes| mentions_marks(&bytes))).then_some(name),
-                })
-                .collect();
-            for name in later {
-                if let Some(class) = self.get(name) {
-                    found.add(class);
-                }
-            }
-            for bytes in self.versioned.iter().filter_map(read_bytes).filter(|bytes| mentions_marks(bytes)) {
-                if let Some(class) = classfile::parse(&bytes) {
-                    found.add(&class);
-                }
-            }
-            found
-        })
+        &self.class_scan().marked
     }
 
     /// Whether every supertype up to the roots is known, so a negative subtype answer can be trusted.

@@ -3,6 +3,8 @@ import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts'
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { toolSlots } from './slots/tool-slots.mts';
+import { runToolCalls } from './calls/tool-calls.mts';
+import { attempt } from '../../../../shared/values/attempt/attempt.mts';
 
 type ToolRun = (options: Readonly<Record<string, unknown>>) => void;
 type ToolTask = {
@@ -24,8 +26,28 @@ const SUPERVISOR_SOURCE = [
   'process.stdout.write(JSON.stringify(outcomes));',
 ].join('\n');
 const MAX_OUTCOME_BYTES = 16 * 1024 * 1024;
+const CALLS_OFF_VARIABLE = 'NITPICKER_NODE_CALLS_OFF';
 
 function runInProcesses(tasks: readonly ToolTask[]): readonly unknown[] {
+  if (process.env[CALLS_OFF_VARIABLE] === '1') {
+    return runInSupervisor(tasks);
+  }
+  const calls = tasks.map(({ url, name, options }) => ({ url, name, options }));
+  const served = attempt(() => runToolCalls(calls, toolSlots()));
+  if (!served.ok) {
+    return runInSupervisor(tasks);
+  }
+  const unserved = tasks.filter((_, index) => fieldOf(served.value[index], 'unserved') === true);
+  if (unserved.length === 0) {
+    return served.value;
+  }
+  const rerun = [...runInSupervisor(unserved)];
+  return served.value.map((outcome) =>
+    fieldOf(outcome, 'unserved') === true ? rerun.shift() : outcome,
+  );
+}
+
+function runInSupervisor(tasks: readonly ToolTask[]): readonly unknown[] {
   const result = spawnSync(process.execPath, ['--input-type=module', '--eval', SUPERVISOR_SOURCE], {
     input: JSON.stringify({
       tasks: tasks.map(({ url, name, options }) => ({ url, name, options })),
