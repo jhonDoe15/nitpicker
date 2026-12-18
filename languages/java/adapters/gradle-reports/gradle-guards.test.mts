@@ -32,6 +32,8 @@ function moduleWithPlan(
   return { key, reportRoot };
 }
 
+const ENGINE = { environment: process.env, log: () => undefined };
+
 describe('gradle-guards', () => {
   it('writes the permits and lint reports of a module that wrote a guards plan, and nothing without one', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-gradle-guards-'));
@@ -57,8 +59,8 @@ describe('gradle-guards', () => {
     const planned = moduleWithPlan(root, 'module-app', { classDirectories: [], lint });
     const unplanned = moduleWithPlan(root, 'module-legacy', undefined);
 
-    main([planned.reportRoot]);
-    main([unplanned.reportRoot]);
+    main([planned.reportRoot], ENGINE);
+    main([unplanned.reportRoot], ENGINE);
 
     expect(readFileSync(path.join(planned.reportRoot, 'permits.txt'), 'utf8')).toBe('');
     expect(

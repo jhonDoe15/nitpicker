@@ -89,7 +89,6 @@ export function enginePlanOf(
   };
 }
 
-/** `_XPath`, and `ThreadLocalNeverRemoved` narrowed to the main sources when the plan has them. */
 function engineRuleArguments({ mainSources = [] }: PmdEnginePlan): string[] {
   return mainSources.length === 0
     ? ['--rules', XPATH_RULE_KIND]

@@ -17,6 +17,74 @@ async function inTurn<Value>(turn: Promise<Release>, work: () => Promise<Value>)
   }
 }
 
+type Fan = {
+  readonly ledger: Semaphore;
+  readonly megabytes: number;
+  readonly waiting: ((release: Release) => void)[];
+  ownHeld: boolean;
+  asking: AbortController | undefined;
+};
+
+async function askLedger(fan: Fan): Promise<void> {
+  while (fan.asking === undefined && fan.waiting.length > 0) {
+    const ask = new AbortController();
+    fan.asking = ask;
+    let release: Release;
+    try {
+      release = await fan.ledger.acquire(fan.megabytes, ask.signal);
+    } catch {
+      if (fan.asking !== ask) {
+        return;
+      }
+      fan.asking = undefined;
+      continue;
+    }
+    if (fan.asking !== ask) {
+      release();
+      return;
+    }
+    fan.asking = undefined;
+    const next = fan.waiting.shift();
+    if (next === undefined) {
+      release();
+      return;
+    }
+    next(release);
+  }
+}
+
+function withdrawAsk(fan: Fan): void {
+  if (fan.waiting.length === 0) {
+    fan.asking?.abort();
+    fan.asking = undefined;
+  }
+}
+
+function releaseOwn(fan: Fan): void {
+  const next = fan.waiting.shift();
+  if (next === undefined) {
+    fan.ownHeld = false;
+    return;
+  }
+  withdrawAsk(fan);
+  next(() => {
+    releaseOwn(fan);
+  });
+}
+
+function turn(fan: Fan): Promise<Release> {
+  if (!fan.ownHeld) {
+    fan.ownHeld = true;
+    return Promise.resolve(() => {
+      releaseOwn(fan);
+    });
+  }
+  return new Promise((resolve) => {
+    fan.waiting.push(resolve);
+    void askLedger(fan);
+  });
+}
+
 /**
  * Runs the works of one step that wants several processes at once. The first process runs on
  * the memory the step was admitted with; every further process at the same time first takes
@@ -31,65 +99,8 @@ export function leasedFanOut(leases: Semaphore | undefined, megabytes: number): 
   if (leases === undefined) {
     return runAll;
   }
-  const ledger = leases;
-  let ownHeld = false;
-  let asking: AbortController | undefined;
-  const waiting: ((release: Release) => void)[] = [];
-  function askLedger(): void {
-    if (asking !== undefined || waiting.length === 0) {
-      return;
-    }
-    const ask = new AbortController();
-    asking = ask;
-    void ledger.acquire(megabytes, ask.signal).then(
-      (release) => {
-        if (asking !== ask) {
-          release();
-          return;
-        }
-        asking = undefined;
-        const next = waiting.shift();
-        if (next === undefined) {
-          release();
-          return;
-        }
-        next(release);
-        askLedger();
-      },
-      () => {
-        if (asking === ask) {
-          asking = undefined;
-          askLedger();
-        }
-      },
-    );
-  }
-  function withdrawAsk(): void {
-    if (waiting.length === 0) {
-      asking?.abort();
-      asking = undefined;
-    }
-  }
-  function releaseOwn(): void {
-    const next = waiting.shift();
-    if (next === undefined) {
-      ownHeld = false;
-      return;
-    }
-    withdrawAsk();
-    next(releaseOwn);
-  }
-  function turn(): Promise<Release> {
-    if (!ownHeld) {
-      ownHeld = true;
-      return Promise.resolve(releaseOwn);
-    }
-    return new Promise((resolve) => {
-      waiting.push(resolve);
-      askLedger();
-    });
-  }
-  return (work) => inTurn(turn(), work);
+  const fan: Fan = { ledger: leases, megabytes, waiting: [], ownHeld: false, asking: undefined };
+  return (work) => inTurn(turn(fan), work);
 }
 
 /** The fan-out of a step started by the analyzer scheduler, leasing from the ledger it serves. */

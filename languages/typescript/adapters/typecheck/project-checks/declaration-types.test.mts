@@ -11,7 +11,7 @@ afterEach(removeTypecheckProjects);
 const LIBRARY = 'node_modules/shapes';
 const NESTED = `${LIBRARY}/node_modules/shape-types`;
 
-function project(engine: string): Promise<string[]> {
+async function project(engine: string): Promise<string[]> {
   const root = typecheckProject(
     {
       'tsconfig.json': JSON.stringify({
@@ -35,7 +35,7 @@ function project(engine: string): Promise<string[]> {
     },
     { linkModules: false },
   );
-  return typecheckFindings(root, { tools: { typescript: { engine } } }).then(ruleLines);
+  return ruleLines(await typecheckFindings(root, { tools: { typescript: { engine } } }));
 }
 
 describe('declaration emit diagnostics of a project with declaration on', () => {

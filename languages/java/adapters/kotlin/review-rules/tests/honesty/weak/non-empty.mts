@@ -158,7 +158,9 @@ function weakCall(scanned: TestScanned, call: ArgCall): boolean {
 export function nonEmptyChecks(scanned: TestScanned, body: Span): Form[] {
   const calls = argumentCalls(scanned, body).flatMap((call) => {
     const later = { start: call.close, end: body.end };
-    const confirmed = () => exactlyCheckedLater(scanned, later, subjectOf(scanned, call));
+    function confirmed(): boolean {
+      return exactlyCheckedLater(scanned, later, subjectOf(scanned, call));
+    }
     return weakCall(scanned, call) && !confirmed()
       ? [{ offset: reportOffset(scanned, call.offset), form: call.name }]
       : [];

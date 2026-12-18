@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -59,7 +59,9 @@ describe('the compiler part of analyzer versions', () => {
   it('names the TSRS_BINARY file when that is set, so another build reruns the checks', () => {
     const [version] = versionsOf([analyzer('structure')], tsrs, { TSRS_BINARY: binary });
 
-    expect(String(version)).toContain(`structure@1;TSRS_BINARY=${binary}@4:`);
+    const { mtimeMs } = statSync(binary);
+
+    expect(version).toBe(`structure@1;TSRS_BINARY=${binary}@4:${String(mtimeMs)}`);
   });
 
   it('leaves tsgo runs, test runs and other languages alone', () => {

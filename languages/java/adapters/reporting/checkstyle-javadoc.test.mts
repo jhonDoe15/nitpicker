@@ -50,7 +50,9 @@ describe('Javadoc summaries', () => {
     'names the lowercase start of %s',
     (text) => {
       const review = reviewJavadoc(() => `/** ${text} */ class Example {}`);
-      expect(review(forbidden)[0]?.message).toContain('starts with a lowercase letter');
+      expect(review(forbidden)[0]?.message).toBe(
+        'The Javadoc summary starts with a lowercase letter.',
+      );
     },
   );
 

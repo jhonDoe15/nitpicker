@@ -23,7 +23,10 @@ describe('catchOnlyLogs', () => {
     ['a default alone', ['return null']],
     ['an empty-list default', ['return emptyList<String>().toString()']],
     ['a cleanup call on another object', ['future.cancel(true)', 'return null']],
-    ['a log helper and a default helper', ['logFailure("x")', 'this.reportError()', 'return useDefault()']],
+    [
+      'a log helper and a default helper',
+      ['logFailure("x")', 'this.reportError()', 'return useDefault()'],
+    ],
     ['a stack trace print', ['e.printStackTrace()']],
     ['an ignored exception named _', ['log.info("skipped")'], { name: '_' }],
   ])('flags a catch with %s', (_name, handler, options) => {

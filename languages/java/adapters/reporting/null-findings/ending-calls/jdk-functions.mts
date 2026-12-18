@@ -1,43 +1,37 @@
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import type { Resolved } from './class-lineage.mts';
 
+const FUNCTION_PACKAGE = 'java.util.function';
 const NOT_A_TYPE = new Set('return throw new case else yield assert instanceof'.split(' '));
 
 const TABLE: readonly (readonly [string, string, string])[] = [
   ['java.lang', 'Runnable', 'run'],
   ['java.util.concurrent', 'Callable', 'call'],
-  ['java.util.function', 'Consumer,BiConsumer,IntConsumer,LongConsumer,DoubleConsumer', 'accept'],
-  ['java.util.function', 'ObjIntConsumer,ObjLongConsumer,ObjDoubleConsumer', 'accept'],
-  ['java.util.function', 'Function,BiFunction,UnaryOperator,BinaryOperator', 'apply'],
-  ['java.util.function', 'IntFunction,LongFunction,DoubleFunction', 'apply'],
-  ['java.util.function', 'Supplier', 'get'],
-  ['java.util.function', 'BooleanSupplier', 'getAsBoolean'],
-  ['java.util.function', 'IntSupplier', 'getAsInt'],
+  [FUNCTION_PACKAGE, 'Consumer,BiConsumer,IntConsumer,LongConsumer,DoubleConsumer', 'accept'],
+  [FUNCTION_PACKAGE, 'ObjIntConsumer,ObjLongConsumer,ObjDoubleConsumer', 'accept'],
+  [FUNCTION_PACKAGE, 'Function,BiFunction,UnaryOperator,BinaryOperator', 'apply'],
+  [FUNCTION_PACKAGE, 'IntFunction,LongFunction,DoubleFunction', 'apply'],
+  [FUNCTION_PACKAGE, 'Supplier', 'get'],
+  [FUNCTION_PACKAGE, 'BooleanSupplier', 'getAsBoolean'],
+  [FUNCTION_PACKAGE, 'IntSupplier', 'getAsInt'],
+  [FUNCTION_PACKAGE, 'Predicate,BiPredicate,IntPredicate,LongPredicate,DoublePredicate', 'test'],
+  [FUNCTION_PACKAGE, 'LongSupplier', 'getAsLong'],
+  [FUNCTION_PACKAGE, 'DoubleSupplier', 'getAsDouble'],
   [
-    'java.util.function',
-    'Predicate,BiPredicate,IntPredicate,LongPredicate,DoublePredicate',
-    'test',
-  ],
-  ['java.util.function', 'LongSupplier', 'getAsLong'],
-  ['java.util.function', 'DoubleSupplier', 'getAsDouble'],
-  [
-    'java.util.function',
+    FUNCTION_PACKAGE,
     'ToIntFunction,ToIntBiFunction,IntUnaryOperator,IntBinaryOperator',
     'applyAsInt',
   ],
-  ['java.util.function', 'LongToIntFunction,DoubleToIntFunction', 'applyAsInt'],
+  [FUNCTION_PACKAGE, 'LongToIntFunction,DoubleToIntFunction', 'applyAsInt'],
   [
-    'java.util.function',
+    FUNCTION_PACKAGE,
     'ToLongFunction,ToLongBiFunction,LongUnaryOperator,LongBinaryOperator',
     'applyAsLong',
   ],
-  ['java.util.function', 'IntToLongFunction,DoubleToLongFunction', 'applyAsLong'],
+  [FUNCTION_PACKAGE, 'IntToLongFunction,DoubleToLongFunction', 'applyAsLong'],
+  [FUNCTION_PACKAGE, 'ToDoubleFunction,ToDoubleBiFunction,DoubleUnaryOperator', 'applyAsDouble'],
   [
-    'java.util.function',
-    'ToDoubleFunction,ToDoubleBiFunction,DoubleUnaryOperator',
-    'applyAsDouble',
-  ],
-  [
-    'java.util.function',
+    FUNCTION_PACKAGE,
     'DoubleBinaryOperator,IntToDoubleFunction,LongToDoubleFunction',
     'applyAsDouble',
   ],
@@ -75,7 +69,8 @@ export function runsLambda(
 
 /** Whether the method text assigns and declares the local `id` exactly once, and never takes it as
  * a lambda parameter, so the name means the one lambda everywhere in it. */
-export function soleLocal(whole: string, id: string): boolean {
+export function soleLocal(whole: string, local: string): boolean {
+  const id = escapeRegExp(local);
   const assigned = [...whole.matchAll(new RegExp(`(?<![\\w$.])${id}\\s*=(?!=)`, 'gu'))].length;
   const typed = [
     ...whole.matchAll(new RegExp(`(?:(?<![\\w$])([\\w$]+)|(?<!-)[>\\]])\\s+${id}(?![\\w$])`, 'gu')),

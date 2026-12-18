@@ -3,7 +3,7 @@ import { ancestorsOf } from '../../rules/typed/node-views.mts';
 
 const RESTORING_HOOKS = new Set(['afterEach', 'afterAll', 'after', 'onTestFinished']);
 const RESTORE_CALL_HOOKS = new Set([...RESTORING_HOOKS, 'beforeEach']);
-export const FILE_ISOLATED_CLOCKS = new Set(['vitest', 'jest']);
+export const FILE_ISOLATED_CLOCKS: ReadonlySet<string> = new Set(['vitest', 'jest']);
 const FUNCTION_TYPES: ReadonlySet<string> = new Set([
   AST_NODE_TYPES.FunctionDeclaration,
   AST_NODE_TYPES.FunctionExpression,

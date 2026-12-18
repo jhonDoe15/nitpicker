@@ -83,17 +83,19 @@ function fileFindings(file: XmlElement, options: CheckstyleOptions): JavaFinding
 }
 
 function onceParseErrors(errors: readonly XmlElement[]): XmlElement[] {
-  const seen = new Set<string>();
+  const seen = new Map<string, Set<string>>();
   return errors.filter(({ attrs }) => {
     const message = attrs['message'] ?? '';
     if (!JAVADOC_PARSE_ERROR.test(message)) {
       return true;
     }
-    const key = `${attrs['line'] ?? ''}\u0000${message}`;
-    if (seen.has(key)) {
+    const line = attrs['line'] ?? '';
+    const messages = seen.get(line) ?? new Set<string>();
+    seen.set(line, messages);
+    if (messages.has(message)) {
       return false;
     }
-    seen.add(key);
+    messages.add(message);
     return true;
   });
 }

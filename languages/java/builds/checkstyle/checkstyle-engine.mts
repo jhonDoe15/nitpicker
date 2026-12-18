@@ -27,8 +27,6 @@ import { unformattedCheckstyle } from '../../adapters/tool-config/checkstyle/unf
 import { checkstyleXml, fileElements, type CheckstyleRow } from './checkstyle-xml.mts';
 import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
 
-// `left` lists the files Checkstyle still checks; `leftConfig` is written when Checkstyle checks
-// them with only the modules the engine does not answer, instead of the whole `config`.
 export type CheckstyleEnginePlan = {
   readonly config: string;
   readonly bundled: string;
@@ -40,8 +38,6 @@ export type CheckstyleEnginePlan = {
   readonly version: string;
 };
 
-// `engine` is the config cut down to the modules the engine answers; `checkstyle` holds the rest,
-// undefined when nothing is left for Checkstyle.
 type CheckstyleShare = {
   readonly engine: string;
   readonly checkstyle: string | undefined;
@@ -67,24 +63,20 @@ export function checkstyleEnginePlanOf(plan: unknown): CheckstyleEnginePlan {
   };
 }
 
-// The indentations `unformattedCheckstyle` tells apart: the bundled two spaces, tabs and four.
-// Four comes last: it rewrites Indentation properties a config without them lacks.
 const UNFORMATTED_INDENTATIONS = [undefined, 'tab', '4'] as const;
 
-// Splits a config nitpicker wrote from the bundled one: the engine answers exactly the check
-// modules of the formatted config (engine/src/java/checkstyle reproduces them), and Checkstyle
-// keeps the others, the layout checks and UnusedImports a `javaStyle: none` config adds. Any
-// other config, a project's own among them, is not split.
 export function checkstyleShare(
   config: string,
   bundled: string,
   guards: readonly string[],
 ): CheckstyleShare | undefined {
   const nitpicker = nitpickerCheckstyleConfig(bundled);
-  const written = (text: string, formatting: Formatting) =>
-    withGuardChecks(reportingCheckstyleConfig(text, formatting), guards);
-  const unformatted = (indentation: string | undefined) =>
-    written(unformattedCheckstyle(nitpicker, indentation), 'unformatted');
+  function written(text: string, formatting: Formatting): string {
+    return withGuardChecks(reportingCheckstyleConfig(text, formatting), guards);
+  }
+  function unformatted(indentation: string | undefined): string {
+    return written(unformattedCheckstyle(nitpicker, indentation), 'unformatted');
+  }
   const formatted = written(nitpicker, 'formatted');
   if (
     config !== formatted &&
@@ -213,8 +205,6 @@ function engineFindings(plan: CheckstyleEnginePlan, config: string, call: Engine
   return { files, unparsed: files.filter((file) => unparsed.has(file)) };
 }
 
-// Checkstyle runs its own modules over every file, so a file the engine could not parse would also
-// need the engine's modules from Checkstyle: a second config. Such a run goes to Checkstyle whole.
 function leftToCheckstyle(
   plan: CheckstyleEnginePlan,
   { checkstyle }: CheckstyleShare,
@@ -240,6 +230,19 @@ function removeOutputs(plan: CheckstyleEnginePlan): void {
   rmSync(plan.leftConfig, { force: true });
 }
 
+function runOnShare(
+  plan: CheckstyleEnginePlan,
+  { config, bundled, call }: { config: string; bundled: string; call: EngineCall },
+): string[] | undefined {
+  const share = checkstyleShare(config, bundled, plan.guards);
+  if (share === undefined) {
+    return undefined;
+  }
+  const left = leftToCheckstyle(plan, share, engineFindings(plan, share.engine, call));
+  writeFileSync(plan.left, left.join('\n'));
+  return [...left];
+}
+
 export function checkstyleOnEngine(
   plan: CheckstyleEnginePlan,
   environment: EngineEnvironment,
@@ -253,14 +256,7 @@ export function checkstyleOnEngine(
     return undefined;
   }
   try {
-    const share = checkstyleShare(config, bundled, plan.guards);
-    if (share === undefined) {
-      return undefined;
-    }
-    const engineRun = engineFindings(plan, share.engine, { binary, environment, run });
-    const left = leftToCheckstyle(plan, share, engineRun);
-    writeFileSync(plan.left, left.join('\n'));
-    return [...left];
+    return runOnShare(plan, { config, bundled, call: { binary, environment, run } });
   } catch (error) {
     removeOutputs(plan);
     log?.write(

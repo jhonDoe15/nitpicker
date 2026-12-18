@@ -7,6 +7,7 @@ import { fixOptions, topicRepository, useGitFixtures } from '../test-support/fix
 
 const { createGitRepository } = useGitFixtures();
 const TESTS = "import { it } from 'vitest';\nit('works', () => {});\n";
+const SUPPORT = 'export const ready = true;\n';
 
 function topic(
   committed: Readonly<Record<string, string>>,
@@ -32,18 +33,18 @@ function fix(
 describe('project recipes in fixWorkingTree', () => {
   it('rename a changed test file and rewrite its importer when their rule is selected', () => {
     const repository = topic(
-      { 'package.json': '{"type":"module"}', 'test/unit/other.test.ts': TESTS },
+      { 'package.json': '{"type":"module"}', 'test/unit/support.ts': SUPPORT },
       {
         'test/unit/checks.ts': TESTS,
-        'test/unit/other.test.ts': "import './checks.js';\n" + TESTS,
+        'test/unit/support.ts': "import './checks.js';\n" + SUPPORT,
       },
     );
     const result = fix(repository, ['eslint/nitpicker/no-uncollected-tests']);
     const file = (name: string) => path.join(repository.root, name);
     expect(existsSync(file('test/unit/checks.ts'))).toBe(false);
     expect(readFileSync(file('test/unit/checks.test.ts'), 'utf8')).toBe(TESTS);
-    expect(readFileSync(file('test/unit/other.test.ts'), 'utf8')).toBe(
-      `import './checks.test.js';\n${TESTS}`,
+    expect(readFileSync(file('test/unit/support.ts'), 'utf8')).toBe(
+      `import './checks.test.js';\n${SUPPORT}`,
     );
     expect(result.fixedFindings).toEqual([
       'test/unit/checks.ts:2 eslint/nitpicker/no-uncollected-tests (typescript-no-uncollected-tests)',
@@ -76,10 +77,10 @@ describe('project recipes in fixWorkingTree', () => {
   });
 
   it('roll back a recipe that adds a type error, and restore the old file and its importer', () => {
-    const importer = "import './checks.js';\n" + TESTS;
+    const importer = "import './checks.js';\n" + SUPPORT;
     const repository = topic(
-      { 'package.json': '{"type":"module"}', 'test/unit/other.test.ts': TESTS },
-      { 'test/unit/checks.ts': TESTS, 'test/unit/other.test.ts': importer },
+      { 'package.json': '{"type":"module"}', 'test/unit/support.ts': SUPPORT },
+      { 'test/unit/checks.ts': TESTS, 'test/unit/support.ts': importer },
     );
     const result = fix(repository, ['eslint/nitpicker/no-uncollected-tests'], {
       analyzeFixes: () => ({
@@ -88,7 +89,7 @@ describe('project recipes in fixWorkingTree', () => {
               {
                 tool: 'typescript-typecheck',
                 rule: 'TS2307',
-                path: 'test/unit/other.test.ts',
+                path: 'test/unit/support.ts',
                 classification: 'enforceable',
               },
             ]
@@ -99,11 +100,11 @@ describe('project recipes in fixWorkingTree', () => {
     expect({
       checks: existsSync(file('test/unit/checks.ts')),
       renamed: existsSync(file('test/unit/checks.test.ts')),
-      importer: readFileSync(file('test/unit/other.test.ts'), 'utf8'),
+      importer: readFileSync(file('test/unit/support.ts'), 'utf8'),
       fixedFiles: result.fixedFiles,
     }).toEqual({ checks: true, renamed: false, importer, fixedFiles: [] });
     expect(result.notes).toEqual([
-      '--fix rolled back typescript-no-uncollected-tests (test/unit/other.test.ts, test/unit/checks.ts, test/unit/checks.test.ts): breaks the compile or type check: new typescript-typecheck/TS2307 in test/unit/other.test.ts',
+      '--fix rolled back typescript-no-uncollected-tests (test/unit/support.ts, test/unit/checks.ts, test/unit/checks.test.ts): breaks the compile or type check: new typescript-typecheck/TS2307 in test/unit/support.ts',
     ]);
   });
 });

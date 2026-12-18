@@ -15,7 +15,7 @@ function row(line: number, message: string, check: string): string {
 }
 
 function parseError(source: string, line = 3): string {
-  return `<error line="${line}" severity="error" message="${PARSE_ERROR}" source="${CHECKS}.${source}"/>`;
+  return `<error line="${String(line)}" severity="error" message="${PARSE_ERROR}" source="${CHECKS}.${source}"/>`;
 }
 
 describe('Javadoc parse errors', () => {

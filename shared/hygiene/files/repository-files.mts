@@ -32,6 +32,44 @@ const BINARY_EXTENSION =
 const MAX_GREP_BYTES = 64 * 1024 * 1024;
 const MEGABYTE = 1024 * 1024;
 
+type KnownRepository = {
+  readonly projectRoot: string;
+  readonly keyFiles: ReadonlySet<string>;
+  readonly sizes: ReadonlyMap<string, number>;
+  readonly isTooling: (file: string) => boolean;
+  readonly output: { readonly files: ReadonlySet<string> };
+};
+
+function fileProblems(
+  { projectRoot, keyFiles, sizes, isTooling, output }: KnownRepository,
+  file: string,
+): PathFinding[] {
+  const base = path.posix.basename(file);
+  if (isEnvFileName(base) && !isSecretFreeEnvFile(projectRoot, file)) {
+    return [problem('committedEnvFile', file, envMessage(file))];
+  }
+  const testAsset = isTestAsset(file);
+  if (keyFiles.has(file) && !testAsset) {
+    return [problem('committedPrivateKey', file, keyMessage(file, 'holds'))];
+  }
+  if (isKeyFileName(base) && !testAsset) {
+    return [problem('committedPrivateKey', file, keyMessage(file, 'may hold'))];
+  }
+  if (isTooling(file) || output.files.has(file)) {
+    return [];
+  }
+  if (testAsset && BINARY_EXTENSION.test(base)) {
+    return [];
+  }
+  if (BINARY_EXTENSION.test(base)) {
+    return [problem('committedBinary', file, binaryMessage(file))];
+  }
+  const size = sizes.get(file) ?? 0;
+  return size > LARGE_FILE_BYTES && !isLockFile(base)
+    ? [problem('largeFile', file, largeMessage(file, size))]
+    : [];
+}
+
 export function collectRepositoryFindings({
   projectRoot,
   files,
@@ -40,32 +78,8 @@ export function collectRepositoryFindings({
   const sizes = committedSizes(projectRoot);
   const isTooling = committedTooling(projectRoot, files);
   const output = buildOutputFolders(projectRoot, files);
-  const fileFindings = files.flatMap((file) => {
-    const base = path.posix.basename(file);
-    if (isEnvFileName(base) && !isSecretFreeEnvFile(projectRoot, file)) {
-      return [problem('committedEnvFile', file, envMessage(file))];
-    }
-    const testAsset = isTestAsset(file);
-    if (keyFiles.has(file) && !testAsset) {
-      return [problem('committedPrivateKey', file, keyMessage(file, 'holds'))];
-    }
-    if (isKeyFileName(base) && !testAsset) {
-      return [problem('committedPrivateKey', file, keyMessage(file, 'may hold'))];
-    }
-    if (isTooling(file) || output.files.has(file)) {
-      return [];
-    }
-    if (testAsset && BINARY_EXTENSION.test(base)) {
-      return [];
-    }
-    if (BINARY_EXTENSION.test(base)) {
-      return [problem('committedBinary', file, binaryMessage(file))];
-    }
-    const size = sizes.get(file) ?? 0;
-    return size > LARGE_FILE_BYTES && !isLockFile(base)
-      ? [problem('largeFile', file, largeMessage(file, size))]
-      : [];
-  });
+  const known = { projectRoot, keyFiles, sizes, isTooling, output };
+  const fileFindings = files.flatMap((file) => fileProblems(known, file));
   const pushes = startSchemaPushes(projectRoot, files).map((push) => ({
     ...problem('startSchemaPush', push.file, startSchemaPushMessage(push)),
     identity: `${push.file}|${push.script}|start-schema-push`,

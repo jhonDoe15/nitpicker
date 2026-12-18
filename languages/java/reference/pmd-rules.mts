@@ -57,10 +57,6 @@ const OWN_RULESETS: OwnRuleset[] = [
   { file: 'rules/guards-ruleset.xml', scope: 'Main sources only.' },
   { file: 'rules/test-honesty-ruleset.xml', scope: 'Test sources only.' },
 ];
-/**
- * Own rules with no XPath ruleset: the engine runs them in the PMD stand-in call (pmd-engine.mts),
- * so they print under `pmd/`. Name and message mirror engine/src/java/thread_locals.rs.
- */
 const ENGINE_OWN_RULES: OwnPmdRule[] = [
   {
     rule: 'ThreadLocalNeverRemoved',

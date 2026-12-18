@@ -42,8 +42,11 @@ const DEFAULT_NAMES = [
   'none|absent|format|toString|equals|hashCode|name|ordinal|size|length',
   'success|ok|just|completedFuture|noContent',
 ];
-const REPORTING = 'assert|print|log|warn|info|debug|trace|error|report|record|ignore|swallow|track|count|increment|metric|audit|alert|notify|emit';
-const DEFAULT_CALLS = new RegExp(`^(?:${DEFAULT_NAMES.join('|')})$|^(?:get|is|has)[A-Z]|^(?:${REPORTING})|[Dd]efault`);
+const REPORTING =
+  'assert|print|log|warn|info|debug|trace|error|report|record|ignore|swallow|track|count|increment|metric|audit|alert|notify|emit';
+const DEFAULT_CALLS = new RegExp(
+  `^(?:${DEFAULT_NAMES.join('|')})$|^(?:get|is|has)[A-Z]|^(?:${REPORTING})|[Dd]efault`,
+);
 const FUNCTION = /(?<![\w.])fun\s+(?:<[^>]*>\s*)?(?:[\w.<>?]+\.)?([A-Za-z_]\w*)\s*\(/g;
 const HIDING_MODIFIERS = new Set(['private', 'internal', 'protected', 'override']);
 const BUILDER_NAME = /^(?:set|with)[A-Z]|^(?:of|from|valueOf|builder)$/;

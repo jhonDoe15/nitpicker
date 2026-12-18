@@ -31,13 +31,14 @@ export function laterChanges(
     for (const { order, set, change } of changes) {
       const key = names.at(-1);
       const later = order > index || (order === index && change.at > foreignKey.at);
-      if (key !== undefined && set === own && later) {
-        const next = applied(key, change);
-        if (next === undefined) {
-          return undefined;
-        }
-        names.push(next);
+      if (key === undefined || set !== own || !later) {
+        continue;
       }
+      const next = applied(key, change);
+      if (next === undefined) {
+        return undefined;
+      }
+      names.push(next);
     }
     return names;
   };

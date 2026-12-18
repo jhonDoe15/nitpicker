@@ -11,12 +11,12 @@ const SOURCE_FILE = /\.[cm]?[jt]sx?$/u;
 const TEST_FILE =
   /(?:^|\/)(?:__tests__|__mocks__|tests?|e2e)\/|\.(?:test|spec|stories|story)\.[^/]+$/u;
 const SKIPPED = new Set(['node_modules', '.git', 'dist', 'build', 'coverage']);
-const MAX_BUFFER = 256 * 1024 * 1024;
+const MAX_BUFFER = Number.POSITIVE_INFINITY;
 
 type Workspace = { readonly root: string; readonly siblings: readonly string[] };
 
-function isInside(directory: string, parent: string): boolean {
-  return directory === parent || directory.startsWith(`${parent}${path.sep}`);
+function isInside(inner: string, outer: string): boolean {
+  return inner === outer || inner.startsWith(`${outer}${path.sep}`);
 }
 
 const QUOTE = `["'\`]`;
@@ -27,12 +27,16 @@ function specifierPattern(name: string): RegExp {
 
 function workspaceOf(projectRoot: string, directories: readonly string[]): Workspace | undefined {
   const ancestors = directories.filter((directory) => isInside(projectRoot, directory));
-  const root = ancestors.toSorted((left, right) => left.length - right.length)[0];
+  const root = ancestors.reduce<string | undefined>(
+    (shortest, directory) =>
+      shortest === undefined || directory.length < shortest.length ? directory : shortest,
+    undefined,
+  );
   if (root === undefined || root === projectRoot) {
     return undefined;
   }
   const siblings = directories.filter(
-    (directory) => !isInside(projectRoot, directory) && !isInside(directory, projectRoot),
+    (directory) => !(isInside(projectRoot, directory) || isInside(directory, projectRoot)),
   );
   return siblings.length === 0 ? undefined : { root, siblings };
 }
@@ -85,8 +89,11 @@ function importedSubpaths(files: readonly string[], name: string): Set<string> {
   const subpaths = new Set<string>();
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
-    if (text.includes(`${name}/`)) {
-      for (const [, subpath = ''] of text.matchAll(pattern)) subpaths.add(subpath);
+    if (!text.includes(`${name}/`)) {
+      continue;
+    }
+    for (const [, subpath = ''] of text.matchAll(pattern)) {
+      subpaths.add(subpath);
     }
   }
   return subpaths;

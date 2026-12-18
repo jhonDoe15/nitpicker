@@ -32,8 +32,11 @@ function installedVitestGlobals(projectDirectory: string): string | undefined {
     const file =
       manifest === undefined ? undefined : path.join(path.dirname(manifest), 'globals.d.ts');
     return file !== undefined && existsSync(file) ? file : undefined;
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (error instanceof Error && 'code' in error) {
+      return undefined;
+    }
+    throw error;
   }
 }
 

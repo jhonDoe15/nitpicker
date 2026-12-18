@@ -16,27 +16,34 @@ const TEST_SUPPORT_PATH = new RegExp(
   'u',
 );
 const MANIFEST = 'package.json';
-const packageRoots = new Map<string, string | undefined>();
 
-function packageRootOf(directory: string): string | undefined {
-  if (packageRoots.has(directory)) {
-    return packageRoots.get(directory);
+function packageRootOf(start: string): string | undefined {
+  let directory = start;
+  for (;;) {
+    if (existsSync(path.join(directory, MANIFEST))) {
+      return directory;
+    }
+    const parent = path.dirname(directory);
+    if (parent === directory) {
+      return undefined;
+    }
+    directory = parent;
   }
-  const parent = path.dirname(directory);
-  const root = existsSync(path.join(directory, MANIFEST))
-    ? directory
-    : parent === directory
-      ? undefined
-      : packageRootOf(parent);
-  packageRoots.set(directory, root);
-  return root;
+}
+
+function isInside(root: string, location: string): boolean {
+  const relative = path.relative(root, location);
+  return !relative.startsWith('..') && !path.isAbsolute(relative);
 }
 
 function outsideSourceRoots(root: string, relative: string): boolean {
   const present = readLayout()
     .sourceRoots.filter((sourceRoot) => sourceRoot !== '.')
-    .filter((sourceRoot) => existsSync(path.join(root, sourceRoot)));
-  return present.length > 0 && !present.some((sourceRoot) => relative.startsWith(`${sourceRoot}/`));
+    .map((sourceRoot) => ({ sourceRoot, location: path.resolve(root, sourceRoot) }))
+    .filter(({ sourceRoot, location }) => isInside(root, location) && existsSync(location));
+  return (
+    present.length > 0 && !present.some(({ sourceRoot }) => relative.startsWith(`${sourceRoot}/`))
+  );
 }
 
 function isTestPart(relative: string): boolean {
@@ -51,7 +58,7 @@ function isTestPart(relative: string): boolean {
   );
 }
 
-export function isPackageProductionFile(file: string): boolean {
+function isPackageProductionFile(file: string): boolean {
   const normalized = file.replaceAll('\\', '/');
   if (
     !CODE_FILE.test(normalized) ||
@@ -65,7 +72,7 @@ export function isPackageProductionFile(file: string): boolean {
     return false;
   }
   const relative = path.relative(root, file).replaceAll('\\', '/');
-  return !relative.startsWith('..') && !outsideSourceRoots(root, relative) && !isTestPart(relative);
+  return !(relative.startsWith('..') || outsideSourceRoots(root, relative) || isTestPart(relative));
 }
 
 export function resolvesToPackageProduction(testFile: string, source: string): boolean {

@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { javaCommand } from '../../../maven/maven-command.mts';
 import { lintFingerprint } from '../lint-baseline.mts';
+import type { EngineLintHooks } from '../engine/engine-lint.mts';
 import { runJavacLint } from '../javac-lint-runner.mts';
 import { type LintCompiler, type LintPlan } from '../../typed/lint-plan.mts';
 
@@ -121,13 +122,19 @@ function reportLines(file: string): string[] | undefined {
   return existsSync(file) ? readFileSync(file, 'utf8').split('\n') : undefined;
 }
 
+export const ENGINE_OFF: EngineLintHooks = {
+  environment: { NITPICKER_ENGINE: 'off' },
+  log: () => undefined,
+};
+
 export function lint(
   plan: LintPlan,
   baselineRoot?: string,
+  engine: EngineLintHooks = ENGINE_OFF,
 ): { report: string[] | undefined; failure: string[] | undefined } {
   const reportDir = path.join(plan.basedir, 'target/nitpicker');
   mkdirSync(reportDir, { recursive: true });
-  runJavacLint(plan, { reportDir, baselineRoot });
+  runJavacLint(plan, { reportDir, baselineRoot, engine });
   return {
     report: reportLines(path.join(reportDir, 'javac-lint.txt')),
     failure: reportLines(path.join(reportDir, 'javac-lint-failed.txt')),

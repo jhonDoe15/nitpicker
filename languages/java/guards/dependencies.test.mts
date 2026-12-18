@@ -89,9 +89,11 @@ describe('dependencyFindings', () => {
       declared('commons-io', 'commons-io'),
     ];
     const ids = (quarkusExtension: boolean) =>
-      dependencyFindings({ analyzed: true, declared: quarkus, quarkusExtension }).map(
-        ({ identity }) => identity,
-      );
+      dependencyFindings({
+        analyzed: true,
+        declared: quarkus,
+        ...(quarkusExtension ? { quarkusExtension: true as const } : {}),
+      }).map(({ identity }) => identity);
 
     expect(ids(true)).toEqual(['unused:commons-io:commons-io']);
     expect(ids(false)).toEqual([

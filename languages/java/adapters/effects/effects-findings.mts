@@ -20,6 +20,7 @@ import { reportOf, type EffectsReport, type LocatedFact } from './effects-types.
 
 type Locator = (packageDirectory: string, fileName: string) => string | undefined;
 type Resolve = (className: string, fileName: string | undefined) => string | undefined;
+type ReadOptions = { resolvePath: Resolve; kotlin?: true | false };
 type Spans = Map<string, { first: number; last: number }[]>;
 type EffectsContext = {
   readonly manifest: { readonly effects?: unknown; readonly kotlinSourceRoots?: unknown };
@@ -112,7 +113,6 @@ function classpathNotice({ unresolved }: EffectsReport): Finding[] {
   );
 }
 
-/** Why the rules did not run: a note when the engine is off, a tool error when it ran and broke. */
 function unavailableNotice({ unavailable, failed }: EffectsReport): Finding[] {
   if (unavailable === undefined) {
     return [];
@@ -160,7 +160,7 @@ function locatedFacts(
 
 export function readEffectsReport(
   reportRoot: string,
-  { resolvePath, kotlin = false }: { resolvePath: Resolve; kotlin?: true | false },
+  { resolvePath, kotlin = false }: ReadOptions,
 ): { findings: Finding[]; covered: LocatedFact[] } {
   const report = readReport(reportRoot);
   function resolve(className: string, fileName: string): string | undefined {
@@ -206,10 +206,7 @@ function withoutFirstLine<Subject extends JavaFinding>(finding: Subject): Subjec
   return kept;
 }
 
-export function readEffectsFindings(
-  reportRoot: string,
-  options: { resolvePath: Resolve; kotlin?: true | false },
-): Finding[] {
+export function readEffectsFindings(reportRoot: string, options: ReadOptions): Finding[] {
   return readEffectsReport(reportRoot, options).findings.map(withoutFirstLine);
 }
 

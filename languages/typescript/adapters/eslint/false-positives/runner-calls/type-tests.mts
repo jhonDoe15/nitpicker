@@ -12,33 +12,33 @@ const RUNTIME_TEST_CALLS = new Set(['it', 'test', 'describe', 'suite', 'context'
 const EXPECTED_ERROR = /^\/*\s*@ts-expect-error(?<description>.*)/su;
 const MINIMUM_DESCRIPTION_LENGTH = 3;
 
-const runtimeTestFiles = new WeakMap<TypeScript.SourceFile, boolean>();
+function isRuntimeTestCall(node: Node): boolean {
+  if (!ts.isCallExpression(node)) {
+    return false;
+  }
+  const root = dottedName(node.expression)?.split('.')[0];
+  return RUNTIME_TEST_CALLS.has(root ?? '');
+}
 
 function hasRuntimeTestCall(sourceFile: TypeScript.SourceFile): boolean {
-  const known = runtimeTestFiles.get(sourceFile);
-  if (known !== undefined) {
-    return known;
+  const pending: Node[] = [sourceFile];
+  for (const node of pending) {
+    if (isRuntimeTestCall(node)) {
+      return true;
+    }
+    ts.forEachChild(node, (child) => {
+      pending.push(child);
+    });
   }
-  let found = false;
-  const visit = (node: Node): void => {
-    if (found) {
-      return;
-    }
-    if (ts.isCallExpression(node)) {
-      const root = dottedName(node.expression)?.split('.')[0];
-      found = RUNTIME_TEST_CALLS.has(root ?? '');
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
-  runtimeTestFiles.set(sourceFile, found);
-  return found;
+  return false;
 }
 
 function describedExpectedError(comment: string): boolean {
-  const body = comment.startsWith('/*') ? comment.slice(2, -2) : comment.slice(2);
+  const body = comment.startsWith('/*') ? comment.slice(2, comment.length - 2) : comment.slice(2);
   const description = EXPECTED_ERROR.exec(body.trimStart())?.groups?.['description'];
-  return description !== undefined && [...description.trim()].length >= MINIMUM_DESCRIPTION_LENGTH;
+  return (
+    description !== undefined && Array.from(description.trim()).length >= MINIMUM_DESCRIPTION_LENGTH
+  );
 }
 
 export function isDescribedTypeTestDirective(report: Report, isTestFile: () => boolean): boolean {

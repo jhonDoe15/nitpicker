@@ -70,9 +70,12 @@ describe('engineChecksFor', () => {
   it('leaves the checks meant for production code, SystemOut among them, off test sources', () => {
     const own = classesIn('demo');
 
-    expect(CHECKS.testOff).toContain('SystemOut');
-    expect(engineChecksFor(setOf(headWith(own))).checks).toContain('SystemOut');
-    expect(engineChecksFor(setOf(headWith(own, '--test-only'))).checks).not.toContain('SystemOut');
+    expect(IN_REACH.filter((check) => !ON_TESTS.includes(check))).toStrictEqual([
+      'SystemOut',
+      NULL_AWAY,
+    ]);
+    expect(engineChecksFor(setOf(headWith(own))).checks).toStrictEqual(IN_REACH);
+    expect(engineChecksFor(setOf(headWith(own, '--test-only'))).checks).toStrictEqual(ON_TESTS);
   });
 
   it('runs the engine checks whatever the encoding of the sources', () => {

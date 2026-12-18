@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { javaCommand } from '../../../maven/maven-command.mts';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
-import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
+import { type EngineEnvironment, runEngineSync } from '../../../../../shared/engine/engine-run.mts';
 import { filesEndingWith } from '../../../../../shared/filesystem.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
 
@@ -27,12 +27,11 @@ function javac(classpath: string, output: string, files: readonly string[]): str
   return output;
 }
 
-/**
- * Compiles the samples with `javac -g` and runs the engine's effects analysis on them as one module
- * (`effects --input`), the JDK being the one `JAVA_HOME` names. Needs an engine binary.
- */
-export function runEngineOnSamples(): { work: string; report: unknown } {
-  const binary = findEngine(process.env);
+export function runEngineOnSamples(environment: EngineEnvironment): {
+  work: string;
+  report: unknown;
+} {
+  const binary = findEngine(environment);
   if (binary === undefined) {
     throw new Error(
       'The effects samples need an engine binary (engine/target/release or engine/bin)',
@@ -64,7 +63,7 @@ export function runEngineOnSamples(): { work: string; report: unknown } {
     binary,
     cwd: work,
     timeoutMs: PROCESS_TIMEOUT_MS,
-    environment: process.env,
+    environment,
   });
   if (run.status !== 0) {
     throw new Error(`The engine failed on the effects samples: ${run.stderr || run.stdout}`);

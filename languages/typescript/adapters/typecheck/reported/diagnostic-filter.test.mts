@@ -32,8 +32,7 @@ function reportedFiles(files: Readonly<Record<string, string>>, generatedFiles: 
     layout: resolveLayout({}, [], { generatedFiles }),
     contextOnly: new Set<string>(),
     projectRoot: root,
-    runner: 'vitest',
-    untyped: false,
+    isUntypedGlobal: () => false,
   };
   return [
     ...new Set(

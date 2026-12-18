@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type TypeScript from 'typescript';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { typescriptApi } from '../../../typed/typescript-program.mts';
 import {
   type Report,
@@ -91,19 +92,12 @@ function localAlias(sourceFile: TypeScript.SourceFile, call: Node, name: string)
   return false;
 }
 
-const extendedExports = new Map<string, boolean>();
-
 function exportsExtendedTest(file: string, name: string): boolean {
-  const key = `${file}\0${name}`;
-  const known = extendedExports.get(key);
-  if (known !== undefined) {
-    return known;
-  }
-  const escaped = name.replaceAll('$', '\\$');
-  const pattern = new RegExp(`\\b${escaped}\\s*(?::[^=]*)?=\\s*[\\w$.]+\\.extend\\s*[<(]`, 'u');
-  const found = pattern.test(readFileSync(file, 'utf8'));
-  extendedExports.set(key, found);
-  return found;
+  const pattern = new RegExp(
+    `\\b${escapeRegExp(name)}\\s*(?::[^=]*)?=\\s*[\\w$.]+\\.extend\\s*[<(]`,
+    'u',
+  );
+  return pattern.test(readFileSync(file, 'utf8'));
 }
 
 function isImportedTest(report: Report, name: string): boolean {

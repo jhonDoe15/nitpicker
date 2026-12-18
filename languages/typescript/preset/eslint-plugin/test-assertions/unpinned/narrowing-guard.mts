@@ -3,20 +3,26 @@ import { depthFirst, isNode, objectChildren } from '../../rules/typed/node-views
 
 type SourceCode = Readonly<TSESLint.SourceCode>;
 
+function statementsOf(container: TSESTree.Node | undefined): readonly TSESTree.Node[] {
+  if (
+    container?.type === AST_NODE_TYPES.BlockStatement ||
+    container?.type === AST_NODE_TYPES.Program
+  ) {
+    return container.body;
+  }
+  return container?.type === AST_NODE_TYPES.SwitchCase ? container.consequent : [];
+}
+
 function laterStatements(statement: TSESTree.Node): readonly TSESTree.Node[] {
-  const container = statement.parent;
-  const body =
-    container?.type === AST_NODE_TYPES.BlockStatement || container?.type === AST_NODE_TYPES.Program
-      ? container.body
-      : container?.type === AST_NODE_TYPES.SwitchCase
-        ? container.consequent
-        : [];
+  const body = statementsOf(statement.parent);
   const index = body.findIndex((item) => item === statement);
   return index === -1 ? [] : body.slice(index + 1);
 }
 
 function readsValue(sourceCode: SourceCode, node: TSESTree.Node, text: string): boolean {
-  const same = (part: TSESTree.Node) => sourceCode.getText(part) === text;
+  function same(part: TSESTree.Node): boolean {
+    return sourceCode.getText(part) === text;
+  }
   if (node.type === AST_NODE_TYPES.MemberExpression) {
     return same(node.object);
   }

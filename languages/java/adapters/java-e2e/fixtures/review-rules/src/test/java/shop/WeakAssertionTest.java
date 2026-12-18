@@ -124,7 +124,7 @@ class WeakAssertionTest {
 
   @Test
   void chainsWithoutExactLink() {
-    List<String> slice = items.subList(0, 1);
+    List<String> slice = items.subList(0, 2);
     assertThat(items).isNotNull().isNotEmpty(); // violation: WeakAssertionInTest
     assertThat(items).isEqualTo(slice).isNotNull(); // violation: WeakAssertionInTest
     assertThat(items).isNotNull().isEqualTo(slice); // violation: WeakAssertionInTest

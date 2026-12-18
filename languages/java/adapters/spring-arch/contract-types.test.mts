@@ -28,6 +28,7 @@ function read(violations: readonly ArchViolation[], options: ReadOptions = {}): 
   );
   return readSpringArchFindings(reportRoot, {
     resolvePath: (className) => `src/main/java/${className.replaceAll('.', '/')}.java`,
+    demoModule: false,
     ...options,
   });
 }

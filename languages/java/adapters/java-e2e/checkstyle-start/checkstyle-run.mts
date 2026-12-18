@@ -5,17 +5,18 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { collectJavaReport } from '../../java-diff.mts';
 import type { BuildCommand, StartFolders, StartReport } from '../errorprone-start/start-run.mts';
+import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 
-/** How one Checkstyle source set ran: `engine` when the engine read every file and Checkstyle never started. */
-export type CheckstyleSet = { readonly name: string; readonly ran: 'engine' | 'checkstyle' };
+const CHECKSTYLE = 'checkstyle';
+
+type CheckstyleSet = { readonly name: string; readonly ran: 'engine' | typeof CHECKSTYLE };
 
 /** What one default Java run left behind about Checkstyle. */
 export type CheckstyleRun = {
@@ -30,7 +31,7 @@ function setDirectories(directory: string): string[] {
   return readdirSync(directory, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name === FILE_LIST)
     .map((entry) => entry.parentPath)
-    .filter((folder) => path.relative(directory, folder).includes('checkstyle'))
+    .filter((folder) => path.relative(directory, folder).includes(CHECKSTYLE))
     .toSorted();
 }
 
@@ -41,7 +42,7 @@ function setOf(directory: string): CheckstyleSet {
     existsSync(left) &&
     readFileSync(left, 'utf8').trim() === '' &&
     existsSync(path.join(directory, 'checkstyle-engine.xml'));
-  return { name: path.basename(directory), ran: onEngine ? 'engine' : 'checkstyle' };
+  return { name: path.basename(directory), ran: onEngine ? 'engine' : CHECKSTYLE };
 }
 
 function rowOf(finding: StartReport['findings'][number]): string {
@@ -60,7 +61,7 @@ export function checkstyleRunOf(
   return {
     sets: setDirectories('maven' in build ? project : reportDirectory).map(setOf),
     rows: report.findings
-      .filter(({ tool }) => tool === 'checkstyle')
+      .filter(({ tool }) => tool === CHECKSTYLE)
       .map(rowOf)
       .toSorted(),
     folders: [project, reportDirectory],
@@ -83,15 +84,15 @@ export function checkstyleRun(
   const reportDirectory = mkdtempSync(path.join(tmpdir(), 'nitpicker-checkstyle-start-reports-'));
   cpSync(fixture, project, { recursive: true });
   for (const [file, text] of Object.entries(added)) {
-    mkdirSync(path.dirname(path.join(project, file)), { recursive: true });
-    writeFileSync(path.join(project, file), text);
+    const target = resolveInside(project, file);
+    if (target === undefined) {
+      throw new Error(`The added file ${file} is outside the project`);
+    }
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, text);
   }
   const report = collectJavaReport(project, { ...build, policy: {}, reportDirectory, environment });
   return checkstyleRunOf(report, { build, project, reportDirectory });
 }
 
-export function removeCheckstyleFolders(runs: readonly CheckstyleRun[]): void {
-  for (const directory of runs.flatMap(({ folders }) => folders)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
-}
+export { removeFolders as removeCheckstyleFolders } from '../errorprone-start/start-run.mts';

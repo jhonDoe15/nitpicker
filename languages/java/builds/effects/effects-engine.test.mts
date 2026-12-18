@@ -134,7 +134,9 @@ describe('effectsOnEngine', () => {
     const environment = { NITPICKER_ENGINE: path.join(root, 'missing-engine') };
 
     effectsOnEngine(modules, { ...context, environment }, { run: writing([]) });
-    expect(unavailableTexts(modules)[0]).toMatch(/has no binary for this platform$/u);
+    expect(unavailableTexts(modules)[0]).toBe(
+      'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform',
+    );
   });
 
   it('reports the rules as not run when the engine cannot read the JDK classes', () => {

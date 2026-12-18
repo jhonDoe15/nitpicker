@@ -1,5 +1,6 @@
 import { viewOf, type Finding } from '../source-facts/finding-view.mts';
 import path from 'node:path';
+import { never } from '../../../../../shared/values/no-ops/no-ops.mts';
 import { lazyStartupFacts, type StartupFacts } from './startup-only.mts';
 
 const WRITE_RULES: Readonly<Record<string, readonly string[]>> = {
@@ -51,10 +52,6 @@ export function withoutStartupOnlyState(
   }
   const facts = startup();
   return findings.filter((finding) => !writtenAtStartup(viewOf(finding), facts));
-}
-
-function never(): boolean {
-  return false;
 }
 
 const NOTHING_AT_STARTUP: StartupFacts = { atStartup: never, mutatedOnlyAtStartup: never };

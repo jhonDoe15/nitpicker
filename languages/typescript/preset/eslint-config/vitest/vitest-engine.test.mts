@@ -55,9 +55,7 @@ describe('the vitest rules on the engine', () => {
       { rules: { [TITLES]: ['error', {}] } },
       { rules: { [TITLES]: ['error', { any: 1 }] } },
     ];
-    for (const group of odd) {
-      expect(vitestRulesOnEngine([group])).toEqual([]);
-    }
+    expect(odd.map((group) => vitestRulesOnEngine([group]))).toEqual(odd.map(() => []));
     expect(
       vitestRulesOnEngine([{ rules: { [TITLES]: 'error' } }, odd[4] ?? { rules: {} }]),
     ).toEqual([]);

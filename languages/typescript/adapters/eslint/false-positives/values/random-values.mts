@@ -78,7 +78,9 @@ function wordsOf(name: string): string[] {
 }
 
 function isSecretText(text: string): boolean {
-  const singulars = (word: string): string[] => [word, word.replace(/s$/u, ''), word.replace(/es$/u, '')];
+  function singulars(word: string): string[] {
+    return [word, word.replace(/s$/u, ''), word.replace(/es$/u, '')];
+  }
   return wordsOf(text).some((word) => singulars(word).some((form) => SECRET_WORDS.has(form)));
 }
 
@@ -104,7 +106,8 @@ function functionName(owner: Node): Node | undefined {
     return owner.name;
   }
   const holder = parentOf(owner);
-  return holder !== undefined && (ts.isVariableDeclaration(holder) || ts.isPropertyAssignment(holder))
+  return holder !== undefined &&
+    (ts.isVariableDeclaration(holder) || ts.isPropertyAssignment(holder))
     ? holder.name
     : undefined;
 }
@@ -118,7 +121,9 @@ function functionResult(owner: Node | undefined): Outcome {
     return named(name);
   }
   const holder = parentOf(owner);
-  return holder !== undefined && ts.isCallExpression(holder) && holder.arguments.some((item) => item === owner)
+  return holder !== undefined &&
+    ts.isCallExpression(holder) &&
+    holder.arguments.some((item) => item === owner)
     ? holder
     : 'keep';
 }
@@ -188,7 +193,11 @@ function step(value: Node, parent: Node): Outcome {
   if (ts.isBinaryExpression(parent)) {
     return binaryStep(value, parent);
   }
-  if (ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent) || ts.isPropertyDeclaration(parent)) {
+  if (
+    ts.isVariableDeclaration(parent) ||
+    ts.isPropertyAssignment(parent) ||
+    ts.isPropertyDeclaration(parent)
+  ) {
     return parent.initializer === value ? named(parent.name) : 'keep';
   }
   if (ts.isReturnStatement(parent)) {
@@ -200,9 +209,13 @@ function step(value: Node, parent: Node): Outcome {
 export function isRandomOutsideSecrets(report: Report): boolean {
   const member = report.node;
   const call = parentOf(member);
-  let value: Node =
+  const start =
     call !== undefined && ts.isCallExpression(call) && call.expression === member ? call : member;
-  for (let parent = parentOf(value); parent !== undefined; parent = parentOf(value)) {
+  let value: Node = start;
+  for (const parent of ancestorsOf(start)) {
+    if (parent !== parentOf(value)) {
+      continue;
+    }
     const outcome = step(value, parent);
     if (typeof outcome === 'string') {
       return outcome === 'drop';

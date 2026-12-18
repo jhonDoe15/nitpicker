@@ -95,7 +95,7 @@ export function errorProneRun(
   return startRunOf(report, { build, project, reportDirectory });
 }
 
-export function removeFolders(runs: readonly StartRun[]): void {
+export function removeFolders(runs: readonly Pick<StartRun, 'folders'>[]): void {
   for (const directory of runs.flatMap(({ folders }) => folders)) {
     rmSync(directory, { recursive: true, force: true });
   }

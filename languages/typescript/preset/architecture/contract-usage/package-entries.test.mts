@@ -1,7 +1,8 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, expect, it } from 'vitest';
+import { writeFileTree } from '../../../adapters/test-support/file-tree.mts';
 import { withoutPackageApi } from './package-entries.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-package-api-')));
@@ -10,9 +11,7 @@ afterAll(() => {
 });
 
 function write(relative: string, text: string): void {
-  const file = path.join(root, relative);
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, text);
+  writeFileTree(root, { [relative]: text });
 }
 
 const port = 'export interface Port { run(): void }\nexport interface Hidden { run(): void }\n';

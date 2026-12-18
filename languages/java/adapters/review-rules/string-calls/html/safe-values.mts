@@ -47,9 +47,12 @@ function isParameter(
 
 export function constantNames(source: Pick<BareSource, 'tokens' | 'kotlin'>): Set<string> {
   const { tokens } = source;
-  const named = tokens.flatMap(({ kind, text, names }) =>
-    kind === 'identifier' ? [text] : kind === 'string' ? (names ?? []) : [],
-  );
+  const named = tokens.flatMap(({ kind, text, names }) => {
+    if (kind === 'identifier') {
+      return [text];
+    }
+    return kind === 'string' ? (names ?? []) : [];
+  });
   const parameters = new Set(
     [...tokens.entries()]
       .filter(([index]) => isParameter(source, index))
@@ -125,7 +128,21 @@ export function literalNames(source: Pick<BareSource, 'tokens' | 'kotlin'>): Set
   return new Set([...verdicts].filter(([, literal]) => literal).map(([name]) => name));
 }
 
-export function enumValueNames({ tokens, kotlin }: Pick<BareSource, 'tokens' | 'kotlin'>) {
+function declaredType(
+  source: Pick<BareSource, 'tokens' | 'kotlin'>,
+  index: number,
+): string | undefined {
+  const { tokens, kotlin } = source;
+  if (!kotlin) {
+    return tokens[index - 1]?.text;
+  }
+  return tokens[index + 1]?.text === ':' ? tokens[index + 2]?.text : undefined;
+}
+
+export function enumValueNames({
+  tokens,
+  kotlin,
+}: Pick<BareSource, 'tokens' | 'kotlin'>): Set<string> {
   const enums = new Set(
     tokens.flatMap((token, index) =>
       token.text === 'enum' && tokens[index + 1]?.kind === 'identifier'
@@ -143,11 +160,7 @@ export function enumValueNames({ tokens, kotlin }: Pick<BareSource, 'tokens' | '
     if (token.kind !== 'identifier' || !isBinding({ tokens, kotlin }, index)) {
       continue;
     }
-    const type = kotlin
-      ? tokens[index + 1]?.text === ':'
-        ? tokens[index + 2]?.text
-        : undefined
-      : tokens[index - 1]?.text;
+    const type = declaredType({ tokens, kotlin }, index);
     (enums.has(type ?? '') ? names : others).add(token.text);
   }
   return renamed ? new Set<string>() : new Set([...names].filter((name) => !others.has(name)));

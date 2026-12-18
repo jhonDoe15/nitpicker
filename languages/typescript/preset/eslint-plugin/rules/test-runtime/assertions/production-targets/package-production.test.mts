@@ -19,7 +19,9 @@ const PACKAGE = {
   'policy.json': JSON.stringify({ layout: { sourceRoots: ['.'] } }),
   'uniq.ts': 'export function uniq(values: number[]) { return [...new Set(values)]; }',
   'extract.mjs': 'export default function extract() { return 1; }',
-  'tsconfig.json': JSON.stringify({ compilerOptions: { baseUrl: '.', types: [] } }),
+  'tsconfig.json': JSON.stringify({
+    compilerOptions: { baseUrl: '.', lib: ['esnext'], types: [] },
+  }),
   'types.ts': 'export type Row = { readonly id: number };',
   'test/helpers.ts': 'export const rows = [1, 1];',
   'vitest.config.ts': 'export default {};',
