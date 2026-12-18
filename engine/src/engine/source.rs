@@ -1,5 +1,6 @@
 use tree_sitter::{Node, Tree};
 
+#[derive(Clone)]
 pub struct SourceFile {
     pub path: String,
     pub text: String,
@@ -10,7 +11,7 @@ pub struct SourceFile {
 }
 
 /// Names that a language reads other than as written, by byte range: a Java identifier with Unicode escapes.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Names(Vec<(usize, usize, String)>);
 
 impl Names {

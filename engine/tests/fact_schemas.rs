@@ -87,6 +87,11 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     let folders = ["main", "unit", "other"].map(|name| spring.join(name).display().to_string());
     engine(&["spring-arch", path(&spring_arch), &folders[0], &folders[1], &folders[2], "--classpath", path(&spring.join("stubs"))]);
     found.push(("spring-arch", false, read(&spring_arch)));
+    let (module_request, module_hand_back) = (folder.join("module.json"), folder.join("module-hand-back.json"));
+    let families = serde_json::json!([{ "name": "wrong", "command": "java-structure", "arguments": ["--no-such-flag"] }]);
+    std::fs::write(&module_request, serde_json::json!({ "handBack": path(&module_hand_back), "families": families }).to_string()).expect("request");
+    engine(&["java-module", path(&module_request)]);
+    found.push(("java-module", false, read(&module_hand_back)));
     if let Some(compiler) = compiler() {
         let project = "tests/fixtures/typescript-typed/contracts/tsconfig.json";
         found.push(("typescript-typed", false, engine(&["typescript-typed", "--compiler", path(&compiler), "--project", project, "--checks", "public-contracts"])));

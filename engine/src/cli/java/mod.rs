@@ -46,9 +46,17 @@ pub fn call_argument(arguments: &mut Args, argument: &str, call: &mut Call) -> b
 }
 
 pub fn run(rest: &[String]) {
+    if let Some((call, only)) = prepare(rest, engine::request::Request::from_settings()) {
+        analyze(&call, only.as_deref(), report::Format::given());
+    }
+}
+
+/// Reads the arguments of a `java` call whose request settings are `request`: the call and the rule ids it selects.
+/// `None` after `--dump` printed a tree.
+pub fn prepare(rest: &[String], request: engine::request::Request) -> Option<(Call, Option<Vec<String>>)> {
     let mut arguments = Args::new("java", rest);
     let mut call = Call::default();
-    call.options.request = engine::request::Request::from_settings();
+    call.options.request = request;
     let mut only: Option<Vec<String>> = None;
     let mut dump = false;
     let mut custom_paths = Vec::new();
@@ -76,9 +84,9 @@ pub fn run(rest: &[String]) {
         parser.set_language(&language.grammar()).expect("grammar");
         let parsed = language.grammar_text(&text).unwrap_or_else(|| text.clone());
         println!("{}", parser.parse(&parsed, None).expect("tree").root_node().to_sexp());
-        return;
+        return None;
     }
-    analyze(&call, only.as_deref(), report::Format::given());
+    Some((call, only))
 }
 
 /// Activates the custom rules and resolves the names of `--rules` to the rule ids the runner selects; both go into the
@@ -114,12 +122,18 @@ pub fn analyze(call: &Call, only: Option<&[String]>, format: report::Format) -> 
     let started = Instant::now();
     let files = files_of(call);
     let listed = started.elapsed();
+    let result = engine::runner::run(&files, &java::Java, only, call.min_tokens, &call.options);
+    write_report(call, &result, format, (started, listed))
+}
+
+/// Writes the report of a call's run and its timing line, counted from `started`, with `listed` spent listing the
+/// files; returns the files and findings it had.
+pub fn write_report(call: &Call, result: &engine::runner::RunResult, format: report::Format, (started, listed): (Instant, std::time::Duration)) -> (usize, usize) {
     let options = &call.options;
-    let result = engine::runner::run(&files, &java::Java, only, call.min_tokens, options);
     let analyzed = started.elapsed();
     custom::java::write_stats(options.request.custom_java.as_deref());
     let call_audit = (!options.audit_calls.is_empty()).then(java::errorprone::call_audit::counts);
-    args::emit(call.out.as_deref(), &serde_json::to_string(&java_report(&result, call_audit, format)).expect("json"));
+    args::emit(call.out.as_deref(), &serde_json::to_string(&java_report(result, call_audit, format)).expect("json"));
     eprintln!(
         "{} files, {} lines, {} findings, {} functions, {} duplicates; list {:.0} ms, analyze {:.0} ms, total {:.0} ms",
         result.files, result.lines, result.findings.len(), result.functions.len(), result.duplicates.len(),
@@ -137,8 +151,9 @@ pub fn custom_rules(paths: &[PathBuf], only: Option<&[String]>, runs: fn(custom:
     }
     let loaded = custom::load(paths);
     if !loaded.problems.is_empty() {
-        loaded.problems.iter().for_each(|problem| eprintln!("{problem}"));
-        std::process::exit(args::USAGE);
+        let (last, earlier) = loaded.problems.split_last().expect("a problem");
+        earlier.iter().for_each(|problem| eprintln!("{problem}"));
+        crate::engine::stop::stop(args::USAGE, &last.to_string());
     }
     let missing: Vec<String> = named.iter().filter(|id| !loaded.rules.iter().any(|(_, rule)| rule.id == **id && runs(rule.language))).map(|id| format!("custom/{id}")).collect();
     if !missing.is_empty() {

@@ -63,8 +63,7 @@ pub const USAGE: i32 = 2;
 pub const HANDED_BACK: i32 = 3;
 
 pub fn fail(problem: &str) -> ! {
-    eprintln!("nitpicker-engine: {problem}");
-    std::process::exit(USAGE)
+    crate::engine::stop::stop(USAGE, &format!("nitpicker-engine: {problem}"))
 }
 
 pub fn read(path: &str) -> String {

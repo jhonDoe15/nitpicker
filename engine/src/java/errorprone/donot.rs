@@ -46,7 +46,7 @@ fn has_constant_body(_context: &Context, method: Node) -> bool {
 }
 
 thread_local! {
-    static INHERITS: std::cell::RefCell<(u64, std::collections::HashMap<String, bool>)> = std::cell::RefCell::new((u64::MAX, std::collections::HashMap::new()));
+    static INHERITS: std::cell::RefCell<crate::engine::request::cache::Kept<std::collections::HashMap<String, bool>>> = const { std::cell::RefCell::new(crate::engine::request::cache::Kept::new()) };
 }
 
 /// Whether a class or one of its supertypes declares a method annotated `@DoNotCall`.

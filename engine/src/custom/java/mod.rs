@@ -74,7 +74,7 @@ pub struct Rules {
 }
 
 thread_local! {
-    static COMPILED: std::cell::RefCell<(u64, Option<std::rc::Rc<Rules>>)> = const { std::cell::RefCell::new((u64::MAX, None)) };
+    static COMPILED: std::cell::RefCell<crate::engine::request::cache::Kept<Option<std::rc::Rc<Rules>>>> = const { std::cell::RefCell::new(crate::engine::request::cache::Kept::new()) };
 }
 
 fn convert(matcher: &Matcher, names: &[String], queries: &mut Vec<Expr>) -> M {

@@ -20,11 +20,27 @@ const LEAVE_TO_JVM: i32 = 3;
 const MAX_REPORTED_ERRORS: usize = 5;
 
 fn leave(reason: &str) -> ! {
-    eprintln!("nitpicker-engine java-structure: {reason}");
-    std::process::exit(LEAVE_TO_JVM)
+    crate::engine::stop::stop(LEAVE_TO_JVM, &format!("nitpicker-engine java-structure: {reason}"))
 }
 
+/// One `java-structure` call: the files it describes, by path and by the name it reports, and where it writes.
+pub struct Call {
+    pub files: Vec<(PathBuf, String)>,
+    structure: String,
+    classes: String,
+}
+
+/// What one file adds to the two files, or the error line it gives.
+pub type Described = Result<(Vec<Value>, Value, Vec<Value>), String>;
+
 pub fn run(args: &[String]) {
+    let call = prepare(args);
+    let described = call.files.iter().map(|(path, relative)| read(path, relative)).collect();
+    call.write(described);
+}
+
+/// Reads the arguments and lists the files; stops the run as the command does when a file is outside the project.
+pub fn prepare(args: &[String]) -> Call {
     let mut arguments = crate::cli::Args::new("java-structure", args);
     let (mut structure, mut classes, mut project) = (None, None, None);
     let mut roots = Vec::new();
@@ -40,48 +56,74 @@ pub fn run(args: &[String]) {
     let classes = arguments.required(classes, "--classes");
     let project = arguments.required(project, "--project");
     let project = std::path::absolute(&project).unwrap_or_else(|problem| leave(&format!("cannot resolve {project}: {problem}")));
-    let files = java_files(&project, &roots);
-    let mut entries = Vec::new();
-    let mut file_entries = Map::new();
-    let mut class_entries = Vec::new();
-    let mut errors = Vec::new();
-    for path in &files {
-        let relative = match path.strip_prefix(&project) {
-            Ok(relative) => relative.to_string_lossy().replace('\\', "/"),
-            Err(_) => leave(&format!("{} is outside the project", path.display())),
-        };
-        let Some(file) = crate::engine::runner::parse(path, &Java) else {
-            errors.push(format!("{relative}: cannot read or parse"));
-            continue;
-        };
-        if Java.broken(&file) {
-            errors.push(format!("{relative}: syntax error"));
-            continue;
-        }
-        if !crate::engine::guard::within_limit(&file.tree) {
-            errors.push(format!("{relative}: {}", crate::engine::guard::TOO_DEEP));
-            continue;
-        }
-        let described = crate::engine::guard::file("java-structure", &relative, || {
-            let mut collector = Collector { file: &file, name: &relative, entries: &mut entries, scopes: Vec::new() };
-            let root = file.tree.root_node();
-            for member in named_children(root) {
-                collector.visit_type(member, "");
+    let files = java_files(&project, &roots)
+        .into_iter()
+        .map(|path| match path.strip_prefix(&project) {
+            Ok(relative) => {
+                let relative = relative.to_string_lossy().replace('\\', "/");
+                (path, relative)
             }
-            file_entries.insert(relative.clone(), describe_file(&file, root));
-            let mut found = ClassCollector { file: &file, name: &relative, classes: &mut class_entries };
-            found.scan(root, "");
-        });
-        if let Err(reason) = described {
-            errors.push(format!("{relative}: {reason}"));
+            Err(_) => leave(&format!("{} is outside the project", path.display())),
+        })
+        .collect();
+    Call { files, structure, classes }
+}
+
+/// Parses one file on its own and describes it.
+pub fn read(path: &PathBuf, relative: &str) -> Described {
+    match crate::engine::runner::parse(path, &Java) {
+        Some(file) => describe(&file, relative),
+        None => Err(format!("{relative}: cannot read or parse")),
+    }
+}
+
+/// Describes a file parsed as `runner::parse` parses it.
+pub fn describe(file: &SourceFile, relative: &str) -> Described {
+    if Java.broken(file) {
+        return Err(format!("{relative}: syntax error"));
+    }
+    if !crate::engine::guard::within_limit(&file.tree) {
+        return Err(format!("{relative}: {}", crate::engine::guard::TOO_DEEP));
+    }
+    let (mut entries, mut class_entries) = (Vec::new(), Vec::new());
+    let described = crate::engine::guard::file("java-structure", relative, || {
+        let mut collector = Collector { file, name: relative, entries: &mut entries, scopes: Vec::new() };
+        let root = file.tree.root_node();
+        for member in named_children(root) {
+            collector.visit_type(member, "");
         }
+        let entry = describe_file(file, root);
+        let mut found = ClassCollector { file, name: relative, classes: &mut class_entries };
+        found.scan(root, "");
+        entry
+    });
+    match described {
+        Ok(entry) => Ok((entries, entry, class_entries)),
+        Err(reason) => Err(format!("{relative}: {reason}")),
     }
-    if !errors.is_empty() {
-        let shown: Vec<&str> = errors.iter().take(MAX_REPORTED_ERRORS).map(String::as_str).collect();
-        leave(&format!("could not parse the sources:\n{}", shown.join("\n")));
+}
+
+impl Call {
+    /// Writes the two files from what each file of `files` gave, in order, or stops as the command does.
+    pub fn write(&self, described: Vec<Described>) {
+        let (mut entries, mut file_entries, mut class_entries, mut errors) = (Vec::new(), Map::new(), Vec::new(), Vec::new());
+        for ((_, relative), found) in self.files.iter().zip(described) {
+            match found {
+                Ok((functions, entry, classes)) => {
+                    entries.extend(functions);
+                    file_entries.insert(relative.clone(), entry);
+                    class_entries.extend(classes);
+                }
+                Err(error) => errors.push(error),
+            }
+        }
+        if !errors.is_empty() {
+            let shown: Vec<&str> = errors.iter().take(MAX_REPORTED_ERRORS).map(String::as_str).collect();
+            leave(&format!("could not parse the sources:\n{}", shown.join("\n")));
+        }
+        write(&self.structure, &report::facts("java-structure", Vec::new(), json!({ "functions": entries })));
+        write(&self.classes, &report::facts("java-structure", Vec::new(), json!({ "files": file_entries, "classes": class_entries })));
     }
-    write(&structure, &report::facts("java-structure", Vec::new(), json!({ "functions": entries })));
-    write(&classes, &report::facts("java-structure", Vec::new(), json!({ "files": file_entries, "classes": class_entries })));
 }
 
 fn write(path: &str, value: &Value) {

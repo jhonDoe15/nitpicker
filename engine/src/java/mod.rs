@@ -7,6 +7,7 @@ pub mod effects;
 pub mod spring_arch;
 pub mod reuse;
 pub mod design_facts;
+pub mod module;
 pub mod structure;
 pub(crate) mod spotbugs;
 pub(crate) mod selection;
