@@ -32,6 +32,12 @@ describe('Java folder depth', () => {
     );
   });
 
+  it('takes the root from the listed files when the list of root files is empty', () => {
+    expect(findings([source('com/example/shop/orders/a/b/c/d/e')], { rootEntries: [] })).toEqual(
+      [],
+    );
+  });
+
   it('takes the root from every file, so a single deep package is its own root', () => {
     expect(findings([source('com/example/shop/orders/a/b/c/d/e')])).toEqual([]);
     expect(findings([source('x/a/b/c/d/e'), source('y')])).toHaveLength(1);
