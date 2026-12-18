@@ -75,7 +75,7 @@ function tryBlockBefore(code: string, catchIndex: number): Block | undefined {
 
 function recovers(body: string): boolean {
   return [...body.matchAll(RECOVERY_CALLS)].some(
-    ([, own, returned]) => !DEFAULT_CALLS.test(own ?? returned ?? ''),
+    ([, own, returned]) => !DEFAULT_CALLS.test([own, returned].join('')),
   );
 }
 

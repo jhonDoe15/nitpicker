@@ -61,6 +61,18 @@ function movesArguments(
     : [MOVES_OPTION, baselineMovesFile];
 }
 
+function javaArguments({
+  buildTool,
+  analyzeGeneratedSources,
+  neverReturns,
+}: NonNullable<RunnerConfig['java']>): string[] {
+  return [
+    ...(buildTool === undefined ? [] : ['--build-tool', buildTool]),
+    ...(analyzeGeneratedSources ? ['--analyze-generated-sources', 'true'] : []),
+    ...(neverReturns === undefined ? [] : ['--never-returns', JSON.stringify(neverReturns)]),
+  ];
+}
+
 function runnerArguments({
   thresholds = {},
   exclude = [],
@@ -89,11 +101,7 @@ function runnerArguments({
     ...(kotlin.formatter === undefined ? [] : ['--kotlin-formatter', kotlin.formatter]),
     ...(mutationOff ? ['--mutation', 'off'] : []),
     ...(buildOff ? ['--build', 'off'] : []),
-    ...(java.buildTool === undefined ? [] : ['--build-tool', java.buildTool]),
-    ...(java.analyzeGeneratedSources ? ['--analyze-generated-sources', 'true'] : []),
-    ...(java.neverReturns === undefined
-      ? []
-      : ['--never-returns', JSON.stringify(java.neverReturns)]),
+    ...javaArguments(java),
     ...(kotlin.detektConfig === undefined ? [] : ['--kotlin-detekt-config', kotlin.detektConfig]),
     ...(duplicates.skippedFolders === undefined
       ? []

@@ -20,20 +20,20 @@ function isStateFinding(finding: Finding): boolean {
   return isListed(WRITE_RULES, finding) || isListed(FIELD_RULES, finding);
 }
 
+function columnOf(finding: Finding): number | undefined {
+  const column = finding.location?.column;
+  return typeof column === 'number' && column > 0 ? column : undefined;
+}
+
 function writtenAtStartup(finding: Finding, facts: StartupFacts): boolean {
   const line = finding.location?.line;
-  const column = finding.location?.column;
   if (typeof finding.path !== 'string' || typeof line !== 'number') {
     return false;
   }
   return isListed(WRITE_RULES, finding)
     ? facts.atStartup(finding.path, line)
     : isListed(FIELD_RULES, finding) &&
-        facts.mutatedOnlyAtStartup(
-          finding.path,
-          line,
-          typeof column === 'number' && column > 0 ? column : undefined,
-        );
+        facts.mutatedOnlyAtStartup(finding.path, line, columnOf(finding));
 }
 
 /**

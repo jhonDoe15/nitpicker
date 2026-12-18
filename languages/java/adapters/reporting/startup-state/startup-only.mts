@@ -127,15 +127,17 @@ function isStartHook(project: Project, facts: FileFacts, { type, member }: HookS
   return hook;
 }
 
+function isOutsideBody(facts: FileFacts, member: Member, offset: number): boolean {
+  return (
+    offset <= bodyStart(facts.clean, member) ||
+    facts.lambdas.some(([start, end]) => start < offset && offset <= end)
+  );
+}
+
 function ownerOf(project: Project, facts: FileFacts, offset: number): Owner | undefined {
   const type = namedTypeAt(facts.types, offset);
   const member = type?.members.find((candidate) => contains(candidate, offset));
-  if (
-    type === undefined ||
-    member === undefined ||
-    offset <= bodyStart(facts.clean, member) ||
-    facts.lambdas.some(([start, end]) => start < offset && offset <= end)
-  ) {
+  if (type === undefined || member === undefined || isOutsideBody(facts, member, offset)) {
     return undefined;
   }
   if (member.kind === 'static-block' || (member.kind === 'field' && member.isStatic)) {
@@ -198,6 +200,19 @@ function fieldOffset(facts: FileFacts, line: number, column: number | undefined)
   return starting.length > 1 ? undefined : firstCode(facts.clean, line);
 }
 
+function isPlainPrivateField(
+  { facts, type, field }: { facts: FileFacts; type: OutlineType; field: Member },
+  header: string,
+): boolean {
+  return (
+    /\bprivate\b/u.test(header) &&
+    !declaresSeveral(facts.clean, field) &&
+    isPlainCollection(facts.clean.slice(bodyStart(facts.clean, field), field.end)) &&
+    annotationsOf(header, facts.names).every((annotation) => INERT.has(annotation.simple)) &&
+    !lombokTouches(facts.clean, facts.names, type)
+  );
+}
+
 function filledAtStartup(project: Project, facts: FileFacts, offset: number): boolean {
   const type = namedTypeAt(facts.types, offset);
   const field = type?.members.find((member) => member.kind === 'field' && contains(member, offset));
@@ -205,13 +220,7 @@ function filledAtStartup(project: Project, facts: FileFacts, offset: number): bo
     return false;
   }
   const header = memberHeader(facts.clean, field);
-  if (
-    !/\bprivate\b/u.test(header) ||
-    declaresSeveral(facts.clean, field) ||
-    !isPlainCollection(facts.clean.slice(bodyStart(facts.clean, field), field.end)) ||
-    !annotationsOf(header, facts.names).every((annotation) => INERT.has(annotation.simple)) ||
-    lombokTouches(facts.clean, facts.names, type)
-  ) {
+  if (!isPlainPrivateField({ facts, type, field }, header)) {
     return false;
   }
   const immutables = holdsImmutables(header, enumsOf(facts.types));

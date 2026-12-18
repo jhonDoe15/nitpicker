@@ -312,4 +312,17 @@ describe('tokenizeJvm', () => {
       'class Wiring line 17 exported',
     ]);
   });
+
+  it('reads an entry type whose discovery annotation is followed by more annotations and modifiers', () => {
+    const source = [
+      'package plugin;',
+      '',
+      '@Extension @Named("a") @javax.inject.Singleton public final class Stacked {}',
+      '',
+      '@Extension @Named("b") void notAType() {}',
+      '@Extension',
+    ].join('\n');
+
+    expect(summary(source)).toEqual(['class Stacked line 3 exported entry']);
+  });
 });

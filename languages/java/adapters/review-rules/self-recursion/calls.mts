@@ -92,6 +92,18 @@ function declaredAs(source: SourceFile, { name, className }: Declaration, scope:
 
 type OwnClass = { readonly name: string; readonly scope: Span };
 
+function classAt(source: SourceFile, open: number): OwnClass | undefined {
+  const header = source.tokens.slice(Math.max(0, open - CLASS_HEADER), open);
+  const keyword = header.findLastIndex(({ text }) => CLASS_KEYWORDS.has(text));
+  const name = header[keyword + 1]?.text;
+  const declared = header[keyword - 1]?.text !== '.' && TYPE_NAME.test(name ?? '');
+  if (keyword < 0 || !declared || name === undefined || source.tokens[open]?.text !== '{') {
+    return undefined;
+  }
+  const start = open - header.length + keyword;
+  return { name, scope: { from: start, to: (source.partner[open] ?? open) + 1 } };
+}
+
 function enclosingClasses(source: SourceFile, index: number): OwnClass[] {
   const classes: OwnClass[] = [];
   const opens = [source.opener[index] ?? -1];
@@ -99,13 +111,9 @@ function enclosingClasses(source: SourceFile, index: number): OwnClass[] {
     if (open < 0) {
       return classes;
     }
-    const header = source.tokens.slice(Math.max(0, open - CLASS_HEADER), open);
-    const keyword = header.findLastIndex(({ text }) => CLASS_KEYWORDS.has(text));
-    const name = header[keyword + 1]?.text;
-    const declared = header[keyword - 1]?.text !== '.' && TYPE_NAME.test(name ?? '');
-    if (keyword >= 0 && declared && name !== undefined && source.tokens[open]?.text === '{') {
-      const start = open - header.length + keyword;
-      classes.push({ name, scope: { from: start, to: (source.partner[open] ?? open) + 1 } });
+    const found = classAt(source, open);
+    if (found !== undefined) {
+      classes.push(found);
     }
     opens.push(source.opener[open] ?? -1);
   }
@@ -127,10 +135,11 @@ function elementSources(source: SourceFile, index: number, receiver: string): st
     }
     opens.push(source.opener[open] ?? -1);
   }
-  const loop = tokens.findIndex(
-    (token, at) => token.text === receiver && tokens[at + 1]?.text === 'in' && at < index,
-  );
-  return loop >= 0 ? [...found, tokens[loop + 2]?.text ?? ''] : found;
+  return found;
+}
+
+function isPackagePart(source: SourceFile, at: number): boolean {
+  return PACKAGE_PART.test(source.tokens[at]?.text ?? '');
 }
 
 function qualifiedOwner(source: SourceFile, index: number, classes: readonly OwnClass[]): boolean {
@@ -144,7 +153,21 @@ function qualifiedOwner(source: SourceFile, index: number, classes: readonly Own
     }
     at -= 2;
   }
-  return classes.length > 0 && PACKAGE_PART.test(source.tokens[at]?.text ?? '');
+  return classes.length > 0 && isPackagePart(source, at);
+}
+
+function declaredInOwners(
+  source: SourceFile,
+  index: number,
+  { receiver, owners }: { receiver: string; owners: readonly OwnClass[] },
+): boolean {
+  return owners.some(
+    ({ name: className, scope }) =>
+      declaredAs(source, { name: receiver, className }, scope) ||
+      elementSources(source, index, receiver).some((collection) =>
+        declaredAs(source, { name: collection, className }, scope),
+      ),
+  );
 }
 
 function sameClassReceiver(source: SourceFile, index: number, caller: Frame): boolean {
@@ -161,13 +184,7 @@ function sameClassReceiver(source: SourceFile, index: number, caller: Frame): bo
     return qualifiedOwner(source, index, classes);
   }
   const owners = source.kotlin ? classes : classes.slice(0, 1);
-  return owners.some(
-    ({ name: className, scope }) =>
-      declaredAs(source, { name: receiver.text, className }, scope) ||
-      elementSources(source, index, receiver.text).some((collection) =>
-        declaredAs(source, { name: collection, className }, scope),
-      ),
-  );
+  return declaredInOwners(source, index, { receiver: receiver.text, owners });
 }
 
 function ownCall(source: SourceFile, index: number, caller: Frame): boolean {

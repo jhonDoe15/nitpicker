@@ -219,16 +219,19 @@ function resolve(
   return { outside: exact === undefined ? [local, ...wildcards, written.name] : [exact] };
 }
 
+function parentOf(tables: Tables, from: Located): Resolved | undefined {
+  const written = writtenParent(from);
+  return written === undefined
+    ? undefined
+    : resolve(tables, from, { name: written, skipped: from.type });
+}
+
 function parentChain(tables: Tables, start: Located): Lineage {
   const classes = [start];
   let outside: readonly string[] = [];
   let ambiguous = false;
   for (const from of classes) {
-    const written = writtenParent(from);
-    const parent =
-      written === undefined
-        ? undefined
-        : resolve(tables, from, { name: written, skipped: from.type });
+    const parent = parentOf(tables, from);
     if (
       parent !== undefined &&
       'found' in parent &&
