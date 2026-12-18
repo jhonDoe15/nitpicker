@@ -707,7 +707,9 @@ return .[empty(ancestor::*[self::ForStatement or self::ForeachStatement or self:
            the class whose type is String, a boxed primitive or an enum, and that no parameter or
            local of the method shadows; an enum constant; System.getProperty or System.getenv; or
            valueOf, getInteger, getLong, getBoolean or a parse method of String, a boxed type or
-           an enum, over such values. Anything else, such as a random id, a counter, any other
+           an enum, over such values; or a configuration read: getProperty or getRequiredProperty
+           of a Properties or a Spring PropertyResolver (an Environment) held in a variable or
+           field, over such values. Anything else, such as a random id, a counter, any other
            statement in the block, or a field built in several steps, stays: racing threads would
            see different values, repeat a side effect, or see a half-built value. -->
       <property name="violationSuppressXPath">
@@ -732,7 +734,11 @@ let $values := ('java.lang.String', 'java.lang.Boolean', 'java.lang.Byte', 'java
          or *[1][self::TypeExpression][some $type in $values satisfies pmd-java:typeIs($type)]
            [../@MethodName = ('valueOf', 'getInteger', 'getLong', 'getBoolean', 'parseBoolean',
                               'parseByte', 'parseShort', 'parseInt', 'parseLong', 'parseFloat',
-                              'parseDouble')]])
+                              'parseDouble')]
+         or *[1][self::VariableAccess or self::FieldAccess]
+           [pmd-java:typeIs('java.util.Properties')
+            or pmd-java:typeIs('org.springframework.core.env.PropertyResolver')]
+           [../@MethodName = ('getProperty', 'getRequiredProperty')]])
     },
     $shallow := function($value) as xs:boolean {
       $leaf($value)
