@@ -97,6 +97,9 @@ fn call_of(number: usize, line: &str) -> Call {
     if let Some(list) = call.file_list.as_ref().filter(|list| !std::path::Path::new(list).is_file()) {
         args::fail(&format!("{COMMAND}: line {number}: cannot read {list}"));
     }
+    if let Some(missing) = call.roots.iter().find(|root| call.file_list.is_none() && !root.exists()) {
+        args::fail(&format!("{COMMAND}: line {number}: {} does not exist", missing.display()));
+    }
     call
 }
 

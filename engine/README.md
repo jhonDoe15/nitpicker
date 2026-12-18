@@ -522,20 +522,22 @@ arguments, as `java` takes them: the sources or `--files`, `--out` (required), `
 `--spotbugs-classpath`, `--classes`, `--release`, `--source`, `--encoding`, `--lombok`, `--lombok-version`,
 `--android-compatible`, `--test-only` and `--duplicates`. The settings, the debug switches, `--rules` and
 `--custom-rules` hold for the whole process and go on the command line once; a line that names one is refused with
-exit status 2, as is `--audit-calls`. Every line is read and checked before the first request runs. After each
+exit status 2, as is `--audit-calls`. Every line is read and checked before the first request runs: its JSON,
+its flags, `--out`, and that its `--files` list or its source folders exist. After each
 request, one JSON line goes to stdout: `{request, out, files, findings, ms, peakMb}` (`peakMb`: the process's peak
 resident memory so far, `null` off Linux). Each request's report is the one a `java` call with the same arguments
 writes.
 
 Each class path entry (a class folder, jar or jmod, the JDK's `lib/modules`, `ct.sym` for a release) is listed once,
 keyed by its canonical path, size and modification time, and each of its class files is read, parsed and scanned
-once for every request that names the entry (`src/java/types/entries.rs`). Each request still builds its own index
+once, for all the requests that name the entry (`src/java/types/entries.rs`). Each request still builds its own index
 over those listings in the order of its own class path and module path, so two requests whose class paths hold the
 same class in a different order each find their own copy, and the SpotBugs view, the ancestor and nullness caches
 stay per request. An entry is dropped after the last request that names it; the JDK's entries stay until the process
 ends. Each request runs on a worker pool of its own, so nothing a request's workers kept on their threads reaches the
 next request. On stderr, the last line gives the store's totals: entries listed, listings reused, entries dropped and
-kept, and the peak memory.
+kept, and the peak memory. The `custom-stats` debug file is written after each request with the sums of the
+requests so far.
 
 ## Speed rules for engine code
 
