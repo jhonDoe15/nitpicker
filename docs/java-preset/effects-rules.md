@@ -185,6 +185,13 @@ escapes (returned, stored in a field, put in a collection) is concurrent per-ite
 `ids.stream().map(id -> supplyAsync(() -> repo.findById(id)))` and
 `futures.add(executor.submit(() -> repo.findById(id)))` per item are reported for `database` calls.
 
+A worker's polling loop is the worker's life, not a loop over items: a loop in `run()` whose every
+exit tests a stop signal (a boolean field, `AtomicBoolean.get()`, `isShutdown()`,
+`isInterrupted()`, `isCancelled()` and similar) or that has no exit, as in
+`while (!executor.isShutdown()) { handle(queue.take()); }`. A loop inside it over the batch the
+worker took is still per item. PMD's rule leaves the same loops alone through
+`nitpicker:polling()`, in `run()` and in a lambda handed to an executor or thread (#4113).
+
 `LazyRelationInLoop` reports only what it can prove, and only per element: reading the first
 element's relationship (`findAll().get(0).getCustomer()`) is one load. A list whose origin it cannot
 see (a parameter, a field, a list built in the method) is not reported, nor is a relationship whose

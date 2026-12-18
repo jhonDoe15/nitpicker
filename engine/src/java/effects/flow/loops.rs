@@ -8,6 +8,7 @@
 use super::method::MethodFlow;
 use super::origins::Origins;
 use crate::java::bytecode::code::opcodes::{GOTO, IRETURN, JSR, RETURN};
+use crate::java::context::lifecycle::{worker_body, STOP_SIGNALS};
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -18,6 +19,10 @@ pub struct Loop {
     /// Node ranges `[from, to)` of the retry attempts.
     pub attempts: Vec<(usize, usize)>,
     pub fixed: bool,
+    /// The loop runs for the life of the worker whose body it is: the method is a worker body
+    /// (`context::lifecycle::worker_body`) and every exit of the loop tests a stop signal (a boolean field, or a
+    /// call of `context::lifecycle::STOP_SIGNALS`), or the loop has no conditional exit.
+    pub polling: bool,
 }
 
 impl Loop {
@@ -103,6 +108,24 @@ impl Region<'_> {
         taken.peek().is_some() && taken.all(fixed) && exits.peek().is_some() && exits.all(bound)
     }
 
+    /// Whether every conditional exit tests only a stop signal: a boolean field, or a stop-signal call.
+    fn polls(&self) -> bool {
+        let signal = |producer: u32| {
+            let at = producer as usize;
+            self.flow.field(at).is_some_and(|field| &*field.desc == "Z")
+                || self.flow.call(at).is_some_and(|call| {
+                    &*call.desc == "()Z"
+                        && (STOP_SIGNALS.contains(&&*call.name)
+                            || (&*call.name == "get" && &*call.owner == "java/util/concurrent/atomic/AtomicBoolean"))
+                })
+        };
+        (self.start..=self.end).filter(|index| self.conditional(*index) && self.exits(*index)).all(|index| {
+            let operands = self.flow.operands(index);
+            !operands.is_empty()
+                && operands.iter().all(|operand| !operand.is_empty() && operand.iter().all(|at| signal(*at)))
+        })
+    }
+
     fn leaves_on_success(&self, from: usize, to: usize) -> bool {
         for index in from..to.min(self.flow.len()) {
             if returns(self.flow.opcode(index)) || self.flow.jump(index).is_some_and(|target| !self.inside(target)) {
@@ -141,7 +164,8 @@ pub fn find(flow: &MethodFlow, tests: [&dyn Fn(usize) -> bool; 4]) -> Vec<Loop> 
     let found = |(start, end): (&usize, &usize)| {
         let region = Region { flow, start: *start, end: *end };
         let (paging, attempts) = (region.paging(io, element), region.attempts());
-        Loop { start: *start, end: *end, paging, attempts, fixed: region.fixed([element, fixed, bound]) }
+        let polling = worker_body(&flow.def().name, &flow.def().desc) && flow.analyzed() && region.polls();
+        Loop { start: *start, end: *end, paging, attempts, fixed: region.fixed([element, fixed, bound]), polling }
     };
     regions.iter().map(found).collect()
 }

@@ -28,12 +28,17 @@ fn rule_file(name: &str) -> PathBuf {
     panic!("no rule file {name}.xml");
 }
 
-/// The rule as a Java run sends it: its query and message from its rule file.
+/// The rule as a Java run sends it: its query, message and property defaults from its rule file.
 fn rule(name: &str) -> serde_json::Value {
     let text = std::fs::read_to_string(rule_file(name)).expect("rule file");
     let query = regex::Regex::new(r#"(?s)name="xpath"\s*>\s*<value><!\[CDATA\[(.*?)\]\]></value>"#).expect("pattern");
     let xpath = query.captures(&text).unwrap_or_else(|| panic!("no query in {name}"))[1].to_string();
-    serde_json::json!({"name": name, "xpath": xpath, "message": name})
+    let property = regex::Regex::new(r#"<property name="(\w+)" type="(\w+)" value="([^"]*)""#).expect("pattern");
+    let properties: serde_json::Map<String, serde_json::Value> = property
+        .captures_iter(&text)
+        .map(|found| (found[1].to_string(), serde_json::json!({"type": &found[2], "value": &found[3]})))
+        .collect();
+    serde_json::json!({"name": name, "xpath": xpath, "message": name, "properties": properties})
 }
 
 /// The lines `name` reports in the fixture folder `fixture`, as `File.java:line`.
@@ -136,4 +141,12 @@ fn spring_no_service_locator_leaves_start_up_enumeration_alone() {
 #[test]
 fn catch_log_without_exception_leaves_restored_interrupts_alone() {
     assert_eq!(lines("interrupts", "CatchLogWithoutException"), ["Worker.java:23", "Worker.java:32", "Worker.java:42"]);
+}
+
+/// A worker's loop that runs until it is told to stop (`true`, a boolean field, `isShutdown()`, `isInterrupted()`) is
+/// the worker's life, in `run()` or in a lambda handed to an executor or thread (#4113). Still reported: a loop over the
+/// batch the worker took, the same loop in a method no worker runs, and a loop that leaves on what it read.
+#[test]
+fn io_call_in_loop_leaves_worker_polling_loops_alone() {
+    assert_eq!(lines("poll-loops", "IoCallInLoop"), ["Workers.java:45", "Workers.java:53", "Workers.java:64"]);
 }

@@ -549,6 +549,12 @@ fact quiets reports there as it did before it had the fact, and a rule that repo
   read (`get`, `contains`, `size`, `stream`, a for-each loop), at any moment.
 - `nitpicker:injected()` on a field: the container writes it (`@Autowired`, `@Value`, `@Inject`,
   `@Resource`, or an annotation that carries one).
+- `nitpicker:polling()` on a loop: it is a worker's polling loop, which runs for the life of the worker. The
+  loop is in `run()` or in a lambda handed to `submit`, `execute`, `runAsync`, a thread start or a `Thread`
+  constructor, and its test is `true` (or missing, `for (;;)`), a boolean field, an `AtomicBoolean` field's
+  `get()` or a stop check (`isShutdown()`, `isInterrupted()`, `isCancelled()`, ...), joined by `!`, `&&` and
+  `||`; a `break` or `return` under a branch in its body makes it an ordinary loop. The effects pass asks the
+  same of bytecode for `run()`.
 
 ## PMD behaviour the engine copies
 

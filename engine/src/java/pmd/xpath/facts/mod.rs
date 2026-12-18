@@ -10,6 +10,8 @@ use crate::java::types::model::Type;
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
+mod polling;
+
 /// The code that runs as one piece: a method, constructor, initializer or field initializer.
 #[derive(Clone, Default, PartialEq)]
 struct Unit {
@@ -415,6 +417,7 @@ pub fn call(machine: &Machine, name: &str, arguments: &[Seq], focus: &Focus) -> 
         "nitpicker:writtenOnlyAt" if !names.is_empty() => machine.only_at(*node, &names, false),
         "nitpicker:changedOnlyAt" if !names.is_empty() => machine.only_at(*node, &names, true),
         "nitpicker:injected" if names.is_empty() => machine.injected(*node),
+        "nitpicker:polling" if names.is_empty() => machine.polling(*node),
         _ => return None,
     }))
 }

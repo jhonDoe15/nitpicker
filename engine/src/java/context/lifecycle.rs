@@ -147,3 +147,18 @@ pub fn moments_of(method: &Declared, is_a: &dyn Fn(&str) -> bool) -> Vec<Moment>
     }
     found
 }
+
+/// Calls that ask whether the worker running a loop has been told to stop: a loop whose every exit tests only these
+/// or a boolean field (`while (running)`, `while (!executor.isShutdown())`) runs for the life of its worker.
+pub const STOP_SIGNALS: &[&str] = &[
+    "isShutdown", "isTerminated", "isInterrupted", "interrupted", "isCancelled", "isRunning", "isStopped", "isClosed",
+    "isAlive",
+];
+
+/// Whether a method is the body a worker thread runs: `run()` of a `Runnable` or `Thread`.
+pub fn worker_body(name: &str, descriptor: &str) -> bool {
+    name == "run" && descriptor == "()V"
+}
+
+/// Calls that start a worker running the lambda handed to them.
+pub const WORKER_STARTS: &[&str] = &["submit", "execute", "runAsync", "startVirtualThread", "start", "unstarted"];

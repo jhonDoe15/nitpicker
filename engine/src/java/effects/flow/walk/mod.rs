@@ -51,6 +51,9 @@ pub struct Walker<'a> {
     /// Whether a loop over a collection the code fixes runs its body a fixed number of times rather than once per
     /// item (`flow::fixed`), which only the loop rule asks for: a job still needs each item kept apart.
     fixed: bool,
+    /// Whether a worker's polling loop (`Loop::polling`) runs its body once per item: the loop rule says no, since the
+    /// loop runs for the life of the worker rather than over data.
+    polls: bool,
 }
 
 fn bare(name: &str) -> &str {
@@ -59,12 +62,17 @@ fn bare(name: &str) -> &str {
 
 impl<'a> Walker<'a> {
     pub fn new(program: &'a Program, tracking: bool) -> Walker<'a> {
-        Walker { program, tracking, fixed: false }
+        Walker { program, tracking, fixed: false, polls: true }
     }
 
     /// The walker for a rule that counts a loop over a fixed collection as a fixed number of calls.
     pub fn sparing_fixed(self) -> Walker<'a> {
         Walker { fixed: true, ..self }
+    }
+
+    /// The walker for a rule that counts a worker's polling loop as a run, not as a loop over items.
+    pub fn sparing_polls(self) -> Walker<'a> {
+        Walker { polls: false, ..self }
     }
 
     pub fn walk(&self, flow: &Rc<MethodFlow>, ctx: Ctx, visitor: &mut dyn Visitor) {
@@ -108,7 +116,8 @@ impl<'a> Walker<'a> {
             return ctx;
         }
         let repeats = |found: &super::loops::Loop| {
-            found.contains(index) && !found.paging && !(self.fixed && found.fixed) && !found.attempt(index)
+            let counted = !(self.fixed && found.fixed) && (self.polls || !found.polling);
+            found.contains(index) && !found.paging && counted && !found.attempt(index)
         };
         if self.program.loops(flow).iter().any(repeats) { Ctx::each(ctx.concurrent) } else { ctx }
     }
