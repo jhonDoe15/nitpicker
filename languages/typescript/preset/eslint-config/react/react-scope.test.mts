@@ -10,7 +10,7 @@ import { lintFixture } from '../typed/lint-fixture.mts';
 import { ruleNamed } from '../typed/rule-views.mts';
 import { storyGlobs } from '../scope-support.mts';
 import { installReact, manifestWith, temporaryProjects } from './test-support/react-projects.mts';
-import { extraAccessibilityRuleNames } from './rules/accessibility-rules.mts';
+import { extraAccessibilityRuleNames } from './rules/accessibility/accessibility-rules.mts';
 import {
   accessibilityRuleNames,
   reactRuleIds,

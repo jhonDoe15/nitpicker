@@ -6,7 +6,6 @@ export const ENGINE_FUNCTIONAL_RULES: ReadonlySet<string> = new Set([
   'functional/no-this-expressions',
 ]);
 
-/** The functional rules the engine runs with the compiler's type answers, each with the options it ports. */
 const ENGINE_TYPED_FUNCTIONAL_RULES: ReadonlyMap<string, readonly unknown[]> = new Map([
   [
     'functional/prefer-immutable-types',

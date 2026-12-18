@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { fieldOf, fieldsOf } from '../../../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf } from '../../../../../../../shared/values/readers.mts';
 import { accessibilityOptionOverrides } from './accessibility-rules.mts';
 
 const KEY_UP = 'onKeyUp';

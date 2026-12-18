@@ -37,11 +37,11 @@ function withdraw(pool: Pool, waiter: Waiter): boolean {
 
 function enqueue(pool: Pool, weight: number, signal: AbortSignal | undefined): Promise<Release> {
   return new Promise((resolve, reject) => {
-    const onAbort = (): void => {
+    function onAbort(): void {
       if (withdraw(pool, waiter)) {
         reject(withdrawn());
       }
-    };
+    }
     const waiter: Waiter = {
       weight,
       resolve: (granted) => {

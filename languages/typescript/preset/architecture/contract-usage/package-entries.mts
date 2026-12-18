@@ -32,9 +32,15 @@ function entryTargets(root: unknown): string[] {
     if (typeof value === 'string') {
       targets.push(value);
     } else if (Array.isArray(value)) {
-      pending.push(...(value as unknown[]));
+      const items: unknown[] = value;
+      for (const item of items) {
+        pending.push(item);
+      }
     } else if (typeof value === 'object' && value !== null) {
-      pending.push(...Object.values(value));
+      const items: unknown[] = Object.values(value);
+      for (const item of items) {
+        pending.push(item);
+      }
     }
   }
   return targets;

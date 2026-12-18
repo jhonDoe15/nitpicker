@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fieldsOf, parseJson } from '../../../../../shared/values/readers.mts';
+import { fieldsOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { configFileNames, parsedTsconfig } from '../../modules/tsconfig-files.mts';
 import { nearestAncestorTsconfig } from './ancestor-tsconfig.mts';
 
@@ -67,6 +67,6 @@ export function withRootFiles(text: string, files: readonly string[]): string {
     return text;
   }
   const config = fieldsOf(parseJson(text));
-  const listed: unknown[] = Array.isArray(config['files']) ? (config['files'] as unknown[]) : [];
+  const listed = Array.isArray(config['files']) ? listOf(config['files']) : [];
   return `${JSON.stringify({ ...config, files: [...listed, ...files] }, null, 2)}\n`;
 }

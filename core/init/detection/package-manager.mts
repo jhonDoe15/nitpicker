@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { detectPackageManager as detectManager } from '../../../languages/typescript/adapters/dependency-graph/package-managers/detect.mts';
 import { readManifest } from '../../../languages/typescript/preset/eslint-config/scope-support.mts';
-import { ancestorDirectories } from '../../../shared/filesystem.mts';
+import { repositoryDirectories as untypedRepositoryDirectories } from '../../../shared/filesystem.mts';
 import { globMatcher } from '../../../shared/paths/glob.mts';
 import { hasProjectFile, insideProject } from '../support/inside-project.mts';
 import type { NodeManager } from '../init-types.mts';
@@ -21,7 +21,7 @@ type Commands = { readonly add: string; readonly install: string; readonly run: 
 
 const managerIn: (projectRoot: string) => Manager = detectManager;
 const manifestOf: (projectRoot: string) => unknown = readManifest;
-const ancestorsOf: (directory: string) => string[] = ancestorDirectories;
+const repositoryDirectories: (directory: string) => string[] = untypedRepositoryDirectories;
 const matcherOf: (glob: string) => { readonly test: (relative: string) => boolean } = globMatcher;
 const loadModule: (id: string) => { readonly parse: (text: string) => unknown } = createRequire(
   import.meta.url,
@@ -53,9 +53,8 @@ function commandsOf(name: string | undefined): Commands {
 }
 
 function searchDirectories(projectRoot: string): string[] {
-  const directories = ancestorsOf(projectRoot);
-  const top = directories.findIndex((directory) => existsSync(path.join(directory, '.git')));
-  return top === -1 ? [projectRoot] : directories.slice(0, top + 1);
+  const directories = repositoryDirectories(projectRoot);
+  return directories.length === 0 ? [projectRoot] : directories;
 }
 
 function packageManagerDeclaration(projectRoot: string): Declaration | undefined {
