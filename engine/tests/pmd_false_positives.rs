@@ -158,6 +158,9 @@ fn non_thread_safe_singleton_skips_lazy_immutable_values() {
         "Lazy.java:83",
         "Lazy.java:90",
         "Lazy.java:97",
+        "Settings.java:30",
+        "Settings.java:37",
+        "Settings.java:44",
     ];
     assert_eq!(lines("lazy-values", "NonThreadSafeSingleton"), expected);
 }
