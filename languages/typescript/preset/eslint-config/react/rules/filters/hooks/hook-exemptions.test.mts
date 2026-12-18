@@ -74,6 +74,18 @@ describe('react-hooks/rules-of-hooks exemptions', () => {
     expect(findings(outside, 'export {};', SOURCE)).toHaveLength(1);
   });
 
+  it('keeps a report that names a message id instead of a message', () => {
+    const named: Rule.RuleModule = {
+      meta: { messages: { conditional: 'React Hook is called conditionally.' } },
+      create: (context) => ({
+        Program: (node) => {
+          context.report({ node, messageId: 'conditional' });
+        },
+      }),
+    };
+    expect(findings(named, 'export {};', SOURCE)).toEqual(['React Hook is called conditionally.']);
+  });
+
   it.each(exempt)('reports %s without the filter', (_name, filename, code) => {
     const afterFilter = findings(upstream, code, filename);
     expect(unfiltered(upstream, code, filename)).not.toStrictEqual(afterFilter);
