@@ -31,29 +31,31 @@ describe.skipIf(!enabled)('nitpicker --fix runs the Kotlin final newline recipe'
   it.each([
     { build: 'Gradle', files: GRADLE },
     { build: 'Maven', files: MAVEN },
-  ])('appends the missing final newline to a changed file of a $build project', ({ files }) => {
-    const result = fix({
-      committed: {
-        ...files,
-        'nitpicker.config.json': '{ "preset": "kotlin", "kotlin": { "formatter": "none" } }\n',
-        [`${SOURCES}/Limits.kt`]: BASE,
-        [`${SOURCES}/Legacy.kt`]: LEGACY,
-      },
-      changed: { [`${SOURCES}/Limits.kt`]: NO_NEWLINE },
-    });
+  ])(
+    'appends the missing final newline to a changed file of a $build project',
+    async ({ files }) => {
+      const result = await fix({
+        committed: {
+          ...files,
+          'nitpicker.config.json': '{ "preset": "kotlin", "kotlin": { "formatter": "none" } }\n',
+          [`${SOURCES}/Limits.kt`]: BASE,
+          [`${SOURCES}/Legacy.kt`]: LEGACY,
+        },
+        changed: { [`${SOURCES}/Limits.kt`]: NO_NEWLINE },
+      });
 
-    expect(
-      {
-        exitCode: result.exitCode,
-        report: fixReport(result.stdout),
-        limits: result.read(`${SOURCES}/Limits.kt`),
-        legacy: result.read(`${SOURCES}/Legacy.kt`),
-        base: result.baseSource(`${SOURCES}/Limits.kt`),
-      },
-      result.stdout + result.stderr,
-    ).toEqual({
-      exitCode: 0,
-      report: `Fixed files:
+      expect(
+        {
+          exitCode: result.exitCode,
+          report: fixReport(result.stdout),
+          limits: result.read(`${SOURCES}/Limits.kt`),
+          legacy: result.read(`${SOURCES}/Legacy.kt`),
+          base: result.baseSource(`${SOURCES}/Limits.kt`),
+        },
+        result.stdout + result.stderr,
+      ).toEqual({
+        exitCode: 0,
+        report: `Fixed files:
 ${SOURCES}/Limits.kt
 Fixed findings:
   ${SOURCES}/Limits.kt:5 detekt/detekt.style.NewLineAtEndOfFile (kotlin-final-newline)
@@ -61,9 +63,10 @@ Fix notes:
 ${NO_FORMATTER}
   --fix could not verify the fixes: no analyzer reports the fixed rules
 `,
-      limits: FIXED,
-      legacy: LEGACY,
-      base: BASE,
-    });
-  });
+        limits: FIXED,
+        legacy: LEGACY,
+        base: BASE,
+      });
+    },
+  );
 });

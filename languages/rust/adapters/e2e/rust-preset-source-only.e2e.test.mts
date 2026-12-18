@@ -41,7 +41,7 @@ const GREEN_CHANGE = {
   'src/lookup.rs': TESTED_LOOKUP,
 };
 
-function skippedParts(result: ReturnType<typeof gate>): string[] {
+function skippedParts(result: Awaited<ReturnType<typeof gate>>): string[] {
   return listOf(fieldOf(result.json('summary.json'), 'notices'))
     .map(textOf)
     .filter((notice) => notice.includes(SKIPPED))
@@ -49,7 +49,7 @@ function skippedParts(result: ReturnType<typeof gate>): string[] {
     .toSorted();
 }
 
-function matching(result: ReturnType<typeof gate>, checks: RegExp): string[] {
+function matching(result: Awaited<ReturnType<typeof gate>>, checks: RegExp): string[] {
   return newFindings(result).filter((finding) => checks.test(finding));
 }
 
@@ -78,7 +78,7 @@ describe.skipIf(!rustE2eEnabled)('Rust preset source-only runs', () => {
   it('checks the files without cargo on the PATH and names the steps it skipped', async () => {
     vi.stubEnv('PATH', PATH_WITHOUT_CARGO);
 
-    const result = gate(sourceOnly, 'wide');
+    const result = await gate(sourceOnly, 'wide');
 
     expect(await result.exitCode).toBe(1);
     expect(toolErrors(result)).toEqual([]);
@@ -90,7 +90,7 @@ describe.skipIf(!rustE2eEnabled)('Rust preset source-only runs', () => {
   it('passes a clean change without cargo on the PATH', async () => {
     vi.stubEnv('PATH', PATH_WITHOUT_CARGO);
 
-    const result = gate(sourceOnly, 'green');
+    const result = await gate(sourceOnly, 'green');
 
     expect(await result.exitCode).toBe(0);
     expect(toolErrors(result)).toEqual([]);
@@ -99,7 +99,7 @@ describe.skipIf(!rustE2eEnabled)('Rust preset source-only runs', () => {
   });
 
   it('runs the cargo steps too on the same change with cargo and no "build" in "disable"', async () => {
-    const result = gate(full, 'wide');
+    const result = await gate(full, 'wide');
 
     expect(await result.exitCode).toBe(1);
     expect(toolErrors(result)).toEqual([]);

@@ -25,7 +25,7 @@ export type CachedRunRequest = {
   readonly label: string;
   readonly analyzers: readonly unknown[];
   readonly policyRoot: string;
-  readonly run: (analyzers: readonly unknown[], checkpoints?: Checkpoints) => AnalyzerRun;
+  readonly run: (analyzers: readonly unknown[], checkpoints?: Checkpoints) => Promise<AnalyzerRun>;
 };
 
 type HeadContext = {
@@ -59,7 +59,7 @@ export function runCached({
   policyRoot,
   run,
   ...key
-}: CachedRunRequest): ComparisonRun {
+}: CachedRunRequest): Promise<ComparisonRun> {
   return runBaseWithCache({
     cache: createFindingsCache({ store: settings.cacheStore, directory: undefined, ...key }),
     analyzers,
@@ -99,8 +99,8 @@ export function headResumePlace(
 
 function runQuickHead(
   { settings, comparison, roots, layout }: HeadContext,
-  run: (analyzers: readonly unknown[], checkpoints?: Checkpoints) => AnalyzerRun,
-): ComparisonRun {
+  run: (analyzers: readonly unknown[], checkpoints?: Checkpoints) => Promise<AnalyzerRun>,
+): Promise<ComparisonRun> {
   const analyzers = quickScoped(settings, layout, settings.analyzers);
   const place = headResumePlace(settings, comparison);
   if (place !== undefined) {
@@ -133,8 +133,8 @@ function runResumable(
     readonly analyzers: readonly unknown[];
     readonly policyRoot: string;
   },
-  run: (analyzers: readonly unknown[], checkpoints?: Checkpoints) => AnalyzerRun,
-): ComparisonRun {
+  run: (analyzers: readonly unknown[], checkpoints?: Checkpoints) => Promise<AnalyzerRun>,
+): Promise<ComparisonRun> {
   const resume = createResumeCache({
     ...place,
     configOverrides: [
@@ -156,7 +156,10 @@ function runResumable(
   });
 }
 
-export function runHeadAnalyzers(context: HeadContext, baselineMovesFile: unknown): ComparisonRun {
+export function runHeadAnalyzers(
+  context: HeadContext,
+  baselineMovesFile: unknown,
+): Promise<ComparisonRun> {
   const { settings, roots, headPolicyFile } = context;
   return runQuickHead(context, (scoped, checkpoints) =>
     unlessSkipped(scoped, context.skipPlan, (analyzers) =>

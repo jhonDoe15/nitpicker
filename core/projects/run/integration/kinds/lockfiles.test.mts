@@ -49,11 +49,11 @@ describe('a lockfile change', () => {
     ['package-lock.json', NPM],
     ['pnpm-lock.yaml', PNPM],
     ['yarn.lock', YARN],
-  ])('in %s runs only the members whose resolved dependencies changed', (lockfile, text) => {
+  ])('in %s runs only the members whose resolved dependencies changed', async (lockfile, text) => {
     const root = workspace(lockfile, text('4.17.20'));
     writeFiles(root, { [lockfile]: text('4.17.21') });
 
-    const result = run(root, ['--details']);
+    const result = await run(root, ['--details']);
 
     expect(result.plan.split('\n').slice(1)).toEqual([
       `  run  apps/lists (typescript): ${lockfile}: lodash 4.17.20 -> 4.17.21`,
@@ -62,11 +62,11 @@ describe('a lockfile change', () => {
     expect(result.out).not.toContain('outside every project');
   });
 
-  it('runs every member when the lockfile cannot be read', () => {
+  it('runs every member when the lockfile cannot be read', async () => {
     const root = workspace('package-lock.json', NPM('4.17.20'));
     writeFiles(root, { 'package-lock.json': '{ not json' });
 
-    const result = run(root, ['--details']);
+    const result = await run(root, ['--details']);
 
     expect(result.plan.split('\n').slice(1)).toEqual([
       '  run  apps/lists (typescript): package-lock.json changed',
@@ -93,7 +93,7 @@ function changedCatalog(
 }
 
 describe('a version catalog change', () => {
-  it('runs only the JVM projects whose build uses a changed alias', () => {
+  it('runs only the JVM projects whose build uses a changed alias', async () => {
     const catalog = (guava: string): string =>
       `[versions]\nguava = "${guava}"\n\n[libraries]\n` +
       'guava = { module = "com.google.guava:guava", version.ref = "guava" }\n' +
@@ -103,13 +103,13 @@ describe('a version catalog change', () => {
       users: 'dependencies { implementation libs.jackson.core }\n',
     });
 
-    expect(run(root, ['--details']).plan.split('\n').slice(1)).toEqual([
+    expect((await run(root, ['--details'])).plan.split('\n').slice(1)).toEqual([
       '  run  services/orders (java): libs.versions.toml: libs.guava',
       '  skip services/users (java): no changed files',
     ]);
   });
 
-  it('runs the projects that reach a changed library through a bundle or read its version', () => {
+  it('runs the projects that reach a changed library through a bundle or read its version', async () => {
     const catalog = (guava: string): string =>
       `[versions]\nguava = "${guava}"\n\n[libraries]\n` +
       'guava = { module = "com.google.guava:guava", version.ref = "guava" }\n\n' +
@@ -119,7 +119,7 @@ describe('a version catalog change', () => {
       tools: 'println(libs.versions.guava.get())\n',
     });
 
-    expect(run(root, ['--details']).plan.split('\n').slice(1)).toEqual([
+    expect((await run(root, ['--details'])).plan.split('\n').slice(1)).toEqual([
       '  run  services/billing (java): libs.versions.toml: libs.bundles.core',
       '  run  services/tools (java): libs.versions.toml: libs.versions.guava',
     ]);

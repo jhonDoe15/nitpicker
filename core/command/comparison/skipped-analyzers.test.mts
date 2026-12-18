@@ -17,7 +17,7 @@ const initialFiles = {
   'src/main/clean.ts': 'export const clean = true;\n',
 };
 
-function runChange(
+async function runChange(
   changes: Readonly<Record<string, string>>,
   analyzers: readonly FixtureAnalyzer[],
 ) {
@@ -25,7 +25,7 @@ function runChange(
   writeFiles(repository.root, changes);
   const output = captureOutput();
   const outputRoot = makeOutputRoot();
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_: ['--base', repository.baseRef, '--output', outputRoot],
     environment: {},
     currentProjectRoot: repository.root,
@@ -51,8 +51,8 @@ const sourceCrash = () => ({
 const quiet = () => ({ ...fakeAnalyzer('quiet-analyzer'), inputs: sourceInputs(['ts']) });
 
 describe('skipping analyzers a change cannot affect', () => {
-  it('runs no analyzer for a documentation-only change, prints one line and exits 0', () => {
-    const { exitCode, output, summary, repository } = runChange(
+  it('runs no analyzer for a documentation-only change, prints one line and exits 0', async () => {
+    const { exitCode, output, summary, repository } = await runChange(
       { 'README.md': '# Fixture\n\nMore words.\n', 'docs/usage.md': 'Usage changed\n' },
       [executionCrash(), sourceCrash()],
     );
@@ -74,9 +74,12 @@ describe('skipping analyzers a change cannot affect', () => {
     'package-lock.json',
     'build.gradle',
     'pom.xml',
-  ])('runs every analyzer for a change to %s', (file) => {
+  ])('runs every analyzer for a change to %s', async (file) => {
     const content = file === 'nitpicker.config.json' ? '{}\n' : '{"changed":true}\n';
-    const { exitCode, summary } = runChange({ [file]: content }, [executionCrash(), sourceCrash()]);
+    const { exitCode, summary } = await runChange({ [file]: content }, [
+      executionCrash(),
+      sourceCrash(),
+    ]);
 
     expect(exitCode).toBe(2);
     expect(summary['noChanges']).toBeUndefined();
@@ -84,8 +87,8 @@ describe('skipping analyzers a change cannot affect', () => {
     expect(toolNames(summary)).toEqual(['crashing-analyzer', 'source-crash']);
   });
 
-  it('runs only the analyzers whose inputs the change touches', () => {
-    const { exitCode, output, summary, outputRoot } = runChange(
+  it('runs only the analyzers whose inputs the change touches', async () => {
+    const { exitCode, output, summary, outputRoot } = await runChange(
       { 'test/fixtures/rows.csv': 'a,b\n' },
       [executionCrash(), quiet()],
     );
@@ -108,8 +111,10 @@ describe('skipping analyzers a change cannot affect', () => {
     );
   });
 
-  it('runs an analyzer that declares no inputs for a documentation change', () => {
-    const { exitCode, summary } = runChange({ 'README.md': 'changed\n' }, [crashingAnalyzer()]);
+  it('runs an analyzer that declares no inputs for a documentation change', async () => {
+    const { exitCode, summary } = await runChange({ 'README.md': 'changed\n' }, [
+      crashingAnalyzer(),
+    ]);
 
     expect(exitCode).toBe(2);
     expect(toolNames(summary)).toEqual(['crashing-analyzer']);

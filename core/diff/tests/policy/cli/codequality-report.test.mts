@@ -37,7 +37,7 @@ function repositoryWithNewFinding() {
   return repository;
 }
 
-function issuesAfter(
+async function issuesAfter(
   arguments_: (repository: FixtureRepository) => readonly string[],
   analyzers: {
     readonly analyzers?: readonly FixtureAnalyzer[];
@@ -47,7 +47,7 @@ function issuesAfter(
   const repository = repositoryWithNewFinding();
   const outputRoot = makeOutputRoot();
   const output = captureOutput();
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_: [...arguments_(repository), '--output', outputRoot],
     currentProjectRoot: repository.root,
     ...analyzers,
@@ -73,16 +73,16 @@ const ISSUE = {
 };
 
 describe('the GitLab Code Quality report', () => {
-  it('lists the new findings of a comparison', () => {
-    const result = issuesAfter((repository) => ['--base', repository.baseRef], {
+  it('lists the new findings of a comparison', async () => {
+    const result = await issuesAfter((repository) => ['--base', repository.baseRef], {
       analyzers: [fakeAnalyzer()],
     });
 
     expect(result).toEqual({ exitCode: 1, issues: [ISSUE] });
   });
 
-  it('lists every finding of a full run', () => {
-    const result = issuesAfter(() => ['--all'], { snapshotAnalyzers: [fakeAnalyzer()] });
+  it('lists every finding of a full run', async () => {
+    const result = await issuesAfter(() => ['--all'], { snapshotAnalyzers: [fakeAnalyzer()] });
 
     expect(result).toEqual({ exitCode: 1, issues: [ISSUE] });
   });

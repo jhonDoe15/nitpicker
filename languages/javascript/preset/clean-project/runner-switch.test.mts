@@ -101,16 +101,18 @@ function switchProject(
   return root;
 }
 
-function compareWithMain(
+async function compareWithMain(
   root: string,
   headFiles: Readonly<Record<string, string>>,
   removed: readonly string[] = [],
-): ReturnType<typeof runNitpicker> & { toolErrors: unknown; newFindings: unknown } {
+): Promise<
+  Awaited<ReturnType<typeof runNitpicker>> & { toolErrors: unknown; newFindings: unknown }
+> {
   removeFiles(root, removed);
   for (const [name, text] of Object.entries(headFiles)) {
     writeFileSync(path.join(root, name), text);
   }
-  const result = runNitpicker(root, [
+  const result = await runNitpicker(root, [
     '--base',
     'main',
     '--analyzer',
@@ -143,7 +145,7 @@ describe('a change that moves the tests to another runner', () => {
 
   it(
     'runs the base with the Jest its config names and the head with the Vitest its script runs',
-    () => {
+    async () => {
       const scripts = { test: 'vitest run', 'test:jest': JEST_COMMAND };
       const root = switchProject(
         { fixture: 'jest-project', gitTemplateRoot },
@@ -158,7 +160,7 @@ describe('a change that moves the tests to another runner', () => {
       );
       roots.push(root);
 
-      const { exitCode, stderrText, toolErrors, newFindings } = compareWithMain(root, {
+      const { exitCode, stderrText, toolErrors, newFindings } = await compareWithMain(root, {
         'nitpicker.config.json': '{ "preset": "javascript" }\n',
         'test/greeting.test.js': VITEST_TEST,
       });
@@ -173,14 +175,14 @@ describe('a change that moves the tests to another runner', () => {
 
   it(
     'runs a node:test base with node:test when the head moves to a Vitest config',
-    () => {
+    async () => {
       const root = switchProject(
         { fixture: 'node-test-project', gitTemplateRoot },
         { 'package.json': manifest({}) },
       );
       roots.push(root);
 
-      const { exitCode, stderrText, toolErrors, newFindings } = compareWithMain(root, {
+      const { exitCode, stderrText, toolErrors, newFindings } = await compareWithMain(root, {
         'vitest.config.mjs': 'export default {};\n',
         'test/greeting.test.js': VITEST_TEST,
       });
@@ -253,11 +255,11 @@ describe('a change that moves the tests to another runner', () => {
     },
   ])(
     'measures $name with the test files of each side',
-    ({ fixture, base, head }) => {
+    async ({ fixture, base, head }) => {
       const root = switchProject({ fixture, gitTemplateRoot, removed: base.removed }, base.files);
       roots.push(root);
 
-      const { exitCode, stderrText, toolErrors, newFindings } = compareWithMain(
+      const { exitCode, stderrText, toolErrors, newFindings } = await compareWithMain(
         root,
         head.files,
         head.removed,

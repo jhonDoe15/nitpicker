@@ -47,11 +47,11 @@ function sourceRootOf(repository: FixtureRepository) {
   };
 }
 
-function runInProject(repository: FixtureRepository, arguments_: readonly string[]) {
+async function runInProject(repository: FixtureRepository, arguments_: readonly string[]) {
   const outputRoot = makeOutputRoot();
   const output = captureOutput();
   const analyzers = [fakeAnalyzer()];
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_: [...arguments_, '--output', outputRoot],
     environment: {},
     currentProjectRoot: path.join(repository.root, 'packages/my app'),
@@ -64,13 +64,13 @@ function runInProject(repository: FixtureRepository, arguments_: readonly string
 }
 
 describe('SARIF reports of a project in a repository subfolder', () => {
-  it('writes repository-relative paths, the repository root and only the new finding of a comparison', () => {
+  it('writes repository-relative paths, the repository root and only the new finding of a comparison', async () => {
     const repository = subfolderRepository();
     writeFiles(path.join(repository.root, 'packages/my app'), {
       'src/new.ts': findingLine(finding({ identity: 'new-finding' })),
     });
 
-    const { exitCode, outputRoot } = runInProject(repository, ['--base', repository.baseRef]);
+    const { exitCode, outputRoot } = await runInProject(repository, ['--base', repository.baseRef]);
 
     expect(exitCode).toBe(1);
     expect(readdirSync(outputRoot).toSorted()).toEqual(REPORT_FILE_NAMES.toSorted());
@@ -86,10 +86,10 @@ describe('SARIF reports of a project in a repository subfolder', () => {
       logs.map(() => [['new', { uri: 'packages/my%20app/src/new.ts', uriBaseId: '%SRCROOT%' }]]),
     );
   });
-  it('writes every finding of the full run without a baseline state', () => {
+  it('writes every finding of the full run without a baseline state', async () => {
     const repository = subfolderRepository();
 
-    const { exitCode, outputRoot } = runInProject(repository, ['--all']);
+    const { exitCode, outputRoot } = await runInProject(repository, ['--all']);
 
     expect(exitCode).toBe(1);
     expect(readdirSync(outputRoot).toSorted()).toEqual(SNAPSHOT_REPORT_FILE_NAMES.toSorted());

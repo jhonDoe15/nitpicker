@@ -26,7 +26,7 @@ afterEach(() => {
 describe('--fix for Kotlin', () => {
   const kotlin = { preset: 'kotlin', kotlin: { formatter: 'ktlint' } };
 
-  it('formats with ktlint only the code around a change to a file that was unformatted before', () => {
+  it('formats with ktlint only the code around a change to a file that was unformatted before', async () => {
     const repository = topic(
       {
         ...GRADLE,
@@ -40,7 +40,7 @@ describe('--fix for Kotlin', () => {
     );
     symlinkSync('Old.kt', path.join(repository.root, KT, 'Link.kt'));
 
-    const result = fix(repository, fakeJvmTools(), { config: kotlin });
+    const result = await fix(repository, fakeJvmTools(), { config: kotlin });
 
     expect(result.notes).toEqual([
       `google-java-format left ${JAVA}/Old.java as is: already unformatted before your change`,
@@ -52,14 +52,14 @@ describe('--fix for Kotlin', () => {
       'class Old {\nval  a = 1\nval b = 2\n}\n',
     ]);
   });
-  it('formats changed Kotlin and Java files with one tool resolution', () => {
+  it('formats changed Kotlin and Java files with one tool resolution', async () => {
     const repository = topic(GRADLE, {
       [`${KT}/New.kt`]: 'class  New\n',
       [`${JAVA}/J.java`]: 'class  J {}\n',
     });
     const tools = fakeJvmTools();
 
-    const result = fix(repository, tools, { config: kotlin });
+    const result = await fix(repository, tools, { config: kotlin });
 
     expect(result.fixedFiles).toEqual([`${JAVA}/J.java`, `${KT}/New.kt`]);
     expect(result.notes).toEqual([
@@ -71,11 +71,11 @@ describe('--fix for Kotlin', () => {
       `${TOOLS_PROPERTY}${GOOGLE_COORDINATES},ktlint=com.pinterest.ktlint:ktlint-cli:1.8.0:all!`,
     );
   });
-  it('runs ktlint in a mirror of the project with the editorconfig of the gate', () => {
+  it('runs ktlint in a mirror of the project with the editorconfig of the gate', async () => {
     const repository = topic(GRADLE, { [`${KT}/New.kt`]: 'class  New\n' });
     const tools = fakeJvmTools();
 
-    fix(repository, tools, {
+    await fix(repository, tools, {
       config: kotlin,
       headPolicy: { conventions: { 'kotlin.indentation': '2', 'kotlin.lineLength': '100' } },
     });
@@ -105,11 +105,11 @@ describe('--fix for Kotlin', () => {
       defaults: '[*.{kt,kts}]\nindent_size = 2\nmax_line_length = 100\n',
     });
   });
-  it('formats with ktfmt in the style and width the project follows', () => {
+  it('formats with ktfmt in the style and width the project follows', async () => {
     const repository = topic(GRADLE, { [`${KT}/New.kt`]: 'class  New\n' });
     const tools = fakeJvmTools();
 
-    const result = fix(repository, tools, {
+    const result = await fix(repository, tools, {
       config: { preset: 'kotlin', kotlin: { formatter: 'ktfmt' } },
       headPolicy: { conventions: { 'kotlin.indentation': '4', 'kotlin.lineLength': '100' } },
     });
@@ -122,14 +122,14 @@ describe('--fix for Kotlin', () => {
     ]);
     expect(result.notes).toEqual([`ktfmt rewrote ${KT}/New.kt`]);
   });
-  it('rewrites no Kotlin file and says how to turn a formatter on when the project names none', () => {
+  it('rewrites no Kotlin file and says how to turn a formatter on when the project names none', async () => {
     const repository = topic(GRADLE, {
       [`${KT}/New.kt`]: 'class  New\n',
       [`${JAVA}/J.java`]: 'class  J {}\n',
     });
     const tools = fakeJvmTools();
 
-    const result = fix(repository, tools, {
+    const result = await fix(repository, tools, {
       config: { preset: 'kotlin' },
       headPolicy: { kotlin: { formatter: 'none' } },
     });
@@ -141,25 +141,25 @@ describe('--fix for Kotlin', () => {
     ]);
     expect(tools.operations()).toEqual(['fix-tools', 'java-format-fix']);
   });
-  it('uses the formatter the head policy detected', () => {
+  it('uses the formatter the head policy detected', async () => {
     const repository = topic(GRADLE, { [`${KT}/New.kt`]: 'class  New\n' });
     const tools = fakeJvmTools();
 
-    fix(repository, tools, {
+    await fix(repository, tools, {
       config: { preset: 'kotlin' },
       headPolicy: { kotlin: { formatter: 'ktfmt' } },
     });
 
     expect(tools.operations()).toEqual(['fix-tools', 'ktfmt-fix']);
   });
-  it('lets ktfmt read the editorconfig files of the project when it opted in', () => {
+  it('lets ktfmt read the editorconfig files of the project when it opted in', async () => {
     const repository = topic(
       { ...GRADLE, '.editorconfig': 'root = true\n[*.kt]\nindent_size = 2\n' },
       { [`${KT}/New.kt`]: 'class  New\n' },
     );
     const tools = fakeJvmTools();
 
-    fix(repository, tools, {
+    await fix(repository, tools, {
       config: { preset: 'kotlin', kotlin: { formatter: 'ktfmt' } },
       headPolicy: { tools: { ktfmt: { precedence: ['project'] } } },
     });
@@ -169,13 +169,13 @@ describe('--fix for Kotlin', () => {
       [['--meta-style', '--enable-editorconfig', `./${KT}/New.kt`], ['workspace/.editorconfig']],
     );
   });
-  it('formats the other Kotlin files when ktfmt cannot parse one', () => {
+  it('formats the other Kotlin files when ktfmt cannot parse one', async () => {
     const repository = topic(GRADLE, {
       [`${KT}/Broken.kt`]: 'class BROKEN {\n',
       [`${KT}/Ok.kt`]: 'class  Ok\n',
     });
 
-    const result = fix(repository, fakeJvmTools(), {
+    const result = await fix(repository, fakeJvmTools(), {
       config: { preset: 'kotlin', kotlin: { formatter: 'ktfmt' } },
     });
 
@@ -186,10 +186,10 @@ describe('--fix for Kotlin', () => {
       notes: [`ktfmt rewrote ${KT}/Ok.kt`, `ktfmt could not parse ${KT}/Broken.kt`],
     });
   });
-  it('reports a Kotlin file the formatter cannot parse', () => {
+  it('reports a Kotlin file the formatter cannot parse', async () => {
     const repository = topic(GRADLE, { [`${KT}/Broken.kt`]: 'class BROKEN {\n' });
 
-    const result = fix(repository, fakeJvmTools(), { config: kotlin });
+    const result = await fix(repository, fakeJvmTools(), { config: kotlin });
 
     expect(result).toEqual({
       fixedFiles: [],
@@ -198,13 +198,13 @@ describe('--fix for Kotlin', () => {
       notes: [`ktlint could not parse ${KT}/Broken.kt`],
     });
   });
-  it('reports a Kotlin setup it cannot read as a tool error and still formats Java', () => {
+  it('reports a Kotlin setup it cannot read as a tool error and still formats Java', async () => {
     const repository = topic(GRADLE, {
       [`${KT}/New.kt`]: 'class  New\n',
       [`${JAVA}/J.java`]: 'class  J {}\n',
     });
 
-    const result = fix(repository, fakeJvmTools(), {
+    const result = await fix(repository, fakeJvmTools(), {
       config: { preset: 'kotlin', kotlin: { formatter: 'ktlint', detektConfig: 'missing.yml' } },
       headPolicy: { tools: { detekt: { precedence: ['project'] } } },
     });

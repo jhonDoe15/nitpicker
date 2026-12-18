@@ -2,7 +2,7 @@ import {
   analyzerMetadata as metadataOf,
   analyzerName as nameOf,
 } from '../diff/reporting/report-model.mts';
-import { withHeadPolicyFile } from '../../languages/typescript/preset/head-policy.mts';
+import { withHeadPolicyFileAsync } from '../../languages/typescript/preset/head-policy.mts';
 import type { MetadataMap } from '../diff/execution/report/analyzer-metadata.mts';
 import { resumedAnalyzerRun } from '../diff/cache/resume/snapshot-resume.mts';
 import { type Scope as ScopeValue, scopeSummary } from '../scope/scope-findings.mts';
@@ -64,8 +64,10 @@ export type QualitySnapshot = {
   readonly notes: Finding[];
 };
 
-const withPolicyFile: <Run>(headPolicy: object, run: (headPolicyFile: unknown) => Run) => Run =
-  withHeadPolicyFile;
+const withPolicyFile: <Run>(
+  headPolicy: object,
+  run: (headPolicyFile: unknown) => Promise<Run>,
+) => Promise<Run> = withHeadPolicyFileAsync;
 
 function sortKey(value: unknown): string {
   return typeof value === 'string' ? value : '';
@@ -82,10 +84,10 @@ type HeadRunRequest = {
   readonly execution: Readonly<Record<string, unknown>>;
 };
 
-function headRun({ analyzers, headPolicy, scope, execution, ...roots }: HeadRunRequest) {
+async function headRun({ analyzers, headPolicy, scope, execution, ...roots }: HeadRunRequest) {
   return withoutCrossToolOverlaps(
     withSharedUnusedDirectives(
-      withPolicyFile(headPolicy, (headPolicyFile) =>
+      await withPolicyFile(headPolicy, (headPolicyFile) =>
         resumedAnalyzerRun(execution['resume'], {
           analyzers,
           ...roots,
@@ -104,7 +106,7 @@ function headRun({ analyzers, headPolicy, scope, execution, ...roots }: HeadRunR
   );
 }
 
-export function runQualitySnapshot({
+export async function runQualitySnapshot({
   analyzers,
   projectRoot,
   policyRoot = projectRoot,
@@ -116,12 +118,12 @@ export function runQualitySnapshot({
   setupErrors = [],
   labels,
   ...execution
-}: SnapshotRequest): QualitySnapshot {
+}: SnapshotRequest): Promise<QualitySnapshot> {
   const {
     reports,
     toolErrors: runErrors,
     metadata,
-  } = headRun({
+  } = await headRun({
     analyzers,
     projectRoot,
     policyRoot,

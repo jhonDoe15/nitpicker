@@ -64,10 +64,10 @@ function pythonRepository() {
   return repository;
 }
 
-function run(repository: FixtureRepository, extra: readonly string[], tools?: ToolSet) {
+async function run(repository: FixtureRepository, extra: readonly string[], tools?: ToolSet) {
   const output = captureOutput();
   const outputRoot = makeOutputRoot();
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_: [...extra, '--base', repository.baseRef, '--output', outputRoot],
     currentProjectRoot: repository.root,
     environment: { NITPICKER_CACHE_DIR: makeTemporaryRoot('nitpicker-cli-cache-') },
@@ -80,11 +80,11 @@ function run(repository: FixtureRepository, extra: readonly string[], tools?: To
 }
 
 describe('nitpicker --fix for a Python project', () => {
-  it('lists the rewritten files and names the fixer before the comparison runs', () => {
+  it('lists the rewritten files and names the fixer before the comparison runs', async () => {
     const repository = pythonRepository();
     const tools = fakePythonTools();
 
-    const { exitCode, output, outputRoot } = run(repository, ['--fix'], tools);
+    const { exitCode, output, outputRoot } = await run(repository, ['--fix'], tools);
 
     expect(exitCode, output.stdoutText + output.stderrText).toBe(0);
     expect(output.stdoutText).toBe(
@@ -107,16 +107,16 @@ describe('nitpicker --fix for a Python project', () => {
       'ruff-format-fix',
     ]);
   });
-  it('keeps the index and the base commit as they were', () => {
+  it('keeps the index and the base commit as they were', async () => {
     const repository = pythonRepository();
     const indexBefore = fixtureGit(repository.root, ['ls-files', '--stage']);
 
-    run(repository, ['--fix'], fakePythonTools());
+    await run(repository, ['--fix'], fakePythonTools());
 
     expect(fixtureGit(repository.root, ['ls-files', '--stage'])).toBe(indexBefore);
     expect(fixtureGit(repository.root, ['show', `${repository.baseRef}:app.py`])).toBe('a = 1\n');
   });
-  it('prints no notes when there is nothing to say and rewrites nothing without --fix', () => {
+  it('prints no notes when there is nothing to say and rewrites nothing without --fix', async () => {
     const repository = createRepository({
       'nitpicker.config.json': '{ "preset": "python" }\n',
       'pyproject.toml': PYPROJECT,
@@ -124,8 +124,8 @@ describe('nitpicker --fix for a Python project', () => {
     });
     const tools = fakePythonTools();
 
-    const fixed = run(repository, ['--fix'], tools);
-    const plain = run(repository, [], tools);
+    const fixed = await run(repository, ['--fix'], tools);
+    const plain = await run(repository, [], tools);
 
     expect(fixed.output.stdoutText).toBe(
       unchangedTranscript({ fixed: 'Fixed files:\n(none)\n', repository }),
@@ -133,10 +133,10 @@ describe('nitpicker --fix for a Python project', () => {
     expect(plain.output.stdoutText).toBe(unchangedTranscript({ fixed: '', repository }));
     expect(tools.calls).toEqual([]);
   });
-  it('refuses --fix --all without a rule', () => {
+  it('refuses --fix --all without a rule', async () => {
     const repository = pythonRepository();
 
-    const { exitCode, output } = run(repository, ['--fix', '--all'], fakePythonTools());
+    const { exitCode, output } = await run(repository, ['--fix', '--all'], fakePythonTools());
 
     expect(exitCode).toBe(2);
     expect(output.stderrText).toBe(
@@ -146,7 +146,7 @@ describe('nitpicker --fix for a Python project', () => {
 });
 
 describe('nitpicker --fix with a recipe', () => {
-  it('lists the findings a recipe fixed with the recipe that fixed them', () => {
+  it('lists the findings a recipe fixed with the recipe that fixed them', async () => {
     const repository = createRepository({
       'nitpicker.config.json': GOOGLE_JAVA_CONFIG,
       'build.gradle': "plugins { id 'java' }\n",
@@ -154,7 +154,7 @@ describe('nitpicker --fix with a recipe', () => {
     });
     writeFiles(repository.root, { 'src/main/java/A.java': 'class A { long a = 1l; }\n' });
 
-    const { output } = run(repository, ['--fix'], fakeJvmTools());
+    const { output } = await run(repository, ['--fix'], fakeJvmTools());
 
     expect(output.stdoutText.slice(0, output.stdoutText.indexOf('Base: '))).toBe(
       'Fixed files:\nsrc/main/java/A.java\nFixed findings:\n  src/main/java/A.java:1 checkstyle/UpperEll (java-upper-ell)\n',

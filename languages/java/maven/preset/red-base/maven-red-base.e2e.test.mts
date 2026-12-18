@@ -107,8 +107,8 @@ describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')(
       });
     });
 
-    it('passes the repairing change through the command line and records the failing base as a note', () => {
-      const result = gateRedBase({
+    it('passes the repairing change through the command line and records the failing base as a note', async () => {
+      const result = await gateRedBase({
         root,
         branch: 'repaired',
         base: 'main',

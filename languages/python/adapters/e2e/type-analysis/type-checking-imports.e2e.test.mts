@@ -55,16 +55,16 @@ describe.skipIf(!pythonE2eEnabled)('Python imports under if TYPE_CHECKING end to
 
   afterAll(removeRepositories);
 
-  it('does not count an import under if TYPE_CHECKING as a stability inversion', () => {
-    const result = gate(project, 'stability', { environment: { CI: 'true' } });
+  it('does not count an import under if TYPE_CHECKING as a stability inversion', async () => {
+    const result = await gate(project, 'stability', { environment: { CI: 'true' } });
 
     expect(result.exitCode, result.text).toBe(0);
     expect(newRules(result)).toEqual([]);
   });
 
-  it('leaves an import under if TYPE_CHECKING to the project contracts', () => {
-    const broken = gate(project, 'contract');
-    const excluded = gate(project, 'contract-excluded', { environment: { CI: 'true' } });
+  it('leaves an import under if TYPE_CHECKING to the project contracts', async () => {
+    const broken = await gate(project, 'contract');
+    const excluded = await gate(project, 'contract-excluded', { environment: { CI: 'true' } });
 
     expect(broken.exitCode, broken.text).toBe(1);
     expect(newRules(broken)).toEqual([

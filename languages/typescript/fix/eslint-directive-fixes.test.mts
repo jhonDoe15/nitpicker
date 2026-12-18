@@ -33,9 +33,9 @@ const WITH_DIRECTIVES = [
 
 const FIXED_CODE = [String.raw`export const a = /\d+/;`, 'export const b = /a{2,}/;', ''];
 
-function fixed(selectedRules?: readonly string[]): string {
+async function fixed(selectedRules?: readonly string[]): Promise<string> {
   const repository = topicRepository(createGitRepository, COMMITTED, { [NAME]: WITH_DIRECTIVES });
-  const result = fixWorkingTree(
+  const result = await fixWorkingTree(
     fixOptions(repository.root, selectedRules === undefined ? {} : { selectedRules }),
   );
   expect(result.toolErrors).toEqual([]);
@@ -43,13 +43,13 @@ function fixed(selectedRules?: readonly string[]): string {
 }
 
 describe('--fix on findings under inline eslint-disable comments in a gated scope', () => {
-  it('treats them as live: a plain fix applies the fixes and removes the comments', () => {
-    expect(fixed()).toBe(FIXED_CODE.join('\n'));
+  it('treats them as live: a plain fix applies the fixes and removes the comments', async () => {
+    expect(await fixed()).toBe(FIXED_CODE.join('\n'));
   });
 
-  it('applies the selected fixes and keeps the comments when no-comments is not selected', () => {
+  it('applies the selected fixes and keeps the comments when no-comments is not selected', async () => {
     expect(
-      fixed([
+      await fixed([
         'eslint-lint/regexp/optimal-quantifier-concatenation',
         'eslint-lint/regexp/no-useless-quantifier',
       ]),

@@ -62,7 +62,7 @@ type PresetRunner = (
   root: string,
   extra?: readonly string[],
   options?: PresetRunOptions,
-) => PresetRun;
+) => Promise<PresetRun>;
 
 type RepositoryFiles = Readonly<Record<string, string>>;
 
@@ -173,11 +173,11 @@ type TypescriptCli = {
   readonly runTypescript: (
     root: string,
     analyzers: readonly string[],
-  ) => {
+  ) => Promise<{
     readonly exitCode: unknown;
     readonly json: (name: string) => unknown;
     readonly text: string;
-  };
+  }>;
 };
 
 export type {

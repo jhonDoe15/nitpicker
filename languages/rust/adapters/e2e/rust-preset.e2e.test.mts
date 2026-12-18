@@ -24,7 +24,7 @@ await loadLanguages(['rust']);
 const rustE2eEnabled = process.env['NITPICKER_RUST_E2E'] === '1';
 const BASE_CHECKS = /^(?:clippy|rustc|rustfmt|build)\//u;
 
-function baseFindings(result: ReturnType<typeof gate>): string[] {
+function baseFindings(result: Awaited<ReturnType<typeof gate>>): string[] {
   return newFindings(result).filter((finding) => BASE_CHECKS.test(finding));
 }
 
@@ -61,7 +61,7 @@ describe.skipIf(!rustE2eEnabled)('Rust preset end to end', () => {
   });
 
   it('passes a change whose only unwrap is in a test', async () => {
-    const result = gate(crate, 'green');
+    const result = await gate(crate, 'green');
 
     expect(await result.exitCode).toBe(0);
     expect(toolErrors(result)).toEqual([]);
@@ -69,7 +69,7 @@ describe.skipIf(!rustE2eEnabled)('Rust preset end to end', () => {
   });
 
   it('fails a change with an unwrap outside tests and an unformatted file', async () => {
-    const result = gate(crate, 'red');
+    const result = await gate(crate, 'red');
 
     expect(await result.exitCode).toBe(1);
     expect(toolErrors(result)).toEqual([]);
@@ -80,14 +80,14 @@ describe.skipIf(!rustE2eEnabled)('Rust preset end to end', () => {
   });
 
   it('reports a compile error at its line', async () => {
-    const result = gate(crate, 'broken');
+    const result = await gate(crate, 'broken');
 
     expect(await result.exitCode).toBe(1);
     expect(baseFindings(result)).toEqual(['build/compile-error src/label.rs']);
   });
 
   it("checks every member of a workspace and leaves a binary's own printing alone", async () => {
-    const result = gate(members, 'printing');
+    const result = await gate(members, 'printing');
 
     expect(await result.exitCode).toBe(1);
     expect(toolErrors(result)).toEqual([]);

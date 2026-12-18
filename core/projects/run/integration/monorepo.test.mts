@@ -52,11 +52,11 @@ function statuses(result: MonorepoRun) {
 const anyNumber: unknown = expect.any(Number);
 
 describe('a run at the top of a monorepo', () => {
-  it('runs only the projects with changed files and combines the result', () => {
+  it('runs only the projects with changed files and combines the result', async () => {
     const root = monorepo();
     writeFiles(root, { 'web/src/a.ts': violation('web-finding') });
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(1);
     expect(statuses(result)).toEqual({ web: 'failed', api: 'skipped', 'tools/app': 'skipped' });
@@ -95,8 +95,8 @@ describe('a run at the top of a monorepo', () => {
     });
   });
 
-  it('exits zero and runs nothing when no project changed', () => {
-    const result = run(monorepo());
+  it('exits zero and runs nothing when no project changed', async () => {
+    const result = await run(monorepo());
 
     expect(result.exitCode).toBe(0);
     expect(result.summary).toBe(
@@ -107,18 +107,18 @@ describe('a run at the top of a monorepo', () => {
     expect(result.json('summary.json').counts.run).toBe(0);
   });
 
-  it('runs the python and java projects with their own preset when they change', () => {
+  it('runs the python and java projects with their own preset when they change', async () => {
     const root = monorepo();
     writeFiles(root, { 'api/src/b.py': 'B = 2\n', 'tools/app/src/App.java': 'class App {}\n\n' });
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(0);
     expect(statuses(result)).toEqual({ web: 'skipped', api: 'passed', 'tools/app': 'passed' });
     expect(result.headings).toEqual(['== api (python) ==', '== tools/app (java) ==']);
   });
 
-  it('notes a changed file in a language the project preset does not check', () => {
+  it('notes a changed file in a language the project preset does not check', async () => {
     const root = monorepo();
     writeFiles(root, { 'api/scripts/build.ts': 'export const built = 1;\n' });
     const notice =
@@ -126,18 +126,18 @@ describe('a run at the top of a monorepo', () => {
       'so nothing checks it: scripts/build.ts. ' +
       'To leave it unchecked, list it in "exclude" in nitpicker.config.json.';
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(0);
     expect(result.json('api/summary.json').notices).toEqual([notice]);
     expect(readFileSync(`${result.reports}/api/report.txt`, 'utf8')).toContain(notice);
-    expect(run(root, [], { workingDirectory: `${root}/api` }).out).toContain(notice);
+    expect((await run(root, [], { workingDirectory: `${root}/api` })).out).toContain(notice);
   });
 
-  it('names a changed Git submodule instead of a plain outside file', () => {
+  it('names a changed Git submodule instead of a plain outside file', async () => {
     const root = withSubmodule(monorepo(), 'services/svc');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(0);
     expect(result.out).not.toContain('Changed files outside every project');
@@ -147,7 +147,7 @@ describe('a run at the top of a monorepo', () => {
     ]);
   });
 
-  it('refuses a projects entry or a workspace glob that names a Git submodule', () => {
+  it('refuses a projects entry or a workspace glob that names a Git submodule', async () => {
     const listed = withSubmodule(
       monorepo({ 'nitpicker.config.json': JSON.stringify({ projects: ['web', 'services/*'] }) }),
       'services/svc',
@@ -160,13 +160,13 @@ describe('a run at the top of a monorepo', () => {
       'packages/svc',
     );
 
-    expect(run(listed).exitCode).toBe(2);
-    expect(run(listed).err).toBe(
+    expect((await run(listed)).exitCode).toBe(2);
+    expect((await run(listed)).err).toBe(
       'nitpicker failed: nitpicker.config.json: "projects" entry services/* names services/svc, a Git submodule. ' +
         'Nitpicker does not gate a submodule from the repository around it: ' +
         'leave it out of "projects" and run nitpicker inside services/svc\n',
     );
-    expect(run(workspace).err).toBe(
+    expect((await run(workspace)).err).toBe(
       'nitpicker failed: nitpicker.config.json: The package.json workspaces cover packages/svc, a Git submodule, ' +
         'which nitpicker does not gate from the repository around it. ' +
         'List the other projects in "projects" of nitpicker.config.json, and run nitpicker inside packages/svc ' +
@@ -174,7 +174,7 @@ describe('a run at the top of a monorepo', () => {
     );
   });
 
-  it('exits 2 when a project fails to run, after running the others', () => {
+  it('exits 2 when a project fails to run, after running the others', async () => {
     const root = monorepo();
     writeFiles(root, {
       'web/src/a.ts': violation('web-finding'),
@@ -182,7 +182,7 @@ describe('a run at the top of a monorepo', () => {
       'api/src/b.py': 'B = 2\n',
     });
 
-    const result = run(root, ['--project', 'api', '--project', 'tools/app']);
+    const result = await run(root, ['--project', 'api', '--project', 'tools/app']);
 
     expect(result.exitCode).toBe(2);
     expect(statuses(result)).toEqual({ web: 'skipped', api: 'error', 'tools/app': 'passed' });
@@ -191,14 +191,14 @@ describe('a run at the top of a monorepo', () => {
     );
   });
 
-  it('prints a project failure once on stderr and its first line in the summary', () => {
+  it('prints a project failure once on stderr and its first line in the summary', async () => {
     const root = monorepo();
     writeFiles(root, {
       'api/nitpicker.config.json': '{"colour":"red"}',
       'api/src/b.py': 'B = 2\n',
     });
 
-    const result = run(root);
+    const result = await run(root);
     const message = result.err.replace('nitpicker failed in api: ', '').trim();
 
     expect(result.exitCode).toBe(2);
@@ -213,7 +213,7 @@ describe('a run at the top of a monorepo', () => {
     expect(readFileSync(`${result.reports}/api/report.txt`, 'utf8')).toContain(message);
   });
 
-  it('keeps the console short in a workspace of many packages', () => {
+  it('keeps the console short in a workspace of many packages', async () => {
     const packages = Array.from({ length: 12 }, (_, index) => `p${String(index + 1)}`);
     const root = repository({
       'package.json': JSON.stringify({ name: 'top', workspaces: ['packages/*'] }),
@@ -230,7 +230,7 @@ describe('a run at the top of a monorepo', () => {
     });
     writeFiles(root, { 'packages/p2/src/index.ts': 'export const value = 2;\n' });
 
-    const result = run(root);
+    const result = await run(root);
     const lines = result.out.split('\n').filter((line) => line !== '');
     const section = lines.findIndex((line) => line.startsWith('== '));
     const after = lines.findIndex((line) => line.startsWith('Monorepo summary:'));
@@ -243,7 +243,7 @@ describe('a run at the top of a monorepo', () => {
     );
   });
 
-  it('prefers the failing exit code over an incomplete run', () => {
+  it('prefers the failing exit code over an incomplete run', async () => {
     const root = monorepo();
     writeFiles(root, {
       'web/src/a.ts': violation('web-finding'),
@@ -251,14 +251,14 @@ describe('a run at the top of a monorepo', () => {
       'api/src/b.py': 'B = 2\n',
     });
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(1);
     expect(statuses(result)).toEqual({ web: 'failed', api: 'error', 'tools/app': 'skipped' });
   });
 
-  it('names a project only when it is one', () => {
-    const result = run(monorepo(), ['--project', 'docs']);
+  it('names a project only when it is one', async () => {
+    const result = await run(monorepo(), ['--project', 'docs']);
 
     expect(result.exitCode).toBe(2);
     expect(result.err).toBe(
@@ -267,8 +267,8 @@ describe('a run at the top of a monorepo', () => {
     );
   });
 
-  it('refuses sharding at the top of a monorepo and says what to do', () => {
-    const result = run(monorepo(), ['--shard-count', '2', '--shard-index', '0']);
+  it('refuses sharding at the top of a monorepo and says what to do', async () => {
+    const result = await run(monorepo(), ['--shard-count', '2', '--shard-index', '0']);
 
     expect(result.exitCode).toBe(2);
     expect(result.err).toBe(
@@ -279,10 +279,10 @@ describe('a run at the top of a monorepo', () => {
     );
   });
 
-  it('refuses --json at the top of a monorepo and says what to do', () => {
+  it('refuses --json at the top of a monorepo and says what to do', async () => {
     const root = monorepo();
 
-    const result = run(root, ['--json']);
+    const result = await run(root, ['--json']);
 
     expect(result.exitCode).toBe(2);
     expect(result.err).toBe(
@@ -292,10 +292,10 @@ describe('a run at the top of a monorepo', () => {
     );
   });
 
-  it('refuses paths that belong to the top folder instead of one project', () => {
+  it('refuses paths that belong to the top folder instead of one project', async () => {
     const root = monorepo({ 'docs/guide.ts': 'export const guide = 1;\n' });
 
-    const result = run(root, ['docs/guide.ts'], { workingDirectory: root });
+    const result = await run(root, ['docs/guide.ts'], { workingDirectory: root });
 
     expect(result.exitCode).toBe(2);
     expect(result.err).toBe(
@@ -305,18 +305,18 @@ describe('a run at the top of a monorepo', () => {
     );
   });
 
-  it('keeps one project when run inside it', () => {
+  it('keeps one project when run inside it', async () => {
     const root = monorepo();
     writeFiles(root, { 'web/src/a.ts': violation('web-finding') });
 
-    const result = run(root, [], { workingDirectory: `${root}/web` });
+    const result = await run(root, [], { workingDirectory: `${root}/web` });
 
     expect(result.exitCode).toBe(1);
     expect(result.out).not.toContain('Monorepo');
     expect(result.out).not.toContain('==');
   });
 
-  it('shortens the undeclared-projects notice and writes the full list to reports', () => {
+  it('shortens the undeclared-projects notice and writes the full list to reports', async () => {
     const undeclared = Object.fromEntries(
       Array.from({ length: 5 }, (_, index) => [
         `services/s${String(index + 1)}/pyproject.toml`,
@@ -339,8 +339,8 @@ describe('a run at the top of a monorepo', () => {
       ...undeclared,
     });
 
-    const monoResult = run(monoRoot);
-    const singleResult = run(singleRoot);
+    const monoResult = await run(monoRoot);
+    const singleResult = await run(singleRoot);
     const expectedList = Array.from(
       { length: 5 },
       (_, index) => `services/s${String(index + 1)} (Python project)`,

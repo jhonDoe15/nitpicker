@@ -96,7 +96,7 @@ const BASELINED_FINDINGS_WITHOUT_GREETER_LINE_COVERAGE = [
   'test-runtime category-count .',
   'test-runtime test-runtime .',
 ];
-type DiffOutcome = ReturnType<typeof runJavaDiff> & {
+type DiffOutcome = Awaited<ReturnType<typeof runJavaDiff>> & {
   readonly unchangedFindings: readonly JavaFinding[];
 };
 

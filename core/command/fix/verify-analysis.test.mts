@@ -66,11 +66,11 @@ afterEach(() => {
 });
 
 describe('--fix verification analysis', () => {
-  it('analyzes a generated copy of the project as a head snapshot', () => {
+  it('analyzes a generated copy of the project as a head snapshot', async () => {
     const live = projectWithSource();
     const seen: Call[] = [];
 
-    verifyWith(live, seen);
+    await verifyWith(live, seen);
 
     const call = seen[0] ?? {
       projectRoot: '',
@@ -94,11 +94,11 @@ describe('--fix verification analysis', () => {
       copyExistedDuringRun: true,
     });
   });
-  it('removes the copy after the analysis and leaves the project untouched', () => {
+  it('removes the copy after the analysis and leaves the project untouched', async () => {
     const live = projectWithSource();
     const seen: Call[] = [];
 
-    verifyWith(live, seen);
+    await verifyWith(live, seen);
 
     expect(existsSync(path.dirname(seen[0]?.projectRoot ?? ''))).toBe(false);
     expect(readFileSync(path.join(live, 'src/a.ts'), 'utf8')).toBe('export const a = 1;\n');

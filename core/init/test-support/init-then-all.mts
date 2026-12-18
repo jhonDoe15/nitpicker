@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -29,9 +30,9 @@ export function copyFixtureRepository({
 
 type CliRun = { exitCode: ExitCode; text: string };
 
-function run(root: string, cliArguments: readonly string[]): CliRun {
+async function run(root: string, cliArguments: readonly string[]): Promise<CliRun> {
   let text = '';
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_: cliArguments,
     environment: { NO_COLOR: '1' },
     currentProjectRoot: root,
@@ -54,13 +55,13 @@ type InitThenAll = {
   toolErrors: unknown;
 };
 
-export function runInitThenAll(root: string): InitThenAll {
-  const init = run(root, ['init']);
-  const all = run(root, ['--all']);
+export async function runInitThenAll(root: string): Promise<InitThenAll> {
+  const init = await run(root, ['init']);
+  const all = await run(root, ['--all']);
   return {
     init,
     all,
-    config: readFileSync(insideProject(root, 'nitpicker.config.json'), 'utf8'),
+    config: await readFile(insideProject(root, 'nitpicker.config.json'), 'utf8'),
     summary: readReport(root, 'summary.json'),
     toolErrors: readReport(root, 'tool-errors.json'),
   };

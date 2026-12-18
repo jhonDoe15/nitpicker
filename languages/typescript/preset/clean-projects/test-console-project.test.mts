@@ -23,10 +23,10 @@ describe('the test-console-project fixture', () => {
     return root;
   }
 
-  it('fails only the test file whose new warning is neither allowed nor excepted', () => {
+  it('fails only the test file whose new warning is neither allowed nor excepted', async () => {
     const root = commitLeakingTimer();
 
-    const { exitCode } = runNitpicker(root, [
+    const { exitCode } = await runNitpicker(root, [
       '--base',
       'HEAD~1',
       '--analyzer',

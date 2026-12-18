@@ -17,7 +17,7 @@ import { writeFiles } from '../../../git/test-support/fixture-files.mts';
 const { createRepository } = useQualityDiffRepositories();
 
 describe('quality diff head snapshot', () => {
-  it('uses the head policy for both snapshots', () => {
+  it('uses the head policy for both snapshots', async () => {
     const repository = createRepository({
       'quality-policy.json': policy({ marker: 'OLD_QUALITY' }),
       'src/main/policy.ts': [
@@ -31,13 +31,13 @@ describe('quality diff head snapshot', () => {
       'change policy',
     );
 
-    const report = runQualityDiff(comparisonOptions(repository));
+    const report = await runQualityDiff(comparisonOptions(repository));
 
     expect(report.unchangedFindings.map((entry) => entry.identity)).toEqual(['head-policy']);
     expect(report.newFindings).toEqual([]);
     expect(report.resolvedFindings).toEqual([]);
   });
-  it('uses an explicit dependency from the head checkout for base analysis', () => {
+  it('uses an explicit dependency from the head checkout for base analysis', async () => {
     const repository = createRepository({
       'quality-policy.json': policy({
         markerDependency: 'fake-policy/marker.txt',
@@ -52,13 +52,13 @@ describe('quality diff head snapshot', () => {
       'node_modules/fake-policy/marker.txt': 'DEPENDENCY_QUALITY\n',
     });
 
-    const report = runQualityDiff(comparisonOptions(repository));
+    const report = await runQualityDiff(comparisonOptions(repository));
 
     expect(report.unchangedFindings.map((entry) => entry.identity)).toEqual(['head-dependency']);
     expect(report.newFindings).toEqual([]);
     expect(report.toolErrors).toEqual([]);
   });
-  it('analyzes the committed head snapshot instead of live source changes', () => {
+  it('analyzes the committed head snapshot instead of live source changes', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/source.ts': 'export const source = true;\n',
@@ -68,7 +68,7 @@ describe('quality diff head snapshot', () => {
       'src/main/uncommitted.ts': findingLine(finding({ identity: 'uncommitted-source' })),
     });
 
-    const report = runQualityDiff(comparisonOptions(repository));
+    const report = await runQualityDiff(comparisonOptions(repository));
 
     expect(report.newFindings).toEqual([]);
     expect(fieldAt(report.summary, 'headSha')).toBe(

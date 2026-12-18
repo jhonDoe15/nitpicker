@@ -13,7 +13,7 @@ import { loadLanguages } from '../../../../languages/language-table.mts';
 
 await loadLanguages(['java', 'python', 'go']);
 
-const { repository, run, runAsync } = useMonorepoFixtures();
+const { repository, run } = useMonorepoFixtures();
 const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
 
 const WORKER = checkoutModulePath(
@@ -43,8 +43,8 @@ describe('projects run at once', () => {
       'tools/app/src/App.java': 'class App { }\n',
     });
 
-    const sequential = run(root, ['--jobs', '1']);
-    const parallel = await runAsync(root, ['--jobs', '3'], { projectWorker: WORKER });
+    const sequential = await run(root, ['--jobs', '1']);
+    const parallel = await run(root, ['--jobs', '3'], { projectWorker: WORKER });
 
     expect(sequential.exitCode).toBe(1);
     expect(sequential.headings).toEqual([
@@ -58,7 +58,7 @@ describe('projects run at once', () => {
     const root = monorepo();
     writeFiles(root, { 'web/src/a.ts': 'export const a = 2;\n', 'api/src/b.py': 'B = 2\n' });
 
-    const result = await runAsync(root, ['--jobs', '2'], {
+    const result = await run(root, ['--jobs', '2'], {
       projectWorker: path.join(
         import.meta.dirname,
         '../../execution/test-support/missing-worker.mjs',
@@ -81,7 +81,7 @@ describe('projects run at once', () => {
       'api/nitpicker.config.json': '{ broken\n',
     });
 
-    const result = await runAsync(root, ['--jobs', '2'], { builtInAnalyzers: true });
+    const result = await run(root, ['--jobs', '2'], { builtInAnalyzers: true });
 
     expect(result.exitCode).toBe(2);
     expect(statusList(result)).toEqual(['error', 'error']);
@@ -102,14 +102,14 @@ describe('projects run at once', () => {
       },
     };
 
-    const result = await runAsync(root, ['--jobs', '2'], { projectWorker: WORKER, progress });
+    const result = await run(root, ['--jobs', '2'], { projectWorker: WORKER, progress });
 
     expect(result.exitCode).toBe(2);
     expect(result.err).toBe('nitpicker failed: progress stream closed\n');
   });
 
-  it('refuses a --jobs value that is not a whole number of projects', () => {
-    const result = run(monorepo(), ['--jobs', '0']);
+  it('refuses a --jobs value that is not a whole number of projects', async () => {
+    const result = await run(monorepo(), ['--jobs', '0']);
 
     expect(result.exitCode).toBe(2);
     expect(result.err).toBe(

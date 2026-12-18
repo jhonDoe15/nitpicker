@@ -122,7 +122,7 @@ describe('findings cache', () => {
     expect(cache.read(analyzer)).toEqual(report);
   });
 
-  it('only runs uncached analyzers and their dependencies, and never stores errors', () => {
+  it('only runs uncached analyzers and their dependencies, and never stores errors', async () => {
     const directory = path.join(temporaryRoot(), 'cache');
     const cache = createFindingsCache({
       store: undefined,
@@ -152,18 +152,18 @@ describe('findings cache', () => {
     }
     const resolveContext = { liveProjectRoot: '.', policyRoot: '.' };
 
-    const result = runBaseWithCache({ cache, analyzers, run, resolveContext });
+    const result = await runBaseWithCache({ cache, analyzers, run, resolveContext });
 
     expect(ran).toEqual([['fresh', 'dep', 'broken']]);
     expect(result.reports.get('cached')?.findings).toHaveLength(1);
     expect(cache.read(fresh)).toEqual({ findings: [] });
     expect(cache.read(broken)).toBeUndefined();
 
-    runBaseWithCache({ cache, analyzers, run, resolveContext });
+    await runBaseWithCache({ cache, analyzers, run, resolveContext });
     expect(ran[1]).toEqual(['broken']);
   });
 
-  it('does not store a report built on a dependency that reported a tool error', () => {
+  it('does not store a report built on a dependency that reported a tool error', async () => {
     const directory = path.join(temporaryRoot(), 'cache');
     const cache = createFindingsCache({
       store: undefined,
@@ -188,7 +188,7 @@ describe('findings cache', () => {
       toolErrors: [],
     });
 
-    runBaseWithCache({
+    await runBaseWithCache({
       cache,
       analyzers: [coverage, crap],
       run,
