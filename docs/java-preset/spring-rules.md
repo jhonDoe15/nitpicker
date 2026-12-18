@@ -437,19 +437,30 @@ findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all
   a write in the same method (a generated id kept in memory). Code in an anonymous class (a
   `TransactionSynchronization`) or in a lambda passed to a method whose name says commit or
   completion runs later and is left alone.
-- `SpringImmutableBeans` now includes `static` non-final fields. `SpringBeanCollectionState` needs
-  both a plain collection and a write to it after startup. Writes in the constructor, an
-  initializer block, a `@PostConstruct` method, `InitializingBean.afterPropertiesSet()`,
-  `SmartInitializingSingleton.afterSingletonsInstantiated()`, a method that a `@Bean(initMethod = ...)`
-  in the same file names, or a private helper (two levels deep, also through
-  `this::register`) that only those call are startup and accepted; so are writes inside
+- `SpringImmutableBeans` now includes `static` non-final fields. A private field the container injects
+  (`@Value`, `@Autowired`, `@Inject`, `@Resource`) that no code of the class writes is not reported. Nor is a private field
+  that only set-up code writes, when some of it runs after construction (`@PostConstruct`,
+  `afterPropertiesSet`, a `@Bean(initMethod)` target, an injection method or a private helper only they call);
+  a field only constructors write can be `final` and is still reported. The setters of a
+  `@ConfigurationProperties` class count as set-up, since Spring binds them once at start-up; a call to one
+  from another file is not seen (known difference). A `volatile` field is a visible concurrency choice and is
+  not reported while every write outside a lock is a plain store; `++`, `+=`, a store computed from its own value
+  or a check-then-set outside a lock still is. `SpringBeanCollectionState` needs
+  both a plain collection and a write to it after startup. Writes the engine's context facts place at
+  set-up are accepted: the constructor, an initializer block, an injection or `@Bean` method, a
+  `@PostConstruct` method, `InitializingBean.afterPropertiesSet()`,
+  `SmartInitializingSingleton.afterSingletonsInstantiated()`, a runner, an `ApplicationReadyEvent` listener, a
+  method that a `@Bean(initMethod = ...)` in the same file names, a lambda such code runs before it returns
+  (`forEach`, `computeIfAbsent`), or a private helper (also through `this::register`) that only those call;
+  a lambda set-up code hands to an executor is not set-up; so are writes inside
   `synchronized` blocks or methods and in methods that take a `Lock`, and beans with
   `@RequestScope`, `@SessionScope` or a `@Scope` other than `singleton`. A write through a local
   variable or parameter that shadows the field's name is not a write to the field. The allowed form is a
   collection filled in the constructor and kept as `Map.copyOf`/`List.copyOf`, a
   `ConcurrentHashMap`, or a cache. `SpringHttpClientPerCall` accepts a client built in a field
-  initializer, a constructor, a `@Bean` method, a private helper (two levels deep) that only those
-  call, or returned from a `static` factory method; it also reports `new RestTemplateBuilder()` in
+  initializer or in code the context facts place at set-up (a constructor, a `@Bean` method, `@PostConstruct`,
+  `afterPropertiesSet`, a start-up hook, a private helper that only those call), or returned from a `static`
+  factory method; it also reports `new RestTemplateBuilder()` in
   any other method. `SpringHttpClientTimeouts` checks those places and reports
   `new RestTemplateBuilder()` whose chain has no `connectTimeout`, `readTimeout` (or their `set`
   forms), `requestFactory`, `requestFactorySettings` or `requestFactoryBuilder`, a Reactor Netty
@@ -526,14 +537,21 @@ true)` class in the same file converts, directly or through a generic base class
   `env-none-only-check`.
   `SpringNoPostConstructIo` reports the call in a `@PostConstruct` method, in
   `InitializingBean.afterPropertiesSet()`, in a method that a `@Bean(initMethod = ...)` in the same
-  file names, and in a private helper (two levels deep) that only those call.
+  file names, and in a private helper that only those call, at any depth. A client factory called
+  on its type (`WebClient.builder()`, `RestClient.create()`, `HttpClient.newBuilder()`,
+  `HttpClient.newHttpClient()`) is not I/O. When PMD runs the rule instead of the engine, it sees
+  only calls written right in a `@PostConstruct` or `afterPropertiesSet()` method.
   `SmartInitializingSingleton.afterSingletonsInstantiated()` runs once every singleton is ready, so
   I/O there is accepted. `SpringNoServiceLocator` skips an `ApplicationContextInitializer` or
   `EnvironmentPostProcessor`, which runs before the context exists and has no injection, and
   reports a class only when it looks a bean up (`getBean`, `getBeansOfType`, `getBeanProvider`,
   `containsBean` and the other lookup calls, also in a nested class) or keeps the context in a
   `static` field for other code to read; a class that holds the context only to publish events or
-  read the environment passes.
+  read the environment passes. Enumerating beans at set-up or start-up (`getBeansOfType`,
+  `getBeanNamesForType`, `getBeansWithAnnotation`, `getBeanNamesForAnnotation`, or
+  `getBeanProvider(...).orderedStream()` in a constructor, `@PostConstruct`, an `ApplicationRunner`
+  or `CommandLineRunner`, `afterSingletonsInstantiated()` or a start-up `@EventListener`) is a
+  registry being built, not a lookup, and passes too.
 
 **Limits.** `JpaVersion` checks each `@Entity` or `@MappedSuperclass` that declares the `@Id`,
 and each entity without a superclass, so the `@Version` field belongs next to the `@Id`. A finding
@@ -591,7 +609,7 @@ stream, `Iterable`, `Map` or `Iterator` around the `flush()` (an `Optional.map` 
 `Throwable`, `DataAccessException`, `TransactionException` or `PersistenceException`, not narrower
 exceptions such as `NumberFormatException`. `SpringQueryConcatenation` does not follow SQL that
 comes from a helper method, a parameter or a field. `SpringDataSaveInLoopHelper` follows one helper
-level (matched by name and argument count, varargs-aware), and `SpringNoPostConstructIo` follows private helpers two levels deep.
+level (matched by name and argument count, varargs-aware), and `SpringNoPostConstructIo` follows private helpers only within one file.
 `JpaEnumString` sees an `autoApply` converter only in the same file; an enum converted by a
 converter in another file needs an exception. A converter that extends a base class of the same file
 converts the type argument the base passes on to `AttributeConverter` (`LabelConverter<K, E>` with
