@@ -150,7 +150,10 @@ public class Guarded {
 `;
 
 const GUARDED_MODULE: Module = {
-  sources: { 'src/main/java/demo/Guarded.java': GUARDED },
+  sources: {
+    'src/main/java/demo/Guarded.java': GUARDED,
+    'src/main/java/demo/Loggers.java': 'package demo; final class AuditLogger {}\n',
+  },
   libraries: false,
 };
 const SQL_MODULE: Module = {
