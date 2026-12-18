@@ -33,7 +33,9 @@ def is_trivial(key):
     kind, value = key
     if kind == "str":
         return len(value) < MIN_TEXT_LENGTH or not value.strip()
-    return not math.isfinite(value) or (float(value).is_integer() and abs(value) <= SMALL_COUNT)
+    if isinstance(value, int):
+        return abs(value) <= SMALL_COUNT
+    return not math.isfinite(value) or (value.is_integer() and abs(value) <= SMALL_COUNT)
 
 
 def is_test_named(path):
