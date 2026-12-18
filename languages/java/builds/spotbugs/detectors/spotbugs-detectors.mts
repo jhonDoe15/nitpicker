@@ -50,6 +50,7 @@ import {
 } from './spotbugs-dropped.mts';
 
 export const EXCLUDE_FILE = 'spotbugs-engine-exclude.xml';
+export const DROPPED_EXCLUDE_FILE = 'spotbugs-dropped-exclude.xml';
 const HARD_CODE_PASSWORD = 'HARD_CODE_PASSWORD';
 export const FILTERED_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   CookieReadDetector: ['COOKIE_USAGE'],
@@ -243,11 +244,7 @@ function excludeFilter(patterns: readonly string[]): string {
   ].join('\n');
 }
 
-function writtenExclude(reportDir: string, patterns: readonly string[]): string {
-  return writtenFile(path.join(reportDir, EXCLUDE_FILE), excludeFilter(patterns));
-}
-
-export function spotbugsArgumentsFor(reportDir: string, patterns: readonly string[]): string[] {
+function argumentsWith(file: string, patterns: readonly string[]): string[] {
   const omitted = omittedDetectors(patterns);
   const skipped = new Set(omitted.flatMap(([, reported]) => reported));
   const excluded = [...patterns, ...DROPPED_PATTERNS].filter((pattern) => !skipped.has(pattern));
@@ -255,6 +252,20 @@ export function spotbugsArgumentsFor(reportDir: string, patterns: readonly strin
     '-omitVisitors',
     omitted.map(([detector]) => detector).join(','),
     '-exclude',
-    writtenExclude(reportDir, excluded),
+    writtenFile(file, excludeFilter(excluded)),
   ];
+}
+
+export function spotbugsArgumentsFor(reportDir: string, patterns: readonly string[]): string[] {
+  return argumentsWith(path.join(reportDir, EXCLUDE_FILE), patterns);
+}
+
+/**
+ * The arguments of a SpotBugs run that replaces a failed engine: the deliberate drops of
+ * spotbugs-dropped.mts and nothing the engine owns, so the project reports the same findings
+ * whether the engine ran or not. Its exclude filter has a file of its own, which a failing engine
+ * does not remove.
+ */
+export function spotbugsDroppedArguments(reportDir: string): string[] {
+  return argumentsWith(path.join(reportDir, DROPPED_EXCLUDE_FILE), []);
 }

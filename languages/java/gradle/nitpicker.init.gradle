@@ -1163,7 +1163,7 @@ allprojects {
                             def stop = engineFailed()
                             if (stop && first.process.isAlive()) {
                                 taskLogger.info('nitpicker stopped the first SpotBugs run: the engine failed, ' +
-                                    'so SpotBugs runs again with nothing left out')
+                                    'so SpotBugs runs again with only the deliberate drops left out')
                             }
                             firstDone(stop)
                         }
@@ -1171,10 +1171,13 @@ allprojects {
                         if (!engineSarif.exists()) {
                             // The engine failed while SpotBugs ran with its omitted detectors and exclude
                             // filter (failing removes that filter, so the first run may even have failed to
-                            // start): SpotBugs runs again with nothing left out. A stopped first run may have
-                            // left part of a report, so none is kept for the full run to replace.
+                            // start): SpotBugs runs again with only nitpicker's deliberate drops left out, the
+                            // arguments write-rules leaves in spotbugs-fallback-arguments.txt. A stopped first
+                            // run may have left part of a report, so none is kept for the full run to replace.
                             sarif.delete()
-                            spotbugs(spotbugsArguments([]))
+                            def fallback = new File(directory, 'spotbugs-fallback-arguments.txt')
+                            spotbugs(spotbugsArguments(fallback.exists()
+                                ? fallback.readLines().findAll { !it.isEmpty() } : []))
                         }
                     } catch (Throwable stopped) {
                         firstDone(true)
