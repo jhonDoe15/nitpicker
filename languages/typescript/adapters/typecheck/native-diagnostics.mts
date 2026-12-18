@@ -14,6 +14,7 @@ import {
   type NativeProgram,
   type NativeRequest,
   type ProgramFiles,
+  type ReportsFile,
   apiConstructorOf,
   configFailure,
   isNonFatalConfigCode,
@@ -22,6 +23,7 @@ import {
   withoutRootConfigLocation,
 } from './native-api.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
+import { reportedOf } from './reported/reported-files.mts';
 
 type Started =
   | { readonly api: NativeApi; readonly startError?: undefined }
@@ -59,13 +61,15 @@ export async function nativeDiagnostics({
   entry = apiEntry(),
   scopedConfigPath,
   tsserverPath,
+  reportsFile,
 }: Omit<NativeRequest, 'apiRoot'>): Promise<NativeOutcome> {
   const { api, startError } = await startedApi({ projectRoot, entry, tsserverPath });
   if (api === undefined) {
     return { unsupported: true, cause: startError };
   }
   const hint = engineHint ? `\n${ENGINE_HINT}` : '';
-  return settledDiagnostics(ts, await collectedBy(api, { configPath, scopedConfigPath, hint }));
+  const collected = await collectedBy(api, { configPath, scopedConfigPath, hint });
+  return settledDiagnostics(ts, collected, reportsFile);
 }
 
 export async function ownNativeDiagnostics({
@@ -75,12 +79,14 @@ export async function ownNativeDiagnostics({
   apiRoot,
   entry = apiEntry(),
   scopedConfigPath,
+  reportsFile,
 }: Omit<NativeRequest, 'engineHint'> & { readonly apiRoot: string }): Promise<Checked> {
   const { api, startError } = await startedApi({ projectRoot, apiRoot, entry });
   if (api === undefined) {
     throw ownStartError(startError);
   }
-  return ownDiagnostics(ts, await collectedBy(api, { configPath, scopedConfigPath, hint: '' }));
+  const collected = await collectedBy(api, { configPath, scopedConfigPath, hint: '' });
+  return ownDiagnostics(ts, collected, reportsFile);
 }
 
 async function collectedBy(
@@ -194,6 +200,7 @@ async function collectedDiagnostics(
 export function settledDiagnostics(
   ts: typeof TypeScript,
   { hasRootFiles, configErrors, diagnostics, files }: Collected,
+  reportsFile?: ReportsFile,
 ): NativeOutcome {
   if (!hasRootFiles && configErrors.every(({ code }) => code === NO_INPUTS_CODE)) {
     return { diagnostics: [], files };
@@ -201,12 +208,13 @@ export function settledDiagnostics(
   if (configErrors.length > 0 || diagnostics.some(({ code }) => REMOVED_OPTION_CODES.has(code))) {
     return { unsupported: true };
   }
-  return { ...shapedDiagnostics(ts, diagnostics), files };
+  return { ...shapedDiagnostics(ts, reportedOf(diagnostics, reportsFile)), files };
 }
 
 function ownDiagnostics(
   ts: typeof TypeScript,
   { hasRootFiles, configErrors, diagnostics, files }: Collected,
+  reportsFile: ReportsFile | undefined,
 ): Checked {
   const fatalErrors = configErrors.filter(
     ({ code }) => code !== NO_INPUTS_CODE && !isNonFatalConfigCode(code),
@@ -215,7 +223,8 @@ function ownDiagnostics(
     throw configFailure(fatalErrors.map(({ text }) => text).join('\n'));
   }
   const reported = configErrors.filter(({ code }) => code !== NO_INPUTS_CODE);
-  return { ...shapedDiagnostics(ts, hasRootFiles ? diagnostics : [], reported), files };
+  const shaped = hasRootFiles ? reportedOf(diagnostics, reportsFile) : [];
+  return { ...shapedDiagnostics(ts, shaped, reported), files };
 }
 
 function shapedDiagnostics(

@@ -6,6 +6,8 @@ type Awaitable<T> = T | Promise<T>;
 
 const NON_FATAL_CONFIG_CODES = new Set([5023, 5025]);
 
+export type ReportsFile = (fileName: string) => boolean;
+
 export type NativeDiagnostic = {
   readonly fileName?: string | undefined;
   readonly pos: number;
@@ -112,6 +114,7 @@ export type NativeRequest = {
   readonly entry?: string;
   readonly scopedConfigPath?: string | undefined;
   readonly tsserverPath?: string | undefined;
+  readonly reportsFile?: ReportsFile | undefined;
 };
 
 function isApiConstructor(value: unknown): value is NativeApiConstructor {
