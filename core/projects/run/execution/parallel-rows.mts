@@ -168,11 +168,14 @@ async function runInPool(row: ProjectRow, index: number, pool: Pool): Promise<Pr
 
 async function allRowsRun(rows: readonly ProjectRow[], pool: Pool): Promise<readonly ProjectRow[]> {
   const settled = await Promise.allSettled(rows.map((row, index) => runInPool(row, index, pool)));
-  const failed = settled.find((result) => result.status === 'rejected');
-  if (failed !== undefined) {
-    throw rejection(failed.reason);
+  const finished: ProjectRow[] = [];
+  for (const result of settled) {
+    if (result.status === 'rejected') {
+      throw rejection(result.reason);
+    }
+    finished.push(result.value);
   }
-  return settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+  return finished;
 }
 
 async function runRowsInParallel(
