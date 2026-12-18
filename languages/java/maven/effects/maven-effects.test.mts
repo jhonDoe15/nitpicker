@@ -10,7 +10,7 @@ import {
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
-import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { mavenEffectsOnEngine } from './maven-effects-engine.mts';
@@ -130,6 +130,20 @@ describe('mavenEffectsOnEngine', () => {
         ],
       },
     });
+  });
+
+  it('takes the module folder as the build without a project root', () => {
+    const root = projectWith({});
+    const { module, classpaths, library } = analyzedIn(root);
+    const { log, environment } = engineIn(root, 0);
+    vi.stubEnv('JAVA_HOME', jdkIn(root));
+
+    mavenEffectsOnEngine({ environment, spawn: javaSpawn(21), analyzed: [{ module, classpaths }] });
+
+    const [first] = listOf(
+      fieldOf(fieldOf(JSON.parse(readFileSync(log, 'utf8')), 'request'), 'modules'),
+    );
+    expect(fieldOf(first, 'dependency')).toEqual([library]);
   });
 
   it('reports the rules as not run when the engine fails, and ignores options that are no list', () => {

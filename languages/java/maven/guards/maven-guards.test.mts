@@ -75,7 +75,8 @@ function guards(
     files,
     mainCompile,
     stale = false,
-  }: { files: string[]; mainCompile: string[]; stale?: boolean },
+    environment = undefined,
+  }: { files: string[]; mainCompile: string[]; stale?: boolean; environment?: object },
 ): string {
   const { module, reportDir } = moduleOf(root, files);
   if (stale) {
@@ -87,6 +88,7 @@ function guards(
       reportDir,
       tools: TOOLS,
       classpaths: { mainCompile, testCompile: [], dependencies: [] },
+      environment,
     },
     { projectRoot: root, baselineRoot: undefined, reactor: [] },
   );
@@ -127,6 +129,19 @@ afterEach(() => {
 });
 
 describe.skipIf(process.platform === 'win32')('runGuards forbiddenapis', () => {
+  it('hands only the text variables of its environment to the lint engine', () => {
+    const root = workspace();
+    fakeJava(root, 0);
+
+    const reportDir = guards(root, {
+      files: [],
+      mainCompile: [],
+      environment: { NITPICKER_ENGINE: 'off', RETRIES: 3 },
+    });
+
+    expect(existsSync(path.join(reportDir, 'javac-lint.txt'))).toBe(true);
+  });
+
   it.each([0, 1])('writes the forbiddenapis output when it exits with %i', (status) => {
     const root = workspace();
     fakeJava(root, status);
