@@ -49,12 +49,12 @@ function summaryLines(summaryPath: string) {
 }
 
 describe('GitHub Actions output of the command line', () => {
-  it('writes annotations and the job summary for a comparison and still exits 1', () => {
+  it('writes annotations and the job summary for a comparison and still exits 1', async () => {
     const repository = repositoryWithNewFinding();
     const { summaryPath, environment } = githubEnvironment();
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--base', repository.baseRef, '--output', makeOutputRoot()],
       environment,
       currentProjectRoot: repository.root,
@@ -133,12 +133,12 @@ describe('GitHub Actions output of the command line', () => {
     expect(readFileSync(summaryPath, 'utf8')).toBe('');
   });
 
-  it('reports a full run with --all', () => {
+  it('reports a full run with --all', async () => {
     const repository = repositoryWithNewFinding();
     const { summaryPath, environment } = githubEnvironment();
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--all', '--output', makeOutputRoot()],
       environment,
       currentProjectRoot: repository.root,

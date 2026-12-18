@@ -39,7 +39,7 @@ type AnalyzeResult = {
   readonly unmatched?: readonly string[];
 };
 
-export type Analyze = (request: AnalyzeRequest) => AnalyzeResult;
+export type Analyze = (request: AnalyzeRequest) => AnalyzeResult | Promise<AnalyzeResult>;
 
 export type FindingLines = ReadonlyMap<string, readonly number[]>;
 

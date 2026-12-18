@@ -28,7 +28,7 @@ const QUALITY_CHECKS_FILE = 'languages/typescript/preset/quality-checks.mjs';
 const TEST_RUNNER_ANALYZERS = new Set(['coverage', 'mutation', 'test-console']);
 const EXECUTION_ANALYZERS = new Set([...TEST_RUNNER_ANALYZERS, 'test-runtime', 'crap']);
 const ANALYZER_RUNTIME_FILES = [
-  'core/diff/execution/analyzer-scheduler.mjs',
+  'core/diff/execution/scheduler/schedule.mjs',
   'core/diff/execution/run-analyzers.mjs',
   'languages/typescript/preset/syntax/children.mjs',
   'shared/filesystem.mjs',

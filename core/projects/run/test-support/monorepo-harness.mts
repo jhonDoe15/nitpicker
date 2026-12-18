@@ -109,17 +109,9 @@ function sectionsOf(
   };
 }
 
-async function finishLater(
-  exitCode: Promise<number>,
-  finish: (code: number) => MonorepoRun,
-): Promise<MonorepoRun> {
-  return finish(await exitCode);
-}
-
 export function useMonorepoFixtures(): {
   readonly repository: (files: Readonly<Record<string, string>>) => string;
-  readonly run: (root: string, extra?: readonly string[], options?: RunOptions) => MonorepoRun;
-  readonly runAsync: (
+  readonly run: (
     root: string,
     extra?: readonly string[],
     options?: RunOptions,
@@ -152,7 +144,7 @@ export function useMonorepoFixtures(): {
     return [...(withoutBase ? [] : ['--base', BASE_REF]), '--output', reports, ...extra];
   }
 
-  function start(
+  async function start(
     root: string,
     extra: readonly string[] = [],
     {
@@ -165,10 +157,10 @@ export function useMonorepoFixtures(): {
       projectWorker,
       progress = { write: () => undefined },
     }: RunOptions = {},
-  ): MonorepoRun | Promise<MonorepoRun> {
+  ): Promise<MonorepoRun> {
     const output = captureOutput();
     const reports = path.join(git.temporaryRoot('nitpicker-monorepo-out-'), 'reports');
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: argumentsOf({ extra, reports, command, withoutBase: withoutBase === true }),
       environment: { NO_COLOR: '1', ...environment },
       ...(workingDirectory === undefined ? { currentProjectRoot: root } : { workingDirectory }),
@@ -189,18 +181,10 @@ export function useMonorepoFixtures(): {
         ...sectionsOf(output.stdoutText, reports),
       };
     }
-    return typeof exitCode === 'number' ? finish(exitCode) : finishLater(exitCode, finish);
+    return finish(exitCode);
   }
 
-  function run(root: string, extra: readonly string[] = [], options: RunOptions = {}): MonorepoRun {
-    const result = start(root, extra, options);
-    if (result instanceof Promise) {
-      throw new TypeError('this run finishes asynchronously: use runAsync');
-    }
-    return result;
-  }
-
-  async function runAsync(
+  async function run(
     root: string,
     extra: readonly string[] = [],
     options: RunOptions = {},
@@ -208,5 +192,5 @@ export function useMonorepoFixtures(): {
     return await start(root, extra, options);
   }
 
-  return { repository, run, runAsync, temporaryRoot: git.temporaryRoot };
+  return { repository, run, temporaryRoot: git.temporaryRoot };
 }

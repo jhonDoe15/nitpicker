@@ -73,9 +73,9 @@ function literal({ before, flags }: Pattern): string {
   return `/${before}/${flags ?? ''}`;
 }
 
-function run(files: Readonly<Record<string, string>>) {
+async function run(files: Readonly<Record<string, string>>) {
   const repository = topicRepository(createGitRepository, COMMITTED, files);
-  const result = fixWorkingTree(fixOptions(repository.root));
+  const result = await fixWorkingTree(fixOptions(repository.root));
   return {
     result,
     read: (name: string) => readFileSync(path.join(repository.root, name), 'utf8'),
@@ -83,20 +83,24 @@ function run(files: Readonly<Record<string, string>>) {
 }
 
 describe('the regexp quantifier fixes applied by a plain fix', () => {
-  it('rewrites each pattern and string pattern, keeps its flags and leaves captures and alternations alone', () => {
-    const { result, read } = run({
-      'src/main/fixed.ts': sourceFor(FIXED.map(literal)),
-      'src/main/kept.ts': sourceFor(KEPT.map((pattern) => `/${pattern}/`)),
-      'src/main/strings.ts': sourceFor([STRING_PATTERN]),
-    });
+  it(
+    'rewrites each pattern and string pattern, keeps its flags ' +
+      'and leaves captures and alternations alone',
+    async () => {
+      const { result, read } = await run({
+        'src/main/fixed.ts': sourceFor(FIXED.map(literal)),
+        'src/main/kept.ts': sourceFor(KEPT.map((pattern) => `/${pattern}/`)),
+        'src/main/strings.ts': sourceFor([STRING_PATTERN]),
+      });
 
-    expect(result.toolErrors).toEqual([]);
-    expect(read('src/main/fixed.ts')).toBe(
-      sourceFor(FIXED.map(({ after, flags }) => `/${after}/${flags ?? ''}`)),
-    );
-    expect(read('src/main/kept.ts')).toBe(sourceFor(KEPT.map((pattern) => `/${pattern}/`)));
-    expect(read('src/main/strings.ts')).toBe(sourceFor([STRING_FIXED]));
-  });
+      expect(result.toolErrors).toEqual([]);
+      expect(read('src/main/fixed.ts')).toBe(
+        sourceFor(FIXED.map(({ after, flags }) => `/${after}/${flags ?? ''}`)),
+      );
+      expect(read('src/main/kept.ts')).toBe(sourceFor(KEPT.map((pattern) => `/${pattern}/`)));
+      expect(read('src/main/strings.ts')).toBe(sourceFor([STRING_FIXED]));
+    },
+  );
 
   it.each(FIXED.map((pattern) => [literal(pattern), pattern] as const))(
     'matches the same strings as the original for %s',

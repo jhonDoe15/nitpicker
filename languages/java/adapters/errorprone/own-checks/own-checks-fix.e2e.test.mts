@@ -68,7 +68,7 @@ function sample(build: Readonly<Record<string, string>>): Repository {
   return repository;
 }
 
-function fix(repository: Repository, selectedRules?: readonly string[]): FixOutcome {
+async function fix(repository: Repository, selectedRules?: readonly string[]): Promise<FixOutcome> {
   return fixJava(
     repository,
     {
@@ -103,10 +103,10 @@ describe.skipIf(!enabled).each([
 ])('the fix-only Java checks on %s', (_name, build) => {
   it(
     'rewrite the sources for every rule and report the PMD finding each one clears',
-    () => {
+    async () => {
       const repository = sample(build);
 
-      const result = fix(repository, RULES);
+      const result = await fix(repository, RULES);
 
       const expected = treeOf(EXPECTED);
       const fixed = treeOf(repository.root);
@@ -123,10 +123,10 @@ describe.skipIf(!enabled).each([
 
   it(
     'apply only the safe rewrites when no rule is selected',
-    () => {
+    async () => {
       const repository = sample(build);
 
-      const result = fix(repository, []);
+      const result = await fix(repository, []);
 
       expect(result.toolErrors).toEqual([]);
       expect(reportedRules(result).filter((rule) => rule.startsWith('pmd/'))).toEqual(

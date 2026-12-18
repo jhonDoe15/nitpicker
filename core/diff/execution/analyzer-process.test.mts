@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,14 @@ import { task, waitForFile } from './test-support/analyzer-task.mts';
 import { fileURLToPath } from 'node:url';
 import { fieldOf } from '../../../shared/values/readers.mts';
 
-const schedulerPath = fileURLToPath(new URL('./analyzer-scheduler.mts', import.meta.url));
+const schedulerUrl = new URL('./scheduler/run-scheduler.mts', import.meta.url).href;
+const SCHEDULER_SCRIPT = [
+  `import { runScheduler } from ${JSON.stringify(schedulerUrl)};`,
+  "let input = '';",
+  'for await (const chunk of process.stdin) input += chunk;',
+  'await runScheduler(JSON.parse(input).tasks, undefined);',
+  '',
+].join('\n');
 
 function wrapperReport(reportedTools: readonly string[], finding: object): AnalyzerReport {
   return reportFromAnalyzerOutput(
@@ -26,6 +33,15 @@ function wrapperReport(reportedTools: readonly string[], finding: object): Analy
 
 const PROBE_FINDING =
   "{tool:'probe',rule:'r',path:'a',identity:'i',message:String(process.pid),classification:'enforceable'}";
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function launchedPid(report: AnalyzerReport): number {
   return Number(report.findings.map((finding) => fieldOf(finding, 'message'))[0]);
@@ -240,7 +256,7 @@ describe('analyzer process execution', () => {
       const fixtureRoot = mkdtempSync(path.join(tmpdir(), 'analyzer-scheduler-cancellation-'));
       const activeMarker = path.join(fixtureRoot, 'active');
       const queuedMarker = path.join(fixtureRoot, 'queued');
-      const scheduler = spawn(process.execPath, [schedulerPath], {
+      const scheduler = spawn(process.execPath, ['--input-type=module', '-e', SCHEDULER_SCRIPT], {
         stdio: ['pipe', 'pipe', 'pipe'],
       });
       const tasks = [
@@ -252,7 +268,7 @@ describe('analyzer process execution', () => {
             args: [
               '--input-type=module',
               '-e',
-              `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(activeMarker)}, ''); setInterval(() => {}, 1_000);`,
+              `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(activeMarker)}, String(process.pid)); setInterval(() => {}, 1_000);`,
             ],
             cwd: fixtureRoot,
           },
@@ -277,10 +293,11 @@ describe('analyzer process execution', () => {
         await waitForFile(activeMarker);
         scheduler.kill(shutdownSignal);
         const closed: unknown[] = await once(scheduler, 'close');
-        const [status] = closed;
+        const [status, signal] = closed;
 
-        expect(status).toBe(2);
+        expect(status === null ? signal : status).not.toBe(0);
         expect(existsSync(queuedMarker)).toBe(false);
+        expect(isRunning(Number(readFileSync(activeMarker, 'utf8')))).toBe(false);
       } finally {
         if (scheduler.exitCode === null && scheduler.signalCode === null) {
           scheduler.kill('SIGKILL');

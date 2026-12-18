@@ -97,7 +97,7 @@ function repository(build: Readonly<Record<string, string>>): {
   };
 }
 
-function outcomeOf(result: ReturnType<typeof fix>): object {
+function outcomeOf(result: Awaited<ReturnType<typeof fix>>): object {
   return {
     exitCode: result.exitCode,
     report: fixReport(result.stdout),
@@ -133,8 +133,8 @@ Fix notes:
 };
 
 describe.skipIf(!enabled)('nitpicker --fix for Java', () => {
-  it('formats the changed files of a Gradle project that runs Spotless', () => {
-    const result = fix(
+  it('formats the changed files of a Gradle project that runs Spotless', async () => {
+    const result = await fix(
       repository({
         'build.gradle': GRADLE_BUILD,
         'settings.gradle': "rootProject.name = 'demo'\n",
@@ -143,13 +143,13 @@ describe.skipIf(!enabled)('nitpicker --fix for Java', () => {
 
     expect(outcomeOf(result), result.stdout + result.stderr).toEqual(REWRITTEN);
   });
-  it('formats the changed files of a Maven project that runs Spotless', () => {
-    const result = fix(repository({ 'pom.xml': MAVEN_BUILD }));
+  it('formats the changed files of a Maven project that runs Spotless', async () => {
+    const result = await fix(repository({ 'pom.xml': MAVEN_BUILD }));
 
     expect(outcomeOf(result), result.stdout + result.stderr).toEqual(REWRITTEN);
   });
-  it('leaves the Java files alone when nothing names a formatter, and says how to pin one', () => {
-    const result = fix({
+  it('leaves the Java files alone when nothing names a formatter, and says how to pin one', async () => {
+    const result = await fix({
       committed: {
         'build.gradle': PLAIN_GRADLE_BUILD,
         'settings.gradle': "rootProject.name = 'demo'\n",
@@ -171,8 +171,8 @@ Fix notes:
       changed: messy('Changed'),
     });
   });
-  it('formats with a pinned google-java-format, so the gate finds no format finding', () => {
-    const result = fix({
+  it('formats with a pinned google-java-format, so the gate finds no format finding', async () => {
+    const result = await fix({
       committed: {
         'build.gradle': PLAIN_GRADLE_BUILD,
         'settings.gradle': "rootProject.name = 'demo'\n",
@@ -218,9 +218,9 @@ Fix notes:
       result.stdout + result.stderr,
     ).toEqual({ toolErrors: [], layoutFindings: [] });
   });
-  it('keeps every file when the project turns the Java formatter off', () => {
+  it('keeps every file when the project turns the Java formatter off', async () => {
     const files = repository({ 'pom.xml': MAVEN_BUILD });
-    const result = fix({
+    const result = await fix({
       ...files,
       committed: {
         ...files.committed,
@@ -263,8 +263,8 @@ describe.skipIf(!enabled)('nitpicker --fix behind a company mirror', () => {
     return created;
   }
 
-  function fixBehind(url: string): ReturnType<typeof fix> {
-    return fix({
+  async function fixBehind(url: string): ReturnType<typeof fix> {
+    return await fix({
       environment: { XDG_CACHE_HOME: directory('nitpicker-fix-mirror-cache-') },
       committed: {
         'settings.gradle.kts': [
@@ -285,8 +285,8 @@ describe.skipIf(!enabled)('nitpicker --fix behind a company mirror', () => {
     });
   }
 
-  it('resolves the formatter from the repository the settings declare', () => {
-    const result = fixBehind('https://repo.maven.apache.org/maven2/');
+  it('resolves the formatter from the repository the settings declare', async () => {
+    const result = await fixBehind('https://repo.maven.apache.org/maven2/');
 
     expect(
       { report: fixReport(result.stdout), changed: result.read(`${SOURCES}/Changed.java`) },
@@ -300,9 +300,9 @@ Fix notes:
       changed: formatted('Changed'),
     });
   });
-  it('searches only that repository, and says where it resolved from when it fails', () => {
+  it('searches only that repository, and says where it resolved from when it fails', async () => {
     const mirror = pathToFileURL(directory('nitpicker-fix-empty-mirror-')).href;
-    const result = fixBehind(mirror);
+    const result = await fixBehind(mirror);
 
     const errors = entriesOf(result.toolErrors());
     expect(

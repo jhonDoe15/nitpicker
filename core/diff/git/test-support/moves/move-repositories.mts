@@ -193,7 +193,7 @@ export function compare(
     readonly resolveBaseSetup?: DiffOptions['resolveBaseSetup'];
     readonly describeNotices?: DiffOptions['describeNotices'];
   } = {},
-): DiffReport {
+): Promise<DiffReport> {
   return runQualityDiff({
     repositoryRoot: root,
     projectRelativePath,

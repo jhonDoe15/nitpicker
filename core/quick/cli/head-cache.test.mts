@@ -24,10 +24,10 @@ function setup() {
     'src/main/added.ts': findingLine(finding({ identity: 'added-finding' })),
   });
   const cacheDirectory = makeTemporaryRoot('nitpicker-quick-head-cache-');
-  return (flags: readonly string[]) => {
+  return async (flags: readonly string[]) => {
     const output = captureOutput();
     const outputRoot = makeOutputRoot();
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--base', repository.baseRef, '--output', outputRoot, ...flags],
       environment: { NITPICKER_CACHE_DIR: cacheDirectory, NO_COLOR: '1' },
       currentProjectRoot: repository.root,
@@ -54,15 +54,15 @@ function setup() {
 }
 
 describe('the head side of a quick run in the findings cache', () => {
-  it('reuses the head findings of an unchanged tree and runs again once the tree changes', () => {
+  it('reuses the head findings of an unchanged tree and runs again once the tree changes', async () => {
     const run = setup();
-    run(['--quick']);
+    await run(['--quick']);
 
-    const repeated = run(['--quick']);
+    const repeated = await run(['--quick']);
     repeated.writeHead({
       'src/main/other.ts': findingLine(finding({ identity: 'other-finding' })),
     });
-    const changed = run(['--quick']);
+    const changed = await run(['--quick']);
 
     expect(repeated.progress).toEqual([
       'nitpicker: base 1 analyzer cached',
@@ -79,11 +79,11 @@ describe('the head side of a quick run in the findings cache', () => {
     ]);
   });
 
-  it('never caches the head of a full run', () => {
+  it('never caches the head of a full run', async () => {
     const run = setup();
-    run(['--quick']);
+    await run(['--quick']);
 
-    expect(run([]).progress).toEqual([
+    expect((await run([])).progress).toEqual([
       'nitpicker: base 1 analyzer cached',
       'nitpicker: head: running 1 analyzer',
     ]);

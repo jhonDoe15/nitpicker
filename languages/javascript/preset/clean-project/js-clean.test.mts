@@ -176,15 +176,16 @@ describe('the js-clean fixture project', () => {
     return projects.createProject({ fixtureRoot, name: 'js-clean', files });
   }
 
-  function runSnapshot(root: string, extraArguments: string[] = []) {
-    const result = snapshotRun(root, extraArguments);
+  async function runSnapshot(root: string, extraArguments: string[] = []) {
+    const result = await snapshotRun(root, extraArguments);
     return { ...result, findings: listOf(result.findings).map(fieldsOf) };
   }
 
   it(
     'passes `nitpicker --all` with no enforceable findings',
-    () => {
-      const { exitCode, stderrText, summary, toolErrors, findings } = runSnapshot(createProject());
+    async () => {
+      const { exitCode, stderrText, summary, toolErrors, findings } =
+        await runSnapshot(createProject());
 
       expect(stderrText).toBe('');
       expect(findings.filter(({ classification }) => classification === 'enforceable')).toEqual([]);
@@ -203,12 +204,12 @@ describe('the js-clean fixture project', () => {
 
   it(
     'passes `nitpicker --all` on the project once `nitpicker init` has written its config',
-    () => {
+    async () => {
       const root = createProject();
       rmSync(path.join(root, 'nitpicker.config.json'));
 
-      const init = runNitpicker(root, ['init']);
-      const { exitCode, stderrText, summary, toolErrors } = runSnapshot(root);
+      const init = await runNitpicker(root, ['init']);
+      const { exitCode, stderrText, summary, toolErrors } = await runSnapshot(root);
 
       expect(init.exitCode).toBe(0);
       expect(readFileSync(path.join(root, 'nitpicker.config.json'), 'utf8')).toBe(
@@ -223,10 +224,10 @@ describe('the js-clean fixture project', () => {
   );
 
   describe('the analyzers that could not read JavaScript', () => {
-    it('each report a problem planted in .js and .cjs files', () => {
+    it('each report a problem planted in .js and .cjs files', async () => {
       const root = createProject(plantedProblems);
 
-      const { exitCode, stdoutText, summary, findings } = runSnapshot(root, [
+      const { exitCode, stdoutText, summary, findings } = await runSnapshot(root, [
         '--analyzer',
         'typescript-typecheck',
         '--analyzer',
@@ -260,7 +261,7 @@ describe('the js-clean fixture project', () => {
 
     it(
       'runs the React rule scope when package.json lists react',
-      () => {
+      async () => {
         const root = createProject({
           'package.json': JSON.stringify({
             name: 'js-clean-fixture',
@@ -273,7 +274,7 @@ describe('the js-clean fixture project', () => {
             "import { Component } from 'react';\n\nexport class Panel extends Component {}\n",
         });
 
-        const { toolErrors, findings } = runSnapshot(root, ['--analyzer', 'eslint-lint']);
+        const { toolErrors, findings } = await runSnapshot(root, ['--analyzer', 'eslint-lint']);
 
         expect(toolErrors).toEqual([]);
         expect(
@@ -283,18 +284,18 @@ describe('the js-clean fixture project', () => {
       FIXTURE_TIMEOUT_MS,
     );
 
-    it('reports a failing test as a tool error instead of crashing the coverage runner', () => {
+    it('reports a failing test as a tool error instead of crashing the coverage runner', async () => {
       const root = createProject({
         'test/failing.test.js': `import { expect, it } from 'vitest';
 import { greet } from '../src/main/features/greeting/domain/greet.js';
 
-it('fails on purpose', () => {
+it('fails on purpose', async () => {
   expect(greet('Ada').kind).toBe('empty-name');
 });
 `,
       });
 
-      const { exitCode, stdoutText } = runSnapshot(root, ['--analyzer', 'coverage']);
+      const { exitCode, stdoutText } = await runSnapshot(root, ['--analyzer', 'coverage']);
 
       expect(maskedDiagnostics(stdoutText)).toBe(FAILING_COVERAGE_OUTPUT);
       expect(exitCode).toBe(1);
@@ -302,11 +303,11 @@ it('fails on purpose', () => {
 
     it(
       'fixes the changed .js files with ESLint and Prettier',
-      () => {
+      async () => {
         const root = createProject({ 'src/main/changed.js': 'export const changed = 1;\n' });
         writeFileSync(path.join(root, 'src/main/changed.js'), 'export let changed=3;\n');
 
-        const { exitCode, stdoutText } = runNitpicker(root, [
+        const { exitCode, stdoutText } = await runNitpicker(root, [
           '--fix',
           '--base',
           'main',
@@ -372,10 +373,10 @@ it('fails on purpose', () => {
       rmSync(sharedRoot, { recursive: true, force: true });
     });
 
-    function runDifference(branch: string, edit: (text: string) => string) {
+    async function runDifference(branch: string, edit: (text: string) => string) {
       git(sharedRoot, process.env, 'switch', '-q', '-f', '-c', branch, 'main');
       writeFileSync(legacyTarget(), edit(legacy));
-      const result = runNitpicker(sharedRoot, [
+      const result = await runNitpicker(sharedRoot, [
         '--base',
         'main',
         '--analyzer',
@@ -388,8 +389,8 @@ it('fails on purpose', () => {
 
     it(
       'keeps a legacy violation baselined when the edit is elsewhere in the file',
-      () => {
-        const { exitCode, summary } = runDifference('elsewhere', (text) =>
+      async () => {
+        const { exitCode, summary } = await runDifference('elsewhere', (text) =>
           text.replace('first = 1', 'first = 2'),
         );
 
@@ -399,8 +400,8 @@ it('fails on purpose', () => {
       FIXTURE_TIMEOUT_MS,
     );
 
-    it('fails when the edit touches the line of a legacy violation', () => {
-      const { exitCode, stdoutText } = runDifference('touched', (text) =>
+    it('fails when the edit touches the line of a legacy violation', async () => {
+      const { exitCode, stdoutText } = await runDifference('touched', (text) =>
         text.replace('empty = null', 'unset = null'),
       );
 

@@ -57,14 +57,14 @@ function repositoryWithNewFinding() {
   return repository;
 }
 
-function run(
+async function run(
   repository: Repository,
   arguments_: readonly string[],
   outputRoot = 'reports/quality/diff',
   environment: Readonly<Record<string, string>> = {},
 ) {
   const output = captureOutput();
-  const exitCode = runCli({
+  const exitCode = await runCli({
     ...IN_PROCESS_TASKS,
     arguments_: [...arguments_, '--output', outputRoot],
     environment: { NO_COLOR: '1', ...environment },
@@ -86,10 +86,10 @@ function readReports(outputRoot: string): Record<string, string> {
 }
 
 describe('runs narrowed with --analyzer', () => {
-  it('says that only the named analyzers ran when another analyzer has new findings', () => {
+  it('says that only the named analyzers ran when another analyzer has new findings', async () => {
     const repository = repositoryWithNewFinding();
 
-    const narrowed = run(repository, [
+    const narrowed = await run(repository, [
       '--base',
       repository.baseRef,
       '--analyzer',
@@ -126,18 +126,18 @@ describe('runs narrowed with --analyzer', () => {
       message: MESSAGE,
     });
 
-    const full = run(repository, ['--base', repository.baseRef]);
+    const full = await run(repository, ['--base', repository.baseRef]);
 
     expect(full.exitCode).toBe(1);
     expect(full.stdoutText).not.toContain('Ran only');
     expect(readJson(repository.outputRoot, 'summary.json')).not.toHaveProperty('partialRun');
   });
 
-  it('marks a narrowed --all run the same way', () => {
+  it('marks a narrowed --all run the same way', async () => {
     const repository = repositoryWithNewFinding();
     const outputRoot = 'reports/quality/snapshot';
 
-    const narrowed = run(repository, ['--all', '--analyzer', 'quiet-analyzer'], outputRoot);
+    const narrowed = await run(repository, ['--all', '--analyzer', 'quiet-analyzer'], outputRoot);
 
     expect(narrowed.exitCode).toBe(0);
     expect(narrowed.stdoutText).toBe(
@@ -176,11 +176,11 @@ describe('runs narrowed with --analyzer', () => {
     ],
   ])(
     'puts the line under the GitHub step summary headline of a %s run',
-    (_, mode, outputRoot, [heading, headline]) => {
+    async (_, mode, outputRoot, [heading, headline]) => {
       const repository = repositoryWithNewFinding();
       const summaryPath = path.join(repository.root, outputRoot, '..', 'step-summary.md');
 
-      run(repository, [...mode(repository), '--analyzer', 'quiet-analyzer'], outputRoot, {
+      await run(repository, [...mode(repository), '--analyzer', 'quiet-analyzer'], outputRoot, {
         GITHUB_STEP_SUMMARY: summaryPath,
       });
 
@@ -198,17 +198,20 @@ describe('runs narrowed with --analyzer', () => {
   it.each([
     ['comparison', scopeArguments, 'reports/quality/diff'],
     ['--all', () => ['--all'], 'reports/quality/snapshot'],
-  ])('keeps the previous %s reports when an --analyzer name is unknown', (_, mode, outputRoot) => {
-    const repository = repositoryWithNewFinding();
-    expect(run(repository, mode(repository), outputRoot).exitCode).toBe(1);
-    const previous = readReports(path.join(repository.root, outputRoot));
+  ])(
+    'keeps the previous %s reports when an --analyzer name is unknown',
+    async (_, mode, outputRoot) => {
+      const repository = repositoryWithNewFinding();
+      expect((await run(repository, mode(repository), outputRoot)).exitCode).toBe(1);
+      const previous = readReports(path.join(repository.root, outputRoot));
 
-    const typo = run(repository, [...mode(repository), '--analyzer', 'mutant'], outputRoot);
+      const typo = await run(repository, [...mode(repository), '--analyzer', 'mutant'], outputRoot);
 
-    expect(typo.exitCode).toBe(2);
-    expect(typo.stderrText).toBe(
-      'nitpicker failed: Unknown --analyzer: mutant. Known analyzers: fake-quality-analyzer, quiet-analyzer\n',
-    );
-    expect(readReports(path.join(repository.root, outputRoot))).toEqual(previous);
-  });
+      expect(typo.exitCode).toBe(2);
+      expect(typo.stderrText).toBe(
+        'nitpicker failed: Unknown --analyzer: mutant. Known analyzers: fake-quality-analyzer, quiet-analyzer\n',
+      );
+      expect(readReports(path.join(repository.root, outputRoot))).toEqual(previous);
+    },
+  );
 });

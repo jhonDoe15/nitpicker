@@ -16,14 +16,14 @@ const EMPTY_JDEPS = { 'jdeps/jdeps.txt': '', 'jdeps/jdeps-classes.txt': '' };
 describe('nitpicker with "preset": "java" running the analyzers as child processes', () => {
   const { run, ...fixtures } = useGradleFixtures(nitpickerCli);
 
-  it('fails on a new enforceable finding of a Gradle build', () => {
+  it('fails on a new enforceable finding of a Gradle build', async () => {
     const root = fixtures.repository(EMPTY_JDEPS);
     writeFiles(root, {
       'violations.txt': 'Avoid unused field: legacy\nAvoid unused field: added\n',
     });
     commit(root, 'add violation');
 
-    const result = run(root, [], { subprocess: true });
+    const result = await run(root, [], { subprocess: true });
 
     expect(result.exitCode, result.text).toBe(1);
     expect(result.json('new-findings.json')).toEqual([

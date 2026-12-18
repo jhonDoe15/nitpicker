@@ -57,8 +57,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset on a base whose tests fail', (
     rmSync(project, { recursive: true, force: true });
   });
 
-  it('passes a change that repairs the tests, with the failing base as a note and the untested legacy code unchanged', () => {
-    const result = gate(project, 'repaired', { base: 'red-base' });
+  it('passes a change that repairs the tests, with the failing base as a note and the untested legacy code unchanged', async () => {
+    const result = await gate(project, 'repaired', { base: 'red-base' });
 
     expect(result.exitCode, result.text).toBe(0);
     expect(result.json('tool-errors.json')).toEqual([]);
@@ -74,8 +74,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset on a base whose tests fail', (
     ]);
   });
 
-  it('still fails a new violation next to a failing base', () => {
-    const result = gate(project, 'repaired-with-violation', { base: 'red-base' });
+  it('still fails a new violation next to a failing base', async () => {
+    const result = await gate(project, 'repaired-with-violation', { base: 'red-base' });
 
     expect(result.exitCode, result.text).toBe(1);
     expect(enforceable(result)).toEqual([
@@ -86,15 +86,15 @@ describe.skipIf(!pythonE2eEnabled)('Python preset on a base whose tests fail', (
     ]);
   });
 
-  it('fails the untested lines of an edited legacy function', () => {
-    const result = gate(project, 'repaired-legacy-edit', { base: 'red-base' });
+  it('fails the untested lines of an edited legacy async function', async () => {
+    const result = await gate(project, 'repaired-legacy-edit', { base: 'red-base' });
 
     expect(result.exitCode, result.text).toBe(1);
     expect(enforceable(result)).toEqual(Array(3).fill('mutmut mutant-nocoverage'));
   });
 
-  it('still fails when the head fails its tests too', () => {
-    const result = gate(project, 'still-red', { base: 'red-base' });
+  it('still fails when the head fails its tests too', async () => {
+    const result = await gate(project, 'still-red', { base: 'red-base' });
 
     expect(result.exitCode, result.text).toBe(1);
     expect(result.json('notes.json')).toEqual([]);

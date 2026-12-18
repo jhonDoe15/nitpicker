@@ -53,12 +53,12 @@ describe.each([
   const repository = (files: Readonly<Record<string, string>> = {}) =>
     fixtures.repository({ ...EMPTY_JDEPS, ...files });
 
-  it('fails with each compile error as a finding at its line, and says the other checks did not run', () => {
+  it('fails with each compile error as a finding at its line, and says the other checks did not run', async () => {
     const root = repository();
     writeFiles(root, broken);
     commit(root, 'break the build');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(compileFindings(result)).toEqual([
@@ -83,12 +83,12 @@ describe.each([
     ]);
   });
 
-  it('reports no finding but a tool error when the base does not compile either', () => {
+  it('reports no finding but a tool error when the base does not compile either', async () => {
     const root = repository(broken);
     writeFiles(root, { 'notes.txt': 'edited\n' });
     commit(root, 'edit notes');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(2);
     expect(result.json('new-findings.json')).toEqual([]);
@@ -105,12 +105,12 @@ describe('a change that does not compile next to a base whose tests fail', () =>
     '<testsuite name="demo.ATest"><testcase classname="demo.ATest" name="works">' +
     '<failure message="expected: 1"/></testcase></testsuite>';
 
-  it('still fails on the compile error, which the base cannot have', () => {
+  it('still fails on the compile error, which the base cannot have', async () => {
     const root = gradleRepository({ ...EMPTY_JDEPS, ...build.redBase.files(failing) });
     writeFiles(root, { GRADLE_FAIL: 'src/main/java/demo/A.java:3: error: cannot find symbol' });
     commit(root, 'break the build');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(compileFindings(result).map(({ finding }) => finding)).toEqual([
@@ -118,7 +118,7 @@ describe('a change that does not compile next to a base whose tests fail', () =>
     ]);
   });
 
-  it('reports a Kotlin compile error on Gradle the same way', () => {
+  it('reports a Kotlin compile error on Gradle the same way', async () => {
     const root = kotlinRepository();
     writeFiles(root, {
       'src/main/kotlin/demo/A.kt': 'package demo\n\nclass A {\n    val x = missing()\n}\n',
@@ -126,7 +126,7 @@ describe('a change that does not compile next to a base whose tests fail', () =>
     });
     commit(root, 'break the build');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(compileFindings(result)).toEqual([

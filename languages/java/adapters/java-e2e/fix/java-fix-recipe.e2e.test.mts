@@ -37,8 +37,8 @@ describe.skipIf(!enabled)('nitpicker --fix runs the Java UpperEll recipe', () =>
   it.each([
     { build: 'Gradle', files: GRADLE },
     { build: 'Maven', files: MAVEN },
-  ])('fixes a lowercase long suffix in a changed file of a $build project', ({ files }) => {
-    const result = fix({
+  ])('fixes a lowercase long suffix in a changed file of a $build project', async ({ files }) => {
+    const result = await fix({
       committed: {
         ...files,
         'nitpicker.config.json': '{ "preset": "java" }\n',

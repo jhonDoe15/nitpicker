@@ -75,31 +75,31 @@ describe.each([
   const { build, run, runCli, temporaryRoot, ...fixtures } = useFixtures(nitpickerCli);
   const repository = (files: Readonly<Record<string, string>> = {}) =>
     fixtures.repository({ ...EMPTY_JDEPS, ...files });
-  beforeAll(() => {
+  beforeAll(async () => {
     fixtures.stubEnvironment();
-    run(repository());
+    await run(repository());
     vi.unstubAllEnvs();
   });
-  it('passes when the change adds no finding and keeps the legacy one baselined', () => {
+  it('passes when the change adds no finding and keeps the legacy one baselined', async () => {
     const root = repository();
     writeFiles(root, {
       'src/main/java/demo/A.java': 'package demo;\n\n\n\npublic final class A {}\n',
     });
     commit(root, 'move only');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(toolNames(result.json('summary.json'))).toEqual(['java', 'repository-hygiene']);
   });
-  it('fails on a new enforceable finding and reports it in text, JSON, SARIF and JUnit', () => {
+  it('fails on a new enforceable finding and reports it in text, JSON, SARIF and JUnit', async () => {
     const root = repository();
     writeFiles(root, {
       'violations.txt': 'Avoid unused field: legacy\nAvoid unused field: added\n',
     });
     commit(root, 'add violation');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect({ exitCode: result.exitCode, output: result.text }).toEqual({
       exitCode: 1,
@@ -207,7 +207,7 @@ ${junitRunNotes(runNotes)}</testsuite>
 `),
     );
   });
-  it('honours exclude from nitpicker.config.json', () => {
+  it('honours exclude from nitpicker.config.json', async () => {
     const root = repository();
     writeFiles(root, {
       'nitpicker.config.json': '{ "preset": "java", "exclude": ["src/main/java/demo/**"] }\n',
@@ -215,12 +215,12 @@ ${junitRunNotes(runNotes)}</testsuite>
     });
     commit(root, 'add violation in an excluded path');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(result.json('new-findings.json')).toEqual([]);
   });
-  it('fails a newly added clone', () => {
+  it('fails a newly added clone', async () => {
     const body = Array.from(
       { length: 12 },
       (_, i) =>
@@ -232,7 +232,7 @@ ${junitRunNotes(runNotes)}</testsuite>
     writeFiles(root, { 'src/main/java/demo/Second.java': source('Second') });
     commit(root, 'copy the class');
 
-    const result = run(root);
+    const result = await run(root);
 
     const cloneOutput: unknown = expect.stringMatching(exactText`Base: comparison-base (argument)
 
@@ -272,13 +272,13 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
       },
     ]);
   });
-  it('reports a build failure on head as a tool error with exit 2 instead of throwing', () => {
+  it('reports a build failure on head as a tool error with exit 2 instead of throwing', async () => {
     const root = repository();
     writeFiles(root, build.failure.files);
     fixtureGit(root, ['rm', '-q', 'violations.txt']);
     commit(root, 'break the build');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(2);
     expect(result.output.err).toBe('');
@@ -293,12 +293,12 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
       },
     ]);
   });
-  it('reports a build failure on base as a tool error with exit 2', () => {
+  it('reports a build failure on base as a tool error with exit 2', async () => {
     const root = repository(build.failure.files);
     fixtureGit(root, ['rm', '-q', ...Object.keys(build.failure.files)]);
     commit(root, 'fix the build');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(2);
     expect(fieldOf(result.json('summary.json'), 'overallStatus')).toBe('tool-error');
@@ -333,11 +333,11 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
       commit(root, 'repair the tests');
     };
 
-    it('records the failing base as a note and passes a change that repairs it', () => {
+    it('records the failing base as a note and passes a change that repairs it', async () => {
       const root = repository(build.redBase.files(failing('works')));
       repaired(root, build.redBase.repair);
 
-      const result = run(root);
+      const result = await run(root);
 
       expect(result.exitCode, result.text).toBe(0);
       expect(result.json('tool-errors.json')).toEqual([]);
@@ -356,27 +356,30 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
       ]);
     });
 
-    it.runIf('modules' in build.redBase)('names the failing module of a multi-module build', () => {
-      const modules = 'modules' in build.redBase ? build.redBase.modules : undefined;
-      const root = repository(modules?.files(failing('works')));
-      repaired(root, modules?.repair ?? {});
+    it.runIf('modules' in build.redBase)(
+      'names the failing module of a multi-module build',
+      async () => {
+        const modules = 'modules' in build.redBase ? build.redBase.modules : undefined;
+        const root = repository(modules?.files(failing('works')));
+        repaired(root, modules?.repair ?? {});
 
-      const result = run(root);
+        const result = await run(root);
 
-      expect(result.exitCode, result.text).toBe(0);
-      expect(labelsOf(result.json('notes.json'), 'message')).toEqual([
-        `Tests fail on the base in core:\n  demo.ATest.works: expected: 1\n${linkSentence('baseTestsFail')}`,
-      ]);
-    });
+        expect(result.exitCode, result.text).toBe(0);
+        expect(labelsOf(result.json('notes.json'), 'message')).toEqual([
+          `Tests fail on the base in core:\n  demo.ATest.works: expected: 1\n${linkSentence('baseTestsFail')}`,
+        ]);
+      },
+    );
 
-    it('reads the base as red and fails the head whose tests fail too, with exit 1', () => {
+    it('reads the base as red and fails the head whose tests fail too, with exit 1', async () => {
       const root = repository(build.redBase.files(failing('works')));
       writeFiles(root, {
         'src/main/java/demo/B.java': 'package demo;\n\npublic final class B {}\n',
       });
       commit(root, 'change something else');
 
-      const result = run(root);
+      const result = await run(root);
 
       expect({
         exitCode: result.exitCode,
@@ -398,11 +401,11 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
       });
     });
 
-    it('leads the summary with tests that fail only on the head, and exits 1', () => {
+    it('leads the summary with tests that fail only on the head, and exits 1', async () => {
       const root = repository();
       writeFiles(root, build.redBase.files(failing('works')));
       commit(root, 'break a test');
-      const result = run(root);
+      const result = await run(root);
 
       expect(result.exitCode, result.text).toBe(1);
       expect(result.output.out.split('\n').filter((line) => line.startsWith('✖'))).toEqual([
@@ -414,7 +417,7 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
       ]);
     });
   });
-  it('lets an exception entry for the rule and path allow a new finding', () => {
+  it('lets an exception entry for the rule and path allow a new finding', async () => {
     const root = repository();
     const config = `${JSON.stringify({
       ...JAVA_CONFIG,
@@ -432,18 +435,18 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
     });
     commit(root, 'add a violation with an exception');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(result.json('new-findings.json')).toEqual([]);
   });
-  it('reports a missing build tool binary as a tool error', () => {
+  it('reports a missing build tool binary as a tool error', async () => {
     const binary = path.join(temporaryRoot('nitpicker-java-none-'), 'no-build-tool');
     build.missingBinary.stub(binary);
     const root = repository();
     writeFiles(root, { 'notes.txt': 'edited\n' });
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(2);
     expect(listOf(result.json('tool-errors.json'))[0]).toEqual({
@@ -454,13 +457,13 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
       message: build.missingBinary.message(binary, result.reports),
     });
   });
-  it('gates a snapshot with --all', () => {
+  it('gates a snapshot with --all', async () => {
     const effectsNotes = name === 'a Maven build' ? [EFFECTS_NOT_RUN] : [];
     const root = repository();
     const reports = path.join(temporaryRoot('nitpicker-java-snapshot-'), 'reports');
     const out = { text: '' };
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--all', '--output', reports],
       environment: { NO_COLOR: '1' },
       currentProjectRoot: root,

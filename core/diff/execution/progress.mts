@@ -1,10 +1,11 @@
-import { writeSync } from 'node:fs';
 import { displayPath } from '../../../shared/messages/terminal/terminal-text.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 
 export type ProgressStream = {
   readonly write: (text: string) => unknown;
   readonly fd?: unknown;
+  readonly on?: (event: 'error', listener: (error: Error) => void) => unknown;
+  readonly listenerCount?: (event: 'error') => number;
 };
 
 type TaskProgress = { readonly stream: ProgressStream; readonly label: string };
@@ -26,8 +27,6 @@ type SettledTask = {
   readonly elapsedMs: number | undefined;
   readonly because?: string | undefined;
 };
-
-const PROGRESS_FD = 3;
 
 const SECONDS_PER_MINUTE = 60;
 
@@ -113,21 +112,32 @@ export function createProgressReporter({
   };
 }
 
-export function writeToDescriptor(
+export function writeToStream(
+  stream: ProgressStream,
   line: string,
-  descriptor: number = PROGRESS_FD,
 ): { readonly written: boolean; readonly error?: unknown } {
   try {
-    writeSync(descriptor, line);
+    stream.write(line);
     return { written: true };
   } catch (error) {
     return { written: false, error };
   }
 }
 
+function ignoreWriteError(): void {
+  return undefined;
+}
+
+function ignoringLateWriteErrors(stream: ProgressStream): void {
+  if (stream.listenerCount?.('error') === 0) {
+    stream.on?.('error', ignoreWriteError);
+  }
+}
+
 export function reportingProgress(runTasks: RunTasks, stream: ProgressStream): RunTasks {
   return function runTasksWithProgress(tasks, headPolicyFile, { snapshot }) {
-    stream.write(startLine({ label: snapshot, total: tasks.length }));
+    ignoringLateWriteErrors(stream);
+    writeToStream(stream, startLine({ label: snapshot, total: tasks.length }));
     return runTasks(tasks, headPolicyFile, { snapshot, progress: { stream, label: snapshot } });
   };
 }

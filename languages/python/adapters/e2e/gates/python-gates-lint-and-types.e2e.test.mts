@@ -37,7 +37,7 @@ const pythonE2eEnabled = process.env['NITPICKER_PYTHON_E2E'] === '1';
 describe.skipIf(!pythonE2eEnabled)('Python preset lint and type gates end to end', () => {
   let project: string;
   let violation: GateResult;
-  beforeAll(() => {
+  beforeAll(async () => {
     project = fixtureRepository(GATE_PACKAGES);
     commitBranch(project, 'clean', {
       'src/demo/greeter.py': GREETER_HI,
@@ -46,11 +46,11 @@ describe.skipIf(!pythonE2eEnabled)('Python preset lint and type gates end to end
     commitBranch(project, 'moved', { 'src/demo/legacy.py': LEGACY_MOVED });
     commitBranch(project, 'violation', { 'src/demo/bad.py': VIOLATION });
     commitBranch(project, 'type-error', { 'src/demo/typed.py': TYPE_ERROR });
-    violation = gate(project, 'violation');
+    violation = await gate(project, 'violation');
   });
   afterAll(removeRepositories);
-  it('passes a change that alters behaviour: base tests run against base code, not the editable head install', () => {
-    const result = gate(project, 'clean');
+  it('passes a change that alters behaviour: base tests run against base code, not the editable head install', async () => {
+    const result = await gate(project, 'clean');
 
     expect(result.exitCode, result.text).toBe(0);
     expect(result.json('summary.json').overallStatus).toBe('completed');
@@ -61,8 +61,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset lint and type gates end to end
     expect(mutation.version).toMatch(/^mutmut@3\.[\d.]+;pytest@[\d.]+;pytest-django@missing$/);
     expect(python.unchanged).toBeGreaterThan(0);
   });
-  it('keeps the legacy violation baselined when its line moves', () => {
-    const result = gate(project, 'moved');
+  it('keeps the legacy violation baselined when its line moves', async () => {
+    const result = await gate(project, 'moved');
 
     expect(result.exitCode, result.text).toBe(0);
     expect(
@@ -127,8 +127,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset lint and type gates end to end
       ],
     ]);
   });
-  it('fails a new type error found by mypy, strict by default, and keeps the legacy ones baselined', () => {
-    const result = gate(project, 'type-error');
+  it('fails a new type error found by mypy, strict by default, and keeps the legacy ones baselined', async () => {
+    const result = await gate(project, 'type-error');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(withoutMutants(enforceable(result))).toEqual(['mypy return-value typed.py']);

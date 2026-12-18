@@ -26,21 +26,23 @@ const COMMITTED = {
   }),
 };
 
-export function fixedSamples(
+function textsOf(root: string, samples: readonly Sample[]): string[] {
+  return samples.map((sample) => readFileSync(containedPath(root, sample.path), 'utf8'));
+}
+
+export async function fixedSamples(
   createGitRepository: ReturnType<typeof useGitFixtures>['createGitRepository'],
   samples: readonly Sample[],
   overrides: Partial<FixOptions> = {},
-): { readonly toolErrors: readonly unknown[]; readonly texts: readonly string[] } {
+): Promise<{ readonly toolErrors: readonly unknown[]; readonly texts: readonly string[] }> {
   const repository = topicRepository(
     createGitRepository,
     COMMITTED,
     Object.fromEntries(samples.map(({ path: name, input }) => [name, input])),
   );
-  const result = fixWorkingTree(fixOptions(repository.root, overrides));
+  const result = await fixWorkingTree(fixOptions(repository.root, overrides));
   return {
     toolErrors: result.toolErrors,
-    texts: samples.map((sample) =>
-      readFileSync(containedPath(repository.root, sample.path), 'utf8'),
-    ),
+    texts: textsOf(repository.root, samples),
   };
 }

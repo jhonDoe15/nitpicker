@@ -29,8 +29,8 @@ const ownCheckRepository: (options: {
 const enabled = process.env['NITPICKER_KOTLIN_E2E'] === '1';
 const { fix } = useFixProject();
 
-function fixWith(tool: BuildTool, cliArguments: string[]): FixResult {
-  return fix({
+async function fixWith(tool: BuildTool, cliArguments: string[]): Promise<FixResult> {
+  return await fix({
     ...ownCheckRepository({ build: KOTLIN_BUILDS[tool], config: { preset: 'kotlin' } }),
     cliArguments: ['--fix', '--no-cache', ...cliArguments],
   });
@@ -39,16 +39,16 @@ function fixWith(tool: BuildTool, cliArguments: string[]): FixResult {
 describe.skipIf(!enabled).each<BuildTool>(['gradle', 'maven'])(
   'nitpicker --fix on the Java sources of a Kotlin %s project',
   (tool) => {
-    it('applies the safe checks and leaves the review checks alone', () => {
-      const result = fixWith(tool, []);
+    it('applies the safe checks and leaves the review checks alone', async () => {
+      const result = await fixWith(tool, []);
 
       expect(outcomeOf(result), result.stdout + result.stderr).toEqual(
         expectedOutcome({ withReview: false }),
       );
       expect(result.toolErrors()).toEqual([]);
     });
-    it('applies every fix-only check once its rule is named', () => {
-      const result = fixWith(tool, ALL_RULES);
+    it('applies every fix-only check once its rule is named', async () => {
+      const result = await fixWith(tool, ALL_RULES);
 
       expect(outcomeOf(result), result.stdout + result.stderr).toEqual(
         expectedOutcome({ withReview: true }),

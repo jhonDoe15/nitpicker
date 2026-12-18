@@ -65,12 +65,12 @@ function useGitFixtures(): {
   };
 }
 
-function useFixProject(): { fix: (input: FixProjectInput) => FixProjectResult } {
+function useFixProject(): { fix: (input: FixProjectInput) => Promise<FixProjectResult> } {
   const project: unknown = Reflect.apply(untypedUseFixProject, undefined, []);
   const fix = methodOf(project, 'fix');
   return {
-    fix: (input) => {
-      const result = fix(input);
+    fix: async (input) => {
+      const result = await fix(input);
       const read = methodOf(result, 'read');
       const baseSource = methodOf(result, 'baseSource');
       const newFindings = methodOf(result, 'newFindings');
