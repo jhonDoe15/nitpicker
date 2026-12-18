@@ -3,16 +3,19 @@
 //! bean, an enum or a Kotlin object, or a static field. Each method body goes through a frame analysis
 //! (`interpreter.rs`, `flows.rs`); per-method summaries (`summaries.rs`) carry the data across calls.
 //!
-//! Set-up code (constructors aside, `@PostConstruct`, `@Bean`, injection methods, `afterPropertiesSet`, start-up
-//! hooks) is not a source, and a field that is injected, or that holds a per-use bean no singleton fills, is not
-//! reported.
+//! Set-up code (constructors aside, the `context::lifecycle` init annotations, `afterPropertiesSet`, its start-up
+//! methods) is not a source, nor is a handler mapped under an admin path (`evidence`). A field that is injected,
+//! that holds a per-use bean no singleton fills, or that holds meters or throttles by key is not reported. A store
+//! into an object a static singleton holds reports only when request data picks its key (`flow::SINGLETON`).
 mod flow;
 mod flows;
 mod interpreter;
+mod evidence;
 mod library;
 mod summaries;
 
 use super::super::bytecode::descriptor;
+use super::super::context::lifecycle::{INIT_ANNOTATIONS, REQUEST_ANNOTATIONS, STARTUP_METHODS};
 use super::beans::{self, INJECTION_MARKERS};
 use super::web::{declared_methods, parameter_annotations};
 use super::{add, utf16_order, Classes, Found};
@@ -25,16 +28,9 @@ use std::rc::Rc;
 use summaries::Summaries;
 
 const REQUEST_STATE: &str = "spring-request-state";
-const HANDLERS: [&str; 13] = [
-    "org.springframework.web.bind.annotation.RequestMapping",
-    "org.springframework.messaging.handler.annotation.MessageMapping",
-    "org.springframework.graphql.data.method.annotation.SchemaMapping",
-    "org.springframework.graphql.data.method.annotation.BatchMapping",
-    "org.springframework.kafka.annotation.KafkaListener",
-    "org.springframework.amqp.rabbit.annotation.RabbitListener",
-    "org.springframework.jms.annotation.JmsListener",
-    "org.springframework.kafka.annotation.KafkaHandler",
-    "org.springframework.amqp.rabbit.annotation.RabbitHandler",
+/// What the web layer calls per request besides the request mappings of `context::lifecycle`. A message broker's
+/// listener is not a request (#4224).
+const OTHER_HANDLERS: [&str; 4] = [
     "org.springframework.messaging.simp.annotation.SubscribeMapping",
     "org.springframework.web.bind.annotation.ModelAttribute",
     "org.springframework.web.bind.annotation.InitBinder",
@@ -58,21 +54,6 @@ const PARAMETERS: [&str; 15] = [
     "org.springframework.graphql.data.method.annotation.Argument",
 ];
 const CONTINUATION: &str = "kotlin.coroutines.Continuation";
-const SET_UP: [&str; 8] = [
-    "jakarta.annotation.PostConstruct",
-    "javax.annotation.PostConstruct",
-    "org.springframework.context.annotation.Bean",
-    "org.springframework.beans.factory.annotation.Autowired",
-    "jakarta.inject.Inject",
-    "javax.inject.Inject",
-    "jakarta.annotation.Resource",
-    "javax.annotation.Resource",
-];
-const STARTUP_HOOKS: [(&str, &str); 3] = [
-    ("org.springframework.boot.ApplicationRunner", "run(Lorg/springframework/boot/ApplicationArguments;)V"),
-    ("org.springframework.boot.CommandLineRunner", "run([Ljava/lang/String;)V"),
-    ("org.springframework.beans.factory.SmartInitializingSingleton", "afterSingletonsInstantiated()V"),
-];
 const ACC_STATIC: u16 = 0x0008;
 const ACC_ENUM: u16 = 0x4000;
 
@@ -95,7 +76,7 @@ pub fn check(classes: &Classes, sink: &mut Vec<Found>) {
         let Some(flow) = analysed.of(&key) else { continue };
         let method = classes.main.get(&dotted(&flow.owner)).and_then(|class| java_method(class, &flow.name, &flow.desc));
         flow.holds_state.set(stateful.contains(&flow.owner));
-        let set_up = method.is_some_and(|method| SET_UP.iter().any(|marker| classes.meta_in(&method.annotations, marker)));
+        let set_up = method.is_some_and(|method| INIT_ANNOTATIONS.iter().any(|marker| classes.meta_in(&method.annotations, marker)));
         flow.sets_up.set(flow.name.starts_with('<') || flow.name == "afterPropertiesSet" || set_up);
         flows.push(flow);
         declared.push(method);
@@ -103,7 +84,8 @@ pub fn check(classes: &Classes, sink: &mut Vec<Found>) {
     let summaries = Summaries::new(&flows, &analysed);
     let mut reported: BTreeMap<(String, String), String> = BTreeMap::new();
     for (flow, method) in flows.iter().zip(&declared) {
-        if (flow.sets_up.get() && flow.name != "<init>") || starts_up(classes, flow) {
+        let admin = method.is_some_and(|method| evidence::admin_only(classes, &declarations(classes, &dotted(&flow.owner), method)));
+        if (flow.sets_up.get() && flow.name != "<init>") || starts_up(classes, flow) || admin {
             continue;
         }
         for (source, written) in sources(classes, flow, *method, &analysed.library) {
@@ -121,7 +103,8 @@ pub fn check(classes: &Classes, sink: &mut Vec<Found>) {
         let owner = dotted(&owner);
         let held = field_of(classes, &owner, &field);
         let injected = held.as_ref().is_some_and(|held| INJECTION_MARKERS.iter().any(|marker| classes.meta_in(&held.annotations, marker)));
-        if !injected && !held.is_some_and(|held| holds_per_use_bean(classes, &held, &per_use, &shared)) {
+        let meters = held.as_ref().is_some_and(|held| evidence::holds_meters(classes, held));
+        if !injected && !meters && !held.is_some_and(|held| holds_per_use_bean(classes, &held, &per_use, &shared)) {
             add(sink, classes, REQUEST_STATE, &owner, &format!("{field}:{used}"));
         }
     }
@@ -129,8 +112,10 @@ pub fn check(classes: &Classes, sink: &mut Vec<Found>) {
 
 fn starts_up(classes: &Classes, flow: &MethodFlow) -> bool {
     let owner = dotted(&flow.owner);
-    let signature = format!("{}{}", flow.name, flow.desc);
-    classes.main.contains_key(&owner) && STARTUP_HOOKS.iter().any(|(hook, method)| *method == signature && classes.assignable(&owner, hook))
+    let parameters = descriptor::argument_count(&flow.desc);
+    classes.main.contains_key(&owner)
+        && flow.instance
+        && STARTUP_METHODS.iter().any(|(hook, name, count)| *name == flow.name && *count == parameters && classes.assignable(&owner, hook))
 }
 
 /// A Kotlin `object`: a static `INSTANCE` field of the class's own type.
@@ -179,13 +164,15 @@ fn java_method<'c>(class: &'c CompiledClass, name: &str, desc: &str) -> Option<&
     declared_methods(class).find(|method| method.name == name && descriptor::parameters(&method.descriptor) == parameters)
 }
 
-/// `declarations`: the method and the methods of its class's supertypes with the same name and parameter types.
-fn declarations<'c>(classes: &'c Classes, owner: &str, method: &'c CompiledMethod) -> Vec<&'c CompiledMethod> {
-    let mut found = vec![method];
+/// `declarations`: the method and the methods of its class's supertypes with the same name and parameter types, each
+/// with the binary name of its class.
+fn declarations<'c>(classes: &'c Classes, owner: &str, method: &'c CompiledMethod) -> Vec<(String, &'c CompiledMethod)> {
+    let mut found = vec![(owner.to_string(), method)];
     let parameters = descriptor::parameters(&method.descriptor);
     for supertype in supertypes(classes, owner) {
         let Some(class) = classes.class(&supertype) else { continue };
-        found.extend(declared_methods(class).filter(|candidate| candidate.name == method.name && descriptor::parameters(&candidate.descriptor) == parameters));
+        let same = declared_methods(class).filter(|candidate| candidate.name == method.name && descriptor::parameters(&candidate.descriptor) == parameters);
+        found.extend(same.map(|candidate| (supertype.clone(), candidate)));
     }
     found
 }
@@ -195,12 +182,12 @@ fn declarations<'c>(classes: &'c Classes, owner: &str, method: &'c CompiledMetho
 fn sources(classes: &Classes, flow: &MethodFlow, method: Option<&CompiledMethod>, library: &Library) -> BTreeMap<String, String> {
     let mut sources = BTreeMap::new();
     let declarations = method.map(|method| declarations(classes, &dotted(&flow.owner), method)).unwrap_or_default();
-    let handler = declarations.iter().any(|found| HANDLERS.iter().any(|marker| classes.meta_in(&found.annotations, marker)));
+    let handler = declarations.iter().any(|(_, found)| REQUEST_ANNOTATIONS.iter().chain(&OTHER_HANDLERS).any(|marker| classes.meta_in(&found.annotations, marker)));
     let first = usize::from(flow.instance);
     for (index, argument) in descriptor::arguments(&flow.desc).into_iter().enumerate() {
         let class_name = beans::descriptor_name(argument);
         let request = argument.starts_with('L') && library.is_request(&class_name);
-        let annotated = declarations.iter().any(|found| {
+        let annotated = declarations.iter().any(|(_, found)| {
             index < descriptor::argument_count(&found.descriptor)
                 && parameter_annotations(found, index).iter().any(|name| PARAMETERS.iter().any(|marker| classes.meta_in(std::slice::from_ref(name), marker)))
         });

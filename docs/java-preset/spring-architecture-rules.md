@@ -97,8 +97,7 @@ instance per injection point, often meant), a custom scope it cannot model (`@Sc
 `spring-request-state` follows request data through the compiled code (bytecode dataflow with
 [ASM](https://asm.ow2.io), BSD-3-Clause, added to the rule runner only). Request data is every
 parameter of a handler method (`@RequestMapping` and its shortcuts, `@MessageMapping`,
-`@SubscribeMapping`, `@SchemaMapping`, `@BatchMapping`, `@KafkaListener`, `@KafkaHandler`,
-`@RabbitListener`, `@RabbitHandler`, `@JmsListener`, `@ModelAttribute`, `@InitBinder`,
+`@SubscribeMapping`, `@SchemaMapping`, `@BatchMapping`, `@ModelAttribute`, `@InitBinder`,
 `@ExceptionHandler`, also when the annotation sits on the interface or superclass method the handler
 overrides, as in a generated `XApi` interface), any parameter annotated `@RequestParam`,
 `@PathVariable`, `@RequestBody`, `@RequestHeader`, `@CookieValue`, `@RequestPart`,
@@ -133,7 +132,18 @@ Constructors, static initializers, `@PostConstruct`, `afterPropertiesSet`, `@Bea
 injection methods (`@Autowired`, `@Inject`, `@Resource`) are set-up and never report. In set-up methods
 other than constructors, and in the start-up hooks `ApplicationRunner.run`, `CommandLineRunner.run` and
 `SmartInitializingSingleton.afterSingletonsInstantiated`, what the code reads from `RequestContextHolder` or
-`SecurityContextHolder` is not request data either. An injected field never reports (a Kotlin `@Autowired lateinit var` set through its setter). Also fine: a
+`SecurityContextHolder` is not request data either.
+The start-up hooks are matched by name and parameter count on an instance method of a class of that
+type. A message listener (`@KafkaListener`, `@RabbitListener`, `@JmsListener` and the other broker
+listeners) is not a request, so its parameters are not request data unless they carry one of the
+request annotations above. A method whose mapping path, written on its own mapping annotation or its
+class's, has a whole segment `admin` or `management` in any case (`@RequestMapping("/admin/settings")`,
+not `/administrators`) is an operator's endpoint, and what it writes (reloaded configuration) is not
+request data; a composed mapping annotation's default path does not count. An injected field never
+reports (a Kotlin `@Autowired lateinit var` set through its setter). Also fine: a map field whose value
+type is a meter or throttle (a Micrometer meter, a Bucket4j `Bucket`, a Guava or Resilience4j
+`RateLimiter`, a `Semaphore`, an `AtomicInteger`, `AtomicLong` or `LongAdder`), where request data only
+picks the key; a
 local collection, a counter that only counts (`AtomicLong.incrementAndGet()`), a cache call
 (`Cache.put`, `@Cacheable`), a `ThreadLocal`, a field of a primitive, boxed or enum type (a flag or a
 running total), a field whose type only a per-use bean (`@RequestScope`, prototype, also declared

@@ -618,7 +618,10 @@ class-file order, which only matters for a class with two scope annotations or s
 `spring-request-state` (`state/`) follows request data (handler arguments, request objects, the request and
 security context holders) through each method with an ASM-style frame analysis over the shared reader
 (`interpreter.rs`, `flows.rs`), carries it across calls with per-method summaries settled over the call graph
-(`summaries.rs`), and reports the singleton, enum, Kotlin `object` or static fields it ends up in. Library receivers
+(`summaries.rs`), and reports the singleton, enum, Kotlin `object` or static fields it ends up in. Its set-up
+annotations, start-up methods and request mappings come from `context::lifecycle`; `evidence/` holds what clears a
+write (admin-mapped handlers, maps of meters or throttles), and a store into what a static singleton holds
+(`flow::SINGLETON`) reports only under a request-derived map key. Library receivers
 (maps, collections, atomic references, builders, request types) are recognised through the type index where ArchRules
 loads the class from its class path. A type whose superclasses and interfaces do not all resolve on the class path is
 unknown to both, as `Class.forName` fails on it (`state/Unloadable.java` in the fixture extends classes left off every
