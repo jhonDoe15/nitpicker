@@ -86,13 +86,12 @@ export function assertsByExpectedError(report: Report): boolean {
   );
 }
 
-function isOptionsArgument(node: Node | undefined): boolean {
-  const inner = node === undefined ? undefined : unwrapped(node);
+function isOptionsArgument(node: Node): boolean {
+  const inner = unwrapped(node);
   return (
-    inner !== undefined &&
-    (ts.isObjectLiteralExpression(inner) ||
-      ts.isIdentifier(inner) ||
-      ts.isPropertyAccessExpression(inner))
+    ts.isObjectLiteralExpression(inner) ||
+    ts.isIdentifier(inner) ||
+    ts.isPropertyAccessExpression(inner)
   );
 }
 
@@ -106,5 +105,7 @@ export function isDescribeWithOptions(report: Report): boolean {
     return false;
   }
   const last = call.arguments.at(-1);
-  return isOptionsArgument(call.arguments[1]) && last !== undefined && isFunctionNode(last);
+  return (
+    call.arguments.slice(1, 2).some(isOptionsArgument) && last !== undefined && isFunctionNode(last)
+  );
 }

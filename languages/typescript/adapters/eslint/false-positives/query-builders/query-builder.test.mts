@@ -33,6 +33,7 @@ it('keeps promises, executed queries and callbacks on unrelated APIs', () => {
     'store.modify(row => row.select("id"))',
     'knex.modify(q => { save(q); return q.whereNull("id"); })',
     'knex.modify(identity => identity)',
+    'knex.modify(function () { return; })',
   ];
   const reports = calls.map((call) => ({ needle: call.slice(call.indexOf('(') + 1, -1) }));
   expect(keptNeedles('src/db.ts', calls.join(';\n'), RULE, reports)).toHaveLength(calls.length);

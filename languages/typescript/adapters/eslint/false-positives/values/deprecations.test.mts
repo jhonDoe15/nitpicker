@@ -59,15 +59,59 @@ describe('no-deprecated inside deprecated declarations', () => {
 
   it('fills in the names that {@link} tags left empty in the message', () => {
     const text = '`Paths` is deprecated. Use  and  instead.';
-    const [message] = reviewed(
+    const messages = reviewed(
       'paths-user.ts',
       SOURCE,
       RULE,
-      [{ needle: 'Paths', occurrence: 4, text }],
+      [
+        { needle: 'Paths', occurrence: 4, text },
+        { needle: 'Paths', occurrence: 4, text },
+      ],
       root,
     );
-    expect(fieldOf(message, 'message')).toBe(
-      '`Paths` is deprecated. Use targetPaths and the own finder instead.',
+    const repaired = '`Paths` is deprecated. Use targetPaths and the own finder instead.';
+    expect(messages.map((message) => fieldOf(message, 'message'))).toStrictEqual([
+      repaired,
+      repaired,
+    ]);
+  });
+
+  it('reads the deprecation from a declaration of the same file, skipping unnamed ones', () => {
+    const source = `export default function () { return 1; }
+export class Quoted { 'odd name'() { return 1; } }
+/** @deprecated First, use {@link first}. */
+export interface Twice { a: string }
+/** @deprecated Second, use {@link second}. */
+export interface Twice { b: string }
+/** @deprecated Use {@link replacement} instead. */
+export const oldThing = 1;
+use(oldThing);
+use(mixed as Twice);
+`;
+    const reports = [
+      { needle: 'oldThing', occurrence: 1, text: '`oldThing` is deprecated. Use  instead.' },
+      { needle: 'Twice', occurrence: 2, text: '`Twice` is deprecated. First, use .' },
+    ];
+    const messages = reviewed('src/local.ts', source, RULE, reports, root);
+    expect(messages.map((message) => fieldOf(message, 'message'))).toStrictEqual([
+      '`oldThing` is deprecated. Use replacement instead.',
+      '`Twice` is deprecated. First, use first.',
+    ]);
+  });
+
+  it('leaves the message when the declaration is in a package or a missing file', () => {
+    const source = `import { fromPackage } from 'some-package';
+import { fromMissing } from './missing';
+fromPackage();
+fromMissing();
+`;
+    const reports = [
+      { needle: 'fromPackage', occurrence: 1, text: '`fromPackage` is deprecated. Use  instead.' },
+      { needle: 'fromMissing', occurrence: 1, text: '`fromMissing` is deprecated. Use  instead.' },
+    ];
+    const messages = reviewed('src/imports.ts', source, RULE, reports, root);
+    expect(messages.map((message) => fieldOf(message, 'message'))).toStrictEqual(
+      reports.map(({ text }) => text),
     );
   });
 
