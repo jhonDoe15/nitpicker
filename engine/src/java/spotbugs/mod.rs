@@ -317,9 +317,9 @@ impl FileRule for SpotBugs {
         let scope = &FileScope::of(file);
         let resolver = &Resolver::new(&project.index, file, scope);
         let _parents = ParentTable::of(file.tree.root_node());
-        let selected = crate::java::selection::of("_SpotBugs");
+        let selected = crate::java::selection::of(&project.request, "_SpotBugs");
         let (context, declared) = Context::of(resolver, project, &self.elsewhere, selected);
-        if under_any(&file.path, &crate::engine::settings::paths("--spotbugs-context-roots")) {
+        if under_any(&file.path, &project.request.paths("--spotbugs-context-roots")) {
             self.effects.note(returns::summaries(&context, false));
             self.effects.note_quiet(returns::summaries(&context, true));
             if context.wants(&[locals::USELESS]) {
@@ -327,7 +327,7 @@ impl FileRule for SpotBugs {
             }
             return;
         }
-        let audited = crate::engine::settings::paths("--spotbugs-audit-classes");
+        let audited = project.request.paths("--spotbugs-audit-classes");
         if !audited.is_empty() {
             out.extend(crate::java::errorprone::processor_audit::rewritten_findings(file, scope, &audited, &project.index));
         }
