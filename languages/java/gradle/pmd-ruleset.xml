@@ -26,6 +26,8 @@
     <exclude name="UseProperClassLoader"/>
     <!-- Repeated test data is the readable fixture an assertion checks: pmd-main-ruleset.xml runs it on main sources. -->
     <exclude name="AvoidDuplicateLiterals"/>
+    <!-- A test calls the collector before it measures heap use: pmd-main-ruleset.xml runs it on main sources. -->
+    <exclude name="DoNotCallGarbageCollectionExplicitly"/>
     <!-- The forbiddenapis legacy-date-time signature bans the same classes in every declaration and call, with the
          java.time replacement and the toInstant() conversion in its message; these two add a second finding on the
          declaration line of a local, next to the one on its first use, and nothing else. -->
