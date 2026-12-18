@@ -119,7 +119,7 @@ fn stub(name: String) -> ClassInfo {
 
 /// The modules of a module path: a folder without `module-info.class` holds modules, as javac reads it, each a jar
 /// or a folder of its own.
-fn module_entries(path: &[PathBuf]) -> Vec<PathBuf> {
+pub(crate) fn module_entries(path: &[PathBuf]) -> Vec<PathBuf> {
     path.iter()
         .flat_map(|entry| {
             if !entry.is_dir() || entry.join("module-info.class").exists() {

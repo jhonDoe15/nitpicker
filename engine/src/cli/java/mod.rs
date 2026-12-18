@@ -6,60 +6,70 @@ use crate::{custom, java};
 use std::path::PathBuf;
 use std::time::Instant;
 
+pub mod requests;
+
+/// What one Java call reads and where it writes its report.
+#[derive(Default)]
+pub struct Call {
+    pub roots: Vec<PathBuf>,
+    pub file_list: Option<String>,
+    pub out: Option<String>,
+    pub min_tokens: usize,
+    pub options: engine::Options,
+}
+
+/// Takes one argument of a call and its value; false when the argument is none of a call's.
+pub fn call_argument(arguments: &mut Args, argument: &str, call: &mut Call) -> bool {
+    let options = &mut call.options;
+    match argument {
+        "--out" => call.out = Some(arguments.value("--out")),
+        "--duplicates" => call.min_tokens = arguments.number("--duplicates"),
+        "--files" => call.file_list = Some(arguments.value("--files")),
+        "--classpath" => options.classpath.extend(arguments.paths("--classpath")),
+        "--module-path" => options.module_path.extend(arguments.paths("--module-path")),
+        "--spotbugs-classpath" => options.spotbugs_classpath.get_or_insert_with(Vec::new).extend(arguments.paths("--spotbugs-classpath")),
+        "--classes" => options.classes.extend(arguments.paths("--classes")),
+        "--audit-calls" => options.audit_calls.extend(arguments.paths("--audit-calls")),
+        "--lombok" => options.lombok = true,
+        "--lombok-version" => options.lombok_version = Some(arguments.value("--lombok-version")),
+        "--android-compatible" => options.android_compatible = true,
+        "--test-only" => options.test_only = true,
+        "--encoding" => options.encoding = engine::encoding::named(&arguments.value("--encoding")).unwrap_or_else(|problem| args::fail(&problem)),
+        "--release" => options.release = Some(arguments.number("--release")),
+        "--source" => {
+            let level = arguments.value("--source");
+            options.source = Some(level.trim_start_matches("1.").parse().unwrap_or_else(|_| args::fail(&format!("java: --source needs a Java level, not {level:?}"))));
+        }
+        _ => return false,
+    }
+    true
+}
+
 pub fn run(rest: &[String]) {
     let mut arguments = Args::new("java", rest);
-    let mut roots = Vec::new();
+    let mut call = Call::default();
     let mut only: Option<Vec<String>> = None;
-    let mut out: Option<String> = None;
-    let mut min_tokens = 0usize;
     let mut dump = false;
-    let mut file_list: Option<String> = None;
-    let mut options = engine::Options::default();
     let mut custom_paths = Vec::new();
-    let format = report::Format::given();
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--rules" => only.get_or_insert_with(Vec::new).extend(arguments.value("--rules").split(',').filter(|name| !name.is_empty()).map(String::from)),
-            "--out" => out = Some(arguments.value("--out")),
-            "--duplicates" => min_tokens = arguments.number("--duplicates"),
-            "--files" => file_list = Some(arguments.value("--files")),
             "--custom-rules" => custom_paths.push(PathBuf::from(arguments.value("--custom-rules"))),
             "--dump" => dump = true,
-            "--classpath" => options.classpath.extend(arguments.paths("--classpath")),
-            "--module-path" => options.module_path.extend(arguments.paths("--module-path")),
-            "--spotbugs-classpath" => options.spotbugs_classpath.get_or_insert_with(Vec::new).extend(arguments.paths("--spotbugs-classpath")),
-            "--classes" => options.classes.extend(arguments.paths("--classes")),
-            "--audit-calls" => options.audit_calls.extend(arguments.paths("--audit-calls")),
-            "--lombok" => options.lombok = true,
-            "--lombok-version" => options.lombok_version = Some(arguments.value("--lombok-version")),
-            "--android-compatible" => options.android_compatible = true,
-            "--test-only" => options.test_only = true,
-            "--encoding" => options.encoding = engine::encoding::named(&arguments.value("--encoding")).unwrap_or_else(|problem| args::fail(&problem)),
-            "--release" => options.release = Some(arguments.number("--release")),
-            "--source" => {
-                let level = arguments.value("--source");
-                options.source = Some(level.trim_start_matches("1.").parse().unwrap_or_else(|_| args::fail(&format!("java: --source needs a Java level, not {level:?}"))));
-            }
-            _ => roots.push(PathBuf::from(arguments.positional(argument))),
+            _ if call_argument(&mut arguments, &argument, &mut call) => {}
+            _ => call.roots.push(PathBuf::from(arguments.positional(argument))),
         }
     }
-    if !options.audit_calls.is_empty() {
+    if !call.options.audit_calls.is_empty() {
         only = Some(vec!["_CallAudit".into()]);
     }
-    if !custom_paths.is_empty() && !options.audit_calls.is_empty() {
+    if !custom_paths.is_empty() && !call.options.audit_calls.is_empty() {
         args::fail("--custom-rules does not go with --audit-calls");
     }
-    if !custom_paths.is_empty() || only.iter().flatten().any(|name| name.starts_with("custom/")) {
-        custom::java::activate(custom_rules(&custom_paths, only.as_deref(), |language| language == custom::language::Language::Java));
-        only = only.map(|ids| ids.into_iter().filter(|id| !id.starts_with("custom/")).collect());
-    }
-    if let Some(names) = only.take() {
-        let ids: Vec<&'static str> = java::Java::built_in().iter().map(|rule| rule.id()).chain([java::XPATH_RULES]).collect();
-        only = Some(java::selection::resolve(&names, &ids).unwrap_or_else(|unknown| args::fail(&format!("unknown rules: {}", unknown.join(", ")))));
-    }
+    let only = selected(only, &custom_paths);
     let language = java::Java;
     if dump {
-        let Some(path) = roots.first() else { args::fail("--dump needs a file") };
+        let Some(path) = call.roots.first() else { args::fail("--dump needs a file") };
         let text = engine::source::read_text(path).unwrap_or_else(|| args::fail(&format!("cannot read {}", path.display())));
         let mut parser = tree_sitter::Parser::new();
         parser.set_language(&language.grammar()).expect("grammar");
@@ -67,27 +77,51 @@ pub fn run(rest: &[String]) {
         println!("{}", parser.parse(&parsed, None).expect("tree").root_node().to_sexp());
         return;
     }
-    let started = Instant::now();
-    let files = match file_list {
-        Some(list) => args::read(&list).lines().map(PathBuf::from).collect(),
+    analyze(&call, only.as_deref(), report::Format::given());
+}
+
+/// Activates the custom rules and resolves the names of `--rules` to the rule ids the runner selects.
+pub fn selected(only: Option<Vec<String>>, custom_paths: &[PathBuf]) -> Option<Vec<String>> {
+    let mut only = only;
+    if !custom_paths.is_empty() || only.iter().flatten().any(|name| name.starts_with("custom/")) {
+        custom::java::activate(custom_rules(custom_paths, only.as_deref(), |language| language == custom::language::Language::Java));
+        only = only.map(|ids| ids.into_iter().filter(|id| !id.starts_with("custom/")).collect());
+    }
+    let names = only?;
+    let ids: Vec<&'static str> = java::Java::built_in().iter().map(|rule| rule.id()).chain([java::XPATH_RULES]).collect();
+    Some(java::selection::resolve(&names, &ids).unwrap_or_else(|unknown| args::fail(&format!("unknown rules: {}", unknown.join(", ")))))
+}
+
+/// The files of a call: its `--files` list, else the Java files under its roots.
+pub fn files_of(call: &Call) -> Vec<PathBuf> {
+    match &call.file_list {
+        Some(list) => args::read(list).lines().map(PathBuf::from).collect(),
         None => {
-            if let Some(missing) = roots.iter().find(|root| !root.exists()) {
+            if let Some(missing) = call.roots.iter().find(|root| !root.exists()) {
                 args::fail(&format!("{} does not exist", missing.display()));
             }
-            engine::runner::collect_files(&roots, &language)
+            engine::runner::collect_files(&call.roots, &java::Java)
         }
-    };
+    }
+}
+
+/// Runs one call and writes its report; returns the files and findings it had.
+pub fn analyze(call: &Call, only: Option<&[String]>, format: report::Format) -> (usize, usize) {
+    let started = Instant::now();
+    let files = files_of(call);
     let listed = started.elapsed();
-    let result = engine::runner::run(&files, &language, only.as_deref(), min_tokens, &options);
+    let options = &call.options;
+    let result = engine::runner::run(&files, &java::Java, only, call.min_tokens, options);
     let analyzed = started.elapsed();
     custom::java::write_stats();
     let call_audit = (!options.audit_calls.is_empty()).then(java::errorprone::call_audit::counts);
-    args::emit(out.as_deref(), &serde_json::to_string(&java_report(&result, call_audit, format)).expect("json"));
+    args::emit(call.out.as_deref(), &serde_json::to_string(&java_report(&result, call_audit, format)).expect("json"));
     eprintln!(
         "{} files, {} lines, {} findings, {} functions, {} duplicates; list {:.0} ms, analyze {:.0} ms, total {:.0} ms",
         result.files, result.lines, result.findings.len(), result.functions.len(), result.duplicates.len(),
         listed.as_secs_f64() * 1e3, (analyzed - listed).as_secs_f64() * 1e3, started.elapsed().as_secs_f64() * 1e3
     );
+    (result.files, result.findings.len())
 }
 
 /// The rules of the rule files named by `--custom-rules`, narrowed to the `custom/<id>` names of `--rules` when it
