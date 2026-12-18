@@ -42,4 +42,17 @@ describe('spotbugsResultOf for a place with a shown name', () => {
       'Till.java',
     );
   });
+
+  it.each([
+    ['the enclosing method alone', 'function:shop.Till.weigh(String)'],
+    ['a shown name after it', 'function:shop.Till.weigh(String)|shop@Till.weigh(String)'],
+  ])(
+    'names an int compared with a long constant after the method it is in, given %s',
+    (_, symbol) => {
+      expect(placeOf('INT_BAD_COMPARISON_WITH_INT_VALUE', symbol)).toStrictEqual([
+        'shop/Till.java',
+        { name: 'weigh(String)', kind: 'function', fullyQualifiedName: 'shop.Till.weigh(String)' },
+      ]);
+    },
+  );
 });
