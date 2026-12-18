@@ -33,7 +33,7 @@ jobs:
             runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
           - name: darwin-x64
-            runner: macos-latest
+            runner: macos-15-intel
             target: x86_64-apple-darwin
           - name: darwin-arm64
             runner: macos-latest
