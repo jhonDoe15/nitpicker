@@ -252,18 +252,25 @@ beforeEach(() => {
   layout.mockImplementation(() => readLayout({}));
 });
 
+const ASKING = CASES.filter(({ expected }) => expected !== undefined);
+const SILENT = CASES.filter(({ expected }) => expected === undefined);
+
 describe('questions put to the typed engine', () => {
-  it.each(CASES)('for $name', (subject) => {
+  it.each(ASKING)('for $name', (subject) => {
+    answer([true]);
+    const kept = filtered(reported(subject));
+
+    expect(runTypedChecks.mock.calls.length).toBe(1);
+    expect(questionsAsked()).toEqual(questionFor(subject));
+    expect(kept).toEqual([{ filePath: path.join(root, 'subject.ts'), messages: [] }]);
+  });
+
+  it.each(SILENT)('none for $name', (subject) => {
     answer([true]);
     const value = reported(subject);
-    const kept = filtered(value);
-    expect(runTypedChecks.mock.calls.length).toBe(subject.expected === undefined ? 0 : 1);
-    if (subject.expected === undefined) {
-      expect(kept).toBe(value);
-    } else {
-      expect(questionsAsked()).toEqual(questionFor(subject));
-      expect(kept).toEqual([{ filePath: path.join(root, 'subject.ts'), messages: [] }]);
-    }
+
+    expect(filtered(value)).toBe(value);
+    expect(runTypedChecks.mock.calls.length).toBe(0);
   });
 });
 

@@ -8,7 +8,9 @@ const empty = (): { findings: never[] } => ({ findings: [] });
 const opened: string[] = [];
 
 afterEach(() => {
-  opened.splice(0).forEach((folder) => removeCheckstyleFolders([{ folders: [folder] }]));
+  for (const folder of opened.splice(0)) {
+    removeCheckstyleFolders([{ folders: [folder] }]);
+  }
 });
 
 function fixture(): string {
@@ -36,7 +38,7 @@ describe('checkstyleRun', () => {
       { fixture: fixture(), added: { 'extra/B.java': 'class B {}' }, collect },
       {},
     );
-    run.folders.forEach((folder) => opened.push(folder));
+    opened.push(...run.folders);
 
     expect(copied.map(({ present, added }) => [present, added])).toEqual([[true, 'class B {}']]);
     expect(run.rows).toEqual([]);
@@ -45,7 +47,7 @@ describe('checkstyleRun', () => {
 
   it('runs a fixture without added files', () => {
     const run = checkstyleRun({ maven: 'mvn' }, { fixture: fixture(), collect: empty }, {});
-    run.folders.forEach((folder) => opened.push(folder));
+    opened.push(...run.folders);
 
     expect(run.rows).toEqual([]);
   });

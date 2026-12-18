@@ -7,7 +7,8 @@ const { projectWith } = useTemporaryProjects('nitpicker-ancestor-options-', {
 });
 
 const repository = { '.git/HEAD': 'ref: refs/heads/main\n' };
-const project = JSON.stringify({ compilerOptions: { strict: true } });
+const own = { strict: true, types: [], lib: ['ES2022'] };
+const project = JSON.stringify({ compilerOptions: own });
 
 function ancestorOptions(compilerOptions: Record<string, unknown>): string {
   const root = projectWith({
@@ -31,7 +32,7 @@ describe('the options a project takes from an ancestor tsconfig', () => {
     });
 
     expect(compilerOptionsOf(merged)).toEqual({
-      strict: true,
+      ...own,
       jsx: 'react-jsx',
       jsxImportSource: 'preact',
       lib: ['es2022', 'dom'],
@@ -39,15 +40,15 @@ describe('the options a project takes from an ancestor tsconfig', () => {
   });
 
   it.each([
-    ['no jsx mode', { lib: ['es2022'] }, { strict: true, lib: ['es2022'] }],
+    ['no jsx mode', { lib: ['es2022'] }, { ...own, lib: ['es2022'] }],
     [
       'a preserved jsx mode',
       { jsx: 'preserve', jsxImportSource: 'preact' },
-      { strict: true, jsx: 'preserve', jsxImportSource: 'preact' },
+      { ...own, jsx: 'preserve', jsxImportSource: 'preact' },
     ],
-    ['only a jsx mode', { jsx: 'react' }, { strict: true, jsx: 'react' }],
-  ])('takes only what is set: %s', (_name, own, expected) => {
-    expect(compilerOptionsOf(ancestorOptions(own))).toEqual(expected);
+    ['only a jsx mode', { jsx: 'react' }, { ...own, jsx: 'react' }],
+  ])('takes only what is set: %s', (_name, ancestor, expected) => {
+    expect(compilerOptionsOf(ancestorOptions(ancestor))).toEqual(expected);
   });
 
   it('keeps the text when the ancestor sets none of them', () => {

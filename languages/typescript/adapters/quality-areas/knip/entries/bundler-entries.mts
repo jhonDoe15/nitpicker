@@ -53,16 +53,24 @@ function entryGlobs(folder: string, entry: string): string[] {
     : [`${relative}.${CODE}`, `${relative}/index.${CODE}`];
 }
 
-export function bundlerEntries(projectRoot: string): string[] {
-  const names = existsSync(projectRoot) ? readdirSync(projectRoot) : [];
+function listConfigs(projectRoot: string): string[] {
+  return existsSync(projectRoot) ? readdirSync(projectRoot) : [];
+}
+
+export function bundlerEntries(
+  projectRoot: string,
+  list: (folder: string) => string[] = listConfigs,
+): string[] {
   const root = path.resolve(projectRoot);
-  return names
+  return list(projectRoot)
     .filter((name) => BUNDLER_CONFIG.test(name))
-    .flatMap((name) =>
-      entryPaths(readFileSync(path.join(root, name), 'utf8')).flatMap((entry) =>
-        entryGlobs('.', entry),
-      ),
-    );
+    .flatMap((name) => {
+      const config = path.resolve(root, name);
+      if (!config.startsWith(root + path.sep) || path.dirname(config) !== root) {
+        return [];
+      }
+      return entryPaths(readFileSync(config, 'utf8')).flatMap((entry) => entryGlobs('.', entry));
+    });
 }
 
 export function conventionalEntries(sourceRoots: readonly string[]): string[] {

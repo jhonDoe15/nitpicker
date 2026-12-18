@@ -2,38 +2,37 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fieldOf, parseJson, textOf } from '../../values/readers.mts';
 import { RUN_HOSTS_VARIABLE, runOnRunHost } from './run-host-client.mts';
 
-const servers: Server[] = [];
-const folders: string[] = [];
+type Behavior = { reply: string; prepare: (stdoutFile: string) => void };
 
-afterEach(() => {
-  for (const server of servers.splice(0)) {
-    server.close();
-  }
-  for (const folder of folders.splice(0)) {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+let behavior: Behavior;
+let server: Server;
+let folder: string;
+let address: string;
 
-async function answering(
-  reply: string,
-  prepare: (stdoutFile: string) => void = () => undefined,
-): Promise<string> {
-  const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-host-client-')));
-  folders.push(folder);
-  const address = path.join(folder, 'host.sock');
-  const server = createServer((socket) => {
+beforeAll(async () => {
+  folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-host-client-')));
+  address = path.join(folder, 'host.sock');
+  server = createServer((socket) => {
     socket.setEncoding('utf8');
     socket.once('data', (line: string) => {
-      prepare(textOf(fieldOf(parseJson(line.trim()), 'stdoutFile')));
-      socket.end(`${reply}\n`);
+      behavior.prepare(textOf(fieldOf(parseJson(line.trim()), 'stdoutFile')));
+      socket.end(`${behavior.reply}\n`);
     });
   });
-  servers.push(server);
   await new Promise<void>((resolve) => server.listen(address, resolve));
+});
+
+afterAll(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  rmSync(folder, { recursive: true, force: true });
+});
+
+function answering(reply: string, prepare: (stdoutFile: string) => void = () => undefined): string {
+  behavior = { reply, prepare };
   return address;
 }
 
@@ -49,22 +48,34 @@ async function run(address: string) {
 
 describe('runOnRunHost replies', () => {
   it.each([
-    ['a signal that ended the host', '{"signal":"SIGKILL","stderr":"killed"}', 'SIGKILL'],
-    ['a signal that is not a signal name', '{"status":1,"signal":"killed"}', undefined],
-    ['a signal that is not text', '{"status":1,"signal":9}', undefined],
-  ])('reads %s', async (_name, reply, signal) => {
-    expect(await run(await answering(reply))).toMatchObject({ signal });
+    [
+      'a signal that ended the host',
+      '{"signal":"SIGKILL","stderr":"killed"}',
+      { status: undefined, signal: 'SIGKILL', stderr: 'killed', stdout: '' },
+    ],
+    [
+      'a signal that is not a signal name',
+      '{"status":1,"signal":"killed","stderr":""}',
+      { status: 1, signal: undefined, stderr: '', stdout: '' },
+    ],
+    [
+      'a signal that is not text',
+      '{"status":1,"signal":9,"stderr":""}',
+      { status: 1, signal: undefined, stderr: '', stdout: '' },
+    ],
+  ])('reads %s', async (_name, reply, expected) => {
+    expect(await run(answering(reply))).toEqual(expected);
   });
 
   it.each([
     ['an unreadable reply', 'not json'],
     ['a status that is not a number', '{"status":"zero"}'],
   ])('leaves the work to the caller after %s', async (_name, reply) => {
-    expect(await run(await answering(reply))).toBeUndefined();
+    expect(await run(answering(reply))).toBeUndefined();
   });
 
   it('reads the output the host wrote', async () => {
-    const address = await answering('{"status":0,"stderr":""}', (file) => {
+    const address = answering('{"status":0,"stderr":""}', (file) => {
       writeFileSync(file, 'hosted output');
     });
 
@@ -77,11 +88,16 @@ describe('runOnRunHost replies', () => {
   });
 
   it('reads no output from a host that wrote none', async () => {
-    expect(await run(await answering('{"status":0}'))).toMatchObject({ stdout: '' });
+    expect(await run(answering('{"status":0,"stderr":""}'))).toEqual({
+      status: 0,
+      signal: undefined,
+      stderr: '',
+      stdout: '',
+    });
   });
 
   it('fails when the output cannot be read', async () => {
-    const address = await answering('{"status":0}', (file) => {
+    const address = answering('{"status":0}', (file) => {
       mkdirSync(file);
     });
 

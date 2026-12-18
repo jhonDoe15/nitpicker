@@ -5,16 +5,13 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { bundlerEntries, conventionalEntries } from './bundler-entries.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'bundler-entries-'));
-let counter = 0;
 
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
 function projectWith(files: Readonly<Record<string, string>>): string {
-  counter += 1;
-  const folder = path.join(root, `project-${String(counter)}`);
-  mkdirSync(folder);
+  const folder = mkdtempSync(path.join(root, 'project-'));
   for (const [name, text] of Object.entries(files)) {
     writeFileSync(path.join(folder, name), text);
   }
@@ -27,6 +24,15 @@ describe('bundler entries', () => {
   it('are none for a folder that does not exist', () => {
     expect(bundlerEntries(path.join(root, 'missing'))).toEqual([]);
   });
+
+  it.each(['../vite.config.ts', 'nested/vite.config.ts'])(
+    'refuse a listed name that leaves the project: %s',
+    (name) => {
+      const folder = projectWith({ 'vite.config.ts': "entry: './src/a.ts'\n" });
+
+      expect(bundlerEntries(folder, () => [name])).toEqual([]);
+    },
+  );
 
   it('are none for configs that are not bundler configs', () => {
     const folder = projectWith({ 'rollup.config.js': "entry: './src/a.ts',\n", 'webpack.txt': '' });

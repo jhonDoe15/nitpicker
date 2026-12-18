@@ -78,6 +78,8 @@ function report(plan: LintPlan): unknown {
   };
 }
 
+const UNKNOWN_JAVAC = 'the lint compile runs an unknown javac, and the engine matches javac 21';
+
 describe('engineLint', () => {
   afterEach(() => {
     temporaries.remove();
@@ -207,20 +209,18 @@ describe('engineLint', () => {
     expect(engineLintReason(project())).toBeUndefined();
   });
 
-  it.each([
-    ['has no release file', undefined],
-    ['has a release file without a version', 'IMPLEMENTOR="x"\n'],
-  ])('names an unknown javac when the JDK %s', (_name, release) => {
+  it('names an unknown javac when the JDK has no release file', () => {
     const plan = project();
-    const jdk = path.join(plan.basedir, 'jdk');
-    rmSync(path.join(jdk, 'release'));
-    if (release !== undefined) {
-      writeFileSync(path.join(jdk, 'release'), release);
-    }
+    rmSync(path.join(plan.basedir, 'jdk', 'release'));
 
-    expect(engineLintReason(plan)).toBe(
-      'the lint compile runs an unknown javac, and the engine matches javac 21',
-    );
+    expect(engineLintReason(plan)).toBe(UNKNOWN_JAVAC);
+  });
+
+  it('names an unknown javac when the JDK has a release file without a version', () => {
+    const plan = project();
+    writeFileSync(path.join(plan.basedir, 'jdk', 'release'), 'IMPLEMENTOR="x"\n');
+
+    expect(engineLintReason(plan)).toBe(UNKNOWN_JAVAC);
   });
 
   it('logs why javac runs the lint compile when the engine does not match it', () => {
