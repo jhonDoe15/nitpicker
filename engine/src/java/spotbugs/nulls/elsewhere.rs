@@ -123,8 +123,9 @@ impl Elsewhere {
         self.ask(project, call, &self.never_null, false, |shared, call| (shared.never_null(call), Vec::new()))
     }
 
-    /// Whether a method of another source file of the run never returns normally, when another file declares it.
+    /// Whether a method of another source file of the run always throws, when another file declares it. Its overrides
+    /// are left to the caller: which of them a call may run depends on the receiver, and the answer is kept per method.
     pub fn halts(&self, project: &JavaProject, call: &Call) -> Option<bool> {
-        self.ask(project, call, &self.halts, false, |shared, call| (shared.context.halting(call), Vec::new()))
+        self.ask(project, call, &self.halts, false, |shared, call| (shared.context.named_halts(call), Vec::new()))
     }
 }

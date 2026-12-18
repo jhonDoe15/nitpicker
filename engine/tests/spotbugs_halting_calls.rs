@@ -267,6 +267,69 @@ fn a_call_that_may_run_an_override_that_returns_does_not_end_the_path() {
     assert_eq!(found, vec![some_path("Gate.java", 12), some_path("Gate.java", 28), some_path("Gate.java", 35), some_path("Root.java", 12)]);
 }
 
+const HAULER: &str = "package quarry;
+
+public class Hauler {
+    public void dump(String why) {
+        throw new IllegalStateException(why);
+    }
+}
+";
+
+const WIDE_HAULER: &str = "package quarry;
+
+public class WideHauler extends Hauler {}
+";
+
+const OPEN_HAULER: &str = "package quarry;
+
+public class OpenHauler extends WideHauler {
+    @Override
+    public void dump(String why) {
+        System.out.println(why);
+    }
+}
+";
+
+const THIN_HAULER: &str = "package quarry;
+
+public class ThinHauler extends Hauler {}
+";
+
+const CREW: &str = "package quarry;
+
+public class Crew {
+    int viaWide(WideHauler h, String s) {
+        if (s == null) {
+            h.dump(\"none\");
+        }
+        return s.length();
+    }
+
+    int viaThin(ThinHauler h, String s) {
+        if (s == null) {
+            h.dump(\"none\");
+        }
+        return s.length();
+    }
+}
+";
+
+/// The method and its overrides each in a file of their own: SpotBugs 4.9.8 keeps the path going through a
+/// `WideHauler` (`OpenHauler` below it returns) and ends it through a `ThinHauler`. The call through the wider type
+/// comes first, so what is kept for `Hauler.dump` must not carry that receiver's overrides to the later call.
+#[test]
+fn the_overrides_of_a_method_of_another_file_follow_each_receiver() {
+    let files = [
+        ("quarry/Hauler.java", HAULER),
+        ("quarry/WideHauler.java", WIDE_HAULER),
+        ("quarry/OpenHauler.java", OPEN_HAULER),
+        ("quarry/ThinHauler.java", THIN_HAULER),
+        ("quarry/Crew.java", CREW),
+    ];
+    assert_eq!(lines("across", &files, None), vec![some_path("Crew.java", 8)]);
+}
+
 const BASE: &str = "package kit;
 
 public class Base {
@@ -330,11 +393,12 @@ public class Pages extends kit.Base {
 }
 ";
 
-/// A library compiled from the sources, as a class folder.
-fn library(files: &[(&str, &str)]) -> PathBuf {
-    let sources = unique("library-sources");
+/// A library compiled from the sources, as a class folder named after the test, so tests running at once do not
+/// share it.
+fn library(case: &str, files: &[(&str, &str)]) -> PathBuf {
+    let sources = unique(&format!("{case}-library-sources"));
     write(&sources, files);
-    let classes = unique("library-classes");
+    let classes = unique(&format!("{case}-library-classes"));
     let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME")).join("bin").join("javac");
     let listed: Vec<PathBuf> = files.iter().map(|(name, _)| sources.join(name)).collect();
     let compiled = Command::new(javac).arg("-d").arg(&classes).args(&listed).env_remove("JAVA_TOOL_OPTIONS").status();
@@ -345,7 +409,7 @@ fn library(files: &[(&str, &str)]) -> PathBuf {
 
 #[test]
 fn a_call_to_a_library_method_whose_code_never_returns_ends_the_path() {
-    let classes = library(&[("kit/Base.java", BASE), ("kit/Shaped.java", SHAPED)]);
+    let classes = library("kit", &[("kit/Base.java", BASE), ("kit/Shaped.java", SHAPED)]);
     let found = lines("library", &[("demo/Pages.java", PAGES)], Some(&classes));
     let _ = std::fs::remove_dir_all(&classes);
     assert_eq!(found, vec![some_path("Pages.java", 24), some_path("Pages.java", 31)]);
@@ -444,7 +508,7 @@ public class Spin {
 /// it is not.
 #[test]
 fn a_call_to_a_method_that_only_loops_does_not_end_the_path() {
-    let classes = library(&[("stall/Stall.java", STALL)]);
+    let classes = library("stall", &[("stall/Stall.java", STALL)]);
     let found = lines("loops", &[("orchard/Spin.java", SPIN)], Some(&classes));
     let _ = std::fs::remove_dir_all(&classes);
     assert_eq!(found, vec![some_path("Spin.java", 26), some_path("Spin.java", 47)]);

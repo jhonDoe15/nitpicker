@@ -119,8 +119,9 @@ impl<'a> Context<'a> {
         })
     }
 
-    /// Whether the method a call names always throws, its overrides aside.
-    fn named_halts(&self, call: &Call) -> bool {
+    /// Whether the method a call names always throws, its overrides aside. This does not depend on the receiver, so
+    /// it is what is kept per method, here and in `Elsewhere`.
+    pub(crate) fn named_halts(&self, call: &Call) -> bool {
         let index = self.resolver.index;
         if call.method.is_abstract || index.get(&call.declaring).is_none_or(|info| info.is_interface || info.flags & flag::ABSTRACT != 0) {
             return false;
