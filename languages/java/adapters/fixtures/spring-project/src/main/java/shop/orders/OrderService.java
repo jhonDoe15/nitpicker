@@ -26,9 +26,9 @@ public class OrderService {
 
   @PersistenceContext private EntityManager sharedEntityManager;
 
-  @Autowired private Clock clock; // violation: SpringConstructorInjection, SpringImmutableBeans
+  @Autowired private Clock clock; // violation: SpringConstructorInjection
 
-  @Value("${shop.region}") private String region; // violation: SpringConstructorInjection, SpringImmutableBeans
+  @Value("${shop.region}") private String region; // violation: SpringConstructorInjection
 
   public OrderService(
       ProductRepository products,
