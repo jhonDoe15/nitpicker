@@ -1,0 +1,167 @@
+//! Rules that ask the Java context facts (`src/java/context`, the `nitpicker:` XPath functions) instead of keeping their
+//! own lists (#4357). Each fixture under `tests/fixtures/context-facts` holds the shapes a fact clears next to their
+//! true-positive twins. The queries are read from the rule files under `languages/java/gradle/rulesets`, which a Java
+//! run sends.
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static RUNS: AtomicUsize = AtomicUsize::new(0);
+
+fn manifest() -> &'static Path {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn rule_file(name: &str) -> PathBuf {
+    let root = manifest().join("../languages/java/gradle/rulesets");
+    let mut pending = vec![root];
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).expect("rulesets").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else if path.file_name().is_some_and(|file| file.to_string_lossy() == format!("{name}.xml")) {
+                return path;
+            }
+        }
+    }
+    panic!("no rule file {name}.xml");
+}
+
+/// The rule as a Java run sends it: its query, message and property defaults from its rule file.
+fn rule(name: &str) -> serde_json::Value {
+    let text = std::fs::read_to_string(rule_file(name)).expect("rule file");
+    let query = regex::Regex::new(r#"(?s)name="xpath"\s*>\s*<value><!\[CDATA\[(.*?)\]\]></value>"#).expect("pattern");
+    let xpath = query.captures(&text).unwrap_or_else(|| panic!("no query in {name}"))[1].to_string();
+    let property = regex::Regex::new(r#"<property name="(\w+)" type="(\w+)" value="([^"]*)""#).expect("pattern");
+    let properties: serde_json::Map<String, serde_json::Value> = property
+        .captures_iter(&text)
+        .map(|found| (found[1].to_string(), serde_json::json!({"type": &found[2], "value": &found[3]})))
+        .collect();
+    serde_json::json!({"name": name, "xpath": xpath, "message": name, "properties": properties})
+}
+
+/// The lines `name` reports in the fixture folder `fixture`, as `File.java:line`.
+fn lines(fixture: &str, name: &str) -> Vec<String> {
+    let run = RUNS.fetch_add(1, Ordering::Relaxed);
+    let dir: PathBuf = std::env::temp_dir().join(format!("nitpicker-context-facts-{}-{run}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let (out, rules) = (dir.join("out.json"), dir.join("rules.json"));
+    std::fs::write(&rules, serde_json::Value::Array(vec![rule(name)]).to_string()).expect("write rules");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(manifest().join("tests/fixtures/context-facts").join(fixture))
+        .args(["--rules", "_XPath", "--out"])
+        .arg(&out)
+        .arg("--xpath-rules")
+        .arg(&rules)
+        .output()
+        .expect("run nitpicker-engine");
+    assert!(output.status.success(), "engine failed: {}", String::from_utf8_lossy(&output.stderr));
+    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut found: Vec<(String, u64)> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .map(|finding| {
+            assert_eq!(finding["rule"], name, "unexpected row {finding}");
+            let file = Path::new(finding["file"].as_str().expect("file")).file_name().expect("name").to_string_lossy().to_string();
+            (file, finding["line"].as_u64().expect("line"))
+        })
+        .collect();
+    found.sort();
+    found.into_iter().map(|(file, line)| format!("{file}:{line}")).collect()
+}
+
+/// A field the container injects (`@Value`, `@Autowired`, `@Inject`) and no code writes is not reported (#4150); an
+/// injected field that a public setter also writes still is.
+#[test]
+fn spring_immutable_beans_leaves_injected_fields_alone() {
+    assert_eq!(lines("bean-injected", "SpringImmutableBeans"), ["Injected.java:14"]);
+}
+
+/// A field written only by set-up code that runs once before the bean is published (`@PostConstruct`,
+/// `afterPropertiesSet`) is not reported (#4141). Still reported: a field also written by a `@Scheduled` refresh or a
+/// runtime method, and one only constructors write, which can be `final`.
+#[test]
+fn spring_immutable_beans_leaves_lifecycle_writes_alone() {
+    assert_eq!(lines("bean-lifecycle", "SpringImmutableBeans"), ["Lifecycle.java:13", "Lifecycle.java:14", "Lifecycle.java:15"]);
+}
+
+/// A write of the field's name through another receiver, or in a method that also declares a local of that name, is a
+/// write at no known moment, so the field is still reported; a field only set-up code writes is not.
+#[test]
+fn spring_immutable_beans_counts_writes_it_cannot_place() {
+    assert_eq!(lines("bean-receivers", "SpringImmutableBeans"), ["Receivers.java:8", "Receivers.java:9"]);
+}
+
+/// A field of a `@ConfigurationProperties` class that only its setters write is bound once at start-up and is not
+/// reported (#4122); a bound field that another method of the class resets still is.
+#[test]
+fn spring_immutable_beans_leaves_bound_properties_alone() {
+    assert_eq!(lines("bean-properties", "SpringImmutableBeans"), ["Properties.java:10"]);
+}
+
+/// A `volatile` bean field every write of which is a plain store is a visible concurrency choice and is not reported
+/// (#4132). Still reported: a `volatile` field updated with `++`, from its own value or check-then-set outside a lock, and a non-final
+/// atomic, which can be `final`.
+#[test]
+fn spring_immutable_beans_leaves_plain_volatile_stores_alone() {
+    assert_eq!(lines("bean-volatile", "SpringImmutableBeans"), ["Limits.java:9", "Limits.java:10", "Limits.java:11", "Limits.java:12"]);
+}
+
+/// A plain collection of a bean filled only by set-up code is not reported (#4233): an `@Autowired` method, a lambda a
+/// set-up method runs at once, a private helper only `@PostConstruct` calls, an `ApplicationReadyEvent` listener.
+/// Still reported: a collection a public method can change after start-up, and one a lambda set-up code hands to an
+/// executor changes.
+#[test]
+fn spring_bean_collection_state_leaves_set_up_writes_alone() {
+    assert_eq!(lines("bean-collections", "SpringBeanCollectionState"), ["Handlers.java:19", "Handlers.java:20"]);
+}
+
+/// A client built in `@PostConstruct`, `afterPropertiesSet` or a private helper only they call is built once and is
+/// not reported (#4252); a client built in a per-call method still is.
+#[test]
+fn spring_http_client_per_call_leaves_set_up_builds_alone() {
+    assert_eq!(lines("http-clients", "SpringHttpClientPerCall"), ["Clients.java:29"]);
+}
+
+/// Building a client in `@PostConstruct` opens no connection and is not reported (#4167). Still reported: a request
+/// through the client just built and a query in a private helper only `@PostConstruct` calls. Work handed to an
+/// executor does not run in the callback, and runtime methods are not the callback.
+#[test]
+fn spring_no_post_construct_io_leaves_client_builds_alone() {
+    assert_eq!(lines("post-construct-io", "SpringNoPostConstructIo"), ["Startup.java:26", "Startup.java:32"]);
+}
+
+/// Enumerating every bean of a type in a start-up hook wires an extension point and is not service-locator use
+/// (#4175). Still reported: a class that also looks up a single bean, and one that enumerates beans at runtime.
+#[test]
+fn spring_no_service_locator_leaves_start_up_enumeration_alone() {
+    assert_eq!(lines("service-locator", "SpringNoServiceLocator"), ["Registrar.java:30", "Registrar.java:49"]);
+}
+
+/// An `InterruptedException` handler that restores the interrupt flag is a shutdown signal, and its log call is not
+/// reported for leaving the exception out (#4176). Still reported: a handler that neither restores nor rethrows, and
+/// other exception types, a multi-catch included.
+#[test]
+fn catch_log_without_exception_leaves_restored_interrupts_alone() {
+    assert_eq!(lines("interrupts", "CatchLogWithoutException"), ["Worker.java:23", "Worker.java:32", "Worker.java:42"]);
+}
+
+/// A worker's loop that runs until it is told to stop (`true`, a boolean field, `isShutdown()`, `isInterrupted()`) is
+/// the worker's life, in `run()` or in a lambda handed to an executor or thread (#4113). Still reported: a loop over the
+/// batch the worker took, the same loop in a method no worker runs, and a loop that leaves on what it read.
+#[test]
+fn io_call_in_loop_leaves_worker_polling_loops_alone() {
+    assert_eq!(lines("poll-loops", "IoCallInLoop"), ["Workers.java:45", "Workers.java:53", "Workers.java:60", "Workers.java:70"]);
+}
+
+/// A private helper counts as set-up code only when set-up code is all that calls it: a call through another receiver
+/// or a method reference handed to a scheduler is a call at no known moment. A stream step's lambda runs at set-up only
+/// when a terminal call of the same chain pulls it through there.
+#[test]
+fn spring_bean_collection_state_places_helpers_and_stream_steps() {
+    assert_eq!(lines("bean-helpers", "SpringBeanCollectionState"), ["Helpers.java:12", "Helpers.java:13"]);
+}

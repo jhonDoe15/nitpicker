@@ -236,9 +236,11 @@ export function sarifFindings(context: SarifContext): unknown[] {
     (result) => securitySubject(result, spotbugsSubject(result)),
   );
   const spotbugsFilter = context['spotbugsFilter'];
-  const withSources = withInitCyclesGrouped(
-    withoutClassesWithoutSource(dropEntityAssociations(spotbugs, projectRoot), projectRoot),
+  const sourced = withoutClassesWithoutSource(
+    dropEntityAssociations(spotbugs, projectRoot),
+    projectRoot,
   );
+  const withSources = withInitCyclesGrouped(sourced.log);
   const filtered: unknown =
     typeof spotbugsFilter === 'function' ? callUntyped(spotbugsFilter, withSources) : withSources;
   const secured = withTracedLogForging(
@@ -253,6 +255,7 @@ export function sarifFindings(context: SarifContext): unknown[] {
     }),
     ...pmdLogRuleCrashes(context.reportRoot, projectRoot),
     ...ingestSarif(fieldsOf(secured), { tool: 'spotbugs' }).findings,
+    ...sourced.unplaced,
   ];
 }
 
