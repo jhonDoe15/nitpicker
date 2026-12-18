@@ -247,10 +247,10 @@ fn fields_a_framework_reads_are_not_reported_as_unread() {
         annotation("other", "SerializedName"),
     ];
     files.push((
-        "p/Payload.java".to_string(),
+        "p/Envelope.java".to_string(),
         "package p;
 
-public class Payload {
+public class Envelope {
     @com.google.gson.annotations.SerializedName(\"n\") private String named;
     @com.google.gson.annotations.Expose private String exposed;
     @javax.persistence.Column private String column;
@@ -259,7 +259,7 @@ public class Payload {
     @other.SerializedName private String lookalike;
     private String bare;
 
-    public Payload(String v) {
+    public Envelope(String v) {
         named = v;
         exposed = v;
         column = v;

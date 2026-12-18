@@ -46,12 +46,12 @@ import java.util.Random;
 
 public class Letters {
     private static final Random RNG = new Random();
-    private static final String LETTERS = \"abcdefghijklmnopqrstuvwxyz0123456789\";
+    private static final String ALPHABET = \"abcdefghijklmnopqrstuvwxyz0123456789\";
 
     public static String pick(int length) {
         StringBuilder out = new StringBuilder();
         for (int i = 0; i < length; i++) {
-            out.append(LETTERS.charAt(RNG.nextInt(LETTERS.length())));
+            out.append(ALPHABET.charAt(RNG.nextInt(ALPHABET.length())));
         }
         return out.toString();
     }

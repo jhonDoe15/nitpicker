@@ -37,7 +37,7 @@ public class Ranker {
         return s.length();
     }
 
-    class ByWeight implements Comparator<String> {
+    class HeavierFirst implements Comparator<String> {
         public int compare(String a, String b) {
             return weight(a) - weight(b);
         }
@@ -49,7 +49,7 @@ public class Ranker {
         }
     }
 
-    static class ByOrder implements Comparator<String> {
+    static class Backwards implements Comparator<String> {
         public int compare(String a, String b) {
             return b.compareTo(a);
         }
@@ -63,7 +63,7 @@ public class Ranker {
             }
         });
         copy.sort((a, b) -> b.compareTo(a));
-        copy.sort(new ByWeight());
+        copy.sort(new HeavierFirst());
         return copy;
     }
 }
