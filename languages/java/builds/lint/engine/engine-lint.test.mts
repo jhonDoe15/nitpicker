@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
@@ -205,6 +205,37 @@ describe('engineLint', () => {
       'it cannot read the JDK of javac',
     );
     expect(engineLintReason(project())).toBeUndefined();
+  });
+
+  it.each([
+    ['has no release file', undefined],
+    ['has a release file without a version', 'IMPLEMENTOR="x"\n'],
+  ])('names an unknown javac when the JDK %s', (_name, release) => {
+    const plan = project();
+    const jdk = path.join(plan.basedir, 'jdk');
+    rmSync(path.join(jdk, 'release'));
+    if (release !== undefined) {
+      writeFileSync(path.join(jdk, 'release'), release);
+    }
+
+    expect(engineLintReason(plan)).toBe(
+      'the lint compile runs an unknown javac, and the engine matches javac 21',
+    );
+  });
+
+  it('logs why javac runs the lint compile when the engine does not match it', () => {
+    const plan = project('17.0.9');
+    const logged: string[] = [];
+
+    expect(
+      engineLint(plan, [file(plan, 'A.java')], {
+        environment: ENGINE,
+        log: (text) => logged.push(text),
+      }),
+    ).toBeUndefined();
+    expect(logged).toEqual([
+      'nitpicker: the engine does not stand in for the javac lint compile, javac runs it: the lint compile runs javac 17, and the engine matches javac 21\n',
+    ]);
   });
 });
 

@@ -93,6 +93,21 @@ describe('projects run at once', () => {
       ),
     );
   });
+  it('fails the run with the error of a project whose launch broke', async () => {
+    const root = monorepo();
+    writeFiles(root, { 'web/src/a.ts': 'export const a = 2;\n', 'api/src/b.py': 'B = 2\n' });
+    const progress = {
+      write: () => {
+        throw new Error('progress stream closed');
+      },
+    };
+
+    const result = await runAsync(root, ['--jobs', '2'], { projectWorker: WORKER, progress });
+
+    expect(result.exitCode).toBe(2);
+    expect(result.err).toContain('progress stream closed');
+  });
+
   it('refuses a --jobs value that is not a whole number of projects', () => {
     const result = run(monorepo(), ['--jobs', '0']);
 

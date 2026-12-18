@@ -1,7 +1,8 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { type Socket, createConnection } from 'node:net';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
   RUN_ALONE_STATUS,
   RUN_HOSTS_VARIABLE,
@@ -50,7 +51,77 @@ function request(address: string, cwd: string, args: readonly string[], scriptFi
   });
 }
 
+async function exchange(address: string, chunks: readonly string[]): Promise<string> {
+  const closed = new Promise<string>((resolve, reject) => {
+    const received: string[] = [];
+    const socket = createConnection(address);
+    socket.setEncoding('utf8');
+    socket.on('data', (chunk: string) => received.push(chunk));
+    socket.on('error', reject);
+    socket.on('close', () => {
+      resolve(received.join(''));
+    });
+    socket.on('connect', () => {
+      void writeSlowly(socket, chunks);
+    });
+  });
+  return closed;
+}
+
+async function writeSlowly(socket: Socket, chunks: readonly string[]): Promise<void> {
+  for (const chunk of chunks) {
+    socket.write(chunk);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+async function withHosts(check: (address: string) => Promise<void>): Promise<void> {
+  const hosts = await startRunHosts({});
+  try {
+    await check(hosts.environment[RUN_HOSTS_VARIABLE] ?? '');
+  } finally {
+    await hosts.close();
+  }
+}
+
 describe("the run's shared hosts", () => {
+  it('answer a request that names no script or output file without starting a host', async () => {
+    await withHosts(async (address) => {
+      expect(await exchange(address, ['{"script":""}\n'])).toBe(
+        '{"stderr":"the request names no script or output file"}\n',
+      );
+    });
+  });
+
+  it('answer with the failure when the output file cannot be prepared', async () => {
+    await withHosts(async (address) => {
+      const line = JSON.stringify({ script: probe, stdoutFile: path.join(directory, 'no', 'out') });
+      const answer = await exchange(address, [`${line}\n`]);
+
+      expect(answer).toMatch(/^\{"stderr":"Error: ENOENT: no such file or directory[^\n]*\}\n$/u);
+    });
+  });
+
+  it('read a request that arrives in several pieces', async () => {
+    await withHosts(async (address) => {
+      const stdoutFile = path.join(directory, 'pieces-out');
+      writeFileSync(stdoutFile, '');
+      const line = JSON.stringify({ script: probe, args: ['0'], cwd: one, stdoutFile });
+      const answer = await exchange(address, [line.slice(0, 10), `${line.slice(10)}\n`]);
+
+      expect(answer).toBe('{"status":0,"stderr":"note"}\n');
+    });
+  });
+
+  it('start without hosts when no socket can be made', async () => {
+    vi.stubEnv('TMPDIR', path.join(directory, 'missing-temporary-folder'));
+    try {
+      expect((await startRunHosts({})).environment).toEqual({});
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('run one script for packages in different folders on the same host, one after another', async () => {
     const hosts = await startRunHosts({});
     const address = hosts.environment[RUN_HOSTS_VARIABLE] ?? '';

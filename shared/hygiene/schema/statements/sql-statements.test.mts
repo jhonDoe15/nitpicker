@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { sqlSchema } from './sql-statements.mts';
+
+function changesOf(sql: string) {
+  return (sqlSchema(sql).changes ?? []).map(({ kind, table, name, to }) => ({
+    kind,
+    table,
+    name,
+    to,
+  }));
+}
+
+describe('sqlSchema changes', () => {
+  it.each([
+    [
+      'drop column',
+      'ALTER TABLE orders DROP COLUMN note;',
+      { kind: 'drop-column', table: 'orders', name: 'note', to: undefined },
+    ],
+    [
+      'drop constraint',
+      'ALTER TABLE orders DROP CONSTRAINT fk_owner;',
+      { kind: 'drop-constraint', table: 'orders', name: 'fk_owner', to: undefined },
+    ],
+    [
+      'rename table',
+      'ALTER TABLE orders RENAME TO purchases;',
+      { kind: 'rename-table', table: 'orders', name: undefined, to: 'purchases' },
+    ],
+    [
+      'rename column',
+      'ALTER TABLE orders RENAME COLUMN note TO memo;',
+      { kind: 'rename-column', table: 'orders', name: 'note', to: 'memo' },
+    ],
+    [
+      'rename constraint',
+      'ALTER TABLE orders RENAME CONSTRAINT fk_owner TO fk_user;',
+      { kind: 'rename-constraint', table: 'orders', name: 'fk_owner', to: 'fk_user' },
+    ],
+  ])('reads %s', (_name, sql, change) => {
+    expect(changesOf(sql)).toEqual([change]);
+  });
+
+  it('reads every table of a drop table statement', () => {
+    expect(changesOf('DROP TABLE IF EXISTS a, b;').map(({ table }) => table)).toEqual(['a', 'b']);
+  });
+
+  it.each([
+    ['a drop with nothing named', 'ALTER TABLE orders DROP'],
+    ['a rename without a target', 'ALTER TABLE orders RENAME COLUMN note'],
+    ['a rename column that names nothing', 'ALTER TABLE orders RENAME COLUMN'],
+    [
+      'an alteration that is not a drop or a rename',
+      'ALTER TABLE orders ALTER COLUMN note TYPE text',
+    ],
+    ['an alteration without actions', 'ALTER TABLE orders ;'],
+  ])('reads no change from %s', (_name, sql) => {
+    expect(changesOf(sql)).toEqual([]);
+  });
+
+  it('leaves out the changes inside a dollar-quoted body', () => {
+    const sql = 'DO $$ BEGIN ALTER TABLE a DROP COLUMN b; END $$;\nALTER TABLE c DROP COLUMN d;';
+
+    expect(changesOf(sql).map(({ table }) => table)).toEqual(['c']);
+  });
+});

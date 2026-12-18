@@ -42,6 +42,14 @@ describe('Javadoc parse errors', () => {
     expect(ingestCheckstyle(xml, { root: '/work/app' }).findings).toHaveLength(2);
   });
 
+  it('counts the parse errors that name no line as one comment', () => {
+    const noLine = `<error severity="error" message="${PARSE_ERROR}" source="${CHECKS}.javadoc.SummaryJavadocCheck"/>`;
+    const noMessage = `<error line="1" severity="error" source="${CHECKS}.javadoc.SummaryJavadocCheck"/>`;
+    const xml = report([noLine, noLine, noMessage]);
+
+    expect(ingestCheckstyle(xml, { root: '/work/app' }).findings).toHaveLength(2);
+  });
+
   it('still reports the findings of a comment that parses', () => {
     const xml = report([
       parseError('javadoc.SummaryJavadocCheck'),

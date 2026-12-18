@@ -25,22 +25,16 @@ function drain(pool: Pool): void {
   }
 }
 
-function withdraw(pool: Pool, waiter: Waiter): boolean {
-  const index = pool.waiting.indexOf(waiter);
-  if (index === -1) {
-    return false;
-  }
-  pool.waiting.splice(index, 1);
+function withdraw(pool: Pool, waiter: Waiter): void {
+  pool.waiting.splice(pool.waiting.indexOf(waiter), 1);
   drain(pool);
-  return true;
 }
 
 function enqueue(pool: Pool, weight: number, signal: AbortSignal | undefined): Promise<Release> {
   return new Promise((resolve, reject) => {
     function onAbort(): void {
-      if (withdraw(pool, waiter)) {
-        reject(withdrawn());
-      }
+      withdraw(pool, waiter);
+      reject(withdrawn());
     }
     const waiter: Waiter = {
       weight,

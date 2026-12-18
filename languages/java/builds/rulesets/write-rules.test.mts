@@ -12,7 +12,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
-import { withGuardChecks } from '../checkstyle/checkstyle-config.mts';
+import {
+  nitpickerCheckstyleConfig,
+  reportingCheckstyleConfig,
+  withGuardChecks,
+} from '../checkstyle/checkstyle-config.mts';
+import { unformattedCheckstyle } from './rules-plan.mts';
 import { scopedRuleset } from './pmd-rulesets.mts';
 import {
   ON_ENGINE,
@@ -24,6 +29,12 @@ import { STRUCTURE_ENGINE_LOG } from '../structure/structure-engine.mts';
 import { main, PMD_RULESETS_LIST, PMD_RUN_RULESETS_LIST, writeRules } from './write-rules.mts';
 
 const roots: string[] = [];
+const BUNDLED_CHECKS = [
+  '<module name="Checker"><module name="TreeWalker">',
+  '<module name="GoogleNonConstantFieldName"/><module name="MethodName">',
+  '<property name="format" value="^[a-z]$"/></module><module name="TodoComment">',
+  '<property name="id" value="TodoFormat"/></module></module></module>',
+].join('');
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -101,6 +112,30 @@ describe('write-rules', () => {
 
     expect(readFileSync(output, 'utf8')).toBe(
       withGuardChecks(readFileSync(source, 'utf8'), ['checkstyle-all.xml']),
+    );
+  });
+
+  it.each([
+    ['none', 'unformatted'],
+    ['spring', 'spring'],
+    [undefined, 'formatted'],
+  ] as const)('writes the Checkstyle config for the java style %s', (javaStyle, formatting) => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-write-rules-'));
+    roots.push(directory);
+    const source = path.join(directory, 'source.xml');
+    const output = path.join(directory, 'checkstyle.xml');
+    writeFileSync(source, BUNDLED_CHECKS);
+    const plan = path.join(directory, 'plan.json');
+    writeFileSync(plan, JSON.stringify({ source, output, javaStyle, indentation: 2 }));
+    const bundled = nitpickerCheckstyleConfig(readFileSync(source, 'utf8'));
+
+    main(['checkstyle-config', plan]);
+
+    expect(readFileSync(output, 'utf8')).toBe(
+      reportingCheckstyleConfig(
+        formatting === 'unformatted' ? unformattedCheckstyle(bundled, 2) : bundled,
+        formatting,
+      ),
     );
   });
 

@@ -4,8 +4,11 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { JavaFinding, JavaPolicy } from '../../adapters/typed/java-values.mts';
 import { reviewRuleFindings } from '../project-wide.mts';
+import { computeAheadPart } from './reuse-ahead-compute.mts';
 import {
+  computeReusePart,
   launchReuseProcess,
+  reviewPart,
   reviewRulesAhead,
   startReuseAhead,
   stopReuseAhead,
@@ -242,5 +245,18 @@ describe('starting the review child from a Gradle report', () => {
     );
     expect(calls).toEqual([]);
     expect(findings).toHaveLength(50);
+  });
+});
+
+describe('the part an ahead run computes', () => {
+  it('is the review findings for a review request and the reuse facts for any other', () => {
+    const root = walkerProject();
+    const review = reviewRequest(root, inputsWith()) ?? '';
+    const reuse = reuseRequest(root, { ...inputsWith(), projects: PROJECTS });
+
+    expect(computeAheadPart(review)).toEqual(
+      reviewPart(reviewRuleFindings(root, { ...inputsWith(), projects: PROJECTS })),
+    );
+    expect(computeAheadPart(reuse)).toEqual(computeReusePart(reuse));
   });
 });

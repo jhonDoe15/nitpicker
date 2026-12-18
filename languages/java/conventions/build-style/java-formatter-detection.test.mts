@@ -267,6 +267,50 @@ describe('declaredJavaFormatter', () => {
     });
   });
 
+  it('ignores a pom plugin without an artifact id', () => {
+    expect(
+      declared({
+        'pom.xml':
+          '<project><build><plugins><plugin><groupId>g</groupId></plugin></plugins></build></project>',
+      }),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    [
+      'a pre-commit hook that asks pretty-format-java for palantir',
+      '.pre-commit-config.yaml',
+      'hooks:\n  - id: pretty-format-java\n    args: [--palantir]\n',
+      { formatter: 'palantir', aosp: false, outside: '.pre-commit-config.yaml' },
+    ],
+    [
+      'an enabled google plugin in IntelliJ with the AOSP style',
+      '.idea/google-java-format.xml',
+      '<option name="enabled" value="true"/><option name="style" value="AOSP"/>',
+      { formatter: 'google', aosp: true, outside: '.idea/google-java-format.xml' },
+    ],
+    [
+      'an enabled google plugin in IntelliJ with the default style',
+      '.idea/google-java-format.xml',
+      '<option name="enabled" value="true"/>',
+      { formatter: 'google', aosp: false, outside: '.idea/google-java-format.xml' },
+    ],
+    [
+      'a disabled google plugin in IntelliJ',
+      '.idea/google-java-format.xml',
+      '<option/>',
+      undefined,
+    ],
+  ])('reads %s', (_name, file, text, expected) => {
+    expect(detailed({ [file]: text })).toEqual(expected);
+  });
+
+  it('skips a file it listed but cannot read', () => {
+    const unreadable = { paths: () => ['.pre-commit-config.yaml'], readMany: () => new Map() };
+
+    expect(declaredJavaFormatter(unreadable)).toEqual({ declared: undefined, notes: [] });
+  });
+
   it('survives a pom that is not well-formed', () => {
     expect(declared({ 'pom.xml': '<project><plugin>' })).toBeUndefined();
   });

@@ -34,17 +34,24 @@ export function isGeneratedText(text: string): boolean {
 
 type BlockState = 'inside' | 'outside' | 'code';
 
+function plainLineState(line: string): BlockState {
+  return line === '' || LINE_COMMENT.test(line) ? 'outside' : 'code';
+}
+
+function blockLineState(rest: string): BlockState {
+  const end = rest.indexOf(BLOCK_END);
+  if (end === -1) {
+    return 'inside';
+  }
+  return rest.slice(end + BLOCK_END.length).trim() === '' ? 'outside' : 'code';
+}
+
 function nextBlockState(line: string, inBlock: boolean): BlockState {
   const opened = !inBlock && line.startsWith(BLOCK_START);
   if (!(inBlock || opened)) {
-    return line === '' || LINE_COMMENT.test(line) ? 'outside' : 'code';
+    return plainLineState(line);
   }
-  const rest = opened ? line.slice(BLOCK_START.length) : line;
-  const end = rest.indexOf(BLOCK_END);
-  if (end !== -1 && rest.slice(end + BLOCK_END.length).trim() !== '') {
-    return 'code';
-  }
-  return end === -1 ? 'inside' : 'outside';
+  return blockLineState(opened ? line.slice(BLOCK_START.length) : line);
 }
 
 export function leadingCommentLines(lines: readonly string[]): number {
