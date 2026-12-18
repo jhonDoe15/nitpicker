@@ -186,25 +186,43 @@ function alterTable(tokens: readonly Token[], start: number, schema: SchemaFacts
   return end < 0 ? tokens.length : end;
 }
 
+type Target = { readonly constraint: boolean; readonly index: number; readonly at: number };
+
+function dropChange(
+  table: string | undefined,
+  action: readonly Token[],
+  { constraint, index, at }: Target,
+): SchemaChange[] {
+  const named = action[index];
+  const kind = constraint ? 'drop-constraint' : 'drop-column';
+  return named === undefined ? [] : [{ kind, table, name: named.word, at }];
+}
+
+function renameChange(
+  table: string | undefined,
+  action: readonly Token[],
+  { constraint, index, at }: Target,
+): SchemaChange[] {
+  const named = action[index];
+  if (isWord(named, 'to')) {
+    return [{ kind: 'rename-table', table, to: nameAt(action, index + 1).name, at }];
+  }
+  const to = isWord(action[index + 1], 'to') ? action[index + 2]?.word : undefined;
+  const kind = constraint ? 'rename-constraint' : 'rename-column';
+  return named === undefined || to === undefined ? [] : [{ kind, table, name: named.word, to, at }];
+}
+
 function alteration(table: string | undefined, action: readonly Token[]): SchemaChange[] {
   const [verb] = action;
   if (verb === undefined || !(isWord(verb, 'drop') || isWord(verb, 'rename'))) {
     return [];
   }
   const constraint = isWord(action[1], 'constraint');
-  const target = skipped(action, isWord(action[1], 'column') || constraint ? 2 : 1, OPTIONAL);
-  const named = action[target];
-  const at = verb.at;
-  if (isWord(verb, 'drop')) {
-    const kind = constraint ? 'drop-constraint' : 'drop-column';
-    return named === undefined ? [] : [{ kind, table, name: named.word, at }];
-  }
-  if (isWord(named, 'to')) {
-    return [{ kind: 'rename-table', table, to: nameAt(action, target + 1).name, at }];
-  }
-  const to = isWord(action[target + 1], 'to') ? action[target + 2]?.word : undefined;
-  const kind = constraint ? 'rename-constraint' : 'rename-column';
-  return named === undefined || to === undefined ? [] : [{ kind, table, name: named.word, to, at }];
+  const index = skipped(action, isWord(action[1], 'column') || constraint ? 2 : 1, OPTIONAL);
+  const target = { constraint, index, at: verb.at };
+  return isWord(verb, 'drop')
+    ? dropChange(table, action, target)
+    : renameChange(table, action, target);
 }
 
 function dropTables(tokens: readonly Token[], start: number, schema: SchemaFacts): number {

@@ -33,16 +33,18 @@ function detectedReactVersion(): string {
   }
 }
 
+function isVersionOnly(own: unknown): boolean {
+  return (
+    typeof own === 'object' && own !== null && Object.keys(own).every((key) => key === 'version')
+  );
+}
+
 function settingsVersion(settings: Rule.RuleContext['settings']): string | undefined {
   const own: unknown = settings['react-x'];
   if (own === undefined) {
     return detectedReactVersion();
   }
-  if (
-    typeof own !== 'object' ||
-    own === null ||
-    Object.keys(own).some((key) => key !== 'version')
-  ) {
+  if (!isVersionOnly(own)) {
     return undefined;
   }
   const version = fieldOf(own, 'version');
