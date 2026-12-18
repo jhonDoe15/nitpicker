@@ -85,7 +85,7 @@ export async function runStaticCheck(
   }
 }
 
-function runArchitecture(options: StaticCheckOptions): Finding[] {
+async function runArchitecture(options: StaticCheckOptions): Promise<Finding[]> {
   if (options.patterns.length === 0) {
     throw new Error('Architecture requires at least one --pattern');
   }
@@ -93,7 +93,7 @@ function runArchitecture(options: StaticCheckOptions): Finding[] {
   if (layout.projectCodeFiles(options.projectRoot).length === 0) return [];
   const patterns = existingRoots(options.projectRoot, options.patterns);
   if (patterns.length === 0) return [];
-  const report = loadDependencyGraph({
+  const report = await loadDependencyGraph({
     projectRoot: options.projectRoot,
     policyRoot: options.policyRoot,
     liveProjectRoot: options.liveProjectRoot,

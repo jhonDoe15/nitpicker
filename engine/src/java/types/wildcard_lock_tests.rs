@@ -74,7 +74,8 @@ fn the_class_file_read_ends_while_other_files_wait_for_it() {
             let (project, sender) = (Arc::clone(&project), sender.clone());
             pool.spawn(move || {
                 spin(at);
-                let _ = sender.send(project.index.super_wildcards_may_report());
+                let index = &project.index;
+                let _ = sender.send(if at % 2 == 0 { index.super_wildcards_may_report() } else { index.inline_me_names().is_empty() && index.guarded_names().is_empty() });
             });
         }
         let deadline = Instant::now() + LIMIT;

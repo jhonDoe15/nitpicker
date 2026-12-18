@@ -193,6 +193,7 @@ final class FlowInterpreter extends Interpreter<Flow> {
     }
     if (instance && library.isMutator(call.owner, call.name)) {
       flow.store(index(insn), call.name, values.get(0).alias, Aliases.taintOf(values, 1));
+      flow.keyedBy(index(insn), library.keyOf(call.owner, call.name, values));
     }
     library.staticTarget(call.owner, call.name).filter(target -> target < values.size()).ifPresent(target ->
         flow.store(index(insn), call.name, values.get(target).alias, Aliases.taintOf(values, 0)));

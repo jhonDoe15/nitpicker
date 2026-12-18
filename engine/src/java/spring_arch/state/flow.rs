@@ -14,6 +14,9 @@ pub const LAMBDA: &str = "lambda:";
 pub const SOURCE: &str = "source:";
 pub const OUTER: &str = "outer:";
 pub const HELD: &str = "held:";
+/// An object reached through a static field (a field or a getter of a static singleton): a keyed store into it is
+/// reported, any other write to it is the singleton's own business.
+pub const SINGLETON: &str = "singleton:";
 
 pub type Id = Rc<str>;
 pub type Ids = BTreeSet<Id>;
@@ -81,11 +84,13 @@ impl Flow {
     }
 }
 
-/// `MethodFlow.Store`: a write of `values` into `targets`; `op` names it in the finding.
+/// `MethodFlow.Store`: a write of `values` into `targets`; `op` names it in the finding. `keys` is what the key of a
+/// keyed map write (`put`, `compute`, ...) carries.
 #[derive(Debug)]
 pub struct Store {
     pub targets: Ids,
     pub values: Ids,
+    pub keys: Ids,
     pub op: String,
 }
 
@@ -170,9 +175,15 @@ impl MethodFlow {
     }
 
     pub fn store(&mut self, key: String, op: &str, targets: &Ids, values: &Ids) {
-        let store = self.stores.entry(key).or_insert_with(|| Store { targets: Ids::new(), values: Ids::new(), op: op.to_string() });
+        let store = self.stores.entry(key).or_insert_with(|| Store { targets: Ids::new(), values: Ids::new(), keys: Ids::new(), op: op.to_string() });
         store.targets.extend(targets.iter().cloned());
         store.values.extend(values.iter().cloned());
+    }
+
+    pub fn keyed_by(&mut self, key: &str, keys: Ids) {
+        if let Some(store) = self.stores.get_mut(key) {
+            store.keys.extend(keys);
+        }
     }
 
     pub fn call(&mut self, index: usize, call: Call, arguments: &[Flow]) {
@@ -207,6 +218,8 @@ pub fn field_of(alias: &Ids, owner: &str, name: &str, stateful: &dyn Fn(&str) ->
             fields.insert(id(format!("{HELD}{outer}#{name}")));
         } else if !own && !found.starts_with(NEW) && !found.starts_with(LAMBDA) && stateful(owner) {
             fields.insert(id(format!("{HELD}{owner}#{name}")));
+        } else if let Some(field) = found.strip_prefix(STATIC).filter(|_| !own) {
+            fields.insert(id(format!("{SINGLETON}{field}")));
         } else if !own {
             fields.insert(found.clone());
         }
@@ -218,7 +231,7 @@ pub fn field_of(alias: &Ids, owner: &str, name: &str, stateful: &dyn Fn(&str) ->
 pub fn held(returns: &Ids, values: &[Flow], instance: bool, owner: &str, stateful: &dyn Fn(&str) -> bool) -> Ids {
     let mut held = Ids::new();
     for found in returns {
-        if found.starts_with(STATIC) || found.starts_with(HELD) {
+        if found.starts_with(STATIC) || found.starts_with(HELD) || found.starts_with(SINGLETON) {
             held.insert(found.clone());
         } else if let Some(index) = found.strip_prefix(ARG) {
             if let Some(value) = index.parse::<usize>().ok().and_then(|index| values.get(index)) {
@@ -232,7 +245,7 @@ pub fn held(returns: &Ids, values: &[Flow], instance: bool, owner: &str, statefu
 }
 
 pub fn returnable(found: &str) -> bool {
-    [STATIC, FIELD, HELD, ARG].iter().any(|prefix| found.starts_with(prefix))
+    [STATIC, FIELD, HELD, SINGLETON, ARG].iter().any(|prefix| found.starts_with(prefix))
 }
 
 pub fn taint_of(values: &[Flow], from: usize) -> Ids {
@@ -262,15 +275,17 @@ mod tests {
         found.iter().map(|one| id(*one)).collect()
     }
 
-    /// #4049: the map a static singleton's method hands out of its own state is reachable from the static, so request
-    /// data put into it (`Locator.shared.rows().put(userId, details)`) still reaches it; nothing in the bytecode tells
-    /// a constant key meant to be shared from a request-derived one.
+    /// #4049: what a static singleton's field or method hands out of its own state is the singleton, not the static
+    /// field: `Locator.shared.rows().put(userId, details)` still reports, through the request-derived key, while a
+    /// write under a constant key is the singleton's own shared state.
     #[test]
-    fn a_field_handed_out_by_a_method_of_a_static_singleton_stays_the_static() {
+    fn a_field_handed_out_by_a_method_of_a_static_singleton_is_the_singleton() {
         let receiver = Flow::new(1, Ids::new(), ids(&["static:Locator.shared"]));
         let plain = |_: &str| false;
-        assert_eq!(held(&ids(&["field:rows"]), std::slice::from_ref(&receiver), true, "Store", &plain), ids(&["static:Locator.shared"]));
-        assert_eq!(field_of(receiver.alias(), "Cell", "value", &plain), ids(&["static:Locator.shared"]));
+        assert_eq!(held(&ids(&["field:rows"]), std::slice::from_ref(&receiver), true, "Store", &plain), ids(&["singleton:Locator.shared"]));
+        assert_eq!(field_of(receiver.alias(), "Cell", "value", &plain), ids(&["singleton:Locator.shared"]));
+        let reached = Flow::new(1, Ids::new(), ids(&["singleton:Locator.shared"]));
+        assert_eq!(field_of(reached.alias(), "Cell", "value", &plain), ids(&["singleton:Locator.shared"]));
         let own = Flow::new(1, Ids::new(), ids(&["new:4"]));
         assert_eq!(held(&ids(&["field:rows"]), &[own], true, "Store", &plain), ids(&["new:4"]));
     }

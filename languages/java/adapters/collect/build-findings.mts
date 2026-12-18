@@ -21,7 +21,11 @@ import { type JavaPolicy, callUntyped, findingsOf } from '../typed/java-values.m
 import { type JavaReport, type JavaRunOptions, budgetOf } from '../typed/java-run-options.mts';
 import { fieldOf, optionalText } from '../../../../shared/values/readers.mts';
 import { stopReuseAhead } from '../../builds/reuse-ahead/reuse-ahead.mts';
-import { startGradleReuse, startMavenReuse } from '../../builds/reuse-ahead/reuse-start.mts';
+import {
+  startGradleReuse,
+  startMavenReuse,
+  startMavenReview,
+} from '../../builds/reuse-ahead/reuse-start.mts';
 import { openGradleHosts } from '../../builds/host/gradle/gradle-hosts.mts';
 import {
   type FailedToolRecord,
@@ -246,6 +250,7 @@ function mavenFindings(projectRoot: string, options: JavaRunOptions): JavaReport
     },
   });
   const { moduleDirs } = run;
+  startMavenReview(projectRoot, moduleDirs, options.policy);
   const manifest = mergedRoots(projectRoot, moduleDirs, MAVEN_REPORT_DIRECTORY);
   const duplicates = {
     reportRoot: path.join(projectRoot, MAVEN_REPORT_DIRECTORY),

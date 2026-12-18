@@ -5,11 +5,12 @@ import { withoutRefutedFormat } from '../adapters/reporting/format-findings.mts'
 import { readProjectDuplicateFindings } from '../adapters/kotlin/kotlin-duplicates.mts';
 import { retargetSentence } from '../../../shared/messages/exception-sentence.mts';
 import { inModule } from './paths/module-path.mts';
-import { projectWideReport } from './project-wide.mts';
+import { projectWideReport, reportModuleProjects } from './project-wide.mts';
 import { resolveInside } from '../../../shared/conventions/read-inside.mts';
 import {
   fieldOf,
   fieldsOf,
+  listOf,
   textOf,
   textsOf,
   optionalText,
@@ -149,6 +150,18 @@ export function moduleProjectOf(
   };
 }
 
+export function mavenReportProjects(
+  projectRoot: string,
+  moduleDirs: readonly string[],
+  reportDirectory: string,
+): readonly unknown[] {
+  if (isProjectRoot(projectRoot, moduleDirs)) {
+    const { report } = moduleReport(projectRoot, reportDirectory);
+    return listOf(callUntyped(reportModuleProjects, fieldOf(report, 'modules'), 'root'));
+  }
+  return moduleDirs.map((moduleDir) => moduleProject(projectRoot, moduleDir, { reportDirectory }));
+}
+
 export function readModuleFindings(
   projectRoot: string,
   moduleDirs: readonly string[],
@@ -202,8 +215,8 @@ export function readModuleReport(
       startupFacts,
     }).findings.map((finding) => prefixedFinding(finding, prefix));
   });
-  const wide: unknown = projectWideReport(projectRoot, {
-    projects: moduleDirs.map((moduleDir) => moduleProject(projectRoot, moduleDir, options)),
+  const wide: unknown = callUntyped(projectWideReport, projectRoot, {
+    projects: mavenReportProjects(projectRoot, moduleDirs, options.reportDirectory),
     mergedRoot: path.join(projectRoot, options.reportDirectory),
     manifest: merged,
     kotlin: options['preset'] === 'kotlin',
