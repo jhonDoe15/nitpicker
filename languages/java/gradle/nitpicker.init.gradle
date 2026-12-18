@@ -65,6 +65,9 @@ settingsEvaluated { settings ->
 def relativeToRoot = { File file ->
     analysisRoot.toPath().relativize(file.toPath()).toString().replace('\\', '/')
 }
+def insideAnalysisRoot = { File file ->
+    file.toPath().toAbsolutePath().normalize().startsWith(analysisRoot.toPath().toAbsolutePath().normalize())
+}
 
 def pitContext = [
     mutators: pitMutators, settings: nitpickerSettings, historyRecorded: pitHistoryRecorded,
@@ -632,7 +635,7 @@ allprojects {
             nitpickerSpringArch "org.ow2.asm:asm-analysis:${pinned.asm}"
         }
         jacoco { toolVersion = pinned.jacoco }
-        def mainSources = sourceSets.main.allJava.sourceDirectories
+        def mainSources = sourceSets.main.allJava.sourceDirectories.filter { insideAnalysisRoot(it) }
         def testSourceSets = {
             def testClassDirs = tasks.withType(Test).collectMany { it.testClassesDirs.files }
             sourceSets.findAll { sourceSet ->
@@ -644,6 +647,12 @@ allprojects {
         project.ext.nitpickerTestSourceSets = testSourceSets
         def testSourceDirectories = {
             testSourceSets().collectMany { it.allJava.sourceDirectories.files }.unique()
+                .findAll { insideAnalysisRoot(it) }
+        }
+        def outsideSourceRoots = {
+            ([sourceSets.main] + testSourceSets()).collectMany { it.allJava.sourceDirectories.files }.unique()
+                .findAll { it.exists() && !insideAnalysisRoot(it) }
+                .collect { projectDir.toPath().relativize(it.toPath()).toString().replace('\\', '/') }.sort()
         }
         def lintedMainDirs = { handWrittenDirs(project, mainSources.files) }
         def lintedTestDirs = { handWrittenDirs(project, testSourceDirectories()) }
@@ -1719,14 +1728,16 @@ allprojects {
                 }
                 def roots = mainSources.files.collect { relativeToRoot(it) }
                 def testRoots = testSourceDirectories().collect { relativeToRoot(it) }
-                def resourceRoots = sourceSets.main.resources.srcDirs.collect { relativeToRoot(it) }
+                def resourceRoots = sourceSets.main.resources.srcDirs.findAll { insideAnalysisRoot(it) }
+                    .collect { relativeToRoot(it) }
                 def generatedRoot = layout.buildDirectory.get().asFile.toPath()
                 def sourceDirsOf = { set ->
                     def languages = set instanceof ExtensionAware
                         ? ['kotlin', 'groovy'].collect { set.extensions.findByName(it) } : []
                     (set.allJava.srcDirs + languages.findAll { it instanceof SourceDirectorySet }
                         .collectMany { it.srcDirs })
-                        .findAll { it.exists() && !it.toPath().startsWith(generatedRoot) }.unique()
+                        .findAll { it.exists() && !it.toPath().startsWith(generatedRoot) && insideAnalysisRoot(it) }
+                        .unique()
                 }
                 def runTestClassDirs = tasks.withType(Test).findAll { it.name != 'nitpickerArchunit' }
                     .collectMany { it.testClassesDirs.files }
@@ -1756,6 +1767,7 @@ allprojects {
                     testAwaitility : hasAwaitility(),
                     published      : publishesLibrary(),
                     unrunTestSourceSets: unrunTestSourceSets,
+                    outsideSourceRoots: outsideSourceRoots(),
                     sourceJava     : project.ext.nitpickerSourceJava(),
                 ])
             }
@@ -1780,6 +1792,31 @@ allprojects {
                         .replaceAll(/\.class$/, '').replace('/', '.')
                 }
             }.unique().sort()
+        }
+        def outerClassesUnder = { Collection<File> roots ->
+            roots.findAll { it.exists() }.collectMany { root ->
+                fileTree(root) { include '**/*.java' }.files.collect {
+                    root.toPath().relativize(it.toPath()).toString().replace('\\', '/')
+                        .replaceAll(/\.java$/, '').replace('/', '.')
+                }
+            } as Set
+        }
+        def packagesOf = { Collection<String> classes ->
+            classes.collect { it.contains('.') ? it.substring(0, it.lastIndexOf('.')) : '' } as Set
+        }
+        def outsideMainClasses = {
+            def declared = sourceSets.main.allJava.sourceDirectories.files
+            def outside = outerClassesUnder(declared.findAll { !insideAnalysisRoot(it) })
+            def inside = outside.isEmpty() ? [] as Set
+                : outerClassesUnder(declared.findAll { insideAnalysisRoot(it) })
+            def ownPackages = packagesOf(outside) - packagesOf(inside)
+            [classes: outside - inside, packages: ownPackages, inside: inside]
+        }
+        def fromOutsideRoot = { Map outside, String name ->
+            def outer = name.contains('$') ? name.substring(0, name.indexOf('$')) : name
+            def packageName = outer.contains('.') ? outer.substring(0, outer.lastIndexOf('.')) : ''
+            !outside.inside.contains(outer) &&
+                (outside.classes.contains(outer) || outside.packages.contains(packageName))
         }
         // Runs on a Gradle worker: staged is a directory of the build's own, read on the task's thread.
         def runJdeps = { Collection<File> classDirs, File staged, Closure onLine ->
@@ -1835,9 +1872,10 @@ allprojects {
                 def testDirs = testSourceSets().collectMany { it.output.classesDirs.files }
                     .findAll { it.exists() && !mainDirs.contains(it) }.unique()
                 def staged = layout.buildDirectory.dir('nitpicker-jdeps-classes').get().asFile
+                def outsideClasses = outsideMainClasses()
                 // jdeps runs on a Gradle worker, so the project's other tool tasks run meanwhile.
                 toolHost.inWorker(task) {
-                    def mainClasses = classNamesIn(mainDirs)
+                    def mainClasses = classNamesIn(mainDirs).findAll { !fromOutsideRoot(outsideClasses, it) }
                     def mainClassSet = mainClasses as Set
                     def testClassSet = classNamesIn(testDirs) as Set
                     def analyzed = (mainDirs + testDirs).findAll { !classNamesIn([it]).isEmpty() }
@@ -2035,7 +2073,8 @@ allprojects {
                         }
                         def manifestFile = new File(directory, 'manifest.json')
                         def manifest = new groovy.json.JsonSlurper().parse(manifestFile)
-                        manifest.sourceRoots = sourceSets.main.java.srcDirs.collect { relative(it) }
+                        manifest.sourceRoots = sourceSets.main.java.srcDirs.findAll { insideAnalysisRoot(it) }
+                            .collect { relative(it) }
                         manifest.kotlin = true
                         manifest.kotlinSourceRoots = kotlinSourceDirs().collect { relative(it) }
                         manifest.kotlinTestSourceRoots = kotlinSourceDirsOf('test').collect { relative(it) }

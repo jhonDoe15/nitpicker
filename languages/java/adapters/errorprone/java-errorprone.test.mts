@@ -193,6 +193,28 @@ describe('readErrorProneFindings', () => {
     );
   });
 
+  it('leaves out diagnostics on a source folder the manifest names as outside the project', () => {
+    const { projectRoot, reportRoot } = reportRootWith((root: string) => [
+      diagnostic(path.join(root, 'src/main/java/demo/A.java')),
+      diagnostic(path.join(root, '../shared/src/main/java/demo/B.java')),
+      diagnostic('/elsewhere/src/main/java/demo/C.java'),
+    ]);
+
+    const findings = readErrorProneFindings({
+      reportRoot,
+      roots: [projectRoot],
+      lintedRoots: ['src/main/java'],
+      manifest: { outsideSourceRoots: ['../shared/src/main/java'] },
+    });
+
+    expect(findings.map(({ rule, path: file }) => [rule, file])).toEqual([
+      ['DeadException', 'src/main/java/demo/A.java'],
+      ['unmapped-path', '.'],
+    ]);
+    expect(fieldOf(findings[1], 'message')).toContain('1 file(s)');
+    expect(fieldOf(findings[1], 'message')).toContain('/elsewhere/src/main/java/demo/C.java');
+  });
+
   it('maps the long form of a project root that the build canonicalized', () => {
     const { projectRoot, reportRoot } = reportRootWith((root: string) => [
       diagnostic(path.join(root, 'src/main/java/demo/A.java')),
