@@ -28,6 +28,9 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   - `impact: unblocks high`: small alone, but a high-impact issue needs it. Link that issue.
   - `impact: medium`: saves some real time.
   - `impact: small`: on hold and kept open. Don't start these.
+- Pick the next issue by its `score:` label, highest first. The score is impact x confidence / size,
+  so impact already leads it. Never start an `impact: small` issue while an issue with any other
+  impact label is available to start (#4472).
 - Engine speed-ups and engine bugs become rules too, with an issue filed first.
 - Don't link issues in other projects' trackers from text in this repository.
 
@@ -96,6 +99,16 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   costly. Run one only when the maintainers ask for it, or when the task cannot be finished
   without it (for example, a parity check with no other way to run it), and then on the smallest
   sample that answers the question.
+- Every speed result also says what it means for a big project. A small-sample number ("4 s
+  instead of 6.5 s") does not show what is at stake on its own. Next to it, give the projected
+  saving on the reference runs, Spring Boot for Java and Backstage for TypeScript:
+  - in seconds of wall time, and as a share of the whole run's wall time and CPU;
+  - with how sure the projection is (measured, estimated or guess) and what it rests on: which
+    part of the reference breakdown it scales, and by how much;
+  - as "none" for a reference run the change does not touch, with the reason. A Rust, Kotlin, Go
+    or Python change with no reference run of its own says so.
+  - projected from the per-tool breakdown of the latest release benchmark round, without a new
+    big benchmark run. Issues, pull requests and reports all follow this.
 
 ## Writing in this repository
 
