@@ -209,15 +209,16 @@ function lintChanged(
 ): void {
   const { plan } = reports;
   const engine = modular ? undefined : engineLint(plan, sources, hooks);
-  if (engine?.handed.length === 0) {
-    writeReports(reports, kept + engine.warnings);
-    return;
-  }
-  const narrowed =
-    engine === undefined ? undefined : lintSources(plan, { sources: engine.handed, modular });
-  if (narrowed?.code === 0) {
-    writeReports(reports, kept + (engine?.warnings ?? '') + narrowed.log);
-    return;
+  if (engine !== undefined) {
+    if (engine.handed.length === 0) {
+      writeReports(reports, kept + engine.warnings);
+      return;
+    }
+    const narrowed = lintSources(plan, { sources: engine.handed, modular });
+    if (narrowed.code === 0) {
+      writeReports(reports, kept + engine.warnings + narrowed.log);
+      return;
+    }
   }
   const result = lintSources(plan, { sources, modular });
   if (result.code === 0) {

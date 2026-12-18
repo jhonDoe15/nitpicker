@@ -157,6 +157,9 @@ describe('baseConfigCoveringHead', () => {
       tools: { typescript: { engine: 'native' } },
     });
     expect(baseConfigCoveringHead(base, {})).toEqual(base);
+    expect(
+      baseConfigCoveringHead({ tools: {} }, { tools: { typescript: { compiler: 'tsgo' } } }),
+    ).toEqual({ tools: { typescript: { compiler: 'tsgo' } } });
   });
 
   it('measures the base with the python entry points both sides declare', () => {

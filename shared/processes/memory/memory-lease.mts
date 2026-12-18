@@ -99,15 +99,10 @@ function releaseOnce(connection: Connection, id: number): Release {
   };
 }
 
-function withdraw(connection: Connection, id: number): boolean {
-  if (!connection.waiting.delete(id)) {
-    return false;
-  }
+function withdraw(connection: Connection, id: number): void {
+  connection.waiting.delete(id);
   settleWaiting(connection);
-  if (!connection.lost) {
-    connection.socket?.write(`${JSON.stringify({ id, release: true })}\n`);
-  }
-  return true;
+  connection.socket?.write(`${JSON.stringify({ id, release: true })}\n`);
 }
 
 function requested(connection: Connection, weight: number, signal?: AbortSignal): Promise<Release> {
@@ -115,9 +110,8 @@ function requested(connection: Connection, weight: number, signal?: AbortSignal)
   connection.nextId += 1;
   return new Promise((resolve, reject) => {
     function onAbort(): void {
-      if (withdraw(connection, id)) {
-        reject(withdrawn());
-      }
+      withdraw(connection, id);
+      reject(withdrawn());
     }
     connection.waiting.set(id, () => {
       signal?.removeEventListener('abort', onAbort);

@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../diff/git/test-support/git-repository.mts';
 import { createJavaAnalyzer } from '../../languages/java/adapters/java-analyzer.mts';
-import { createPythonAnalyzers } from '../../languages/python/adapters/python-analyzer.mts';
+import {
+  PYTHON_ANALYZER_NAME,
+  createPythonAnalyzers,
+} from '../../languages/python/adapters/python-analyzer.mts';
 import { resolveHeadPolicy } from '../../languages/typescript/preset/head-policy.mts';
 import { configureAnalyzers } from './configure-analyzers.mts';
 import { validateConfig } from './validate.mts';
@@ -49,11 +52,11 @@ function hashOf(
 }
 
 function pythonHash(config: NitpickerConfig): (root: string) => unknown {
-  return hashOf(config, { preset: 'python', analyzers: pythonAnalyzers(), index: 0 });
+  return hashOf(config, { preset: PYTHON_ANALYZER_NAME, analyzers: pythonAnalyzers(), index: 0 });
 }
 
 function mutationHash(config: NitpickerConfig): (root: string) => unknown {
-  return hashOf(config, { preset: 'python', analyzers: pythonAnalyzers(), index: 1 });
+  return hashOf(config, { preset: PYTHON_ANALYZER_NAME, analyzers: pythonAnalyzers(), index: 1 });
 }
 
 function kotlinHash(config: NitpickerConfig): (root: string) => unknown {

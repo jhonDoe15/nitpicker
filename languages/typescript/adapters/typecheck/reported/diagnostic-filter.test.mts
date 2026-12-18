@@ -14,6 +14,15 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+function filterOf(generatedFiles: string[] = []) {
+  return {
+    layout: resolveLayout({}, [], { generatedFiles }),
+    contextOnly: new Set<string>(),
+    projectRoot: root,
+    isUntypedGlobal: () => false,
+  };
+}
+
 function reportedFiles(files: Readonly<Record<string, string>>, generatedFiles: string[] = []) {
   for (const [file, text] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -28,12 +37,7 @@ function reportedFiles(files: Readonly<Record<string, string>>, generatedFiles: 
     checkJs: true,
     strict: true,
   });
-  const filter = {
-    layout: resolveLayout({}, [], { generatedFiles }),
-    contextOnly: new Set<string>(),
-    projectRoot: root,
-    isUntypedGlobal: () => false,
-  };
+  const filter = filterOf(generatedFiles);
   return [
     ...new Set(
       names
@@ -64,5 +68,30 @@ describe('type check diagnostics the gate reports', () => {
         'fixtures/typed.ts': WRONG,
       }),
     ).toEqual(['fixtures/typed.ts']);
+  });
+
+  it('keep the diagnostics that belong to no file', () => {
+    const diagnostic = {
+      file: undefined,
+      start: undefined,
+      length: undefined,
+      messageText: 'Cannot find type definition file for node.',
+      category: ts.DiagnosticCategory.Error,
+      code: 2688,
+    };
+    expect(isReportedDiagnostic(diagnostic, filterOf())).toBe(true);
+  });
+
+  it('leave out the diagnostics of files outside the project', () => {
+    const file = ts.createSourceFile('/elsewhere/other.ts', WRONG, ts.ScriptTarget.Latest);
+    const diagnostic = {
+      file,
+      start: 0,
+      length: 1,
+      messageText: 'Type error.',
+      category: ts.DiagnosticCategory.Error,
+      code: 2322,
+    };
+    expect(isReportedDiagnostic(diagnostic, filterOf())).toBe(false);
   });
 });

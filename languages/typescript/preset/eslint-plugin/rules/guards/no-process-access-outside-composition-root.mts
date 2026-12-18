@@ -91,19 +91,25 @@ function isTestWrite(node: Node, options: EnvOptions): boolean {
   );
 }
 
+function isAllowedEnvRead(
+  node: TSESTree.MemberExpression,
+  options: EnvOptions,
+  { reader, ownerIsProcess }: { readonly reader: string; readonly ownerIsProcess: boolean },
+): boolean {
+  return (
+    (reader === 'import.meta' && options.allowImportMetaEnv) ||
+    (ownerIsProcess && isTestWrite(node, options)) ||
+    (options.allowBundlerEnv && isPlainProcess(node.object) && isBundlerReplaced(node))
+  );
+}
+
 function isEnvAccess(
   node: TSESTree.MemberExpression,
   options: EnvOptions,
   ownerIsProcess: boolean,
 ): boolean {
   const reader = propertyText(node) === 'env' ? envReader(node.object, ownerIsProcess) : undefined;
-  if (reader === undefined || (reader === 'import.meta' && options.allowImportMetaEnv)) {
-    return false;
-  }
-  if (ownerIsProcess && isTestWrite(node, options)) {
-    return false;
-  }
-  return !(options.allowBundlerEnv && isPlainProcess(node.object) && isBundlerReplaced(node));
+  return reader !== undefined && !isAllowedEnvRead(node, options, { reader, ownerIsProcess });
 }
 
 function insideMainGuard(node: Node): boolean {

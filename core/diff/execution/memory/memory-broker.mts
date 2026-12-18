@@ -63,11 +63,8 @@ async function admit(
       Math.min(weight, admissible(ledger)),
       lease.withdraw.signal,
     );
-  } catch (error) {
-    if (lease.withdraw.signal.aborted) {
-      return;
-    }
-    throw error;
+  } catch {
+    return;
   }
   if (lease.cancelled || socket.destroyed) {
     release();

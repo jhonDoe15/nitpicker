@@ -53,13 +53,14 @@ function contextualFunction(node: Node): Asking | undefined {
 
 function callOf(node: Node, sourceFile: TypeScript.SourceFile): TypeQuestion['call'] {
   const wrapped = [node];
+  let argument = node;
   for (const current of wrapped) {
     const outer = parentOf(current);
     if (outer !== undefined && ts.isParenthesizedExpression(outer)) {
       wrapped.push(outer);
+      argument = outer;
     }
   }
-  const argument = wrapped.at(-1) ?? node;
   const holder = parentOf(argument);
   if (holder === undefined || !(ts.isCallExpression(holder) || ts.isNewExpression(holder))) {
     return undefined;

@@ -62,4 +62,20 @@ describe('unlessRefuted', () => {
 
     expect(notes()).toEqual([]);
   });
+
+  it('reads sources given as bytes, and hands them back as text when it refuses', () => {
+    const bytes = new Map([
+      ['A.java', new TextEncoder().encode('class A{}\n')],
+      ['B.java', new TextEncoder().encode('class B{}\n')],
+    ]);
+    const { format, notes } = unlessRefuted(formatting(['A.java', 'B.java']), 'google-java-format');
+
+    expect(format(bytes).formatted).toEqual(
+      new Map([
+        ['A.java', 'class A{}\n'],
+        ['B.java', 'class B{}\n'],
+      ]),
+    );
+    expect(notes()).toHaveLength(1);
+  });
 });

@@ -75,6 +75,15 @@ function isSingleLineBanner(trimmed: string): boolean {
   return (spaced || thick) && isShortBannerTitle(middle);
 }
 
+function isFramedTitle(lines: readonly string[]): boolean {
+  return (
+    lines.length === BANNER_LINES &&
+    lines.slice(0, 1).every((line) => ASTERISK_ONLY.test(line)) &&
+    lines.slice(2, 3).every((line) => ASTERISK_ONLY.test(line)) &&
+    lines.slice(1, 2).every((line) => isShortBannerTitle(line))
+  );
+}
+
 export function isAsteriskBanner(body: string): boolean {
   if (!body.includes('\n')) {
     return isSingleLineBanner(body.trim());
@@ -89,17 +98,12 @@ export function isAsteriskBanner(body: string): boolean {
     )
     .filter((line) => line !== '');
   if (lines.length === 1) {
-    return isSingleLineBanner(lines[0] ?? '');
+    return lines.every((line) => isSingleLineBanner(line));
   }
   if (lines.length > 1 && lines.every((line) => ASTERISK_ONLY.test(line))) {
     return true;
   }
-  return (
-    lines.length === BANNER_LINES &&
-    ASTERISK_ONLY.test(lines[0] ?? '') &&
-    ASTERISK_ONLY.test(lines[2] ?? '') &&
-    isShortBannerTitle(lines[1] ?? '')
-  );
+  return isFramedTitle(lines);
 }
 
 export function matchesFrom(

@@ -58,13 +58,11 @@ export function bundlerEntries(projectRoot: string): string[] {
   const root = path.resolve(projectRoot);
   return names
     .filter((name) => BUNDLER_CONFIG.test(name))
-    .flatMap((name) => {
-      const config = path.resolve(root, name);
-      if (!config.startsWith(root + path.sep) || path.dirname(config) !== root) {
-        return [];
-      }
-      return entryPaths(readFileSync(config, 'utf8')).flatMap((entry) => entryGlobs('.', entry));
-    });
+    .flatMap((name) =>
+      entryPaths(readFileSync(path.join(root, name), 'utf8')).flatMap((entry) =>
+        entryGlobs('.', entry),
+      ),
+    );
 }
 
 export function conventionalEntries(sourceRoots: readonly string[]): string[] {

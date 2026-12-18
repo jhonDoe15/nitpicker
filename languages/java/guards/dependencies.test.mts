@@ -106,6 +106,13 @@ describe('dependencyFindings', () => {
   it('says nothing when the project has no main classes to compare with', () => {
     expect(dependencyFindings({ analyzed: false, declared: [declared('g', 'a')] })).toEqual([]);
   });
+
+  it('says nothing about a report that declares nothing or lists no archives', () => {
+    const { archives: _archives, ...withoutArchives } = declared('g', 'a');
+
+    expect(dependencyFindings({ analyzed: true })).toEqual([]);
+    expect(dependencyFindings({ analyzed: true, declared: [withoutArchives] })).toEqual([]);
+  });
 });
 
 describe('readDependencyFindings', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { textOf } from '../../../shared/values/readers.mts';
 import { useProjects } from '../test-support/projects.mts';
-import { describePackageManager } from './package-manager.mts';
+import { describePackageManager } from './install-commands.mts';
 
 const project = useProjects();
 const NODE_MODULES_LINKER = 'nodeLinker: node-modules\n';

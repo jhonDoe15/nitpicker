@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Finding } from '../../values/findings.mts';
 import { hygieneCheck } from '../../test-support/hygiene-check.mts';
 import { fieldLimitFindings } from './field-limits.mts';
+import { requestBoundNames } from './request-bound.mts';
 
 const check = hygieneCheck(fieldLimitFindings);
 
@@ -278,11 +279,16 @@ describe('field limits that disagree', () => {
     it.each([
       'class Admin {\n  @POST\n  @Consumes("application/json")\n  public void add(OrganizationEntity organization) {}\n}\n',
       'class Admin {\n  @RequestMapping(value = "/o", method = RequestMethod.POST)\n  void add(@RequestBody OrganizationEntity o) {}\n}\n',
+      'class Admin {\n  @PostMapping\n  @Operation(summary = describe("x"))\n  void add(OrganizationEntity o) {}\n}\n',
     ])('reports a field bound by the handler %#', (handler) => {
       expect(summary(check({ ...files, 'rest/Admin.java': handler }))).toEqual([
         'model/OrganizationEntity.java:4 OrganizationEntity.alias unbounded',
       ]);
     });
+  });
+
+  it('binds no name from a source file it cannot read', () => {
+    expect(requestBoundNames(['rest/Admin.java'], () => undefined)).toEqual(new Set());
   });
 
   it('reports Go structs with gorm size and validate tags', () => {

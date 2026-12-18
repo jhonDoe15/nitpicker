@@ -279,6 +279,14 @@ describe('binaries and large files', () => {
     expect(findings[0]?.message.split('. ')[0]).toBe('assets/hero.png is 1.0 MB (limit 1 MB)');
   });
 
+  it('has no size for a listed file that git does not store, so it is not large', () => {
+    const { root } = createGitRepository({ 'a.txt': 'a\n' });
+
+    expect(
+      collectRepositoryFindings({ projectRoot: root, files: ['a.txt', 'unstored.bin2'] }),
+    ).toEqual([]);
+  });
+
   it('sizes what git stores, so a large-file storage pointer passes', () => {
     const findings = check(
       { 'design.psd': 'version https://git-lfs.github.com/spec/v1\n' },

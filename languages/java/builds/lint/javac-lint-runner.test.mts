@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LintPlan } from '../typed/lint-plan.mts';
+import type { EngineLintHooks } from './engine/engine-lint.mts';
 import { zipOf } from '../../../../shared/test-support/archives/zip-writer.mts';
 import {
   JAVAC,
@@ -19,6 +21,48 @@ import {
 } from './test-support/lint-project.mts';
 
 const temporaries = createTemporaries();
+
+function engineAnswering(
+  findings: readonly string[],
+  handedBack: readonly string[],
+): EngineLintHooks {
+  return {
+    environment: { NITPICKER_ENGINE: process.execPath },
+    log: () => undefined,
+    run: (args) => {
+      writeFileSync(
+        args[args.indexOf('--out') + 1] ?? '',
+        JSON.stringify({
+          schemaVersion: 1,
+          findings: findings.map((file) => ({
+            file,
+            rule: 'rawtypes',
+            line: 3,
+            column: 0,
+            message: 'found raw type: List',
+          })),
+          handBacks: handedBack.map((file) => ({
+            file,
+            rules: ['rawtypes'],
+            reason: 'not-answered',
+          })),
+        }),
+      );
+      return { status: 0, stdout: '', stderr: '' };
+    },
+  };
+}
+
+function twoSources(second: string): { plan: LintPlan; first: string; other: string } {
+  const root = temporaries.directory();
+  writeFiles(root, { 'src/main/java/demo/A.java': RAW_NAMES, 'src/main/java/demo/B.java': second });
+  const plan = javaPlan(root, { compiler: { release: '21' } });
+  return {
+    plan,
+    first: path.join(root, 'src/main/java/demo/A.java'),
+    other: path.join(root, 'src/main/java/demo/B.java'),
+  };
+}
 
 describe('runJavacLint', () => {
   beforeEach(() => {
@@ -139,6 +183,33 @@ describe('runJavacLint', () => {
         undefined,
       ),
     ).toEqual({ report: [''], failure: undefined });
+  });
+
+  const RAW_A = 'src/main/java/demo/A.java:3: warning: [rawtypes] found raw type: List';
+  const RAW_B = 'src/main/java/demo/B.java:3: warning: [rawtypes] found raw type: List';
+  it.each([
+    ['answers every file', 'package demo;\nclass B { }\n', false, [RAW_A], false],
+    [
+      'hands a file back that javac lints',
+      RAW_NAMES.replace('A', 'B'),
+      true,
+      [RAW_A, RAW_B],
+      false,
+    ],
+    ['hands back a file javac cannot compile', 'class B {\n  int x =\n}\n', true, [], true],
+  ])('lints with the engine when it %s', (_name, second, handsBack, headers, failed) => {
+    const { plan, first, other } = twoSources(second);
+
+    const { report, failure } = lint(
+      plan,
+      undefined,
+      engineAnswering([first], handsBack ? [other] : []),
+    );
+
+    expect({ headers: warningHeaders(report), failed: failure !== undefined }).toEqual({
+      headers,
+      failed,
+    });
   });
 
   it('writes the compiler output to the failure report when the lint compile fails', () => {

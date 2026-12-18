@@ -39,10 +39,14 @@ function isMarkupToken(token: Token | undefined): token is Token {
   return token !== undefined && token.kind === 'string' && MARKUP.test(token.text);
 }
 
+function isNumeric(only: Token | undefined, numbers: Numbers): boolean {
+  return only !== undefined && (['number', 'char'].includes(only.kind) || numbers.has(only.text));
+}
+
 function isSafeTokens(tokens: readonly Token[], numbers: Numbers): boolean {
   const words = tokens.map(({ text }) => text);
   const only = tokens.length === 1 ? tokens[0] : undefined;
-  if (only !== undefined && (['number', 'char'].includes(only.kind) || numbers.has(only.text))) {
+  if (isNumeric(only, numbers)) {
     return true;
   }
   if (only?.kind === 'string') {

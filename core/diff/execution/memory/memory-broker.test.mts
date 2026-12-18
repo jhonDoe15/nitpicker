@@ -335,6 +335,19 @@ describe('withdrawn broker requests', () => {
     ]);
   });
 
+  it('grants a request of no weight at once and gives a resident lease back only once', async () => {
+    const started = await startMemoryBroker(1000);
+    brokers.push(started);
+    const none = await createWeightedSemaphore(10).acquire(0);
+    const resident = await started.resident?.acquire(300);
+
+    expect(() => {
+      none();
+      resident?.();
+      resident?.();
+    }).not.toThrow();
+  });
+
   it('refuses a request whose signal is already aborted', async () => {
     const opened = vi.fn(() => new FakeBrokerSocket());
     const withdraw = new AbortController();

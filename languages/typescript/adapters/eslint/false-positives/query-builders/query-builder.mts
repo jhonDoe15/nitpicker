@@ -98,18 +98,25 @@ function isKnexReceiver(expression: TypeScript.Expression): boolean {
   return false;
 }
 
-export function isQueryBuilderCallback({ node }: Report): boolean {
+type Node = TypeScript.Node;
+
+type Callback = TypeScript.ArrowFunction | TypeScript.FunctionExpression;
+
+function synchronousCallback(node: Node): Callback | undefined {
   const callback = [node, ...ancestorsOf(node)].find((candidate) => ts.isFunctionLike(candidate));
   if (
     callback === undefined ||
-    !(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback)) ||
-    callback.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword)
+    !(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))
   ) {
-    return false;
+    return undefined;
   }
-  if (node.getStart() > callback.body.getStart()) {
-    return false;
-  }
+  const isAsync = callback.modifiers?.some(
+    (modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword,
+  );
+  return isAsync === true ? undefined : callback;
+}
+
+function isKnexCallbackArgument(callback: Callback): boolean {
   const method = callTaking(callback)?.expression;
   return (
     method !== undefined &&
@@ -117,5 +124,14 @@ export function isQueryBuilderCallback({ node }: Report): boolean {
     CALLBACKS.has(method.name.text) &&
     isKnexReceiver(method.expression) &&
     returnsBuilder(callback)
+  );
+}
+
+export function isQueryBuilderCallback({ node }: Report): boolean {
+  const callback = synchronousCallback(node);
+  return (
+    callback !== undefined &&
+    node.getStart() <= callback.body.getStart() &&
+    isKnexCallbackArgument(callback)
   );
 }

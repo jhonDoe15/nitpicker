@@ -12,11 +12,13 @@ describe('unbound-method in tests', () => {
     const source = `${STORE}expect(store.save).toHaveBeenCalledTimes(1);
 vi.mocked(store.save).mockReturnValue(undefined);
 jest.mocked(store.save as Store['save']);
+expect(store['save']).toHaveBeenCalled();
 `;
     const reports = [
       { needle: 'store.save', occurrence: 0 },
       { needle: 'store.save', occurrence: 1 },
       { needle: 'store.save', occurrence: 2 },
+      { needle: "store['save']" },
     ];
     expect(keptNeedles('src/store.test.ts', source, UNBOUND, reports)).toStrictEqual([]);
   });
@@ -26,14 +28,16 @@ jest.mocked(store.save as Store['save']);
 setTimeout(store.save, 0);
 expect(wrap(store.save)).toBe(1);
 expect(1, store.save).toBe(1);
+inspect()(store.save);
 `;
     const reports = [
+      { needle: 'store.save', occurrence: 4 },
       { needle: 'store.save', occurrence: 0 },
       { needle: 'store.save', occurrence: 1 },
       { needle: 'store.save', occurrence: 2 },
       { needle: 'store.save', occurrence: 3 },
     ];
-    expect(keptNeedles('src/store.test.ts', source, UNBOUND, reports)).toHaveLength(4);
+    expect(keptNeedles('src/store.test.ts', source, UNBOUND, reports)).toHaveLength(5);
   });
 
   it('keeps expect arguments outside test files', () => {
@@ -67,13 +71,17 @@ jest.isolateModules(() => { require('./fresh'); });
     const source = `const legacy = require('./legacy');
 jest.mock(require('./path'));
 describe('x', () => { require('./inside'); });
+const lazy = () => require('./lazy');
+wrapper()(() => require('./wrapped'));
 `;
     const reports = [
+      { needle: "require('./lazy')" },
+      { needle: "require('./wrapped')" },
       { needle: "require('./legacy')" },
       { needle: "require('./path')" },
       { needle: "require('./inside')" },
     ];
-    expect(keptNeedles('src/client.test.ts', source, RULE, reports)).toHaveLength(3);
+    expect(keptNeedles('src/client.test.ts', source, RULE, reports)).toHaveLength(5);
   });
 });
 
@@ -96,9 +104,10 @@ describe('expect-expect with expected type errors', () => {
   run(text);
 });
 test('later', () => { run(); }); // @ts-expect-error after the callback
+const lonely = 1;
 `;
-    const reports = [{ needle: 'it' }, { needle: 'test' }];
-    expect(keptNeedles('src/ref.test.ts', source, 'jest/expect-expect', reports)).toHaveLength(2);
+    const reports = [{ needle: 'it' }, { needle: 'test' }, { needle: 'lonely' }];
+    expect(keptNeedles('src/ref.test.ts', source, 'jest/expect-expect', reports)).toHaveLength(3);
   });
 });
 

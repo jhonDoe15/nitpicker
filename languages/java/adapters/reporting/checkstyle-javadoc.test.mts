@@ -29,6 +29,34 @@ describe('Javadoc layout', () => {
   });
 });
 
+describe('Javadoc layout around other comments', () => {
+  it('keeps a finding on a line that no doc comment covers and one without a line', () => {
+    const source = '/// Markdown.\nclass Example {}\n' + HEADER + 'class Other {}';
+    const review = reviewJavadoc(() => source);
+    const outside = finding(2);
+    const unplaced = { tool: 'checkstyle', path: 'Example.java', rule: PARAGRAPH };
+
+    expect([outside, unplaced, finding(5)].flatMap(review)).toEqual([
+      outside,
+      unplaced,
+      finding(5),
+    ]);
+  });
+
+  it('reads each file once and switches comments with the file', () => {
+    const reads: string[] = [];
+    const review = reviewJavadoc((file) => {
+      reads.push(file);
+      return file === 'A.java' ? HEADER + 'package demo;' : HEADER + 'class B {}';
+    });
+
+    expect(
+      [finding(3, PARAGRAPH, 'A.java'), finding(3, PARAGRAPH, 'B.java')].flatMap(review),
+    ).toEqual([finding(3, PARAGRAPH, 'B.java')]);
+    expect(reads).toEqual(['A.java', 'B.java']);
+  });
+});
+
 describe('Javadoc summaries', () => {
   const forbidden = { ...finding(1, 'SummaryJavadoc'), message: 'Forbidden summary fragment.' };
 

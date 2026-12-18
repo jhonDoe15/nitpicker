@@ -12,6 +12,7 @@ tester.run('no-shared-test-state', noSharedTestState, {
   valid: [
     'const limit = 3;',
     'let handle; beforeEach(() => { handle = open(); });',
+    'class Suite { run() { registry.#reset(); } #reset() {} }',
     "it('counts', () => { let calls = 0; run(() => { calls += 1; }); expect(calls).toBe(1); });",
     "describe('x', () => { let handle; beforeEach(() => { handle = open(); }); it('a', () => {}); });",
     "describe('x', () => { it('a', () => { let total = 0; expect(total).toBe(0); }); });",

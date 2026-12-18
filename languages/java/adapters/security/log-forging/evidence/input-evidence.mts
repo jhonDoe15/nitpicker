@@ -13,9 +13,12 @@ export function sourceFacts(source: string): SourceFacts {
   return { view, inputs: fileInputs(view) };
 }
 
+function startOf(view: SourceView, index: number): number {
+  return view.starts[index] ?? view.clean.length;
+}
+
 function lineText(view: SourceView, index: number): string {
-  const end = view.clean.length;
-  return view.clean.slice(view.starts[index] ?? end, view.starts[index + 1] ?? end);
+  return view.clean.slice(startOf(view, index), startOf(view, index + 1));
 }
 
 function continues(view: SourceView, index: number): boolean {
@@ -54,10 +57,9 @@ function lastLine(view: SourceView, first: number, index: number): number {
 }
 
 function statementRange(view: SourceView, line: number): [number, number] {
-  const end = view.clean.length;
   const first = firstLine(view, line - 1);
   const last = lastLine(view, first, line - 1);
-  return [view.starts[first] ?? end, view.starts[last + 1] ?? end];
+  return [startOf(view, first), startOf(view, last + 1)];
 }
 
 /**

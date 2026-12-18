@@ -270,6 +270,12 @@ describe('no-uncollected-tests in a workspace', () => {
     expect(collectedIn('packages/lib/unit.mjs', outside, 'node')).toBe(false);
   });
 
+  it('reads no script runner from a repository root that has no manifest', () => {
+    workspaceFile('bare/.git/HEAD', 'ref: refs/heads/main\n');
+    const bare = path.join(workspace, 'bare');
+    expect(collectedIn('bare/src/unit.test.js', bare, 'mocha')).toBe(false);
+  });
+
   it('leaves the package being analysed to its own runner patterns', () => {
     expect(
       collectedIn('packages/icons/src/other.spec.tsx', path.join(workspace, 'packages/icons')),

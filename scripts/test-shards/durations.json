@@ -98,7 +98,7 @@
   "languages/typescript/adapters/eslint/dom-environment-fingerprint.test.mts": 4,
   "languages/typescript/adapters/eslint/fingerprint.test.mts": 2,
   "languages/typescript/adapters/hints/immutable-types-hint.test.mts": 2,
-  "languages/typescript/adapters/layout-exclude.test.mts": 35,
+  "languages/typescript/adapters/layout-exclude.integration.test.mts": 35,
   "languages/typescript/adapters/lint-engine/project-layer-scope.test.mts": 22,
   "languages/typescript/adapters/lint-engine/project-layer.test.mts": 25,
   "languages/typescript/adapters/lint-engine/project-loader.test.mts": 4,

@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { createProject } from '../../test-support/oxlint-project.mts';
-import { removedAfterAll, reportedRows } from '../../test-support/engine-stub.mts';
+import {
+  removedAfterAll,
+  reportedRows,
+  ruleOrParseError,
+} from '../../test-support/engine-stub.mts';
 import { forEachSelectors } from '../../../../preset/eslint-config/strict/strict-control-flow.mts';
 
 const FIXTURES = new URL(
@@ -65,11 +69,10 @@ const root = createProject('nitpicker-core-engine-', {
 removedAfterAll(root);
 
 async function reported(engine: string): Promise<string[]> {
-  const lines = await reportedRows(
+  return reportedRows(
     { root, patterns: ['src/**/*.ts'], engine, environment: process.env },
-    (ruleId) => ruleId === undefined || CORE_RULES.has(ruleId),
+    ruleOrParseError(CORE_RULES),
   );
-  return lines.sort();
 }
 
 describe('ESLint core rules handed to the engine', () => {

@@ -164,7 +164,7 @@ function presetOf(loaded: Loaded, overlay: ProjectOverlay | undefined): string {
 const TEST_FOLDERS = new Set(['test', 'tests', '__tests__', 'e2e']);
 
 function isTestPackage(folder: string): boolean {
-  return TEST_FOLDERS.has(folder.split('/')[0] ?? '');
+  return TEST_FOLDERS.has(folder.replace(/\/.*$/u, ''));
 }
 
 function rootsToDerive(

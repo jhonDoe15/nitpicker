@@ -42,11 +42,10 @@ removedAfterAll(root);
 const RULES = /^(?:no-dupe-args|functional\/)/u;
 
 async function reported(engine: string): Promise<string[]> {
-  const lines = await reportedRows(
+  return reportedRows(
     { root, patterns: ['src/**/*.{js,ts}'], engine, environment: process.env },
     (ruleId) => RULES.test(ruleId ?? ''),
   );
-  return lines.sort();
 }
 
 describe('functional rules and no-dupe-args handed to the engine', () => {

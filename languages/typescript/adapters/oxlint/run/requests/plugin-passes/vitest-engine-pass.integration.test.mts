@@ -7,6 +7,7 @@ import { createProject, lintProject } from '../../../test-support/oxlint-project
 import {
   removedAfterAll,
   reportedRows,
+  ruleOrParseError,
   writeStubEngine,
 } from '../../../test-support/engine-stub.mts';
 
@@ -95,11 +96,10 @@ describe.each(RUNNERS)('$name plugin rules handed to the engine', (runner) => {
   ]);
 
   async function reported(engine: string): Promise<string[]> {
-    const lines = await reportedRows(
+    return reportedRows(
       { root, patterns: ['src/**/*.ts'], engine, environment: process.env },
-      (ruleId) => ruleId === undefined || rules.has(ruleId),
+      ruleOrParseError(rules),
     );
-    return lines.sort();
   }
 
   it.skipIf(findEngine(process.env) === undefined)(

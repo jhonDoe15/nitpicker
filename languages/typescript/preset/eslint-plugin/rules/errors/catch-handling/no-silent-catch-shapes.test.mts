@@ -28,6 +28,10 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
     "function save() { try { write(); } catch { toast.error('Could not save'); } }",
     "function save() { try { write(); } catch { addToast({ title: 'Could not save' }); } }",
     "function save() { try { write(); } catch { dispatch({ type: 'save-failed' }); } }",
+    "function save() { try { write(); } catch { store.dispatch(['save', 'failed']); } }",
+    "function save() { try { write(); } catch { ui.notify('Could not save'); } }",
+    'function save() { try { write(); } catch { showError(); } }',
+    'class Form { save() { try { write(); } catch { this.setState({ error }); } } }',
   ].map((code) => ({ filename, code })),
   invalid: [
     {
@@ -51,6 +55,12 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
       'class Form { save() { try { write(); } catch { this.setState({ loading: false }); } } }',
       "function save() { try { write(); } catch { setStatus('idle'); } }",
       "function save() { try { write(); } catch { dispatch({ type: 'reset' }); } }",
+      'function save() { try { write(); } catch { retry()(); } }',
+      'function save() { try { write(); } catch { handlers[key](); } }',
+      'function save() { try { write(); } catch { this.setState(); } }',
+      "function save() { try { write(); } catch { store.dispatch({ type: 'reset' }); } }",
+      'export function has() { if (x) { return; } try { check(); } catch { return false; } return true; }',
+      'export function has() { try { check(); } catch { return false; } return load() && ready; }',
       'class Form { save() { try { write(); } catch { this.setState({ isValid: true }); } } }',
     ].map((code) => ({ filename, code, errors: [{ messageId: 'silent' as const }] })),
   ],

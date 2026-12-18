@@ -26,24 +26,41 @@ export function isInsideDeprecatedDeclaration(report: Report): boolean {
   );
 }
 
+type NamedDeclaration =
+  | TypeScript.FunctionDeclaration
+  | TypeScript.ClassDeclaration
+  | TypeScript.InterfaceDeclaration
+  | TypeScript.TypeAliasDeclaration
+  | TypeScript.EnumDeclaration
+  | TypeScript.VariableDeclaration
+  | TypeScript.MethodDeclaration
+  | TypeScript.PropertyDeclaration
+  | TypeScript.PropertySignature
+  | TypeScript.MethodSignature
+  | TypeScript.EnumMember
+  | TypeScript.GetAccessorDeclaration;
+
+const NAMED_KINDS = new Set<TypeScript.SyntaxKind>([
+  ts.SyntaxKind.FunctionDeclaration,
+  ts.SyntaxKind.ClassDeclaration,
+  ts.SyntaxKind.InterfaceDeclaration,
+  ts.SyntaxKind.TypeAliasDeclaration,
+  ts.SyntaxKind.EnumDeclaration,
+  ts.SyntaxKind.VariableDeclaration,
+  ts.SyntaxKind.MethodDeclaration,
+  ts.SyntaxKind.PropertyDeclaration,
+  ts.SyntaxKind.PropertySignature,
+  ts.SyntaxKind.MethodSignature,
+  ts.SyntaxKind.EnumMember,
+  ts.SyntaxKind.GetAccessor,
+]);
+
+function isNamedDeclaration(node: Node): node is NamedDeclaration {
+  return NAMED_KINDS.has(node.kind);
+}
+
 function declaredName(node: Node): string | undefined {
-  if (!(
-    ts.isFunctionDeclaration(node) ||
-    ts.isClassDeclaration(node) ||
-    ts.isInterfaceDeclaration(node) ||
-    ts.isTypeAliasDeclaration(node) ||
-    ts.isEnumDeclaration(node) ||
-    ts.isVariableDeclaration(node) ||
-    ts.isMethodDeclaration(node) ||
-    ts.isPropertyDeclaration(node) ||
-    ts.isPropertySignature(node) ||
-    ts.isMethodSignature(node) ||
-    ts.isEnumMember(node) ||
-    ts.isGetAccessorDeclaration(node)
-  )) {
-    return undefined;
-  }
-  const { name } = node;
+  const name = isNamedDeclaration(node) ? node.name : undefined;
   return name !== undefined && ts.isIdentifier(name) ? name.text : undefined;
 }
 
@@ -115,7 +132,8 @@ export function repairedDeprecationMessage(
 ): string | undefined {
   const groups = DEPRECATED_MESSAGE.exec(report.text)?.groups;
   const name = groups?.['name'];
-  if (name === undefined || !EMPTY_LINK.test(groups?.['reason'] ?? '')) {
+  const empty = groups?.['reason'];
+  if (name === undefined || empty === undefined || !EMPTY_LINK.test(empty)) {
     return undefined;
   }
   const text = deprecationText(report, name, parsedFiles);
