@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   RUN_ALONE_STATUS,
   type RunHostAnswer,
-  runOnRunHost,
 } from '../../../../shared/processes/run-hosts/run-host-client.mts';
 import {
   hostedJson,
@@ -14,11 +13,8 @@ import {
 import { textOf } from '../../../../shared/values/readers.mts';
 import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
 
-vi.mock('../../../../shared/processes/run-hosts/run-host-client.mts', async (original) => {
-  const actual =
-    await original<typeof import('../../../../shared/processes/run-hosts/run-host-client.mts')>();
-  return { ...actual, runOnRunHost: vi.fn(actual.runOnRunHost) };
-});
+const runOnRunHost =
+  vi.fn<typeof import('../../../../shared/processes/run-hosts/run-host-client.mts').runOnRunHost>();
 
 describe('the engine hint on an oxlint failure', () => {
   it('suggests the ESLint engine when the failure may be the engine', () => {
@@ -134,11 +130,12 @@ describe('a JSON script that runs on a shared host of the run', () => {
     env: process.env,
     context: 'probe run',
     timeoutMs: undefined,
+    host: runOnRunHost,
   };
   const printed = ['-e', 'process.stdout.write(\'{"own":true}\')'];
 
   function answered(answer: Partial<RunHostAnswer>): void {
-    vi.mocked(runOnRunHost).mockResolvedValue({
+    runOnRunHost.mockResolvedValue({
       status: 0,
       signal: undefined,
       stdout: '',
@@ -148,7 +145,8 @@ describe('a JSON script that runs on a shared host of the run', () => {
   }
 
   beforeEach(() => {
-    vi.mocked(runOnRunHost).mockClear();
+    runOnRunHost.mockReset();
+    runOnRunHost.mockResolvedValue(undefined);
   });
 
   it('starts a process of its own when the run has no hosts', async () => {
@@ -166,7 +164,7 @@ describe('a JSON script that runs on a shared host of the run', () => {
 
     expect(await hostedJson(['plan.mts', 'a', 'b'], run)).toEqual({ hosted: 1 });
 
-    const [request] = vi.mocked(runOnRunHost).mock.calls[0] ?? [];
+    const [request] = runOnRunHost.mock.calls[0] ?? [];
     expect([request?.script, request?.args, request?.timeoutMs]).toEqual([
       'plan.mts',
       ['a', 'b'],
@@ -182,7 +180,7 @@ describe('a JSON script that runs on a shared host of the run', () => {
     ).toEqual({
       hosted: 2,
     });
-    expect(vi.mocked(runOnRunHost).mock.calls[0]?.[0].timeoutMs).toBe(5000);
+    expect(runOnRunHost.mock.calls[0]?.[0].timeoutMs).toBe(5000);
   });
 
   it('fails with the diagnostics of a status the run does not accept', async () => {

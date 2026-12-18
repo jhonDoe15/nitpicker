@@ -72,12 +72,15 @@ export function checkstyleRunOf(
 export type CheckstyleFixture = {
   readonly fixture: string;
   readonly added?: Readonly<Record<string, string>>;
+  readonly collect?: (project: string, options: CollectOptions) => StartReport;
 };
+
+type CollectOptions = Parameters<typeof collectJavaReport>[1];
 
 /** Runs the default Java analysis on a copy of a fixture with `environment` and reads how Checkstyle ran. */
 export function checkstyleRun(
   build: BuildCommand,
-  { fixture, added = {} }: CheckstyleFixture,
+  { fixture, added = {}, collect = collectJavaReport }: CheckstyleFixture,
   environment: NodeJS.ProcessEnv,
 ): CheckstyleRun {
   const project = mkdtempSync(path.join(tmpdir(), 'nitpicker-checkstyle-start-'));
@@ -91,7 +94,7 @@ export function checkstyleRun(
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, text);
   }
-  const report = collectJavaReport(project, { ...build, policy: {}, reportDirectory, environment });
+  const report = collect(project, { ...build, policy: {}, reportDirectory, environment });
   return checkstyleRunOf(report, { build, project, reportDirectory });
 }
 
