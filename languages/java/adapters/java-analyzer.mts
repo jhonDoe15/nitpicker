@@ -70,6 +70,7 @@ const RESOURCE_FILES = [
   'languages/java/gradle/reactor-ruleset.xml',
   'languages/java/gradle/rules/checkstyle-all.xml',
   'languages/java/gradle/rules/checkstyle-main.xml',
+  'languages/java/gradle/rules/checkstyle-test.xml',
   'languages/java/gradle/rules/forbidden-apis.txt',
   'languages/java/gradle/rules/guards-ruleset.xml',
   'languages/java/gradle/rules/test-honesty-ruleset.xml',

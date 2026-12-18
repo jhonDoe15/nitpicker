@@ -64,6 +64,26 @@ describe('withGuardChecks', () => {
     });
   });
 
+  it('adds the test-only TypeName filter from checkstyle-test.xml', () => {
+    const merged = withGuardChecks(config, ['checkstyle-all.xml', 'checkstyle-test.xml']);
+
+    expect(moduleTree(parseXml(merged))).toEqual({
+      name: 'Checker',
+      modules: [
+        {
+          name: 'TreeWalker',
+          modules: [
+            leaf('ConstantName'),
+            leaf('SuppressionXpathSingleFilter'),
+            leaf('SuppressionXpathSingleFilter'),
+            leaf('A'),
+          ],
+        },
+      ],
+    });
+    expect(merged).toContain('value="TypeNameCheck"');
+  });
+
   it('lets Checkstyle report a file it cannot parse and go on with the rest', () => {
     expect(withGuardChecks(config, [])).toBe(
       '<module name="Checker">\n  <property name="haltOnException" value="false"/>' +

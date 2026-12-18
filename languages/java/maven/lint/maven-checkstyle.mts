@@ -89,7 +89,7 @@ function checkstyleSetup(
   const unformatted = formatting === 'unformatted';
   const declared = fieldsOf(fieldOf(configs, CHECKSTYLE));
   const directory = path.join(reportDir, test ? 'checkstyle-test-config' : 'checkstyle-config');
-  const guards = ['checkstyle-all.xml', ...(test ? [] : ['checkstyle-main.xml'])];
+  const guards = ['checkstyle-all.xml', test ? 'checkstyle-test.xml' : 'checkstyle-main.xml'];
   const setup = writeCheckstyleSetup({
     directory,
     nitpickerConfig: textOf(

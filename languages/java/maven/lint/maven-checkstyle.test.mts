@@ -169,4 +169,64 @@ describe('runCheckstyle', () => {
       /could not read google_checks\.xml from .*checkstyle-13\.5\.0\.jar/u,
     );
   });
+
+  it('uses checkstyle-test.xml and passes --test-only to the engine for test sources only', () => {
+    const basedir = projectWith({
+      'src/main/java/A.java': 'class A {}\n',
+      'src/test/java/ATest.java': 'class ATest {}\n',
+    });
+    const reportDir = path.join(basedir, 'report');
+    const jarPath = path.join(basedir, `checkstyle-${VERSION}.jar`);
+    writeFileSync(jarPath, zipOf(BUNDLED));
+    const logPath = path.join(basedir, 'engine-args.jsonl');
+    const engine = path.join(basedir, 'engine.cjs');
+    writeFileSync(
+      engine,
+      [
+        `#!${process.execPath}`,
+        "const fs = require('node:fs');",
+        'const at = (flag) => process.argv[process.argv.indexOf(flag) + 1];',
+        `fs.appendFileSync(${JSON.stringify(logPath)}, JSON.stringify(process.argv.slice(2)) + '\\n');`,
+        "const files = fs.readFileSync(at('--files'), 'utf8').split('\\n').filter(Boolean);",
+        "fs.writeFileSync(at('--out'), JSON.stringify({ files: files.length, findings: [], syntaxErrorFiles: [] }));",
+      ].join('\n'),
+    );
+    chmodSync(engine, 0o755);
+    const ran: Ran = { checked: [], configs: [], commands: [] };
+    runCheckstyle({
+      module: {
+        basedir,
+        outputDirectory: path.join(basedir, 'target/classes'),
+        testOutputDirectory: path.join(basedir, 'target/test-classes'),
+        sourceRoots: [path.join(basedir, 'src/main/java')],
+        testSourceRoots: [path.join(basedir, 'src/test/java')],
+        compiler: {},
+      },
+      reportDir,
+      tools: { checkstyle: [jarPath] },
+      configs: {},
+      pinned: { checkstyle: VERSION },
+      style: {},
+      spawn: javaSpawn(ran),
+      environment: { NITPICKER_ENGINE: engine, PATH: '' },
+    });
+
+    const mainConfig = readFileSync(
+      path.join(reportDir, 'checkstyle-config/checkstyle.xml'),
+      'utf8',
+    );
+    const testConfig = readFileSync(
+      path.join(reportDir, 'checkstyle-test-config/checkstyle.xml'),
+      'utf8',
+    );
+    expect(mainConfig).not.toContain('value="TypeNameCheck"');
+    expect(testConfig).toContain('value="TypeNameCheck"');
+    const invocations = readFileSync(logPath, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as string[]);
+    expect(invocations).toHaveLength(2);
+    expect(invocations[0]).not.toContain('--test-only');
+    expect(invocations[1]).toContain('--test-only');
+  });
 });

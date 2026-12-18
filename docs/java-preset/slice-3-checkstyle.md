@@ -106,3 +106,8 @@ differs from the original tool's:
   `RequireEmptyLineBeforeBlockTagGroup` ask for. When the project's formatter is Spring Java Format
   (`javaStyle` `spring`), both checks are suppressed (`checkstyle-suppressions-spring.xml`), in Gradle, in Maven and
   on the engine. Projects with any other formatter, or none, keep them.
+- **LowerCamel `@Nested` test classes.** `TypeName` allows lowerCamel names (`^[a-z][a-zA-Z0-9]*$`) on member
+  classes annotated `@Nested` (or `@org.junit.jupiter.api.Nested`) in test sources (`rules/checkstyle-test.xml`,
+  matched on the engine with `--test-only`), so a JUnit 5 `@Nested` class may be named after the method it groups
+  (`findByCustomer`). Top-level types, non-`@Nested` nested types, local classes, non-lowerCamel names
+  (`find_by_customer`), non-class types, and `@Nested` classes in main sources stay reported.

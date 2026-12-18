@@ -8,7 +8,7 @@ mod position;
 mod report;
 mod tokens;
 
-use crate::engine::FileRule;
+use crate::engine::{FileRule, Project};
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use report::Report;
@@ -24,22 +24,29 @@ impl FileRule for Checkstyle {
         "Checkstyle"
     }
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
-        if file.path.ends_with("module-info.java") {
-            return;
-        }
-        let mut report = Report::new(file);
-        if file.tree.root_node().has_error() || !run(file, &mut report) {
-            report.findings.clear();
-            report.push(1, 0, UNPARSED, String::new());
-        }
-        report.findings.sort();
-        report.findings.dedup();
-        out.append(&mut report.findings);
+        check_with(file, false, out);
+    }
+    fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
+        check_with(file, crate::java::test_only(project), out);
     }
 }
 
-fn run(file: &SourceFile, report: &mut Report) -> bool {
-    legacy::check(file, report);
+fn check_with(file: &SourceFile, test_only: bool, out: &mut Vec<Finding>) {
+    if file.path.ends_with("module-info.java") {
+        return;
+    }
+    let mut report = Report::new(file);
+    if file.tree.root_node().has_error() || !run(file, test_only, &mut report) {
+        report.findings.clear();
+        report.push(1, 0, UNPARSED, String::new());
+    }
+    report.findings.sort();
+    report.findings.dedup();
+    out.append(&mut report.findings);
+}
+
+fn run(file: &SourceFile, test_only: bool, report: &mut Report) -> bool {
+    legacy::check(file, test_only, report);
     naming::check(file, report);
     coding::check(file, report);
     tokens::check(file, report);

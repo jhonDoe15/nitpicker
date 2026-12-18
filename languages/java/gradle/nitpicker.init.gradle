@@ -732,7 +732,7 @@ allprojects {
                     directory.mkdirs()
                     def output = new File(directory, 'checkstyle.xml')
                     def plan = new File(directory, 'plan.json')
-                    def guards = ['checkstyle-all.xml'] + (task.name == 'checkstyleMain' ? ['checkstyle-main.xml'] : [])
+                    def guards = ['checkstyle-all.xml', task.name == 'checkstyleMain' ? 'checkstyle-main.xml' : 'checkstyle-test.xml']
                     plan.text = groovy.json.JsonOutput.toJson([
                         source: baseConfig.absolutePath,
                         output: output.absolutePath,

@@ -3,11 +3,11 @@ use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use super::helpers::{declarators, has_modifier, in_interface_or_annotation, report};
 use crate::engine::source::{SourceFile, children, walk};
-use crate::engine::{FileRule, finding::Finding};
+use crate::engine::{FileRule, Project, finding::Finding};
 use regex::Regex;
 use tree_sitter::Node;
 
-type Names = for<'t> fn(&SourceFile, Node<'t>, &mut Vec<Node<'t>>);
+type Names = for<'t> fn(&SourceFile, Node<'t>, bool, &mut Vec<Node<'t>>);
 
 struct NameRule {
     id: &'static str,
@@ -35,7 +35,7 @@ fn name_of<'t>(node: Node<'t>, out: &mut Vec<Node<'t>>) {
     }
 }
 
-fn constant_names<'t>(file: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) {
+fn constant_names<'t>(file: &SourceFile, node: Node<'t>, _: bool, out: &mut Vec<Node<'t>>) {
     let field = match node.kind() {
         "constant_declaration" => true,
         "field_declaration" => {
@@ -67,13 +67,42 @@ fn constant_names<'t>(file: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>
     }
 }
 
-fn class_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) {
-    if node.kind() == "class_declaration" {
-        name_of(node, out);
-    }
+fn nested_test_class_format() -> &'static Regex {
+    static FORMAT: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    FORMAT.get_or_init(|| Regex::new("^[a-z][a-zA-Z0-9]*$").expect("format"))
 }
 
-fn other_type_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) {
+fn is_nested_test_class(file: &SourceFile, node: Node) -> bool {
+    let in_type_body = node.up().is_some_and(|parent| {
+        matches!(
+            parent.kind(),
+            "class_body" | "interface_body" | "enum_body_declarations" | "annotation_type_body"
+        )
+    });
+    if !in_type_body {
+        return false;
+    }
+    let has_nested = super::helpers::annotation_names(file, node)
+        .iter()
+        .any(|name| name.rsplit('.').next() == Some("Nested"));
+    if !has_nested {
+        return false;
+    }
+    node.field("name")
+        .is_some_and(|name| nested_test_class_format().is_match(file.text_of(name)))
+}
+
+fn class_names<'t>(file: &SourceFile, node: Node<'t>, test_only: bool, out: &mut Vec<Node<'t>>) {
+    if node.kind() != "class_declaration" {
+        return;
+    }
+    if test_only && is_nested_test_class(file, node) {
+        return;
+    }
+    name_of(node, out);
+}
+
+fn other_type_names<'t>(_: &SourceFile, node: Node<'t>, _: bool, out: &mut Vec<Node<'t>>) {
     if matches!(
         node.kind(),
         "interface_declaration" | "enum_declaration" | "annotation_type_declaration" | "record_declaration"
@@ -82,7 +111,7 @@ fn other_type_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>)
     }
 }
 
-fn method_names<'t>(file: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) {
+fn method_names<'t>(file: &SourceFile, node: Node<'t>, _: bool, out: &mut Vec<Node<'t>>) {
     if node.kind() != "method_declaration" {
         return;
     }
@@ -112,7 +141,7 @@ fn test_method_format() -> &'static Regex {
     FORMAT.get_or_init(|| Regex::new("^[a-z][a-zA-Z0-9]+(?:_[a-zA-Z0-9]+)*$").expect("format"))
 }
 
-fn parameter_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) {
+fn parameter_names<'t>(_: &SourceFile, node: Node<'t>, _: bool, out: &mut Vec<Node<'t>>) {
     if !matches!(node.kind(), "formal_parameter" | "spread_parameter") {
         return;
     }
@@ -131,7 +160,7 @@ fn parameter_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) 
     }
 }
 
-fn lambda_parameter_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) {
+fn lambda_parameter_names<'t>(_: &SourceFile, node: Node<'t>, _: bool, out: &mut Vec<Node<'t>>) {
     if node.kind() != "lambda_expression" {
         return;
     }
@@ -157,13 +186,13 @@ fn lambda_parameter_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node
     }
 }
 
-fn catch_parameter_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) {
+fn catch_parameter_names<'t>(_: &SourceFile, node: Node<'t>, _: bool, out: &mut Vec<Node<'t>>) {
     if node.kind() == "catch_formal_parameter" {
         name_of(node, out);
     }
 }
 
-fn local_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) {
+fn local_names<'t>(_: &SourceFile, node: Node<'t>, _: bool, out: &mut Vec<Node<'t>>) {
     if has_modifier(node, "final") {
         return;
     }
@@ -187,19 +216,28 @@ fn rule(
     Box::new(NameRule { id, format: Regex::new(format).expect("format"), names, message })
 }
 
-impl FileRule for NameRule {
-    fn id(&self) -> &'static str {
-        self.id
-    }
-    fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
+impl NameRule {
+    fn check_with(&self, file: &SourceFile, test_only: bool, out: &mut Vec<Finding>) {
         let mut names = Vec::new();
-        walk(file.tree.root_node(), |node| (self.names)(file, node, &mut names));
+        walk(file.tree.root_node(), |node| (self.names)(file, node, test_only, &mut names));
         for name in names {
             let text = file.text_of(name);
             if !self.format.is_match(text) {
                 report(out, file, name, self.id, (self.message)(text, self.format.as_str()));
             }
         }
+    }
+}
+
+impl FileRule for NameRule {
+    fn id(&self) -> &'static str {
+        self.id
+    }
+    fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
+        self.check_with(file, false, out);
+    }
+    fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
+        self.check_with(file, crate::java::test_only(project), out);
     }
 }
 

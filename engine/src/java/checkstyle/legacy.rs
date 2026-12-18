@@ -19,7 +19,7 @@ fn package(id: &str) -> &'static str {
     }
 }
 
-pub fn check(file: &SourceFile, report: &mut Report) {
+pub fn check(file: &SourceFile, test_only: bool, report: &mut Report) {
     let mut rules: Vec<Box<dyn FileRule>> = vec![
         Box::new(magic_number::MagicNumber),
         Box::new(visibility::VisibilityModifier),
@@ -28,7 +28,7 @@ pub fn check(file: &SourceFile, report: &mut Report) {
     rules.extend(statements::rules());
     let mut found = Vec::new();
     for rule in &rules {
-        rule.check(file, &mut found);
+        rule.check_in(file, &test_only, &mut found);
     }
     for finding in found {
         let source = format!("{CHECKS}{}{}Check", package(&finding.rule), finding.rule);

@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import {
   runEngineSync,
@@ -136,11 +137,16 @@ function isFileNameFilteredByCheckstyle(file: string): boolean {
   return file.endsWith('module-info.java');
 }
 
-function engineReport(list: string, out: string, call: EngineCall): unknown {
-  const { status, stderr } = call.run(['--rules', 'Checkstyle', '--files', list, '--out', out], {
-    binary: call.binary,
-    environment: call.environment,
-  });
+const TEST_GUARDS = 'checkstyle-test.xml';
+
+function engineReport(list: string, out: string, testOnly: boolean, call: EngineCall): unknown {
+  const { status, stderr } = call.run(
+    ['--rules', 'Checkstyle', '--files', list, '--out', out, ...(testOnly ? ['--test-only'] : [])],
+    {
+      binary: call.binary,
+      environment: call.environment,
+    },
+  );
   if (status !== 0 || !existsSync(out)) {
     throw new Error(stderr.trim() || `exit status ${String(status)}`);
   }
@@ -193,7 +199,8 @@ function engineFindings(plan: CheckstyleEnginePlan, config: string, call: Engine
   const sent = files.filter((file) => !hasByteOrderMark(file));
   const list = `${plan.engineReport}.files.txt`;
   writeFileSync(list, sent.join('\n'));
-  const report = engineReport(list, `${plan.engineReport}.json`, call);
+  const testOnly = plan.guards.some((file) => path.basename(file) === TEST_GUARDS);
+  const report = engineReport(list, `${plan.engineReport}.json`, testOnly, call);
   const rows = listOf(fieldOf(report, 'findings')).map(rowOf);
   for (const file of engineUnparsed(report, rows, new Set(sent))) {
     unparsed.add(file);

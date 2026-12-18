@@ -25,6 +25,8 @@
     <exclude name="UseProperClassLoader"/>
     <!-- Repeated test data is the readable fixture an assertion checks: pmd-main-ruleset.xml runs it on main sources. -->
     <exclude name="AvoidDuplicateLiterals"/>
+    <!-- Runs on main sources only (pmd-main-ruleset.xml): memory measurement tests call gc() for a stable baseline. -->
+    <exclude name="DoNotCallGarbageCollectionExplicitly"/>
     <!-- The forbiddenapis legacy-date-time signature bans the same classes in every declaration and call, with the
          java.time replacement and the toInstant() conversion in its message; these two add a second finding on the
          declaration line of a local, next to the one on its first use, and nothing else. -->
@@ -359,6 +361,7 @@ return .[empty(*[1][not(self::ArgumentList or self::ThisExpression)])]
     </properties>
   </rule>
   <rule ref="category/java/bestpractices.xml">
+    <!-- Runs on main sources only (pmd-main-ruleset.xml): an abstract test base class stops the runner from instantiating it. -->
     <exclude name="AbstractClassWithoutAbstractMethod"/>
     <!-- Runs on main sources only (pmd-main-ruleset.xml): a test writes addresses as input data. -->
     <exclude name="AvoidUsingHardCodedIP"/>
@@ -500,12 +503,6 @@ return .[$name != '']
       <property name="violationSuppressXPath"
                 value="self::SwitchStatement[not(*/SwitchLabel/*[self::TypePattern or self::RecordPattern
                        or self::NullLiteral])] | self::*[*/SwitchLabel[@Default = true()][NullLiteral]]"/>
-    </properties>
-  </rule>
-  <rule ref="category/java/bestpractices.xml/AbstractClassWithoutAbstractMethod">
-    <properties>
-      <property name="violationSuppressXPath"
-                value="./ModifierList/Annotation[pmd-java:typeIs('jakarta.persistence.MappedSuperclass') or pmd-java:typeIs('javax.persistence.MappedSuperclass')]"/>
     </properties>
   </rule>
   <rule ref="category/java/bestpractices.xml/UnitTestShouldUseTestAnnotation">

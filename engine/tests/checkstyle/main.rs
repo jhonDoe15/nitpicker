@@ -15,15 +15,22 @@ fn counted(rows: impl IntoIterator<Item = Row>) -> BTreeMap<Row, usize> {
 }
 
 fn findings(fixture: &str) -> BTreeMap<Row, usize> {
+    findings_with(fixture, &[])
+}
+
+fn findings_with(fixture: &str, extra_args: &[&str]) -> BTreeMap<Row, usize> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let source = root.join("fixtures").join(fixture);
+    let suffix = if extra_args.is_empty() { "main" } else { "test" };
     let out = std::env::temp_dir().join(format!(
-        "nitpicker-engine-{fixture}-{}.json",
+        "nitpicker-engine-{fixture}-{suffix}-{}.json",
         std::process::id()
     ));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&source)
-        .args(["--rules", "Checkstyle", "--out"])
+        .args(["--rules", "Checkstyle"])
+        .args(extra_args)
+        .arg("--out")
         .arg(&out)
         .status()
         .expect("engine runs");
@@ -90,4 +97,28 @@ fn naming_exceptions() {
         lines("AbbreviationAsWordInNameCheck"),
         [4, 7, 8, 9, 20, 21, 22, 23, 24, 25, 26, 27]
     );
+}
+
+#[test]
+fn nested_test_class_names() {
+    let type_name_lines = |rows: &BTreeMap<Row, usize>, file: &str| {
+        rows.keys()
+            .filter(|(name, rule, ..)| name == file && rule.ends_with("TypeNameCheck"))
+            .map(|(_, _, line, ..)| *line)
+            .collect::<Vec<_>>()
+    };
+
+    let main_rows = findings_with("nested-test-names", &[]);
+    assert_eq!(
+        type_name_lines(&main_rows, "NestedNamesTest.java"),
+        [3, 5, 8, 10, 11, 13, 15, 17, 19, 22]
+    );
+    assert_eq!(type_name_lines(&main_rows, "topLevelNested.java"), [2]);
+
+    let test_rows = findings_with("nested-test-names", &["--test-only"]);
+    assert_eq!(
+        type_name_lines(&test_rows, "NestedNamesTest.java"),
+        [11, 13, 15, 17, 19, 22]
+    );
+    assert_eq!(type_name_lines(&test_rows, "topLevelNested.java"), [2]);
 }

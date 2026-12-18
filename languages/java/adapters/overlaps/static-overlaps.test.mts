@@ -25,7 +25,11 @@ const NITPICKER_RULESETS = [
   'rules/test-honesty-ruleset.xml',
 ];
 const PMD_RULE = /<rule (?:name="(\w+)"|ref="category\/java\/\w+\.xml\/(\w+)")/gu;
-const OWN_CHECKSTYLE_FRAGMENTS = ['rules/checkstyle-all.xml', 'rules/checkstyle-main.xml'];
+const OWN_CHECKSTYLE_FRAGMENTS = [
+  'rules/checkstyle-all.xml',
+  'rules/checkstyle-main.xml',
+  'rules/checkstyle-test.xml',
+];
 const OWN_CHECKSTYLE_MODULE = /<module name="(?!SuppressionXpathSingleFilter)(\w+)">/gu;
 const SIGNATURES = path.resolve(import.meta.dirname, '../../gradle/rules/forbidden-apis.txt');
 const SIGNATURE_TAG = /^@defaultMessage ([a-z-]+):/gmu;
