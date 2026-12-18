@@ -40,11 +40,10 @@ const root = createProject('nitpicker-regexp-engine-', {
 removedAfterAll(root);
 
 async function reported(engine: string): Promise<string[]> {
-  const lines = await reportedRows(
+  return reportedRows(
     { root, patterns: ['src/**/*.{js,ts}'], engine, environment: process.env },
     (ruleId) => ruleId?.startsWith('regexp/') === true,
   );
-  return lines.sort();
 }
 
 describe('regexp rules handed to the engine', () => {
