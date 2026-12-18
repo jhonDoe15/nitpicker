@@ -36,11 +36,14 @@ pub const BOUND_PROPERTIES: &[&str] = &["org.springframework.boot.context.proper
 /// (supertype, method name, parameter count) of the methods the container calls once on a finished bean.
 pub const POST_CONSTRUCT_METHODS: &[(&str, &str, usize)] = &[("org.springframework.beans.factory.InitializingBean", "afterPropertiesSet", 0)];
 
-/// (supertype, method name, parameter count) of the hooks that run once when the application has started.
+/// (supertype, method name, parameter count) of the hooks that run once, on one thread, when the application has
+/// started (Play 1 runs its plugins' start hooks again after a reload in development, still on one thread).
 pub const STARTUP_METHODS: &[(&str, &str, usize)] = &[
     ("org.springframework.boot.ApplicationRunner", "run", 1),
     ("org.springframework.boot.CommandLineRunner", "run", 1),
     ("org.springframework.beans.factory.SmartInitializingSingleton", "afterSingletonsInstantiated", 0),
+    ("play.PlayPlugin", "onApplicationStart", 0),
+    ("play.PlayPlugin", "afterApplicationStart", 0),
 ];
 
 /// The events an `@EventListener` method can take that fire once, at start-up.

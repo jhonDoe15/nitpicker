@@ -195,6 +195,7 @@ let $atomics := ('java.util.concurrent.atomic.AtomicInteger', 'java.util.concurr
 return
 //MethodCall[@MethodName = 'set'][ArgumentList/@Size = 1][exists($field(*[1]))]
   [not($guarded(.))]
+  [not(nitpicker:runsAt('startup'))]
   [let $n := string(*[1]/@Name)
    return ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator/VariableId[@Name = $n]
      and not($local(., $n))

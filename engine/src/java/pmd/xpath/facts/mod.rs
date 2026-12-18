@@ -10,6 +10,8 @@ use crate::java::types::model::Type;
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
+mod lock_sections;
+mod locks;
 mod polling;
 mod role;
 
@@ -472,6 +474,7 @@ pub fn call(machine: &Machine, name: &str, arguments: &[Seq], focus: &Focus) -> 
         "nitpicker:changedOnlyAt" if !names.is_empty() => machine.only_at(*node, &names, true),
         "nitpicker:injected" if names.is_empty() => machine.injected(*node),
         "nitpicker:polling" if names.is_empty() => machine.polling(*node),
+        "nitpicker:inMemoryLock" if names.is_empty() => machine.in_memory_lock(*node),
         "nitpicker:supportClass" if names.is_empty() => machine.support_class(*node),
         _ => return None,
     }))

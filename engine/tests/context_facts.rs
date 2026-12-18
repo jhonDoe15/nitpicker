@@ -56,14 +56,26 @@ fn rule(name: &str) -> serde_json::Value {
     serde_json::json!({"name": name, "xpath": xpath, "message": name, "properties": properties})
 }
 
+/// A rule that marks lines the context facts clear for a tool outside the engine, as a Java run sends it.
+fn mark_rule(name: &str) -> serde_json::Value {
+    let file = manifest().join("../languages/java/builds/rulesets/engine/marks/context-marks.json");
+    let marks: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(file).expect("marks")).expect("json");
+    let mark = marks.into_iter().find(|mark| mark["name"] == name).unwrap_or_else(|| panic!("no mark {name}"));
+    serde_json::json!({"name": name, "xpath": mark["xpath"], "message": name, "properties": {}})
+}
+
 /// The lines `name` reports in the fixture folder `fixture`, as `File.java:line`.
 fn lines(fixture: &str, name: &str) -> Vec<String> {
+    lines_of(fixture, name, rule(name))
+}
+
+fn lines_of(fixture: &str, name: &str, rule: serde_json::Value) -> Vec<String> {
     let run = RUNS.fetch_add(1, Ordering::Relaxed);
     let dir: PathBuf = std::env::temp_dir().join(format!("nitpicker-context-facts-{}-{run}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create temp dir");
     let (out, rules) = (dir.join("out.json"), dir.join("rules.json"));
-    std::fs::write(&rules, serde_json::Value::Array(vec![rule(name)]).to_string()).expect("write rules");
+    std::fs::write(&rules, serde_json::Value::Array(vec![rule]).to_string()).expect("write rules");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(manifest().join("tests/fixtures/context-facts").join(fixture))
         .args(["--rules", "_XPath", "--out"])
@@ -179,6 +191,41 @@ fn io_call_in_loop_leaves_worker_polling_loops_alone() {
 #[test]
 fn spring_bean_collection_state_places_helpers_and_stream_steps() {
     assert_eq!(lines("bean-helpers", "SpringBeanCollectionState"), ["Helpers.java:12", "Helpers.java:13"]);
+}
+
+/// A get-then-set on an atomic in a hook that runs once, on one thread, when the application has started (a runner, a
+/// Play plugin's start hooks, a private helper only they call) is not reported (#4059). Still reported: the same check in
+/// a per-request method, in `@PostConstruct` (a scoped bean runs it once per instance) and in a lambda a thread runs.
+#[test]
+fn atomic_get_then_set_leaves_start_up_hooks_alone() {
+    assert_eq!(lines("atomic-startup", "AtomicGetThenSet"), ["Reloader.java:34", "Reloader.java:58", "Reloader.java:66"]);
+}
+
+/// A private static collection that only class initialisation (a static initializer, or a private helper only it calls)
+/// or a start-up hook fills, and that every other use only reads, is not reported (#4066). Still reported: one a
+/// runtime method fills, one filled lazily on a request path, one handed to another method, and a public one.
+#[test]
+fn mutable_static_collection_leaves_start_up_fills_alone() {
+    assert_eq!(lines("static-fills", "MutableStaticCollection"), ["Lists.java:15", "Lists.java:16", "Lists.java:17", "Lists.java:52"]);
+}
+
+/// A thread started once, in a start-up hook (`Lifecycle.start`, a runner), is marked so its forbidden-apis
+/// `new-thread` finding is dropped (#4073); a thread started per event is not.
+#[test]
+fn a_thread_started_at_start_up_is_marked() {
+    let name = "NitpickerMarkStartUpThread";
+    assert_eq!(lines_of("thread-marks", name, mark_rule(name)), ["Workers.java:20", "Workers.java:48"]);
+}
+
+/// A sleep that paces a worker's polling loop, waits in a shutdown drain loop, or backs off in a retry loop of at most
+/// ten attempts, in its `catch`, is marked so its forbidden-apis `thread-sleep` finding is dropped (#4074). Not marked:
+/// a sleep in a helper or a loop not known to be a worker's, a retry loop of more attempts, one under a lock or a
+/// `ReentrantLock`, one on a request path and a sleep used to wait for other work.
+#[test]
+fn a_pacing_or_backoff_sleep_is_marked() {
+    let name = "NitpickerMarkPacedSleep";
+    let expected = ["Workers.java:64", "Workers.java:92", "Workers.java:106", "Workers.java:155", "Workers.java:197"];
+    assert_eq!(lines_of("thread-marks", name, mark_rule(name)), expected);
 }
 
 /// An `Optional` the container fills is how Spring injects a bean that may be missing, and is not reported (#4186): the

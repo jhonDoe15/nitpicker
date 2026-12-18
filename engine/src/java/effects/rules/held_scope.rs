@@ -18,7 +18,7 @@ pub fn run(program: &Program, summaries: &Summaries, scopes: &Scopes<'_>, report
             add(program, &path, TRANSACTION, &scope, &sites, report);
         }
     }
-    for scope in scopes.locks() {
+    for scope in scopes.locks().into_iter().filter(|scope| !scopes.memoized_loader(scope)) {
         let sites: Vec<Call> =
             scopes.sites(&scope).into_iter().filter(|site| !scopes.fill_once(&scope, site)).collect();
         add(program, &path, LOCK, &scope, &sites, report);

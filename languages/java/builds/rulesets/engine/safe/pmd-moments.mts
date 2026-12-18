@@ -16,6 +16,8 @@ const INJECTION = [
 const STARTUP = [
   "(@Name = 'run' and @Arity = 1)",
   "(@Name = 'afterSingletonsInstantiated' and @Arity = 0)",
+  "(@Name = 'onApplicationStart' and @Arity = 0)",
+  "(@Name = 'afterApplicationStart' and @Arity = 0)",
 ];
 
 const CONSTRUCTION = 'self::ConstructorDeclaration or self::Initializer[not(@Static = true())]';

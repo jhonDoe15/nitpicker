@@ -1,0 +1,12 @@
+[
+  {
+    "name": "NitpickerMarkStartUpThread",
+    "guards": "new-thread",
+    "xpath": "//MethodCall[@MethodName = ('start', 'startVirtualThread')]\n  [nitpicker:runsAt('post-construct', 'startup')\n   or ancestor::MethodDeclaration[1][@Name = 'start'][@Arity = 0]\n        [ancestor::ClassDeclaration[1][pmd-java:typeIs('org.springframework.context.Lifecycle')]]]"
+  },
+  {
+    "name": "NitpickerMarkPacedSleep",
+    "guards": "thread-sleep",
+    "xpath": "let $bounded := function($loop) as xs:boolean {\n      exists($loop[self::ForStatement]\n        [let $start := ForInit/LocalVariableDeclaration/VariableDeclarator/NumericLiteral[@ValueAsInt >= 0],\n             $name := $start/../VariableId/@Name\n         return count($name) = 1\n           and InfixExpression[@Operator = ('<', '<=')][*[1][self::VariableAccess][@Name = $name]]\n                 [*[2][self::NumericLiteral]\n                   [@ValueAsInt - $start/@ValueAsInt + (if (../@Operator = '<=') then 1 else 0) <= 10]]\n           and ForUpdate/StatementExpressionList/UnaryExpression[@Operator = '++']/VariableAccess[@Name = $name]])\n    }\nreturn //MethodCall[@MethodName = 'sleep']\n  [not(ancestor::SynchronizedStatement)]\n  [not(ancestor::MethodDeclaration[1][pmd-java:modifiers() = 'synchronized'])]\n  [not(ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression][1]\n        //MethodCall[@MethodName = ('lock', 'lockInterruptibly', 'tryLock')])]\n  [not(nitpicker:runsAt('request'))]\n  [ancestor::*[self::WhileStatement or self::DoStatement or self::ForStatement or self::ForeachStatement or self::LambdaExpression or self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer or self::ClassBody][1][self::WhileStatement or self::DoStatement or self::ForStatement or self::ForeachStatement][nitpicker:polling() or nitpicker:runsAt('shutdown')]\n   or ancestor::*[self::CatchClause or self::WhileStatement or self::DoStatement or self::ForStatement or self::ForeachStatement or self::LambdaExpression or self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer or self::ClassBody][1][self::CatchClause]\n        /ancestor::*[self::WhileStatement or self::DoStatement or self::ForStatement or self::ForeachStatement or self::LambdaExpression or self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer or self::ClassBody][1][$bounded(.)]]"
+  }
+]

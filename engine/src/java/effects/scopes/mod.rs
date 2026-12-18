@@ -1,6 +1,7 @@
 //! `scopes/Scopes.java`: the stretches of code that hold something while they run: a transaction (an annotated
 //! method, a callback of a transaction template, a connection without auto-commit), a lock, or a retry (an
 //! annotated method, a callback of a retry library, the attempts of a retry loop); and the calls that run inside.
+mod loaders;
 mod locks;
 mod permits;
 
@@ -150,6 +151,11 @@ impl<'a> Scopes<'a> {
 
     pub fn locks(&self) -> Vec<Scope> {
         self.locks.locks()
+    }
+
+    /// A whole `synchronized` method only a memoizing supplier runs (`loaders.rs`).
+    pub fn memoized_loader(&self, scope: &Scope) -> bool {
+        scope.start == 0 && loaders::memoized_loader(self.program, &scope.flow)
     }
 
     pub fn fill_once(&self, scope: &Scope, site: &Call) -> bool {

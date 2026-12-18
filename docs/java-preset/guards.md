@@ -41,7 +41,9 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   forbiddenapis finding) and `TooFewBranchesForSwitch` (a pattern `switch` over a sealed type with
   two cases is the preferred form). `AvoidSynchronizedAtMethodLevel` stays, with a message that
   points at a lock, since its stock advice (a `synchronized` block) is what
-  `AvoidSynchronizedStatement` forbids.
+  `AvoidSynchronizedStatement` forbids. On the engine both skip a lock that guards only the class's
+  own memory the same way everywhere, and `AvoidSynchronizedStatement` a `volatile` double-checked
+  lazy initialisation (`nitpicker:inMemoryLock` in the engine README; PMD reports them all).
 - **Where they run.** `languages/java/gradle/pmd-ruleset.xml` holds the rules for main and test
   sources. `rules/guards-ruleset.xml` runs on main sources only (nitpicker writes a wrapper
   ruleset that excludes the test directories, with the same code on Gradle and Maven: the init
@@ -87,7 +89,9 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   `@FunctionalInterface` (a `Callable`-like type whose lambdas may throw anything).
   `MutableStaticCollection` skips a private static concurrent collection used as a cache, a blocking queue included.
   It also skips a private static collection that only startup code changes and that every other use only
-  reads (see "Shared-state findings on startup-only state" in the tools and reports page).
+  reads (see "Shared-state findings on startup-only state" in the tools and reports page); on the engine,
+  class initialisation (a static initializer or a private helper only it calls) and start-up hooks count
+  in every run (`nitpicker:changedOnlyAt('startup')`).
 - **Checkstyle.** `rules/checkstyle-all.xml` (`ConstantName`) is added to the `google_checks.xml`
   rules for main and test sources; `rules/checkstyle-main.xml` (`MagicNumber` with `-1`, `0`, `1`
   and `2` allowed and `hashCode` and annotations ignored, `VisibilityModifier` with public final
@@ -174,7 +178,14 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   dropped. forbiddenapis reads type descriptors, so a generic argument such as `List<Date>` or
   `Map<String, Date>` is not reported. `new-thread` bans `Thread.start()`,
   `Thread.startVirtualThread` and `Thread.Builder.start`, so a `ThreadFactory` or
-  `Runtime.addShutdownHook` may still construct a `Thread`. `legacy-date-time` skips a `Date`
+  `Runtime.addShutdownHook` may still construct a `Thread`. When the engine runs a module's PMD
+  rules it also marks lines the context facts clear (`builds/rulesets/engine/marks/context-marks.json`,
+  written to `context-marks.json`), and the finding on a marked line is dropped: `new-thread` for a
+  thread started once in a start-up hook (`@PostConstruct`, a runner, `Lifecycle.start`), and
+  `thread-sleep` for a sleep that paces a worker's polling loop, waits in a shutdown loop, or backs
+  off in the `catch` of a retry loop of at most ten attempts, outside a `synchronized` section, a method that takes a `Lock`, and a
+  request handler.
+  Without the engine, or for Kotlin, nothing is marked. `legacy-date-time` skips a `Date`
   another API returns when `.toInstant()` follows the call right away, on that line or at the start
   of the next (`certificate.getNotAfter().toInstant()`), or it is converted with
   `map(Date::toInstant)`; any other call on a `Date` in the same line, such as `getTime()`, is

@@ -32,12 +32,12 @@ public class Breaker extends Base {
         this.loader = loader;
     }
 
-    // safe; needs engine lock facts to suppress
+    // safe
     synchronized boolean isOpen() { // R
         return System.currentTimeMillis() < openUntil;
     }
 
-    // safe; needs engine lock facts to suppress
+    // safe
     synchronized void recordFailure() { // R
         if (++failures >= max) {
             openUntil = System.currentTimeMillis() + 1000;
@@ -45,7 +45,7 @@ public class Breaker extends Base {
         }
     }
 
-    // safe; needs engine lock facts to suppress
+    // safe
     synchronized void count(String key) { // R
         counts.put(key, counts.getOrDefault(key, 0) + 1);
         bump();
@@ -137,7 +137,7 @@ public class Breaker extends Base {
         return rungs;
     }
 
-    // safe; needs engine lock facts to suppress
+    // safe
     synchronized void addMarble() { // R
         nextMarble();
     }
@@ -146,7 +146,7 @@ public class Breaker extends Base {
         marbles++;
     }
 
-    // safe; needs engine lock facts to suppress
+    // safe
     synchronized int marbles() { // R
         return marbles;
     }
