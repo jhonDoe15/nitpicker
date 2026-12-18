@@ -44,21 +44,23 @@ describe('bucketOf', () => {
     expect(bucketOf(1)).toBe('score: 0.4+');
     expect(bucketOf(0.4)).toBe('score: 0.4+');
     expect(bucketOf(0.21 - 0.01)).toBe('score: 0.2+');
-    expect(bucketOf(0.0999)).toBe('score: 0.05+');
-    expect(bucketOf(0.02)).toBe('score: 0.02+');
-    expect(bucketOf(0.0199)).toBe('score: under 0.02');
-    expect(bucketOf(0)).toBe('score: under 0.02');
-    expect(bucketOf(-1)).toBe('score: under 0.02');
+    expect(bucketOf(0.0999)).toBe('score: 0.07+');
+    expect(bucketOf(0.3)).toBe('score: 0.28+');
+    expect(bucketOf(0.14)).toBe('score: 0.14+');
+    expect(bucketOf(0.0175)).toBe('score: 0.0175+');
+    expect(bucketOf(0.0174)).toBe('score: under 0.0175');
+    expect(bucketOf(0)).toBe('score: under 0.0175');
+    expect(bucketOf(-1)).toBe('score: under 0.0175');
   });
 });
 
 describe('scoreLabelChange', () => {
   it('swaps a stale bucket and leaves a current one alone', () => {
     expect(scoreLabelChange(['score: 0.05+', 'size: L'], 0.025)).toEqual({
-      add: ['score: 0.02+'],
+      add: ['score: 0.025+'],
       remove: ['score: 0.05+'],
     });
-    expect(scoreLabelChange(['score: 0.2+'], 0.3)).toEqual({ add: [], remove: [] });
+    expect(scoreLabelChange(['score: 0.28+'], 0.3)).toEqual({ add: [], remove: [] });
   });
 
   it('drops every score label when no score can be computed', () => {

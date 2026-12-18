@@ -20,11 +20,16 @@ export const SIZE: Readonly<Record<string, number>> = {
 
 export const BUCKETS: readonly { readonly label: string; readonly floor: number }[] = [
   { label: 'score: 0.4+', floor: 0.4 },
+  { label: 'score: 0.28+', floor: 0.28 },
   { label: 'score: 0.2+', floor: 0.2 },
+  { label: 'score: 0.14+', floor: 0.14 },
   { label: 'score: 0.1+', floor: 0.1 },
+  { label: 'score: 0.07+', floor: 0.07 },
   { label: 'score: 0.05+', floor: 0.05 },
-  { label: 'score: 0.02+', floor: 0.02 },
-  { label: 'score: under 0.02', floor: 0 },
+  { label: 'score: 0.035+', floor: 0.035 },
+  { label: 'score: 0.025+', floor: 0.025 },
+  { label: 'score: 0.0175+', floor: 0.0175 },
+  { label: 'score: under 0.0175', floor: 0 },
 ];
 
 const SCORE_PREFIX = 'score: ';
