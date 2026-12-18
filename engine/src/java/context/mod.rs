@@ -1,7 +1,7 @@
 //! Java context facts: when a piece of code runs (set-up, start-up, shutdown, a scheduler tick, a message, a request,
 //! a health probe) and, for a field, whether only set-up code writes it. Every rule front-end asks these questions
 //! here instead of keeping its own list of annotations and method names: the engine's own rules through this
-//! module, the XPath rules through the `nitpicker:` functions (`pmd/xpath/facts.rs`, listed in `docs/internals.md`).
+//! module, the XPath rules through the `nitpicker:` functions (`pmd/xpath/facts/`, described in `README.md`).
 pub mod lifecycle;
 
 /// A moment at which framework code runs a method.

@@ -1,7 +1,7 @@
 //! `nitpicker:polling()`: whether a loop is a worker's polling loop, which runs for the life of the worker rather than
 //! once per item. The effects pass asks the same of bytecode (`effects::flow::loops::Loop::polling`).
 use super::super::eval::Machine;
-use crate::java::context::lifecycle::{worker_body, STOP_SIGNALS, WORKER_STARTS};
+use crate::java::context::lifecycle::{signal_owner, worker_body, ATOMIC_FLAG, STOP_SIGNALS, WORKER_STARTS};
 use crate::java::pmd::tree::{Value, ROOT};
 
 const LOOPS: &[&str] = &["WhileStatement", "DoStatement", "ForStatement", "ForeachStatement"];
@@ -22,7 +22,7 @@ impl<'a, 't> Machine<'a, 't> {
             _ => return false,
         };
         let Some(body) = kids.iter().copied().find(|kid| Some(*kid) != test) else { return false };
-        self.in_worker(node) && test.is_none_or(|test| self.signal(test)) && !self.branch_exit(body)
+        self.in_worker(node) && test.is_none_or(|test| self.signal(test, body)) && !self.branch_exit(body)
     }
 
     fn enclosing(&self, node: u32, names: &[&str]) -> Option<u32> {
@@ -43,7 +43,7 @@ impl<'a, 't> Machine<'a, 't> {
                 let name = self.text_of(unit, "Name");
                 let arity = matches!(self.tree.attribute(self.file, unit, "Arity"), Some(Value::Whole(0)));
                 let void = !self.kids_named(unit, "VoidType").is_empty();
-                name.is_some_and(|name| worker_body(&name, if arity && void { "()V" } else { "" }))
+                name.is_some_and(|name| worker_body(&name, arity && void))
             }
             "LambdaExpression" => {
                 let list = self.parent(unit);
@@ -58,20 +58,23 @@ impl<'a, 't> Machine<'a, 't> {
         }
     }
 
-    fn signal(&self, node: u32) -> bool {
+    fn signal(&self, node: u32, body: u32) -> bool {
         let kids = &self.tree.nodes[node as usize].children;
         let operator = self.text_of(node, "Operator");
         match (self.name(node), operator.as_deref()) {
-            ("UnaryExpression", Some("!")) => kids.iter().all(|kid| self.signal(*kid)),
-            ("InfixExpression", Some("&&" | "||")) => kids.iter().all(|kid| self.signal(*kid)),
+            ("UnaryExpression", Some("!")) => kids.iter().all(|kid| self.signal(*kid, body)),
+            ("InfixExpression", Some("&&" | "||")) => kids.iter().all(|kid| self.signal(*kid, body)),
             ("BooleanLiteral", _) => self.flag_of(node, "True"),
-            ("VariableAccess" | "FieldAccess", _) => self.field_kind(node).is_some_and(|(primitive, _)| primitive),
+            ("VariableAccess" | "FieldAccess", _) => {
+                self.field_kind(node).is_some_and(|(primitive, _)| primitive) && !self.assigned_in(body, self.text_of(node, "Name"))
+            }
             ("MethodCall", _) => {
                 let name = self.text_of(node, "MethodName");
                 let bare = self.kids_named(node, "ArgumentList").iter().all(|list| self.tree.nodes[*list as usize].children.is_empty());
                 let receiver = kids.first().copied().filter(|first| self.name(*first) != "ArgumentList");
                 let atomic = || receiver.and_then(|receiver| self.field_kind(receiver)).is_some_and(|(_, atomic)| atomic);
-                bare && name.is_some_and(|name| STOP_SIGNALS.contains(&&*name) || (&*name == "get" && atomic()))
+                let jdk = || receiver.and_then(|receiver| self.class_name(self.node_type(receiver))).is_none_or(|owner| signal_owner(&owner));
+                bare && name.is_some_and(|name| (STOP_SIGNALS.contains(&&*name) && jdk()) || (&*name == "get" && atomic()))
             }
             _ => false,
         }
@@ -97,13 +100,22 @@ impl<'a, 't> Machine<'a, 't> {
                 });
                 if declared {
                     let primitive = self.kids_named(declaration, "PrimitiveType").iter().any(|kind| self.text_of(*kind, "Kind").as_deref() == Some("boolean"));
-                    let atomic = self.kids_named(declaration, "ClassType").iter().any(|kind| self.text_of(*kind, "SimpleName").as_deref() == Some("AtomicBoolean"));
+                    let atomic = self.kids_named(declaration, "ClassType").iter().any(|kind| self.text_of(*kind, "SimpleName").as_deref() == ATOMIC_FLAG.rsplit('.').next());
                     return Some((primitive, atomic));
                 }
             }
             body = self.enclosing(at, &["ClassBody"]);
         }
         None
+    }
+
+    fn assigned_in(&self, body: u32, name: Option<std::rc::Rc<str>>) -> bool {
+        self.below(body).any(|node| {
+            matches!(self.name(node), "AssignmentExpression" | "UnaryExpression")
+                && self.tree.nodes[node as usize].children.first().is_some_and(|target| {
+                    matches!(self.name(*target), "VariableAccess" | "FieldAccess") && self.text_of(*target, "Name") == name
+                })
+        })
     }
 
     fn branch_exit(&self, body: u32) -> bool {

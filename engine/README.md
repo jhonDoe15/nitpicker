@@ -33,7 +33,10 @@ JAVA_HOME=<jdk 21> target/release/nitpicker-engine <source dir> --xpath-rules te
 `tests/rules/all.json` holds the 353 XPath rules a Java run sends to PMD (name, message, query, properties):
 the 252 XPath rules of the Java rulesets and the 101 built-in PMD XPath rules those rulesets switch on, with
 their property overrides. `parity/rules-from-rulesets.py <rulesets dir> <pmd-java jar> <out.json>` writes it
-and prints the built-in rules PMD implements in Java, which the engine does not run.
+and prints the built-in rules PMD implements in Java, which the engine does not run. The built-in rules keep the
+suppressions and categories recorded for parity; the suppressions nitpicker adds to them in its rulesets
+(`AvoidCatchingThrowable`, `AvoidCatchingGenericException`) are tested from the ruleset files in
+`tests/pmd_false_positives.rs`.
 
 PMD selects nothing for an element name it has no node type for, without an error. A unit test parses every
 query of the Java rulesets and fails on a name missing from `tests/rules/pmd-node-names.txt`, the concrete
@@ -522,39 +525,54 @@ whole project. Class files are listed at start and read on first use.
 ## Context facts for XPath rules
 
 `src/java/context/` holds the one list of each moment at which framework code runs (set-up, start-up,
-shutdown, a scheduler tick, a message, a request, a health probe); `src/java/pmd/xpath/facts.rs` answers it on
+shutdown, a scheduler tick, a message, a request, a health probe); `src/java/pmd/xpath/facts/` answers it on
 the PMD tree of a file, so a ruleset rule asks the question instead of spelling its own annotation list
-(#4357). Every function takes only string literals and answers yes or no. When PMD runs a ruleset (the engine
-is off, fell back or could not read a file), `pmdSafeRulesets` (`languages/java/builds/rulesets/engine/pmd-safe.mts`)
-hands it a copy in the report folder where every call reads `false()`, as if no fact were known: a rule that a
-fact quiets reports there as it did before it had the fact, and a rule that reports only where a fact holds
-(`SpringNoPostConstructIo`) reports nothing.
+(#4357). Every function takes only string literals and answers yes or no.
+
+When PMD runs a ruleset (the engine is off, fell back or could not read a file), `pmdSafeRulesets`
+(`languages/java/builds/rulesets/engine/safe/pmd-safe.mts`) hands it a copy in the report folder that PMD can
+read. There `nitpicker:runsAt` asks only the nearest method, constructor or initializer: its annotations and
+names for `construction`, `init`, `post-construct`, `startup` and `setup` (`safe/pmd-moments.mts`), with no
+private helpers, lambdas, `@Bean(initMethod)` targets or start-up events; every other moment and every other
+function reads `false()`. So PMD reports more than the engine where a fact clears a finding (a client built in
+a private helper that only `@PostConstruct` calls, a write of a field through a set-up lambda, a polling loop),
+and `SpringNoPostConstructIo` reports only calls written right in a `@PostConstruct` or `afterPropertiesSet`
+method.
 
 - `nitpicker:runsAt('<moment>', ...)`: the node's code runs only at one of the moments. A method has the moments
-  its annotations and overrides give it (`context/lifecycle.rs`); a private method has the moments that every
-  call to it in the file shares (constructors and initializers count as `init`); a lambda has those of its
-  method when it is handed straight to a call that runs it before returning (`forEach`, `computeIfAbsent`,
-  `map` and the like), and none otherwise; an anonymous class has none. Moments: `init` (constructors,
-  initializers, injection methods, `@Bean` methods, the lifecycle callbacks, a `@ConfigurationProperties`
-  setter), `construction` (the part of `init` that runs per instance: constructors and initializers),
-  `post-construct` (`@PostConstruct`, `afterPropertiesSet`, a `@Bean(initMethod)` target), `startup`
-  (`ApplicationRunner`, `CommandLineRunner`, `afterSingletonsInstantiated`, an `@EventListener` of
-  `ApplicationReadyEvent`, `ApplicationStartedEvent` or `ContextRefreshedEvent`), `setup` (`init` and
-  `startup`), `shutdown`, `scheduled`, `listener`, `boundary` (`scheduled` and `listener`), `request` and
-  `health`. A static initializer counts as `init` for static code only.
+  its annotations and overrides give it (`context/lifecycle.rs`). A private method has the moments that every
+  call to it shares: its calls on the object itself, plus every call of its name through a receiver that may
+  be the class (its type is the class, or is unknown and the receiver is a name), which count as calls at no
+  known moment, as does a method reference to it that is not handed to a call that runs it at once; overloads
+  are not told apart. A lambda has the moments of its code when it is handed straight to a call that runs it
+  before returning (`forEach`, `computeIfAbsent`, `collect`, `ifPresent` and the like), or to a stream step
+  (`map`, `filter`, ...) that a terminal call of the same chain pulls through; it has none otherwise, and an
+  anonymous class has none. Moments: `init` (constructors, initializers, injection methods, `@Bean` methods,
+  the lifecycle callbacks, a `@ConfigurationProperties` setter), `construction` (the part of `init` that runs
+  per instance: constructors and instance initializers), `post-construct` (`@PostConstruct`,
+  `afterPropertiesSet`, a `@Bean(initMethod)` target), `startup` (`ApplicationRunner`, `CommandLineRunner`,
+  `afterSingletonsInstantiated`, an `@EventListener` of `ApplicationReadyEvent`, `ApplicationStartedEvent` or
+  `ContextRefreshedEvent`), `setup` (`init` and `startup`), `shutdown` (`@PreDestroy`, `destroy`, `close`,
+  `stop`, an `@EventListener` of `ContextClosedEvent`), `scheduled` (`@Scheduled`), `listener` (the message
+  listener annotations, and any other `@EventListener`), `boundary` (`scheduled` and `listener`), `request`
+  (`@RequestMapping` and the other handler mappings) and `health` (a health indicator's `health` or
+  `doHealthCheck`). Code in a static initializer or a static field's initializer is `init` too.
 - `nitpicker:writtenOnlyAt('<moment>', ...)` on a field (its declaration or name): the field is `private` and
   every assignment and `++`/`--` of it in the file runs at one of the moments; a static field counts its own
-  static initializers, never a constructor. `nitpicker:changedOnlyAt` also counts each call that changes the
-  collection it holds (`add`, `put`, `clear`, ...) and is `false` once the field is used any other way than
-  read (`get`, `contains`, `size`, `stream`, a for-each loop), at any moment.
+  static initializers, never a constructor. A write of its name through another receiver
+  (`other.field = x`), or in a unit that declares a local of the same name, is a write at no known moment.
+  `nitpicker:changedOnlyAt` also counts each call that changes the collection it holds (`add`, `put`, `clear`,
+  ...) and is `false` once the field is used any other way than read (`get`, `contains`, `size`, `stream`, a
+  for-each loop), at any moment.
 - `nitpicker:injected()` on a field: the container writes it (`@Autowired`, `@Value`, `@Inject`,
   `@Resource`, or an annotation that carries one).
 - `nitpicker:polling()` on a loop: it is a worker's polling loop, which runs for the life of the worker. The
   loop is in `run()` or in a lambda handed to `submit`, `execute`, `runAsync`, a thread start or a `Thread`
-  constructor, and its test is `true` (or missing, `for (;;)`), a boolean field, an `AtomicBoolean` field's
-  `get()` or a stop check (`isShutdown()`, `isInterrupted()`, `isCancelled()`, ...), joined by `!`, `&&` and
-  `||`; a `break` or `return` under a branch in its body makes it an ordinary loop. The effects pass asks the
-  same of bytecode for `run()`.
+  constructor, and its test is `true` (or missing, `for (;;)`), a boolean field the loop does not assign, an
+  `AtomicBoolean` field's `get()` or a JDK stop check (`isShutdown()`, `isInterrupted()`, `isCancelled()`,
+  ...), joined by `!`, `&&` and `||`; a `break` or `return` under a branch in its body makes it an ordinary
+  loop. The effects pass asks the same of bytecode for `run()`, where a loop that switches is never polling.
+  A loop with no test at all is polling even when it ends by an exception (a read until end of file).
 
 ## PMD behaviour the engine copies
 

@@ -89,6 +89,13 @@ fn spring_immutable_beans_leaves_lifecycle_writes_alone() {
     assert_eq!(lines("bean-lifecycle", "SpringImmutableBeans"), ["Lifecycle.java:13", "Lifecycle.java:14", "Lifecycle.java:15"]);
 }
 
+/// A write of the field's name through another receiver, or in a method that also declares a local of that name, is a
+/// write at no known moment, so the field is still reported; a field only set-up code writes is not.
+#[test]
+fn spring_immutable_beans_counts_writes_it_cannot_place() {
+    assert_eq!(lines("bean-receivers", "SpringImmutableBeans"), ["Receivers.java:8", "Receivers.java:9"]);
+}
+
 /// A field of a `@ConfigurationProperties` class that only its setters write is bound once at start-up and is not
 /// reported (#4122); a bound field that another method of the class resets still is.
 #[test]
@@ -148,5 +155,13 @@ fn catch_log_without_exception_leaves_restored_interrupts_alone() {
 /// batch the worker took, the same loop in a method no worker runs, and a loop that leaves on what it read.
 #[test]
 fn io_call_in_loop_leaves_worker_polling_loops_alone() {
-    assert_eq!(lines("poll-loops", "IoCallInLoop"), ["Workers.java:45", "Workers.java:53", "Workers.java:64"]);
+    assert_eq!(lines("poll-loops", "IoCallInLoop"), ["Workers.java:45", "Workers.java:53", "Workers.java:60", "Workers.java:70"]);
+}
+
+/// A private helper counts as set-up code only when set-up code is all that calls it: a call through another receiver
+/// or a method reference handed to a scheduler is a call at no known moment. A stream step's lambda runs at set-up only
+/// when a terminal call of the same chain pulls it through there.
+#[test]
+fn spring_bean_collection_state_places_helpers_and_stream_steps() {
+    assert_eq!(lines("bean-helpers", "SpringBeanCollectionState"), ["Helpers.java:12", "Helpers.java:13"]);
 }

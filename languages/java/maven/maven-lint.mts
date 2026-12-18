@@ -18,7 +18,7 @@ import {
   pmdRulesetsWithEngine,
   withoutEngineReports,
 } from '../builds/rulesets/engine/pmd-engine.mts';
-import { pmdSafeRulesets } from '../builds/rulesets/engine/pmd-safe.mts';
+import { pmdSafeRulesets } from '../builds/rulesets/engine/safe/pmd-safe.mts';
 import { jdkHome } from './programs/jdk-home.mts';
 import { customRulesOnEngine } from '../builds/custom-rules/custom-rules-engine.mts';
 

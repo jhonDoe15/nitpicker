@@ -31,7 +31,7 @@ pub struct Machine<'a, 't> {
     pub symbolic: std::cell::OnceCell<Resolver<'a>>,
     /// The attributes asked for while a vouched rule (or a recording) runs; `None` the rest of the time.
     pub seen: RefCell<Option<Seen>>,
-    /// The context facts of the file (`facts.rs`), built when a rule first asks for one.
+    /// The context facts of the file (`facts/mod.rs`), built when a rule first asks for one.
     pub context: std::cell::OnceCell<super::facts::FileContext>,
 }
 

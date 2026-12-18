@@ -2,11 +2,14 @@
 //! spelling its own list; the lists the ported tools keep for parity (Error Prone, NullAway, PMD) stay theirs.
 use super::Moment;
 
+/// A method that makes a bean; its `initMethod` names a method that runs as `post-construct`.
+pub const BEAN: &str = "org.springframework.context.annotation.Bean";
+
 /// Annotations whose method runs once while the container builds the bean, before it is published.
 pub const INIT_ANNOTATIONS: &[&str] = &[
     "jakarta.annotation.PostConstruct",
     "javax.annotation.PostConstruct",
-    "org.springframework.context.annotation.Bean",
+    BEAN,
     "org.springframework.beans.factory.annotation.Autowired",
     "jakarta.inject.Inject",
     "javax.inject.Inject",
@@ -155,10 +158,20 @@ pub const STOP_SIGNALS: &[&str] = &[
     "isAlive",
 ];
 
-/// Whether a method is the body a worker thread runs: `run()` of a `Runnable` or `Thread`.
-pub fn worker_body(name: &str, descriptor: &str) -> bool {
-    name == "run" && descriptor == "()V"
+/// Whether a method is the body a worker thread runs: `run()` of a `Runnable` or `Thread`, which takes nothing and
+/// returns nothing.
+pub fn worker_body(name: &str, takes_and_returns_nothing: bool) -> bool {
+    name == "run" && takes_and_returns_nothing
 }
+
+/// Whether a stop-signal call is the JDK's or the framework's rather than a project's own method of the same name
+/// (packages in dotted or internal form).
+pub fn signal_owner(owner: &str) -> bool {
+    ["java.", "java/", "javax.", "javax/", "jakarta.", "jakarta/"].iter().any(|prefix| owner.starts_with(prefix))
+}
+
+/// The flag type whose `get()` reads a stop signal.
+pub const ATOMIC_FLAG: &str = "java.util.concurrent.atomic.AtomicBoolean";
 
 /// Calls that start a worker running the lambda handed to them.
 pub const WORKER_STARTS: &[&str] = &["submit", "execute", "runAsync", "startVirtualThread", "start", "unstarted"];

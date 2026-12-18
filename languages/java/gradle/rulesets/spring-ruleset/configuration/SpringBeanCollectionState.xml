@@ -1,5 +1,5 @@
   <rule name="SpringBeanCollectionState" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Fill a plain collection of a shared singleton bean only at startup (the constructor, @PostConstruct or afterPropertiesSet) and keep it as Map.copyOf or List.copyOf, or use a ConcurrentHashMap or a cache (@Cacheable). Changed after startup, request threads would write to it at once.">
+        message="Fill a plain collection of a shared singleton bean only at startup (the constructor, @PostConstruct, afterPropertiesSet, an injection method or a start-up runner) and keep it as Map.copyOf or List.copyOf, or use a ConcurrentHashMap or a cache (@Cacheable). Changed after startup, request threads would write to it at once.">
     <priority>2</priority>
     <properties><property name="xpath"><value><![CDATA[
 (//ClassDeclaration[ModifierList/Annotation[

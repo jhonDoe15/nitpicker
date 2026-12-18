@@ -537,14 +537,21 @@ true)` class in the same file converts, directly or through a generic base class
   `env-none-only-check`.
   `SpringNoPostConstructIo` reports the call in a `@PostConstruct` method, in
   `InitializingBean.afterPropertiesSet()`, in a method that a `@Bean(initMethod = ...)` in the same
-  file names, and in a private helper (two levels deep) that only those call.
+  file names, and in a private helper that only those call, at any depth. A client factory called
+  on its type (`WebClient.builder()`, `RestClient.create()`, `HttpClient.newBuilder()`,
+  `HttpClient.newHttpClient()`) is not I/O. When PMD runs the rule instead of the engine, it sees
+  only calls written right in a `@PostConstruct` or `afterPropertiesSet()` method.
   `SmartInitializingSingleton.afterSingletonsInstantiated()` runs once every singleton is ready, so
   I/O there is accepted. `SpringNoServiceLocator` skips an `ApplicationContextInitializer` or
   `EnvironmentPostProcessor`, which runs before the context exists and has no injection, and
   reports a class only when it looks a bean up (`getBean`, `getBeansOfType`, `getBeanProvider`,
   `containsBean` and the other lookup calls, also in a nested class) or keeps the context in a
   `static` field for other code to read; a class that holds the context only to publish events or
-  read the environment passes.
+  read the environment passes. Enumerating beans at set-up or start-up (`getBeansOfType`,
+  `getBeanNamesForType`, `getBeansWithAnnotation`, `getBeanNamesForAnnotation`, or
+  `getBeanProvider(...).orderedStream()` in a constructor, `@PostConstruct`, an `ApplicationRunner`
+  or `CommandLineRunner`, `afterSingletonsInstantiated()` or a start-up `@EventListener`) is a
+  registry being built, not a lookup, and passes too.
 
 **Limits.** `JpaVersion` checks each `@Entity` or `@MappedSuperclass` that declares the `@Id`,
 and each entity without a superclass, so the `@Version` field belongs next to the `@Id`. A finding
@@ -602,7 +609,7 @@ stream, `Iterable`, `Map` or `Iterator` around the `flush()` (an `Optional.map` 
 `Throwable`, `DataAccessException`, `TransactionException` or `PersistenceException`, not narrower
 exceptions such as `NumberFormatException`. `SpringQueryConcatenation` does not follow SQL that
 comes from a helper method, a parameter or a field. `SpringDataSaveInLoopHelper` follows one helper
-level (matched by name and argument count, varargs-aware), and `SpringNoPostConstructIo` follows private helpers two levels deep.
+level (matched by name and argument count, varargs-aware), and `SpringNoPostConstructIo` follows private helpers only within one file.
 `JpaEnumString` sees an `autoApply` converter only in the same file; an enum converted by a
 converter in another file needs an exception. A converter that extends a base class of the same file
 converts the type argument the base passes on to `AttributeConverter` (`LabelConverter<K, E>` with

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { pmdMoments } from './pmd-moments.mts';
 
 const FACT_CALL = /nitpicker:[A-Za-z]+\(\s*(?:'[^']*'\s*(?:,\s*'[^']*'\s*)*)?\)/gu;
 const HAS_FACT_CALL = new RegExp(FACT_CALL.source, 'u');
@@ -36,7 +37,7 @@ function safeCopy(file: string, reportDir: string, copies: Copies): string {
     return file;
   }
   const safe = text
-    .replace(FACT_CALL, 'false()')
+    .replace(FACT_CALL, pmdMoments)
     .replace(FILE_REFERENCE, (whole, written: string, rule: string) => {
       const copy = targets.get(written);
       return copy === undefined ? whole : `ref="${copy}${rule}"`;
@@ -59,9 +60,8 @@ function safeCopy(file: string, reportDir: string, copies: Copies): string {
 
 /**
  * The rulesets as PMD can read them. A rule that asks the engine's context facts (the `nitpicker:`
- * functions, which take only string literals) gets a copy in `reportDir` where every such call reads
- * `false()`, as if no fact were known; the copies of the rulesets it is referenced from point to that
- * copy.
+ * functions, which take only string literals) gets a copy in `reportDir` where each such call reads
+ * as `pmdMoments` says; the copies of the rulesets it is referenced from point to that copy.
  */
 export function pmdSafeRulesets(rulesets: readonly string[], reportDir: string): string[] {
   const copies: Copies = new Map();

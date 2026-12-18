@@ -57,6 +57,12 @@ class Workers implements Runnable {
     void startLocal() {
         executor.submit(() -> {
             while (running) {
+                repository.findById(queue.poll());
+                running = !queue.isEmpty();
+            }
+        });
+        executor.submit(() -> {
+            while (running) {
                 Long id = queue.poll();
                 if (id == null) {
                     break;

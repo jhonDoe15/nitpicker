@@ -35,7 +35,7 @@ import {
   type LoadCheck,
 } from './pmd-fallback.mts';
 import { engineSplits, type Split } from './pmd-splits.mts';
-import { pmdSafeRulesets } from './pmd-safe.mts';
+import { pmdSafeRulesets } from './safe/pmd-safe.mts';
 import { javaReport } from '../../../../../shared/engine/report/engine-report.mts';
 
 export type PmdEnginePlan = {

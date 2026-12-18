@@ -1,6 +1,6 @@
 //! The `nitpicker:` XPath functions: the Java context facts of `java/context` asked of the PMD tree of one file.
 //! Each is a yes-or-no question, so a ruleset handed to PMD, which has no such functions, can read every call as
-//! `false()`, as if no fact were known (`languages/java/builds/rulesets/engine/pmd-safe.mts`).
+//! `false()`, as if no fact were known (`languages/java/builds/rulesets/engine/safe/pmd-safe.mts`).
 use super::eval::{Focus, Machine};
 use super::value::{Item, Seq};
 use crate::java::context::lifecycle::{self, Declared};
@@ -30,10 +30,19 @@ pub struct FileContext {
 
 /// Calls that run a lambda handed to them before they return, so the lambda runs when its caller does.
 const RUNS_NOW: &[&str] = &[
-    "forEach", "forEachOrdered", "computeIfAbsent", "computeIfPresent", "compute", "merge", "replaceAll", "removeIf", "map",
-    "mapToInt", "mapToLong", "mapToObj", "filter", "flatMap", "collect", "sort", "sorted", "ifPresent", "ifPresentOrElse",
-    "orElseGet", "orElseThrow", "peek", "anyMatch", "allMatch", "noneMatch", "reduce", "toMap", "groupingBy", "max", "min",
-    "comparing", "thenComparing", "iterate", "generate", "takeWhile", "dropWhile",
+    "forEach", "forEachOrdered", "computeIfAbsent", "computeIfPresent", "compute", "merge", "replaceAll", "removeIf",
+    "collect", "sort", "ifPresent", "ifPresentOrElse", "orElseGet", "orElseThrow", "anyMatch", "allMatch", "noneMatch",
+    "reduce", "max", "min",
+];
+
+/// Stream steps that run a lambda only once a terminal call of the same chain pulls the items through.
+const RUNS_WITH_CHAIN: &[&str] =
+    &["map", "mapToInt", "mapToLong", "mapToObj", "filter", "flatMap", "peek", "sorted", "takeWhile", "dropWhile"];
+
+/// The terminal stream calls that pull the items of their chain through before they return.
+const TERMINALS: &[&str] = &[
+    "forEach", "forEachOrdered", "collect", "toList", "toArray", "reduce", "count", "sum", "average", "min", "max",
+    "anyMatch", "allMatch", "noneMatch", "findFirst", "findAny",
 ];
 
 /// Calls on a collection or map that change it.
@@ -175,7 +184,7 @@ impl<'a, 't> Machine<'a, 't> {
     fn init_methods(&self) -> BTreeSet<String> {
         let mut names = BTreeSet::new();
         for annotation in self.tree.named.get("Annotation").into_iter().flatten().copied() {
-            if self.class_name(self.node_type(annotation)).as_deref() != Some("org.springframework.context.annotation.Bean") {
+            if self.class_name(self.node_type(annotation)).as_deref() != Some(lifecycle::BEAN) {
                 continue;
             }
             for pair in self.below(annotation).filter(|node| self.name(*node) == "MemberValuePair") {
@@ -209,7 +218,9 @@ impl<'a, 't> Machine<'a, 't> {
                     let now = call != ROOT
                         && self.name(list) == "ArgumentList"
                         && self.name(call) == "MethodCall"
-                        && self.text_of(call, "MethodName").is_some_and(|name| RUNS_NOW.contains(&&*name));
+                        && self.text_of(call, "MethodName").is_some_and(|name| {
+                            RUNS_NOW.contains(&&*name) || (RUNS_WITH_CHAIN.contains(&&*name) && self.pulled(call))
+                        });
                     if !now {
                         return None;
                     }
@@ -218,6 +229,48 @@ impl<'a, 't> Machine<'a, 't> {
                 _ => {}
             }
             at = up;
+        }
+    }
+
+    /// Whether a call or method reference not placed on the object itself may still reach a method of the class whose
+    /// body is given: its receiver's type is that class, or is unknown and the receiver is a name (a variable, field or
+    /// type) rather than the result of another call.
+    fn may_reach(&self, call: u32, body: u32) -> bool {
+        let Some(receiver) = self.tree.nodes[call as usize].children.first().copied() else { return true };
+        if self.name(receiver) == "ArgumentList" || self.name(receiver) == "ThisExpression" {
+            return true;
+        }
+        let owner = self.parent(body);
+        let simple = if owner == ROOT { None } else { self.text_of(owner, "SimpleName") };
+        match (self.class_name(self.node_type(receiver)), simple) {
+            (Some(kind), Some(simple)) => kind.rsplit(['.', '$']).next() == Some(&*simple),
+            _ => matches!(self.name(receiver), "VariableAccess" | "FieldAccess" | "AmbiguousName" | "TypeExpression"),
+        }
+    }
+
+    /// Whether a method reference is handed straight to a call that runs it before returning.
+    fn handed_now(&self, reference: u32) -> bool {
+        let list = self.parent(reference);
+        let call = if list == ROOT { ROOT } else { self.parent(list) };
+        call != ROOT
+            && self.name(list) == "ArgumentList"
+            && self.name(call) == "MethodCall"
+            && self.text_of(call, "MethodName").is_some_and(|name| RUNS_NOW.contains(&&*name))
+    }
+
+    /// Whether a stream step is the receiver, directly or through other steps, of a terminal call.
+    fn pulled(&self, step: u32) -> bool {
+        let mut at = step;
+        loop {
+            let up = self.parent(at);
+            if up == ROOT || self.name(up) != "MethodCall" || self.tree.nodes[up as usize].children.first() != Some(&at) {
+                return false;
+            }
+            match self.text_of(up, "MethodName") {
+                Some(name) if TERMINALS.contains(&&*name) => return true,
+                Some(name) if RUNS_WITH_CHAIN.contains(&&*name) || &*name == "distinct" || &*name == "limit" || &*name == "skip" => at = up,
+                _ => return false,
+            }
         }
     }
 
@@ -249,18 +302,28 @@ impl<'a, 't> Machine<'a, 't> {
             }
             units.insert(id, unit);
         }
-        let calls: Vec<(u32, Rc<str>)> = ["MethodCall", "MethodReference"]
+        let calls: Vec<(u32, Rc<str>, bool)> = ["MethodCall", "MethodReference"]
             .iter()
             .flat_map(|kind| self.tree.named.get(kind).into_iter().flatten().copied())
-            .filter_map(|call| self.own_call(call).map(|name| (call, name)))
+            .filter_map(|call| {
+                let name = self.text_of(call, "MethodName")?;
+                let placed = self.own_call(call).is_some() && (self.name(call) == "MethodCall" || self.handed_now(call));
+                Some((call, name, placed))
+            })
             .collect();
         for _ in 0..8 {
             let mut changed = false;
             for (helper, body, name) in &helpers {
                 let callers: Vec<Option<Unit>> = calls
                     .iter()
-                    .filter(|(call, called)| called == name && *call > *body && *call <= self.tree.last[*body as usize])
-                    .map(|(call, _)| self.unit_of(*call).filter(|unit| unit != helper).and_then(|unit| units.get(&unit).cloned()))
+                    .filter(|(call, called, placed)| {
+                        let inside = *call > *body && *call <= self.tree.last[*body as usize];
+                        called == name && if *placed { inside } else { self.may_reach(*call, *body) }
+                    })
+                    .map(|(call, _, placed)| {
+                        let unit = if *placed { self.unit_of(*call) } else { None };
+                        unit.filter(|unit| unit != helper).and_then(|unit| units.get(&unit).cloned())
+                    })
                     .collect();
                 let inherited = if callers.is_empty() || callers.iter().any(Option::is_none) {
                     Unit::default()
@@ -346,7 +409,8 @@ impl<'a, 't> Machine<'a, 't> {
 
     /// `nitpicker:writtenOnlyAt` and `nitpicker:changedOnlyAt`: every write of a private field of the file (and, when
     /// `changes` is set, every call that changes the collection it holds) runs at one of the named moments, and the
-    /// field is never handed out, viewed or read by another class. Container injection and a static or instance
+    /// field is never handed out, viewed or read by another class. A write of the name through another receiver
+    /// (`other.field = x`) or of a local that hides the field counts as a write at no known moment. Container injection and a static or instance
     /// initializer of the declaring class count as set-up.
     pub fn only_at(&self, node: u32, names: &[String], changes: bool) -> bool {
         let Some((declaration, name)) = self.field_of(node) else { return false };
@@ -362,13 +426,11 @@ impl<'a, 't> Machine<'a, 't> {
         for access in self.below(body) {
             let kind = self.name(access);
             let named = matches!(kind, "VariableAccess" | "FieldAccess") && self.text_of(access, "Name").as_deref() == Some(&*name);
-            if !named || (kind == "FieldAccess" && !self.tree.nodes[access as usize].children.first().is_some_and(|first| self.name(*first) == "ThisExpression")) {
+            if !named {
                 continue;
             }
             let unit = self.unit_of(access);
-            if kind == "VariableAccess" && unit.is_some_and(|unit| self.hides(unit, &name)) {
-                continue;
-            }
+            let on_this = kind == "VariableAccess" || self.tree.nodes[access as usize].children.first().is_some_and(|first| self.name(*first) == "ThisExpression");
             let effect = self.use_of(access);
             let counted = match effect {
                 Use::Write => true,
@@ -379,7 +441,7 @@ impl<'a, 't> Machine<'a, 't> {
                 continue;
             }
             let at_setup = unit.and_then(|unit| self.context().units.get(&unit)).is_some_and(allowed);
-            if !at_setup || effect == Use::Escape {
+            if !at_setup || !on_this || effect == Use::Escape {
                 return false;
             }
         }

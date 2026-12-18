@@ -105,4 +105,45 @@ public class Pollers implements Runnable {
             }
         }
     }
+
+    public static class Reader implements Runnable {
+        private final NoteRepository notes;
+        private boolean done;
+        private long at;
+
+        public Reader(NoteRepository notes) {
+            this.notes = notes;
+        }
+
+        @Override
+        public void run() {
+            while (!done) {
+                notes.findById(at++);
+                done = at >= 10;
+            }
+        }
+    }
+
+    public static class Paged implements Runnable {
+        private final NoteRepository notes;
+        private final Pages pages;
+
+        public Paged(NoteRepository notes, Pages pages) {
+            this.notes = notes;
+            this.pages = pages;
+        }
+
+        @Override
+        public void run() {
+            while (!pages.isClosed()) {
+                notes.findById(pages.next());
+            }
+        }
+    }
+
+    public interface Pages {
+        boolean isClosed();
+
+        long next();
+    }
 }
