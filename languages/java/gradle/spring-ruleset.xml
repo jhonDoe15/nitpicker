@@ -523,6 +523,18 @@ return
   [not(ModifierList/Annotation[(pmd-java:typeIs('jakarta.persistence.PersistenceContext') or pmd-java:typeIs('javax.persistence.PersistenceContext'))
     or (pmd-java:typeIs('jakarta.persistence.PersistenceUnit') or pmd-java:typeIs('javax.persistence.PersistenceUnit'))])]
   [not(nitpicker:writtenOnlyAt('setup') and (nitpicker:injected() or not(nitpicker:writtenOnlyAt('construction'))))]
+  [not(pmd-java:modifiers() = 'volatile' and (
+    let $name := VariableDeclarator/VariableId/@Name,
+        $locked := function($node) {
+          exists($node/ancestor::SynchronizedStatement)
+          or exists($node/ancestor::MethodDeclaration[1][pmd-java:modifiers() = 'synchronized'])
+        },
+        $named := function($node) { $node[(self::VariableAccess or self::FieldAccess) and @Name = $name] },
+        $body := ancestor::ClassBody[1]
+    return empty($body//UnaryExpression[@Operator = ('++', '--')][exists($named(*[1]))][not($locked(.))])
+      and empty($body//AssignmentExpression[exists($named(*[1]))][not($locked(.))]
+        [@Operator != '=' or exists(*[2]/descendant-or-self::*[exists($named(.))])
+         or ancestor::IfStatement[exists(*[1]/descendant-or-self::*[exists($named(.))])]])))]
 ]]></value></property></properties>
   </rule>
   <rule name="SpringLiteConfiguration" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"

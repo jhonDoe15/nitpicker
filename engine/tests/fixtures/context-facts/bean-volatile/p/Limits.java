@@ -9,6 +9,7 @@ class Limits {
     private volatile int hits;
     private AtomicInteger calls = new AtomicInteger();
     private volatile int peak;
+    private volatile int total;
 
     synchronized void override(int m) {
         max = m;
@@ -26,5 +27,9 @@ class Limits {
         if (value > peak) {
             peak = value;
         }
+    }
+
+    void add(int n) {
+        total = total + n;
     }
 }

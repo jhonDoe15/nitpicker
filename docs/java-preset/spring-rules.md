@@ -443,7 +443,9 @@ findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all
   `afterPropertiesSet`, a `@Bean(initMethod)` target, an injection method or a private helper only they call);
   a field only constructors write can be `final` and is still reported. The setters of a
   `@ConfigurationProperties` class count as set-up, since Spring binds them once at start-up; a call to one
-  from another file is not seen (known difference). `SpringBeanCollectionState` needs
+  from another file is not seen (known difference). A `volatile` field is a visible concurrency choice and is
+  not reported while every write outside a lock is a plain store; `++`, `+=`, a store computed from its own value
+  or a check-then-set outside a lock still is. `SpringBeanCollectionState` needs
   both a plain collection and a write to it after startup. Writes in the constructor, an
   initializer block, a `@PostConstruct` method, `InitializingBean.afterPropertiesSet()`,
   `SmartInitializingSingleton.afterSingletonsInstantiated()`, a method that a `@Bean(initMethod = ...)`
