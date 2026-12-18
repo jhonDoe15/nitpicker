@@ -59,11 +59,14 @@ function isResume(value: unknown): value is SnapshotResume {
   return typeof fieldOf(value, 'directory') === 'string' && fieldOf(value, 'cache') !== undefined;
 }
 
-export function resumedAnalyzerRun(resume: unknown, request: AnalyzerRequest): AnalyzerRun {
+export async function resumedAnalyzerRun(
+  resume: unknown,
+  request: AnalyzerRequest,
+): Promise<AnalyzerRun> {
   if (!isResume(resume)) {
-    return runAnalyzers(request);
+    return await runAnalyzers(request);
   }
-  const result = runBaseWithCache({
+  const result = await runBaseWithCache({
     cache: resume.cache,
     analyzers: request.analyzers,
     run: (analyzers, checkpoints) => runAnalyzers({ ...request, analyzers, checkpoints }),

@@ -85,21 +85,21 @@ describe('run lock', () => {
     expect(readFileSync(lockPath, 'utf8')).toBe('9999\n');
   });
 
-  it('removes the lock after the operation, whether it returns or throws', () => {
+  it('removes the lock after the operation, whether it returns or throws', async () => {
     const lockPath = lockPathInTemporaryDirectory();
     const lockRoot = path.dirname(lockPath);
     const stderr = { write: () => undefined };
     const seen: boolean[] = [];
 
-    const exitCode = withRunLock({ lockPath, projectRoot: lockRoot, stderr }, () => {
+    const exitCode = await withRunLock({ lockPath, projectRoot: lockRoot, stderr }, () => {
       seen.push(existsSync(lockPath));
       return 1;
     });
-    expect(() =>
+    await expect(
       withRunLock({ lockPath, projectRoot: lockRoot, stderr }, () => {
         throw new Error('boom');
       }),
-    ).toThrow('boom');
+    ).rejects.toThrow('boom');
 
     expect(exitCode).toBe(1);
     expect(seen).toEqual([true]);

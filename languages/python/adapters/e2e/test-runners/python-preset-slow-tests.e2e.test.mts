@@ -89,8 +89,8 @@ describe.skipIf(!pythonE2eEnabled)('Python slow test gate end to end', () => {
   });
   afterAll(removeRepositories);
 
-  it('fails a new pytest test over the unit budget and only that test', () => {
-    const result = gate(project, 'slow-pytest');
+  it('fails a new pytest test over the unit budget and only that test', async () => {
+    const result = await gate(project, 'slow-pytest');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(slowTests(result)).toEqual([
@@ -102,14 +102,14 @@ describe.skipIf(!pythonE2eEnabled)('Python slow test gate end to end', () => {
     expect(Number(seconds)).toBeGreaterThanOrEqual(1.5);
   });
 
-  it('gives a test under an integration folder the integration budget', () => {
-    const result = gate(project, 'slow-integration');
+  it('gives a test under an integration folder the integration budget', async () => {
+    const result = await gate(project, 'slow-integration');
 
     expect(slowTests(result)).toEqual([]);
   });
 
-  it('times unittest tests with the project unittest runner', () => {
-    const result = gate(project, 'slow-unittest');
+  it('times unittest tests with the project unittest runner', async () => {
+    const result = await gate(project, 'slow-unittest');
 
     expect(slowTests(result)).toEqual([
       [
@@ -121,8 +121,8 @@ describe.skipIf(!pythonE2eEnabled)('Python slow test gate end to end', () => {
     ]);
   });
 
-  it('still times a project whose pytest options turn the JUnit plugin off', () => {
-    const result = gate(project, 'slow-no-junit');
+  it('still times a project whose pytest options turn the JUnit plugin off', async () => {
+    const result = await gate(project, 'slow-no-junit');
 
     expect(slowTests(result)).toEqual([
       ['test-runtime', 'tests/test_slow.py', 'test:tests/test_slow.py::::test_slow', 'enforceable'],
@@ -130,8 +130,8 @@ describe.skipIf(!pythonE2eEnabled)('Python slow test gate end to end', () => {
     expect(findingsOf(result, 'slow-test-not-timed')).toEqual([]);
   });
 
-  it('lets a top-level exception for slow-test lift the finding', () => {
-    const result = gate(project, 'slow-excepted');
+  it('lets a top-level exception for slow-test lift the finding', async () => {
+    const result = await gate(project, 'slow-excepted');
 
     expect(slowTests(result)).toEqual([]);
   });

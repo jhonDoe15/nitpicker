@@ -41,9 +41,9 @@ function messageOf(findings: readonly FindingView[], rule: string): string | und
 
 describe('the react-project fixture', () => {
   const temporaryRoots: string[] = [];
-  let defaults: ReturnType<typeof lintFindings>;
-  let withoutReact: ReturnType<typeof lintFindings>;
-  let cssInJs: ReturnType<typeof lintFindings>;
+  let defaults: Awaited<ReturnType<typeof lintFindings>>;
+  let withoutReact: Awaited<ReturnType<typeof lintFindings>>;
+  let cssInJs: Awaited<ReturnType<typeof lintFindings>>;
 
   function commitProject(
     gitTemplateRoot: string,
@@ -64,21 +64,21 @@ describe('the react-project fixture', () => {
     return root;
   }
 
-  function lintFindings(root: string) {
-    const exitCode = runNitpicker(root, [
+  async function lintFindings(root: string) {
+    const { exitCode } = await runNitpicker(root, [
       '--all',
       '--analyzer',
       'eslint-lint',
       '--output',
       path.join(root, 'reports/snapshot'),
-    ]).exitCode;
+    ]);
     return { exitCode, findings: viewFindings(readReport(root, 'reports/snapshot/findings.json')) };
   }
 
-  beforeAll(() => {
+  beforeAll(async () => {
     const gitTemplateRoot = createGitTemplate();
-    defaults = lintFindings(commitProject(gitTemplateRoot, {}));
-    withoutReact = lintFindings(
+    defaults = await lintFindings(commitProject(gitTemplateRoot, {}));
+    withoutReact = await lintFindings(
       commitProject(gitTemplateRoot, {
         manifest: { private: true },
         config: {
@@ -88,7 +88,7 @@ describe('the react-project fixture', () => {
         },
       }),
     );
-    cssInJs = lintFindings(
+    cssInJs = await lintFindings(
       commitProject(gitTemplateRoot, { config: { react: { styling: 'css-in-js' } } }),
     );
   }, FIXTURE_TIMEOUT_MS);

@@ -14,11 +14,11 @@ await loadLanguages(['java']);
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const { fix } = useFixProject();
 
-function fixWith(
+async function fixWith(
   tool: 'gradle' | 'maven',
   cliArguments: readonly string[],
 ): ReturnType<typeof fix> {
-  return fix({
+  return await fix({
     ...ownCheckRepository({ build: BUILDS[tool], config: { preset: 'java' } }),
     cliArguments: ['--fix', '--no-cache', ...cliArguments],
   });
@@ -27,16 +27,16 @@ function fixWith(
 describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
   'nitpicker --fix with the fix-only Error Prone checks on a %s project',
   (tool) => {
-    it('applies the safe checks and leaves the review checks alone', () => {
-      const result = fixWith(tool, []);
+    it('applies the safe checks and leaves the review checks alone', async () => {
+      const result = await fixWith(tool, []);
 
       expect(outcomeOf(result), result.stdout + result.stderr).toEqual(
         expectedOutcome({ withReview: false }),
       );
       expect(result.toolErrors()).toEqual([]);
     });
-    it('applies every check once its rule is named', () => {
-      const result = fixWith(tool, ALL_RULES);
+    it('applies every check once its rule is named', async () => {
+      const result = await fixWith(tool, ALL_RULES);
 
       expect(outcomeOf(result), result.stdout + result.stderr).toEqual(
         expectedOutcome({ withReview: true }),

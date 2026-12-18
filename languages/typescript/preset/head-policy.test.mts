@@ -219,7 +219,7 @@ describe('head policy delivery', () => {
     gitTemplateRoot = createGitTemplate();
   });
 
-  it('shows the head policy to a runner child process on both the base and head runs', () => {
+  it('shows the head policy to a runner child process on both the base and head runs', async () => {
     const root = realpathSync(temporaryDirectory());
     const logPath = path.join(root, 'probe.log');
     const repository = path.join(root, 'repo');
@@ -250,7 +250,7 @@ describe('head policy delivery', () => {
       },
     };
 
-    runQualityDiff({
+    await runQualityDiff({
       repositoryRoot: repository,
       projectRelativePath: '.',
       headProjectRoot: repository,

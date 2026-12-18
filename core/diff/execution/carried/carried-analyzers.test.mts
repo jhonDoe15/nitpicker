@@ -35,9 +35,9 @@ function carrier() {
   return analyzer('lint', { carries: true });
 }
 
-function run(analyzers: unknown[], scheduled: Scheduled) {
+async function run(analyzers: unknown[], scheduled: Scheduled) {
   const tasks: unknown[] = [];
-  const result = runAnalyzers({
+  const result = await runAnalyzers({
     analyzers,
     projectRoot: '/project',
     policyRoot: '/project',
@@ -66,13 +66,13 @@ function described(tasks: readonly unknown[]) {
 }
 
 describe('analyzers carried by another analyzer', () => {
-  it('runs only the carrier and gives each carried analyzer its findings', () => {
+  it('runs only the carrier and gives each carried analyzer its findings', async () => {
     const errors = analyzer('errors', { carriedBy: 'lint' });
     const logging = analyzer('logging', { carriedBy: 'lint' });
     const lint = carrier();
     const report = { findings: [finding('lint', 'a'), finding('errors', 'b')] };
 
-    const { result, tasks } = run([lint, errors, logging], { reports: [['lint', report]] });
+    const { result, tasks } = await run([lint, errors, logging], { reports: [['lint', report]] });
 
     expect(described(tasks)).toEqual([
       { name: 'lint', reportedTools: ['errors', 'logging'], args: ['errors', 'logging'] },
@@ -85,10 +85,10 @@ describe('analyzers carried by another analyzer', () => {
     expect([result.timings.get('errors'), result.metadata.has(errors)]).toEqual([0, true]);
   });
 
-  it('runs a carried analyzer by itself when its carrier is not in the run', () => {
+  it('runs a carried analyzer by itself when its carrier is not in the run', async () => {
     const errors = analyzer('errors', { carriedBy: 'lint' });
 
-    const { tasks } = run([errors, analyzer('other')], {});
+    const { tasks } = await run([errors, analyzer('other')], {});
 
     expect(described(tasks).map(({ name, args }) => [name, args])).toEqual([
       ['errors', []],
@@ -96,11 +96,13 @@ describe('analyzers carried by another analyzer', () => {
     ]);
   });
 
-  it('fails or skips the carried analyzers with their carrier', () => {
+  it('fails or skips the carried analyzers with their carrier', async () => {
     const analyzers = [carrier(), analyzer('errors', { carriedBy: 'lint' })];
 
-    const failed = run(analyzers, { errors: [{ name: 'lint', message: 'crashed' }] }).result;
-    const skipped = run(analyzers, { skipped: [{ name: 'lint', because: 'coverage' }] }).result;
+    const failed = (await run(analyzers, { errors: [{ name: 'lint', message: 'crashed' }] }))
+      .result;
+    const skipped = (await run(analyzers, { skipped: [{ name: 'lint', because: 'coverage' }] }))
+      .result;
 
     expect(failed.toolErrors.map(({ tool, message }) => [tool, message])).toEqual([
       ['lint', 'crashed'],
@@ -112,7 +114,7 @@ describe('analyzers carried by another analyzer', () => {
     ]);
   });
 
-  it('keeps the error of a carried analyzer that could not be prepared', () => {
+  it('keeps the error of a carried analyzer that could not be prepared', async () => {
     const broken = analyzer('errors', {
       carriedBy: 'lint',
       resolveVersion: () => {
@@ -121,7 +123,7 @@ describe('analyzers carried by another analyzer', () => {
     });
     const report = { findings: [finding('errors', 'b')] };
 
-    const { result } = run([carrier(), broken], { reports: [['lint', report]] });
+    const { result } = await run([carrier(), broken], { reports: [['lint', report]] });
 
     expect(result.toolErrors.map(({ tool, message }) => [tool, message])).toEqual([
       ['errors', 'no version'],

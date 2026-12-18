@@ -42,7 +42,6 @@
       "core/project-worker.mts",
       "core/cli.mts",
       "core/diff/sharding/aggregate-shards.mts",
-      "core/diff/execution/analyzer-scheduler.mts",
       "core/diff/execution/processes/analyzer-host.mts",
       "core/reference/generate.mts",
       "core/reference/engine/write-engine-descriptions.mts",
@@ -256,7 +255,7 @@
         "core/diff/sharding/aggregate-cli.test.mts",
         "languages/typescript/preset/head-policy/import-time-policy.test.mts"
       ],
-      "reason": "These files test the process boundary itself: the bin entry guard under a symlinked launch; the environment a spawned analyzer receives, the force-kill of an analyzer that ignores SIGTERM, and the analyzer scheduler's exit code and cancelled queue under SIGINT and SIGTERM; and that shard aggregation starts with a fresh module graph that loads no development dependency; that preset modules read no package policy while a fresh module graph imports them, and that one process switching between two policies matches a fresh process. None of that is observable in-process."
+      "reason": "These files test the process boundary itself: the bin entry guard under a symlinked launch; the environment a spawned analyzer receives, the force-kill of an analyzer that ignores SIGTERM, and the exit code and cancelled queue of a process whose analyzer scheduler run gets SIGINT or SIGTERM; and that shard aggregation starts with a fresh module graph that loads no development dependency; that preset modules read no package policy while a fresh module graph imports them, and that one process switching between two policies matches a fresh process. None of that is observable in-process."
     },
     {
       "rule": "nitpicker/no-unsafe-path-join",
@@ -355,8 +354,11 @@
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
-      "paths": ["core/diff/execution/process.mts"],
-      "reason": "Process boundary of the analyzer scheduler: an analyzer task that names no environment of its own runs with the scheduler's, whether it is spawned or sent to a reused analyzer host, and the environment is read once per task where the task starts."
+      "paths": [
+        "core/diff/execution/process.mts",
+        "core/diff/execution/scheduler/run-scheduler.mts"
+      ],
+      "reason": "Process boundary of the analyzer scheduler: each scheduler run builds its environment once from the process environment plus that run's head policy and shared build, without changing the process environment, and an analyzer task that names no environment of its own runs with it, whether it is spawned or sent to a reused analyzer host."
     },
     {
       "rule": "nitpicker/no-module-level-mutable-state",
@@ -364,7 +366,7 @@
         "core/diff/execution/processes/children.mts",
         "core/diff/execution/processes/host-pool.mts"
       ],
-      "reason": "Deliberate per-process registries of the analyzer scheduler: the running child processes, which the SIGINT and SIGTERM handlers must reach to stop them, and the idle analyzer hosts, which tasks of the same command, folder and Node options reuse. Both live exactly as long as the scheduler process."
+      "reason": "Deliberate per-process registries of the analyzer scheduler: the running child processes, which a scheduler run stops when it gets SIGINT or SIGTERM, and the idle analyzer hosts, which tasks of the same command, folder and Node options reuse, also across the packages one nitpicker process or project worker runs in turn. Both live as long as that process."
     },
     {
       "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",

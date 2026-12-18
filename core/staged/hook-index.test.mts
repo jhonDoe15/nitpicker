@@ -42,7 +42,7 @@ function hookScript({
     `import { runCli } from ${JSON.stringify(CLI_URL)};`,
     `const analyzer = { ...${JSON.stringify(analyzer)}, createInvocation: ({ policyRoot }) => ({`,
     `  command: process.execPath, args: ['--input-type=module', '--eval', ${JSON.stringify(EMPTY_REPORT)}], cwd: policyRoot }) };`,
-    'const exitCode = runCli({',
+    'const exitCode = await runCli({',
     `  arguments_: ${JSON.stringify(['--base', baseRef, '--output', outputRoot, ...flags])},`,
     '  analyzers: [analyzer], currentProjectRoot: process.cwd(),',
     '  stdout: { write() {} }, stderr: { write() {} }, progress: { write() {} },',

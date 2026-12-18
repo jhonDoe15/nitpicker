@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { trackTemporaryPath } from '../../../tooling/temporary-files.mts';
@@ -14,10 +14,9 @@ const trackPath: (filePath: string) => string = trackTemporaryPath;
 export function solverAnswersOnce(): () => NodeJS.ProcessEnv {
   const folders: string[] = [];
   return () => {
-    const [folder = trackPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-solver-')))] = folders;
-    if (folders.length === 0) {
-      folders.push(folder);
-    }
+    const [folder = trackPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-solver-')))] =
+      folders.filter((known) => existsSync(known));
+    folders.splice(0, folders.length, folder);
     return { [SOLVER_ANSWERS_ENVIRONMENT]: folder };
   };
 }

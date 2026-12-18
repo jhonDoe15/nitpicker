@@ -192,14 +192,14 @@ function changedRepository() {
   return repository;
 }
 
-function runJson(
+async function runJson(
   repository: FixtureRepository,
   arguments_: readonly string[],
   overrides: Partial<CliRunInput> = {},
 ) {
   const output = captureOutput();
   const outputRoot = makeOutputRoot();
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_: [...arguments_, '--json', '--output', outputRoot],
     currentProjectRoot: repository.root,
     analyzers: [...TOOL_ANALYZERS, crashingAnalyzer()],
@@ -227,10 +227,10 @@ function sortedFindings(result: unknown): Record<string, unknown> {
 }
 
 describe('nitpicker --json', () => {
-  it('prints one object with the failing findings and tool errors of a comparison', () => {
+  it('prints one object with the failing findings and tool errors of a comparison', async () => {
     const repository = changedRepository();
 
-    const { exitCode, result, outputRoot, stderrText } = runJson(
+    const { exitCode, result, outputRoot, stderrText } = await runJson(
       repository,
       ['--base', repository.baseRef],
       { environment: { GITHUB_ACTIONS: 'true' } },
@@ -259,10 +259,10 @@ describe('nitpicker --json', () => {
     expect(stderrText).toBe(ANNOTATIONS.join('\n'));
   });
 
-  it('prints the findings of --all in the same shape, without base and held counts', () => {
+  it('prints the findings of --all in the same shape, without base and held counts', async () => {
     const repository = changedRepository();
 
-    const { exitCode, result, outputRoot } = runJson(repository, ['--all']);
+    const { exitCode, result, outputRoot } = await runJson(repository, ['--all']);
 
     expect(exitCode).toBe(1);
     expect(sortedFindings(result)).toEqual({
@@ -281,14 +281,17 @@ describe('nitpicker --json', () => {
     });
   });
 
-  it('reports a tool error as status error with exit code 2', () => {
+  it('reports a tool error as status error with exit code 2', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/clean.ts': 'export const clean = true;\n',
     });
     writeFiles(repository.root, { 'src/main/edited.ts': 'export const edited = true;\n' });
 
-    const { exitCode, result, outputRoot } = runJson(repository, ['--base', repository.baseRef]);
+    const { exitCode, result, outputRoot } = await runJson(repository, [
+      '--base',
+      repository.baseRef,
+    ]);
 
     expect(exitCode).toBe(2);
     expect(result).toEqual({
@@ -306,10 +309,10 @@ describe('nitpicker --json', () => {
     });
   });
 
-  it('keeps the gate status and exits 0 with --defer-exit', () => {
+  it('keeps the gate status and exits 0 with --defer-exit', async () => {
     const repository = changedRepository();
 
-    const { exitCode, result, outputRoot } = runJson(
+    const { exitCode, result, outputRoot } = await runJson(
       repository,
       ['--base', repository.baseRef, '--defer-exit'],
       { analyzers: TOOL_ANALYZERS },
@@ -334,12 +337,16 @@ describe('nitpicker --json', () => {
     });
   });
 
-  it('marks a change with nothing to check', () => {
+  it('marks a change with nothing to check', async () => {
     const repository = createRepository({ 'quality-policy.json': policy(), 'src/a.ts': '' });
 
-    const { exitCode, result, outputRoot } = runJson(repository, ['--base', repository.baseRef], {
-      analyzers: [fakeAnalyzer()],
-    });
+    const { exitCode, result, outputRoot } = await runJson(
+      repository,
+      ['--base', repository.baseRef],
+      {
+        analyzers: [fakeAnalyzer()],
+      },
+    );
 
     expect(exitCode).toBe(0);
     expect(result).toEqual({
@@ -355,7 +362,7 @@ describe('nitpicker --json', () => {
     });
   });
 
-  it('names the analyzers no changed file can affect and marks a run that skipped them all', () => {
+  it('names the analyzers no changed file can affect and marks a run that skipped them all', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'README.md': 'a\n',
@@ -364,7 +371,7 @@ describe('nitpicker --json', () => {
     writeFiles(repository.root, { 'README.md': 'b\n' });
     const execution = { ...fakeAnalyzer(), inputs: { scope: 'execution' } };
 
-    const { exitCode, result } = runJson(repository, ['--base', repository.baseRef], {
+    const { exitCode, result } = await runJson(repository, ['--base', repository.baseRef], {
       analyzers: [execution],
     });
 
@@ -374,7 +381,7 @@ describe('nitpicker --json', () => {
     expect(fieldOf(result, 'noChanges')).toBeUndefined();
   });
 
-  it('folds unreached mutants and names the analyzers a narrowed run left out', () => {
+  it('folds unreached mutants and names the analyzers a narrowed run left out', async () => {
     const repository = changedRepository();
     const mutant = (line: number): Record<string, unknown> =>
       finding({
@@ -390,7 +397,7 @@ describe('nitpicker --json', () => {
       'findings/mutation.json': JSON.stringify({ findings: [mutant(4), mutant(5)] }),
     });
 
-    const { exitCode, result, outputRoot } = runJson(
+    const { exitCode, result, outputRoot } = await runJson(
       repository,
       ['--base', repository.baseRef, '--analyzer', 'mutation'],
       { analyzers: [...TOOL_ANALYZERS, toolAnalyzer('mutation')] },
@@ -428,10 +435,10 @@ describe('nitpicker --json', () => {
     });
   });
 
-  it('prints the error that stops the run as an object', () => {
+  it('prints the error that stops the run as an object', async () => {
     const repository = createRepository({ 'quality-policy.json': policy() });
 
-    const { exitCode, result, stderrText } = runJson(repository, ['--bogus']);
+    const { exitCode, result, stderrText } = await runJson(repository, ['--bogus']);
 
     expect(exitCode).toBe(2);
     expect(result).toEqual({

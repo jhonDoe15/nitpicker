@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { locate } from '../dry-run/journal.mts';
 import { currentOf, restoreOne, restoreUnlessEdited } from '../dry-run/restore.mts';
 import { restoreIndex, type Journal, type Original } from '../dry-run/journal-types.mts';
@@ -28,11 +28,11 @@ export function restoreFiles(journal: Journal, names: readonly string[]): string
   return [...edited];
 }
 
-export function withOriginals<Result>(
+export async function withOriginals<Result>(
   journal: Journal,
   names: readonly string[],
-  run: () => Result,
-): Result {
+  run: () => Promise<Result>,
+): Promise<Result> {
   const saved = savedStates(journal, names).map((entry) => ({
     ...entry,
     current: currentOf(entry.file),
@@ -41,11 +41,11 @@ export function withOriginals<Result>(
     for (const { file, original } of saved) {
       restoreOne(file, original);
     }
-    return run();
+    return await run();
   } finally {
     for (const { file, current } of saved) {
       if (current === undefined) {
-        rmSync(file, { force: true });
+        await rm(file, { force: true });
       } else {
         restoreOne(file, current);
       }

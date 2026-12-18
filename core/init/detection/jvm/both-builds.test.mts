@@ -42,10 +42,10 @@ describe('a project with a Maven and a Gradle build', () => {
     });
   });
 
-  it('writes the choice into the generated config and prints the note', () => {
+  it('writes the choice into the generated config and prints the note', async () => {
     const root = both({ gradlew: '' });
 
-    const { exitCode, stdoutText } = init(root);
+    const { exitCode, stdoutText } = await init(root);
 
     expect(exitCode).toBe(0);
     expect(readText(root, 'nitpicker.config.json')).toBe(
@@ -54,12 +54,12 @@ describe('a project with a Maven and a Gradle build', () => {
     expect(noteLines(stdoutText)).toEqual([GRADLE_NOTE]);
   });
 
-  it('writes nothing into an existing config and says how to choose', () => {
+  it('writes nothing into an existing config and says how to choose', async () => {
     const existing = '{ "preset": "java" }\n';
     const root = both({ gradlew: '', 'nitpicker.config.json': existing });
 
     const { settings, notes } = detectProject(root);
-    const { stdoutText } = init(root);
+    const { stdoutText } = await init(root);
 
     expect({ settings, notes }).toEqual({ settings: undefined, notes: [UNPINNED_NOTE] });
     expect(readText(root, 'nitpicker.config.json')).toBe(existing);
@@ -80,10 +80,10 @@ describe('a project with a Maven and a Gradle build', () => {
   it.each([
     [{ 'pom.xml': '<project/>' }, 'Maven'],
     [{ 'build.gradle': '' }, 'Gradle'],
-  ])('writes no build setting when there is only one build (%j)', (files, label) => {
+  ])('writes no build setting when there is only one build (%j)', async (files, label) => {
     const root = project({ ...files, ...SOURCE }, REPOSITORY);
 
-    const { stdoutText } = init(root);
+    const { stdoutText } = await init(root);
 
     expect(readText(root, 'nitpicker.config.json')).toBe('{ "preset": "java" }\n');
     expect(stdoutText.split('\n')[0]).toBe(`nitpicker init: Java, ${label} (preset "java")`);

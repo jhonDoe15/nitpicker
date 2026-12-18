@@ -1,12 +1,5 @@
-import {
-  linkSync,
-  mkdtempSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { linkSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fieldOf } from '../../../shared/values/readers.mts';
@@ -51,14 +44,14 @@ export const POLL_ATTEMPTS = Array.from({ length: 3000 }, (_, attempt) => attemp
 
 export class TransientBuildError extends Error {}
 
-export function withSharedBuildDirectory<T>(
-  operation: (environment: Record<string, string>) => T,
-): T {
-  const directory = trackPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-shared-')));
+export async function withSharedBuildDirectory<T>(
+  operation: (environment: Record<string, string>) => Promise<T>,
+): Promise<T> {
+  const directory = trackPath(await mkdtemp(path.join(tmpdir(), 'nitpicker-shared-')));
   try {
-    return operation({ [SHARED_BUILD_DIRECTORY_ENVIRONMENT]: directory });
+    return await operation({ [SHARED_BUILD_DIRECTORY_ENVIRONMENT]: directory });
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    await rm(directory, { recursive: true, force: true });
     untrackPath(directory);
   }
 }

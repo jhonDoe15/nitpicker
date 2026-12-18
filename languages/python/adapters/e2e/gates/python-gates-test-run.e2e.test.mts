@@ -52,8 +52,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset test-run gates end to end', ()
     });
   });
   afterAll(removeRepositories);
-  it('fails tests that run no production code, or only import it for the type checker', () => {
-    const result = gate(project, 'unlinked-tests');
+  it('fails tests that run no production code, or only import it for the type checker', async () => {
+    const result = await gate(project, 'unlinked-tests');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(
@@ -77,8 +77,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset test-run gates end to end', ()
       },
     ]);
   });
-  it('fails a new slow test and new test output', () => {
-    const result = gate(project, 'test-run', { environment: { CI: 'true' } });
+  it('fails a new slow test and new test output', async () => {
+    const result = await gate(project, 'test-run', { environment: { CI: 'true' } });
 
     expect(result.exitCode, result.text).toBe(1);
     expect(enforceable(result)).toEqual([
@@ -100,8 +100,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset test-run gates end to end', ()
       'test_value_is_cached took <s> s; a unit test may take 0.2 s. Remove time.sleep and other waits (patch the clock) and fake network, database and disk access, or move it to an integration test (an integration or e2e folder, or an integration or e2e marker registered in the pytest config) if it is one. If this is intended, add {"rule":"slow-test","paths":["tests/test_runtime.py"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
     );
   });
-  it('passes a new slow test and new test output once they are lifted', () => {
-    const lifted = gate(project, 'test-run-lifted', { environment: { CI: 'true' } });
+  it('passes a new slow test and new test output once they are lifted', async () => {
+    const lifted = await gate(project, 'test-run-lifted', { environment: { CI: 'true' } });
     expect(lifted.exitCode, lifted.text).toBe(0);
     expect(enforceable(lifted)).toEqual([]);
   });

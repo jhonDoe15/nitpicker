@@ -28,15 +28,15 @@ describe.each([
     count,
   });
   const inventory = (...sites: readonly object[]) => `${JSON.stringify({ sites })}\n`;
-  it('baselines a site the inventory allows', () => {
+  it('baselines a site the inventory allows', async () => {
     const root = repository({ 'nitpicker.legacy.json': inventory(site('added', 1)) });
     writeFiles(root, {
       'violations.txt': 'Avoid unused field: legacy\nAvoid unused field: added\n',
     });
     commit(root, 'add a baselined violation');
-    expect(run(root).exitCode).toBe(0);
+    expect((await run(root)).exitCode).toBe(0);
   });
-  it('still fails a site the inventory does not list', () => {
+  it('still fails a site the inventory does not list', async () => {
     const root = repository({
       'nitpicker.legacy.json': inventory(site('added', 1)),
       'violations.txt': 'Avoid unused field: legacy\nAvoid unused field: added\n',
@@ -46,7 +46,7 @@ describe.each([
         'Avoid unused field: legacy\nAvoid unused field: added\nAvoid unused field: other\n',
     });
     commit(root, 'add an unlisted violation');
-    const result = run(root);
+    const result = await run(root);
     expect({ exitCode: result.exitCode, output: result.text }).toEqual({
       exitCode: 1,
       output: stringMatching(exactText`Base: comparison-base (argument)
@@ -70,12 +70,12 @@ Full diagnostics: /tmp/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/report.txt
       },
     ]);
   });
-  it('fails with baseline-expansion when head raises an allowance over base', () => {
+  it('fails with baseline-expansion when head raises an allowance over base', async () => {
     const root = repository({ 'nitpicker.legacy.json': inventory(site('legacy', 1)) });
     writeFiles(root, { 'nitpicker.legacy.json': inventory(site('legacy', 2)) });
     commit(root, 'raise the allowance');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect({ exitCode: result.exitCode, output: result.text }).toEqual({
       exitCode: 1,
@@ -99,7 +99,7 @@ Full diagnostics: /tmp/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/report.txt
       },
     ]);
   });
-  it('honours a custom inventory path from "legacyInventory"', () => {
+  it('honours a custom inventory path from "legacyInventory"', async () => {
     const root = repository({
       'nitpicker.config.json': `${JSON.stringify({ ...JAVA_CONFIG, legacyInventory: 'config/legacy.json' })}\n`,
       'config/legacy.json': inventory(site('added', 1)),
@@ -109,9 +109,9 @@ Full diagnostics: /tmp/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/report.txt
     });
     commit(root, 'add a baselined violation');
 
-    expect(run(root).exitCode).toBe(0);
+    expect((await run(root)).exitCode).toBe(0);
   });
-  it('treats a new inventory entry on head as an expansion', () => {
+  it('treats a new inventory entry on head as an expansion', async () => {
     const root = repository();
     writeFiles(root, {
       'violations.txt': 'Avoid unused field: legacy\nAvoid unused field: added\n',
@@ -119,7 +119,7 @@ Full diagnostics: /tmp/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/report.txt
     });
     commit(root, 'baseline a new violation by editing the inventory');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(1);
     expect(result.json('new-findings.json')).toEqual([

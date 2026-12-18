@@ -80,7 +80,7 @@ type Head = {
   readonly remove?: readonly string[];
 };
 
-function compare({
+async function compare({
   base,
   head,
   analyzers,
@@ -112,7 +112,7 @@ function compare({
   fixtureGit(repository.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'head']);
   const outputRoot = mkdtempSync(path.join(tmpdir(), 'nitpicker-red-base-'));
   outputs.push(outputRoot);
-  const report = runQualityDiff({
+  const report = await runQualityDiff({
     repositoryRoot: repository.root,
     projectRelativePath: '.',
     requestedBaseRef: repository.baseSha,
@@ -128,8 +128,8 @@ const editedLine = LEGACY.replace('line 8\n', 'line 8 edited\n');
 describe('a base whose tests fail', () => {
   const crapChain = () => [analyzer('coverage'), analyzer('crap', ['coverage'])];
 
-  it('judges the checks that need test results on added files and edited lines only', () => {
-    const { report } = compare({
+  it('judges the checks that need test results on added files and edited lines only', async () => {
+    const { report } = await compare({
       analyzers: crapChain(),
       base: { coverage: [testsFailed('coverage')] },
       head: {
@@ -160,8 +160,8 @@ describe('a base whose tests fail', () => {
     });
   });
 
-  it('records one note and does not label the dependent analyzer as skipped', () => {
-    const { report, outputRoot } = compare({
+  it('records one note and does not label the dependent analyzer as skipped', async () => {
+    const { report, outputRoot } = await compare({
       analyzers: crapChain(),
       base: { coverage: [testsFailed('coverage')] },
       head: { specs: { coverage: [], crap: [] } },
@@ -188,8 +188,8 @@ describe('a base whose tests fail', () => {
     }).toEqual({ notes, notesFile: notes, skipped: [undefined, undefined], text: true });
   });
 
-  it('says so in the console summary without failing', () => {
-    const { report } = compare({
+  it('says so in the console summary without failing', async () => {
+    const { report } = await compare({
       analyzers: crapChain(),
       base: { coverage: [testsFailed('coverage')] },
       head: { specs: { coverage: [], crap: [] } },
@@ -209,8 +209,8 @@ describe('a base whose tests fail', () => {
     );
   });
 
-  it('keeps comparing the other findings of the same analyzer with the base', () => {
-    const { report } = compare({
+  it('keeps comparing the other findings of the same analyzer with the base', async () => {
+    const { report } = await compare({
       analyzers: [analyzer('python')],
       base: { python: [testsFailed('python'), lint('old')] },
       head: {
@@ -237,8 +237,8 @@ describe('a base whose tests fail', () => {
     });
   });
 
-  it('treats a skipped mutation run next to a failing test run like a red base', () => {
-    const { report } = compare({
+  it('treats a skipped mutation run next to a failing test run like a red base', async () => {
+    const { report } = await compare({
       analyzers: [analyzer('coverage'), analyzer('mutation')],
       base: {
         coverage: [testsFailed('coverage')],
@@ -275,8 +275,8 @@ describe('a base whose tests fail', () => {
     });
   });
 
-  it('keeps a base whose tests did not run a tool error', () => {
-    const { report } = compare({
+  it('keeps a base whose tests did not run a tool error', async () => {
+    const { report } = await compare({
       analyzers: [analyzer('coverage')],
       base: { coverage: [testsFailed('coverage', 'tests-not-run')] },
       head: { specs: { coverage: [] } },
@@ -289,9 +289,9 @@ describe('a base whose tests fail', () => {
     }).toEqual({ status: 'tool-error', toolErrors: ['coverage/base/tests-not-run'], notes: [] });
   });
 
-  it('judges only the modules whose tests fail as unknown', () => {
+  it('judges only the modules whose tests fail as unknown', async () => {
     const failing = { ...testsFailed('python'), symbol: 'core' };
-    const { report } = compare({
+    const { report } = await compare({
       analyzers: [analyzer('python')],
       base: { python: [failing] },
       head: {
@@ -310,8 +310,8 @@ describe('a base whose tests fail', () => {
     }).toEqual({ new: ['in-green-module'], unchanged: ['in-failing-module'] });
   });
 
-  it('counts every test result of the head as new when the change removes tests', () => {
-    const { report } = compare({
+  it('counts every test result of the head as new when the change removes tests', async () => {
+    const { report } = await compare({
       analyzers: crapChain(),
       base: { coverage: [testsFailed('coverage')] },
       head: {
@@ -333,8 +333,8 @@ describe('a base whose tests fail', () => {
     });
   });
 
-  it('counts only the test results of code reached by a removed test when base tests were not run', () => {
-    const { report } = compare({
+  it('counts only the test results of code reached by a removed test when base tests were not run', async () => {
+    const { report } = await compare({
       analyzers: crapChain(),
       base: { coverage: [testsFailed('coverage', 'tests-not-run-on-base')] },
       head: {
@@ -366,8 +366,8 @@ describe('a base whose tests fail', () => {
     });
   });
 
-  it('counts every test result as new when a removed test imports nothing it can resolve', () => {
-    const { report } = compare({
+  it('counts every test result as new when a removed test imports nothing it can resolve', async () => {
+    const { report } = await compare({
       analyzers: crapChain(),
       base: { coverage: [testsFailed('coverage', 'tests-not-run-on-base')] },
       head: {
@@ -383,8 +383,8 @@ describe('a base whose tests fail', () => {
     expect(report.newFindings.map(({ identity }) => identity)).toEqual(['legacy-untouched']);
   });
 
-  it('counts a deletion inside a function as an edit of that function', () => {
-    const { report } = compare({
+  it('counts a deletion inside a function as an edit of that function', async () => {
+    const { report } = await compare({
       analyzers: crapChain(),
       base: { coverage: [testsFailed('coverage')] },
       head: {
@@ -405,8 +405,8 @@ describe('a base whose tests fail', () => {
     }).toEqual({ new: ['shrunk'], unchanged: ['beside'] });
   });
 
-  it('still fails when the head tests fail', () => {
-    const { report } = compare({
+  it('still fails when the head tests fail', async () => {
+    const { report } = await compare({
       analyzers: crapChain(),
       base: { coverage: [] },
       head: { specs: { coverage: [testsFailed('coverage')] } },
@@ -419,8 +419,8 @@ describe('a base whose tests fail', () => {
     }).toEqual({ status: 'tool-error', toolErrors: ['coverage/head/tests-failed'], notes: [] });
   });
 
-  it('lists both snapshots when the tests fail on both', () => {
-    const { report } = compare({
+  it('lists both snapshots when the tests fail on both', async () => {
+    const { report } = await compare({
       analyzers: crapChain(),
       base: { coverage: [testsFailed('coverage')] },
       head: { specs: { coverage: [testsFailed('coverage')] } },
@@ -437,13 +437,13 @@ describe('a base whose tests fail', () => {
     });
   });
 
-  it('stays a tool error when the base fails for another reason as well', () => {
+  it('stays a tool error when the base fails for another reason as well', async () => {
     const crashed = {
       ...testsFailed('coverage'),
       rule: 'coverage-failed',
       identity: 'coverage-failed',
     };
-    const { report } = compare({
+    const { report } = await compare({
       analyzers: crapChain(),
       base: { coverage: [testsFailed('coverage'), crashed] },
       head: { specs: { coverage: [] } },

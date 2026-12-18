@@ -54,8 +54,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset with basedpyright end to end',
 
   afterAll(removeRepositories);
 
-  it('runs basedpyright when the project configures it, in the same strict mode', () => {
-    const result = gate(project, 'configured', IN_CI);
+  it('runs basedpyright when the project configures it, in the same strict mode', async () => {
+    const result = await gate(project, 'configured', IN_CI);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(result.json('summary.json').tools[0].version).toMatch(
@@ -64,8 +64,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset with basedpyright end to end',
     expect(enforceable(result)).toEqual(['basedpyright reportReturnType typed.py']);
   });
 
-  it('keeps checking when the project config switches basedpyright off for the file', () => {
-    const result = gate(project, 'weakened', IN_CI);
+  it('keeps checking when the project config switches basedpyright off for the file', async () => {
+    const result = await gate(project, 'weakened', IN_CI);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(enforceable(result)).toEqual(['basedpyright reportReturnType typed.py']);

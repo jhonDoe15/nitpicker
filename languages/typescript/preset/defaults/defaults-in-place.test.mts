@@ -94,7 +94,7 @@ const POLICY_PATHS = [
   'shared',
 ];
 const temporaryRoots: string[] = [];
-const withDefaultAnalyzerParallelism: <T>(run: () => T) => T = untypedParallelism;
+const withDefaultAnalyzerParallelism: <T>(run: () => Promise<T>) => Promise<T> = untypedParallelism;
 
 type Run = AnalyzerRun & { temporaryPolicyLinks?: string[] };
 
@@ -118,14 +118,14 @@ afterEach(() => {
 });
 
 describe('default configs used in place', () => {
-  it('selects src and test without src/main or tests', () => {
+  it('selects src and test without src/main or tests', async () => {
     const projectRoot = createProject({
       'src/service.ts': 'export const service = 1;\n',
       'test/service.test.ts': "import { service } from '../src/service.js';\nvoid service;\n",
     });
     const check = checkNamed(staticChecks, 'dependency-architecture');
     const runtime = checkNamed(qualityAreaChecks, 'test-runtime');
-    const run = runInPlace(
+    const run = await runInPlace(
       [
         analyzerFrom(createStaticCheckAnalyzer, { ...check, configurationHash: 'fixture' }),
         analyzerFrom(createQualityAreaAnalyzer, { ...runtime, configurationHash: 'fixture' }),
@@ -139,13 +139,13 @@ describe('default configs used in place', () => {
     );
   });
 
-  it('treats test helpers without runnable tests as no input to test execution', () => {
+  it('treats test helpers without runnable tests as no input to test execution', async () => {
     const projectRoot = createProject({
       'src/service.ts': 'export const service = 1;\n',
       'test/helper.ts': 'export const helper = true;\n',
     });
     const names = ['test-runtime', 'coverage', 'mutation'];
-    const run = runInPlace(
+    const run = await runInPlace(
       names.map((name) =>
         analyzerFrom(createQualityAreaAnalyzer, {
           ...checkNamed(qualityAreaChecks, name),
@@ -159,12 +159,12 @@ describe('default configs used in place', () => {
   });
 
   describe('with no source or tests', () => {
-    let shared: Run | undefined;
+    let shared: Promise<Run> | undefined;
     const fileDrivenChecks = qualityAreaChecks.filter(({ kind }) => kind !== 'policy-tests');
     const staticNames = ['prettier-format', 'typescript-typecheck', 'dependency-architecture'];
     const lintCheck = checkNamed(eslintChecks, 'eslint-lint');
 
-    function runEmptyProject() {
+    function runEmptyProject(): Promise<Run> {
       shared ??= runInPlace(
         [
           ...fileDrivenChecks.map((check) =>
@@ -195,23 +195,23 @@ describe('default configs used in place', () => {
     const toolErrorsFor = (run: Run, names: readonly string[]) =>
       run.toolErrors.filter(({ tool }) => names.includes(textOf(tool)));
 
-    it('reports no error for every file-driven quality analyzer with no source or tests', () => {
-      const run = runEmptyProject();
+    it('reports no error for every file-driven quality analyzer with no source or tests', async () => {
+      const run = await runEmptyProject();
       const names = fileDrivenChecks.map(({ name }) => name);
       expect(names.includes('coding-standards')).toBe(true);
       expect(toolErrorsFor(run, names)).toEqual([]);
       expect(names.map((name) => run.reports.get(name)?.findings)).toEqual(names.map(() => []));
     });
 
-    it('reports no error for entry points and ESLint when both layouts are absent', () => {
-      const run = runEmptyProject();
+    it('reports no error for entry points and ESLint when both layouts are absent', async () => {
+      const run = await runEmptyProject();
       expect(toolErrorsFor(run, ['entry-points', 'eslint-lint'])).toEqual([]);
       expect(run.reports.get('entry-points')?.findings).toEqual([]);
       expect(run.reports.get('eslint-lint')?.findings).toEqual([]);
     });
 
-    it('reports no error when source and test directories are absent', () => {
-      const run = runEmptyProject();
+    it('reports no error when source and test directories are absent', async () => {
+      const run = await runEmptyProject();
       expect(toolErrorsFor(run, staticNames)).toEqual([]);
       expect(staticNames.map((name) => run.reports.get(name)?.findings)).toEqual(
         staticNames.map(() => []),
@@ -222,7 +222,7 @@ describe('default configs used in place', () => {
   describe('with the old layout', () => {
     let shared: Run | undefined;
 
-    function runOldLayoutProject() {
+    async function runOldLayoutProject() {
       if (shared === undefined) {
         const projectRoot = createProject({
           ...oldLayoutFiles(),
@@ -231,7 +231,7 @@ describe('default configs used in place', () => {
         });
         const lintCheck = checkNamed(eslintChecks, 'eslint-lint');
         const cruiseCheck = checkNamed(staticChecks, 'dependency-architecture');
-        shared = runInPlace(
+        shared = await runInPlace(
           [
             analyzerFrom(createEslintAnalyzer, {
               name: fieldOf(lintCheck, 'name'),
@@ -259,8 +259,8 @@ describe('default configs used in place', () => {
       return shared;
     }
 
-    it('lint a project with the default ESLint config without parse or tool errors', () => {
-      const run = runOldLayoutProject();
+    it('lint a project with the default ESLint config without parse or tool errors', async () => {
+      const run = await runOldLayoutProject();
       expect(run.toolErrors.filter(({ tool }) => tool === 'eslint-lint')).toEqual([]);
       expect(run.reports.get('eslint-lint')?.findings).toEqual([]);
       expect(
@@ -271,15 +271,15 @@ describe('default configs used in place', () => {
       expect(run.temporaryPolicyLinks).toEqual([]);
     });
 
-    it('cruise a project with the default dependency-cruiser config without tool errors', () => {
-      const run = runOldLayoutProject();
+    it('cruise a project with the default dependency-cruiser config without tool errors', async () => {
+      const run = await runOldLayoutProject();
       expect(run.toolErrors.filter(({ tool }) => tool === 'dependency-architecture')).toEqual([]);
       expect(run.reports.get('dependency-architecture')?.findings).toEqual([]);
       expect(run.temporaryPolicyLinks).toEqual([]);
     });
 
-    it('builds the dependency graph with the policy TypeScript config without tool errors', () => {
-      const run = runOldLayoutProject();
+    it('builds the dependency graph with the policy TypeScript config without tool errors', async () => {
+      const run = await runOldLayoutProject();
       expect(run.toolErrors.filter(({ tool }) => tool === 'entry-points')).toEqual([]);
       expect(run.reports.get('entry-points')?.findings).toEqual([]);
       expect(run.temporaryPolicyLinks).toEqual([]);
@@ -295,7 +295,7 @@ describe('with a noisy jsdom project config', () => {
     '',
   ].join('\n');
 
-  it('lints without tool errors and reports only the test that never uses the DOM', () => {
+  it('lints without tool errors and reports only the test that never uses the DOM', async () => {
     const lintCheck = checkNamed(eslintChecks, 'eslint-lint');
     const projectRoot = createProject({
       ...oldLayoutFiles(),
@@ -309,7 +309,7 @@ describe('with a noisy jsdom project config', () => {
         '',
       ].join('\n'),
     });
-    const run = runInPlace(
+    const run = await runInPlace(
       analyzerFrom(createEslintAnalyzer, {
         ...lintCheck,
         version: 'fixture',
@@ -327,22 +327,23 @@ describe('with a noisy jsdom project config', () => {
   });
 });
 
-function runInPlace(analyzers: unknown, projectRoot: string): Run {
-  return withDefaultAnalyzerParallelism(() =>
-    runAnalyzers({
-      analyzers: Array.isArray(analyzers) ? analyzers : [analyzers],
-      projectRoot,
-      policyRoot: projectRoot,
-      toolRoot: packageRoot,
-      liveProjectRoot: packageRoot,
-      snapshot: 'head',
-      baselineRoot: undefined,
-      baselineMovesFile: undefined,
-      headPolicyFile: undefined,
-      mutationScope: undefined,
-      logRoot: undefined,
-      runTasks: undefined,
-    }),
+async function runInPlace(analyzers: unknown, projectRoot: string): Promise<Run> {
+  return await withDefaultAnalyzerParallelism(
+    async () =>
+      await runAnalyzers({
+        analyzers: Array.isArray(analyzers) ? analyzers : [analyzers],
+        projectRoot,
+        policyRoot: projectRoot,
+        toolRoot: packageRoot,
+        liveProjectRoot: packageRoot,
+        snapshot: 'head',
+        baselineRoot: undefined,
+        baselineMovesFile: undefined,
+        headPolicyFile: undefined,
+        mutationScope: undefined,
+        logRoot: undefined,
+        runTasks: undefined,
+      }),
   );
 }
 

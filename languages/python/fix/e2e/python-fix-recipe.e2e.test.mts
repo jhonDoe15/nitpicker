@@ -23,8 +23,8 @@ def load(path):
 `;
 
 describe.skipIf(!enabled)('nitpicker --fix runs a Python rule recipe', () => {
-  it('fixes a logged exception that drops its traceback and lists it under Fixed findings', () => {
-    const result = fix({
+  it('fixes a logged exception that drops its traceback and lists it under Fixed findings', async () => {
+    const result = await fix({
       committed: {
         'nitpicker.config.json': '{ "preset": "python" }\n',
         'pyproject.toml': PROJECT,

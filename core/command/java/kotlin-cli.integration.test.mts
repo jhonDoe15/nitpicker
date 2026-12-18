@@ -32,24 +32,24 @@ describe('nitpicker with "preset": "kotlin"', () => {
     );
   const feeSource = 'package demo\n\nfun fee(weight: Int): Int = weight * 2\n';
   const surchargeSource = `${feeSource}\nfun surcharge(weight: Int): Int = if (weight > 10) 5 else 0\n\nval numbers = sequence {\n    yield(1)\n}\n`;
-  it('passes when the change adds no finding and keeps the legacy detekt finding baselined', () => {
+  it('passes when the change adds no finding and keeps the legacy detekt finding baselined', async () => {
     const root = kotlinRepository();
     writeFiles(root, {
       'src/main/java/demo/A.java': 'package demo;\n\n\n\npublic final class A {}\n',
     });
     commit(root, 'move only');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(toolNames(result.json('summary.json'))).toEqual(['kotlin', 'repository-hygiene']);
   });
-  it('fails on a new detekt finding and reports it in text and SARIF', () => {
+  it('fails on a new detekt finding and reports it in text and SARIF', async () => {
     const root = kotlinRepository();
     writeFiles(root, { 'detekt.txt': 'Legacy magic number\nAdded magic number\n' });
     commit(root, 'add a detekt finding');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(result.json('new-findings.json')).toEqual([
@@ -75,12 +75,12 @@ describe('nitpicker with "preset": "kotlin"', () => {
       ),
     ).toEqual(['detekt/detekt.style.MagicNumber']);
   });
-  it('fails on a newly violated ktlint rule of a project that uses ktlint, naming rule and exception', () => {
+  it('fails on a newly violated ktlint rule of a project that uses ktlint, naming rule and exception', async () => {
     const root = kotlinRepository({ '.editorconfig': 'ktlint_code_style = ktlint_official\n' });
     writeFiles(root, { 'ktlint.txt': 'standard:no-wildcard-imports|Wildcard import\n' });
     commit(root, 'add a wildcard import');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(result.json('new-findings.json')).toEqual([
@@ -96,12 +96,12 @@ describe('nitpicker with "preset": "kotlin"', () => {
       },
     ]);
   });
-  it('fails on a newly unformatted file with the configured ktfmt and names kotlin.formatter', () => {
+  it('fails on a newly unformatted file with the configured ktfmt and names kotlin.formatter', async () => {
     const root = kotlinRepository({ 'nitpicker.config.json': kotlinConfig('ktfmt') });
     writeFiles(root, { 'kotlin-format.txt': 'src/main/kotlin/demo/K.kt\n' });
     commit(root, 'misformat a file');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(result.json('new-findings.json')).toEqual([
@@ -116,7 +116,7 @@ describe('nitpicker with "preset": "kotlin"', () => {
       },
     ]);
   });
-  it('fails on a changed Kotlin branch no test takes and ignores generated ones', () => {
+  it('fails on a changed Kotlin branch no test takes and ignores generated ones', async () => {
     const root = kotlinRepository({
       'src/main/kotlin/demo/K.kt': feeSource,
       'jacoco.xml': branchReport(),
@@ -127,7 +127,7 @@ describe('nitpicker with "preset": "kotlin"', () => {
     });
     commit(root, 'add an untested branch');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(result.json('new-findings.json')).toEqual([
@@ -145,7 +145,7 @@ describe('nitpicker with "preset": "kotlin"', () => {
       },
     ]);
   });
-  it('keeps an uncovered Kotlin branch baselined while its line is unchanged', () => {
+  it('keeps an uncovered Kotlin branch baselined while its line is unchanged', async () => {
     const root = kotlinRepository({
       'src/main/kotlin/demo/K.kt': surchargeSource,
       'jacoco.xml': branchReport([5, 1, 1]),
@@ -154,16 +154,16 @@ describe('nitpicker with "preset": "kotlin"', () => {
     writeFiles(root, { 'jacoco.xml': branchReport([6, 1, 1]) });
     commit(root, 'insert a line above it');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
   });
-  it('fails a surviving mutant in a Kotlin class like one in a Java class', () => {
+  it('fails a surviving mutant in a Kotlin class like one in a Java class', async () => {
     const root = kotlinRepository({ 'src/main/kotlin/demo/K.kt': feeSource });
     writeFiles(root, { 'mutations.xml': pitReport('demo.KKt', 'K.kt') });
     commit(root, 'a mutant survives');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(mutantsOf(result)).toEqual([
@@ -200,7 +200,7 @@ describe('nitpicker with "preset": "kotlin"', () => {
       },
     ]);
   });
-  it('leaves out the mutants of code the Kotlin compiler generated', () => {
+  it('leaves out the mutants of code the Kotlin compiler generated', async () => {
     const root = kotlinRepository({ 'src/main/kotlin/demo/K.kt': feeSource });
     const generated = pitReport('demo.KKt', 'K.kt')
       .replace(
@@ -211,18 +211,18 @@ describe('nitpicker with "preset": "kotlin"', () => {
     writeFiles(root, { 'mutations.xml': generated });
     commit(root, 'a generated mutant survives');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.output.out + result.output.err).toBe(0);
     expect(mutantsOf(result)).toEqual([]);
   });
 
-  it('still fails a surviving mutant in a Java class of a Kotlin project', () => {
+  it('still fails a surviving mutant in a Java class of a Kotlin project', async () => {
     const root = kotlinRepository();
     writeFiles(root, { 'mutations.xml': pitReport('demo.A', 'A.java') });
     commit(root, 'a Java mutant survives');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(mutantsOf(result)).toEqual([

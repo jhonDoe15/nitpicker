@@ -57,7 +57,7 @@ function customAnalyzerEntry(mode: string) {
 }
 
 describe('nitpicker CLI', () => {
-  it('merges two shard reports through the aggregate subcommand', () => {
+  it('merges two shard reports through the aggregate subcommand', async () => {
     const root = realpathSync(makeTemporaryRoot('nitpicker-cli-aggregate-'));
     const analyzers = ['first', 'second'].map((name) => ({
       name,
@@ -104,7 +104,7 @@ describe('nitpicker CLI', () => {
     }
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: [
         'aggregate',
         '--input-root',
@@ -136,13 +136,13 @@ Full diagnostics: ${root}/combined/report.txt
   });
 });
 describe('nitpicker config file', () => {
-  function runConfigOnly(config: unknown) {
+  async function runConfigOnly(config: unknown) {
     const projectRoot = makeTemporaryRoot('nitpicker-cli-config-');
     writeFiles(projectRoot, {
       'nitpicker.config.json': typeof config === 'string' ? config : JSON.stringify(config),
     });
     const output = captureOutput();
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--output', makeOutputRoot()],
       environment: {},
       currentProjectRoot: projectRoot,
@@ -152,7 +152,7 @@ describe('nitpicker config file', () => {
     });
     return { exitCode, output };
   }
-  function runWithConfig(
+  async function runWithConfig(
     config: unknown,
     {
       extraArguments = ['--base', 'HEAD'],
@@ -174,7 +174,7 @@ describe('nitpicker config file', () => {
     }
     const output = captureOutput();
     const outputRoot = makeOutputRoot();
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--output', outputRoot, ...extraArguments],
       environment: {},
       currentProjectRoot: repository.root,
@@ -212,14 +212,14 @@ describe('nitpicker config file', () => {
     expect(run({})).toEqual([notice]);
     expect(run({ tools: { eslint: { precedence: ['nitpicker', 'project'] } } })).toEqual([]);
   });
-  it('reports a strict exception and changes the policy hash', () => {
+  it('reports a strict exception and changes the policy hash', async () => {
     const exception = {
       rule: 'nitpicker/preserve-error-cause',
       paths: ['src/legacy/**'],
       reason: 'Legacy module until migration',
     };
-    const plain = fieldOf(runWithConfig(undefined).summary, 'policyHash');
-    const { summary, exitCode } = runWithConfig({ exceptions: [exception] });
+    const plain = fieldOf((await runWithConfig(undefined)).summary, 'policyHash');
+    const { summary, exitCode } = await runWithConfig({ exceptions: [exception] });
     expect(exitCode).toBe(0);
     expect(fieldOf(summary, 'configOverrides')).toEqual([
       `exception: ${JSON.stringify(exception)}`,
@@ -240,27 +240,30 @@ describe('nitpicker config file', () => {
     [{ base: '' }, /"base" must be a non-empty string/],
     [{ analyzers: [{ name: 'a' }] }, /needs a non-empty "name" and "command"/],
     ['{not json', /not valid JSON/],
-  ])('fails for an invalid config %j', (config, message) => {
-    const { exitCode, output } = runConfigOnly(config);
+  ])('fails for an invalid config %j', async (config, message) => {
+    const { exitCode, output } = await runConfigOnly(config);
 
     expect(exitCode).toBe(2);
     expect(output.stderrText).toMatch(message);
   });
-  it('works with no config and reports no overrides', () => {
-    const { exitCode, summary } = runWithConfig(undefined);
+  it('works with no config and reports no overrides', async () => {
+    const { exitCode, summary } = await runWithConfig(undefined);
 
     expect(exitCode).toBe(0);
     expect(fieldOf(summary, 'configOverrides')).toEqual([]);
   });
-  it('uses base from the config file', () => {
-    const { exitCode, output } = runWithConfig({ base: 'comparison-base' }, { extraArguments: [] });
+  it('uses base from the config file', async () => {
+    const { exitCode, output } = await runWithConfig(
+      { base: 'comparison-base' },
+      { extraArguments: [] },
+    );
     const baseLine = output.stdoutText.split('\n').find((line) => line.startsWith('Base: '));
 
     expect(exitCode).toBe(0);
     expect(baseLine).toBe('Base: comparison-base (config)');
   });
-  it('lets an explicit --base win over the config base', () => {
-    const { output } = runWithConfig({ base: 'does-not-exist' });
+  it('lets an explicit --base win over the config base', async () => {
+    const { output } = await runWithConfig({ base: 'does-not-exist' });
 
     expect(output.stdoutText).toEqual(
       expect.stringMatching(exactText`Base: HEAD (argument)
@@ -271,10 +274,10 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
 `),
     );
   });
-  it('skips disabled analyzers, reports the override, and changes the policy hash', () => {
+  it('skips disabled analyzers, reports the override, and changes the policy hash', async () => {
     const analyzers = [fakeAnalyzer(), fakeAnalyzer('second-analyzer')];
-    const plain = runWithConfig({}, { analyzers });
-    const disabled = runWithConfig(
+    const plain = await runWithConfig({}, { analyzers });
+    const disabled = await runWithConfig(
       { disable: ['second-analyzer'] },
       { analyzers, extraArguments: ['--base', 'HEAD'] },
     );
@@ -304,7 +307,7 @@ Per-tool counts:
 `),
     );
   });
-  it('says on stderr which analyzers a disabled one takes down with it', () => {
+  it('says on stderr which analyzers a disabled one takes down with it', async () => {
     const dependent = {
       ...fakeAnalyzer('dependent-analyzer'),
       dependencies: ['fake-quality-analyzer'],
@@ -312,7 +315,7 @@ Per-tool counts:
     const analyzers = [fakeAnalyzer(), dependent, fakeAnalyzer('other-analyzer')];
 
     const config = { disable: ['fake-quality-analyzer'] };
-    const { exitCode, output, summary } = runWithConfig(config, {
+    const { exitCode, output, summary } = await runWithConfig(config, {
       analyzers,
       extraArguments: ['--base', 'HEAD'],
     });
@@ -323,15 +326,15 @@ Per-tool counts:
       'nitpicker: fake-quality-analyzer is disabled, so dependent-analyzer is off too\n',
     );
   });
-  it('rejects disabling an unknown analyzer', () => {
-    const { exitCode, output } = runConfigOnly({ disable: ['nope'] });
+  it('rejects disabling an unknown analyzer', async () => {
+    const { exitCode, output } = await runConfigOnly({ disable: ['nope'] });
 
     expect(exitCode).toBe(2);
     expect(output.stderrText).toEqual(
       `nitpicker failed: nitpicker.config.json: "disable" names unknown analyzers: nope. Known analyzers: fake-quality-analyzer\n`,
     );
   });
-  it('reports every parsed key and changes the policy hash for each', () => {
+  it('reports every parsed key and changes the policy hash for each', async () => {
     const entries: [string, unknown][] = [
       ['preset', 'typescript'],
       ['thresholds', { crapLimit: 8 }],
@@ -339,8 +342,8 @@ Per-tool counts:
       ['analyzers', [customAnalyzerEntry('clean')]],
       ['legacyInventory', 'config/legacy.json'],
     ];
-    const plainHash = fieldOf(runWithConfig(undefined).summary, 'policyHash');
-    const { summary, exitCode } = runWithConfig(Object.fromEntries(entries));
+    const plainHash = fieldOf((await runWithConfig(undefined)).summary, 'policyHash');
+    const { summary, exitCode } = await runWithConfig(Object.fromEntries(entries));
     expect(exitCode).toBe(0);
     expect(fieldOf(summary, 'configOverrides')).toEqual(
       entries.map(
@@ -349,7 +352,7 @@ Per-tool counts:
       ),
     );
     expect(fieldOf(summary, 'policyHash')).not.toBe(plainHash);
-    const excluded = runWithConfig({ exclude: ['generated/**'] });
+    const excluded = await runWithConfig({ exclude: ['generated/**'] });
     expect(excluded.exitCode).toBe(0);
     expect(fieldOf(excluded.summary, 'configOverrides')).toEqual(['exclude: ["generated/**"]']);
     expect(fieldOf(excluded.summary, 'policyHash')).not.toBe(plainHash);
@@ -361,7 +364,7 @@ Per-tool counts:
     expect(singleKeyHashes).not.toContain(policyHash(analyzers));
   });
   describe('custom analyzers', () => {
-    it('classifies findings from a valid analyzer like built-in findings', () => {
+    it('classifies findings from a valid analyzer like built-in findings', async () => {
       const repository = createRepository({
         'quality-policy.json': policy(),
         'custom-analyzer.mjs': customAnalyzerScript,
@@ -375,7 +378,7 @@ Per-tool counts:
       const output = captureOutput();
       const outputRoot = makeOutputRoot();
 
-      const exitCode = runCli({
+      const exitCode = await runCli({
         arguments_: ['--base', repository.baseRef, '--output', outputRoot],
         environment: {},
         currentProjectRoot: repository.root,
@@ -416,8 +419,8 @@ Full diagnostics: ${outputRoot}/report.txt
       ['json', /custom did not produce valid JSON/],
       ['shape', /custom output must contain a findings array/],
       ['crash', /custom crashed with exit 3: custom analyzer failed/],
-    ])('reports a %s failure as a tool error', (mode, message) => {
-      const { exitCode, output, summary } = runWithConfig({
+    ])('reports a %s failure as a tool error', async (mode, message) => {
+      const { exitCode, output, summary } = await runWithConfig({
         analyzers: [customAnalyzerEntry(mode)],
       });
 
@@ -425,8 +428,8 @@ Full diagnostics: ${outputRoot}/report.txt
       expect(fieldOf(summary, 'overallStatus')).toBe('tool-error');
       expect(output.stdoutText).toMatch(message);
     });
-    it('rejects a name that clashes with a built-in analyzer', () => {
-      const { exitCode, output } = runConfigOnly({
+    it('rejects a name that clashes with a built-in analyzer', async () => {
+      const { exitCode, output } = await runConfigOnly({
         analyzers: [{ ...customAnalyzerEntry('clean'), name: 'fake-quality-analyzer' }],
       });
 

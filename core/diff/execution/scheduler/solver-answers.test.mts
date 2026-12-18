@@ -29,15 +29,15 @@ function probeTask(name: string) {
   };
 }
 
-function folderSeenBy(name: string): string {
-  const reports = fieldAt(runScheduler([probeTask(name)], undefined), 'reports');
+async function folderSeenBy(name: string): Promise<string> {
+  const reports = fieldAt(await runScheduler([probeTask(name)], undefined), 'reports');
   return textOf(fieldAt(reports, 0, 1, 'findings', 0, 'identity'));
 }
 
 describe('the solver answers folder of a process', () => {
-  it('is one folder for every scheduler run, so the head run reads what the base run kept', () => {
-    const base = folderSeenBy('base');
-    const head = folderSeenBy('head');
+  it('is one folder for every scheduler run, so the head run reads what the base run kept', async () => {
+    const base = await folderSeenBy('base');
+    const head = await folderSeenBy('head');
 
     expect(base).not.toBe('unset');
     expect(head).toBe(base);

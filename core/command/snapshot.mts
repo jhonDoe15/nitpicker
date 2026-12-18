@@ -99,7 +99,7 @@ function stderrWarning(stderr: TextOutput): (message: string) => void {
   };
 }
 
-export function runSnapshotCli(cli: SnapshotCli): number {
+export async function runSnapshotCli(cli: SnapshotCli): Promise<number> {
   const { options, currentProjectRoot, analyzers, headPolicy, runTasks, scope, setupErrors } = cli;
   const outputRoot = textOf(outputRootFor(currentProjectRoot, options.outputRoot, 'snapshot'));
   const selectedAnalyzers = selectAnalyzers(analyzers, options.analyzerNames);
@@ -115,7 +115,10 @@ export function runSnapshotCli(cli: SnapshotCli): number {
   );
   const sharedHead =
     cli.sharedHeadWorktree?.commitSha === capturedSha ? cli.sharedHeadWorktree : undefined;
-  function inSnapshot(worktreeRoot: string, head: SharedWorktree | undefined): SnapshotReport {
+  function inSnapshot(
+    worktreeRoot: string,
+    head: SharedWorktree | undefined,
+  ): Promise<SnapshotReport> {
     return runInSnapshotWorktree(
       {
         snapshotRoot: path.join(worktreeRoot, relativeProjectPath),
@@ -129,7 +132,7 @@ export function runSnapshotCli(cli: SnapshotCli): number {
       { ...analyzerRunOptions({ outputRoot, runTasks }), labels: cli.labels, resume },
     );
   }
-  const report = headReport(
+  const report = await headReport(
     { repositoryRoot, relativeProjectPath, snapshot, sharedHead, build: cli.build },
     inSnapshot,
   );
@@ -236,7 +239,7 @@ function snapshotExitCode({ summary, toolErrors }: SnapshotReport): number {
   return fieldOf(summary, 'overallStatus') === 'tool-error' ? 2 : 0;
 }
 
-function runInSnapshotWorktree(
+async function runInSnapshotWorktree(
   {
     snapshotRoot,
     selectedAnalyzers,
@@ -247,7 +250,7 @@ function runInSnapshotWorktree(
     sharedHead,
   }: WorktreeRun,
   execution: object,
-): SnapshotReport {
+): Promise<SnapshotReport> {
   const needsDependencies = selectedAnalyzers.some(
     (analyzer) => fieldOf(analyzer, 'requiresDependencies') === true,
   );
@@ -259,7 +262,7 @@ function runInSnapshotWorktree(
       )
     : undefined;
   try {
-    return runQualitySnapshot({
+    return await runQualitySnapshot({
       analyzers: selectedAnalyzers,
       projectRoot: snapshotRoot,
       policyRoot: snapshotRoot,

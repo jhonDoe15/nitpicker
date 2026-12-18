@@ -13,7 +13,7 @@ const COUNTER = 'lib/src/main/java/demo/lib/Counter.java';
 
 describe.skipIf(!enabled)('a Gradle change in the one project nothing else depends on', () => {
   let root: string | undefined;
-  let result: ReturnType<typeof runJavaDiff>;
+  let result: Awaited<ReturnType<typeof runJavaDiff>>;
 
   beforeAll(() => {
     root = mkdtempSync(path.join(tmpdir(), 'nitpicker-multi-scope-'));
