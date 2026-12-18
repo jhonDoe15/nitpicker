@@ -43,12 +43,14 @@ export function callShape(statement: string): CallShape | undefined {
 export function isClosedMember(
   classes: ClassTable,
   found: Located,
-  { name, count }: { readonly name: string; readonly count: number },
-  member: Member | undefined,
-): member is Member {
+  {
+    name,
+    count,
+    member,
+  }: { readonly name: string; readonly count: number; readonly member: Member },
+): boolean {
   const lineage = classes.lineage(found);
   return (
-    member !== undefined &&
     classes.declarations(found, name) === 1 &&
     (FIXED.test(member.header.slice(0, member.header.indexOf('('))) ||
       FINAL.test(statementPrefix(found.source.clean, found.type.start))) &&

@@ -86,7 +86,7 @@ function boundListed(facts: Facts, found: Lineage, name: string): Binding {
 
 function closedStep(facts: Facts, found: Located, call: Call): Step {
   const member = declared(found.type, call.name)[0];
-  if (!isClosedMember(facts.classes, found, call, member)) {
+  if (member === undefined || !isClosedMember(facts.classes, found, { ...call, member })) {
     return RETURNS;
   }
   const memo = facts.known.get(member);
