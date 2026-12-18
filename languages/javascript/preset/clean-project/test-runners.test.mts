@@ -140,11 +140,13 @@ function temporaryProjects(
   };
 }
 
-function runSnapshot(
+async function runSnapshot(
   root: string,
   extraArguments: readonly string[] = [],
-): ReturnType<typeof runNitpicker> & { toolErrors: unknown; findings: FindingView[] } {
-  const result = runNitpicker(root, [
+): Promise<
+  Awaited<ReturnType<typeof runNitpicker>> & { toolErrors: unknown; findings: FindingView[] }
+> {
+  const result = await runNitpicker(root, [
     '--all',
     '--output',
     path.join(root, 'reports/snapshot'),
@@ -162,9 +164,9 @@ describe.each(RUNNERS)('a $runner project', (runner) => {
 
   it(
     'passes `nitpicker --all` with no enforceable findings',
-    () => {
+    async () => {
       const root = createProject();
-      const { exitCode, stderrText, toolErrors, findings } = runSnapshot(root);
+      const { exitCode, stderrText, toolErrors, findings } = await runSnapshot(root);
 
       expect(stderrText).toBe('');
       expect(findings.filter(({ classification }) => classification === 'enforceable')).toEqual([]);
@@ -177,12 +179,12 @@ describe.each(RUNNERS)('a $runner project', (runner) => {
     FIXTURE_TIMEOUT_MS,
   );
 
-  it('reports a failing test as a tool error instead of crashing the coverage runner', () => {
+  it('reports a failing test as a tool error instead of crashing the coverage runner', async () => {
     const root = createProject({
       'test/failing.test.js': testFile(runner, 'greet', "greet('Ada')", "{ kind: 'empty-name' }"),
     });
 
-    const { exitCode, toolErrors } = runSnapshot(root, ['--analyzer', 'coverage']);
+    const { exitCode, toolErrors } = await runSnapshot(root, ['--analyzer', 'coverage']);
 
     expect(toolErrors).toEqual(failingCoverageToolErrors(runner));
     expect(exitCode).toBe(1);
@@ -190,14 +192,14 @@ describe.each(RUNNERS)('a $runner project', (runner) => {
 
   it(
     'fails a mutant that no test kills',
-    () => {
+    async () => {
       const root = createProject({
         'src/main/features/greeting/domain/shout.js': SHOUT_SOURCE,
         'src/main/features/greeting/index.js': INDEX_WITH_SHOUT,
         'test/shout.test.js': testFile(runner, 'shout', "typeof shout('a')", "'string'"),
       });
 
-      const { exitCode, toolErrors, findings } = runSnapshot(root, [
+      const { exitCode, toolErrors, findings } = await runSnapshot(root, [
         '--analyzer',
         'coverage',
         '--analyzer',
@@ -219,10 +221,10 @@ describe.each(RUNNERS)('a $runner project', (runner) => {
 describe('a project that mixes test runners', () => {
   const createProject = temporaryProjects('node-test-project', 'mixed-runner');
 
-  it('stops with the evidence for each runner and the key that chooses one', () => {
+  it('stops with the evidence for each runner and the key that chooses one', async () => {
     const root = createProject(MIXED_FILES);
 
-    const { exitCode, stderrText } = runNitpicker(root, ['--all']);
+    const { exitCode, stderrText } = await runNitpicker(root, ['--all']);
 
     expect(stderrText).toBe(MIXED_RUNNERS_MESSAGE);
     expect(exitCode).toBe(2);
@@ -230,10 +232,10 @@ describe('a project that mixes test runners', () => {
 
   it(
     'runs the analyzers that run no tests, with a notice naming the runner the lint follows',
-    () => {
+    async () => {
       const root = createProject(MIXED_FILES);
 
-      const { exitCode, stderrText } = runNitpicker(root, [
+      const { exitCode, stderrText } = await runNitpicker(root, [
         '--all',
         '--analyzer',
         'eslint-lint',
@@ -259,10 +261,10 @@ describe('a project that mixes test runners', () => {
     FIXTURE_TIMEOUT_MS,
   );
 
-  it('reports an unknown analyzer before the runner ambiguity', () => {
+  it('reports an unknown analyzer before the runner ambiguity', async () => {
     const root = createProject(MIXED_FILES);
 
-    const { exitCode, stderrText } = runNitpicker(root, ['--all', '--analyzer', 'no-such']);
+    const { exitCode, stderrText } = await runNitpicker(root, ['--all', '--analyzer', 'no-such']);
 
     const stderrPattern: unknown = expect.stringMatching(
       /^nitpicker failed: Unknown --analyzer: no-such\. Known analyzers: [a-z, -]+\n$/u,
@@ -272,14 +274,14 @@ describe('a project that mixes test runners', () => {
 
   it(
     'runs the runner that nitpicker.config.json names',
-    () => {
+    async () => {
       const root = createProject({
         ...MIXED_FILES,
         'nitpicker.config.json':
           '{ "preset": "javascript", "tools": { "tests": { "runner": "node" } } }\n',
       });
 
-      const { exitCode, stderrText } = runNitpicker(root, [
+      const { exitCode, stderrText } = await runNitpicker(root, [
         '--all',
         '--analyzer',
         'coverage',

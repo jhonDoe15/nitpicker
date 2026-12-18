@@ -13,7 +13,7 @@ const config = (...exceptions: readonly object[]) =>
   `${JSON.stringify(validateConfig({ preset: 'javascript', exceptions }))}\n`;
 
 describe('exceptions with "preset": "javascript"', () => {
-  it('names the entry that accepts a wide function, and the entry in the base policy accepts it', () => {
+  it('names the entry that accepts a wide function, and the entry in the base policy accepts it', async () => {
     const root = typescriptRepository({
       'src/main/b.js': 'export const b = 1;\n',
       'nitpicker.config.json': config(),
@@ -21,7 +21,7 @@ describe('exceptions with "preset": "javascript"', () => {
     writeFiles(root, { 'src/main/a.js': WIDE });
     commit(root, 'add a wide function');
 
-    const failing = runTypescript(root, ['structure']);
+    const failing = await runTypescript(root, ['structure']);
 
     expect(failing.exitCode, failing.text).toBe(1);
     expect(
@@ -51,7 +51,7 @@ describe('exceptions with "preset": "javascript"', () => {
     writeFiles(accepting, { 'src/main/a.js': WIDE });
     commit(accepting, 'add a parameter');
 
-    const accepted = runTypescript(accepting, ['structure']);
+    const accepted = await runTypescript(accepting, ['structure']);
 
     expect(accepted.exitCode, accepted.text).toBe(0);
   });

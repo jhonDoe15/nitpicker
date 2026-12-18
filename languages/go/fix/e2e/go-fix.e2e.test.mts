@@ -36,8 +36,8 @@ describe.skipIf(!enabled)('nitpicker --fix for Go', () => {
     { formatter: 'gofumpt', expected: GOFUMPT },
   ])(
     'rewrites the changed files with $formatter and leaves an untouched or already unformatted file byte for byte',
-    ({ formatter, expected }) => {
-      const result = fix(repository([formatter]));
+    async ({ formatter, expected }) => {
+      const result = await fix(repository([formatter]));
 
       expect(
         {

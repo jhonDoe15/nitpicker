@@ -49,8 +49,8 @@ describe.skipIf(!goE2eEnabled)('Go preset mutation testing end to end', () => {
     removeWorkspace(workspace);
   });
 
-  it('fails a surviving mutant on a changed line, showing the replacement', () => {
-    const result = gate(project, 'half-tested');
+  it('fails a surviving mutant on a changed line, showing the replacement', async () => {
+    const result = await gate(project, 'half-tested');
     expect(toolErrors(result)).toEqual([]);
     expect(newFindings(result)).toEqual(['mutation/mutant-survived shop/fee.go']);
     expect(newMessages(result)).toEqual([
@@ -59,30 +59,30 @@ describe.skipIf(!goE2eEnabled)('Go preset mutation testing end to end', () => {
     expect(result.exitCode).toBe(1);
   });
 
-  it('passes changed code whose tests kill every mutant, next to untested legacy code', () => {
-    const result = gate(project, 'tested');
+  it('passes changed code whose tests kill every mutant, next to untested legacy code', async () => {
+    const result = await gate(project, 'tested');
     expect(toolErrors(result)).toEqual([]);
     expect(newFindings(result)).toEqual([]);
     expect(result.exitCode).toBe(0);
   });
 
-  it('fails a mutant the base tests caught and the changed tests no longer do', () => {
-    const result = gate(project, 'weakened');
+  it('fails a mutant the base tests caught and the changed tests no longer do', async () => {
+    const result = await gate(project, 'weakened');
     expect(toolErrors(result)).toEqual([]);
     expect(newMessages(result)).toEqual([
       'This change weakened the tests of shop/rate.go: the base tests caught this EqualityOperator mutant (`>` replaced with `>=`), but it survives now. Restore the assertion that caught it, or add one. If this is intended, add {"rule":"mutant-survived","paths":["shop/rate.go"],"function":"Rate","reason":"..."} to "exceptions" in nitpicker.config.json.',
     ]);
   });
 
-  it('pairs each escaped mutant with its own base twin, not a look-alike line in another function', () => {
-    const result = gate(project, 'test-comment');
+  it('pairs each escaped mutant with its own base twin, not a look-alike line in another async function', async () => {
+    const result = await gate(project, 'test-comment');
     expect(toolErrors(result)).toEqual([]);
     expect(newFindings(result)).toEqual([]);
     expect(result.exitCode).toBe(0);
   });
 
-  it('skips the mutants whose package tests fail on head, and says so', () => {
-    const result = gate(project, 'failing');
+  it('skips the mutants whose package tests fail on head, and says so', async () => {
+    const result = await gate(project, 'failing');
     expect(toolErrors(result)).toEqual(['tests/tests-failed .']);
     expect(newFindings(result)).toEqual([]);
     expect(

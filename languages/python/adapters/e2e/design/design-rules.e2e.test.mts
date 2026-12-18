@@ -68,8 +68,8 @@ describe.skipIf(!pythonE2eEnabled)('Python design rules end to end', () => {
     commitBranch(project, 'chain-and-leak', CHAIN_AND_LEAK);
   });
   afterAll(removeRepositories);
-  it('reports a new forwarding chain and fails a protocol opened without a close that always runs', () => {
-    const result = gate(project, 'chain-and-leak');
+  it('reports a new forwarding chain and fails a protocol opened without a close that always runs', async () => {
+    const result = await gate(project, 'chain-and-leak');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(designFindings(result)).toEqual([

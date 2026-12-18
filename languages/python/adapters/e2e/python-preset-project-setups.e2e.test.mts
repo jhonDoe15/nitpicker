@@ -49,16 +49,16 @@ describe.skipIf(!pythonE2eEnabled)(
           'import time\nimport unittest\n\nfrom pkg.shape import area\n\n\nclass AreaTest(unittest.TestCase):\n    def test_area(self):\n        self.assertEqual(area(3), 9)\n\n    def test_area_slow(self):\n        time.sleep(5.2)\n        self.assertEqual(area(2), 4)\n',
       });
     });
-    it('runs unittest under coverage and passes a clean change', () => {
-      const result = gate(plain, 'clean');
+    it('runs unittest under coverage and passes a clean change', async () => {
+      const result = await gate(plain, 'clean');
 
       expect(result.exitCode, result.text).toBe(0);
       expect(result.json('summary.json').tools[0].version).toMatch(
         /^ruff@[\d.]+;black@[\d.]+;(?:mypy|pyright)@[\d.]+;coverage@[\d.]+;unittest;jscpd@[\d.]+$/,
       );
     });
-    it('times the unittest tests and fails a new slow one', () => {
-      const result = gate(plain, 'slow');
+    it('times the unittest tests and fails a new slow one', async () => {
+      const result = await gate(plain, 'slow');
 
       expect(result.exitCode, result.text).toBe(1);
       expect(
@@ -68,8 +68,8 @@ describe.skipIf(!pythonE2eEnabled)(
           .map(({ path, message }) => [path, message.split(';')[0]]),
       ).toEqual([['tests/test_shape.py', 'AreaTest.test_area_slow took 5.2 s']]);
     });
-    it('checks formatting with black', () => {
-      const result = gate(plain, 'unformatted');
+    it('checks formatting with black', async () => {
+      const result = await gate(plain, 'unformatted');
 
       expect(result.exitCode, result.text).toBe(1);
       expect(
@@ -122,8 +122,8 @@ describe.skipIf(!pythonE2eEnabled)(
       git(configured, 'rm', '-q', '-r', 'tests');
       git(configured, 'commit', '-q', '-m', 'delete the tests');
     });
-    it('keeps the project pytest options working and baselines the file black cannot parse', () => {
-      const result = gate(configured, 'clean');
+    it('keeps the project pytest options working and baselines the file black cannot parse', async () => {
+      const result = await gate(configured, 'clean');
 
       expect(result.exitCode, result.text).toBe(0);
       expect(result.json('new-findings.json').filter(({ tool }) => tool === 'coverage')).toEqual(
@@ -131,8 +131,8 @@ describe.skipIf(!pythonE2eEnabled)(
       );
       expect(result.json('summary.json').tools[0].unchanged).toBeGreaterThan(0);
     });
-    it('does not hand excluded files to the formatter', () => {
-      const result = gate(configured, 'excluded');
+    it('does not hand excluded files to the formatter', async () => {
+      const result = await gate(configured, 'excluded');
 
       expect(result.exitCode, result.text).toBe(0);
       expect(result.json('resolved-findings.json')).toEqual([
@@ -149,8 +149,8 @@ describe.skipIf(!pythonE2eEnabled)(
         },
       ]);
     });
-    it('fails a change that deletes every test', () => {
-      const result = gate(configured, 'no-tests');
+    it('fails a change that deletes every test', async () => {
+      const result = await gate(configured, 'no-tests');
 
       expect(result.exitCode, result.text).toBe(1);
       expect(
@@ -178,13 +178,13 @@ describe.skipIf(!pythonE2eEnabled)('Python preset on a uv project', () => {
     });
     commitBranch(locked, 'violation', { 'src/demo/bad.py': VIOLATION });
   });
-  it('runs the tools through uv and passes a clean change', () => {
-    const result = gate(locked, 'clean');
+  it('runs the tools through uv and passes a clean change', async () => {
+    const result = await gate(locked, 'clean');
 
     expect(result.exitCode, result.text).toBe(0);
   });
-  it('fails a new violation', () => {
-    const result = gate(locked, 'violation');
+  it('fails a new violation', async () => {
+    const result = await gate(locked, 'violation');
 
     expect(result.exitCode, result.text).toBe(1);
   });

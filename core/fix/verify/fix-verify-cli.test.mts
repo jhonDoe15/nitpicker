@@ -78,7 +78,7 @@ function repository() {
   return created;
 }
 
-function run(
+async function run(
   created: FixtureRepository,
   extra: readonly string[],
   analyzers: readonly FixtureAnalyzer[] = [analyzer()],
@@ -95,7 +95,7 @@ function run(
     stdout: output.stdout,
     stderr: output.stderr,
   };
-  const exitCode = runCli(input);
+  const exitCode = await runCli(input);
   return { exitCode, stdout: output.stdoutText, stderr: output.stderrText, outputRoot };
 }
 
@@ -122,19 +122,19 @@ const FIXED_LINES = `Fixed files:\n${JAVA}/Good.java\nFixed findings:\n  ${JAVA}
 describe('nitpicker --fix verification', () => {
   it.each([['narrow'], ['full']])(
     'rolls back the recipe that breaks the build with --verify %s',
-    (mode) => {
+    async (mode) => {
       const created = repository();
 
-      const { stdout } = run(created, ['--fix', '--verify', mode]);
+      const { stdout } = await run(created, ['--fix', '--verify', mode]);
 
       expect(sources(created)).toEqual({ good: GOOD_FIXED, breaks: BREAKS_KEPT });
       expect(summaryOf(stdout)).toBe(`${FIXED_LINES}Fix notes:\n  ${NOTE}\n`);
     },
   );
-  it('keeps the rolled back recipe out of the plan of a dry run and changes no file', () => {
+  it('keeps the rolled back recipe out of the plan of a dry run and changes no file', async () => {
     const created = repository();
 
-    const { stdout, outputRoot } = run(created, ['--fix', '--dry-run']);
+    const { stdout, outputRoot } = await run(created, ['--fix', '--dry-run']);
 
     const fixes = listOf(
       fieldAt(parseJson(readFileSync(path.join(outputRoot, 'fixes.json'), 'utf8')), 'fixes'),
@@ -151,10 +151,10 @@ Fix notes (from the dry run):
     );
     expect(sources(created).good).toBe(`// ${marker('checkstyle', 'Good')}\nclass Good {}\n`);
   });
-  it('keeps every fix and says so when no analyzer reports the fixed rules', () => {
+  it('keeps every fix and says so when no analyzer reports the fixed rules', async () => {
     const created = repository();
 
-    const { stdout } = run(created, ['--fix'], [fakeAnalyzer()]);
+    const { stdout } = await run(created, ['--fix'], [fakeAnalyzer()]);
 
     expect(sources(created).breaks).toBe(
       `// ${marker('build', 'compile-error')}\nclass Breaks {}\n`,
@@ -171,11 +171,11 @@ Fix notes:
 `,
     );
   });
-  it('refuses --verify without --fix and an unknown mode', () => {
-    expect(run(repository(), ['--verify', 'full']).stderr).toBe(
+  it('refuses --verify without --fix and an unknown mode', async () => {
+    expect((await run(repository(), ['--verify', 'full'])).stderr).toBe(
       'nitpicker failed: --verify only works with --fix: use nitpicker --fix --verify full\n',
     );
-    expect(run(repository(), ['--fix', '--verify', 'all']).stderr).toBe(
+    expect((await run(repository(), ['--fix', '--verify', 'all'])).stderr).toBe(
       'nitpicker failed: --verify takes narrow or full, not all\n',
     );
   });

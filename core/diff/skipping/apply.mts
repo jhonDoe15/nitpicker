@@ -100,11 +100,11 @@ export function carryBaseReports<Run extends RunReports>({
   };
 }
 
-export function runUnlessSkipped(
+export async function runUnlessSkipped(
   analyzers: readonly unknown[],
   skipPlan: SkipPlan,
-  run: (runnable: readonly unknown[]) => AnalyzerRun,
-): AnalyzerRun {
+  run: (runnable: readonly unknown[]) => Promise<AnalyzerRun>,
+): Promise<AnalyzerRun> {
   const runnable = withoutSkipped(analyzers, skipPlan);
-  return runnable.length === 0 ? emptyRun() : run(runnable);
+  return runnable.length === 0 ? emptyRun() : await run(runnable);
 }

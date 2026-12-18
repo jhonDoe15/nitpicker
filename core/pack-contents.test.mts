@@ -171,7 +171,6 @@ describe('npm package contents', () => {
         'core/command/test-support/cli-harness.mjs',
         'languages/java/adapters/java-e2e/__tests__/java-preset-project.mjs',
         'languages/java/adapters/fixtures/fake-gradle.mjs',
-        'core/diff/execution/analyzer-scheduler.mjs',
         'languages/python/metrics/__pycache__/class_metrics.cpython-313.pyc',
         'languages/python/metrics/class_metrics.py',
         'core/reference/render.mjs',

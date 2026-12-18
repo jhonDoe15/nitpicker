@@ -66,7 +66,7 @@ function sourceWith(comments: readonly string[], indent = '  ') {
   return `// ${first}\nclass Mixed {\n${body.map((line) => `${indent}${line}\n`).join('')}}\n`;
 }
 
-function fix() {
+async function fix() {
   const created = createRepository({
     'nitpicker.config.json': GOOGLE_JAVA_CONFIG,
     'build.gradle': "plugins { id 'java' }\n",
@@ -86,7 +86,7 @@ function fix() {
     stdout: output.stdout,
     stderr: output.stderr,
   };
-  const exitCode = runCli(input);
+  const exitCode = await runCli(input);
   const stdout = output.stdoutText;
   return {
     exitCode,
@@ -96,8 +96,8 @@ function fix() {
 }
 
 describe('nitpicker --fix with one fix that adds a finding', () => {
-  it('leaves that fix out and keeps the other fixes of the file', () => {
-    const { text, summary } = fix();
+  it('leaves that fix out and keeps the other fixes of the file', async () => {
+    const { text, summary } = await fix();
 
     expect(text).toBe(sourceWith(['RESOLVED', marker('checkstyle', 'Worse'), 'RESOLVED'], ' '));
     expect(summary).toBe(

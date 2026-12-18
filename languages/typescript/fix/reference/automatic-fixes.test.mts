@@ -28,10 +28,10 @@ describe('the automatic fixes the rule reference lists', () => {
     expect(Object.keys(AUTOMATIC_SAMPLES).toSorted()).toEqual(automaticRules());
   });
 
-  it('rewrites every sample with a plain --fix', () => {
+  it('rewrites every sample with a plain --fix', async () => {
     const rules = Object.keys(AUTOMATIC_SAMPLES);
     const samples = Object.values(AUTOMATIC_SAMPLES);
-    const { toolErrors, texts } = fixedSamples(createGitRepository, samples);
+    const { toolErrors, texts } = await fixedSamples(createGitRepository, samples);
 
     expect(toolErrors).toEqual([]);
     expect(Object.fromEntries(rules.map((rule, index) => [rule, texts[index]]))).toEqual(

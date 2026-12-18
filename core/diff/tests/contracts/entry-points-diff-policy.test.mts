@@ -94,7 +94,7 @@ describe('entry-point differential adapter', () => {
     expect(comparison.resolvedFindings).toEqual([]);
   });
 
-  it('runs the entry-point policy through the differential analyzer process', () => {
+  it('runs the entry-point policy through the differential analyzer process', async () => {
     const analyzer = createEntryPointAnalyzer({
       version: 'fixture',
       configurationHash: 'fixture',
@@ -126,7 +126,7 @@ describe('entry-point differential adapter', () => {
         logRoot: undefined,
         runTasks: undefined,
       };
-      const run = runAnalyzers(request);
+      const run = await runAnalyzers(request);
       expect(run.toolErrors).toEqual([]);
       expect(run.reports.get('entry-points')?.findings).toHaveLength(3);
     } finally {

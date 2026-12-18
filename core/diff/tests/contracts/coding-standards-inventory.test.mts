@@ -10,13 +10,14 @@ import {
 import { configuredAnalyzers } from '../../../../languages/typescript/preset/diff/configured-analyzers.mts';
 import {
   resolveHeadPolicy,
-  withHeadPolicyFile,
+  withHeadPolicyFileAsync,
 } from '../../../../languages/typescript/preset/head-policy.mts';
 import { compareFindings } from '../../comparison/test-support/typed-compare.mts';
 import { type AnalyzerRequest, runAnalyzers } from '../../execution/run-analyzers.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 
-const inPolicyFile: <T>(policy: object, run: (policyFile: string) => T) => T = withHeadPolicyFile;
+const inPolicyFile: <T>(policy: object, run: (policyFile: string) => Promise<T>) => Promise<T> =
+  withHeadPolicyFileAsync;
 const packageAnalyzers = configuredAnalyzers({});
 const LOST_CAUSE = [
   'Preserve the original cause when wrapping a caught failure: `new AppError(message, { cause: error })`.',
@@ -54,7 +55,7 @@ it('compares both sides using the head coding inventory when that inventory entr
   );
 
   const analyzer = packageAnalyzers.find(({ name }) => name === 'coding-standards');
-  const baseRun = runAnalyzers(
+  const baseRun = await runAnalyzers(
     analyzerRequest({
       analyzers: [analyzer],
       projectRoot: baseProjectRoot,
@@ -62,7 +63,7 @@ it('compares both sides using the head coding inventory when that inventory entr
       snapshot: 'base',
     }),
   );
-  const headRun = runAnalyzers(
+  const headRun = await runAnalyzers(
     analyzerRequest({
       analyzers: [analyzer],
       projectRoot: headProjectRoot,
@@ -108,19 +109,21 @@ function analyzerRequest(
   };
 }
 
-function headFindings(config: Parameters<typeof resolveHeadPolicy>[0]) {
+async function headFindings(config: Parameters<typeof resolveHeadPolicy>[0]) {
   const projectRoot = createSnapshotRoot();
   writeProject(projectRoot);
-  const run = inPolicyFile(resolveHeadPolicy(config, undefined), (headPolicyFile) =>
-    runAnalyzers(
-      analyzerRequest({
-        analyzers: packageAnalyzers.filter(({ name }) => name === 'coding-standards'),
-        projectRoot,
-        policyRoot: projectRoot,
-        snapshot: 'head',
-        headPolicyFile,
-      }),
-    ),
+  const run = await inPolicyFile(
+    resolveHeadPolicy(config, undefined),
+    async (headPolicyFile) =>
+      await runAnalyzers(
+        analyzerRequest({
+          analyzers: packageAnalyzers.filter(({ name }) => name === 'coding-standards'),
+          projectRoot,
+          policyRoot: projectRoot,
+          snapshot: 'head',
+          headPolicyFile,
+        }),
+      ),
   );
   expect(run.toolErrors).toEqual([]);
   return run.reports
@@ -128,15 +131,15 @@ function headFindings(config: Parameters<typeof resolveHeadPolicy>[0]) {
     ?.findings.map(({ rule, message }: Finding) => ({ rule, message }));
 }
 
-it('reports a new coding-standard site with the rule message', () => {
-  expect(headFindings({})).toEqual([
+it('reports a new coding-standard site with the rule message', async () => {
+  expect(await headFindings({})).toEqual([
     { rule: 'nitpicker/preserve-error-cause', message: LOST_CAUSE },
   ]);
 });
 
-it('lifts a coding-standard site that an exceptions entry lifts for the same rule', () => {
+it('lifts a coding-standard site that an exceptions entry lifts for the same rule', async () => {
   expect(
-    headFindings({
+    await headFindings({
       exceptions: [{ rule: 'nitpicker/preserve-error-cause', paths: ['src/main/legacy.ts'] }],
     }),
   ).toEqual([]);

@@ -60,7 +60,8 @@ adds to the list. Debug and tracing switches go under one flag, `--debug <name>[
 The settings that differ between the source sets of one build are values of the request, not of the process
 (`src/engine/request/`, `PER_REQUEST`): `--errorprone-only`, `--errorprone-may-report`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-only`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`,
-`--xpath-only`, `--main-roots` and `--checkreturnvalue-packages`, with the group members `--rules` names and the
+`--xpath-only`, `--main-roots`, `--checkreturnvalue-packages`, `--nullaway-packages` and
+`--errorprone-quiet-generated`, with the group members `--rules` names and the
 custom Java rules. The command line fills them from the same flags; they travel in `Options::request` and the
 project keeps them, so one process can answer several Java requests, each with its own values. `settings` refuses
 to answer for them, and a test fails on any source that reads one from it. Caches kept across files on a thread are
@@ -178,6 +179,60 @@ A family that stops is listed in the hand-back file (`#/definitions/java-module`
 written the hand-back file, and 2 when the request itself cannot be read. `--debug module-view=separate` runs every
 family as its own command would, one after another in the process, for comparing; `tests/java_module.rs` checks that
 both ways write the same bytes as separate calls.
+
+### A build session (`session`)
+
+`nitpicker-engine [settings] session --inbox <folder> [--memory-budget-mb <n>] [--idle-seconds <n>]` serves the
+`java-module` requests of a whole build from one process (`src/engine/session/`, #4443, design in #4434). The build
+starts it once, before the first compile ends, with the settings every request shares; callers then run
+`java-module --session <folder> <request.json>` instead of `java-module <request.json>`. That caller hands the request
+to the session and exits as `java-module` would once the session has written the hand-back file; when there is no
+session in the folder, the session runs with another fingerprint, it ends before answering, or it answers that it
+could not serve the request, the caller serves the request in its own process and says why on stderr, so a build
+never loses a source set to the session (a request the session failed on fails the same way there, with the exit
+status of its own `java-module` call). The fingerprint is every setting and debug switch (`--debug build-stats`
+aside), the working folder (relative paths in a request) and `JAVA_HOME`.
+
+The inbox is plain files, the same on every platform and from Gradle workers, the Maven runner or Node:
+
+| File | Written by | Meaning |
+| --- | --- | --- |
+| `session.json` | session | `{"pid", "fingerprint"}`; written when the session is ready, removed when it ends |
+| `alive` | session | the time in milliseconds since 1970, rewritten every half second. Where `/proc` exists, a `pid` with no process means the session is gone, and a `pid` still there waits up to 120 s for the next beat (a suspended machine or stopped process); elsewhere an `alive` older than 10 s does. A caller in another process namespace than the session's never sees its process and serves its requests itself |
+| `<id>.java-module.json` | caller | a `java-module` request file; written as `<id>.java-module.json.part` and renamed, so the session never reads half a file |
+| `<id>.java-module.json.taken` | session | the request, renamed when the session claims it; removed after the answer |
+| `<id>.answer.json` | session | `{"status": "done"}`, or `{"status": "failed", "exit", "reason"}` with the exit status `java-module` would have stopped with; renamed from `.part` once whole; the caller removes it |
+| `finish` | the build | the session serves every request already in the inbox, removes its files, answers a request that arrived meanwhile as failed (its caller serves it) and exits 0 |
+
+The session also ends when nothing arrives for `--idle-seconds` (600) or the folder is removed, so a build that dies
+leaves no process behind. Each unit runs on a thread and a worker pool of its own, so thread caches never cross units,
+and its files are those of a `java-module` process of its own (`tests/java_session.rs` checks the bytes, with units
+in a shuffled order, several in flight, and two class paths that order a shadowed class differently). Class path
+entries are listed once for the session (`types::index::entries`) and kept between units, so later source sets reuse
+the listings and decoded classes of earlier ones. A jar is kept under its canonical path, size and time; a class
+folder under the bytes, the count and the latest time of the files under it, so a folder that the build recompiles
+between two units is listed again. The scheduler and the inbox (`src/engine/session/`) know no language: a kind of
+unit (`session::Units`, here `src/java/module/unit.rs`) says how to estimate, serve and keep what its units share.
+#4444 makes the Gradle and the Maven runners use the session the same way.
+
+**Budget.** `--memory-budget-mb` defaults to half the machine's memory (4 GB where it is unknown). A unit's footprint
+is estimated as 48 MB plus 40 times the bytes of its source files (each counted once: `--files` lists and source
+folders given as they are) plus an eighth of the bytes of the jars on its class path (a class folder counts none), scaled by what earlier units that ran alone added to the resident memory. A waiting unit is admitted
+while the resident memory, what the running units may still add to it and its footprint fit the budget, and at most
+one unit per core runs; one unit always runs, so a budget below two units runs them one at a time. Before admitting
+under pressure, the session drops the class path entries used longest ago that no waiting or running unit names (the
+JDK stays) and hands freed pages back to the system. Parsed source trees are not kept between units yet: nothing reads
+them after their unit until the build phase of #4434 does.
+
+**Counters.** `--debug build-stats=<file>` writes one JSON line per unit (`unit`, `status`, `line` with what
+`java-module` prints, `waitedMs`, `ms`, `files`, `parts`, `inFlight`, `estimateMb`, `rssStartMb`, `rssEndMb`,
+`peakMb`, `budgetMb`, `classesRead`, `store`). `parts` times `<family> setup` for each `java` family (reading its
+arguments and listing its files), `shared visit` for each visit that the `java` families and the joined
+`java-structure` share (their checks and reports), and each other family by its name. Each eviction gets a line
+(`evicted`, `freedMb`, `rssMb`), and the session a last one (`session` units, `ms`, `peakMb`, `evicted`, `freedMb`,
+`store`). `store` holds `entriesListed`, `hits` (listings reused), `evictions`, `entriesKept`, `heldMb` (an estimate:
+listed classes plus four times the bytes of the class files decoded), `classesParsed` and `classBytesParsedMb`. Memory
+numbers are the process's (Linux), so with several units in flight a unit's peak and classes read include the others'.
 
 ## Custom rules
 
@@ -412,7 +467,14 @@ every file. A file the engine cannot answer for exactly gets a `_HandBack` row f
 sources only, with `--nullaway-packages` set to the packages of the module's own classes, as the Error Prone run sets
 `AnnotatedPackages`. Every source set, test sets too, gets `--checkreturnvalue-packages` set to the same packages of
 its own classes (for a test set they hold the main output), as the Error Prone run sets `CheckReturnValue:Packages`;
-without the flag the engine checks the packages of the sources it reads. The engine's findings are written as `errorprone-engine.json` next to `errorprone.json`, in the
+without the flag the engine checks the packages of the sources it reads. The source sets of a module go to one
+`java-module` process as its families (`shared/engine/module/module-launch.mts`), when they share the build-wide
+settings (`--jdk`, `--synthetic-parameter-names`, ...); sets that do not, a request the engine cannot read and an
+engine without `java-module` run one call per set, as does every set of a request whose process was killed; no more
+processes run at once than the pool allows (`poolWidth`). A set the engine hands back ends as its own call would have,
+with the reason it stopped with. The tool ceiling then covers the module's request as a whole, and a request that does
+not finish within it ends every set it holds.
+The engine's findings are written as `errorprone-engine.json` next to `errorprone.json`, in the
 same shape, and join it when the reports are read. The engine skips the checks a run did not select. A library class
 counts as checked by NullAway the way NullAway decides it: `@NullMarked` on the class, a class around it or its
 `package-info`, `@NullUnmarked` to switch it off again. The module path of a source set reaches the engine apart from
@@ -1215,9 +1277,10 @@ of their source (`errorprone-processors-shapes`); the Lombok fixture passes the 
 ### Auditing call resolution (`--audit-calls`)
 
 A development mode that cross-checks the engine's type answers without Error Prone. `--audit-calls <class dirs>` (a file
-or a `:`/newline list, like `--classes`) runs only the `_CallAudit` rule: for every method call in a source file it
-compares the method the engine resolves with the invoke instructions (`invokevirtual`, `invokespecial`, `invokestatic`,
-`invokeinterface`) javac wrote on the same line of the file's class files (javac puts a call at its opening parenthesis).
+or a list, one per line or `:`-separated (`;` on Windows), like `--classes`) runs only the `_CallAudit` rule: for
+every method call in a source file it compares the method the engine resolves with the invoke instructions
+(`invokevirtual`, `invokespecial`, `invokestatic`, `invokeinterface`) javac wrote on the same line of the file's class
+files (javac puts a call at its opening parenthesis).
 Methods match by name and erased descriptor; owners are not compared, since javac writes the qualifying type and the
 engine the declaring one, and a `MethodHandle` or `VarHandle` call matches by name. A row is a call that differs, that
 the engine left unresolved or that has no instruction on its line, or a file with no class file; the report also gets

@@ -111,12 +111,12 @@ describe('the project peers a run needs', () => {
     expect(check(project({ 'package.json': '{}' }), analyzers)).not.toThrow();
   });
 
-  it('stops the gate before any analyzer starts', () => {
+  it('stops the gate before any analyzer starts', async () => {
     const repository = cli.createRepository({ 'src/example.ts': 'export const example = 1;\n' });
     const output = captureOutput();
     const started: unknown[] = [];
 
-    const exitCode = cli.runCli({
+    const exitCode = await cli.runCli({
       arguments_: ['--base', 'comparison-base', '--output', cli.makeOutputRoot()],
       currentProjectRoot: repository.root,
       stdout: output.stdout,

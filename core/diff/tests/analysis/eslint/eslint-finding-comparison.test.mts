@@ -17,6 +17,27 @@ const { createRepository } = useEslintFixtures();
 
 const countAnchor: unknown = expect.stringMatching(/^count:/u);
 
+async function reportAfterEdit({
+  policy,
+  path,
+  before,
+  after,
+  analyzer,
+}: {
+  readonly policy: Record<string, string>;
+  readonly path: string;
+  readonly before: readonly string[];
+  readonly after: readonly string[];
+  readonly analyzer: ReturnType<typeof fixtureAnalyzer>;
+}) {
+  const repository = createRepository({ ...policy, [path]: before.join('\n') });
+  writeFiles(repository.root, { [path]: after.join('\n') });
+  commit(repository.root, `edit ${path}`);
+  const report = await runQualityDiff(comparisonOptions(repository, [analyzer]));
+  expect(report.toolErrors).toEqual([]);
+  return report;
+}
+
 const POLICY_FINDINGS = [
   {
     tool: 'eslint-errors',
@@ -102,7 +123,7 @@ const POLICY_CONFIGS = [
 ] as const;
 
 describe('ESLint finding comparison', () => {
-  it('preserves unchanged, line-moved, and renamed findings while separating added and resolved findings', () => {
+  it('preserves unchanged, line-moved, and renamed findings while separating added and resolved findings', async () => {
     const repository = createRepository({
       ...policyFiles(),
       'src/main/stable.ts': sourceWithDebugger('stable'),
@@ -119,7 +140,7 @@ describe('ESLint finding comparison', () => {
     renameFile(repository.root, 'src/main/old-name.ts', 'src/main/new-name.ts');
     commit(repository.root, 'change ESLint findings');
 
-    const report = runQualityDiff(
+    const report = await runQualityDiff(
       comparisonOptions(repository, [recordedEslintAnalyzer('eslint-lint')]),
     );
 
@@ -216,7 +237,7 @@ describe('ESLint finding comparison', () => {
   });
   it.each(POLICY_CONFIGS)(
     'runs the %s command policy through the shared report pipeline',
-    (name, config) => {
+    async (name, config) => {
       const repository = createRepository({
         ...policyFiles(),
         'src/main/source.ts': 'export const clean = true;\n',
@@ -235,7 +256,7 @@ describe('ESLint finding comparison', () => {
       });
       commit(repository.root, 'add policy findings');
 
-      const report = runQualityDiff(
+      const report = await runQualityDiff(
         comparisonOptions(repository, [recordedEslintAnalyzer(name, config)]),
       );
 
@@ -244,19 +265,12 @@ describe('ESLint finding comparison', () => {
       expect(report.newFindings).toEqual(POLICY_FINDINGS.filter(({ tool }) => tool === name));
     },
   );
-  it('uses semantic occurrence order for repeated identical findings', () => {
-    const repository = createRepository({
-      ...policyFiles(),
-      'src/main/repeated.ts': [
-        'export function repeated() {',
-        '  debugger;',
-        '  debugger;',
-        '}',
-        '',
-      ].join('\n'),
-    });
-    writeFiles(repository.root, {
-      'src/main/repeated.ts': [
+  it('uses semantic occurrence order for repeated identical findings', async () => {
+    const report = await reportAfterEdit({
+      policy: policyFiles(),
+      path: 'src/main/repeated.ts',
+      before: ['export function repeated() {', '  debugger;', '  debugger;', '}', ''],
+      after: [
         'const unrelated = true;',
         'void unrelated;',
         '',
@@ -266,15 +280,10 @@ describe('ESLint finding comparison', () => {
         '  debugger;',
         '}',
         '',
-      ].join('\n'),
+      ],
+      analyzer: recordedEslintAnalyzer('eslint-lint'),
     });
-    commit(repository.root, 'move and add a repeated finding');
 
-    const report = runQualityDiff(
-      comparisonOptions(repository, [recordedEslintAnalyzer('eslint-lint')]),
-    );
-
-    expect(report.toolErrors).toEqual([]);
     expect(report.unchangedFindings).toHaveLength(2);
     expect(report.newFindings).toEqual([
       {
@@ -295,33 +304,16 @@ describe('ESLint finding comparison', () => {
       },
     ]);
   });
-  it('preserves a finding when formatting adds trailing commas', () => {
-    const repository = createRepository({
-      ...policyFiles({ lintRule: 'no-new' }),
-      'src/main/source.ts': [
-        'class ManagedScheduler {',
-        '  constructor(_options) {}',
-        '}',
-        'new ManagedScheduler({ enabled: true });',
-        '',
-      ].join('\n'),
+  it('preserves a finding when formatting adds trailing commas', async () => {
+    const scheduler = ['class ManagedScheduler {', '  constructor(_options) {}', '}'];
+    const report = await reportAfterEdit({
+      policy: policyFiles({ lintRule: 'no-new' }),
+      path: 'src/main/source.ts',
+      before: [...scheduler, 'new ManagedScheduler({ enabled: true });', ''],
+      after: [...scheduler, 'new ManagedScheduler({', '  enabled: true,', '});', ''],
+      analyzer: fixtureAnalyzer('eslint-lint'),
     });
-    writeFiles(repository.root, {
-      'src/main/source.ts': [
-        'class ManagedScheduler {',
-        '  constructor(_options) {}',
-        '}',
-        'new ManagedScheduler({',
-        '  enabled: true,',
-        '});',
-        '',
-      ].join('\n'),
-    });
-    commit(repository.root, 'format existing finding');
 
-    const report = runQualityDiff(comparisonOptions(repository, [fixtureAnalyzer('eslint-lint')]));
-
-    expect(report.toolErrors).toEqual([]);
     expect(report.newFindings).toEqual([]);
     expect(report.resolvedFindings).toEqual([]);
     expect(report.unchangedFindings).toEqual([
@@ -340,7 +332,7 @@ describe('ESLint finding comparison', () => {
       },
     ]);
   });
-  it('normalizes unused disable directives from ESLint JSON', () => {
+  it('normalizes unused disable directives from ESLint JSON', async () => {
     const repository = createRepository({
       ...policyFiles(),
       'src/main/source.ts': [
@@ -352,7 +344,7 @@ describe('ESLint finding comparison', () => {
     writeFiles(repository.root, { 'head.txt': 'head\n' });
     commit(repository.root, 'create head');
 
-    const report = runQualityDiff(
+    const report = await runQualityDiff(
       comparisonOptions(repository, [recordedEslintAnalyzer('eslint-lint')]),
     );
 
@@ -370,7 +362,7 @@ describe('ESLint finding comparison', () => {
       },
     ]);
   });
-  it('applies the head ESLint policy to both snapshots', () => {
+  it('applies the head ESLint policy to both snapshots', async () => {
     const repository = createRepository({
       ...policyFiles({ lintRule: 'no-debugger' }),
       'src/main/source.ts': "debugger;\nconsole.log('fixture');\n",
@@ -378,7 +370,7 @@ describe('ESLint finding comparison', () => {
     writeFiles(repository.root, policyFiles({ lintRule: 'no-console', withTypedProject: true }));
     commit(repository.root, 'change ESLint policy');
 
-    const report = runQualityDiff(
+    const report = await runQualityDiff(
       comparisonOptions(repository, [
         fixtureAnalyzer('eslint-lint', 'eslint.config.mjs', {
           policyFiles: ['tsconfig.quality.json'],
@@ -405,7 +397,7 @@ describe('ESLint finding comparison', () => {
       },
     ]);
   });
-  it('accepts ESLint exit 1 only with valid JSON findings', () => {
+  it('accepts ESLint exit 1 only with valid JSON findings', async () => {
     const repository = createRepository({
       ...policyFiles(),
       'src/main/source.ts': 'export const source = true;\n',
@@ -413,7 +405,7 @@ describe('ESLint finding comparison', () => {
     writeFiles(repository.root, { 'head.txt': 'head\n' });
     commit(repository.root, 'create head');
 
-    const report = runQualityDiff(
+    const report = await runQualityDiff(
       comparisonOptions(repository, [
         fixtureAnalyzer('eslint-lint', 'eslint.config.mjs', {
           eslintCliPath: fakeEslintCliPath,

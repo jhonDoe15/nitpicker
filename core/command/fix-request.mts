@@ -1,4 +1,4 @@
-import { realpathSync } from 'node:fs';
+import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fixWorkingTree } from '../fix/run-fix.mts';
 import type { FixInvocation, FixOutcome } from '../fix/typed/fix-types.mts';
@@ -37,18 +37,18 @@ function writeSections(cli: FixCli, sections: readonly Section[]): void {
   writeFixLog(cli.outputRoot, sections);
 }
 
-export function fixIfRequested(
+export async function fixIfRequested(
   cli: FixCli,
   repositoryRoot: string,
   base: { readonly baseRef: unknown },
-): FixResult {
+): Promise<FixResult> {
   if (!cli.options.fix) {
     return { fixedFiles: [], toolErrors: [] };
   }
   if (!cli.options.dryRun) {
     clearDryRunOutput(cli.outputRoot);
   }
-  const fixResult = fixWorkingTree({
+  const fixResult = await fixWorkingTree({
     repositoryRoot,
     projectRoot: cli.currentProjectRoot,
     baseRef: base.baseRef,
@@ -100,17 +100,17 @@ type SnapshotFixRun = {
 const outputRootOf: (root: string, requested: string | undefined, name: string) => string =
   outputRootFor;
 
-export function fixAllFilesIfRequested(
+export async function fixAllFilesIfRequested(
   cli: SnapshotFixCli,
   run: SnapshotFixRun,
-): readonly unknown[] {
+): Promise<readonly unknown[]> {
   if (!cli.options.fix) {
     return [];
   }
-  const repositoryRoot = realpathSync(
+  const repositoryRoot = await realpath(
     runGit(run.currentProjectRoot, ['rev-parse', '--show-toplevel']).trim(),
   );
-  const result = fixIfRequested(
+  const result = await fixIfRequested(
     {
       ...cli,
       currentProjectRoot: run.currentProjectRoot,

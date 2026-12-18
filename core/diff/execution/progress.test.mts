@@ -1,3 +1,4 @@
+import { Writable } from 'node:stream';
 import { closeSync, openSync, readFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -9,7 +10,6 @@ import {
   formatDuration,
   reportingProgress,
   startLine,
-  writeToDescriptor,
 } from './progress.mts';
 import { type AnalyzerRequest, runAnalyzers, runScheduler } from './run-analyzers.mts';
 
@@ -40,8 +40,6 @@ function collectingStream(): { text: string; write: (line: string) => unknown } 
   const stream = { text: '', write: (line: string) => (stream.text += line) };
   return stream;
 }
-
-const anyError: unknown = expect.any(Error);
 
 type RunOptions = {
   readonly analyzers: readonly unknown[];
@@ -123,39 +121,11 @@ describe('progress lines', () => {
   });
 });
 
-describe('progress on a descriptor', () => {
-  it('writes the reporter lines to the descriptor it is given', () => {
-    const directory = temporaryRoot('nitpicker-progress-');
-    const file = path.join(directory, 'stderr.txt');
-    const descriptor = openSync(file, 'w');
-    const reportSettled = createProgressReporter({
-      write: (line) => writeToDescriptor(line, descriptor),
-      label: 'head',
-      total: 2,
-    });
-
-    reportSettled({ name: 'lint', status: 'done', elapsedMs: 41_000 });
-    reportSettled({ name: 'mutation', status: 'skipped', elapsedMs: undefined, because: 'tests' });
-    closeSync(descriptor);
-
-    expect(readFileSync(file, 'utf8')).toBe(
-      'nitpicker: head lint done (41s), 1 of 2\nnitpicker: head mutation skipped (tests failed), 2 of 2\n',
-    );
-  });
-
-  it('reports a descriptor that is not open instead of throwing', () => {
-    expect(writeToDescriptor('line\n', 2_147_483_646)).toEqual({
-      written: false,
-      error: anyError,
-    });
-  });
-});
-
 describe('progress during runAnalyzers', () => {
-  it('prints a start line, then a line per failed or skipped analyzer', () => {
+  it('prints a start line, then a line per failed or skipped analyzer', async () => {
     const stream = collectingStream();
 
-    runAnalyzers(
+    await runAnalyzers(
       options({
         analyzers: [
           analyzer('coverage', { script: 'process.exit(3)' }),
@@ -174,10 +144,10 @@ describe('progress during runAnalyzers', () => {
     ]);
   });
 
-  it('prints nothing when no analyzer runs', () => {
+  it('prints nothing when no analyzer runs', async () => {
     const stream = collectingStream();
 
-    runAnalyzers(
+    await runAnalyzers(
       options({
         analyzers: [],
         runTasks: reportingProgress(runTasksInProcess, stream),
@@ -187,14 +157,14 @@ describe('progress during runAnalyzers', () => {
     expect(stream.text).toBe('');
   });
 
-  it('streams lines from the real scheduler process to the stream descriptor', () => {
+  it('streams lines from the real scheduler to the progress stream', async () => {
     const directory = temporaryRoot('nitpicker-progress-');
     const file = path.join(directory, 'stderr.txt');
     const descriptor = openSync(file, 'w');
     const stream = { fd: descriptor, write: (line: string) => writeSync(descriptor, line) };
 
     try {
-      const run = runAnalyzers(
+      const run = await runAnalyzers(
         options({
           analyzers: [analyzer('lint', { script: 'process.exit(3)' }), analyzer('format')],
           snapshot: 'base',
@@ -211,5 +181,48 @@ describe('progress during runAnalyzers', () => {
     expect(lines.slice(1)).toEqual([
       expect.stringMatching(/^nitpicker: base lint failed \((?:\d+s|<1s)\), [12] of 2$/u),
     ]);
+  });
+
+  it('keeps the run going when the progress stream can no longer be written', async () => {
+    const stream = {
+      fd: 3,
+      write: (line: string) => {
+        if (line.includes(' of ')) {
+          throw new Error('EPIPE');
+        }
+      },
+    };
+
+    const run = await runAnalyzers(
+      options({
+        analyzers: [analyzer('lint', { script: 'process.exit(3)' }), analyzer('format')],
+        snapshot: 'base',
+        runTasks: reportingProgress(runScheduler, stream),
+      }),
+    );
+
+    expect(run.toolErrors.map(({ tool }) => tool)).toEqual(['lint']);
+  });
+
+  it('keeps the run going when a closed pipe fails the progress writes later', async () => {
+    const stream = Object.assign(
+      new Writable({
+        write: (_chunk, _encoding, done) => {
+          done(Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }));
+        },
+      }),
+      { fd: 2 },
+    );
+
+    const run = await runAnalyzers(
+      options({
+        analyzers: [analyzer('lint', { script: 'process.exit(3)' }), analyzer('format')],
+        snapshot: 'base',
+        runTasks: reportingProgress(runScheduler, stream),
+      }),
+    );
+
+    expect(run.toolErrors.map(({ tool }) => tool)).toEqual(['lint']);
+    expect(stream.destroyed).toBe(true);
   });
 });

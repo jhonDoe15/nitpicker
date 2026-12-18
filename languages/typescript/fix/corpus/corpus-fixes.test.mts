@@ -65,8 +65,8 @@ const SELECTIONS: Readonly<Record<string, readonly string[] | undefined>> = {
 };
 
 describe.each(['plain', 'selected'])('the %s --fix run over the hard-shape corpus', (name) => {
-  beforeAll(() => {
-    runs.set(name, fixedCorpus(createGitRepository, SELECTIONS[name]));
+  beforeAll(async () => {
+    runs.set(name, await fixedCorpus(createGitRepository, SELECTIONS[name]));
   });
 
   it('runs without tool errors and leaves a project that type-checks', () => {

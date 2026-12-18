@@ -66,14 +66,14 @@ describe.skipIf(!goE2eEnabled)('Go preset duplicates and dead code end to end', 
       'unused',
       'staticcheck/U1000 internal/billing/rounding.go',
     ],
-  ])('fails %s', (_case, branch, finding) => {
-    const result = gate(project, branch);
+  ])('fails %s', async (_case, branch, finding) => {
+    const result = await gate(project, branch);
     expect(toolErrors(result)).toEqual([]);
     expect(newFindings(result)).toEqual([finding]);
   });
 
-  it('fails a function only tests call, which no main package reaches', () => {
-    const result = gate(project, 'unreachable');
+  it('fails a async function only tests call, which no main package reaches', async () => {
+    const result = await gate(project, 'unreachable');
     expect(toolErrors(result)).toEqual([]);
     expect(newFindings(result)).toEqual(['deadcode/unreachable-func internal/billing/rounding.go']);
     expect(newMessages(result)).toEqual([

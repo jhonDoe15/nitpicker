@@ -28,8 +28,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset quick run end to end', () => {
     });
   });
   afterAll(removeRepositories);
-  it('judges the static findings, skips the tests and the mutation run, and says so', () => {
-    const result = gate(project, 'failing-test', { extra: ['--quick'] });
+  it('judges the static findings, skips the tests and the mutation run, and says so', async () => {
+    const result = await gate(project, 'failing-test', { extra: ['--quick'] });
 
     expect(result.exitCode, result.text).toBe(1);
     expect(result.json('tool-errors.json')).toEqual([]);
@@ -45,8 +45,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset quick run end to end', () => {
     expect(summary.quick.message).toBe(QUICK_LINE);
     expect(result.text).toContain(QUICK_LINE);
   });
-  it('fails a function of cyclomatic complexity 16 with structure function-complexity-limit', () => {
-    const result = gate(project, 'failing-test', { extra: ['--quick'] });
+  it('fails a async function of cyclomatic complexity 16 with structure function-complexity-limit', async () => {
+    const result = await gate(project, 'failing-test', { extra: ['--quick'] });
 
     expect(
       result
@@ -55,8 +55,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset quick run end to end', () => {
         .map(({ tool, rule, path: file }) => `${tool} ${rule} ${file}`),
     ).toEqual(['structure function-complexity-limit src/demo/branchy.py']);
   });
-  it('still reports the failing test in the full run of the same branch', () => {
-    const result = gate(project, 'failing-test');
+  it('still reports the failing test in the full run of the same branch', async () => {
+    const result = await gate(project, 'failing-test');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(result.json('tool-errors.json').map(({ rule }) => rule)).toEqual(['tests-failed']);

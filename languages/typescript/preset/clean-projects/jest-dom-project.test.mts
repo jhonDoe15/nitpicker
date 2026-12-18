@@ -41,8 +41,9 @@ describe('a Jest and React Testing Library project with __tests__ folders', () =
 
   it(
     'passes `nitpicker --all` and runs the test files Jest finds through its config',
-    () => {
-      const { exitCode, stderrText, summary, toolErrors, findings } = runSnapshot(createProject());
+    async () => {
+      const { exitCode, stderrText, summary, toolErrors, findings } =
+        await runSnapshot(createProject());
 
       expect(stderrText).toBe('');
       expect(
@@ -59,7 +60,7 @@ describe('a Jest and React Testing Library project with __tests__ folders', () =
 
   it(
     'treats a __tests__ file without a test suffix as a jsdom test file',
-    () => {
+    async () => {
       const root = createProject({
         [PLANTED_TEST]: [
           'function sum(left: number, right: number): number {',
@@ -73,7 +74,7 @@ describe('a Jest and React Testing Library project with __tests__ folders', () =
         ].join('\n'),
       });
 
-      const { exitCode, stdoutText } = runSnapshot(root, ['--analyzer', 'eslint-lint']);
+      const { exitCode, stdoutText } = await runSnapshot(root, ['--analyzer', 'eslint-lint']);
 
       expect(stdoutText).toBe(plantedOutput(root));
       expect(exitCode).toBe(1);

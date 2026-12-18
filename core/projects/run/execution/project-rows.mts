@@ -47,20 +47,17 @@ export function failedOutcome(
   return outcomeOf({ exitCode: 2, reportRoot, error: message });
 }
 
-function runSelected(
+async function runSelected(
   project: PlanProject,
   { cli, runProject }: RunContext,
   run: SelectedRun,
-): ProjectOutcome {
+): Promise<ProjectOutcome> {
   const { reportRoot, extras } = run;
   cli.stdout.write(projectHeading(project));
   clearReports(reportRoot);
   try {
     const options = { ...cli.options, ...extras.options, outputRoot: reportRoot };
-    const exitCode = runProject(options, extras.cli);
-    if (typeof exitCode !== 'number') {
-      throw new TypeError('a project run in this process must finish before its outcome is read');
-    }
+    const exitCode = await runProject(options, extras.cli);
     return outcomeOf({ exitCode, reportRoot, error: undefined });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -105,11 +102,22 @@ export function selectedRunOf(row: ProjectRow, context: RunContext): SelectedRun
   return { reportRoot, extras: { ...own, cli: { ...own.cli, currentFolder: undefined } } };
 }
 
-export function runRow(row: ProjectRow, context: RunContext): ProjectRow {
+async function runRow(row: ProjectRow, context: RunContext): Promise<ProjectRow> {
   const run = selectedRunOf(row, context);
   if (!row.selection.selected) {
     clearReports(run.reportRoot);
     return row;
   }
-  return { ...row, outcome: runSelected(row.project, context, run) };
+  return { ...row, outcome: await runSelected(row.project, context, run) };
+}
+
+export async function runRowsInTurn(
+  rows: readonly ProjectRow[],
+  context: RunContext,
+): Promise<readonly ProjectRow[]> {
+  const finished: ProjectRow[] = [];
+  for (const row of rows) {
+    finished.push(await runRow(row, context));
+  }
+  return finished;
 }

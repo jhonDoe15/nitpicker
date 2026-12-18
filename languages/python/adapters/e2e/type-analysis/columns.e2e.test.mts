@@ -34,8 +34,8 @@ describe.skipIf(!pythonE2eEnabled)('Python finding columns end to end', () => {
 
   afterAll(removeRepositories);
 
-  it('reports columns in UTF-16 code units, and none for mypy after non-ASCII text', () => {
-    const result = gate(project, 'non-ascii', IN_CI);
+  it('reports columns in UTF-16 code units, and none for mypy after non-ASCII text', async () => {
+    const result = await gate(project, 'non-ascii', IN_CI);
     const columns = result
       .json('new-findings.json')
       .filter(({ tool, rule }) => RULES.has(`${tool}/${rule}`))

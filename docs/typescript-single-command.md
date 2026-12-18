@@ -74,10 +74,12 @@ JSON file and one environment variable.
   writes it to a file in a fresh temporary directory outside both worktrees. Base and head runs
   get the same file, so the base tree cannot choose its own policy. The directory is removed when
   the run ends.
-- The path travels in `NITPICKER_POLICY`, set on the environment of the analyzer scheduler.
-  The scheduler, every runner, and every grandchild (ESLint, depcruise, vitest, Stryker, the
-  package-owned configs in `languages/typescript/preset/defaults/`) already spawn with `{ ...process.env }`, so the
-  variable reaches all of them without per-runner plumbing.
+- The path travels in `NITPICKER_POLICY`. The analyzer scheduler runs inside the nitpicker process
+  and does not change its environment: it builds one environment per run with this variable and
+  hands it to every analyzer it starts. Every runner and every grandchild (ESLint, depcruise,
+  vitest, Stryker, the package-owned configs in `languages/typescript/preset/defaults/`) spawns
+  with `{ ...process.env }`, so the variable reaches all of them without per-runner plumbing, and
+  two runs in one process each see their own policy.
 - One reader, `readHeadPolicy()` in `languages/typescript/preset/head-policy.mts`, is the only code that parses the
   file. It returns `{ exclude, layout, thresholds }`, with `layout` merged over the defaults
   exported by `languages/typescript/preset/layout.mts`. With no variable (a runner started by hand, or no config) the

@@ -217,10 +217,6 @@ fn owned(listed: Arc<Archived>) -> Archived {
     Arc::try_unwrap(listed).unwrap_or_else(|kept| Archived { classes: kept.classes.clone(), versioned: kept.versioned.clone(), manifest_path: kept.manifest_path })
 }
 
-fn read(origin: &Origin) -> Option<ClassInfo> {
-    classfile::parse(&read_bytes(origin)?)
-}
-
 fn read_bytes(origin: &Origin) -> Option<Vec<u8>> {
     let bytes = match origin {
         Origin::File(path) => std::fs::read(path).ok()?,
@@ -474,7 +470,7 @@ impl TypeIndex {
     pub fn get(&self, name: &str) -> Option<&ClassInfo> {
         match self.classes.get(name)? {
             Slot::Ready(class) => Some(class),
-            Slot::Later(stored) => stored.parsed.get_or_init(|| read(&stored.origin)).as_ref(),
+            Slot::Later(stored) => stored.parse(|| read_bytes(&stored.origin)),
         }
     }
 
