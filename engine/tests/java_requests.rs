@@ -72,6 +72,9 @@ fn both(settings: &[&str], calls: &[Vec<String>], root: &Path) -> (Vec<String>, 
     let requests = root.join("requests.jsonl");
     std::fs::write(&requests, lines.join("\n")).expect("requests");
     let output = engine(&[&["java-requests"], settings, &["--requests"]].concat(), &[requests.display().to_string()]);
+    let totals = String::from_utf8_lossy(&output.stderr);
+    let reused = totals.lines().last().and_then(|line| line.split("reused ").nth(1)?.split(',').next()?.parse::<usize>().ok());
+    assert!(calls.len() < 2 || reused.is_some_and(|reused| reused > 0), "{totals}");
     let answers = String::from_utf8_lossy(&output.stdout);
     assert_eq!(answers.lines().count(), calls.len(), "{answers}");
     let streamed = (0..calls.len()).map(|at| read(&root.join(format!("streamed-{at}.json")))).collect();
@@ -128,4 +131,11 @@ fn a_request_line_cannot_change_what_holds_for_every_request() {
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("line 1: --rules goes on the command line"));
+    let root = scratch("missing");
+    let requests = root.join("requests.jsonl");
+    std::fs::write(&requests, "[\"no/such/folder\", \"--out\", \"x.json\"]").expect("requests");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["java-requests", "--requests"]).arg(&requests).output().expect("engine runs");
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("line 1: no/such/folder does not exist"));
 }
