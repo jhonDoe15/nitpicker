@@ -37,15 +37,6 @@ async function acquireFor(fan: Fan, ask: AbortController): Promise<Acquired> {
   }
 }
 
-function handOut(fan: Fan, release: Release): void {
-  const next = fan.waiting.shift();
-  if (next === undefined) {
-    release();
-    return;
-  }
-  next(release);
-}
-
 function settle(fan: Fan, ask: AbortController, acquired: Acquired): boolean {
   if (fan.asking !== ask) {
     if (acquired.kind === 'granted') {
@@ -55,7 +46,7 @@ function settle(fan: Fan, ask: AbortController, acquired: Acquired): boolean {
   }
   fan.asking = undefined;
   if (acquired.kind === 'granted') {
-    handOut(fan, acquired.release);
+    fan.waiting.shift()?.(acquired.release);
   }
   return true;
 }
