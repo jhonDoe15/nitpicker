@@ -64,6 +64,24 @@ fn methods_of_a_diamond_anonymous_class_override_the_inferred_supertype() {
     assert_eq!(rows("Feeds.java", &["MissingOverride", "EffectivelyPrivate"]), expected);
 }
 
+/// The same holds when the supertype is an interface, which has no constructor to infer through: `new Sink<>() { .. }`
+/// assigned to a field or a local, returned, or passed to a generic method whose other argument decides the type, and
+/// `new Comparator<>() { .. }` in a field or passed to `Collections.sort`, implement the inferred methods.
+#[test]
+fn methods_of_a_diamond_anonymous_class_override_an_inferred_interface() {
+    let take = "Did you mean '@Override public Integer take(String input) {'?";
+    let compare = "Did you mean '@Override public int compare(String left, String right) {'?";
+    let expected = wanted(&[
+        (13, "MissingOverride", take),
+        (19, "MissingOverride", compare),
+        (26, "MissingOverride", "Did you mean '@Override public String take(Integer input) {'?"),
+        (34, "MissingOverride", take),
+        (49, "MissingOverride", compare),
+        (54, "MissingOverride", take),
+    ]);
+    assert_eq!(rows("Spouts.java", &["MissingOverride", "EffectivelyPrivate"]), expected);
+}
+
 /// A boxed constant or local written only into a field or parameter of the same wrapper type does not need the box:
 /// Error Prone does not count the value of an assignment to a wrapper-typed variable as a use. Passed to a wrapper
 /// parameter, added to a list, written into an `Object` field or into an element of a wrapper array, it still does.
