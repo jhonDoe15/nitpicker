@@ -10,8 +10,11 @@ import { projectRunnerVocabulary } from '../../test-runner/vocabulary/typed-voca
 import { engineCovers, replayedByEngine } from '../../eslint-plugin/replay/engine-replay.mts';
 import { isTypedReactXRule } from './rules/react-x/react-x-engine.mts';
 import { accessibilityRuleNames, testingLibraryHintsFor } from './react-rules.mts';
-import { accessibilityHints, accessibilityOptionOverrides } from './rules/accessibility-rules.mts';
-import { ENGINE_JSX_A11Y_RULES } from './rules/accessibility-engine.mts';
+import {
+  accessibilityHints,
+  accessibilityOptionOverrides,
+} from './rules/accessibility/accessibility-rules.mts';
+import { ENGINE_JSX_A11Y_RULES } from './rules/accessibility/accessibility-engine.mts';
 import { reactDomHints, reactWebApiHints, reactXHints } from './rules/third-party-rules.mts';
 import { reactMajorFrom } from '../../dependency-versions/upgrade-note.mts';
 import { untilReactUpgrade } from './rules/upgrade/until-upgrade.mts';

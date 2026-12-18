@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { ESLint, type Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
-import { fieldOf, fieldsOf } from '../../../../../../shared/values/readers.mts';
-import { accessibilityRuleOptions, reactPlugins } from '../react-plugins.mts';
+import { fieldOf, fieldsOf } from '../../../../../../../shared/values/readers.mts';
+import { accessibilityRuleOptions, reactPlugins } from '../../react-plugins.mts';
 import { ENGINE_JSX_A11Y_RULES, isJsxA11yRuleOnEngine } from './accessibility-engine.mts';
 
 function engineRules(): string[] {
   const source = readFileSync(
-    new URL('../../../../../../engine/src/typescript/rules/jsx_a11y/mod.rs', import.meta.url),
+    new URL('../../../../../../../engine/src/typescript/rules/jsx_a11y/mod.rs', import.meta.url),
     'utf8',
   );
   const listed = /pub const RULES: \[&str; \d+\] = \[([^\]]*)\]/u.exec(source)?.[1] ?? '';

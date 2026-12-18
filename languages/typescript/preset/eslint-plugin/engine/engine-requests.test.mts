@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { nitpickerRules } from '../index.mts';
 import * as regexp from '../../eslint-config/regexp/regexp-engine.mts';
-import * as accessibility from '../../eslint-config/react/rules/accessibility-engine.mts';
+import * as accessibility from '../../eslint-config/react/rules/accessibility/accessibility-engine.mts';
 import { domainTypeAwareFunctionalRules } from '../../eslint-config/strict/strict-domain.mts';
 import * as i18n from '../../eslint-config/i18n/i18n-engine.mts';
 import * as jest from '../../eslint-config/test-runner-engine/jest-engine.mts';

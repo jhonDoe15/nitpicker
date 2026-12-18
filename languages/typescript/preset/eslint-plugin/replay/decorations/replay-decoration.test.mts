@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reactPlugins, testingLibraryPlugin } from '../../../eslint-config/react/react-plugins.mts';
-import { accessibilityHints } from '../../../eslint-config/react/rules/accessibility-rules.mts';
+import { accessibilityHints } from '../../../eslint-config/react/rules/accessibility/accessibility-rules.mts';
 import { reactXHints } from '../../../eslint-config/react/rules/third-party-rules.mts';
 import { withHint, withoutFixes, withReportFilter } from '../../../eslint-config/rule-hints.mts';
 import { upgradeNote } from '../../../dependency-versions/upgrade-note.mts';
