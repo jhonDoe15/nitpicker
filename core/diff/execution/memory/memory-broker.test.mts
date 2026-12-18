@@ -348,6 +348,15 @@ describe('withdrawn broker requests', () => {
     }).not.toThrow();
   });
 
+  it('refuses a local request whose signal is already aborted', async () => {
+    const withdraw = new AbortController();
+    withdraw.abort();
+
+    await expect(createWeightedSemaphore(10).acquire(1, withdraw.signal)).rejects.toThrow(
+      'withdrawn',
+    );
+  });
+
   it('refuses a request whose signal is already aborted', async () => {
     const opened = vi.fn(() => new FakeBrokerSocket());
     const withdraw = new AbortController();

@@ -40,32 +40,45 @@ type KnownRepository = {
   readonly output: { readonly files: ReadonlySet<string> };
 };
 
-function fileProblems(
-  { projectRoot, keyFiles, sizes, isTooling, output }: KnownRepository,
+function secretProblem(
+  { projectRoot, keyFiles }: KnownRepository,
   file: string,
-): PathFinding[] {
-  const base = path.posix.basename(file);
+  base: string,
+): PathFinding | undefined {
   if (isEnvFileName(base) && !isSecretFreeEnvFile(projectRoot, file)) {
-    return [problem('committedEnvFile', file, envMessage(file))];
+    return problem('committedEnvFile', file, envMessage(file));
   }
-  const testAsset = isTestAsset(file);
   const keyHeld = keyHolding(keyFiles.has(file), base);
-  if (keyHeld !== undefined && !testAsset) {
-    return [problem('committedPrivateKey', file, keyMessage(file, keyHeld))];
+  return keyHeld !== undefined && !isTestAsset(file)
+    ? problem('committedPrivateKey', file, keyMessage(file, keyHeld))
+    : undefined;
+}
+
+function sizeProblem(
+  sizes: ReadonlyMap<string, number>,
+  file: string,
+  base: string,
+): PathFinding | undefined {
+  const size = sizes.get(file) ?? 0;
+  return size > LARGE_FILE_BYTES && !isLockFile(base)
+    ? problem('largeFile', file, largeMessage(file, size))
+    : undefined;
+}
+
+function fileProblems(repository: KnownRepository, file: string): PathFinding[] {
+  const base = path.posix.basename(file);
+  const secret = secretProblem(repository, file, base);
+  if (secret !== undefined) {
+    return [secret];
   }
-  if (isTooling(file) || output.files.has(file)) {
-    return [];
-  }
-  if (testAsset && BINARY_EXTENSION.test(base)) {
+  if (repository.isTooling(file) || repository.output.files.has(file)) {
     return [];
   }
   if (BINARY_EXTENSION.test(base)) {
-    return [problem('committedBinary', file, binaryMessage(file))];
+    return isTestAsset(file) ? [] : [problem('committedBinary', file, binaryMessage(file))];
   }
-  const size = sizes.get(file) ?? 0;
-  return size > LARGE_FILE_BYTES && !isLockFile(base)
-    ? [problem('largeFile', file, largeMessage(file, size))]
-    : [];
+  const large = sizeProblem(repository.sizes, file, base);
+  return large === undefined ? [] : [large];
 }
 
 export function collectRepositoryFindings({

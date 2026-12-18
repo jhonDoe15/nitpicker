@@ -166,14 +166,20 @@ function runsOnlyOnMount(effectCall: TSESTree.CallExpression): boolean {
   );
 }
 
+function isStateDeclarator(
+  declarator: TSESTree.Node,
+): declarator is TSESTree.VariableDeclarator & { readonly id: TSESTree.ArrayPattern } {
+  return (
+    declarator.type === AST_NODE_TYPES.VariableDeclarator &&
+    declarator.id.type === AST_NODE_TYPES.ArrayPattern &&
+    declarator.init?.type === AST_NODE_TYPES.CallExpression &&
+    calleeNameOf(declarator.init.callee) === 'useState'
+  );
+}
+
 function isSettledState(sourceCode: SourceCode, definition: Definition): boolean {
   const declarator = definition.node;
-  if (
-    declarator.type !== AST_NODE_TYPES.VariableDeclarator ||
-    declarator.id.type !== AST_NODE_TYPES.ArrayPattern ||
-    declarator.init?.type !== AST_NODE_TYPES.CallExpression ||
-    calleeNameOf(declarator.init.callee) !== 'useState'
-  ) {
+  if (!isStateDeclarator(declarator)) {
     return false;
   }
   const setter = declarator.id.elements[1];

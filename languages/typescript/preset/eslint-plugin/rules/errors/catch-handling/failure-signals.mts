@@ -108,6 +108,21 @@ function dispatchesFailure(call: TSESTree.CallExpression): boolean {
   );
 }
 
+function settersFailure(name: string): boolean {
+  return (
+    (STATE_SETTER.test(name) && FAILURE_STATE.test(name.slice(SETTER_PREFIX.length))) ||
+    NOTIFIERS.has(name)
+  );
+}
+
+function membersFailure(call: TSESTree.CallExpression, callee: TSESTree.MemberExpression): boolean {
+  const name = propertyName(callee) ?? '';
+  if (name === 'setState') {
+    return setsFailureState(call.arguments[0]);
+  }
+  return lastName(callee.object) === 'toast' || NOTIFIERS.has(name);
+}
+
 export function recordsFailureState(call: TSESTree.CallExpression): boolean {
   const { callee } = call;
   const calleeName =
@@ -116,18 +131,7 @@ export function recordsFailureState(call: TSESTree.CallExpression): boolean {
     return dispatchesFailure(call);
   }
   if (callee.type === AST_NODE_TYPES.Identifier) {
-    return (
-      (STATE_SETTER.test(callee.name) &&
-        FAILURE_STATE.test(callee.name.slice(SETTER_PREFIX.length))) ||
-      NOTIFIERS.has(callee.name)
-    );
+    return settersFailure(callee.name);
   }
-  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return false;
-  }
-  const name = propertyName(callee) ?? '';
-  if (name === 'setState') {
-    return setsFailureState(call.arguments[0]);
-  }
-  return lastName(callee.object) === 'toast' || NOTIFIERS.has(name);
+  return callee.type === AST_NODE_TYPES.MemberExpression && membersFailure(call, callee);
 }

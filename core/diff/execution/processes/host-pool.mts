@@ -206,9 +206,12 @@ function isMissing(error: unknown): boolean {
   return error instanceof Error && Reflect.get(error, 'code') === 'ENOENT';
 }
 
-function openedIfPresent(file: string): number | undefined {
+export function openedIfPresent(
+  file: string,
+  open: (file: string, flags: 'r') => number = openSync,
+): number | undefined {
   try {
-    return openSync(file, 'r');
+    return open(file, 'r');
   } catch (error) {
     if (isMissing(error)) {
       return undefined;

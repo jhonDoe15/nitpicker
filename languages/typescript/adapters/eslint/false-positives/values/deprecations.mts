@@ -126,14 +126,19 @@ function deprecationText(
   return file === undefined ? undefined : deprecationIn(parsed(file, parsedFiles), name);
 }
 
+function emptyDeprecation(text: string): string | undefined {
+  const groups = DEPRECATED_MESSAGE.exec(text)?.groups;
+  const name = groups?.['name'];
+  const empty = groups?.['reason'];
+  return name === undefined || empty === undefined || !EMPTY_LINK.test(empty) ? undefined : name;
+}
+
 export function repairedDeprecationMessage(
   report: Report,
   parsedFiles: ParsedFiles,
 ): string | undefined {
-  const groups = DEPRECATED_MESSAGE.exec(report.text)?.groups;
-  const name = groups?.['name'];
-  const empty = groups?.['reason'];
-  if (name === undefined || empty === undefined || !EMPTY_LINK.test(empty)) {
+  const name = emptyDeprecation(report.text);
+  if (name === undefined) {
     return undefined;
   }
   const text = deprecationText(report, name, parsedFiles);

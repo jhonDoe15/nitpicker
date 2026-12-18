@@ -44,17 +44,21 @@ export function laterChanges(
   };
 }
 
-function applied(key: Key, change: SchemaChange): Key | undefined {
-  if (change.table !== key.table) {
-    return key;
-  }
+function drops(key: Key, change: SchemaChange): boolean {
   switch (change.kind) {
     case 'drop-table':
-      return undefined;
+      return true;
     case 'drop-column':
-      return key.columns.includes(change.name) ? undefined : key;
+      return key.columns.includes(change.name);
     case 'drop-constraint':
-      return key.name !== undefined && key.name === change.name ? undefined : key;
+      return key.name !== undefined && key.name === change.name;
+    default:
+      return false;
+  }
+}
+
+function renamed(key: Key, change: SchemaChange): Key {
+  switch (change.kind) {
     case 'rename-table':
       return { ...key, table: change.to };
     case 'rename-column':
@@ -64,5 +68,14 @@ function applied(key: Key, change: SchemaChange): Key | undefined {
       };
     case 'rename-constraint':
       return key.name === change.name ? { ...key, name: change.to } : key;
+    default:
+      return key;
   }
+}
+
+function applied(key: Key, change: SchemaChange): Key | undefined {
+  if (change.table !== key.table) {
+    return key;
+  }
+  return drops(key, change) ? undefined : renamed(key, change);
 }
