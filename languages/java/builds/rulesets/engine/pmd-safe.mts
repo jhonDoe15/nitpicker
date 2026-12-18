@@ -59,9 +59,9 @@ function safeCopy(file: string, reportDir: string, copies: Copies): string {
 
 /**
  * The rulesets as PMD can read them. A rule that asks the engine's context facts (the `nitpicker:`
- * functions, which take only string literals and are written where `false` keeps the rule reporting)
- * gets a copy in `reportDir` where every such call reads `false()`, so PMD reports as if no fact were
- * known; the copies of the rulesets it is referenced from point to that copy.
+ * functions, which take only string literals) gets a copy in `reportDir` where every such call reads
+ * `false()`, as if no fact were known; the copies of the rulesets it is referenced from point to that
+ * copy.
  */
 export function pmdSafeRulesets(rulesets: readonly string[], reportDir: string): string[] {
   const copies: Copies = new Map();

@@ -114,3 +114,11 @@ fn spring_bean_collection_state_leaves_set_up_writes_alone() {
 fn spring_http_client_per_call_leaves_set_up_builds_alone() {
     assert_eq!(lines("http-clients", "SpringHttpClientPerCall"), ["Clients.java:29"]);
 }
+
+/// Building a client in `@PostConstruct` opens no connection and is not reported (#4167). Still reported: a request
+/// through the client just built and a query in a private helper only `@PostConstruct` calls. Work handed to an
+/// executor does not run in the callback, and runtime methods are not the callback.
+#[test]
+fn spring_no_post_construct_io_leaves_client_builds_alone() {
+    assert_eq!(lines("post-construct-io", "SpringNoPostConstructIo"), ["Startup.java:26", "Startup.java:32"]);
+}

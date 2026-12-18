@@ -1,6 +1,6 @@
 //! The `nitpicker:` XPath functions: the Java context facts of `java/context` asked of the PMD tree of one file.
-//! Each is a yes-or-no question whose `false` keeps a rule reporting, so a ruleset handed to PMD, which has no such
-//! functions, can read every call as `false()` (`languages/java/builds/rulesets/engine/pmd-safe.mts`).
+//! Each is a yes-or-no question, so a ruleset handed to PMD, which has no such functions, can read every call as
+//! `false()`, as if no fact were known (`languages/java/builds/rulesets/engine/pmd-safe.mts`).
 use super::eval::{Focus, Machine};
 use super::value::{Item, Seq};
 use crate::java::context::lifecycle::{self, Declared};
