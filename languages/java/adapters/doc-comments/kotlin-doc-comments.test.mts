@@ -184,4 +184,21 @@ describe('kotlinDocComments', () => {
       [['Sums.'], true],
     ]);
   });
+
+  it.each([
+    [
+      'a named companion',
+      '/** Doc. */\nclass A {\n  /** Made. */\n  companion object Factory {\n    /** Builds. */\n    fun make() {}\n  }\n}',
+      [
+        [1, 'A'],
+        [3, 'A.Factory'],
+        [5, 'A.Factory.make()'],
+      ],
+    ],
+    ['a companion without an object', '/** Doc. */\ncompanion', [[1, 'Companion']]],
+    ['a type keyword without a name', '/** Doc. */\nclass', []],
+    ['a function keyword without a name', '/** Doc. */\nfun', []],
+  ])('reads %s', (_name, source, expected) => {
+    expect(declared(source)).toEqual(expected);
+  });
 });
