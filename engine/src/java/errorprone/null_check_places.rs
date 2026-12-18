@@ -20,7 +20,7 @@ use tree_sitter::Node;
 const KEPT: usize = 16;
 
 thread_local! {
-    static PARSED: RefCell<(u64, Vec<(String, Rc<(SourceFile, FileScope)>)>)> = const { RefCell::new((u64::MAX, Vec::new())) };
+    static PARSED: RefCell<crate::engine::request::cache::Kept<Vec<(String, Rc<(SourceFile, FileScope)>)>>> = const { RefCell::new(crate::engine::request::cache::Kept::new()) };
 }
 
 /// Another source file of the run numbered `run`, read once per thread and run.

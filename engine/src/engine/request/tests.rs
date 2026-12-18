@@ -93,9 +93,23 @@ fn two_requests_in_one_process_keep_their_own_settings() {
 
 #[test]
 fn a_thread_cache_starts_empty_for_another_request() {
-    let slot = std::cell::RefCell::new((u64::MAX, Vec::<u32>::new()));
+    let slot = std::cell::RefCell::new(super::cache::Kept::<Vec<u32>>::new());
     let (first, second) = (super::cache::next_number(), super::cache::next_number());
     super::cache::for_request(&slot, first).push(1);
     assert_eq!(*super::cache::for_request(&slot, first), vec![1]);
     assert!(super::cache::for_request(&slot, second).is_empty());
+}
+
+#[test]
+fn a_thread_cache_keeps_requests_that_interleave() {
+    let slot = std::cell::RefCell::new(super::cache::Kept::<Vec<u32>>::new());
+    let numbers: Vec<u64> = (0..=super::cache::KEPT).map(|_| super::cache::next_number()).collect();
+    super::cache::for_request(&slot, numbers[0]).push(1);
+    super::cache::for_request(&slot, numbers[1]).push(2);
+    assert_eq!(*super::cache::for_request(&slot, numbers[0]), vec![1]);
+    assert_eq!(*super::cache::for_request(&slot, numbers[1]), vec![2]);
+    for number in &numbers[2..] {
+        super::cache::for_request(&slot, *number).push(3);
+    }
+    assert!(super::cache::for_request(&slot, numbers[0]).is_empty(), "the one used longest ago goes first");
 }

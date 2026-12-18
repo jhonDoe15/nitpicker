@@ -72,8 +72,8 @@ pub(crate) fn jdk_modules() -> Vec<PathBuf> {
     if modules.is_empty() && image.is_file() {
         if super::jimage::classes(&image).is_none() {
             // A run that cannot see the JDK's classes would report wrongly: the caller runs the tools instead.
-            eprintln!("nitpicker-engine: cannot read the class files of {} (compressed, or an unknown version)", image.display());
-            std::process::exit(2);
+            let line = format!("nitpicker-engine: cannot read the class files of {} (compressed, or an unknown version)", image.display());
+            crate::engine::stop::stop(2, &line);
         }
         return vec![image];
     }

@@ -41,8 +41,8 @@ fn main() {
     let (command, rest) = cli::command(std::env::args().skip(1).collect());
     engine::guard::start().unwrap_or_else(|problem| cli::fail(&problem));
     let work = std::thread::Builder::new().stack_size(engine::guard::STACK).spawn(move || run(command, &rest));
-    if work.map_err(|problem| cli::fail(&format!("no work thread: {problem}"))).and_then(|work| work.join()).is_err() {
-        std::process::exit(101);
+    if let Err(payload) = work.map_err(|problem| cli::fail(&format!("no work thread: {problem}"))).and_then(|work| work.join()) {
+        std::process::exit(payload.downcast::<engine::stop::Stop>().map_or(engine::stop::PANICKED, |stopped| stopped.status));
     }
 }
 
@@ -69,6 +69,7 @@ fn run(command: &str, rest: &[String]) {
         "cpd" => java::cpd::run(rest),
         "java-structure" => java::structure::run(rest),
         "java-reuse" => cli::java::reuse(rest),
+        "java-module" => java::module::run(rest),
         "java-design-facts" => java::design_facts::run(rest),
         "effects" => java::effects::run(rest),
         "spring-arch" => java::spring_arch::run(rest),
