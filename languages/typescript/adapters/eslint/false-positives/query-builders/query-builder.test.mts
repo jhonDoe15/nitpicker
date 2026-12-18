@@ -44,3 +44,12 @@ it('keeps a separate promise report inside a query callback', () => {
   const reports = [{ needle: 'q => q.whereExists(fetchRows)' }, { needle: 'fetchRows' }];
   expect(keptNeedles('src/db.ts', source, RULE, reports)).toStrictEqual(['fetchRows']);
 });
+
+it('keeps reports outside a function or in a function declaration', () => {
+  const source = 'run(pending);\nfunction build(q) { return q.select("id"); }';
+  const reports = [
+    { needle: 'pending' },
+    { needle: 'function build(q) { return q.select("id"); }' },
+  ];
+  expect(keptNeedles('src/db.ts', source, RULE, reports)).toHaveLength(2);
+});
