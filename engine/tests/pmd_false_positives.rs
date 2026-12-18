@@ -165,12 +165,12 @@ fn non_thread_safe_singleton_skips_lazy_immutable_values() {
     assert_eq!(lines("lazy-values", "NonThreadSafeSingleton"), expected);
 }
 
-/// Every synchronized method is reported: the preset runs AvoidSynchronizedAtMethodLevel as PMD ships it. The fixture
-/// keeps the in-memory sections the issue asked to pass, marked safe, next to the shapes a future check built on
-/// engine lock facts must keep reporting: I/O, half-locked and escaping state, inherited and foreign fields,
-/// helpers called on another instance, lambdas run later, nested types and look-alike class locks.
+/// A synchronized method that only touches the class's own fields in memory, guarded by the same lock everywhere in
+/// the class, is not reported (#4060, `nitpicker:inMemoryLock`; the fixture marks them safe). Still reported: I/O,
+/// half-locked and escaping state, arrays, inherited and foreign fields, helpers called on another instance or
+/// resolved to an inherited overload, lambdas run later, nested types and look-alike class locks.
 #[test]
-fn every_synchronized_method_is_reported_until_the_engine_has_lock_facts() {
+fn a_synchronized_method_guarding_only_its_own_memory_is_not_reported() {
     let expected = [
         "Breaker.java:100",
         "Breaker.java:104",
@@ -178,12 +178,7 @@ fn every_synchronized_method_is_reported_until_the_engine_has_lock_facts() {
         "Breaker.java:120",
         "Breaker.java:124",
         "Breaker.java:128",
-        "Breaker.java:141",
-        "Breaker.java:150",
         "Breaker.java:154",
-        "Breaker.java:36",
-        "Breaker.java:41",
-        "Breaker.java:49",
         "Breaker.java:58",
         "Breaker.java:64",
         "Breaker.java:68",
@@ -191,9 +186,6 @@ fn every_synchronized_method_is_reported_until_the_engine_has_lock_facts() {
         "Breaker.java:80",
         "Breaker.java:84",
         "Breaker.java:92",
-        "Caches.java:80",
-        "Tally.java:11",
-        "Tally.java:16",
         "TallyClock.java:14",
         "TallyClock.java:4",
         "TallyHeir.java:2",

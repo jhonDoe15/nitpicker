@@ -7,18 +7,18 @@ public class Tally {
     private int count;
     private int marks;
 
-    // safe; needs engine lock facts to suppress
+    // safe
     synchronized void inc() { // R
         this.count++;
     }
 
-    // safe; needs engine lock facts to suppress
+    // safe
     synchronized int count() { // R
         return count;
     }
 
     void record(String entry) {
-        // safe; needs engine lock facts to suppress
+        // safe
         synchronized (guard) { // R
             entries.add(entry);
             marks++;
@@ -26,7 +26,7 @@ public class Tally {
     }
 
     int entryCount() {
-        // safe; needs engine lock facts to suppress
+        // safe
         synchronized (guard) { // R
             return entries.size() + marks;
         }
