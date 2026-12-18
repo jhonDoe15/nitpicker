@@ -260,7 +260,7 @@ describe.skipIf(process.platform === 'win32')('runPmd', () => {
       path.join(reportDir, 'pmd-safe-pmd-ruleset.xml'),
       path.join(reportDir, 'pmd-tests.xml'),
       path.join(reportDir, 'pmd-safe-pmd-main.xml'),
-      path.join(reportDir, 'pmd-guards-main.xml'),
+      path.join(reportDir, 'pmd-safe-pmd-guards-main.xml'),
     ]);
   });
 

@@ -64,13 +64,16 @@
   </rule>
   <rule name="OptionalAsFieldOrParameter" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="Do not use Optional as a field, parameter or record component. Take the plain value (or add an overload) and return Optional only from methods.">
-    <description>Optional is a return type, not state or an argument.</description>
+    <description>Optional is a return type, not state or an argument. An injection point the container fills (an
+      injected field, a bean constructor's or @Bean method's parameter) is left out: Optional is how Spring injects a
+      bean that may be missing.</description>
     <priority>3</priority>
     <properties><property name="xpath"><value><![CDATA[
-(//FieldDeclaration | //RecordComponent
+(//FieldDeclaration[not(nitpicker:injected())] | //RecordComponent
   | //FormalParameter[not(ModifierList/Annotation[@SimpleName = ('RequestParam', 'RequestHeader', 'PathVariable',
       'CookieValue', 'RequestAttribute', 'SessionAttribute', 'MatrixVariable', 'RequestPart')])]
-      [not(ancestor::MethodDeclaration[1][@Overridden = true() or ModifierList/Annotation[@SimpleName = 'Override']])])
+      [not(ancestor::MethodDeclaration[1][@Overridden = true() or ModifierList/Annotation[@SimpleName = 'Override']])]
+      [not(nitpicker:injected())])
   /ClassType[@SimpleName = 'Optional']
 ]]></value></property></properties>
   </rule>
