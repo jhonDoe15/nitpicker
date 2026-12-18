@@ -126,7 +126,7 @@ function elementSources(source: SourceFile, index: number, receiver: string): st
   const opens = [source.opener[index] ?? -1];
   for (const open of opens) {
     if (open < 0) {
-      return found;
+      break;
     }
     const own =
       receiver === 'it' || (tokens[open + 1]?.text === receiver && tokens[open + 2]?.text === '->');
@@ -135,7 +135,10 @@ function elementSources(source: SourceFile, index: number, receiver: string): st
     }
     opens.push(source.opener[open] ?? -1);
   }
-  return found;
+  const loop = tokens.findIndex(
+    (token, at) => token.text === receiver && tokens[at + 1]?.text === 'in' && at < index,
+  );
+  return loop >= 0 ? [...found, tokens[loop + 2]?.text ?? ''] : found;
 }
 
 function isPackagePart(source: SourceFile, at: number): boolean {

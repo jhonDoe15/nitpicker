@@ -191,6 +191,11 @@ describe('SelfRecursion receivers in Kotlin', () => {
       [5],
     ],
     [
+      'a for loop over the children',
+      '  val children: List<Walker> = listOf()\n  fun walk() {\n    for (child in children) child.walk()\n  }',
+      [5],
+    ],
+    [
       'a call qualified by the class name',
       '  fun total(n: Int): Int = if (n == 0) 0 else Walker.total(n - 1)',
       [3],
