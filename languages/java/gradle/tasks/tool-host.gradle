@@ -170,15 +170,15 @@ gradle.ext.nitpickerToolHost = [
     // Runs a main class in a warm JVM, or in a JVM of its own: [status, stdout, stderr].
     java       : { project, Map job -> hosted('run', project, job) ?: forked(job) },
     // The worker form of exec below, for a tool task that used to be a JavaExec: a warm JVM first, else
-    // Gradle's ExecOperations starts the JVM the way JavaExec did. The job is java's, without jvmArgs:
-    // javaexec adds JavaExec's own defaults. Returns [status, stdout, stderr]. A host runs one job at a
-    // time, so the same tool's work items of several projects take their turn at it, as their tasks did
+    // Gradle's ExecOperations starts the JVM the way JavaExec did. The job is java's; its jvmArgs are the
+    // tool's own flags, and javaexec adds JavaExec's own defaults. Returns [status, stdout, stderr]. A host
+    // runs one job at a time, so the same tool's work items of several projects take their turn at it, as their tasks did
     // before, instead of finding it busy and starting a JVM each.
     javaExec   : { project, ExecOperations exec, Map job ->
         def turn = hostTurns.computeIfAbsent([job.java, job.classpath, job.mainClass].toString()) { new Object() }
         def reply
         synchronized (turn) {
-            reply = hosted('run', project, job + [jvmArgs: []])
+            reply = hosted('run', project, job + [jvmArgs: job.jvmArgs ?: []])
         }
         if (reply != null) {
             return [status: reply.status as int, stdout: reply.stdout.toString(), stderr: reply.stderr.toString()]
@@ -189,6 +189,7 @@ gradle.ext.nitpickerToolHost = [
             spec.executable = job.java
             spec.classpath(job.classpath)
             spec.mainClass.set(job.mainClass)
+            spec.jvmArgs(job.jvmArgs ?: [])
             spec.args(job.args)
             spec.workingDir = job.cwd
             spec.standardOutput = stdout

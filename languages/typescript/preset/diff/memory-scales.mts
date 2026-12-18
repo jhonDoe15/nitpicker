@@ -12,6 +12,7 @@ type Sizing = {
   readonly perThousandFiles: number;
   readonly base: number;
   readonly program?: number;
+  readonly programInChildren?: true;
 };
 
 const NODE_PROCESS_MEGABYTES = 300;
@@ -20,7 +21,10 @@ const TYPED_TOOLS_MEGABYTES = 400;
 const SERVED_PROGRAM_CHECKS = new Set(['structure']);
 
 const SIZINGS = new Map<string, Sizing>([
-  ['eslint-lint', { perThousandFiles: 600, base: TYPED_TOOLS_MEGABYTES, program: 1750 }],
+  [
+    'eslint-lint',
+    { perThousandFiles: 600, base: TYPED_TOOLS_MEGABYTES, program: 1750, programInChildren: true },
+  ],
   ['typescript-typecheck', { perThousandFiles: 1000, base: NODE_PROCESS_MEGABYTES, program: 1850 }],
   ['structure', { perThousandFiles: 700, base: NODE_PROCESS_MEGABYTES, program: 2850 }],
   ['coding-standards', { perThousandFiles: 300, base: TYPED_TOOLS_MEGABYTES, program: 0 }],
@@ -42,6 +46,7 @@ type MemoryScale = {
   extensions: readonly string[];
   roots?: ProgramRoots;
   programMegabytes?: number;
+  programInChildren?: true;
   holdsProgram?: (projectRoot: string) => boolean;
 };
 
@@ -82,6 +87,7 @@ function programScale(
     : {
         roots: programReachRoots,
         programMegabytes: sizing.program,
+        ...(sizing.programInChildren === undefined ? {} : { programInChildren: true }),
         holdsProgram: ownProgramCheck(SERVED_PROGRAM_CHECKS.has(analyzerName), environment),
       };
 }

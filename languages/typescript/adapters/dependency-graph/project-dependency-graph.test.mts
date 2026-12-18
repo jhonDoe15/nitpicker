@@ -89,10 +89,10 @@ const arrive = () => {
 import(workerData.module).catch((error) => {
   arrive();
   throw error;
-}).then(({ loadDependencyGraph }) => {
+}).then(async ({ loadDependencyGraph }) => {
   arrive();
   while (Atomics.load(gate, 0) < workerData.count) Atomics.wait(gate, 0, Atomics.load(gate, 0));
-  const graph = loadDependencyGraph(workerData.request);
+  const graph = await loadDependencyGraph(workerData.request);
   parentPort.postMessage(graph.modules.map((module) => module.source).sort());
 });
 `;
@@ -123,10 +123,10 @@ function sources(graph: CruiseReport): string[] {
 }
 
 describe('loadDependencyGraph', () => {
-  it('cruises the roots with the architecture rules and leaves no temporary files', () => {
+  it('cruises the roots with the architecture rules and leaves no temporary files', async () => {
     const root = project();
 
-    const graph = loadDependencyGraph(requestFor(root));
+    const graph = await loadDependencyGraph(requestFor(root));
 
     expect(sources(graph)).toEqual(ALL_SOURCES);
     expect(
@@ -155,29 +155,29 @@ describe('loadDependencyGraph', () => {
     });
   });
 
-  it('cruises once per side and serves every later request from the shared directory', () => {
+  it('cruises once per side and serves every later request from the shared directory', async () => {
     const root = project();
     const shared = temporaryDirectory('nitpicker-shared-graph-');
     vi.stubEnv(SHARED_BUILD_DIRECTORY_ENVIRONMENT, shared);
 
-    const first = loadDependencyGraph(requestFor(root));
+    const first = await loadDependencyGraph(requestFor(root));
     rmSync(path.join(root, 'src/b.ts'));
-    const second = loadDependencyGraph(requestFor(root));
+    const second = await loadDependencyGraph(requestFor(root));
 
     expect(second).toEqual(first);
     expect(sources(second)).toEqual(ALL_SOURCES);
     expect(readdirSync(shared)).toHaveLength(1);
   });
 
-  it('keeps graphs of different roots, filters and snapshots apart', () => {
+  it('keeps graphs of different roots, filters and snapshots apart', async () => {
     const root = project();
     const other = project();
     const shared = temporaryDirectory('nitpicker-shared-graph-');
     vi.stubEnv(SHARED_BUILD_DIRECTORY_ENVIRONMENT, shared);
 
-    const sourceOnly = loadDependencyGraph(requestFor(root, { patterns: ['src'] }));
-    const filtered = loadDependencyGraph(requestFor(root, { includeOnly: '^src/' }));
-    loadDependencyGraph(requestFor(other));
+    const sourceOnly = await loadDependencyGraph(requestFor(root, { patterns: ['src'] }));
+    const filtered = await loadDependencyGraph(requestFor(root, { includeOnly: '^src/' }));
+    await loadDependencyGraph(requestFor(other));
 
     expect(sources(sourceOnly)).toEqual([
       'src/a.ts',
@@ -189,12 +189,12 @@ describe('loadDependencyGraph', () => {
     expect(readdirSync(shared)).toHaveLength(3);
   });
 
-  it('cruises directly when no shared directory is configured', () => {
+  it('cruises directly when no shared directory is configured', async () => {
     const root = project();
 
-    const first = loadDependencyGraph(requestFor(root));
+    const first = await loadDependencyGraph(requestFor(root));
     rmSync(path.join(root, 'src/b.ts'));
-    const second = loadDependencyGraph(requestFor(root));
+    const second = await loadDependencyGraph(requestFor(root));
 
     expect(sources(first)).toEqual(ALL_SOURCES);
     expect(sources(second)).toEqual([
@@ -206,23 +206,23 @@ describe('loadDependencyGraph', () => {
     ]);
   });
 
-  it('rejects a policy config outside the policy root', () => {
-    expect(() =>
+  it('rejects a policy config outside the policy root', async () => {
+    await expect(
       loadDependencyGraph(requestFor(project(), { configRelativePath: '../outside.mjs' })),
-    ).toThrow('Policy path must stay within the policy root');
+    ).rejects.toThrow('Policy path must stay within the policy root');
   });
 
-  it('exits with the cruiser diagnostic when its output is not a graph', () => {
-    expect(() => loadDependencyGraph(requestFor(project(), { includeOnly: '(' }))).toThrow(
+  it('exits with the cruiser diagnostic when its output is not a graph', async () => {
+    await expect(loadDependencyGraph(requestFor(project(), { includeOnly: '(' }))).rejects.toThrow(
       /^dependency-cruiser exited with 1: .*run very slowly/,
     );
   });
 
-  it('gives coupling and entry points the same result on a source-only and a source-and-test graph', () => {
+  it('gives coupling and entry points the same result on a source-only and a source-and-test graph', async () => {
     const root = componentProject();
     const layout = { ...defaultResolvedLayout };
-    const sourceOnly = loadDependencyGraph(requestFor(root, { patterns: ['src'] }));
-    const withTests = loadDependencyGraph(requestFor(root, { patterns: ['src', 'test'] }));
+    const sourceOnly = await loadDependencyGraph(requestFor(root, { patterns: ['src'] }));
+    const withTests = await loadDependencyGraph(requestFor(root, { patterns: ['src', 'test'] }));
 
     expect(sources(sourceOnly)).toEqual([
       'src/alpha/index.ts',

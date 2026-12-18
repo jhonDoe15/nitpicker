@@ -3046,7 +3046,9 @@ return ($rows | $rows/*[1]/descendant-or-self::MethodCall | $rows ! $queryCalls(
     $bound := $elements/parent::ArgumentList/parent::MethodCall | $stepped,
     $chunks := $bound | $bound/*[1]/descendant-or-self::MethodCall
       | //MethodCall[exists(*[1]/descendant-or-self::MethodCall intersect $bound)],
-    $calls := ($bodies//(MethodCall | ConstructorCall) except $attempts) except $paging except $chunks
+    $polled := //(MethodCall | ConstructorCall)[ancestor::*[self::ForStatement or self::ForeachStatement
+      or self::WhileStatement or self::DoStatement or self::LambdaExpression][1][nitpicker:polling()]],
+    $calls := ($bodies//(MethodCall | ConstructorCall) except $attempts) except $paging except $chunks except $polled
 return
 (
   $calls[

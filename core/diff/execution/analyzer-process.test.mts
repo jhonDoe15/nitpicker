@@ -68,6 +68,28 @@ describe('analyzer process execution', () => {
 
     expect(report.findings).toHaveLength(1);
   });
+  it('hosts an analyzer whose own process fits the host, though the processes it starts need more', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'analyzer-hosted-'));
+    const runner = path.join(root, 'runner.mjs');
+    writeFileSync(
+      runner,
+      `export async function hostedRun(args, output) { output.stdout.write(JSON.stringify({findings:[${PROBE_FINDING}]})); return 0; }`,
+    );
+    try {
+      const report = await executeAnalyzerTask({
+        ...task('probe'),
+        timeoutMs: 30_000,
+        memoryMegabytes: 2150,
+        ownProcessMegabytes: 400,
+        invocation: { command: process.execPath, args: [runner], cwd: root, launch: 'hosted' },
+      });
+
+      expect(launchedPid(report)).not.toBe(process.pid);
+      expect(report.findings).toHaveLength(1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
   it('names an unknown signal for an analyzer that ended without a status', () => {
     expect(() =>
       reportFromAnalyzerOutput(task('gone'), {
