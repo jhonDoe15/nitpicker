@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { pmdSafeRulesets } from '../../../builds/rulesets/engine/safe/pmd-safe.mts';
 import { INIT_SCRIPT as INIT_SCRIPT_UNTYPED } from '../../../catalog/java-build.mts';
 import { benchmarkRun } from '../test-support/perf/benchmark-run.mts';
 import {
@@ -35,7 +36,7 @@ const AUXILIARY = [
   'jakarta.persistence:jakarta.persistence-api:3.1.0',
 ];
 
-function buildScript(version: string, sources: string): string {
+function buildScript(version: string, sources: string, rulesets: readonly string[]): string {
   return `plugins { id 'java' }
 repositories { mavenCentral() }
 configurations { probe; auxiliary }
@@ -51,7 +52,7 @@ tasks.register('pmdBenchmark', JavaExec) {
   doFirst {
     args 'check', '--no-cache', '--no-progress', '--benchmark', '--format', 'text',
       '--dir', ${JSON.stringify(sources)},
-      '--rulesets', ${JSON.stringify(RULESETS.join(','))},
+      '--rulesets', ${JSON.stringify(rulesets.join(','))},
       '--aux-classpath', configurations.auxiliary.asPath
   }
 }
@@ -67,7 +68,7 @@ describe.skipIf(!enabled)('Time of the rules nitpicker ships as XPath', () => {
       writeFileSync(path.join(sources, 'Wide.java'), syntheticSpringClass(METHODS));
       const version =
         /^\s*pmd\s*:\s*'([^']+)'/mu.exec(readFileSync(INIT_SCRIPT, 'utf8'))?.[1] ?? '';
-      return buildScript(version, path.join(root, 'src'));
+      return buildScript(version, path.join(root, 'src'), pmdSafeRulesets(RULESETS, root));
     },
   });
 
