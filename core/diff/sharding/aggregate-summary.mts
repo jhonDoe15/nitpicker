@@ -14,8 +14,7 @@ import {
   sortByToolAndPath as sortEntries,
   summaryFields,
 } from '../reporting/report-model.mts';
-import { configuredAnalyzers as untypedConfiguredAnalyzers } from '../../../languages/typescript/preset/diff/configured-analyzers.mts';
-import { type Analyzer, analyzersOf } from '../../../shared/values/analyzers.mts';
+import type { Analyzer } from '../../../shared/values/analyzers.mts';
 import type { TextOutput } from '../../cli-context.mts';
 import type { ReportData } from '../../../shared/values/findings.mts';
 import { textsOf } from '../../../shared/values/readers.mts';
@@ -114,10 +113,6 @@ type SummaryRequest = {
   readonly toolErrors: readonly Entry[];
   readonly metadata?: MetadataMap;
 };
-
-function configuredAnalyzers(environment: NodeJS.ProcessEnv): readonly Analyzer[] {
-  return analyzersOf(untypedConfiguredAnalyzers(environment));
-}
 
 export function readUnchangedShards(
   inputRoot: string,
