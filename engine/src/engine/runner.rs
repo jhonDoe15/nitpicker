@@ -79,7 +79,7 @@ pub(crate) fn project_outline(file: SourceFile, language: &dyn Language) -> Opti
 
 pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, min_tokens: usize, options: &Options) -> RunResult {
     let rules: Vec<_> = language
-        .rules()
+        .rules(options)
         .into_iter()
         .filter(|rule| rule.selected(only))
         .collect();
