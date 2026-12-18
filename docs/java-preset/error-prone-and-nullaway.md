@@ -407,7 +407,8 @@ one of three plans:
   Error Prone and may report in every file. Turning a check off by name also turns off the checks that carry that
   name (`CheckReturnValue` and `ReturnValueIgnored` carry each other's), so when no level flags keep only the planned
   checks, the narrowed compile also runs the checks of the whole run that share a name with them, at the whole run's
-  levels. If even that cannot settle, it runs every check of the whole run on the narrowed files. Either way the
+  levels. If even that cannot settle, it runs every check of the whole run on the narrowed files (with Immutable off
+  when the whole run has it off, since a narrowed compile leaves it on). Either way the
   engine's findings for those checks in the compiled files are dropped and Error Prone reports them, so the findings
   stay those of a whole run.
 - **whole**: Error Prone compiles every file with every check, and the engine reports nothing for the source set.
@@ -429,9 +430,9 @@ one of three plans:
 
 The plan of every source set is written to `errorprone-plan.json` beside `errorprone.json` in the module's report
 folder, as `{set, plan, reason, files, of, checks}`: `files` of `of` sources go to Error Prone, `checks` are the
-ones it runs (`*` for all), and for a narrowed plan `reason` lists those checks. A narrowed plan that runs more
-checks than the engine planned also has `planned`, the planned ones, and its note names them. The Java analyzer turns each record
-into one note of the run, listed under `Notes:` in `report.txt` and in `notes` of the `--json` output, on Gradle and
+ones it runs (`*` for all), and for a narrowed plan `reason` lists those checks. A narrowed plan that runs
+more checks than the engine planned also has `planned`, the planned ones, and its note names them. The Java
+analyzer turns each record into one note of the run, listed under `Notes:` in `report.txt` and in `notes` of the `--json` output, on Gradle and
 Maven alike, for example `errorprone (head): Error Prone compiled 73 of 267 files of main of module core for 5 checks
 the engine does not run: ...`, `Error Prone did not start for test of the project: the engine ran every check that can
 report there.` or `Error Prone compiled all 40 files of main of module app: no engine.` Source sets with no files get

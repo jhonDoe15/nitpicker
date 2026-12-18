@@ -1,3 +1,4 @@
+import { IMMUTABLE } from '../skip/runner-checks.mts';
 import type { SourceSetPlan } from '../skip/source-set-plan.mts';
 import {
   checksNamed,
@@ -94,6 +95,10 @@ function namedTogether(checks: readonly string[], wanted: CheckLevels): Set<stri
   return grown;
 }
 
+function wholeRunFlags(wanted: CheckLevels): string[] {
+  return wanted.has(IMMUTABLE) ? [] : [`-Xep:${IMMUTABLE}:OFF`];
+}
+
 type NarrowedRun = { readonly checks: readonly string[]; readonly flags: readonly string[] };
 
 /**
@@ -101,7 +106,8 @@ type NarrowedRun = { readonly checks: readonly string[]; readonly flags: readonl
  * gives it. Turning a check off by name also turns off the checks that carry that name, so the flags are checked
  * against Error Prone's option rules and fixed until they settle. When they cannot settle on the planned checks, the
  * run also keeps the checks of the whole run that share a name with them. When even that cannot settle, it keeps
- * every check of the whole run with no level flags, so the narrowed files get what a whole run gives them.
+ * every check of the whole run, so the narrowed files get what a whole run gives them. A narrowed compile always
+ * leaves Immutable on, so that run turns it off when the whole run does.
  */
 export function narrowedRun(
   head: readonly string[],
@@ -115,7 +121,10 @@ export function narrowedRun(
   const grown = namedTogether(checks, wanted);
   const widened = settledFlags({ head, kept: grown, wanted });
   return widened === undefined
-    ? { checks: [...new Set([...checks, ...wanted.keys()])].toSorted(), flags: [] }
+    ? {
+        checks: [...new Set([...checks, ...wanted.keys()])].toSorted(),
+        flags: wholeRunFlags(wanted),
+      }
     : { checks: [...grown].toSorted(), flags: widened };
 }
 
