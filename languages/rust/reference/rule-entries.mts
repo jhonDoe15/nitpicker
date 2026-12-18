@@ -91,6 +91,14 @@ const RULES: readonly RuleText[] = [
     why: 'When the field is skipped the output omits it, and reading that output back fails with "missing field".',
     allowed: '`#[serde(default, skip_serializing_if = "..")]`, or a type-wide `default`.',
   },
+  {
+    rule: 'no-unflushed-async-writer',
+    summary:
+      'A local Tokio `BufWriter`, file or async compression encoder can drop pending writes on a successful path.',
+    why: 'Drop cannot await buffered I/O. Taking the inner writer can also discard pending data.',
+    allowed:
+      'Await `flush()` or `shutdown()` before drop, or transfer ownership. Tokio copy helpers flush on EOF.',
+  },
 ];
 
 export const RUST_RULE_IDS: readonly string[] = RULES.map(({ rule }) => rule);

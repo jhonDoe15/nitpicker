@@ -1,4 +1,5 @@
 //! The built-in Rust rules: forms of the shared design rules and rules from bugs fixed in the engine.
+mod async_io;
 pub mod loops;
 pub mod state;
 pub mod support;
@@ -21,6 +22,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(loops::front_shift::VecFrontShift),
         Box::new(self::serde::untagged::ShadowedUntaggedVariant),
         Box::new(self::serde::skipped::UnreadableSkippedField),
+        Box::new(async_io::UnflushedWriter),
     ]
 }
 
