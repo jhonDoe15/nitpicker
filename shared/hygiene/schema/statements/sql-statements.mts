@@ -208,7 +208,7 @@ function alteration(table: string | undefined, action: readonly Token[]): Schema
 }
 
 function dropTables(tokens: readonly Token[], start: number, schema: SchemaFacts): number {
-  const at = tokens[start - 2]?.at ?? 0;
+  const at = Number(tokens[start - 2]?.at);
   const names = topLevelParts(tokens.slice(skipped(tokens, start, OPTIONAL)));
   for (const part of names) {
     const { name } = nameAt(part, 0);
@@ -280,10 +280,11 @@ function inDollarBody(text: string, offset: number): (at: number) => boolean {
 }
 
 export function sqlSchema(text: string, offset = 0): SchemaFacts {
-  const schema: SchemaFacts = { foreignKeys: [], indexes: [], changes: [] };
+  const changes: SchemaChange[] = [];
+  const schema: SchemaFacts = { foreignKeys: [], indexes: [], changes };
   for (const tokens of statementsOf(tokensOf(text, offset))) {
     statementFacts(tokens, schema);
   }
   const conditional = inDollarBody(text, offset);
-  return { ...schema, changes: (schema.changes ?? []).filter(({ at }) => !conditional(at)) };
+  return { ...schema, changes: changes.filter(({ at }) => !conditional(at)) };
 }
