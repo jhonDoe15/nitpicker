@@ -758,7 +758,22 @@ return .[count(*) = 2
       </property>
     </properties>
   </rule>
-  <rule ref="category/java/design.xml/AvoidCatchingGenericException"/>
+  <rule ref="category/java/design.xml/AvoidCatchingGenericException">
+    <properties>
+      <!-- A catch-all that logs the exception at a scheduler or message-listener boundary is the intended design:
+           an escaping exception would end the scheduled run or make the broker redeliver the message again and
+           again. Catch-alls in request handlers and other methods, and boundary catch-alls that drop the exception,
+           are still reported. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+ancestor::CatchClause[1][. ! nitpicker:runsAt('boundary')]
+  [let $caught := CatchParameter/VariableId/@Name
+   return exists(Block//MethodCall[@MethodName = ('error', 'warn', 'info', 'debug', 'trace', 'log', 'fatal')]
+     /ArgumentList/VariableAccess[@Name = $caught])]
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <!-- Boolean logic with an exact simpler form: each message names the simpler form. -->
   <rule ref="category/java/design.xml/SimplifyBooleanReturns"
         message="Return the condition instead of branching to true or false: if (c) return true; return false; is return c;, and if (c) return true; return x; is return c || x;.">
