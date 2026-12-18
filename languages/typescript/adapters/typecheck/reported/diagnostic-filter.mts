@@ -1,11 +1,6 @@
 import type TypeScript from 'typescript';
-import { type Layout, readHeadPolicy } from '../../typed/head-policy.mts';
-import { policyTestRunner } from '../../../preset/test-runner/policy-runner.mts';
-import {
-  isUntypedRunnerGlobal,
-  missingRunnerTypes,
-} from '../../../preset/test-runner/vocabulary/runner-types.mts';
-import { isProjectFile, projectFile } from '../../static-checks/shared.mts';
+import type { Layout } from '../../typed/head-policy.mts';
+import { isProjectFile, projectFile } from '../../static-checks/project-files/project-file.mts';
 
 const JAVASCRIPT_FILE = /\.[cm]?jsx?$/u;
 
@@ -13,19 +8,8 @@ export type DiagnosticFilter = {
   readonly layout: Pick<Layout, 'isExcluded' | 'isTestFile' | 'isGeneratedPath' | 'isFixturePath'>;
   readonly contextOnly: ReadonlySet<string>;
   readonly projectRoot: string;
-  readonly runner: string;
-  readonly untyped: boolean;
+  readonly isUntypedGlobal: (diagnostic: TypeScript.Diagnostic) => boolean;
 };
-
-export function diagnosticFilter(
-  contextOnly: ReadonlySet<string>,
-  projectRoot: string,
-  layout: DiagnosticFilter['layout'],
-): DiagnosticFilter {
-  const runner = policyTestRunner(readHeadPolicy(), projectRoot);
-  const untyped = missingRunnerTypes(runner, projectRoot) !== undefined;
-  return { layout, contextOnly, projectRoot, runner, untyped };
-}
 
 export function isReportedDiagnostic(
   diagnostic: TypeScript.Diagnostic,
@@ -38,10 +22,7 @@ export function isReportedDiagnostic(
     return false;
   }
   const file = projectFile(filter.projectRoot, diagnostic.file.fileName);
-  const untypedGlobal =
-    filter.untyped &&
-    filter.layout.isTestFile(file) &&
-    isUntypedRunnerGlobal(diagnostic, filter.runner);
+  const untypedGlobal = filter.layout.isTestFile(file) && filter.isUntypedGlobal(diagnostic);
   return !(
     filter.layout.isExcluded(file) ||
     filter.layout.isGeneratedPath(file) ||

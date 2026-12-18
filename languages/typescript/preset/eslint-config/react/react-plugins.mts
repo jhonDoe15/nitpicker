@@ -8,7 +8,7 @@ import testingLibrary from 'eslint-plugin-testing-library';
 import { inReactTestFilesOnly } from '../../eslint-plugin/rules/react-tests/react-test-files.mts';
 import { projectRunnerVocabulary } from '../../test-runner/vocabulary/typed-vocabulary.mts';
 import { engineCovers, replayedByEngine } from '../../eslint-plugin/replay/engine-replay.mts';
-import { isTypedOnEngine } from '../../eslint-plugin/engine/engine-requests.mts';
+import { isTypedReactXRule } from './rules/react-x/react-x-engine.mts';
 import { accessibilityRuleNames, testingLibraryHintsFor } from './react-rules.mts';
 import { accessibilityHints, accessibilityOptionOverrides } from './rules/accessibility-rules.mts';
 import { ENGINE_JSX_A11Y_RULES } from './rules/accessibility-engine.mts';
@@ -65,7 +65,7 @@ function hintedRules(prefix: string, rules: unknown, hints: Hints): RuleTable {
   return Object.fromEntries(
     Object.entries(hints).map(([name, hint]) => {
       const ruleId = `${prefix}/${name}`;
-      const typed = isTypedOnEngine(ruleId);
+      const typed = isTypedReactXRule(ruleId);
       const upstream = ruleNamed(rules, name);
       const source = reactXRuleSource(ruleId, upstream);
       const rule = withoutFixes(withHint(source, hint));
