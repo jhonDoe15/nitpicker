@@ -654,6 +654,7 @@ return .[empty(ancestor::*[self::ForStatement or self::ForeachStatement or self:
   </rule>
   <rule ref="category/java/multithreading.xml">
     <exclude name="AvoidSynchronizedAtMethodLevel"/>
+    <exclude name="AvoidSynchronizedStatement"/>
     <exclude name="DontCallThreadRun"/>
     <exclude name="NonThreadSafeSingleton"/>
     <!-- volatile is a valid visibility primitive. -->
@@ -699,6 +700,14 @@ return .[empty(ancestor::*[self::ForStatement or self::ForeachStatement or self:
       <!-- A synchronized method that only touches the class's own fields in memory, guarded by
            the same lock everywhere in the class, is the right use of the lock (the engine's
            nitpicker:inMemoryLock, which PMD reads as false). -->
+      <property name="violationSuppressXPath" value=".[nitpicker:inMemoryLock()]"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/multithreading.xml/AvoidSynchronizedStatement">
+    <properties>
+      <!-- A volatile double-checked lazy initialisation, or a block that only touches the
+           class's own fields in memory, guarded by the same lock everywhere in the class
+           (nitpicker:inMemoryLock, which PMD reads as false). -->
       <property name="violationSuppressXPath" value=".[nitpicker:inMemoryLock()]"/>
     </properties>
   </rule>
