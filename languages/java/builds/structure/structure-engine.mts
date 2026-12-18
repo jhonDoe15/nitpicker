@@ -2,8 +2,8 @@ import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 import {
-  runEngineSync,
   type EngineEnvironment,
   type EngineHooks,
   type EngineLog,
@@ -46,15 +46,15 @@ function leftToJvm(plan: StructureEnginePlan, reason: string, log: EngineLog | u
 }
 
 /**
- * Lets the engine write structure.json and classes.json for a module, as StructureMetrics would.
- * Returns false, with no report left behind, when the engine is off or declines the module (exit
- * status 3 with the reason on stderr), so the caller runs StructureMetrics instead.
+ * The engine's part of the structure metrics as steps (see `runSteps`): ends true once the engine wrote
+ * structure.json and classes.json, false, with no report left behind, when the engine is off or declines the
+ * module (exit status 3 with the reason on stderr), so the caller runs StructureMetrics instead.
  */
-export function structureOnEngine(
+export function* structureSteps(
   plan: StructureEnginePlan,
   environment: EngineEnvironment,
-  { run = (argumentList, options) => runEngineSync(argumentList, options), log }: EngineHooks = {},
-): boolean {
+  log?: EngineLog,
+): EngineSteps<boolean> {
   const logFile = path.join(path.dirname(plan.structure), STRUCTURE_ENGINE_LOG);
   removeReports(plan);
   rmSync(logFile, { force: true });
@@ -62,8 +62,8 @@ export function structureOnEngine(
   if (binary === undefined || plan.roots.length === 0) {
     return false;
   }
-  const { status, stderr } = run(
-    [
+  const { status, stderr } = yield {
+    argumentList: [
       'java-structure',
       '--structure',
       plan.structure,
@@ -73,11 +73,21 @@ export function structureOnEngine(
       plan.projectDir,
       ...plan.roots,
     ],
-    { binary, environment },
-  );
+    binary,
+    environment,
+  };
   if (status !== 0 || !existsSync(plan.structure) || !existsSync(plan.classes)) {
     return leftToJvm(plan, stderr.trim() || `exit status ${String(status)}`, log);
   }
   writeFileSync(logFile, ENGINE_USED);
   return true;
+}
+
+/** `structureSteps` run on their own. */
+export function structureOnEngine(
+  plan: StructureEnginePlan,
+  environment: EngineEnvironment,
+  { run, log }: EngineHooks = {},
+): boolean {
+  return runSteps(structureSteps(plan, environment, log), run);
 }
