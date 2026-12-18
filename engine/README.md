@@ -1277,9 +1277,10 @@ of their source (`errorprone-processors-shapes`); the Lombok fixture passes the 
 ### Auditing call resolution (`--audit-calls`)
 
 A development mode that cross-checks the engine's type answers without Error Prone. `--audit-calls <class dirs>` (a file
-or a `:`/newline list, like `--classes`) runs only the `_CallAudit` rule: for every method call in a source file it
-compares the method the engine resolves with the invoke instructions (`invokevirtual`, `invokespecial`, `invokestatic`,
-`invokeinterface`) javac wrote on the same line of the file's class files (javac puts a call at its opening parenthesis).
+or a list, one per line or `:`-separated (`;` on Windows), like `--classes`) runs only the `_CallAudit` rule: for
+every method call in a source file it compares the method the engine resolves with the invoke instructions
+(`invokevirtual`, `invokespecial`, `invokestatic`, `invokeinterface`) javac wrote on the same line of the file's class
+files (javac puts a call at its opening parenthesis).
 Methods match by name and erased descriptor; owners are not compared, since javac writes the qualifying type and the
 engine the declaring one, and a `MethodHandle` or `VarHandle` call matches by name. A row is a call that differs, that
 the engine left unresolved or that has no instruction on its line, or a file with no class file; the report also gets
