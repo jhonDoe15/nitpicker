@@ -99,7 +99,7 @@ pub struct XPathRules {
 }
 
 thread_local! {
-    static COMPILED: RefCell<(u64, Option<Rc<Vec<Compiled>>>)> = const { RefCell::new((u64::MAX, None)) };
+    static COMPILED: RefCell<crate::engine::request::cache::Kept<Option<Rc<Vec<Compiled>>>>> = const { RefCell::new(crate::engine::request::cache::Kept::new()) };
 }
 
 /// The rules of the `--xpath-rules` file, none without one.
@@ -455,6 +455,5 @@ fn formatted(pattern: &str, image: Option<&str>) -> String {
 }
 
 fn refuse(problem: &str) -> ! {
-    eprintln!("nitpicker-engine: {problem}");
-    std::process::exit(2)
+    crate::engine::stop::stop(2, &format!("nitpicker-engine: {problem}"))
 }

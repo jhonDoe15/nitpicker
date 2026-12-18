@@ -92,6 +92,11 @@ nitpicker-engine cpd <folder>... --report <file> [--tokens <n>]"),
 nitpicker-engine java-structure --structure <out> --classes <out> --project <folder> <folder>..."),
     public("java-reuse", "near-duplicate units, definitions and imports per listed Java file, as JSON lines", "\
 nitpicker-engine java-reuse --files <list> [--out <file>]"),
+    public("java-module", "every rule family of one Java source set in one process", "\
+nitpicker-engine [settings] java-module <request.json>
+  {handBack: <file>, families: [{name, command: java|cpd|java-structure|java-reuse|java-design-facts|spring-arch,
+  arguments: [...]}]}: each family writes what its own command writes; the hand-back file lists the families that
+  stopped, with the exit status of their own command. --debug module-view=separate runs them one by one"),
     public("effects", "what Java methods do, from class files", "\
 nitpicker-engine effects <request.json> | effects --input <input.txt> --output <effects.json> [--dump <file>]"),
     public("spring-arch", "Spring architecture rules on class files", "\

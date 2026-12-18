@@ -73,6 +73,7 @@ pub const DEBUG: &[Debug] = &[
     debug("test-panic", "NITPICKER_ENGINE_TEST_PANIC", "=<text>: panic on every file whose path holds the text (tests)"),
     debug("estree-view", "", "=json|compare: build the ESTree view from oxc's JSON text as before, or both and name differences"),
     debug("effects-view", "", "=consumer: effects analyses each module of a build on its own, as the removed Java pass did"),
+    debug("module-view", "", "=separate: java-module runs each family as its own call would, one after another, for comparing"),
 ];
 
 #[derive(Default)]
@@ -157,7 +158,7 @@ fn switches(listed: &str) -> Result<Vec<(&'static str, String)>, String> {
 }
 
 /// Every value of a setting, as given; for the flags of a request, which are read from the request.
-pub(super) fn given(flag: &str) -> Option<&'static Vec<String>> {
+pub(crate) fn given(flag: &str) -> Option<&'static Vec<String>> {
     store().given.get(flag)
 }
 

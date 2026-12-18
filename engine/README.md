@@ -145,6 +145,38 @@ The commands that write facts rather than findings start their JSON with the sam
 
 `cpd` keeps PMD CPD's XML report, which nitpicker reads as CPD's own.
 
+### One module request (`java-module`)
+
+`nitpicker-engine [settings] java-module <request.json>` answers every rule family of one Java source set (or of the
+sets of one module) in one process (`src/java/module/`, #4441). The request is
+`{"handBack": <file>, "families": [{"name", "command", "arguments"}]}`: `command` is `java`, `cpd`, `java-structure`,
+`java-reuse`, `java-design-facts` or `spring-arch`, and `arguments` are what that command takes on its own, `--run`
+files included. The flags that differ between source sets (`--errorprone-only`, `--xpath-only`, `--main-roots` and
+the rest of `engine::request::PER_REQUEST`) go in the family's arguments and become its own `Request`; on the command
+line they are refused. A build-wide setting (`--xpath-rules`, `--jdk`, ...) goes on the command line, once for every
+family, and a family that repeats one must give the same value. Each family writes the files its own command writes,
+in the same format, so nothing that reads them changes.
+
+The `java` families are lenses over one visit: each file of their union is outlined once for every lens that needs a
+project and parsed once for every lens's rules, and the first `java-structure` family takes its facts from the same
+tree (a file the lenses do not list is parsed for it alone). Each lens keeps its own rules, settings, class path and
+project, built from the outlines of its own files in its own order, so its findings are those of its own call. Lenses
+share a visit only when they read files in the same character set; `java-structure` reads UTF-8, so it joins the
+lenses without `--encoding`. Thread caches keep the last `request::cache::KEPT` requests, so lenses that interleave
+on a thread do not refill each other's. `cpd` (its own lexer), `java-reuse` (the tree of the raw text),
+`java-design-facts` (every tree held at once) and `spring-arch` (class files) run after the visit, each as its own
+command would. stderr has one line per visit:
+`java-module: <n> files, each outlined once and parsed once for <k> lenses ...`.
+
+A family that stops is listed in the hand-back file (`#/definitions/java-module` of
+`../spec/engine-facts.schema.json`) with the exit status its own command would have given and its last stderr line,
+and the other families' files stand: a usage error (2), a hand-back to the tool the engine replaces (3), a crash
+(101). A panic on one file stays inside the family as before (`src/engine/guard.rs`). Commands stop through
+`engine::stop::stop`, which exits the process except inside `java-module`'s families. The command exits 0 once it has
+written the hand-back file, and 2 when the request itself cannot be read. `--debug module-view=separate` runs every
+family as its own command would, one after another in the process, for comparing; `tests/java_module.rs` checks that
+both ways write the same bytes as separate calls.
+
 ## Custom rules
 
 A project can write its own rules as YAML or JSON files, one rule per file, without Rust (design in issue #3107;

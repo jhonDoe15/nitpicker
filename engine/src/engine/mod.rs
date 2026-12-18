@@ -8,6 +8,7 @@ pub mod run_file;
 pub mod runner;
 pub mod settings;
 pub mod source;
+pub mod stop;
 
 use finding::Finding;
 use source::SourceFile;

@@ -4,7 +4,7 @@
 //! does not matter. The names are the JDK's names and aliases for the set, compared without case.
 use encoding_rs::Encoding;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Charset {
     /// ISO-8859-1: each byte is the character with that number.
     Latin1,
