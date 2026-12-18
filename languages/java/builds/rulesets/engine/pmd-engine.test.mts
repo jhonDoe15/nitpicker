@@ -1,3 +1,4 @@
+import { contextMarkRules } from './marks/context-marks.mts';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -109,6 +110,7 @@ describe('pmdRulesetsWithEngine', () => {
       { ...xpathRule('Fast'), exclude: [`${root}/src/test/.*`] },
       { ...xpathRule('Theirs'), exclude: [], vouch: true },
       { ...xpathRule('FastTest'), exclude: [`${root}/src/main/.*`] },
+      ...contextMarkRules(),
     ]);
     expect(parseJson(readFileSync(path.join(plan.reportDir, ENGINE_SARIF), 'utf8'))).toEqual({
       version: '2.1.0',
@@ -403,6 +405,7 @@ describe('pmdRulesetsWithEngine with rulesets the project touches', () => {
         exclude: [`${path.dirname(plan.reportDir)}/src/main/.*`],
         vouch: true,
       },
+      ...contextMarkRules(),
     ]);
   });
 

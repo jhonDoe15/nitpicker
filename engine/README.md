@@ -551,7 +551,8 @@ method.
   the lifecycle callbacks, a `@ConfigurationProperties` setter), `construction` (the part of `init` that runs
   per instance: constructors and instance initializers), `post-construct` (`@PostConstruct`,
   `afterPropertiesSet`, a `@Bean(initMethod)` target), `startup` (`ApplicationRunner`, `CommandLineRunner`,
-  `afterSingletonsInstantiated`, an `@EventListener` of `ApplicationReadyEvent`, `ApplicationStartedEvent` or
+  `afterSingletonsInstantiated`, a Play plugin's `onApplicationStart` or `afterApplicationStart`, an
+  `@EventListener` of `ApplicationReadyEvent`, `ApplicationStartedEvent` or
   `ContextRefreshedEvent`), `setup` (`init` and `startup`), `shutdown` (`@PreDestroy`, `destroy`, `close`,
   `stop`, an `@EventListener` of `ContextClosedEvent`), `scheduled` (`@Scheduled`), `listener` (the message
   listener annotations, and any other `@EventListener`), `boundary` (`scheduled` and `listener`), `request`
@@ -580,6 +581,24 @@ method.
   ...), joined by `!`, `&&` and `||`; a `break` or `return` under a branch in its body makes it an ordinary
   loop. The effects pass asks the same of bytecode for `run()`, where a loop that switches is never polling.
   A loop with no test at all is polling even when it ends by an exception (a read until end of file).
+- `nitpicker:inMemoryLock()` on a `synchronized` method or a `synchronized` block (`facts/locks.rs`): the lock
+  guards only the class's own memory, the same way everywhere in the class. Either a double-checked lazy
+  initialisation of a private `volatile` field (`if (f == null) { synchronized (m) { if (f == null) { f = ...; } } }`,
+  each block holding only that, the class's own instance or class as the monitor, no other write or change of the
+  field outside construction), or a section that only reads and writes private fields of its own class
+  (primitives, boxed values, strings, and `java.util` collections it creates itself in a final field), calls only
+  its own private helpers (resolved by signature, their bodies held to the same rule), `Math`,
+  `System.currentTimeMillis`/`nanoTime`, `Objects` and the collection methods that take no function, and creates
+  nothing; and every use of each field it touches outside the class's construction runs under the same monitor (a
+  `java.util.concurrent` collection may also be read without it). The monitor is `this`, the class's own class
+  literal or a private final field no local hides; a static field needs a static one. Code in a lambda, a method
+  reference or a nested class, a name a local may hide, and a field reached through another object keep the
+  finding.
+
+Rules of tools that run outside the engine ask the facts through marks: `languages/java/builds/rulesets/engine/
+marks/context-marks.json` lists XPath rules that the engine run of a module's PMD rules adds; their rows are written
+to `context-marks.json` in the module's report folder instead of the PMD report, and a forbidden-apis finding of the
+rule a mark names on a marked line is dropped (`guards/forbidden-apis.mts`).
 
 ## PMD behaviour the engine copies
 

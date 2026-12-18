@@ -26,7 +26,7 @@ public class Lazies {
 
     Config config() {
         if (config == null) {
-            // safe; needs engine lock facts to suppress
+            // safe
             synchronized (this) { // R
                 if (config == null) {
                     config = repository.load();
@@ -38,7 +38,7 @@ public class Lazies {
 
     static Config global(Repository source) {
         if (global == null) {
-            // safe; needs engine lock facts to suppress
+            // safe
             synchronized (Lazies.class) { // R
                 if (global == null) {
                     global = source.load();

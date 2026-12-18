@@ -1,3 +1,4 @@
+import { contextMarkRules } from './marks/context-marks.mts';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -88,6 +89,7 @@ describe('pmdRulesetsWithEngine with a project ruleset', () => {
         vouch: false,
       },
       { ...xpathRule('Theirs'), exclude: [], vouch: true },
+      ...contextMarkRules(),
     ]);
     expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(true);
   });
