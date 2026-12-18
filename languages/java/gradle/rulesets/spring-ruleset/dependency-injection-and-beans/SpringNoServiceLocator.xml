@@ -4,8 +4,13 @@
     <properties><property name="xpath"><value><![CDATA[
 let $lookups := ('getBean', 'getBeansOfType', 'getBeanNamesForType', 'getBeanProvider', 'getBeansWithAnnotation',
       'getBeanNamesForAnnotation', 'containsBean'),
+    $enumerates := function($call) {
+      $call/@MethodName = ('getBeansOfType', 'getBeanNamesForType', 'getBeansWithAnnotation', 'getBeanNamesForAnnotation')
+      or $call[@MethodName = 'getBeanProvider']/parent::MethodCall/@MethodName = ('orderedStream', 'stream')
+    },
     $locates := function($class) {
-      exists($class/ClassBody//MethodCall[@MethodName = $lookups])
+      exists($class/ClassBody//MethodCall[@MethodName = $lookups]
+        [not($enumerates(.) and (. ! nitpicker:runsAt('setup')))])
       or exists($class/ClassBody//FieldDeclaration[@Static = true()]
         /ClassType[pmd-java:typeIs('org.springframework.beans.factory.BeanFactory')
           or pmd-java:typeIs('org.springframework.context.ApplicationContext')])

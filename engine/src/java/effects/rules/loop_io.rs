@@ -8,6 +8,7 @@ use crate::java::bytecode::pool::Member;
 use crate::java::effects::batch::Batching;
 use crate::java::effects::classes::index::ACC_INTERFACE;
 use crate::java::effects::flow::lambdas::Use;
+use crate::java::effects::flow::loops::Loop;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::{Program, is_abstract};
@@ -58,7 +59,7 @@ struct LoopIo<'a> {
 }
 
 pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
-    let walker = Walker::new(program, true).sparing_fixed();
+    let walker = Walker::new(program, true).sparing_fixed().sparing_polls();
     let (batching, memo) = (Batching::new(program), Memo::new(program));
     let (entered, outer, declared) = (HashMap::new(), HashMap::new(), HashMap::new());
     let handled = HashMap::new();
@@ -103,7 +104,8 @@ impl Visitor for LoopIo<'_> {
         if handled || deferred(self.program, flow, lambda) || self.memo.keyed_once(flow, lambda) {
             return true;
         }
-        let looped = self.program.loops(flow).iter().any(|found| found.contains(at) && !found.paging && !found.fixed);
+        let per_item = |found: &&Loop| !found.paging && !found.fixed && !found.polling;
+        let looped = self.program.loops(flow).iter().filter(per_item).any(|found| found.contains(at));
         let outer = looped || self.entered.get(&flow.id).copied().unwrap_or(false);
         for body in &lambda.bodies {
             self.outer.insert(body.id, outer);

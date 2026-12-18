@@ -85,6 +85,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE: {
     text: 'Nullcheck of value previously dereferenced',
     levels: { 1: ERROR, 2: WARNING },
+    placement: SHOWN,
   },
   PREDICTABLE_RANDOM: {
     text: 'Predictable pseudorandom number generator',
@@ -218,10 +219,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     text: 'A parameter is dead upon entry to a method but overwritten',
     levels: { 1: ERROR, 2: ERROR },
   },
-  PA_PUBLIC_PRIMITIVE_ATTRIBUTE: {
-    text: 'Primitive field is public',
-    levels: { 2: NOTE },
-  },
+  PA_PUBLIC_PRIMITIVE_ATTRIBUTE: { text: 'Primitive field is public', levels: { 2: NOTE } },
   PA_PUBLIC_ARRAY_ATTRIBUTE: { text: 'Array-type field is public', levels: { 2: NOTE } },
   SS_SHOULD_BE_STATIC: {
     text: 'Unread field: should this field be static?',

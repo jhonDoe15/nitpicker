@@ -5,5 +5,6 @@ pub mod parse;
 pub mod value;
 pub mod vouched;
 pub mod extra;
+pub mod facts;
 #[cfg(test)]
 mod node_names;

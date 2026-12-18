@@ -12,7 +12,7 @@ import {
 import {
   type FileCounter,
   deadlineScaleOf,
-  memoryEstimateMegabytes,
+  memoryEstimate,
   moduleAllowanceMs,
   projectFileCount,
   scaledDeadlineMs,
@@ -43,6 +43,7 @@ export type PreparedTask = {
   readonly timeoutMs: number;
   readonly sizeAllowanceMs: number;
   readonly memoryMegabytes: number;
+  readonly ownProcessMegabytes: number;
   readonly configuredTimeout: boolean;
   readonly reportedTools: readonly string[];
   readonly acceptedExitCodes: readonly number[];
@@ -158,6 +159,7 @@ function createTask(
   });
   validateInvocation(analyzer.name, invocation);
   const allowanceMs = sizeAllowanceMs(analyzer, liveProjectRoot, countFiles);
+  const memory = memoryEstimate(analyzer, liveProjectRoot, countFiles);
   return {
     name: analyzer.name,
     dependencies: analyzer.dependencies ?? [],
@@ -167,7 +169,8 @@ function createTask(
     executionPriority: analyzer.executionPriority ?? 0,
     timeoutMs: baseTimeoutMs(analyzer) + allowanceMs,
     sizeAllowanceMs: allowanceMs,
-    memoryMegabytes: memoryEstimateMegabytes(analyzer, liveProjectRoot, countFiles),
+    memoryMegabytes: memory.total,
+    ownProcessMegabytes: memory.ownProcess,
     configuredTimeout: analyzer['configuredTimeout'] === true,
     reportedTools: [...(analyzer.reportedTools ?? []), ...carried.map(({ name }) => name)],
     acceptedExitCodes: [0, ...(analyzer.findingExitCodes ?? [])],

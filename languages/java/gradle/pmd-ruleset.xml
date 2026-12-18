@@ -14,6 +14,7 @@
          xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
   <description>Nitpicker's PMD categories for main and test sources.</description>
   <rule ref="category/java/errorprone.xml">
+    <exclude name="AvoidCatchingThrowable"/>
     <exclude name="TestClassWithoutTestCases"/>
     <exclude name="AvoidFieldNameMatchingMethodName"/>
     <exclude name="CloseResource"/>
@@ -758,7 +759,39 @@ return .[count(*) = 2
       </property>
     </properties>
   </rule>
-  <rule ref="category/java/design.xml/AvoidCatchingGenericException"/>
+  <rule ref="category/java/errorprone.xml/AvoidCatchingThrowable">
+    <properties>
+      <!-- A health probe must report any failure as "down", errors such as a missing class included, rather than
+           crash the health endpoint: a catch (Throwable) in one that returns the throwable in its status, or hands it
+           to the status builder (down(t), withException(t)), is the probe's job. Other catch (Throwable), and a probe that drops it, are still reported. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+ancestor::CatchClause[1][. ! nitpicker:runsAt('health')]
+  [let $caught := CatchParameter/VariableId/@Name
+   return exists(Block//ReturnStatement[.//MethodCall[@MethodName = ('down', 'withException', 'status', 'outOfService', 'unknown')]]
+       //VariableAccess[@Name = $caught]
+     | Block//MethodCall[@MethodName = ('down', 'withException', 'status', 'outOfService', 'unknown')]
+       /ArgumentList/VariableAccess[@Name = $caught])]
+]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule ref="category/java/design.xml/AvoidCatchingGenericException">
+    <properties>
+      <!-- A catch-all that logs the exception at a scheduler or message-listener boundary is the intended design:
+           an escaping exception would end the scheduled run or make the broker redeliver the message again and
+           again. Catch-alls in request handlers and other methods, and boundary catch-alls that drop the exception,
+           are still reported. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+ancestor::CatchClause[1][. ! nitpicker:runsAt('boundary')]
+  [let $caught := CatchParameter/VariableId/@Name
+   return exists(Block//MethodCall[@MethodName = ('error', 'warn', 'info', 'debug', 'trace', 'log', 'fatal')]
+     /ArgumentList/VariableAccess[@Name = $caught])]
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <!-- Boolean logic with an exact simpler form: each message names the simpler form. -->
   <rule ref="category/java/design.xml/SimplifyBooleanReturns"
         message="Return the condition instead of branching to true or false: if (c) return true; return false; is return c;, and if (c) return true; return x; is return c || x;.">
@@ -873,6 +906,9 @@ return //MethodCall
        $arguments := ArgumentList/*
    return exists($catch)
      and not(matches($caught, '^(?:_|ignore\w*|expected\w*|unused\w*)$', 'i'))
+     and not($catch/CatchParameter/ClassType[pmd-java:typeIsExactly('java.lang.InterruptedException')]
+       and exists($catch/Block//MethodCall[@MethodName = 'interrupt'][ArgumentList/@Size = 0]
+         [*[1][self::MethodCall][@MethodName = 'currentThread'][*[1][self::TypeExpression]]]))
      and empty(($arguments | $arguments/ArrayInitializer/*)[not(self::NullLiteral)]
        [(self::VariableAccess and @Name = $caught)
          or (self::CastExpression and *[last()][self::VariableAccess and @Name = $caught])
