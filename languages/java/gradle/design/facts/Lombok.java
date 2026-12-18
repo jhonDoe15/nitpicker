@@ -29,7 +29,7 @@ public final class Lombok {
       return false;
     }
     try {
-      String text = Files.readString(config);
+      String text = new String(Files.readAllBytes(config), java.nio.charset.StandardCharsets.UTF_8);
       return text.contains("lombok.accessors") || text.contains("lombok.getter");
     } catch (java.io.IOException unreadable) {
       return true;

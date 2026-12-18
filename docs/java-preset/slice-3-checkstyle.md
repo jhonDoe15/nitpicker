@@ -89,6 +89,11 @@ differs from the original tool's:
   its two-space layout. When an unformatted project is indented with four spaces, nitpicker scales the offsets to
   4 and sets `braceAdjustment` to 0, so a brace on its own line (`if (x)` then `{` below it) is expected at the
   level of its statement, not two columns further in. A brace at any other column is still reported.
+- **Array initializers in four-space code.** google_checks sets `arrayInitIndent` to 2 beside a line-wrapping
+  indentation of 4, so the elements of an array initializer (including an annotation array) are expected at
+  one of those two offsets. When an unformatted project is indented with four spaces, nitpicker sets
+  `arrayInitIndent` to 8, so elements at +4 (the block width) or +8 (the usual continuation indent) pass.
+  Elements at any other offset (+2, +6, +12) are still reported.
 - **Underscores in test method names.** google_checks lets a method annotated with a test annotation join
   lowerCamelCase parts with underscores, but only parts that start with a lowercase letter and a lowercase letter or
   digit (`parse_rejectsEmpty`). nitpicker keeps that rule for the first part and lets the later parts be any

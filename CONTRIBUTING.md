@@ -64,9 +64,23 @@ plain JavaScript.
 CI time, not review size, limits how fast changes land, so related issues ship together: fewer pull
 requests start fewer CI runs, and every change still passes the same checks.
 
-- **Coordinator issues.** A bigger feature or refactor gets a coordinator issue with the `batch`
-  label, such as #147 for the move to TypeScript. It lists each child issue as a checklist item with
-  the order to do them in, what each one depends on, and the pull request it ships in.
+- **Facet labels.** Every issue has one `lang:` label (java, typescript, rust, go, kotlin, python or
+  any), at least one `tool:` label (the outside tool, `tool: own` for nitpicker's own rules and code,
+  `tool: engine` for the engine core) and one `kind:` label (false-positive, parity, port, no-start,
+  new-rule, speed, memory, bug, feature, ci, design, docs or tracking). `status: on-hold` and
+  `status: waiting` mark issues not to start, and `framework: spring` or `framework: react` narrows
+  rule issues further. The label descriptions say what each value means.
+- **Batches are filters.** A batch is the set of open issues that share a `lang:`, `tool:` and `kind:`
+  value, such as `lang: java` + `tool: error-prone` + `kind: false-positive`, taken in score order.
+  An issue with several `tool:` labels belongs to each of those filters.
+  One filter touches one tool's files, so two batches from different filters rarely collide. When a
+  filter holds more than 10 issues, take the first 10 by score, or narrow it with `framework:` or by
+  rule. A pull request can carry several batches of the same direction (see below); it lists the
+  issues it ships, and no label marks them.
+- **Coordinator issues.** A bigger feature or refactor that crosses filters gets a coordinator issue
+  with `kind: tracking`, such as #147 for the move to TypeScript. It lists each child issue as a
+  checklist item with the order to do them in, what each one depends on, and the pull request it
+  ships in.
 - **Nesting.** A coordinator issue can list other coordinator issues, so small batches join into
   bigger ones. Each connected group of issues becomes one pull request, with one commit per child
   issue whose message names that issue. The pull request closes the child issues it completes, and
@@ -76,7 +90,8 @@ requests start fewer CI runs, and every change still passes the same checks.
   same feature or of closely related features into one pull request, and split a feature that needs
   more into nested batches that land one after another, each its own pull request.
 - **New work.** Before starting an issue, check whether it belongs to an open coordinator issue, and
-  add a new issue to the coordinator issue it fits. An issue that fits no batch can still ship alone.
+  add a new issue to the coordinator issue it fits. An issue that fits no filter or coordinator issue
+  can still ship alone.
 - **CI.** Run the focused local checks for each commit, then push the batch. A pull request into
   `integration` merges without a CI run of its own; the run on `integration` after the merge checks
   it, and what it reports is fixed forward there in one more push rather than one push per failure.

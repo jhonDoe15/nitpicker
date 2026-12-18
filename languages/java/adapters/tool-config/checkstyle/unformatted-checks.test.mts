@@ -43,7 +43,7 @@ describe('unformattedCheckstyle', () => {
         )
         .replace('"braceAdjustment" value="2"', '"braceAdjustment" value="0"')
         .replace('"caseIndent" value="2"', '"caseIndent" value="4"')
-        .replace('"arrayInitIndent" value="2"', '"arrayInitIndent" value="4"'),
+        .replace('"arrayInitIndent" value="2"', '"arrayInitIndent" value="8"'),
     );
   });
 

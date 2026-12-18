@@ -33,7 +33,7 @@ import {
 import { checkedModules, isWholeBuild } from './checked-modules.mts';
 import { startGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
-import { errorPronePlanNotes } from '../errorprone/plans/plan-notes.mts';
+import { javaRunNotes } from '../../builds/paths/outside-roots.mts';
 import { withFrozenListings } from '../../../../shared/project-files/listing-cache.mts';
 
 type KotlinArgumentsRun = (kotlinArguments: readonly string[]) => void;
@@ -202,7 +202,7 @@ function reportsAfterGradleExited(
       imports: read.imports,
       testsFailures: withRootSourceRoots(testsFailures, report.modules),
       notAffected: readNotAffected(reportBase),
-      runNotes: errorPronePlanNotes(report.modules),
+      runNotes: javaRunNotes(report.modules),
     };
   } finally {
     awaitEffects();
@@ -274,7 +274,7 @@ function mavenFindings(projectRoot: string, options: JavaRunOptions): JavaReport
     imports: read.imports,
     testsFailures: run.testsFailures,
     notAffected: run.notAffected,
-    runNotes: errorPronePlanNotes(
+    runNotes: javaRunNotes(
       moduleDirs.map((moduleDir) => ({
         dir: path.relative(projectRoot, moduleDir),
         reportRoot: path.join(moduleDir, MAVEN_REPORT_DIRECTORY),
