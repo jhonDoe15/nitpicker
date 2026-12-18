@@ -32,11 +32,12 @@ function argumentType(source: SourceFile, caller: Frame, { from, to }: Span): st
 
 const DISTINCT = new Set(['String', 'int', 'boolean']);
 
+type CallSite = { readonly frames: readonly Frame[]; readonly open: number };
+
 export function callTarget(
   source: SourceFile,
   caller: Frame,
-  frames: readonly Frame[],
-  open: number,
+  { frames, open }: CallSite,
 ): Frame | undefined {
   const args = parts(source, open);
   const matching = frames.filter(({ params }) => params.length === args.length);

@@ -13,6 +13,7 @@ import { escapeRegExp as escapeRegExpUntyped } from '../../../../../../shared/pa
 import type { SourceIndex } from '../../source-facts/source-index.mts';
 import { classTable, type ClassTable, type Lineage, type Located } from './class-lineage.mts';
 import { statementPrefix } from '../../../../fix/recipes/shared/spans.mts';
+import { ABSENT, LISTED, NOT_A_LOCAL, RETURNS } from './results/step-names.mts';
 import { runsLambda, soleLocal } from './jdk-functions.mts';
 import { outsideOverloads, playOneCalls } from './play-one.mts';
 import {
@@ -61,17 +62,16 @@ type Facts = {
 type Call = { readonly name: string; readonly count: number };
 
 type Binding = 'listed' | 'unlisted' | 'absent';
-
 type Step = 'ends' | 'returns' | Next;
 type Next = { readonly place: At; readonly body: string; readonly member?: Member };
 
 function verdict(ends: boolean): Step {
-  return ends ? 'ends' : 'returns';
+  return ends ? 'ends' : RETURNS;
 }
 
 function bodyStep(place: At, body: string, member?: Member): Step {
   if (/\breturn\b/u.test(body)) {
-    return 'returns';
+    return RETURNS;
   }
   return member === undefined ? { place, body } : { place, body, member };
 }
@@ -89,12 +89,12 @@ function boundListed(facts: Facts, found: Lineage, name: string): Binding {
       classes.interfacesHave(step, name),
   );
   if (bound !== undefined) {
-    return isListed(facts, bound.name, name) ? 'listed' : 'unlisted';
+    return isListed(facts, bound.name, name) ? LISTED : 'unlisted';
   }
   if (found.outside.some((owner) => isListed(facts, owner, name))) {
-    return 'listed';
+    return LISTED;
   }
-  return found.ambiguous || found.outside.length > 0 ? 'unlisted' : 'absent';
+  return found.ambiguous || found.outside.length > 0 ? 'unlisted' : ABSENT;
 }
 
 function closedStep(facts: Facts, found: Located, { name, count }: Call): Step {
@@ -111,7 +111,7 @@ function closedStep(facts: Facts, found: Located, { name, count }: Call): Step {
     !classes.inherits(lineage, name) &&
     !outsideOverloads(lineage.outside, name);
   if (!closed) {
-    return 'returns';
+    return RETURNS;
   }
   const memo = facts.known.get(member);
   const place = { file: found.file, source: found.source, at: member.bodyStart + 1 };
@@ -124,16 +124,16 @@ function enclosingBound(facts: Facts, place: At, name: string): Binding {
   const bindings = facts.classes
     .at(place.file, place.source, place.at)
     .map((caller) => boundListed(facts, facts.classes.lineage(caller), name));
-  return bindings.find((binding) => binding !== 'absent') ?? 'absent';
+  return bindings.find((binding) => binding !== ABSENT) ?? ABSENT;
 }
 
 function unqualifiedStep(facts: Facts, place: At, call: Call): Step {
   const { classes } = facts;
   const site = classes.member(place.file, place.source, place.at);
   if (site === undefined) {
-    return 'returns';
+    return RETURNS;
   }
-  if (enclosingBound(facts, place, call.name) === 'listed') {
+  if (enclosingBound(facts, place, call.name) === LISTED) {
     return 'ends';
   }
   if (classes.declarations(site, call.name) > 0) {
@@ -152,7 +152,7 @@ function superStep(facts: Facts, place: At, name: string): Step {
   const found = caller === undefined ? undefined : facts.classes.lineage(caller);
   return verdict(
     found !== undefined &&
-      boundListed(facts, { ...found, classes: found.classes.slice(1) }, name) === 'listed',
+      boundListed(facts, { ...found, classes: found.classes.slice(1) }, name) === LISTED,
   );
 }
 
@@ -173,7 +173,7 @@ function lambdaStep(
       ? undefined
       : (declaration.exec(topLevel(clean.slice(method.bodyStart + 1, place.at))) ?? undefined);
   if (method === undefined || found === undefined) {
-    return 'not-a-local';
+    return NOT_A_LOCAL;
   }
   const start = method.bodyStart + 1 + found.index + found[0].length - 1;
   const lambda =
@@ -181,7 +181,7 @@ function lambdaStep(
     soleLocal(clean.slice(method.start, method.end), id);
   return lambda
     ? bodyStep({ ...place, at: start + 1 }, clean.slice(start + 1, closing(clean, start)))
-    : 'returns';
+    : RETURNS;
 }
 
 function qualifiedStep(facts: Facts, place: At, call: Call & { readonly receiver: string }): Step {
@@ -190,19 +190,19 @@ function qualifiedStep(facts: Facts, place: At, call: Call & { readonly receiver
   const site = classes.member(place.file, place.source, place.at);
   const lambda =
     site === undefined || receiver.includes('.')
-      ? 'not-a-local'
+      ? NOT_A_LOCAL
       : lambdaStep(facts, place, { site, variable: receiver, name });
-  if (lambda !== 'not-a-local') {
+  if (lambda !== NOT_A_LOCAL) {
     return lambda;
   }
   const from = classes.at(place.file, place.source, place.at)[0];
   const target =
     from === undefined ? { ambiguous: true as const } : classes.resolve(from, receiver);
   if ('found' in target) {
-    if (boundListed(facts, classes.lineage(target.found), name) === 'listed') {
+    if (boundListed(facts, classes.lineage(target.found), name) === LISTED) {
       return 'ends';
     }
-    return site === undefined ? 'returns' : closedStep(facts, target.found, call);
+    return site === undefined ? RETURNS : closedStep(facts, target.found, call);
   }
   return verdict(
     'outside' in target &&
@@ -216,11 +216,11 @@ function callStep(facts: Facts, place: At, statement: string): Step {
   const call = CALL.exec(statement) ?? undefined;
   const name = call?.[2];
   if (call === undefined || name === undefined) {
-    return 'returns';
+    return RETURNS;
   }
   const close = balancedEnd(statement, call[0].length - 1, PARENTHESES);
   if (close !== statement.length - 1) {
-    return 'returns';
+    return RETURNS;
   }
   const count = listLength(statement.slice(call[0].length, close), '([{', ')]}');
   const receiver = call[1]?.replaceAll(/\s/gu, '');
@@ -239,7 +239,7 @@ function lastStep(facts: Facts, { place, body }: Next): Step {
 
 function chainEnds(facts: Facts, first: Step): boolean {
   const chain = typeof first === 'object' ? [first] : [];
-  let last: 'ends' | 'returns' = typeof first === 'object' ? 'returns' : first;
+  let last: 'ends' | 'returns' = typeof first === 'object' ? RETURNS : first;
   for (const next of chain) {
     if (next.member !== undefined) {
       facts.known.set(next.member, false);

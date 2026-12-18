@@ -19,7 +19,6 @@ type WrittenParsed = Omit<Parsed, 'declaredTypes' | 'memberNames'> & {
   readonly memberNames: readonly string[];
 };
 
-/** A file's line; the header line and a file's hand-back line carry no units. */
 type FileLine = WrittenParsed & {
   readonly path: string;
   readonly nearDuplicateUnits: readonly EngineUnit[];

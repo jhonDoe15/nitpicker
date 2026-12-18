@@ -42,13 +42,6 @@ describe('SelfRecursion in Java', () => {
     expect(findings[0]?.message.startsWith('`even` and `odd` call each other.')).toBe(true);
   });
 
-  it('reports only the recursive overload when the signatures have equal arity', () => {
-    const findings = java(`  String read(String key) { return key.isEmpty() ? key : read(1); }
-  String read(int depth) { return depth == 0 ? "" : read(depth); }`);
-
-    expect(findings.map(({ location }) => location.line)).toEqual([4]);
-  });
-
   it('allows delegation to an overload declared without a body with a different argument type', () => {
     expect(
       java(
@@ -57,11 +50,49 @@ describe('SelfRecursion in Java', () => {
     ).toEqual([]);
   });
 
-  it('keeps calls with string and boolean literals on their own overload', () => {
-    const findings = java(`  String read(String key) { return key.isEmpty() ? key : read(""); }
-  String read(boolean flag) { return flag ? read(false) : ""; }`);
-
-    expect(findings.map(({ location }) => location.line)).toEqual([3, 4]);
+  it.each([
+    [
+      'reports only the recursive overload when the signatures have equal arity',
+      `  String read(String key) { return key.isEmpty() ? key : read(1); }
+  String read(int depth) { return depth == 0 ? "" : read(depth); }`,
+      [4],
+    ],
+    [
+      'reports a package-qualified static call to its own class',
+      `  static int parseFrom(int n) { return n == 0 ? 0 : shop.Walker.parseFrom(n - 1); }`,
+      [3],
+    ],
+    [
+      'keeps calls with string and boolean literals on their own overload',
+      `  String read(String key) { return key.isEmpty() ? key : read(""); }
+  String read(boolean flag) { return flag ? read(false) : ""; }`,
+      [3, 4],
+    ],
+    [
+      'distinguishes a nested static target from its enclosing wrapper',
+      `  static int parseFrom(int n) { return Walker.Proto.parseFrom(n); }
+  static class Proto {
+    static int parseFrom(int n) { return n == 0 ? 0 : Walker.Proto.parseFrom(n - 1); }
+  }`,
+      [5],
+    ],
+    [
+      'keeps reporting typed calls inside an anonymous class body',
+      `  int size(Walker other) {
+    return new Sizer(Walker.class) {
+      int size(Walker inner) { return other.size(inner); }
+    }.size(this);
+  }`,
+      [5],
+    ],
+    [
+      'reports a class-qualified call despite a sibling with the same signature',
+      `  static int parseFrom(int n) { return n == 0 ? 0 : Walker.parseFrom(n - 1); }
+  static class Proto { static int parseFrom(int n) { return n; } }`,
+      [3],
+    ],
+  ])('%s', (_name, body, lines) => {
+    expect(java(body).map(({ location }) => location.line)).toEqual(lines);
   });
 
   it('leaves unresolved overloads ambiguous', () => {
@@ -71,33 +102,6 @@ describe('SelfRecursion in Java', () => {
     ).toEqual([]);
   });
 
-  it('distinguishes a nested static target from its enclosing wrapper', () => {
-    const findings = java(`  static int parseFrom(int n) { return Walker.Proto.parseFrom(n); }
-  static class Proto {
-    static int parseFrom(int n) { return n == 0 ? 0 : Walker.Proto.parseFrom(n - 1); }
-  }`);
-
-    expect(findings.map(({ location }) => location.line)).toEqual([5]);
-  });
-
-  it('reports a package-qualified static call to its own class', () => {
-    const findings = java(
-      `  static int parseFrom(int n) { return n == 0 ? 0 : shop.Walker.parseFrom(n - 1); }`,
-    );
-
-    expect(findings.map(({ location }) => location.line)).toEqual([3]);
-  });
-
-  it('keeps reporting typed calls inside an anonymous class body', () => {
-    const findings = java(`  int size(Walker other) {
-    return new Sizer(Walker.class) {
-      int size(Walker inner) { return other.size(inner); }
-    }.size(this);
-  }`);
-
-    expect(findings.map(({ location }) => location.line)).toEqual([5]);
-  });
-
   it('allows a nested class to call a same-named static method of its enclosing class', () => {
     expect(
       java(`  static native int parseFrom(int n);
@@ -105,14 +109,6 @@ describe('SelfRecursion in Java', () => {
     static int parseFrom(int n) { return Walker.parseFrom(n); }
   }`),
     ).toEqual([]);
-  });
-
-  it('reports a class-qualified call despite a sibling with the same signature', () => {
-    const findings =
-      java(`  static int parseFrom(int n) { return n == 0 ? 0 : Walker.parseFrom(n - 1); }
-  static class Proto { static int parseFrom(int n) { return n; } }`);
-
-    expect(findings.map(({ location }) => location.line)).toEqual([3]);
   });
 
   it('reports this.name(...)', () => {

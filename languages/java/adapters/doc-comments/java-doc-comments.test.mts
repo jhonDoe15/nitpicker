@@ -4,7 +4,7 @@ import { javaDocComments as untypedJavaDocComments } from './java-doc-comments.m
 const javaDocComments: (source: string) => {
   line: number;
   qualifier: string;
-  lines: unknown;
+  lines: readonly string[];
   detailed: unknown;
   kind?: string | undefined;
 }[] = untypedJavaDocComments;

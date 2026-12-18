@@ -1,7 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
 import { withTracedLogForging } from './log-forging.mts';
 
@@ -16,22 +14,10 @@ const SOURCE = [
   '    }',
   '}',
 ].join('\n');
-const roots: string[] = [];
-
-afterEach(() => {
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+const projectWith = useTempProjects('nitpicker-log-forging-');
 
 function project(files: Record<string, string>): string {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'nitpicker-log-forging-'));
-  roots.push(root);
-  for (const [file, text] of Object.entries({ [FILE]: SOURCE, ...files })) {
-    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-    writeFileSync(path.join(root, file), text);
-  }
-  return root;
+  return projectWith({ [FILE]: SOURCE, ...files });
 }
 
 function result(line: number, level: string, ruleId = 'CRLF_INJECTION_LOGS'): SarifResult {

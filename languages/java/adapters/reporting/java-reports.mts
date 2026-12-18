@@ -66,7 +66,6 @@ type ModuleRun = ReportRun & {
   modules: readonly unknown[];
   options: Options;
   nullFacts: () => NullFacts;
-  /** Which code runs only at startup, read once per run from the sources of every module. */
   startup: () => StartupFacts;
 };
 type JavaReadout = { readonly findings: unknown; readonly imports: unknown };
@@ -113,11 +112,12 @@ function skippedSet(reportRoot: unknown): ReadonlySet<unknown> {
 
 type ModuleFinish = () => Findings;
 
+type LazyFacts = { readonly nullFacts: () => NullFacts; readonly startup: () => StartupFacts };
+
 function readModuleFindings(
   context: ModuleContext,
   crapLimit: unknown,
-  nullFacts: () => NullFacts,
-  startup: () => StartupFacts,
+  { nullFacts, startup }: LazyFacts,
 ): ModuleFinish {
   const { reportRoot, projectRoot, kotlin } = context;
   const testRoots = listsOf(context[MANIFEST], 'testSourceRoots', 'kotlinTestSourceRoots');
@@ -204,7 +204,10 @@ function moduleContextFindings(projectRoot: string, module: unknown, all: Module
     ...reportingOf(options, module, preset),
     mainCheckstyle: callUntyped(readMainCheckstyle, projectRoot, module, preset),
   };
-  const finish = readModuleFindings(context, options['crapLimit'], all.nullFacts, startup);
+  const finish = readModuleFindings(context, options['crapLimit'], {
+    nullFacts: all.nullFacts,
+    startup,
+  });
   const readSource = sourceTextReader(projectRoot);
   return () => listOf(withModuleIdentity(withoutMainMethodFindings(finish(), readSource), module));
 }

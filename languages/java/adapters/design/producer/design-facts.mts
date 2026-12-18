@@ -21,6 +21,8 @@ import {
 } from '../../../../../shared/engine/engine-run.mts';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
 import { byText } from '../../../../../shared/text-order/by-text.mts';
+import { readJson } from '../../../../../shared/hygiene/files/known-files.mts';
+import { writeLines } from '../../../../../shared/filesystem.mts';
 import { fieldOf, fieldsOf, listOf, numberOr } from '../../../../../shared/values/readers.mts';
 
 export type DesignModule = {
@@ -153,10 +155,14 @@ type DesignTypes = {
   readonly types: readonly unknown[];
 };
 
+type DesignTypesRequest = {
+  readonly projectRoot: string;
+  readonly files: readonly string[];
+  readonly environment: EngineEnvironment;
+};
+
 export function designTypesOnEngine(
-  projectRoot: string,
-  files: readonly string[],
-  environment: EngineEnvironment,
+  { projectRoot, files, environment }: DesignTypesRequest,
   { run = (argumentList, options) => runEngineSync(argumentList, options) }: EngineHooks = {},
 ): DesignTypes | undefined {
   const binary = findEngine(environment);
@@ -167,7 +173,7 @@ export function designTypesOnEngine(
   try {
     const fileList = path.join(work, 'files.txt');
     const target = path.join(work, 'design-types.json');
-    writeFileSync(fileList, files.join('\n'));
+    writeLines(fileList, files, (file) => file);
     const { status } = run(
       ['java-design-facts', '--out', target, '--project', projectRoot, '--files', fileList],
       { binary, environment },
@@ -175,7 +181,10 @@ export function designTypesOnEngine(
     if (status !== 0 || !existsSync(target)) {
       return undefined;
     }
-    const facts: unknown = JSON.parse(readFileSync(target, 'utf8'));
+    const { value: facts } = readJson(target);
+    if (facts === undefined) {
+      return undefined;
+    }
     return { modules: listOf(fieldOf(facts, 'modules')), types: listOf(fieldOf(facts, 'types')) };
   } finally {
     removeQuietly(work);

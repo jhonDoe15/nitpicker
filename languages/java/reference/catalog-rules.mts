@@ -188,7 +188,7 @@ function entryOf(
   return ruleEntry({
     tool,
     rule,
-    page: tool in SECOND_HALF && rule >= 'M' ? SECOND_HALF[tool] : PAGES[tool],
+    page: Object.hasOwn(SECOND_HALF, tool) && rule >= 'M' ? SECOND_HALF[tool] : PAGES[tool],
     analyzers: JVM_ANALYZERS,
     builds: JVM_BUILDS,
     ...describe(rule, fields),

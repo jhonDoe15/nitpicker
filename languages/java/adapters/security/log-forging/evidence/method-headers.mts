@@ -48,7 +48,7 @@ const HEADER_LOOKAHEAD = 400;
 const OPENERS = '<([{';
 const CLOSERS = '>)]}';
 
-export function annotationsIn(text: string): string[] {
+function annotationsIn(text: string): string[] {
   return [...text.matchAll(ANNOTATION_NAME)].map((match) => match[1] ?? '');
 }
 

@@ -104,7 +104,23 @@ describe('engineLint', () => {
       ].join(''),
       handed: [file(plan, 'B.java'), file(plan, 'C.java'), file(plan, 'D.java')],
     });
-    expect(seen[0]).toEqual(expect.arrayContaining(['--rules', '_JavacLint', '--release', '17']));
+    const work = path.join(plan.cacheDirectory, 'engine-lint');
+    expect(seen[0]).toEqual([
+      '--files',
+      path.join(work, 'files.txt'),
+      '--rules',
+      '_JavacLint',
+      '--classpath',
+      path.join(work, 'classpath.txt'),
+      '--release',
+      '17',
+      '--encoding',
+      'UTF-8',
+      '--jdk',
+      path.join(plan.basedir, 'jdk'),
+      '--out',
+      path.join(work, 'report.json'),
+    ]);
   });
 
   it('keeps to the categories of the test compile, which leaves out deprecation', () => {
@@ -119,7 +135,12 @@ describe('engineLint', () => {
       },
     );
 
-    expect(answer?.warnings).not.toContain('[deprecation]');
+    expect(answer?.warnings).toBe(
+      [
+        'src/main/java/demo/A.java:3: warning: [rawtypes] found raw type: List\n',
+        'src/main/java/demo/A.java:6: warning: [dep-ann] deprecated item is not annotated with @Deprecated\n',
+      ].join(''),
+    );
     expect(answer?.handed).toEqual([file(plan, 'B.java'), file(plan, 'D.java')]);
   });
 
@@ -152,7 +173,11 @@ describe('engineLint', () => {
     expect(
       engineLint(plan, [file(plan, 'A.java')], { ...hooks, environment: ENGINE, run: garbled }),
     ).toBeUndefined();
-    expect(logged.join('')).toContain('broken');
+    expect(logged).toEqual([
+      'nitpicker: the engine could not stand in for the javac lint compile, javac runs it: broken\n',
+      'nitpicker: the engine wrote a report nitpicker cannot read, javac runs the lint compile\n',
+      'nitpicker: the engine could not stand in for the javac lint compile, javac runs it: SyntaxError: Unexpected end of JSON input\n',
+    ]);
     expect(existsSync(path.join(plan.cacheDirectory, 'engine-lint'))).toBe(false);
   });
 
@@ -160,7 +185,9 @@ describe('engineLint', () => {
     const lombok = project();
     writeFiles(lombok.basedir, { 'lib/lombok-1.18.36.jar': '' });
 
-    expect(engineLintReason(project('17.0.9'))).toContain('javac 17');
+    expect(engineLintReason(project('17.0.9'))).toBe(
+      'the lint compile runs javac 17, and the engine matches javac 21',
+    );
     expect(
       engineLintReason({
         ...lombok,
@@ -173,8 +200,10 @@ describe('engineLint', () => {
         ...preview,
         compiler: { ...preview.compiler, args: ['--enable-preview'] },
       }),
-    ).toContain('--enable-preview');
-    expect(engineLintReason({ ...project(), javac: 'javac' })).toContain('cannot read the JDK');
+    ).toBe('the compiler option --enable-preview can change what javac reports');
+    expect(engineLintReason({ ...project(), javac: 'javac' })).toBe(
+      'it cannot read the JDK of javac',
+    );
     expect(engineLintReason(project())).toBeUndefined();
   });
 });
@@ -217,15 +246,14 @@ describe.runIf(BUILT)('the lint compile with the engine', () => {
     const plan = javaPlan(root, {
       compiler: { release: '21', source: undefined, target: undefined, args: [] },
     });
-    vi.stubEnv('NITPICKER_ENGINE', 'off');
+    const engine = { environment: process.env, log: () => undefined };
     const alone = lint(plan, undefined);
-    vi.unstubAllEnvs();
-    const answer = engineLint(plan, plan.sources, { log: () => undefined });
-    const both = lint(plan, undefined);
+    const answer = engineLint(plan, plan.sources, engine);
+    const both = lint(plan, undefined, engine);
 
     expect(alone.failure).toBeUndefined();
-    expect(answer?.handed.length).toBeGreaterThan(0);
-    expect(answer?.handed.length).toBeLessThan(plan.sources.length);
+    const handed = answer?.handed ?? [];
+    expect(handed.length > 0 && handed.length < plan.sources.length).toBe(true);
     expect(headers(both.report)).toEqual(headers(alone.report));
   });
 });

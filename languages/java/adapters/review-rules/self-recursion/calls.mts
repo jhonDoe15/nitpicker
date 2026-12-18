@@ -71,7 +71,9 @@ function isTypeToken(source: SourceFile, index: number): boolean {
   return token !== undefined && (token.kind === 'identifier' || TYPE_TOKENS.has(token.text));
 }
 
-function declaredAs(source: SourceFile, name: string, className: string, scope: Span): boolean {
+type Declaration = { readonly name: string; readonly className: string };
+
+function declaredAs(source: SourceFile, { name, className }: Declaration, scope: Span): boolean {
   const { tokens } = source;
   return tokens.slice(scope.from, scope.to).some((token, offset) => {
     const index = scope.from + offset;
@@ -160,10 +162,10 @@ function sameClassReceiver(source: SourceFile, index: number, caller: Frame): bo
   }
   const owners = source.kotlin ? classes : classes.slice(0, 1);
   return owners.some(
-    ({ name, scope }) =>
-      declaredAs(source, receiver.text, name, scope) ||
+    ({ name: className, scope }) =>
+      declaredAs(source, { name: receiver.text, className }, scope) ||
       elementSources(source, index, receiver.text).some((collection) =>
-        declaredAs(source, collection, name, scope),
+        declaredAs(source, { name: collection, className }, scope),
       ),
   );
 }
@@ -212,7 +214,7 @@ export function callsOf(source: SourceFile): Call[] {
       : frames.filter(
           ({ open: declaration }) => source.opener[declaration] === source.opener[caller.open],
         );
-    const target = callTarget(source, caller, local, open);
+    const target = callTarget(source, caller, { frames: local, open });
     return target === undefined
       ? []
       : [

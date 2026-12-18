@@ -143,17 +143,20 @@ const EXACT_CHECK = new RegExp(
   ].join('|'),
   'u',
 );
-const EXACT_CHAINED =
-  /(?<![\w.])assertThat\w*\s*[(<].*\.(?:isEqualTo|isEqualByComparingTo|isEqualToIgnoringCase|isSameAs|containsExactly\w*|containsOnly|hasSize|isEmpty|hasValue)\s*\(/su;
+const EXACT_CHAINED = new RegExp(
+  String.raw`(?<![\w.])assertThat\w*\s*[(<].*\.(?:isEqualTo|isEqualByComparingTo|isEqualToIgnoringCase|` +
+    String.raw`isSameAs|containsExactly\w*|containsOnly|hasSize|isEmpty|hasValue)\s*\(`,
+  'su',
+);
 const STRING = /"(?:[^"\\]|\\.)*"/gu;
 const ROOT_NAME = /^[A-Za-z_]\w*/u;
-const ASSERTED = /^(?:\w+\.)*assertThat\w*\s*(?:<[^<>]*>)?\s*\((.+)\)$/su;
+const ASSERTED = /^(?:\w+\.)*assertThat\w*\s*(?:<[^<>]*>\s*)?\((.+)\)$/su;
 
 export function assertedSubject(receiver: string): string | undefined {
   return ASSERTED.exec(receiver)?.[1];
 }
 
-export function rootName(expression: string): string | undefined {
+function rootName(expression: string): string | undefined {
   return ROOT_NAME.exec(expression.replace(/^[\s!]+/u, ''))?.[0];
 }
 
@@ -177,8 +180,9 @@ function statements(code: string): string[] {
   const joined: string[] = [];
   for (const line of code.split('\n')) {
     const last = joined.length - 1;
-    if (last >= 0 && /^\s*(?:\.|\?\.)/u.test(line)) {
-      joined[last] = `${joined[last]} ${line.trim()}`;
+    const previous = joined[last];
+    if (previous !== undefined && /^\s*(?:\.|\?\.)/u.test(line)) {
+      joined[last] = `${previous} ${line.trim()}`;
     } else {
       joined.push(line);
     }

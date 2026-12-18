@@ -162,14 +162,17 @@ describe('designTypesOnEngine', () => {
       return { status: 0, stdout: '', stderr: '' };
     };
 
-    const facts = designTypesOnEngine(root, ['A.java', 'B.java'], environment, { run });
+    const facts = designTypesOnEngine(
+      { projectRoot: root, files: ['A.java', 'B.java'], environment },
+      { run },
+    );
 
     expect(facts).toEqual({
       modules: [{ file: 'A.java', role: 'production' }],
       types: [{ id: 'A.java#A' }],
     });
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.listed).toBe('A.java\nB.java');
+    expect(calls[0]?.listed).toBe('A.java\nB.java\n');
     expect(calls[0]?.argumentList.filter((_, index) => index !== 2 && index !== 6)).toEqual([
       'java-design-facts',
       '--out',
@@ -185,11 +188,21 @@ describe('designTypesOnEngine', () => {
       throw new Error('the engine must not start');
     };
 
-    expect(designTypesOnEngine(root, ['A.java'], { NITPICKER_ENGINE: 'off' }, { run })).toBe(
-      undefined,
-    );
     expect(
-      designTypesOnEngine(root, ['A.java'], { NITPICKER_ENGINE: path.join(root, 'none') }, { run }),
+      designTypesOnEngine(
+        { projectRoot: root, files: ['A.java'], environment: { NITPICKER_ENGINE: 'off' } },
+        { run },
+      ),
+    ).toBe(undefined);
+    expect(
+      designTypesOnEngine(
+        {
+          projectRoot: root,
+          files: ['A.java'],
+          environment: { NITPICKER_ENGINE: path.join(root, 'none') },
+        },
+        { run },
+      ),
     ).toBe(undefined);
   });
 
@@ -197,6 +210,8 @@ describe('designTypesOnEngine', () => {
     const { root, environment } = engineSetup();
     const run: EngineStart = () => ({ status: 3, stdout: '', stderr: 'could not parse' });
 
-    expect(designTypesOnEngine(root, ['A.java'], environment, { run })).toBe(undefined);
+    expect(
+      designTypesOnEngine({ projectRoot: root, files: ['A.java'], environment }, { run }),
+    ).toBe(undefined);
   });
 });

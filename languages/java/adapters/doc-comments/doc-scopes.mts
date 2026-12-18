@@ -38,7 +38,8 @@ const ANGLES = /->|[<>]/gu;
 const ANGLE_DEPTH: Readonly<Record<string, number>> = { '<': 1, '>': -1 };
 const SPACE = /\S/gu;
 const ASTERISK_ONLY = /^\*+$/u;
-const ASTERISK_EDGE = /^\*{2,}([^*\n]*)\*{2,}$/u;
+const MIN_EDGE_ASTERISKS = 2;
+const BANNER_LINES = 3;
 const BANNER_TITLE_MAX_WORDS = 5;
 
 function isShortBannerTitle(text: string): boolean {
@@ -52,15 +53,26 @@ function isShortBannerTitle(text: string): boolean {
   );
 }
 
+function edgedMiddle(trimmed: string): string | undefined {
+  const middleStart = trimmed.length - trimmed.replace(/^\*+/u, '').length;
+  let middleEnd = trimmed.length;
+  while (middleEnd > middleStart && trimmed.charAt(middleEnd - 1) === '*') {
+    middleEnd -= 1;
+  }
+  const middle = trimmed.slice(middleStart, middleEnd);
+  const edgesWide =
+    middleStart >= MIN_EDGE_ASTERISKS && trimmed.length - middleEnd >= MIN_EDGE_ASTERISKS;
+  return edgesWide && !middle.includes('*') && !middle.includes('\n') ? middle : undefined;
+}
+
 function isSingleLineBanner(trimmed: string): boolean {
   if (ASTERISK_ONLY.test(trimmed)) {
     return true;
   }
-  const match = ASTERISK_EDGE.exec(trimmed);
-  if (match === null) {
+  const middle = edgedMiddle(trimmed);
+  if (middle === undefined) {
     return false;
   }
-  const middle = match[1] ?? '';
   const spaced = /^\s/u.test(middle) && /\s$/u.test(middle);
   const thick = trimmed.startsWith('***') && trimmed.endsWith('***');
   return (spaced || thick) && isShortBannerTitle(middle);
@@ -86,7 +98,7 @@ export function isAsteriskBanner(body: string): boolean {
     return true;
   }
   return (
-    lines.length === 3 &&
+    lines.length === BANNER_LINES &&
     ASTERISK_ONLY.test(lines[0] ?? '') &&
     ASTERISK_ONLY.test(lines[2] ?? '') &&
     isShortBannerTitle(lines[1] ?? '')

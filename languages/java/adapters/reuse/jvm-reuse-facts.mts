@@ -125,7 +125,6 @@ function neutralDefinition(
   return { file, ...rest, key: definitionKey(definition, context) };
 }
 
-/** A file's definitions and imports: as the engine read them, or from the TypeScript scanner. */
 function parsedOf(
   projectRoot: string,
   file: string,
@@ -192,11 +191,6 @@ export function jvmReuseFacts(projectRoot: string, options: ReuseFactsOptions): 
   };
 }
 
-/**
- * The base-snapshot definitions of one file, asked for only when a finding needs them. Base text
- * stays on the TypeScript scanner: one engine run per asked file would cost more than the scan, and
- * the engine's Java definitions match the scanner's (`units/engine-definitions.test.mts`).
- */
 function baselineReader(
   projectRoot: string,
   { baselineRoot, baselineMovesFile }: BaselinePolicy,
