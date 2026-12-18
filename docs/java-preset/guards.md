@@ -177,7 +177,9 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   `Runtime.addShutdownHook` may still construct a `Thread`. When the engine runs a module's PMD
   rules it also marks lines the context facts clear (`builds/rulesets/engine/marks/context-marks.json`,
   written to `context-marks.json`), and the finding on a marked line is dropped: `new-thread` for a
-  thread started once in a start-up hook (`@PostConstruct`, a runner, `Lifecycle.start`).
+  thread started once in a start-up hook (`@PostConstruct`, a runner, `Lifecycle.start`), and
+  `thread-sleep` for a sleep that paces a worker's polling loop, waits in a shutdown loop, or backs
+  off in the `catch` of a retry loop of at most ten attempts, outside a lock and a request handler.
   Without the engine, or for Kotlin, nothing is marked. `legacy-date-time` skips a `Date`
   another API returns when `.toInstant()` follows the call right away, on that line or at the start
   of the next (`certificate.getNotAfter().toInstant()`), or it is converted with
