@@ -88,7 +88,7 @@ describe.skipIf(process.platform === 'win32')('runPmd', () => {
 
     expect(run.rulesets.slice(0, 3)).toEqual([
       path.join(run.reportDir, 'pmd-safe-pmd-ruleset.xml'),
-      path.join(run.reportDir, 'pmd-tests.xml'),
+      path.join(run.reportDir, 'pmd-safe-pmd-tests.xml'),
       path.join(run.reportDir, 'pmd-safe-pmd-main.xml'),
     ]);
     expect(
@@ -258,7 +258,7 @@ describe.skipIf(process.platform === 'win32')('runPmd', () => {
     const args = textsOf(parseJson(readFileSync(path.join(basedir, 'arguments.json'), 'utf8')));
     expect((args[args.indexOf('--rulesets') + 1] ?? '').split(',')).toEqual([
       path.join(reportDir, 'pmd-safe-pmd-ruleset.xml'),
-      path.join(reportDir, 'pmd-tests.xml'),
+      path.join(reportDir, 'pmd-safe-pmd-tests.xml'),
       path.join(reportDir, 'pmd-safe-pmd-main.xml'),
       path.join(reportDir, 'pmd-safe-pmd-guards-main.xml'),
     ]);
