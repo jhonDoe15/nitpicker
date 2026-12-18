@@ -68,8 +68,8 @@ describe('exceptions with "preset": "java"', () => {
       return run(root);
     };
 
-    it('names the entry that accepts a method over the parameter limit', () => {
-      const result = change('{ "preset": "java" }\n');
+    it('names the entry that accepts a method over the parameter limit', async () => {
+      const result = await change('{ "preset": "java" }\n');
 
       expect(result.exitCode, result.output.out + result.output.err).toBe(1);
       expect(
@@ -82,8 +82,8 @@ describe('exceptions with "preset": "java"', () => {
       ]);
     });
 
-    it('lifts a method with an exception added in the same change', () => {
-      const result = change(configWith(entry('Wide.sum')), '{ "preset": "java" }\n');
+    it('lifts a method with an exception added in the same change', async () => {
+      const result = await change(configWith(entry('Wide.sum')), '{ "preset": "java" }\n');
 
       expect(result.exitCode, result.output.out + result.output.err).toBe(0);
       expect(enforceableFindings(result.json('new-findings.json'))).toEqual([]);
@@ -95,19 +95,21 @@ describe('exceptions with "preset": "java"', () => {
       ['another method', 'product', 1],
     ])(
       'lifts the finding of a method that grows past the limit by %s only as far as the entry reaches',
-      (_: string, functionName: string | undefined, exitCode: number) => {
+      async (_: string, functionName: string | undefined, exitCode: number) => {
         const base = {
           'src/main/java/demo/Wide.java': NARROW_SOURCE,
           'structure.json': structureOf(3),
           'jacoco.xml': jacoco,
         };
 
-        expect(change(configWith(entry(functionName)), undefined, base).exitCode).toBe(exitCode);
+        expect((await change(configWith(entry(functionName)), undefined, base)).exitCode).toBe(
+          exitCode,
+        );
       },
     );
 
-    it('rejects an exception for a rule outside structure, CRAP and coverage', () => {
-      const result = change(
+    it('rejects an exception for a rule outside structure, CRAP and coverage', async () => {
+      const result = await change(
         configWith(entry(undefined, 'UnusedPrivateField')),
         '{ "preset": "java" }\n',
       );

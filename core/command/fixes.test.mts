@@ -29,7 +29,7 @@ function isolatedCache() {
 }
 
 describe('nitpicker CLI', () => {
-  it('continues remaining fixers and comparison when a fixer fails', () => {
+  it('continues remaining fixers and comparison when a fixer fails', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/changed.ts': 'export const changed = 1;\n',
@@ -47,7 +47,7 @@ describe('nitpicker CLI', () => {
     });
     const output = captureOutput();
     const outputRoot = makeOutputRoot();
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--fix', '--base', repository.baseRef, '--output', outputRoot],
       currentProjectRoot: repository.root,
       environment: isolatedCache(),
@@ -122,7 +122,7 @@ Full diagnostics: ${outputRoot}/report.txt
       },
     ]);
   });
-  it('uses a renamed file base path for Prettier fix eligibility', () => {
+  it('uses a renamed file base path for Prettier fix eligibility', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/code.ts': 'export const code = true;\n',
@@ -136,7 +136,7 @@ Full diagnostics: ${outputRoot}/report.txt
     });
     const output = captureOutput();
     let checkedBasePath: string | undefined;
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--fix', '--base', repository.baseRef, '--output', makeOutputRoot()],
       currentProjectRoot: repository.root,
       environment: isolatedCache(),
@@ -169,7 +169,7 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     );
     expect(output.stderrText).toBe('');
   });
-  it('hands eslint --fix the ESLint project config the project opted into', () => {
+  it('hands eslint --fix the ESLint project config the project opted into', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'nitpicker.config.json': `${JSON.stringify({
@@ -184,7 +184,7 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     });
     const layers: unknown[] = [];
     const output = captureOutput();
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--fix', '--base', repository.baseRef, '--output', makeOutputRoot()],
       currentProjectRoot: repository.root,
       environment: isolatedCache(),
@@ -209,19 +209,23 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
       },
     ]);
   });
-  it('rejects --fix --all without a rule', () => {
+  it('rejects --fix --all without a rule', async () => {
     const output = captureOutput();
     expect(
-      runCli({ arguments_: ['--fix', '--all'], stdout: output.stdout, stderr: output.stderr }),
+      await runCli({
+        arguments_: ['--fix', '--all'],
+        stdout: output.stdout,
+        stderr: output.stderr,
+      }),
     ).toBe(2);
     expect(output.stderrText).toEqual(
       'nitpicker failed: --fix --all rewrites the whole project, so it needs the rule to fix: use nitpicker --fix --all --rule <tool/rule>\n',
     );
   });
-  it('rejects --all combined with --base', () => {
+  it('rejects --all combined with --base', async () => {
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--all', '--base', 'x'],
       environment: isolatedCache(),
       stdout: output.stdout,
@@ -231,10 +235,10 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     expect(exitCode).toBe(2);
     expect(output.stderrText.startsWith('nitpicker failed:')).toBe(true);
   });
-  it('prints the single-command usage for --help', () => {
+  it('prints the single-command usage for --help', async () => {
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--help'],
       stdout: output.stdout,
       stderr: output.stderr,

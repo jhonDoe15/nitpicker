@@ -33,27 +33,27 @@ function traced(): () => string[] {
 }
 
 describe('one head worktree for the projects of a monorepo run', () => {
-  it('checks out the head once for --all and finds what a run of each project alone finds', () => {
+  it('checks out the head once for --all and finds what a run of each project alone finds', async () => {
     const root = services();
     writeFiles(root, { 'web/src/a.ts': violation('web-finding') });
-    const alone = run(root, ['--all', '--project', 'web'], { withoutBase: true });
+    const alone = await run(root, ['--all', '--project', 'web'], { withoutBase: true });
     const headWorktrees = traced();
 
-    const shared = run(root, ['--all', '--jobs', '1'], { withoutBase: true });
+    const shared = await run(root, ['--all', '--jobs', '1'], { withoutBase: true });
 
     expect(headWorktrees()).toHaveLength(1);
     expect(shared.json('web/findings.json')).toEqual(alone.json('web/findings.json'));
   });
-  it('checks out the head once when a change touches several projects', () => {
+  it('checks out the head once when a change touches several projects', async () => {
     const root = services();
     writeFiles(root, {
       'web/src/a.ts': violation('web-finding'),
       'admin/src/b.ts': 'export const b = 2;\n',
     });
-    const alone = run(root, ['--project', 'web']);
+    const alone = await run(root, ['--project', 'web']);
     const headWorktrees = traced();
 
-    const shared = run(root, ['--jobs', '1']);
+    const shared = await run(root, ['--jobs', '1']);
 
     expect(headWorktrees()).toHaveLength(1);
     expect(shared.exitCode).toBe(1);

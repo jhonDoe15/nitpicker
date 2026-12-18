@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { useSelfSignalsSwallowed } from '../test-support/signals/self-signals.mts';
 import { runTaskGraph } from './task-graph.mts';
 import { scriptAnalyzer as analyzer } from '../test-support/analyzer-task.mts';
 import { SCHEDULER_TOOL, runAnalyzers } from '../run-analyzers.mts';
@@ -11,6 +12,8 @@ import { useGitFixtures } from '../../git/test-support/git-repository.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
 
 const fixtures = useGitFixtures();
+
+useSelfSignalsSwallowed();
 
 const FINDING = {
   tool: 'fast',
@@ -26,7 +29,9 @@ function killingTheSchedulerOnceSaved(directory: string): string {
     "const { existsSync, readdirSync } = require('node:fs');",
     `const saved = () => existsSync(${JSON.stringify(directory)}) &&`,
     `  readdirSync(${JSON.stringify(directory)}).some((file) => file.endsWith('.json'));`,
-    "setInterval(() => saved() && process.kill(process.ppid, 'SIGKILL'), 20);",
+    'const timer = setInterval(() => {',
+    "  if (saved()) { clearInterval(timer); process.kill(process.ppid, 'SIGTERM'); }",
+    '}, 20);',
   ].join('\n');
 }
 
@@ -46,23 +51,23 @@ function task(name: string, file: string, dependencies: string[] = []) {
   };
 }
 
-function cachedRun(root: string, run: (analyzers: readonly unknown[]) => void) {
+async function cachedRun(root: string, run: (analyzers: readonly unknown[]) => void) {
   const cache = createFindingsCache({
     store: undefined,
     directory: path.join(root, 'cache'),
     mergeBaseSha: 'abc',
     projectRelativePath: '.',
   });
-  return runBaseWithCache({
+  return await runBaseWithCache({
     cache,
     analyzers: [
       analyzer('fast', printing({ findings: [FINDING] })),
       analyzer('slow', killingTheSchedulerOnceSaved(path.join(root, 'cache'))),
     ],
     resolveContext: { liveProjectRoot: root, policyRoot: root },
-    run: (analyzers: readonly unknown[], checkpoints: Checkpoints) => {
+    run: async (analyzers: readonly unknown[], checkpoints: Checkpoints) => {
       run(analyzers);
-      return runAnalyzers({
+      return await runAnalyzers({
         analyzers,
         projectRoot: root,
         policyRoot: root,
@@ -108,15 +113,15 @@ describe('analyzer checkpoints', () => {
     expect(existsSync(after)).toBe(false);
   });
 
-  it('keep the finished analyzers when the scheduler dies, and a rerun runs only the rest', () => {
+  it('keep the finished analyzers when the scheduler dies, and a rerun runs only the rest', async () => {
     const root = fixtures.temporaryRoot('nitpicker-checkpoints-');
     const ran: string[][] = [];
     const record = (analyzers: readonly unknown[]): void => {
       ran.push(analyzers.map((entry) => String(fieldOf(entry, 'name'))));
     };
 
-    const crashed = cachedRun(root, record);
-    cachedRun(root, record);
+    const crashed = await cachedRun(root, record);
+    await cachedRun(root, record);
 
     expect(crashed.reports.get('fast')?.findings).toEqual([FINDING]);
     expect(crashed.reports.has('slow')).toBe(false);

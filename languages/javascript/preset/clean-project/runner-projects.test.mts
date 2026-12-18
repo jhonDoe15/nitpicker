@@ -63,8 +63,8 @@ describe('JavaScript projects tested without Vitest', () => {
     },
   ])(
     'runs every test file of $fixture and reports no enforceable finding',
-    ({ fixture, status, exit, toolErrors }) => {
-      const { exitCode, stderrText, summary, findings, ...run } = runSnapshot(
+    async ({ fixture, status, exit, toolErrors }) => {
+      const { exitCode, stderrText, summary, findings, ...run } = await runSnapshot(
         createProject(fixture),
       );
 
@@ -83,10 +83,10 @@ describe('JavaScript projects tested without Vitest', () => {
 
   it(
     'reports a Mocha test that never uses the DOM the setup registers',
-    () => {
+    async () => {
       const root = createProject('mocha-dom-clean', { 'test/greet.js': NON_DOM_TEST });
 
-      const { exitCode, stdoutText } = runSnapshot(root, ['--analyzer', 'eslint-lint']);
+      const { exitCode, stdoutText } = await runSnapshot(root, ['--analyzer', 'eslint-lint']);
 
       expect(stdoutText).toBe(plantedOutput(root));
       expect(exitCode).toBe(1);

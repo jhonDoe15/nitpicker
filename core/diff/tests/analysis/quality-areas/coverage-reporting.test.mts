@@ -32,7 +32,7 @@ const failureOptions: QualityAreaOptions = {
 };
 
 describe('coverage reporting in the quality-area analyzers', () => {
-  it('skips CRAP, without a tool error of its own, when coverage reports failing tests', () => {
+  it('skips CRAP, without a tool error of its own, when coverage reports failing tests', async () => {
     const analyzer = (name: string, dependencies: readonly string[], report: object) => ({
       name,
       dependencies,
@@ -53,7 +53,7 @@ describe('coverage reporting in the quality-area analyzers', () => {
       message: '1 test fails',
       classification: 'tool-error',
     };
-    const result = runAnalyzers(
+    const result = await runAnalyzers(
       analyzerRequest([
         analyzer('coverage', [], { findings: [testsFailed] }),
         analyzer('crap', ['coverage'], { findings: [] }),

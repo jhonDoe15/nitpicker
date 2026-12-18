@@ -84,7 +84,7 @@ export const copyFixtureRepository: (input: {
   readonly prefix: string;
   readonly ignored: string[];
 }) => string = untypedCopyFixtureRepository;
-export const runInitThenAll: (root: string) => InitThenAll = untypedRunInitThenAll;
+export const runInitThenAll: (root: string) => Promise<InitThenAll> = untypedRunInitThenAll;
 export function analyzeWithIncludedBuild(
   fixture: string,
   options: { readonly gradle: string | undefined; readonly policy: CollectOptions },

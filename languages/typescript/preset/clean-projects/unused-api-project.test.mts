@@ -34,9 +34,14 @@ describe('unused props, options and exports in a project', () => {
     return createProject({ fixtureRoot: path.join(fixturesRoot, fixture), name: fixture });
   }
 
-  it('reports each prop, option and export nothing in production uses and leaves the rest alone', () => {
+  it('reports each prop, option and export nothing in production uses and leaves the rest alone', async () => {
     const root = commitProject('unused-api-app');
-    runNitpicker(root, ['--all', ...ANALYZERS, '--output', path.join(root, 'reports/snapshot')]);
+    await runNitpicker(root, [
+      '--all',
+      ...ANALYZERS,
+      '--output',
+      path.join(root, 'reports/snapshot'),
+    ]);
     const findings = viewFindings(readReport(root, 'reports/snapshot/findings.json'));
 
     expect(symbols(findings)).toEqual([
@@ -49,9 +54,14 @@ describe('unused props, options and exports in a project', () => {
     ]);
   });
 
-  it('gives each finding its allowed form and the entry that accepts it as fields of the message', () => {
+  it('gives each finding its allowed form and the entry that accepts it as fields of the message', async () => {
     const root = commitProject('unused-api-app');
-    runNitpicker(root, ['--all', ...ANALYZERS, '--output', path.join(root, 'reports/snapshot')]);
+    await runNitpicker(root, [
+      '--all',
+      ...ANALYZERS,
+      '--output',
+      path.join(root, 'reports/snapshot'),
+    ]);
     const findings = viewFindings(readReport(root, 'reports/snapshot/findings.json'));
     const size = findings.find(
       ({ rule, symbol }) => rule === 'unused-prop' && symbol === 'Button.size',
@@ -70,7 +80,7 @@ describe('unused props, options and exports in a project', () => {
     expect(size?.message).toContain(JSON.stringify(size?.exception));
   });
 
-  it('fails a commit only for the props it adds or leaves without a caller', () => {
+  it('fails a commit only for the props it adds or leaves without a caller', async () => {
     const root = commitProject('unused-api-diff');
     replaceIn(root, 'src/main/card.tsx', [
       'footer?: string }',
@@ -79,7 +89,13 @@ describe('unused props, options and exports in a project', () => {
     replaceIn(root, 'src/main/app.tsx', [' footer="done"', '']);
     git(root, process.env, 'commit', '-q', '-a', '-m', 'head');
     const output = path.join(root, 'reports/diff');
-    const { exitCode } = runNitpicker(root, ['--base', 'HEAD~1', ...ANALYZERS, '--output', output]);
+    const { exitCode } = await runNitpicker(root, [
+      '--base',
+      'HEAD~1',
+      ...ANALYZERS,
+      '--output',
+      output,
+    ]);
 
     expect(symbols(viewFindings(readReport(root, 'reports/diff/new-findings.json')))).toEqual([
       'unused-prop Card.dense',

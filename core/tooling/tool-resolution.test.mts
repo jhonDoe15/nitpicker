@@ -125,7 +125,7 @@ it('names the npm 10 install failure when a Vitest peer is missing', () => {
   );
 });
 
-it('records the TypeScript version imported by structure instead of the consumer version', () => {
+it('records the TypeScript version imported by structure instead of the consumer version', async () => {
   const liveProjectRoot = createTemporaryRoot('nitpicker-live-typescript-');
   const consumerTypeScriptVersion = '5.0.0-consumer';
   writeFileSync(path.join(liveProjectRoot, 'package.json'), '{"name":"consumer"}');
@@ -144,7 +144,7 @@ it('records the TypeScript version imported by structure instead of the consumer
   );
   const structure = packageAnalyzers.find(({ name }) => name === 'structure');
   const typecheck = packageAnalyzers.find(({ name }) => name === 'typescript-typecheck');
-  const report = runQualitySnapshot({
+  const report = await runQualitySnapshot({
     analyzers: [
       {
         ...structure,

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { useSelfSignalsSwallowed } from '../../execution/test-support/signals/self-signals.mts';
 import { resumedAnalyzerRun } from './snapshot-resume.mts';
 import { scriptAnalyzer as analyzer } from '../../execution/test-support/analyzer-task.mts';
 import { createDirectoryStore } from '../cache-stores.mts';
@@ -8,6 +9,8 @@ import { createResumeCache } from './resume-cache.mts';
 import { useGitFixtures } from '../../git/test-support/git-repository.mts';
 
 const fixtures = useGitFixtures();
+
+useSelfSignalsSwallowed();
 const FINDING = {
   tool: 'fast',
   rule: 'r',
@@ -21,15 +24,15 @@ function stoppingOnce(resumeRoot: string, stopped: string): string {
   return [
     "const { existsSync, readdirSync, writeFileSync } = require('node:fs');",
     `if (existsSync(${JSON.stringify(stopped)})) { process.stdout.write('{"findings":[]}'); }`,
-    'else setInterval(() => {',
+    'else var timer = setInterval(() => {',
     `  const saved = existsSync(${JSON.stringify(resumeRoot)}) &&`,
     `    readdirSync(${JSON.stringify(resumeRoot)}, { recursive: true }).some((file) => String(file).endsWith('.json'));`,
-    `  if (saved) { writeFileSync(${JSON.stringify(stopped)}, ''); process.kill(process.ppid, 'SIGKILL'); }`,
+    `  if (saved) { writeFileSync(${JSON.stringify(stopped)}, ''); process.kill(process.ppid, 'SIGTERM'); clearInterval(timer); }`,
     '}, 20);',
   ].join('\n');
 }
 
-function snapshotRun(root: string, lines: string[]) {
+async function snapshotRun(root: string, lines: string[]) {
   const cacheDirectory = path.join(root, 'cache');
   const analyzers = [
     analyzer(
@@ -50,7 +53,7 @@ function snapshotRun(root: string, lines: string[]) {
     configOverrides: [],
     headPolicy: {},
   });
-  return resumedAnalyzerRun(
+  return await resumedAnalyzerRun(
     resume === undefined ? undefined : { ...resume, report: (line: string) => lines.push(line) },
     {
       analyzers,
@@ -70,12 +73,12 @@ function snapshotRun(root: string, lines: string[]) {
 }
 
 describe('an --all run after an unfinished one', () => {
-  it('reports what finished, then resumes it and runs only the rest', () => {
+  it('reports what finished, then resumes it and runs only the rest', async () => {
     const root = fixtures.temporaryRoot('nitpicker-snapshot-resume-');
     const lines: string[] = [];
 
-    const stopped = snapshotRun(root, lines);
-    const resumed = snapshotRun(root, lines);
+    const stopped = await snapshotRun(root, lines);
+    const resumed = await snapshotRun(root, lines);
 
     expect(stopped.reports.get('fast')?.findings).toEqual([FINDING]);
     expect(stopped.toolErrors.map((error) => error.tool)).toEqual(['analyzer-scheduler']);

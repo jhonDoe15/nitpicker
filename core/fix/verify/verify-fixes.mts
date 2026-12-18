@@ -40,8 +40,8 @@ function rollbackNote({ id, files }: RecipeRun, reasons: readonly string[]) {
   return `--fix rolled back ${id} (${[...files].join(', ')}): ${reasons.join('; ')}`;
 }
 
-function analysisOf(analyze: Analyze, request: AnalyzeRequest): Analysis {
-  const { findings, errors = [], unmatched = [] } = analyze(request);
+async function analysisOf(analyze: Analyze, request: AnalyzeRequest): Promise<Analysis> {
+  const { findings, errors = [], unmatched = [] } = await analyze(request);
   return { findings: countFindings(findings), lines: findingLines(findings), errors, unmatched };
 }
 
@@ -49,13 +49,17 @@ function skipped(message: string): VerifyResult {
   return { rolledBack: [], leftOut: [], notes: [`--fix could not verify the fixes: ${message}`] };
 }
 
-function bothAnalyses(journal: Journal, analyze: unknown, request: AnalyzeRequest): Analyses {
+async function bothAnalyses(
+  journal: Journal,
+  analyze: unknown,
+  request: AnalyzeRequest,
+): Promise<Analyses> {
   try {
     if (!isAnalyze(analyze)) {
       throw new TypeError('analyze is not a function');
     }
-    const after = analysisOf(analyze, request);
-    const before = withOriginals(journal, request.files, () => analysisOf(analyze, request));
+    const after = await analysisOf(analyze, request);
+    const before = await withOriginals(journal, request.files, () => analysisOf(analyze, request));
     const errors = [...new Set([...after.errors, ...before.errors])];
     return errors.length > 0 ? { failure: errors.join('; ') } : { after, before };
   } catch (error) {
@@ -131,12 +135,12 @@ function judged({ journal, runs, after, before, mode, narrow }: Verdict): Verify
   };
 }
 
-export function verifyFixes({
+export async function verifyFixes({
   journal,
   analyze,
   mode = 'narrow',
   rollback = 'whole-files',
-}: VerifyRequest): VerifyResult {
+}: VerifyRequest): Promise<VerifyResult> {
   const runs = recipeRuns(journal.events);
   if (runs.length === 0) {
     return { rolledBack: [], leftOut: [], notes: [] };
@@ -144,7 +148,7 @@ export function verifyFixes({
   const tools = runs.flatMap((run) => run.findings.map(({ tool }) => tool));
   const files = runs.flatMap((run) => [...run.files]);
   const request = { tools: [...new Set(tools)], files: [...new Set(files)], mode };
-  const analyses = bothAnalyses(journal, analyze, request);
+  const analyses = await bothAnalyses(journal, analyze, request);
   return analyses.failure === undefined
     ? judged({ journal, runs, ...analyses, mode, narrow: rollback === 'bad-fixes' })
     : skipped(analyses.failure);

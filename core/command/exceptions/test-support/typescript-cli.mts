@@ -36,10 +36,10 @@ export function useTypescriptCli(runCli: RunNitpickerCli): TypescriptCli {
     return root;
   }
 
-  function runTypescript(root: string, analyzers: readonly string[]) {
+  async function runTypescript(root: string, analyzers: readonly string[]) {
     const reports = path.join(git.temporaryRoot('nitpicker-typescript-out-'), 'reports');
     const output = captureOutput();
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: [
         '--base',
         COMPARISON_BASE_REF,

@@ -111,6 +111,15 @@ requests start fewer CI runs, and every change still passes the same checks.
 - **New work.** Before starting an issue, check whether it belongs to an open coordinator issue, and
   add a new issue to the coordinator issue it fits. An issue that fits no filter or coordinator issue
   can still ship alone.
+- **Fixed on integration.** Closing keywords close an issue only when its fix reaches `main`, so
+  until the next main merge a fixed issue still looks open. The `fixed-on-integration` workflow
+  runs `scripts/release/fixed-on-integration/fixed-on-integration.mts` on every push. On
+  `integration` it gives each open issue that a merged pull request names with a closing keyword
+  the `status: fixed-on-integration` label and a ``Fixed on `integration` by #<PR>.`` comment. On
+  `main` it closes the labelled issues whose fixing pull requests are now on `main`. Without
+  `--apply` the script only prints what it would do. Name every issue a fix covers with its own
+  keyword, and label by hand any that a merged pull request fixed without naming. Batches and picks
+  skip labelled issues.
 - **CI.** Run the focused local checks for each commit, then push the batch. A pull request into
   `integration` merges without a CI run of its own; the run on `integration` after the merge checks
   it, and what it reports is fixed forward there in one more push rather than one push per failure.

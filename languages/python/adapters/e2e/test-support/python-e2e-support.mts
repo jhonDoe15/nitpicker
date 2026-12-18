@@ -1,14 +1,7 @@
+import { mkdtemp } from 'node:fs/promises';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-} from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
@@ -92,15 +85,19 @@ export function commitBranch(root: string, name: string, files: Files): void {
   commitBranchFrom({ root, name, files, from: 'main' });
 }
 
-export function gate(
+function hasNewFindings(reports: string): boolean {
+  return existsSync(path.join(reports, 'new-findings.json'));
+}
+
+export async function gate(
   root: string,
   branch: string,
   { extra = [], environment = {}, base = 'main' }: GateOptions = {},
-): GateResult {
+): Promise<GateResult> {
   git(root, 'checkout', '-q', branch);
-  const reports = mkdtempSync(path.join(tmpdir(), 'nitpicker-python-e2e-out-'));
+  const reports = await mkdtemp(path.join(tmpdir(), 'nitpicker-python-e2e-out-'));
   const output = { text: '' };
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_: ['--base', base, '--output', reports, ...extra],
     environment: { NO_COLOR: '1', ...environment },
     currentProjectRoot: root,
@@ -125,7 +122,7 @@ export function gate(
     }
     return withoutHelp(JSON.parse(readFileSync(file, 'utf8')));
   }
-  if (existsSync(path.join(reports, 'new-findings.json'))) {
+  if (hasNewFindings(reports)) {
     schemaChecked({ newFindings: json('new-findings.json') });
   }
   return {
@@ -143,7 +140,7 @@ export async function settledGate(
   branch: string,
   options: GateOptions = {},
 ): Promise<GateResult & { readonly exitCode: number }> {
-  const result = gate(root, branch, options);
+  const result = await gate(root, branch, options);
   const exitCode = await result.exitCode;
   return { ...result, exitCode };
 }

@@ -92,11 +92,11 @@ describe.skipIf(!enabled).each([
   ['Gradle', GRADLE_BUILD],
   ['Maven', MAVEN_BUILD],
 ])('--fix applies Error Prone suggested fixes on %s', (_name, build) => {
-  it('fixes the changed file for the safe checks and leaves the untouched file byte-identical', () => {
+  it('fixes the changed file for the safe checks and leaves the untouched file byte-identical', async () => {
     const repository = sample(build);
     const untouched = read(repository, `${JAVA}/Untouched.java`);
 
-    const result = fixJava(repository, ENVIRONMENT);
+    const result = await fixJava(repository, ENVIRONMENT);
 
     expect(result.toolErrors).toEqual([]);
     expect(read(repository, `${JAVA}/Changed.java`)).toBe(
@@ -109,7 +109,7 @@ describe.skipIf(!enabled).each([
     ]);
   });
 
-  it('applies a review check only when its rule is selected', () => {
+  it('applies a review check only when its rule is selected', async () => {
     const repository = sample(build);
     writeFiles(repository.root, {
       [`${JAVA}/Changed.java`]: SOURCE('Changed', 'void run() {}').replace(
@@ -118,8 +118,8 @@ describe.skipIf(!enabled).each([
       ),
     });
 
-    const plain = fixJava(repository, ENVIRONMENT);
-    const selected = fixJava(repository, ENVIRONMENT, ['errorprone/ClassCanBeStatic']);
+    const plain = await fixJava(repository, ENVIRONMENT);
+    const selected = await fixJava(repository, ENVIRONMENT, ['errorprone/ClassCanBeStatic']);
 
     expect(plain.fixedFindings).toEqual([
       `${JAVA}/Changed.java:17 errorprone/MissingOverride (java-error-prone-safe)`,

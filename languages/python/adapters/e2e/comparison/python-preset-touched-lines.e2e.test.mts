@@ -113,7 +113,7 @@ describe.skipIf(!pythonE2eEnabled)('Python strict rules on lines a change touche
   let ruffFindings: Finding[];
   let legacy: { formatted: string[]; editedLine: number };
 
-  beforeAll(() => {
+  beforeAll(async () => {
     const project = repository();
     cpSync(fixture, project, { recursive: true });
     write(project, {
@@ -123,7 +123,7 @@ describe.skipIf(!pythonE2eEnabled)('Python strict rules on lines a change touche
     initializeRepository(project, 'legacy strict findings');
     installPackages(project, ['-e', '.', 'coverage', 'pytest', 'mypy']);
     legacy = commitFormatted(project);
-    ruffFindings = gate(project, 'touches')
+    ruffFindings = (await gate(project, 'touches'))
       .json('new-findings.json')
       .filter(({ tool }) => tool === 'ruff');
   });

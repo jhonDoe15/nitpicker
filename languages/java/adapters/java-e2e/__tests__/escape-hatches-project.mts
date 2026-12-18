@@ -87,7 +87,7 @@ class SwallowingTest {
 }
 `;
 
-type DiffOutcome = ReturnType<typeof runJavaDiff>;
+type DiffOutcome = Awaited<ReturnType<typeof runJavaDiff>>;
 
 export function ofTool(result: DiffOutcome, tool: string): string[] {
   return summarize(result.newEnforceable.filter((finding) => finding.tool === tool));

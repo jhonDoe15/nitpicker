@@ -80,9 +80,9 @@ describe.each(CASES)(
       commit(root, 'add test-only use, console output and a restating doc comment');
       return root;
     }
-    function snapshotFindings(root: string): readonly unknown[] {
+    async function snapshotFindings(root: string): Promise<readonly unknown[]> {
       const reports = path.join(fixtures.temporaryRoot('nitpicker-java-snapshot-'), 'reports');
-      fixtures.runCli({
+      await fixtures.runCli({
         arguments_: ['--all', '--output', reports],
         environment: { NO_COLOR: '1' },
         currentProjectRoot: root,
@@ -91,17 +91,19 @@ describe.each(CASES)(
       });
       return liftableOf(parseJson(readFileSync(path.join(reports, 'findings.json'), 'utf8')));
     }
-    function liftableFindings(root: string): { result: PresetRun; found: readonly unknown[] } {
-      const result = fixtures.run(root);
+    async function liftableFindings(
+      root: string,
+    ): Promise<{ result: PresetRun; found: readonly unknown[] }> {
+      const result = await fixtures.run(root);
       return { result, found: liftableOf(result.json('new-findings.json')) };
     }
     let found: readonly unknown[];
-    beforeAll(() => {
+    beforeAll(async () => {
       fixtures.stubEnvironment();
-      found = snapshotFindings(changed(repository()));
+      found = await snapshotFindings(changed(repository()));
       vi.unstubAllEnvs();
     });
-    function liftedWith(entryOf: (finding: unknown) => object) {
+    async function liftedWith(entryOf: (finding: unknown) => object) {
       const exceptions = found.map((finding) => ({
         ...entryOf(finding),
         reason: 'Loaded by name from a plugin descriptor of another build.',
@@ -109,7 +111,7 @@ describe.each(CASES)(
       const config = parseJson(
         readFileSync(path.join(repository(), 'nitpicker.config.json'), 'utf8'),
       );
-      const { result, found: lifted } = liftableFindings(
+      const { result, found: lifted } = await liftableFindings(
         changed(
           repository({
             'nitpicker.config.json': `${JSON.stringify({ ...fieldsOf(config), exceptions })}\n`,
@@ -118,8 +120,8 @@ describe.each(CASES)(
       );
       return { found, config, result, lifted };
     }
-    it('is accepted by the preset and lifts the finding', () => {
-      const { found, config, result, lifted } = liftedWith(suggestedEntry);
+    it('is accepted by the preset and lifts the finding', async () => {
+      const { found, config, result, lifted } = await liftedWith(suggestedEntry);
 
       expect(found.map((finding) => textOf(fieldOf(finding, 'rule'))).toSorted()).toEqual(
         LIFTABLE_RULES.toSorted(),
@@ -130,8 +132,8 @@ describe.each(CASES)(
       });
       expect(preset).toBe(fieldOf(config, 'preset'));
     });
-    it('lifts the finding when the entry names it as it prints, <tool>/<rule>', () => {
-      const { result, lifted } = liftedWith((finding) => ({
+    it('lifts the finding when the entry names it as it prints, <tool>/<rule>', async () => {
+      const { result, lifted } = await liftedWith((finding) => ({
         ...suggestedEntry(finding),
         rule: `${textOf(fieldOf(finding, 'tool'))}/${textOf(fieldOf(finding, 'rule'))}`,
       }));

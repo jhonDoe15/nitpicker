@@ -39,9 +39,9 @@ describe('quality-area analyzer catalog', () => {
       EXPECTED_ANALYZER_NAMES.filter((name) => name !== 'policy-tests'),
     );
   });
-  it('reports a resolved tool version for the single-command analyzers', () => {
+  it('reports a resolved tool version for the single-command analyzers', async () => {
     const prettier = packageAnalyzers.find(({ name }) => name === 'prettier-format');
-    const report = runQualitySnapshot({
+    const report = await runQualitySnapshot({
       analyzers: [
         {
           ...prettier,
@@ -135,17 +135,17 @@ describe('quality-area analyzer catalog', () => {
     const evenShare = weights.reduce((total, weight) => total + weight, 0) / weights.length;
     expect(Math.max(...weights)).toBeLessThanOrEqual(evenShare * 1.5);
   });
-  it('requires a live project root before running analyzers', () => {
-    expect(() =>
+  it('requires a live project root before running analyzers', async () => {
+    await expect(
       runAnalyzers({
         ...analyzerRequest([]),
         liveProjectRoot: '',
       }),
-    ).toThrow('liveProjectRoot is required');
+    ).rejects.toThrow('liveProjectRoot is required');
   });
-  it('rejects invalid analyzer execution priority before invocation creation', () => {
+  it('rejects invalid analyzer execution priority before invocation creation', async () => {
     let invocationCreated = false;
-    const result = runAnalyzers(
+    const result = await runAnalyzers(
       analyzerRequest([
         {
           name: 'invalid-priority',
@@ -170,7 +170,7 @@ describe('quality-area analyzer catalog', () => {
       },
     ]);
   });
-  it('does not run an analyzer after its dependency fails', () => {
+  it('does not run an analyzer after its dependency fails', async () => {
     function createAnalyzer(
       name: string,
       dependencies: readonly string[],
@@ -190,7 +190,7 @@ describe('quality-area analyzer catalog', () => {
       };
     }
 
-    const result = runAnalyzers(
+    const result = await runAnalyzers(
       analyzerRequest([
         createAnalyzer('coverage', [], () => ({
           command: process.execPath,

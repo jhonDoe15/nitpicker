@@ -33,18 +33,18 @@ describe('exceptions with "preset": "python"', () => {
   };
   const SOURCE = 'import os\n\n\ndef value():\n    return 2\n';
 
-  it('fails the same wide method without the exception', () => {
+  it('fails the same wide method without the exception', async () => {
     const root = pythonRepository();
     writeFiles(root, { 'src/demo/a.py': SOURCE, 'structure-data.json': JSON.stringify([wide]) });
     commit(root, 'add a wide method');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(enforceable(result)).toEqual([['function-parameters-limit', 'Service.wide']]);
   });
 
-  it('lifts a method with an exception added in the same change', () => {
+  it('lifts a method with an exception added in the same change', async () => {
     const root = pythonRepository();
     writeFiles(root, {
       'nitpicker.config.json': config(lifted),
@@ -53,13 +53,13 @@ describe('exceptions with "preset": "python"', () => {
     });
     commit(root, 'add a wide method and its exception');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(enforceable(result)).toEqual([]);
   });
 
-  it('keeps a legacy wide method unchanged when the change removes the exception', () => {
+  it('keeps a legacy wide method unchanged when the change removes the exception', async () => {
     const root = pythonRepository({
       'nitpicker.config.json': config(lifted),
       'src/demo/a.py': SOURCE,
@@ -68,13 +68,13 @@ describe('exceptions with "preset": "python"', () => {
     writeFiles(root, { 'nitpicker.config.json': config(), 'src/demo/b.py': 'VALUE = 1\n' });
     commit(root, 'drop the exception');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(enforceable(result)).toEqual([]);
   });
 
-  it('keeps a legacy print unchanged when the change removes the python.exceptions entry that lifted it', () => {
+  it('keeps a legacy print unchanged when the change removes the python.exceptions entry that lifted it', async () => {
     const lintedConfig = (...entries: readonly object[]) =>
       `${JSON.stringify(validateConfig({ preset: 'python', python: { exceptions: entries } }))}\n`;
     const root = pythonRepository({
@@ -88,7 +88,7 @@ describe('exceptions with "preset": "python"', () => {
     writeFiles(root, { 'nitpicker.config.json': lintedConfig(), 'src/demo/b.py': 'VALUE = 1\n' });
     commit(root, 'drop the exception');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(enforceable(result)).toEqual([]);

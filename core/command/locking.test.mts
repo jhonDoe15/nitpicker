@@ -18,9 +18,9 @@ describe('nitpicker progress and run lock', () => {
     });
     writeFileSync(path.join(repository.root, 'src/main/edited.ts'), 'export const edited = 1;\n');
     const cacheDirectory = makeTemporaryRoot('nitpicker-cli-cache-');
-    const run = (extra = {}) => {
+    const run = async (extra = {}) => {
       const output = captureOutput();
-      const exitCode = runCli({
+      const exitCode = await runCli({
         arguments_: ['--base', repository.baseRef, '--output', makeOutputRoot()],
         environment: { NITPICKER_CACHE_DIR: cacheDirectory },
         currentProjectRoot: repository.root,
@@ -34,10 +34,10 @@ describe('nitpicker progress and run lock', () => {
     };
     return { repository, run, cacheDirectory, lockPath: resolveRunLockPath(repository.root) };
   }
-  it('prints a start line per phase to stderr and leaves out quick successful analyzers', () => {
+  it('prints a start line per phase to stderr and leaves out quick successful analyzers', async () => {
     const { run } = setup();
 
-    const { exitCode, output } = run();
+    const { exitCode, output } = await run();
 
     expect(exitCode).toBe(0);
     expect(output.stderrText.split('\n').filter(Boolean)).toEqual([
@@ -46,31 +46,31 @@ describe('nitpicker progress and run lock', () => {
     ]);
     expect(output.stdoutText).not.toContain('nitpicker: head');
   });
-  it('says the base was cached instead of running it again', () => {
+  it('says the base was cached instead of running it again', async () => {
     const { run, cacheDirectory } = setup();
-    run();
+    await run();
 
-    const { output } = run();
+    const { output } = await run();
 
     expect(output.stderrText.split('\n').filter(Boolean)).toEqual([
       `nitpicker: base 1 analyzer cached (${cacheDirectory}; use --no-cache to rerun)`,
       'nitpicker: head: running 1 analyzer',
     ]);
   });
-  it('labels the single snapshot of --all as head', () => {
+  it('labels the single snapshot of --all as head', async () => {
     const { run } = setup();
 
-    const { output } = run({ arguments_: ['--all', '--output', makeOutputRoot()] });
+    const { output } = await run({ arguments_: ['--all', '--output', makeOutputRoot()] });
 
     expect(output.stderrText.split('\n').filter(Boolean)).toEqual([
       'nitpicker: head: running 1 analyzer',
     ]);
   });
-  it('refuses to start while a live process holds the run lock', () => {
+  it('refuses to start while a live process holds the run lock', async () => {
     const { run, lockPath } = setup();
     writeFileSync(lockPath, `${String(process.ppid)}\n`);
 
-    const { exitCode, output } = run();
+    const { exitCode, output } = await run();
 
     expect(exitCode).toBe(2);
     expect(output.stderrText).toBe(
@@ -79,19 +79,19 @@ describe('nitpicker progress and run lock', () => {
     expect(output.stdoutText).toBe('');
     expect(readFileSync(lockPath, 'utf8')).toBe(`${String(process.ppid)}\n`);
   });
-  it('takes over a lock whose process is gone and removes it after the run', () => {
+  it('takes over a lock whose process is gone and removes it after the run', async () => {
     const { run, lockPath } = setup();
     writeFileSync(lockPath, '2147483646\n');
 
-    const { exitCode } = run();
+    const { exitCode } = await run();
 
     expect(exitCode).toBe(0);
     expect(existsSync(lockPath)).toBe(false);
   });
-  it('removes the lock after a run that fails', () => {
+  it('removes the lock after a run that fails', async () => {
     const { run, lockPath } = setup();
 
-    const { exitCode } = run({ arguments_: ['--analyzer', 'unknown'] });
+    const { exitCode } = await run({ arguments_: ['--analyzer', 'unknown'] });
 
     expect(exitCode).toBe(2);
     expect(existsSync(lockPath)).toBe(false);

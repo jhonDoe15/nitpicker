@@ -31,7 +31,7 @@ function removeWorkingTreeFiles(repositoryRoot: string) {
 }
 
 describe('quality diff Git comparison', () => {
-  it('uses the merge base rather than the requested branch tip', () => {
+  it('uses the merge base rather than the requested branch tip', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/stable.ts': findingLine(finding({ identity: 'stable' })),
@@ -42,13 +42,13 @@ describe('quality diff Git comparison', () => {
     fixtureGit(repository.root, ['checkout', '-q', 'main']);
     commitFiles(repository.root, { 'head-only.txt': 'head\n' }, 'head change');
 
-    const report = runQualityDiff(comparisonOptions(repository, 'upstream'));
+    const report = await runQualityDiff(comparisonOptions(repository, 'upstream'));
 
     expect(fieldAt(report.summary, 'mergeBaseSha')).toBe(mergeBaseSha);
     expect(report.unchangedFindings).toHaveLength(1);
     expect(report.newFindings).toEqual([]);
   });
-  it('separates unchanged, added, and removed findings', () => {
+  it('separates unchanged, added, and removed findings', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/findings.ts': [
@@ -67,13 +67,13 @@ describe('quality diff Git comparison', () => {
       'change findings',
     );
 
-    const report = runQualityDiff(comparisonOptions(repository));
+    const report = await runQualityDiff(comparisonOptions(repository));
 
     expect(report.unchangedFindings.map((entry) => entry.identity)).toEqual(['stable']);
     expect(report.newFindings.map((entry) => entry.identity)).toEqual(['added']);
     expect(report.resolvedFindings.map((entry) => entry.identity)).toEqual(['removed']);
   });
-  it('ignores line movement when stable identity is unchanged', () => {
+  it('ignores line movement when stable identity is unchanged', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/moved.ts': findingLine(finding({ identity: 'moved' })),
@@ -88,14 +88,14 @@ describe('quality diff Git comparison', () => {
       'insert unrelated lines',
     );
 
-    const report = runQualityDiff(comparisonOptions(repository));
+    const report = await runQualityDiff(comparisonOptions(repository));
 
     expect(report.unchangedFindings).toHaveLength(1);
     expect(fieldAt(report.unchangedFindings, 0, 'location', 'line')).toBe(3);
     expect(report.newFindings).toEqual([]);
     expect(report.resolvedFindings).toEqual([]);
   });
-  it('maps a renamed base path to its head path', () => {
+  it('maps a renamed base path to its head path', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/old-name.ts': findingLine(finding({ identity: 'renamed', identityFromPath: true })),
@@ -103,7 +103,7 @@ describe('quality diff Git comparison', () => {
     renameFile(repository.root, 'src/main/old-name.ts', 'src/main/new-name.ts');
     commit(repository.root, 'rename source');
 
-    const report = runQualityDiff(comparisonOptions(repository));
+    const report = await runQualityDiff(comparisonOptions(repository));
 
     expect(fieldAt(report.summary, 'renamedPaths')).toBe(1);
     expect(report.unchangedFindings).toHaveLength(1);
@@ -112,7 +112,7 @@ describe('quality diff Git comparison', () => {
     expect(report.newFindings).toEqual([]);
     expect(report.resolvedFindings).toEqual([]);
   });
-  it('reports a graph-wide finding at an unchanged source location', () => {
+  it('reports a graph-wide finding at an unchanged source location', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/source.ts': 'export const source = true;\n',
@@ -131,7 +131,7 @@ describe('quality diff Git comparison', () => {
       'add forbidden dependency edge',
     );
 
-    const report = runQualityDiff(comparisonOptions(repository));
+    const report = await runQualityDiff(comparisonOptions(repository));
 
     expect(report.newFindings).toEqual([
       {
@@ -148,7 +148,7 @@ describe('quality diff Git comparison', () => {
       fixtureGit(repository.root, ['diff', '--name-only', repository.baseSha, 'HEAD']).trim(),
     ).toBe('dependency.graph');
   });
-  it('reports descriptive value changes only as metric deltas', () => {
+  it('reports descriptive value changes only as metric deltas', async () => {
     const baseMetric = finding({
       identity: 'module-fan-out',
       classification: 'descriptive',
@@ -169,7 +169,7 @@ describe('quality diff Git comparison', () => {
       'change metric',
     );
 
-    const report = runQualityDiff(comparisonOptions(repository));
+    const report = await runQualityDiff(comparisonOptions(repository));
 
     expect(report.newFindings).toEqual([]);
     expect(report.resolvedFindings).toEqual([]);
@@ -189,7 +189,7 @@ describe('quality diff Git comparison', () => {
       },
     ]);
   });
-  it('excludes non-production and generated paths', () => {
+  it('excludes non-production and generated paths', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/selected.ts': 'export const selected = true;\n',
@@ -211,24 +211,24 @@ describe('quality diff Git comparison', () => {
       'add excluded findings',
     );
 
-    const report = runQualityDiff(comparisonOptions(repository));
+    const report = await runQualityDiff(comparisonOptions(repository));
 
     expect(report.newFindings).toEqual([]);
     expect(report.resolvedFindings).toEqual([]);
     expect(report.unchangedFindings).toEqual([]);
     expect(fieldAt(report.summary, 'exclusions')).toEqual(COMMON_EXCLUSIONS.slice().sort());
   });
-  it('fails for an invalid base ref', () => {
+  it('fails for an invalid base ref', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/source.ts': 'export const source = true;\n',
     });
 
-    expect(() => runQualityDiff(comparisonOptions(repository, 'missing-ref'))).toThrow(
+    await expect(runQualityDiff(comparisonOptions(repository, 'missing-ref'))).rejects.toThrow(
       /Cannot resolve base ref "missing-ref"/,
     );
   });
-  it('fails when disconnected histories have no merge base', () => {
+  it('fails when disconnected histories have no merge base', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/base.ts': 'export const base = true;\n',
@@ -248,11 +248,11 @@ describe('quality diff Git comparison', () => {
     });
     commit(repository.root, 'unrelated head');
 
-    expect(() => runQualityDiff(comparisonOptions(repository, 'upstream/base'))).toThrow(
+    await expect(runQualityDiff(comparisonOptions(repository, 'upstream/base'))).rejects.toThrow(
       /git fetch 'upstream' 'base'/,
     );
   });
-  it('accepts valid findings output with a nonzero analyzer exit', () => {
+  it('accepts valid findings output with a nonzero analyzer exit', async () => {
     const repository = createRepository({
       'quality-policy.json': policy({ exitCodeWhenFindings: 1 }),
       'src/main/base.ts': 'export const base = true;\n',
@@ -265,7 +265,7 @@ describe('quality diff Git comparison', () => {
       'add finding',
     );
 
-    const report = runQualityDiff(comparisonOptions(repository));
+    const report = await runQualityDiff(comparisonOptions(repository));
 
     expect(fieldAt(report.summary, 'overallStatus')).toBe('completed');
     expect(report.newFindings).toHaveLength(1);

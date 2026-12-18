@@ -7,34 +7,22 @@ import { missingPathHint, parseArguments } from './command/arguments.mts';
 import { SUBCOMMANDS } from './command/subcommands/subcommands.mts';
 import { resolveRunTarget } from './scope/run-target.mts';
 import { realpathSync } from 'node:fs';
-import {
-  describeConfigOverrides,
-  describeDisableCascade,
-  loadConfig,
-} from './configuration/config.mts';
+import { describeDisableCascade, loadConfig } from './configuration/config.mts';
 import { configuredWithTestFiles } from './command/comparison/test-file-policy.mts';
 import { withRepositoryChecks } from './configuration/preset-analyzers.mts';
 import { assertProjectPeers } from './init/preflight/project-peers.mts';
 import { withRunLock } from './command/run-lock.mts';
 import { withRunListings } from './tooling/run-listings/run-listings.mts';
 import { runSnapshotCli } from './command/snapshot.mts';
-import { noticeDescriber, snapshotNotes } from './command/policy-review/notices.mts';
-import { comparisonPolicy, snapshotPolicy } from './conventions/resolve.mts';
-import { runGit } from './diff/git/repository/command.mts';
-import { resolveComparison } from './diff/git/repository/git.mts';
+import { snapshotNotes } from './command/policy-review/notices.mts';
+import { snapshotPolicy } from './conventions/resolve.mts';
 import { detachLocalGitVariables } from './diff/git/environment/local-variables.mts';
-import path from 'node:path';
-import { clearDiffReports, outputRootFor } from './diff/reporting/reporters.mts';
-import { selectComparisonAnalyzers } from './command/comparison/analyzers.mts';
-import { runQualityDiff } from './diff/comparison/run-diff.mts';
-import { fixAllFilesIfRequested, fixIfRequested } from './command/fix-request.mts';
-import { runnerOptions } from './command/comparison/runner-options.mts';
+import { runComparisonCli } from './command/run/run-comparison.mts';
+import { fixAllFilesIfRequested } from './command/fix-request.mts';
 import { applyRunProfile } from './quick/profile.mts';
 import { labeledRun } from './labels/analyzer-labels.mts';
 import { stagedCapture, withIndexFile } from './staged/capture-index.mts';
 import { ignoredRulesNotes } from '../shared/custom-rules/settings.mts';
-import { writeComparisonOutcome } from './command/comparison/outcome.mts';
-import { baseSetupResolver } from './command/policy-review/base-setup.mts';
 import { printedInformation } from './command/information/printed-information.mts';
 import { languageCommand } from './languages/language-commands.mts';
 import { runMonorepo } from './projects/run/monorepo.mts';
@@ -42,12 +30,9 @@ import { checkCommandOf } from './command/checks/check-cli.mts';
 import { runScoped } from './projects/run/refusal.mts';
 import { noProjectAdvice } from './projects/plan/suggested-projects.mts';
 import { redirectToBundledTypeScriptApi } from '../languages/typescript/typescript-api/api-selection.mts';
-import { fieldOf, listOf, numberOr, optionalText, textOf } from '../shared/values/readers.mts';
+import { fieldOf, numberOr, optionalText, textOf } from '../shared/values/readers.mts';
 import {
-  type ComparisonCli,
   type ConfiguredCli,
-  comparisonBaseOf,
-  resolveRunCacheStore,
   writeNotes,
   writePresetHint,
 } from './command/comparison/run-context.mts';
@@ -175,10 +160,10 @@ function runSingle(cli: ConfiguredCli, currentProjectRoot: string): ExitCode {
   return withLanguages([config.preset], () => runLoaded(cli, { currentProjectRoot, config }));
 }
 
-function runLoaded(
+async function runLoaded(
   cli: ConfiguredCli,
   { currentProjectRoot, config }: Pick<ConfiguredRun, 'currentProjectRoot' | 'config'>,
-): ExitCode {
+): Promise<number> {
   const { options } = cli;
   writePresetHint(cli.stderr, config, currentProjectRoot);
   const { presetSet, headPolicy, analyzers } = configuredWithTestFiles(cli, {
@@ -200,7 +185,7 @@ function runLoaded(
     configuredRunner: config.tools?.tests?.runner,
   });
   const run = { currentProjectRoot, config, headPolicy, scope: cli.scope, setup };
-  const exitCode: unknown = withRunLock(
+  const exitCode: unknown = await withRunLock(
     { projectRoot: currentProjectRoot, stderr: cli.stderr, projectKey: cli.projectKey },
     () => (options.all ? runSnapshot(cli, run) : runComparison(cli, run)),
   );
@@ -212,7 +197,7 @@ function sharedCapture(cli: ConfiguredCli): (() => string) | undefined {
   return commitSha === undefined ? undefined : () => commitSha;
 }
 
-function runSnapshot(cli: ConfiguredCli, run: ConfiguredRun): unknown {
+async function runSnapshot(cli: ConfiguredCli, run: ConfiguredRun): Promise<unknown> {
   const { config, currentProjectRoot, headPolicy } = run;
   writeNotes(cli.stderr, snapshotNotes(config, headPolicy, currentProjectRoot));
   const snapshotHeadPolicy: unknown = snapshotPolicy({
@@ -221,7 +206,10 @@ function runSnapshot(cli: ConfiguredCli, run: ConfiguredRun): unknown {
     headPolicy,
     stdout: cli.stdout,
   });
-  const fixToolErrors = fixAllFilesIfRequested(cli, { ...run, headPolicy: snapshotHeadPolicy });
+  const fixToolErrors = await fixAllFilesIfRequested(cli, {
+    ...run,
+    headPolicy: snapshotHeadPolicy,
+  });
   return runSnapshotCli({
     options: cli.options,
     currentProjectRoot,
@@ -250,47 +238,6 @@ function runComparison(cli: ConfiguredCli, run: ConfiguredRun): unknown {
     headPolicy: run.headPolicy,
     scope: run.scope,
   });
-}
-
-function runComparisonCli(cli: ComparisonCli): unknown {
-  const { options, currentProjectRoot, config } = cli;
-  const repositoryRoot = realpathSync(
-    runGit(currentProjectRoot, ['rev-parse', '--show-toplevel']).trim(),
-  );
-  const base = comparisonBaseOf(cli, repositoryRoot);
-  const outputRoot = outputRootFor(currentProjectRoot, options.outputRoot, 'diff');
-  const selection = selectComparisonAnalyzers(cli);
-  const { analyzers } = selection;
-  clearDiffReports(outputRoot);
-  const headPolicy: unknown = comparisonPolicy({ ...cli, repositoryRoot, base }, resolveComparison);
-  const fixResult: unknown = fixIfRequested(
-    { ...cli, headPolicy, outputRoot },
-    repositoryRoot,
-    base,
-  );
-  const cacheStore = resolveRunCacheStore(cli);
-  const requestedBaseRef: unknown = base.baseRef;
-  const report = runQualityDiff({
-    repositoryRoot,
-    projectRelativePath: path.relative(repositoryRoot, currentProjectRoot) || '.',
-    headProjectRoot: currentProjectRoot,
-    requestedBaseRef,
-    outputRoot,
-    analyzers,
-    ...selection.runFields,
-    cacheStore,
-    includeWorkingTree: true,
-    captureHead: cli.captureHead,
-    quick: cli.quick,
-    staged: options.staged,
-    additionalToolErrors: [...listOf(fieldOf(fixResult, 'toolErrors')), ...cli.setupErrors],
-    configOverrides: describeConfigOverrides(config),
-    headPolicy,
-    resolveBaseSetup: baseSetupResolver(cli, config, headPolicy),
-    describeNotices: noticeDescriber(config, headPolicy, currentProjectRoot),
-    ...runnerOptions(cli),
-  });
-  return writeComparisonOutcome({ cli, report, base, outputRoot });
 }
 
 const invokedPath = process.argv[1];

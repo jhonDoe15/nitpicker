@@ -14,11 +14,11 @@ const { createGitRepository } = useGitFixtures();
 const SOURCE = "/** Gets the user name. */\nexport function getUserName() {\n  return 'a';\n}\n";
 const FIXED = "export function getUserName() {\n  return 'a';\n}\n";
 
-function fixTopic(analyzeFixes: (request: unknown, root: string) => unknown) {
+async function fixTopic(analyzeFixes: (request: unknown, root: string) => unknown) {
   const repository = createGitRepository({}, { baseRef: 'base' });
   fixtureGit(repository.root, ['checkout', '-q', '-b', 'topic']);
   writeFiles(repository.root, { 'src/a.ts': SOURCE });
-  const result = fixWorkingTree(
+  const result = await fixWorkingTree(
     fixOptions(repository.root, {
       headPolicy: { exclude: [], conventions: {} },
       config: { preset: 'typescript' },
@@ -51,8 +51,8 @@ function reportsNothing() {
 }
 
 describe('--fix verifies the TypeScript recipe it applied', () => {
-  it('rolls back the restating doc comment recipe when it adds a type error', () => {
-    const { result, text } = fixTopic(reportsTypeError);
+  it('rolls back the restating doc comment recipe when it adds a type error', async () => {
+    const { result, text } = await fixTopic(reportsTypeError);
 
     expect({ text, fixedFiles: result.fixedFiles, notes: result.notes }).toEqual({
       text: SOURCE,
@@ -62,8 +62,8 @@ describe('--fix verifies the TypeScript recipe it applied', () => {
       ],
     });
   });
-  it('keeps the recipe when the analysis finds nothing new', () => {
-    const { result, text } = fixTopic(reportsNothing);
+  it('keeps the recipe when the analysis finds nothing new', async () => {
+    const { result, text } = await fixTopic(reportsNothing);
 
     expect({ text, fixedFiles: result.fixedFiles }).toEqual({
       text: FIXED,

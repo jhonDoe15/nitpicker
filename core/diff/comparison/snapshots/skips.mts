@@ -12,5 +12,5 @@ export { carryBaseReports as carried } from '../../skipping/apply.mts';
 export const unlessSkipped: (
   analyzers: readonly unknown[],
   plan: SkipPlan,
-  run: (analyzers: readonly unknown[]) => AnalyzerRun,
-) => AnalyzerRun = runUnlessSkipped;
+  run: (analyzers: readonly unknown[]) => Promise<AnalyzerRun>,
+) => Promise<AnalyzerRun> = runUnlessSkipped;

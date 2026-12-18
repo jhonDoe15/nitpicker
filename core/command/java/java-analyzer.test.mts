@@ -52,22 +52,22 @@ describe('Gradle failures of the kotlin analyzer', () => {
       message: compileKotlinFailed,
     }),
   ];
-  it('reports a Gradle failure on head as a kotlin tool error', () => {
+  it('reports a Gradle failure on head as a kotlin tool error', async () => {
     const root = kotlinRepository();
     writeFiles(root, { GRADLE_FAIL: 'compileKotlin failed\n' });
     commit(root, 'break the build');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(2);
     expect(result.json('tool-errors.json')).toEqual(kotlinToolError('head'));
   });
-  it('reports a Gradle failure on base as a kotlin tool error', () => {
+  it('reports a Gradle failure on base as a kotlin tool error', async () => {
     const root = kotlinRepository({ GRADLE_FAIL: 'compileKotlin failed\n' });
     fixtureGit(root, ['rm', '-q', 'GRADLE_FAIL']);
     commit(root, 'fix the build');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(2);
     expect(result.json('tool-errors.json')).toEqual(kotlinToolError('base'));
@@ -326,7 +326,7 @@ describe('Gradle failure diagnostics', () => {
     expect(message).not.toContain('...');
   });
 
-  it('keeps the cause and saves the full output under the report folder on both sides', () => {
+  it('keeps the cause and saves the full output under the report folder on both sides', async () => {
     const failure = [
       'warning: ordinary compiler noise\n'.repeat(300),
       'FAILURE: Build failed with an exception.',
@@ -344,7 +344,7 @@ describe('Gradle failure diagnostics', () => {
       readdirSync(tmpdir()).filter((name) => name.startsWith('nitpicker-gradle-failure-'));
     const before = gradleLogs();
 
-    const result = run(root);
+    const result = await run(root);
     const errors = listOf(result.json('tool-errors.json'));
     const snapshotOf = (error: unknown) => textOf(fieldOf(error, 'snapshot'));
 

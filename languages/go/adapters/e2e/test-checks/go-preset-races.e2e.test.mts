@@ -50,8 +50,8 @@ describe.skipIf(!goE2eEnabled)('Go preset race detector end to end', () => {
     vi.unstubAllEnvs();
   });
 
-  it('fails a change that adds a race a test exercises, naming both accesses', () => {
-    const result = gate(project, 'new-race');
+  it('fails a change that adds a race a test exercises, naming both accesses', async () => {
+    const result = await gate(project, 'new-race');
     expect(toolErrors(result)).toEqual([]);
     expect(newFindings(result)).toEqual(['race/data-race shop/stock.go']);
     expect(newMessages(result)).toEqual([
@@ -60,16 +60,16 @@ describe.skipIf(!goE2eEnabled)('Go preset race detector end to end', () => {
     expect(result.exitCode).toBe(1);
   });
 
-  it('does not fail a change for a race the base already had', () => {
-    const result = gate(project, 'other-change');
+  it('does not fail a change for a race the base already had', async () => {
+    const result = await gate(project, 'other-change');
     expect(toolErrors(result)).toEqual([]);
     expect(newFindings(result)).toEqual([]);
     expect(result.exitCode).toBe(0);
   });
 
-  it('says in the notices that races were not checked when cgo is off', () => {
+  it('says in the notices that races were not checked when cgo is off', async () => {
     vi.stubEnv('CGO_ENABLED', '0');
-    const result = gate(project, 'new-race');
+    const result = await gate(project, 'new-race');
     expect(toolErrors(result)).toEqual([]);
     expect(newFindings(result)).toEqual([]);
     expect(raceFindings(result)).toEqual([]);

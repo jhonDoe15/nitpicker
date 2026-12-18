@@ -19,6 +19,8 @@ pub const PER_REQUEST: &[&str] = &[
     "--xpath-only",
     "--main-roots",
     "--checkreturnvalue-packages",
+    "--nullaway-packages",
+    "--errorprone-quiet-generated",
 ];
 
 #[derive(Default, Clone)]

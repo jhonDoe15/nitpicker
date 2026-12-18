@@ -48,35 +48,35 @@ function flaky() {
 }
 
 describe('metadata carried through analyzer runs', () => {
-  it('keeps a version resolved by an earlier run when a later run cannot resolve it', () => {
+  it('keeps a version resolved by an earlier run when a later run cannot resolve it', async () => {
     const tool = flaky();
 
-    const base = runAnalyzers(request([tool], 'base'));
-    const head = runAnalyzers(request([tool], 'head'));
+    const base = await runAnalyzers(request([tool], 'base'));
+    const head = await runAnalyzers(request([tool], 'head'));
 
     expect(head.toolErrors.map((error) => error.message)).toEqual(['second resolution fails']);
     expect(mergeMetadata(base.metadata, head.metadata).get(tool)?.version).toBe('v1');
   });
 
-  it('marks a version that never resolved as unknown', () => {
+  it('marks a version that never resolved as unknown', async () => {
     const tool = analyzer({
       resolveVersion: () => {
         throw new Error('no version');
       },
     });
 
-    const run = runAnalyzers(request([tool], 'head'));
+    const run = await runAnalyzers(request([tool], 'head'));
 
     expect(metadataValue(tool, 'version', run.metadata.get(tool))).toBe('unknown');
     expect(tool.version).toBe('unresolved');
   });
 
-  it('validates the resolved version, not the placeholder', () => {
+  it('validates the resolved version, not the placeholder', async () => {
     const empty = analyzer({ resolveVersion: () => '' });
     const late = analyzer({ version: undefined, resolveVersion: () => '1.0' });
 
-    const emptyRun = runAnalyzers(request([empty], 'head'));
-    const lateRun = runAnalyzers(request([late], 'head'));
+    const emptyRun = await runAnalyzers(request([empty], 'head'));
+    const lateRun = await runAnalyzers(request([late], 'head'));
 
     expect(emptyRun.toolErrors.map((error) => error.message)).toEqual([
       'Analyzer version must be a non-empty string',
@@ -84,7 +84,7 @@ describe('metadata carried through analyzer runs', () => {
     expect(lateRun.toolErrors).toEqual([]);
   });
 
-  it('keeps the resolved version when a cached run cannot resolve it again', () => {
+  it('keeps the resolved version when a cached run cannot resolve it again', async () => {
     const tool = flaky();
     const cache = createFindingsCache({
       store: undefined,
@@ -93,7 +93,7 @@ describe('metadata carried through analyzer runs', () => {
       projectRelativePath: '.',
     });
 
-    const result = runBaseWithCache({
+    const result = await runBaseWithCache({
       cache,
       analyzers: [tool],
       resolveContext: { liveProjectRoot: '/project', policyRoot: '/project' },
@@ -103,7 +103,7 @@ describe('metadata carried through analyzer runs', () => {
     expect(result.metadata.get(tool)?.version).toBe('v1');
   });
 
-  it('keeps a version resolved before the configuration hash threw in a cache lookup', () => {
+  it('keeps a version resolved before the configuration hash threw in a cache lookup', async () => {
     const tool = analyzer({
       resolveConfigurationHash: () => {
         throw new Error('no config');
@@ -117,7 +117,7 @@ describe('metadata carried through analyzer runs', () => {
       projectRelativePath: '.',
     });
 
-    const result = runBaseWithCache({
+    const result = await runBaseWithCache({
       cache,
       analyzers: [tool],
       resolveContext: { liveProjectRoot: '/project', policyRoot: '/project' },

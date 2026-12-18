@@ -33,7 +33,7 @@ const REVIEWED = todoRecipe('java-review-todo', 'ReviewTodo', 'review');
 const FIX_RECIPES = defineRecipes([...jvmRecipes, REVIEWED]);
 const PYPROJECT = '[project]\nname = "demo"\nversion = "1"\nrequires-python = ">=3.9"\n';
 
-function run(
+async function run(
   repository: FixtureRepository,
   extra: readonly string[],
   tools?: ToolSet,
@@ -51,7 +51,7 @@ function run(
     stdout: output.stdout,
     stderr: output.stderr,
   };
-  const exitCode = runCli(input);
+  const exitCode = await runCli(input);
   return {
     exitCode,
     stdout: output.stdoutText,
@@ -107,21 +107,25 @@ function typescriptRepository() {
   return repository;
 }
 
-function comparison(make: () => FixtureRepository, extra: readonly string[], tools: () => ToolSet) {
+async function comparison(
+  make: () => FixtureRepository,
+  extra: readonly string[],
+  tools: () => ToolSet,
+) {
   const dry = make();
   const before = treeOf(dry.root);
-  const dryRun = run(dry, [...extra, '--dry-run'], tools());
+  const dryRun = await run(dry, [...extra, '--dry-run'], tools());
   const unchanged = treeOf(dry.root);
   applyPatch(dry.root, dryRun.patch);
   const applied = treeOf(dry.root);
   const real = make();
-  const realRun = run(real, extra, tools());
+  const realRun = await run(real, extra, tools());
   return { before, unchanged, applied, real: treeOf(real.root), dryRun, realRun };
 }
 
 describe('nitpicker --fix --dry-run', () => {
-  it('leaves a Java tree as it was and writes the patch that gives the real --fix tree', () => {
-    const result = comparison(javaRepository, ['--fix'], fakeJvmTools);
+  it('leaves a Java tree as it was and writes the patch that gives the real --fix tree', async () => {
+    const result = await comparison(javaRepository, ['--fix'], fakeJvmTools);
 
     expect(result.unchanged).toEqual(result.before);
     expect(result.applied).toEqual(result.real);
@@ -143,11 +147,11 @@ describe('nitpicker --fix --dry-run', () => {
       })),
     ]);
   });
-  it('prints one line per fix, the output files, and the same exit code as a run without --fix', () => {
+  it('prints one line per fix, the output files, and the same exit code as a run without --fix', async () => {
     const repository = javaRepository();
 
-    const dry = run(repository, ['--fix', '--dry-run'], fakeJvmTools());
-    const plain = run(repository, [], fakeJvmTools());
+    const dry = await run(repository, ['--fix', '--dry-run'], fakeJvmTools());
+    const plain = await run(repository, [], fakeJvmTools());
 
     expect(dry.exitCode).toBe(plain.exitCode);
     expect(dry.stdout.slice(0, dry.stdout.indexOf('Base: ')))
@@ -162,18 +166,18 @@ Fix notes (from the dry run):
   google-java-format rewrote ${JAVA}/A.java, ${JAVA}/B.java, ${JAVA}/C.java
 `);
   });
-  it('leaves a Python tree as it was and writes the patch that gives the real --fix tree', () => {
+  it('leaves a Python tree as it was and writes the patch that gives the real --fix tree', async () => {
     const tools = () =>
       fakePythonTools({ lintEdit: (_file, input) => input.replace('import os\n', '') });
 
-    const result = comparison(pythonRepository, ['--fix'], tools);
+    const result = await comparison(pythonRepository, ['--fix'], tools);
 
     expect(result.unchanged).toEqual(result.before);
     expect(result.applied).toEqual(result.real);
     expect(result.applied).not.toEqual(result.before);
   });
-  it('leaves a TypeScript tree as it was and writes the patch that gives the real --fix tree', () => {
-    const result = comparison(typescriptRepository, ['--fix'], () => ({
+  it('leaves a TypeScript tree as it was and writes the patch that gives the real --fix tree', async () => {
+    const result = await comparison(typescriptRepository, ['--fix'], () => ({
       executeFixCommand: (invocation) =>
         fieldOf(invocation, 'operation') === 'knip-fix'
           ? { status: 0, stdout: '', stderr: '' }
@@ -184,12 +188,12 @@ Fix notes (from the dry run):
     expect(result.applied).toEqual(result.real);
     expect(result.applied).not.toEqual(result.before);
   });
-  it('removes a stale dry-run patch when --fix runs for real in the same output folder', () => {
+  it('removes a stale dry-run patch when --fix runs for real in the same output folder', async () => {
     const repository = javaRepository();
-    const dry = run(repository, ['--fix', '--dry-run'], fakeJvmTools());
+    const dry = await run(repository, ['--fix', '--dry-run'], fakeJvmTools());
 
     const output = captureOutput();
-    void runCli({
+    await runCli({
       arguments_: ['--fix', '--base', repository.baseRef, '--output', dry.outputRoot],
       currentProjectRoot: repository.root,
       environment: { NITPICKER_CACHE_DIR: makeTemporaryRoot('nitpicker-cli-cache-') },
@@ -201,8 +205,8 @@ Fix notes (from the dry run):
 
     expect(() => readFileSync(dry.patch)).toThrow('ENOENT');
   });
-  it('refuses --dry-run without --fix', () => {
-    const { exitCode, stderr } = run(javaRepository(), ['--dry-run'], fakeJvmTools());
+  it('refuses --dry-run without --fix', async () => {
+    const { exitCode, stderr } = await run(javaRepository(), ['--dry-run'], fakeJvmTools());
 
     expect(exitCode).toBe(2);
     expect(stderr).toBe(
@@ -212,10 +216,14 @@ Fix notes (from the dry run):
 });
 
 describe('nitpicker --fix --rule', () => {
-  it('applies only the recipe of the named rule and formats only the files it touched', () => {
+  it('applies only the recipe of the named rule and formats only the files it touched', async () => {
     const repository = javaRepository();
 
-    const result = run(repository, ['--fix', '--rule', 'checkstyle/UpperEll'], fakeJvmTools());
+    const result = await run(
+      repository,
+      ['--fix', '--rule', 'checkstyle/UpperEll'],
+      fakeJvmTools(),
+    );
 
     expect(result.exitCode).toBe(0);
     const read = (name: string) =>
@@ -227,9 +235,14 @@ describe('nitpicker --fix --rule', () => {
       `Fixed files:\n${JAVA}/A.java\nFixed findings:\n  ${JAVA}/A.java:1 checkstyle/UpperEll (java-upper-ell)\nFix notes:\n  google-java-format rewrote ${JAVA}/A.java\n`,
     );
   });
-  it('runs a review recipe only when its rule is named, and only that recipe', () => {
-    const safeOnly = run(javaRepository(), ['--fix', '--dry-run'], fakeJvmTools(), FIX_RECIPES);
-    const named = run(
+  it('runs a review recipe only when its rule is named, and only that recipe', async () => {
+    const safeOnly = await run(
+      javaRepository(),
+      ['--fix', '--dry-run'],
+      fakeJvmTools(),
+      FIX_RECIPES,
+    );
+    const named = await run(
       javaRepository(),
       ['--fix', '--dry-run', '--rule', 'checkstyle/ReviewTodo'],
       fakeJvmTools(),
@@ -253,11 +266,11 @@ describe('nitpicker --fix --rule', () => {
       },
     ]);
   });
-  it('lets ruff fix only the named rules and formats only the files that fix touched', () => {
+  it('lets ruff fix only the named rules and formats only the files that fix touched', async () => {
     const tools = fakePythonTools({ lintEdit: (_file, input) => input.replace('import os\n', '') });
     const repository = pythonRepository();
 
-    const { exitCode } = run(repository, ['--fix', '--rule', 'ruff/F401'], tools);
+    const { exitCode } = await run(repository, ['--fix', '--rule', 'ruff/F401'], tools);
 
     expect(exitCode).toBe(0);
     expect(readFileSync(path.join(repository.root, 'a.py'), 'utf8')).toBe('x = 1\n');
@@ -266,20 +279,20 @@ describe('nitpicker --fix --rule', () => {
     expect(args[args.indexOf('--fixable') + 1]).toBe('F401');
     expect(tools.callsOf('ruff-format-fix')).toHaveLength(1);
   });
-  it('skips ruff when the named rule belongs to another tool', () => {
+  it('skips ruff when the named rule belongs to another tool', async () => {
     const tools = fakePythonTools();
     const repository = pythonRepository();
 
-    run(repository, ['--fix', '--rule', 'checkstyle/UpperEll'], tools);
+    await run(repository, ['--fix', '--rule', 'checkstyle/UpperEll'], tools);
 
     expect(tools.callsOf('ruff-fix')).toEqual([]);
     expect(tools.callsOf('ruff-format-fix')).toEqual([]);
     expect(readFileSync(path.join(repository.root, 'b.py'), 'utf8')).toBe('y  =  2\n');
   });
-  it('applies only the named ESLint rule and runs Prettier on the file it changed', () => {
+  it('applies only the named ESLint rule and runs Prettier on the file it changed', async () => {
     const repository = typescriptRepository();
 
-    const { exitCode, stdout } = run(repository, ['--fix', '--rule', 'eslint/no-var']);
+    const { exitCode, stdout } = await run(repository, ['--fix', '--rule', 'eslint/no-var']);
 
     expect(exitCode, stdout).toBe(0);
     expect(readFileSync(path.join(repository.root, 'src/main/a.ts'), 'utf8')).toBe(
@@ -289,8 +302,8 @@ describe('nitpicker --fix --rule', () => {
       'export let c=3;\n',
     );
   });
-  it('asks for the full tool/rule name', () => {
-    const { exitCode, stderr } = run(javaRepository(), ['--fix', '--rule', 'UpperEll']);
+  it('asks for the full tool/rule name', async () => {
+    const { exitCode, stderr } = await run(javaRepository(), ['--fix', '--rule', 'UpperEll']);
 
     expect(exitCode).toBe(2);
     expect(stderr).toBe(

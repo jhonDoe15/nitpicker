@@ -6,12 +6,6 @@ import {
   untrackChild,
 } from './processes/children.mts';
 import { openOutputFile } from '../../tooling/output-file/output-file.mts';
-import { ANALYZER_TIMEOUT_KEY } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
-import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
-import {
-  TROUBLESHOOTING_ANCHORS,
-  troubleshootingError,
-} from '../../../shared/messages/troubleshooting.mts';
 import { withoutHostCiOutputs } from '../../tooling/host-environment.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 import { withCompileCache } from '../../../shared/processes/environment.mts';
@@ -24,6 +18,7 @@ import {
 import { type AnalyzerTask, taskLimitEnvironment } from './tasks.mts';
 import { type AnalyzerReport, reportFromAnalyzerFile } from './report/analyzer-report.mts';
 import { type RunningTask, startHostedTask } from './processes/host-pool.mts';
+import { outputLimitError, stoppedError, timeoutError } from './report/task-errors.mts';
 
 type OutputFile = {
   readonly file: string;
@@ -62,8 +57,6 @@ type Settle = {
 
 const openOutput: (sharing: 'shared' | 'private') => OutputFile = openOutputFile;
 const hostEnvironment: (environment: NodeJS.ProcessEnv) => NodeJS.ProcessEnv = withoutHostCiOutputs;
-const timeoutKey: string = ANALYZER_TIMEOUT_KEY;
-const configFile: string = CONFIG_FILE_NAME;
 
 const MAX_ANALYZER_STDERR_BYTES = 128 * 1024 * 1024;
 
@@ -83,13 +76,6 @@ function analyzerEnvironment(
     ...taskLimitEnvironment(task, FITTED_ANALYZER_STDOUT_BYTES),
     ...(task.memoryLeases === undefined ? {} : { [MEMORY_BROKER_VARIABLE]: task.memoryLeases }),
   };
-}
-
-function outputLimitError(task: AnalyzerTask): Error {
-  return troubleshootingError(
-    `${task.name} exceeded the analyzer output limit`,
-    TROUBLESHOOTING_ANCHORS.analyzerCrashed,
-  );
 }
 
 function settleClose(
@@ -151,10 +137,19 @@ function isHosted(task: AnalyzerTask): boolean {
   );
 }
 
-function startTask(task: AnalyzerTask, stdoutFile: OutputFile): RunningTask {
+export type TaskRunOptions = {
+  readonly environment?: NodeJS.ProcessEnv;
+  readonly signal?: AbortSignal | undefined;
+};
+
+function startTask(
+  task: AnalyzerTask,
+  stdoutFile: OutputFile,
+  environment: NodeJS.ProcessEnv,
+): RunningTask {
   const invocation = {
     ...task.invocation,
-    env: analyzerEnvironment(task.invocation.env ?? process.env, task),
+    env: analyzerEnvironment(task.invocation.env ?? environment, task),
   };
   return isHosted(task)
     ? startHostedTask(invocation, stdoutFile.file)
@@ -202,13 +197,6 @@ function scheduleForceKill(run: RunningTask): NodeJS.Timeout {
   return timer;
 }
 
-function timeoutMessage(task: AnalyzerTask): string {
-  return (
-    `${task.name} timed out after ${String(task.timeoutMs)} ms. To give it more time, set ` +
-    `"${timeoutKey}": { "${task.name}": <minutes> } in ${configFile}`
-  );
-}
-
 function createTaskController(run: RunningTask, task: AnalyzerTask): TaskController {
   const errors = new Map<string, unknown>();
   const state: { settled: boolean; forceKillTimeout: NodeJS.Timeout | undefined } = {
@@ -216,7 +204,7 @@ function createTaskController(run: RunningTask, task: AnalyzerTask): TaskControl
     forceKillTimeout: undefined,
   };
   const timeout = setTimeout(() => {
-    terminate(troubleshootingError(timeoutMessage(task), TROUBLESHOOTING_ANCHORS.analyzerTimeout));
+    terminate(timeoutError(task));
   }, task.timeoutMs);
   function terminate(error: Error): void {
     if (errors.has('termination')) return;
@@ -243,19 +231,30 @@ function createTaskController(run: RunningTask, task: AnalyzerTask): TaskControl
   };
 }
 
-export async function executeAnalyzerTask(task: AnalyzerTask): Promise<AnalyzerReport> {
+export async function executeAnalyzerTask(
+  task: AnalyzerTask,
+  options: TaskRunOptions = {},
+): Promise<AnalyzerReport> {
   const stdoutFile = openOutput(isHosted(task) ? 'shared' : 'private');
   try {
-    return await runAnalyzerChild(task, stdoutFile);
+    return await runAnalyzerChild(task, stdoutFile, options);
   } finally {
     stdoutFile.remove();
   }
 }
 
-function runAnalyzerChild(task: AnalyzerTask, stdoutFile: OutputFile): Promise<AnalyzerReport> {
+function runAnalyzerChild(
+  task: AnalyzerTask,
+  stdoutFile: OutputFile,
+  { environment = process.env, signal: stopSignal }: TaskRunOptions,
+): Promise<AnalyzerReport> {
   return new Promise((resolve, reject) => {
-    const run = startTask(task, stdoutFile);
+    const run = startTask(task, stdoutFile, environment);
     const controller = createTaskController(run, task);
+    function stop(): void {
+      controller.terminate(stoppedError(task));
+    }
+    stopSignal?.addEventListener('abort', stop, { once: true });
     const output = createOutputCollector(stdoutFile, () => {
       controller.terminate(outputLimitError(task));
     });
@@ -265,6 +264,7 @@ function runAnalyzerChild(task: AnalyzerTask, stdoutFile: OutputFile): Promise<A
     });
     run.events.on('close', (status: unknown, signal: unknown) => {
       controller.finish(() => {
+        stopSignal?.removeEventListener('abort', stop);
         output.stop();
         settleClose(
           task,
@@ -276,4 +276,4 @@ function runAnalyzerChild(task: AnalyzerTask, stdoutFile: OutputFile): Promise<A
   });
 }
 
-export { FORCE_KILL_DELAY_MS, installShutdownHandlers } from './processes/children.mts';
+export { FORCE_KILL_DELAY_MS } from './processes/children.mts';

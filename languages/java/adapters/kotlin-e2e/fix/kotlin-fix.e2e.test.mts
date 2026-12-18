@@ -146,8 +146,8 @@ function sourceRecipeRepository(build: Readonly<Record<string, string>>): FixReq
 describe.skipIf(!enabled)('nitpicker --fix for Kotlin', () => {
   it.each<Formatter>(['ktlint', 'ktfmt'])(
     'formats the changed files of a Gradle project with %s, so the gate finds no format finding in them',
-    (formatter) => {
-      const result = fix({
+    async (formatter) => {
+      const result = await fix({
         ...repository({ build: GRADLE_BUILD, formatter }),
         realAnalyzers: true,
       });
@@ -167,23 +167,26 @@ describe.skipIf(!enabled)('nitpicker --fix for Kotlin', () => {
       });
     },
   );
-  it('formats the changed files of a Maven project with ktlint', () => {
-    const result = fix(repository({ build: MAVEN_BUILD, formatter: 'ktlint' }));
+  it('formats the changed files of a Maven project with ktlint', async () => {
+    const result = await fix(repository({ build: MAVEN_BUILD, formatter: 'ktlint' }));
 
     expect(outcomeOf(result), result.stdout + result.stderr).toEqual(expectedOutcome('ktlint'));
   });
   it.each([
     ['Gradle', GRADLE_BUILD, true],
     ['Maven', MAVEN_BUILD, false],
-  ])('rewrites the source of a %s project with the Kotlin recipes', (_, build, realAnalyzers) => {
-    const result = fix({
-      ...sourceRecipeRepository(build),
-      ...(realAnalyzers && { realAnalyzers }),
-    });
+  ])(
+    'rewrites the source of a %s project with the Kotlin recipes',
+    async (_, build, realAnalyzers) => {
+      const result = await fix({
+        ...sourceRecipeRepository(build),
+        ...(realAnalyzers && { realAnalyzers }),
+      });
 
-    expect(result.read(`${SOURCES}/Rules.kt`), result.stdout + result.stderr).toBe(
-      SOURCE_RECIPES.after,
-    );
-    expect(result.toolErrors()).toEqual([]);
-  });
+      expect(result.read(`${SOURCES}/Rules.kt`), result.stdout + result.stderr).toBe(
+        SOURCE_RECIPES.after,
+      );
+      expect(result.toolErrors()).toEqual([]);
+    },
+  );
 });

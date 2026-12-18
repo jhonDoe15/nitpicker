@@ -41,7 +41,7 @@ function notingAnalyzer(): FixtureAnalyzer {
   };
 }
 
-function run(arguments_: readonly string[], edit: boolean) {
+async function run(arguments_: readonly string[], edit: boolean) {
   const repository = createRepository({
     'quality-policy.json': policy(),
     'src/main/clean.ts': 'export const clean = true;\n',
@@ -51,7 +51,7 @@ function run(arguments_: readonly string[], edit: boolean) {
   }
   const output = captureOutput();
   const outputRoot = makeOutputRoot();
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_: [
       ...(edit ? ['--base', repository.baseRef] : []),
       ...arguments_,
@@ -76,8 +76,8 @@ describe('run notes of an analyzer', () => {
     ['--all', ['--all'], false],
   ] as const)(
     'are listed in --json and under Notes in report.txt for %s, without failing it',
-    (_, arguments_, edit) => {
-      const { exitCode, result, report } = run(arguments_, edit);
+    async (_, arguments_, edit) => {
+      const { exitCode, result, report } = await run(arguments_, edit);
 
       expect(exitCode).toBe(0);
       expect(fieldOf(result, 'notes')).toEqual([{ tool: 'noted', message: NOTE }]);

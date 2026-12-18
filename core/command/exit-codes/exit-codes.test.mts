@@ -24,7 +24,7 @@ describe('nitpicker CLI', () => {
     ['comparison', (repository: FixtureRepository) => ['--base', repository.baseRef]],
     ['--all', () => ['--all']],
   ] as const)('exit code in %s mode', (mode, modeArguments) => {
-    const run = ({
+    const run = async ({
       withFinding,
       withToolError,
     }: {
@@ -46,7 +46,7 @@ describe('nitpicker CLI', () => {
       }
       const output = captureOutput();
       const analyzers = [fakeAnalyzer(), ...(withToolError ? [crashingAnalyzer()] : [])];
-      const exitCode = runCli({
+      const exitCode = await runCli({
         arguments_: [...modeArguments(repository), '--output', makeOutputRoot()],
         environment: {},
         currentProjectRoot: repository.root,
@@ -84,8 +84,8 @@ Quality gate summary
   crashing-analyzer (base and head): ${CRASH}
 Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.txt
 `);
-    it('exits 1 for findings plus a tool error and still lists the error', () => {
-      const { exitCode, output } = run({ withFinding: true, withToolError: true });
+    it('exits 1 for findings plus a tool error and still lists the error', async () => {
+      const { exitCode, output } = await run({ withFinding: true, withToolError: true });
       expect(exitCode).toBe(1);
       expect(mode === '--all' ? maskedDiagnostics(output.stdoutText) : output.stdoutText).toEqual(
         expectedModeOutput,
@@ -95,8 +95,8 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
       ['exits 2 for a tool error without findings', false, true, 2],
       ['exits 1 for findings without a tool error', true, false, 1],
       ['exits 0 when clean', false, false, 0],
-    ] as const)('%s', (_name, withFinding, withToolError, expected) => {
-      expect(run({ withFinding, withToolError }).exitCode).toBe(expected);
+    ] as const)('%s', async (_name, withFinding, withToolError, expected) => {
+      expect((await run({ withFinding, withToolError })).exitCode).toBe(expected);
     });
   });
 });

@@ -124,9 +124,9 @@ const TEXT = 'head\nFLAG:t/first\nmiddle\n\n\nFLAG:t/second\n\n\nFLAG:t/third\nt
 const ALL = [swapping('swap', ['FLAG:t/first', 'FLAG:t/second', 'FLAG:t/third'])];
 
 describe('verifyFixes asked to narrow a rollback', () => {
-  it('names the fix that added a finding, and the next run keeps the other fixes', () => {
+  it('names the fix that added a finding, and the next run keeps the other fixes', async () => {
     const { fix, journal, analyze, text } = fixing(TEXT, ALL);
-    const first = verifyFixes({ journal: fix(), analyze, rollback: 'bad-fixes' });
+    const first = await verifyFixes({ journal: fix(), analyze, rollback: 'bad-fixes' });
 
     expect(text()).toBe(TEXT);
     expect(first.leftOut).toEqual([
@@ -142,7 +142,7 @@ describe('verifyFixes asked to narrow a rollback', () => {
     expect(first.notes).toEqual([]);
 
     journal.leftOut = first.leftOut;
-    const second = verifyFixes({ journal: fix(), analyze });
+    const second = await verifyFixes({ journal: fix(), analyze });
 
     expect(second.rolledBack).toEqual([]);
     expect(text()).toBe(
@@ -150,10 +150,14 @@ describe('verifyFixes asked to narrow a rollback', () => {
     );
   });
 
-  it('names the fixes of a rule that is still reported, also from another recipe', () => {
+  it('names the fixes of a rule that is still reported, also from another recipe', async () => {
     const recipes = [swapping('swap', ['FLAG:t/first']), swapping('other', ['FLAG:t/stuck'])];
     const { fix, analyze } = fixing('FLAG:t/first\n\n\nFLAG:t/stuck\n', recipes);
-    const { leftOut, rolledBack } = verifyFixes({ journal: fix(), analyze, rollback: 'bad-fixes' });
+    const { leftOut, rolledBack } = await verifyFixes({
+      journal: fix(),
+      analyze,
+      rollback: 'bad-fixes',
+    });
 
     expect(rolledBack.map(({ recipe }) => recipe)).toEqual(['swap', 'other']);
     expect(leftOut.map(({ rule, line }) => [rule, line])).toEqual([['stuck', 4]]);
@@ -166,14 +170,18 @@ describe('verifyFixes asked to narrow a rollback', () => {
       ['first', 'far'],
     ],
     ['every fix of the file is to blame', 'FLAG:t/second\n', ['second']],
-  ])('rolls the file back whole when %s', (_case, before, rules) => {
+  ])('rolls the file back whole when %s', async (_case, before, rules) => {
     const { fix, analyze, text } = fixing(before, [
       swapping(
         'swap',
         rules.map((rule) => `FLAG:t/${rule}`),
       ),
     ]);
-    const { leftOut, notes } = verifyFixes({ journal: fix(), analyze, rollback: 'bad-fixes' });
+    const { leftOut, notes } = await verifyFixes({
+      journal: fix(),
+      analyze,
+      rollback: 'bad-fixes',
+    });
 
     expect(leftOut).toEqual([]);
     expect(notes.map((note) => note.slice(0, note.indexOf(':')))).toEqual([
@@ -182,17 +190,17 @@ describe('verifyFixes asked to narrow a rollback', () => {
     expect(text()).toBe(before);
   });
 
-  it('rolls the file back whole when it is not asked to narrow', () => {
+  it('rolls the file back whole when it is not asked to narrow', async () => {
     const { fix, analyze } = fixing(TEXT, ALL);
 
-    expect(verifyFixes({ journal: fix(), analyze }).leftOut).toEqual([]);
+    expect((await verifyFixes({ journal: fix(), analyze })).leftOut).toEqual([]);
   });
 
-  it('leaves a fix out by the lines it edits, not by the line it was reported on', () => {
+  it('leaves a fix out by the lines it edits, not by the line it was reported on', async () => {
     const { fix, journal, analyze, text } = fixing(TEXT, ALL);
-    const first = verifyFixes({ journal: fix(), analyze, rollback: 'bad-fixes' });
+    const first = await verifyFixes({ journal: fix(), analyze, rollback: 'bad-fixes' });
     journal.leftOut = first.leftOut.map((left) => ({ ...left, line: 99 }));
-    verifyFixes({ journal: fix(), analyze });
+    await verifyFixes({ journal: fix(), analyze });
 
     expect(text()).toBe(
       TEXT.replace('FLAG:t/first', 'done-first').replace('FLAG:t/third', 'done-third'),

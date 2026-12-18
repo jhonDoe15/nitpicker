@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { normalizeArchitectureViolations } from '../../../../../languages/typescript/adapters/static-checks-runner.mts';
-import { withDefaultAnalyzerParallelism } from '../../../execution/test-support/analyzer-parallelism.mts';
 import { runQualityDiff } from '../../../comparison/run-diff.mts';
 import type { DiffReport } from '../../../comparison/results.mts';
 import { fieldAt } from '../../../../../scripts/json/fields.mts';
@@ -24,7 +23,7 @@ const { createRepository } = useStaticCheckFixtures();
 
 describe('static differential adapters', () => {
   let difference: DiffReport | undefined;
-  function runStaticDifference(): DiffReport {
+  async function runStaticDifference(): Promise<DiffReport> {
     if (difference !== undefined) {
       return difference;
     }
@@ -51,22 +50,28 @@ describe('static differential adapters', () => {
     });
     commit(repository.root, 'introduce static findings');
 
-    difference = withDefaultAnalyzerParallelism(() =>
-      runQualityDiff({
+    const previousParallelism = process.env['NITPICKER_MAX_PARALLEL'];
+    delete process.env['NITPICKER_MAX_PARALLEL'];
+    try {
+      difference = await runQualityDiff({
         repositoryRoot: repository.root,
         projectRelativePath: '.',
         headProjectRoot: toolRoot,
         requestedBaseRef: repository.baseRef,
         outputRoot: path.join(repository.root, 'reports/quality/diff'),
         analyzers: fixtureAnalyzers(),
-      }),
-    );
+      });
+    } finally {
+      if (previousParallelism !== undefined) {
+        process.env['NITPICKER_MAX_PARALLEL'] = previousParallelism;
+      }
+    }
     return difference;
   }
   const atPath = (findings: readonly Finding[], filePath: string) =>
     findings.filter((finding) => finding.path === filePath);
-  it('reports new formatting, type, and architecture findings', () => {
-    const report = runStaticDifference();
+  it('reports new formatting, type, and architecture findings', async () => {
+    const report = await runStaticDifference();
 
     expect(report.toolErrors).toEqual([]);
     expect(fieldAt(report.summary, 'overallStatus')).toBe('completed');
@@ -114,8 +119,8 @@ describe('static differential adapters', () => {
       },
     ]);
   });
-  it('reports added formatting drift in an already unformatted file', () => {
-    const report = runStaticDifference();
+  it('reports added formatting drift in an already unformatted file', async () => {
+    const report = await runStaticDifference();
     const driftPath = 'src/main/auth/drift.ts';
 
     expect(report.toolErrors).toEqual([]);

@@ -28,11 +28,9 @@ impl Args {
     }
 
     /// The paths a flag names: the lines of the file it names, or, when no such file exists, the value itself split
-    /// at newlines and `:`.
+    /// at newlines and like a class path (`:`, `;` on Windows).
     pub fn paths(&mut self, flag: &str) -> Vec<std::path::PathBuf> {
-        let value = self.value(flag);
-        let listed = std::fs::read_to_string(&value).unwrap_or(value);
-        listed.split(['\n', ':']).map(str::trim).filter(|entry| !entry.is_empty()).map(std::path::PathBuf::from).collect()
+        path_list(self.value(flag))
     }
 
     /// An argument that is not a flag, for commands that take folders or files as they are.
@@ -50,6 +48,16 @@ impl Args {
     pub fn required<T>(&self, value: Option<T>, flag: &str) -> T {
         value.unwrap_or_else(|| fail(&format!("{}: {flag} is required", self.command)))
     }
+}
+
+/// The paths a value names: the lines of the file it names, or, when no such file exists, the value itself split at
+/// newlines and like a class path (`:`, `;` on Windows), so a drive letter in a listed entry stays part of it.
+pub fn path_list(value: String) -> Vec<std::path::PathBuf> {
+    let lines: Vec<String> = match std::fs::read_to_string(&value) {
+        Ok(listed) => listed.lines().map(String::from).collect(),
+        Err(_) => value.lines().flat_map(std::env::split_paths).map(|entry| entry.display().to_string()).collect(),
+    };
+    lines.iter().map(|entry| entry.trim()).filter(|entry| !entry.is_empty()).map(std::path::PathBuf::from).collect()
 }
 
 /// Exit status of a finished run.
@@ -96,5 +104,43 @@ pub fn emit(out: Option<&str>, text: &str) {
     match out {
         Some(path) => write(path, text),
         None => println!("{text}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::path_list;
+    use std::path::PathBuf;
+
+    #[test]
+    fn a_listed_drive_letter_entry_stays_whole() {
+        let folder = std::env::temp_dir().join(format!("nitpicker-path-list-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("folder");
+        let list = folder.join("classpath.txt");
+        std::fs::write(&list, "C:\\Users\\me\\.m2\\x.jar\r\n/lib/y.jar\n\n").expect("list");
+        let entries = path_list(list.to_string_lossy().into_owned());
+        std::fs::remove_dir_all(&folder).expect("cleanup");
+        let expected = vec![PathBuf::from("C:\\Users\\me\\.m2\\x.jar"), PathBuf::from("/lib/y.jar")];
+        assert_eq!(entries, expected);
+    }
+
+    #[test]
+    fn a_written_list_splits_at_the_platform_separator() {
+        let joined = std::env::join_paths(["a.jar", "b"]).expect("join").into_string().expect("text");
+        let expected = vec![PathBuf::from("a.jar"), PathBuf::from("b"), PathBuf::from("c.jar")];
+        assert_eq!(path_list(format!("{joined}\nc.jar")), expected);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_written_windows_list_keeps_drive_letters() {
+        let expected = vec![PathBuf::from("C:\\a.jar"), PathBuf::from("D:\\b")];
+        assert_eq!(path_list("C:\\a.jar;D:\\b".to_string()), expected);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_written_unix_list_splits_at_colons() {
+        assert_eq!(path_list("/a.jar:/b".to_string()), vec![PathBuf::from("/a.jar"), PathBuf::from("/b")]);
     }
 }

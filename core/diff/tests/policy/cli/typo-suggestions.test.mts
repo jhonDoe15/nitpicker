@@ -53,17 +53,17 @@ describe('argument typos', () => {
     );
   });
 
-  it('suggests the cache subcommand and its options', () => {
-    expect(() => runCacheCommand(withOutput(['publsh']))).toThrow(
+  it('suggests the cache subcommand and its options', async () => {
+    await expect(runCacheCommand(withOutput(['publsh']))).rejects.toThrow(
       `Unknown cache command: publsh. Did you mean publish? ${CACHE_USAGE}`,
     );
-    expect(() => runCacheCommand(withOutput(['clear']))).toThrow(
+    await expect(runCacheCommand(withOutput(['clear']))).rejects.toThrow(
       `Unknown cache command: clear. ${CACHE_USAGE}`,
     );
-    expect(() => runCacheCommand(withOutput(['publish', '--analyser']))).toThrow(
+    await expect(runCacheCommand(withOutput(['publish', '--analyser']))).rejects.toThrow(
       `Unknown argument: --analyser. Did you mean --analyzer? ${CACHE_USAGE}`,
     );
-    expect(() => runCacheCommand(withOutput([]))).toThrow(CACHE_USAGE);
+    await expect(runCacheCommand(withOutput([]))).rejects.toThrow(CACHE_USAGE);
   });
 
   it('suggests --base for the base subcommand', () => {

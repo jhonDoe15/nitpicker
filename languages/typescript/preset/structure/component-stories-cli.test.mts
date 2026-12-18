@@ -15,9 +15,9 @@ const fixtureRoot = path.join(import.meta.dirname, 'fixtures/storybook-project')
 describe('component-story-missing through the CLI', () => {
   const { createProject } = useCleanProjects(process.env);
 
-  it('reports the component without a story in a Storybook project where most components have one', () => {
+  it('reports the component without a story in a Storybook project where most components have one', async () => {
     const root = createProject({ fixtureRoot, name: 'storybook-project' });
-    const { exitCode } = runNitpicker(root, [
+    const { exitCode } = await runNitpicker(root, [
       '--all',
       '--analyzer',
       'structure',

@@ -46,10 +46,10 @@ function presetsOf(root: string) {
 }
 
 describe('init at the top of a repository with several projects', () => {
-  it('lists the projects in the top config and writes one workflow for every toolchain', () => {
+  it('lists the projects in the top config and writes one workflow for every toolchain', async () => {
     const root = createProject(POLYGLOT, { repository: true });
 
-    const result = init(root, '--ci', 'github');
+    const result = await init(root, '--ci', 'github');
 
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(readText(root, 'nitpicker.config.json'))).toEqual({
@@ -72,28 +72,28 @@ describe('init at the top of a repository with several projects', () => {
     expect(normalized(readText(root, WORKFLOW))).toBe(lines(expected.POLYGLOT_WORKFLOW));
     expect(normalized(result.stdoutText)).toBe(lines(expected.POLYGLOT_OUTPUT));
   });
-  it('leaves every file it wrote as it is on a second run', () => {
+  it('leaves every file it wrote as it is on a second run', async () => {
     const root = createProject(POLYGLOT, { repository: true });
-    init(root, '--ci', 'github');
+    await init(root, '--ci', 'github');
 
-    const again = init(root, '--ci', 'github');
+    const again = await init(root, '--ci', 'github');
 
     expect(again.exitCode).toBe(0);
     expect(normalized(again.stdoutText)).toBe(lines(expected.REPEATED_OUTPUT));
   });
-  it('shows the projects list as a diff and keeps a top config that lists none', () => {
+  it('shows the projects list as a diff and keeps a top config that lists none', async () => {
     const root = createProject(
       { ...POLYGLOT, 'nitpicker.config.json': '{ "exclude": ["docs/**"] }\n' },
       { repository: true },
     );
 
-    const result = init(root);
+    const result = await init(root);
 
     expect(result.exitCode).toBe(1);
     expect(readText(root, 'nitpicker.config.json')).toBe('{ "exclude": ["docs/**"] }\n');
     expect(normalized(result.stdoutText)).toBe(lines(expected.KEPT_TOP_CONFIG_OUTPUT));
   });
-  it('declares the preset only for a workspace package the run would get wrong', () => {
+  it('declares the preset only for a workspace package the run would get wrong', async () => {
     const root = createProject(
       {
         'package.json': '{"name":"root","private":true,"workspaces":["packages/*"]}\n',
@@ -106,7 +106,7 @@ describe('init at the top of a repository with several projects', () => {
       { repository: true },
     );
 
-    const result = init(root, '--ci', 'github');
+    const result = await init(root, '--ci', 'github');
 
     expect(result.exitCode).toBe(0);
     expect(existsSync(path.join(root, 'nitpicker.config.json'))).toBe(false);
@@ -117,7 +117,7 @@ describe('init at the top of a repository with several projects', () => {
     expect(normalized(readText(root, WORKFLOW))).toBe(lines(expected.WORKSPACE_WORKFLOW));
     expect(normalized(result.stdoutText)).toBe(lines(expected.WORKSPACE_OUTPUT));
   });
-  it('keeps a member config that declares another preset and shows the diff', () => {
+  it('keeps a member config that declares another preset and shows the diff', async () => {
     const root = createProject(
       {
         'package.json': '{"name":"root","private":true,"workspaces":["packages/*"]}\n',
@@ -130,13 +130,13 @@ describe('init at the top of a repository with several projects', () => {
     );
     writeFileSync(path.join(root, 'packages/b/nitpicker.config.json'), '{ "exclude": [] }\n');
 
-    const result = init(root);
+    const result = await init(root);
 
     expect(result.exitCode).toBe(1);
     expect(readText(root, 'packages/b/nitpicker.config.json')).toBe('{ "exclude": [] }\n');
     expect(normalized(result.stdoutText)).toBe(lines(expected.KEPT_MEMBER_CONFIG_OUTPUT));
   });
-  it('writes the source roots of a member whose code is not under src', () => {
+  it('writes the source roots of a member whose code is not under src', async () => {
     const root = createProject(
       {
         'package.json': '{"name":"root","private":true,"workspaces":["examples/*"]}\n',
@@ -148,7 +148,7 @@ describe('init at the top of a repository with several projects', () => {
       { repository: true },
     );
 
-    const result = init(root);
+    const result = await init(root);
 
     expect(JSON.parse(readText(root, 'examples/app/nitpicker.config.json'))).toEqual({
       preset: 'typescript',
@@ -160,7 +160,7 @@ describe('init at the top of a repository with several projects', () => {
     });
     expect(result.stdoutText).not.toContain('No config of its own needed');
   });
-  it('gives the frontend of a Java application its own entry beside the java preset', () => {
+  it('gives the frontend of a Java application its own entry beside the java preset', async () => {
     const root = createProject(
       {
         'pom.xml': '<project><artifactId>shop</artifactId></project>\n',
@@ -171,8 +171,8 @@ describe('init at the top of a repository with several projects', () => {
       { repository: true },
     );
 
-    const result = init(root);
-    const again = init(root);
+    const result = await init(root);
+    const again = await init(root);
 
     expect(JSON.parse(readText(root, 'nitpicker.config.json'))).toEqual({
       projects: [
@@ -187,7 +187,7 @@ describe('init at the top of a repository with several projects', () => {
       '.@typescript: TypeScript, npm, Vitest (preset "typescript")',
     ]);
   });
-  it('lists the folder once when the Maven build holds no Java code', () => {
+  it('lists the folder once when the Maven build holds no Java code', async () => {
     const root = createProject(
       {
         'pom.xml': '<project><artifactId>web</artifactId></project>\n',
@@ -197,7 +197,7 @@ describe('init at the top of a repository with several projects', () => {
       { repository: true },
     );
 
-    init(root);
+    await init(root);
 
     const config: unknown = JSON.parse(readText(root, 'nitpicker.config.json'));
     expect(fieldOf(config, 'projects')).toBeUndefined();

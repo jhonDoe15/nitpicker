@@ -1,3 +1,4 @@
+import { mkdtemp, rm } from 'node:fs/promises';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -17,7 +18,7 @@ import { findingsOf } from '../../typed/java-values.mts';
 
 const testsFailOnBase: (tests: readonly string[]) => string = testsFailOnBaseUntyped;
 const linkSentence: (key: string) => string | undefined = linkSentenceUntyped;
-type DiffOutcome = ReturnType<typeof runJavaDiff>;
+type DiffOutcome = Awaited<ReturnType<typeof runJavaDiff>>;
 
 export function withoutRunNotes(notes: unknown): unknown {
   return Array.isArray(notes)
@@ -77,7 +78,7 @@ function diffOf(
   return runJavaDiff({ repositoryRoot: root, requestedBaseRef: RED_BASE, gradle, maven, policy });
 }
 
-export function gateRedBase({
+export async function gateRedBase({
   root,
   branch,
   base = RED_BASE,
@@ -87,11 +88,11 @@ export function gateRedBase({
   branch: string;
   base?: string;
   environment: NodeJS.ProcessEnv;
-}): { exitCode: ExitCode; json: (name: string) => unknown; reports: string } {
+}): Promise<{ exitCode: ExitCode; json: (name: string) => unknown; reports: string }> {
   runGitIn(root, 'checkout', '-q', branch);
-  const reports = mkdtempSync(path.join(tmpdir(), 'nitpicker-red-base-out-'));
+  const reports = await mkdtemp(path.join(tmpdir(), 'nitpicker-red-base-out-'));
   const sink = { write: () => undefined };
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_: ['--base', base, '--output', reports],
     environment: { NO_COLOR: '1', ...environment },
     currentProjectRoot: root,
@@ -150,8 +151,8 @@ export function redBaseCases({
     });
   });
 
-  it('passes the repairing change through the command line and records the failing base as a note', () => {
-    const result = gateRedBase({
+  it('passes the repairing change through the command line and records the failing base as a note', async () => {
+    const result = await gateRedBase({
       root,
       branch: REPAIRED,
       environment:
@@ -177,7 +178,7 @@ export function redBaseCases({
         },
       ],
     });
-    rmSync(result.reports, { recursive: true, force: true });
+    await rm(result.reports, { recursive: true, force: true });
   });
 
   it('still fails a new violation next to a failing base', () => {

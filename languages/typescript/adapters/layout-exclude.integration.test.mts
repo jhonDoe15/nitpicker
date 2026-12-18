@@ -17,14 +17,19 @@ import type { PackageAnalyzer } from '../preset/diff/typed/analyzer-types.mts';
 import {
   type ResolvedHeadPolicy,
   resolveHeadPolicy,
-  withHeadPolicyFile,
 } from './dependency-graph/typed/head-policy-views.mts';
+import { withHeadPolicyFileAsync as untypedWithHeadPolicyFileAsync } from '../preset/head-policy.mts';
 
 type PresetAnalyzer = PackageAnalyzer;
 
+const withHeadPolicyFileAsync: <T>(
+  policy: ResolvedHeadPolicy,
+  operation: (policyFile: string) => Promise<T>,
+) => Promise<T> = untypedWithHeadPolicyFileAsync;
+
 const createGitTemplate: () => string = untypedCreateGitTemplate;
 const copyGitTemplate: (template: string, root: string) => void = untypedCopyGitTemplate;
-const withDefaultAnalyzerParallelism: <T>(run: () => T) => T = untypedParallelism;
+const withDefaultAnalyzerParallelism: <T>(run: () => Promise<T>) => Promise<T> = untypedParallelism;
 
 const packageAnalyzers = configuredAnalyzers({});
 // Every runner and tool is pointed at a project whose sources live in `lib/` and whose tests live
@@ -65,8 +70,8 @@ afterAll(() => {
 describe('custom layout and exclude across runners and tools', () => {
   let run: AnalyzerRun;
 
-  beforeAll(() => {
-    run = analyze(ANALYZER_NAMES, fixtureFiles());
+  beforeAll(async () => {
+    run = await analyze(ANALYZER_NAMES, fixtureFiles());
   }, TOOL_TIMEOUT_MS);
 
   it('runs every analyzer without a tool error', () => {
@@ -114,8 +119,8 @@ describe('custom layout and exclude across runners and tools', () => {
     expect(paths.filter((findingPath: string) => findingPath.startsWith('src/'))).toEqual([]);
   });
 
-  it('finds nothing in lib/ and spec/ when the config does not change the layout', () => {
-    const defaultRun = analyze(
+  it('finds nothing in lib/ and spec/ when the config does not change the layout', async () => {
+    const defaultRun = await analyze(
       ['dependency-architecture', 'typescript-typecheck', 'entry-points', 'test-runtime'],
       fixtureFiles(),
       resolveHeadPolicy({}),
@@ -133,10 +138,10 @@ describe('custom layout and exclude across runners and tools', () => {
 });
 
 describe('with many exclude globs', () => {
-  it('keeps the dependency-cruiser exclude pattern short enough for its safety check', () => {
+  it('keeps the dependency-cruiser exclude pattern short enough for its safety check', async () => {
     const exclude = Array.from({ length: 14 }, (_, index) => `lib/generated-${String(index)}/**`);
     const policy = resolveHeadPolicy({ ...customConfig, exclude });
-    const run = analyze(
+    const run = await analyze(
       ['dependency-architecture'],
       fixtureFiles(),
       policy,
@@ -149,9 +154,9 @@ describe('with many exclude globs', () => {
 describe('without exclude', () => {
   it.each(['dependency-architecture', 'typescript-typecheck', 'entry-points', 'prettier-format'])(
     'reports the same %s violations from lib/legacy, so the exclusions above are what hides them',
-    (name) => {
+    async (name) => {
       const layoutOnly = resolveHeadPolicy({ layout: customConfig.layout });
-      const withoutExclude = analyze(
+      const withoutExclude = await analyze(
         [name],
         fixtureFiles(),
         layoutOnly,
@@ -165,8 +170,8 @@ describe('without exclude', () => {
 });
 
 describe('custom layout and exclude for tools that need project dependencies', () => {
-  it('limits knip dead-code analysis to the custom roots and skips excluded files', () => {
-    const run = analyze(['dead-code'], {
+  it('limits knip dead-code analysis to the custom roots and skips excluded files', async () => {
+    const run = await analyze(['dead-code'], {
       ...fixtureFiles(),
       'package.json': readPackageFile('package.json'),
       'package-lock.json': readPackageFile('package-lock.json'),
@@ -191,8 +196,8 @@ describe('custom layout and exclude for tools that need project dependencies', (
     expect(paths.filter(isExcludedPath)).toEqual([]);
   });
 
-  it('measures coverage and CRAP over the custom roots without running excluded tests', () => {
-    const run = analyze(['coverage', 'crap'], {
+  it('measures coverage and CRAP over the custom roots without running excluded tests', async () => {
+    const run = await analyze(['coverage', 'crap'], {
       'lib/greet.ts':
         'export function greet(name: string): string {\n  return name.length > 0 ? `Hello, ${name}` : "Hello";\n}\n',
       'spec/greet.test.ts':
@@ -220,7 +225,7 @@ describe('custom layout through the command line', () => {
     gitTemplateRoot = createGitTemplate();
   });
 
-  it('reads layout and exclude from nitpicker.config.json for a full snapshot run', () => {
+  it('reads layout and exclude from nitpicker.config.json for a full snapshot run', async () => {
     const projectRoot = createGitProject(
       {
         ...fixtureFiles(),
@@ -229,7 +234,7 @@ describe('custom layout through the command line', () => {
       gitTemplateRoot,
     );
     const chunks: string[] = [];
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--all', '--analyzer', 'dependency-architecture', '--output', 'out'],
       currentProjectRoot: projectRoot,
       stdout: { write: (text) => chunks.push(text) },
@@ -416,30 +421,32 @@ function violations(directory: string): Record<string, string> {
   };
 }
 
-function analyze(
+async function analyze(
   names: string[],
   files: Record<string, string>,
   policy: ResolvedHeadPolicy = customPolicy,
   analyzers: readonly PresetAnalyzer[] = customAnalyzers,
-): AnalyzerRun {
+): Promise<AnalyzerRun> {
   const projectRoot = createProject(files);
   // The tools are independent, so they run side by side as they do for a user.
-  return withDefaultAnalyzerParallelism(() =>
-    withHeadPolicyFile(policy, (headPolicyFile) =>
-      runAnalyzers({
-        analyzers: analyzers.filter((analyzer) => names.includes(analyzer.name)),
-        projectRoot,
-        policyRoot: projectRoot,
-        toolRoot: packageRoot,
-        liveProjectRoot: packageRoot,
-        snapshot: 'head',
-        baselineRoot: undefined,
-        baselineMovesFile: undefined,
-        mutationScope: undefined,
-        logRoot: undefined,
-        runTasks: undefined,
-        headPolicyFile,
-      }),
+  return await withDefaultAnalyzerParallelism(() =>
+    withHeadPolicyFileAsync(
+      policy,
+      async (headPolicyFile) =>
+        await runAnalyzers({
+          analyzers: analyzers.filter((analyzer) => names.includes(analyzer.name)),
+          projectRoot,
+          policyRoot: projectRoot,
+          toolRoot: packageRoot,
+          liveProjectRoot: packageRoot,
+          snapshot: 'head',
+          baselineRoot: undefined,
+          baselineMovesFile: undefined,
+          mutationScope: undefined,
+          logRoot: undefined,
+          runTasks: undefined,
+          headPolicyFile,
+        }),
     ),
   );
 }
