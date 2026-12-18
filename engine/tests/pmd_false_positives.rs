@@ -13,12 +13,14 @@ fn manifest() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// The `violationSuppressXPath` the preset ruleset gives the PMD rule `name`, if it gives one. A rule the preset
-/// runs as PMD ships it (the synchronized rules, until the engine has lock facts) has none.
+/// The `violationSuppressXPath` the preset's main-and-test or test ruleset gives the PMD rule `name`, if it gives
+/// one. A rule the preset runs as PMD ships it (the synchronized rules, until the engine has lock facts) has none.
 fn suppression(name: &str) -> Option<String> {
-    let ruleset = std::fs::read_to_string(manifest().join("../languages/java/gradle/pmd-ruleset.xml")).expect("ruleset");
     let reference = regex::Regex::new(&format!(r#"(?s)<rule ref="category/java/[a-z]+\.xml/{name}"(?:\s[^>]*[^/])?>(.*?)</rule>"#)).expect("pattern");
-    let body = reference.captures(&ruleset)?[1].to_string();
+    let body = ["pmd-ruleset.xml", "pmd-test-ruleset.xml"].iter().find_map(|file| {
+        let ruleset = std::fs::read_to_string(manifest().join("../languages/java/gradle").join(file)).expect("ruleset");
+        reference.captures(&ruleset).map(|found| found[1].to_string())
+    })?;
     let written = regex::Regex::new(r#"(?s)name="violationSuppressXPath"\s*(?:value="([^"]*)"|>\s*<value><!\[CDATA\[(.*?)\]\]></value>)"#).expect("pattern");
     let found = written.captures(&body)?;
     let query = match (found.get(1), found.get(2)) {
@@ -351,4 +353,12 @@ fn generic_catch_at_a_scheduler_or_listener_boundary_that_logs_is_not_reported()
 #[test]
 fn throwable_caught_by_a_health_probe_into_its_status_is_not_reported() {
     assert_eq!(lines("probes", "AvoidCatchingThrowable"), ["Probes.java:27", "Probes.java:48", "Probes.java:63"]);
+}
+
+/// A support class in test sources is not a test class without tests (#4206): an abstract base, a
+/// `@TestConfiguration`, and a concrete base another test extends. A concrete test-named class with no tests and no
+/// subclass is still reported.
+#[test]
+fn test_class_without_test_cases_skips_support_classes() {
+    assert_eq!(lines("support-classes", "TestClassWithoutTestCases"), ["EmptiedTest.java:3"]);
 }

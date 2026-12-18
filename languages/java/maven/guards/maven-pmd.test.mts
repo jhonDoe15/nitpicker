@@ -194,7 +194,7 @@ describe.skipIf(process.platform === 'win32')('runPmd rulesets', () => {
       [
         path.join(run.reportDir, 'pmd-safe-pmd-nitpicker.xml'),
         path.join(run.reportDir, 'pmd-project.xml'),
-        path.join(run.reportDir, 'pmd-tests.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-tests.xml'),
         path.join(run.reportDir, 'pmd-safe-pmd-main.xml'),
         path.join(run.reportDir, 'pmd-safe-pmd-guards-main.xml'),
         path.join(run.reportDir, 'pmd-test-honesty.xml'),
@@ -219,7 +219,7 @@ describe.skipIf(process.platform === 'win32')('runPmd rulesets', () => {
     expect(run.option('--rulesets')).toBe(
       [
         path.join(run.reportDir, 'pmd-safe-pmd-ruleset.xml'),
-        path.join(run.reportDir, 'pmd-tests.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-tests.xml'),
         path.join(run.reportDir, 'pmd-safe-pmd-main.xml'),
         path.join(run.reportDir, 'pmd-safe-pmd-guards-main.xml'),
         path.join(run.reportDir, 'pmd-test-honesty.xml'),
@@ -248,7 +248,7 @@ describe.skipIf(process.platform === 'win32')('runPmd rulesets', () => {
     expect(run.option('--rulesets')).toBe(
       [
         path.join(run.reportDir, 'pmd-safe-pmd-ruleset.xml'),
-        path.join(run.reportDir, 'pmd-tests.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-tests.xml'),
         path.join(run.reportDir, 'pmd-safe-pmd-main.xml'),
         path.join(run.reportDir, 'pmd-safe-pmd-guards-main.xml'),
       ].join(','),
