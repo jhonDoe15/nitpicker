@@ -115,11 +115,23 @@ describe('gradleHeadCone', () => {
     ['the parent of the settings folder', 'apply from: "$settingsDir.parent/common.gradle"'],
     ['the parent of a root path', 'val common = rootDir.toPath().parent.resolve("common")'],
     ['the parent of an absolute root', 'def common = new File(rootDir.absoluteFile.parent, "c")'],
+    ['the parent of a root path by its getter', 'def common = rootDir.toPath().getParent()'],
+    ['the parent of the settings folder by its getter', 'val common = settingsDir.getParent()'],
     ['a sibling of the root path', 'val common = rootDir.toPath().resolveSibling("common")'],
   ])('keeps the full checkout with a note when the settings name %s', (_shape, line) => {
     expect(coneOf({ 'apps/ledger/settings.gradle.kts': `${line}\n` })).toEqual({
       note: noteFor('settings.gradle.kts'),
     });
+  });
+
+  it.each([
+    ['a path resolved below the root', 'val generated = rootDir.toPath().resolve("gen")'],
+    ['a file resolved below the settings folder', 'val api = settingsDir.resolve("api")'],
+    ['a property whose name starts with parent', "ext.parentVersion = '1.0'"],
+    ['a getter whose name starts with getParent', 'def owner = project.getParentName()'],
+    ['a variable named parent', 'def parent = file("src")'],
+  ])('gives the cone to settings that name %s', (_shape, line) => {
+    expect(coneOf({ 'apps/ledger/settings.gradle.kts': `${line}\n` })).toEqual({ cone: LEDGER });
   });
 
   it('scans the build scripts of subprojects as the captured head commit holds them', () => {
