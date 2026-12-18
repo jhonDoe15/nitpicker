@@ -66,14 +66,14 @@ fn methods_of_a_diamond_anonymous_class_override_the_inferred_supertype() {
 
 /// A boxed constant or local written only into a field or parameter of the same wrapper type does not need the box:
 /// Error Prone does not count the value of an assignment to a wrapper-typed variable as a use. Passed to a wrapper
-/// parameter, added to a list or written into an `Object` field, it still does.
+/// parameter, added to a list, written into an `Object` field or into an element of a wrapper array, it still does.
 #[test]
 fn unnecessary_boxed_variable_ignores_writes_into_variables_of_the_same_wrapper() {
     let expected = wanted(&[
         (7, "UnnecessaryBoxedVariable", "Did you mean 'private static final int DEFAULT_HEIGHT = 40;'?"),
-        (22, "UnnecessaryBoxedVariable", "Did you mean 'long code = Long.parseLong(text);'?"),
-        (52, "UnnecessaryBoxedVariable", "Did you mean 'long parsed = Long.parseLong(text);'?"),
-        (58, "UnnecessaryBoxedVariable", "Did you mean 'long code = Long.parseLong(text);'?"),
+        (23, "UnnecessaryBoxedVariable", "Did you mean 'long code = Long.parseLong(text);'?"),
+        (53, "UnnecessaryBoxedVariable", "Did you mean 'long parsed = Long.parseLong(text);'?"),
+        (64, "UnnecessaryBoxedVariable", "Did you mean 'long code = Long.parseLong(text);'?"),
     ]);
     assert_eq!(rows("Pallets.java", &["UnnecessaryBoxedVariable"]), expected);
 }

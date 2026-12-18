@@ -6,6 +6,7 @@ import java.util.List;
 public class Pallets {
     private static final Integer DEFAULT_HEIGHT = 40;
     private static final Integer SHARED_DEPTH = 7;
+    private static final Integer SLOT_DEPTH = 3;
 
     static class Bin {
         Integer height;
@@ -52,6 +53,11 @@ public class Pallets {
         Long parsed = Long.valueOf(text);
         last = parsed;
         return last;
+    }
+
+    static Integer[] slots(Integer[] into) {
+        into[0] = SLOT_DEPTH;
+        return into;
     }
 
     static String named(String text) {

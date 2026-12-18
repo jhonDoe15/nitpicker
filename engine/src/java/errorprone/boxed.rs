@@ -292,8 +292,10 @@ impl<'t> Usages<'_, '_, 't> {
                     return;
                 }
                 // Error Prone skips the boxed value written into any variable of a wrapper type, a field of another
-                // object or a parameter too: `bin.height = height` is no use that needs `height` boxed.
-                if !plain && wrapper(&kind_of(self.context, left)) {
+                // object or a parameter too: `bin.height = height` is no use that needs `height` boxed. An array
+                // element has no variable symbol, so `slots[0] = height` still scans the value as a use.
+                let variable = matches!(left.kind(), "identifier" | "field_access");
+                if !plain && variable && wrapper(&kind_of(self.context, left)) {
                     return;
                 }
             }
