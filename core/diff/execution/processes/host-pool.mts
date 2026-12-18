@@ -7,6 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { signalChildProcess, trackChild, untrackChild } from './children.mts';
 import { RUN_ALONE_STATUS } from '../../../../shared/processes/run-hosts/run-host-client.mts';
+import { type IdleHost, forgetIdleHost, shelveHost, takeIdleHost } from './idle-hosts.mts';
+
+export { endIdleHosts } from './idle-hosts.mts';
 
 export type RunningTask = {
   readonly events: EventEmitter;
@@ -45,8 +48,8 @@ type Host = {
   current: Settle | undefined;
   retired: boolean;
   failed: ((error: Error) => void) | undefined;
-  idleTimer: NodeJS.Timeout | undefined;
-  readonly idleExitMs: number;
+  residentMegabytes: number;
+  readonly idle: IdleHost;
 };
 
 const HOST_SCRIPT = fileURLToPath(
@@ -58,7 +61,7 @@ const STATUS_DESCRIPTOR = 3;
 const IDLE_EXIT_MS = 1_000;
 const KEEPING_STATUSES = new Set([0, RUN_ALONE_STATUS]);
 
-const idleHosts = new Map<string, Host[]>();
+const hosts = new WeakMap<IdleHost, Host>();
 
 function hostKey({ command, cwd, env }: HostedInvocation, folders: 'own' | 'any'): string {
   return JSON.stringify([command, folders === 'any' ? '' : (cwd ?? ''), env['NODE_OPTIONS'] ?? '']);
@@ -80,35 +83,14 @@ function setReferenced(host: Host, referenced: boolean): void {
   }
 }
 
-function removeIdle(host: Host): void {
-  idleHosts.set(
-    host.key,
-    (idleHosts.get(host.key) ?? []).filter((idle) => idle !== host),
-  );
-}
-
-function endHost(host: Host): void {
-  removeIdle(host);
-  host.child.stdin?.end();
-}
-
 function takeHostStderr(host: Host): string {
   const text = Buffer.concat(host.stderr).toString('utf8');
   host.stderr.length = 0;
   return text;
 }
 
-function makeIdle(host: Host): void {
-  setReferenced(host, false);
-  idleHosts.set(host.key, [...(idleHosts.get(host.key) ?? []), host]);
-  host.idleTimer = setTimeout(() => {
-    endHost(host);
-  }, host.idleExitMs);
-  host.idleTimer.unref();
-}
-
 function forget(host: Host): void {
-  removeIdle(host);
+  forgetIdleHost(host.idle);
   untrackChild(host.child);
 }
 
@@ -118,18 +100,29 @@ function collectHostStderr(host: Host, chunk: Buffer): void {
   }
 }
 
-const STATUS_LINE = /^\{"status":(\d+)(,"retire":true)?\}$/u;
+const STATUS_LINE = /^\{"status":(\d+)(?:,"megabytes":(\d+))?(,"retire":true)?\}$/u;
 
-function statusOf(line: string): { readonly status: number | undefined; readonly retire: boolean } {
+type Status = {
+  readonly status: number | undefined;
+  readonly megabytes: number | undefined;
+  readonly retire: boolean;
+};
+
+function numberOf(digits: string | undefined): number | undefined {
+  return digits === undefined ? undefined : Number(digits);
+}
+
+function statusOf(line: string): Status {
   const match = STATUS_LINE.exec(line);
-  const digits = match?.[1];
   return {
-    status: digits === undefined ? undefined : Number(digits),
-    retire: match?.[2] !== undefined,
+    status: numberOf(match?.[1]),
+    megabytes: numberOf(match?.[2]),
+    retire: match?.[3] !== undefined,
   };
 }
 
-function finishTask(host: Host, { status, retire }: ReturnType<typeof statusOf>): void {
+function finishTask(host: Host, { status, megabytes, retire }: Status): void {
+  host.residentMegabytes = megabytes ?? host.residentMegabytes;
   const settle = host.current;
   host.current = undefined;
   const hostStderr = takeHostStderr(host);
@@ -137,9 +130,34 @@ function finishTask(host: Host, { status, retire }: ReturnType<typeof statusOf>)
     host.retired = true;
     host.child.stdin?.end();
   } else {
-    makeIdle(host);
+    shelveHost(host.idle);
   }
   settle?.(status, undefined, hostStderr);
+}
+
+function hostOf(child: ChildProcess, key: string, idleExitMs: number): Host {
+  const host: Host = {
+    child,
+    key,
+    stderr: [],
+    current: undefined,
+    retired: false,
+    failed: undefined,
+    residentMegabytes: 0,
+    idle: {
+      key,
+      idleExitMs,
+      residentMegabytes: () => host.residentMegabytes,
+      referenced: (referenced) => {
+        setReferenced(host, referenced);
+      },
+      end: () => {
+        host.child.stdin?.end();
+      },
+    },
+  };
+  hosts.set(host.idle, host);
+  return host;
 }
 
 function startHost(
@@ -154,16 +172,7 @@ function startHost(
     stdio: ['pipe', 'ignore', 'pipe', 'pipe'],
   });
   trackChild(child);
-  const host: Host = {
-    child,
-    key,
-    stderr: [],
-    current: undefined,
-    retired: false,
-    failed: undefined,
-    idleTimer: undefined,
-    idleExitMs,
-  };
+  const host = hostOf(child, key, idleExitMs);
   child.stdin?.on('error', () => undefined);
   child.stderr?.on('data', (chunk: Buffer) => {
     collectHostStderr(host, chunk);
@@ -192,14 +201,9 @@ function takeHost(
   { idleExitMs, folders }: Required<HostOptions>,
 ): Host {
   const key = hostKey(invocation, folders);
-  const [idle, ...rest] = idleHosts.get(key) ?? [];
-  if (idle === undefined) {
-    return startHost(invocation, key, { idleExitMs, folders });
-  }
-  idleHosts.set(key, rest);
-  clearTimeout(idle.idleTimer);
-  setReferenced(idle, true);
-  return idle;
+  const idle = takeIdleHost(key);
+  const host = idle === undefined ? undefined : hosts.get(idle);
+  return host ?? startHost(invocation, key, { idleExitMs, folders });
 }
 
 function isMissing(error: unknown): boolean {
@@ -272,12 +276,4 @@ export function startHostedTask(
     },
     release: () => undefined,
   };
-}
-
-/** Ends every host that waits for a task, so a pool that outlives its tasks stops at once. */
-export function endIdleHosts(): void {
-  for (const host of [...idleHosts.values()].flat()) {
-    clearTimeout(host.idleTimer);
-    endHost(host);
-  }
 }

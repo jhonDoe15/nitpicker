@@ -117,7 +117,9 @@ async function lintedInOneHost(invocations: readonly Invocation[]): Promise<unkn
     const request = { script: args[0], args: args.slice(1), cwd: PACKAGE_ROOT, env };
     requests.write(`${JSON.stringify({ ...request, stdoutFile, stderrFile })}\n`);
     const status = await statuses.next();
-    expect(status.value, readFileSync(stderrFile, 'utf8')).toBe('{"status":0}');
+    expect(status.value, readFileSync(stderrFile, 'utf8')).toMatch(
+      /^\{"status":0,"megabytes":\d+\}$/u,
+    );
     linted.push(findingsOf(readFileSync(stdoutFile, 'utf8')));
   }
   requests.end();

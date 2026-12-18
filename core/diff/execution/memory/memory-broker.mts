@@ -1,5 +1,10 @@
 import { type Socket, createServer } from 'node:net';
-import { type Release, type Semaphore, createWeightedSemaphore } from '../capacity.mts';
+import {
+  type ImmediateLease,
+  type Release,
+  type Semaphore,
+  createWeightedSemaphore,
+} from '../capacity.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
 import { messageLines } from '../../../../shared/processes/memory/message-lines.mts';
 import { MEMORY_BROKER_VARIABLE } from '../../../../shared/processes/memory/memory-lease.mts';
@@ -27,7 +32,7 @@ type Lease = {
 
 /** `resident` counts the memory held, or asked for, by processes that stay for the whole run. */
 export type Ledger = {
-  readonly semaphore: Semaphore;
+  readonly semaphore: Semaphore & Partial<ImmediateLease>;
   readonly capacity: number;
   readonly resident?: { megabytes: number };
 };
@@ -77,6 +82,27 @@ async function admit(
   return { kind: 'granted' };
 }
 
+async function admitNow(
+  { socket, id, lease }: Request,
+  ledger: Ledger,
+  weight: number,
+): Promise<Admission> {
+  function revoke(): void {
+    if (!socket.destroyed) {
+      socket.write(`${JSON.stringify({ id, revoke: true })}\n`);
+    }
+  }
+  const release =
+    weight <= admissible(ledger) ? await ledger.semaphore.tryAcquire?.(weight, revoke) : undefined;
+  if (release !== undefined && (lease.cancelled || socket.destroyed)) {
+    release();
+    return { kind: 'cancelled' };
+  }
+  lease.release = release;
+  socket.write(`${JSON.stringify(release === undefined ? { id, refused: true } : { id })}\n`);
+  return { kind: release === undefined ? 'withdrawn' : 'granted' };
+}
+
 export type LeaseRequests = { readonly handle: (line: string) => void; readonly close: () => void };
 
 export function leaseRequests(socket: LeaseSocket, ledger: Ledger): LeaseRequests {
@@ -94,7 +120,12 @@ export function leaseRequests(socket: LeaseSocket, ledger: Ledger): LeaseRequest
         withdraw: new AbortController(),
       };
       leases.set(id, lease);
-      lease.granting = admit({ socket, id, lease }, ledger, Math.max(0, Math.floor(megabytes)));
+      const weight = Math.max(0, Math.floor(megabytes));
+      const request = { socket, id, lease };
+      lease.granting =
+        fieldOf(message, 'now') === true
+          ? admitNow(request, ledger, weight)
+          : admit(request, ledger, weight);
       return;
     }
     endLease(leases.get(id));
