@@ -166,6 +166,30 @@ fn join_and_query_arguments_stay_the_expression_lists_they_were() {
     assert!(captures(&tree, LISTS).is_empty());
 }
 
+const BIASED: &str = "async fn f() {
+    tokio::join!(biased; a(), b(format!(\"{n}\")));
+    tokio::try_join!(biased; c());
+    join!(biased; d e);
+}
+";
+
+#[test]
+fn biased_join_holds_its_futures_and_is_marked_biased() {
+    let source = file(BIASED);
+    let tree = RustTree::of(&source);
+    let held = |id: &u32| tree.parent(*id).is_some_and(|up| tree.kind(up) == "macro_invocation");
+    let holders: Vec<u32> = all(&tree, "token_tree").into_iter().filter(held).collect();
+    let marks: Vec<&str> = holders.iter().map(|id| tree.marks(*id)).collect();
+    assert_eq!(marks, ["biased", "", "biased", ""]);
+    let parts = trees(&tree, BIASED, "macro_invocation");
+    let futures = [vec!["a()", "b(format!(\"{n}\"))"], vec!["\"{n}\""], vec!["c()"]];
+    assert_eq!(parts[..3], futures);
+    let first = tree.children(holders[0])[0];
+    assert_eq!((tree.kind(first), at(&tree, BIASED, first)), ("call_expression", (2, 26)));
+    assert_eq!(captures(&tree, BIASED), [("n", (2, 43))]);
+    assert!(all(&tree, "call_expression").iter().all(|id| tree.source(BIASED, *id) != "d"));
+}
+
 const MALFORMED: &str = "fn f() {
     tokio::select! { Some(v) = => x, }
     tokio::select! { v if c = f => x }

@@ -6,6 +6,8 @@
 //!   branch with the fields `pattern` (a `match_pattern`, as in a `match` arm), `future`,
 //!   `condition` (the `if` guard) and `value` (the handler); an `else =>` branch is marked `else`
 //!   and has only `value`.
+//! - `join!` and `try_join!` after `biased;`: their token tree, marked `biased`, holds the futures
+//!   as expressions; without `biased;` they are the plain expression list of any macro.
 //! - Format and `log`/`tracing` macros (`format`): each argument is an expression or a
 //!   `macro_field`, which holds a `field_identifier` in the field `name` (not a read) and the field
 //!   `value`, marked with what joins them: `=` for `name = value` (a named format argument or a
@@ -14,7 +16,9 @@
 //! - `#[instrument(..)]`: each option is a `macro_field`; `name(..)` holds its own options, as in
 //!   `skip(a, b)`.
 //!
-//! Tokens that do not fit the shape are left as the plain macro arguments are.
+//! Tokens that do not fit the shape are left as the plain macro arguments are. The tree knows no
+//! crates, so a user macro named `select` gets the shape too when its tokens fit it; a rule that
+//! cares which macro it is asks `crates::Model::resolve` about the macro's path.
 use super::{Builder, Place};
 use super::format::{Format, family};
 use super::tokens::{Parsed, Tok, span, split};
@@ -50,6 +54,11 @@ fn opens_guard(pair: &[Tok]) -> bool {
     pair[0].text == "," && pair[1].text == "if"
 }
 
+/// Whether a token tree opens with `biased;`.
+fn opens_biased(tokens: &[Tok]) -> bool {
+    tokens.len() > 1 && tokens[0].text == "biased" && tokens[1].text == ";"
+}
+
 impl<'s> Builder<'s> {
     /// Reads the token tree of a macro or an attribute (`owner`) in the shape the owner gives it,
     /// if it gives one and the tokens fit it all.
@@ -66,6 +75,7 @@ impl<'s> Builder<'s> {
                 self.options(&found()).map(|parts| Plan { marks: "", parts, format: None })
             }
             ("macro_invocation", "select") => self.select(&found()),
+            ("macro_invocation", "join" | "try_join") => self.joined(&found()),
             ("macro_invocation", _) => {
                 family(name).and_then(|format| self.listed(&found(), format))
             }
@@ -108,7 +118,7 @@ impl<'s> Builder<'s> {
 
     /// The branches of `select!`, after an optional `biased;`.
     fn select(&self, tokens: &[Tok]) -> Option<Plan> {
-        let biased = tokens.len() > 1 && tokens[0].text == "biased" && tokens[1].text == ";";
+        let biased = opens_biased(tokens);
         let mut rest = if biased { &tokens[2..] } else { tokens };
         let mut parts = Vec::new();
         while !rest.is_empty() {
@@ -117,6 +127,17 @@ impl<'s> Builder<'s> {
             rest = after;
         }
         Some(Plan { marks: if biased { "biased" } else { "" }, parts, format: None })
+    }
+
+    /// The futures of `join!` or `try_join!` after `biased;`; None without it, so the arguments
+    /// read as any macro's.
+    fn joined(&self, tokens: &[Tok]) -> Option<Plan> {
+        if !opens_biased(tokens) {
+            return None;
+        }
+        let runs = split(&tokens[2..], ",")?.into_iter();
+        let parts = runs.map(|run| Some(Shape::Code(None, self.parse(run, false)?)));
+        Some(Plan { marks: "biased", parts: parts.collect::<Option<_>>()?, format: None })
     }
 
     /// `pattern = future (, if condition)? => handler`, or `else => handler`, up to a `,` or, for
