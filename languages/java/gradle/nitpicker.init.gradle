@@ -708,6 +708,84 @@ allprojects {
             }
         }
         checkstyle { toolVersion = pinned.checkstyle }
+        // The guards config and the engine pass of a Checkstyle task: written and run by its
+        // nitpicker<Task>Engine task, or by the Checkstyle task itself when that task did not run.
+        def planCheckstyleEnginePass = { Checkstyle task ->
+            def directory = new File(reportDir.get().asFile, 'checkstyle-guards/' + task.name)
+            directory.mkdirs()
+            def output = new File(directory, 'checkstyle.xml')
+            def plan = new File(directory, 'plan.json')
+            def guards = ['checkstyle-all.xml'] + (task.name == 'checkstyleMain' ? ['checkstyle-main.xml'] : [])
+            plan.text = groovy.json.JsonOutput.toJson([
+                source: task.ext.nitpickerBaseConfig.absolutePath,
+                output: output.absolutePath,
+                files: guards,
+            ])
+            def sources = task.source.files.collect { it.absoluteFile }
+            def list = new File(directory, 'files.txt')
+            list.setText(sources.collect { it.path }.join('\n'), 'UTF-8')
+            def left = new File(directory, 'left.txt')
+            // Written when Checkstyle runs only the modules the engine does not answer (javaStyle none).
+            def leftConfig = new File(directory, 'checkstyle-left.xml')
+            def engineReport = new File(directory, 'checkstyle-engine.xml')
+            def enginePlan = new File(directory, 'engine-plan.json')
+            enginePlan.text = groovy.json.JsonOutput.toJson([
+                config: output.absolutePath,
+                bundled: new File(nitpickerCheckstyleConfig.get().asFile.parentFile, 'google_checks.xml').absolutePath,
+                guards: guards,
+                files: list.absolutePath,
+                engineReport: engineReport.absolutePath,
+                left: left.absolutePath,
+                leftConfig: leftConfig.absolutePath,
+                version: pinned.checkstyle,
+            ])
+            Collections.synchronizedMap([plan: plan, enginePlan: enginePlan, output: output, sources: sources,
+                left: left, leftConfig: leftConfig, engineReport: engineReport])
+        }
+        def runCheckstyleEnginePass = { Map pass ->
+            writeRules('checkstyle-guards', pass.plan)
+            writeRules('checkstyle-engine', pass.enginePlan)
+        }
+        def checkstyleEnginePasses = new java.util.concurrent.ConcurrentHashMap<String, Object>()
+        // The engine pass runs on a Gradle worker in a task of its own, so the project's other tool tasks run
+        // meanwhile. It does not fail itself: the Checkstyle task, the one nitpicker's reports know, throws its
+        // failure. A build hooks the Checkstyle task: what that task runs after comes before this one too, -x
+        // leaves both out, and with the Checkstyle task turned off the engine pass does not run.
+        sourceSets.configureEach { sourceSet ->
+            def name = sourceSet.getTaskName('checkstyle', null)
+            def passes = new java.util.concurrent.atomic.AtomicReference<Map>()
+            checkstyleEnginePasses[name] = passes
+            tasks.register("nitpicker${name.capitalize()}Engine") { engine ->
+                group = 'nitpicker'
+                description = "Runs nitpicker's engine on the Checkstyle modules it has; ${name} runs the rest."
+                def checkstyleTask = { tasks.named(name, Checkstyle).get() }
+                dependsOn writeCheckstyleConfig
+                dependsOn {
+                    def own = checkstyleTask().ext.properties.nitpickerEngineDependency
+                    checkstyleTask().dependsOn.findAll { !it.is(own) }
+                }
+                inputs.files({ checkstyleTask().source }).withPropertyName('sources')
+                mustRunAfter { checkstyleTask().mustRunAfter.getDependencies(checkstyleTask()) }
+                shouldRunAfter { checkstyleTask().shouldRunAfter.getDependencies(checkstyleTask()) }
+                onlyIf { checkstyleTask().enabled && !checkstyleTask().source.isEmpty() }
+                doLast {
+                    passes.set(null)
+                    try {
+                        def pass = planCheckstyleEnginePass(checkstyleTask())
+                        passes.set(pass)
+                        toolHost.inWorker(engine) {
+                            try {
+                                runCheckstyleEnginePass(pass)
+                            } catch (Throwable failed) {
+                                pass.failure = failed
+                            }
+                        }
+                    } catch (Throwable failed) {
+                        passes.set([failure: failed])
+                    }
+                }
+            }
+        }
         afterEvaluate {
             tasks.withType(Checkstyle).configureEach { task ->
                 ignoreFailures = true
@@ -731,53 +809,35 @@ allprojects {
                 configProperties = ['org.checkstyle.google.suppressionfilter.config':
                     new File(initScriptDir, [none: 'checkstyle-suppressions-unformatted.xml',
                         spring: 'checkstyle-suppressions-spring.xml'][javaStyle] ?: 'checkstyle-suppressions.xml').absolutePath]
-                def baseConfig = configFile
+                task.ext.nitpickerBaseConfig = configFile
                 def onEngine = [] as Set
                 def engineReport = null
                 exclude { element -> onEngine.contains(element.file) }
                 inputs.dir(new File(initScriptDir, 'rules'))
+                def engineName = "nitpicker${task.name.capitalize()}Engine".toString()
+                task.ext.nitpickerEngineDependency = { tasks.names.contains(engineName) ? [engineName] : [] }
+                dependsOn task.ext.nitpickerEngineDependency
                 doFirst {
-                    def directory = new File(reportDir.get().asFile, 'checkstyle-guards/' + task.name)
-                    directory.mkdirs()
-                    def output = new File(directory, 'checkstyle.xml')
-                    def plan = new File(directory, 'plan.json')
-                    def guards = ['checkstyle-all.xml'] + (task.name == 'checkstyleMain' ? ['checkstyle-main.xml'] : [])
-                    plan.text = groovy.json.JsonOutput.toJson([
-                        source: baseConfig.absolutePath,
-                        output: output.absolutePath,
-                        files: guards,
-                    ])
-                    writeRules('checkstyle-guards', plan)
-                    configFile = output
+                    def pass = checkstyleEnginePasses[task.name]?.getAndSet(null)
+                    if (pass == null) {
+                        pass = planCheckstyleEnginePass(task)
+                        runCheckstyleEnginePass(pass)
+                    }
+                    if (pass.failure != null) {
+                        throw pass.failure
+                    }
+                    configFile = pass.output
                     onEngine.clear()
-                    engineReport = new File(directory, 'checkstyle-engine.xml')
-                    def sources = task.source.files.collect { it.absoluteFile }
-                    def list = new File(directory, 'files.txt')
-                    list.setText(sources.collect { it.path }.join('\n'), 'UTF-8')
-                    def left = new File(directory, 'left.txt')
-                    // Written when Checkstyle runs only the modules the engine does not answer (javaStyle none).
-                    def leftConfig = new File(directory, 'checkstyle-left.xml')
-                    def enginePlan = new File(directory, 'engine-plan.json')
-                    enginePlan.text = groovy.json.JsonOutput.toJson([
-                        config: output.absolutePath,
-                        bundled: new File(nitpickerCheckstyleConfig.get().asFile.parentFile, 'google_checks.xml').absolutePath,
-                        guards: guards,
-                        files: list.absolutePath,
-                        engineReport: engineReport.absolutePath,
-                        left: left.absolutePath,
-                        leftConfig: leftConfig.absolutePath,
-                        version: pinned.checkstyle,
-                    ])
-                    writeRules('checkstyle-engine', enginePlan)
-                    if (!engineReport.isFile() || !left.isFile()) {
+                    engineReport = pass.engineReport
+                    if (!engineReport.isFile() || !pass.left.isFile()) {
                         engineReport = null
                         return
                     }
-                    if (leftConfig.isFile()) {
-                        configFile = leftConfig
+                    if (pass.leftConfig.isFile()) {
+                        configFile = pass.leftConfig
                     }
-                    def leftFiles = left.readLines('UTF-8').findAll { it }.collect { new File(it) } as Set
-                    onEngine.addAll(sources.findAll { !leftFiles.contains(it) })
+                    def leftFiles = pass.left.readLines('UTF-8').findAll { it }.collect { new File(it) } as Set
+                    onEngine.addAll(pass.sources.findAll { !leftFiles.contains(it) })
                     if (leftFiles.isEmpty()) {
                         def report = task.reports.xml.outputLocation.get().asFile
                         report.parentFile.mkdirs()
@@ -1186,10 +1246,8 @@ allprojects {
             onlyIf { analyzedClassDirs().any { it.exists() && it.list()?.length } }
         }
 
-        tasks.register('nitpickerFormat', JavaExec) {
+        tasks.register('nitpickerFormat') { task ->
             group = 'nitpicker'
-            classpath = configurations.nitpickerFormat
-            mainClass = javaStyle == 'palantir' ? 'com.palantir.javaformat.java.Main' : 'com.google.googlejavaformat.java.Main'
             enabled = javaFormatterRuns
             onlyIf {
                 if (!javaFiles().isEmpty()) {
@@ -1201,15 +1259,11 @@ allprojects {
                 reportDir.get().file('format-files.txt').asFile.text = '0'
                 false
             }
-            ignoreExitValue = true
-            jvmArgs(['api', 'file', 'parser', 'tree', 'util', 'code'].collect {
-                "--add-exports=jdk.compiler/com.sun.tools.javac.${it}=ALL-UNNAMED".toString()
-            })
-            def formatErrors = new ByteArrayOutputStream()
-            errorOutput = formatErrors
-            def checkFormatExit = { int exit, String errors ->
+            def formatterName = javaStyle == 'palantir' ? 'palantir-java-format' : 'google-java-format'
+            def formatterMain = javaStyle == 'palantir'
+                ? 'com.palantir.javaformat.java.Main' : 'com.google.googlejavaformat.java.Main'
+            def checkFormatExit = { File errorsFile, Collection<String> passed, int exit, String errors ->
                 def lines = errors.readLines().findAll { it.trim() && !(it ==~ /^(?:NOTE: )?Picked up .*/) }
-                def passed = javaFiles()*.absolutePath as Set
                 def unread = []
                 def at = 0
                 while (at < lines.size()) {
@@ -1223,25 +1277,35 @@ allprojects {
                     at += caret(at + 1) ? 2 : (caret(at + 2) ? 3 : 1)
                 }
                 def noneUnread = unread.isEmpty()
-                reportDir.get().file('format-errors.txt').asFile.setText(noneUnread ? '' : unread.join('\n'), 'UTF-8')
+                errorsFile.setText(noneUnread ? '' : unread.join('\n'), 'UTF-8')
                 if (exit != 0 && noneUnread) {
-                    throw new GradleException("${mainClass.get().contains('palantir') ? 'palantir-java-format' : 'google-java-format'} " +
-                        "failed with exit code ${exit}: ${lines.take(20).join('\n')}")
+                    throw new GradleException(
+                        "${formatterName} failed with exit code ${exit}: ${lines.take(20).join('\n')}")
                 }
             }
-            toolHost.exec(it) { int status, String output, String errors ->
-                standardOutput.close()
-                reportDir.get().file('format.txt').asFile.setText(output, 'UTF-8')
-                checkFormatExit(status, errors)
-            }
-            doFirst {
-                reportDir.get().asFile.mkdirs()
-                standardOutput = new FileOutputStream(reportDir.get().file('format.txt').asFile)
-                reportDir.get().file('format-files.txt').asFile.text = javaFiles().size().toString()
-                args(['--dry-run'] + ([aosp: ['--aosp'], palantir: ['--palantir']][javaStyle] ?: []) + javaFormatterFlags + javaFiles()*.absolutePath)
-            }
             doLast {
-                checkFormatExit(executionResult.get().exitValue, formatErrors.toString('UTF-8'))
+                def directory = reportDir.get().asFile
+                directory.mkdirs()
+                def files = javaFiles()*.absolutePath
+                new File(directory, 'format-files.txt').text = files.size().toString()
+                def job = [
+                    java     : project.ext.nitpickerFormatterJava(),
+                    jvmArgs  : ['api', 'file', 'parser', 'tree', 'util', 'code'].collect {
+                        "--add-exports=jdk.compiler/com.sun.tools.javac.${it}=ALL-UNNAMED".toString()
+                    },
+                    classpath: configurations.nitpickerFormat.files*.absolutePath,
+                    mainClass: formatterMain,
+                    cwd      : projectDir.absolutePath,
+                    args     : ['--dry-run'] + ([aosp: ['--aosp'], palantir: ['--palantir']][javaStyle] ?: []) +
+                        javaFormatterFlags + files,
+                ]
+                // The formatter runs on a Gradle worker, so the project's other tool tasks run meanwhile.
+                toolHost.inWorker(task) { ExecOperations exec ->
+                    def result = toolHost.javaExec(project, exec, job)
+                    new File(directory, 'format.txt').setText(result.stdout, 'UTF-8')
+                    def errors = new File(directory, 'format-errors.txt')
+                    checkFormatExit(errors, files as Set, result.status, result.stderr)
+                }
             }
         }
 

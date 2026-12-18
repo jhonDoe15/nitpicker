@@ -159,7 +159,6 @@ describe('empty-project onlyIf skips across Gradle analysis tasks', () => {
       'report.get().asFile.delete()',
       'failure.get().asFile.delete()',
       'skipped.get().asFile.delete()',
-      'report.get().asFile.delete()',
     ]);
 
     const deps = taskBody('nitpickerDependencies', gradleScript('tasks/dependency-tasks.gradle'));

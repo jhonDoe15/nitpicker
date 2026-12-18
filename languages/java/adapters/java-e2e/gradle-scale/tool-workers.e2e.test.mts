@@ -17,10 +17,9 @@ import { collectJavaFindings } from '../../java-diff.mts';
 import { GRADLE_STEP_TIMEOUT_MS } from '../../test-support/gradle-e2e.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 
-// Error Prone, the javac lint and SpotBugs hand their work to Gradle workers, so the tool tasks of one
-// project run at once. One Gradle worker runs them one after another, as before: the reports and
-// findings of concurrent runs must match that serial run, also when repeated (a race shows as a
-// difference between repeats).
+// The tool tasks of one project hand their work to Gradle workers, so they run at once. One Gradle worker
+// runs them one after another, as before: the reports and findings of concurrent runs must match that
+// serial run, also when repeated (a race shows as a difference between repeats).
 const INIT_SCRIPT: string = INIT_SCRIPT_UNTYPED;
 const RUNS_TIMEOUT_MS = 300_000;
 const PROBE_TIMEOUT_MS = 180_000;
@@ -79,6 +78,10 @@ const WORKER_TASKS = [
   'nitpickerForbiddenApis',
   'nitpickerStructure',
   'nitpickerSpringArch',
+  'nitpickerFormat',
+  'nitpickerCpd',
+  'nitpickerCheckstyleMainEngine',
+  'nitpickerCheckstyleTestEngine',
 ];
 // A task that runs right after a tool task has started, and notes whether the tool task's work was still
 // running: a task of the same project can only start meanwhile when the tool task handed its work to a worker.
@@ -333,6 +336,39 @@ describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle worker
       expect(leftOutput).toMatch(/^\s*> Could not find com\.github\.spotbugs:spotbugs:[\d.]+\.$/mu);
       expect(readOptional(path.join(left, 'build/resolved-error-prone.txt'))).toBe('resolved');
       expect(existsSync(path.join(reports(left), 'errorprone.json'))).toBe(true);
+    },
+    PROBE_TIMEOUT_MS,
+  );
+
+  it(
+    "follow the build's own hooks on a Checkstyle task in its engine step",
+    () => {
+      const engine = 'nitpickerCheckstyleMainEngine';
+      const outcome = (output: string) =>
+        output.match(new RegExp(`^> Task :${engine}(?: [A-Z-]+)?$`, 'mu'))?.[0] ?? 'not run';
+      const report = (root: string) =>
+        readOptional(path.join(root, 'build/nitpicker/checkstyle.xml'))?.replaceAll(root, '<root>');
+      const excluded = projectWith(CONCURRENT);
+      const excludedRun = runGradle(excluded, ['checkstyleMain', '-x', 'checkstyleMain']);
+      const off = projectWith(CONCURRENT, 'tasks.named("checkstyleMain") { enabled = false }\n');
+      const offRun = runGradle(off, ['checkstyleMain']);
+      const skipped = projectWith(CONCURRENT, `tasks.named("${engine}") { onlyIf { false } }\n`);
+      const skippedRun = runGradle(skipped, ['checkstyleMain']);
+      const usual = projectWith(CONCURRENT);
+      const usualRun = runGradle(usual, ['checkstyleMain']);
+
+      expect(
+        [excludedRun, offRun, skippedRun, usualRun].map((run) => [run.status, outcome(run.stdout)]),
+      ).toEqual([
+        [0, 'not run'],
+        [0, `> Task :${engine} SKIPPED`],
+        [0, `> Task :${engine} SKIPPED`],
+        [0, `> Task :${engine}`],
+      ]);
+      expect(report(excluded)).toBeUndefined();
+      expect(report(off)).toBeUndefined();
+      expect(report(skipped)).toBe(report(usual));
+      expect(report(usual)).toMatch(/<checkstyle /u);
     },
     PROBE_TIMEOUT_MS,
   );

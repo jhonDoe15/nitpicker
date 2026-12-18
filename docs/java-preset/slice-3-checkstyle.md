@@ -12,6 +12,13 @@ Part of the [Java preset guide](../java-preset.md).
   and the JDK Gradle runs on (the project's own toolchain may be older); Gradle finds or provisions
   it like any toolchain. Checkstyle 13.5 is the first release that parses every Java 25 form
   (module imports, statements before `super(...)`); 10.x stops on them with a parse error.
+  Each Checkstyle task has an engine step, `nitpicker<Task>Engine` (`nitpickerCheckstyleMainEngine`,
+  ...), that writes the task's guards config and runs nitpicker's engine on the modules it has, on a
+  Gradle worker, so the project's other tool tasks run meanwhile; the Checkstyle task then runs only
+  the files the engine left. A build's own `dependsOn`, `mustRunAfter` and `shouldRunAfter` on the
+  Checkstyle task apply to the engine step too, `-x checkstyleMain` leaves both out, and turning the
+  Checkstyle task off (`enabled = false`) skips both. When the engine step did not run (its own
+  `onlyIf`), the Checkstyle task does that work itself before it starts, as it did before the split.
 - **Configuration.** The preset uses `google_checks.xml` from the pinned
   Checkstyle jar, with the layout checks the formatter owns (see [Style](style.md)) and `MissingJavadocMethod` and
   `MissingJavadocType` suppressed (`languages/java/gradle/checkstyle-suppressions.xml`): Javadoc is
