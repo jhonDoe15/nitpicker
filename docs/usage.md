@@ -4950,4 +4950,6 @@ npx nitpicker aggregate --input-root shards --shard-count 3
   runs alone), so a large project runs fewer of them at once instead of running out of memory. When
   `--all` checks several workspace projects at once, they share that one budget. An analyzer whose
   estimate is larger than the shared heap gets a heap of its estimate, up to three quarters of the
-  memory, so one that runs alone can use the machine.
+  memory, so one that runs alone can use the machine. A light analyzer runs in a shared Node host
+  when its own process needs at most 600 MB; the lint pass's program floor does not count there,
+  because the linters it starts hold the program.
