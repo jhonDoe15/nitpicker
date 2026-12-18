@@ -103,6 +103,30 @@ describe('published package entry points', () => {
   });
 });
 
+describe('published entries read from the manifest', () => {
+  it.each([
+    ['no manifest', undefined],
+    ['a manifest that is not JSON', '{'],
+    ['a manifest that is not an object', '5'],
+  ])('are none for %s', (_, manifest) => {
+    const root = project(manifest === undefined ? {} : { 'package.json': manifest });
+
+    expect(publishedSourceEntries(root, ['src'])).toEqual([]);
+  });
+
+  it.each([
+    ['an entry outside the project', { main: '../shared/index.js' }, []],
+    ['an entry that is no code file', { bin: './cli' }, []],
+    ['an entry that ends in a slash', { module: 'dist/lib.js/' }, []],
+    ['an entry that is a source file', { main: 'src/index.ts' }, ['src/index.ts']],
+    ['an entry that is a script outside the build output', { main: 'index.js' }, []],
+  ])('skip or keep %s', (_, fields, expected) => {
+    const root = project({ 'package.json': { name: 'lib', ...fields } });
+
+    expect(publishedSourceEntries(root, ['src'])).toEqual(expected);
+  });
+});
+
 const NESTED = {
   'package.json': { name: 'repo', type: 'module', private: true, workspaces: ['website'] },
   'pnpm-workspace.yaml': 'packages:\n  - .\n  - website\n',
@@ -170,6 +194,48 @@ describe('published entries built with an outDir and rootDir', () => {
       'lib-src/a.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'lib-src/deep/b.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
     ]);
+  });
+});
+
+describe('published entries built where the tsconfig cannot say the source', () => {
+  const ANY = '{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
+
+  it.each([
+    [
+      'a rootDir outside the project',
+      { rootDir: '../src', outDir: 'out' },
+      'out/a.js',
+      `src/a.${ANY}`,
+    ],
+    [
+      'an outDir at the project root',
+      { rootDir: 'lib-src', outDir: '.' },
+      'lib/a.js',
+      `src/a.${ANY}`,
+    ],
+    [
+      'an outDir outside the project',
+      { rootDir: 'lib-src', outDir: '../out' },
+      'lib/a.js',
+      `src/a.${ANY}`,
+    ],
+    ['no rootDir', { outDir: 'out' }, 'out/a.js', `src/a.${ANY}`],
+  ])('fall back to the naming heuristic for %s', (_, compilerOptions, main, expected) => {
+    const root = project({
+      'package.json': { name: 'lib', main },
+      'tsconfig.json': { compilerOptions },
+    });
+
+    expect(publishedSourceEntries(root, ['src'])).toEqual([expected]);
+  });
+
+  it('map by the tsconfig to the project root when the rootDir is the root', () => {
+    const root = project({
+      'package.json': { name: 'lib', main: 'dist/a.js' },
+      'tsconfig.json': { compilerOptions: { rootDir: '.', outDir: 'dist' } },
+    });
+
+    expect(publishedSourceEntries(root, ['src'])).toEqual([`a.${ANY}`]);
   });
 });
 
