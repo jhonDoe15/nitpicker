@@ -5,3 +5,8 @@ it('copies', () => {
   expect(g()).toBe('xyz-qq');
   expect(REGION_A).toBeDefined(); expect(REGION_B).toBeDefined();
 });
+it('counts', () => {
+  expect(g()).toBe(4);
+  expect(g()).toBe(-10);
+  expect(g()).toBe(11);
+});

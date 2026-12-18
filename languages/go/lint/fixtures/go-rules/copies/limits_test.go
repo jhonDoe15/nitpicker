@@ -57,4 +57,11 @@ func TestDescribe(t *testing.T) {
 	if Clamp(100) != 2 || Describe("ok") == "" || Clamp(101) != 100 {
 		t.Fatal("trivial values and iota constants are not copies")
 	}
+	header := []byte{1, 2, 3, 4}
+	if len(header[1:4]) != 3 || Clamp(-10) == 0 {
+		t.Fatal("integers from -10 to 10 are counts and offsets, not copies")
+	}
+	if Clamp(11) != 11 { // want copied-constant-in-test
+		t.Fatal("eleven is a copy")
+	}
 }

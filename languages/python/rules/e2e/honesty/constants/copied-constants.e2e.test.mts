@@ -180,8 +180,11 @@ describeRules('copied-constant-in-test', () => {
       [
         'trivial values',
         withTest(
-          'from shop import small\n\n\ndef test_a():\n    assert f(1, 0, -1, 2, "ab", "  ")\n',
-          { 'shop/small.py': 'ONE = 1\nTWO = 2\nSHORT = "ab"\nBLANK = "   "\nMINUS = -1\n' },
+          'from shop import small\n\n\ndef test_a():\n    assert f(1, 0, -1, 2, 4, -10, 10.0, "ab", "  ")\n',
+          {
+            'shop/small.py':
+              'ONE = 1\nTWO = 2\nOFFSET = 4\nFLOOR = -10\nTEN = 10\nSHORT = "ab"\nBLANK = "   "\nMINUS = -1\n',
+          },
         ),
         [],
       ],

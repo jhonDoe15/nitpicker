@@ -91,3 +91,14 @@ fn naming_exceptions() {
         [4, 7, 8, 9, 20, 21, 22, 23, 24, 25, 26, 27]
     );
 }
+
+#[test]
+fn type_name_skips_nested_test_groups() {
+    let rows = findings("naming-nested");
+    let lines: Vec<u64> = rows
+        .keys()
+        .filter(|(_, rule, ..)| rule.ends_with("TypeNameCheck"))
+        .map(|(_, _, line, ..)| *line)
+        .collect();
+    assert_eq!(lines, [17, 22]);
+}

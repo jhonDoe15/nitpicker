@@ -60,7 +60,11 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
 - **Narrowed rules.** `OptionalAsFieldOrParameter` skips parameters bound by Spring web
   annotations (`@RequestParam`, `@RequestHeader`, `@PathVariable`, `@CookieValue`,
   `@RequestAttribute`, `@SessionAttribute`, `@MatrixVariable`, `@RequestPart`), where an optional
-  request value is the framework's form, and overriding methods, whose signature is fixed.
+  request value is the framework's form, overriding methods, whose signature is fixed, and
+  injection points the container fills (an injected field, a parameter of a `@Bean`, `@Autowired`
+  or `@Inject` method or constructor, or of a stereotype class's only constructor), where
+  `Optional` is how Spring injects a bean that may be missing. On PMD (engine off or fallen back)
+  injection points are still reported.
   `OptionalOfCollection` leaves fields, parameters and record components to
   `OptionalAsFieldOrParameter`. `StreamResourceNotClosed` skips a stream, or a chain of calls that
   ends in a stream, that is returned or is the body of a lambda (a `flatMap` closes what it

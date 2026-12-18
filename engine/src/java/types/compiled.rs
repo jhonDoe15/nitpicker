@@ -525,7 +525,7 @@ const PARAMETER_ANNOTATIONS: [&[u8]; 2] = [b"RuntimeInvisibleParameterAnnotation
 const TYPE_ANNOTATIONS: [&[u8]; 2] = [b"RuntimeInvisibleTypeAnnotations", b"RuntimeVisibleTypeAnnotations"];
 
 /// How many bytes the instruction at `pc` takes.
-fn width(code: &[u8], pc: usize) -> Option<usize> {
+pub(super) fn width(code: &[u8], pc: usize) -> Option<usize> {
     let opcode = *code.get(pc)?;
     let word = |at: usize| code.get(at..at + 4).map(|bytes| i32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]));
     Some(match opcode {

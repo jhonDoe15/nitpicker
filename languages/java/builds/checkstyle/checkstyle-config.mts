@@ -77,6 +77,11 @@ const SCOPED_CHECKS: readonly (readonly [string, string])[] = [
     `//METHOD_DEF[./MODIFIERS/ANNOTATION[./IDENT${TEST_ANNOTATION} or ./DOT/IDENT[last()]${TEST_ANNOTATION}]]` +
       "/IDENT[matches(@text, '^[a-z][a-zA-Z0-9]+(_[a-zA-Z0-9]+)*$')]",
   ],
+  [
+    'TypeName',
+    "//OBJBLOCK/CLASS_DEF[./MODIFIERS/ANNOTATION[./IDENT[@text = 'Nested'] or ./DOT/IDENT[last()][@text = 'Nested']]]" +
+      '/IDENT',
+  ],
 ];
 
 function moduleElement(name: string): RegExp {

@@ -565,8 +565,15 @@ method.
   `nitpicker:changedOnlyAt` also counts each call that changes the collection it holds (`add`, `put`, `clear`,
   ...) and is `false` once the field is used any other way than read (`get`, `contains`, `size`, `stream`, a
   for-each loop), at any moment.
-- `nitpicker:injected()` on a field: the container writes it (`@Autowired`, `@Value`, `@Inject`,
-  `@Resource`, or an annotation that carries one).
+- `nitpicker:injected()` on a field or a parameter: the container fills it (`src/java/context/role.rs`). A field
+  carries `@Autowired`, `@Value`, `@Inject`, `@Resource`, or an annotation that carries one. A parameter carries
+  `@Value`, `@Qualifier`, `@Autowired` or `@Named`, or belongs to a `@Bean`, `@Autowired` or `@Inject` method or
+  constructor, or to the only constructor of a stereotype class (`@Component`, `@Service`, `@Repository`,
+  `@Controller`, `@Configuration`, `@Named`, ... or an annotation that carries one).
+- `nitpicker:supportClass()` on a class: it exists to be extended or to configure a container, so a test runner
+  does not run it as a test class of its own. It is abstract, carries `@Configuration`, `@TestConfiguration`,
+  `@SpringBootConfiguration` or `@AutoConfiguration` (or an annotation that carries one), or a class of the
+  run's sources names it as its superclass.
 - `nitpicker:polling()` on a loop: it is a worker's polling loop, which runs for the life of the worker. The
   loop is in `run()` or in a lambda handed to `submit`, `execute`, `runAsync`, a thread start or a `Thread`
   constructor, and its test is `true` (or missing, `for (;;)`), a boolean field the loop does not assign, an
