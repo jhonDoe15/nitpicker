@@ -52,13 +52,15 @@ fn a_missing_compiler_means_types_unavailable() {
 #[test]
 fn the_server_reads_lint_jobs_and_refuses_unknown_commands() {
     let input = [
-        r#"{"command": "typescript-lint", "args": ["--compiler", "/nonexistent/tsc", "--project", "p.json", "--rules", "no-parameter-mutation"], "files": []}"#,
-        r#"{"command": "java", "args": []}"#,
+        r#"{"id": 1, "command": "typescript-lint", "args": ["--compiler", "/nonexistent/tsc", "--project", "p.json", "--rules", "no-parameter-mutation"], "files": []}"#,
+        r#"{"id": 2, "command": "java", "args": []}"#,
     ]
     .join("\n");
     let mut output = Vec::new();
     serve(input.as_bytes(), &mut output).unwrap();
-    let answers: Vec<Answer> = String::from_utf8(output).unwrap().lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+    let mut answers: Vec<Answer> = String::from_utf8(output).unwrap().lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+    answers.sort_by_key(|answer| answer.id);
+    assert_eq!(answers.iter().map(|answer| answer.id).collect::<Vec<_>>(), [Some(1), Some(2)]);
     assert_eq!(answers.iter().map(|answer| answer.status).collect::<Vec<_>>(), [serve::TYPES_UNAVAILABLE, serve::BAD_REQUEST]);
     assert_eq!(answers[1].stderr, "unknown command java");
 }

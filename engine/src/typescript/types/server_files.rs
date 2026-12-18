@@ -39,6 +39,13 @@ impl Server {
             if now.is_some() { changed.push(path.clone()) } else { deleted.push(path.clone()) }
             false
         });
+        if let Some(shared) = self.channel.shared() {
+            shared.changes.record(changed.drain(..).chain(deleted.drain(..)));
+            drop(read);
+            let (paths, seen) = shared.changes.since(self.seen);
+            self.seen = seen;
+            (changed, deleted) = paths.into_iter().partition(|path| std::path::Path::new(path).exists());
+        }
         changed.sort();
         deleted.sort();
         (changed, deleted)

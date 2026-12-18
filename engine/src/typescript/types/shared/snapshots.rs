@@ -9,6 +9,7 @@ struct Held {
     users: usize,
     owed: usize,
     project: Option<String>,
+    seen: usize,
 }
 
 #[derive(Default)]
@@ -35,24 +36,25 @@ pub struct Snapshots {
 }
 
 impl Snapshots {
-    /// The latest snapshot and the project open in it, now used by one more call.
-    pub fn join(&self) -> Option<(u64, Option<String>)> {
+    /// The latest snapshot, the project open in it and how many file changes it holds, now used by one more call.
+    pub fn join(&self) -> Option<(u64, Option<String>, usize)> {
         let mut ledger = self.ledger.lock().ok()?;
         let latest = ledger.latest?;
         let held = ledger.held.get_mut(&latest)?;
         held.users += 1;
-        Some((latest, held.project.clone()))
+        Some((latest, held.project.clone(), held.seen))
     }
 
     /// A snapshot an update answered with, used by the call that asked and now the latest. The call stops using the
     /// one it built it from. Gives back the snapshots to release.
-    pub fn adopt(&self, snapshot: u64, project: Option<String>, from: u64) -> Vec<u64> {
+    pub fn adopt(&self, snapshot: u64, (project, seen): (Option<String>, usize), from: u64) -> Vec<u64> {
         let mut released = Vec::new();
         let Ok(mut ledger) = self.ledger.lock() else { return released };
         let held = ledger.held.entry(snapshot).or_default();
         held.owed += 1;
         held.users += 1;
         held.project = project;
+        held.seen = seen;
         if ledger.latest != Some(snapshot) {
             ledger.held.entry(snapshot).or_default().users += 1;
             if let Some(before) = ledger.latest.replace(snapshot) {
@@ -83,24 +85,24 @@ mod tests {
     fn keeps_the_latest_snapshot_and_releases_older_ones_once_unused() {
         let snapshots = Snapshots::default();
         assert_eq!(snapshots.join(), None);
-        assert!(snapshots.adopt(1, Some("a".into()), 0).is_empty());
+        assert!(snapshots.adopt(1, (Some("a".into()), 0), 0).is_empty());
         assert!(snapshots.leave(1).is_empty());
-        assert_eq!(snapshots.join(), Some((1, Some("a".into()))));
-        assert_eq!(snapshots.join(), Some((1, Some("a".into()))));
-        assert!(snapshots.adopt(2, Some("b".into()), 1).is_empty());
-        assert_eq!(snapshots.adopt(3, Some("c".into()), 1), [1]);
+        assert_eq!(snapshots.join(), Some((1, Some("a".into()), 0)));
+        assert_eq!(snapshots.join(), Some((1, Some("a".into()), 0)));
+        assert!(snapshots.adopt(2, (Some("b".into()), 4), 1).is_empty());
+        assert_eq!(snapshots.adopt(3, (Some("c".into()), 5), 1), [1]);
         assert_eq!(snapshots.leave(2), [2]);
-        assert_eq!(snapshots.join(), Some((3, Some("c".into()))));
+        assert_eq!(snapshots.join(), Some((3, Some("c".into()), 5)));
     }
 
     #[test]
     fn releases_a_snapshot_as_often_as_updates_named_it() {
         let snapshots = Snapshots::default();
-        snapshots.adopt(1, None, 0);
-        assert!(snapshots.adopt(1, None, 1).is_empty());
-        assert_eq!(snapshots.adopt(2, None, 1), [1, 1]);
+        snapshots.adopt(1, (None, 0), 0);
+        assert!(snapshots.adopt(1, (None, 0), 1).is_empty());
+        assert_eq!(snapshots.adopt(2, (None, 0), 1), [1, 1]);
         assert_eq!(snapshots.leave(2), Vec::<u64>::new());
         let joined = snapshots.join().unwrap().0;
-        assert_eq!(snapshots.adopt(4, None, joined), [2]);
+        assert_eq!(snapshots.adopt(4, (None, 0), joined), [2]);
     }
 }

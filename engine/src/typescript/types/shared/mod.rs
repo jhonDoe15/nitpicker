@@ -2,6 +2,7 @@
 //! takes a question with an id while it still works on others and answers each when it is done, so every call holds
 //! its own channel on the same process and waits only for its own answers.
 mod base64;
+pub mod changes;
 pub mod snapshots;
 
 use serde::Deserialize;
@@ -29,6 +30,7 @@ pub struct Shared {
     waiting: Arc<Mutex<Waiting>>,
     next: AtomicU64,
     pub snapshots: snapshots::Snapshots,
+    pub changes: changes::Changes,
 }
 
 #[derive(Deserialize)]
@@ -56,7 +58,7 @@ impl Shared {
         let waiting = Arc::new(Mutex::new(Waiting { open: true, calls: HashMap::new() }));
         let reader = Arc::clone(&waiting);
         std::thread::spawn(move || read_answers(output, &reader));
-        let shared = Shared { child: Mutex::new(child), input: Mutex::new(input), waiting, next: AtomicU64::new(1), snapshots: snapshots::Snapshots::default() };
+        let shared = Shared { child: Mutex::new(child), input: Mutex::new(input), waiting, next: AtomicU64::new(1), snapshots: snapshots::Snapshots::default(), changes: changes::Changes::default() };
         Ok(Arc::new(shared))
     }
 
@@ -88,6 +90,16 @@ impl Shared {
                 receivers.push(receiver);
             }
         }
+        let written = self.write(method, &ids, payloads);
+        if written.is_err() {
+            if let Ok(mut waiting) = self.waiting.lock() {
+                ids.iter().for_each(|id| drop(waiting.calls.remove(id)));
+            }
+        }
+        written.map(|()| receivers)
+    }
+
+    fn write(&self, method: &str, ids: &[u64], payloads: &[&[u8]]) -> std::io::Result<()> {
         let mut input = self.input.lock().map_err(|_| std::io::Error::other("the compiler's input stopped"))?;
         for (id, payload) in ids.iter().zip(payloads) {
             let params = if payload.is_empty() { b"null".as_slice() } else { payload };
@@ -99,8 +111,7 @@ impl Shared {
             write!(input, "Content-Length: {}\r\n\r\n", body.len())?;
             input.write_all(&body)?;
         }
-        input.flush()?;
-        Ok(receivers)
+        input.flush()
     }
 }
 
