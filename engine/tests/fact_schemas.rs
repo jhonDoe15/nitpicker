@@ -30,6 +30,17 @@ fn java_list(folder: &Path) -> PathBuf {
     list
 }
 
+/// A file list of one valid Python file and one broken Python file.
+fn python_list(folder: &Path) -> PathBuf {
+    let source = folder.join("sample.py");
+    std::fs::write(&source, "def total(items):\n    return sum(items)\n").expect("python");
+    let broken = folder.join("broken.py");
+    std::fs::write(&broken, "def (:\n").expect("broken python");
+    let list = folder.join("python-list.txt");
+    std::fs::write(&list, format!("{}\tsample.py\n{}\tbroken.py", source.display(), broken.display())).expect("list");
+    list
+}
+
 /// A file list of the custom-rule TypeScript sources and one file no parser reads.
 fn typescript_list(folder: &Path) -> PathBuf {
     let sources = Path::new(ROOT).join("tests/fixtures/custom-rules/typescript/src");
@@ -59,6 +70,7 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
         ("typescript-structure", false, engine(&["typescript-structure", "--files", list])),
         ("typescript-reuse", true, engine(&["typescript-reuse", "--files", list])),
         ("java-reuse", true, engine(&["java-reuse", "--files", path(&java_list(folder))])),
+        ("python-reuse", true, engine(&["python-reuse", "--files", path(&python_list(folder))])),
         ("typescript-imports", true, engine(&["typescript-imports", "--files", list])),
         ("typescript-import-extract", true, engine(&["typescript-import-extract", "--files", list, "--extensions", ".ts,.js"])),
     ];

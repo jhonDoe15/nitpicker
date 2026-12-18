@@ -39,11 +39,24 @@ fn reports(folder: &Path) -> Vec<(String, String)> {
     let typed = engine(&["typescript-lint", "--files", list, "--rules", "strict-boolean-expressions,no-generic-name"]);
     let rust_sources = format!("{ROOT}/tests/fixtures/rust/rules/sample.rs");
     let rust = engine(&["rust", &rust_sources, "--custom-rules", "tests/fixtures/rust/rules", "--duplicates", "100"]);
+    let python_sources = format!("{ROOT}/tests/fixtures/python/rules/sample.py");
+    let broken_python = folder.join("broken.py");
+    std::fs::write(&broken_python, "def broken(:\n").expect("python");
+    let python = engine(&[
+        "python",
+        &python_sources,
+        broken_python.to_str().expect("path"),
+        "--custom-rules",
+        "tests/fixtures/python/rules",
+        "--duplicates",
+        "10",
+    ]);
     vec![
         ("java".into(), java),
         ("typescript-lint custom".into(), custom),
         ("typescript-lint typed".into(), typed),
         ("rust".into(), rust),
+        ("python".into(), python),
     ]
 }
 
@@ -83,7 +96,7 @@ fn each_findings_report_holds_to_the_schema() {
         std::fs::write(&file, report).expect("report");
         written.push(file);
     }
-    for expected in ["java finding", "typescript-lint custom finding", "rust finding", "end", "unparsed", "no-types"] {
+    for expected in ["java finding", "typescript-lint custom finding", "rust finding", "python finding", "end", "unparsed", "no-types"] {
         assert!(seen.contains(expected), "no {expected} to check: {seen:?}");
     }
     let output = Command::new("node")

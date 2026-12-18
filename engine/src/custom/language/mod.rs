@@ -1,5 +1,6 @@
 //! What a rule file may name for each language: node kinds, their fields, and the snippets a `pattern` holds.
 pub(crate) mod java;
+pub(crate) mod python;
 pub(crate) mod rust;
 pub(crate) mod typescript;
 
@@ -9,9 +10,10 @@ pub enum Language {
     JavaScript,
     Java,
     Rust,
+    Python,
 }
 
-pub const NAMES: &str = "typescript, javascript, java or rust";
+pub const NAMES: &str = "typescript, javascript, java, rust or python";
 
 impl Language {
     pub fn named(name: &str) -> Option<Language> {
@@ -20,6 +22,7 @@ impl Language {
             "javascript" => Some(Language::JavaScript),
             "java" => Some(Language::Java),
             "rust" => Some(Language::Rust),
+            "python" => Some(Language::Python),
             _ => None,
         }
     }
@@ -30,6 +33,7 @@ impl Language {
             Language::JavaScript => "javascript",
             Language::Java => "java",
             Language::Rust => "rust",
+            Language::Python => "python",
         }
     }
 
@@ -37,6 +41,7 @@ impl Language {
         match self {
             Language::Java => "PMD 7 Java",
             Language::Rust => "tree-sitter-rust",
+            Language::Python => "Ruff Python AST",
             _ => "ESTree (typescript-eslint)",
         }
     }
@@ -45,6 +50,7 @@ impl Language {
         match self {
             Language::Java => java::kinds().any(|known| known == kind),
             Language::Rust => rust::kinds().any(|known| known == kind),
+            Language::Python => python::kinds().any(|known| known == kind),
             _ => typescript::fields(kind).is_some(),
         }
     }
@@ -55,6 +61,8 @@ impl Language {
             (Language::Java, _) => false,
             (Language::Rust, Some(kind)) => rust::fields(kind).is_some_and(|mut fields| fields.any(|known| known == field)),
             (Language::Rust, None) => rust::all_fields().any(|known| known == field),
+            (Language::Python, Some(kind)) => python::fields(kind).is_some_and(|mut fields| fields.any(|known| known == field)),
+            (Language::Python, None) => python::all_fields().any(|known| known == field),
             (_, Some(kind)) => typescript::fields(kind).is_some_and(|mut fields| fields.any(|known| known == field)),
             (_, None) => typescript::all_fields().any(|known| known == field),
         }
@@ -69,6 +77,7 @@ impl Language {
         match self {
             Language::Java => java::pattern(snippet),
             Language::Rust => rust::pattern(snippet),
+            Language::Python => python::pattern(snippet),
             Language::TypeScript => typescript::pattern(snippet, true).map(Some),
             Language::JavaScript => typescript::pattern(snippet, false).map(Some),
         }
@@ -89,6 +98,7 @@ impl Language {
         let mut found: Vec<&'static str> = match self {
             Language::Java => java::kinds().filter(close).collect(),
             Language::Rust => rust::kinds().filter(close).collect(),
+            Language::Python => python::kinds().filter(close).collect(),
             _ => typescript::kinds().filter(close).collect(),
         };
         found.truncate(4);

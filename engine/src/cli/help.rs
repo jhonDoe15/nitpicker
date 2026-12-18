@@ -60,8 +60,23 @@ nitpicker-engine rust-structure <folder>... | --files <list> [--out <file>]
   cyclomatic, cognitive, test}], unparsed: [{file, reason}]}"),
     public("rust-reuse", "near-duplicate units of each Rust file, as JSON lines", "\
 nitpicker-engine rust-reuse <folder>... | --files <list> [--out <file>]"),
+    public("python", "custom rules, structure metrics and token duplicates on Python source folders or a file list", "\
+nitpicker-engine python <folder or file>... [flags]
+  --files <list>              one line per file: path, then a tab and the reported path if it differs
+  --custom-rules <path>       custom rule file or folder (repeatable)
+  --rules <custom/id,...>     the rules to run (default: every python custom rule of the files)
+  --duplicates <tokens>       report token duplicates of at least that size
+  --target-version <py3X>     Python syntax version (default: latest)
+  --out <file>
+  --format json|sarif         the findings report (default) or SARIF 2.1.0"),
+    public("python-structure", "function, lambda and class metrics of listed Python files", "\
+nitpicker-engine python-structure --project <folder> --files <list> --structure <out> [--classes <out>] [--target-version <py3X>]"),
+    public("python-import-scan", "imports or full file facts per listed Python file", "\
+nitpicker-engine python-import-scan --request <file> [--out <file>] [--target-version <py3X>]"),
+    public("python-reuse", "near-duplicate units of each Python file, as JSON lines", "\
+nitpicker-engine python-reuse <folder>... | --files <list> [--out <file>] [--target-version <py3X>]"),
     public("list-rules", "the rules --rules can name: id, language, group, what they need, description", "\
-nitpicker-engine list-rules [--language java|typescript|rust] [--json] [--custom-rules <path>]...
+nitpicker-engine list-rules [--language java|typescript|rust|python] [--json] [--custom-rules <path>]...
   --xpath-rules <file>        also list the rules of an XPath rule file
   text: one tab-separated line per rule; --json: [{id, language, group, needs, description?}]"),
     public("check-rules", "check custom rule files", "\
@@ -69,7 +84,7 @@ nitpicker-engine check-rules [--json] <rule file or folder>..."),
     public("test-rules", "run the examples of custom rule files", "\
 nitpicker-engine test-rules [--compiler <tsc>] <rule file or folder>..."),
     public("tree", "print the tree custom rules match against", "\
-nitpicker-engine tree [--language typescript|javascript|java|rust] [--plugin-view] <file>
+nitpicker-engine tree [--language typescript|javascript|java|rust|python] [--plugin-view] <file>
   --plugin-view: the tree as a WebAssembly rule plugin reads it, with node handles"),
     public("typescript-structure", "function and class metrics of listed TypeScript files", "\
 nitpicker-engine typescript-structure --files <list> [--out <file>]"),

@@ -1,3 +1,5 @@
+import { pythonImportScanStdout } from '../engine/python-engine.mts';
+import { run as processRun } from '../execution/python-process.mts';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -119,8 +121,9 @@ function scanFacts<Context extends ScanContext>(
       ? {}
       : scannedOf(
           parseJson(
-            run(context, ['python', '-I', SCAN_SCRIPT, request], { rule: FACTS_FAILED_RULE })
-              .stdout,
+            pythonImportScanStdout(context, request, run, processRun) ??
+              run(context, ['python', '-I', SCAN_SCRIPT, request], { rule: FACTS_FAILED_RULE })
+                .stdout,
           ),
         );
   const bundle = factsBundle({

@@ -7,6 +7,7 @@ import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
 import type { ToolContext } from '../typed/context/tool-context-types.mts';
 import { collectFileLimitFindings, readStructureFindings } from './typed/shared-views.mts';
 import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
+import { pythonContextEnvironment, pythonStructureOnEngine } from '../engine/python-engine.mts';
 import { run } from '../execution/python-process.mts';
 import { functionText, testFileMatcher, writeSourceListing } from './python-sources.mts';
 import { isGeneratedPython } from '../../libraries/generated-files.mts';
@@ -25,18 +26,23 @@ const STRUCTURE_HINTS = {
 
 export function structure(context: ToolContext): void {
   const { listing } = writeSourceListing(context);
-  run(
-    context,
-    [
-      'python',
-      METRICS_SCRIPT,
-      path.join(context.reportRoot, STRUCTURE_REPORT),
-      context.projectRoot,
+  const structureOut = path.join(context.reportRoot, STRUCTURE_REPORT);
+  const classesOut = path.join(context.reportRoot, CLASSES_REPORT);
+  if (
+    context.spawn === undefined &&
+    pythonStructureOnEngine({
+      projectRoot: context.projectRoot,
       listing,
-      path.join(context.reportRoot, CLASSES_REPORT),
-    ],
-    { rule: 'structure-failed' },
-  );
+      structureOut,
+      classesOut,
+      environment: pythonContextEnvironment(context.env),
+    })
+  ) {
+    return;
+  }
+  run(context, ['python', METRICS_SCRIPT, structureOut, context.projectRoot, listing, classesOut], {
+    rule: 'structure-failed',
+  });
 }
 
 export function readPythonStructureFindings(

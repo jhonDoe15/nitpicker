@@ -7,6 +7,7 @@ pub mod printer;
 pub mod rule;
 mod tree;
 pub mod java;
+pub mod python;
 pub mod rust;
 pub mod typescript;
 
@@ -105,6 +106,9 @@ fn plugin_of(rule_file: &Path, written: &str, compiled: &mut Vec<(PathBuf, std::
 /// Loads the plugin of a plugin rule, whose match must name the kinds of node it offers the plugin.
 fn attach(rule_file: &Path, rule: &mut Rule, compiled: &mut Vec<(PathBuf, std::sync::Arc<plugin::Plugin>)>) -> Result<(), (At, String)> {
     let Some((written, at)) = rule.plugin.clone() else { return Ok(()) };
+    if matches!(rule.language, language::Language::Python | language::Language::Rust) {
+        return Err((at, format!("`plugin` is not supported for {} rules", rule.language.name())));
+    }
     let typed = rule.language == language::Language::TypeScript;
     let kinds = match rule.language {
         language::Language::Java => rule.kinds(&|source| java::pattern::compile(source).ok()?.kinds().map(|kinds| kinds.into_iter().map(str::to_string).collect())),

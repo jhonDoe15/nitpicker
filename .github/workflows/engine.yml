@@ -16,6 +16,11 @@ on:
       - 'languages/typescript/preset/structure/**'
       - 'languages/java/adapters/reuse/**'
       - 'languages/java/adapters/near-duplicates/tree/**'
+      - 'languages/python/metrics/**'
+      - 'languages/python/adapters/engine/**'
+      - 'languages/python/adapters/analysis/**'
+      - 'languages/python/adapters/facts/**'
+      - 'languages/python/fix/recipes/inputs/**'
       - 'shared/engine/**'
       - 'shared/near-duplicates/**'
       - 'shared/rules/near-duplicates/**'
@@ -132,6 +137,16 @@ jobs:
         env:
           NITPICKER_STRUCTURE_ENGINE: required
           NITPICKER_NEAR_DUPLICATE_ENGINE: required
+      - name: Python structure and import facts through the engine
+        run: >-
+          npx vitest run --config vitest.config.mts
+          languages/python/adapters/engine
+          languages/python/metrics
+          languages/python/adapters/analysis/python-structure.test.mts
+          languages/python/adapters/analysis/python-coupling.test.mts
+          languages/python/adapters/facts/python-facts.test.mts
+        env:
+          NITPICKER_STRUCTURE_ENGINE: required
       - name: Near-duplicate search through the engine
         run: npx vitest run --config vitest.config.mts shared/near-duplicates shared/rules/near-duplicates
         env:

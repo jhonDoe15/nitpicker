@@ -163,7 +163,7 @@ pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, 
 }
 
 /// Token-window duplicate detection (Rabin-Karp over token kinds), the CPD approach.
-fn duplicates(files: &[(String, Vec<super::source::Token>)], window: usize) -> Vec<Duplicate> {
+pub(crate) fn duplicates(files: &[(String, Vec<super::source::Token>)], window: usize) -> Vec<Duplicate> {
     const BASE: u64 = 1_000_003;
     let power = (0..window - 1).fold(1u64, |acc, _| acc.wrapping_mul(BASE));
     let hashed: Vec<Vec<(u64, u32)>> = files

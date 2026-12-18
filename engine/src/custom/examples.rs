@@ -92,19 +92,61 @@ fn extension(language: Language, snippet: &str) -> &'static str {
         Language::JavaScript => "js",
         Language::Java => "java",
         Language::Rust => "rs",
+        Language::Python => "py",
     }
 }
 
+fn strip_python_marker_rest<'a>(stripped_before: &str, rest_after_marker: &'a str) -> &'a str {
+    let line_prefix = stripped_before.rsplit('\n').next().unwrap_or_default();
+    if line_prefix.bytes().all(|b| matches!(b, b' ' | b'\t')) {
+        if let Some(after_space) = rest_after_marker.strip_prefix(' ') {
+            return after_space;
+        }
+    }
+    rest_after_marker
+}
+
+fn strip_python_markers(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(MARKER) {
+        out.push_str(&rest[..at]);
+        rest = strip_python_marker_rest(&out, &rest[at + MARKER.len()..]);
+    }
+    out.push_str(rest);
+    out
+}
+
 /// Line and column (UTF-16 units, from 1) of the first code after each marker.
-fn markers(text: &str) -> Vec<(usize, usize)> {
+/// When `strip` is true (Python, where `/*^*/` is not a comment), positions are computed in the text
+/// with markers removed, matching the file parsed by the Python runner.
+fn markers(text: &str, strip: bool) -> Vec<(usize, usize)> {
     let mut found = Vec::new();
-    for (at, _) in text.match_indices(MARKER) {
-        let rest = &text[at + MARKER.len()..];
-        let start = at + MARKER.len() + (rest.len() - rest.trim_start().len());
-        let before = &text[..start];
+    let mut stripped = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find(MARKER) {
+        stripped.push_str(&rest[..at]);
+        rest = &rest[at + MARKER.len()..];
+        if strip {
+            rest = strip_python_marker_rest(&stripped, rest);
+        }
+        let leading_ws = rest.len() - rest.trim_start().len();
+        let before = if strip {
+            let mut prefix = stripped.clone();
+            prefix.push_str(&rest[..leading_ws]);
+            prefix
+        } else {
+            let mut prefix = stripped.clone();
+            prefix.push_str(MARKER);
+            prefix.push_str(&rest[..leading_ws]);
+            prefix
+        };
         let line = before.matches('\n').count() + 1;
         let column = before.rsplit('\n').next().unwrap_or_default().encode_utf16().count() + 1;
         found.push((line, column));
+        if !strip {
+            stripped.push_str(MARKER);
+        }
     }
     found
 }
@@ -161,8 +203,28 @@ fn rows_of_rust(examples: &[&Example], rules: Vec<Rule>) -> Vec<Row> {
     result.findings.into_iter().map(|found| (found.file, found.rule, found.line, found.column, found.message)).chain(broken).collect()
 }
 
+fn rows_of_python(examples: &[&Example], rules: Vec<Rule>) -> Vec<Row> {
+    if examples.is_empty() {
+        return Vec::new();
+    }
+    let compiled: Vec<_> = rules.iter().map(super::python::compile).collect();
+    let mut rows = Vec::new();
+    for example in examples {
+        let path = example.path.display().to_string();
+        match crate::python::parse_file(&example.path, ruff_python_ast::PythonVersion::latest()) {
+            Err(reason) => rows.push((path, "!parse".to_string(), 0, 0, reason)),
+            Ok(parsed) => {
+                let mut findings = Vec::new();
+                super::python::run_compiled(&parsed, &compiled, &mut findings);
+                rows.extend(findings.into_iter().map(|found| (found.file, found.rule, found.line, found.column, found.message)));
+            }
+        }
+    }
+    rows
+}
+
 /// What is wrong with one example, if anything.
-fn verdict(example: &Example, id: &str, rows: &[Row]) -> Option<String> {
+fn verdict(example: &Example, id: &str, language: Language, rows: &[Row]) -> Option<String> {
     let path = example.path.display().to_string();
     let mine: Vec<&Row> = rows.iter().filter(|(file, _, _, _, _)| *file == path).collect();
     let broken: Vec<&&Row> = mine.iter().filter(|(_, rule, _, _, _)| rule.starts_with('!') && (rule == "!parse" || rule[1..] == *id)).collect();
@@ -179,7 +241,7 @@ fn verdict(example: &Example, id: &str, rows: &[Row]) -> Option<String> {
     if found.is_empty() {
         return Some("gives no finding".into());
     }
-    let missed: Vec<String> = markers(&example.text).into_iter().filter(|at| !found.iter().any(|(line, column, _)| (*line, *column) == *at)).map(line_of).collect();
+    let missed: Vec<String> = markers(&example.text, language == Language::Python).into_iter().filter(|at| !found.iter().any(|(line, column, _)| (*line, *column) == *at)).map(line_of).collect();
     if missed.is_empty() {
         return None;
     }
@@ -226,14 +288,15 @@ pub fn run(paths: &[PathBuf], scratch: &Path, compiler: Option<&Path>) -> Result
             counts[usize::from(valid)] += 1;
             let index = counts[usize::from(valid)];
             let text = if rule.language == Language::Java { java_text(snippet, examples.len()) } else { format!("{snippet}\n") };
+            let written = if rule.language == Language::Python { strip_python_markers(&text) } else { text.clone() };
             let name = format!("{}-{index}.{}", if valid { "valid" } else { "invalid" }, extension(rule.language, snippet));
             let path = folder.join(name);
-            std::fs::write(&path, &text).map_err(|error| vec![format!("{}: {error}", path.display())])?;
+            std::fs::write(&path, &written).map_err(|error| vec![format!("{}: {error}", path.display())])?;
             examples.push(Example { rule: number, valid, index, path, text });
         }
     }
     let family = |language: Language| match language {
-        Language::Java | Language::Rust => language,
+        Language::Java | Language::Rust | Language::Python => language,
         _ => Language::TypeScript,
     };
     let unfiltered = |rules: Vec<(String, Rule)>, wanted: Language| {
@@ -248,11 +311,12 @@ pub fn run(paths: &[PathBuf], scratch: &Path, compiler: Option<&Path>) -> Result
     let mut rows = rows_of_typescript(&on(Language::TypeScript), unfiltered(load()?, Language::TypeScript), compiler, scratch)?;
     rows.extend(rows_of_java(&on(Language::Java), unfiltered(load()?, Language::Java)));
     rows.extend(rows_of_rust(&on(Language::Rust), unfiltered(load()?, Language::Rust)));
+    rows.extend(rows_of_python(&on(Language::Python), unfiltered(load()?, Language::Python)));
     let failures = examples
         .iter()
         .filter_map(|example| {
             let (file, rule) = &rules[example.rule];
-            let problem = verdict(example, &format!("custom/{}", rule.id), &rows)?;
+            let problem = verdict(example, &format!("custom/{}", rule.id), rule.language, &rows)?;
             let kind = if example.valid { "valid" } else { "invalid" };
             Some(format!("{file}: {}: {kind} example {}: {problem}", rule.id, example.index))
         })

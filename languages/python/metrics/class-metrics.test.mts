@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { pythonStructureOnEngine } from '../adapters/engine/python-engine.mts';
 import { pythonClassLimitFindings } from '../adapters/size/python-size.mts';
 import { classesReportOf } from '../adapters/size/typed/classes-report-reader.mts';
 import { textOf } from '../../../shared/values/readers.mts';
@@ -29,10 +30,22 @@ function classFindings(files: Record<string, string>, sourceRoots = ['.']) {
   const reportRoot = directory();
   const project = { sourceRoots };
   const { listing } = writeSourceListing({ projectRoot: root, reportRoot, project });
-  const output = [path.join(reportRoot, 's.json'), root, listing, path.join(reportRoot, 'c.json')];
-  const result = spawnSync('python3', [script, ...output], { encoding: 'utf8' });
-  expect(result.stderr).toBe('');
-  const report = classesReportOf(readFileSync(path.join(reportRoot, 'c.json'), 'utf8'));
+  const structureOut = path.join(reportRoot, 's.json');
+  const classesOut = path.join(reportRoot, 'c.json');
+  if (
+    !pythonStructureOnEngine({
+      projectRoot: root,
+      listing,
+      structureOut,
+      classesOut,
+    })
+  ) {
+    const result = spawnSync('python3', [script, structureOut, root, listing, classesOut], {
+      encoding: 'utf8',
+    });
+    expect(result.stderr).toBe('');
+  }
+  const report = classesReportOf(readFileSync(classesOut, 'utf8'));
   const modules = listProductionModules(root, sourceRoots);
   return {
     root,

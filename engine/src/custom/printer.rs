@@ -140,6 +140,30 @@ fn rust(path: &str, text: &str) -> Result<String, String> {
     Ok(out)
 }
 
+fn python(path: &str) -> Result<String, String> {
+    use crate::python::tree::{PythonTree, ROOT};
+    let parsed = crate::python::parse_file(std::path::Path::new(path), ruff_python_ast::PythonVersion::latest())?;
+    let text = &parsed.text;
+    let built = PythonTree::of(&parsed);
+    let mut out = String::new();
+    let mut stack: Vec<(u32, usize)> = built.nodes.iter().enumerate().filter(|(_, node)| node.parent == ROOT).map(|(id, _)| (id as u32, 0)).rev().collect();
+    while let Some((id, depth)) = stack.pop() {
+        let node = &built.nodes[id as usize];
+        let (line, column) = built.place(text, node.start);
+        let field = node.field.map_or_else(String::new, |field| format!("{field}: "));
+        let _ = write!(out, "{}{field}{} {line}:{column}", "  ".repeat(depth), node.kind);
+        if !node.marks.is_empty() {
+            let _ = write!(out, " [{}]", node.marks);
+        }
+        if node.children.is_empty() {
+            let _ = write!(out, " {}", quoted(built.source(text, id)));
+        }
+        out.push('\n');
+        stack.extend(node.children.iter().rev().map(|kid| (*kid, depth + 1)));
+    }
+    Ok(out)
+}
+
 pub fn print_tree(args: &[String]) {
     let mut arguments = crate::cli::Args::new("tree", args);
     let (mut language, mut path, mut plugin_view) = (None, None, false);
@@ -156,15 +180,31 @@ pub fn print_tree(args: &[String]) {
     }
     let path = &arguments.required(path, "<file>");
     let lower = path.to_ascii_lowercase();
-    let by_name = if lower.ends_with(".java") { Language::Java } else if lower.ends_with(".rs") { Language::Rust } else { Language::TypeScript };
+    let by_name = if lower.ends_with(".java") {
+        Language::Java
+    } else if lower.ends_with(".rs") {
+        Language::Rust
+    } else if lower.ends_with(".py") || lower.ends_with(".pyi") {
+        Language::Python
+    } else {
+        Language::TypeScript
+    };
     let language = language.unwrap_or(by_name);
-    let Some(text) = crate::engine::source::read_text(std::path::Path::new(path)) else { crate::cli::fail(&format!("cannot read {path}")) };
-    let printed = match (plugin_view, language) {
-        (true, Language::Rust) => Err("--plugin-view reads TypeScript, JavaScript and Java files".to_string()),
-        (true, language) => super::plugin::rules::view::plugin_view(path, &text, language == Language::Java),
-        (false, Language::Java) => java(path, &text),
-        (false, Language::Rust) => rust(path, &text),
-        (false, _) => Ok(estree(path, &text)),
+    let printed = if !plugin_view && language == Language::Python {
+        if !std::path::Path::new(path).exists() {
+            crate::cli::fail(&format!("cannot read {path}"));
+        }
+        python(path)
+    } else {
+        let Some(text) = crate::engine::source::read_text(std::path::Path::new(path)) else { crate::cli::fail(&format!("cannot read {path}")) };
+        match (plugin_view, language) {
+            (true, Language::Rust | Language::Python) => Err("--plugin-view reads TypeScript, JavaScript and Java files".to_string()),
+            (true, language) => super::plugin::rules::view::plugin_view(path, &text, language == Language::Java),
+            (false, Language::Java) => java(path, &text),
+            (false, Language::Rust) => rust(path, &text),
+            (false, Language::Python) => unreachable!(),
+            (false, _) => Ok(estree(path, &text)),
+        }
     };
     match printed {
         Ok(tree) => print!("{tree}"),

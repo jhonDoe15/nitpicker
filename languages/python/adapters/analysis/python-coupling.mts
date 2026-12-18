@@ -6,6 +6,8 @@ import {
   featureRoleContract,
   PUBLIC_FACES,
 } from '../../../../shared/rules/features/feature-roles.mts';
+import { pythonImportScanStdout } from '../engine/python-engine.mts';
+import { run as processRun } from '../execution/python-process.mts';
 import { listOtherModules, listProductionModules } from './python-sources.mts';
 import { fileURLToPath } from 'node:url';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
@@ -48,10 +50,10 @@ export function collectImports<Context extends ScanContext>(
     const request = path.join(reportRoot, SCAN_REQUEST);
     const files = [...modules, ...others].map(({ file }) => file);
     writeFileSync(request, JSON.stringify({ root: projectRoot, files }));
-    const result = run(context, ['python', '-I', SCAN_SCRIPT, request], {
-      rule: COUPLING_FAILED_RULE,
-    });
-    const scanned: unknown = JSON.parse(result.stdout);
+    const stdout =
+      pythonImportScanStdout(context, request, run, processRun) ??
+      run(context, ['python', '-I', SCAN_SCRIPT, request], { rule: COUPLING_FAILED_RULE }).stdout;
+    const scanned: unknown = JSON.parse(stdout);
     if (!isImportsByFile(scanned)) {
       throw new TypeError('The import scan report is malformed');
     }

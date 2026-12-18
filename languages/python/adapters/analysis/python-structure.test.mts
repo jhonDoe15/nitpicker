@@ -62,12 +62,12 @@ const entry = (fields: Row): Row => ({
 });
 
 describe('the structure step', () => {
-  it('runs the metrics script with the project python on the listed source files', () => {
+  it('runs the metrics script with the project python on the listed source files when the engine is off', () => {
     const { context, reportRoot } = project({
       'structure-data.json': JSON.stringify([entry({})]),
     });
 
-    structure(context);
+    structure({ ...context, env: { ...context.env, NITPICKER_STRUCTURE_ENGINE: 'off' } });
 
     expect(parseJson(readFileSync(path.join(reportRoot, STRUCTURE_REPORT), 'utf8'))).toEqual([
       entry({}),
@@ -81,11 +81,51 @@ describe('the structure step', () => {
     const { context } = project({ 'fail.json': '{ "python": "SyntaxError in the script" }' });
 
     const failure = failureOf(() => {
-      structure(context);
+      structure({ ...context, env: { ...context.env, NITPICKER_STRUCTURE_ENGINE: 'off' } });
     });
 
     expect(fieldOf(failure, 'rule')).toBe('structure-failed');
     expect(textOf(fieldOf(failure, 'message')).includes('SyntaxError in the script')).toBe(true);
+  });
+
+  it('measures real source files when using the default structure runner', () => {
+    const { context, reportRoot } = project({
+      'structure-data.json': JSON.stringify([
+        entry({ bodyStart: 3, complexity: 1, definition: 2, overload: false }),
+        entry({
+          name: 'Service.run',
+          start: 5,
+          end: 7,
+          lines: 3,
+          statements: 2,
+          maxControlNesting: 1,
+          parameters: 0,
+          bodyStart: 6,
+          complexity: 2,
+          definition: 5,
+          overload: false,
+        }),
+      ]),
+    });
+
+    structure(context);
+
+    expect(parseJson(readFileSync(path.join(reportRoot, STRUCTURE_REPORT), 'utf8'))).toEqual([
+      entry({ bodyStart: 3, complexity: 1, definition: 2, overload: false }),
+      entry({
+        name: 'Service.run',
+        start: 5,
+        end: 7,
+        lines: 3,
+        statements: 2,
+        maxControlNesting: 1,
+        parameters: 0,
+        bodyStart: 6,
+        complexity: 2,
+        definition: 5,
+        overload: false,
+      }),
+    ]);
   });
 });
 

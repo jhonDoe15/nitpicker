@@ -3,6 +3,7 @@ mod custom;
 mod engine;
 mod java;
 mod near;
+mod python;
 mod rust;
 mod solver;
 mod typescript;
@@ -52,6 +53,10 @@ fn run(command: &str, rest: &[String]) {
         "rust" => rust::cli::run(rest),
         "rust-structure" => rust::cli::structure(rest),
         "rust-reuse" => rust::cli::reuse(rest),
+        "python" => python::cli::run(rest),
+        "python-structure" => python::cli::structure(rest),
+        "python-import-scan" => python::cli::import_scan(rest),
+        "python-reuse" => python::cli::reuse(rest),
         "typescript-lint" => cli::typescript::lint(rest),
         "check-rules" => custom::check_rules(rest),
         "test-rules" => custom::examples::test_rules(rest),

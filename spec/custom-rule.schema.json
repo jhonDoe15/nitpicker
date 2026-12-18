@@ -5,12 +5,7 @@
   "description": "One rule a project writes for the nitpicker engine, as a YAML or JSON file. `nitpicker-engine check-rules <files or folders>` checks what this schema cannot: node kinds and fields, patterns, regular expressions, references and metavariables.",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "id",
-    "language",
-    "message",
-    "match"
-  ],
+  "required": ["id", "language", "message", "match"],
   "properties": {
     "$schema": {
       "description": "The JSON Schema of this file, for editor completion and checks.",
@@ -22,13 +17,8 @@
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
     },
     "language": {
-      "description": "typescript and javascript rules match the ESTree (typescript-eslint) tree, and cover tsx and jsx; java rules match PMD 7's Java tree; rust rules match tree-sitter-rust's tree.",
-      "enum": [
-        "typescript",
-        "javascript",
-        "java",
-        "rust"
-      ]
+      "description": "typescript and javascript rules match the ESTree (typescript-eslint) tree, and cover tsx and jsx; java rules match PMD 7's Java tree; rust rules match tree-sitter-rust's tree; python rules match Ruff's Python AST.",
+      "enum": ["typescript", "javascript", "java", "rust", "python"]
     },
     "message": {
       "description": "The finding's message. $NAME is replaced by the text a pattern captured as $NAME.",
@@ -38,10 +28,7 @@
     },
     "severity": {
       "description": "error when absent.",
-      "enum": [
-        "error",
-        "warning"
-      ]
+      "enum": ["error", "warning"]
     },
     "labels": {
       "description": "Finding labels.",
@@ -189,9 +176,7 @@
           "description": "typescript and javascript: the node is a name, a member, or a call or new of one, that resolves through the file's imports to an export of module (renamed, namespace and const aliases followed; a local of the same name does not match). name is the exported name, default, or * for the namespace; any name when left out.",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "module"
-          ],
+          "required": ["module"],
           "properties": {
             "module": {
               "description": "The module specifier as the import writes it, such as axios or ./db.",
@@ -279,10 +264,7 @@
           "description": "neighbor: the parent, child or next sibling only; end (default): any distance; a matcher: up to the first node it matches, that node included.",
           "anyOf": [
             {
-              "enum": [
-                "neighbor",
-                "end"
-              ]
+              "enum": ["neighbor", "end"]
             },
             {
               "$ref": "#/definitions/matcher"
@@ -353,10 +335,7 @@
           "description": "neighbor: the parent, child or next sibling only; end (default): any distance; a matcher: up to the first node it matches, that node included.",
           "anyOf": [
             {
-              "enum": [
-                "neighbor",
-                "end"
-              ]
+              "enum": ["neighbor", "end"]
             },
             {
               "$ref": "#/definitions/matcher"

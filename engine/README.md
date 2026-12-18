@@ -15,6 +15,7 @@ module to the engine and leaves PMD the rules it implements in Java (see "In a J
 - `src/java/bytecode/`: class files with method bodies as ASM's tree API shows them, and ASM's frame analysis (see
   "Class files with method bodies").
 - `src/rust/`: Rust on tree-sitter-rust (see "Rust").
+- `src/python/`: Python on Ruff's parser crates (`ruff_python_parser`, `ruff_python_ast`, `ruff_python_semantic`, `ruff_text_size`; see "Python").
 - `src/java/pmd/`: the tree as PMD shapes it (`tree.rs`), the XPath evaluator (`xpath/`), the PMD functions
   `pmd-java:typeIs`, `typeIsExactly`, `matchesSig`, `modifiers` and friends (`xpath/library.rs`), suppressions
   (`suppress.rs`) and the rule runner (`rules.rs`).
@@ -230,9 +231,19 @@ operators and keywords a node holds and, for a node without children, its text; 
 modifiers, generic parameters, `where` clause, return type, `let` type and attributes it does not write. Custom Rust
 rules have no `type`, `subtypeOf`, `annotated`, `imports` or `xpath`.
 
+### Python
+
+`nitpicker-engine python <folders or --files> --custom-rules <file or folder>` (repeatable) runs `language: python`
+rules on the tree of `src/python/tree.rs`, built from Ruff's `ruff_python_ast` (`Call`, `Attribute`, `Name`,
+`FunctionDef`, `ClassDef`, `Import`, `ImportFrom`, `If`, `For`, `While`, `With`, `Try`, `Match`, `BinOp`,
+`BoolOp`, `Compare`, `StringLiteral`, `NumberLiteral`, `BooleanLiteral`, `NoneLiteral`, `FString`, ...). Patterns
+parse as a single statement (an expression statement stands for its expression) or expression, with `$X` taking any
+node and `$$$X` taking any run of list items (arguments, statements, elements, parameters, decorators). Custom Python
+rules have no `type`, `subtypeOf`, `annotated`, `imports`, `xpath` or `plugin`.
+
 ### Tree printer and cookbook
 
-`nitpicker-engine tree [--language typescript|javascript|java|rust] <file>` (`src/custom/printer.rs`) prints the tree
+`nitpicker-engine tree [--language typescript|javascript|java|rust|python] <file>` (`src/custom/printer.rs`) prints the tree
 custom rules match against, one node per line indented by depth: the field it sits in (`callee: `, `arguments[0]: `),
 its kind, where it starts (line:column, UTF-16 columns from 1, as findings give them), its scalar fields (ESTree) or
 the attributes a Java pattern compares (PMD 7) or the operators and keywords of a Rust node, and the text of a node
@@ -737,6 +748,33 @@ with clippy. A walk of folders leaves out `target`, `node_modules` and hidden fo
 
 On the engine's own source (2,221 files, 318k lines) `rust-structure` takes about 1.2 s and `rust
 --duplicates 100` about 1.7 s (release build, 4 cores).
+
+## Python
+
+`src/python/` parses `.py` and `.pyi` files with Ruff's MIT-licensed parser crates (`ruff_python_parser`,
+`ruff_python_ast`, `ruff_python_semantic`, `ruff_text_size`). Parse policy is strict: files containing NUL bytes,
+syntax errors, syntax unsupported for `--target-version` (default latest, accepting `py37`..`py315` or `3.x`),
+encoding errors (PEP 263 coding cookies are decoded), or AST nesting above `NESTING_LIMIT` are rejected and handed
+back as `unparsed` (never passed as recovered partial trees to rules).
+
+- `python <folders> | --files <list> [--target-version <py3X>] [--custom-rules <path>] [--rules custom/<id>,...] [--duplicates <tokens>] [--out <file>] [--format json|sarif]`:
+  findings report (`spec/engine-report.schema.json`) of custom Python rules, function metrics (`functions`),
+  token-window duplicates (`--duplicates`), and `handBacks` for unparsed files.
+- `python-structure --project <folder> --files <list> --structure <out.json> [--classes <out.json>] [--target-version <py3X>]`:
+  function structure metrics and class/import entries matching `languages/python/metrics/structure_metrics.py` and
+  `class_metrics.py`.
+- `python-import-scan --request <request.json> [--out <out.json>] [--target-version <py3X>]`:
+  import scan (`facts: false`) and full file facts (`facts: true`: definitions, qualified uses, exports, references,
+  attribute uses, fetched names, script flag, doc comments, and `nearDuplicateUnits`) matching
+  `languages/python/adapters/import-scan.py`.
+- `python-reuse <folders> | --files <list> [--out <file>] [--target-version <py3X>]`:
+  JSON lines (`spec/engine-facts.schema.json`), starting with the standard `report::header` line, then one
+  `{path, nearDuplicateUnits}` or `{"handBack": ...}` line per file.
+
+A Python run in nitpicker tries `python-structure` and `python-import-scan` through
+`languages/python/adapters/engine/python-engine.mts` whenever the engine binary is present (enforced with
+`NITPICKER_STRUCTURE_ENGINE=required`, bypassed when `NITPICKER_STRUCTURE_ENGINE=off` or `context.spawn` is mocked)
+and falls back to the Python scripts otherwise.
 
 ## TypeScript checks that need types
 

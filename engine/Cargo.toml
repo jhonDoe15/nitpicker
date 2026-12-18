@@ -36,6 +36,10 @@ num-bigint = "0.5"
 num-integer = "0.1"
 num-traits = "0.2"
 wasmi = { version = "2.0.5", default-features = false, features = ["std", "validate", "auto-dispatch"] }
+ruff_python_parser = "=0.0.25"
+ruff_python_ast = "=0.0.25"
+ruff_python_semantic = "=0.0.25"
+ruff_text_size = "=0.0.25"
 
 [target.'cfg(target_env = "musl")'.dependencies]
 mimalloc = "0.1.52"

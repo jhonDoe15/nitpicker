@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PROBE_TIMEOUT_MS, TOOL_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
+import { pythonStructureOnEngine } from '../adapters/engine/python-engine.mts';
 
 type MetricEntry = {
   file: string;
@@ -69,6 +70,15 @@ export function createMetrics(): StructureMetricsRun {
     const listing = path.join(root, 'listing.txt');
     writeFileSync(listing, Object.keys(files).join('\n'));
     const output = path.join(root, 'metrics.json');
+    if (
+      pythonStructureOnEngine({
+        projectRoot: root,
+        listing,
+        structureOut: output,
+      })
+    ) {
+      return parseMetrics(readFileSync(output, 'utf8'));
+    }
     const result = spawnSync('python3', [script, output, root, listing], {
       encoding: 'utf8',
       timeout: TOOL_TIMEOUT_MS,

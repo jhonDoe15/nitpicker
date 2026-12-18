@@ -1,0 +1,12 @@
+id: no-eval
+language: python
+message: 'Avoid dynamic eval($ARG); parse structured input explicitly'
+files:
+  exclude: ['**/tests/*.py']
+match:
+  pattern: eval($ARG)
+examples:
+  invalid:
+    - "def run(text):\n    return /*^*/eval(text)"
+  valid:
+    - "import ast\ndef run(text):\n    return ast.literal_eval(text)"

@@ -101,3 +101,24 @@ fn rust_patterns_stand_for_the_node_they_are() {
         assert!(kind(Language::Rust, snippet).starts_with("refused"), "{snippet}");
     }
 }
+
+#[test]
+fn python_patterns_stand_for_the_node_they_are() {
+    let cases = [
+        ("eval($X)", "Call"),
+        ("subprocess.run($$$ARGS)", "Call"),
+        ("return $X", "Return"),
+        ("import $M", "Import"),
+        ("from $M import $N", "ImportFrom"),
+        ("def $F($$$P):\n    $$$B", "FunctionDef"),
+        ("class $C:\n    $$$B", "ClassDef"),
+        ("$A + $B", "BinOp"),
+        ("$X", ""),
+    ];
+    let found: Vec<_> = cases.iter().map(|(snippet, _)| (*snippet, kind(Language::Python, snippet))).collect();
+    let expected: Vec<_> = cases.iter().map(|(snippet, kind)| (*snippet, kind.to_string())).collect();
+    assert_eq!(found, expected);
+    for snippet in ["def (:", "a = 1\nb = 2", ""] {
+        assert!(kind(Language::Python, snippet).starts_with("refused"), "{snippet}");
+    }
+}

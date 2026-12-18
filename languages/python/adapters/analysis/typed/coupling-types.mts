@@ -34,5 +34,10 @@ export type OutputRun<Context> = RunTool<Context, Pick<SpawnResult, 'stdout' | '
 export type RootsContext = Pick<ToolContext, 'projectRoot' | 'reportRoot'>;
 
 export type ScanContext = Pick<ToolContext, 'projectRoot' | 'reportRoot'> & {
-  readonly project: { readonly sourceRoots: readonly string[] };
+  readonly project: {
+    readonly sourceRoots: readonly string[];
+    readonly targetVersion?: string | undefined;
+  };
+  readonly spawn?: ToolContext['spawn'] | undefined;
+  readonly env?: ToolContext['env'] | undefined;
 };
