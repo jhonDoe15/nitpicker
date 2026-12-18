@@ -240,3 +240,16 @@ fn a_helper_from_another_module_keeps_the_branch_a_literal_rules_out() {
     let methods: Vec<&str> = rows.iter().filter_map(|row| row["method"].as_str()).collect();
     assert!(methods.contains(&"Afar.creditEach"), "{methods:?}");
 }
+
+/// A `synchronized` loader that only a memoizing supplier runs, through a method reference or a lambda, holds back no
+/// other caller while it makes a remote call (#4210). Still reported: a loader whose class has another `synchronized`
+/// method or block on the same monitor, and one that other code also calls directly.
+#[test]
+fn a_loader_only_a_memoizing_supplier_runs_is_not_a_remote_call_under_lock() {
+    for class in ["Memo", "Wrapped"] {
+        assert!(!reported("RemoteCallUnderLock", &format!("Loaders${class}.load")), "{class}: {:?}", rows());
+    }
+    for class in ["Shared", "Direct", "Blocked"] {
+        assert!(reported("RemoteCallUnderLock", &format!("Loaders${class}.load")), "{class}: {:?}", rows());
+    }
+}
