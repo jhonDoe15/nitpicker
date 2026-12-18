@@ -115,3 +115,28 @@ fn null_away_reports_a_field_write_through_a_nullable_value() {
     let expected = wanted(&[(15, "NullAway", ""), (21, "NullAway", ""), (47, "NullAway", ""), (52, "NullAway", "")]);
     assert_eq!(rows("Racks.java", &["NullAway"]), expected);
 }
+
+/// The fix that opens a reader or writer with a charset widens a declared `FileReader` or `FileWriter`, a resource of
+/// a `try` included, to the `Reader` or `Writer` it now holds; `Reader` and `var` stay as written.
+#[test]
+fn default_charset_fix_widens_the_declared_type_of_a_resource() {
+    let reader = |kind: &str, charset: &str| {
+        format!("try ({kind} in = Files.newBufferedReader(file.toPath(), {charset})) {{")
+    };
+    let both = |kind: &str| {
+        format!("Did you mean '{}' or '{}'?", reader(kind, "UTF_8"), reader(kind, "Charset.defaultCharset()"))
+    };
+    let (widened, kept) = (both("Reader"), both("var"));
+    let writer = "Did you mean 'Writer out = Files.newBufferedWriter(file.toPath(), UTF_8);' or \
+                  'Writer out = Files.newBufferedWriter(file.toPath(), Charset.defaultCharset());'?";
+    let bare = "Did you mean 'return Files.newBufferedReader(file.toPath(), UTF_8).read();' or \
+                'return Files.newBufferedReader(file.toPath(), Charset.defaultCharset()).read();'?";
+    let expected = wanted(&[
+        (11, "DefaultCharset", &widened),
+        (17, "DefaultCharset", writer),
+        (23, "DefaultCharset", &widened),
+        (29, "DefaultCharset", &kept),
+        (35, "DefaultCharset", bare),
+    ]);
+    assert_eq!(rows("Readers.java", &["DefaultCharset"]), expected);
+}
