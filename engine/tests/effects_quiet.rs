@@ -155,6 +155,20 @@ fn a_loop_over_a_list_the_code_fixes_is_not_per_item() {
     }
 }
 
+/// A worker's loop that runs until it is told to stop (a boolean field, `isShutdown()`, or no exit at all) is the
+/// worker's life, not a loop over items: the loop rule leaves it out in a `run()`. A loop over the batch the worker
+/// took still counts, and so do the same loop in a method no worker runs, a counted loop in a `run()`, a loop on a flag
+/// it sets itself and one on a project's own `isClosed()`.
+#[test]
+fn a_worker_loop_until_stopped_is_not_per_item() {
+    for method in ["run", "Watcher.run", "Spinner.run"] {
+        assert!(!reported("IoCallInLoop", &format!("Pollers.{method}")), "{method}: {:?}", rows());
+    }
+    for method in ["Batcher.run", "drain", "Counter.run", "Reader.run", "Paged.run"] {
+        assert!(reported("IoCallInLoop", &format!("Pollers.{method}")), "{method}: {:?}", rows());
+    }
+}
+
 /// A query that a statement of its own gives a slice is the batching when the loop steps through slices: a stride it
 /// moves itself (whole or element by element) or the parts of a partition. A query given one item, a fixed slice
 /// next to an item of the loop or of a queue drain (also from a start set again each pass, or one part taken by a fixed

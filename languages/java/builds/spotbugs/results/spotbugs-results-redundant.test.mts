@@ -55,4 +55,26 @@ describe('spotbugsResultOf for a redundant null check', () => {
       { name: 's', kind: 'variable', fullyQualifiedName: 'q.Maker.mk()#s' },
     ]);
   });
+
+  it('files a check of a dereferenced value in the file of the code, under the name the engine shows', () => {
+    const result = spotbugsResultOf({
+      file: '/src/shop/Cart.java',
+      rule: 'RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE',
+      line: 7,
+      message: '',
+      symbol: 'variable:shop.Cart.total(Order)#order|shop@order',
+      priority: 2,
+      arguments: ['order', 'line 9', 'shop.Cart.total(Order)'],
+    });
+
+    expect([
+      result.level,
+      result.locations[0].physicalLocation.artifactLocation.uri,
+      result.locations[0].logicalLocations[0],
+    ]).toStrictEqual([
+      'warning',
+      'shop/Cart.java',
+      { name: 'order', kind: 'variable', fullyQualifiedName: 'shop.Cart.total(Order)#order' },
+    ]);
+  });
 });

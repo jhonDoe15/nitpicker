@@ -45,7 +45,8 @@ fn a_helper_that_does_not_parse_hands_the_importing_file_back() {
 
 /// `no-copied-constant` reads its helpers by the same rule: a helper whose only errors are left to the checker and a
 /// JavaScript helper holding TypeScript syntax are read, as the ESLint rule reads them (it reports both copies when
-/// the helpers are production code); a helper that does not parse hands the test back.
+/// the helpers are production code); a helper that does not parse hands the test back. Integers from -10 to 10 are
+/// counts and offsets, not copies.
 #[test]
 fn copied_constants_read_helpers_as_the_other_side_file_rules_do() {
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("typescript-side-files").join("copied");
@@ -64,7 +65,8 @@ fn copied_constants_read_helpers_as_the_other_side_file_rules_do() {
     let copied = "nitpicker/no-copied-constant".to_string();
     let expected = vec![
         ("a.test.ts".to_string(), copied.clone(), 4, 20),
-        ("a.test.ts".to_string(), copied, 5, 20),
+        ("a.test.ts".to_string(), copied.clone(), 5, 20),
+        ("a.test.ts".to_string(), copied, 11, 20),
         ("b.test.ts".to_string(), "!parse".to_string(), 1, 1),
     ];
     assert_eq!(places, expected);

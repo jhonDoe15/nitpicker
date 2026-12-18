@@ -3,12 +3,15 @@ package copies
 type Status string
 
 const (
-	Limit           = 50
-	Greeting        = "hello there"
-	Ratio           = 2.5
-	Active   Status = "active"
-	tiny            = 2
-	short           = "ok"
+	Limit               = 50
+	Greeting            = "hello there"
+	Ratio               = 2.5
+	Active       Status = "active"
+	tiny                = 2
+	short               = "ok"
+	HeaderOffset        = 4
+	MinusTen            = -10
+	Eleven              = 11
 )
 
 const (

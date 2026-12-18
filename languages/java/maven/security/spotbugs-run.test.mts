@@ -16,6 +16,7 @@ import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { fakeJava, sourceModule } from '../__tests__/maven-lint-support.mts';
 import { runSpotbugs } from './spotbugs-run.mts';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
+import { omittedDetectorNames } from '../../builds/spotbugs/detectors/spotbugs-detectors.mts';
 
 const EMPTY_SARIF = '{"version":"2.1.0","runs":[]}';
 const roots: string[] = [];
@@ -244,13 +245,27 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
       ]);
     });
 
-    it('runs SpotBugs again without the engine arguments when the engine failed', () => {
+    it('runs SpotBugs again with only the deliberate drops when the engine failed', () => {
       const run = analyzed({ engine: { fails: true, alone: false } });
 
       expect(run.spotbugsRuns).toHaveLength(2);
       expect(between(run.spotbugsRuns[1], '-pluginList', '-exclude')).toEqual([
         '-pluginList',
         'plugin.jar',
+        '-omitVisitors',
+        omittedDetectorNames([]).join(','),
+      ]);
+    });
+
+    it('runs SpotBugs once with only the deliberate drops when an engine that ran alone failed', () => {
+      const run = analyzed({ engine: { fails: true, alone: true } });
+
+      expect(run.spotbugsRuns).toHaveLength(1);
+      expect(between(run.spotbugsRuns[0], '-pluginList', '-exclude')).toEqual([
+        '-pluginList',
+        'plugin.jar',
+        '-omitVisitors',
+        omittedDetectorNames([]).join(','),
       ]);
     });
 

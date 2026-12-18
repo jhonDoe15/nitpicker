@@ -11,8 +11,8 @@ type ProjectModulesRequest = {
 
 const excludedPath = new RegExp(EXCLUDED_PATH_PATTERN, 'u');
 
-export function loadProjectModules(request: ProjectModulesRequest): CruiseReport {
-  const report = loadDependencyGraph({
+export async function loadProjectModules(request: ProjectModulesRequest): Promise<CruiseReport> {
+  const report = await loadDependencyGraph({
     ...request,
     exclude: undefined,
     reportsConfigErrors: false,

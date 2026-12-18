@@ -13,12 +13,14 @@ fn manifest() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// The `violationSuppressXPath` the preset ruleset gives the PMD rule `name`, if it gives one. A rule the preset
-/// runs as PMD ships it (the synchronized rules, until the engine has lock facts) has none.
+/// The `violationSuppressXPath` the preset's main-and-test or test ruleset gives the PMD rule `name`, if it gives
+/// one. A rule the preset runs as PMD ships it (the synchronized rules, until the engine has lock facts) has none.
 fn suppression(name: &str) -> Option<String> {
-    let ruleset = std::fs::read_to_string(manifest().join("../languages/java/gradle/pmd-ruleset.xml")).expect("ruleset");
     let reference = regex::Regex::new(&format!(r#"(?s)<rule ref="category/java/[a-z]+\.xml/{name}"(?:\s[^>]*[^/])?>(.*?)</rule>"#)).expect("pattern");
-    let body = reference.captures(&ruleset)?[1].to_string();
+    let body = ["pmd-ruleset.xml", "pmd-test-ruleset.xml"].iter().find_map(|file| {
+        let ruleset = std::fs::read_to_string(manifest().join("../languages/java/gradle").join(file)).expect("ruleset");
+        reference.captures(&ruleset).map(|found| found[1].to_string())
+    })?;
     let written = regex::Regex::new(r#"(?s)name="violationSuppressXPath"\s*(?:value="([^"]*)"|>\s*<value><!\[CDATA\[(.*?)\]\]></value>)"#).expect("pattern");
     let found = written.captures(&body)?;
     let query = match (found.get(1), found.get(2)) {
@@ -336,4 +338,34 @@ fn result_set_navigation_must_be_checked_by_the_assertion_itself() {
 fn library_checks_need_a_condition_or_a_throwing_matcher() {
     let expected = [34, 38, 42, 46, 50, 62, 66, 70, 78].map(|line| format!("LibraryTest.java:{line}"));
     assert_eq!(lines("library-checks", "UnitTestShouldIncludeAssert"), expected);
+}
+
+/// A catch-all that logs the exception in a `@Scheduled` or message-listener method is not reported (#4135). Still
+/// reported: a boundary catch-all that drops the exception, a request handler's, and an ordinary method's.
+#[test]
+fn generic_catch_at_a_scheduler_or_listener_boundary_that_logs_is_not_reported() {
+    assert_eq!(lines("boundaries", "AvoidCatchingGenericException"), ["Ticks.java:34", "Ticks.java:43", "Ticks.java:52"]);
+}
+
+/// A `catch (Throwable)` in a health probe that returns the throwable in its status, or hands it to the status
+/// builder, is not reported (#4142). Still reported: a probe that drops the throwable, one that answers UP with it, and
+/// a catch outside a probe.
+#[test]
+fn throwable_caught_by_a_health_probe_into_its_status_is_not_reported() {
+    assert_eq!(lines("probes", "AvoidCatchingThrowable"), ["Probes.java:27", "Probes.java:48", "Probes.java:63"]);
+}
+
+/// A support class in test sources is not a test class without tests (#4206): an abstract base, a
+/// `@TestConfiguration`, and a concrete base another test extends. A concrete test-named class with no tests and no
+/// subclass is still reported.
+#[test]
+fn test_class_without_test_cases_skips_support_classes() {
+    assert_eq!(lines("support-classes", "TestClassWithoutTestCases"), ["EmptiedTest.java:3"]);
+}
+
+/// Under Lombok's `@Builder.Default` the initializer is the builder's default and is not reported (#4207); the same
+/// initializer without the annotation still is.
+#[test]
+fn redundant_field_initializer_skips_builder_defaults() {
+    assert_eq!(lines("builder-defaults", "RedundantFieldInitializer"), ["Options.java:12", "Options.java:16"]);
 }

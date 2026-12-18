@@ -23,9 +23,11 @@ import { readPinnedTools } from '../catalog/java-build.mts';
 import { kotlinSetup } from './kotlin/kotlin-setup.mts';
 import { pitHistoryOf } from '../builds/pit-history/pit-history.mts';
 import { effectsOptions } from '../adapters/effects/effects-options.mts';
-import { mavenEffectsOnEngine } from './effects/maven-effects-engine.mts';
+import { startMavenEffects } from './effects/maven-effects-engine.mts';
+import type { EffectsJoin } from '../builds/effects/effects-engine.mts';
 import { dependencyFile } from './quick/maven-build-arguments.mts';
 import { analyzeModule, staleOutputs } from './module/maven-module.mts';
+import { stopToolCalls } from './parallel/calls/tool-calls.mts';
 import { startJavaToolHosts } from './programs/tool-host-program.mts';
 import { holdsWholeReactor, mavenScope } from './reactor/maven-scope.mts';
 import { reactorRootFor } from './reactor/reactor-root.mts';
@@ -249,8 +251,9 @@ function presetInWork(
   });
   const engine = { ...run, ...prepared, environment, effectsOptions: effectsOptions(projectRoot) };
   let testsFailures: unknown[];
+  let joinEffects: EffectsJoin = () => undefined;
   try {
-    mavenEffectsOnEngine(engine);
+    joinEffects = startMavenEffects(engine);
     testsFailures = analyzeAll({
       ...engine,
       testsSkipped: timedOut.length > 0,
@@ -262,6 +265,8 @@ function presetInWork(
       project: guardProject(projectRoot, policy, built),
     });
   } finally {
+    joinEffects();
+    stopToolCalls();
     hosts?.stop();
   }
   return {

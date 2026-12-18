@@ -66,7 +66,6 @@ use kinds::imports::{Exported, Which};
 use rayon::prelude::*;
 use report::Report;
 use request::{Module, Request};
-use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
@@ -114,7 +113,7 @@ fn load(store: &Store, source: &str) -> Vec<(String, Option<Arc<Loaded>>)> {
     }
     let walked = walkdir::WalkDir::new(path).into_iter().filter_map(Result::ok).map(walkdir::DirEntry::into_path);
     let mut files: Vec<_> = walked.filter(|file| class_file(&file.to_string_lossy())).collect();
-    files.sort_by(|first, second| first.as_os_str().as_bytes().cmp(second.as_os_str().as_bytes()));
+    files.sort_by(|first, second| first.as_os_str().as_encoded_bytes().cmp(second.as_os_str().as_encoded_bytes()));
     let read = |file: &std::path::PathBuf| {
         let origin = file.to_string_lossy().into_owned();
         let loaded = store.loaded(&origin, || std::fs::read(file).ok());

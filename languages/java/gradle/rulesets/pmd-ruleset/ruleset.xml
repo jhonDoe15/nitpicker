@@ -14,6 +14,7 @@
          xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
   <description>Nitpicker's PMD categories for main and test sources.</description>
   <rule ref="category/java/errorprone.xml">
+    <exclude name="AvoidCatchingThrowable"/>
     <exclude name="TestClassWithoutTestCases"/>
     <exclude name="AvoidFieldNameMatchingMethodName"/>
     <exclude name="CloseResource"/>
@@ -25,6 +26,8 @@
     <exclude name="UseProperClassLoader"/>
     <!-- Repeated test data is the readable fixture an assertion checks: pmd-main-ruleset.xml runs it on main sources. -->
     <exclude name="AvoidDuplicateLiterals"/>
+    <!-- A test calls the collector before it measures heap use: pmd-main-ruleset.xml runs it on main sources. -->
+    <exclude name="DoNotCallGarbageCollectionExplicitly"/>
     <!-- The forbiddenapis legacy-date-time signature bans the same classes in every declaration and call, with the
          java.time replacement and the toInstant() conversion in its message; these two add a second finding on the
          declaration line of a local, next to the one on its first use, and nothing else. -->
@@ -359,6 +362,7 @@ return .[empty(*[1][not(self::ArgumentList or self::ThisExpression)])]
     </properties>
   </rule>
   <rule ref="category/java/bestpractices.xml">
+    <!-- In a test base, abstract keeps the runner from running the base on its own: pmd-main-ruleset.xml runs it on main sources. -->
     <exclude name="AbstractClassWithoutAbstractMethod"/>
     <!-- Runs on main sources only (pmd-main-ruleset.xml): a test writes addresses as input data. -->
     <exclude name="AvoidUsingHardCodedIP"/>
@@ -502,12 +506,6 @@ return .[$name != '']
                        or self::NullLiteral])] | self::*[*/SwitchLabel[@Default = true()][NullLiteral]]"/>
     </properties>
   </rule>
-  <rule ref="category/java/bestpractices.xml/AbstractClassWithoutAbstractMethod">
-    <properties>
-      <property name="violationSuppressXPath"
-                value="./ModifierList/Annotation[pmd-java:typeIs('jakarta.persistence.MappedSuperclass') or pmd-java:typeIs('javax.persistence.MappedSuperclass')]"/>
-    </properties>
-  </rule>
   <rule ref="category/java/bestpractices.xml/UnitTestShouldUseTestAnnotation">
     <properties>
       <property name="violationSuppressXPath">
@@ -635,6 +633,18 @@ return ./MethodCall[ArgumentList/*[1][self::StringLiteral]]
     <!-- A capacity hint is a micro-optimization; asking for one only adds magic numbers. -->
     <exclude name="InsufficientStringBufferDeclaration"/>
     <exclude name="UseStringBufferForStringAppends"/>
+    <exclude name="RedundantFieldInitializer"/>
+  </rule>
+  <rule ref="category/java/performance.xml/RedundantFieldInitializer">
+    <properties>
+      <!-- Under Lombok's @Builder.Default the initializer is the builder's default; without it the builder has none. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+ancestor-or-self::FieldDeclaration[1]/ModifierList/Annotation
+  [pmd-java:typeIs('lombok.Builder$Default') or (@SimpleName = 'Default' and ClassType/ClassType[@SimpleName = 'Builder'])]
+]]></value>
+      </property>
+    </properties>
   </rule>
   <rule ref="category/java/performance.xml/UseStringBufferForStringAppends">
     <properties>
@@ -758,7 +768,39 @@ return .[count(*) = 2
       </property>
     </properties>
   </rule>
-  <rule ref="category/java/design.xml/AvoidCatchingGenericException"/>
+  <rule ref="category/java/errorprone.xml/AvoidCatchingThrowable">
+    <properties>
+      <!-- A health probe must report any failure as "down", errors such as a missing class included, rather than
+           crash the health endpoint: a catch (Throwable) in one that returns the throwable in its status, or hands it
+           to the status builder (down(t), withException(t)), is the probe's job. Other catch (Throwable), and a probe that drops it, are still reported. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+ancestor::CatchClause[1][. ! nitpicker:runsAt('health')]
+  [let $caught := CatchParameter/VariableId/@Name
+   return exists(Block//ReturnStatement[.//MethodCall[@MethodName = ('down', 'withException', 'status', 'outOfService', 'unknown')]]
+       //VariableAccess[@Name = $caught]
+     | Block//MethodCall[@MethodName = ('down', 'withException', 'status', 'outOfService', 'unknown')]
+       /ArgumentList/VariableAccess[@Name = $caught])]
+]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule ref="category/java/design.xml/AvoidCatchingGenericException">
+    <properties>
+      <!-- A catch-all that logs the exception at a scheduler or message-listener boundary is the intended design:
+           an escaping exception would end the scheduled run or make the broker redeliver the message again and
+           again. Catch-alls in request handlers and other methods, and boundary catch-alls that drop the exception,
+           are still reported. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+ancestor::CatchClause[1][. ! nitpicker:runsAt('boundary')]
+  [let $caught := CatchParameter/VariableId/@Name
+   return exists(Block//MethodCall[@MethodName = ('error', 'warn', 'info', 'debug', 'trace', 'log', 'fatal')]
+     /ArgumentList/VariableAccess[@Name = $caught])]
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <!-- Boolean logic with an exact simpler form: each message names the simpler form. -->
   <rule ref="category/java/design.xml/SimplifyBooleanReturns"
         message="Return the condition instead of branching to true or false: if (c) return true; return false; is return c;, and if (c) return true; return x; is return c || x;.">

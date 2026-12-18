@@ -18,7 +18,6 @@ type PmdConfig = { nitpicker?: boolean; project?: string; projectWins?: boolean 
 
 const roots: string[] = [];
 const RULESET = 'http://pmd.sourceforge.net/ruleset/2.0.0';
-const PMD_RULESET = path.join(GRADLE_DIRECTORY, 'pmd-ruleset.xml');
 const GUARDS_RULES = path.join(GRADLE_DIRECTORY, 'rules/guards-ruleset.xml');
 const HONESTY_RULES = path.join(GRADLE_DIRECTORY, 'rules/test-honesty-ruleset.xml');
 const SPRING_RULES = path.join(GRADLE_DIRECTORY, 'spring-ruleset.xml');
@@ -193,11 +192,11 @@ describe.skipIf(process.platform === 'win32')('runPmd rulesets', () => {
 
     expect(run.option('--rulesets')).toBe(
       [
-        path.join(run.reportDir, 'pmd-nitpicker.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-nitpicker.xml'),
         path.join(run.reportDir, 'pmd-project.xml'),
-        path.join(run.reportDir, 'pmd-tests.xml'),
-        path.join(run.reportDir, 'pmd-main.xml'),
-        path.join(run.reportDir, 'pmd-guards-main.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-tests.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-main.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-guards-main.xml'),
         path.join(run.reportDir, 'pmd-test-honesty.xml'),
       ].join(','),
     );
@@ -219,10 +218,10 @@ describe.skipIf(process.platform === 'win32')('runPmd rulesets', () => {
 
     expect(run.option('--rulesets')).toBe(
       [
-        PMD_RULESET,
-        path.join(run.reportDir, 'pmd-tests.xml'),
-        path.join(run.reportDir, 'pmd-main.xml'),
-        path.join(run.reportDir, 'pmd-guards-main.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-ruleset.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-tests.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-main.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-guards-main.xml'),
         path.join(run.reportDir, 'pmd-test-honesty.xml'),
       ].join(','),
     );
@@ -248,10 +247,10 @@ describe.skipIf(process.platform === 'win32')('runPmd rulesets', () => {
 
     expect(run.option('--rulesets')).toBe(
       [
-        PMD_RULESET,
-        path.join(run.reportDir, 'pmd-tests.xml'),
-        path.join(run.reportDir, 'pmd-main.xml'),
-        path.join(run.reportDir, 'pmd-guards-main.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-ruleset.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-tests.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-main.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-guards-main.xml'),
       ].join(','),
     );
     expect(run.exists('pmd-test-honesty.xml')).toBe(false);

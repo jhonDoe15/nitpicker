@@ -18,6 +18,7 @@ import {
   pmdRulesetsWithEngine,
   withoutEngineReports,
 } from '../builds/rulesets/engine/pmd-engine.mts';
+import { pmdSafeRulesets } from '../builds/rulesets/engine/safe/pmd-safe.mts';
 import { jdkHome } from './programs/jdk-home.mts';
 import { customRulesOnEngine } from '../builds/custom-rules/custom-rules-engine.mts';
 
@@ -99,7 +100,7 @@ function rulesetsToRun(options: PmdOptions, files: { aux: string; dirs: string[]
   const { module, configs, reportDir, tools, environment } = options;
   const { rulesets, project, overlaid } = pmdRulesets(options);
   if (environment === undefined) {
-    return rulesets;
+    return pmdSafeRulesets(rulesets, reportDir);
   }
   const main = handWrittenRoots(module, module.sourceRoots, configs);
   const pmd = tools['pmd'] ?? [];

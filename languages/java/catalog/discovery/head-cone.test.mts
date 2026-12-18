@@ -115,11 +115,23 @@ describe('gradleHeadCone', () => {
     ['the parent of the settings folder', 'apply from: "$settingsDir.parent/common.gradle"'],
     ['the parent of a root path', 'val common = rootDir.toPath().parent.resolve("common")'],
     ['the parent of an absolute root', 'def common = new File(rootDir.absoluteFile.parent, "c")'],
+    ['the parent of a root path by its getter', 'def common = rootDir.toPath().getParent()'],
+    ['the parent of the settings folder by its getter', 'val common = settingsDir.getParent()'],
     ['a sibling of the root path', 'val common = rootDir.toPath().resolveSibling("common")'],
   ])('keeps the full checkout with a note when the settings name %s', (_shape, line) => {
     expect(coneOf({ 'apps/ledger/settings.gradle.kts': `${line}\n` })).toEqual({
       note: noteFor('settings.gradle.kts'),
     });
+  });
+
+  it.each([
+    ['a path resolved below the root', 'val generated = rootDir.toPath().resolve("gen")'],
+    ['a file resolved below the settings folder', 'val api = settingsDir.resolve("api")'],
+    ['a property whose name starts with parent', "ext.parentVersion = '1.0'"],
+    ['a getter whose name starts with getParent', 'def owner = project.getParentName()'],
+    ['a variable named parent', 'def parent = file("src")'],
+  ])('gives the cone to settings that name %s', (_shape, line) => {
+    expect(coneOf({ 'apps/ledger/settings.gradle.kts': `${line}\n` })).toEqual({ cone: LEDGER });
   });
 
   it('scans the build scripts of subprojects as the captured head commit holds them', () => {
@@ -133,6 +145,38 @@ describe('gradleHeadCone', () => {
     expect(gradleHeadCone(head, LEDGER, JAVA)).toEqual({ cone: LEDGER });
     const captured = { ...head, commitSha: captureWorkingTree(repository.root, head.commitSha) };
     expect(gradleHeadCone(captured, LEDGER, JAVA)).toEqual({ note: noteFor('api.gradle') });
+  });
+
+  it('reads each build script as the head commit holds it, not as it stands on disk', () => {
+    const repository = createGitRepository({
+      'apps/ledger/settings.gradle': "include 'api'\n",
+      'apps/ledger/api/build.gradle': "apply from: '../../versions.gradle'\n",
+    });
+    const head = headOf(repository);
+    const settings = path.join(repository.root, LEDGER, 'settings.gradle');
+    writeFileSync(settings, "includeFlat 'shared'\n");
+    writeFileSync(path.join(repository.root, LEDGER, 'api', 'build.gradle'), '');
+
+    expect(gradleHeadCone(head, LEDGER, JAVA)).toEqual({ note: noteFor('api/build.gradle') });
+    commit(repository.root, 'reaching settings, clean subproject');
+    expect(gradleHeadCone(headOf(repository), LEDGER, JAVA)).toEqual({
+      note: noteFor('settings.gradle'),
+    });
+    writeFileSync(settings, "include 'api'\n");
+    expect(gradleHeadCone(headOf(repository), LEDGER, JAVA)).toEqual({
+      note: noteFor('settings.gradle'),
+    });
+  });
+
+  it('keeps the full checkout, with a note, for a build script too large to read', () => {
+    const large = `// ${'x'.repeat(1_000_000)}\n`;
+
+    expect(
+      coneOf({ 'apps/ledger/settings.gradle': "include 'api'\n", 'apps/ledger/api.gradle': large }),
+    ).toEqual({ note: noteFor('api.gradle', 'may read') });
+    expect(
+      coneOf({ 'apps/ledger/settings.gradle': "include 'api'\n", 'apps/ledger/api.gradle': '' }),
+    ).toEqual({ cone: LEDGER });
   });
 
   it('keeps the full checkout for an untracked link the captured head commit holds', () => {

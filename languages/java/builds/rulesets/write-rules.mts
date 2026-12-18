@@ -18,6 +18,7 @@ import { cpdOnEngine, cpdPlanOf } from '../cpd/cpd-engine.mts';
 import { structureEnginePlanOf, structureOnEngine } from '../structure/structure-engine.mts';
 import {
   SPOTBUGS_ENGINE_ARGUMENTS,
+  SPOTBUGS_FALLBACK_ARGUMENTS,
   spotbugsPlanOf,
   startSpotbugsOnEngine,
 } from '../spotbugs/spotbugs-engine.mts';
@@ -47,9 +48,11 @@ function writeSpotbugsEngine(plan: RulesPlan): void {
   const engine = spotbugsPlanOf(plan);
   const started = startSpotbugsOnEngine(engine, process.env, { log: process.stderr });
   const argumentsFile = path.join(engine.reportDir, SPOTBUGS_ENGINE_ARGUMENTS);
+  const fallback = (started?.fallback ?? []).join('\n');
+  writeFileSync(path.join(engine.reportDir, SPOTBUGS_FALLBACK_ARGUMENTS), fallback);
   if (started === undefined || started.alone) {
     const covered = started?.finish() === true;
-    writeFileSync(argumentsFile, '');
+    writeFileSync(argumentsFile, covered ? '' : fallback);
     if (covered) {
       writtenEmptySpotbugsReport(engine.reportDir);
     }

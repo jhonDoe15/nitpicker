@@ -143,6 +143,24 @@ describe('sarifFindings', () => {
     ]);
   });
 
+  it('reports engine SpotBugs findings placed in missing files as one processing error', () => {
+    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': SPOTBUGS() });
+    const { projectRoot, reportRoot } = context;
+    mkdirSync(path.join(projectRoot, 'src/main/java/shop'), { recursive: true });
+    writeFileSync(path.join(projectRoot, 'src/main/java/shop/Cart.java'), 'class Cart {}\n');
+    writeFileSync(
+      path.join(reportRoot, 'spotbugs-engine.sarif'),
+      SPOTBUGS('shop/Cart.java', 'shop@till/Cart.java'),
+    );
+
+    expect(
+      sarifFindingsOf(context).map(({ tool, rule, path: file }) => [tool, rule, file]),
+    ).toEqual([
+      ['spotbugs', 'UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD', 'src/main/java/shop/Cart.java'],
+      ['spotbugs', 'processing-error', '.'],
+    ]);
+  });
+
   it('reads a zero-byte SpotBugs report, as from a module with only tests, as no findings', () => {
     const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '' });
     writeFileSync(path.join(context.reportRoot, 'pmd.sarif'), PMD(context.projectRoot));
