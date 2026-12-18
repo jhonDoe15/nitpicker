@@ -1,9 +1,10 @@
 import { splitTopLevel } from '../max-value-sums/source/source-file.mts';
 import type { Frame, SourceFile, Span } from '../max-value-sums/sum-types.mts';
+import { partnerAt } from '../hidden-fields/own-regions.mts';
 import type { Token } from '../../reuse/jvm-reuse-types.mts';
 
 function parts(source: SourceFile, open: number): Span[] {
-  return splitTopLevel(source, { from: open + 1, to: source.partner[open] ?? open });
+  return splitTopLevel(source, { from: open + 1, to: partnerAt(source, open) });
 }
 
 function parameterTypes(source: SourceFile, frame: Frame): (string | undefined)[] {
@@ -38,6 +39,10 @@ function argumentType(source: SourceFile, caller: Frame, { from, to }: Span): st
 
 const DISTINCT = new Set(['String', 'int', 'boolean']);
 
+function isDistinct(type: string | undefined): boolean {
+  return type !== undefined && DISTINCT.has(type);
+}
+
 type CallSite = { readonly frames: readonly Frame[]; readonly open: number };
 
 export function callTarget(
@@ -56,7 +61,7 @@ export function callTarget(
     return types.every((type, index) => {
       const param = params[index];
       return matching.length === 1
-        ? type === param || !DISTINCT.has(type ?? '') || !DISTINCT.has(param ?? '')
+        ? type === param || !isDistinct(type) || !isDistinct(param)
         : type !== undefined && type === param;
     });
   });

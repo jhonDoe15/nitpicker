@@ -185,7 +185,10 @@ describe('withTracedLogForging', () => {
       resourceRoots: ['src/main/resources'],
     });
 
-    expect(traced.runs?.[0]?.results?.[0]?.message?.text).toContain('JSON encoder');
+    expect(traced.runs?.[0]?.results?.[0]?.message?.text).toBe(
+      ' This project writes log events through a JSON encoder, which escapes line breaks, so a forged line only' +
+        ' shows in an appender that writes plain text.',
+    );
   });
 
   it('reads a log that has no runs as it is', () => {

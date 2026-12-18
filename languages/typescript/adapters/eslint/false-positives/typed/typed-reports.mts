@@ -51,16 +51,19 @@ function contextualFunction(node: Node): Asking | undefined {
     : undefined;
 }
 
-function callOf(node: Node, sourceFile: TypeScript.SourceFile): TypeQuestion['call'] {
-  const wrapped = [node];
+function unparenthesized(node: Node): Node {
   let argument = node;
-  for (const current of wrapped) {
-    const outer = parentOf(current);
-    if (outer !== undefined && ts.isParenthesizedExpression(outer)) {
-      wrapped.push(outer);
-      argument = outer;
+  for (let outer = parentOf(argument); outer !== undefined; outer = parentOf(argument)) {
+    if (!ts.isParenthesizedExpression(outer)) {
+      break;
     }
+    argument = outer;
   }
+  return argument;
+}
+
+function callOf(node: Node, sourceFile: TypeScript.SourceFile): TypeQuestion['call'] {
+  const argument = unparenthesized(node);
   const holder = parentOf(argument);
   if (holder === undefined || !(ts.isCallExpression(holder) || ts.isNewExpression(holder))) {
     return undefined;
@@ -135,21 +138,30 @@ function questionsOf(results: readonly unknown[], projectRoot: string): Asked[] 
   });
 }
 
-function projectConfig(projectRoot: string): string | undefined {
-  const config = path.join(projectRoot, readLayout().typescriptProject ?? 'tsconfig.json');
+type TypedSeams = {
+  readonly layout?: typeof readLayout;
+  readonly check?: typeof runTypedChecks;
+};
+
+function projectConfig(projectRoot: string, layout: typeof readLayout): string | undefined {
+  const config = path.join(projectRoot, layout().typescriptProject ?? 'tsconfig.json');
   return existsSync(config) && statSync(config).isFile() ? config : undefined;
 }
 
 function droppedReports(
   asked: readonly Asked[],
   projectRoot: string,
-  environment: Environment,
+  {
+    environment,
+    layout = readLayout,
+    check = runTypedChecks,
+  }: TypedSeams & { environment: Environment },
 ): Set<string> {
-  const project = projectConfig(projectRoot);
+  const project = projectConfig(projectRoot, layout);
   if (asked.length === 0 || project === undefined) {
     return new Set();
   }
-  const outcome = runTypedChecks({
+  const outcome = check({
     project,
     checks: [CHECK],
     inputs: { [CHECK]: { questions: asked.map(({ question }) => question) } },
@@ -168,12 +180,15 @@ function droppedReports(
 
 export function withoutTypedFalsePositives(
   value: unknown,
-  { projectRoot, environment }: { readonly projectRoot: string; readonly environment: Environment },
+  {
+    projectRoot,
+    ...seams
+  }: TypedSeams & { readonly projectRoot: string; readonly environment: Environment },
 ): unknown {
   if (!Array.isArray(value)) {
     return value;
   }
-  const dropped = droppedReports(questionsOf(value, projectRoot), projectRoot, environment);
+  const dropped = droppedReports(questionsOf(value, projectRoot), projectRoot, seams);
   if (dropped.size === 0) {
     return value;
   }

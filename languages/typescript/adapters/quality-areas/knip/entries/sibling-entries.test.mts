@@ -12,7 +12,6 @@ vi.mock('node:child_process', async (original) => ({
 }));
 
 const root = mkdtempSync(path.join(tmpdir(), 'sibling-entries-'));
-let counter = 0;
 
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
@@ -22,8 +21,7 @@ const ANY = '{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
 const LAYOUT = { excludedGlobs: [], sourceRoots: ['.', 'src'] };
 
 function workspaceWith(files: Readonly<Record<string, unknown>>): string {
-  counter += 1;
-  const folder = path.join(root, `workspace-${String(counter)}`);
+  const folder = mkdtempSync(path.join(root, 'workspace-'));
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(folder, name)), { recursive: true });
     writeFileSync(

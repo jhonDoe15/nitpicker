@@ -4,15 +4,12 @@ import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import { readLayout } from '../../../../preset/head-policy.mts';
-import { runTypedChecks } from '../../../typed-engine/typed-checks.mts';
 import { messageAt } from '../test-support/reports.mts';
 import { withoutTypedFalsePositives } from './typed-reports.mts';
 
-vi.mock('../../../typed-engine/typed-checks.mts', () => ({ runTypedChecks: vi.fn() }));
-vi.mock('../../../../preset/head-policy.mts', async (original) => ({
-  ...(await original<Record<string, unknown>>()),
-  readLayout: vi.fn(),
-}));
+const runTypedChecks =
+  vi.fn<typeof import('../../../typed-engine/typed-checks.mts').runTypedChecks>();
+const layout = vi.fn<typeof readLayout>();
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'typed-questions-')));
 writeFileSync(path.join(root, 'tsconfig.json'), '{}');
@@ -219,7 +216,7 @@ function reported(subject: Case): unknown[] {
 }
 
 function lastRequest(): unknown {
-  return vi.mocked(runTypedChecks).mock.calls.at(-1)?.[0];
+  return runTypedChecks.mock.calls.at(-1)?.[0];
 }
 
 function questionsAsked(): unknown {
@@ -227,14 +224,19 @@ function questionsAsked(): unknown {
 }
 
 function answer(answers: unknown): void {
-  vi.mocked(runTypedChecks).mockReturnValue({
+  runTypedChecks.mockReturnValue({
     checks: { [REPORT_TYPES]: { answers } },
     report: undefined,
   });
 }
 
 function filtered(value: unknown, projectRoot = root): unknown {
-  return withoutTypedFalsePositives(value, { projectRoot, environment: {} });
+  return withoutTypedFalsePositives(value, {
+    projectRoot,
+    environment: {},
+    check: runTypedChecks,
+    layout,
+  });
 }
 
 const AWAITING = 'export const f = async () => 1;\n';
@@ -244,29 +246,31 @@ function awaitingResult(folder = ''): { value: unknown[]; message: unknown } {
   return { value: resultFor(path.join(folder, 'awaiting.ts'), AWAITING, [message]), message };
 }
 
-beforeEach(async () => {
-  vi.mocked(runTypedChecks).mockReset();
-  const actual = await vi.importActual<typeof import('../../../../preset/head-policy.mts')>(
-    '../../../../preset/head-policy.mts',
-  );
-  vi.mocked(readLayout).mockReset();
-  vi.mocked(readLayout).mockImplementation(() => actual.readLayout({}));
+beforeEach(() => {
+  runTypedChecks.mockReset();
+  layout.mockReset();
+  layout.mockImplementation(() => readLayout({}));
 });
 
+const ASKING = CASES.filter(({ expected }) => expected !== undefined);
+const SILENT = CASES.filter(({ expected }) => expected === undefined);
+
 describe('questions put to the typed engine', () => {
-  it.each(CASES)('for $name', (subject) => {
+  it.each(ASKING)('for $name', (subject) => {
+    answer([true]);
+    const kept = filtered(reported(subject));
+
+    expect(runTypedChecks.mock.calls.length).toBe(1);
+    expect(questionsAsked()).toEqual(questionFor(subject));
+    expect(kept).toEqual([{ filePath: path.join(root, 'subject.ts'), messages: [] }]);
+  });
+
+  it.each(SILENT)('none for $name', (subject) => {
     answer([true]);
     const value = reported(subject);
-    const kept = filtered(value);
-    expect(vi.mocked(runTypedChecks).mock.calls.length).toBe(
-      subject.expected === undefined ? 0 : 1,
-    );
-    if (subject.expected === undefined) {
-      expect(kept).toBe(value);
-    } else {
-      expect(questionsAsked()).toEqual(questionFor(subject));
-      expect(kept).toEqual([{ filePath: path.join(root, 'subject.ts'), messages: [] }]);
-    }
+
+    expect(filtered(value)).toBe(value);
+    expect(runTypedChecks.mock.calls.length).toBe(0);
   });
 });
 
@@ -288,7 +292,7 @@ describe('answers of the typed engine', () => {
   });
 
   it('keeps every report when the engine is unavailable', () => {
-    vi.mocked(runTypedChecks).mockReturnValue({ unavailable: 'no engine binary' });
+    runTypedChecks.mockReturnValue({ unavailable: 'no engine binary' });
     const { value } = awaitingResult();
     expect(filtered(value)).toBe(value);
   });
@@ -330,7 +334,7 @@ describe('the project configuration', () => {
     answer([true]);
     const { value } = awaitingResult(folder);
     expect(filtered(value, path.join(root, folder))).toBe(value);
-    expect(vi.mocked(runTypedChecks).mock.calls).toEqual([]);
+    expect(runTypedChecks.mock.calls).toEqual([]);
   });
 
   it('uses the tsconfig of the project folder by default', () => {
@@ -341,7 +345,7 @@ describe('the project configuration', () => {
 
   it('uses the configuration the layout names', () => {
     const actual = readLayout({});
-    vi.mocked(readLayout).mockReturnValue({ ...actual, typescriptProject: 'tsc.json' });
+    layout.mockReturnValue({ ...actual, typescriptProject: 'tsc.json' });
     answer([false]);
     filtered(awaitingResult('custom').value, path.join(root, 'custom'));
     expect(fieldOf(lastRequest(), 'project')).toBe(path.join(root, 'custom', 'tsc.json'));

@@ -75,7 +75,7 @@ function guards(
     files,
     mainCompile,
     stale = false,
-    environment = undefined,
+    environment,
   }: { files: string[]; mainCompile: string[]; stale?: boolean; environment?: object },
 ): string {
   const { module, reportDir } = moduleOf(root, files);

@@ -172,10 +172,10 @@ function meetsThresholds(
 function pluralityOf(counts: Counts, thresholds: Thresholds): string | undefined {
   const ranked = Object.entries(counts).sort(([, left], [, right]) => right - left);
   const [first, second] = ranked;
-  const votes = ranked.reduce((total, [, count]) => total + count, 0);
   if (first === undefined || first[1] === 0 || second?.[1] === first[1]) {
     return undefined;
   }
+  const votes = ranked.reduce((total, [, count]) => total + count, 0);
   return meetsThresholds({ top: first[1], votes }, thresholds) ? first[0] : undefined;
 }
 

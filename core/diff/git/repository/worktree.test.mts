@@ -183,7 +183,10 @@ describe('withTemporaryWorktree', () => {
 
     expect(warn).not.toHaveBeenCalled();
     expect(existsSync(path.dirname(worktreeRoot))).toBe(false);
-    expect(registeredWorktrees(repository.root)).toContain(`worktree ${worktreeRoot}`);
+    expect(registeredWorktrees(repository.root)).toEqual([
+      `worktree ${repository.root}`,
+      `worktree ${worktreeRoot}`,
+    ]);
   });
 
   it('warns when git can neither remove nor prune the worktree', () => {

@@ -1,7 +1,6 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { type Socket, createConnection } from 'node:net';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
   RUN_ALONE_STATUS,
@@ -9,6 +8,7 @@ import {
   runOnRunHost,
 } from '../../../../../shared/processes/run-hosts/run-host-client.mts';
 import { startRunHosts } from './run-hosts.mts';
+import { exchange } from './test-support/socket-exchange.mts';
 
 const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-run-hosts-')));
 const one = path.join(directory, 'one');
@@ -49,30 +49,6 @@ function request(address: string, cwd: string, args: readonly string[], scriptFi
     env: { PATH: process.env['PATH'], PROBE: path.basename(cwd), [RUN_HOSTS_VARIABLE]: address },
     timeoutMs: 30_000,
   });
-}
-
-async function exchange(address: string, chunks: readonly string[]): Promise<string> {
-  const closed = new Promise<string>((resolve, reject) => {
-    const received: string[] = [];
-    const socket = createConnection(address);
-    socket.setEncoding('utf8');
-    socket.on('data', (chunk: string) => received.push(chunk));
-    socket.on('error', reject);
-    socket.on('close', () => {
-      resolve(received.join(''));
-    });
-    socket.on('connect', () => {
-      void writeSlowly(socket, chunks);
-    });
-  });
-  return closed;
-}
-
-async function writeSlowly(socket: Socket, chunks: readonly string[]): Promise<void> {
-  for (const chunk of chunks) {
-    socket.write(chunk);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
 }
 
 async function withHosts(check: (address: string) => Promise<void>): Promise<void> {

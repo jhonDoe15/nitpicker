@@ -56,16 +56,19 @@ function isStaticHookMethod({ fn }: HookScope): boolean {
   );
 }
 
-function isNodeEnv(node: Node): boolean {
+function isPlainMember(node: Node, property: string): node is TSESTree.MemberExpression {
   return (
     node.type === AST_NODE_TYPES.MemberExpression &&
     !node.computed &&
     node.property.type === AST_NODE_TYPES.Identifier &&
-    node.property.name === 'NODE_ENV' &&
-    node.object.type === AST_NODE_TYPES.MemberExpression &&
-    !node.object.computed &&
-    node.object.property.type === AST_NODE_TYPES.Identifier &&
-    node.object.property.name === 'env' &&
+    node.property.name === property
+  );
+}
+
+function isNodeEnv(node: Node): boolean {
+  return (
+    isPlainMember(node, 'NODE_ENV') &&
+    isPlainMember(node.object, 'env') &&
     node.object.object.type === AST_NODE_TYPES.Identifier &&
     node.object.object.name === 'process'
   );

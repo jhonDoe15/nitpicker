@@ -111,7 +111,10 @@ function setPolicyEnvironment(policy: Policy | undefined): void {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-layout-config-'));
   trackTemporaryRoot(root);
   const policyFile = path.join(root, 'policy.json');
-  const { frameworks } = policy;
-  writeFileSync(policyFile, JSON.stringify({ ...resolveHeadPolicy(policy), frameworks }));
+  const { frameworks, playwrightFiles } = policy;
+  writeFileSync(
+    policyFile,
+    JSON.stringify({ ...resolveHeadPolicy(policy), frameworks, playwrightFiles }),
+  );
   vi.stubEnv('NITPICKER_POLICY', policyFile);
 }

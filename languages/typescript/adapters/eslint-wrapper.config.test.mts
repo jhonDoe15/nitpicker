@@ -47,13 +47,19 @@ afterAll(() => {
 
 type Entry = Record<string, unknown>;
 
+function entryOf(value: unknown): Entry {
+  return typeof value === 'object' && value !== null
+    ? Object.fromEntries(Object.entries(value))
+    : {};
+}
+
 async function wrapped(environment: Record<string, string>): Promise<Entry[]> {
   vi.resetModules();
   for (const [name, value] of Object.entries(environment)) {
     vi.stubEnv(name, value);
   }
   const loaded: unknown = await import('./eslint-wrapper.config.mts');
-  return listOf(fieldOf(loaded, 'default')).map((entry) => ({ ...(entry as Entry) }));
+  return listOf(fieldOf(loaded, 'default')).map((entry) => entryOf(entry));
 }
 
 function rulesOf(entries: readonly Entry[]): unknown[] {
@@ -88,7 +94,7 @@ describe('the ESLint wrapper configuration', () => {
   it('appends the extra policy scoped by the ignores of its own ignore-only entries', async () => {
     const entries = await wrapped({ ...BASE, NITPICKER_DIFF_ESLINT_EXTRA_POLICY_CONFIG: EXTRA });
     const extra = entries.at(-1);
-    expect(extra).toMatchObject({
+    expect(extra).toEqual({
       files: ['src/**'],
       ignores: ['src/legacy/**', 'generated/**'],
       rules: { 'no-alert': 'error' },

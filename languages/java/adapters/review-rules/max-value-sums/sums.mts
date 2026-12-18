@@ -6,11 +6,13 @@ import type {
   CarrierState,
   Context,
   FoundSum,
+  Frame,
   Operand,
   SourceFile,
   Span,
   Sum,
 } from './sum-types.mts';
+import { textAt } from '../../reuse/source/jvm-members.mts';
 import type { Token } from '../../reuse/jvm-reuse-types.mts';
 
 const ADDITIVE = ['+', '-'];
@@ -170,9 +172,10 @@ function isSafeOperand(
   );
 }
 
-function simpleSum(state: CarrierState, source: SourceFile, index: number): Sum | undefined {
-  const frame = frameAt(source, index);
-  const operator = source.tokens[index]?.text ?? '';
+type Scope = { readonly source: SourceFile; readonly frame: Frame };
+
+function simpleSum(state: CarrierState, { source, frame }: Scope, index: number): Sum | undefined {
+  const operator = textAt(source.tokens, index);
   const additive = operator === '+';
   const context = { source, frame };
   const left = spanBack(source, index - 1, additive ? [] : ADDITIVE);
@@ -193,8 +196,11 @@ function simpleSum(state: CarrierState, source: SourceFile, index: number): Sum 
     : undefined;
 }
 
-function assignedSum(state: CarrierState, source: SourceFile, index: number): Sum | undefined {
-  const frame = frameAt(source, index);
+function assignedSum(
+  state: CarrierState,
+  { source, frame }: Scope,
+  index: number,
+): Sum | undefined {
   const context = { source, frame };
   const left = spanBack(source, index - 1, []);
   const right = spanForward(source, index + 1, []);
@@ -209,11 +215,11 @@ function assignedSum(state: CarrierState, source: SourceFile, index: number): Su
   ) {
     return undefined;
   }
-  const used = usedLater(source, { name: target.text, from: right.to, to: frame?.body.to ?? 0 });
+  const used = usedLater(source, { name: target.text, from: right.to, to: frame.body.to });
   return used
     ? {
         operand: found.operand,
-        text: `${text(source, left)} ${source.tokens[index]?.text ?? ''} ${text(source, right)}`,
+        text: `${text(source, left)} ${textAt(source.tokens, index)} ${text(source, right)}`,
       }
     : undefined;
 }
@@ -239,12 +245,12 @@ function isBinary(source: SourceFile, index: number): boolean {
 export function findSums(state: CarrierState, source: SourceFile): FoundSum[] {
   const found: FoundSum[] = [];
   for (const [index, token] of source.tokens.entries()) {
-    const inFunction = frameAt(source, index) !== undefined;
+    const frame = frameAt(source, index);
     const binary = (token.text === '+' || token.text === '*') && isBinary(source, index);
     const compound = token.text === '+=' || token.text === '*=';
     const sum =
-      inFunction && (binary || compound)
-        ? (compound ? assignedSum : simpleSum)(state, source, index)
+      frame !== undefined && (binary || compound)
+        ? (compound ? assignedSum : simpleSum)(state, { source, frame }, index)
         : undefined;
     if (sum !== undefined) {
       found.push({ line: token.line, ...sum });

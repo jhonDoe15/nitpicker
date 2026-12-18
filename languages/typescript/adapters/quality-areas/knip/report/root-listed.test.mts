@@ -7,15 +7,13 @@ import { rootListedConfigDependency } from './root-listed.mts';
 
 const UNLISTED = PACKAGE_RULE_IDS.unlistedDependency;
 const base = mkdtempSync(path.join(tmpdir(), 'root-listed-'));
-let counter = 0;
 
 afterAll(() => {
   rmSync(base, { recursive: true, force: true });
 });
 
 function tree(files: Readonly<Record<string, unknown>>, marker?: string): string {
-  counter += 1;
-  const folder = path.join(base, `tree-${String(counter)}`);
+  const folder = mkdtempSync(path.join(base, 'tree-'));
   mkdirSync(path.join(folder, 'packages/app'), { recursive: true });
   if (marker !== undefined) {
     mkdirSync(path.join(folder, marker));

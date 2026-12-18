@@ -1,18 +1,7 @@
 import { commaParts } from './comma-parts.mts';
+import { PAREN, type Token, closing, isWord, nameAt, skipped, tokensOf } from './sql-tokens.mts';
 import type { ColumnName, SchemaChange, SchemaFacts } from '../schema-types.mts';
 
-type Token = {
-  readonly value: string;
-  readonly word: string;
-  readonly quoted: boolean;
-  readonly at: number;
-};
-
-const PAREN: Readonly<Record<string, number>> = { '(': 1, ')': -1 };
-const TOKEN =
-  /\s+|--[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"]|"")*"|`[^`]*`|\[[^\]]*\]|'(?:[^']|'')*'|[\w$]+|[^\s\w$]/gu;
-const SKIPPED = /^(?:\s|--|\/\*)/u;
-const QUOTED = /^["`[]/u;
 const TABLE_MODIFIERS = new Set([
   'or',
   'replace',
@@ -26,59 +15,10 @@ const UNIQUE = 'unique';
 const INDEX_MODIFIERS = new Set([UNIQUE, 'concurrently']);
 const OPTIONAL = new Set(['if', 'not', 'exists', 'only']);
 const KEYED = new Set(['primary', UNIQUE, 'index', 'key']);
-const NAME_TOKENS = 5;
 const STATEMENT_VERBS = ['create', 'alter', 'drop'];
 const DOLLAR_BODY = /\$(\w*)\$[\s\S]*?\$\1\$/gu;
 
 const TABLE_WORD = 'table';
-
-function tokensOf(text: string, offset: number): Token[] {
-  return [...text.matchAll(TOKEN)]
-    .filter(([value]) => !SKIPPED.test(value))
-    .map((match) => {
-      const [value] = match;
-      const quoted = QUOTED.test(value);
-      const plain = quoted ? value.slice(1, -1) : value;
-      return { value: plain, word: plain.toLowerCase(), quoted, at: offset + match.index };
-    });
-}
-
-function isWord(token: Token | undefined, word: string): boolean {
-  return token !== undefined && !token.quoted && token.word === word;
-}
-
-function skipped(tokens: readonly Token[], start: number, words: ReadonlySet<string>): number {
-  const found = tokens.slice(start).findIndex((token) => token.quoted || !words.has(token.word));
-  return found < 0 ? tokens.length : start + found;
-}
-
-function nameAt(
-  tokens: readonly Token[],
-  start: number,
-): { readonly name: string | undefined; readonly next: number } {
-  let next = start;
-  let name: Token | undefined;
-  let done = false;
-  for (const [offset, token] of tokens.slice(start, start + NAME_TOKENS).entries()) {
-    if (!done && start + offset === next) {
-      name = token;
-      done = tokens[next + 1]?.value !== '.';
-      next += done ? 1 : 2;
-    }
-  }
-  return { name: name?.word, next: Math.max(next, start + 1) };
-}
-
-function closing(tokens: readonly Token[], open: number): number {
-  let depth = 0;
-  for (const [offset, token] of tokens.slice(open).entries()) {
-    depth += PAREN[token.value] ?? 0;
-    if (depth === 0) {
-      return open + offset;
-    }
-  }
-  return tokens.length;
-}
 
 function topLevelParts(tokens: readonly Token[]): Token[][] {
   return commaParts(tokens, {
@@ -186,25 +126,43 @@ function alterTable(tokens: readonly Token[], start: number, schema: SchemaFacts
   return end < 0 ? tokens.length : end;
 }
 
+type Target = { readonly constraint: boolean; readonly index: number; readonly at: number };
+
+function dropChange(
+  table: string | undefined,
+  action: readonly Token[],
+  { constraint, index, at }: Target,
+): SchemaChange[] {
+  const named = action[index];
+  const kind = constraint ? 'drop-constraint' : 'drop-column';
+  return named === undefined ? [] : [{ kind, table, name: named.word, at }];
+}
+
+function renameChange(
+  table: string | undefined,
+  action: readonly Token[],
+  { constraint, index, at }: Target,
+): SchemaChange[] {
+  const named = action[index];
+  if (isWord(named, 'to')) {
+    return [{ kind: 'rename-table', table, to: nameAt(action, index + 1).name, at }];
+  }
+  const to = isWord(action[index + 1], 'to') ? action[index + 2]?.word : undefined;
+  const kind = constraint ? 'rename-constraint' : 'rename-column';
+  return named === undefined || to === undefined ? [] : [{ kind, table, name: named.word, to, at }];
+}
+
 function alteration(table: string | undefined, action: readonly Token[]): SchemaChange[] {
   const [verb] = action;
   if (verb === undefined || !(isWord(verb, 'drop') || isWord(verb, 'rename'))) {
     return [];
   }
   const constraint = isWord(action[1], 'constraint');
-  const target = skipped(action, isWord(action[1], 'column') || constraint ? 2 : 1, OPTIONAL);
-  const named = action[target];
-  const at = verb.at;
-  if (isWord(verb, 'drop')) {
-    const kind = constraint ? 'drop-constraint' : 'drop-column';
-    return named === undefined ? [] : [{ kind, table, name: named.word, at }];
-  }
-  if (isWord(named, 'to')) {
-    return [{ kind: 'rename-table', table, to: nameAt(action, target + 1).name, at }];
-  }
-  const to = isWord(action[target + 1], 'to') ? action[target + 2]?.word : undefined;
-  const kind = constraint ? 'rename-constraint' : 'rename-column';
-  return named === undefined || to === undefined ? [] : [{ kind, table, name: named.word, to, at }];
+  const index = skipped(action, isWord(action[1], 'column') || constraint ? 2 : 1, OPTIONAL);
+  const target = { constraint, index, at: verb.at };
+  return isWord(verb, 'drop')
+    ? dropChange(table, action, target)
+    : renameChange(table, action, target);
 }
 
 function dropTables(tokens: readonly Token[], start: number, schema: SchemaFacts): number {

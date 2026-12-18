@@ -22,7 +22,7 @@ type Lease = {
   cancelled: boolean;
   release: Release | undefined;
   readonly withdraw: AbortController;
-  granting?: Promise<void>;
+  granting?: Promise<Admission>;
 };
 
 /** `resident` counts the memory held, or asked for, by processes that stay for the whole run. */
@@ -52,11 +52,13 @@ function endLease(lease: Lease | undefined): void {
   lease.release = undefined;
 }
 
+type Admission = { readonly kind: 'granted' | 'withdrawn' | 'cancelled' };
+
 async function admit(
   { socket, id, lease }: Request,
   ledger: Ledger,
   weight: number,
-): Promise<void> {
+): Promise<Admission> {
   let release: Release;
   try {
     release = await ledger.semaphore.acquire(
@@ -64,14 +66,15 @@ async function admit(
       lease.withdraw.signal,
     );
   } catch {
-    return;
+    return { kind: 'withdrawn' };
   }
   if (lease.cancelled || socket.destroyed) {
     release();
-    return;
+    return { kind: 'cancelled' };
   }
   lease.release = release;
   socket.write(`${JSON.stringify({ id })}\n`);
+  return { kind: 'granted' };
 }
 
 export type LeaseRequests = { readonly handle: (line: string) => void; readonly close: () => void };

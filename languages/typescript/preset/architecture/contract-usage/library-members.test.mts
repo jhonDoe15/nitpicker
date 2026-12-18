@@ -1,12 +1,11 @@
-import type TypeScript from 'typescript';
 import { expect, it } from 'vitest';
-import { isOwnMember } from './library-members.mts';
+import { isOwnMember, type MemberFacts } from './library-members.mts';
 
-function member(fileNames: readonly string[] | undefined): TypeScript.Symbol {
+function member(fileNames: readonly string[] | undefined): MemberFacts {
   const declarations = fileNames?.map((fileName) => ({
     getSourceFile: () => ({ fileName, isDeclarationFile: fileName.endsWith('.d.ts') }),
   }));
-  return { declarations } as unknown as TypeScript.Symbol;
+  return { declarations };
 }
 
 it.each([

@@ -1,13 +1,7 @@
-import { findPackageJSON } from 'node:module';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { tempProjects } from '../../eslint-config/test-support/temp-projects.mts';
-import { runnerTypeFiles } from './runner-type-files.mts';
-
-vi.mock('node:module', async (importOriginal) => {
-  const original = await importOriginal<typeof import('node:module')>();
-  return { ...original, findPackageJSON: vi.fn(original.findPackageJSON) };
-});
+import { runnerTypeFiles, type PackageFinder } from './runner-type-files.mts';
 
 const projectWith = tempProjects('nitpicker-runner-type-files-');
 
@@ -17,12 +11,16 @@ const vitestInstalled = {
   'node_modules/vitest/globals.d.ts': 'declare const it: unknown;',
 };
 const tsconfig = (types: string[]) => ({
-  'tsconfig.json': JSON.stringify({ compilerOptions: { types } }),
+  'tsconfig.json': JSON.stringify({ compilerOptions: { types, lib: ['ES2022'] } }),
 });
 
-function typeFiles(files: Record<string, string>, runner = 'vitest'): string[] {
+function typeFiles(
+  files: Record<string, string>,
+  runner = 'vitest',
+  find?: PackageFinder,
+): string[] {
   const projectDirectory = projectWith(files);
-  return runnerTypeFiles(runner, { projectDirectory, extended: 'tsconfig.json' });
+  return runnerTypeFiles(runner, { projectDirectory, extended: 'tsconfig.json' }, find);
 }
 
 describe('the type files a runner needs', () => {
@@ -71,16 +69,18 @@ describe('the type files a runner needs', () => {
   });
 
   it('lists nothing when Vitest has no manifest to find', () => {
-    vi.mocked(findPackageJSON).mockReturnValueOnce(undefined);
+    const files = { ...globalsOn, ...vitestInstalled, ...tsconfig([]) };
 
-    expect(typeFiles({ ...globalsOn, ...vitestInstalled, ...tsconfig([]) })).toEqual([]);
+    expect(typeFiles(files, 'vitest', () => undefined)).toEqual([]);
   });
 
   it('does not hide a failure that is not a missing package', () => {
-    vi.mocked(findPackageJSON).mockImplementationOnce(() => {
+    const failing: PackageFinder = () => {
       throw new Error('disk failure');
-    });
+    };
 
-    expect(() => typeFiles({ ...globalsOn, ...tsconfig([]) })).toThrow('disk failure');
+    expect(() => typeFiles({ ...globalsOn, ...tsconfig([]) }, 'vitest', failing)).toThrow(
+      'disk failure',
+    );
   });
 });

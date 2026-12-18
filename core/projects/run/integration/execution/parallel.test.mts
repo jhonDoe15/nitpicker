@@ -105,7 +105,7 @@ describe('projects run at once', () => {
     const result = await runAsync(root, ['--jobs', '2'], { projectWorker: WORKER, progress });
 
     expect(result.exitCode).toBe(2);
-    expect(result.err).toContain('progress stream closed');
+    expect(result.err).toBe('nitpicker failed: progress stream closed\n');
   });
 
   it('refuses a --jobs value that is not a whole number of projects', () => {

@@ -76,11 +76,15 @@ function isSingleLineBanner(trimmed: string): boolean {
 }
 
 function isFramedTitle(lines: readonly string[]): boolean {
+  const [top, title, bottom] = lines;
   return (
     lines.length === BANNER_LINES &&
-    lines.slice(0, 1).every((line) => ASTERISK_ONLY.test(line)) &&
-    lines.slice(2, 3).every((line) => ASTERISK_ONLY.test(line)) &&
-    lines.slice(1, 2).every((line) => isShortBannerTitle(line))
+    top !== undefined &&
+    title !== undefined &&
+    bottom !== undefined &&
+    ASTERISK_ONLY.test(top) &&
+    ASTERISK_ONLY.test(bottom) &&
+    isShortBannerTitle(title)
   );
 }
 

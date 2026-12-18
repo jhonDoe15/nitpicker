@@ -1,3 +1,4 @@
+import { textAt } from '../../../reuse/source/jvm-members.mts';
 import type { BareSource } from '../../max-value-sums/sum-types.mts';
 import type { Token } from '../../../reuse/jvm-reuse-types.mts';
 
@@ -36,8 +37,8 @@ function isKotlinParameter(before: string, next: string): boolean {
 }
 
 function isParameter({ tokens, kotlin }: SourceTokens, index: number): boolean {
-  const before = tokens[index - 1]?.text ?? '';
-  const next = tokens[index + 1]?.text ?? '';
+  const before = textAt(tokens, index - 1);
+  const next = textAt(tokens, index + 1);
   if (kotlin) {
     return isKotlinParameter(before, next);
   }
@@ -75,11 +76,10 @@ function endsKotlinValue(value: Token, next: Token | undefined): boolean {
 
 function isLiteralAt({ tokens, kotlin }: SourceTokens, at: number) {
   const value = tokens[at];
-  const next = tokens[at + 1];
   if (value?.kind !== 'string' || (value.names?.length ?? 0) > 0) {
     return false;
   }
-  return kotlin ? endsKotlinValue(value, next) : JAVA_ENDS.has(next?.text ?? '');
+  return kotlin ? endsKotlinValue(value, tokens[at + 1]) : JAVA_ENDS.has(textAt(tokens, at + 1));
 }
 
 function kotlinValueAt(tokens: readonly Token[], index: number): number | undefined {
@@ -90,19 +90,23 @@ function kotlinValueAt(tokens: readonly Token[], index: number): number | undefi
   return typed ? index + KOTLIN_TYPE_SPAN + 1 : undefined;
 }
 
-function isJavaBinding(before: Token | undefined, next: string): boolean {
-  const typed =
+function endsType(before: Token | undefined): boolean {
+  return (
     (before?.kind === 'identifier' && !NOT_TYPES.has(before.text)) ||
     before?.text === '>' ||
-    before?.text === ']';
-  return (typed && BINDING_ENDS.has(next)) || next === '->';
+    before?.text === ']'
+  );
+}
+
+function isJavaBinding(before: Token | undefined, next: string): boolean {
+  return (endsType(before) && BINDING_ENDS.has(next)) || next === '->';
 }
 
 function isBinding({ tokens, kotlin }: SourceTokens, index: number) {
   const before = tokens[index - 1];
-  const next = tokens[index + 1]?.text ?? '';
+  const next = textAt(tokens, index + 1);
   if (kotlin) {
-    return KOTLIN_DECLARES.has(before?.text ?? '') || BINDING_ENDS.has(next);
+    return KOTLIN_DECLARES.has(textAt(tokens, index - 1)) || BINDING_ENDS.has(next);
   }
   return isJavaBinding(before, next);
 }
@@ -132,15 +136,20 @@ function isMemberAt(tokens: readonly Token[], index: number): boolean {
   return tokens[index - 1]?.text === '.' && tokens[index - 2]?.text !== 'this';
 }
 
+function isCandidate(source: SourceTokens, index: number, token: Token): boolean {
+  const assigns = assignsAt(source.tokens, index);
+  return (
+    token.kind === 'identifier' &&
+    (assigns || !isMemberAt(source.tokens, index)) &&
+    (assigns || isBinding(source, index))
+  );
+}
+
 export function literalNames(source: SourceTokens): Set<string> {
   const { tokens } = source;
   const verdicts = new Map<string, boolean>();
   for (const [index, token] of tokens.entries()) {
-    const assigns = assignsAt(tokens, index);
-    if (token.kind !== 'identifier' || (isMemberAt(tokens, index) && !assigns)) {
-      continue;
-    }
-    if (assigns || isBinding(source, index)) {
+    if (isCandidate(source, index, token)) {
       verdicts.set(token.text, (verdicts.get(token.text) ?? true) && literalOnly(source, index));
     }
   }

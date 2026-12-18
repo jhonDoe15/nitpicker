@@ -33,6 +33,7 @@ type JsonRun = {
   readonly context: string;
   readonly timeoutMs: number | undefined;
   readonly acceptedStatuses?: readonly Status[];
+  readonly host?: typeof runOnRunHost;
 };
 
 type CollectedOutput = {
@@ -111,7 +112,7 @@ const NO_LIMIT_MS = 24 * 60 * 60 * 1000;
  */
 export async function hostedJson(argumentList: readonly string[], run: JsonRun): Promise<unknown> {
   const [script = '', ...args] = argumentList;
-  const answer = await runOnRunHost({
+  const answer = await (run.host ?? runOnRunHost)({
     script,
     args,
     cwd: run.cwd,

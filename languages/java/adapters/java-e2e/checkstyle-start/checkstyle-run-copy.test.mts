@@ -1,18 +1,16 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { collectJavaReport } from '../../java-diff.mts';
+import { afterEach, describe, expect, it } from 'vitest';
 import { checkstyleRun, removeCheckstyleFolders } from './checkstyle-run.mts';
 
-vi.mock('../../java-diff.mts', () => ({ collectJavaReport: vi.fn() }));
-
-const collected = vi.mocked(collectJavaReport);
+const empty = (): { findings: never[] } => ({ findings: [] });
 const opened: string[] = [];
 
 afterEach(() => {
-  collected.mockReset();
-  opened.splice(0).forEach((folder) => removeCheckstyleFolders([{ folders: [folder] }]));
+  for (const folder of opened.splice(0)) {
+    removeCheckstyleFolders([{ folders: [folder] }]);
+  }
 });
 
 function fixture(): string {
@@ -26,21 +24,21 @@ function fixture(): string {
 describe('checkstyleRun', () => {
   it('copies the fixture and the added files, runs the default analysis and reads the run', () => {
     const copied: { project: string; present: boolean; added: string }[] = [];
-    collected.mockImplementation((project) => {
+    const collect = (project: string): { findings: never[] } => {
       copied.push({
         project,
         present: existsSync(path.join(project, 'src', 'A.java')),
         added: readFileSync(path.join(project, 'extra', 'B.java'), 'utf8'),
       });
-      return { findings: [] } as unknown as ReturnType<typeof collectJavaReport>;
-    });
+      return empty();
+    };
 
     const run = checkstyleRun(
       { gradle: 'gradlew' },
-      { fixture: fixture(), added: { 'extra/B.java': 'class B {}' } },
+      { fixture: fixture(), added: { 'extra/B.java': 'class B {}' }, collect },
       {},
     );
-    run.folders.forEach((folder) => opened.push(folder));
+    opened.push(...run.folders);
 
     expect(copied.map(({ present, added }) => [present, added])).toEqual([[true, 'class B {}']]);
     expect(run.rows).toEqual([]);
@@ -48,10 +46,8 @@ describe('checkstyleRun', () => {
   });
 
   it('runs a fixture without added files', () => {
-    collected.mockReturnValue({ findings: [] } as unknown as ReturnType<typeof collectJavaReport>);
-
-    const run = checkstyleRun({ maven: 'mvn' }, { fixture: fixture() }, {});
-    run.folders.forEach((folder) => opened.push(folder));
+    const run = checkstyleRun({ maven: 'mvn' }, { fixture: fixture(), collect: empty }, {});
+    opened.push(...run.folders);
 
     expect(run.rows).toEqual([]);
   });

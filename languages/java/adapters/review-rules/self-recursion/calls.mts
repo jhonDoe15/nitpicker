@@ -1,3 +1,5 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { partnerAt } from '../hidden-fields/own-regions.mts';
 import { frameAt } from '../max-value-sums/source/source-file.mts';
 import { callTarget } from './overloads.mts';
 import type { Frame, SourceFile, Span } from '../max-value-sums/sum-types.mts';
@@ -95,13 +97,13 @@ type OwnClass = { readonly name: string; readonly scope: Span };
 function classAt(source: SourceFile, open: number): OwnClass | undefined {
   const header = source.tokens.slice(Math.max(0, open - CLASS_HEADER), open);
   const keyword = header.findLastIndex(({ text }) => CLASS_KEYWORDS.has(text));
-  const name = header[keyword + 1]?.text;
-  const declared = header[keyword - 1]?.text !== '.' && TYPE_NAME.test(name ?? '');
-  if (keyword < 0 || !declared || name === undefined || source.tokens[open]?.text !== '{') {
+  const name = textAt(header, keyword + 1);
+  const declared = textAt(header, keyword - 1) !== '.' && TYPE_NAME.test(name);
+  if (keyword < 0 || !declared || source.tokens[open]?.text !== '{') {
     return undefined;
   }
   const start = open - header.length + keyword;
-  return { name, scope: { from: start, to: (source.partner[open] ?? open) + 1 } };
+  return { name, scope: { from: start, to: partnerAt(source, open) + 1 } };
 }
 
 function enclosingClasses(source: SourceFile, index: number): OwnClass[] {
@@ -142,7 +144,7 @@ function elementSources(source: SourceFile, index: number, receiver: string): st
 }
 
 function isPackagePart(source: SourceFile, at: number): boolean {
-  return PACKAGE_PART.test(source.tokens[at]?.text ?? '');
+  return PACKAGE_PART.test(textAt(source.tokens, at));
 }
 
 function qualifiedOwner(source: SourceFile, index: number, classes: readonly OwnClass[]): boolean {
@@ -173,21 +175,37 @@ function declaredInOwners(
   );
 }
 
+type ReceiverUse = {
+  readonly receiver: string;
+  readonly classes: readonly OwnClass[];
+  readonly qualified: boolean;
+};
+
+function receiverOwned(
+  source: SourceFile,
+  index: number,
+  { receiver, classes, qualified }: ReceiverUse,
+): boolean {
+  if (source.kotlin && (qualified || classes.some(({ name }) => name === receiver))) {
+    return !qualified;
+  }
+  if (qualified || classes[0]?.name === receiver) {
+    return qualifiedOwner(source, index, classes);
+  }
+  const owners = source.kotlin ? classes : classes.slice(0, 1);
+  return declaredInOwners(source, index, { receiver, owners });
+}
+
 function sameClassReceiver(source: SourceFile, index: number, caller: Frame): boolean {
   const receiver = source.tokens[index - 2];
   if (receiver?.kind !== 'identifier') {
     return false;
   }
-  const classes = enclosingClasses(source, caller.open);
-  const qualified = source.tokens[index - QUALIFIER_END]?.text === '.';
-  if (source.kotlin && (qualified || classes.some(({ name }) => name === receiver.text))) {
-    return !qualified;
-  }
-  if (qualified || classes[0]?.name === receiver.text) {
-    return qualifiedOwner(source, index, classes);
-  }
-  const owners = source.kotlin ? classes : classes.slice(0, 1);
-  return declaredInOwners(source, index, { receiver: receiver.text, owners });
+  return receiverOwned(source, index, {
+    receiver: receiver.text,
+    classes: enclosingClasses(source, caller.open),
+    qualified: textAt(source.tokens, index - QUALIFIER_END) === '.',
+  });
 }
 
 function ownCall(source: SourceFile, index: number, caller: Frame): boolean {
