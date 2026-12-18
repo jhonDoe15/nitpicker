@@ -369,7 +369,9 @@ Part of the [Java preset guide](../java-preset.md).
 
 With nitpicker's engine binary for the platform (`engine/README.md`, "In a Java run"), the Error Prone step asks the
 engine first, per source set (one arguments file each), and starts Error Prone only where a check the engine does not
-run may still report. The engine runs:
+run may still report. The sets of a module that share the engine's build-wide settings are answered by one engine
+process (`java-module`), each set with its own settings, class path and findings, exactly as its own call would give
+them. The engine runs:
 
 - NullAway, on main sources only, with `AnnotatedPackages` set to the packages of the module's own classes, as the
   Error Prone run sets it.

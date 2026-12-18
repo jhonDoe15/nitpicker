@@ -60,7 +60,8 @@ adds to the list. Debug and tracing switches go under one flag, `--debug <name>[
 The settings that differ between the source sets of one build are values of the request, not of the process
 (`src/engine/request/`, `PER_REQUEST`): `--errorprone-only`, `--errorprone-may-report`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-only`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`,
-`--xpath-only`, `--main-roots` and `--checkreturnvalue-packages`, with the group members `--rules` names and the
+`--xpath-only`, `--main-roots`, `--checkreturnvalue-packages`, `--nullaway-packages` and
+`--errorprone-quiet-generated`, with the group members `--rules` names and the
 custom Java rules. The command line fills them from the same flags; they travel in `Options::request` and the
 project keeps them, so one process can answer several Java requests, each with its own values. `settings` refuses
 to answer for them, and a test fails on any source that reads one from it. Caches kept across files on a thread are
@@ -466,7 +467,14 @@ every file. A file the engine cannot answer for exactly gets a `_HandBack` row f
 sources only, with `--nullaway-packages` set to the packages of the module's own classes, as the Error Prone run sets
 `AnnotatedPackages`. Every source set, test sets too, gets `--checkreturnvalue-packages` set to the same packages of
 its own classes (for a test set they hold the main output), as the Error Prone run sets `CheckReturnValue:Packages`;
-without the flag the engine checks the packages of the sources it reads. The engine's findings are written as `errorprone-engine.json` next to `errorprone.json`, in the
+without the flag the engine checks the packages of the sources it reads. The source sets of a module go to one
+`java-module` process as its families (`shared/engine/module/module-launch.mts`), when they share the build-wide
+settings (`--jdk`, `--synthetic-parameter-names`, ...); sets that do not, a request the engine cannot read and an
+engine without `java-module` run one call per set, as does every set of a request whose process was killed; no more
+processes run at once than the pool allows (`poolWidth`). A set the engine hands back ends as its own call would have,
+with the reason it stopped with. The tool ceiling then covers the module's request as a whole, and a request that does
+not finish within it ends every set it holds.
+The engine's findings are written as `errorprone-engine.json` next to `errorprone.json`, in the
 same shape, and join it when the reports are read. The engine skips the checks a run did not select. A library class
 counts as checked by NullAway the way NullAway decides it: `@NullMarked` on the class, a class around it or its
 `package-info`, `@NullUnmarked` to switch it off again. The module path of a source set reaches the engine apart from

@@ -76,7 +76,7 @@ export function runEngineSync(
     : notStarted(result.error);
 }
 
-const NOT_FINISHED = 'the engine did not finish';
+export const NOT_FINISHED = 'the engine did not finish';
 const HELPER_SOURCE = [
   "const { spawnSync } = require('node:child_process');",
   "const { renameSync, writeFileSync } = require('node:fs');",
