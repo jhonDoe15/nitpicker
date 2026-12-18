@@ -141,14 +141,8 @@ function subjectOf(scanned: TestScanned, call: ArgCall): string | undefined {
   if (assertionCall(call)) {
     return argumentSubject(call);
   }
-  const receiver = dotReceiver(scanned, call.offset);
-  if (receiver === undefined) {
-    return undefined;
-  }
-  if (assertJ(scanned, call)) {
-    return assertedSubject(receiver.text);
-  }
-  return kotestCall(scanned, call) ? receiver.text : undefined;
+  const receiver = dotReceiver(scanned, call.offset)?.text;
+  return receiver !== undefined && assertJ(scanned, call) ? assertedSubject(receiver) : receiver;
 }
 
 function weakCall(scanned: TestScanned, call: ArgCall): boolean {
@@ -158,7 +152,9 @@ function weakCall(scanned: TestScanned, call: ArgCall): boolean {
 export function nonEmptyChecks(scanned: TestScanned, body: Span): Form[] {
   const calls = argumentCalls(scanned, body).flatMap((call) => {
     const later = { start: call.close, end: body.end };
-    const confirmed = () => exactlyCheckedLater(scanned, later, subjectOf(scanned, call));
+    function confirmed(): boolean {
+      return exactlyCheckedLater(scanned, later, subjectOf(scanned, call));
+    }
     return weakCall(scanned, call) && !confirmed()
       ? [{ offset: reportOffset(scanned, call.offset), form: call.name }]
       : [];

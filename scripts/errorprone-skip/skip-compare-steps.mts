@@ -113,7 +113,9 @@ const DIFFERS = 'differs:';
 export function callAuditIn(report: string): CallAudit {
   const { value } = readJson(report);
   const counts = fieldOf(value, 'callAudit');
-  const count = (name: string): number => Number(fieldOf(counts, name) ?? 0);
+  function count(name: string): number {
+    return Number(fieldOf(counts, name) ?? 0);
+  }
   return {
     compared: count('compared'),
     matched: count('matched'),

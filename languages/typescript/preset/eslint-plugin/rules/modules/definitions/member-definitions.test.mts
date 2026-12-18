@@ -1,3 +1,4 @@
+import tseslint from 'typescript-eslint';
 import { configuredRuleTester } from '../../../test-support/rule-tester.mts';
 import { rule } from '../report-module-load-effects.mts';
 
@@ -69,4 +70,22 @@ configuredRuleTester({
   invalid: invalid
     .filter(({ code }) => !code.includes('require'))
     .map((entry) => ({ ...entry, filename: '/repo/src/shape.mjs' })),
+});
+
+configuredRuleTester({
+  languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
+}).run('report-module-load-effects for typed member definitions', rule, {
+  valid: [
+    'function Tabs() { return null; }\nTabs.Item = TabItem as Item;',
+    'function Tabs() { return null; }\nTabs.Item = TabItem!;',
+    'function Tabs() { return null; }\nTabs.Item = TabItem satisfies Item;',
+    'function Tabs() { return null; }\nTabs.Item = <Item>TabItem;',
+  ].map((code) => ({ filename: '/repo/src/tabs.ts', code })),
+  invalid: [
+    {
+      filename: '/repo/src/tabs.ts',
+      code: 'function Tabs() { return null; }\nTabs.Item = createItem() as Item;',
+      errors: expression,
+    },
+  ],
 });

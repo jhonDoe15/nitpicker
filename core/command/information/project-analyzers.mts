@@ -9,6 +9,7 @@ import type { CliOptions } from '../../cli-context.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 
 export type InformationCli = {
+  readonly environment: NodeJS.ProcessEnv;
   readonly options: Pick<CliOptions, 'paths'>;
   readonly currentProjectRoot?: string | undefined;
   readonly workingDirectory?: string | undefined;
@@ -17,10 +18,10 @@ export type InformationCli = {
 type ProjectAnalyzers =
   { readonly preset: string; readonly names: readonly string[] } | { readonly error: string };
 
-function analyzerNames(config: NitpickerConfig): string[] {
-  const builtIn = analyzersOf(applyDisable(presetAnalyzers(config), config)).map(
-    ({ name }) => name,
-  );
+function analyzerNames(config: NitpickerConfig, environment: NodeJS.ProcessEnv): string[] {
+  const builtIn = analyzersOf(
+    applyDisable(presetAnalyzers(config, undefined, environment), config),
+  ).map(({ name }) => name);
   return [...builtIn, ...(config.analyzers ?? []).map(({ name }) => name)];
 }
 
@@ -52,7 +53,10 @@ export function projectAnalyzers(cli: InformationCli): ProjectAnalyzers {
     return read;
   }
   try {
-    return { preset: read.config.preset ?? 'typescript', names: analyzerNames(read.config) };
+    return {
+      preset: read.config.preset ?? 'typescript',
+      names: analyzerNames(read.config, cli.environment),
+    };
   } catch (error) {
     return { error: textOf(describeError(error)) };
   }

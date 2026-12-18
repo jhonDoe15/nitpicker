@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
+import { isDirectory, readTextIfExists } from '../../../../../shared/filesystem.mts';
 import { readSpringDocuments } from '../../spring/spring-config-files.mts';
 import { relaxKey } from '../../spring/spring-config-parser.mts';
 
@@ -29,22 +30,13 @@ const XML_COMMENT = /<!--[\s\S]*?-->/gu;
 const PLAIN_TEXT = /\bPatternLayout(?:Encoder)?\b|<encoder\s*>|<PatternLayout\b/u;
 const STRUCTURED_CONSOLE = relaxKey('logging.structured.format.console');
 
-function readText(file: string): string {
-  try {
-    return readFileSync(file, 'utf8');
-  } catch {
-    return '';
-  }
-}
-
 function logConfigFiles(directory: string): string[] {
-  try {
-    return readdirSync(directory, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && LOG_CONFIG.test(entry.name))
-      .map((entry) => path.join(directory, entry.name));
-  } catch {
+  if (!isDirectory(directory)) {
     return [];
   }
+  return readdirSync(directory, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && LOG_CONFIG.test(entry.name))
+    .map((entry) => path.join(directory, entry.name));
 }
 
 function namesJsonEncoder(text: string): boolean {
@@ -53,7 +45,7 @@ function namesJsonEncoder(text: string): boolean {
 }
 
 function writesOnlyJson(file: string): boolean {
-  const text = readText(file).replaceAll(XML_COMMENT, '');
+  const text = readTextIfExists(file).replaceAll(XML_COMMENT, '');
   return namesJsonEncoder(text) && !PLAIN_TEXT.test(text);
 }
 

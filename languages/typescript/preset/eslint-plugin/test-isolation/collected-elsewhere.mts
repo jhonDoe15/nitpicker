@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { ancestorDirectories as untypedAncestorDirectories } from '../../../../../shared/filesystem.mts';
 import { posixRelative as untypedPosixRelative } from '../../../../../shared/project-files/tree-walk.mts';
@@ -18,21 +18,21 @@ type Folder = {
 const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
 const posixRelative: (from: string, to: string) => string = untypedPosixRelative;
 
+const PLAYWRIGHT = 'playwright';
 const MARKERS = new Set(['package.json', 'pnpm-workspace.yaml', 'lerna.json', 'nx.json']);
 const CONFIG_RUNNERS: readonly (readonly [RegExp, string])[] = [
   [/^jest\.config\.[cm]?[jt]s(?:on)?$/u, 'jest'],
   [/^vitest\.(?:config|workspace)\.[cm]?[jt]s$/u, 'vitest'],
-  [/^playwright(?:-ct)?\.config\.[cm]?[jt]s$/u, 'playwright'],
+  [/^playwright(?:-ct)?\.config\.[cm]?[jt]s$/u, PLAYWRIGHT],
 ];
 const SCRIPT_RUNNERS: readonly (readonly [RegExp, string])[] = [
   [/\bvitest\b/u, 'vitest'],
   [/\b(?:jest|backstage-cli|react-scripts|craco)\b/u, 'jest'],
-  [/\bplaywright\b/u, 'playwright'],
+  [/\bplaywright\b/u, PLAYWRIGHT],
   [/\bmocha\b/u, 'mocha'],
   [/\bnode\b[^&|;]*\s--test\b/u, 'node'],
 ];
 const PLAYWRIGHT_TEST_NAME = /(?:^|\/)[^/]+\.(?:e2e|spec|test)\.[cm]?[jt]sx?$/u;
-const folders = new Map<string, Folder | undefined>();
 
 function readManifest(manifest: string): unknown {
   try {
@@ -53,17 +53,12 @@ function scriptRunner(directory: string): string | undefined {
 }
 
 function listed(directory: string): string[] {
-  try {
-    return readdirSync(directory);
-  } catch {
-    return [];
-  }
+  return statSync(directory, { throwIfNoEntry: false })?.isDirectory() === true
+    ? readdirSync(directory)
+    : [];
 }
 
 function folderOf(directory: string): Folder | undefined {
-  if (folders.has(directory)) {
-    return folders.get(directory);
-  }
   const names = listed(directory);
   const configured = CONFIG_RUNNERS.find(([pattern]) => names.some((name) => pattern.test(name)));
   const marked = configured !== undefined || names.some((name) => MARKERS.has(name));
@@ -72,17 +67,16 @@ function folderOf(directory: string): Folder | undefined {
     marked || repository
       ? { directory, runner: configured?.[1] ?? scriptRunner(directory), repository }
       : undefined;
-  folders.set(directory, folder);
   return folder;
 }
 
 function defaultMatcher(runner: string): FileMatcher {
-  return runner === 'playwright'
+  return runner === PLAYWRIGHT
     ? (file) => PLAYWRIGHT_TEST_NAME.test(file)
     : testFileMatcher(defaultTestFiles(runner));
 }
 
-export function projectFolders(filename: string): readonly Folder[] {
+function projectFolders(filename: string): readonly Folder[] {
   const found: Folder[] = [];
   for (const directory of ancestorDirectories(path.dirname(filename))) {
     const folder = folderOf(directory);

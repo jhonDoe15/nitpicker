@@ -40,9 +40,9 @@ const METHOD_NAME = `${PACKAGE}.naming.MethodNameCheck`;
 const MAGIC_NUMBER = `${PACKAGE}.coding.MagicNumberCheck`;
 const ALL = ['checkstyle-all.xml'];
 const LAYOUT = ['LeftCurly', 'LeftCurly', 'UnusedImports', 'WhitespaceAround'];
+const FILTER = 'SuppressionXpathSingleFilter';
+const FILTERS = [FILTER, FILTER, FILTER, FILTER, FILTER, FILTER];
 const SPACED = ['FileTabCharacter', 'Indentation', ...LAYOUT];
-// The modules Checkstyle keeps for each indentation; tab-indented code drops Indentation and
-// FileTabCharacter altogether.
 const SPLITS: readonly (readonly [string, string | undefined, readonly string[]])[] = [
   ['the bundled two spaces', undefined, SPACED],
   ['four spaces', '4', SPACED],
@@ -70,6 +70,16 @@ function namesOf(config: string | undefined): string[] {
   return checkModules(config ?? '')
     .map((module) => /name="([^"]+)"/u.exec(module)?.[1] ?? '')
     .toSorted();
+}
+
+function moduleNames(config: string | undefined): string[] {
+  return [...(config ?? '').matchAll(/<module name="([^"]+)"/gu)].map((match) => match[1] ?? '');
+}
+
+function basicOffsetsOf(config: string | undefined): string[] {
+  return [...(config ?? '').matchAll(/<property name="basicOffset" value="([^"]+)"/gu)].map(
+    (match) => match[1] ?? '',
+  );
 }
 
 function setup(guards: readonly string[], config = covered(guards)) {
@@ -129,15 +139,16 @@ describe('checkstyleShare', () => {
       expect(namesOf(share?.engine)).toEqual(namesOf(covered(ALL)));
       expect(namesOf(share?.checkstyle)).toEqual(left.toSorted());
       expect(namesOf(share?.engine).length + left.length).toBe(namesOf(config).length);
-      expect(share?.checkstyle).toContain('<module name="Checker">');
-      expect(share?.checkstyle).toContain('SuppressionXpathSingleFilter');
+      expect(moduleNames(share?.checkstyle).toSorted()).toEqual(
+        [...left, 'Checker', 'TreeWalker', ...FILTERS].toSorted(),
+      );
     });
   }
 
   it('keeps the measured indentation in the configuration Checkstyle runs', () => {
-    expect(checkstyleShare(unformatted(ALL, '4'), GOOGLE_CHECKS, ALL)?.checkstyle).toContain(
-      '<property name="basicOffset" value="4"/>',
-    );
+    expect(
+      basicOffsetsOf(checkstyleShare(unformatted(ALL, '4'), GOOGLE_CHECKS, ALL)?.checkstyle),
+    ).toEqual(['4']);
   });
 
   it('does not split a javaStyle none configuration a project changed', () => {

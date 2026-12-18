@@ -19,7 +19,8 @@ type Ledger = Semaphore & {
   withdrawn: number;
 };
 
-function manualLedger(): Ledger {
+function manualLedger({ ignoresAbort = false, failures = 0 } = {}): Ledger {
+  let failing = failures;
   const pending: ((release: Release) => void)[] = [];
   const ledger: Ledger = {
     asked: [],
@@ -27,13 +28,19 @@ function manualLedger(): Ledger {
     withdrawn: 0,
     acquire(weight, signal) {
       ledger.asked.push(weight);
+      if (failing > 0) {
+        failing -= 1;
+        return Promise.reject(new Error('ledger failed'));
+      }
       return new Promise((resolve, reject) => {
         pending.push(resolve);
-        signal?.addEventListener('abort', () => {
-          pending.splice(pending.indexOf(resolve), 1);
-          ledger.withdrawn += 1;
-          reject(new Error('withdrawn'));
-        });
+        if (!ignoresAbort) {
+          signal?.addEventListener('abort', () => {
+            pending.splice(pending.indexOf(resolve), 1);
+            ledger.withdrawn += 1;
+            reject(new Error('withdrawn'));
+          });
+        }
       });
     },
     grant() {
@@ -69,9 +76,9 @@ describe('leased fan-out', () => {
     );
     await settle();
     expect(started).toEqual([0, 1, 2]);
-    gates.forEach((each) => {
+    for (const each of gates) {
       each.open();
-    });
+    }
     await expect(Promise.all(works)).resolves.toEqual([0, 1, 2]);
   });
 
@@ -169,6 +176,56 @@ describe('leased fan-out', () => {
     expect(ledger.held).toBe(0);
   });
 
+  it('keeps its ask while works are still waiting after the own memory is handed on', async () => {
+    const ledger = manualLedger();
+    const run = leasedFanOut(ledger, 100);
+    const gates = [gate(), gate(), gate()];
+    const works = gates.map((each) => run(() => each.done));
+    await settle();
+
+    gates[0]?.open();
+    await settle();
+    expect(ledger.withdrawn).toBe(0);
+
+    ledger.grant();
+    gates[1]?.open();
+    gates[2]?.open();
+    await Promise.all(works);
+    expect(ledger.held).toBe(0);
+  });
+
+  it('gives back a lease that a ledger grants after the ask was withdrawn', async () => {
+    const ledger = manualLedger({ ignoresAbort: true });
+    const run = leasedFanOut(ledger, 100);
+    const first = gate();
+    const works = [run(() => first.done), run(() => Promise.resolve('second'))];
+    await settle();
+
+    first.open();
+    await Promise.all(works);
+    ledger.grant();
+    await settle();
+
+    expect(ledger.held).toBe(0);
+  });
+
+  it('asks again when the ledger refuses a lease', async () => {
+    const ledger = manualLedger({ failures: 1 });
+    const run = leasedFanOut(ledger, 100);
+    const first = gate();
+    const second = gate();
+    const works = [run(() => first.done), run(() => second.done)];
+    await settle();
+
+    ledger.grant();
+    await settle();
+    first.open();
+    second.open();
+    await Promise.all(works);
+
+    expect(ledger.asked).toEqual([100, 100]);
+  });
+
   it('frees its turn when a work fails', async () => {
     const ledger = manualLedger();
     const run = leasedFanOut(ledger, 100);
@@ -197,5 +254,15 @@ describe('pending lease', () => {
     await settle();
     expect(ledger.held).toBe(0);
     expect(ledger.asked).toEqual([300, 300]);
+  });
+
+  it('gives back a grant that a ledger makes after the lease was released', async () => {
+    const ledger = manualLedger({ ignoresAbort: true });
+    const dropped = pendingLease(ledger, 300);
+    dropped();
+    ledger.grant();
+    await settle();
+
+    expect(ledger.held).toBe(0);
   });
 });

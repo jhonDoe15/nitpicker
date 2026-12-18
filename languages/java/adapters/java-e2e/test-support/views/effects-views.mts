@@ -44,8 +44,11 @@ function isEngineReport(value: unknown): value is EngineReport {
   return typeof value === 'object' && value !== null && 'violations' in value && 'covered' in value;
 }
 
-export function runEngineOnSamples(): { work: string; report: EngineReport } {
-  const { work, report } = runEngineOnSamplesUntyped();
+export function runEngineOnSamples(environment: NodeJS.ProcessEnv): {
+  work: string;
+  report: EngineReport;
+} {
+  const { work, report } = runEngineOnSamplesUntyped(environment);
   if (!isEngineReport(report)) {
     throw new TypeError('The effects engine wrote no report');
   }

@@ -19,7 +19,6 @@ const moduleEffectsOptions: (options: readonly string[], moduleDir: string) => s
   untypedModuleEffectsOptions;
 const NAME = 'effects';
 const EFFECTS_TOOL = 'The effects engine';
-/** The JDK whose classes the engine reads where a module's class path lacks them. */
 const EFFECTS_JDK = 17;
 
 function insideBuild(

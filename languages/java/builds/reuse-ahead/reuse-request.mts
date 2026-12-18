@@ -179,18 +179,26 @@ export function requestOf(request: string): ReuseRequest {
   };
 }
 
+function sourceFileNames(
+  projectRoot: string,
+  options: Parameters<typeof untypedProjectSourceFiles>[1],
+): string[] {
+  return [...untypedProjectSourceFiles(projectRoot, options).keys()];
+}
+
 function sourceFiles(
   projectRoot: string,
   { projects, kotlin, policy }: WideInputs,
   test: boolean,
 ): string[] {
-  const found: unknown = callUntyped(untypedProjectSourceFiles, projectRoot, {
-    projects,
-    kotlin,
-    exclude: textsOf(policy.exclude),
-    test,
-  });
-  return found instanceof Map ? [...found.keys()].map(textOf) : [];
+  return textsOf(
+    callUntyped(sourceFileNames, projectRoot, {
+      projects,
+      kotlin,
+      exclude: textsOf(policy.exclude),
+      test,
+    }),
+  );
 }
 
 /**

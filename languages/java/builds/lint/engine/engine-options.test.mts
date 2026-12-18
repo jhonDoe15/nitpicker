@@ -17,6 +17,7 @@ describe('engineLevel', () => {
       '17',
     ]);
     expect(engineLevel(NONE)).toEqual(['--source', '8']);
+    expect(engineLevel({ ...NONE, source: '11', args: ['-source'] })).toEqual(['--source', '11']);
   });
 });
 

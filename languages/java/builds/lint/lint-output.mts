@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { textOf } from '../../../../shared/values/readers.mts';
 
+const WARNING_HEAD_LINES = 3;
 const WARNING = /^(.+\.java):\d+: warning: \[/u;
 const SOURCE_HEADER = /^.+?\.java(?=:\d+: )/gmu;
 const WARNING_COUNT = /^\d+ warnings?$/mu;
@@ -96,14 +98,14 @@ export function lintedWarnings(log: string, context: Relocation): string {
       return true;
     }
     const text = block
-      .filter((line, index) => index < 3 || INDENTED.test(line))
+      .filter((line, index) => index < WARNING_HEAD_LINES || INDENTED.test(line))
       .join('')
       .trimEnd();
     const repeated = printed.has(text);
     printed.add(text);
     return (
       !repeated &&
-      posixPath(warning[1] ?? '').startsWith(stagedPrefix) &&
+      posixPath(textOf(warning[1])).startsWith(stagedPrefix) &&
       !lombokAnnotationAt(block, importsOf)
     );
   });

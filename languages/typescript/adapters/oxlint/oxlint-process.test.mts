@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  RUN_ALONE_STATUS,
+  type RunHostAnswer,
+} from '../../../../shared/processes/run-hosts/run-host-client.mts';
+import {
+  hostedJson,
   spawnCollected,
   spawnJsonAsync,
   tsgolintBinary,
@@ -7,6 +12,9 @@ import {
 } from './oxlint-process.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
+
+const runOnRunHost =
+  vi.fn<typeof import('../../../../shared/processes/run-hosts/run-host-client.mts').runOnRunHost>();
 
 describe('the engine hint on an oxlint failure', () => {
   it('suggests the ESLint engine when the failure may be the engine', () => {
@@ -113,6 +121,85 @@ describe('a JSON subprocess', () => {
     await expect(run('process.stdout.write("nope")')).rejects.toThrow(
       'probe run did not produce valid JSON: nope',
     );
+  });
+});
+
+describe('a JSON script that runs on a shared host of the run', () => {
+  const run = {
+    cwd: process.cwd(),
+    env: process.env,
+    context: 'probe run',
+    timeoutMs: undefined,
+    host: runOnRunHost,
+  };
+  const printed = ['-e', 'process.stdout.write(\'{"own":true}\')'];
+
+  function answered(answer: Partial<RunHostAnswer>): void {
+    runOnRunHost.mockResolvedValue({
+      status: 0,
+      signal: undefined,
+      stdout: '',
+      stderr: '',
+      ...answer,
+    });
+  }
+
+  beforeEach(() => {
+    runOnRunHost.mockReset();
+    runOnRunHost.mockResolvedValue(undefined);
+  });
+
+  it('starts a process of its own when the run has no hosts', async () => {
+    expect(await hostedJson(printed, { ...run, env: {} })).toEqual({ own: true });
+  });
+
+  it('starts a process of its own when the script asks to run alone', async () => {
+    answered({ status: RUN_ALONE_STATUS });
+
+    expect(await hostedJson(printed, run)).toEqual({ own: true });
+  });
+
+  it('asks the host for the script with the arguments after it and a day without a limit', async () => {
+    answered({ stdout: '{"hosted":1}' });
+
+    expect(await hostedJson(['plan.mts', 'a', 'b'], run)).toEqual({ hosted: 1 });
+
+    const [request] = runOnRunHost.mock.calls[0] ?? [];
+    expect([request?.script, request?.args, request?.timeoutMs]).toEqual([
+      'plan.mts',
+      ['a', 'b'],
+      24 * 60 * 60 * 1000,
+    ]);
+  });
+
+  it('keeps the deadline of the run and accepts the statuses the run names', async () => {
+    answered({ status: 1, stdout: '{"hosted":2}' });
+
+    expect(
+      await hostedJson(['plan.mts'], { ...run, timeoutMs: 5000, acceptedStatuses: [1] }),
+    ).toEqual({
+      hosted: 2,
+    });
+    expect(runOnRunHost.mock.calls[0]?.[0].timeoutMs).toBe(5000);
+  });
+
+  it('fails with the diagnostics of a status the run does not accept', async () => {
+    answered({ status: 3, stderr: 'broken\n' });
+
+    await expect(hostedJson(['plan.mts'], run)).rejects.toThrow('probe run exited with 3: broken');
+  });
+
+  it.each([
+    [
+      'names the signal that ended the host',
+      'SIGKILL' as const,
+      "probe run failed on the run's host (SIGKILL): lost",
+    ],
+    ['has no signal to name', undefined, "probe run failed on the run's host: lost"],
+  ])('%s', async (_, signal, message) => {
+    answered({ status: undefined, signal, stderr: ' lost \n' });
+
+    await expect(hostedJson(['plan.mts'], run)).rejects.toThrow(message);
   });
 });
 

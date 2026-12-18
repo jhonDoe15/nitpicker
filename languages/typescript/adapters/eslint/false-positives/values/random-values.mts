@@ -78,7 +78,9 @@ function wordsOf(name: string): string[] {
 }
 
 function isSecretText(text: string): boolean {
-  const singulars = (word: string): string[] => [word, word.replace(/s$/u, ''), word.replace(/es$/u, '')];
+  function singulars(word: string): string[] {
+    return [word, word.replace(/s$/u, ''), word.replace(/es$/u, '')];
+  }
   return wordsOf(text).some((word) => singulars(word).some((form) => SECRET_WORDS.has(form)));
 }
 
@@ -104,7 +106,8 @@ function functionName(owner: Node): Node | undefined {
     return owner.name;
   }
   const holder = parentOf(owner);
-  return holder !== undefined && (ts.isVariableDeclaration(holder) || ts.isPropertyAssignment(holder))
+  return holder !== undefined &&
+    (ts.isVariableDeclaration(holder) || ts.isPropertyAssignment(holder))
     ? holder.name
     : undefined;
 }
@@ -118,22 +121,28 @@ function functionResult(owner: Node | undefined): Outcome {
     return named(name);
   }
   const holder = parentOf(owner);
-  return holder !== undefined && ts.isCallExpression(holder) && holder.arguments.some((item) => item === owner)
+  return holder !== undefined &&
+    ts.isCallExpression(holder) &&
+    holder.arguments.some((item) => item === owner)
     ? holder
     : 'keep';
 }
 
+const PASS_THROUGH_KINDS = new Set<TypeScript.SyntaxKind>([
+  ts.SyntaxKind.ParenthesizedExpression,
+  ts.SyntaxKind.PrefixUnaryExpression,
+  ts.SyntaxKind.TemplateSpan,
+  ts.SyntaxKind.TemplateExpression,
+  ts.SyntaxKind.AsExpression,
+  ts.SyntaxKind.TypeAssertionExpression,
+  ts.SyntaxKind.NonNullExpression,
+  ts.SyntaxKind.SatisfiesExpression,
+  ts.SyntaxKind.ArrayLiteralExpression,
+]);
+
 function isPassThrough(value: Node, parent: Node): boolean {
   return (
-    ts.isParenthesizedExpression(parent) ||
-    ts.isPrefixUnaryExpression(parent) ||
-    ts.isTemplateSpan(parent) ||
-    ts.isTemplateExpression(parent) ||
-    ts.isAsExpression(parent) ||
-    ts.isTypeAssertionExpression(parent) ||
-    ts.isNonNullExpression(parent) ||
-    ts.isSatisfiesExpression(parent) ||
-    ts.isArrayLiteralExpression(parent) ||
+    PASS_THROUGH_KINDS.has(parent.kind) ||
     (ts.isConditionalExpression(parent) && parent.condition !== value)
   );
 }
@@ -172,6 +181,20 @@ function isConsumed(value: Node, parent: Node): boolean {
   );
 }
 
+function bindingStep(parent: Node): Outcome {
+  if (
+    ts.isVariableDeclaration(parent) ||
+    ts.isPropertyAssignment(parent) ||
+    ts.isPropertyDeclaration(parent)
+  ) {
+    return named(parent.name);
+  }
+  if (ts.isReturnStatement(parent)) {
+    return functionResult(ancestorsOf(parent).find((ancestor) => ts.isFunctionLike(ancestor)));
+  }
+  return ts.isArrowFunction(parent) ? functionResult(parent) : 'keep';
+}
+
 function step(value: Node, parent: Node): Outcome {
   if (isPassThrough(value, parent)) {
     return parent;
@@ -185,24 +208,19 @@ function step(value: Node, parent: Node): Outcome {
   if (ts.isCallExpression(parent)) {
     return callStep(value, parent);
   }
-  if (ts.isBinaryExpression(parent)) {
-    return binaryStep(value, parent);
-  }
-  if (ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent) || ts.isPropertyDeclaration(parent)) {
-    return parent.initializer === value ? named(parent.name) : 'keep';
-  }
-  if (ts.isReturnStatement(parent)) {
-    return functionResult(ancestorsOf(parent).find((ancestor) => ts.isFunctionLike(ancestor)));
-  }
-  return ts.isArrowFunction(parent) && parent.body === value ? functionResult(parent) : 'keep';
+  return ts.isBinaryExpression(parent) ? binaryStep(value, parent) : bindingStep(parent);
 }
 
 export function isRandomOutsideSecrets(report: Report): boolean {
   const member = report.node;
   const call = parentOf(member);
-  let value: Node =
+  const start =
     call !== undefined && ts.isCallExpression(call) && call.expression === member ? call : member;
-  for (let parent = parentOf(value); parent !== undefined; parent = parentOf(value)) {
+  let value: Node = start;
+  for (const parent of ancestorsOf(start)) {
+    if (parent !== parentOf(value)) {
+      continue;
+    }
     const outcome = step(value, parent);
     if (typeof outcome === 'string') {
       return outcome === 'drop';

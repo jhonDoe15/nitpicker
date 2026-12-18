@@ -8,7 +8,7 @@ import {
 } from '../../catalog/rust-config.mts';
 import type { FindingRow } from '../rust-types.mts';
 
-export const BUILD_SKIPPED_RULE = 'build-skipped';
+const BUILD_SKIPPED_RULE = 'build-skipped';
 
 const SKIPPED_STEPS: Readonly<Record<string, string>> = {
   [RUST_ANALYZER_NAME]: 'rustc, clippy and rustfmt',

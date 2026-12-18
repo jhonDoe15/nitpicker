@@ -22,7 +22,7 @@ import {
 } from './typed/engine.mts';
 import { routedEslintFields, withoutFatalDirectives } from '../hints/eslint-hints.mts';
 import { nonRuleDiagnosticId } from './messages/non-rule-diagnostics.mts';
-import { isReportOnly } from './report-only.mts';
+import { isReportOnly } from './report-only/report-only.mts';
 import { withoutSupersededMessages } from '../lint-engine/overlapping-reports.mts';
 import {
   type RatchetPlan,

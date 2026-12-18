@@ -67,6 +67,8 @@ type TsconfigTransform = {
   readonly withRootFiles: boolean;
 };
 
+const NULLED_OUTPUT_OPTIONS = fieldsOf(parseJson('{"rootDir":null,"declarationDir":null}'));
+
 function jsonText(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
@@ -87,6 +89,7 @@ function extendedTsconfigText(
           layout,
           projectDirectory,
           withRootFiles,
+          forTypecheck: withRootFiles,
         }),
   );
 }
@@ -111,8 +114,7 @@ function ancestorTsconfigText(
   const ambient = withRootFiles ? ancestorAmbientFiles(projectDirectory, ancestor.extended) : [];
   const compilerOptions = {
     ...fieldsOf(layered['compilerOptions']),
-    rootDir: null,
-    declarationDir: null,
+    ...NULLED_OUTPUT_OPTIONS,
   };
   return withAddedRootFiles(jsonText({ ...files, ...layered, compilerOptions }), ambient);
 }
@@ -207,7 +209,7 @@ const ANALYSIS_OPTIONS = {
   noCheck: false,
   noEmit: true,
   skipLibCheck: true,
-  tsBuildInfoFile: null,
+  ...fieldsOf(parseJson('{"tsBuildInfoFile":null}')),
 };
 
 function projectLayeredMutationTsconfig(
@@ -253,12 +255,12 @@ function projectLayeredTsconfig(
     layout,
     projectDirectory,
     withRootFiles,
-    forTypecheck = withRootFiles,
+    forTypecheck,
   }: {
     layout: ToolLayout;
     projectDirectory: string;
     withRootFiles: boolean;
-    forTypecheck?: boolean;
+    forTypecheck: boolean;
   },
 ): Record<string, unknown> {
   const javascriptOptions = javascriptProjectOptions(layout, projectDirectory, extended);

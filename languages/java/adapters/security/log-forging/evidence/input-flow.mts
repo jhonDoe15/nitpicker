@@ -1,3 +1,4 @@
+import { captured, lookup } from './captures.mts';
 import { inputParameters, isFunctionalBinding } from './input-kinds.mts';
 import {
   closeOf,
@@ -22,9 +23,11 @@ const FLOW_ROUNDS = 3;
 const HOP_ROUNDS = 2;
 
 export function namesIn(view: SourceView, [start, end]: readonly [number, number]): string[] {
-  const code = [...view.clean.slice(start, end).matchAll(NAME_USE)].map((match) => match[1] ?? '');
-  const templates = [...view.source.slice(start, end).matchAll(TEMPLATE)].map(
-    (match) => match[1] ?? '',
+  const code = [...view.clean.slice(start, end).matchAll(NAME_USE)].map((match) =>
+    captured(match, 1),
+  );
+  const templates = [...view.source.slice(start, end).matchAll(TEMPLATE)].map((match) =>
+    captured(match, 1),
   );
   return [...code, ...templates];
 }
@@ -36,7 +39,7 @@ function lambdaParameters(view: SourceView, declaration: Declaration): string[] 
       .filter((group) => group !== undefined)
       .join(',')
       .split(',')
-      .map((part) => part.replace(/:.*$/u, '').trim().split(/\s+/u).at(-1) ?? '')
+      .flatMap((part) => part.replace(/:.*$/u, '').trim().split(/\s+/u).slice(-1))
       .filter((name) => name !== ''),
   );
 }
@@ -46,13 +49,16 @@ function flowsOf(view: SourceView, declaration: Declaration): Flow[] {
   const body = view.clean.slice(base, declaration.bodyEnd);
   const assigned = [...body.matchAll(ASSIGNMENT)].map((match) => {
     const end = base + match.index + match[0].length;
-    return { target: match[1] ?? '', from: namesIn(view, [end - (match[2] ?? '').length, end]) };
+    return {
+      target: captured(match, 1),
+      from: namesIn(view, [end - captured(match, 2).length, end]),
+    };
   });
   const iterated = [...body.matchAll(FOR_EACH)].map((match) => {
     const end = base + match.index + match[0].length;
     return {
-      target: (match[1] ?? '').match(IDENTIFIER)?.at(-1) ?? '',
-      from: namesIn(view, [end - (match[2] ?? '').length - 1, end]),
+      target: captured(match, 1).match(IDENTIFIER)?.at(-1) ?? '',
+      from: namesIn(view, [end - captured(match, 2).length - 1, end]),
     };
   });
   return [...assigned, ...iterated];
@@ -83,7 +89,7 @@ function passedPositions(view: SourceView, call: CallSite, inputs: FileInputs): 
   }
   const values = splitTopLevel(view.clean.slice(call.open + 1, closeOf(view.clean, call.open)));
   return values.flatMap((value, index) => {
-    const used = [...value.matchAll(NAME_USE)].map((match) => match[1] ?? '');
+    const used = [...value.matchAll(NAME_USE)].map((match) => captured(match, 1));
     return used.some((name) => names.has(name)) ? [index] : [];
   });
 }
@@ -99,8 +105,8 @@ function hopRound(
     const reached = positions.length === 0 ? [] : callees;
     for (const callee of reached) {
       const passed = positions.map((index) => callee.parameters[index]?.name ?? '');
-      const names = new Set([...(inputs.get(callee) ?? []), ...passed]);
-      inputs.set(callee, withFlows(names, flows.get(callee) ?? []));
+      const names = new Set([...lookup(inputs, callee, new Set<string>()), ...passed]);
+      inputs.set(callee, withFlows(names, lookup(flows, callee, [])));
     }
   }
   return inputs;
@@ -118,7 +124,7 @@ export function fileInputs(view: SourceView): FileInputs {
   const inputs = new Map(
     view.declarations.map((declaration) => [
       declaration,
-      withFlows(seeds(view, declaration), flows.get(declaration) ?? []),
+      withFlows(seeds(view, declaration), lookup(flows, declaration, [])),
     ]),
   );
   return Array.from({ length: HOP_ROUNDS }).reduce<Map<Declaration, Set<string>>>(

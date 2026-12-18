@@ -1,6 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { readTextIfExists as untypedReadTextIfExists } from '../../../../shared/filesystem.mts';
+import {
+  repositoryDirectories as untypedRepositoryDirectories,
+  readTextIfExists as untypedReadTextIfExists,
+} from '../../../../shared/filesystem.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import type { ResolvedLayout } from '../typed/layout-types.mts';
 import { codeExtensions } from '../layout.mts';
@@ -15,6 +18,7 @@ type Manifest = Readonly<Record<string, unknown>>;
 type FrameworkConventions = { defaultExports: string[]; entryPoints: string[] };
 
 const readTextIfExists: (file: string) => string = untypedReadTextIfExists;
+const repositoryDirectories: (directory: string) => string[] = untypedRepositoryDirectories;
 
 const scopePackages: Readonly<Record<Scope, readonly string[]>> = {
   react: ['react'],
@@ -125,16 +129,7 @@ function viteEntryPoints(projectRoot: string): string[] {
 }
 
 function repositoryAncestors(projectRoot: string): string[] {
-  const ancestors: string[] = [];
-  for (let directory = projectRoot; !existsSync(path.join(directory, '.git'));) {
-    const parent = path.dirname(directory);
-    if (parent === directory) {
-      return [];
-    }
-    ancestors.push(parent);
-    directory = parent;
-  }
-  return ancestors;
+  return repositoryDirectories(projectRoot).slice(1);
 }
 
 function workspaceUsesStorybook(projectRoot: string): boolean {

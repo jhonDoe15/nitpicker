@@ -22,8 +22,14 @@ const style = { width: \`\${Math.random() * 100}%\` };
 const shown = Math.random().toFixed(2);
 items.sort(() => Math.random() - 0.5);
 const wait = Math.random() > 0.5 ? 100 : 200;
+jitter = Math.random();
+getFormatter()(Math.random());
+format(Math.random());
+const roll = Math.random;
+items.map(Math.random);
+Math.random() ? first() : second();
 `;
-    expect(keptNeedles('src/retry.ts', source, RULE, reportsOf(7))).toStrictEqual([]);
+    expect(keptNeedles('src/retry.ts', source, RULE, reportsOf(13))).toStrictEqual([]);
   });
 
   it('keeps values that become ids, tokens or keys', () => {
@@ -39,8 +45,17 @@ counter.sessionId += Math.random();
 const keys = [Math.random()];
 const tokens = Array.from({ length: 3 }, () => Math.random());
 class Account { get uid() { return Math.random(); } }
+signToken(Math.random());
+ready && Math.random();
+items[0] = Math.random();
+const config = { 'sessionId': Math.random() };
+class Holder { #nonce = Math.random(); }
+const named = { [name]: Math.random() };
+return Math.random();
+export default () => Math.random();
+new Thing(Math.random());
 `;
-    expect(keptNeedles('src/ids.ts', source, RULE, reportsOf(12))).toHaveLength(12);
+    expect(keptNeedles('src/ids.ts', source, RULE, reportsOf(21))).toHaveLength(21);
   });
 
   it('keeps the domain ban, which has its own message', () => {

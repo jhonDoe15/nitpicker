@@ -1,28 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
+import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { cruiseWithConfig, outputText } from '../test-support/strict-cruise.mts';
 import config from '../fixtures/dependency-cruiser.fixture.config.mjs';
 
-const created: string[] = [];
-
-afterEach(() => {
-  for (const directory of created.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-function project(files: Readonly<Record<string, string>>): string {
-  const directory = mkdtempSync(path.join(tmpdir(), 'production-cycles-'));
-  created.push(directory);
-  for (const [name, content] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(directory, name)), { recursive: true });
-    writeFileSync(path.join(directory, name), content);
-  }
-  return directory;
-}
+const project = useTempProjects('production-cycles-');
 
 async function cycles(files: Readonly<Record<string, string>>): Promise<string[]> {
   const cycleRule = config.forbidden.filter(({ name }) => name === 'no-production-cycles');

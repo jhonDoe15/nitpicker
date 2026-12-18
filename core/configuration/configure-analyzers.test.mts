@@ -19,7 +19,7 @@ import { loadAllLanguages } from '../languages/language-table.mts';
 
 await loadAllLanguages();
 
-const packageAnalyzers = analyzersOf(configuredAnalyzers());
+const packageAnalyzers = analyzersOf(configuredAnalyzers({}));
 
 function pythonAnalyzers(): Analyzer[] {
   return analyzersOf(createPythonAnalyzers());
@@ -43,7 +43,10 @@ describe('configureAnalyzers', () => {
       legacyInventory: 'config/legacy.json',
     };
 
-    const configured = configureAnalyzers(packageAnalyzers, config, resolveHeadPolicy(config));
+    const configured = configureAnalyzers(packageAnalyzers, config, {
+      headPolicy: resolveHeadPolicy(config),
+      environment: {},
+    });
     const names = configured.map(({ name }) => name);
 
     expect(names).not.toContain('duplicates');
@@ -76,7 +79,10 @@ describe('configureAnalyzers', () => {
     const config = { preset: PYTHON_ANALYZER_NAME, exclude: ['gen/**'] };
     const context = { projectRoot: '/p', toolRoot: '/t', liveProjectRoot: '/p', snapshot: 'base' };
 
-    const configured = configureAnalyzers(pythonAnalyzers(), config, resolveHeadPolicy(config));
+    const configured = configureAnalyzers(pythonAnalyzers(), config, {
+      headPolicy: resolveHeadPolicy(config),
+      environment: {},
+    });
 
     expect(configured.map(({ name }) => name)).toEqual([
       PYTHON_ANALYZER_NAME,
@@ -105,7 +111,10 @@ describe('configureAnalyzers', () => {
   it('leaves the mutation analyzer of another preset alone', () => {
     const config = { preset: 'typescript', exclude: ['gen/**'] };
 
-    const configured = configureAnalyzers(packageAnalyzers, config, resolveHeadPolicy(config));
+    const configured = configureAnalyzers(packageAnalyzers, config, {
+      headPolicy: resolveHeadPolicy(config),
+      environment: {},
+    });
     const mutation = analyzerNamed(configured, MUTATION_ANALYZER_NAME);
     const context = { projectRoot: '/p', policyRoot: '/p', toolRoot: '/t', snapshot: 'head' };
 
@@ -115,7 +124,10 @@ describe('configureAnalyzers', () => {
   it('lets a Python project disable mutation testing alone, and python with it', () => {
     const configure = (disable: readonly string[]) => {
       const config = { preset: PYTHON_ANALYZER_NAME, disable };
-      return configureAnalyzers(pythonAnalyzers(), config, resolveHeadPolicy(config));
+      return configureAnalyzers(pythonAnalyzers(), config, {
+        headPolicy: resolveHeadPolicy(config),
+        environment: {},
+      });
     };
 
     expect(configure([MUTATION_ANALYZER_NAME]).map(({ name }) => name)).toEqual([
@@ -142,7 +154,10 @@ describe('the baseline moves file', () => {
     name: string,
   ): readonly string[] {
     const config = { preset };
-    const configured = configureAnalyzers(analyzers, config, resolveHeadPolicy(config));
+    const configured = configureAnalyzers(analyzers, config, {
+      headPolicy: resolveHeadPolicy(config),
+      environment: {},
+    });
     return analyzerNamed(configured, name).createInvocation(context).args;
   }
 
@@ -186,7 +201,10 @@ describe('analyzer timeouts', () => {
     analyzers: readonly Analyzer[] = packageAnalyzers,
   ): Record<string, unknown> {
     validateConfig(config);
-    const configured = configureAnalyzers(analyzers, config, resolveHeadPolicy(config));
+    const configured = configureAnalyzers(analyzers, config, {
+      headPolicy: resolveHeadPolicy(config),
+      environment: {},
+    });
     return Object.fromEntries(
       configured.map((analyzer) => [analyzer.name, fieldOf(analyzer, 'timeoutMs')]),
     );
@@ -244,12 +262,19 @@ describe('analyzer timeouts', () => {
     const configured = configureAnalyzers(
       packageAnalyzers,
       { disable: ['custom-rules'], analyzerTimeoutMinutes: { 'custom-rules': 5 } },
-      resolveHeadPolicy({}),
+      { headPolicy: resolveHeadPolicy({}), environment: {} },
     );
 
     expect(configured.map(({ name }) => name)).not.toContain('custom-rules');
     expect(() =>
-      configureAnalyzers(goAnalyzers(), { preset: 'go', disable: ['custom-rules'] }, undefined),
+      configureAnalyzers(
+        goAnalyzers(),
+        { preset: 'go', disable: ['custom-rules'] },
+        {
+          headPolicy: undefined,
+          environment: {},
+        },
+      ),
     ).toThrow(/"disable" names unknown analyzers: custom-rules/);
   });
 

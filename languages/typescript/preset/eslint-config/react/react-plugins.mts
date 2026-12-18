@@ -8,10 +8,12 @@ import testingLibrary from 'eslint-plugin-testing-library';
 import { inReactTestFilesOnly } from '../../eslint-plugin/rules/react-tests/react-test-files.mts';
 import { projectRunnerVocabulary } from '../../test-runner/vocabulary/typed-vocabulary.mts';
 import { engineCovers, replayedByEngine } from '../../eslint-plugin/replay/engine-replay.mts';
-import { isTypedOnEngine } from '../../eslint-plugin/engine/engine-requests.mts';
+import { isTypedReactXRule } from './rules/react-x/react-x-engine.mts';
 import { accessibilityRuleNames, testingLibraryHintsFor } from './react-rules.mts';
-import { accessibilityHints, accessibilityOptionOverrides } from './rules/accessibility-rules.mts';
-import { ENGINE_JSX_A11Y_RULES } from './rules/accessibility-engine.mts';
+import {
+  accessibilityHints,
+  accessibilityOptionOverrides,
+} from './rules/accessibility/accessibility-rules.mts';
 import { reactDomHints, reactWebApiHints, reactXHints } from './rules/third-party-rules.mts';
 import { reactMajorFrom } from '../../dependency-versions/upgrade-note.mts';
 import { untilReactUpgrade } from './rules/upgrade/until-upgrade.mts';
@@ -65,7 +67,7 @@ function hintedRules(prefix: string, rules: unknown, hints: Hints): RuleTable {
   return Object.fromEntries(
     Object.entries(hints).map(([name, hint]) => {
       const ruleId = `${prefix}/${name}`;
-      const typed = isTypedOnEngine(ruleId);
+      const typed = isTypedReactXRule(ruleId);
       const upstream = ruleNamed(rules, name);
       const source = reactXRuleSource(ruleId, upstream);
       const rule = withoutFixes(withHint(source, hint));
@@ -128,7 +130,7 @@ export const reactPlugins: Readonly<Record<string, { readonly rules: RuleTable }
 function accessibilityRule(name: string): Rule.RuleModule {
   const ruleId = `jsx-a11y/${name}`;
   const rule = ruleNamed(fieldOf(accessibility, 'rules'), name);
-  return ENGINE_JSX_A11Y_RULES.has(ruleId) ? replayedByEngine(ruleId, rule) : rule;
+  return replayedByEngine(ruleId, rule);
 }
 
 function accessibilityHintFor(name: string): string | undefined {

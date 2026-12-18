@@ -17,6 +17,95 @@ async function inTurn<Value>(turn: Promise<Release>, work: () => Promise<Value>)
   }
 }
 
+type Fan = {
+  readonly ledger: Semaphore;
+  readonly megabytes: number;
+  readonly waiting: ((release: Release) => void)[];
+  ownHeld: boolean;
+  asking: AbortController | undefined;
+};
+
+type Acquired =
+  | { readonly kind: 'granted'; readonly release: Release }
+  | { readonly kind: 'refused'; readonly error: unknown };
+
+async function acquireFor(fan: Fan, ask: AbortController): Promise<Acquired> {
+  try {
+    return { kind: 'granted', release: await fan.ledger.acquire(fan.megabytes, ask.signal) };
+  } catch (error) {
+    return { kind: 'refused', error };
+  }
+}
+
+function settle(fan: Fan, ask: AbortController, acquired: Acquired): boolean {
+  if (fan.asking !== ask) {
+    if (acquired.kind === 'granted') {
+      acquired.release();
+    }
+    return false;
+  }
+  fan.asking = undefined;
+  if (acquired.kind === 'granted') {
+    fan.waiting.shift()?.(acquired.release);
+  }
+  return true;
+}
+
+async function askLedger(fan: Fan): Promise<void> {
+  const rounds = [0];
+  for (const round of rounds) {
+    if (fan.asking !== undefined || fan.waiting.length === 0) {
+      return;
+    }
+    const ask = new AbortController();
+    fan.asking = ask;
+    if (!settle(fan, ask, await acquireFor(fan, ask))) {
+      return;
+    }
+    rounds.push(round + 1);
+  }
+}
+
+async function askOrReject(fan: Fan, reject: (reason: unknown) => void): Promise<void> {
+  try {
+    await askLedger(fan);
+  } catch (error) {
+    reject(error);
+  }
+}
+
+function withdrawAsk(fan: Fan): void {
+  if (fan.waiting.length === 0) {
+    fan.asking?.abort();
+    fan.asking = undefined;
+  }
+}
+
+function releaseOwn(fan: Fan): void {
+  const next = fan.waiting.shift();
+  if (next === undefined) {
+    fan.ownHeld = false;
+    return;
+  }
+  withdrawAsk(fan);
+  next(() => {
+    releaseOwn(fan);
+  });
+}
+
+function turn(fan: Fan): Promise<Release> {
+  if (!fan.ownHeld) {
+    fan.ownHeld = true;
+    return Promise.resolve(() => {
+      releaseOwn(fan);
+    });
+  }
+  return new Promise((resolve, reject) => {
+    fan.waiting.push(resolve);
+    void askOrReject(fan, reject);
+  });
+}
+
 /**
  * Runs the works of one step that wants several processes at once. The first process runs on
  * the memory the step was admitted with; every further process at the same time first takes
@@ -31,65 +120,8 @@ export function leasedFanOut(leases: Semaphore | undefined, megabytes: number): 
   if (leases === undefined) {
     return runAll;
   }
-  const ledger = leases;
-  let ownHeld = false;
-  let asking: AbortController | undefined;
-  const waiting: ((release: Release) => void)[] = [];
-  function askLedger(): void {
-    if (asking !== undefined || waiting.length === 0) {
-      return;
-    }
-    const ask = new AbortController();
-    asking = ask;
-    void ledger.acquire(megabytes, ask.signal).then(
-      (release) => {
-        if (asking !== ask) {
-          release();
-          return;
-        }
-        asking = undefined;
-        const next = waiting.shift();
-        if (next === undefined) {
-          release();
-          return;
-        }
-        next(release);
-        askLedger();
-      },
-      () => {
-        if (asking === ask) {
-          asking = undefined;
-          askLedger();
-        }
-      },
-    );
-  }
-  function withdrawAsk(): void {
-    if (waiting.length === 0) {
-      asking?.abort();
-      asking = undefined;
-    }
-  }
-  function releaseOwn(): void {
-    const next = waiting.shift();
-    if (next === undefined) {
-      ownHeld = false;
-      return;
-    }
-    withdrawAsk();
-    next(releaseOwn);
-  }
-  function turn(): Promise<Release> {
-    if (!ownHeld) {
-      ownHeld = true;
-      return Promise.resolve(releaseOwn);
-    }
-    return new Promise((resolve) => {
-      waiting.push(resolve);
-      askLedger();
-    });
-  }
-  return (work) => inTurn(turn(), work);
+  const fan: Fan = { ledger: leases, megabytes, waiting: [], ownHeld: false, asking: undefined };
+  return (work) => inTurn(turn(fan), work);
 }
 
 /** The fan-out of a step started by the analyzer scheduler, leasing from the ledger it serves. */

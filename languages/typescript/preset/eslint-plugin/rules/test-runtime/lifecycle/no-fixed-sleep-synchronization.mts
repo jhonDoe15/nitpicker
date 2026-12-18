@@ -172,18 +172,23 @@ function isPlaywrightTimeout(node: TSESTree.CallExpression): boolean {
 
 function isPromiseExecutorSleep(argument: TSESTree.Node, timerPromises: ModuleBindings): boolean {
   if (argument.type === AST_NODE_TYPES.NewExpression) {
-    const executor = argument.arguments[0];
-    return (
-      argument.callee.type === AST_NODE_TYPES.Identifier &&
-      argument.callee.name === 'Promise' &&
-      isFunctionNode(executor) &&
-      executor.params[0]?.type === AST_NODE_TYPES.Identifier &&
-      callsResolveTimeout(executor.body, executor.params[0].name)
-    );
+    return isTimeoutExecutor(argument);
   }
-  if (argument.type !== AST_NODE_TYPES.CallExpression) {
-    return false;
-  }
+  return argument.type === AST_NODE_TYPES.CallExpression && isSleepCall(argument, timerPromises);
+}
+
+function isTimeoutExecutor(argument: TSESTree.NewExpression): boolean {
+  const executor = argument.arguments[0];
+  return (
+    argument.callee.type === AST_NODE_TYPES.Identifier &&
+    argument.callee.name === 'Promise' &&
+    isFunctionNode(executor) &&
+    executor.params[0]?.type === AST_NODE_TYPES.Identifier &&
+    callsResolveTimeout(executor.body, executor.params[0].name)
+  );
+}
+
+function isSleepCall(argument: TSESTree.CallExpression, timerPromises: ModuleBindings): boolean {
   const { callee } = argument;
   return (
     !isTickFlush(argument.arguments[0]) &&

@@ -181,18 +181,29 @@ function failedSnapshot(
   };
 }
 
+function springPolicy({
+  spring,
+  featureFolders,
+  layout,
+  springRoles,
+}: Readonly<Record<string, unknown>>): JavaPolicy {
+  return {
+    ...(spring === true ? { spring } : {}),
+    ...(featureFolders === true ? { featureFolders } : {}),
+    ...(layout === undefined ? {} : { layout: featureLayout(objectOf(layout)) }),
+    ...(springRoles === undefined ? {} : { springRoles }),
+  };
+}
+
 export function withHeadPolicy(policy: JavaPolicy, headPolicy: unknown): JavaPolicy {
-  const { conventions, spring, springRoles, featureFolders, layout, kotlin, history } =
-    fieldsOf(headPolicy);
+  const fields = fieldsOf(headPolicy);
+  const { conventions, kotlin, history } = fields;
   return {
     ...policy,
     conventions,
     javaStyle: javaStyle(conventions),
     ...(javaStyleVoted(fieldOf(headPolicy, 'votedConventions')) ? { javaStyleVoted: true } : {}),
-    ...(spring === true ? { spring } : {}),
-    ...(featureFolders === true ? { featureFolders } : {}),
-    ...(layout === undefined ? {} : { layout: featureLayout(objectOf(layout)) }),
-    ...(springRoles === undefined ? {} : { springRoles }),
+    ...springPolicy(fields),
     kotlinFormatter: fieldOf(kotlin, 'formatter') ?? policy.kotlinFormatter,
     ...(kotlin === undefined ? {} : { kotlinFacts: kotlin }),
     ...(history === undefined ? {} : { history }),

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { resolveInside } from '../../../shared/conventions/read-inside.mts';
 import { parseJson, textOf } from '../../../shared/values/readers.mts';
 import {
   archiveUsed,
@@ -74,6 +75,15 @@ export function dependencyFindings(report: DependencyReport): DependencyFinding[
   return [...byId.values()].map((entry) => unusedFinding(entry, { buildFile, build }));
 }
 
+function isQuarkusExtension(classDirectories: readonly string[]): boolean {
+  return classDirectories.some((directory) =>
+    QUARKUS_EXTENSION_FILES.some((file) => {
+      const target = resolveInside(directory, file);
+      return target !== undefined && existsSync(target);
+    }),
+  );
+}
+
 function withUsage(report: DependencyReport): DependencyReport {
   if (report.classDirectories === undefined) {
     return report;
@@ -81,9 +91,7 @@ function withUsage(report: DependencyReport): DependencyReport {
   const names = referenced(report.classDirectories);
   return {
     ...report,
-    quarkusExtension: report.classDirectories.some((directory) =>
-      QUARKUS_EXTENSION_FILES.some((file) => existsSync(path.join(directory, file))),
-    ),
+    ...(isQuarkusExtension(report.classDirectories) ? { quarkusExtension: true } : {}),
     declared: (report.declared ?? []).map((entry) => ({
       ...entry,
       used: (entry.archivePaths ?? []).some((archive) => archiveUsed(archive, names)),

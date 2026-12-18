@@ -1,28 +1,17 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { compilerOf } from './compiler-types.mts';
 import { compileSets } from './compile-sets.mts';
 import { javaFiles } from '../maven-lint.mts';
 
-const created: string[] = [];
-
-afterEach(() => {
-  for (const directory of created.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+const projectWith = useTempProjects('nitpicker-compile-sets-');
 
 function moduleWith(files: readonly string[]): { basedir: string; main: string } {
-  const basedir = mkdtempSync(path.join(tmpdir(), 'nitpicker-compile-sets-'));
-  created.push(basedir);
-  const main = path.join(basedir, 'src', 'main', 'java');
-  for (const file of files) {
-    mkdirSync(path.dirname(path.join(main, file)), { recursive: true });
-    writeFileSync(path.join(main, file), 'class A {}');
-  }
-  return { basedir, main };
+  const basedir = projectWith(
+    Object.fromEntries(files.map((file) => [path.join('src', 'main', 'java', file), 'class A {}'])),
+  );
+  return { basedir, main: path.join(basedir, 'src', 'main', 'java') };
 }
 
 describe('compileSets', () => {

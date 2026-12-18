@@ -18,6 +18,11 @@ type JavadocState = {
   listDepth: number;
   readonly closedLists: ReadonlySet<number>;
 };
+type ListTag = {
+  readonly text: string;
+  readonly closing: string | undefined;
+  readonly start: number;
+};
 type Segment = { readonly text: string; readonly masked: string; readonly at: number };
 
 function prose(text: string): string {
@@ -37,15 +42,19 @@ function maskedCodeSpans(text: string): string {
   return text.replaceAll(CODE_SPAN, (span) => span.replaceAll(/[^\n]/gu, ' '));
 }
 
+function closeList(open: number[], closed: Set<number>): void {
+  const start = open.pop();
+  if (start !== undefined) {
+    closed.add(start);
+  }
+}
+
 function closedListStarts(masked: string): Set<number> {
   const open: number[] = [];
   const closed = new Set<number>();
   for (const { index, 1: closing } of masked.matchAll(LIST_BOUNDARY_TAG)) {
     if (closing === '/') {
-      const start = open.pop();
-      if (start !== undefined) {
-        closed.add(start);
-      }
+      closeList(open, closed);
     } else {
       open.push(index);
     }
@@ -53,15 +62,15 @@ function closedListStarts(masked: string): Set<number> {
   return closed;
 }
 
-function stepListTag(tag: string, closing: string | undefined, start: number, state: JavadocState) {
-  if (closing === '/') {
+function stepListTag(tag: ListTag, state: JavadocState): boolean {
+  if (tag.closing === '/') {
     state.listDepth = Math.max(0, state.listDepth - 1);
     return false;
   }
-  if (/^<li\b/iu.test(tag)) {
+  if (/^<li\b/iu.test(tag.text)) {
     return true;
   }
-  if (state.closedLists.has(start)) {
+  if (state.closedLists.has(tag.start)) {
     state.listDepth += 1;
   }
   return false;
@@ -81,25 +90,27 @@ function listLines(segment: Segment, state: JavadocState): string[] {
   let inItem = false;
   for (const { index, 0: tag, 1: closing } of segment.masked.matchAll(LIST_TAG)) {
     lines.push(formattedProse(segment.text.slice(start, index), state.listDepth > 0 || inItem));
-    inItem = stepListTag(tag, closing, segment.at + index, state);
+    inItem = stepListTag({ text: tag, closing, start: segment.at + index }, state);
     start = index + tag.length;
   }
   return [...lines, formattedProse(segment.text.slice(start), state.listDepth > 0 || inItem)];
 }
 
+function sectionLines(piece: Segment, state: JavadocState): string[] {
+  return state.insidePre ? [piece.text] : listLines(piece, state);
+}
+
 function preLines(line: Segment, state: JavadocState): string[] {
-  const lines: string[] = [];
+  const sections: string[][] = [];
   let start = 0;
   for (const { index, 0: tag, 1: closing } of line.masked.matchAll(PRE_TAG)) {
     if ((closing === '/') === state.insidePre) {
-      const piece = within(line, start, index);
-      lines.push(...(state.insidePre ? [piece.text] : listLines(piece, state)), FENCE);
+      sections.push(sectionLines(within(line, start, index), state), [FENCE]);
       state.insidePre = !state.insidePre;
       start = index + tag.length;
     }
   }
-  const rest = within(line, start);
-  return [...lines, ...(state.insidePre ? [rest.text] : listLines(rest, state))];
+  return [...sections.flat(), ...sectionLines(within(line, start), state)];
 }
 
 export function javadocText(text: string): string {

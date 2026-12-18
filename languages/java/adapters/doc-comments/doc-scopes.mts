@@ -38,7 +38,8 @@ const ANGLES = /->|[<>]/gu;
 const ANGLE_DEPTH: Readonly<Record<string, number>> = { '<': 1, '>': -1 };
 const SPACE = /\S/gu;
 const ASTERISK_ONLY = /^\*+$/u;
-const ASTERISK_EDGE = /^\*{2,}([^*\n]*)\*{2,}$/u;
+const MIN_EDGE_ASTERISKS = 2;
+const BANNER_LINES = 3;
 const BANNER_TITLE_MAX_WORDS = 5;
 
 function isShortBannerTitle(text: string): boolean {
@@ -52,18 +53,39 @@ function isShortBannerTitle(text: string): boolean {
   );
 }
 
+function edgedMiddle(trimmed: string): string | undefined {
+  const middleStart = trimmed.length - trimmed.replace(/^\*+/u, '').length;
+  const middleEnd = Math.max(middleStart, trimmed.replace(/\*+$/u, '').length);
+  const middle = trimmed.slice(middleStart, middleEnd);
+  const edgesWide =
+    middleStart >= MIN_EDGE_ASTERISKS && trimmed.length - middleEnd >= MIN_EDGE_ASTERISKS;
+  return edgesWide && !middle.includes('*') && !middle.includes('\n') ? middle : undefined;
+}
+
 function isSingleLineBanner(trimmed: string): boolean {
   if (ASTERISK_ONLY.test(trimmed)) {
     return true;
   }
-  const match = ASTERISK_EDGE.exec(trimmed);
-  if (match === null) {
+  const middle = edgedMiddle(trimmed);
+  if (middle === undefined) {
     return false;
   }
-  const middle = match[1] ?? '';
   const spaced = /^\s/u.test(middle) && /\s$/u.test(middle);
   const thick = trimmed.startsWith('***') && trimmed.endsWith('***');
   return (spaced || thick) && isShortBannerTitle(middle);
+}
+
+function isFramedTitle(lines: readonly string[]): boolean {
+  const [top, title, bottom] = lines;
+  return (
+    lines.length === BANNER_LINES &&
+    top !== undefined &&
+    title !== undefined &&
+    bottom !== undefined &&
+    ASTERISK_ONLY.test(top) &&
+    ASTERISK_ONLY.test(bottom) &&
+    isShortBannerTitle(title)
+  );
 }
 
 export function isAsteriskBanner(body: string): boolean {
@@ -80,17 +102,12 @@ export function isAsteriskBanner(body: string): boolean {
     )
     .filter((line) => line !== '');
   if (lines.length === 1) {
-    return isSingleLineBanner(lines[0] ?? '');
+    return lines.every((line) => isSingleLineBanner(line));
   }
   if (lines.length > 1 && lines.every((line) => ASTERISK_ONLY.test(line))) {
     return true;
   }
-  return (
-    lines.length === 3 &&
-    ASTERISK_ONLY.test(lines[0] ?? '') &&
-    ASTERISK_ONLY.test(lines[2] ?? '') &&
-    isShortBannerTitle(lines[1] ?? '')
-  );
+  return isFramedTitle(lines);
 }
 
 export function matchesFrom(

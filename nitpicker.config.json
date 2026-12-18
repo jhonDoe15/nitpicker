@@ -256,7 +256,7 @@
     },
     {
       "rule": "nitpicker/no-raised-test-timeout",
-      "paths": ["languages/typescript/adapters/layout-exclude.test.mts"],
+      "paths": ["languages/typescript/adapters/layout-exclude.integration.test.mts"],
       "reason": "The shared hook runs ten real analyzers (eslint, prettier, tsc, dependency-cruiser, jscpd and others) side by side over one fixture project, as they run for a user; that takes about eight seconds on an idle four-CPU machine, too close to the ten-second hook limit for a shared CI runner."
     },
     {
@@ -270,12 +270,12 @@
     },
     {
       "rule": "nitpicker/no-raised-test-timeout",
-      "paths": ["languages/typescript/adapters/oxlint/plan/hosted-plan.test.mts"],
+      "paths": ["languages/typescript/adapters/oxlint/plan/hosted-plan.integration.test.mts"],
       "reason": "The parity test plans two fixture packages with the shipped policy in separate planner processes and then four times in one process, in both orders; each plan loads the full rule set and the shipped policy afresh, which takes about twelve seconds on an idle four-CPU machine. The other tests in the file use the default."
     },
     {
       "rule": "nitpicker/no-node-process-per-test",
-      "paths": ["languages/typescript/adapters/oxlint/plan/hosted-plan.test.mts"],
+      "paths": ["languages/typescript/adapters/oxlint/plan/hosted-plan.integration.test.mts"],
       "reason": "The parity test compares plans from one process that serves several packages with plans from a planner process of its own; a fresh module graph per package is the thing under test, and it is only observable in a separate process."
     },
     {

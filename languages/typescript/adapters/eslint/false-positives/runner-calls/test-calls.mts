@@ -15,6 +15,7 @@ type Node = TypeScript.Node;
 
 const ts = typescriptApi();
 
+const DESCRIBE_ARGUMENTS_WITH_OPTIONS = 3;
 const INSPECTING_CALLS = new Set(['expect', 'expect.soft', 'vi.mocked', 'jest.mocked', 'mocked']);
 
 function isMemberRead(node: Node): boolean {
@@ -38,7 +39,7 @@ export function isInspectedMethod(node: Node): boolean {
   const between = [node, ...ancestorsOf(node)];
   const reachesArgument = between
     .slice(0, between.indexOf(argument))
-    .every((step) => !ts.isCallExpression(step) && !ts.isFunctionLike(step));
+    .every((step) => !(ts.isCallExpression(step) || ts.isFunctionLike(step)));
   const call = callTaking(argument);
   return reachesArgument && call !== undefined && INSPECTING_CALLS.has(calleeName(call) ?? '');
 }
@@ -85,13 +86,12 @@ export function assertsByExpectedError(report: Report): boolean {
   );
 }
 
-function isOptionsArgument(node: Node | undefined): boolean {
-  const inner = node === undefined ? undefined : unwrapped(node);
+function isOptionsArgument(node: Node): boolean {
+  const inner = unwrapped(node);
   return (
-    inner !== undefined &&
-    (ts.isObjectLiteralExpression(inner) ||
-      ts.isIdentifier(inner) ||
-      ts.isPropertyAccessExpression(inner))
+    ts.isObjectLiteralExpression(inner) ||
+    ts.isIdentifier(inner) ||
+    ts.isPropertyAccessExpression(inner)
   );
 }
 
@@ -101,9 +101,11 @@ export function isDescribeWithOptions(report: Report): boolean {
       ts.isCallExpression(candidate) &&
       candidate.arguments[0]?.getStart(report.sourceFile) === report.position,
   );
-  if (call === undefined || call.arguments.length < 3) {
+  if (call === undefined || call.arguments.length < DESCRIBE_ARGUMENTS_WITH_OPTIONS) {
     return false;
   }
   const last = call.arguments.at(-1);
-  return isOptionsArgument(call.arguments[1]) && last !== undefined && isFunctionNode(last);
+  return (
+    call.arguments.slice(1, 2).some(isOptionsArgument) && last !== undefined && isFunctionNode(last)
+  );
 }

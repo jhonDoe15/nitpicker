@@ -1,6 +1,6 @@
 import { isStringList } from '../../../../../shared/config.mts';
-import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
-import type { Group } from '../test-runner-engine/runner-engine.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { settingParts, type Group } from '../test-runner-engine/runner-engine.mts';
 import { i18nRuleIds } from './i18n-rules.mts';
 
 /** The eslint-plugin-formatjs rules the engine runs, with the preset's wrapper (`formatjs/mod.rs`). */
@@ -25,20 +25,12 @@ function isWholeNumber(value: unknown): boolean {
   return typeof value === 'number' && Number.isInteger(value);
 }
 
-/** The options each rule may take on the engine; a rule not named here takes none. */
 const OPTION_CHECKS: ReadonlyMap<string, OptionCheck> = new Map([
   ['formatjs/enforce-default-message', ([mode]) => MODES.has(mode)],
   ['formatjs/enforce-description', ([mode]) => MODES.has(mode)],
   ['formatjs/enforce-placeholders', ([given]) => hasOnly(given, 'ignoreList', isStringList)],
   ['formatjs/no-complex-selectors', ([given]) => hasOnly(given, 'limit', isWholeNumber)],
 ]);
-
-type SettingParts = { readonly severity: unknown; readonly options: readonly unknown[] };
-
-function settingParts(setting: unknown): SettingParts {
-  const [severity, ...options] = Array.isArray(setting) ? listOf(setting) : [setting];
-  return { severity, options };
-}
 
 function supportsOptions(ruleId: string, options: readonly unknown[]): boolean {
   if (options.length === 0) {
@@ -47,11 +39,6 @@ function supportsOptions(ruleId: string, options: readonly unknown[]): boolean {
   return options.length === 1 && OPTION_CHECKS.get(ruleId)?.(options) === true;
 }
 
-/**
- * The plugin reads `settings.formatjs`, or the whole `settings` without it. The engine reads the
- * two name lists the preset sets there and nothing else: `ignoreTag` or `excludeMessageDeclCalls`
- * there would change what the rules find.
- */
 function supportsSettings(settings: unknown): boolean {
   const given = fieldOf(settings, SETTINGS_KEY);
   if (typeof given !== 'object' || given === null || Array.isArray(given)) {

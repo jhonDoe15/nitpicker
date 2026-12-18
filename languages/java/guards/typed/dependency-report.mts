@@ -16,7 +16,7 @@ export type DependencyReport = {
   readonly buildFile?: string;
   readonly declared?: readonly Entry[];
   readonly classDirectories?: readonly string[];
-  readonly quarkusExtension?: boolean;
+  readonly quarkusExtension?: true;
 };
 export type DependencyFinding = {
   readonly tool: string;

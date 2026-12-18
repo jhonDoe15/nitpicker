@@ -181,6 +181,7 @@ describe('a base config without a test runner', () => {
     });
     const headPolicy = { tools: { tests: { runner: 'vitest', detectedRunner: 'jest' } } };
     const resolve = createBaseSetupResolver({
+      environment: {},
       headConfig: { tools: { tests: { runner: 'vitest' } } },
       headPolicy,
       liveProjectRoot: PACKAGE_ROOT,

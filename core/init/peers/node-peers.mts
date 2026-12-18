@@ -8,7 +8,7 @@ import {
 } from '../../../languages/typescript/typescript-api/api-redirect.mts';
 import { packageVersion } from '../../help/package-version.mts';
 import { PACKAGE_ROOT } from '../../tooling/tool-resolution.mts';
-import { describePackageManager } from '../detection/package-manager.mts';
+import { describePackageManager } from '../detection/install-commands.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
 import {
   cappedRange,

@@ -22,10 +22,6 @@ function applyEnvironment(settings: unknown): void {
   }
 }
 
-/**
- * Runs the tasks and serves the scheduler's memory ledger to them, so a task that starts more
- * processes of its own takes their memory from the same budget as the other tasks.
- */
 async function runWithLeases(
   tasks: unknown,
   signal: AbortSignal,

@@ -4,7 +4,7 @@ import { javaDocComments as untypedJavaDocComments } from './java-doc-comments.m
 const javaDocComments: (source: string) => {
   line: number;
   qualifier: string;
-  lines: unknown;
+  lines: readonly string[];
   detailed: unknown;
   kind?: string | undefined;
 }[] = untypedJavaDocComments;
@@ -377,5 +377,19 @@ describe('javaDocComments', () => {
         detailed: false,
       },
     ]);
+  });
+
+  it.each([
+    ['a type keyword without a name', '/** Doc. */\nclass'],
+    ['a type keyword followed by a reserved word', '/** Doc. */\nclass extends Base {}'],
+    ['an annotation mark without a type', '/** Doc. */\n@ 1'],
+  ])('finds no declaration for %s', (_name, source) => {
+    expect(declared(source)).toEqual([]);
+  });
+
+  it('keeps a </pre> that closes nothing in the text', () => {
+    const source = '/**\n * Sums.</pre> more\n */\nclass A {}';
+
+    expect(javaDocComments(source)[0]?.lines).toEqual(['Sums.</pre> more']);
   });
 });

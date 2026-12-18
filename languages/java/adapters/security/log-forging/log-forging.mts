@@ -20,9 +20,12 @@ const JSON_NOTE =
 type Options = { readonly projectRoot: string; readonly resourceRoots: readonly string[] };
 type Reader = (file: string) => SourceFacts | undefined;
 
+function qualifiedNameOf(result: SarifResult): string | undefined {
+  return result.locations?.[0]?.logicalLocations?.[0]?.fullyQualifiedName;
+}
+
 function methodName(result: SarifResult): string | undefined {
-  const qualified = result.locations?.[0]?.logicalLocations?.[0]?.fullyQualifiedName;
-  const parts = qualified?.replace(/\(.*$/u, '').split('.') ?? [];
+  const parts = qualifiedNameOf(result)?.replace(/\(.*$/u, '').split('.') ?? [];
   const name = parts.pop();
   const className = parts.pop()?.split('$').at(-1) ?? '';
   return name === undefined || name === '' ? undefined : sourceMethodName(name, className);

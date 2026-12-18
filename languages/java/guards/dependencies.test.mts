@@ -89,9 +89,11 @@ describe('dependencyFindings', () => {
       declared('commons-io', 'commons-io'),
     ];
     const ids = (quarkusExtension: boolean) =>
-      dependencyFindings({ analyzed: true, declared: quarkus, quarkusExtension }).map(
-        ({ identity }) => identity,
-      );
+      dependencyFindings({
+        analyzed: true,
+        declared: quarkus,
+        ...(quarkusExtension ? { quarkusExtension: true as const } : {}),
+      }).map(({ identity }) => identity);
 
     expect(ids(true)).toEqual(['unused:commons-io:commons-io']);
     expect(ids(false)).toEqual([
@@ -103,6 +105,13 @@ describe('dependencyFindings', () => {
 
   it('says nothing when the project has no main classes to compare with', () => {
     expect(dependencyFindings({ analyzed: false, declared: [declared('g', 'a')] })).toEqual([]);
+  });
+
+  it('says nothing about a report that declares nothing or lists no archives', () => {
+    const { archives: _archives, ...withoutArchives } = declared('g', 'a');
+
+    expect(dependencyFindings({ analyzed: true })).toEqual([]);
+    expect(dependencyFindings({ analyzed: true, declared: [withoutArchives] })).toEqual([]);
   });
 });
 

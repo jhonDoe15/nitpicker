@@ -1,7 +1,7 @@
 import { detectTestRunner } from '../../../languages/typescript/preset/test-runner/detect-runner.mts';
 import { RUNNER_NAMES } from '../../../languages/typescript/preset/test-runner/runners.mts';
 import { hasScopePackage } from '../../../languages/typescript/preset/eslint-config/scope-support.mts';
-import { describePackageManager } from './package-manager.mts';
+import { describePackageManager } from './install-commands.mts';
 import type { InitProject } from '../init-types.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 

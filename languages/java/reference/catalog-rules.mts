@@ -56,6 +56,7 @@ const CHECKSTYLE_OWN: Record<string, { summary: string; why: string }> = {
     why: "Nitpicker's Checkstyle configuration keeps state behind the class, so a caller cannot change a field in a way the class does not expect; public final fields are allowed.",
   },
 };
+const CHECKSTYLE_SYNTHETIC: Record<string, string> = { JavadocParse: 'javadoc' };
 const LAYOUT_CATEGORIES = new Set(['whitespace', 'indentation', 'blocks', 'sizes']);
 const CHECKSTYLE_DOCUMENTATION = 'https://checkstyle.org/checks';
 const SPOTBUGS_DOCUMENTATION = 'https://spotbugs.readthedocs.io/en/stable/bugDescriptions.html';
@@ -125,6 +126,10 @@ function checkstyleCheck(
   rule: string,
   texts: ToolText<CheckstyleText>,
 ): { name: string; category: string } {
+  const synthetic = CHECKSTYLE_SYNTHETIC[rule];
+  if (synthetic !== undefined) {
+    return { name: rule, category: synthetic };
+  }
   const module = CHECKSTYLE_ID_MODULES[rule] ?? rule;
   const name = Object.keys(texts.rules)
     .filter((check) => module.startsWith(check))
@@ -188,7 +193,7 @@ function entryOf(
   return ruleEntry({
     tool,
     rule,
-    page: tool in SECOND_HALF && rule >= 'M' ? SECOND_HALF[tool] : PAGES[tool],
+    page: Object.hasOwn(SECOND_HALF, tool) && rule >= 'M' ? SECOND_HALF[tool] : PAGES[tool],
     analyzers: JVM_ANALYZERS,
     builds: JVM_BUILDS,
     ...describe(rule, fields),

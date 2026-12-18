@@ -17,7 +17,7 @@ import { type AnalyzerRequest, runAnalyzers } from '../../execution/run-analyzer
 import type { Finding } from '../../../../shared/values/findings.mts';
 
 const inPolicyFile: <T>(policy: object, run: (policyFile: string) => T) => T = withHeadPolicyFile;
-const packageAnalyzers = configuredAnalyzers();
+const packageAnalyzers = configuredAnalyzers({});
 const LOST_CAUSE = [
   'Preserve the original cause when wrapping a caught failure: `new AppError(message, { cause: error })`.',
   ' An exception fits only when the original failure is deliberately dropped.',

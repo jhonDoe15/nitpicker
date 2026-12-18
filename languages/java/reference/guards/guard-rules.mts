@@ -19,7 +19,7 @@ const FORBIDDEN_SUMMARIES: Record<string, string> = {
 };
 const FORBIDDEN_WHY =
   "The forbidden-apis check reads the compiled main classes against nitpicker's own signature list: each signature is an API with a safer or more testable replacement, and the check reports every use.";
-const LINT_SUMMARIES: Record<string, string> = {
+const LINT_SUMMARIES = {
   'dep-ann': 'A declaration with a `@deprecated` Javadoc tag but no `@Deprecated` annotation.',
   strictfp: 'A redundant `strictfp` modifier on Java 17 or later.',
   synchronization: 'Synchronization on an instance of a value-based class.',

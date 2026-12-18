@@ -23,14 +23,26 @@ export function configuredWithTestFiles(
   { config, currentProjectRoot }: ConfiguredProject,
 ): TestFilePolicy {
   const { options } = cli;
-  const presetSet = presetAnalyzers(config, options.all ? cli.snapshotAnalyzers : cli.analyzers);
+  const { environment } = cli;
+  const presetSet = presetAnalyzers(
+    config,
+    options.all ? cli.snapshotAnalyzers : cli.analyzers,
+    environment,
+  );
   const detectedPolicy = resolveProjectHeadPolicy(config, currentProjectRoot, {
     maven: cli.environment['NITPICKER_MAVEN'],
   });
   const headPolicy: unknown = withProjectTestFiles(fieldsOf(detectedPolicy), {
     projectRoot: currentProjectRoot,
     liveProjectRoot: currentProjectRoot,
-    analyzers: requestedAnalyzers(options, configureAll(presetSet, config, detectedPolicy)),
+    analyzers: requestedAnalyzers(
+      options,
+      configureAll(presetSet, config, { headPolicy: detectedPolicy, environment }),
+    ),
   });
-  return { presetSet, headPolicy, analyzers: configureAll(presetSet, config, headPolicy) };
+  return {
+    presetSet,
+    headPolicy,
+    analyzers: configureAll(presetSet, config, { headPolicy, environment }),
+  };
 }

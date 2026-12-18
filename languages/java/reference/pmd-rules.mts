@@ -7,6 +7,7 @@ import {
   REVIEW_TOOL,
 } from '../catalog/kotlin/rules/review-rule-names.mts';
 import { readFileSync } from 'node:fs';
+import { textOf } from '../../../shared/values/readers.mts';
 import {
   asSentence,
   counterpartsOf,
@@ -57,10 +58,6 @@ const OWN_RULESETS: OwnRuleset[] = [
   { file: 'rules/guards-ruleset.xml', scope: 'Main sources only.' },
   { file: 'rules/test-honesty-ruleset.xml', scope: 'Test sources only.' },
 ];
-/**
- * Own rules with no XPath ruleset: the engine runs them in the PMD stand-in call (pmd-engine.mts),
- * so they print under `pmd/`. Name and message mirror engine/src/java/thread_locals.rs.
- */
 const ENGINE_OWN_RULES: OwnPmdRule[] = [
   {
     rule: 'ThreadLocalNeverRemoved',
@@ -103,11 +100,11 @@ function matchesOf(expression: RegExp, text: string): RegExpExecArray[] {
 export function leftOutPmdRules(): string[] {
   const ruleset = readRuleset(NITPICKER_RULESET);
   const excluded = matchesOf(CATEGORY_BLOCK, ruleset).flatMap(([, body]) =>
-    matchesOf(EXCLUDED_RULE, body ?? '').map((match) => match[1] ?? ''),
+    matchesOf(EXCLUDED_RULE, textOf(body)).map((match) => textOf(match[1])),
   );
   const named = new Set(
     OWN_RULESETS.flatMap(({ file }) =>
-      matchesOf(NAMED_REFERENCE, readRuleset(file)).map((match) => match[1] ?? ''),
+      matchesOf(NAMED_REFERENCE, readRuleset(file)).map((match) => textOf(match[1])),
     ),
   );
   return excluded.filter((rule) => !named.has(rule));
@@ -117,10 +114,10 @@ export function ownPmdRules(): OwnPmdRule[] {
   return [
     ...OWN_RULESETS.flatMap(({ file, scope, spring }) =>
       matchesOf(OWN_RULE, readRuleset(file)).map(([, rule, message]) => ({
-        rule: rule ?? '',
+        rule: textOf(rule),
         scope,
         spring: spring === true,
-        message: messageText(message ?? ''),
+        message: messageText(textOf(message)),
       })),
     ),
     ...ENGINE_OWN_RULES,

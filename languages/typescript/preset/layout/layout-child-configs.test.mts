@@ -80,6 +80,27 @@ describe('package-owned child configs', () => {
     expect(config.filter((entry) => entry.files?.length === 0)).toEqual([]);
   });
 
+  it('eslint.config.mjs relaxes the empty-pattern rule only in the Playwright files it lints', async () => {
+    vi.stubEnv('NITPICKER_DIFF_ESLINT_PROJECT_ROOT', temporaryProject({}));
+    const playwrightFiles = ['lib/main/page.ts', 'spec/page.spec.ts', 'scripts/page.ts'];
+
+    const config = await loadConfig(
+      'defaults/eslint.config.mjs',
+      { ...policy, playwrightFiles },
+      defaultEntries,
+    );
+
+    const relaxed = config.filter(
+      (entry) =>
+        entry.rules?.['no-empty-pattern'] !== undefined &&
+        entry.files?.includes('lib/main/page.ts'),
+    );
+
+    expect(relaxed.map((entry) => entry.files)).toEqual([
+      ['lib/main/page.ts', 'spec/page.spec.ts'],
+    ]);
+  });
+
   it('eslint.config.mjs lints the custom roots and ignores excluded paths', async () => {
     vi.stubEnv('NITPICKER_DIFF_ESLINT_PROJECT_ROOT', temporaryProject({}));
     const config = await loadConfig('defaults/eslint.config.mjs', policy, selectFilesAndIgnores);

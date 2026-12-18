@@ -11,6 +11,13 @@ const NOT_CODE = /\.(?:html?|s?css|less|json|svg|png)$/u;
 const MAX_VALUE = 4000;
 const PAIRS: Readonly<Record<string, string>> = { '[': ']', '{': '}', '(': ')' };
 
+function depthChange(character: string, open: string, close: string): number {
+  if (character === open) {
+    return 1;
+  }
+  return character === close ? -1 : 0;
+}
+
 function valueAt(text: string, start: number): string {
   const open = text[start] ?? '';
   const close = PAIRS[open];
@@ -18,10 +25,11 @@ function valueAt(text: string, start: number): string {
     return text.slice(start, text.indexOf('\n', start) + 1 || text.length);
   }
   let depth = 0;
-  for (let index = start; index < Math.min(text.length, start + MAX_VALUE); index += 1) {
-    depth += text[index] === open ? 1 : text[index] === close ? -1 : 0;
+  const window = text.slice(start, Math.min(text.length, start + MAX_VALUE));
+  for (const [offset, character] of window.split('').entries()) {
+    depth += depthChange(character, open, close);
     if (depth === 0) {
-      return text.slice(start, index + 1);
+      return text.slice(start, start + offset + 1);
     }
   }
   return text.slice(start, start + MAX_VALUE);
@@ -45,15 +53,24 @@ function entryGlobs(folder: string, entry: string): string[] {
     : [`${relative}.${CODE}`, `${relative}/index.${CODE}`];
 }
 
-export function bundlerEntries(projectRoot: string): string[] {
-  const names = existsSync(projectRoot) ? readdirSync(projectRoot) : [];
-  return names
-    .filter((name) => BUNDLER_CONFIG.test(name))
-    .flatMap((name) =>
-      entryPaths(readFileSync(path.join(projectRoot, name), 'utf8')).flatMap((entry) =>
-        entryGlobs('.', entry),
-      ),
-    );
+function listConfigs(projectRoot: string): string[] {
+  return existsSync(projectRoot) ? readdirSync(projectRoot) : [];
+}
+
+export function bundlerEntries(
+  projectRoot: string,
+  list: (folder: string) => string[] = listConfigs,
+): string[] {
+  const root = path.resolve(projectRoot);
+  return list(projectRoot).flatMap((name) => {
+    const config = path.resolve(root, name);
+    if (!config.startsWith(root + path.sep) || path.dirname(config) !== root) {
+      return [];
+    }
+    return BUNDLER_CONFIG.test(name)
+      ? entryPaths(readFileSync(config, 'utf8')).flatMap((entry) => entryGlobs('.', entry))
+      : [];
+  });
 }
 
 export function conventionalEntries(sourceRoots: readonly string[]): string[] {

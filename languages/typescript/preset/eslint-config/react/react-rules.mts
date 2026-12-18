@@ -1,4 +1,4 @@
-import { extraAccessibilityRuleNames } from './rules/accessibility-rules.mts';
+import { extraAccessibilityRuleNames } from './rules/accessibility/accessibility-rules.mts';
 import { nitpickerReactRuleIds } from './rules/nitpicker-rules.mts';
 import { thirdPartyReactRuleIds } from './rules/third-party-rules.mts';
 

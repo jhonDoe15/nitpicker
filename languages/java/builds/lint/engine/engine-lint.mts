@@ -21,12 +21,11 @@ import { lombokPath, MAIN_CATEGORIES } from '../lint-arguments.mts';
 import { posix } from '../lint-staging.mts';
 import { engineLevel, unsupportedArgument } from './engine-options.mts';
 
-/** What the engine answers for the files of a lint compile: javac's warning lines, and the files left to javac. */
 export type EngineLint = { readonly warnings: string; readonly handed: readonly string[] };
 export type EngineLintHooks = {
-  readonly environment?: EngineEnvironment;
+  readonly environment: EngineEnvironment;
   readonly run?: EngineStart;
-  readonly log?: (text: string) => void;
+  readonly log: (text: string) => void;
 };
 
 const RULE = '_JavacLint';
@@ -36,9 +35,7 @@ const REPORT = 'report.json';
 const ENGINE_TIMEOUT_MS = 15 * 60 * 1000;
 const FILES = 'files.txt';
 const CLASSPATH = 'classpath.txt';
-/** The javac version whose warnings the engine matches line for line. */
 const MATCHED_JAVAC = 21;
-/** Categories javac prints with any `-Xlint` list. */
 const ON_BY_DEFAULT = ['dep-ann', 'strictfp', 'synchronization', 'removal'];
 const JAVA_VERSION = /^JAVA_VERSION="(?:1\.)?(\d+)/mu;
 
@@ -50,18 +47,16 @@ function javacHome(javac: string): string | undefined {
 
 function javacMajor(home: string): number | undefined {
   const release = path.join(home, 'release');
-  const found = existsSync(release) ? JAVA_VERSION.exec(readFileSync(release, 'utf8')) : null;
-  return found === null ? undefined : Number(found[1]);
+  const version = JAVA_VERSION.exec(existsSync(release) ? readFileSync(release, 'utf8') : '')?.[1];
+  return version === undefined ? undefined : Number(version);
 }
 
-/** The categories a lint compile of the plan prints. */
-export function lintedCategories(plan: LintPlan): ReadonlySet<string> {
+function lintedCategories(plan: LintPlan): ReadonlySet<string> {
   const option =
     typeof plan['lintCategories'] === 'string' ? plan['lintCategories'] : MAIN_CATEGORIES;
   return new Set([...option.replace(/^-Xlint:/u, '').split(','), ...ON_BY_DEFAULT]);
 }
 
-/** Why the engine does not stand in for javac on this source set; nothing when it does. */
 export function engineLintReason(plan: LintPlan): string | undefined {
   const home = javacHome(plan.javac);
   if (home === undefined || !engineReadsJdk(home)) {
@@ -114,7 +109,6 @@ function handedFile(categories: ReadonlySet<string>, handBack: unknown): string[
     : [];
 }
 
-/** The engine's answer for the files of a lint compile, in the categories the plan's compile prints. */
 function answered(plan: LintPlan, report: unknown, sources: ReadonlySet<string>): EngineLint {
   const categories = lintedCategories(plan);
   const handed = new Set(
@@ -170,14 +164,12 @@ function ran(plan: LintPlan, sources: readonly string[], call: EngineCall): Engi
 export function engineLint(
   plan: LintPlan,
   sources: readonly string[],
-  hooks: EngineLintHooks = {},
+  { environment, log, run = runEngineSync }: EngineLintHooks,
 ): EngineLint | undefined {
-  const environment = hooks.environment ?? process.env;
   const binary = findEngine(environment);
   if (binary === undefined || sources.length === 0) {
     return undefined;
   }
-  const log = hooks.log ?? ((text: string) => process.stderr.write(text));
   const reason = engineLintReason(plan);
   const home = javacHome(plan.javac);
   if (reason !== undefined || home === undefined) {
@@ -194,7 +186,7 @@ export function engineLint(
       home,
       work,
       log,
-      run: hooks.run ?? runEngineSync,
+      run,
     });
   } catch (error) {
     log(

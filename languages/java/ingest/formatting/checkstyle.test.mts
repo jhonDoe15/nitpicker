@@ -15,7 +15,7 @@ function row(line: number, message: string, check: string): string {
 }
 
 function parseError(source: string, line = 3): string {
-  return `<error line="${line}" severity="error" message="${PARSE_ERROR}" source="${CHECKS}.${source}"/>`;
+  return `<error line="${String(line)}" severity="error" message="${PARSE_ERROR}" source="${CHECKS}.${source}"/>`;
 }
 
 describe('Javadoc parse errors', () => {
@@ -39,6 +39,14 @@ describe('Javadoc parse errors', () => {
       parseError('javadoc.JavadocParagraphCheck', 3),
       parseError('javadoc.SummaryJavadocCheck', 9),
     ]);
+    expect(ingestCheckstyle(xml, { root: '/work/app' }).findings).toHaveLength(2);
+  });
+
+  it('counts the parse errors that name no line as one comment', () => {
+    const noLine = `<error severity="error" message="${PARSE_ERROR}" source="${CHECKS}.javadoc.SummaryJavadocCheck"/>`;
+    const noMessage = `<error line="1" severity="error" source="${CHECKS}.javadoc.SummaryJavadocCheck"/>`;
+    const xml = report([noLine, noLine, noMessage]);
+
     expect(ingestCheckstyle(xml, { root: '/work/app' }).findings).toHaveLength(2);
   });
 

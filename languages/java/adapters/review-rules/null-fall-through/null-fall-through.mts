@@ -23,8 +23,6 @@ export function readNullFallThroughFindings(
 ): ReviewFinding[] {
   const finding = findingFactory();
   const texts = mainSourceTexts(projectRoot, options);
-  // A null branch that ends in a call which never returns (a Play render, a helper that always throws)
-  // does not fall through. The index parses sources only once a candidate branch is asked about.
   const ending = endingCalls(
     textIndex(texts.filter(({ kotlin }) => !kotlin)),
     options.policy?.neverReturns ?? [],
