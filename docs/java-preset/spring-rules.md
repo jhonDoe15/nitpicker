@@ -530,6 +530,10 @@ true)` class in the same file converts, directly or through a generic base class
   `SpringNoPostConstructIo` reports the call in a `@PostConstruct` method, in
   `InitializingBean.afterPropertiesSet()`, in a method that a `@Bean(initMethod = ...)` in the same
   file names, and in a private helper (two levels deep) that only those call.
+  Building or configuring an HTTP client and preparing a request are allowed. The rule reports
+  `RestOperations` requests, JDK `send` and `sendAsync`, and `RestClient` exchanges and response reads.
+  For `WebClient`, it looks for a blocking call, subscription or `toFuture()` in the same chain
+  as retrieval or exchange. It cannot follow a publisher stored for later use.
   `SmartInitializingSingleton.afterSingletonsInstantiated()` runs once every singleton is ready, so
   I/O there is accepted. `SpringNoServiceLocator` skips an `ApplicationContextInitializer` or
   `EnvironmentPostProcessor`, which runs before the context exists and has no injection, and

@@ -28,10 +28,19 @@ return (//ClassBody ! (
       or pmd-java:typeIs('org.springframework.jdbc.core.JdbcOperations')
       or pmd-java:typeIs('org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations')
       or pmd-java:typeIs('org.springframework.jdbc.core.simple.JdbcClient')
-      or pmd-java:typeIs('org.springframework.web.client.RestOperations')
-      or pmd-java:typeIs('org.springframework.web.client.RestClient')
-      or pmd-java:typeIs('org.springframework.web.reactive.function.client.WebClient')
-      or pmd-java:typeIs('java.net.http.HttpClient')]]
+      or (pmd-java:typeIs('org.springframework.web.client.RestOperations')
+        and ../@MethodName = ('getForObject', 'getForEntity', 'headForHeaders', 'postForLocation',
+          'postForObject', 'postForEntity', 'put', 'patchForObject', 'delete',
+          'optionsForAllow', 'exchange', 'execute'))
+      or (pmd-java:typeIs('org.springframework.web.client.RestClient.ResponseSpec')
+        and ../@MethodName = ('body', 'toEntity', 'toBodilessEntity'))
+      or (pmd-java:typeIs('org.springframework.web.client.RestClient.RequestHeadersSpec')
+        and ../@MethodName = 'exchange')
+      or (pmd-java:typeIs('org.springframework.web.reactive.function.client.WebClient.RequestHeadersSpec')
+        and ../@MethodName = ('retrieve', 'exchange', 'exchangeToMono', 'exchangeToFlux')
+        and ../ancestor::MethodCall[@MethodName = ('block', 'blockOptional', 'blockFirst', 'blockLast',
+          'subscribe', 'subscribeWith', 'toFuture')])
+      or (pmd-java:typeIs('java.net.http.HttpClient') and ../@MethodName = ('send', 'sendAsync'))]]
 )) | ()
 ]]></value></property></properties>
   </rule>
