@@ -188,3 +188,33 @@ public class V {
         vec![(3, 2, "Uninitialized read of w in new p.V$1(V, Boolean)".to_string(), "member:p.V$1.w".to_string())]
     );
 }
+
+/// An annotation element named like a field (`@Label(kind = ...)`) is no read of the field; a read of the same
+/// field in the constructor before it is written still is.
+#[test]
+fn annotation_element_names_are_not_reads_of_fields() {
+    let source = "\
+package p;
+public class V {
+    @interface Label { String kind() default \"\"; String title() default \"\"; }
+    @Label(kind = \"list\")
+    public String tree;
+    public String kind = getClass().getSimpleName();
+    static class Item {
+        @Label(title = \"Title\")
+        String title;
+    }
+    static class Pair {
+        @Label(title = \"x\")
+        private String title;
+        String alias;
+        Pair(String value) {
+            alias = title;
+            title = value;
+        }
+    }
+}
+";
+    let lines: Vec<u64> = uninit_findings(source, "annotation_elements").into_iter().map(|(line, ..)| line).collect();
+    assert_eq!(lines, vec![16]);
+}

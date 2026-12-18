@@ -4,7 +4,9 @@
 //! for-each loop over anything but an array, and calls only JDK methods without side effects (`jdk.rs`) and
 //! methods of the run, which `settle.rs` judges. The static initializer of each class is summed up the same way,
 //! its stores into the static fields of its own class allowed. This is narrower than SpotBugs, which also lets a body change the
-//! objects it created itself: such bodies are taken as having side effects.
+//! objects it created itself: such bodies are taken as having side effects. `selfish_summaries` judges the methods
+//! the same way but lets them store into the fields of their own object, as FindUselessObjects takes a call that
+//! changes only the object it is made on (`locals/useless.rs`).
 use super::super::Context;
 use super::jdk;
 use crate::engine::source::{children, walk};
@@ -44,6 +46,8 @@ struct Scan<'c, 'a> {
     /// as ignored have no effect.
     lenient: bool,
     constructor: bool,
+    /// A method may store into the fields of its own object, as a constructor may.
+    selfish: bool,
     /// The class whose fields a constructor may store into.
     owner: Option<String>,
     /// The class whose static fields the body may store into: set for its static initializer only.
@@ -58,13 +62,13 @@ impl Scan<'_, '_> {
             "identifier" => match self.context.resolver.binding(target, name) {
                 Some(Binding::Local(_)) => true,
                 Some(Binding::Field(_, info, field)) if field.flags & flag::STATIC != 0 => self.initializing.as_deref() == Some(info.name.as_str()),
-                Some(Binding::Field(_, info, _)) => self.constructor && self.owner.as_deref() == Some(info.name.as_str()),
+                Some(Binding::Field(_, info, _)) => (self.constructor || self.selfish) && self.owner.as_deref() == Some(info.name.as_str()),
                 None => false,
             },
             "field_access" => {
                 let object = target.child_by_field_name("object");
                 let own = self.initializing.as_deref().is_some_and(|own| object.is_some_and(|object| own.rsplit(['.', '$']).next() == Some(self.context.text(object))));
-                own || (self.constructor && object.is_some_and(|object| object.kind() == "this"))
+                own || ((self.constructor || self.selfish) && object.is_some_and(|object| object.kind() == "this"))
             }
             _ => false,
         }
@@ -150,6 +154,15 @@ fn parameter_key(context: &Context, member: Node) -> String {
 
 /// The summaries of every method and constructor of the file; a class without a constructor gets its default one.
 pub fn summaries(context: &Context, lenient: bool) -> Vec<Summary> {
+    summaries_with(context, lenient, false)
+}
+
+/// The summaries with methods that may store into the fields of their own object.
+pub fn selfish_summaries(context: &Context) -> Vec<Summary> {
+    summaries_with(context, false, true)
+}
+
+fn summaries_with(context: &Context, lenient: bool, selfish: bool) -> Vec<Summary> {
     let mut found = Vec::new();
     for (own, class) in &context.classes {
         let Some(body) = class.child_by_field_name("body").or_else(|| children(*class).into_iter().find(|part| part.kind() == "class_body")) else { continue };
@@ -171,7 +184,7 @@ pub fn summaries(context: &Context, lenient: bool) -> Vec<Summary> {
             constructors += usize::from(constructor);
             let parameters = if member.kind() == "compact_constructor_declaration" { components(context, own) } else { parameter_key(context, *member) };
             let key = (own.clone(), name, parameters);
-            let mut scan = Scan { context, lenient, constructor, owner: Some(own.clone()), initializing: None, summary: Summary { key, clean: plain || !constructor, virtual_calls: Vec::new(), direct_calls: Vec::new(), open_default: false, empty_void: false } };
+            let mut scan = Scan { context, lenient, selfish, constructor, owner: Some(own.clone()), initializing: None, summary: Summary { key, clean: plain || !constructor, virtual_calls: Vec::new(), direct_calls: Vec::new(), open_default: false, empty_void: false } };
             if let Some(code) = member.child_by_field_name("body") {
                 scan.visit(code);
                 let delegates = code.named_child(0).is_some_and(|first| first.kind() == "explicit_constructor_invocation");
@@ -191,20 +204,20 @@ pub fn summaries(context: &Context, lenient: bool) -> Vec<Summary> {
         }
         if class.kind() == "object_creation_expression" {
             let creation = *class;
-            let mut scan = Scan { context, lenient, constructor: true, owner: Some(own.clone()), initializing: None, summary: Summary { key: (own.clone(), "<init>".to_string(), String::new()), clean: true, virtual_calls: Vec::new(), direct_calls: Vec::new(), open_default: false, empty_void: false } };
+            let mut scan = Scan { context, lenient, selfish, constructor: true, owner: Some(own.clone()), initializing: None, summary: Summary { key: (own.clone(), "<init>".to_string(), String::new()), clean: true, virtual_calls: Vec::new(), direct_calls: Vec::new(), open_default: false, empty_void: false } };
             anonymous_super(&mut scan, creation);
             initializers.iter().for_each(|initializer| scan.visit(*initializer));
             found.push(scan.summary);
         }
         if constructors == 0 && plain {
             let parameters = if record { components(context, own) } else { String::new() };
-            let mut scan = Scan { context, lenient, constructor: true, owner: Some(own.clone()), initializing: None, summary: Summary { key: (own.clone(), "<init>".to_string(), parameters), clean: true, virtual_calls: Vec::new(), direct_calls: Vec::new(), open_default: false, empty_void: false } };
+            let mut scan = Scan { context, lenient, selfish, constructor: true, owner: Some(own.clone()), initializing: None, summary: Summary { key: (own.clone(), "<init>".to_string(), parameters), clean: true, virtual_calls: Vec::new(), direct_calls: Vec::new(), open_default: false, empty_void: false } };
             super_call(&mut scan, *class);
             initializers.iter().for_each(|initializer| scan.visit(*initializer));
             found.push(scan.summary);
         }
         let key = (own.clone(), CLINIT.to_string(), String::new());
-        let mut scan = Scan { context, lenient, constructor: false, owner: None, initializing: Some(own.clone()), summary: Summary { key, clean: true, virtual_calls: Vec::new(), direct_calls: Vec::new(), open_default: false, empty_void: false } };
+        let mut scan = Scan { context, lenient, selfish, constructor: false, owner: None, initializing: Some(own.clone()), summary: Summary { key, clean: true, virtual_calls: Vec::new(), direct_calls: Vec::new(), open_default: false, empty_void: false } };
         let statics = members.iter().filter(|member| {
             matches!(member.kind(), "static_initializer" | "constant_declaration") || (member.kind() == "field_declaration" && (crate::java::helpers::has_modifier(**member, "static") || class.kind() == "interface_declaration"))
         });

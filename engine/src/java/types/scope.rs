@@ -719,6 +719,7 @@ impl<'a> Resolver<'a> {
             immutable_type_parameters: Self::marks_type_parameter(member, |name| self.file.text_of(name), "ImmutableTypeParameter"),
             nullness_marks: false,
             generated: false,
+            halts: false,
         }
     }
 
