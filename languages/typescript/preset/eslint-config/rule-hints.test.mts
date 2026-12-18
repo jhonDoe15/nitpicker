@@ -1,6 +1,7 @@
 import { Linter, type Rule } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import { withHint } from './typed/rule-views.mts';
+import { withoutFixes } from './rule-hints.mts';
 
 const hint = ' Add an exception.';
 
@@ -104,5 +105,22 @@ describe('withHint', () => {
 
   it('gives a rule without declared messages an empty message table', () => {
     expect(withHint(plainMessageRule, hint).meta?.messages).toEqual({});
+  });
+});
+
+describe('withoutFixes', () => {
+  it('wraps a rule that declares no meta', () => {
+    const bare: Rule.RuleModule = { create: () => ({}) };
+
+    expect(withoutFixes(bare).meta).toEqual({});
+  });
+
+  it('drops the fix declarations of the meta of a rule that has one', () => {
+    const fixing: Rule.RuleModule = {
+      meta: { type: 'problem', fixable: 'code', hasSuggestions: true },
+      create: () => ({}),
+    };
+
+    expect(withoutFixes(fixing).meta).toEqual({ type: 'problem' });
   });
 });
