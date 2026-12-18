@@ -36,10 +36,8 @@ fn sources(folder: &std::path::Path, found: &mut Vec<(String, String)>) {
 /// The flags read from the process-wide settings: the same for every source set of a build.
 const BUILD_WIDE: &[&str] = &[
     "--deeply-nested-max-depth",
-    "--errorprone-quiet-generated",
     "--format",
     "--jdk",
-    "--nullaway-packages",
     "--slow-files",
     "--spotbugs-exact",
     "--spotbugs-low-priority",
