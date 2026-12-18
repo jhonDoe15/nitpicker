@@ -197,6 +197,8 @@ function runGradle(
 }
 
 // The node command nitpicker's Gradle tasks start, with the Error Prone and SpotBugs engine steps faked.
+// The fake catches the engine helpers by their command line, so a build that uses it turns the Node call
+// servers off: a call they serve runs inside a server process, not a node process of its own.
 function fakeEngineNode(root: string, mode: 'answers' | 'leaves' | 'fails'): string {
   const script = path.join(root, 'fake-engine.mjs');
   const node = path.join(root, `fake-node-${mode}.sh`);
@@ -314,12 +316,14 @@ describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle worker
       const answered = projectWith(CONCURRENT, TOOL_JARS);
       const answeredRun = runGradle(answered, [
         `-Pnitpicker.node=${fakeEngineNode(answered, 'answers')}`,
+        '-Pnitpicker.nodeCalls=false',
         'nitpickerErrorProne',
         'nitpickerSpotbugs',
       ]);
       const left = projectWith(CONCURRENT, TOOL_JARS);
       const leftRun = runGradle(left, [
         `-Pnitpicker.node=${fakeEngineNode(left, 'leaves')}`,
+        '-Pnitpicker.nodeCalls=false',
         'nitpickerErrorProne',
         'nitpickerSpotbugs',
       ]);
@@ -385,6 +389,7 @@ describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle worker
       const failed = runGradle(root, [
         '--info',
         `-Pnitpicker.node=${fakeEngineNode(root, 'fails')}`,
+        '-Pnitpicker.nodeCalls=false',
         'nitpickerSpotbugs',
       ]);
       const output = failed.stdout + failed.stderr;
