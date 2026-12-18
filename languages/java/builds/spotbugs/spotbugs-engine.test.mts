@@ -17,6 +17,7 @@ import {
   EXCLUDE_FILE,
   FILTERED_DETECTORS,
   spotbugsArgumentsFor,
+  spotbugsDroppedArguments,
 } from './detectors/spotbugs-detectors.mts';
 import { DROPPED_DETECTORS, DROPPED_PATTERNS } from './detectors/spotbugs-dropped.mts';
 
@@ -144,7 +145,7 @@ describe('spotbugsOnEngine', () => {
       'a finding cannot be read',
       engineWriting({ findings: [finding('CT_CONSTRUCTOR_THROW', 'odd')] }),
     ],
-  ])('leaves every pattern to SpotBugs when %s', (_, run) => {
+  ])('leaves every pattern but the deliberate drops to SpotBugs when %s', (_, run) => {
     const plan = planIn();
     const lines: string[] = [];
 
@@ -153,7 +154,7 @@ describe('spotbugsOnEngine', () => {
       log: { write: (text: string) => lines.push(text) },
     });
 
-    expect(added).toStrictEqual([]);
+    expect(added).toStrictEqual(spotbugsDroppedArguments(plan.reportDir));
     expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
     expect(lines.join('')).toMatch(
       /^nitpicker: the engine did not run its SpotBugs patterns, SpotBugs runs them: .+\n$/u,
@@ -183,7 +184,7 @@ describe('spotbugsOnEngine', () => {
       log: { write: (text) => messages.push(text) },
     });
 
-    expect(added).toStrictEqual([]);
+    expect(added).toStrictEqual(spotbugsDroppedArguments(plan.reportDir));
     expect(messages).toHaveLength(1);
   });
 
