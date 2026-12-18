@@ -30,7 +30,7 @@ function isSymbolicLink(file: string): boolean {
   }
 }
 
-export function isLinkedWorkspacePackage(projectDirectory: string, name: string): boolean {
+function isLinkedWorkspacePackage(projectDirectory: string, name: string): boolean {
   return ancestorDirectories(path.dirname(path.resolve(projectDirectory))).some((directory) =>
     isSymbolicLink(path.join(directory, 'node_modules', name)),
   );
@@ -102,11 +102,11 @@ function inheritedPaths(
     { ...typescript.sys, readDirectory: () => [] },
     projectDirectory,
   );
-  const { paths, pathsBasePath } = parsed.options;
+  const { paths, pathsBasePath, baseUrl } = parsed.options;
   if (paths === undefined) {
     return {};
   }
-  const base = textOf(pathsBasePath) ?? projectDirectory;
+  const base = baseUrl ?? textOf(pathsBasePath) ?? projectDirectory;
   return Object.fromEntries(
     Object.entries(paths).map(([key, targets]) => [
       key,
