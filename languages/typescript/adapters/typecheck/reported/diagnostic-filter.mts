@@ -11,6 +11,16 @@ export type DiagnosticFilter = {
   readonly isUntypedGlobal: (diagnostic: TypeScript.Diagnostic) => boolean;
 };
 
+function isLeftOut(file: string, filter: DiagnosticFilter): boolean {
+  const { layout } = filter;
+  return (
+    layout.isExcluded(file) ||
+    layout.isGeneratedPath(file) ||
+    (layout.isFixturePath(file) && JAVASCRIPT_FILE.test(file)) ||
+    filter.contextOnly.has(file)
+  );
+}
+
 export function isReportedDiagnostic(
   diagnostic: TypeScript.Diagnostic,
   filter: DiagnosticFilter,
@@ -23,11 +33,5 @@ export function isReportedDiagnostic(
   }
   const file = projectFile(filter.projectRoot, diagnostic.file.fileName);
   const untypedGlobal = filter.layout.isTestFile(file) && filter.isUntypedGlobal(diagnostic);
-  return !(
-    filter.layout.isExcluded(file) ||
-    filter.layout.isGeneratedPath(file) ||
-    (filter.layout.isFixturePath(file) && JAVASCRIPT_FILE.test(file)) ||
-    filter.contextOnly.has(file) ||
-    untypedGlobal
-  );
+  return !(isLeftOut(file, filter) || untypedGlobal);
 }
