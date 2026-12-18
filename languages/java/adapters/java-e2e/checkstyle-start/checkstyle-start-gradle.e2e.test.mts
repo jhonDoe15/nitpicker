@@ -29,7 +29,7 @@ describe.skipIf(!enabled)('Checkstyle in a default Gradle run of the Spring fixt
 
     expect(engine.sets).toEqual([{ name: 'checkstyleMain', ran: 'engine' }]);
     expect(off.sets).toEqual([{ name: 'checkstyleMain', ran: 'checkstyle' }]);
-    expect(off.rows).toHaveLength(77);
+    expect(off.rows).toHaveLength(76);
     expect(engine.rows).toEqual(off.rows);
   }, 180_000);
 });

@@ -1,7 +1,8 @@
 //! The doc comment Lombok leaves on a field it writes accessors from. Each getter, setter, wither or builder setter it
 //! writes copies the field's comment and registers a clean-up that strips the field's own: the `--- GETTER ---` style
 //! sections, then the `@return` lines (getter) or the `@param` lines (setter kinds), unless the accessor took its text
-//! from a section of its own. The new comment reports every position at the start of the field.
+//! from a section of its own. The new comment reports every position at the start of the field, and Error Prone
+//! reports nothing on it when the field's first modifier is a field-level accessor annotation, which Lombok removes.
 use super::Context;
 use super::doc::Comment;
 use crate::engine::source::ancestor;
@@ -18,8 +19,11 @@ pub enum FieldDoc {
     Rewritten(Comment),
     /// The engine cannot tell: the file is left to Error Prone.
     Unknown,
+    /// Lombok sets a comment Error Prone reports nothing on.
+    Unreported,
 }
 
+const FIELD_ACCESSORS: &[&str] = &["lombok.Getter", "lombok.Setter", "lombok.With", "lombok.experimental.Wither", "lombok.experimental.WithBy"];
 const TYPES: &[&str] = &["class_declaration", "enum_declaration", "record_declaration", "interface_declaration"];
 const SPACE: &str = r"[ \t\n\x0B\x0C\r]";
 
@@ -195,9 +199,25 @@ pub fn field_doc(context: &Context, field: Node, comment: &Comment) -> FieldDoc 
         return FieldDoc::Unknown;
     }
     match cleaned(text, found.getter, found.setters.first().copied()) {
+        Some(_) if leads_with_written_accessor(context, field, &found) => FieldDoc::Unreported,
         Some(rewritten) => FieldDoc::Rewritten(Comment::rewritten(&rewritten, field.start_byte())),
         None => FieldDoc::Unknown,
     }
+}
+
+fn leads_with_written_accessor(context: &Context, field: Node, found: &Written) -> bool {
+    let Some(first) = crate::java::helpers::modifiers(field).and_then(|modifiers| modifiers.child(0)) else { return false };
+    if !super::lombok_rewrites::named(context, first, FIELD_ACCESSORS) {
+        return false;
+    }
+    if first.child_by_field_name("arguments").is_some_and(|arguments| context.text(arguments).contains("NONE")) {
+        return false;
+    }
+    if super::lombok_rewrites::named(context, first, &["lombok.Getter"]) {
+        return found.getter.is_some();
+    }
+    let setter = super::lombok_rewrites::named(context, first, &["lombok.Setter"]);
+    !found.setters.is_empty() && !(setter && crate::java::helpers::has_modifier(field, "final"))
 }
 
 #[cfg(test)]

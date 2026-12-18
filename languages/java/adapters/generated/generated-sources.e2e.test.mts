@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
+import { ENGINE_REPORT } from '../../builds/errorprone/engine-diagnostics.mts';
 import { useGeneratedGradleProject } from './test-support/generated-gradle-project.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
@@ -20,9 +21,12 @@ describe.skipIf(!enabled)('a Gradle build with generated source roots', () => {
   it.each(['pmd.sarif', 'spotbugs.sarif', 'errorprone.json'])(
     'names the hand-written class and no generated one in %s',
     (name) => {
-      const named = project
-        .reportTexts(name)
-        .flatMap(({ text }) => CLASSES.filter((className) => text.includes(className)));
+      const texts = [name, ...(name === 'errorprone.json' ? [ENGINE_REPORT] : [])].flatMap((file) =>
+        project.reportTexts(file),
+      );
+      const named = CLASSES.filter((className) =>
+        texts.some(({ text }) => text.includes(className)),
+      );
 
       expect(named).toEqual(['Written']);
     },

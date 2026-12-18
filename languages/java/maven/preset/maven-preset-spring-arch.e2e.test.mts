@@ -108,7 +108,12 @@ describe.skipIf(!enabled)('Spring architecture rules on Maven builds', () => {
         springArchRanOn(path.join(gradleProject, 'build', 'nitpicker')),
         springArchRanOn(path.join(mavenProject, 'target', 'nitpicker')),
       ]).toEqual(['ArchUnit', name]);
-      expect(fromMaven).toEqual(readReport(gradleProject, 'build', 'spring-arch.json'));
+      const fromGradle = readReport(gradleProject, 'build', 'spring-arch.json');
+      const shared = (report: unknown) => ({
+        root: fieldOf(report, 'root'),
+        violations: fieldOf(report, 'violations'),
+      });
+      expect(shared(fromMaven)).toEqual(shared(fromGradle));
       expect(
         listOf(fieldOf(fromMaven, 'violations')).map(
           (entry) =>

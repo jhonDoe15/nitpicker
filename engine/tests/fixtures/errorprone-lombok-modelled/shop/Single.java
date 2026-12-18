@@ -37,4 +37,16 @@ public class Single {
     out += Objects.requireNonNull(text);
     return text == null ? out : text;
   }
+
+  /**
+   * Lombok removes the getter annotation that comes first, and Error Prone reports nothing on the comment.
+   * @param code stays.
+   */
+  @Getter String code;
+
+  /**
+   * Another annotation comes first: reported where the field starts.
+   * @param label stays.
+   */
+  @Deprecated @Getter String label;
 }

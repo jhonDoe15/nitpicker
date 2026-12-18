@@ -123,8 +123,13 @@ function reports(root: string, modules: Modules): Record<string, string> {
 function analyze(root: string, hosted: boolean, trace: string, preset: string): unknown {
   vi.stubEnv(HOSTS_OFF_VARIABLE, hosted ? undefined : '1');
   vi.stubEnv(TRACE_VARIABLE, hosted ? trace : undefined);
+  vi.stubEnv('NITPICKER_ENGINE', 'off');
   try {
-    return collectJavaFindings(root, { maven, policy: { quick: true, preset } });
+    return collectJavaFindings(root, {
+      maven,
+      policy: { quick: true, preset },
+      environment: { ...process.env },
+    });
   } finally {
     vi.unstubAllEnvs();
   }

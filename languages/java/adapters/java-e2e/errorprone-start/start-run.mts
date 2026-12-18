@@ -100,3 +100,11 @@ export function removeFolders(runs: readonly Pick<StartRun, 'folders'>[]): void 
     rmSync(directory, { recursive: true, force: true });
   }
 }
+
+const ENGINE_DEPARTURES: readonly RegExp[] = [
+  /^InterruptedExceptionSwallowed \S+ This method can throw InterruptedException but declares that it throws /u,
+];
+
+export function withoutEngineDepartures(rows: readonly string[]): string[] {
+  return rows.filter((row) => !ENGINE_DEPARTURES.some((departure) => departure.test(row)));
+}
