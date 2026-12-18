@@ -272,6 +272,7 @@ describe('the hygiene configuration hash', () => {
       'hygiene/schema/statements/comma-parts.mts',
       'hygiene/schema/statements/later-changes.mts',
       'hygiene/schema/statements/sql-statements.mts',
+      'hygiene/schema/statements/sql-tokens.mts',
       'hygiene/tracked-files.mts',
       'jsonc/jsonc.mts',
       'lists/items.mjs',
