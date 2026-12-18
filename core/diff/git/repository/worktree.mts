@@ -140,7 +140,8 @@ function checkOutCone(
     DETACH,
     commitSha,
   ]);
-  if (coneBreaksLinks(worktreeRoot, { commitSha, cone })) {
+  const linksChecked = attempt(() => coneBreaksLinks(worktreeRoot, { commitSha, cone }));
+  if (!linksChecked.ok || linksChecked.value) {
     unregisterWorktree(repositoryRoot, worktreeRoot);
     runGit(repositoryRoot, [WORKTREE, 'add', DETACH, worktreeRoot, commitSha]);
   }
