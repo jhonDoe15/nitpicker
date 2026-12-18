@@ -34,7 +34,10 @@ const policyModulePath: (file: string) => string = checkoutModulePath;
 
 export const TRUSTED_TOOL_ROOT: string = PACKAGE_ROOT;
 
-export function runDependencyCruiser(options: QualityAreaOptions, layout: Layout): CruiseReport {
+export function runDependencyCruiser(
+  options: QualityAreaOptions,
+  layout: Layout,
+): Promise<CruiseReport> {
   return loadProjectModules({
     projectRoot: options.projectRoot,
     policyRoot: options.policyRoot,
