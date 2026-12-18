@@ -127,10 +127,7 @@ function elementSources(source: SourceFile, index: number, receiver: string): st
     }
     opens.push(source.opener[open] ?? -1);
   }
-  const loop = tokens.findIndex(
-    (token, at) => token.text === receiver && tokens[at + 1]?.text === 'in' && at < index,
-  );
-  return loop >= 0 ? [...found, tokens[loop + 2]?.text ?? ''] : found;
+  return found;
 }
 
 function qualifiedOwner(source: SourceFile, index: number, classes: readonly OwnClass[]): boolean {

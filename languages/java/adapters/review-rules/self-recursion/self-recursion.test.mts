@@ -182,3 +182,87 @@ describe('SelfRecursion in Kotlin', () => {
     ).toEqual([]);
   });
 });
+
+describe('SelfRecursion receivers in Kotlin', () => {
+  it.each([
+    [
+      'a lambda with a named parameter over the children',
+      '  val children: List<Walker> = listOf()\n  fun walk() {\n    children.forEach { c -> c.walk() }\n  }',
+      [5],
+    ],
+    [
+      'a call qualified by the class name',
+      '  fun total(n: Int): Int = if (n == 0) 0 else Walker.total(n - 1)',
+      [3],
+    ],
+    [
+      'a call qualified by a longer path',
+      '  fun total(n: Int): Int = if (n == 0) 0 else shop.Walker.total(n - 1)',
+      [],
+    ],
+    [
+      'a lambda over a collection of another class',
+      '  val children: List<Node> = listOf()\n  fun walk() {\n    children.forEach { it.walk() }\n  }',
+      [],
+    ],
+    [
+      'a loop over a collection that is not declared',
+      '  fun walk() {\n    for (child in missing) child.walk()\n  }',
+      [],
+    ],
+    [
+      'a call that two overloads of the same arity could take',
+      '  fun put(key: String) { if (key.isEmpty()) put(key) }\n  fun put(key: Int) {}',
+      [],
+    ],
+  ])('reports %s', (_name, body, lines) => {
+    expect(kotlin(body).map(({ location }) => location.line)).toEqual(lines);
+  });
+});
+
+describe('SelfRecursion overloads in Java', () => {
+  it.each([
+    [
+      'a call with a literal of a type no overload takes',
+      '  void put(String key, int n) { put("a", 1); }\n  void put(int key, String n) { put(1, "a"); }',
+      [],
+    ],
+    [
+      'a call that passes an untyped value to two overloads',
+      '  void put(String key) { put(other); }\n  void put(int key) { }',
+      [],
+    ],
+    [
+      'a call that passes a parameter to the overload of its own type',
+      '  void put(String key) { if (key.isEmpty()) { put(key); } }\n  void put(int key) { }',
+      [3],
+    ],
+    [
+      'a call with a number that is not an integer',
+      '  void put(String key) { put(1.5); }\n  void put(int key) { }',
+      [],
+    ],
+    [
+      'a call with an unnamed argument expression',
+      '  void put(String key) { put(key + 1); }\n  void put(int key) { }',
+      [],
+    ],
+    [
+      'a recursive call made twice from one method',
+      '  int fib(int n) { if (n < 2) { return n; } return fib(n - 1) + fib(n - 2); }',
+      [3],
+    ],
+    [
+      'a call to a name declared with another number of parameters',
+      '  void run(int a, int b) { if (a > 0) { run(a); } }',
+      [],
+    ],
+    [
+      'a call that passes an array to overloads',
+      '  void put(String[] key) { if (key == null) { put(key); } }\n  void put(int key) { }',
+      [],
+    ],
+  ])('reports %s', (_name, body, lines) => {
+    expect(java(body).map(({ location }) => location.line)).toEqual(lines);
+  });
+});
