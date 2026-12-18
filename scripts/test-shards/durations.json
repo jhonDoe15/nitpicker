@@ -144,7 +144,7 @@
   "languages/typescript/preset/eslint-config/policy/production-policy.test.mts": 5,
   "languages/typescript/preset/eslint-config/react/react-scope.test.mts": 7,
   "languages/typescript/preset/eslint-config/react/react-styling.test.mts": 5,
-  "languages/typescript/preset/eslint-config/react/rules/accessibility-rules.test.mts": 5,
+  "languages/typescript/preset/eslint-config/react/rules/accessibility/accessibility-rules.test.mts": 5,
   "languages/typescript/preset/eslint-config/react/rules/static-components.test.mts": 5,
   "languages/typescript/preset/eslint-config/react/rules/third-party-rules.test.mts": 8,
   "languages/typescript/preset/eslint-config/react/strict-react.test.mts": 7,

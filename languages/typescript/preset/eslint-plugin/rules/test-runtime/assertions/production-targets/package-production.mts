@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { ancestorDirectories as untypedAncestorDirectories } from '../../../../../../../../shared/filesystem.mts';
 import { resolveModuleSpecifier as untypedResolveModuleSpecifier } from '../../../../../modules/module-resolution.mts';
 import { readLayout } from '../../../typed/policy-views.mts';
 
@@ -7,6 +8,8 @@ const resolveModuleSpecifier: (
   written: string,
   containingFile: string,
 ) => { readonly kind: string; readonly path?: string | undefined } = untypedResolveModuleSpecifier;
+
+const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
 
 const CODE_FILE = /\.[cm]?[jt]sx?$/u;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/u;
@@ -18,29 +21,19 @@ const TEST_SUPPORT_PATH = new RegExp(
 const MANIFEST = 'package.json';
 
 function packageRootOf(start: string): string | undefined {
-  let directory = start;
-  for (;;) {
-    if (existsSync(path.join(directory, MANIFEST))) {
-      return directory;
-    }
-    const parent = path.dirname(directory);
-    if (parent === directory) {
-      return undefined;
-    }
-    directory = parent;
-  }
+  return ancestorDirectories(start).find((directory) => existsSync(path.join(directory, MANIFEST)));
 }
 
 function isInside(root: string, location: string): boolean {
   const relative = path.relative(root, location);
-  return !relative.startsWith('..') && !path.isAbsolute(relative);
+  return !(relative.startsWith('..') || path.isAbsolute(relative));
 }
 
 function outsideSourceRoots(root: string, relative: string): boolean {
   const present = readLayout()
     .sourceRoots.filter((sourceRoot) => sourceRoot !== '.')
     .map((sourceRoot) => ({ sourceRoot, location: path.resolve(root, sourceRoot) }))
-    .filter(({ sourceRoot, location }) => isInside(root, location) && existsSync(location));
+    .filter(({ location }) => isInside(root, location) && existsSync(location));
   return (
     present.length > 0 && !present.some(({ sourceRoot }) => relative.startsWith(`${sourceRoot}/`))
   );

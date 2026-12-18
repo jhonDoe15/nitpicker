@@ -5,7 +5,7 @@ import { exceptionMatcher } from '../../../../../shared/rules/exceptions.mts';
 import { inModule } from '../../../builds/paths/module-path.mts';
 import { readSpringArchFindings } from '../../spring-arch/spring-arch.mts';
 import { featureFaceMatcher } from '../../spring-arch/contract-types.mts';
-import { sourceFileOf, sourceLocator } from '../kotlin-reports.mts';
+import { sourceFileOf, sourceLocator } from '../kotlin-checks/kotlin-reports.mts';
 import { callUntyped } from '../../typed/java-values.mts';
 import {
   fieldOf,

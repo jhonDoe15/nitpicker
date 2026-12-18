@@ -148,10 +148,10 @@ function isFixtureKind(value: string | undefined): value is FixtureKind {
   return FIXTURE_KINDS.some((kind) => kind === value);
 }
 
-async function projectAnalyzers(): Promise<Analyzer[]> {
+async function projectAnalyzers(environment: NodeJS.ProcessEnv): Promise<Analyzer[]> {
   const { configuredAnalyzers } =
     await import('../../languages/typescript/preset/diff/configured-analyzers.mts');
-  const analyzers: unknown = configuredAnalyzers();
+  const analyzers: unknown = configuredAnalyzers(environment);
   return listOf(analyzers).map((analyzer) => ({
     name: String(fieldAt(analyzer, 'name')),
     dependencies: listOf(fieldAt(analyzer, 'dependencies')).map(String),
@@ -179,11 +179,18 @@ function fixtureProject(
   return { project, temporary };
 }
 
-type Streams = { readonly shell: Shell; readonly log: Log };
+type Streams = {
+  readonly shell: Shell;
+  readonly log: Log;
+  readonly environment: NodeJS.ProcessEnv;
+};
 
-async function measure(argv: readonly string[], { shell, log }: Streams): Promise<string> {
+async function measure(
+  argv: readonly string[],
+  { shell, log, environment }: Streams,
+): Promise<string> {
   const options = parseOptions(argv);
-  const analyzers = await projectAnalyzers();
+  const analyzers = await projectAnalyzers(environment);
   const { project, temporary } = fixtureProject(options, shell);
   if (!existsSync(path.join(project, '.git'))) {
     throw new Error(`${project} is not a git root`);
@@ -211,6 +218,6 @@ async function main(argv: readonly string[], streams: Streams): Promise<string> 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  const streams = { shell: shellWith(process.env), log: process.stderr };
+  const streams = { shell: shellWith(process.env), log: process.stderr, environment: process.env };
   process.stdout.write(await main(process.argv.slice(2), streams));
 }

@@ -128,10 +128,12 @@ export function withoutKnownFalsePositives(
   file: ReportedFile,
 ): unknown[] {
   const parsedFiles = new Map<string, TypeScript.SourceFile>();
-  const testFile: { value?: boolean } = {};
+  const testFile: { state: 'unknown' | 'test' | 'source' } = { state: 'unknown' };
   function isTestFile(): boolean {
-    testFile.value ??= readLayout().isTestFile(file.relativePath);
-    return testFile.value;
+    if (testFile.state === 'unknown') {
+      testFile.state = readLayout().isTestFile(file.relativePath) ? 'test' : 'source';
+    }
+    return testFile.state === 'test';
   }
   return messages.flatMap((message) => {
     if (!isFieldRecord(message) || typeof message.ruleId !== 'string') {

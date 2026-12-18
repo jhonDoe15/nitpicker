@@ -191,7 +191,7 @@ function isKept(
   }
   return (
     (options.spring !== false || !rule.startsWith(SPRING_RULE_PREFIX)) &&
-    !(options.demoModule === true && DEMO_SKIPPED.has(rule)) &&
+    !(options.demoModule && DEMO_SKIPPED.has(rule)) &&
     !(rule === PLACEMENT && isIntegrationTest({ className, unitSource: isUnitSource(filePath) })) &&
     !(rule === BOUNDARY && options.shown.has(dependencyKey(violation)))
   );

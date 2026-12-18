@@ -51,7 +51,7 @@ function isConfigured(value: unknown): value is ConfiguredAnalyzer {
 }
 
 function configuredAnalyzers(): ConfiguredAnalyzer[] {
-  const analyzers: readonly unknown[] = untypedConfiguredAnalyzers();
+  const analyzers: readonly unknown[] = untypedConfiguredAnalyzers({});
   return analyzers.filter(isConfigured);
 }
 

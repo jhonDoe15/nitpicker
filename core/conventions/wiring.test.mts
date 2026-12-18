@@ -97,7 +97,7 @@ describe('conventions in a run', () => {
   it('gives the base the head conventions when the base has its own config', () => {
     const { root } = createGitRepository({ 'nitpicker.config.json': '{ "preset": "java" }\n' });
     const resolve = baseSetupResolver(
-      { injectedAnalyzers: [], options: {}, stderr: { write: () => undefined } },
+      { environment: {}, injectedAnalyzers: [], options: {}, stderr: { write: () => undefined } },
       { preset: 'java', exclude: ['build/**'] },
       { conventions: { 'java.indentation': '4' } },
     );
@@ -121,6 +121,7 @@ describe('conventions in a run', () => {
     const analyzer = (name: string) => ({ name, version: '1', configurationHash: name });
     const resolve = baseSetupResolver(
       {
+        environment: {},
         injectedAnalyzers: [analyzer('first'), analyzer('second')],
         options: {},
         stderr: { write: (text: string) => warnings.push(text) },

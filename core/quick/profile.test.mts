@@ -29,7 +29,7 @@ function namedAnalyzers(...names: string[]): ProfiledAnalyzer[] {
 }
 
 function quickRun(preset: string) {
-  const analyzers = profiled(presetAnalyzers({ preset, python: {} }));
+  const analyzers = profiled(presetAnalyzers({ preset, python: {} }, undefined, {}));
   return applyRunProfile(analyzers, { quick: true, analyzerNames: [] });
 }
 
@@ -82,7 +82,10 @@ describe('quick profile analyzer selection per preset', () => {
     ],
     [{ preset: 'typescript', disable: ['coverage', 'mutation'] }, []],
   ])('lists only the checks the configuration turns on for %j', (config, skipped) => {
-    const analyzers = configureAnalyzers(presetAnalyzers(config), config, {});
+    const analyzers = configureAnalyzers(presetAnalyzers(config, undefined, {}), config, {
+      headPolicy: {},
+      environment: {},
+    });
 
     expect(
       fieldOf(applyRunProfile(analyzers, { quick: true, analyzerNames: [] }).quick, 'skipped'),
@@ -90,7 +93,7 @@ describe('quick profile analyzer selection per preset', () => {
   });
 
   it('lists only the checks of the analyzers that --analyzer selects', () => {
-    const analyzers = profiled(presetAnalyzers({ preset: 'python', python: {} }));
+    const analyzers = profiled(presetAnalyzers({ preset: 'python', python: {} }, undefined, {}));
 
     expect(
       fieldOf(

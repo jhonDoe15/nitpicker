@@ -36,6 +36,7 @@ function baseSetup(profile: {
   const injectedAnalyzers = [languageAnalyzer('java'), languageAnalyzer('coverage')];
   const { analyzers } = applyRunProfile(injectedAnalyzers, profile);
   const resolve = createBaseSetupResolver({
+    environment: {},
     headConfig: { preset: 'java' },
     injectedAnalyzers,
     profile,

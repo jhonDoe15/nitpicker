@@ -60,7 +60,7 @@ export function bundlerEntries(projectRoot: string): string[] {
     .filter((name) => BUNDLER_CONFIG.test(name))
     .flatMap((name) => {
       const config = path.resolve(root, name);
-      if (path.dirname(config) !== root) {
+      if (!config.startsWith(root + path.sep) || path.dirname(config) !== root) {
         return [];
       }
       return entryPaths(readFileSync(config, 'utf8')).flatMap((entry) => entryGlobs('.', entry));

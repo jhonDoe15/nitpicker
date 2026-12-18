@@ -21,7 +21,7 @@ import {
   kotlinGeneratedFilter,
   sourceFileOf,
   sourceLocator,
-} from '../kotlin-reports.mts';
+} from '../kotlin-checks/kotlin-reports.mts';
 import { callUntyped } from '../../typed/java-values.mts';
 import { fieldOf, listOf, textOf, textsOf } from '../../../../../shared/values/readers.mts';
 

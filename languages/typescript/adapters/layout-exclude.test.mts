@@ -26,7 +26,7 @@ const createGitTemplate: () => string = untypedCreateGitTemplate;
 const copyGitTemplate: (template: string, root: string) => void = untypedCopyGitTemplate;
 const withDefaultAnalyzerParallelism: <T>(run: () => T) => T = untypedParallelism;
 
-const packageAnalyzers = configuredAnalyzers();
+const packageAnalyzers = configuredAnalyzers({});
 // Every runner and tool is pointed at a project whose sources live in `lib/` and whose tests live
 // in `spec/`, and told to leave `lib/legacy/` and `spec/legacy/` alone. Each analyzer must report
 // the violation planted in `lib/live/` (the custom root is analyzed) and none from the excluded
@@ -41,7 +41,7 @@ const customConfig = {
   layout: { sourceRoots: ['lib'], testRoots: ['spec'] },
 };
 const customPolicy = resolveHeadPolicy(customConfig);
-const customAnalyzers = applyLayout(packageAnalyzers, customPolicy);
+const customAnalyzers = applyLayout(packageAnalyzers, customPolicy, {});
 
 const ANALYZER_NAMES = [
   'eslint-lint',
@@ -140,7 +140,7 @@ describe('with many exclude globs', () => {
       ['dependency-architecture'],
       fixtureFiles(),
       policy,
-      applyLayout(packageAnalyzers, policy),
+      applyLayout(packageAnalyzers, policy, {}),
     );
     expect(run.toolErrors).toEqual([]);
   });
@@ -155,7 +155,7 @@ describe('without exclude', () => {
         [name],
         fixtureFiles(),
         layoutOnly,
-        applyLayout(packageAnalyzers, layoutOnly),
+        applyLayout(packageAnalyzers, layoutOnly, {}),
       );
 
       expect(withoutExclude.toolErrors).toEqual([]);
@@ -316,8 +316,10 @@ describe('applyLayout', () => {
   });
 
   it('keeps the shared default analyzers when the config changes neither', () => {
-    expect(applyLayout(packageAnalyzers, resolveHeadPolicy({}))).toBe(packageAnalyzers);
-    expect(applyLayout(packageAnalyzers, resolveHeadPolicy({ layout: {} }))).toBe(packageAnalyzers);
+    expect(applyLayout(packageAnalyzers, resolveHeadPolicy({}), {})).toBe(packageAnalyzers);
+    expect(applyLayout(packageAnalyzers, resolveHeadPolicy({ layout: {} }), {})).toBe(
+      packageAnalyzers,
+    );
   });
 
   it('leaves custom and injected analyzers alone', () => {
@@ -328,7 +330,7 @@ describe('applyLayout', () => {
         return { args: [] };
       },
     };
-    const [kept] = applyLayout([custom], customPolicy);
+    const [kept] = applyLayout([custom], customPolicy, {});
     expect(kept).toBe(custom);
   });
 });

@@ -16,7 +16,6 @@ import {
   type UnchangedPolicy,
   type UnchangedShard,
   aggregateSummary,
-  configuredAnalyzers,
   planAnalyzerShards,
   resolveMetadata,
   resolvedExpectations,
@@ -66,7 +65,7 @@ function resolvePolicyRoot({
 export function aggregateShardReports({
   inputRoot,
   outputRoot,
-  analyzers = configuredAnalyzers(),
+  analyzers,
   shardCount,
   liveProjectRoot,
   policyRoot,
@@ -203,6 +202,7 @@ export function runAggregateCli({
       configOverlay,
       outputRoot,
       analyzers,
+      environment,
       warn: (message) => stderr.write(`nitpicker: ${message}\n`),
     });
     return reportExitCode(report, {
@@ -249,11 +249,14 @@ if (
 
 function configuredReport(
   options: AggregateOptions,
-  { currentProjectRoot, configOverlay, outputRoot, analyzers, warn }: ConfiguredTarget,
+  { currentProjectRoot, configOverlay, outputRoot, analyzers, warn, environment }: ConfiguredTarget,
 ): AggregateReport {
   const config: NitpickerConfig = loadConfig(currentProjectRoot, { overlay: configOverlay });
   const headPolicy: unknown = resolveHeadPolicy(config, currentProjectRoot);
-  const configured = configureAnalyzers(presetAnalyzers(config, analyzers), config, headPolicy);
+  const configured = configureAnalyzers(presetAnalyzers(config, analyzers, environment), config, {
+    headPolicy,
+    environment,
+  });
   return aggregateShardReports({
     inputRoot: path.resolve(currentProjectRoot, options.inputRoot),
     outputRoot,

@@ -7,7 +7,7 @@ import {
   mutation,
   projectWithKotlinReports,
   removeTemporaryProjects,
-} from './__tests__/kotlin-report-project.mts';
+} from '../__tests__/kotlin-report-project.mts';
 
 afterEach(removeTemporaryProjects);
 

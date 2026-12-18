@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { parseJson, textsOf } from '../../../../shared/values/readers.mts';
+import { parseJson, textsOf } from '../../../../../shared/values/readers.mts';
 
 type KotlinNote = {
   readonly tool: string;

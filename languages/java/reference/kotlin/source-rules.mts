@@ -13,7 +13,10 @@ import { TEST_ASSERTION_MESSAGE } from '../../adapters/kotlin/rules/kotlin-sourc
 import { KOTLINC_ADVICE, lintNotRun } from '../../adapters/kotlin/rules/kotlin-compiler.mts';
 import { inlineSuppressionMessage } from '../../adapters/kotlin/rules/kotlin-suppressions.mts';
 import { kotlinFormatAdvice } from '../../adapters/kotlin/style/kotlin-format-advice.mts';
-import { ktfmtMessage, ktlintAdvice } from '../../adapters/reporting/kotlin-reports.mts';
+import {
+  ktfmtMessage,
+  ktlintAdvice,
+} from '../../adapters/reporting/kotlin-checks/kotlin-reports.mts';
 import { JVM_BUILDS } from '../catalog-rules.mts';
 import { blockingMessage } from '../../adapters/kotlin/review-rules/blocking/blocking-findings.mts';
 import { timeoutMessage } from '../../adapters/kotlin/review-rules/blocking/timeouts.mts';

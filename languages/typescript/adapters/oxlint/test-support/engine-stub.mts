@@ -79,3 +79,16 @@ export async function reportedLines(
     messages.flatMap((message) => line(path.basename(filePath), message) ?? []),
   );
 }
+
+export async function reportedRows(
+  { root, patterns, engine }: { root: string; patterns: readonly string[]; engine: string },
+  keep: (ruleId: string | undefined) => boolean,
+): Promise<string[]> {
+  return reportedLines(
+    { root, patterns, engine, environment: process.env },
+    (file, { ruleId, line, column, endLine, endColumn, message }) =>
+      keep(ruleId)
+        ? [file, line, column, endLine, endColumn, ruleId, message].join(' | ')
+        : undefined,
+  );
+}

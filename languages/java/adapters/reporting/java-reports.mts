@@ -14,7 +14,6 @@ import {
 import { readErrorProneFindings } from '../errorprone/java-errorprone.mts';
 import { readCommentFindings } from '../comments/comment-findings.mts';
 import { readInlineSuppressionFindings } from '../suppressions/java-suppressions.mts';
-import { readSpringConfigFindings } from '../spring/java-spring.mts';
 import { readGuardFindings } from '../../guards/index.mts';
 import { withEffectsFindings } from '../effects/effects-findings.mts';
 import { readJavaStructureFindings } from '../metrics/java-structure.mts';
@@ -28,7 +27,11 @@ import { sarifFindings } from './sarif/sarif-reports.mts';
 import { readCustomRuleFindings } from '../custom-rules/custom-rule-findings.mts';
 import { projectWideReport, reportModuleProjects } from '../../builds/project-wide.mts';
 import { applyRuleMessages } from '../../messages/rule-messages.mts';
-import { readKotlinFindings, requireKotlinManifest, sourceLocator } from './kotlin-reports.mts';
+import {
+  readKotlinFindings,
+  requireKotlinManifest,
+  sourceLocator,
+} from './kotlin-checks/kotlin-reports.mts';
 import {
   type Findings,
   type ModuleContext,
@@ -52,6 +55,7 @@ import { withoutBoundFields } from './null-findings/unwritten-fields.mts';
 import { moduleStartupFacts, withoutStartupOnlyState } from './startup-state/startup-state.mts';
 import type { StartupFacts } from './startup-state/startup-only.mts';
 export { lazyStartupFacts } from './startup-state/startup-only.mts';
+import { listsOf, SOURCE_ROOTS, springFindings } from './spring-config/spring-config-findings.mts';
 import { callUntyped } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
@@ -70,13 +74,8 @@ type ModuleRun = ReportRun & {
 };
 type JavaReadout = { readonly findings: unknown; readonly imports: unknown };
 
-const SOURCE_ROOTS = 'sourceRoots';
 const KOTLIN = 'kotlin';
 const MANIFEST = 'manifest';
-
-function listsOf(manifest: unknown, ...lists: readonly string[]): string[] {
-  return lists.flatMap((list) => textsOf(fieldOf(manifest, list)));
-}
 
 function lintedRoots(manifest: unknown): string[] {
   return [...new Set(listsOf(manifest, SOURCE_ROOTS, 'testSourceRoots'))];
@@ -85,24 +84,6 @@ function lintedRoots(manifest: unknown): string[] {
 function projectRoots(projectRoot: string): string[] {
   const roots = [path.resolve(projectRoot), realpathSync(projectRoot)];
   return [...new Set([...roots, realpathSync.native(projectRoot)])];
-}
-
-function baselineRootOf(options: Options): string | undefined {
-  const baseline = options['baseline'];
-  const root = fieldOf(baseline, 'baselineRoot');
-  return fieldOf(baseline, 'snapshot') === 'head' && root !== undefined
-    ? path.join(textOf(root), textOf(options['modulePath'] ?? ''))
-    : undefined;
-}
-
-function springFindings(projectRoot: string, manifest: unknown, options: Options): Findings {
-  return fieldOf(manifest, 'spring') === true
-    ? findingsFrom(readSpringConfigFindings, projectRoot, {
-        ...fieldsOf(manifest),
-        sourceRoots: [...new Set(listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots'))],
-        baselineRoot: baselineRootOf(options),
-      })
-    : [];
 }
 
 function skippedSet(reportRoot: unknown): ReadonlySet<unknown> {

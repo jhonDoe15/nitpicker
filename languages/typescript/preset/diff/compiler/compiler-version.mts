@@ -35,7 +35,7 @@ function withBuild<Analyzer extends AnalyzerBody>(analyzer: Analyzer, build: str
 export function applyCompilerVersion<Analyzer extends AnalyzerBody>(
   analyzers: readonly Analyzer[],
   headPolicy: unknown,
-  environment: Environment = process.env,
+  environment: Environment,
 ): readonly Analyzer[] {
   if (compilerOf(headPolicy, environment) !== 'tsrs') {
     return analyzers;

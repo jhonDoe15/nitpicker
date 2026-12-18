@@ -34,8 +34,8 @@ function invocationEntries(analyzer: Analyzer): string[] {
 }
 
 const analyzers: [string, Analyzer][] = [
-  ...configuredAnalyzers().map((analyzer): [string, Analyzer] => ['typescript', analyzer]),
-  ...javascriptAnalyzers().map((analyzer): [string, Analyzer] => ['javascript', analyzer]),
+  ...configuredAnalyzers({}).map((analyzer): [string, Analyzer] => ['typescript', analyzer]),
+  ...javascriptAnalyzers({}).map((analyzer): [string, Analyzer] => ['javascript', analyzer]),
 ];
 
 describe('analyzer cache keys', () => {
@@ -87,7 +87,7 @@ const extensions = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'];
 
 describe('the type check on a large project', () => {
   it('has a deadline that grows with the files and a memory estimate over what its tsconfig reaches', () => {
-    const typecheck: unknown = configuredAnalyzers().find(
+    const typecheck: unknown = configuredAnalyzers({}).find(
       ({ name }) => name === 'typescript-typecheck',
     );
     const deadline = fieldOf(typecheck, 'timeoutScale');
@@ -109,7 +109,7 @@ describe('the type check on a large project', () => {
 
 describe('custom rules analyzer', () => {
   const policy: HeadPolicyFile = { customRules: { sources: ['rules/a.yml'], digest: 'abc' } };
-  const base = configuredAnalyzers();
+  const base = configuredAnalyzers({});
   const names = (list: readonly Analyzer[]) => list.map(({ name }) => name);
 
   function applied(

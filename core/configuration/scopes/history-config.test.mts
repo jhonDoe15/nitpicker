@@ -111,7 +111,8 @@ describe('history config', () => {
 });
 
 describe('the change-history analyzer', () => {
-  const names = (config: NitpickerConfig) => presetAnalyzers(config).map(({ name }) => name);
+  const names = (config: NitpickerConfig) =>
+    presetAnalyzers(config, undefined, {}).map(({ name }) => name);
 
   it.each(PRESETS)('is added to %s only when the project opts in', (preset) => {
     const without = names({ preset });
@@ -131,7 +132,7 @@ describe('the change-history analyzer', () => {
     ['python', ['python']],
     ['go', []],
   ])('shares a shard with the %s analyzers that publish imports', (preset, publishers) => {
-    const analyzer = presetAnalyzers({ preset, history: { coChange: true } }).find(
+    const analyzer = presetAnalyzers({ preset, history: { coChange: true } }, undefined, {}).find(
       ({ name }) => name === 'change-history',
     );
 
@@ -141,14 +142,17 @@ describe('the change-history analyzer', () => {
   it('can be disabled like any analyzer, and does not replace injected analyzers', () => {
     const config = { history: { coChange: true }, disable: ['change-history'] };
 
-    expect(configureAnalyzers(presetAnalyzers(config), config, {}).map(({ name }) => name)).toEqual(
-      presetAnalyzers({}).map(({ name }) => name),
-    );
-    expect(presetAnalyzers(config, [{ name: 'fake' }])).toEqual([{ name: 'fake' }]);
+    expect(
+      configureAnalyzers(presetAnalyzers(config, undefined, {}), config, {
+        headPolicy: {},
+        environment: {},
+      }).map(({ name }) => name),
+    ).toEqual(presetAnalyzers({}, undefined, {}).map(({ name }) => name));
+    expect(presetAnalyzers(config, [{ name: 'fake' }], {})).toEqual([{ name: 'fake' }]);
   });
 
   it('runs the history runner on the snapshot it is given', () => {
-    const analyzer = presetAnalyzers({ history: { coChange: true } }).find(
+    const analyzer = presetAnalyzers({ history: { coChange: true } }, undefined, {}).find(
       ({ name }) => name === 'change-history',
     );
 

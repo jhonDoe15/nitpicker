@@ -7,6 +7,7 @@ import {
   withoutGenerics,
   withoutNested,
 } from '../../review-rules/java-sources.mts';
+import { matchingClose } from '../../../../../shared/source-text/brackets/matching-close.mts';
 import { appendAll } from '../typed/shared-views.mts';
 import { pmdFindingsKept } from '../typed/pmd-filter.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
@@ -22,19 +23,12 @@ export const TRANSACTIONAL = /@(?:[\w.]*\.)?Transactional\b/u;
 const PERMITS = /\bpermits\b[\s\S]*/u;
 const SEPARATORS = /[\s,]+/u;
 const KEYWORDS = new Set(['', 'extends', 'implements']);
-const BRACES: Readonly<Record<string, number>> = { '{': 1, '}': -1 };
 const PARENTHESES: Readonly<Record<string, number>> = { ')': 1, '(': -1 };
 const BOUNDARIES = new Set([';', '{', '}']);
 
 function closingBrace(text: string, open: number): number {
-  let depth = 0;
-  for (const [step, character] of text.slice(open).split('').entries()) {
-    depth += BRACES[character] ?? 0;
-    if (depth === 0) {
-      return open + step;
-    }
-  }
-  return text.length;
+  const close = matchingClose(text, open, '{}');
+  return close < 0 ? text.length : close;
 }
 
 export function prefixOf(text: string, index: number): string {

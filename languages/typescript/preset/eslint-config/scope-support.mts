@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
-  ancestorDirectories as untypedAncestorDirectories,
+  repositoryDirectories as untypedRepositoryDirectories,
   readTextIfExists as untypedReadTextIfExists,
 } from '../../../../shared/filesystem.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
@@ -18,7 +18,7 @@ type Manifest = Readonly<Record<string, unknown>>;
 type FrameworkConventions = { defaultExports: string[]; entryPoints: string[] };
 
 const readTextIfExists: (file: string) => string = untypedReadTextIfExists;
-const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
+const repositoryDirectories: (directory: string) => string[] = untypedRepositoryDirectories;
 
 const scopePackages: Readonly<Record<Scope, readonly string[]>> = {
   react: ['react'],
@@ -129,9 +129,7 @@ function viteEntryPoints(projectRoot: string): string[] {
 }
 
 function repositoryAncestors(projectRoot: string): string[] {
-  const chain = ancestorDirectories(projectRoot);
-  const repository = chain.findIndex((directory) => existsSync(path.join(directory, '.git')));
-  return repository <= 0 ? [] : chain.slice(1, repository + 1);
+  return repositoryDirectories(projectRoot).slice(1);
 }
 
 function workspaceUsesStorybook(projectRoot: string): boolean {

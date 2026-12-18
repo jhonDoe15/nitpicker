@@ -32,17 +32,19 @@ export function isGeneratedText(text: string): boolean {
   return hasGeneratorMarker(text) || hasGeneratorHeader(text);
 }
 
-function nextBlockState(line: string, inBlock: boolean): boolean | undefined {
+type BlockState = 'inside' | 'outside' | 'code';
+
+function nextBlockState(line: string, inBlock: boolean): BlockState {
   const opened = !inBlock && line.startsWith(BLOCK_START);
-  if (!inBlock && !opened) {
-    return line === '' || LINE_COMMENT.test(line) ? false : undefined;
+  if (!(inBlock || opened)) {
+    return line === '' || LINE_COMMENT.test(line) ? 'outside' : 'code';
   }
   const rest = opened ? line.slice(BLOCK_START.length) : line;
   const end = rest.indexOf(BLOCK_END);
   if (end !== -1 && rest.slice(end + BLOCK_END.length).trim() !== '') {
-    return undefined;
+    return 'code';
   }
-  return end === -1;
+  return end === -1 ? 'inside' : 'outside';
 }
 
 export function leadingCommentLines(lines: readonly string[]): number {
@@ -50,10 +52,10 @@ export function leadingCommentLines(lines: readonly string[]): number {
   let count = 0;
   for (const raw of lines) {
     const next = nextBlockState(raw.trim(), inBlock);
-    if (next === undefined) {
+    if (next === 'code') {
       return count;
     }
-    inBlock = next;
+    inBlock = next === 'inside';
     count += 1;
   }
   return count;

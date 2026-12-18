@@ -39,7 +39,11 @@ function planOf(configs: Readonly<Record<string, string>>): MonorepoPlan {
 }
 
 function cliFor(analyzerNames: readonly string[]): Parameters<typeof analyzersByProject>[1] {
-  return { options: { analyzerNames }, analyzers: [{ name: 'lint' }, { name: 'format' }] };
+  return {
+    options: { analyzerNames },
+    environment: {},
+    analyzers: [{ name: 'lint' }, { name: 'format' }],
+  };
 }
 
 const UNREADABLE = '{ "disable": 5 }';

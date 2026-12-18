@@ -28,7 +28,7 @@ describe('analyzersToVerify', () => {
   });
 
   it('selects the type check analyzer of the TypeScript preset', () => {
-    const { names } = analyzersToVerify(configuredAnalyzers(), ['coding-standards']);
+    const { names } = analyzersToVerify(configuredAnalyzers({}), ['coding-standards']);
     expect(
       names.filter((name) => ['typescript-typecheck', 'coding-standards'].includes(name)),
     ).toEqual(['typescript-typecheck', 'coding-standards']);

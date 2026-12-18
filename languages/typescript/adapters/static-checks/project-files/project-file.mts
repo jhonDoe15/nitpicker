@@ -18,14 +18,19 @@ export function isProjectFile(projectRoot: string, filePath: string): boolean {
   return !isOutside(path.relative(projectRoot, realpathSync(resolvedPath)));
 }
 
+function outsideProject(projectRoot: string, filePath: string, relativePath: string): Error {
+  const shown = relativePath.length === 0 ? '.' : relativePath.replaceAll('\\', '/');
+  return new Error(
+    `Analyzer path must stay within the project folder ${projectRoot}: ${filePath} is ${shown} from it`,
+  );
+}
+
 export function projectFile(projectRoot: string, filePath: string): string {
-  const resolvedPath = realpathSync(path.resolve(projectRoot, filePath));
+  const joinedPath = path.resolve(projectRoot, filePath);
+  const resolvedPath = realpathSync(joinedPath);
   const relativePath = path.relative(projectRoot, resolvedPath);
-  if (isOutside(relativePath)) {
-    const shown = relativePath.length === 0 ? '.' : relativePath.replaceAll('\\', '/');
-    throw new Error(
-      `Analyzer path must stay within the project folder ${projectRoot}: ${filePath} is ${shown} from it`,
-    );
+  if (!joinedPath.startsWith(projectRoot + path.sep) || isOutside(relativePath)) {
+    throw outsideProject(projectRoot, filePath, relativePath);
   }
   const entry = lstatSync(resolvedPath);
   if (!entry.isFile()) {

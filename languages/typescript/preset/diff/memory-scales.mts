@@ -52,9 +52,9 @@ function withProgramRoots<Scale>(analyzerName: string, scale: Scale): Scale {
 
 export function withSizeScales<
   Analyzer extends { readonly name: string; timeoutScale?: unknown; memoryScale?: MemoryScale },
->(analyzer: Analyzer): Analyzer {
+>(analyzer: Analyzer, environment: Environment): Analyzer {
   const timeoutScale = withProgramRoots(analyzer.name, analyzer.timeoutScale);
-  const memoryScale = memoryScaleOf(analyzer.name);
+  const memoryScale = memoryScaleOf(analyzer.name, environment);
   return {
     ...analyzer,
     ...(timeoutScale === undefined ? {} : { timeoutScale }),
@@ -88,7 +88,7 @@ function programScale(
 
 export function memoryScaleOf(
   analyzerName: string,
-  environment: Environment = process.env,
+  environment: Environment,
 ): MemoryScale | undefined {
   const sizing = SIZINGS.get(analyzerName);
   return sizing === undefined

@@ -20,7 +20,7 @@ import {
 } from '../adapters/gradle-reports/report-modules.mts';
 import { ingestSarif, prepareSarif } from '../../../shared/ingest/sarif.mts';
 import { checkstyleFindings } from '../adapters/reporting/format-findings.mts';
-import { sourceLocator } from '../adapters/reporting/kotlin-reports.mts';
+import { sourceLocator } from '../adapters/reporting/kotlin-checks/kotlin-reports.mts';
 import { applyRuleMessages } from '../messages/rule-messages.mts';
 import { readSarifReport } from '../adapters/reporting/sarif/sarif-reports.mts';
 import { readPmdReport } from '../adapters/reporting/sarif/engine/pmd-engine-findings.mts';

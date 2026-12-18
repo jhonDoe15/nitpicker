@@ -1,4 +1,4 @@
-import { carriesUpgradeNote } from '../../preset/dependency-versions/upgrade-note.mts';
+import { carriesUpgradeNote } from '../../../preset/dependency-versions/upgrade-note.mts';
 
 const REPORT_ONLY_RULES = new Set([
   'nitpicker/no-presence-truthiness',
