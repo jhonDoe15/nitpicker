@@ -2,8 +2,10 @@
 //! way throws, or never ends), so what follows the call on that path is not reached: a dereference after
 //! `if (x == null) fail("...")` is not a dereference of null when `fail` only throws. SpotBugs 4.9.8 does so for a
 //! method of the same class, of another class of the run, inherited from a library class, and for a method that
-//! only calls such a method; it judges the method the call names and not its overrides, except that no method of
-//! an abstract class or an interface counts (such a body is a default for subclasses to replace).
+//! only calls such a method. A call that may run an override counts only when no override in a class of the run
+//! below the receiver's type returns: one that does keeps the path going, while one in a class beside the receiver's
+//! type does not matter. No method of an abstract class or an interface counts (such a body is a default for
+//! subclasses to replace).
 //!
 //! The null-pointer patterns build their flow graphs (`nulls::effects::Unit`) with `Context::guards`, so all of them
 //! agree on where a path ends. Other detectors keep such calls as returning: on library stubs whose methods throw
@@ -15,7 +17,7 @@ use super::Context;
 use crate::engine::source::{children, parent};
 use crate::java::flow::cfg::{self, Cfg, Exit, Guard};
 use crate::java::types::expr::Call;
-use crate::java::types::model::{Method, flag};
+use crate::java::types::model::{Method, Type, flag};
 use tree_sitter::Node;
 
 /// How many methods may be worked out inside each other before the innermost is taken to return.
@@ -86,8 +88,35 @@ impl<'a> Context<'a> {
         self.resolver.resolve_call(call).is_some_and(|resolved| self.halting(&resolved))
     }
 
-    /// Whether the method a call names never returns normally.
+    /// Whether a call never returns normally: neither the method it names nor any method of the run that the call
+    /// may run in its place returns.
     pub fn halting(&self, call: &Call) -> bool {
+        self.named_halts(call) && !self.overridden_by_returning(call)
+    }
+
+    /// Whether a class of the run below the receiver's type overrides the called method with one that may return.
+    fn overridden_by_returning(&self, call: &Call) -> bool {
+        let index = self.resolver.index;
+        let sealed = call.method.flags & flag::FINAL != 0 || index.get(&call.declaring).is_some_and(|info| info.flags & flag::FINAL != 0);
+        if call.method.is_static || call.method.is_private || call.method.name == "<init>" || sealed {
+            return false;
+        }
+        let receiver = match &call.receiver {
+            Type::Class(name, _) => name.split('&').next().unwrap_or(name).to_string(),
+            _ => call.declaring.clone(),
+        };
+        let below = self.project.sources.keys().filter(|class| **class != call.declaring && index.is_subtype(class, &receiver) && index.is_subtype(class, &call.declaring));
+        below.filter_map(|class| index.get(class)).any(|info| {
+            let overriding = info.methods.iter().find(|method| method.name == call.method.name && method.parameters == call.method.parameters && !method.is_static && !method.is_abstract);
+            overriding.is_some_and(|method| {
+                let own = Call { raw: false, receiver: Type::Class(info.name.clone(), Vec::new()), declaring: info.name.clone(), method: method.clone() };
+                !self.named_halts(&own)
+            })
+        })
+    }
+
+    /// Whether the method a call names never returns normally, its overrides aside.
+    fn named_halts(&self, call: &Call) -> bool {
         let index = self.resolver.index;
         if call.method.is_abstract || index.get(&call.declaring).is_none_or(|info| info.is_interface || info.flags & flag::ABSTRACT != 0) {
             return false;

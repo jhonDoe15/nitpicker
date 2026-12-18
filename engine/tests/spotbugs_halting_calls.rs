@@ -148,6 +148,125 @@ fn a_call_to_a_method_of_the_run_that_only_throws_ends_the_path() {
     assert_eq!(found, vec![some_path("Uses.java", 42), ("Uses.java".to_string(), "NP_NULL_PARAM_DEREF".to_string(), 60)]);
 }
 
+const GATE: &str = "package orchard;
+
+public class Gate {
+    public void deny(String why) {
+        throw new IllegalStateException(why);
+    }
+
+    int viaThis(String s) {
+        if (s == null) {
+            deny(\"none\");
+        }
+        return s.length();
+    }
+}
+
+class Soft extends Gate {
+    @Override
+    public void deny(String why) {
+        System.out.println(why);
+    }
+}
+
+class Keeper {
+    int viaParam(Gate g, String s) {
+        if (s == null) {
+            g.deny(\"none\");
+        }
+        return s.length();
+    }
+
+    int viaSoft(Soft g, String s) {
+        if (s == null) {
+            g.deny(\"none\");
+        }
+        return s.length();
+    }
+}
+";
+
+const POST: &str = "package orchard;
+
+public class Post {
+    public void deny(String why) {
+        throw new IllegalStateException(why);
+    }
+}
+
+class Pillar extends Post {
+    int viaThis(String s) {
+        if (s == null) {
+            deny(\"none\");
+        }
+        return s.length();
+    }
+}
+
+class Fence extends Post {
+    @Override
+    public void deny(String why) {
+        System.out.println(why);
+    }
+}
+";
+
+const ROOT: &str = "package orchard;
+
+public class Root {
+    public void deny(String why) {
+        throw new IllegalStateException(why);
+    }
+
+    int viaThis(String s) {
+        if (s == null) {
+            deny(\"none\");
+        }
+        return s.length();
+    }
+}
+
+class Middle extends Root {
+}
+
+class Leaf extends Middle {
+    @Override
+    public void deny(String why) {
+        System.out.println(why);
+    }
+}
+
+class Stern {
+    public void deny(String why) {
+        throw new IllegalStateException(why);
+    }
+
+    int viaThis(String s) {
+        if (s == null) {
+            deny(\"none\");
+        }
+        return s.length();
+    }
+}
+
+class Sterner extends Stern {
+    @Override
+    public void deny(String why) {
+        throw new IllegalArgumentException(why);
+    }
+}
+";
+
+/// SpotBugs 4.9.8 keeps the path going when a class of the run below the receiver's type overrides the throwing
+/// method with one that returns (`Gate`, `Keeper`, and `Root` through a class in between); an override in a class
+/// beside the receiver's type (`Fence`) or one that throws too (`Sterner`) leaves the path ended.
+#[test]
+fn a_call_that_may_run_an_override_that_returns_does_not_end_the_path() {
+    let found = lines("overrides", &[("orchard/Gate.java", GATE), ("orchard/Post.java", POST), ("orchard/Root.java", ROOT)], None);
+    assert_eq!(found, vec![some_path("Gate.java", 12), some_path("Gate.java", 28), some_path("Gate.java", 35), some_path("Root.java", 12)]);
+}
+
 const BASE: &str = "package kit;
 
 public class Base {
