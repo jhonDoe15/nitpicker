@@ -125,8 +125,8 @@ describe('dependency-cruiser hooks', () => {
     expect(fieldOf(lib, 'dependencyTypes')).toEqual(['npm', 'npm-bundled', 'import']);
   });
 
-  it('builds the shared project graph for a plugin entry that re-exports ./module', () => {
-    const report = loadProjectModules({
+  it('builds the shared project graph for a plugin entry that re-exports ./module', async () => {
+    const report = await loadProjectModules({
       projectRoot: pluginProject({ bundleDependencies: true }),
       policyRoot: PACKAGE_ROOT,
       patterns: ['src'],

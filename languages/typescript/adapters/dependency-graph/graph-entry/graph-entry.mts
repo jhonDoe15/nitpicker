@@ -1,5 +1,6 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { styleText } from 'node:util';
 import { fieldOf, listOf, optionalText, textOf } from '../../../../../shared/values/readers.mts';
 import { seedTreesFrom } from '../../../../../shared/project-files/seeded/seeded-trees.mts';
@@ -7,6 +8,10 @@ import { ENGINE_SWITCH } from '../engine-extract/engine-dependencies.mts';
 import { type GraphRequest, cliSettings, property } from './cli-steps.mts';
 import { cruiseGraph } from './cruise-steps.mts';
 import { cruiserAt } from './cruiser-source.mts';
+import { REGISTER_HOOKS } from '../shared-graph/cruiser-process.mts';
+
+type TextSink = { readonly write: (text: string) => unknown };
+type GraphOutput = { readonly stdout: TextSink; readonly stderr: TextSink };
 
 const STDOUT_DESCRIPTOR = 1;
 const STDERR_DESCRIPTOR = 2;
@@ -40,12 +45,46 @@ async function graphText(file: string): Promise<string> {
   return cruiseGraph({ patterns: request.patterns, settings, ownSteps }, cruiser);
 }
 
-try {
-  const text = await graphText(textOf(process.argv[2]));
-  process.exitCode = 0;
-  writeFileSync(STDOUT_DESCRIPTOR, text);
-} catch (error) {
-  const message = String(property(error, 'message'));
-  writeFileSync(STDERR_DESCRIPTOR, `\n  ${styleText('red', 'ERROR')}: ${message}\n`);
-  process.exitCode = 1;
+function failureText(error: unknown): string {
+  return `\n  ${styleText('red', 'ERROR')}: ${String(property(error, 'message'))}\n`;
+}
+
+async function graphRun(requestFile: string, output: GraphOutput): Promise<number> {
+  try {
+    output.stdout.write(await graphText(requestFile));
+    return 0;
+  } catch (error) {
+    output.stderr.write(failureText(error));
+    return 1;
+  }
+}
+
+/** Builds one package's graph in a host that serves several packages: the hooks are registered once per host. */
+export async function hostedRun(args: readonly string[], output: GraphOutput): Promise<number> {
+  await import(REGISTER_HOOKS);
+  try {
+    return await graphRun(textOf(args[0]), output);
+  } finally {
+    seedTreesFrom(undefined);
+  }
+}
+
+function isInvoked(): boolean {
+  const invoked = process.argv[1];
+  return invoked !== undefined && import.meta.url === pathToFileURL(realpathSync(invoked)).href;
+}
+
+if (isInvoked()) {
+  process.exitCode = await graphRun(textOf(process.argv[2]), {
+    stdout: {
+      write(text: string): void {
+        writeFileSync(STDOUT_DESCRIPTOR, text);
+      },
+    },
+    stderr: {
+      write(text: string): void {
+        writeFileSync(STDERR_DESCRIPTOR, text);
+      },
+    },
+  });
 }
