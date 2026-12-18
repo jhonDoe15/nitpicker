@@ -17,11 +17,20 @@ function lineAndColumn(source: string, offset: number): { line: number; column: 
   return { line: before.length, column: (before.at(-1) ?? '').length + 1 };
 }
 
-export function messageAt(source: string, ruleId: string, reported: Reported) {
-  let offset = -1;
-  for (let index = 0; index <= (reported.occurrence ?? 0); index += 1) {
-    offset = source.indexOf(reported.needle, offset + 1);
-  }
+type ReportedMessage = {
+  readonly ruleId: string;
+  readonly message: string;
+  readonly line: number;
+  readonly column: number;
+  readonly endLine: number;
+  readonly endColumn: number;
+};
+
+export function messageAt(source: string, ruleId: string, reported: Reported): ReportedMessage {
+  const offset = Array.from({ length: (reported.occurrence ?? 0) + 1 }).reduce<number>(
+    (previous) => source.indexOf(reported.needle, previous + 1),
+    -1,
+  );
   if (offset === -1) {
     throw new Error(`${reported.needle} is not in the source`);
   }

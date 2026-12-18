@@ -14,6 +14,7 @@ import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts'
 
 export type TypeScriptCompiler = 'tsgo' | 'tsrs';
 
+const PACKAGE_MANIFEST = 'package.json';
 const API_PACKAGE = '@typescript/native';
 const WINDOWS = process.platform === 'win32';
 const COMPILER = WINDOWS ? 'tsc.exe' : 'tsc';
@@ -52,7 +53,7 @@ function installedApiRoot(tool: ToolOptions | undefined): string | undefined {
 }
 
 function installedIn(searchFrom: string, name: string, file: string): string | undefined {
-  const folders = createRequire(path.join(searchFrom, 'package.json')).resolve.paths(name);
+  const folders = createRequire(path.join(searchFrom, PACKAGE_MANIFEST)).resolve.paths(name);
   return textsOf(folders)
     .map((folder) => path.join(folder, name, file))
     .find(isFile);
@@ -84,7 +85,7 @@ function tsrsCompilerPath(searchFrom: string, environment: Environment): string 
   if (override !== undefined) {
     return isFile(override) ? override : undefined;
   }
-  const manifest = installedIn(searchFrom, TSRS_PACKAGE, 'package.json');
+  const manifest = installedIn(searchFrom, TSRS_PACKAGE, PACKAGE_MANIFEST);
   return manifest === undefined
     ? undefined
     : installedIn(path.dirname(realpathSync(manifest)), tsrsPlatformPackage(), TSRS_EXECUTABLE);
@@ -94,9 +95,9 @@ export function tsrsBuild(environment: Environment, searchFrom: string = PACKAGE
   const override = overrideOf(environment);
   if (override !== undefined) {
     const stats = statSync(override, { throwIfNoEntry: false });
-    return `${TSRS_OVERRIDE}=${override}@${stats?.size ?? 0}:${stats?.mtimeMs ?? 0}`;
+    return `${TSRS_OVERRIDE}=${override}@${String(stats?.size ?? 0)}:${String(stats?.mtimeMs ?? 0)}`;
   }
-  const manifest = installedIn(searchFrom, TSRS_PACKAGE, 'package.json');
+  const manifest = installedIn(searchFrom, TSRS_PACKAGE, PACKAGE_MANIFEST);
   const parsed: unknown =
     manifest === undefined ? undefined : JSON.parse(readFileSync(manifest, 'utf8'));
   return `tsrs@${manifest === undefined ? 'missing' : textOf(fieldOf(parsed, 'version'))}`;

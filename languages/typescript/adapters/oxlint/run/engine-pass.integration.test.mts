@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
+import type { LintMessage } from '../plan/oxlint-shapes.mts';
 import { spawnJsonAsync } from '../oxlint-process.mts';
 import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import { createProject, lintProject, presetModule } from '../test-support/oxlint-project.mts';
@@ -60,13 +61,13 @@ const stub = writeStubEngine(
 
 removedAfterAll(root);
 
+function describedLine(file: string, { ruleId, line, column, message }: LintMessage): string {
+  return [file, line, column, ruleId, message.split('.')[0]].join(' | ');
+}
+
 async function reported(engine: string): Promise<string[]> {
-  const lines = await reportedLines(
-    { root, patterns: ['src/**/*.ts'], engine, environment: process.env },
-    (file, { ruleId, line, column, message }) =>
-      [file, line, column, ruleId, message.split('.')[0]].join(' | '),
-  );
-  return lines.sort();
+  const request = { root, patterns: ['src/**/*.ts'], engine, environment: process.env };
+  return (await reportedLines(request, describedLine)).sort();
 }
 
 describe('plugin rules handed to the engine', () => {

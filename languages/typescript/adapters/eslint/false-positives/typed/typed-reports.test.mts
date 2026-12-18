@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { messageAt } from '../test-support/reports.mts';
 import { withoutTypedFalsePositives } from './typed-reports.mts';
@@ -10,7 +11,13 @@ const root = mkdtempSync(path.join(tmpdir(), 'typed-reports-'));
 writeFileSync(
   path.join(root, 'tsconfig.json'),
   JSON.stringify({
-    compilerOptions: { strict: true, target: 'es2022', module: 'nodenext' },
+    compilerOptions: {
+      strict: true,
+      target: 'es2022',
+      module: 'nodenext',
+      lib: ['es2022'],
+      types: [],
+    },
     include: ['*.ts'],
   }),
 );
@@ -72,8 +79,12 @@ function results(
 }
 
 function keptLines(value: unknown): number[] {
-  const [result] = value as { messages: { line: number }[] }[];
-  return (result?.messages ?? []).map(({ line }) => line);
+  const [result] = Array.isArray(value) ? value : [];
+  const messages: unknown = fieldOf(result, 'messages');
+  const lines = (Array.isArray(messages) ? messages : []).map((message) =>
+    fieldOf(message, 'line'),
+  );
+  return lines.filter((line) => typeof line === 'number');
 }
 
 const engine = findEngine(process.env);
