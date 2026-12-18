@@ -12,8 +12,10 @@
       "languages/java/adapters/near-duplicates/jvm-trees-process.mts",
       "languages/go/adapters/near-duplicates/go-trees-process.mts",
       "languages/java/maven/parallel/tool-supervisor.mts",
+      "languages/java/maven/parallel/calls/tool-calls-worker.mts",
       "languages/java/builds/host/client/host-connect.mts",
       "languages/java/builds/host/gradle/host-job.mts",
+      "languages/java/builds/host/calls/node-calls.mts",
       "scripts/test-shards/repository-timeouts.mts",
       "scripts/test-coverage/coverage-provider.mts",
       "core/fix/prettier-base-runner.mts",
@@ -369,6 +371,14 @@
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": [
+        "core/tooling/build-once/build-once-async.mts",
+        "languages/typescript/adapters/dependency-graph/shared-graph/graph-build.mts"
+      ],
+      "reason": "A run's shared builds and hosts are reached through the environment: the scheduler sets the shared build directory and the run sets the hosts' address once, every analyzer process inherits them, and a graph build hands the caller's whole environment to the host, as its own child process would inherit it."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": ["languages/typescript/adapters/quality-areas/knip/knip-reporter.mts"],
       "reason": "Entry point inside the knip process: knip passes a reporter no options of ours, so the report file and knip's JSON reporter path come from the environment the adapter sets."
     },
@@ -446,7 +456,7 @@
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": ["languages/typescript/adapters/dependency-graph/graph-entry/graph-entry.mts"],
-      "reason": "Entry point of the import graph child process: it reads its request file from argv, the engine switch from the environment the parent passes on, and sets the exit code the parent checks."
+      "reason": "Entry point of an import graph build, in a child process or on a run host: it reads its request file from argv, the engine switch from the environment the caller passes on, and sets the exit code the parent checks."
     },
     {
       "rule": "nitpicker/no-node-process-per-test",

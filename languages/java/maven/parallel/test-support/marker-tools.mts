@@ -22,3 +22,17 @@ export function writeJavaOptions({ file }: { readonly file: string }): void {
     timeout: SHELL_TIMEOUT_MS,
   });
 }
+
+export function writeProcessId({ file }: { readonly file: string }): void {
+  writeFileSync(file, String(process.pid));
+}
+
+export function writeEnvironmentValue({
+  file,
+  name,
+}: {
+  readonly file: string;
+  readonly name: string;
+}): void {
+  writeFileSync(file, process.env[name] ?? '(unset)');
+}

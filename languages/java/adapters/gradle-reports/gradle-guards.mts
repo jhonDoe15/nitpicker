@@ -33,7 +33,14 @@ export function runGuardPlan(
   runJavacLint(plan.lint, { reportDir, baselineRoot, engine });
 }
 
-export function main([reportDir, baselineRoot]: readonly string[], engine: EngineLintHooks): void {
+function processHooks(): EngineLintHooks {
+  return { environment: process.env, log: (text) => process.stderr.write(text) };
+}
+
+export function main(
+  [reportDir, baselineRoot]: readonly string[],
+  engine: EngineLintHooks = processHooks(),
+): void {
   if (reportDir === undefined) {
     throw new TypeError('gradle-guards needs <report dir> [<base project root>]');
   }
@@ -41,8 +48,5 @@ export function main([reportDir, baselineRoot]: readonly string[], engine: Engin
 }
 
 if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === import.meta.filename) {
-  main(process.argv.slice(2), {
-    environment: process.env,
-    log: (text) => process.stderr.write(text),
-  });
+  main(process.argv.slice(2));
 }

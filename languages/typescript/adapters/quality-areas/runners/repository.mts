@@ -136,7 +136,7 @@ function prefixAggregates(root: string, rootCount: number, findings: Finding[]):
 
 export async function runCoupling(options: QualityAreaOptions): Promise<AreaReport> {
   const layout = readLayout();
-  const graph = runDependencyCruiser(options, layout);
+  const graph = await runDependencyCruiser(options, layout);
   const analyzeCoupling = await policyExport(
     options,
     'languages/typescript/preset/coupling/analyze.mjs',
@@ -158,7 +158,7 @@ export async function runCoupling(options: QualityAreaOptions): Promise<AreaRepo
 
 export async function runTestRuntime(options: QualityAreaOptions): Promise<Finding[]> {
   const layout = readLayout();
-  const graph = runDependencyCruiser(options, layout);
+  const graph = await runDependencyCruiser(options, layout);
   const loadModuleSources = await policyExport(options, TEST_RUNTIME, 'loadModuleSources');
   const analyzeTestRuntime = await policyExport(options, TEST_RUNTIME, 'analyzeTestRuntime');
   const sourceTexts: unknown = await loadModuleSources(graph, options.projectRoot, layout);
