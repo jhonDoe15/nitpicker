@@ -37,16 +37,16 @@ export function planRecord(
   }
   const checks = plan.checks.toSorted();
   const files = plan.files.length;
-  const record = {
+  const record: PlanRecord = {
     set: name,
-    plan: 'narrowed' as const,
+    plan: 'narrowed',
     reason: checks.join(', '),
     files,
     of,
     checks,
   };
   const planned = asked.kind === 'narrowed' ? asked.checks.toSorted() : checks;
-  return planned.length === checks.length ? record : { ...record, planned };
+  return checks.every((check) => planned.includes(check)) ? record : { ...record, planned };
 }
 
 /** The record of an arguments file that stays whole for a reason found before its sources could be read. */

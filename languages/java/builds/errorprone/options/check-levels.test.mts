@@ -168,7 +168,7 @@ describe('narrowedRun', () => {
     ]);
   });
 
-  it('runs every check of the whole run with no level flags when nothing settles', () => {
+  it('runs every check of the whole run, with Immutable off as the whole run has it, when nothing settles', () => {
     const levels = new Map([
       ['UnicodeDirectionalityCharacters', 'WARNING' as const],
       ['SystemOut', 'WARNING' as const],
@@ -176,8 +176,15 @@ describe('narrowedRun', () => {
 
     expect(narrowedRun([], ['UnicodeDirectionalityCharacters'], levels)).toStrictEqual({
       checks: ['SystemOut', 'UnicodeDirectionalityCharacters'],
-      flags: [],
+      flags: ['-Xep:Immutable:OFF'],
     });
+    expect(
+      narrowedRun(
+        [],
+        ['UnicodeDirectionalityCharacters'],
+        new Map([...levels, ['Immutable', 'WARNING']]),
+      ).flags,
+    ).toStrictEqual([]);
   });
 
   it('grows a narrowed plan and leaves a plan with nothing to compile alone', () => {
