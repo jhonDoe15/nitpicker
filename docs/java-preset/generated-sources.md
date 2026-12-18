@@ -54,6 +54,17 @@ own root keeps its sources. Annotation processor output
   directory with spaces or non-ASCII letters is matched literally. Hand-written code annotated
   `@Generated` is still checked, so the fix-only checks can remove such annotations.
 
+## Floods that look generated
+
+When one rule reports at least 100 findings per file across at least 5 files of one module, the
+findings are replaced by one summary that says the module looks like generated code and suggests
+adding it to `exclude` or `generatedFiles`. In a single-module project (sources under a top-level
+`src/`), the summary names the package folder, never the whole source tree; files directly in a
+source root are not summarised. Rules that report once per line of layout (tabs, indentation, line
+length, whitespace, wrapping and similar Checkstyle and detekt layout rules) are never summarised,
+because hand-written files with another indentation style reach the volume too; their findings stay
+one per line.
+
 ## `java.analyzeGeneratedSources`
 
 `"java": { "analyzeGeneratedSources": true }` in `nitpicker.config.json` (a boolean; anything else is

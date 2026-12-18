@@ -155,6 +155,22 @@ describe('analyzer scheduler', () => {
       expect(started).toEqual([]);
     },
   );
+  it.each(['memoryMegabytes', 'ownProcessMegabytes'])(
+    'rejects an invalid %s before starting analyzers',
+    async (field) => {
+      const started: string[] = [];
+
+      await expect(
+        runTaskGraph([task('valid'), { ...task('invalid'), [field]: -1 }], {
+          execute: ({ name }: AnalyzerTask) => {
+            started.push(name);
+            return Promise.resolve({ findings: [] });
+          },
+        }),
+      ).rejects.toThrow(`invalid ${field} must be a non-negative safe integer`);
+      expect(started).toEqual([]);
+    },
+  );
   it('reserves weighted capacity for expensive analyzers', async () => {
     const started: string[] = [];
     let releaseCoverage: (() => void) | undefined;

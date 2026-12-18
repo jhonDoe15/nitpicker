@@ -3,9 +3,11 @@ import { SPOTBUGS_ENGINE_SARIF } from '../../../../builds/spotbugs/spotbugs-engi
 import { classOf } from '../../../../builds/spotbugs/names/spotbugs-names.mts';
 import { byText } from '../../../../../../shared/text-order/by-text.mts';
 import { firstDifference, withEngineReport } from './engine-report.mts';
+import { ENGINE_RESULT } from '../spotbugs-sources.mts';
 import type { SarifLog, SarifResult } from '../../../jpa/jpa-types.mts';
 import {
   fieldOf,
+  fieldsOf,
   listOf,
   optionalText,
   textsOf,
@@ -51,7 +53,12 @@ export function withSpotbugsEngineResults(spotbugs: SarifLog, engine: SarifLog):
   if (first === undefined) {
     return spotbugs;
   }
-  const added = (engine.runs ?? []).flatMap((run) => run.results ?? []);
+  const added = (engine.runs ?? [])
+    .flatMap((run) => run.results ?? [])
+    .map((result) => ({
+      ...result,
+      properties: { ...fieldsOf(result['properties']), [ENGINE_RESULT]: true },
+    }));
   return {
     ...spotbugs,
     runs: [

@@ -8,12 +8,16 @@ import { prepareTask } from './prepare-task.mts';
 import {
   deadlineScaleOf,
   memoizedFileCounter,
-  memoryEstimateMegabytes,
+  memoryEstimate,
   moduleAllowanceMs,
   projectModuleCount,
   projectFileCount,
   scaledDeadlineMs,
 } from './project-size.mts';
+
+function memoryEstimateMegabytes(analyzer: unknown, root: string): number {
+  return memoryEstimate(analyzer, root).total;
+}
 
 const MINUTE_MS = 60_000;
 const SCALE = { perThousandFilesMs: 2 * MINUTE_MS, extensions: ['ts', 'tsx'] };
@@ -191,6 +195,23 @@ describe('analyzer budgets scaled with project size', () => {
     expect(
       memoryEstimateMegabytes({ memoryScale: { ...memoryScale, holdsProgram: () => false } }, root),
     ).toBe(650);
+  });
+
+  it("leaves out of the process's own memory a program that its child processes hold", () => {
+    const { root } = git.createGitRepository(sources(500), { prefix: 'nitpicker-memory-' });
+    const memoryScale = {
+      perThousandFilesMegabytes: 1000,
+      baseMegabytes: 150,
+      programMegabytes: 2000,
+      holdsProgram: () => true,
+      extensions: ['ts'],
+    };
+
+    expect(memoryEstimate({ memoryScale }, root)).toEqual({ total: 2650, ownProcess: 2650 });
+    expect(
+      memoryEstimate({ memoryScale: { ...memoryScale, programInChildren: true } }, root),
+    ).toEqual({ total: 2650, ownProcess: 650 });
+    expect(memoryEstimate({}, root)).toEqual({ total: 0, ownProcess: 0 });
   });
 
   it('counts the files of a package with its code at the root when git lists none', () => {

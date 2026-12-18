@@ -118,4 +118,59 @@ describe('collapseGeneratedFloods', () => {
       { path: 'generated-code', rule: 'RuleB' },
     ]);
   });
+
+  it('keeps per-line layout findings of hand-written files in a single-module source tree', () => {
+    const files = Array.from(
+      { length: 15 },
+      (_, index) => `src/main/java/com/example/Tabbed${String(index)}.java`,
+    );
+
+    const result = collapseGeneratedFloods(
+      makeFindings(files, 160, { tool: 'checkstyle', rule: 'FileTabCharacter' }),
+    );
+
+    expect(result).toHaveLength(2400);
+  });
+
+  it('keeps layout rule findings under a generated tree as they are', () => {
+    const generated = Array.from(
+      { length: 5 },
+      (_, index) => `build/generated/src/main/java/com/example/Gen${String(index)}.java`,
+    );
+
+    expect(
+      collapseGeneratedFloods(makeFindings(generated, 100, { rule: 'Indentation' })),
+    ).toHaveLength(500);
+  });
+
+  it('summarises a single-module flood by its package folder, never the whole source tree', () => {
+    const packaged = Array.from(
+      { length: 5 },
+      (_, index) => `src/main/java/com/example/model/Plain${String(index)}Example.java`,
+    );
+    const unpackaged = Array.from(
+      { length: 5 },
+      (_, index) => `src/main/java/Plain${String(index)}.java`,
+    );
+
+    expect(
+      collapseGeneratedFloods(makeFindings(packaged, 100, { rule: 'JavadocMethod' })).map(
+        ({ path }) => path,
+      ),
+    ).toEqual(['src/main/java/com/example/model']);
+    expect(
+      collapseGeneratedFloods(makeFindings(unpackaged, 100, { rule: 'JavadocMethod' })),
+    ).toHaveLength(500);
+  });
+
+  it('still summarises a flood under build/generated', () => {
+    const generated = Array.from(
+      { length: 5 },
+      (_, index) => `build/generated/sources/Gen${String(index)}.java`,
+    );
+
+    const result = collapseGeneratedFloods(makeFindings(generated, 100, { rule: 'JavadocMethod' }));
+
+    expect(result.map(({ path }) => path)).toEqual(['build']);
+  });
 });
