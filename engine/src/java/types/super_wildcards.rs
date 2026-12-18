@@ -218,6 +218,7 @@ fn signature_sites(member: Member, signature: &str, owner: &str) -> Option<Vec<S
 
 /// A site with the member whose signature holds it: its name (the class's for a class signature), what it is, its
 /// access flags, and whether its class is an interface.
+#[derive(Clone)]
 pub(super) struct Placed {
     pub site: Site,
     pub member: String,
