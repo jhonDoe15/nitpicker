@@ -156,9 +156,19 @@ fn switches(listed: &str) -> Result<Vec<(&'static str, String)>, String> {
     Ok(found)
 }
 
+/// Every value of a setting, as given; for the flags of a request, which are read from the request.
+pub(super) fn given(flag: &str) -> Option<&'static Vec<String>> {
+    store().given.get(flag)
+}
+
+fn build_wide(flag: &str) -> Option<&'static Vec<String>> {
+    assert!(!super::request::PER_REQUEST.contains(&flag), "{flag} is a setting of the request: read it from Options::request");
+    given(flag)
+}
+
 /// The value of a setting given last, `""` for a switch that is on.
 pub fn text(flag: &str) -> Option<&'static str> {
-    store().given.get(flag).and_then(|values| values.last()).map(String::as_str)
+    build_wide(flag).and_then(|values| values.last()).map(String::as_str)
 }
 
 pub fn on(flag: &str) -> bool {
@@ -167,13 +177,19 @@ pub fn on(flag: &str) -> bool {
 
 /// The comma-separated names of a setting, every time it was given.
 pub fn names(flag: &str) -> Option<Vec<String>> {
-    let values = store().given.get(flag)?;
+    split_names(build_wide(flag)?)
+}
+
+pub(super) fn split_names(values: &[String]) -> Option<Vec<String>> {
     Some(values.iter().flat_map(|value| value.split(',')).map(str::trim).filter(|name| !name.is_empty()).map(String::from).collect())
 }
 
 /// The paths of a setting, split like a class path, every time it was given.
 pub fn paths(flag: &str) -> Vec<PathBuf> {
-    let Some(values) = store().given.get(flag) else { return Vec::new() };
+    build_wide(flag).map(|values| split_paths(values)).unwrap_or_default()
+}
+
+pub(super) fn split_paths(values: &[String]) -> Vec<PathBuf> {
     values.iter().flat_map(std::env::split_paths).filter(|path| !path.as_os_str().is_empty()).collect()
 }
 

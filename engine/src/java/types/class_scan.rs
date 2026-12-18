@@ -137,8 +137,7 @@ impl TypeIndex {
     /// Whether `UnsafeWildcard` can ask for the class files' names: the run's Error Prone checks hold it, the manifests
     /// leave it open, and the sources either leave it open or have their own names.
     pub(super) fn wildcards_wanted(&self) -> bool {
-        let checks = crate::java::selection::of("_ErrorProne");
-        let selected = checks.is_none_or(|names| names.iter().any(|name| name == UNSAFE_WILDCARD));
+        let selected = self.errorprone_checks.as_ref().is_none_or(|names| names.iter().any(|name| name == UNSAFE_WILDCARD));
         selected && !self.manifest_paths && (!self.source_super_wildcards || self.source_wildcard_names.is_some())
     }
 

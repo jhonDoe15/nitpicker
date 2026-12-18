@@ -1,11 +1,13 @@
-//! `java-requests`: several Java calls answered by one process. The settings, `--rules` and `--custom-rules` are given
-//! once, on the command line, and hold for every request; each line of the request file is the JSON array of one
-//! call's own arguments, as `java` takes them (sources or `--files`, `--out`, the class path and the compile's options).
+//! `java-requests`: several Java calls answered by one process. Each line of the request file is the JSON array of one
+//! call's own arguments, as `java` takes them (sources or `--files`, `--out`, the class path and the compile's
+//! options), with the settings of a request (`request::PER_REQUEST`) and `--rules`. The command line gives the
+//! settings, the debug switches and `--custom-rules` for every request, and the `--rules` of a line that names none.
 //! Every class path entry is listed and read once for all the requests that name it (see `types::index::entries`), and
 //! dropped after the last request that names it. Each request runs on a worker pool of its own, so nothing a request's
 //! workers kept on their threads reaches the next one.
 use super::super::args::{self, Args};
 use super::{Call, analyze, call_argument, selected};
+use crate::engine::request::{PER_REQUEST, Request};
 use crate::engine::report;
 use crate::java::types::index::entries;
 use crate::java::types::project;
@@ -30,13 +32,12 @@ pub fn run(rest: &[String]) {
         }
     }
     let requests = arguments.required(requests, "--requests");
-    let calls = read_calls(&requests);
-    let only = selected(only, &custom_paths);
+    let calls = read_calls(&requests, only.as_ref(), &custom_paths);
     let format = report::Format::given();
     entries::keep();
-    let named: Vec<HashSet<PathBuf>> = calls.iter().map(named_entries).collect();
+    let named: Vec<HashSet<PathBuf>> = calls.iter().map(|(call, _)| named_entries(call)).collect();
     let started = Instant::now();
-    for (at, call) in calls.iter().enumerate() {
+    for (at, (call, only)) in calls.iter().enumerate() {
         let begun = Instant::now();
         let pool = rayon::ThreadPoolBuilder::new().stack_size(crate::engine::guard::STACK).build();
         let pool = pool.unwrap_or_else(|problem| args::fail(&format!("{COMMAND}: no worker threads: {problem}")));
@@ -61,8 +62,9 @@ pub fn run(rest: &[String]) {
     );
 }
 
-/// The calls of the request file (`-`: standard input), each line read and checked before the first one runs.
-fn read_calls(path: &str) -> Vec<Call> {
+/// The calls of the request file (`-`: standard input) with the rule ids each one selects, each line read and checked
+/// before the first one runs.
+fn read_calls(path: &str, rules: Option<&Vec<String>>, custom_paths: &[PathBuf]) -> Vec<(Call, Option<Vec<String>>)> {
     let text = match path {
         "-" => {
             let mut text = String::new();
@@ -72,15 +74,32 @@ fn read_calls(path: &str) -> Vec<Call> {
         _ => args::read(path),
     };
     let lines = text.lines().enumerate().filter(|(_, line)| !line.trim().is_empty());
-    lines.map(|(at, line)| call_of(at + 1, line)).collect()
+    let base = Request::from_settings();
+    let calls = lines.map(|(at, line)| call_of(at + 1, line, base.clone()));
+    let selecting = |(mut call, line_rules): (Call, Option<Vec<String>>)| {
+        let only = selected(line_rules.or_else(|| rules.cloned()), custom_paths, &mut call.options.request);
+        (call, only)
+    };
+    calls.map(selecting).collect()
 }
 
-fn call_of(number: usize, line: &str) -> Call {
+fn call_of(number: usize, line: &str, request: Request) -> (Call, Option<Vec<String>>) {
     let words: Vec<String> = serde_json::from_str(line).unwrap_or_else(|problem| args::fail(&format!("{COMMAND}: line {number} is no JSON array of arguments: {problem}")));
     let mut arguments = Args::new(COMMAND, &words);
     let mut call = Call::default();
+    call.options.request = request;
+    let mut rules: Option<Vec<String>> = None;
     while let Some(argument) = arguments.next() {
         if call_argument(&mut arguments, &argument, &mut call) {
+            continue;
+        }
+        if argument == "--rules" {
+            rules.get_or_insert_with(Vec::new).extend(arguments.value("--rules").split(',').filter(|name| !name.is_empty()).map(String::from));
+            continue;
+        }
+        if let Some(flag) = PER_REQUEST.iter().find(|flag| **flag == argument) {
+            let value = arguments.value(flag);
+            call.options.request = std::mem::take(&mut call.options.request).with(flag, &value);
             continue;
         }
         if once(&argument) {
@@ -100,13 +119,14 @@ fn call_of(number: usize, line: &str) -> Call {
     if let Some(missing) = call.roots.iter().find(|root| call.file_list.is_none() && !root.exists()) {
         args::fail(&format!("{COMMAND}: line {number}: {} does not exist", missing.display()));
     }
-    call
+    (call, rules)
 }
 
-/// The arguments that hold for the whole process: the rules, the custom rules, the settings and the debug switches.
+/// The arguments that hold for the whole process: the custom rules, the settings that are not a request's and the
+/// debug switches.
 fn once(argument: &str) -> bool {
     let setting = crate::engine::settings::SETTINGS.iter().any(|setting| setting.flag == argument);
-    setting || matches!(argument, "--rules" | "--custom-rules" | "--debug" | "--run" | "--dump")
+    setting || matches!(argument, "--custom-rules" | "--debug" | "--run" | "--dump")
 }
 
 /// The class path and module path entries a call names, as the entry store keeps them.

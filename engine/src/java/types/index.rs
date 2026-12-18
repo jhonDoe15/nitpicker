@@ -51,6 +51,9 @@ pub struct TypeIndex {
     declaring: OnceLock<HashMap<(String, usize), Vec<String>>>,
     /// The one read of the class files for the marks, the guards and the wildcard names; see `class_scan`.
     scan: OnceLock<class_scan::ClassScan>,
+    /// The request's narrowing of `_ErrorProne` (`None`: every check): the scan reads wildcard names only for
+    /// `UnsafeWildcard`. Set by `project::build`.
+    pub errorprone_checks: Option<Vec<String>>,
     /// The archives of the JDK's own classes.
     jdk_archives: HashSet<usize>,
     /// The class files under `META-INF/versions` of the class path's multi-release jars.
