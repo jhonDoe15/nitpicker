@@ -1,8 +1,11 @@
 def reportDir = project.ext.nitpickerReportDir
 def toolCommand = project.ext.nitpickerToolCommand
 def generatedSourceSet = project.ext.nitpickerGeneratedSourceSet
+def writeRules = project.ext.nitpickerWriteRules
+def runHelper = project.ext.nitpickerRunHelper
+def toolHost = project.ext.nitpickerToolHost
 
-tasks.register('nitpickerCpd') {
+tasks.register('nitpickerCpd') { task ->
     group = 'nitpicker'
     def report = reportDir.map { it.file('cpd.xml') }
     def failure = reportDir.map { it.file('cpd-failed.txt') }
@@ -42,20 +45,26 @@ tasks.register('nitpickerCpd') {
             report     : report.get().asFile.absolutePath,
             directories: directories*.absolutePath,
         ])
-        project.ext.nitpickerWriteRules('cpd-engine', enginePlan)
-        if (report.get().asFile.exists()) {
-            return
-        }
         def java = new File(System.getProperty('java.home'), 'bin/java').absolutePath
-        def command = toolCommand('cpd', [
-            report     : report.get().asFile.absolutePath,
-            directories: directories*.absolutePath,
-        ], temporaryDir)
-        def result = project.ext.nitpickerRunHelper('cpd-report', command.launcher, java,
-            command.args.collect { it.toString() }, configurations.nitpickerPmd.files.toList())
-        if (!command.accepts(result.status)) {
-            failure.get().asFile.text = "${result.status}\n${result.stderr}"
-            report.get().asFile.delete()
+        def pmdJars = configurations.nitpickerPmd.files.toList()
+        def commandDir = temporaryDir
+        def reportFile = report.get().asFile
+        def failureFile = failure.get().asFile
+        toolHost.inWorker(task) {
+            writeRules('cpd-engine', enginePlan)
+            if (reportFile.exists()) {
+                return
+            }
+            def command = toolCommand('cpd', [
+                report     : reportFile.absolutePath,
+                directories: directories*.absolutePath,
+            ], commandDir)
+            def result = runHelper('cpd-report', command.launcher, java,
+                command.args.collect { it.toString() }, pmdJars)
+            if (!command.accepts(result.status)) {
+                failureFile.text = "${result.status}\n${result.stderr}"
+                reportFile.delete()
+            }
         }
     }
 }
