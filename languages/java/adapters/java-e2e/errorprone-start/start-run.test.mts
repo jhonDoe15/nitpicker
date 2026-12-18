@@ -2,7 +2,13 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { planKinds, removeFolders, startRunOf, type StartRun } from './start-run.mts';
+import {
+  planKinds,
+  removeFolders,
+  startRunOf,
+  type StartRun,
+  withoutEngineDepartures,
+} from './start-run.mts';
 
 const runs: StartRun[] = [];
 
@@ -82,5 +88,21 @@ describe('a start run', () => {
     ]);
 
     expect([existsSync(project), existsSync(reportDirectory)]).toEqual([false, false]);
+  });
+});
+
+describe('withoutEngineDepartures', () => {
+  it('leaves out the throws-clause rows of InterruptedExceptionSwallowed and keeps its catch rows', () => {
+    const declared =
+      'InterruptedExceptionSwallowed src/A.java:3 This method can throw InterruptedException but declares that it ' +
+      'throws Exception/Throwable.';
+    const caught =
+      'InterruptedExceptionSwallowed src/A.java:9 This catch block appears to be catching an explicitly declared ' +
+      'InterruptedException as an Exception/Throwable and not handling the interruption separately.';
+
+    expect(withoutEngineDepartures([declared, caught, 'MissingOverride src/B.java:2 x'])).toEqual([
+      caught,
+      'MissingOverride src/B.java:2 x',
+    ]);
   });
 });

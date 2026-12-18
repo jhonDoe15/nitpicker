@@ -1,7 +1,13 @@
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { skipWithoutEngine } from './engine-required.mts';
-import { type StartRun, errorProneRun, planKinds, removeFolders } from './start-run.mts';
+import {
+  type StartRun,
+  errorProneRun,
+  planKinds,
+  removeFolders,
+  withoutEngineDepartures,
+} from './start-run.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const maven = process.env['NITPICKER_MAVEN'] || 'mvn';
@@ -37,6 +43,6 @@ describe.skipIf(!enabled)('a default Maven run of the legacy parser fixture', ()
         /^Error Prone compiled all \d+ files of test of the project: no engine\.$/u,
       ),
     ]);
-    expect(engine.rows).toEqual(off.rows);
+    expect(engine.rows).toEqual(withoutEngineDepartures(off.rows));
   }, 180_000);
 });

@@ -1,7 +1,13 @@
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { skipWithoutEngine } from './engine-required.mts';
-import { type StartRun, errorProneRun, planKinds, removeFolders } from './start-run.mts';
+import {
+  type StartRun,
+  errorProneRun,
+  planKinds,
+  removeFolders,
+  withoutEngineDepartures,
+} from './start-run.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] || 'gradle';
@@ -29,6 +35,6 @@ describe.skipIf(!enabled)('a default Gradle run of the Spring fixture', () => {
         /^Error Prone compiled all \d+ files of main of the project: no engine\.$/u,
       ),
     ]);
-    expect(engine.rows).toEqual(off.rows);
+    expect(engine.rows).toEqual(withoutEngineDepartures(off.rows));
   }, 180_000);
 });

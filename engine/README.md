@@ -1104,7 +1104,10 @@ Prone's rows for them:
   sections such as `--- GETTER ---`, then `@return` lines for a getter and `@param` lines for the setter kinds, unless
   the accessor took its text from a section; the new comment reports every position at the start of the field. Which
   accessors Lombok wrote comes from the class files (methods marked `@lombok.Generated`), so one it skipped because
-  the class already has it changes nothing.
+  the class already has it changes nothing. When the field's first modifier is a field-level `@Getter`, `@Setter`,
+  `@With`, `@Wither` or `@WithBy` that wrote its accessor, Lombok removes it and Error Prone reports nothing on the
+  comment, so the engine's Javadoc checks skip it too (#4377). One that wrote nothing (`AccessLevel.NONE`, or a
+  `@Setter` on a final field) stays, and the comment is reported at the start of the field.
 - The null check `@NonNull` writes at the start of a method for each annotated parameter of a reference type (varargs
   included), after a `this(...)` or `super(...)` call, unless the leading statements already check it
   (`lombok_nonnull.rs`): `AlreadyChecked` then knows the parameter is not null in the rest of the method. With

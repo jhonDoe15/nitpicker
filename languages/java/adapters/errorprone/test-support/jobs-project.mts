@@ -25,9 +25,18 @@ export function runInitScriptGradle(
   root: string,
   ...tasks: readonly string[]
 ): SpawnSyncReturns<string> {
+  return runInitScriptGradleWith(process.env, gradle, root, ...tasks);
+}
+
+export function runInitScriptGradleWith(
+  environment: NodeJS.ProcessEnv,
+  gradle: string,
+  root: string,
+  ...tasks: readonly string[]
+): SpawnSyncReturns<string> {
   return spawnSync(
     gradle,
     ['--console=plain', '--quiet', '--no-configuration-cache', '-I', INIT_SCRIPT, ...tasks],
-    { cwd: root, encoding: 'utf8', timeout: GRADLE_STEP_TIMEOUT_MS },
+    { cwd: root, encoding: 'utf8', timeout: GRADLE_STEP_TIMEOUT_MS, env: environment },
   );
 }

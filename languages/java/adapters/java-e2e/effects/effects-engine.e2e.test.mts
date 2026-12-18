@@ -139,7 +139,7 @@ describe.skipIf(!enabled)('the effects engine on compiled samples', () => {
     ).toEqual(['Paging.perIdQueries', 'Paging.lookups', 'Paging.singles', 'Paging.comparisons']);
   });
 
-  it('treats once-per-class initialisation as one-off but keeps item, trailing and per-item memo I/O', () => {
+  it('treats once-per-class initialisation and memos per key as one-off but keeps item and trailing I/O', () => {
     expect(
       methodsOf(run.report, 'IoCallInLoop').filter((method) => method.startsWith('Memos.')),
     ).toEqual([
@@ -148,7 +148,6 @@ describe.skipIf(!enabled)('the effects engine on compiled samples', () => {
       'Memos.dirtyOr',
       'Memos.dirtyAnd',
       'Memos.afterInit',
-      'Memos.keyedByItem',
     ]);
   });
 

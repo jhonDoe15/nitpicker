@@ -97,6 +97,7 @@ pub fn javadoc(context: &Context, node: Node) {
     if element == Element::Variable && declaration.kind() == "field_declaration" && context.resolver.index.lombok {
         match super::lombok_javadoc::field_doc(context, declaration, &comment) {
             super::lombok_javadoc::FieldDoc::Rewritten(rewritten) => comment = rewritten,
+            super::lombok_javadoc::FieldDoc::Unreported => return,
             super::lombok_javadoc::FieldDoc::Kept | super::lombok_javadoc::FieldDoc::Unknown => {}
         }
     }
