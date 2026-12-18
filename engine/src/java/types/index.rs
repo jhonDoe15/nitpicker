@@ -439,6 +439,11 @@ impl TypeIndex {
         matches!(self.classes.get(name), Some(Slot::Ready(_)))
     }
 
+    /// Whether a class from the run's sources names `class` as its superclass.
+    pub fn extended_in_sources(&self, class: &str) -> bool {
+        self.classes.values().any(|slot| matches!(slot, Slot::Ready(info) if info.superclass.as_deref() == Some(class)))
+    }
+
     /// The names of the member classes declared directly in a class, in no particular order.
     pub fn nested(&self, outer: &str) -> Vec<String> {
         let prefix = format!("{outer}.");

@@ -113,6 +113,9 @@ differs from the original tool's:
   `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory` or `@TestTemplate`, in Checkstyle and on the engine. Any
   other method, `@VisibleForTesting` ones included, keeps google_checks' rule. The first part of such a test
   method may also be a single letter (`aMissingFile_throws`).
+- **`@Nested` test classes.** `TypeName` skips a member class annotated `@Nested` (JUnit's, or any annotation of
+  that name), which a test names after the method its tests group (`class findByCustomer`), in Checkstyle and on
+  the engine. A top-level class and any other class keep the rule.
 - **Abbreviations that are words.** `AbbreviationAsWordInName` does not count the article `A` before a capitalised
   word (`takesATurn`, `retriesAFailedUpload`), skips constant-style names such as `ORDER_2_ID` that the field name
   rule already reports, and ignores the `MBean` and `MXBean` suffixes on interfaces, which JMX requires, while still
