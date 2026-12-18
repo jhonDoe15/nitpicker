@@ -19,7 +19,7 @@ mod effects;
 pub(in crate::java::spotbugs) mod jdk;
 mod settle;
 
-pub use {effects::{key_of, summaries}, jdk::quiet as jdk_quiet, settle::{Effects, Wait}};
+pub use {effects::{Key, key_of, selfish_summaries, summaries}, jdk::quiet as jdk_quiet, settle::{Effects, Wait}};
 
 use super::{Context, names};
 use crate::engine::source::{children, parent};

@@ -303,6 +303,9 @@ pub struct Detail {
     /// Lombok wrote the method: re-derived from its annotations (`types/lombok.rs`) or read from a class file as
     /// `@lombok.Generated` (`types/compiled_members.rs`), where the class file replaces what was re-derived.
     pub generated: bool,
+    /// From a class file: the code has no instruction that returns and one that throws, so a call always throws.
+    /// SpotBugs ends a path at such a call; `spotbugs/halts.rs` reads it.
+    pub halts: bool,
 }
 
 /// Stands in `Detail::annotations` for JSR-305 `@Nonnull(when = MAYBE | UNKNOWN | NEVER)` read from a source file.
