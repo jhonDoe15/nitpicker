@@ -3,6 +3,7 @@
 //! here instead of keeping its own list of annotations and method names: the engine's own rules through this
 //! module, the XPath rules through the `nitpicker:` functions (`pmd/xpath/facts/`, described in `README.md`).
 pub mod lifecycle;
+pub mod role;
 
 /// A moment at which framework code runs a method.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
