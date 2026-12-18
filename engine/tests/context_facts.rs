@@ -206,3 +206,10 @@ fn spring_no_component_scan_leaves_library_auto_configuration_alone() {
     ];
     assert_eq!(lines("component-scans", "SpringNoComponentScan"), expected);
 }
+
+/// The `contextLoads` test, whose only test method has an empty body, checks that the context starts and is not
+/// reported (#4187); a `@SpringBootTest` whose tests do work without using the context still is.
+#[test]
+fn spring_unused_context_leaves_context_loads_alone() {
+    assert_eq!(lines("context-loads", "SpringUnusedContext"), ["AppTest.java:14"]);
+}
