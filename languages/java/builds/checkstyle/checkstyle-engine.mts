@@ -1,11 +1,11 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import {
-  runEngineSync,
   type EngineEnvironment,
   type EngineHooks,
-  type EngineStart,
+  type EngineLog,
 } from '../../../../shared/engine/engine-run.mts';
+import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 import { isFile } from '../../../../shared/filesystem.mts';
 import {
   fieldOf,
@@ -121,7 +121,6 @@ function byPosition(left: CheckstyleRow, right: CheckstyleRow): number {
 type EngineCall = {
   readonly binary: string;
   readonly environment: EngineEnvironment;
-  readonly run: EngineStart;
 };
 
 const BYTE_ORDER_MARK = [0xef, 0xbb, 0xbf];
@@ -136,11 +135,12 @@ function isFileNameFilteredByCheckstyle(file: string): boolean {
   return file.endsWith('module-info.java');
 }
 
-function engineReport(list: string, out: string, call: EngineCall): unknown {
-  const { status, stderr } = call.run(['--rules', 'Checkstyle', '--files', list, '--out', out], {
+function* engineReport(list: string, out: string, call: EngineCall): EngineSteps<unknown> {
+  const { status, stderr } = yield {
+    argumentList: ['--rules', 'Checkstyle', '--files', list, '--out', out],
     binary: call.binary,
     environment: call.environment,
-  });
+  };
   if (status !== 0 || !existsSync(out)) {
     throw new Error(stderr.trim() || `exit status ${String(status)}`);
   }
@@ -185,7 +185,11 @@ function writeEngineReport(
 
 type EngineRun = { readonly files: readonly string[]; readonly unparsed: readonly string[] };
 
-function engineFindings(plan: CheckstyleEnginePlan, config: string, call: EngineCall): EngineRun {
+function* engineFindings(
+  plan: CheckstyleEnginePlan,
+  config: string,
+  call: EngineCall,
+): EngineSteps<EngineRun> {
   const files = readFileSync(plan.files, 'utf8')
     .split(LINE_BREAK)
     .filter((file) => file !== '' && !isFileNameFilteredByCheckstyle(file));
@@ -193,7 +197,7 @@ function engineFindings(plan: CheckstyleEnginePlan, config: string, call: Engine
   const sent = files.filter((file) => !hasByteOrderMark(file));
   const list = `${plan.engineReport}.files.txt`;
   writeFileSync(list, sent.join('\n'));
-  const report = engineReport(list, `${plan.engineReport}.json`, call);
+  const report = yield* engineReport(list, `${plan.engineReport}.json`, call);
   const rows = listOf(fieldOf(report, 'findings')).map(rowOf);
   for (const file of engineUnparsed(report, rows, new Set(sent))) {
     unparsed.add(file);
@@ -230,24 +234,28 @@ function removeOutputs(plan: CheckstyleEnginePlan): void {
   rmSync(plan.leftConfig, { force: true });
 }
 
-function runOnShare(
+function* runOnShare(
   plan: CheckstyleEnginePlan,
   { config, bundled, call }: { config: string; bundled: string; call: EngineCall },
-): string[] | undefined {
+): EngineSteps<string[] | undefined> {
   const share = checkstyleShare(config, bundled, plan.guards);
   if (share === undefined) {
     return undefined;
   }
-  const left = leftToCheckstyle(plan, share, engineFindings(plan, share.engine, call));
+  const left = leftToCheckstyle(plan, share, yield* engineFindings(plan, share.engine, call));
   writeFileSync(plan.left, left.join('\n'));
   return [...left];
 }
 
-export function checkstyleOnEngine(
+/**
+ * The engine's part of a Checkstyle report as steps (see `runSteps`): ends with the files left to Checkstyle
+ * (none when the engine answered every check), or undefined when Checkstyle runs on every file.
+ */
+export function* checkstyleSteps(
   plan: CheckstyleEnginePlan,
   environment: EngineEnvironment,
-  { run = runEngineSync, log }: EngineHooks = {},
-): string[] | undefined {
+  log?: EngineLog,
+): EngineSteps<string[] | undefined> {
   removeOutputs(plan);
   const binary = findEngine(environment);
   const config = readable(plan.config);
@@ -256,7 +264,7 @@ export function checkstyleOnEngine(
     return undefined;
   }
   try {
-    return runOnShare(plan, { config, bundled, call: { binary, environment, run } });
+    return yield* runOnShare(plan, { config, bundled, call: { binary, environment } });
   } catch (error) {
     removeOutputs(plan);
     log?.write(
@@ -264,4 +272,12 @@ export function checkstyleOnEngine(
     );
     return undefined;
   }
+}
+
+export function checkstyleOnEngine(
+  plan: CheckstyleEnginePlan,
+  environment: EngineEnvironment,
+  { run, log }: EngineHooks = {},
+): string[] | undefined {
+  return runSteps(checkstyleSteps(plan, environment, log), run);
 }

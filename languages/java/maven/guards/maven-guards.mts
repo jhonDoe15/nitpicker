@@ -113,7 +113,9 @@ export function runGuards(context: GuardContext, project: unknown): void {
     engine: { environment: engineEnvironment(context), log: () => undefined },
   });
   runForbiddenApis(context);
-  callUntyped(runCpd, context);
+  if (context['engineFamilies'] !== true) {
+    callUntyped(runCpd, context);
+  }
   callUntyped(runDependencies, { ...context, reactor: fieldOf(project, 'reactor') });
   runPermits({ classDirectories: [fieldOf(context['module'], 'outputDirectory')], reportDir });
 }

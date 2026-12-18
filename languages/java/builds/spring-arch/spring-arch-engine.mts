@@ -3,10 +3,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
 import { engineReadsJdk, findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 import {
-  runEngineSync,
   type EngineEnvironment,
   type EngineHooks,
+  type EngineLog,
+  type EngineRun,
 } from '../../../../shared/engine/engine-run.mts';
 
 export type SpringArchEnginePlan = {
@@ -39,7 +41,7 @@ export function springArchEnginePlanOf(plan: unknown): SpringArchEnginePlan {
 function leftToArchUnit(
   plan: SpringArchEnginePlan,
   reason: string,
-  log: EngineHooks['log'],
+  log: EngineLog | undefined,
 ): boolean {
   rmSync(plan.output, { force: true });
   writeFileSync(
@@ -53,15 +55,15 @@ function leftToArchUnit(
 }
 
 /**
- * Lets the engine write spring-arch.json for a module, as ArchRules would. Returns false, with no
- * report left behind, when the engine is off, cannot read the JDK, or fails, so the caller runs
- * ArchRules on ArchUnit instead.
+ * The engine's part of the Spring architecture rules as steps (see `runSteps`): ends true once the engine wrote
+ * spring-arch.json for a module, as ArchRules would, false, with no report left behind, when the engine is off,
+ * cannot read the JDK, or fails, so the caller runs ArchRules on ArchUnit instead.
  */
-export function springArchOnEngine(
+export function* springArchSteps(
   plan: SpringArchEnginePlan,
   environment: EngineEnvironment,
-  { run = (argumentList, options) => runEngineSync(argumentList, options), log }: EngineHooks = {},
-): boolean {
+  log?: EngineLog,
+): EngineSteps<boolean> {
   const directory = path.dirname(plan.output);
   rmSync(plan.output, { force: true });
   rmSync(path.join(directory, SPRING_ARCH_ENGINE_LOG), { force: true });
@@ -72,26 +74,13 @@ export function springArchOnEngine(
   if (!engineReadsJdk(plan.javaHome)) {
     return leftToArchUnit(plan, `no jmods or lib/modules under ${plan.javaHome}`, log);
   }
-  const ran = runInScratch(plan, environment, { binary, run });
-  const { status, stderr } = ran;
-  if (status !== 0 || !existsSync(plan.output)) {
-    return leftToArchUnit(plan, stderr.trim() || `exit status ${String(status)}`, log);
-  }
-  writeFileSync(path.join(directory, SPRING_ARCH_ENGINE_LOG), ENGINE_USED);
-  return true;
-}
-
-function runInScratch(
-  plan: SpringArchEnginePlan,
-  environment: EngineEnvironment,
-  { binary, run }: { readonly binary: string; readonly run: NonNullable<EngineHooks['run']> },
-): ReturnType<NonNullable<EngineHooks['run']>> {
   const scratch = mkdtempSync(path.join(tmpdir(), 'nitpicker-spring-arch-'));
   const classpath = path.join(scratch, 'classpath.txt');
   writeFileSync(classpath, plan.classpath.map((entry) => `${entry}\n`).join(''));
+  let ran: EngineRun;
   try {
-    return run(
-      [
+    ran = yield {
+      argumentList: [
         'spring-arch',
         plan.output,
         plan.main.join(path.delimiter),
@@ -102,9 +91,26 @@ function runInScratch(
         ...(plan.roles === undefined ? [] : ['--roles', plan.roles]),
         ...['--jdk', plan.javaHome],
       ],
-      { binary, timeoutMs: plan.timeoutMs, environment },
-    );
+      binary,
+      environment,
+      timeoutMs: plan.timeoutMs,
+    };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
+  const { status, stderr } = ran;
+  if (status !== 0 || !existsSync(plan.output)) {
+    return leftToArchUnit(plan, stderr.trim() || `exit status ${String(status)}`, log);
+  }
+  writeFileSync(path.join(directory, SPRING_ARCH_ENGINE_LOG), ENGINE_USED);
+  return true;
+}
+
+/** `springArchSteps` run on their own. */
+export function springArchOnEngine(
+  plan: SpringArchEnginePlan,
+  environment: EngineEnvironment,
+  { run, log }: EngineHooks = {},
+): boolean {
+  return runSteps(springArchSteps(plan, environment, log), run);
 }

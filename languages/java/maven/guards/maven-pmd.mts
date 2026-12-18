@@ -7,7 +7,8 @@ import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { handWrittenRoots } from '../generated/generated-roots.mts';
 import { mavenModuleOf } from '../typed/maven-values.mts';
-import { cpdOnEngine, environmentOf } from '../../builds/cpd/cpd-engine.mts';
+import { cpdSteps, environmentOf } from '../../builds/cpd/cpd-engine.mts';
+import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 
 type CpdOptions = Readonly<Record<string, unknown>> & { readonly reportDir: string };
 
@@ -71,7 +72,7 @@ function cpdDirectories(options: CpdOptions): string[] {
   ).filter((root) => existsSync(root));
 }
 
-export function runCpd(options: CpdOptions): void {
+export function* cpdTask(options: CpdOptions): EngineSteps<void> {
   const { reportDir } = options;
   const report = path.join(reportDir, CPD_REPORT);
   const failure = path.join(reportDir, CPD_FAILURE);
@@ -83,11 +84,15 @@ export function runCpd(options: CpdOptions): void {
   const environment = options['environment'];
   if (
     environment !== undefined &&
-    cpdOnEngine({ report, directories }, environmentOf(environment))
+    (yield* cpdSteps({ report, directories }, environmentOf(environment)))
   ) {
     return;
   }
   runCpdTool(options, { report, failure, directories });
+}
+
+export function runCpd(options: CpdOptions): void {
+  runSteps(cpdTask(options));
 }
 
 function runCpdTool(
