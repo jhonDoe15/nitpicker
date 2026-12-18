@@ -530,9 +530,11 @@ whole project. Class files are listed at start and read on first use.
 several Java calls in one process. Each non-empty line of the request file is the JSON array of one call's own
 arguments, as `java` takes them: the sources or `--files`, `--out` (required), `--classpath`, `--module-path`,
 `--spotbugs-classpath`, `--classes`, `--release`, `--source`, `--encoding`, `--lombok`, `--lombok-version`,
-`--android-compatible`, `--test-only` and `--duplicates`. The settings, the debug switches, `--rules` and
-`--custom-rules` hold for the whole process and go on the command line once; a line that names one is refused with
-exit status 2, as is `--audit-calls`. Every line is read and checked before the first request runs: its JSON,
+`--android-compatible`, `--test-only` and `--duplicates`, and the settings of a request (`PER_REQUEST`, see above)
+and `--rules`. A line's request settings come on top of the command line's, as if the flag were given once more; a
+line's `--rules` replaces the command line's, which hold for the lines that name none. The other settings, the debug
+switches and `--custom-rules` hold for the whole process and go on the command line once; a line that names one is
+refused with exit status 2, as is `--audit-calls`. Every line is read and checked before the first request runs: its JSON,
 its flags, `--out`, and that its `--files` list or its source folders exist. After each
 request, one JSON line goes to stdout: `{request, out, files, findings, ms, peakMb}` (`peakMb`: the process's peak
 resident memory so far, `null` off Linux). Each request's report is the one a `java` call with the same arguments
