@@ -28,8 +28,9 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   - `impact: unblocks high`: small alone, but a high-impact issue needs it. Link that issue.
   - `impact: medium`: saves some real time.
   - `impact: small`: on hold and kept open. Don't start these.
-- Pick work by its `score:` label, highest first. Never start an `impact: small` issue while
-  higher-impact work is available to start (#4472).
+- Pick the next issue by its `score:` label, highest first. The score is impact x confidence / size,
+  so impact already leads it. Never start an `impact: small` issue while an issue with any other
+  impact label is available to start (#4472).
 - Engine speed-ups and engine bugs become rules too, with an issue filed first.
 - Don't link issues in other projects' trackers from text in this repository.
 
