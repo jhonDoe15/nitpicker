@@ -47,7 +47,7 @@ export function unclearFormatterVote(
  * The Java width with no formatter and no measured width: 100 columns is only google-java-format's, so it is
  * the limit of the other presets.
  */
-export function widthWithoutFormatter(files: number): Choice {
+function widthWithoutFormatter(files: number): Choice {
   return {
     choice: String(FILE_LIMIT_DEFAULTS.lineLength),
     from: `nitpicker's default with no formatter: no clear width in ${String(files)} measured files; ${PIN_WIDTH}`,
@@ -67,4 +67,12 @@ export function votedFormatterNote({
 }): string {
   const votes = Object.values(counts).reduce((total, count) => total + count, 0);
   return `of ${String(files)} sampled Java files, ${String(votes)} had wrapped code to vote on; its format check is dropped if most files fail it`;
+}
+
+export function noFormatterWidth(
+  width: { source: string | undefined; files: number } | undefined,
+): Record<string, Choice> {
+  return width?.source === 'default' && width.files > 0
+    ? { [JAVA_LINE_LENGTH_ID]: widthWithoutFormatter(width.files) }
+    : {};
 }

@@ -134,13 +134,17 @@ function isOutsideBody(facts: FileFacts, member: Member, offset: number): boolea
   );
 }
 
+function isStaticInitializer(member: Member): boolean {
+  return member.kind === 'static-block' || (member.kind === 'field' && member.isStatic);
+}
+
 function ownerOf(project: Project, facts: FileFacts, offset: number): Owner | undefined {
   const type = namedTypeAt(facts.types, offset);
   const member = type?.members.find((candidate) => contains(candidate, offset));
   if (type === undefined || member === undefined || isOutsideBody(facts, member, offset)) {
     return undefined;
   }
-  if (member.kind === 'static-block' || (member.kind === 'field' && member.isStatic)) {
+  if (isStaticInitializer(member)) {
     return type;
   }
   return member.kind === 'method' && isStartHook(project, facts, { type, member })

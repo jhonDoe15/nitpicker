@@ -86,11 +86,11 @@ function annotatesType(tokens: readonly Token[], at: number): boolean {
       break;
     }
   }
-  return TYPE_KEYWORDS.has(tokens[index]?.text ?? '');
+  return TYPE_KEYWORDS.has(textAt(tokens, index));
 }
 
-function annotationName(tokens: readonly Token[], at: number): string | undefined {
-  return tokens[nameAt(tokens, at)]?.text;
+function annotationName(tokens: readonly Token[], at: number): string {
+  return textAt(tokens, nameAt(tokens, at));
 }
 
 function hasDiscoveryAnnotation(
@@ -100,7 +100,7 @@ function hasDiscoveryAnnotation(
   for (const [offset, token] of tokens.slice(start, end).entries()) {
     if (
       token.text === '@' &&
-      DISCOVERED_BY.has(annotationName(tokens, start + offset) ?? '') &&
+      DISCOVERED_BY.has(annotationName(tokens, start + offset)) &&
       annotatesType(tokens, start + offset)
     ) {
       return true;

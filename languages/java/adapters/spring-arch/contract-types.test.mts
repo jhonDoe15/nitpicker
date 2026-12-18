@@ -99,6 +99,17 @@ describe('contract-infrastructure-type findings', () => {
     expect(findings.map((finding) => finding.symbol)).toEqual(['OrderStore']);
   });
 
+  it('drops a package-face contract finding when no feature folder is known', () => {
+    const findings = read([
+      contract(
+        'com.acme.features.orders.OrderStore',
+        'package|persistence|open:java.sql.Connection',
+      ),
+    ]);
+
+    expect(findings).toEqual([]);
+  });
+
   it('drops the Spring rules of a module that does not use Spring and keeps the other rules', () => {
     const findings = read(
       [

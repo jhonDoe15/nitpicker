@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -70,5 +78,41 @@ describe('gradle-guards', () => {
     ).toEqual(['app/src/main/java/demo/A.java:3: warning: [rawtypes] found raw type: List']);
     expect(existsSync(path.join(basedir, 'build/nitpicker-lint/javac-lint.txt'))).toBe(true);
     expect(existsSync(path.join(unplanned.reportRoot, 'permits.txt'))).toBe(false);
+  });
+
+  it('runs the guards of the report folder it is started with as a script', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-gradle-guards-'));
+    roots.push(root);
+    const { reportRoot } = moduleWithPlan(root, 'module-legacy', undefined);
+    const originalArguments = process.argv;
+    process.argv = [
+      process.execPath,
+      path.join(import.meta.dirname, 'gradle-guards.mts'),
+      reportRoot,
+    ];
+    vi.resetModules();
+
+    try {
+      await import('./gradle-guards.mts');
+    } finally {
+      process.argv = originalArguments;
+    }
+
+    expect(readdirSync(reportRoot)).toEqual([]);
+  });
+
+  it('asks for the report folder', () => {
+    expect(() => main([], ENGINE)).toThrow(
+      'gradle-guards needs <report dir> [<base project root>]',
+    );
+  });
+
+  it.each([['3'], ['null']])('rejects a guards plan that holds %s', (plan) => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-gradle-guards-'));
+    roots.push(root);
+    const { reportRoot } = moduleWithPlan(root, 'module-app', undefined);
+    writeFileSync(path.join(reportRoot, 'guards-plan.json'), plan);
+
+    expect(() => main([reportRoot], ENGINE)).toThrow('guards-plan.json must hold an object');
   });
 });

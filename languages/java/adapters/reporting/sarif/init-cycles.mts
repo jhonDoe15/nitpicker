@@ -32,7 +32,7 @@ function rootOf(parents: ReadonlyMap<string, string>, name: string): string {
     const parent = parents.get(current);
     return parent === current ? undefined : parent;
   });
-  return chain.at(-1) ?? name;
+  return chain.reduce((_, node) => node, name);
 }
 
 function sortedPairKey(pair: Pair): string {

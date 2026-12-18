@@ -267,6 +267,12 @@ describe('sarifFindings', () => {
     expect(seen).toHaveLength(1);
   });
 
+  it('treats a filter result that is not a SARIF log as an empty log', () => {
+    const base = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '' });
+
+    expect(sarifFindingsOf({ ...base, spotbugsFilter: () => 'not a log' })).toEqual([]);
+  });
+
   it('reads blank reports as empty logs and still rejects a truncated one', () => {
     const context = moduleReports({ 'blank.sarif': ' \n', 'broken.sarif': '{"runs": [' });
 

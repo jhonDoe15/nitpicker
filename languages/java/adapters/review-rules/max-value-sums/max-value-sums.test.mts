@@ -124,6 +124,19 @@ describe('Java sums that overflow on a maximum-value sentinel', () => {
     ).toEqual([`${MAX_VALUE_RULE} ${JAVA_FILE}:5`, `${MAX_VALUE_RULE} ${JAVA_FILE}:9`]);
   });
 
+  it('ignores a compound add to a maximum that is never read afterwards', () => {
+    expect(
+      java(
+        [
+          '  void grow(int more) {',
+          '    int limit = 2147483647;',
+          '    limit += more;',
+          '  }',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
   it('allows comparing without adding, widening, addExact, a sentinel check and a clamp', () => {
     expect(
       java(

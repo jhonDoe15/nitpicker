@@ -1,5 +1,5 @@
 import type { SpawnSyncReturns } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -237,5 +237,23 @@ describe('designTypesOnEngine', () => {
         environment: { NITPICKER_ENGINE: 'off' },
       }),
     ).toBe(undefined);
+  });
+
+  it('starts the engine binary itself when no hook replaces it', () => {
+    const { root } = engineSetup();
+    const binary = path.join(root, 'script-engine');
+    writeFileSync(
+      binary,
+      '#!/bin/sh\nprintf \'{"schemaVersion":1,"modules":[],"types":[{"id":"B"}]}\' > "$3"\n',
+    );
+    chmodSync(binary, 0o755);
+
+    expect(
+      designTypesOnEngine({
+        projectRoot: root,
+        files: ['A.java'],
+        environment: { NITPICKER_ENGINE: binary },
+      }),
+    ).toEqual({ modules: [], types: [{ id: 'B' }] });
   });
 });
