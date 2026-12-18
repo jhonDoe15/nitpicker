@@ -41,10 +41,14 @@ def docstring_spans(node):
 def token_text(token):
     if token.type != tokenize.STRING:
         return token.string
+    return literal_text(token.string)
+
+
+def literal_text(text):
     try:
-        return "str:" + repr(ast.literal_eval(token.string))
+        return "str:" + repr(ast.literal_eval(text))
     except (ValueError, SyntaxError):
-        return token.string
+        return text
 
 
 def normalized(texts):
@@ -56,8 +60,14 @@ def normalized(texts):
     ]
 
 
-def tokens_of(lines, node):
+def tokens_of(lines, node, canonical):
     first = min([node.lineno] + [d.lineno for d in getattr(node, "decorator_list", [])])
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and str(node.lineno) in canonical:
+        entry = canonical[str(node.lineno)]
+        tokens = list(entry["tokens"])
+        for index in entry["strings"]:
+            tokens[index] = literal_text(tokens[index])
+        return tokens, first
     source = "".join(lines[first - 1 : node.end_lineno])
     spans = docstring_spans(node)
     texts = []
@@ -170,7 +180,7 @@ def is_overload(statement):
     )
 
 
-def definitions_of(tree, lines, bindings):
+def definitions_of(tree, lines, bindings, canonical):
     exported_names = all_names(tree)
     named = [(statement, defined_name(statement)) for statement in tree.body]
     named = [(statement, name) for statement, name in named if name and name != "__all__"]
@@ -178,10 +188,10 @@ def definitions_of(tree, lines, bindings):
     found, overloads = [], {}
     for statement, name in named:
         if is_overload(statement):
-            overloads.setdefault(name, []).extend(tokens_of(lines, statement)[0])
+            overloads.setdefault(name, []).extend(tokens_of(lines, statement, canonical)[0])
             continue
         kind, tag = definition_kind(statement)
-        tokens, first = tokens_of(lines, statement)
+        tokens, first = tokens_of(lines, statement, canonical)
         tokens = overloads.pop(name, []) + tokens
         value = getattr(statement, "value", None)
         found.append(
@@ -236,13 +246,13 @@ def reexports_of(tree, relative, exported_names):
     return found
 
 
-def facts_of(relative, tree, text, imports):
+def facts_of(relative, tree, text, imports, canonical):
     lines = [line.rstrip("\r\n") + "\n" for line in io.StringIO(text, newline="").readlines()]
     bindings = import_bindings(tree)
     exported_names = all_names(tree)
     return {
         "imports": imports,
-        "definitions": definitions_of(tree, lines, bindings),
+        "definitions": definitions_of(tree, lines, bindings, canonical),
         "qualifiedUses": qualified_uses(tree, bindings),
         "exports": {
             "all": exported_names,

@@ -1,0 +1,10 @@
+id: no-print
+language: python
+message: Use a logger.
+match:
+  pattern: print($X)
+examples:
+  valid:
+    - log(value)
+  invalid:
+    - print(value)

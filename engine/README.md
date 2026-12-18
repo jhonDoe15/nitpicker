@@ -4093,3 +4093,18 @@ All 29 SpotBugs findings inside lambdas on the seven code bases name a method th
 Not rebuilt, found on test code only: two implicitly typed lambdas handed to a generic method can be numbered
 in the opposite order when the type of the first depends on the second; an anonymous class written with `<>`
 whose argument holds another anonymous class skips a number; a lambda parameter typed with an anonymous class.
+
+## Python analysis
+
+Run `nitpicker-engine python src --target-version py312` or pass `--root <project> --files <list>`
+with one relative path per line. The preset supplies its detected target. The standalone command
+defaults to Python 3.15. The v1 report includes functions, classes, import statements and canonical
+tokens for module-level functions. The definition collector normalizes string values and supplies
+bindings, references, doc comments and near-duplicate trees. A file that fails parsing or target
+validation contributes one `rules-skipped` finding and no facts.
+
+Python YAML and JSON custom rules match Ruff node kinds such as `ExprCall` and `StmtImportFrom`.
+Inspect a file with `nitpicker-engine tree file.py`. Run the examples with
+`nitpicker-engine test-rules tests/fixtures/python/print.yaml` and pass that file to the Python
+command with `--custom-rules`. Pattern captures, structural relations and regular expressions use
+the shared matcher. Python rules have no field or type predicates.

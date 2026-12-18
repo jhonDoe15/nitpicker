@@ -75,6 +75,15 @@ pub fn compile(snippet: &str) -> Result<Pat, String> {
     Ok(pattern)
 }
 
+pub fn python(snippet: &str) -> Result<Pat, String> {
+    let text = crate::custom::language::rust::spelled(snippet.trim());
+    let tree = crate::python::tree::parse(&text)?;
+    let root = tree.nodes.iter().position(|n| {
+        n.start == 0 && n.end == text.len() && !matches!(n.kind, "ModModule" | "StmtExpr")
+    }).ok_or("write one Python expression or statement")?;
+    Ok(own(&tree, &text, root as u32))
+}
+
 fn spelled_alone(snippet: &str) -> String {
     crate::custom::language::rust::spelled(snippet.trim().trim_end_matches(';').trim())
 }

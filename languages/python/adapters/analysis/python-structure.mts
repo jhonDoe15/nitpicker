@@ -1,21 +1,15 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { parseJson } from '../../../../shared/values/readers.mts';
+import { fieldOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { globMatcher } from '../typed/runner/exception-views.mts';
 import type { ExceptionEntry } from '../configuration/python-exceptions.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
 import type { ToolContext } from '../typed/context/tool-context-types.mts';
 import { collectFileLimitFindings, readStructureFindings } from './typed/shared-views.mts';
 import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
-import { run } from '../execution/python-process.mts';
+import { measure } from './engine/python-engine.mts';
 import { functionText, testFileMatcher, writeSourceListing } from './python-sources.mts';
 import { isGeneratedPython } from '../../libraries/generated-files.mts';
-import { fileURLToPath } from 'node:url';
-
-const METRICS_SCRIPT = path.resolve(
-  fileURLToPath(new URL('../', import.meta.url)),
-  '../metrics/structure_metrics.py',
-);
 export const STRUCTURE_REPORT = 'structure.json';
 export const CLASSES_REPORT = 'classes.json';
 const STRUCTURE_HINTS = {
@@ -24,30 +18,45 @@ const STRUCTURE_HINTS = {
 };
 
 export function structure(context: ToolContext): void {
-  const { listing } = writeSourceListing(context);
-  run(
-    context,
-    [
-      'python',
-      METRICS_SCRIPT,
+  const { files } = writeSourceListing(context);
+  try {
+    const report = measure(context, files);
+    writeFileSync(
       path.join(context.reportRoot, STRUCTURE_REPORT),
-      context.projectRoot,
-      listing,
-      path.join(context.reportRoot, CLASSES_REPORT),
-    ],
-    { rule: 'structure-failed' },
-  );
+      JSON.stringify(report.functions),
+    );
+    writeFileSync(path.join(context.reportRoot, CLASSES_REPORT), JSON.stringify(report.classes));
+    writeFileSync(
+      path.join(context.reportRoot, 'python-skipped.json'),
+      JSON.stringify(report.findings),
+    );
+  } catch (error) {
+    throw Object.assign(new Error(String(error)), { rule: 'structure-failed' });
+  }
 }
 
 export function readPythonStructureFindings(
   reportRoot: string,
   projectRoot: string,
 ): IngestedFinding[] {
-  return readStructureFindings(reportRoot, projectRoot, {
-    textOf: functionText,
-    hints: STRUCTURE_HINTS,
-    numberedAmongSameSource: true,
-  });
+  const skipped = path.join(reportRoot, 'python-skipped.json');
+  const findings: unknown[] = existsSync(skipped) ? JSON.parse(readFileSync(skipped, 'utf8')) : [];
+  const failures = findings.map((finding) => ({
+    tool: 'python-rules',
+    rule: 'rules-skipped',
+    identity: 'rules-skipped',
+    path: textOf(fieldOf(finding, 'file')),
+    message: textOf(fieldOf(finding, 'message')),
+    classification: 'tool-error',
+  }));
+  return [
+    ...failures,
+    ...readStructureFindings(reportRoot, projectRoot, {
+      textOf: functionText,
+      hints: STRUCTURE_HINTS,
+      numberedAmongSameSource: true,
+    }),
+  ];
 }
 
 export function readPythonFunctions(reportRoot: string): unknown {

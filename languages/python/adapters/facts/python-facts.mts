@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { scanFiles } from '../analysis/engine/python-engine.mts';
 import {
   listProductionModules,
   pythonSourceFiles,
@@ -38,7 +39,10 @@ export const FACTS_TOOL = 'facts';
 const FACTS_FAILED_RULE = 'facts-failed';
 const FACTS_REQUEST = 'facts-request.json';
 const MIGRATIONS_FOLDER = 'migrations';
-const SCAN_SCRIPT = path.join(fileURLToPath(new URL('../', import.meta.url)), 'import-scan.py');
+const SCAN_SCRIPT = path.join(
+  fileURLToPath(new URL('../', import.meta.url)),
+  'definition-facts.py',
+);
 const DJANGO_ENTRY = 'manage.py';
 const DJANGO_SETTING = 'INSTALLED_APPS';
 const DJANGO_DISTRIBUTION = 'django';
@@ -113,7 +117,7 @@ function scanFacts<Context extends ScanContext>(
   const isTest = testFileMatcher(root);
   const { modules, files, referenceFiles } = factsFiles(root, context.project.sourceRoots, isTest);
   const request = path.join(context.reportRoot, FACTS_REQUEST);
-  writeFileSync(request, JSON.stringify({ root, files, facts: true }));
+  writeFileSync(request, JSON.stringify({ root, files, ...scanFiles(context, files, root) }));
   const scanned =
     files.length === 0
       ? {}

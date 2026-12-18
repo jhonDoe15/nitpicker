@@ -15,7 +15,6 @@ import type {
   PythonModule,
 } from './typed/python-graph-types.mts';
 import { libraryProject } from '../../../../shared/rules/stability/test-support/library-project.mts';
-import { recordingRun } from '../test-support/runs/recording-run.mts';
 import { libraryModules } from './test-support/library-modules.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 
@@ -437,7 +436,7 @@ describe('a feature that reuses three others through their __init__.py', () => {
   });
 });
 
-describe('scanning imports with the project interpreter', () => {
+describe('scanning imports on the engine', () => {
   function scanContext(files: readonly string[]) {
     const projectRoot = temporaryRoot();
     for (const file of files) {
@@ -447,39 +446,47 @@ describe('scanning imports with the project interpreter', () => {
     return { projectRoot, reportRoot: temporaryRoot(), project: { sourceRoots: ['src'] } };
   }
 
-  it('asks the interpreter to scan the production modules and stores the answer', () => {
+  it('scans the production modules and stores the answer', () => {
     const context = scanContext(['src/app/a.py', 'src/app/test_a.py']);
-    const { calls, run } = recordingRun(
-      '{"src/app/a.py":[{"level":0,"module":null,"names":["os"]}]}',
-    );
-
-    scanImports(context, run);
-
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.command.slice(0, 2)).toEqual(['python', '-I']);
-    expect(calls[0]?.command[2]?.endsWith('import-scan.py')).toBe(true);
-    expect(calls[0]?.options).toEqual({ rule: 'coupling-failed' });
-    expect(calls[0]?.request).toEqual({
-      root: context.projectRoot,
-      files: ['src/app/a.py', 'src/app/test_a.py'],
-    });
+    writeFileSync(path.join(context.projectRoot, 'src/app/a.py'), 'import os');
+    scanImports(context);
     expect(JSON.parse(readFileSync(path.join(context.reportRoot, 'imports.json'), 'utf8'))).toEqual(
       {
         modules: [{ file: 'src/app/a.py', module: 'app.a', isPackage: false }],
         others: [
           { file: 'src/app/test_a.py', module: 'src.app.test_a', kind: 'test', inRoots: true },
         ],
-        imports: { 'src/app/a.py': [{ level: 0, module: null, names: ['os'] }] },
+        imports: {
+          'src/app/a.py': [
+            {
+              level: 0,
+              module: null,
+              names: ['os'],
+              line: 1,
+              typeOnly: false,
+              guarded: false,
+              local: false,
+              conditional: false,
+              aliases: [{ name: 'os', alias: null }],
+            },
+          ],
+          'src/app/test_a.py': [],
+        },
       },
     );
   });
 
-  it('does not start the interpreter when there is nothing to scan', () => {
+  it('identifies an unavailable engine as a coupling failure', () => {
+    const context = scanContext(['src/app/a.py']);
+    expect(() => scanImports({ ...context, env: { NITPICKER_ENGINE: 'off' } })).toThrow(
+      expect.objectContaining({ rule: 'coupling-failed' }),
+    );
+  });
+
+  it('does not start the engine when there is nothing to scan', () => {
     const context = scanContext([]);
 
-    scanImports(context, () => {
-      throw new Error('should not run');
-    });
+    scanImports(context);
 
     expect(JSON.parse(readFileSync(path.join(context.reportRoot, 'imports.json'), 'utf8'))).toEqual(
       { modules: [], others: [], imports: {} },

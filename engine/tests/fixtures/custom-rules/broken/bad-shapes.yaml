@@ -1,5 +1,5 @@
 id: Bad_Id
-language: python
+language: go
 message: m
 severity: fatal
 labels: reliability

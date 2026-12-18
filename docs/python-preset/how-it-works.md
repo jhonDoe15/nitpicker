@@ -9,9 +9,9 @@ node languages/python/adapters/python-runner.mts --part python     (analyzer pyt
   -> coverage run -m pytest | unittest | nose2, or manage.py test -> coverage.json (coverage.py JSON)
   -> mypy --strict | pyright | basedpyright (strict) -> type-check.json
   -> python -I nitpicker_rules.py                  -> rules.json     (the small AST checks)
-  -> python structure_metrics.py                    -> structure.json  (slice 3; also the CRAP input)
+  -> nitpicker-engine python                        -> structure.json  (slice 3; also the CRAP input)
   -> jscpd --format python (all source roots at once) -> duplicates.json
-  -> python import-scan.py (stdlib ast)            -> imports.json    (modules and their imports)
+  -> python-coupling (engine import facts)          -> imports.json    (modules and their imports)
   -> lint-imports (only with an import-linter config) -> import-linter.txt
   -> readPythonFindings                             (languages/python/adapters/python-reports.mts)
 node languages/python/adapters/python-runner.mts --part mutation   (analyzer mutation, after python)

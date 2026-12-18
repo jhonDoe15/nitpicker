@@ -62,7 +62,7 @@ export function installedVersions(
 
 export function dependencyInputs(context: ToolContext): DependencyInputs {
   const { projectRoot, reportRoot } = context;
-  scanImports(context, run);
+  scanImports(context);
   scanDependencies(context, run);
   const isTest = testFileMatcher(projectRoot);
   const findings = readDependencyFindings({ reportRoot, projectRoot, snapshot: 'head' })

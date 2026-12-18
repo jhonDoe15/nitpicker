@@ -1,11 +1,10 @@
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pythonClassLimitFindings } from '../adapters/size/python-size.mts';
 import { classesReportOf } from '../adapters/size/typed/classes-report-reader.mts';
 import { textOf } from '../../../shared/values/readers.mts';
-import { createMetrics, pythonUsable, script } from './python-helpers.mts';
+import { createMetrics, pythonEngine } from './python-helpers.mts';
 import {
   listProductionModules,
   pythonFileLimitFindings,
@@ -28,11 +27,10 @@ function classFindings(files: Record<string, string>, sourceRoots = ['.']) {
   }
   const reportRoot = directory();
   const project = { sourceRoots };
-  const { listing } = writeSourceListing({ projectRoot: root, reportRoot, project });
-  const output = [path.join(reportRoot, 's.json'), root, listing, path.join(reportRoot, 'c.json')];
-  const result = spawnSync('python3', [script, ...output], { encoding: 'utf8' });
-  expect(result.stderr).toBe('');
-  const report = classesReportOf(readFileSync(path.join(reportRoot, 'c.json'), 'utf8'));
+  const { files: sources } = writeSourceListing({ projectRoot: root, reportRoot, project });
+  const report = classesReportOf(
+    JSON.stringify(pythonEngine({ projectRoot: root }, sources, 'py312').classes),
+  );
   const modules = listProductionModules(root, sourceRoots);
   return {
     root,
@@ -44,7 +42,7 @@ function classFindings(files: Record<string, string>, sourceRoots = ['.']) {
 
 const ATTRIBUTES = lines(11, (index) => `    attr_${String(index)}: int\n`);
 
-describe.skipIf(!pythonUsable())('the class limits of the structure metrics script', () => {
+describe('the class limits of the structure metrics', () => {
   it('counts no fields on a Protocol or an abstract interface, as Java skips interfaces', () => {
     const { messages } = classFindings({
       'app/__init__.py': '',

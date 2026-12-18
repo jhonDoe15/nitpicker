@@ -33,7 +33,7 @@ Part of the [Python preset guide](../python-preset.md).
   - `mypy-version.txt`: the version mypy prints for --version (default 1.13.0)
   - `pyright.json`: { generalDiagnostics } printed by pyright and basedpyright as their report, relative files made absolute (exit 1 when it has diagnostics)
   - `rules.json`: written by the nitpicker rules script (default: no findings)
-  - `structure-data.json`: written as the structure metrics report of `python structure_metrics.py` (default: no functions)
+  - The engine measures the source files in the test project directly.
   - `classes-data.json`: written as its classes report (default: no classes)
   - `no-mutmut.txt`: the mutmut version probe fails
   - `mutmut-version.txt`: the version the mutmut probe prints (default 3.8.0)

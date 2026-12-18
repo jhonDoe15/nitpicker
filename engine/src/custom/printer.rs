@@ -117,10 +117,14 @@ fn java(path: &str, text: &str) -> Result<String, String> {
 /// The rule tree of a Rust file: each node's field, kind, place, the operators and keywords it holds, and the
 /// text of a node without children.
 fn rust(path: &str, text: &str) -> Result<String, String> {
-    use crate::rust::tree::{ROOT, RustTree};
+    use crate::rust::tree::RustTree;
     let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).ok_or("the Rust grammar cannot read the file")?;
     let file = crate::engine::source::SourceFile { path: path.into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new() };
-    let built = RustTree::of(&file);
+    syntax_tree(text, RustTree::of(&file))
+}
+
+fn syntax_tree(text: &str, built: crate::rust::tree::RustTree) -> Result<String, String> {
+    use crate::rust::tree::ROOT;
     let mut out = String::new();
     let mut stack: Vec<(u32, usize)> = built.nodes.iter().enumerate().filter(|(_, node)| node.parent == ROOT).map(|(id, _)| (id as u32, 0)).rev().collect();
     while let Some((id, depth)) = stack.pop() {
@@ -156,13 +160,18 @@ pub fn print_tree(args: &[String]) {
     }
     let path = &arguments.required(path, "<file>");
     let lower = path.to_ascii_lowercase();
-    let by_name = if lower.ends_with(".java") { Language::Java } else if lower.ends_with(".rs") { Language::Rust } else { Language::TypeScript };
+    let by_name = if lower.ends_with(".py") || lower.ends_with(".pyi") { Language::Python }
+        else if lower.ends_with(".java") { Language::Java }
+        else if lower.ends_with(".rs") { Language::Rust }
+        else { Language::TypeScript };
     let language = language.unwrap_or(by_name);
     let Some(text) = crate::engine::source::read_text(std::path::Path::new(path)) else { crate::cli::fail(&format!("cannot read {path}")) };
     let printed = match (plugin_view, language) {
-        (true, Language::Rust) => Err("--plugin-view reads TypeScript, JavaScript and Java files".to_string()),
+        (true, Language::Rust | Language::Python) =>
+            Err("--plugin-view reads TypeScript, JavaScript and Java files".to_string()),
         (true, language) => super::plugin::rules::view::plugin_view(path, &text, language == Language::Java),
         (false, Language::Java) => java(path, &text),
+        (false, Language::Python) => crate::python::tree::parse(&text).and_then(|tree| syntax_tree(&text, tree)),
         (false, Language::Rust) => rust(path, &text),
         (false, _) => Ok(estree(path, &text)),
     };

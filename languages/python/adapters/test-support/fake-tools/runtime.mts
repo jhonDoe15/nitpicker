@@ -1,5 +1,4 @@
 import type { FakeCall } from '../typed/fake-call.mts';
-import { parseFacts } from '../typed/json-views.mts';
 import { exists, lines, out, read, readOr, valueOf, write } from './call.mts';
 
 const JUNIT_CASE = {
@@ -99,11 +98,10 @@ function mutmutProbe(call: FakeCall): boolean {
 }
 
 function importScan(call: FakeCall): boolean {
-  if (!call.args.some((argument: string) => argument.endsWith('import-scan.py'))) {
+  if (!call.args.some((argument: string) => argument.endsWith('definition-facts.py'))) {
     return false;
   }
-  const request = parseFacts(read(call, call.args.at(-1) ?? ''));
-  out(call, request.facts === true ? '{}' : readOr(call, 'import-scan.json', '{}'));
+  out(call, '{}');
   return true;
 }
 
@@ -144,18 +142,6 @@ function distributionProbe(call: FakeCall): boolean {
   return true;
 }
 
-function structureScript(call: FakeCall): boolean {
-  const { args } = call;
-  if (!args[0]?.endsWith('.py')) {
-    return false;
-  }
-  write(call, args[1] ?? '', readOr(call, 'structure-data.json', '[]'));
-  if (args[4] !== undefined) {
-    write(call, args[4], readOr(call, 'classes-data.json', '{}'));
-  }
-  return true;
-}
-
 function pytestProbe(call: FakeCall): void {
   if (exists(call, 'no-pytest.txt')) {
     call.result.status = 1;
@@ -183,7 +169,6 @@ const PYTHON_CALLS: readonly ((call: FakeCall) => boolean)[] = [
   distributionScan,
   importLinterProbe,
   distributionProbe,
-  structureScript,
 ];
 
 export function python(call: FakeCall): void {

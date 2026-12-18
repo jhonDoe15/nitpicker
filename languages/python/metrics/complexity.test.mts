@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createMetrics, pythonUsable } from './python-helpers.mts';
+import { createMetrics } from './python-helpers.mts';
 
 const { field, functionsOf, cleanup } = createMetrics();
 
 afterEach(cleanup);
 
-describe.skipIf(!pythonUsable())('with python3 3.10 or newer on the PATH', () => {
+describe('the Python engine', () => {
   describe('complexity', () => {
     const complexityOf = (...body: string[]) =>
       field(['def f(a, b, c):', ...body.map((line) => `    ${line}`)], 'complexity')[0];

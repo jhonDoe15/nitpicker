@@ -48,7 +48,6 @@ describe('running the import and duplicate tools', () => {
       'src/demo/a.py': clone,
       'src/demo/b.py': clone,
       '.importlinter': '[importlinter]\nroot_package = demo\n',
-      'import-scan.json': '{"src/demo/a.py":[]}',
       'lint-imports.txt': 'Contracts: 1 kept, 0 broken.\n',
     });
     const { context, reportRoot } = contextFor(root);
@@ -63,7 +62,7 @@ describe('running the import and duplicate tools', () => {
         { file: 'src/demo/b.py', module: 'demo.b', isPackage: false },
       ],
       others: [],
-      imports: { 'src/demo/a.py': [] },
+      imports: { 'src/demo/__init__.py': [], 'src/demo/a.py': [], 'src/demo/b.py': [] },
     });
     expect(readReport(reportRoot, 'import-linter.txt')).toBe('Contracts: 1 kept, 0 broken.\n');
   });
@@ -76,7 +75,7 @@ describe('running the import and duplicate tools', () => {
     expect(() => readReport(reportRoot, 'import-linter.txt')).toThrow(/ENOENT/);
   });
   it.each([
-    ['python', 'coupling-failed'],
+    ['python', 'facts-failed'],
     ['lint-imports', 'import-linter-failed'],
   ])('names the failing step: %s is %s', (tool, rule) => {
     const root = project({

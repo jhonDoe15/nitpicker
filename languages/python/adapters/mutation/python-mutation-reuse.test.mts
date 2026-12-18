@@ -6,7 +6,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { byText } from '../../../../shared/text-order/by-text.mts';
 import { seedMutantsFromBase } from './python-mutation-reuse.mts';
 import { createToolContext } from '../test-support/typed/tool-context.mts';
-import type { Launcher } from '../typed/environment/launcher-types.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 
 const roots: string[] = [];
@@ -107,15 +106,9 @@ function scenario({
   return { baselineRoot, projectRoot: path.join(head, prefix) };
 }
 
-const launcherOf = (command: string): Launcher => ({
-  description: 'the test',
-  launch: (_tool: string, args: readonly string[]) => ({ command, args, env: {} }),
-});
-const launcher = launcherOf('python3');
-
 type Setup = { readonly baselineRoot: string; readonly projectRoot: string };
 type Overrides = {
-  readonly launcher?: Launcher;
+  readonly env?: Record<string, string>;
   readonly sourceRoots?: string[];
   readonly snapshot?: string;
   readonly baselineRoot?: string | undefined;
@@ -123,7 +116,7 @@ type Overrides = {
 };
 
 function seed(setup: Setup, overrides: Overrides = {}) {
-  const { launcher: chosen = launcher, sourceRoots = ['src'], ...rest } = overrides;
+  const { env = {}, sourceRoots = ['src'], ...rest } = overrides;
   const roots = { ...setup, ...rest };
   return seedMutantsFromBase({
     ...createToolContext({
@@ -134,8 +127,7 @@ function seed(setup: Setup, overrides: Overrides = {}) {
       reportRoot: temporaryRoot(),
       settings: { sourceRoots, environment: 'path' },
     }),
-    launcher: chosen,
-    env: {},
+    env,
   });
 }
 
@@ -261,7 +253,7 @@ describe('reusing the base mutation results on head', () => {
   it('runs every mutant when the imports cannot be read', () => {
     const setup = scenario({ changes: { 'src/helper.py': 'x = 1\n' } });
 
-    expect(seed(setup, { launcher: launcherOf('false') })).toBe(false);
+    expect(seed(setup, { env: { NITPICKER_ENGINE: 'off' } })).toBe(false);
     expect(seeded(setup.projectRoot)).toEqual([]);
   });
 

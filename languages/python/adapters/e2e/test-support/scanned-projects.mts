@@ -1,7 +1,6 @@
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { scanImports } from '../../analysis/python-coupling.mts';
-import { run } from '../../execution/python-process.mts';
 import { createToolContext } from '../../test-support/typed/tool-context.mts';
 
 type ScannedProject = {
@@ -22,7 +21,7 @@ export function useScannedProjects(): (files: Readonly<Record<string, string>>) 
       settings: { environment: 'path', sourceRoots: ['src'] },
       reportRoot,
     });
-    scanImports(context, run);
+    scanImports(context);
     return { context, reportRoot };
   };
 }

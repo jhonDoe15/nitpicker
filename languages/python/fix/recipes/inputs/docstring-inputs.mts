@@ -8,7 +8,7 @@ import { run } from '../../../adapters/execution/python-process.mts';
 
 const SCAN_SCRIPT = path.join(
   fileURLToPath(new URL('../../../adapters/', import.meta.url)),
-  'import-scan.py',
+  'definition-facts.py',
 );
 const parseScan: (text: string) => Record<string, { docComments?: DocComment[] } | undefined> =
   JSON.parse;

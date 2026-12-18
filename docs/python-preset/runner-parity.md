@@ -111,7 +111,7 @@ What the Python preset does the way the TypeScript and Java presets do (`parity/
   aliases, each class once; `class Client(Client)` resolves its base through the import, as Python
   binds the name only after the class body, and classes in an unresolvable cycle are measured from
   their parents outside it) with Java's thresholds, from the classes report of
-  `structure_metrics.py` and `class_metrics.py` (`size/python-size.mts`). Generated files
+  `nitpicker-engine python` (`size/python-size.mts`). Generated files
   (`libraries/generated-files.mjs`) are left out of every size and structure limit, as Java's
   generated sources are: `*_pb2.py`, `*_pb2_grpc.py` and their `.pyi`; a file whose leading
   comments or module docstring carry the header a known generator writes (protoc, gRPC Python,
