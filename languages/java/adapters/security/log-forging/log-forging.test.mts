@@ -134,6 +134,66 @@ describe('withTracedLogForging', () => {
     expect(traced[0]?.[1]).toBe('note');
   });
 
+  it('keeps a note without a name or a readable file out, and a result without a level as a warning', () => {
+    const bare: SarifResult = { ruleId: 'CRLF_INJECTION_LOGS' };
+    const located = (uri: string, name: string, region?: unknown): SarifResult => ({
+      ruleId: 'CRLF_INJECTION_LOGS',
+      level: 'note',
+      locations: [
+        {
+          physicalLocation: { artifactLocation: { uri }, region },
+          logicalLocations: [{ fullyQualifiedName: name }],
+        },
+      ],
+    });
+    const log: SarifLog = {
+      runs: [
+        {},
+        {
+          results: [
+            bare,
+            located(FILE, 'find'),
+            located(FILE, 'lab.Api.'),
+            located('src/main/java/lab/Missing.java', 'lab.Api.find(String)', { startLine: 4 }),
+            located(FILE, 'lab.Api$Inner.find(String)', 4),
+            { ruleId: 'CRLF_INJECTION_LOGS', level: 'note', message: { text: 'x' } },
+          ],
+        },
+      ],
+    };
+
+    const traced = withTracedLogForging(log, {
+      projectRoot: project({ 'src/main/resources/logback.xml': '' }),
+      resourceRoots: ['src/main/resources'],
+    });
+
+    expect(traced.runs?.[0]).toEqual({ results: [] });
+    expect(traced.runs?.[1]?.results).toEqual([
+      { ruleId: 'CRLF_INJECTION_LOGS', level: 'warning' },
+    ]);
+  });
+
+  it('adds the JSON note to a result without a message', () => {
+    const root = project({
+      'src/main/resources/application.yml':
+        'logging:\n  structured:\n    format:\n      console: ecs\n',
+    });
+    const log: SarifLog = { runs: [{ results: [{ ruleId: 'CRLF_INJECTION_LOGS' }] }] };
+
+    const traced = withTracedLogForging(log, {
+      projectRoot: root,
+      resourceRoots: ['src/main/resources'],
+    });
+
+    expect(traced.runs?.[0]?.results?.[0]?.message?.text).toContain('JSON encoder');
+  });
+
+  it('reads a log that has no runs as it is', () => {
+    const empty: SarifLog = {};
+
+    expect(withTracedLogForging(empty, { projectRoot: '/missing', resourceRoots: [] })).toBe(empty);
+  });
+
   it('leaves a log without the pattern as it is', () => {
     const other: SarifLog = { runs: [{ results: [result(5, 'note', 'OTHER')] }] };
 

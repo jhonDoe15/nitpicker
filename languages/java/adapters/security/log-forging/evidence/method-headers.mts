@@ -1,3 +1,4 @@
+import { captured } from './captures.mts';
 import { blanked } from '../../../reporting/source-facts/java-model.mts';
 import { matchingClose } from '../../../../../../shared/source-text/brackets/matching-close.mts';
 
@@ -49,7 +50,7 @@ const OPENERS = '<([{';
 const CLOSERS = '>)]}';
 
 function annotationsIn(text: string): string[] {
-  return [...text.matchAll(ANNOTATION_NAME)].map((match) => match[1] ?? '');
+  return [...text.matchAll(ANNOTATION_NAME)].map((match) => captured(match, 1));
 }
 
 export function closeOf(text: string, open: number, pair = '()'): number {
@@ -58,7 +59,7 @@ export function closeOf(text: string, open: number, pair = '()'): number {
 }
 
 function depthStep(text: string, index: number): number {
-  const character = text[index] ?? '';
+  const character = text.charAt(index);
   if (OPENERS.includes(character)) {
     return 1;
   }
@@ -149,7 +150,7 @@ export function sourceView(source: string): SourceView {
   const declarations: Declaration[] = [];
   const calls: CallSite[] = [];
   for (const match of clean.matchAll(CANDIDATE)) {
-    const name = match[1] ?? '';
+    const name = captured(match, 1);
     const open = match.index + match[0].length - 1;
     if (KEYWORDS.has(name)) {
       continue;
