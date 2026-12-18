@@ -114,11 +114,49 @@ public class Reader {
         in.read(data);
         return data;
     }
+
+    public static void lengthArgument(InputStream in, int n) throws IOException {
+        byte[] data = new byte[n];
+        in.read(data, 0, in.available());
+    }
+
+    public static void lengthLocal(InputStream in) throws IOException {
+        byte[] data = new byte[16];
+        int k = in.available();
+        in.read(data, 0, k);
+    }
+
+    public static void askedEarlier(InputStream in) throws IOException {
+        int k = in.available();
+        System.out.println(k);
+        in.read(new byte[16]);
+    }
+
+    public static void askedInAnotherBranch(InputStream in, boolean peek) throws IOException {
+        if (peek) {
+            System.out.println(in.available());
+        } else {
+            in.read(new byte[16]);
+        }
+    }
+
+    public static void askedAfter(InputStream in) throws IOException {
+        in.read(new byte[16]);
+        System.out.println(in.available());
+    }
+
+    public static void lengthOfTheBuffer(InputStream in) throws IOException {
+        byte[] data = new byte[16];
+        in.read(data, 0, data.length);
+    }
 }
 ";
 
+/// A read in a method that asked `available()` or `File.length()` before it is priority 3, whether the answer sizes
+/// the buffer, gives the length argument or is not used by the read at all; asked only after the read, it stays 2.
 #[test]
 fn a_read_into_a_buffer_as_long_as_the_stream_says_is_low_priority() {
-    assert_eq!(lines("RR_NOT_CHECKED", "reads", "s/Reader.java", READER, &[]), vec![26, 32, 38]);
-    assert_eq!(lines("RR_NOT_CHECKED", "reads-low", "s/Reader.java", READER, &["--spotbugs-low-priority"]), vec![12, 19, 26, 32, 38]);
+    assert_eq!(lines("RR_NOT_CHECKED", "reads", "s/Reader.java", READER, &[]), vec![26, 32, 38, 68, 74]);
+    let low = lines("RR_NOT_CHECKED", "reads-low", "s/Reader.java", READER, &["--spotbugs-low-priority"]);
+    assert_eq!(low, vec![12, 19, 26, 32, 38, 44, 50, 56, 63, 68, 74]);
 }

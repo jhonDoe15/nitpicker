@@ -3,8 +3,8 @@
 //! `InputStream`, `Reader` or `DataInput`; a read is `read(byte[])` or `read(byte[], int, int)` made on a subtype of
 //! `InputStream` or `DataInput`, or `read(char[])` or `read(char[], int, int)` made on a subtype of `Reader`. The class
 //! is the one the compiled call is made on, the type of the receiver. Nothing on a `ByteArrayInputStream`, and no skip
-//! on an `ImageInputStream`. A skip on a `BufferedInputStream` is priority 1, a read into a buffer made as long as the
-//! stream's `available()` or a `File`'s `length()` priority 3 (see `sized_by_the_source`; reported only with
+//! on an `ImageInputStream`. A skip on a `BufferedInputStream` is priority 1, a read in a method that asked a stream's
+//! `available()` or a `File`'s `length()` before it priority 3 (see `measured_before`; reported only with
 //! `--spotbugs-low-priority`), everything else priority 2.
 //! Each called method is reported once per method, on the first one's line.
 use super::super::{Context, place, returns};
@@ -46,58 +46,31 @@ fn pattern_of(context: &Context, name: &str, parameters: &[Type], on: &str) -> O
     }
 }
 
-/// How many locals a buffer's length is followed through.
-const DEEPEST: usize = 4;
-
-/// Whether the expression takes its value from `available()` of an `InputStream` or `length()` of a `java.io.File`,
-/// anywhere inside it or through the locals it reads (their stores before `before`).
-fn from_the_source<'a>(context: &Context<'a>, node: Node<'a>, before: usize, depth: usize) -> bool {
-    let index = context.resolver.index;
-    match node.kind() {
-        "method_invocation" if node.child_by_field_name("arguments").is_some_and(|listed| named_children(listed).is_empty()) => {
-            let name = node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
-            let resolved = context.resolver.resolve_call(node);
-            let measured = resolved.is_some_and(|call| match name {
-                "available" => index.is_subtype(&call.declaring, "java.io.InputStream"),
-                "length" => call.declaring == "java.io.File",
-                _ => false,
-            });
-            measured || named_children(node).into_iter().any(|part| from_the_source(context, part, before, depth))
-        }
-        "identifier" if depth < DEEPEST && matches!(context.resolver.binding(node, context.text(node)), Some(crate::java::types::expr::Binding::Local(_))) => {
-            stores(context, node, before).into_iter().any(|value| from_the_source(context, value, before, depth + 1))
-        }
-        _ => named_children(node).into_iter().any(|part| from_the_source(context, part, before, depth)),
-    }
-}
-
-/// The values stored into the local a name reads, before an offset of the code around it.
-fn stores<'a>(context: &Context<'a>, usage: Node<'a>, before: usize) -> Vec<Node<'a>> {
-    let name = context.text(usage);
-    let mut body = usage;
+/// Whether the method calls `available()` of an `InputStream` or `length()` of a `java.io.File` before the read ends,
+/// its own arguments included: SpotBugs 4.9.8 then reports the read at priority 3, as measured on test code, wherever
+/// the call sits before it (another statement, another branch, a buffer or a length argument) and whatever stream or
+/// file it asks. A call after the read does not count, and a buffer of a constant, parameter, `size()`,
+/// `String.length()` or `Files.size` length stays at priority 2.
+fn measured_before<'a>(context: &Context<'a>, read: Node<'a>) -> bool {
+    let mut body = read;
     while let Some(above) = parent(body).filter(|above| !matches!(above.kind(), "method_declaration" | "constructor_declaration" | "lambda_expression")) {
         body = above;
     }
-    let mut found = Vec::new();
+    let index = context.resolver.index;
+    let mut found = false;
     crate::engine::source::walk(body, |node| {
-        let (target, value) = match node.kind() {
-            "variable_declarator" => (node.child_by_field_name("name"), node.child_by_field_name("value")),
-            "assignment_expression" => (node.child_by_field_name("left"), node.child_by_field_name("right")),
-            _ => return,
-        };
-        if node.start_byte() < before && target.is_some_and(|target| context.text(target) == name) {
-            found.extend(value);
+        let bare = node.child_by_field_name("arguments").is_some_and(|listed| named_children(listed).is_empty());
+        if found || node.kind() != "method_invocation" || !bare || node.start_byte() >= read.end_byte() {
+            return;
         }
+        let name = node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
+        found = context.resolver.resolve_call(node).is_some_and(|call| match name {
+            "available" => index.is_subtype(&call.declaring, INPUT),
+            "length" => call.declaring == "java.io.File",
+            _ => false,
+        });
     });
     found
-}
-
-/// Whether a read fills a buffer made as long as what the source says it holds: SpotBugs 4.9.8 reports it at priority
-/// 3, as measured on test code (also through locals, `+` and `Math.min`). A buffer of a constant, parameter, `size()`,
-/// `String.length()` or `Files.size` length stays at priority 2.
-fn sized_by_the_source<'a>(context: &Context<'a>, read: Node<'a>) -> bool {
-    let buffer = read.child_by_field_name("arguments").and_then(|listed| named_children(listed).into_iter().next());
-    buffer.is_some_and(|buffer| from_the_source(context, buffer, read.start_byte(), 0))
 }
 
 pub fn reads(context: &Context) {
@@ -115,7 +88,7 @@ pub fn reads(context: &Context) {
         let on = returns::made_on(context, call);
         let Some(pattern) = pattern_of(context, &call.method.name, &call.method.parameters, &on) else { continue };
         let buffered = pattern == SKIP && call.method.name == "skip" && context.resolver.index.is_subtype(&on, "java.io.BufferedInputStream");
-        let priority = if buffered { 1 } else if pattern == READ && sized_by_the_source(context, dropped.node) { 3 } else { 2 };
+        let priority = if buffered { 1 } else if pattern == READ && measured_before(context, dropped.node) { 3 } else { 2 };
         if priority == 3 && !crate::engine::settings::on("--spotbugs-low-priority") {
             continue;
         }
