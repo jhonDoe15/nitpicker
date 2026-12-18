@@ -131,6 +131,7 @@ final class Lifetimes {
           method.getConstructorCallsFromSelf().stream()
               .map(call -> call.getTargetOwner())
               .filter(built -> main.contain(built.getName()) && !isComponent(built))
+              .filter(built -> built.isAssignableTo(made.getName()))
               .forEach(singletons::add);
           if (main.contain(made.getName())) {
             made.getAllSubclasses().stream().filter(subclass -> !isComponent(subclass)).forEach(singletons::add);
