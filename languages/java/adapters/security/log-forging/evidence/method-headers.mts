@@ -81,16 +81,19 @@ export function splitTopLevel(text: string): string[] {
   return [...parts, text.slice(start)].filter((part) => part.trim() !== '');
 }
 
+function parameterName(plain: string, colon: number): string | undefined {
+  const words = (colon === -1 ? plain : plain.slice(0, colon)).match(IDENTIFIER) ?? [];
+  return colon === -1 ? words.at(-1) : words[0];
+}
+
 function parameterOf(raw: string): Parameter | undefined {
   const plain = raw.replaceAll(ANNOTATION, ' ').replaceAll(MODIFIERS, ' ');
   const colon = plain.indexOf(':');
-  const kotlin = colon !== -1;
-  const words = (kotlin ? plain.slice(0, colon) : plain).match(IDENTIFIER) ?? [];
-  const name = kotlin ? words[0] : words.at(-1);
+  const name = parameterName(plain, colon);
   if (name === undefined) {
     return undefined;
   }
-  const text = kotlin ? plain.slice(colon + 1) : plain.slice(0, plain.lastIndexOf(name));
+  const text = colon === -1 ? plain.slice(0, plain.lastIndexOf(name)) : plain.slice(colon + 1);
   const type =
     text
       .replace(/<[\s\S]*$/u, '')

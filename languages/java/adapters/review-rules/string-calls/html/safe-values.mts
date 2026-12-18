@@ -29,14 +29,17 @@ export function isConstantTokens(tokens: readonly Token[]): boolean {
   );
 }
 
-function isParameter(
-  { tokens, kotlin }: Pick<BareSource, 'tokens' | 'kotlin'>,
-  index: number,
-): boolean {
+type SourceTokens = Pick<BareSource, 'tokens' | 'kotlin'>;
+
+function isKotlinParameter(before: string, next: string): boolean {
+  return next === ':' && (before === '(' || before === ',');
+}
+
+function isParameter({ tokens, kotlin }: SourceTokens, index: number): boolean {
   const before = tokens[index - 1]?.text ?? '';
   const next = tokens[index + 1]?.text ?? '';
   if (kotlin) {
-    return next === ':' && (before === '(' || before === ',');
+    return isKotlinParameter(before, next);
   }
   return (
     tokens[index - 1]?.kind === 'identifier' &&
@@ -45,7 +48,7 @@ function isParameter(
   );
 }
 
-export function constantNames(source: Pick<BareSource, 'tokens' | 'kotlin'>): Set<string> {
+export function constantNames(source: SourceTokens): Set<string> {
   const { tokens } = source;
   const named = tokens.flatMap(({ kind, text, names }) => {
     if (kind === 'identifier') {
@@ -66,16 +69,17 @@ export function isClassNameTokens(tokens: readonly Token[]): boolean {
   return CLASS_NAME.test(text) || KOTLIN_CLASS_NAME.test(text);
 }
 
-function isLiteralAt({ tokens, kotlin }: Pick<BareSource, 'tokens' | 'kotlin'>, at: number) {
+function endsKotlinValue(value: Token, next: Token | undefined): boolean {
+  return next === undefined || next.line > value.line || KOTLIN_ENDS.has(next.text);
+}
+
+function isLiteralAt({ tokens, kotlin }: SourceTokens, at: number) {
   const value = tokens[at];
   const next = tokens[at + 1];
   if (value?.kind !== 'string' || (value.names?.length ?? 0) > 0) {
     return false;
   }
-  if (!kotlin) {
-    return JAVA_ENDS.has(next?.text ?? '');
-  }
-  return next === undefined || next.line > value.line || KOTLIN_ENDS.has(next.text);
+  return kotlin ? endsKotlinValue(value, next) : JAVA_ENDS.has(next?.text ?? '');
 }
 
 function kotlinValueAt(tokens: readonly Token[], index: number): number | undefined {
@@ -86,12 +90,7 @@ function kotlinValueAt(tokens: readonly Token[], index: number): number | undefi
   return typed ? index + KOTLIN_TYPE_SPAN + 1 : undefined;
 }
 
-function isBinding({ tokens, kotlin }: Pick<BareSource, 'tokens' | 'kotlin'>, index: number) {
-  const before = tokens[index - 1];
-  const next = tokens[index + 1]?.text ?? '';
-  if (kotlin) {
-    return KOTLIN_DECLARES.has(before?.text ?? '') || BINDING_ENDS.has(next);
-  }
+function isJavaBinding(before: Token | undefined, next: string): boolean {
   const typed =
     (before?.kind === 'identifier' && !NOT_TYPES.has(before.text)) ||
     before?.text === '>' ||
@@ -99,10 +98,23 @@ function isBinding({ tokens, kotlin }: Pick<BareSource, 'tokens' | 'kotlin'>, in
   return (typed && BINDING_ENDS.has(next)) || next === '->';
 }
 
-function literalOnly(source: Pick<BareSource, 'tokens' | 'kotlin'>, index: number): boolean {
-  const { tokens, kotlin } = source;
+function isBinding({ tokens, kotlin }: SourceTokens, index: number) {
+  const before = tokens[index - 1];
+  const next = tokens[index + 1]?.text ?? '';
+  if (kotlin) {
+    return KOTLIN_DECLARES.has(before?.text ?? '') || BINDING_ENDS.has(next);
+  }
+  return isJavaBinding(before, next);
+}
+
+function declaredValue({ tokens, kotlin }: SourceTokens, index: number): number | undefined {
   const declared = kotlin && KOTLIN_DECLARES.has(tokens[index - 1]?.text ?? '');
-  const value = declared ? kotlinValueAt(tokens, index) : undefined;
+  return declared ? kotlinValueAt(tokens, index) : undefined;
+}
+
+function literalOnly(source: SourceTokens, index: number): boolean {
+  const { tokens } = source;
+  const value = declaredValue(source, index);
   if (value !== undefined) {
     return isLiteralAt(source, value);
   }
@@ -112,13 +124,20 @@ function literalOnly(source: Pick<BareSource, 'tokens' | 'kotlin'>, index: numbe
   return !(isBinding(source, index) || tokens[index + 1]?.text === '+=');
 }
 
-export function literalNames(source: Pick<BareSource, 'tokens' | 'kotlin'>): Set<string> {
+function assignsAt(tokens: readonly Token[], index: number): boolean {
+  return tokens[index + 1]?.text === '=' || tokens[index + 1]?.text === '+=';
+}
+
+function isMemberAt(tokens: readonly Token[], index: number): boolean {
+  return tokens[index - 1]?.text === '.' && tokens[index - 2]?.text !== 'this';
+}
+
+export function literalNames(source: SourceTokens): Set<string> {
   const { tokens } = source;
   const verdicts = new Map<string, boolean>();
   for (const [index, token] of tokens.entries()) {
-    const member = tokens[index - 1]?.text === '.' && tokens[index - 2]?.text !== 'this';
-    const assigns = tokens[index + 1]?.text === '=' || tokens[index + 1]?.text === '+=';
-    if (token.kind !== 'identifier' || (member && !assigns)) {
+    const assigns = assignsAt(tokens, index);
+    if (token.kind !== 'identifier' || (isMemberAt(tokens, index) && !assigns)) {
       continue;
     }
     if (assigns || isBinding(source, index)) {
@@ -128,10 +147,7 @@ export function literalNames(source: Pick<BareSource, 'tokens' | 'kotlin'>): Set
   return new Set([...verdicts].filter(([, literal]) => literal).map(([name]) => name));
 }
 
-function declaredType(
-  source: Pick<BareSource, 'tokens' | 'kotlin'>,
-  index: number,
-): string | undefined {
+function declaredType(source: SourceTokens, index: number): string | undefined {
   const { tokens, kotlin } = source;
   if (!kotlin) {
     return tokens[index - 1]?.text;
@@ -139,10 +155,7 @@ function declaredType(
   return tokens[index + 1]?.text === ':' ? tokens[index + 2]?.text : undefined;
 }
 
-export function enumValueNames({
-  tokens,
-  kotlin,
-}: Pick<BareSource, 'tokens' | 'kotlin'>): Set<string> {
+export function enumValueNames({ tokens, kotlin }: SourceTokens): Set<string> {
   const enums = new Set(
     tokens.flatMap((token, index) =>
       token.text === 'enum' && tokens[index + 1]?.kind === 'identifier'
