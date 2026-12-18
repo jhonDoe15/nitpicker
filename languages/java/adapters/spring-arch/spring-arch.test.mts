@@ -8,7 +8,7 @@ import {
   type ArchFinding,
   readSpringArchFindings,
 } from '../spring/__tests__/spring-arch-project.mts';
-import { type Excepted, ROOT, read, violation } from './test-support/arch-read.mts';
+import { type Excepted, ROOT, read, violation } from './__tests__/arch-read.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 
 const { temporaryRoot } = useGitFixtures();

@@ -4,11 +4,7 @@ import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import { spawnJsonAsync } from '../../oxlint-process.mts';
 import { createProject, lintProject } from '../../test-support/oxlint-project.mts';
-import {
-  removedAfterAll,
-  reportedLines,
-  writeStubEngine,
-} from '../../test-support/engine-stub.mts';
+import { removedAfterAll, reportedRows, writeStubEngine } from '../../test-support/engine-stub.mts';
 
 type Runner = {
   readonly name: string;
@@ -95,12 +91,9 @@ describe.each(RUNNERS)('$name plugin rules handed to the engine', (runner) => {
   ]);
 
   async function reported(engine: string): Promise<string[]> {
-    const lines = await reportedLines(
-      { root, patterns: ['src/**/*.ts'], engine, environment: process.env },
-      (file, { ruleId, line, column, endLine, endColumn, message }) =>
-        ruleId === undefined || rules.has(ruleId)
-          ? [file, line, column, endLine, endColumn, ruleId, message].join(' | ')
-          : undefined,
+    const lines = await reportedRows(
+      { root, patterns: ['src/**/*.ts'], engine },
+      (ruleId) => ruleId === undefined || rules.has(ruleId),
     );
     return lines.sort();
   }

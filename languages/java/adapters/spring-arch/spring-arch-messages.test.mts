@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exceptionRoute, read, violation } from './test-support/arch-read.mts';
+import { exceptionRoute, read, violation } from './__tests__/arch-read.mts';
 
 describe('readSpringArchFindings messages', () => {
   it.each([

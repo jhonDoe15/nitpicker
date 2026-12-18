@@ -122,7 +122,7 @@ function reportLines(file: string): string[] | undefined {
   return existsSync(file) ? readFileSync(file, 'utf8').split('\n') : undefined;
 }
 
-export const ENGINE_OFF: EngineLintHooks = {
+const ENGINE_OFF: EngineLintHooks = {
   environment: { NITPICKER_ENGINE: 'off' },
   log: () => undefined,
 };

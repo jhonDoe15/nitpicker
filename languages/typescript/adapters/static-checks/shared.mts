@@ -8,7 +8,7 @@ import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../sha
 import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
 import { describeProcessEnd } from '../../../../shared/processes/process-failure.mts';
 
-export { isProjectFile, projectFile } from './project-files/project-file.mts';
+export { projectFile } from './project-files/project-file.mts';
 
 const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
 

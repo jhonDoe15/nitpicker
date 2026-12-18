@@ -7,7 +7,9 @@ import { domainTypeAwareFunctionalRules } from '../../eslint-config/strict/stric
 import * as i18n from '../../eslint-config/i18n/i18n-engine.mts';
 import * as jest from '../../eslint-config/test-runner-engine/jest-engine.mts';
 import * as vitest from '../../eslint-config/vitest/vitest-engine.mts';
+import * as browserTests from '../../eslint-config/test-honesty/browser-tests/browser-test-engine.mts';
 import {
+  browserTestSettings,
   ENGINE_CORE_RULES,
   ENGINE_FIX_RULES,
   ENGINE_FORMATJS_RULES,
@@ -24,6 +26,7 @@ import {
   fixesOnEngine,
   formatjsRulesOnEngine,
   formatjsSettings,
+  isBrowserTestRuleOnEngine,
   isFunctionalRuleOnEngine,
   isJsxA11yRuleOnEngine,
   isReactXRuleOnEngine,
@@ -39,6 +42,12 @@ import {
 } from './engine-requests.mts';
 
 describe('requests for plugin rules on the engine', () => {
+  it('hands the oxlint run the Cypress and Playwright engine gate by name', () => {
+    expect(isBrowserTestRuleOnEngine).toBe(browserTests.isBrowserTestRuleOnEngine);
+    expect(browserTestSettings).toBe(browserTests.browserTestSettings);
+    expect(isBrowserTestRuleOnEngine(['cypress/no-pause', 'error'])).toBe(true);
+  });
+
   it('names only the plugin rules the engine runs', () => {
     expect(engineRuleName('nitpicker/no-silent-catch')).toBe('no-silent-catch');
     expect(engineRuleName('nitpicker/not-an-engine-rule')).toBe('nitpicker/not-an-engine-rule');

@@ -2,11 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { createProject, presetModule } from '../../test-support/oxlint-project.mts';
-import {
-  removedAfterAll,
-  reportedLines,
-  writeStubEngine,
-} from '../../test-support/engine-stub.mts';
+import { removedAfterAll, reportedRows, writeStubEngine } from '../../test-support/engine-stub.mts';
 
 const ENGINE_TESTS = new URL('../../../../../../engine/tests/fixtures/', import.meta.url);
 
@@ -46,12 +42,8 @@ removedAfterAll(root);
 const RULES = /^(?:no-dupe-args|functional\/)/u;
 
 async function reported(engine: string): Promise<string[]> {
-  const lines = await reportedLines(
-    { root, patterns: ['src/**/*.{js,ts}'], engine, environment: process.env },
-    (file, { ruleId, line, column, endLine, endColumn, message }) =>
-      RULES.test(ruleId ?? '')
-        ? [file, line, column, endLine, endColumn, ruleId, message].join(' | ')
-        : undefined,
+  const lines = await reportedRows({ root, patterns: ['src/**/*.{js,ts}'], engine }, (ruleId) =>
+    RULES.test(ruleId ?? ''),
   );
   return lines.sort();
 }
