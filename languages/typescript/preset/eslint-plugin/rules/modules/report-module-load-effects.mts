@@ -170,6 +170,36 @@ function importTimeEffectAtLoad(
     : undefined;
 }
 
+type LoadContext = Readonly<TSESLint.RuleContext<MessageIds, Options>>;
+
+function reportSideEffectImport(
+  context: LoadContext,
+  node: TSESTree.ImportDeclaration,
+  setupFile: boolean,
+): void {
+  if (!setupFile && node.specifiers.length === 0 && !stylesheetSpecifier.test(node.source.value)) {
+    context.report({ node, messageId: 'sideEffectImport' });
+  }
+}
+
+function reportTopLevelExpression(
+  context: LoadContext,
+  node: TSESTree.ExpressionStatement,
+  mode: { readonly setupFile: boolean; readonly commonJsExports: boolean },
+): void {
+  if (
+    mode.setupFile ||
+    node.parent.type !== AST_NODE_TYPES.Program ||
+    isDirective(node) ||
+    node.expression.type === AST_NODE_TYPES.AwaitExpression ||
+    (mode.commonJsExports && isCommonJsExport(node.expression)) ||
+    isMemberDefinition(context, node.expression)
+  ) {
+    return;
+  }
+  context.report({ node, messageId: 'topLevelExpression' });
+}
+
 export const rule: TSESLint.RuleModule<MessageIds, Options> = {
   meta: {
     type: 'problem',
@@ -199,14 +229,8 @@ export const rule: TSESLint.RuleModule<MessageIds, Options> = {
     const syncBindings = moduleBindings(sourceCode.ast, SYNC_MODULES);
     const setupFile = isTestSetupFile(context.filename);
     return {
-      ImportDeclaration(node: TSESTree.ImportDeclaration) {
-        if (
-          !setupFile &&
-          node.specifiers.length === 0 &&
-          !stylesheetSpecifier.test(node.source.value)
-        ) {
-          context.report({ node, messageId: 'sideEffectImport' });
-        }
+      ImportDeclaration: (node: TSESTree.ImportDeclaration) => {
+        reportSideEffectImport(context, node, setupFile);
       },
       AwaitExpression(node: TSESTree.AwaitExpression) {
         if (executesAtModuleLoad(node, sourceCode)) {
@@ -219,18 +243,8 @@ export const rule: TSESLint.RuleModule<MessageIds, Options> = {
           context.report({ node, messageId: 'importTimeEffect', data: { call } });
         }
       },
-      ExpressionStatement(node: TSESTree.ExpressionStatement) {
-        if (
-          setupFile ||
-          node.parent.type !== AST_NODE_TYPES.Program ||
-          isDirective(node) ||
-          node.expression.type === AST_NODE_TYPES.AwaitExpression ||
-          (commonJsExports && isCommonJsExport(node.expression)) ||
-          isMemberDefinition(context, node.expression)
-        ) {
-          return;
-        }
-        context.report({ node, messageId: 'topLevelExpression' });
+      ExpressionStatement: (node: TSESTree.ExpressionStatement) => {
+        reportTopLevelExpression(context, node, { setupFile, commonJsExports });
       },
       StaticBlock(node: TSESTree.StaticBlock) {
         if (executesAtModuleLoad(node, sourceCode)) {

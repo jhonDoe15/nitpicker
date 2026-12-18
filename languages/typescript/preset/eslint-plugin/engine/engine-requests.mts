@@ -10,7 +10,6 @@ export {
 } from '../../eslint-config/regexp/regexp-engine.mts';
 export {
   ENGINE_FUNCTIONAL_RULES,
-  ENGINE_TYPED_FUNCTIONAL_RULES,
   isFunctionalRuleOnEngine,
 } from '../type-identity/functional-engine.mts';
 export {
@@ -38,7 +37,6 @@ export {
 } from '../../eslint-config/vitest/vitest-engine.mts';
 export {
   browserTestSettings,
-  ENGINE_BROWSER_TEST_RULES,
   isBrowserTestRuleOnEngine,
 } from '../../eslint-config/test-honesty/browser-tests/browser-test-engine.mts';
 
