@@ -6,12 +6,17 @@ const NOTE = 'note';
 const SHOWN = 'shown';
 
 export const VALUE_DETECTORS: Readonly<Record<string, readonly string[]>> = {
+  AppendingToAnObjectOutputStream: ['IO_APPENDING_TO_OBJECT_OUTPUT_STREAM'],
   OptionalReturnNull: ['NP_OPTIONAL_RETURN_NULL'],
   FindBadEndOfStreamCheck: ['EOS_BAD_END_OF_STREAM_CHECK'],
   DontIgnoreResultOfPutIfAbsent: ['RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED'],
 };
 
 export const VALUES_PLACED: Readonly<Record<string, Placed>> = {
+  IO_APPENDING_TO_OBJECT_OUTPUT_STREAM: {
+    text: 'Doomed attempt to append to an object output stream',
+    levels: { 1: ERROR },
+  },
   SR_NOT_CHECKED: {
     text: 'Method ignores results of InputStream.skip()',
     levels: { 1: WARNING, 2: NOTE },
