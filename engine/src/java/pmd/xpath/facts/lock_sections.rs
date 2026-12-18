@@ -151,7 +151,7 @@ impl<'a, 't> Machine<'a, 't> {
                 continue;
             }
             let Some(unit) = self.nearest_unit(access) else { return false };
-            if self.parent(unit) == body && self.constructs(unit, field.is_static) {
+            if self.parent(unit) == body && self.constructs(unit, field.is_static) && !self.deferred(access, unit) {
                 continue;
             }
             let on_this = self.name(access) == "VariableAccess" || self.first_kid(access).is_some_and(|receiver| self.bare_this(receiver));
@@ -217,7 +217,7 @@ impl<'a, 't> Machine<'a, 't> {
             }
             let at = if !own || reaches.is_none() {
                 Held::Under(BTreeSet::new())
-            } else if self.nearest_unit(call).is_some_and(|unit| self.constructs(unit, is_static) && self.parent(unit) == body) {
+            } else if self.nearest_unit(call).is_some_and(|unit| self.constructs(unit, is_static) && self.parent(unit) == body && !self.deferred(call, unit)) {
                 Held::Never
             } else {
                 self.held_at(call, body, is_static, visiting)

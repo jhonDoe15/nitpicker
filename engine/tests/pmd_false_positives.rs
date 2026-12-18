@@ -166,10 +166,11 @@ fn non_thread_safe_singleton_skips_lazy_immutable_values() {
     assert_eq!(lines("lazy-values", "NonThreadSafeSingleton"), expected);
 }
 
-/// A synchronized method that only touches the class's own fields in memory, guarded by the same lock everywhere in
-/// the class, is not reported (#4060, `nitpicker:inMemoryLock`; the fixture marks them safe). Still reported: I/O,
-/// half-locked and escaping state, arrays, inherited and foreign fields, helpers called on another instance or
-/// resolved to an inherited overload, lambdas run later, nested types and look-alike class locks.
+/// A synchronized method that only touches the class's own fields in memory, guarded by the same lock everywhere in the
+/// class, is not reported (#4060, `nitpicker:inMemoryLock`; the fixture marks them safe). Still reported: I/O,
+/// half-locked and escaping state, arrays, blocking queues, state a lambda started in the constructor changes,
+/// inherited and foreign fields, helpers called on another instance or resolved to an inherited overload, lambdas run
+/// later, nested types and look-alike class locks.
 #[test]
 fn a_synchronized_method_guarding_only_its_own_memory_is_not_reported() {
     let expected = [
@@ -208,10 +209,14 @@ fn a_synchronized_method_guarding_only_its_own_memory_is_not_reported() {
         "TallyLeak.java:59",
         "TallyNested.java:22",
         "TallyNested.java:47",
+        "TallyQueue.java:12",
+        "TallyQueue.java:8",
         "TallyReach.java:10",
         "TallyReach.java:19",
         "TallyReach.java:33",
         "TallyReach.java:6",
+        "TallyStarted.java:14",
+        "TallyStarted.java:18",
     ];
     assert_eq!(lines("synchronized", "AvoidSynchronizedAtMethodLevel"), expected);
 }

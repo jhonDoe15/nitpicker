@@ -126,6 +126,18 @@ impl<'a, 't> Machine<'a, 't> {
         None
     }
 
+    /// Whether `node` sits in a lambda or a method reference inside `unit`, so it runs at another time.
+    pub(super) fn deferred(&self, node: u32, unit: u32) -> bool {
+        let mut at = self.parent(node);
+        while at != unit && at != ROOT {
+            if matches!(self.name(at), "LambdaExpression" | "MethodReference") {
+                return true;
+            }
+            at = self.parent(at);
+        }
+        false
+    }
+
     /// The declaration of the field `name` declared right in `body`.
     pub(super) fn own_field(&self, body: u32, name: &str) -> Option<Field> {
         for declaration in self.kids_named(body, "FieldDeclaration") {
@@ -151,6 +163,7 @@ impl<'a, 't> Machine<'a, 't> {
                 let made = self.kids_named(declarator, "ConstructorCall").first().and_then(|call| self.class_name(self.node_type(*call)));
                 let collection = |id: u32| self.node_type_is(id, "java.util.Collection", false) || self.node_type_is(id, "java.util.Map", false);
                 match made {
+                    Some(made) if blocking(&made) => Kind::Other,
                     Some(made) if made.starts_with("java.util.") && self.kids_named(declarator, "ConstructorCall").iter().all(|call| collection(*call)) => {
                         Kind::Collection { owned: final_, concurrent: made.starts_with("java.util.concurrent.") }
                     }
@@ -250,4 +263,9 @@ impl<'a, 't> Machine<'a, 't> {
             _ => false,
         }
     }
+}
+
+/// A `java.util.concurrent` queue whose `put` or `take` waits for another thread.
+fn blocking(made: &str) -> bool {
+    made.starts_with("java.util.concurrent.") && ["Blocking", "SynchronousQueue", "DelayQueue", "TransferQueue"].iter().any(|kind| made.contains(kind))
 }
