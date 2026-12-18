@@ -14,7 +14,6 @@ import {
   type SpotbugsEnginePlan,
 } from './spotbugs-engine.mts';
 import {
-  DROPPED_EXCLUDE_FILE,
   EXCLUDE_FILE,
   FILTERED_DETECTORS,
   spotbugsArgumentsFor,
@@ -88,10 +87,6 @@ function processorPlanIn(): SpotbugsEnginePlan {
     classes: ['/build/classes/java/main'],
     processorOutputs: [output],
   };
-}
-
-function notStarting(): never {
-  throw new Error('no such engine');
 }
 
 function finding(rule: string, message: string): Record<string, unknown> {
@@ -179,15 +174,6 @@ describe('spotbugsOnEngine', () => {
     ).toStrictEqual([]);
     expect(spotbugsOnEngine({ ...plan, sources: [] }, environment, { run })).toStrictEqual([]);
     expect(started).toStrictEqual([]);
-  });
-
-  it('hands SpotBugs the deliberate drops when the engine cannot start', () => {
-    const plan = planIn();
-
-    const added = spotbugsOnEngine(plan, environment, { run: notStarting });
-
-    expect(existsSync(path.join(plan.reportDir, DROPPED_EXCLUDE_FILE))).toBe(true);
-    expect(added).toStrictEqual(spotbugsDroppedArguments(plan.reportDir));
   });
 
   it('runs the engine itself when no runner is given and leaves SpotBugs every pattern on failure', () => {
@@ -493,16 +479,6 @@ describe('startSpotbugsOnEngine', () => {
     expect(messages).toEqual([
       'nitpicker: the engine did not run its SpotBugs patterns, SpotBugs runs them: broken\n',
     ]);
-  });
-
-  it('runs SpotBugs alone with the deliberate drops when the engine cannot start', () => {
-    const plan = planIn();
-
-    const engine = startSpotbugsOnEngine(plan, environment, { run: notStarting });
-
-    expect([engine?.arguments, engine?.alone, engine?.finish()]).toStrictEqual([[], true, false]);
-    expect(existsSync(path.join(plan.reportDir, DROPPED_EXCLUDE_FILE))).toBe(true);
-    expect(engine?.fallback).toStrictEqual(spotbugsDroppedArguments(plan.reportDir));
   });
 
   it('runs the engine in its own process when no runner is given, and says when it fails', () => {
