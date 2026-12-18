@@ -77,3 +77,16 @@ fn unnecessary_boxed_variable_ignores_writes_into_variables_of_the_same_wrapper(
     ]);
     assert_eq!(rows("Pallets.java", &["UnnecessaryBoxedVariable"]), expected);
 }
+
+/// A local that holds the pieces of a split and has the name of a field: only the uses of the local decide the fix,
+/// not reads of the field before the local or through `this`.
+#[test]
+fn string_splitter_reports_a_local_named_like_a_field() {
+    let expected = wanted(&[
+        (12, "StringSplitter", "Did you mean 'Iterable<String> parts = Splitter.on(',').split(this.parts);'?"),
+        (22, "StringSplitter", "Did you mean 'for (String range : Splitter.on(',').split(parts)) {'?"),
+        (23, "StringSplitter", "Did you mean 'List<String> parts = Splitter.on('-').splitToList(range);'?"),
+        (32, "StringSplitter", "Did you mean 'List<String> items = Splitter.on(';').splitToList(parts);'?"),
+    ]);
+    assert_eq!(rows("Cells.java", &["StringSplitter"]), expected);
+}
