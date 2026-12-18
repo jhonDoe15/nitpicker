@@ -3,6 +3,7 @@ pub mod encoding;
 pub mod finding;
 pub mod guard;
 pub mod report;
+pub mod request;
 pub mod run_file;
 pub mod runner;
 pub mod settings;
@@ -60,6 +61,8 @@ pub struct Options {
     pub test_only: bool,
     /// The character set of the sources (`--encoding`, javac's `-encoding`), when it is not UTF-8.
     pub encoding: Option<encoding::Charset>,
+    /// The settings that differ between the source sets of a build.
+    pub request: request::Request,
 }
 
 /// Facts a language extracts from one file for whole-project passes (duplicates, metrics).
@@ -85,7 +88,7 @@ pub trait Language: Sync + Send {
     fn id(&self) -> &'static str;
     fn extensions(&self) -> &'static [&'static str];
     fn grammar(&self) -> tree_sitter::Language;
-    fn rules(&self) -> Vec<Box<dyn FileRule>>;
+    fn rules(&self, options: &Options) -> Vec<Box<dyn FileRule>>;
     fn facts(&self, file: &SourceFile) -> FileFacts;
     /// The text to hand to the grammar when it cannot take the file as written. Byte offsets must stay the same.
     fn grammar_text(&self, _text: &str) -> Option<String> {
