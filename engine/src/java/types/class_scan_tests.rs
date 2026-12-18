@@ -99,13 +99,13 @@ fn marks_alone(index: &TypeIndex) -> Marked {
     for (name, slot) in &index.classes {
         match slot {
             Slot::Ready(class) => found.add(class),
-            Slot::Later(origin, _) if !from_jdk(origin) && read_bytes(origin).is_some_and(|bytes| mentions_marks(&bytes)) => {
+            Slot::Later(stored) if !from_jdk(&stored.origin) && read_bytes(&stored.origin).is_some_and(|bytes| mentions_marks(&bytes)) => {
                 found.add(index.get(name).expect("parsed"));
             }
             Slot::Later(..) => {}
         }
     }
-    for bytes in index.versioned.iter().filter_map(read_bytes).filter(|bytes| mentions_marks(bytes)) {
+    for bytes in index.versioned.iter().filter_map(|stored| read_bytes(&stored.origin)).filter(|bytes| mentions_marks(bytes)) {
         found.add(&classfile::parse(&bytes).expect("parsed"));
     }
     found
@@ -121,7 +121,7 @@ fn guards_alone(index: &TypeIndex) -> HashSet<String> {
     for (name, slot) in &index.classes {
         match slot {
             Slot::Ready(class) => add(class, &mut found),
-            Slot::Later(origin, _) if !jdk_class(name) && read_bytes(origin).is_some_and(|bytes| mentions_guard(&bytes)) => add(index.get(name).expect("parsed"), &mut found),
+            Slot::Later(stored) if !jdk_class(name) && read_bytes(&stored.origin).is_some_and(|bytes| mentions_guard(&bytes)) => add(index.get(name).expect("parsed"), &mut found),
             Slot::Later(..) => {}
         }
     }
