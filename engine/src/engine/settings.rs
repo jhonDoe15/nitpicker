@@ -74,7 +74,11 @@ pub const DEBUG: &[Debug] = &[
     debug("estree-view", "", "=json|compare: build the ESTree view from oxc's JSON text as before, or both and name differences"),
     debug("effects-view", "", "=consumer: effects analyses each module of a build on its own, as the removed Java pass did"),
     debug("module-view", "", "=separate: java-module runs each family as its own call would, one after another, for comparing"),
+    debug("build-stats", "", "=<file>: session writes one JSON line per unit: memory, families' times, units in flight, store totals"),
 ];
+
+/// The switches that change what the process reports about itself, not what a request writes.
+const OWN: &[&str] = &["build-stats"];
 
 #[derive(Default)]
 struct Store {
@@ -136,6 +140,19 @@ pub fn take(command: &str, args: Vec<String>) -> Result<Vec<String>, String> {
     }
     STORE.set(from_legacy(store)).map_err(|_| "the settings were read before they were set".to_string())?;
     Ok(rest)
+}
+
+/// Everything that decides what a request writes besides the request itself: the settings and the debug switches,
+/// the working folder relative paths resolve in, and `JAVA_HOME`. A session serves only callers whose fingerprint is
+/// its own.
+pub fn fingerprint() -> String {
+    let store = store();
+    let mut given: Vec<(&str, &Vec<String>)> = store.given.iter().map(|(flag, values)| (*flag, values)).collect();
+    given.sort();
+    let mut debug: Vec<(&str, &String)> = store.debug.iter().filter(|(name, _)| !OWN.contains(name)).map(|(name, value)| (*name, value)).collect();
+    debug.sort();
+    let folder = std::env::current_dir().map(|folder| folder.display().to_string()).unwrap_or_default();
+    serde_json::json!({ "settings": given, "debug": debug, "folder": folder, "javaHome": std::env::var("JAVA_HOME").ok() }).to_string()
 }
 
 /// `name[=value],...`; a part that names no switch belongs to the value before it (`steps=A.java:3,B.java:4`).

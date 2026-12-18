@@ -25,6 +25,11 @@ pub fn stop(status: i32, line: &str) -> ! {
     std::process::exit(status)
 }
 
+/// From now on a stop unwinds instead of exiting, also outside `family`: a build session answers it for the unit.
+pub fn contain() {
+    CONTAINED.store(true, Ordering::Relaxed);
+}
+
 /// Runs one family of a module request: a stop in `work` comes back as the exit status and the text its own command
 /// would have stopped with, a panic as status `PANICKED` and the panic's message.
 pub fn family<R>(work: impl FnOnce() -> R) -> Result<R, Stop> {

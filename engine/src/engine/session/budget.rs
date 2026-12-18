@@ -1,0 +1,145 @@
+//! The memory budget of a session. A unit's footprint is estimated from the bytes of its sources and class path,
+//! scaled by what units that ran alone really added to the resident memory. A unit is admitted when the resident
+//! memory, what the running units may still add and its own footprint fit the budget; one unit always runs. Under
+//! pressure what the units keep and no waiting or running unit names is dropped, used longest ago first.
+use super::{Estimate, Running, Units};
+use std::collections::HashSet;
+use std::path::PathBuf;
+
+/// What any unit takes: its trees, its project and its worker threads.
+const BASE: u64 = 48 << 20;
+/// How many times their bytes the sources of a unit take while it runs: trees, outlines and projects.
+const PER_SOURCE_BYTE: u64 = 40;
+/// How much of its class path a unit decodes, as a divisor of the class path's bytes.
+const CLASSPATH_SHARE: u64 = 8;
+
+pub struct Budget {
+    limit: u64,
+    scale: f64,
+}
+
+impl Budget {
+    /// The budget given, else half the machine's memory, else 4 GB.
+    pub fn new(given: Option<u64>) -> Budget {
+        Budget { limit: given.or_else(|| total_memory().map(|total| total / 2)).unwrap_or(4 << 30).max(1), scale: 1.0 }
+    }
+
+    pub fn limit(&self) -> u64 {
+        self.limit
+    }
+
+    fn footprint(&self, estimate: &Estimate) -> u64 {
+        (raw(estimate) as f64 * self.scale) as u64
+    }
+
+    /// The footprint the waiting unit is admitted with, or `None` while it does not fit next to the running ones.
+    pub fn admit(&self, estimate: &Estimate, running: &[Running]) -> Option<u64> {
+        let footprint = self.footprint(estimate);
+        let parallel = std::thread::available_parallelism().map_or(1, usize::from);
+        let fits = running.is_empty() || (running.len() < parallel && in_use(running) + footprint <= self.limit);
+        fits.then_some(footprint)
+    }
+
+    /// Drops class path entries no unit named in `named` needs until the next unit (`head`) would fit, or, with
+    /// nothing running, until the resident memory is inside the budget. Returns the entries and bytes dropped.
+    pub fn relieve(&self, units: &dyn Units, head: Option<&Estimate>, running: &[Running], named: &HashSet<PathBuf>) -> (usize, u64) {
+        let wanted = in_use(running) + head.map_or(0, |estimate| self.footprint(estimate));
+        if wanted <= self.limit {
+            return (0, 0);
+        }
+        let dropped = units.evict(named, wanted - self.limit);
+        if dropped.0 > 0 {
+            crate::release_freed_memory();
+        }
+        dropped
+    }
+
+    /// Corrects the scale from a unit that ran alone: what it added to the resident memory against its raw estimate.
+    pub fn learn(&mut self, unit: &Running) {
+        let (Some(start), Some(peak)) = (unit.start_rss, unit.peak_rss) else { return };
+        if !unit.alone {
+            return;
+        }
+        let ratio = peak.saturating_sub(start).max(BASE / 4) as f64 / raw(&unit.estimate).max(1) as f64;
+        self.scale = ((self.scale + ratio) / 2.0).clamp(0.1, 10.0);
+    }
+}
+
+fn raw(estimate: &Estimate) -> u64 {
+    BASE + estimate.source_bytes * PER_SOURCE_BYTE + estimate.classpath_bytes / CLASSPATH_SHARE
+}
+
+/// The resident memory, and what the running units may still add on top of what they hold now.
+fn in_use(running: &[Running]) -> u64 {
+    let growing: u64 = running
+        .iter()
+        .map(|unit| unit.footprint.saturating_sub(unit.peak_rss.zip(unit.start_rss).map_or(0, |(peak, start)| peak.saturating_sub(start))))
+        .sum();
+    match resident() {
+        Some(rss) => rss + growing,
+        None => running.iter().map(|unit| unit.footprint).sum(),
+    }
+}
+
+/// The process's resident memory in bytes, where the system tells it (Linux).
+pub fn resident() -> Option<u64> {
+    status_kb("/proc/self/status", "VmRSS:").map(|kb| kb << 10)
+}
+
+/// The most memory the process has held, in bytes, where the system tells it (Linux).
+pub fn peak() -> Option<u64> {
+    status_kb("/proc/self/status", "VmHWM:").map(|kb| kb << 10)
+}
+
+fn total_memory() -> Option<u64> {
+    status_kb("/proc/meminfo", "MemTotal:").map(|kb| kb << 10)
+}
+
+fn status_kb(file: &str, field: &str) -> Option<u64> {
+    let status = std::fs::read_to_string(file).ok()?;
+    let line = status.lines().find(|line| line.starts_with(field))?;
+    line.split_whitespace().nth(1)?.parse().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn running(footprint: u64) -> Running {
+        Running {
+            id: "a".into(),
+            request: PathBuf::new(),
+            estimate: Estimate::default(),
+            footprint,
+            started: std::time::Instant::now(),
+            waited: std::time::Duration::ZERO,
+            start_rss: None,
+            peak_rss: None,
+            in_flight: 1,
+            alone: true,
+            classes: 0,
+        }
+    }
+
+    #[test]
+    fn one_unit_always_runs_and_a_second_waits_for_room() {
+        let budget = Budget { limit: 1, scale: 1.0 };
+        assert!(budget.admit(&Estimate::default(), &[]).is_some());
+        assert!(budget.admit(&Estimate::default(), &[running(BASE)]).is_none());
+        let roomy = Budget { limit: u64::MAX / 4, scale: 1.0 };
+        assert!(std::thread::available_parallelism().map_or(1, usize::from) < 2 || roomy.admit(&Estimate::default(), &[running(BASE)]).is_some());
+    }
+
+    #[test]
+    fn the_scale_follows_units_that_ran_alone() {
+        let mut budget = Budget { limit: 1 << 40, scale: 1.0 };
+        let mut unit = running(BASE);
+        unit.start_rss = Some(100 << 20);
+        unit.peak_rss = Some((100 << 20) + 3 * BASE);
+        budget.learn(&unit);
+        assert!((budget.scale - 2.0).abs() < 1e-9, "{}", budget.scale);
+        unit.alone = false;
+        budget.learn(&unit);
+        assert!((budget.scale - 2.0).abs() < 1e-9);
+    }
+}
