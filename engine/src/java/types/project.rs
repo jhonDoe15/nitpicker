@@ -1,9 +1,10 @@
 //! Builds the type index for one run: JDK and class path first, then every source class in passes.
 use crate::engine::source::Up;
 use super::index::TypeIndex;
-use super::model::ClassInfo;
+use super::model::{ClassInfo, Type};
 use super::scope::{FileScope, Resolver, declared_name};
 use crate::engine::source::{SourceFile, walk};
+use crate::java::javac::classes;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -219,6 +220,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
             index.put(info);
         }
     }
+    diamond_supertypes(files, &scopes, &declared, &mut index);
     // A constant read from another constant is known once that one is: each round settles one more step.
     for _ in 0..8 {
         let later: Vec<(String, Vec<(String, String)>)> = files
@@ -309,6 +311,40 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
         rewritten: Default::default(),
         writers: Default::default(),
         string_fields: Default::default(),
+    }
+}
+
+/// `new Base<>() { .. }` takes its type arguments from the place it stands in (JLS 15.9.3), so its supertype is
+/// `Base<A, B>` and not `Base<K, V>`: every check that matches an override sees `fetch(Key)` implement `fetch(K)`.
+/// Inferring them needs the members of every source class, so it runs once those are in the index.
+fn diamond_supertypes(
+    files: &[SourceFile],
+    scopes: &[FileScope],
+    declared: &[Vec<(Node, String)>],
+    index: &mut TypeIndex,
+) {
+    let inferred: Vec<(String, Type)> = files
+        .par_iter()
+        .zip(scopes)
+        .zip(declared)
+        .flat_map_iter(|((file, scope), declarations)| {
+            let resolver = Resolver::new(index, file, scope);
+            let anonymous = |node: &Node| node.kind() == "object_creation_expression" && classes::diamond(file, *node);
+            declarations
+                .iter()
+                .filter(|(node, _)| anonymous(node))
+                .filter_map(|(node, name)| {
+                    let kind = resolver.type_of(*node)?;
+                    let given = matches!(&kind, Type::Class(_, given) if !given.is_empty());
+                    (given && !kind.open()).then(|| (name.clone(), kind))
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    for (name, kind) in inferred {
+        let Some(mut info) = index.get(&name).cloned() else { continue };
+        info.generic_supers = vec![kind];
+        index.put(info);
     }
 }
 

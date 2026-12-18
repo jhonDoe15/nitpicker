@@ -3,7 +3,7 @@ use super::Context;
 use super::fixes::Fix;
 use super::values::value_name;
 use crate::engine::source::parent;
-use crate::java::types::expr::Receiver;
+use crate::java::types::expr::{Binding, Receiver};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -82,7 +82,13 @@ pub fn boolean_literal(context: &Context, node: Node) {
         "identifier" => {
             let name = context.text(node);
             let imported = context.resolver.scope.static_single.get(name).is_some_and(|owners| owners.iter().any(|owner| owner == BOOLEAN));
-            if !matches!(name, "TRUE" | "FALSE") || !imported || !value_name(node) || context.resolver.is_variable(node, name) {
+            // The static import binds the name to the constant itself; only another variable of that name hides it.
+            let shadowed = match context.resolver.binding(node, name) {
+                Some(Binding::Field(_, owner, _)) => owner.name != BOOLEAN,
+                Some(_) => true,
+                None => context.resolver.is_variable(node, name),
+            };
+            if !matches!(name, "TRUE" | "FALSE") || !imported || !value_name(node) || shadowed {
                 return;
             }
             (name, node.start_byte())

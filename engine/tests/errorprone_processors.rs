@@ -99,6 +99,15 @@ fn classes_lombok_wrote_members_and_modifiers_into_are_accounted_for_by_their_cl
     assert_eq!(report, Vec::<(String, u64, String)>::new());
 }
 
+/// `Entry` in a subclass of `LinkedHashMap` with no import of it is the inherited `java.util.Map.Entry`, not the
+/// package-private `LinkedHashMap.Entry`, so `removeEldestEntry(Entry)` matches its class file. The class file was
+/// built with `javac --release 17 -d errorprone-inherited-entry-classes ledger/Window.java`.
+#[test]
+fn an_inherited_member_type_named_without_an_import_matches_the_class_file() {
+    let report = rows_of_messages("errorprone-inherited-entry", "errorprone-inherited-entry-classes");
+    assert_eq!(report, Vec::<(String, u64, String)>::new());
+}
+
 /// The `_Rewritten` rows of the engine over a fixture: file, line and message, in order.
 fn rows_of_messages(fixture: &str, classes: &str) -> Vec<(String, u64, String)> {
     let source = fixtures().join(fixture);
