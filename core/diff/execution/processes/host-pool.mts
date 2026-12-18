@@ -202,11 +202,18 @@ function takeHost(
   return idle;
 }
 
+function isMissing(error: unknown): boolean {
+  return error instanceof Error && Reflect.get(error, 'code') === 'ENOENT';
+}
+
 function openedIfPresent(file: string): number | undefined {
   try {
     return openSync(file, 'r');
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (isMissing(error)) {
+      return undefined;
+    }
+    throw error;
   }
 }
 
