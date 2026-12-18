@@ -364,9 +364,10 @@
       "rule": "nitpicker/no-module-level-mutable-state",
       "paths": [
         "core/diff/execution/processes/children.mts",
-        "core/diff/execution/processes/host-pool.mts"
+        "core/diff/execution/processes/host-pool.mts",
+        "core/diff/execution/processes/idle-hosts.mts"
       ],
-      "reason": "Deliberate per-process registries of the analyzer scheduler: the running child processes, which a scheduler run stops when it gets SIGINT or SIGTERM, and the idle analyzer hosts, which tasks of the same command, folder and Node options reuse, also across the packages one nitpicker process or project worker runs in turn. Both live as long as that process."
+      "reason": "Deliberate per-process registries of the analyzer scheduler: the running child processes, which a scheduler run stops when it gets SIGINT or SIGTERM, and the idle analyzer hosts, which tasks of the same command, folder and Node options reuse, also across the packages one nitpicker process or project worker runs in turn, with how a project worker keeps them between its jobs. They live as long as that process."
     },
     {
       "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",

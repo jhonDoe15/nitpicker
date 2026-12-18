@@ -184,7 +184,10 @@ describe('project job loop', () => {
     const stdout = new PassThrough();
     const stderr = new PassThrough();
 
-    expect(workerStreamsOf({ stdin, stdout, stderr })).toEqual({
+    const env = { PROBE: 'set' };
+
+    expect(workerStreamsOf({ env, stdin, stdout, stderr })).toEqual({
+      environment: env,
       input: stdin,
       stdout,
       stderr,

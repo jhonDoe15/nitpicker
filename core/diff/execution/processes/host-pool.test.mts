@@ -4,9 +4,10 @@ import { once } from 'node:events';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { signalChildProcess, stopActiveChildren, trackChild, untrackChild } from './children.mts';
 import { openedIfPresent, type RunningTask, startHostedTask } from './host-pool.mts';
+import { endIdleHosts, endJob, keepIdleHosts, startJob } from './idle-hosts.mts';
 
 type Outcome = {
   readonly status: unknown;
@@ -307,6 +308,30 @@ describe('analyzer host pool', () => {
       expect([first?.[2], second?.[2]]).toEqual([directory, realpathSync(other)]);
     } finally {
       rmSync(other, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('analyzer hosts of a project worker', () => {
+  it('keeps an idle host past its idle exit while a job runs, for the next task', async () => {
+    keepIdleHosts({ maxIdle: 2, lingerMs: 5_000, memory: undefined });
+    startJob();
+    try {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const first = await runHosted([echoRunner, 'first', '0']);
+      vi.advanceTimersByTime(60_000);
+      vi.useRealTimers();
+      const second = await runHosted([echoRunner, 'second', '0']);
+      const pidOf = (outcome: Outcome): string | undefined =>
+        outcome.stdout.split('\n')[1]?.split(' ')[0];
+
+      expect(pidOf(first)).toMatch(/^\d+$/u);
+      expect(pidOf(second)).toBe(pidOf(first));
+    } finally {
+      vi.useRealTimers();
+      endIdleHosts();
+      keepIdleHosts(undefined);
+      endJob();
     }
   });
 });
