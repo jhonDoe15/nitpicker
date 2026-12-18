@@ -1,0 +1,7 @@
+[
+  {
+    "name": "NitpickerMarkStartUpThread",
+    "guards": "new-thread",
+    "xpath": "//MethodCall[@MethodName = ('start', 'startVirtualThread')][nitpicker:runsAt('post-construct', 'startup')]"
+  }
+]

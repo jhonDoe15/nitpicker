@@ -174,7 +174,11 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   dropped. forbiddenapis reads type descriptors, so a generic argument such as `List<Date>` or
   `Map<String, Date>` is not reported. `new-thread` bans `Thread.start()`,
   `Thread.startVirtualThread` and `Thread.Builder.start`, so a `ThreadFactory` or
-  `Runtime.addShutdownHook` may still construct a `Thread`. `legacy-date-time` skips a `Date`
+  `Runtime.addShutdownHook` may still construct a `Thread`. When the engine runs a module's PMD
+  rules it also marks lines the context facts clear (`builds/rulesets/engine/marks/context-marks.json`,
+  written to `context-marks.json`), and the finding on a marked line is dropped: `new-thread` for a
+  thread started once in a start-up hook (`@PostConstruct`, a runner, `Lifecycle.start`).
+  Without the engine, or for Kotlin, nothing is marked. `legacy-date-time` skips a `Date`
   another API returns when `.toInstant()` follows the call right away, on that line or at the start
   of the next (`certificate.getNotAfter().toInstant()`), or it is converted with
   `map(Date::toInstant)`; any other call on a `Date` in the same line, such as `getTime()`, is

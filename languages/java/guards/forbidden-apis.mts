@@ -5,6 +5,7 @@ import { placeDeclarations } from './forbidden/declarations.mts';
 import { blanked } from '../ingest/source-text.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 import type { ForbiddenUse } from './forbidden/forbidden-types.mts';
+import { readContextMarks } from '../builds/rulesets/engine/marks/context-marks.mts';
 
 type Pending = Pick<ForbiddenUse, 'signature' | 'rule' | 'text'>;
 type ParsedUse = Omit<ForbiddenUse, 'file'>;
@@ -217,7 +218,11 @@ export function readForbiddenApiFindings(
       return file === undefined ? [] : [{ ...use, file }];
     },
   );
-  const kept = withoutConvertedDates(located, source);
+  const marked = readContextMarks(reportRoot);
+  const cleared = located.filter(
+    (use) => !marked(use.rule, path.resolve(projectRoot, use.file), use.line),
+  );
+  const kept = withoutConvertedDates(cleared, source);
   return withoutRepeatedDeclarations(placeDeclarations(kept, source)).map((use) =>
     useFinding(use, use.file, identity),
   );
