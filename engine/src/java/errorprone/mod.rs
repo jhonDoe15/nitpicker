@@ -422,6 +422,8 @@ pub struct Context<'a> {
     /// With Error Prone's `-XepDisableWarningsInGeneratedCode` (`NP_EP_QUIET_GENERATED`): the checks at error level,
     /// which still report in generated code.
     quiet_generated: Option<Vec<String>>,
+    /// NullAway's annotated packages (`--nullaway-packages` of the request).
+    nullaway_packages: Vec<String>,
     /// Error Prone's nullness answers, worked out once per body.
     pub nullness: flow_nullness::Cache,
     /// Whether the file's text names a suppressing annotation and a `Generated` one at all, so `suppressed` can skip
@@ -449,7 +451,7 @@ impl<'a> Context<'a> {
     pub fn of(resolver: &'a Resolver<'a>, project: &'a JavaProject, file: &'a SourceFile, selected: Option<&'a [String]>) -> Self {
         let mut line_starts = vec![0];
         line_starts.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
-        Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(), nullness: Default::default(), spelled: spelled(file), suppressions: Default::default(), token_counts: Default::default(), constant_nodes: Default::default(), scopes: crate::java::javac::locals::Scopes::of(file, file.tree.root_node()), method_slots: Default::default() }
+        Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(&project.request), nullaway_packages: project.request.names("--nullaway-packages").unwrap_or_default(), nullness: Default::default(), spelled: spelled(file), suppressions: Default::default(), token_counts: Default::default(), constant_nodes: Default::default(), scopes: crate::java::javac::locals::Scopes::of(file, file.tree.root_node()), method_slots: Default::default() }
     }
 
     /// Where the methods of the class sit by name and parameter count, worked out once per class and file.
