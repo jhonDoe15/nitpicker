@@ -99,6 +99,12 @@ const RULES: readonly RuleText[] = [
     allowed:
       'Await `flush()` or `shutdown()` before drop, or transfer ownership. Tokio copy helpers flush on EOF.',
   },
+  {
+    rule: 'no-cancelled-loop-io',
+    summary: 'A loop restarts a transfer in `tokio::select!` when a competing branch can repeat.',
+    why: 'Cancellation can lose partial reads or repeat bytes already written.',
+    allowed: 'Retain the future across iterations or use framed I/O.',
+  },
 ];
 
 export const RUST_RULE_IDS: readonly string[] = RULES.map(({ rule }) => rule);

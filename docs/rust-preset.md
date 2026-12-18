@@ -267,8 +267,10 @@ does not show (a proc-macro dependency named in generated code, say) goes under
 
 The nitpicker engine reads the production sources with tree-sitter-rust and checks the rules below
 (`rust-rules/<rule>`). Test code (`#[cfg(test)]` modules, `#[test]` functions, files under `tests/`
-and `benches/`, and `test.rs`, `tests.rs`, `*_test.rs` files) is left out. Some are the Rust forms of rules the TypeScript and Java presets have;
-the others come from bugs fixed in nitpicker's own engine.
+and `benches/`, and `test.rs`, `tests.rs`, `*_test.rs` files) is left out. The rules cover shared
+design checks, bugs found in the engine and mistakes specific to Rust libraries. The async I/O
+checks resolve constructors and macros through Cargo dependencies and imports. They recognize
+methods by name without compiler type information.
 
 | Rule                             | Reports                                                                                                                                                                                                        | Allowed form                                                                                    |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -284,6 +286,13 @@ the others come from bugs fixed in nitpicker's own engine.
 | `no-shadowed-untagged-variant`   | A variant of a `#[serde(untagged)]` enum whose every object also reads as an earlier struct variant that ignores unknown keys (same keys after `rename`, same type text, required where the earlier one requires them), or that follows a catch-all (`serde_json::Value`, `toml::Value`, `IgnoredAny`); variants wrapping a type written in another file are left out | The more specific variant first, a catch-all last |
 | `no-unreadable-skipped-field`    | A field with `skip_serializing_if` and no `default` (field or container) in a type deriving both `Serialize` and `Deserialize`, whose type fails to read when missing: not an `Option`, or read through `with`; `from`, `try_from` and types written in another file are left out | `#[serde(default, skip_serializing_if = "..")]` |
 | `no-unflushed-async-writer` | A local Tokio `BufWriter`, file or async compression encoder can drop pending writes on a successful path. | Await `flush()` or `shutdown()` before drop, or transfer ownership. Tokio copy helpers flush on EOF. |
+| `no-cancelled-loop-io` | A loop restarts a transfer in `tokio::select!` when a competing branch can repeat. | Retain the future across iterations or use framed I/O. |
+
+The writer check follows local bindings and direct awaited writes through branches. Returning
+the writer, handing it to another owner or leaving with an error ends the check. The loop check
+looks for a fresh I/O future and another branch that can start the next iteration. It leaves a
+pinned future alone. `read_until` appends partial data and `write_all_buf` advances its buffer,
+so the rule reports these calls only when the loop recreates the buffer.
 
 The rules run when the engine binary is there (the published package carries it for the common
 platforms). Without it, or with `NITPICKER_ENGINE=off`, they are skipped without a notice. A file

@@ -23,6 +23,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(self::serde::untagged::ShadowedUntaggedVariant),
         Box::new(self::serde::skipped::UnreadableSkippedField),
         Box::new(async_io::UnflushedWriter),
+        Box::new(async_io::CancelledIo),
     ]
 }
 

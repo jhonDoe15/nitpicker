@@ -1,3 +1,7 @@
+mod select;
+#[cfg(test)]
+mod select_tests;
+pub use select::CancelledIo;
 mod writer;
 #[cfg(test)]
 mod tests;

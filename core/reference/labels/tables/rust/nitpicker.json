@@ -10,5 +10,6 @@
   "rust-rules/no-vec-front-shift-in-loop": ["performance"],
   "rust-rules/no-shadowed-untagged-variant": ["bug"],
   "rust-rules/no-unreadable-skipped-field": ["bug"],
-  "rust-rules/no-unflushed-async-writer": ["bug"]
+  "rust-rules/no-unflushed-async-writer": ["bug"],
+  "rust-rules/no-cancelled-loop-io": ["bug"]
 }
