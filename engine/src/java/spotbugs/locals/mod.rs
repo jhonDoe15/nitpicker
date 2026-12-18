@@ -9,6 +9,9 @@ use super::Context;
 use crate::engine::source::{children, parent};
 use tree_sitter::Node;
 
+/// The pattern that waits for the whole run on objects of its classes.
+pub const USELESS: &str = useless::OBJECT;
+
 pub const PATTERNS: &[&str] = &[assign::SELF, assign::INSTEAD_OF_FIELD, useless::OBJECT, useless::STACK, useless::VOID];
 
 /// The members of a class, an enum, a record, an interface or an anonymous class.

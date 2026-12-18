@@ -1,6 +1,7 @@
 //! SE_COMPARATOR_SHOULD_BE_SERIALIZABLE (ComparatorIdiom): a concrete named class that is a `Comparator` but not
 //! `Serializable`; anonymous and local classes, whose compiled names start with a number after the last `$`, are left
-//! alone, as is a class with `@SuppressFBWarnings` for it on a method. A field holding a non-`Serializable`
+//! alone, as is an inner class that keeps its outer instance (javac's `this$0`, which SpotBugs 4.9.8 skips whether
+//! or not the outer class is serializable) and a class with `@SuppressFBWarnings` for it on a method. A field holding a non-`Serializable`
 //! `Comparator`, or a class that likely cannot be serialized as SE_BAD_FIELD judges it from the whole run, hides the
 //! finding (priority 3); `java.util` collections and maps do not. CO_COMPARETO_INCORRECT_FLOATING and
 //! CO_COMPARETO_RESULTS_MIN_VALUE (FindComparatorProblems) look at the instance `int` methods named `compare` of a
@@ -31,7 +32,7 @@ pub fn check(context: &Context, shape: &Shape) {
     let binary = names::binary(context, &shape.own);
     let numbered = binary.rsplit('$').next().is_some_and(|last| last.starts_with(|first: char| first.is_ascii_digit()));
     let Some(first) = shape.first_line.filter(|_| !numbered) else { return };
-    if suppressed_by_methods(context, shape.class) {
+    if suppressed_by_methods(context, shape.class) || super::idioms::outer_this::keeps_outer(context, &shape.own, shape.class) {
         return;
     }
     let mut held = Vec::new();
