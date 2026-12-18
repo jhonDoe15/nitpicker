@@ -34,6 +34,8 @@ def pitMutators = [
 // The directory of this script, where languages/java/gradle/StructureMetrics.java lives.
 def initScriptDir = buildscript.sourceFile.parentFile
 // END SH5 structure metrics
+apply from: new File(initScriptDir, 'tasks/node-calls.gradle')
+def nodeCalls = gradle.ext.nitpickerNodeCalls
 apply from: new File(initScriptDir, 'tasks/tool-host.gradle')
 def toolHost = gradle.ext.nitpickerToolHost
 
@@ -461,7 +463,16 @@ def nodeCommand = nitpickerArgument('nitpicker.node') ?: 'node'
 def rulesWriter = ['write-rules.mts', 'write-rules.mjs']
     .collect { new File(initScriptDir, "../builds/rulesets/${it}").canonicalFile }
     .find { it.exists() }
+// Runs main(arguments), the command-line entry, of a helper script on a Node call process (tasks/node-calls.gradle), or in a
+// Node process of its own when none can take it.
 def runNode = { File script, List<String> arguments, String failure, Map environment = [:] ->
+    def served = nodeCalls.run(script, 'main', [arguments], environment)
+    if (served != null) {
+        if (served.status != 0) {
+            throw new GradleException("${failure}: ${processFailure(nodeCommand, served.status, served.log)}")
+        }
+        return
+    }
     def process
     try {
         def builder = new ProcessBuilder([nodeCommand, script.absolutePath] + arguments).redirectErrorStream(true)
@@ -476,19 +487,28 @@ def runNode = { File script, List<String> arguments, String failure, Map environ
         throw new GradleException("${failure}: ${processFailure(nodeCommand, exit, log)}")
     }
 }
+// Starts a rule writer whose stdout the caller reads while it runs: line() gives its next stdout line,
+// or null once it has ended, isAlive() and onExit() say whether it still runs, as a Process's do, and
+// finish() waits for its [status]. Its stderr goes to log.
 def startRules = { String kind, File plan, File log ->
+    def served = nodeCalls.start(rulesWriter, 'main', [[kind, plan.absolutePath]], [:], log)
+    if (served != null) {
+        return served
+    }
     try {
         def builder = new ProcessBuilder([nodeCommand, rulesWriter.absolutePath, kind, plan.absolutePath])
             .redirectError(log)
         def process = builder.start()
         process.outputStream.close()
-        process
+        def reader = process.inputStream.newReader('UTF-8')
+        [line   : { -> reader.readLine() }, isAlive: { -> process.isAlive() }, onExit: { -> process.onExit() },
+         finish : { -> reader.text; [status: process.waitFor()] }]
     } catch (IOException error) {
         throw new GradleException("nitpicker could not write the ${kind} configuration: could not run ${nodeCommand}: ${error.message}")
     }
 }
-def rulesDone = { Process process, String kind, File log ->
-    def exit = process.waitFor()
+def rulesDone = { Map running, String kind, File log ->
+    def exit = running.finish().status
     if (exit != 0) {
         throw new GradleException("nitpicker could not write the ${kind} configuration: ${processFailure(nodeCommand, exit, log.text)}")
     }
@@ -1180,7 +1200,7 @@ allprojects {
                     def engineArguments = []
                     if (enginePlan != null) {
                         engine = startRules('spotbugs-engine', enginePlan, engineLog)
-                        def firstLine = engine.inputStream.newReader('UTF-8').readLine()
+                        def firstLine = engine.line()
                         if (firstLine == null) {
                             engineFinished()
                         }
