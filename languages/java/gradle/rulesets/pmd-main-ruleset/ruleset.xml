@@ -3,7 +3,8 @@
      that, like their TypeScript counterparts, leave test code alone, the inline resource rule,
      SystemPrintln (printing to the standard streams is a production concern), AvoidDuplicateLiterals
      (in tests a repeated value is the fixture the assertion reads, as in the other presets),
-     DoNotCallGarbageCollectionExplicitly (a test calls the collector before it measures heap use), and the security
+     DoNotCallGarbageCollectionExplicitly (a test calls the collector before it measures heap use),
+     AbstractClassWithoutAbstractMethod (abstract keeps a test base from running on its own), and the security
      category, since a test encrypts with a fixed key and IV to check known output.
      Gradle and Maven reference this file from a generated ruleset that excludes the test source
      roots. docs/java-preset.md lists the rules and why each exists. -->
@@ -24,3 +25,9 @@
   <rule ref="category/java/bestpractices.xml/SystemPrintln"/>
   <rule ref="category/java/errorprone.xml/AvoidDuplicateLiterals"/>
   <rule ref="category/java/errorprone.xml/DoNotCallGarbageCollectionExplicitly"/>
+  <rule ref="category/java/bestpractices.xml/AbstractClassWithoutAbstractMethod">
+    <properties>
+      <property name="violationSuppressXPath"
+                value="./ModifierList/Annotation[pmd-java:typeIs('jakarta.persistence.MappedSuperclass') or pmd-java:typeIs('javax.persistence.MappedSuperclass')]"/>
+    </properties>
+  </rule>
