@@ -6,6 +6,7 @@ pub mod report;
 pub mod request;
 pub mod run_file;
 pub mod runner;
+pub mod session;
 pub mod settings;
 pub mod source;
 pub mod stop;
