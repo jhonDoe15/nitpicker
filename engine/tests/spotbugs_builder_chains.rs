@@ -3,8 +3,8 @@
 //! `StringBuffer` form. The expected lines are what SpotBugs 4.9.8 reports on the same source, compiled.
 use std::process::Command;
 
-fn lines(source: &str) -> Vec<u64> {
-    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-builder-chains-{}", std::process::id()));
+fn lines(case: &str, source: &str) -> Vec<u64> {
+    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-builder-chains-{case}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let path = dir.join("j/Joiner.java");
     std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
@@ -95,5 +95,57 @@ public class Joiner {
 /// appended), 58 (one builder kept outside the loop).
 #[test]
 fn builder_chains_written_out_in_a_loop_are_reported() {
-    assert_eq!(lines(JOINER), vec![9, 17, 25, 50]);
+    assert_eq!(lines("plain", JOINER), vec![9, 17, 25, 50]);
+}
+
+const FLIPPER: &str = "package j;
+
+public class Joiner {
+    String rev(String[] words) {
+        String all = \"\";
+        for (String w : words) {
+            all = new StringBuilder(all).append(w).reverse().toString();
+        }
+        return all;
+    }
+
+    String revOnly(String[] words) {
+        String all = \"x\";
+        for (String w : words) {
+            all = new StringBuilder(all).reverse().toString();
+        }
+        return all;
+    }
+
+    String ins(String[] words) {
+        String all = \"\";
+        for (String w : words) {
+            all = new StringBuilder(all).insert(0, w).toString();
+        }
+        return all;
+    }
+
+    String revFirst(String[] words) {
+        String all = \"\";
+        for (String w : words) {
+            all = new StringBuilder(all).reverse().append(w).toString();
+        }
+        return all;
+    }
+
+    String emptyRev(String[] words) {
+        String all = \"\";
+        for (String w : words) {
+            all = new StringBuilder().append(all).append(w).reverse().toString();
+        }
+        return all;
+    }
+}
+";
+
+/// A `reverse()` before or after the appends keeps the chain a concatenation in a loop (7, 31, 39); a chain that only
+/// reverses (15) or inserts (23) appends nothing and is not reported, as in SpotBugs 4.9.8.
+#[test]
+fn builder_chains_with_reverse_in_a_loop_are_reported() {
+    assert_eq!(lines("reverse", FLIPPER), vec![7, 31, 39]);
 }

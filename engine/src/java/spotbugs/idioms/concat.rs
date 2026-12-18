@@ -91,7 +91,8 @@ fn appends<'a>(context: &Context<'a>, node: Node<'a>, indy: bool) -> bool {
 }
 
 /// `new StringBuilder(name).append(..)...toString()` or `new StringBuilder().append(name).append(..)...toString()`,
-/// also with `StringBuffer`: a builder chain that starts with the local and appends something to it.
+/// also with `StringBuffer`: a builder chain that starts with the local and appends something to it. A `reverse()`
+/// anywhere in the chain does not change that, as SpotBugs 4.9.8 reports; `insert` is not an append to it.
 fn written_out(context: &Context, right: Node, name: &str) -> bool {
     fn arguments(node: Node) -> Vec<Node> {
         node.child_by_field_name("arguments").map(crate::engine::source::named_children).unwrap_or_default()
@@ -103,9 +104,12 @@ fn written_out(context: &Context, right: Node, name: &str) -> bool {
     }
     let mut appended = Vec::new();
     let mut at = call.child_by_field_name("object").map(unwrap);
-    while let Some(inner) = at.filter(|inner| named(*inner, "append")) {
-        let [argument] = arguments(inner)[..] else { return false };
-        appended.push(unwrap(argument));
+    let reversed = |call: Node| named(call, "reverse") && arguments(call).is_empty();
+    while let Some(inner) = at.filter(|inner| named(*inner, "append") || reversed(*inner)) {
+        if !reversed(inner) {
+            let [argument] = arguments(inner)[..] else { return false };
+            appended.push(unwrap(argument));
+        }
         at = inner.child_by_field_name("object").map(unwrap);
     }
     let Some(creation) = at.filter(|creation| creation.kind() == "object_creation_expression") else { return false };
