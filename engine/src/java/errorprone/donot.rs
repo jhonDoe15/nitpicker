@@ -1,4 +1,5 @@
 //! DoNotCall.
+use crate::engine::request::cache::for_request;
 use super::fix_helpers::add_modifiers;
 use super::fixes::Fix;
 use super::hierarchy::{closure, declared_method, super_methods};
@@ -45,17 +46,17 @@ fn has_constant_body(_context: &Context, method: Node) -> bool {
 }
 
 thread_local! {
-    static INHERITS: std::cell::RefCell<std::collections::HashMap<String, bool>> = std::cell::RefCell::new(std::collections::HashMap::new());
+    static INHERITS: std::cell::RefCell<(u64, std::collections::HashMap<String, bool>)> = std::cell::RefCell::new((u64::MAX, std::collections::HashMap::new()));
 }
 
 /// Whether a class or one of its supertypes declares a method annotated `@DoNotCall`.
 fn inherits_annotated(context: &Context, class: &str) -> bool {
-    if let Some(known) = INHERITS.with(|cache| cache.borrow().get(class).copied()) {
+    if let Some(known) = INHERITS.with(|cache| for_request(cache, context.project.run).get(class).copied()) {
         return known;
     }
     let index = context.resolver.index;
     let found = index.get(class).is_some_and(|info| info.methods.iter().any(annotated)) || closure(index, class).iter().any(|parent| index.get(parent).is_some_and(|info| info.methods.iter().any(annotated)));
-    INHERITS.with(|cache| cache.borrow_mut().insert(class.to_string(), found));
+    INHERITS.with(|cache| for_request(cache, context.project.run).insert(class.to_string(), found));
     found
 }
 

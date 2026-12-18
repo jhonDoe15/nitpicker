@@ -57,6 +57,16 @@ adds to the list. Debug and tracing switches go under one flag, `--debug <name>[
 `xpath-stats`, `slow-xpath`, `resolver`, `steps`, `tree-out`, `cpd-tokens`, `errorprone-profile`, `nullness`,
 `custom-stats`, `test-panic` and more; a part that names no switch belongs to the value before it).
 
+The settings that differ between the source sets of one build are values of the request, not of the process
+(`src/engine/request/`, `PER_REQUEST`): `--errorprone-only`, `--errorprone-may-report`, `--errorprone-context-roots`,
+`--errorprone-audit-classes`, `--spotbugs-only`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`,
+`--xpath-only`, `--main-roots` and `--checkreturnvalue-packages`, with the group members `--rules` names and the
+custom Java rules. The command line fills them from the same flags; they travel in `Options::request` and the
+project keeps them, so one process can answer several Java requests, each with its own values. `settings` refuses
+to answer for them, and a test fails on any source that reads one from it. Caches kept across files on a thread are
+keyed by the request (`JavaProject::run`, the id of the compiled XPath and custom rules). The rest stays build-wide.
+`--debug errorprone-profile` and `--audit-calls` keep process-wide counters: they are single-request debug modes.
+
 `--run <file.json>` gives flags as one JSON object, keys without their `--`: `true` turns a switch on, `false` and
 `null` leave the flag out, a text or number is its value and a list repeats the flag per item
 (`{"xpath-rules": "rules.json", "lombok": true, "custom-rules": ["a.yaml", "b.yaml"]}`); it may stand anywhere among

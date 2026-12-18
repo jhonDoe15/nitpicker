@@ -91,12 +91,15 @@ pub struct XPathRules {
     recording: Option<(String, Mutex<Facts>)>,
     /// Per rule: files it ran on, nanoseconds, findings, and the first trouble it met.
     totals: Mutex<BTreeMap<String, (usize, u128, usize, Option<String>)>>,
-    /// Whether `--rules` named `_XPath`; the project's custom Java rules run on the same tree either way.
+    /// Whether `--rules` named `_XPath`; the request's custom Java rules (`custom`) run on the same tree either way.
     named: std::sync::OnceLock<bool>,
+    custom: Option<std::sync::Arc<crate::custom::java::Active>>,
+    /// Tells the compiled copies of two requests' rules apart.
+    id: u64,
 }
 
 thread_local! {
-    static COMPILED: RefCell<Option<Rc<Vec<Compiled>>>> = const { RefCell::new(None) };
+    static COMPILED: RefCell<(u64, Option<Rc<Vec<Compiled>>>)> = const { RefCell::new((u64::MAX, None)) };
 }
 
 /// The rules of the `--xpath-rules` file, none without one.
@@ -114,9 +117,9 @@ pub fn listed() -> Vec<(String, String)> {
 impl XPathRules {
     /// The rules of `--xpath-rules` (a JSON list of name, xpath and message), narrowed by `--xpath-only` and the
     /// rule names `--rules` gives.
-    pub fn from_env() -> Option<XPathRules> {
+    pub fn from_env(request: &crate::engine::request::Request) -> Option<XPathRules> {
         let (path, mut written) = written()?;
-        if let Some(only) = crate::java::selection::of("_XPath") {
+        if let Some(only) = crate::java::selection::of(request, "_XPath") {
             if let Some(unknown) = only.iter().find(|name| !written.iter().any(|rule| rule.name == **name)) {
                 refuse(&format!("--xpath-only names {unknown}, which {path} does not list"));
             }
@@ -167,18 +170,22 @@ impl XPathRules {
             held.push(reason.filter(|_| rule.vouch));
         }
         let recording = crate::engine::settings::debug_value("xpath-vouched-out").map(|path| (path.to_string(), Mutex::new(recorded)));
-        Some(XPathRules { written, scopes, held, recording, totals: Mutex::new(BTreeMap::new()), named: Default::default() })
+        Some(XPathRules::made((written, scopes, held), recording, request))
     }
 
     /// No XPath rules: the tree is built for the custom Java rules alone.
-    pub fn none() -> XPathRules {
-        let (written, scopes, held) = (Vec::new(), Vec::new(), Vec::new());
-        XPathRules { written, scopes, held, recording: None, totals: Mutex::new(BTreeMap::new()), named: Default::default() }
+    pub fn none(request: &crate::engine::request::Request) -> XPathRules {
+        XPathRules::made((Vec::new(), Vec::new(), Vec::new()), None, request)
+    }
+
+    fn made((written, scopes, held): (Vec<Written>, Vec<Scope>, Vec<Option<String>>), recording: Option<(String, Mutex<Facts>)>, request: &crate::engine::request::Request) -> XPathRules {
+        let (totals, custom, id) = (Mutex::new(BTreeMap::new()), request.custom_java.clone(), crate::engine::request::cache::next_number());
+        XPathRules { written, scopes, held, recording, totals, named: Default::default(), custom, id }
     }
 
     fn compiled(&self) -> Rc<Vec<Compiled>> {
         COMPILED.with(|slot| {
-            slot.borrow_mut()
+            crate::engine::request::cache::for_request(slot, self.id)
                 .get_or_insert_with(|| {
                     Rc::new(
                         self.written
@@ -246,7 +253,7 @@ impl FileRule for XPathRules {
     }
     fn selected(&self, only: Option<&[String]>) -> bool {
         let named = *self.named.get_or_init(|| only.is_some_and(|ids| ids.iter().any(|id| id == self.id())));
-        named || crate::custom::java::active()
+        named || crate::custom::java::active(self.custom.as_deref())
     }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
@@ -267,7 +274,7 @@ impl FileRule for XPathRules {
         let usages = std::cell::OnceCell::new();
         let flow = std::cell::OnceCell::new();
         let mut last = None;
-        crate::custom::java::run(&machine, out);
+        crate::custom::java::run(self.custom.as_deref(), &machine, out);
         for (at, (rule, scope)) in rules.iter().zip(&self.scopes).enumerate().filter(|_| named) {
             if !scope.covers(&file.path) || rule.last {
                 last = last.or(rule.last.then_some(at).filter(|_| scope.covers(&file.path)));
