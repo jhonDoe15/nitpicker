@@ -905,6 +905,9 @@ return //MethodCall
        $arguments := ArgumentList/*
    return exists($catch)
      and not(matches($caught, '^(?:_|ignore\w*|expected\w*|unused\w*)$', 'i'))
+     and not($catch/CatchParameter/ClassType[pmd-java:typeIsExactly('java.lang.InterruptedException')]
+       and exists($catch/Block//MethodCall[@MethodName = 'interrupt'][ArgumentList/@Size = 0]
+         [*[1][self::MethodCall][@MethodName = 'currentThread'][*[1][self::TypeExpression]]]))
      and empty(($arguments | $arguments/ArrayInitializer/*)[not(self::NullLiteral)]
        [(self::VariableAccess and @Name = $caught)
          or (self::CastExpression and *[last()][self::VariableAccess and @Name = $caught])

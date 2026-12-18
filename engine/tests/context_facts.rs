@@ -129,3 +129,11 @@ fn spring_no_post_construct_io_leaves_client_builds_alone() {
 fn spring_no_service_locator_leaves_start_up_enumeration_alone() {
     assert_eq!(lines("service-locator", "SpringNoServiceLocator"), ["Registrar.java:30", "Registrar.java:49"]);
 }
+
+/// An `InterruptedException` handler that restores the interrupt flag is a shutdown signal, and its log call is not
+/// reported for leaving the exception out (#4176). Still reported: a handler that neither restores nor rethrows, and
+/// other exception types, a multi-catch included.
+#[test]
+fn catch_log_without_exception_leaves_restored_interrupts_alone() {
+    assert_eq!(lines("interrupts", "CatchLogWithoutException"), ["Worker.java:23", "Worker.java:32", "Worker.java:42"]);
+}
