@@ -70,13 +70,13 @@ function isAnswer(line: string): boolean {
 
 function readAnswers(served: Served, engine: Engine): (chunk: string) => void {
   return (chunk) => {
-    const parts = chunk.split('\n');
-    if (parts.length === 1) {
+    const end = chunk.lastIndexOf('\n');
+    if (end < 0) {
       engine.pending += chunk;
       return;
     }
-    const lines = [`${engine.pending}${parts[0] ?? ''}`, ...parts.slice(1, -1)];
-    engine.pending = parts.at(-1) ?? '';
+    const lines = `${engine.pending}${chunk.slice(0, end)}`.split('\n');
+    engine.pending = chunk.slice(end + 1);
     for (const line of lines) {
       if (served.state.engine !== engine) {
         return;
