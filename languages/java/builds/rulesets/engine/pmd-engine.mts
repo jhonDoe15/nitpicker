@@ -37,6 +37,7 @@ import {
 import { engineSplits, type Split } from './pmd-splits.mts';
 import { pmdSafeRulesets } from './safe/pmd-safe.mts';
 import { javaReport } from '../../../../../shared/engine/report/engine-report.mts';
+import { CONTEXT_MARKS, contextMarkRules, withoutContextMarks } from './marks/context-marks.mts';
 
 export type PmdEnginePlan = {
   readonly reportDir: string;
@@ -181,7 +182,7 @@ function writeEngineReports(
 }
 
 export function withoutEngineReports(reportDir: string): void {
-  for (const name of [ENGINE_SARIF, ENGINE_LOG, ENGINE_REPORT, ENGINE_FALLBACK]) {
+  for (const name of [ENGINE_SARIF, ENGINE_LOG, ENGINE_REPORT, ENGINE_FALLBACK, CONTEXT_MARKS]) {
     rmSync(path.join(reportDir, name), { force: true });
   }
 }
@@ -195,9 +196,12 @@ type EngineReport = {
 
 function withEngineReport({ plan, splits, report, log }: EngineReport): string[] {
   const unparsed = textsOf(fieldOf(report, 'syntaxErrorFiles'));
-  const all = listOf(fieldOf(report, 'findings'))
-    .map(engineFindingOf)
-    .filter(({ file }) => !unparsed.includes(file));
+  const all = withoutContextMarks(
+    plan.reportDir,
+    listOf(fieldOf(report, 'findings'))
+      .map(engineFindingOf)
+      .filter(({ file }) => !unparsed.includes(file)),
+  );
   const handedBack = handBackReason(all);
   if (handedBack !== undefined) {
     withoutEngineReports(plan.reportDir);
@@ -232,7 +236,7 @@ function rulesetsAfterEngine(
   if (stop !== undefined) {
     return fellBack(plan, log, stop);
   }
-  const report = engineRun(plan, rules, {
+  const report = engineRun(plan, [...rules, ...contextMarkRules()], {
     start() {
       return engineStart(plan, { binary, environment, run });
     },

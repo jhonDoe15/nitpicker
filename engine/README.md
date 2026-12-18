@@ -551,8 +551,8 @@ method.
   the lifecycle callbacks, a `@ConfigurationProperties` setter), `construction` (the part of `init` that runs
   per instance: constructors and instance initializers), `post-construct` (`@PostConstruct`,
   `afterPropertiesSet`, a `@Bean(initMethod)` target), `startup` (`ApplicationRunner`, `CommandLineRunner`,
-  `afterSingletonsInstantiated`, a Play plugin's `onApplicationStart` or `afterApplicationStart`, an
-  `@EventListener` of `ApplicationReadyEvent`, `ApplicationStartedEvent` or
+  `afterSingletonsInstantiated`, `Lifecycle.start`, a Play plugin's `onApplicationStart` or
+  `afterApplicationStart`, an `@EventListener` of `ApplicationReadyEvent`, `ApplicationStartedEvent` or
   `ContextRefreshedEvent`), `setup` (`init` and `startup`), `shutdown` (`@PreDestroy`, `destroy`, `close`,
   `stop`, an `@EventListener` of `ContextClosedEvent`), `scheduled` (`@Scheduled`), `listener` (the message
   listener annotations, and any other `@EventListener`), `boundary` (`scheduled` and `listener`), `request`
@@ -587,6 +587,11 @@ method.
   literal or a private final field no local hides; a static field needs a static one. Code in a lambda, a method
   reference or a nested class, a name a local may hide, and a field reached through another object keep the
   finding.
+
+Rules of tools that run outside the engine ask the facts through marks: `languages/java/builds/rulesets/engine/
+marks/context-marks.json` lists XPath rules that the engine run of a module's PMD rules adds; their rows are written
+to `context-marks.json` in the module's report folder instead of the PMD report, and a forbidden-apis finding of the
+rule a mark names on a marked line is dropped (`guards/forbidden-apis.mts`).
 
 ## PMD behaviour the engine copies
 

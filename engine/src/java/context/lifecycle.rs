@@ -42,6 +42,7 @@ pub const STARTUP_METHODS: &[(&str, &str, usize)] = &[
     ("org.springframework.boot.ApplicationRunner", "run", 1),
     ("org.springframework.boot.CommandLineRunner", "run", 1),
     ("org.springframework.beans.factory.SmartInitializingSingleton", "afterSingletonsInstantiated", 0),
+    ("org.springframework.context.Lifecycle", "start", 0),
     ("play.PlayPlugin", "onApplicationStart", 0),
     ("play.PlayPlugin", "afterApplicationStart", 0),
 ];

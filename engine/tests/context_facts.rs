@@ -41,14 +41,26 @@ fn rule(name: &str) -> serde_json::Value {
     serde_json::json!({"name": name, "xpath": xpath, "message": name, "properties": properties})
 }
 
+/// A rule that marks lines the context facts clear for a tool outside the engine, as a Java run sends it.
+fn mark_rule(name: &str) -> serde_json::Value {
+    let file = manifest().join("../languages/java/builds/rulesets/engine/marks/context-marks.json");
+    let marks: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(file).expect("marks")).expect("json");
+    let mark = marks.into_iter().find(|mark| mark["name"] == name).unwrap_or_else(|| panic!("no mark {name}"));
+    serde_json::json!({"name": name, "xpath": mark["xpath"], "message": name, "properties": {}})
+}
+
 /// The lines `name` reports in the fixture folder `fixture`, as `File.java:line`.
 fn lines(fixture: &str, name: &str) -> Vec<String> {
+    lines_of(fixture, name, rule(name))
+}
+
+fn lines_of(fixture: &str, name: &str, rule: serde_json::Value) -> Vec<String> {
     let run = RUNS.fetch_add(1, Ordering::Relaxed);
     let dir: PathBuf = std::env::temp_dir().join(format!("nitpicker-context-facts-{}-{run}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create temp dir");
     let (out, rules) = (dir.join("out.json"), dir.join("rules.json"));
-    std::fs::write(&rules, serde_json::Value::Array(vec![rule(name)]).to_string()).expect("write rules");
+    std::fs::write(&rules, serde_json::Value::Array(vec![rule]).to_string()).expect("write rules");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(manifest().join("tests/fixtures/context-facts").join(fixture))
         .args(["--rules", "_XPath", "--out"])
@@ -181,3 +193,12 @@ fn atomic_get_then_set_leaves_start_up_hooks_alone() {
 fn mutable_static_collection_leaves_start_up_fills_alone() {
     assert_eq!(lines("static-fills", "MutableStaticCollection"), ["Lists.java:15", "Lists.java:16", "Lists.java:17", "Lists.java:52"]);
 }
+
+/// A thread started once, in a start-up hook (`Lifecycle.start`, a runner), is marked so its forbidden-apis
+/// `new-thread` finding is dropped (#4073); a thread started per event is not.
+#[test]
+fn a_thread_started_at_start_up_is_marked() {
+    let name = "NitpickerMarkStartUpThread";
+    assert_eq!(lines_of("thread-marks", name, mark_rule(name)), ["Workers.java:20", "Workers.java:48"]);
+}
+

@@ -130,6 +130,28 @@ describe('readForbiddenApiFindings', () => {
     expect(() => parseAnalyzerReport({ findings }, 'java')).not.toThrow();
   });
 
+  it('drops a thread or sleep use on a line the engine marked as cleared for its rule', () => {
+    const root = project();
+    const file = path.join(root, 'src/main/java/demo/Legacy.java');
+    const marks = [
+      { guards: 'thread-sleep', file, line: 15 },
+      { guards: 'thread-sleep', file, line: 16 },
+      { guards: 'new-thread', file: path.join(root, 'src/main/java/demo/Other.java'), line: 30 },
+    ];
+    writeFileSync(path.join(root, 'build/nitpicker/context-marks.json'), JSON.stringify(marks));
+
+    const findings = readForbiddenApiFindings(path.join(root, 'build/nitpicker'), {
+      locate,
+      projectRoot: root,
+    });
+
+    expect(findings.map(({ rule, location }) => [rule, location?.line])).toEqual([
+      ['legacy-date-time', 11],
+      ['new-thread', 16],
+      ['thread-sleep', 30],
+    ]);
+  });
+
   it('numbers repeats of the same use in a class and ignores a missing report', () => {
     const root = project();
 
