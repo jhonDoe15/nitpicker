@@ -41,10 +41,15 @@ const FRAMEWORK_NAMES: &[&str] = &[
     "jakarta.xml.bind.annotation.XmlValue",
 ];
 
+/// Annotations with `@Retention(SOURCE)` that the lists above would match, for when the class path does not say:
+/// javac keeps no trace of them, so SpotBugs, reading class files, never sees them.
+const SOURCE_ONLY: &[&str] = &["javax.annotation.Generated", "jakarta.annotation.Generated", "javax.annotation.processing.Generated"];
+
 /// Whether an annotation of the field makes SpotBugs take it as read by a framework: one named above, or one whose
-/// simple name starts with `Inject`, in any package.
-fn framework_read(annotations: &[String]) -> bool {
-    annotations.iter().any(|name| {
+/// simple name starts with `Inject`, in any package; not one javac drops (`@Retention(SOURCE)`).
+fn framework_read(index: &TypeIndex, annotations: &[String]) -> bool {
+    let kept = |name: &&String| !SOURCE_ONLY.contains(&name.as_str()) && index.get(name).is_none_or(|info| info.flags & flag::SOURCE_RETENTION == 0);
+    annotations.iter().filter(kept).any(|name| {
         let simple = name.rsplit(['.', '$']).next().unwrap_or(name);
         FRAMEWORK_NAMES.contains(&name.as_str()) || FRAMEWORK_PREFIXES.iter().any(|prefix| name.starts_with(prefix)) || simple.starts_with("Inject")
     })
@@ -63,7 +68,7 @@ pub fn unread(
         .iter()
         .any(|access| !access.store && !access.copy);
     let stored = accesses.iter().any(|access| access.store && !access.copy);
-    if is(flag::STATIC | flag::FINAL) || declared.name.starts_with('_') || !stored || loaded || framework_read(&declared.annotations) {
+    if is(flag::STATIC | flag::FINAL) || declared.name.starts_with('_') || !stored || loaded || framework_read(index, &declared.annotations) {
         return None;
     }
     let native = info
