@@ -102,9 +102,9 @@ describe('gradle-guards', () => {
   });
 
   it('asks for the report folder', () => {
-    expect(() => main([], ENGINE)).toThrow(
-      'gradle-guards needs <report dir> [<base project root>]',
-    );
+    expect(() => {
+      main([], ENGINE);
+    }).toThrow('gradle-guards needs <report dir> [<base project root>]');
   });
 
   it.each([['3'], ['null']])('rejects a guards plan that holds %s', (plan) => {
@@ -113,6 +113,8 @@ describe('gradle-guards', () => {
     const { reportRoot } = moduleWithPlan(root, 'module-app', undefined);
     writeFileSync(path.join(reportRoot, 'guards-plan.json'), plan);
 
-    expect(() => main([reportRoot], ENGINE)).toThrow('guards-plan.json must hold an object');
+    expect(() => {
+      main([reportRoot], ENGINE);
+    }).toThrow('guards-plan.json must hold an object');
   });
 });

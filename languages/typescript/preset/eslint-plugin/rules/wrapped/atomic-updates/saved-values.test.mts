@@ -1,4 +1,4 @@
-import { TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import tseslint from 'typescript-eslint';
 import { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
@@ -9,9 +9,8 @@ type Found = TSESTree.Node[] | undefined;
 
 function savedValuesOfEveryIdentifier(code: string): readonly Found[] {
   const found: Found[] = [];
-  const probe: TSESLint.RuleModule<'unused', []> = {
+  const probe: TSESLint.RuleModule<'unused'> = {
     meta: { type: 'problem', schema: [], messages: { unused: 'unused' } },
-    defaultOptions: [],
     create(context) {
       return {
         Identifier(node) {

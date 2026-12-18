@@ -44,38 +44,25 @@ export function laterChanges(
   };
 }
 
-function drops(key: Key, change: SchemaChange): boolean {
-  switch (change.kind) {
-    case 'drop-table':
-      return true;
-    case 'drop-column':
-      return key.columns.includes(change.name);
-    case 'drop-constraint':
-      return key.name !== undefined && key.name === change.name;
-    default:
-      return false;
-  }
-}
+type KeyStep = (key: Key, change: SchemaChange) => Key | undefined;
 
-function renamed(key: Key, change: SchemaChange): Key {
-  switch (change.kind) {
-    case 'rename-table':
-      return { ...key, table: change.to };
-    case 'rename-column':
-      return {
-        ...key,
-        columns: key.columns.map((column) => (column === change.name ? change.to : column)),
-      };
-    case 'rename-constraint':
-      return key.name === change.name ? { ...key, name: change.to } : key;
-    default:
-      return key;
-  }
-}
+const KEY_STEPS: Readonly<Record<SchemaChange['kind'], KeyStep>> = {
+  'drop-table': () => undefined,
+  'drop-column': (key, change) => (key.columns.includes(change.name) ? undefined : key),
+  'drop-constraint': (key, change) =>
+    key.name !== undefined && key.name === change.name ? undefined : key,
+  'rename-table': (key, change) => ({ ...key, table: change.to }),
+  'rename-column': (key, change) => ({
+    ...key,
+    columns: key.columns.map((column) => (column === change.name ? change.to : column)),
+  }),
+  'rename-constraint': (key, change) =>
+    key.name === change.name ? { ...key, name: change.to } : key,
+};
 
 function applied(key: Key, change: SchemaChange): Key | undefined {
   if (change.table !== key.table) {
     return key;
   }
-  return drops(key, change) ? undefined : renamed(key, change);
+  return KEY_STEPS[change.kind](key, change);
 }
