@@ -31,6 +31,19 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
 - Pick the next issue by its `score:` label, highest first. The score is impact x confidence / size,
   so impact already leads it. Never start an `impact: small` issue while an issue with any other
   impact label is available to start (#4472).
+- Fixed on `integration` is not fixed on `main`: closing keywords only close issues once the fix
+  reaches `main`. So:
+  - A pull request names every issue it fixes, each with its own closing keyword (`Fixes #1`,
+    `Fixes #2`), including the ones its fix covers without being about them.
+  - When it merges into `integration`, each of those issues gets the `status: fixed-on-integration`
+    label and a comment ``Fixed on `integration` by #<PR>.`` The `fixed-on-integration` workflow
+    does this on every push to `integration`. Add both by hand for an issue the pull request fixes
+    but doesn't name.
+  - Picking work skips issues with that label. Before starting an issue, check the label and
+    `git log origin/integration --grep='#<N>\b'`.
+  - When `integration` merges into `main`, the workflow closes the labelled issues and drops the
+    label. To do it by hand, run
+    `node scripts/release/fixed-on-integration/fixed-on-integration.mts close --apply`.
 - Engine speed-ups and engine bugs become rules too, with an issue filed first.
 - Don't link issues in other projects' trackers from text in this repository.
 
