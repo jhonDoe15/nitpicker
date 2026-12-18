@@ -10,6 +10,11 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
+import {
+  DROPPED_EXCLUDE_FILE,
+  omittedDetectorNames,
+} from '../../builds/spotbugs/detectors/spotbugs-detectors.mts';
 import { runSpotbugs } from '../maven-lint.mts';
 import { parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { sourceModule } from '../__tests__/maven-lint-support.mts';
@@ -89,6 +94,19 @@ function runWith(
   return { runs, reportDir, external };
 }
 
+function expectFallback(args: readonly string[] = [], reportDir: string): void {
+  expect(args.slice(args.indexOf('-pluginList'), args.indexOf('-output'))).toStrictEqual([
+    '-pluginList',
+    'plugin.jar',
+    '-omitVisitors',
+    omittedDetectorNames([]).join(','),
+    '-exclude',
+    path.join(reportDir, DROPPED_EXCLUDE_FILE),
+    '-exclude',
+    path.join(GRADLE_DIRECTORY, 'security', 'exclude.xml'),
+  ]);
+}
+
 describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () => {
   it('starts SpotBugs while the engine runs, omitting the detectors the engine took over after the plugin list', () => {
     const { runs, reportDir } = runWith(false);
@@ -111,13 +129,12 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
     expect(readFileSync(path.join(reportDir, 'spotbugs-engine-visible.txt'), 'utf8')).toBe('');
   });
 
-  it('runs SpotBugs again with every pattern when the engine fails', () => {
+  it('runs SpotBugs again with only the deliberate drops when the engine fails', () => {
     const { runs, reportDir } = runWith(true);
 
     expect(runs).toHaveLength(2);
     expect(runs[0]).toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
-    expect(runs[1]).not.toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
-    expect(runs[1]).not.toContain('-omitVisitors');
+    expectFallback(runs[1], reportDir);
   });
 
   it('starts no SpotBugs when the engine covers every enabled detector', () => {
@@ -130,11 +147,10 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
     expect(readFileSync(path.join(reportDir, 'spotbugs-engine.sarif'), 'utf8')).toBe(EMPTY_SARIF);
   });
 
-  it('runs SpotBugs once with every pattern when the engine covering the detectors fails', () => {
+  it('runs SpotBugs once with only the deliberate drops when the engine ran alone and failed', () => {
     const { runs, reportDir } = runWith(true, { NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' });
 
     expect(runs).toHaveLength(1);
-    expect(runs[0]).not.toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
-    expect(runs[0]).not.toContain('-omitVisitors');
+    expectFallback(runs[0], reportDir);
   });
 });
