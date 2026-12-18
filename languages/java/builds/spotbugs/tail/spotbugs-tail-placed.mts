@@ -82,10 +82,15 @@ export const TAIL_PLACED: Readonly<Record<string, Placed>> = {
     levels: { 2: NOTE },
   },
   ME_MUTABLE_ENUM_FIELD: { text: 'Enum field is public and mutable', levels: { 2: NOTE } },
-  DC_DOUBLECHECK: { text: 'Possible double-check of field', levels: { 2: WARNING } },
+  DC_DOUBLECHECK: {
+    text: 'Possible double-check of field',
+    levels: { 2: WARNING },
+    placement: SHOWN,
+  },
   DC_PARTIALLY_CONSTRUCTED: {
     text: 'Possible exposure of partially initialized object',
     levels: { 2: WARNING },
+    placement: SHOWN,
   },
   MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR: {
     text: 'An overridable method is called from a constructor',
