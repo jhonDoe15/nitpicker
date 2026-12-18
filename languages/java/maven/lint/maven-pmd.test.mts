@@ -87,9 +87,9 @@ describe.skipIf(process.platform === 'win32')('runPmd', () => {
     const run = pmdRun(true, { mainCompile: ['/m2/spring-context-6.1.0.jar'] });
 
     expect(run.rulesets.slice(0, 3)).toEqual([
-      shipped('pmd-ruleset.xml'),
+      path.join(run.reportDir, 'pmd-safe-pmd-ruleset.xml'),
       path.join(run.reportDir, 'pmd-tests.xml'),
-      path.join(run.reportDir, 'pmd-main.xml'),
+      path.join(run.reportDir, 'pmd-safe-pmd-main.xml'),
     ]);
     expect(
       run.rulesets.slice(3).every((file: string) => path.dirname(file) === run.reportDir),
@@ -257,9 +257,9 @@ describe.skipIf(process.platform === 'win32')('runPmd', () => {
 
     const args = textsOf(parseJson(readFileSync(path.join(basedir, 'arguments.json'), 'utf8')));
     expect((args[args.indexOf('--rulesets') + 1] ?? '').split(',')).toEqual([
-      path.join(GRADLE_DIRECTORY, 'pmd-ruleset.xml'),
+      path.join(reportDir, 'pmd-safe-pmd-ruleset.xml'),
       path.join(reportDir, 'pmd-tests.xml'),
-      path.join(reportDir, 'pmd-main.xml'),
+      path.join(reportDir, 'pmd-safe-pmd-main.xml'),
       path.join(reportDir, 'pmd-guards-main.xml'),
     ]);
   });
