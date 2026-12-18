@@ -1,3 +1,5 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defined } from '../builds/test-support/defined.mts';
@@ -67,6 +69,27 @@ describe('describeModule test roots of other compilers and outside the module', 
       path.join(module.basedir, 'src/test/java'),
       path.join(module.basedir, 'src/it/java'),
     ]);
+  });
+
+  it('lists the existing build-helper roots it keeps out, so the run can name them', () => {
+    const shared = mkdtempSync(path.join(tmpdir(), 'nitpicker-shared-root-'));
+    const helper = plugin(
+      'build-helper-maven-plugin',
+      '<executions><execution><goals><goal>add-source</goal></goals><configuration>' +
+        `<sources><source>${shared}</source><source>../missing/src/main/java</source></sources>` +
+        '</configuration></execution></executions>',
+      'org.codehaus.mojo',
+    );
+    try {
+      const module = soloModule(inBuild(helper));
+
+      expect([module.sourceRoots, module.outsideSourceRoots]).toEqual([
+        [path.join(module.basedir, 'src/main/java')],
+        [shared],
+      ]);
+    } finally {
+      rmSync(shared, { recursive: true, force: true });
+    }
   });
 });
 
