@@ -140,3 +140,16 @@ fn default_charset_fix_widens_the_declared_type_of_a_resource() {
     ]);
     assert_eq!(rows("Readers.java", &["DefaultCharset"]), expected);
 }
+
+/// The rename of a private overload also renames the method reference that picks it by the function's parameters,
+/// not the one that picks the public overload, which keeps its name; the rename of a record component renames
+/// `spans.spanForQAWindow` read from elsewhere in the class.
+#[test]
+fn identifier_name_renames_the_reference_to_an_overload_and_a_record_component_read() {
+    let expected = wanted(&[
+        (18, "IdentifierName", ""),
+        (22, "IdentifierName", "Did you mean 'each(Steps::shiftAllToZb, names);'?"),
+        (32, "IdentifierName", "Did you mean 'return spans.spanForQaWindow;'?"),
+    ]);
+    assert_eq!(rows("Steps.java", &["IdentifierName"]), expected);
+}
