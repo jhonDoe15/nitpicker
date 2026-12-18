@@ -14,6 +14,7 @@
          xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
   <description>Nitpicker's PMD categories for main and test sources.</description>
   <rule ref="category/java/errorprone.xml">
+    <exclude name="AvoidCatchingThrowable"/>
     <exclude name="TestClassWithoutTestCases"/>
     <exclude name="AvoidFieldNameMatchingMethodName"/>
     <exclude name="CloseResource"/>
@@ -754,6 +755,22 @@ return .[count(*) = 2
                      $leaf($value)
                      or ($read($value)
                          and (every $argument in $value/ArgumentList/* satisfies $shallow($argument)))])]
+]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule ref="category/java/errorprone.xml/AvoidCatchingThrowable">
+    <properties>
+      <!-- A health probe must report any failure as "down", errors such as a missing class included, rather than
+           crash the health endpoint: a catch (Throwable) in one that returns the throwable in its status, or hands it
+           to the status builder (down(t), withException(t)), is the probe's job. Other catch (Throwable), and a probe that drops it, are still reported. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+ancestor::CatchClause[1][. ! nitpicker:runsAt('health')]
+  [let $caught := CatchParameter/VariableId/@Name
+   return exists(Block//ReturnStatement//VariableAccess[@Name = $caught]
+     | Block//MethodCall[@MethodName = ('down', 'withException', 'status', 'outOfService', 'unknown')]
+       /ArgumentList/VariableAccess[@Name = $caught])]
 ]]></value>
       </property>
     </properties>

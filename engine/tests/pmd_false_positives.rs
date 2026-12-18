@@ -344,3 +344,10 @@ fn library_checks_need_a_condition_or_a_throwing_matcher() {
 fn generic_catch_at_a_scheduler_or_listener_boundary_that_logs_is_not_reported() {
     assert_eq!(lines("boundaries", "AvoidCatchingGenericException"), ["Ticks.java:34", "Ticks.java:43", "Ticks.java:52"]);
 }
+
+/// A `catch (Throwable)` in a health probe that returns the throwable in its status, or hands it to the status
+/// builder, is not reported (#4142). Still reported: a probe that drops the throwable, and a catch outside a probe.
+#[test]
+fn throwable_caught_by_a_health_probe_into_its_status_is_not_reported() {
+    assert_eq!(lines("probes", "AvoidCatchingThrowable"), ["Probes.java:27", "Probes.java:48"]);
+}
