@@ -525,9 +525,9 @@ whole project. Class files are listed at start and read on first use.
 shutdown, a scheduler tick, a message, a request, a health probe); `src/java/pmd/xpath/facts.rs` answers it on
 the PMD tree of a file, so a ruleset rule asks the question instead of spelling its own annotation list
 (#4357). Every function takes only string literals, answers yes or no, and is written where `false` keeps the
-rule as it was: when PMD runs a ruleset (the engine is off, fell back or could not read a file),
+rule reporting: when PMD runs a ruleset (the engine is off, fell back or could not read a file),
 `pmdSafeRulesets` (`languages/java/builds/rulesets/engine/pmd-safe.mts`) hands it a copy in the report folder
-where every call reads `false()`.
+where every call reads `false()`, so PMD reports as if no fact were known: more findings, never fewer.
 
 - `nitpicker:runsAt('<moment>', ...)`: the node's code runs only at one of the moments. A method has the moments
   its annotations and overrides give it (`context/lifecycle.rs`); a private method has the moments that every

@@ -1,5 +1,5 @@
 //! The `nitpicker:` XPath functions: the Java context facts of `java/context` asked of the PMD tree of one file.
-//! Each is a yes-or-no question whose `false` keeps a rule as it was, so a ruleset handed to PMD, which has no such
+//! Each is a yes-or-no question whose `false` keeps a rule reporting, so a ruleset handed to PMD, which has no such
 //! functions, can read every call as `false()` (`languages/java/builds/rulesets/engine/pmd-safe.mts`).
 use super::eval::{Focus, Machine};
 use super::value::{Item, Seq};
