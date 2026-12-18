@@ -26,6 +26,7 @@ import { effectsOptions } from '../adapters/effects/effects-options.mts';
 import { mavenEffectsOnEngine } from './effects/maven-effects-engine.mts';
 import { dependencyFile } from './quick/maven-build-arguments.mts';
 import { analyzeModule, staleOutputs } from './module/maven-module.mts';
+import { stopToolCalls } from './parallel/calls/tool-calls.mts';
 import { startJavaToolHosts } from './programs/tool-host-program.mts';
 import { holdsWholeReactor, mavenScope } from './reactor/maven-scope.mts';
 import { reactorRootFor } from './reactor/reactor-root.mts';
@@ -262,6 +263,7 @@ function presetInWork(
       project: guardProject(projectRoot, policy, built),
     });
   } finally {
+    stopToolCalls();
     hosts?.stop();
   }
   return {
