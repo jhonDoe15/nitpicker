@@ -1,0 +1,43 @@
+name: issue-score
+
+on:
+  issues:
+    types: [opened, reopened, closed, labeled, unlabeled]
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  score:
+    # Label events run only for the labels the score reads, and for score labels set by hand.
+    if: >-
+      github.event_name != 'issues' ||
+      !contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) ||
+      startsWith(github.event.label.name, 'impact: ') ||
+      startsWith(github.event.label.name, 'size: ') ||
+      startsWith(github.event.label.name, 'confidence: ') ||
+      startsWith(github.event.label.name, 'score: ')
+    concurrency:
+      group: ${{ github.workflow }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      # Every run sweeps all open issues, since one issue's labels change the shares of the issues it blocks. A
+      # burst of label events, as when an issue is filed, cancels the older runs and ends in one sweep after the
+      # short wait. The schedule also catches blocked-by link changes, which fire no workflow event.
+      - name: Wait for related label events
+        if: github.event_name == 'issues'
+        run: sleep 60
+      - name: Rescore issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/issues/score-labels.mts --apply
