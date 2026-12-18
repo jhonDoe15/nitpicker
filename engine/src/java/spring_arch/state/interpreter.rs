@@ -115,6 +115,7 @@ impl<'f, 'a> FlowInterpreter<'f, 'a> {
         }
         if instance && self.flows.library.is_mutator(owner, name) {
             self.flow.store(at.to_string(), name, values[0].alias(), &flow::taint_of(values, 1));
+            self.flow.keyed_by(&at.to_string(), self.flows.library.key_of(owner, name, values));
         }
         if let Some(target) = self.flows.library.static_target(owner, name).filter(|target| *target < values.len()) {
             self.flow.store(at.to_string(), name, values[target].alias(), &flow::taint_of(values, 0));

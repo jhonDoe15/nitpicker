@@ -4,9 +4,11 @@
 //! A class the JVM cannot load because a supertype it reaches is missing from the class path is unknown to ArchRules
 //! (`NoClassDefFoundError`), and so to the engine.
 use super::super::Classes;
+use super::flow::{Flow, Ids};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
+const KEYED_MUTATORS: [&str; 9] = ["put", "putAll", "putIfAbsent", "compute", "computeIfAbsent", "computeIfPresent", "merge", "replace", "setProperty"];
 const MAP_MUTATORS: [&str; 15] = [
     "put", "putAll", "putIfAbsent", "compute", "computeIfAbsent", "computeIfPresent", "merge", "replace", "replaceAll", "setProperty", "add",
     "addAll", "addIfAbsent", "set", "setAll",
@@ -128,6 +130,14 @@ impl<'a> Library<'a> {
             || (kinds.entry && name == "setValue")
             || (kinds.list_iterator && (name == "set" || name == "add"))
             || (kinds.text && TEXT_MUTATORS.contains(&name))
+    }
+
+    /// `keyOf`: what the key of a keyed map write carries (for `putAll`, the whole map it copies).
+    pub fn key_of(&self, owner: &str, name: &str, values: &[Flow]) -> Ids {
+        match values.get(1) {
+            Some(key) if self.of_internal(owner).map && KEYED_MUTATORS.contains(&name) => key.taint().clone(),
+            _ => Ids::new(),
+        }
     }
 
     pub fn static_target(&self, owner: &str, name: &str) -> Option<usize> {
