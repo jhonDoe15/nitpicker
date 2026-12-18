@@ -101,16 +101,16 @@ function sectionLines(piece: Segment, state: JavadocState): string[] {
 }
 
 function preLines(line: Segment, state: JavadocState): string[] {
-  const lines: string[] = [];
+  const sections: string[][] = [];
   let start = 0;
   for (const { index, 0: tag, 1: closing } of line.masked.matchAll(PRE_TAG)) {
     if ((closing === '/') === state.insidePre) {
-      lines.push(...sectionLines(within(line, start, index), state), FENCE);
+      sections.push(sectionLines(within(line, start, index), state), [FENCE]);
       state.insidePre = !state.insidePre;
       start = index + tag.length;
     }
   }
-  return [...lines, ...sectionLines(within(line, start), state)];
+  return [...sections.flat(), ...sectionLines(within(line, start), state)];
 }
 
 export function javadocText(text: string): string {

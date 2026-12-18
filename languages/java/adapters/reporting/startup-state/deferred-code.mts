@@ -1,5 +1,6 @@
 import type { OutlineType } from '../../../source/frames/java-members.mts';
 import { closing } from '../source-facts/java-model.mts';
+import { chainOf } from '../../../../../shared/traversal.mts';
 
 /**
  * The code of a file that may run later, on another thread, than the member that holds it: the
@@ -86,7 +87,7 @@ function inside(type: OutlineType, offset: number): boolean {
 
 /** A type and every type that encloses it, innermost first. */
 export function enclosingTypes(type: OutlineType | undefined): OutlineType[] {
-  return type === undefined ? [] : [type, ...enclosingTypes(type.parent)];
+  return chainOf(type, (current) => current.parent);
 }
 
 /**

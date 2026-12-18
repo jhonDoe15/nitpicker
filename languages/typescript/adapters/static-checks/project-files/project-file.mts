@@ -27,9 +27,12 @@ function outsideProject(projectRoot: string, filePath: string, relativePath: str
 
 export function projectFile(projectRoot: string, filePath: string): string {
   const joinedPath = path.resolve(projectRoot, filePath);
+  if (!joinedPath.startsWith(projectRoot + path.sep)) {
+    throw outsideProject(projectRoot, filePath, path.relative(projectRoot, joinedPath));
+  }
   const resolvedPath = realpathSync(joinedPath);
   const relativePath = path.relative(projectRoot, resolvedPath);
-  if (!joinedPath.startsWith(projectRoot + path.sep) || isOutside(relativePath)) {
+  if (isOutside(relativePath)) {
     throw outsideProject(projectRoot, filePath, relativePath);
   }
   const entry = lstatSync(resolvedPath);

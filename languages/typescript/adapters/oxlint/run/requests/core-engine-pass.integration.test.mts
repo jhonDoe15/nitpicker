@@ -66,7 +66,7 @@ removedAfterAll(root);
 
 async function reported(engine: string): Promise<string[]> {
   const lines = await reportedRows(
-    { root, patterns: ['src/**/*.ts'], engine },
+    { root, patterns: ['src/**/*.ts'], engine, environment: process.env },
     (ruleId) => ruleId === undefined || CORE_RULES.has(ruleId),
   );
   return lines.sort();

@@ -1,5 +1,6 @@
 import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
 import { stableName } from '../../security/security-advice.mts';
+import { chainOf } from '../../../../../shared/traversal.mts';
 
 const RULE = 'IC_INIT_CIRCULARITY';
 const BETWEEN = /between (\S+) and (\S+?)\.?$/u;
@@ -25,8 +26,11 @@ function circularPairOf(result: SarifResult): Pair | undefined {
 }
 
 function rootOf(parents: ReadonlyMap<string, string>, name: string): string {
-  const parent = parents.get(name);
-  return parent === undefined || parent === name ? name : rootOf(parents, parent);
+  const chain = chainOf(name, (current) => {
+    const parent = parents.get(current);
+    return parent === current ? undefined : parent;
+  });
+  return chain.at(-1) ?? name;
 }
 
 function sortedPairKey(pair: Pair): string {

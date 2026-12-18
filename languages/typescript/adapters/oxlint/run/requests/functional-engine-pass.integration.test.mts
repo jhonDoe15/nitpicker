@@ -42,8 +42,9 @@ removedAfterAll(root);
 const RULES = /^(?:no-dupe-args|functional\/)/u;
 
 async function reported(engine: string): Promise<string[]> {
-  const lines = await reportedRows({ root, patterns: ['src/**/*.{js,ts}'], engine }, (ruleId) =>
-    RULES.test(ruleId ?? ''),
+  const lines = await reportedRows(
+    { root, patterns: ['src/**/*.{js,ts}'], engine, environment: process.env },
+    (ruleId) => RULES.test(ruleId ?? ''),
   );
   return lines.sort();
 }
