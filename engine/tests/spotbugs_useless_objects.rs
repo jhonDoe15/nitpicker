@@ -232,3 +232,67 @@ public class Stall {
 fn an_object_only_changed_before_the_local_is_given_a_fresh_one_is_useless() {
     assert_eq!(lines("UC_USELESS_OBJECT", "b/Stall.java", STALL), vec![20, 33, 49]);
 }
+
+const LATER: &str = "package pond;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class Later {
+    static class Counter {
+        int n;
+
+        void bump() {
+            n++;
+        }
+
+        static Counter load() {
+            return new Counter();
+        }
+    }
+
+    Counter declaredLater() {
+        Counter c;
+        c = new Counter();
+        c.bump();
+        c = Counter.load();
+        return c;
+    }
+
+    void listLater() {
+        List<String> names;
+        names = new ArrayList<>();
+        names.add(\"a\");
+    }
+
+    void branchLater(boolean b) {
+        List<String> names;
+        if (b) {
+            names = new ArrayList<>();
+            names.add(\"a\");
+        }
+    }
+
+    Counter keptLater() {
+        Counter c;
+        c = new Counter();
+        c.bump();
+        return c;
+    }
+
+    List<String> listKept() {
+        List<String> names;
+        names = new ArrayList<>();
+        names.add(\"a\");
+        return names;
+    }
+}
+";
+
+/// A local declared without a value and given a new object by its first store is followed from there, as SpotBugs
+/// 4.9.8 does: 21 (changed, then replaced by a call's result), 29 (a list only added to), 36 (the store in a branch).
+/// Not reported: 44 and 51 (kept and returned).
+#[test]
+fn an_object_stored_into_a_local_declared_without_a_value_is_followed() {
+    assert_eq!(lines("UC_USELESS_OBJECT", "pond/Later.java", LATER), vec![21, 29, 36]);
+}

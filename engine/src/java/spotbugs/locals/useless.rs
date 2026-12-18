@@ -2,8 +2,8 @@
 //! not from its source):
 //! - UC_USELESS_OBJECT: a local variable set once to a new collection, map, `StringBuilder` or array that the
 //!   method only ever changes: each use is a call on it whose result is thrown away, or (arrays) a store into an
-//!   element, up to a statement of the same block that stores a fresh value into it (`replaced`). The finding sits
-//!   on the line of the `new`. A variable that is read, returned, passed on, aliased,
+//!   element, up to a statement of the same block that stores a fresh value into it (`replaced`). A local declared
+//!   without a value counts from its first store (`first_store`). The finding sits on the line of the `new`. A variable that is read, returned, passed on, aliased,
 //!   used by a lambda or a `synchronized` block, or never used at all is not reported, and nor are the
 //!   thread-safe and atomic classes, `StringBuffer` and arrays of `Object`. An object of a class of the run counts
 //!   too when its constructor has no side effect and each use is a call whose result is thrown away to a method
@@ -268,6 +268,13 @@ fn collect<'a>(
                 }
             }
         }
+        "assignment_expression" => {
+            if let Some((name, value)) = first_store(context, member, node) {
+                if tracked_value(context, node, value) || made_of_run(context, value) {
+                    declarations.push((name, value));
+                }
+            }
+        }
         "enhanced_for_statement" => {
             declared.extend(node.child_by_field_name("name").map(|name| context.text(name).to_string()));
         }
@@ -285,6 +292,29 @@ fn collect<'a>(
     for part in children(node) {
         collect(context, member, part, declarations, stack, declared);
     }
+}
+
+/// The name and value of `v = value;` when it is the first store into a local declared without a value
+/// (`T v; v = new T();`): SpotBugs follows that object as it does one set by the declaration.
+fn first_store<'a>(context: &Context<'a>, root: Node<'a>, assignment: Node<'a>) -> Option<(String, Node<'a>)> {
+    let left = assignment.child_by_field_name("left").filter(|left| left.kind() == "identifier")?;
+    let value = assignment.child_by_field_name("right")?;
+    let plain = assignment.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=");
+    if !plain || parent(assignment)?.kind() != "expression_statement" {
+        return None;
+    }
+    let name = context.text(left);
+    let (mut bare, mut earlier) = (false, false);
+    walk(root, |part| match part.kind() {
+        "variable_declarator" if part.child_by_field_name("name").is_some_and(|named| context.text(named) == name) => {
+            bare = part.child_by_field_name("value").is_none() && parent(part).is_some_and(|holder| holder.kind() == "local_variable_declaration");
+        }
+        "assignment_expression" if part.start_byte() < assignment.start_byte() => {
+            earlier |= part.child_by_field_name("left").is_some_and(|other| other.kind() == "identifier" && context.text(other) == name);
+        }
+        _ => {}
+    });
+    (bare && !earlier).then(|| (name.to_string(), value))
 }
 
 /// `new T(...)` of a followed class without a body, or an array of anything but `Object`.
