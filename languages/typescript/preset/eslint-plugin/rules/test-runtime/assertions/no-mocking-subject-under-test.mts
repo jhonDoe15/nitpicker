@@ -1,7 +1,11 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import path from 'node:path';
 import { moduleMocks } from '../../runner-apis/module-mocks.mts';
-import { createRunnerApis, propertyName, runnerApiVisitors } from '../../runner-apis/runner-apis.mts';
+import {
+  createRunnerApis,
+  propertyName,
+  runnerApiVisitors,
+} from '../../runner-apis/runner-apis.mts';
 import { readLayout } from '../../typed/policy-views.mts';
 
 const EXPLICIT_INFRASTRUCTURE_SEAM = /(?:^|[/.-])(?:fixtures?|infrastructure|seams?)(?:[/.-]|$)/;
@@ -60,7 +64,9 @@ function loadedModule(node: TSESTree.CallExpression): string | undefined | null 
 }
 
 function literalSource(node: TSESTree.Node | undefined): string | null {
-  return node?.type === AST_NODE_TYPES.Literal && typeof node.value === 'string' ? node.value : null;
+  return node?.type === AST_NODE_TYPES.Literal && typeof node.value === 'string'
+    ? node.value
+    : null;
 }
 
 export const rule: TSESLint.RuleModule<'mockedSubject'> = {

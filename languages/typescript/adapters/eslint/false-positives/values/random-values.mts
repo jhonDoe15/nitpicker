@@ -78,7 +78,11 @@ function wordsOf(name: string): string[] {
 }
 
 function isSecretText(text: string): boolean {
-  const singulars = (word: string): string[] => [word, word.replace(/s$/u, ''), word.replace(/es$/u, '')];
+  const singulars = (word: string): string[] => [
+    word,
+    word.replace(/s$/u, ''),
+    word.replace(/es$/u, ''),
+  ];
   return wordsOf(text).some((word) => singulars(word).some((form) => SECRET_WORDS.has(form)));
 }
 
@@ -104,7 +108,8 @@ function functionName(owner: Node): Node | undefined {
     return owner.name;
   }
   const holder = parentOf(owner);
-  return holder !== undefined && (ts.isVariableDeclaration(holder) || ts.isPropertyAssignment(holder))
+  return holder !== undefined &&
+    (ts.isVariableDeclaration(holder) || ts.isPropertyAssignment(holder))
     ? holder.name
     : undefined;
 }
@@ -118,7 +123,9 @@ function functionResult(owner: Node | undefined): Outcome {
     return named(name);
   }
   const holder = parentOf(owner);
-  return holder !== undefined && ts.isCallExpression(holder) && holder.arguments.some((item) => item === owner)
+  return holder !== undefined &&
+    ts.isCallExpression(holder) &&
+    holder.arguments.some((item) => item === owner)
     ? holder
     : 'keep';
 }
@@ -188,7 +195,11 @@ function step(value: Node, parent: Node): Outcome {
   if (ts.isBinaryExpression(parent)) {
     return binaryStep(value, parent);
   }
-  if (ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent) || ts.isPropertyDeclaration(parent)) {
+  if (
+    ts.isVariableDeclaration(parent) ||
+    ts.isPropertyAssignment(parent) ||
+    ts.isPropertyDeclaration(parent)
+  ) {
     return parent.initializer === value ? named(parent.name) : 'keep';
   }
   if (ts.isReturnStatement(parent)) {
