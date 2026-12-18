@@ -513,9 +513,10 @@ the way javac prints them.
   member or variable that is not a known declaration annotation (a type-use one is not on the declaration).
 - `RedundantNullCheck` reports the `==` and `!=` null checks Error Prone flags (`src/java/errorprone/null_check_gate.rs`
   works out, per checked expression, whether it is non-null by language semantics, a non-null annotation or a JSpecify
-  `@NullMarked` scope). A file goes back to Error Prone for it (a `_HandBack` row) when it holds a unicode escape or
-  a syntax error, or when a null check depends on something the engine does not model: a member of another source
-  file, a record component, a pattern binding, a nullable annotation inside an array type, a `NullMarked` that is not
+  `@NullMarked` scope). A file goes back to Error Prone for it (a `_HandBack` row) when it holds a syntax error or a
+  unicode escape that changes how javac reads the file (`null_argument::has_lexical_escape`: one outside a literal or
+  comment, or one inside that can end it), or when a null check depends on something the engine does not model: a
+  member of another source file that holds such an escape or a syntax error, a record component, a pattern binding, a nullable annotation inside an array type, a `NullMarked` that is not
   JSpecify's, or overloads the resolver cannot tell apart. `Objects.requireNonNull` is flagged only with the check's
   `CheckRequireNonNull` option, which keeps the check on Error Prone for the project.
 - `UnsafeWildcard` reports the `? super` wildcards Error Prone flags whose lower bound does not fit inside the type

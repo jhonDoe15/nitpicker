@@ -69,7 +69,7 @@ impl<'a> Gate<'a> {
         }
         let Some(parsed) = parsed(self.run(), path) else { return Some(self.guess()) };
         let (file, scope) = &*parsed;
-        if file.text.contains("\\u") || file.tree.root_node().has_error() {
+        if super::null_argument::has_lexical_escape(file) || file.tree.root_node().has_error() {
             return Some(self.guess());
         }
         let other = Gate::new(file, self.index(), scope).with_sources(self.sources().map(|sources| (sources, self.run())));
