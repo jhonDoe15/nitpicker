@@ -40,13 +40,18 @@ struct Lens<'a> {
 
 pub struct Answers {
     pub java: Vec<Result<RunResult, Stop>>,
-    pub structure: Option<Vec<Described>>,
+    /// What each structure file gave, or the first stop in the order of the files, which its own call stops at.
+    pub structure: Option<Result<Vec<Described>, Stop>>,
 }
+
+/// What a lens or the structure collector got from one file: a stop there ends that family alone.
+type Answer<T> = Result<T, Stop>;
 
 /// Runs the lenses of `calls`, which read their files in `encoding`, and the structure call when given (it reads
 /// files as UTF-8, so only with no `encoding`).
 pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding: Option<Charset>) -> Answers {
     let started = Instant::now();
+    crate::engine::request::cache::keep_at_least(calls.len());
     let entries = entries(calls, structure);
     let mut lenses: Vec<Result<(Vec<Box<dyn FileRule>>, bool), Stop>> = calls
         .iter()
@@ -87,10 +92,10 @@ pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding:
         .collect();
     drop(outlined);
     let project_ms = started.elapsed().as_secs_f64() * 1e3 - outline_ms;
-    let visited: Vec<(Vec<(usize, usize, Option<Checked>)>, Option<(usize, Described)>)> =
+    let visited: Vec<(Vec<(usize, usize, Answer<Option<Checked>>)>, Option<(usize, Answer<Described>)>)> =
         entries.par_iter().map(|entry| visit_entry(entry, &built, structure, encoding)).collect();
-    let mut per_lens: Vec<Vec<Option<Checked>>> = calls.iter().map(|call| (0..call.files.len()).map(|_| None).collect()).collect();
-    let mut described: Vec<Option<Described>> = structure.map_or_else(Vec::new, |call| (0..call.files.len()).map(|_| None).collect());
+    let mut per_lens: Vec<Vec<Answer<Option<Checked>>>> = calls.iter().map(|call| (0..call.files.len()).map(|_| Ok(None)).collect()).collect();
+    let mut described: Vec<Option<Answer<Described>>> = structure.map_or_else(Vec::new, |call| (0..call.files.len()).map(|_| None).collect());
     for (checked, found) in visited {
         for (lens, position, answer) in checked {
             per_lens[lens][position] = answer;
@@ -104,7 +109,8 @@ pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding:
         .zip(per_lens)
         .map(|(lens, checked)| {
             let lens = lens?;
-            stop::family(|| runner::assemble(checked.into_iter().flatten().collect(), &lens.rules, lens.project.as_ref(), lens.call.call.min_tokens))
+            let checked: Vec<Checked> = checked.into_iter().collect::<Result<Vec<_>, Stop>>()?.into_iter().flatten().collect();
+            stop::family(|| runner::assemble(checked, &lens.rules, lens.project.as_ref(), lens.call.call.min_tokens))
         })
         .collect();
     eprintln!(
@@ -114,7 +120,8 @@ pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding:
         if structure.is_some() { " and the structure" } else { "" },
         started.elapsed().as_secs_f64() * 1e3 - outline_ms - project_ms
     );
-    Answers { java, structure: structure.map(|_| described.into_iter().map(|found| found.expect("each structure file visited")).collect()) }
+    let structure = structure.map(|_| described.into_iter().map(|found| found.expect("each structure file visited")).collect());
+    Answers { java, structure }
 }
 
 /// The files of every lens and of the structure list, once each: a lens's file by its path as written, and a
@@ -144,7 +151,12 @@ fn entries(calls: &[&JavaLens], structure: Option<&structure::Call>) -> Vec<Entr
 
 /// Parses one file once and gives it to each lens that lists it and to the structure collector. A file the parse
 /// fails on gets what each one's own call gives it.
-fn visit_entry(entry: &Entry, lenses: &[Result<Lens, Stop>], structure: Option<&structure::Call>, encoding: Option<Charset>) -> (Vec<(usize, usize, Option<Checked>)>, Option<(usize, Described)>) {
+fn visit_entry(
+    entry: &Entry,
+    lenses: &[Result<Lens, Stop>],
+    structure: Option<&structure::Call>,
+    encoding: Option<Charset>,
+) -> (Vec<(usize, usize, Answer<Option<Checked>>)>, Option<(usize, Answer<Described>)>) {
     let shown = entry.path.to_string_lossy();
     let parsed = if entry.lenses.is_empty() { Ok(None) } else { guard::file("rules", &shown, || runner::parse_in(&entry.path, &Java, encoding)) };
     let checked = entry
@@ -153,22 +165,22 @@ fn visit_entry(entry: &Entry, lenses: &[Result<Lens, Stop>], structure: Option<&
         .filter_map(|(lens, position)| {
             let built = lenses[*lens].as_ref().ok()?;
             let answer = match &parsed {
-                Err(_) => Some(runner::lost(&shown)),
-                Ok(None) => None,
-                Ok(Some(file)) => {
+                Err(_) => Ok(Some(runner::lost(&shown))),
+                Ok(None) => Ok(None),
+                Ok(Some(file)) => stop::family(|| {
                     let checked = || runner::check(file, &Java, &built.rules, built.project.as_ref(), built.call.call.min_tokens);
                     Some(guard::file("rules", &shown, checked).unwrap_or_else(|_| runner::lost(&shown)))
-                }
+                }),
             };
             Some((*lens, *position, answer))
         })
         .collect();
     let described = structure.zip(entry.structure).map(|(call, position)| {
         let (path, relative) = &call.files[position];
-        let answer = match &parsed {
+        let answer = stop::family(|| match &parsed {
             Ok(Some(file)) => structure::describe(file, relative),
             _ => structure::read(path, relative),
-        };
+        });
         (position, answer)
     });
     (checked, described)

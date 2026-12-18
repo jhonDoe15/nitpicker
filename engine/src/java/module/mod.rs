@@ -91,7 +91,7 @@ fn together(module: &ModuleRequest) -> Vec<Option<Stop>> {
             stops[*at] = result.and_then(written).err();
         }
         if let (Some((at, call)), Some(described)) = (joined, answers.structure) {
-            stops[at] = stop::family(|| call.write(described)).err();
+            stops[at] = described.and_then(|described| stop::family(|| call.write(described))).err();
         }
     }
     for at in alone {
