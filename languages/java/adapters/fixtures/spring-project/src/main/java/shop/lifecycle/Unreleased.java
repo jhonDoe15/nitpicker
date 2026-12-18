@@ -27,8 +27,8 @@ public class Unreleased {
   private final Timer timer = new Timer("audit"); // violation: SpringUnreleasedResource
   private final ExecutorService wrapped = // violation: SpringUnreleasedResource
       Executors.unconfigurableExecutorService(Executors.newSingleThreadExecutor());
-  private Thread poller; // violation: SpringUnreleasedResource, SpringImmutableBeans
-  private EventLoopGroup loops; // violation: SpringUnreleasedResource, SpringImmutableBeans
+  private Thread poller; // violation: SpringUnreleasedResource
+  private EventLoopGroup loops; // violation: SpringUnreleasedResource
 
   public Unreleased() {
     this.ticks = Executors.newSingleThreadScheduledExecutor();
