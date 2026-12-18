@@ -198,6 +198,18 @@ export const rule: TSESLint.RuleModule<MessageId> = {
         context.report({ node, messageId, data });
       }
     }
+    function reportUnpinnedFailure(
+      node: TSESTree.CallExpression,
+      callee: TSESTree.MemberExpression,
+    ): void {
+      const links = chaiLinks(callee.object);
+      const name = memberName(callee);
+      const pinsNothing =
+        name !== undefined && ASSERT_THROWS.has(name) && node.arguments.length === 0;
+      if (links !== undefined && pinsNothing && !links.includes('not')) {
+        reportVerdict(callee.property, { messageId: UNPINNED_FAILURE, form: `.${name}()` });
+      }
+    }
     return {
       ImportDeclaration(node) {
         rememberImport(bindings, node);
@@ -211,13 +223,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
           callee.type === AST_NODE_TYPES.MemberExpression &&
           !isAssertNamespace(bindings, callee.object)
         ) {
-          const links = chaiLinks(callee.object);
-          const name = memberName(callee);
-          const pinsNothing =
-            name !== undefined && ASSERT_THROWS.has(name) && node.arguments.length === 0;
-          if (links !== undefined && pinsNothing && !links.includes('not')) {
-            reportVerdict(callee.property, { messageId: UNPINNED_FAILURE, form: `.${name}()` });
-          }
+          reportUnpinnedFailure(node, callee);
           return;
         }
         const verdict = assertVerdict(bindings, node);
