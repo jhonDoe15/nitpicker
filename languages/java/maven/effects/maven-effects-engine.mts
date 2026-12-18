@@ -9,8 +9,9 @@ import {
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 import {
+  type EffectsJoin,
   type EffectsModuleRun,
-  effectsOnEngine,
+  startEffectsOnEngine,
   writeUnavailable,
 } from '../../builds/effects/effects-engine.mts';
 import { type EffectsContext, effectsJava, inputLines, outputOf } from './maven-effects.mts';
@@ -47,11 +48,13 @@ function runsOf(context: BuildContext): EffectsModuleRun[] {
 }
 
 /**
- * Runs the effects rules of every module in one engine process before the per-module checks.
- * Without a JDK for the engine to read, or without the engine, each module's `effects.json` says
- * why its rules did not run.
+ * Starts the effects rules of every module in one engine process, detached, before the per-module
+ * checks, and returns the join that leaves each module's `effects.json` written. The engine reads
+ * only the build's class folders and class paths, which the per-module checks never write, so they
+ * run meanwhile. Without a JDK for the engine to read, or without the engine, each module's
+ * `effects.json` says why its rules did not run.
  */
-export function mavenEffectsOnEngine(context: BuildContext): void {
+export function startMavenEffects(context: BuildContext): EffectsJoin {
   const runs = runsOf(context);
   const choice = callUntyped(effectsJava, {
     spawn: context.spawn,
@@ -62,9 +65,9 @@ export function mavenEffectsOnEngine(context: BuildContext): void {
     for (const { output } of runs) {
       writeUnavailable(output, textOf(fieldOf(choice, 'problem')));
     }
-    return;
+    return () => undefined;
   }
-  effectsOnEngine(runs, {
+  return startEffectsOnEngine(runs, {
     javaHome: javaHomeOf(java, context.environment),
     environment: context.environment,
   });
