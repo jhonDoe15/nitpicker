@@ -43,10 +43,6 @@ export function unclearFormatterVote(
   };
 }
 
-/**
- * The Java width with no formatter and no measured width: 100 columns is only google-java-format's, so it is
- * the limit of the other presets.
- */
 function widthWithoutFormatter(files: number): Choice {
   return {
     choice: String(FILE_LIMIT_DEFAULTS.lineLength),

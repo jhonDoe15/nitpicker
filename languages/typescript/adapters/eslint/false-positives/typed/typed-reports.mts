@@ -52,14 +52,14 @@ function contextualFunction(node: Node): Asking | undefined {
 }
 
 function unparenthesized(node: Node): Node {
-  let argument = node;
-  for (let outer = parentOf(argument); outer !== undefined; outer = parentOf(argument)) {
-    if (!ts.isParenthesizedExpression(outer)) {
-      break;
+  const wrapped = [node];
+  for (const current of wrapped) {
+    const outer = parentOf(current);
+    if (outer !== undefined && ts.isParenthesizedExpression(outer)) {
+      wrapped.push(outer);
     }
-    argument = outer;
   }
-  return argument;
+  return wrapped.reduce((_, current) => current, node);
 }
 
 function callOf(node: Node, sourceFile: TypeScript.SourceFile): TypeQuestion['call'] {
@@ -144,7 +144,11 @@ type TypedSeams = {
 };
 
 function projectConfig(projectRoot: string, layout: typeof readLayout): string | undefined {
-  const config = path.join(projectRoot, layout().typescriptProject ?? 'tsconfig.json');
+  const root = path.resolve(projectRoot);
+  const config = path.join(root, layout().typescriptProject ?? 'tsconfig.json');
+  if (!config.startsWith(root + path.sep)) {
+    return undefined;
+  }
   return existsSync(config) && statSync(config).isFile() ? config : undefined;
 }
 

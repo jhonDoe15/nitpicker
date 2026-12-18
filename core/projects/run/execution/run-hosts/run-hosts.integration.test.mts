@@ -1,5 +1,6 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createConnection } from 'node:net';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -8,7 +9,26 @@ import {
   runOnRunHost,
 } from '../../../../../shared/processes/run-hosts/run-host-client.mts';
 import { startRunHosts } from './run-hosts.mts';
-import { exchange } from './test-support/socket-exchange.mts';
+
+function exchange(address: string, chunks: readonly string[]): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const received: string[] = [];
+    const socket = createConnection(address);
+    const send = chunks.reduceRight<() => void>(
+      (next, chunk) => () => {
+        socket.write(chunk, next);
+      },
+      () => undefined,
+    );
+    socket.setEncoding('utf8');
+    socket.on('data', (chunk: string) => received.push(chunk));
+    socket.on('error', reject);
+    socket.on('close', () => {
+      resolve(received.join(''));
+    });
+    socket.on('connect', send);
+  });
+}
 
 const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-run-hosts-')));
 const one = path.join(directory, 'one');

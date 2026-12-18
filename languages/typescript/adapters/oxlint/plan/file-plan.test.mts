@@ -260,7 +260,7 @@ describe('planning as a program', () => {
     ],
   ])('reports %s that fails the planning', async (_, failure, text) => {
     const { written, output } = sinks({
-      nativeRules: () => Promise.reject(failure),
+      nativeRules: vi.fn().mockRejectedValue(failure),
     });
 
     await expect(hostedRun([root, 'src/*.ts'], output)).resolves.toBe(2);

@@ -337,6 +337,14 @@ describe('the project configuration', () => {
     expect(runTypedChecks.mock.calls).toEqual([]);
   });
 
+  it('asks nothing when the layout names a configuration outside the project', () => {
+    layout.mockReturnValue({ ...readLayout({}), typescriptProject: '../tsconfig.json' });
+    answer([true]);
+    const { value } = awaitingResult('custom');
+    expect(filtered(value, path.join(root, 'custom'))).toBe(value);
+    expect(runTypedChecks.mock.calls).toEqual([]);
+  });
+
   it('uses the tsconfig of the project folder by default', () => {
     answer([false]);
     filtered(awaitingResult().value);
