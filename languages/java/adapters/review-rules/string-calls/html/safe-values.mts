@@ -25,7 +25,7 @@ export function isConstantTokens(tokens: readonly Token[]): boolean {
     named &&
     tokens.length > 1 &&
     tokens.length % 2 === 1 &&
-    isConstantName(tokens.at(-1)?.text ?? '')
+    tokens.slice(-1).some(({ text }) => isConstantName(text))
   );
 }
 
