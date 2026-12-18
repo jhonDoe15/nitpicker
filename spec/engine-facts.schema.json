@@ -815,7 +815,7 @@
               },
               "reason": {
                 "type": "string",
-                "description": "The line the family's own command would have ended with on stderr."
+                "description": "The text the family's own command would have stopped with on stderr; for a crash, the panic's message."
               }
             },
             "additionalProperties": false

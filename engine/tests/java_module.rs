@@ -187,3 +187,32 @@ fn request_flags_belong_to_their_family() {
     assert!(String::from_utf8_lossy(&ran.stderr).contains("--slow-files differs from the command line"));
     let _ = std::fs::remove_dir_all(out);
 }
+
+/// A file the structure facts cannot describe stops the structure family in the middle of the shared visit; it is
+/// handed back alone with its own command's status, and the lens on the same file keeps its report.
+#[test]
+fn a_stop_inside_the_shared_visit_ends_that_family_alone() {
+    let out = scratch("visit-stop");
+    let sources = out.join("src");
+    std::fs::create_dir_all(&sources).expect("folder");
+    let source = "import java.lang.annotation.*;\n@Target(ElementType.TYPE_USE) @interface N { int value(); }\nclass A { void f(java.util.List<@N(1) String> p) { } }\n";
+    std::fs::write(sources.join("A.java"), source).expect("source");
+    let structure = ["--structure", "s.json", "--classes", "c.json", "--project", &text(&out), "src"].map(|item| item.replace("s.json", &text(&out.join("s.json"))).replace("c.json", &text(&out.join("c.json"))));
+    let alone = engine(&[vec!["java-structure".to_string()], structure.to_vec()].concat());
+    assert_eq!(alone.status.code(), Some(3));
+    let request = json!({
+        "handBack": text(&out.join("hand-back.json")),
+        "families": [
+            { "name": "own", "command": "java", "arguments": [text(&sources), "--out", text(&out.join("own.json"))] },
+            { "name": "structure", "command": "java-structure", "arguments": structure },
+        ],
+    });
+    std::fs::write(out.join("request.json"), request.to_string()).expect("request");
+    let ran = engine(&["java-module".to_string(), text(&out.join("request.json"))]);
+    assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
+    let hand_back: Value = serde_json::from_str(&std::fs::read_to_string(out.join("hand-back.json")).expect("file")).expect("json");
+    assert_eq!(handed_back(&hand_back), vec![("structure".to_string(), 3)]);
+    assert!(hand_back["families"][0]["reason"].as_str().expect("reason").contains("an annotation with arguments inside a type"));
+    assert!(out.join("own.json").is_file() && !out.join("s.json").exists());
+    let _ = std::fs::remove_dir_all(out);
+}

@@ -1,6 +1,7 @@
 //! How a command stops early with an exit status (a usage error, or work handed back to the tool it replaces). A
 //! command of its own exits there. Inside `java-module`, each family runs in `family`: a stop ends that family alone
-//! and becomes its hand-back, and the other families' results stand.
+//! and becomes its hand-back, and the other families' results stand. Once a family has run, a stop outside one
+//! unwinds to `main`, which exits with its status.
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -24,8 +25,8 @@ pub fn stop(status: i32, line: &str) -> ! {
     std::process::exit(status)
 }
 
-/// Runs one family of a module request: a stop or a panic in `work` comes back as the exit status and the line its
-/// own command would have ended with.
+/// Runs one family of a module request: a stop in `work` comes back as the exit status and the text its own command
+/// would have stopped with, a panic as status `PANICKED` and the panic's message.
 pub fn family<R>(work: impl FnOnce() -> R) -> Result<R, Stop> {
     CONTAINED.store(true, Ordering::Relaxed);
     catch_unwind(AssertUnwindSafe(work)).map_err(|payload| match payload.downcast::<Stop>() {

@@ -164,15 +164,15 @@ project, built from the outlines of its own files in its own order, so its findi
 `java-requests`, each class path entry is listed and read once for all the lenses that name it
 (`types::index::entries`), and each lens builds its own index over the listings in its own order. Lenses
 share a visit only when they read files in the same character set; `java-structure` reads UTF-8, so it joins the
-lenses without `--encoding`. Thread caches keep the last `request::cache::KEPT` requests, so lenses that interleave
-on a thread do not refill each other's. `cpd` (its own lexer), `java-reuse` (the tree of the raw text),
+lenses without `--encoding`. Thread caches keep as many requests as a visit has lenses (at least `request::cache::KEPT`),
+so lenses that interleave on a thread do not refill each other's. `cpd` (its own lexer), `java-reuse` (the tree of the raw text),
 `java-design-facts` (every tree held at once) and `spring-arch` (class files) run after the visit, each as its own
 command would. stderr has one line per visit:
 `java-module: <n> files, each outlined once and parsed once for <k> lenses ...`.
 
 A family that stops is listed in the hand-back file (`#/definitions/java-module` of
-`../spec/engine-facts.schema.json`) with the exit status its own command would have given and its last stderr line,
-and the other families' files stand: a usage error (2), a hand-back to the tool the engine replaces (3), a crash
+`../spec/engine-facts.schema.json`) with the exit status its own command would have given and the text it stopped with
+(a crash: the panic's message), and the other families' files stand: a usage error (2), a hand-back to the tool the engine replaces (3), a crash
 (101). A panic on one file stays inside the family as before (`src/engine/guard.rs`). Commands stop through
 `engine::stop::stop`, which exits the process except inside `java-module`'s families. The command exits 0 once it has
 written the hand-back file, and 2 when the request itself cannot be read. `--debug module-view=separate` runs every
