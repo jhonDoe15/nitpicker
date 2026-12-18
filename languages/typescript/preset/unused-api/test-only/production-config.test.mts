@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { textsOf } from '../../../../../shared/values/readers.mts';
 import { resolveLayoutFor } from '../../layout.mts';
-import { layoutKnipProductionConfig } from './production-config.mts';
+import { layoutKnipProductionConfig, testFileEntryGlobs } from './production-config.mts';
 
 const CODE = '{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
 const TEST_RUNNERS = [
@@ -106,5 +106,23 @@ describe('the knip config without tests', () => {
         project: ['src/**', ...textsOf(config['project']).slice(1)],
       },
     });
+  });
+});
+
+describe('the entries that are test files', () => {
+  const given = {
+    testRoots: ['test'],
+    testGlobs: ['test/**'],
+    sourceTestDirectoryGlobs: ['src/**/__tests__/**'],
+  };
+
+  it('start with the runnable test files, when the layout lists them, and leave out duplicates', () => {
+    const runnable = ['test/**/*.test.ts', 'src/**/__tests__/**'];
+    const withRunnable = testFileEntryGlobs({ ...given, runnableTestGlobs: runnable });
+    const withoutRunnable = testFileEntryGlobs(given);
+
+    expect(withRunnable.slice(0, 2)).toEqual(runnable);
+    expect(withoutRunnable[0]).toBe('src/**/__tests__/**');
+    expect(withRunnable.length).toBe(withoutRunnable.length + 1);
   });
 });
