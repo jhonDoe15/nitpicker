@@ -5005,3 +5005,18 @@ Not rebuilt, found on test code only: two implicitly typed lambdas handed to a g
 where the type of the first depends on the result of the second, can be numbered in the opposite order, and so can
 the other calls whose method the engine does not settle (#5866); an anonymous class written with `<>`
 whose argument holds another anonymous class skips a number; a lambda parameter typed with an anonymous class.
+
+## Python analysis
+
+Run `nitpicker-engine python src` or pass `--root <project> --files <list>`
+with one relative path per line. Files are parsed with the Python 3.15 grammar, whatever version the project
+targets, so newer syntax never hides a file. The v1 report includes functions, classes and import statements. A file is
+read in the character set its PEP 263 coding comment names. A file that fails parsing
+contributes one `rules-skipped` finding and no facts. The preset's definition facts, references, doc comments and
+near-duplicate trees still come from `adapters/definition-facts.py`.
+
+Python YAML and JSON custom rules match Ruff node kinds such as `ExprCall` and `StmtImportFrom`.
+Inspect a file with `nitpicker-engine tree file.py`. Run the examples with
+`nitpicker-engine test-rules tests/fixtures/python/print.yaml` and pass that file to the Python
+command with `--custom-rules`. Pattern captures, structural relations and regular expressions use
+the shared matcher. Python rules have no field or type predicates.

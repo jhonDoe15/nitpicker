@@ -30,11 +30,28 @@ pub struct Node {
     pub marks: String,
 }
 
+impl Node {
+    /// A node of another language's tree, which names no fields.
+    pub fn unfielded(kind: &'static str, start: usize, end: usize, parent: u32) -> Node {
+        let (children, marks) = (Vec::new(), String::new());
+        Node {
+            kind,
+            field: None,
+            start,
+            end,
+            parent,
+            children,
+            fields: false,
+            marks,
+        }
+    }
+}
+
 pub struct RustTree {
     pub nodes: Vec<Node>,
     /// The last node below each node, so a node's descendants are `id + 1..=last[id]`.
     pub last: Vec<u32>,
-    lines: Vec<usize>,
+    pub(crate) lines: Vec<usize>,
 }
 
 const PUNCTUATION: &[&str] = &["(", ")", "[", "]", "{", "}", ",", ";", "->", ":", "=>"];

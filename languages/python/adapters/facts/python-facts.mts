@@ -31,6 +31,7 @@ import {
   type Scanned,
 } from './typed/facts-types.mts';
 import { isFile, writeLines } from '../../../../shared/filesystem.mts';
+import { scanFiles } from '../analysis/engine/python-engine.mts';
 
 const PYTHON = 'python';
 export const FACTS_REPORT = 'facts.json';
@@ -39,7 +40,10 @@ export const FACTS_TOOL = 'facts';
 const FACTS_FAILED_RULE = 'facts-failed';
 const FACTS_REQUEST = 'facts-request.json';
 const MIGRATIONS_FOLDER = 'migrations';
-const SCAN_SCRIPT = path.join(fileURLToPath(new URL('../', import.meta.url)), 'import-scan.py');
+const SCAN_SCRIPT = path.join(
+  fileURLToPath(new URL('../', import.meta.url)),
+  'definition-facts.py',
+);
 const DJANGO_ENTRY = 'manage.py';
 const DJANGO_SETTING = 'INSTALLED_APPS';
 const DJANGO_DISTRIBUTION = 'django';
@@ -106,6 +110,22 @@ function factsFiles(
   };
 }
 
+function writeScanRequest(
+  request: string,
+  context: ScanContext,
+  files: readonly string[],
+  root: string,
+): void {
+  const imports = (() => {
+    try {
+      return scanFiles(context, files, root);
+    } catch (error) {
+      throw Object.assign(new Error(String(error)), { rule: FACTS_FAILED_RULE });
+    }
+  })();
+  writeLines(request, [{ root }, ...Object.entries(imports)], (entry) => JSON.stringify(entry));
+}
+
 function scanFacts<Context extends ScanContext>(
   context: Context,
   run: StdoutRun<Context>,
@@ -114,7 +134,7 @@ function scanFacts<Context extends ScanContext>(
   const isTest = testFileMatcher(root);
   const { modules, files, referenceFiles } = factsFiles(root, context.project.sourceRoots, isTest);
   const request = path.join(context.reportRoot, FACTS_REQUEST);
-  writeLines(request, [{ root, facts: true }, ...files], (entry) => JSON.stringify(entry));
+  writeScanRequest(request, context, files, root);
   const scanned =
     files.length === 0
       ? {}

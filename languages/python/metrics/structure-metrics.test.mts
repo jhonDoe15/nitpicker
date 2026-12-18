@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -6,8 +5,8 @@ import {
   STRUCTURE_REPORT,
   readPythonStructureFindings,
 } from '../adapters/analysis/python-structure.mts';
-import { createMetrics, pythonUsable, script } from './test-support/metrics-project.mts';
-import { PROBE_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
+import { createMetrics } from './test-support/metrics-project.mts';
+import { pythonEngine } from '../adapters/analysis/engine/python-engine.mts';
 
 const { directory: scratchDirectory, cleanup, field, functionsOf, metricsOf } = createMetrics();
 
@@ -75,8 +74,8 @@ const SAMPLE_SOURCE = [
   '',
 ].join('\n');
 
-describe.skipIf(!pythonUsable())('with python3 3.10 or newer on the PATH', () => {
-  describe('the structure metrics script', () => {
+describe('the functions the engine measures', () => {
+  describe('their limits and measures', () => {
     it('counts lines, statements, control nesting, parameters and complexity the way the shared limits mean them', () => {
       const metrics = metricsOf({ 'sample.py': SAMPLE_SOURCE });
 
@@ -240,25 +239,13 @@ describe.skipIf(!pythonUsable())('with python3 3.10 or newer on the PATH', () =>
         path.join(directory, 'deep.py'),
         `X = ${Array.from({ length: 60_000 }, () => '1').join(' + ')}\n`,
       );
-      writeFileSync(path.join(directory, 'listing.txt'), 'deep.py');
+      const report = pythonEngine({ projectRoot: directory }, ['deep.py']);
 
-      const result = spawnSync(
-        'sh',
-        [
-          '-c',
-          'ulimit -s 8192 && exec python3 "$@"',
-          'python3',
-          script,
-          path.join(directory, STRUCTURE_REPORT),
-          directory,
-          path.join(directory, 'listing.txt'),
-        ],
-        { encoding: 'utf8', timeout: PROBE_TIMEOUT_MS },
-      );
-
-      expect([result.status, result.stderr]).toEqual([
-        1,
-        'structure_metrics: deep.py is too deeply nested for the Python parser (RecursionError), so its functions cannot be measured: split the very long expression or data literal into smaller parts\n',
+      expect(report.findings).toEqual([
+        expect.objectContaining({
+          file: 'deep.py',
+          message: expect.stringContaining('too deeply nested'),
+        }),
       ]);
     });
 
@@ -415,16 +402,8 @@ describe.skipIf(!pythonUsable())('with python3 3.10 or newer on the PATH', () =>
     function findingsOf(source: string[]) {
       const directory = scratchDirectory('nitpicker-structure-findings-');
       writeFileSync(path.join(directory, 'sample.py'), `${source.join('\n')}\n`);
-      writeFileSync(path.join(directory, 'listing.txt'), 'sample.py');
-      const output = path.join(directory, STRUCTURE_REPORT);
-      const result = spawnSync(
-        'python3',
-        [script, output, directory, path.join(directory, 'listing.txt')],
-        { encoding: 'utf8', timeout: PROBE_TIMEOUT_MS },
-      );
-      if (result.status !== 0) {
-        throw result.error ?? new Error(result.stderr);
-      }
+      const { functions } = pythonEngine({ projectRoot: directory }, ['sample.py']);
+      writeFileSync(path.join(directory, STRUCTURE_REPORT), JSON.stringify(functions));
       return readPythonStructureFindings(directory, directory).map(({ rule, symbol, message }) => ({
         rule,
         symbol,

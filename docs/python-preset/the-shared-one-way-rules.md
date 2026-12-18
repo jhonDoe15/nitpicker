@@ -1662,8 +1662,7 @@ x.key == value)` and `any(x.key == value for x in xs)` inside a loop, comprehens
   that is waiting, and later awaits run normally unless the task is cancelled again), so the Trio
   assumption does not carry over: modules without that evidence are not checked. `asyncio.shield`
   is not a scope: it protects the inner task but the shielding `await` is still interrupted, and
-  its inner task must stay referenced; neither is modeled. Ruff 0.16.8 (the version pinned in
-  `.github/python-e2e-constraints.txt`) and 0.16.9 have no ASYNC102, and no flake8-async code is
+  its inner task must stay referenced; neither is modeled. Ruff 0.16.8 and 0.16.9 have no ASYNC102, and no flake8-async code is
   used. The identity is the checkpoint, the block and the enclosing function.
 - `timeout-scope-path-without-checkpoint` reports a timeout or cancel scope in production code
   whose body suspends on some paths but also has a path that runs real work without reaching a

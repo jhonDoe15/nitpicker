@@ -8,7 +8,7 @@ import { writeLines } from '../../../../../shared/filesystem.mts';
 
 const SCAN_SCRIPT = path.join(
   fileURLToPath(new URL('../../../adapters/', import.meta.url)),
-  'import-scan.py',
+  'definition-facts.py',
 );
 const parseScan: (text: string) => Record<string, { docComments?: DocComment[] } | undefined> =
   JSON.parse;
@@ -30,9 +30,8 @@ export function docstringInputs(
     return {};
   }
   const request = path.join(reportRoot, SCAN_REQUEST);
-  writeLines(request, [{ root: projectRoot, facts: true }, ...targets], (entry) =>
-    JSON.stringify(entry),
-  );
+  const entries = targets.map((file) => [file, []]);
+  writeLines(request, [{ root: projectRoot }, ...entries], (entry) => JSON.stringify(entry));
   const scanned = parseScan(
     run(context, ['python', '-I', SCAN_SCRIPT, request], { rule: 'docstrings-failed' }).stdout,
   );

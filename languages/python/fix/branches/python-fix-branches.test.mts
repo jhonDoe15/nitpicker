@@ -64,9 +64,7 @@ function gatheringCommands(selectedRules: string[]): string[] {
       return args.includes('--config-file') ? ['mypy'] : [];
     }
     const request = path.basename(args.at(-1) ?? '');
-    return ['import-scan-request.json', 'distribution-scan-request.json'].includes(request)
-      ? [request]
-      : [];
+    return request === 'distribution-scan-request.json' ? [request] : [];
   });
 }
 
@@ -144,7 +142,6 @@ describe('fixPython with settings it may omit', () => {
 
   it('reads dependencies and unused ignores only for the rules that need them', () => {
     expect(gatheringCommands(['dependencies/unused-dependency'])).toEqual([
-      'import-scan-request.json',
       'distribution-scan-request.json',
     ]);
     expect(gatheringCommands(['ruff/F401'])).toEqual([]);
