@@ -18,6 +18,8 @@ export const SIZE: Readonly<Record<string, number>> = {
   'size: XL': 16,
 };
 
+export const LOWEST_BUCKET = 'score: under 0.0175';
+
 export const BUCKETS: readonly { readonly label: string; readonly floor: number }[] = [
   { label: 'score: 0.4+', floor: 0.4 },
   { label: 'score: 0.28+', floor: 0.28 },
@@ -29,7 +31,6 @@ export const BUCKETS: readonly { readonly label: string; readonly floor: number 
   { label: 'score: 0.035+', floor: 0.035 },
   { label: 'score: 0.025+', floor: 0.025 },
   { label: 'score: 0.0175+', floor: 0.0175 },
-  { label: 'score: under 0.0175', floor: 0 },
 ];
 
 const SCORE_PREFIX = 'score: ';
@@ -41,21 +42,27 @@ export type Scored = {
   readonly conflicts: readonly string[];
 };
 
-function pick(labels: readonly string[], weights: Readonly<Record<string, number>>): number[] {
-  return labels.flatMap((label) => (label in weights ? [weights[label] as number] : []));
+type Axis = {
+  readonly name: string;
+  readonly weights: Readonly<Record<string, number>>;
+  readonly highest: boolean;
+};
+
+const AXES: readonly Axis[] = [
+  { name: 'impact', weights: IMPACT, highest: true },
+  { name: 'confidence', weights: CONFIDENCE, highest: true },
+  { name: 'size', weights: SIZE, highest: false },
+];
+
+function weightsOf(labels: readonly string[], weights: Readonly<Record<string, number>>): number[] {
+  return labels.flatMap((label) => {
+    const weight = weights[label];
+    return weight === undefined ? [] : [weight];
+  });
 }
 
-function axis(
-  name: string,
-  values: readonly number[],
-  missing: string[],
-  conflicts: string[],
-  high: boolean,
-) {
-  if (values.length === 0) missing.push(name);
-  if (values.length > 1) conflicts.push(name);
-  if (values.length === 0) return 0;
-  return high ? Math.max(...values) : Math.min(...values);
+function pickWeight(values: readonly number[], highest: boolean): number {
+  return values.reduce((best, value) => (highest ? Math.max(best, value) : Math.min(best, value)));
 }
 
 export function effectiveSize(size: number, openBlockers: number): number {
@@ -65,17 +72,25 @@ export function effectiveSize(size: number, openBlockers: number): number {
 export function scoreOf(labels: readonly string[], openBlockers: number): Scored {
   const missing: string[] = [];
   const conflicts: string[] = [];
-  const impact = axis('impact', pick(labels, IMPACT), missing, conflicts, true);
-  const confidence = axis('confidence', pick(labels, CONFIDENCE), missing, conflicts, true);
-  const size = axis('size', pick(labels, SIZE), missing, conflicts, false);
+  const picked = AXES.map((axis) => {
+    const values = weightsOf(labels, axis.weights);
+    if (values.length === 0) {
+      missing.push(axis.name);
+      return 0;
+    }
+    if (values.length > 1) {
+      conflicts.push(axis.name);
+    }
+    return pickWeight(values, axis.highest);
+  });
+  const [impact = 0, confidence = 0, size = 1] = picked;
   const score =
     missing.length > 0 ? undefined : (impact * confidence) / effectiveSize(size, openBlockers);
   return { score, missing, conflicts };
 }
 
 export function bucketOf(score: number): string {
-  const bucket = BUCKETS.find((candidate) => score + PRECISION >= candidate.floor);
-  return (bucket ?? (BUCKETS.at(-1) as { label: string })).label;
+  return BUCKETS.find((candidate) => score + PRECISION >= candidate.floor)?.label ?? LOWEST_BUCKET;
 }
 
 export type LabelChange = { readonly add: readonly string[]; readonly remove: readonly string[] };
@@ -84,10 +99,10 @@ export function scoreLabelChange(
   labels: readonly string[],
   score: number | undefined,
 ): LabelChange {
-  const current = labels.filter((label) => label.startsWith(SCORE_PREFIX));
-  const wanted = score === undefined ? [] : [bucketOf(score)];
+  const current = new Set(labels.filter((label) => label.startsWith(SCORE_PREFIX)));
+  const wanted = new Set(score === undefined ? [] : [bucketOf(score)]);
   return {
-    add: wanted.filter((label) => !current.includes(label)),
-    remove: current.filter((label) => !wanted.includes(label)),
+    add: [...wanted].filter((label) => !current.has(label)),
+    remove: [...current].filter((label) => !wanted.has(label)),
   };
 }

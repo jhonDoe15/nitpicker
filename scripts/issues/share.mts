@@ -1,4 +1,4 @@
-import { effectiveSize, scoreOf } from './score.mts';
+import { effectiveSize, scoreOf, type Scored } from './score.mts';
 
 export const BLOCKER_SHARE = 0.5;
 const ROUNDS = 200;
@@ -10,13 +10,16 @@ export type Node = {
   readonly blockedBy: readonly number[];
 };
 
-export type Ranked = {
+export type Ranked = Scored & {
   readonly number: number;
   readonly own: number | undefined;
   readonly boost: number;
-  readonly score: number | undefined;
-  readonly missing: readonly string[];
-  readonly conflicts: readonly string[];
+};
+
+type Graph = {
+  readonly nodes: readonly Node[];
+  readonly blockers: ReadonlyMap<number, readonly number[]>;
+  readonly own: ReadonlyMap<number, number>;
 };
 
 function openBlockersOf(nodes: readonly Node[]): Map<number, number[]> {
@@ -32,58 +35,54 @@ function openBlockersOf(nodes: readonly Node[]): Map<number, number[]> {
 }
 
 function shareRound(
-  nodes: readonly Node[],
-  blockers: ReadonlyMap<number, readonly number[]>,
-  value: (number: number) => number,
+  graph: Graph,
+  boost: ReadonlyMap<number, number>,
   share: number,
 ): Map<number, number> {
-  const next = new Map(nodes.map((node) => [node.number, 0]));
-  for (const node of nodes) {
-    const list = blockers.get(node.number) ?? [];
+  const next = new Map(graph.nodes.map((node) => [node.number, 0]));
+  for (const node of graph.nodes) {
+    const list = graph.blockers.get(node.number) ?? [];
+    const value = (graph.own.get(node.number) ?? 0) + (boost.get(node.number) ?? 0);
     for (const blocker of list) {
-      next.set(blocker, (next.get(blocker) ?? 0) + (share * value(node.number)) / list.length);
+      next.set(blocker, (next.get(blocker) ?? 0) + (share * value) / list.length);
     }
   }
   return next;
 }
 
-function boosts(
-  nodes: readonly Node[],
-  own: ReadonlyMap<number, number>,
-  share: number,
-): Map<number, number> {
-  const blockers = openBlockersOf(nodes);
-  let boost = new Map(nodes.map((node) => [node.number, 0]));
-  for (let round = 0; round < ROUNDS; round += 1) {
-    const current = boost;
-    const next = shareRound(
-      nodes,
-      blockers,
-      (number) => (own.get(number) ?? 0) + (current.get(number) ?? 0),
-      share,
-    );
-    const change = Math.max(
-      0,
-      ...[...next].map(([number, value]) => Math.abs(value - (current.get(number) ?? 0))),
-    );
-    boost = next;
-    if (change < SETTLED) break;
+function largestChange(
+  before: ReadonlyMap<number, number>,
+  after: ReadonlyMap<number, number>,
+): number {
+  let largest = 0;
+  for (const [number, value] of after) {
+    largest = Math.max(largest, Math.abs(value - (before.get(number) ?? 0)));
   }
+  return largest;
+}
+
+function boosts(graph: Graph, share: number): Map<number, number> {
+  let boost = new Map(graph.nodes.map((node) => [node.number, 0]));
+  Array.from({ length: ROUNDS }).some(() => {
+    const next = shareRound(graph, boost, share);
+    const change = largestChange(boost, next);
+    boost = next;
+    return change < SETTLED;
+  });
   return boost;
 }
 
 export function rank(nodes: readonly Node[], share = BLOCKER_SHARE): Map<number, Ranked> {
   const scored = new Map(nodes.map((node) => [node.number, scoreOf(node.labels, 0)]));
   const own = new Map([...scored].map(([number, result]) => [number, result.score ?? 0]));
-  const boost = boosts(nodes, own, share);
   const blockers = openBlockersOf(nodes);
+  const boost = boosts({ nodes, blockers, own }, share);
   const ranked = new Map<number, Ranked>();
-  for (const node of nodes) {
-    const result = scored.get(node.number) as ReturnType<typeof scoreOf>;
-    const received = boost.get(node.number) ?? 0;
-    const penalty = effectiveSize(1, blockers.get(node.number)?.length ?? 0);
-    ranked.set(node.number, {
-      number: node.number,
+  for (const [number, result] of scored) {
+    const received = boost.get(number) ?? 0;
+    const penalty = effectiveSize(1, blockers.get(number)?.length ?? 0);
+    ranked.set(number, {
+      number,
       own: result.score,
       boost: received,
       score: result.score === undefined ? undefined : result.score / penalty + received,
