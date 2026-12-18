@@ -41,7 +41,9 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   forbiddenapis finding) and `TooFewBranchesForSwitch` (a pattern `switch` over a sealed type with
   two cases is the preferred form). `AvoidSynchronizedAtMethodLevel` stays, with a message that
   points at a lock, since its stock advice (a `synchronized` block) is what
-  `AvoidSynchronizedStatement` forbids.
+  `AvoidSynchronizedStatement` forbids. On the engine both skip a lock that guards only the class's
+  own memory the same way everywhere, and `AvoidSynchronizedStatement` a `volatile` double-checked
+  lazy initialisation (`nitpicker:inMemoryLock` in the engine README; PMD reports them all).
 - **Where they run.** `languages/java/gradle/pmd-ruleset.xml` holds the rules for main and test
   sources. `rules/guards-ruleset.xml` runs on main sources only (nitpicker writes a wrapper
   ruleset that excludes the test directories, with the same code on Gradle and Maven: the init
