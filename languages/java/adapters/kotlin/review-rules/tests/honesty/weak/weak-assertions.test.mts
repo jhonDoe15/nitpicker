@@ -91,6 +91,10 @@ describe('weak assertions in JUnit tests', () => {
         other shouldHaveSize 3`,
     ],
     [
+      'a check on a literal that names no value to follow later',
+      `        assertTrue("abc".isNotEmpty()) // weak`,
+    ],
+    [
       'a check that only says something is there',
       `        assertTrue(items.isNotEmpty()) // weak
         assertTrue(text.isNotBlank()) // weak
