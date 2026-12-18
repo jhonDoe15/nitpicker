@@ -98,3 +98,12 @@ fn spring_immutable_beans_leaves_bound_properties_alone() {
 fn spring_immutable_beans_leaves_plain_volatile_stores_alone() {
     assert_eq!(lines("bean-volatile", "SpringImmutableBeans"), ["Limits.java:9", "Limits.java:10", "Limits.java:11", "Limits.java:12"]);
 }
+
+/// A plain collection of a bean filled only by set-up code is not reported (#4233): an `@Autowired` method, a lambda a
+/// set-up method runs at once, a private helper only `@PostConstruct` calls, an `ApplicationReadyEvent` listener.
+/// Still reported: a collection a public method can change after start-up, and one a lambda set-up code hands to an
+/// executor changes.
+#[test]
+fn spring_bean_collection_state_leaves_set_up_writes_alone() {
+    assert_eq!(lines("bean-collections", "SpringBeanCollectionState"), ["Handlers.java:19", "Handlers.java:20"]);
+}

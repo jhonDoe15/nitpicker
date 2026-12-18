@@ -446,11 +446,13 @@ findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all
   from another file is not seen (known difference). A `volatile` field is a visible concurrency choice and is
   not reported while every write outside a lock is a plain store; `++`, `+=`, a store computed from its own value
   or a check-then-set outside a lock still is. `SpringBeanCollectionState` needs
-  both a plain collection and a write to it after startup. Writes in the constructor, an
-  initializer block, a `@PostConstruct` method, `InitializingBean.afterPropertiesSet()`,
-  `SmartInitializingSingleton.afterSingletonsInstantiated()`, a method that a `@Bean(initMethod = ...)`
-  in the same file names, or a private helper (two levels deep, also through
-  `this::register`) that only those call are startup and accepted; so are writes inside
+  both a plain collection and a write to it after startup. Writes the engine's context facts place at
+  set-up are accepted: the constructor, an initializer block, an injection or `@Bean` method, a
+  `@PostConstruct` method, `InitializingBean.afterPropertiesSet()`,
+  `SmartInitializingSingleton.afterSingletonsInstantiated()`, a runner, an `ApplicationReadyEvent` listener, a
+  method that a `@Bean(initMethod = ...)` in the same file names, a lambda such code runs before it returns
+  (`forEach`, `computeIfAbsent`), or a private helper (also through `this::register`) that only those call;
+  a lambda set-up code hands to an executor is not set-up; so are writes inside
   `synchronized` blocks or methods and in methods that take a `Lock`, and beans with
   `@RequestScope`, `@SessionScope` or a `@Scope` other than `singleton`. A write through a local
   variable or parameter that shadows the field's name is not a write to the field. The allowed form is a

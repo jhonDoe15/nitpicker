@@ -2,9 +2,7 @@
         message="Fill a plain collection of a shared singleton bean only at startup (the constructor, @PostConstruct or afterPropertiesSet) and keep it as Map.copyOf or List.copyOf, or use a ConcurrentHashMap or a cache (@Cacheable). Changed after startup, request threads would write to it at once.">
     <priority>2</priority>
     <properties><property name="xpath"><value><![CDATA[
-let $initNames := //Annotation[@SimpleName = 'Bean'][pmd-java:typeIs('org.springframework.context.annotation.Bean')]
-      /AnnotationMemberList/MemberValuePair[@Name = 'initMethod']//StringLiteral/@ConstValue
-return (//ClassDeclaration[ModifierList/Annotation[
+(//ClassDeclaration[ModifierList/Annotation[
     pmd-java:typeIs('org.springframework.stereotype.Component')
     or pmd-java:typeIs('org.springframework.stereotype.Service')
     or pmd-java:typeIs('org.springframework.stereotype.Repository')
@@ -32,26 +30,7 @@ return (//ClassDeclaration[ModifierList/Annotation[
         or pmd-java:typeIsExactly('java.util.TreeSet')
         or pmd-java:typeIsExactly('java.util.ArrayDeque')]
   return if (empty($collections)) then () else
-    let $starts := ($body/ConstructorDeclaration, $body/Initializer,
-          $body/MethodDeclaration[ModifierList/Annotation[
-            pmd-java:typeIs('jakarta.annotation.PostConstruct') or pmd-java:typeIs('javax.annotation.PostConstruct')]],
-          $body[parent::ClassDeclaration[pmd-java:typeIs('org.springframework.beans.factory.InitializingBean')]]
-            /MethodDeclaration[@Name = 'afterPropertiesSet'][@Arity = 0],
-          $body[parent::ClassDeclaration[pmd-java:typeIs(
-              'org.springframework.beans.factory.SmartInitializingSingleton')]]
-            /MethodDeclaration[@Name = 'afterSingletonsInstantiated'][@Arity = 0],
-          $body/MethodDeclaration[@Arity = 0][@Name = $initNames]),
-        $private := $body/MethodDeclaration[@Visibility = 'private'],
-        $calls := $body//(MethodCall[*[1][self::ArgumentList or self::ThisExpression[not(*)]]]
-          | MethodReference[*[1][self::ThisExpression[not(*)]]]),
-        $onlyFrom := function($method, $callers) {
-          let $uses := $calls[@MethodName = $method/@Name]
-          return exists($uses)
-            and (every $use in $uses satisfies exists($use/ancestor::* intersect $callers))
-        },
-        $helpers := $private[$onlyFrom(., $starts)],
-        $startup := ($starts, $helpers, $private[$onlyFrom(., ($starts, $helpers))]),
-        $unguarded := $body/MethodDeclaration[not(exists(. intersect $startup))]
+    let $unguarded := $body/MethodDeclaration
           [not(pmd-java:modifiers() = 'synchronized')]
           [not(.//MethodCall[@MethodName = ('lock', 'lockInterruptibly', 'tryLock')]
             [*[1][pmd-java:typeIs('java.util.concurrent.locks.Lock')
@@ -65,7 +44,7 @@ return (//ClassDeclaration[ModifierList/Annotation[
           'push', 'pop', 'poll', 'offer', 'addFirst', 'addLast')]
         [*[1][(self::FieldAccess or (self::VariableAccess
           and not(ancestor::MethodDeclaration[1]//VariableId[@Name = $name]))) and @Name = $name]]
-        [not(ancestor::SynchronizedStatement)])]
+        [not(ancestor::SynchronizedStatement)][not(nitpicker:runsAt('setup'))])]
 )) | ()
 ]]></value></property></properties>
   </rule>
