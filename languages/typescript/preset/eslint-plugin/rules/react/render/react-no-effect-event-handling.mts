@@ -177,12 +177,12 @@ function isSettledState(sourceCode: SourceCode, definition: Definition): boolean
     return false;
   }
   const setter = declarator.id.elements[1];
-  const references =
-    setter?.type === AST_NODE_TYPES.Identifier
-      ? (variableNamed(sourceCode, setter)?.references ?? [])
-      : [];
-  return references.some(
-    (reference) => reference.isRead() && inAsyncCallback(reference.identifier),
+  const variable =
+    setter?.type === AST_NODE_TYPES.Identifier ? variableNamed(sourceCode, setter) : undefined;
+  return (
+    variable?.references.some(
+      (reference) => reference.isRead() && inAsyncCallback(reference.identifier),
+    ) === true
   );
 }
 

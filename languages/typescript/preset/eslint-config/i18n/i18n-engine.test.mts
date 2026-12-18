@@ -42,6 +42,8 @@ describe('the formatjs rules on the engine', () => {
     expect(formatjsRulesOnEngine([presetGroup({})])).toEqual([]);
     const limit = { rules: { [COMPLEX]: ['error', { limit: 1.5 }] }, settings: { formatjs: {} } };
     expect(formatjsRulesOnEngine([limit])).toEqual([]);
+    const scalar = { rules: { [COMPLEX]: ['error', 3] }, settings: { formatjs: {} } };
+    expect(formatjsRulesOnEngine([scalar])).toEqual([]);
   });
 
   it('runs a rule a group turns off whatever the group sets', () => {

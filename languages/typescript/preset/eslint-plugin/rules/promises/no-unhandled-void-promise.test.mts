@@ -179,7 +179,19 @@ tester.run('no-unhandled-void-promise', rule, {
       "import { runDetached } from './jobs';\nexport function start() { void runDetached(() => report('a')); }",
       { invalid: true },
     ),
+    typed(
+      'declare const dynamic: Function;\nexport function start() { void (dynamic() as Promise<void>); }',
+      { invalid: true },
+    ),
     typed('export function start(job: Promise<void>) { void job; }', { invalid: true }),
+    typed(
+      "import { QueryClient } from '@tanstack/query-core';\nexport function start(client: QueryClient) { const pick = () => client.invalidateQueries; void pick()(); }",
+      { invalid: true },
+    ),
+    typed(
+      'declare const job: (() => Promise<void>) | ((id?: number) => Promise<void>);\nexport function start() { void job(); }',
+      { invalid: true },
+    ),
     typed('export function start(job: Promise<void> | undefined) { void job; }', { invalid: true }),
     typed("export function start() { void Promise.all([report('a')]); }", { invalid: true }),
     typed("export function start() { void report('a').then(() => count()); }", { invalid: true }),

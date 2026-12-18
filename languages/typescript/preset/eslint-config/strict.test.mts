@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { failureMessagesFor } from './typed/lint-fixture.mts';
-import { restrictedSyntaxFor, strictSyntaxConfig } from './strict.mts';
+import { defaultResolvedLayout } from '../layout.mts';
+import { restrictedSyntaxFor, strictSyntaxConfig, strictSyntaxConfigFor } from './strict.mts';
 
 function messages(code: string, filename: string = 'src/fixture.ts') {
   return failureMessagesFor({ config: strictSyntaxConfig(), filename, code });
@@ -117,5 +118,19 @@ describe('strict declaration and control-flow rules', () => {
 
   it('still bans other forms in a config file', () => {
     expect(messages('enum A { B }', 'src/app.config.ts')).toHaveLength(1);
+  });
+});
+
+describe('the files the strict config ignores', () => {
+  it('are the lint ignores of the layout, or its excluded files when it has none', () => {
+    const withIgnores = { ...defaultResolvedLayout, excludedGlobs: ['out/**'] };
+    const withoutIgnores = { ...withIgnores };
+    Reflect.deleteProperty(withoutIgnores, 'lintIgnoredGlobs');
+    withIgnores.lintIgnoredGlobs = ['gen/**'];
+
+    expect([withIgnores, withoutIgnores].map((own) => strictSyntaxConfigFor(own)[0])).toEqual([
+      { ignores: ['gen/**'] },
+      { ignores: ['out/**'] },
+    ]);
   });
 });

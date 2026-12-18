@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { variableNamed, type SourceCode } from '../../typed/node-views.mts';
 
 const { DefinitionType } = TSESLint.Scope;
 
@@ -31,7 +32,7 @@ function assignedValue(
     : undefined;
 }
 
-export function savedValues(variable: TSESLint.Scope.Variable): TSESTree.Node[] | undefined {
+function savedValues(variable: TSESLint.Scope.Variable): TSESTree.Node[] | undefined {
   const values = declaredValues(variable);
   const names = new Set<TSESTree.Node>(variable.defs.map((definition) => definition.name));
   for (const reference of variable.references) {
@@ -45,4 +46,12 @@ export function savedValues(variable: TSESLint.Scope.Variable): TSESTree.Node[] 
     values.push(value);
   }
   return values;
+}
+
+export function savedValuesOf(
+  sourceCode: SourceCode,
+  saved: TSESTree.Identifier,
+): TSESTree.Node[] | undefined {
+  const variable = variableNamed(sourceCode, saved);
+  return variable === undefined ? undefined : savedValues(variable);
 }

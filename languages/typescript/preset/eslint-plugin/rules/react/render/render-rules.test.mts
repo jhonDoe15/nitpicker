@@ -242,6 +242,9 @@ tester.run('react-no-direct-dom', reactNoDirectDom, {
   ],
 });
 
+const DATA_STATE = 'const [data, setData] = useState(); ';
+const REACTING = 'useEffect(() => { onSave(data); }, [data]);';
+
 tester.run('react-no-effect-event-handling', reactNoEffectEventHandling, {
   valid: [
     inPanel('useEffect(() => { onSave(); }, []);'),
@@ -262,6 +265,19 @@ tester.run('react-no-effect-event-handling', reactNoEffectEventHandling, {
     inPanel('useEffect(() => { items[onSave](); }, [items]);'),
     inPanel('useEffect(() => { store.onSave(); }, [items]);'),
     inPanel('useEffect(() => { onSave; }, [items]);'),
+    ...[
+      'useEffect(() => { async function load() { setData(await read()); } void load(); }, []);',
+      'useEffect(() => { read().then((value) => setData(value)); }, []);',
+      'useEffect(() => { read().catch((error) => setData(error)); }, []);',
+      'useEffect(() => { read().finally(() => setData(1)); }, []);',
+    ].map((load) => inPanel(`${DATA_STATE}${load} ${REACTING}`)),
+    inPanel(`const [data, setData] = useCustom(); ${REACTING}`),
+    inPanel('const data = useQuery(); useEffect(() => { if (data) { onSave(); } }, [data]);'),
+    inPanel('const data = useQuery(); useEffect(() => { data && onSave(); }, [data]);'),
+    inPanel('const data = useQuery(); useEffect(() => { data ? onSave() : onClose(); }, [data]);'),
+    inPanel('const data = useQuery(); useEffect(() => { onSave({ data }); }, [items]);'),
+    inPanel('const data = useQuery(); useEffect(() => { onSave(items[data]); }, [items]);'),
+    inPanel('const data = useQuery(); useEffect(() => { onSave({ [data]: 1 }); }, [items]);'),
     inPanel(
       'const ref = useRef(null); useEffect(() => { onSave(ref.current.offsetWidth); }, [items]);',
     ),
@@ -275,6 +291,41 @@ tester.run('react-no-effect-event-handling', reactNoEffectEventHandling, {
     'export function Panel(props) { const onSave = props.onSave ?? noop; useEffect(() => { onSave(); }, [props.value]); return <div />; }',
   ].map(valid),
   invalid: [
+    ...[
+      'useEffect(() => { setData(1); }, []);',
+      'useEffect(() => { read().then((value) => setData(value)); }, []);'.replace('then', 'map'),
+      'const apply = () => setData(1);',
+      'let data;',
+    ].map((load) =>
+      invalid(inPanel(`${DATA_STATE}${load} ${REACTING}`), {
+        messageId: 'effectEvent',
+        data: { name: 'onSave' },
+      }),
+    ),
+    ...[
+      'const [data] = useState(); ',
+      'const [data, [setData]] = useState(); ',
+      'const { data } = useState(); ',
+      'const data = items.length; ',
+    ].map((state) =>
+      invalid(inPanel(`${state}${REACTING}`), {
+        messageId: 'effectEvent',
+        data: { name: 'onSave' },
+      }),
+    ),
+    ...[
+      'onSave(items.data);',
+      'onSave(undeclaredName);',
+      'onSave({ data: 1 });',
+      'if (onSave(items)) { items.length; }',
+    ].map((call) =>
+      invalid(inPanel(`const data = useQuery(); useEffect(() => { ${call} }, [items]);`), {
+        messageId: 'effectEvent',
+      }),
+    ),
+    invalid(inPanel('const data = useQuery(); useEffect(() => { onSave() && data; }, [items]);'), {
+      messageId: 'effectEvent',
+    }),
     invalid(inPanel('useEffect(() => { onSave(items); }, [items, onSave]);'), {
       messageId: 'effectEvent',
       data: { name: 'onSave' },

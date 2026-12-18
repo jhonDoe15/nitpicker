@@ -61,6 +61,18 @@ describe('testing-library/prefer-user-event-setup', () => {
   });
 });
 
+describe('a private member of the user-event namespace', () => {
+  it('is not taken for a direct call', async () => {
+    const code = [
+      "import * as UE from '@testing-library/user-event';",
+      "it('clicks', async () => { class Holder { #userEvent = 1; run() { UE.#userEvent.click(); } } });",
+    ].join('\n');
+    const [result] = await eslint.lintText(code, { filePath: path.join(root, 'test/b.test.tsx') });
+
+    expect(result?.messages.map(({ message }) => message)).toEqual([]);
+  });
+});
+
 describe('testing-library rules the engine ran', () => {
   afterAll(() => {
     replayEngineFindingsFrom(undefined);

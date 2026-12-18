@@ -135,6 +135,10 @@ ruleTester.run('no-mocking-subject-under-test', noMockingSubjectUnderTest, {
     },
     {
       filename: '/repo/src/main/handler.test.ts',
+      code: "import { handle } from './handler'; import { logger } from './logger'; vi.mock('./logger'); loader()('./other'); require(modulePath); require();",
+    },
+    {
+      filename: '/repo/src/main/handler.test.ts',
       code: "import { logger } from './logger'; vi.mock('./logger'); const { handle } = await vi.importActual('./handler');",
     },
     {
@@ -229,7 +233,7 @@ ruleTester.run(
       },
       {
         filename: testFile,
-        code: 'const tsconfig = { compilerOptions: { noLib: true, types: [] } }; writeFileSync(file, JSON.stringify(tsconfig));',
+        code: 'const tsconfig = { compilerOptions: { noLib: true, types: [] } }; writeFileSync(file, JSON.stringify(tsconfig)); writeFileSync(file, JSON.stringify(readConfig()));',
       },
       {
         filename: testFile,
