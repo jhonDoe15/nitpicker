@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
+import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
+import { withSpotbugsEngineResults } from './engine/spotbugs-engine-findings.mts';
+import { withoutClassesWithoutSource } from './spotbugs-sources.mts';
+
+const projectWith = useTempProjects('nitpicker-spotbugs-sources-');
+
+function result(rule: string, uri: string): SarifResult {
+  return {
+    ruleId: rule,
+    message: { text: rule, arguments: [] },
+    locations: [{ physicalLocation: { artifactLocation: { uri }, region: { startLine: 3 } } }],
+  };
+}
+
+function log(...results: readonly SarifResult[]): SarifLog {
+  return { version: '2.1.0', runs: [{ tool: { driver: { name: 'SpotBugs' } }, results }] };
+}
+
+function rulesOf(kept: SarifLog): unknown[] {
+  return (kept.runs ?? []).flatMap((run) => (run.results ?? []).map((entry) => entry.ruleId));
+}
+
+describe('withoutClassesWithoutSource', () => {
+  it('counts an engine result placed in a file that does not exist instead of dropping it quietly', () => {
+    const root = projectWith({ 'shop/Cart.java': 'class Cart {}\n' });
+    const merged = withSpotbugsEngineResults(
+      log(),
+      log(
+        result('RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE', 'shop@order/Cart.java'),
+        result('DC_DOUBLECHECK', 'shop/Cart.java'),
+      ),
+    );
+
+    const { log: kept, unplaced } = withoutClassesWithoutSource(merged, root);
+
+    expect(rulesOf(kept)).toStrictEqual(['DC_DOUBLECHECK']);
+    expect(unplaced).toStrictEqual([
+      {
+        tool: 'spotbugs',
+        rule: 'processing-error',
+        path: '.',
+        identity: 'processing-error:spotbugs-engine-places',
+        message:
+          'nitpicker placed 1 engine SpotBugs findings in files that do not exist, so they are not shown: ' +
+          'RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE in shop@order/Cart.java',
+        classification: 'descriptive',
+      },
+    ]);
+  });
+
+  it('names the first few unplaced engine results and counts the rest', () => {
+    const root = projectWith({ 'shop/Cart.java': 'class Cart {}\n' });
+    const lost = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((name) =>
+      result('DC_DOUBLECHECK', `x/${name}.java`),
+    );
+
+    const { unplaced } = withoutClassesWithoutSource(
+      withSpotbugsEngineResults(log(), log(...lost)),
+      root,
+    );
+
+    expect(unplaced[0]?.message).toMatch(
+      /^nitpicker placed 7 engine .* in x\/E\.java and 2 more$/u,
+    );
+  });
+
+  it('drops a SpotBugs result on a class without source quietly, as for generated code', () => {
+    const root = projectWith({ 'shop/Cart.java': 'class Cart {}\n' });
+    const jvm = log(
+      result('URF_UNREAD_FIELD', 'gen/Built.java'),
+      result('URF_UNREAD_FIELD', 'shop/Cart.java'),
+    );
+
+    const { log: kept, unplaced } = withoutClassesWithoutSource(
+      withSpotbugsEngineResults(jvm, log()),
+      root,
+    );
+
+    expect([rulesOf(kept), unplaced]).toStrictEqual([['URF_UNREAD_FIELD'], []]);
+  });
+
+  it('keeps a result without a file', () => {
+    const root = projectWith({});
+    const located = { ruleId: 'SE_BAD_FIELD', message: { text: 'x' } };
+
+    const { log: kept, unplaced } = withoutClassesWithoutSource(log(located), root);
+
+    expect([rulesOf(kept), unplaced]).toStrictEqual([['SE_BAD_FIELD'], []]);
+  });
+});

@@ -175,8 +175,9 @@ for the brace of `case X: {` on its own line, which neither formatter does). The
 formatters agree on stay on: `WhitespaceAround`, `WhitespaceAfter`, `GenericWhitespace`,
 `MethodParamPad`, `ParenPad`, `NoWhitespaceBefore`, `LeftCurlyEol` (the other `LeftCurly`) and
 `RightCurly`, `FileTabCharacter`, and
-`Indentation` at the measured width (2 by default; at 4 the `basicOffset`, `caseIndent` and
-`arrayInitIndent` of the bundled check become 4; for tab-indented files `Indentation` and
+`Indentation` at the measured width (2 by default; at 4 the `basicOffset` and `caseIndent` of the
+bundled check become 4 and its `arrayInitIndent` becomes 8, which with the line-wrapping indentation of 4
+accepts array-initializer elements at +4 or +8; for tab-indented files `Indentation` and
 `FileTabCharacter` are removed). Checkstyle's `UnusedImports` is added to the bundled checks, so an
 unused import is still a finding; Error Prone's `RemoveUnusedImports` stays off and PMD has no
 unused-import rule in the ruleset. The init script (`nitpicker.init.gradle`, reading
