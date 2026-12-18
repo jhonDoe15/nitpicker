@@ -15,7 +15,7 @@ const LAYER_PACKAGES: &[&str] = &[
     "controller", "controllers", "service", "services", "repository", "repositories", "entity", "entities", "model", "models", "dto",
     "dtos", "dao", "daos", "util", "utils", "common", "web", "api", "rest", "resource", "resources", "persistence", "domain", "mapper",
     "mappers", "exception", "exceptions", "adapter", "adapters", "application", "infrastructure", "infra", "port", "ports", "usecase",
-    "usecases", "helper", "helpers",
+    "usecases", "helper", "helpers", "db", "config", "properties",
 ];
 
 /// The longest package prefix the `@SpringBootApplication` classes share; none when there is no such class or
@@ -61,13 +61,12 @@ pub fn check(classes: &Classes, root: &str, sink: &mut Vec<Found>) {
         }
         if path.is_empty() {
             root_class(classes, name, sink);
-        } else if is_layer(path[0]) {
-            add(sink, classes, LAYOUT, name, path[0]);
-        }
-        if path.first() == Some(&SHARED) {
+        } else if path[0] == SHARED {
             shared_class(classes, name, root, sink);
-        } else if !path.is_empty() && !is_layer(path[0]) {
+        } else if is_feature(path[0]) {
             feature_class(classes, name, path[0], root, sink);
+        } else {
+            add(sink, classes, LAYOUT, name, path[0]);
         }
     }
 }

@@ -21,7 +21,7 @@ final class Layout {
           "entity", "entities", "model", "models", "dto", "dtos", "dao", "daos", "util", "utils", "common",
           "web", "api", "rest", "resource", "resources", "persistence", "domain", "mapper", "mappers",
           "exception", "exceptions", "adapter", "adapters", "application", "infrastructure", "infra",
-          "port", "ports", "usecase", "usecases", "helper", "helpers");
+          "port", "ports", "usecase", "usecases", "helper", "helpers", "db", "config", "properties");
 
   private Layout() {}
 
@@ -52,13 +52,12 @@ final class Layout {
       }
       if (path.length == 0) {
         rootClass(type, main, sink);
-      } else if (LAYER_PACKAGES.contains(path[0])) {
-        Found.add(sink, LAYOUT, type, path[0]);
-      }
-      if (path.length > 0 && path[0].equals(SHARED)) {
+      } else if (path[0].equals(SHARED)) {
         sharedClass(type, root, sink);
-      } else if (path.length > 0 && !LAYER_PACKAGES.contains(path[0])) {
+      } else if (isFeature(path[0])) {
         featureClass(type, path[0], root, sink);
+      } else {
+        Found.add(sink, LAYOUT, type, path[0]);
       }
     }
   }
