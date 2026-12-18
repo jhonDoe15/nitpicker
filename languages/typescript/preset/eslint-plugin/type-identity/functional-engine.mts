@@ -7,7 +7,7 @@ export const ENGINE_FUNCTIONAL_RULES: ReadonlySet<string> = new Set([
 ]);
 
 /** The functional rules the engine runs with the compiler's type answers, each with the options it ports. */
-export const ENGINE_TYPED_FUNCTIONAL_RULES: ReadonlyMap<string, readonly unknown[]> = new Map([
+const ENGINE_TYPED_FUNCTIONAL_RULES: ReadonlyMap<string, readonly unknown[]> = new Map([
   [
     'functional/prefer-immutable-types',
     [{ enforcement: 'ReadonlyDeep', variables: { ignoreInFunctions: true } }],

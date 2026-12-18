@@ -54,10 +54,7 @@ function declaredName(node: TSESTree.Node): string | undefined {
   if (isMember(node)) {
     return keyName(node.key);
   }
-  const declaration =
-    hasKind(node, 'ExportNamedDeclaration') || hasKind(node, 'ExportDefaultDeclaration')
-      ? node.declaration
-      : undefined;
+  const declaration = isExportDeclaration(node) ? node.declaration : undefined;
   if (!hasKind(declaration, 'VariableDeclaration')) {
     return declaration !== undefined &&
       declaration !== null &&
@@ -73,11 +70,14 @@ function declaredName(node: TSESTree.Node): string | undefined {
     : undefined;
 }
 
+function isExportDeclaration(
+  node: TSESTree.Node,
+): node is TSESTree.ExportNamedDeclaration | TSESTree.ExportDefaultDeclaration {
+  return hasKind(node, 'ExportNamedDeclaration') || hasKind(node, 'ExportDefaultDeclaration');
+}
+
 function declarationKind(node: TSESTree.Node): 'type' | 'member' {
-  const declaration =
-    hasKind(node, 'ExportNamedDeclaration') || hasKind(node, 'ExportDefaultDeclaration')
-      ? node.declaration
-      : undefined;
+  const declaration = isExportDeclaration(node) ? node.declaration : undefined;
   return declaration !== undefined &&
     declaration !== null &&
     TYPE_DECLARATIONS.has(declaration.type)

@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { ancestorsOf } from '../../analysis/ancestry.mts';
 import { depthFirst, isNode, objectChildren } from '../../typed/node-views.mts';
 import { TYPE_WRAPPERS, unwrapOf } from '../../typed/syntax-views.mts';
 import { lastName, propertyName } from './catch-shapes.mts';
@@ -15,6 +16,7 @@ const COMPARISONS = new Set(['===', '!==', '==', '!=', '<', '>', '<=', '>=', 'in
 const STATE_SETTER = /^set[A-Z]\w*$/u;
 const FAILURE_STATE = /error|fail|invalid|warning|problem/iu;
 const DISPATCH = 'dispatch';
+const SETTER_PREFIX = 'set';
 const NOTIFIERS: ReadonlySet<string> = new Set([
   'toast',
   'notify',
@@ -32,19 +34,17 @@ function isFunctionNode(node: TSESTree.Node): node is FunctionNode {
 }
 
 function enclosingFunction(node: TSESTree.Node): FunctionNode | undefined {
-  let current: TSESTree.Node | null | undefined = node.parent;
-  while (current !== undefined && current !== null && !isFunctionNode(current)) {
-    current = current.parent;
-  }
-  return current ?? undefined;
+  return ancestorsOf(node).find(isFunctionNode);
 }
 
-function isBooleanLiteral(node: TSESTree.Node | null): boolean {
-  return node?.type === AST_NODE_TYPES.Literal && typeof node.value === 'boolean';
+function isBooleanLiteral(statement: TSESTree.ReturnStatement): boolean {
+  const { argument } = statement;
+  return argument?.type === AST_NODE_TYPES.Literal && typeof argument.value === 'boolean';
 }
 
-function isBooleanValue(node: TSESTree.Node | null): boolean {
-  const value = node === null ? undefined : unwrapOf(node, TYPE_WRAPPERS);
+function isBooleanValue(statement: TSESTree.ReturnStatement): boolean {
+  const { argument } = statement;
+  const value = argument === null ? undefined : unwrapOf(argument, TYPE_WRAPPERS);
   if (value === undefined) {
     return false;
   }
@@ -54,7 +54,7 @@ function isBooleanValue(node: TSESTree.Node | null): boolean {
   if (value.type === AST_NODE_TYPES.BinaryExpression) {
     return COMPARISONS.has(value.operator);
   }
-  return isBooleanLiteral(value);
+  return value.type === AST_NODE_TYPES.Literal && typeof value.value === 'boolean';
 }
 
 function ownReturns(owner: FunctionNode): TSESTree.ReturnStatement[] {
@@ -73,11 +73,11 @@ function ownReturns(owner: FunctionNode): TSESTree.ReturnStatement[] {
 
 export function isBooleanFailureReturn(statement: TSESTree.ReturnStatement): boolean {
   const owner = enclosingFunction(statement);
-  if (owner === undefined || !isBooleanLiteral(statement.argument)) {
+  if (owner === undefined || !isBooleanLiteral(statement)) {
     return false;
   }
   const others = ownReturns(owner).filter((other) => other !== statement);
-  return others.length > 0 && others.every((other) => isBooleanValue(other.argument));
+  return others.length > 0 && others.every((other) => isBooleanValue(other));
 }
 
 function setsFailureState(argument: TSESTree.Node | undefined): boolean {
@@ -117,7 +117,8 @@ export function recordsFailureState(call: TSESTree.CallExpression): boolean {
   }
   if (callee.type === AST_NODE_TYPES.Identifier) {
     return (
-      (STATE_SETTER.test(callee.name) && FAILURE_STATE.test(callee.name.slice(3))) ||
+      (STATE_SETTER.test(callee.name) &&
+        FAILURE_STATE.test(callee.name.slice(SETTER_PREFIX.length))) ||
       NOTIFIERS.has(callee.name)
     );
   }
