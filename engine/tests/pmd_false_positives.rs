@@ -362,3 +362,10 @@ fn throwable_caught_by_a_health_probe_into_its_status_is_not_reported() {
 fn test_class_without_test_cases_skips_support_classes() {
     assert_eq!(lines("support-classes", "TestClassWithoutTestCases"), ["EmptiedTest.java:3"]);
 }
+
+/// Under Lombok's `@Builder.Default` the initializer is the builder's default and is not reported (#4207); the same
+/// initializer without the annotation still is.
+#[test]
+fn redundant_field_initializer_skips_builder_defaults() {
+    assert_eq!(lines("builder-defaults", "RedundantFieldInitializer"), ["Options.java:12", "Options.java:16"]);
+}

@@ -636,6 +636,18 @@ return ./MethodCall[ArgumentList/*[1][self::StringLiteral]]
     <!-- A capacity hint is a micro-optimization; asking for one only adds magic numbers. -->
     <exclude name="InsufficientStringBufferDeclaration"/>
     <exclude name="UseStringBufferForStringAppends"/>
+    <exclude name="RedundantFieldInitializer"/>
+  </rule>
+  <rule ref="category/java/performance.xml/RedundantFieldInitializer">
+    <properties>
+      <!-- Under Lombok's @Builder.Default the initializer is the builder's default; without it the builder has none. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+ancestor-or-self::FieldDeclaration[1]/ModifierList/Annotation
+  [pmd-java:typeIs('lombok.Builder$Default') or (@SimpleName = 'Default' and ClassType/ClassType[@SimpleName = 'Builder'])]
+]]></value>
+      </property>
+    </properties>
   </rule>
   <rule ref="category/java/performance.xml/UseStringBufferForStringAppends">
     <properties>
