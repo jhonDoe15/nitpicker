@@ -165,3 +165,11 @@ fn io_call_in_loop_leaves_worker_polling_loops_alone() {
 fn spring_bean_collection_state_places_helpers_and_stream_steps() {
     assert_eq!(lines("bean-helpers", "SpringBeanCollectionState"), ["Helpers.java:12", "Helpers.java:13"]);
 }
+
+/// A get-then-set on an atomic in a hook that runs once, on one thread, when the application has started (a runner, a
+/// Play plugin's start hooks, a private helper only they call) is not reported (#4059). Still reported: the same check in
+/// a per-request method, in `@PostConstruct` (a scoped bean runs it once per instance) and in a lambda a thread runs.
+#[test]
+fn atomic_get_then_set_leaves_start_up_hooks_alone() {
+    assert_eq!(lines("atomic-startup", "AtomicGetThenSet"), ["Reloader.java:34", "Reloader.java:58", "Reloader.java:66"]);
+}
