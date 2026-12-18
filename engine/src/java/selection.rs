@@ -3,13 +3,11 @@
 //! pattern or a rule of the `--xpath-rules` file runs its group narrowed to the names given. A group named as a
 //! whole runs whole, unless `--errorprone-only`, `--spotbugs-only` or `--xpath-only` narrows it. A name that is
 //! both an engine rule and a check (`ParameterName`) runs the engine rule; the setting of the group runs the check.
+use crate::engine::request::Request;
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
 
 /// The groups whose members `--rules` can name, with the setting that narrows each.
 const GROUPS: &[(&str, &str)] = &[("_ErrorProne", "--errorprone-only"), ("_SpotBugs", "--spotbugs-only"), ("_XPath", "--xpath-only")];
-
-static NAMED: OnceLock<BTreeMap<&'static str, Vec<String>>> = OnceLock::new();
 
 /// The members of a group, for `--rules` and `list-rules`.
 pub fn members(group: &str) -> Vec<String> {
@@ -21,8 +19,9 @@ pub fn members(group: &str) -> Vec<String> {
     }
 }
 
-/// The rule ids the runner selects for the names of `--rules`, or the names that are no rule, check or pattern.
-pub fn resolve(names: &[String], rule_ids: &[&'static str]) -> Result<Vec<String>, Vec<String>> {
+/// The rule ids the runner selects for the names of `--rules`, with the members it named of each group for the
+/// request's `named`, or the names that are no rule, check or pattern.
+pub fn resolve(names: &[String], rule_ids: &[&'static str]) -> Result<(Vec<String>, BTreeMap<&'static str, Vec<String>>), Vec<String>> {
     let members: Vec<(&'static str, Vec<String>)> = GROUPS.iter().map(|(group, _)| (*group, members(group))).collect();
     let mut ids: Vec<String> = Vec::new();
     let mut named: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
@@ -44,14 +43,13 @@ pub fn resolve(names: &[String], rule_ids: &[&'static str]) -> Result<Vec<String
     named.retain(|group, _| !names.iter().any(|name| name == group));
     let mut seen = std::collections::HashSet::new();
     ids.retain(|id| seen.insert(id.clone()));
-    let _ = NAMED.set(named);
-    if unknown.is_empty() { Ok(ids) } else { Err(unknown) }
+    if unknown.is_empty() { Ok((ids, named)) } else { Err(unknown) }
 }
 
 /// The names a group is narrowed to: its setting, and the members `--rules` named. `None`: every member.
-pub fn of(group: &str) -> Option<Vec<String>> {
-    let setting = GROUPS.iter().find(|(name, _)| *name == group).and_then(|(_, flag)| crate::engine::settings::names(flag));
-    let named = NAMED.get().and_then(|named| named.get(group)).cloned();
+pub fn of(request: &Request, group: &str) -> Option<Vec<String>> {
+    let setting = GROUPS.iter().find(|(name, _)| *name == group).and_then(|(_, flag)| request.names(flag));
+    let named = request.named.get(group).cloned();
     match (setting, named) {
         (None, None) => None,
         (setting, named) => Some(setting.into_iter().flatten().chain(named.into_iter().flatten()).collect()),

@@ -44,7 +44,7 @@ impl Language for Rust {
     fn grammar(&self) -> tree_sitter::Language {
         tree_sitter_rust::LANGUAGE.into()
     }
-    fn rules(&self) -> Vec<Box<dyn FileRule>> {
+    fn rules(&self, _options: &crate::engine::Options) -> Vec<Box<dyn FileRule>> {
         let mut rules: Vec<Box<dyn FileRule>> = vec![Box::new(CustomRules)];
         rules.extend(rules::all());
         rules

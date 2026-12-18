@@ -156,12 +156,12 @@ struct Scan {
 
 thread_local! {
     /// The scans of the file being checked, by top-level class node.
-    static SCANS: RefCell<((String, usize), HashMap<usize, Rc<Scan>>)> = RefCell::new(((String::new(), 0), HashMap::new()));
+    static SCANS: RefCell<((u64, String, usize), HashMap<usize, Rc<Scan>>)> = RefCell::new(((u64::MAX, String::new(), 0), HashMap::new()));
 }
 
 impl Scan {
     fn of(context: &Context, top: Node) -> Rc<Scan> {
-        let file = (context.file.path.clone(), context.file.text.as_ptr() as usize);
+        let file = (context.project.run, context.file.path.clone(), context.file.text.as_ptr() as usize);
         SCANS.with(|scans| {
             let mut scans = scans.borrow_mut();
             if scans.0 != file {

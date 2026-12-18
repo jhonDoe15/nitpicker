@@ -14,7 +14,7 @@ pub fn run(rest: &[String]) {
     let mut min_tokens = 0usize;
     let mut dump = false;
     let mut file_list: Option<String> = None;
-    let mut options = engine::Options::default();
+    let mut options = engine::Options { request: engine::request::Request::from_settings(), ..engine::Options::default() };
     let mut custom_paths = Vec::new();
     let format = report::Format::given();
     while let Some(argument) = arguments.next() {
@@ -50,12 +50,13 @@ pub fn run(rest: &[String]) {
         args::fail("--custom-rules does not go with --audit-calls");
     }
     if !custom_paths.is_empty() || only.iter().flatten().any(|name| name.starts_with("custom/")) {
-        custom::java::activate(custom_rules(&custom_paths, only.as_deref(), |language| language == custom::language::Language::Java));
+        options.request.custom_java = Some(custom::java::activate(custom_rules(&custom_paths, only.as_deref(), |language| language == custom::language::Language::Java)));
         only = only.map(|ids| ids.into_iter().filter(|id| !id.starts_with("custom/")).collect());
     }
     if let Some(names) = only.take() {
         let ids: Vec<&'static str> = java::Java::built_in().iter().map(|rule| rule.id()).chain([java::XPATH_RULES]).collect();
-        only = Some(java::selection::resolve(&names, &ids).unwrap_or_else(|unknown| args::fail(&format!("unknown rules: {}", unknown.join(", ")))));
+        let (ids, named) = java::selection::resolve(&names, &ids).unwrap_or_else(|unknown| args::fail(&format!("unknown rules: {}", unknown.join(", "))));
+        (only, options.request.named) = (Some(ids), named);
     }
     let language = java::Java;
     if dump {
@@ -80,7 +81,7 @@ pub fn run(rest: &[String]) {
     let listed = started.elapsed();
     let result = engine::runner::run(&files, &language, only.as_deref(), min_tokens, &options);
     let analyzed = started.elapsed();
-    custom::java::write_stats();
+    custom::java::write_stats(options.request.custom_java.as_deref());
     let call_audit = (!options.audit_calls.is_empty()).then(java::errorprone::call_audit::counts);
     args::emit(out.as_deref(), &serde_json::to_string(&java_report(&result, call_audit, format)).expect("json"));
     eprintln!(
