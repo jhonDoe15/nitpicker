@@ -135,15 +135,7 @@ ruleTester.run('no-mocking-subject-under-test', noMockingSubjectUnderTest, {
     },
     {
       filename: '/repo/src/main/handler.test.ts',
-      code: "import { handle } from './handler'; import { logger } from './logger'; vi.mock('./logger'); const loaded = loader()('./other');",
-    },
-    {
-      filename: '/repo/src/main/handler.test.ts',
-      code: "import { handle } from './handler'; import { logger } from './logger'; vi.mock('./logger'); const loaded = require(modulePath);",
-    },
-    {
-      filename: '/repo/src/main/handler.test.ts',
-      code: "import { handle } from './handler'; import { logger } from './logger'; vi.mock('./logger'); const loaded = require();",
+      code: "import { handle } from './handler'; import { logger } from './logger'; vi.mock('./logger'); loader()('./other'); require(modulePath); require();",
     },
     {
       filename: '/repo/src/main/handler.test.ts',
@@ -241,11 +233,7 @@ ruleTester.run(
       },
       {
         filename: testFile,
-        code: 'const tsconfig = { compilerOptions: { noLib: true, types: [] } }; writeFileSync(file, JSON.stringify(tsconfig));',
-      },
-      {
-        filename: testFile,
-        code: 'writeFileSync(file, JSON.stringify(readConfig()));',
+        code: 'const tsconfig = { compilerOptions: { noLib: true, types: [] } }; writeFileSync(file, JSON.stringify(tsconfig)); writeFileSync(file, JSON.stringify(readConfig()));',
       },
       {
         filename: testFile,

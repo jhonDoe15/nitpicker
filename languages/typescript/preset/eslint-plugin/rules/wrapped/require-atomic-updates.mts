@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { chainOf, isNode, nameOf, variableNamed, type SourceCode } from '../typed/node-views.mts';
 import { memberKeyOf } from '../typed/syntax-views.mts';
-import { savedValues } from './atomic-updates/saved-values.mts';
+import { savedValuesOf } from './atomic-updates/saved-values.mts';
 import { reportedNode, ruleModule, withReportFilter, type Context } from './report-filter.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
@@ -251,14 +251,6 @@ function readsWrittenLocation(
 function chainPath(expression: TSESTree.Node): string[] | undefined {
   const chain = memberChain(expression);
   return chain === undefined ? undefined : [chain.root.name, ...chain.keys];
-}
-
-function savedValuesOf(
-  sourceCode: SourceCode,
-  saved: TSESTree.Identifier,
-): TSESTree.Node[] | undefined {
-  const variable = variableNamed(sourceCode, saved);
-  return variable === undefined ? undefined : savedValues(variable);
 }
 
 function allReadFrom(values: readonly TSESTree.Node[] | undefined, key: string): boolean {

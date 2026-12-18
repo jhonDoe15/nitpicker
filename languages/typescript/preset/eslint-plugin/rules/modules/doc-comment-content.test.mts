@@ -2,11 +2,17 @@ import { parse } from '@typescript-eslint/parser';
 import { expect, it } from 'vitest';
 import { docCommentContentReports } from './doc-comment-content.mts';
 
+type Statement = Parameters<typeof docCommentContentReports>[1];
+
+function isStatement(value: object): value is Statement {
+  return 'type' in value;
+}
+
 function reportsFor(code: string) {
   const ast = parse(code, { comment: true, range: true, loc: true });
   const [comment] = ast.comments;
   const [statement] = ast.body;
-  if (comment === undefined || statement === undefined) {
+  if (comment === undefined || statement === undefined || !isStatement(statement)) {
     throw new Error('The fixture needs a comment and a statement.');
   }
   return docCommentContentReports(comment, statement);
