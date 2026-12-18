@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { skipWithoutEngine } from './engine-required.mts';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { type StartRun, errorProneRun, planKinds, removeFolders } from './start-run.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
@@ -14,7 +14,10 @@ describe.skipIf(!enabled)('a default Gradle run of the Spring fixture', () => {
   });
 
   it('starts no Error Prone and reports what Error Prone reports without the engine', (context) => {
-    skipWithoutEngine(context, process.env);
+    context.skip(
+      findEngine(process.env) === undefined,
+      'the engine binary is what keeps Error Prone from starting, so there is nothing to check without it',
+    );
     const engine = errorProneRun({ gradle }, FIXTURE, process.env);
     const off = errorProneRun({ gradle }, FIXTURE, { ...process.env, NITPICKER_ENGINE: 'off' });
     runs.push(engine, off);

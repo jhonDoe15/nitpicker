@@ -17,9 +17,12 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   design, so the reasoning outlives the change.
 - A problem or idea you notice while working on something else becomes a new issue with its
   evidence. Don't investigate or fix it in the change you are working on.
-- Every issue belongs to a batch: put an unlabelled issue into an existing `batch:<name>` label or a
-  new one (see [Batching issues](CONTRIBUTING.md#batching-issues-into-pull-requests)). A batch whose
-  issues can all start now is started.
+- Every issue carries one `lang:` label, one `kind:` label and one or more `tool:` labels, plus
+  `status:` when it is on hold or waiting and `framework:` where one applies. Don't create `batch:`
+  labels; the old ones stay on work in progress until it merges, then they are deleted. A batch is a
+  filter over facets, such as `lang: java` + `tool: error-prone` + `kind: false-positive` (see
+  [Batching issues](CONTRIBUTING.md#batching-issues-into-pull-requests)), at most 10 issues at a
+  time. A batch whose issues can all start now is started.
 - Impact labels rank the work:
   - `impact: high`: a large measured saving on its own. Do these first.
   - `impact: unblocks high`: small alone, but a high-impact issue needs it. Link that issue.
