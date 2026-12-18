@@ -25,22 +25,24 @@ function readManifest(file: string): unknown {
   }
 }
 
+function childValues(value: unknown): unknown[] {
+  if (Array.isArray(value)) {
+    const items: unknown[] = value;
+    return items;
+  }
+  return typeof value === 'object' && value !== null ? Object.values(value) : [];
+}
+
 function entryTargets(root: unknown): string[] {
   const targets: string[] = [];
   const pending: unknown[] = [root];
   for (const value of pending) {
     if (typeof value === 'string') {
       targets.push(value);
-    } else if (Array.isArray(value)) {
-      const items: unknown[] = value;
-      for (const item of items) {
-        pending.push(item);
-      }
-    } else if (typeof value === 'object' && value !== null) {
-      const items: unknown[] = Object.values(value);
-      for (const item of items) {
-        pending.push(item);
-      }
+      continue;
+    }
+    for (const item of childValues(value)) {
+      pending.push(item);
     }
   }
   return targets;

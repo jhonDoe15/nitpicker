@@ -96,7 +96,7 @@ describe.each(RUNNERS)('$name plugin rules handed to the engine', (runner) => {
 
   async function reported(engine: string): Promise<string[]> {
     const lines = await reportedRows(
-      { root, patterns: ['src/**/*.ts'], engine },
+      { root, patterns: ['src/**/*.ts'], engine, environment: process.env },
       (ruleId) => ruleId === undefined || rules.has(ruleId),
     );
     return lines.sort();

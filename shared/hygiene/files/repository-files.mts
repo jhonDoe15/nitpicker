@@ -49,7 +49,7 @@ function fileProblems(
     return [problem('committedEnvFile', file, envMessage(file))];
   }
   const testAsset = isTestAsset(file);
-  const keyHeld = keyFiles.has(file) ? 'holds' : isKeyFileName(base) ? 'may hold' : undefined;
+  const keyHeld = keyHolding(keyFiles.has(file), base);
   if (keyHeld !== undefined && !testAsset) {
     return [problem('committedPrivateKey', file, keyMessage(file, keyHeld))];
   }
@@ -139,6 +139,13 @@ function readEnvText(filePath: string): string {
 
 function envMessage(file: string): string {
   return `Environment file ${file} is committed and holds secret values. Remove it, rotate what it held, and commit a .env.example with placeholder values.`;
+}
+
+function keyHolding(listed: boolean, base: string): string | undefined {
+  if (listed) {
+    return 'holds';
+  }
+  return isKeyFileName(base) ? 'may hold' : undefined;
 }
 
 function keyMessage(file: string, verb: string): string {

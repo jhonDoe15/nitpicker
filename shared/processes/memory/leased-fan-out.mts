@@ -25,11 +25,16 @@ type Fan = {
   asking: AbortController | undefined;
 };
 
-function acquireFor(fan: Fan, ask: AbortController): Promise<Release | undefined> {
-  return fan.ledger.acquire(fan.megabytes, ask.signal).then(
-    (release) => release,
-    () => undefined,
-  );
+type Acquired =
+  | { readonly kind: 'granted'; readonly release: Release }
+  | { readonly kind: 'refused'; readonly error: unknown };
+
+async function acquireFor(fan: Fan, ask: AbortController): Promise<Acquired> {
+  try {
+    return { kind: 'granted', release: await fan.ledger.acquire(fan.megabytes, ask.signal) };
+  } catch (error) {
+    return { kind: 'refused', error };
+  }
 }
 
 function handOut(fan: Fan, release: Release): void {
@@ -41,22 +46,33 @@ function handOut(fan: Fan, release: Release): void {
   next(release);
 }
 
-async function askLedger(fan: Fan): Promise<void> {
-  if (fan.asking !== undefined || fan.waiting.length === 0) {
-    return;
-  }
-  const ask = new AbortController();
-  fan.asking = ask;
-  const release = await acquireFor(fan, ask);
+function settle(fan: Fan, ask: AbortController, acquired: Acquired): boolean {
   if (fan.asking !== ask) {
-    release?.();
-    return;
+    if (acquired.kind === 'granted') {
+      acquired.release();
+    }
+    return false;
   }
   fan.asking = undefined;
-  if (release !== undefined) {
-    handOut(fan, release);
+  if (acquired.kind === 'granted') {
+    handOut(fan, acquired.release);
   }
-  await askLedger(fan);
+  return true;
+}
+
+async function askLedger(fan: Fan): Promise<void> {
+  const rounds = [0];
+  for (const round of rounds) {
+    if (fan.asking !== undefined || fan.waiting.length === 0) {
+      return;
+    }
+    const ask = new AbortController();
+    fan.asking = ask;
+    if (!settle(fan, ask, await acquireFor(fan, ask))) {
+      return;
+    }
+    rounds.push(round + 1);
+  }
 }
 
 async function askOrReject(fan: Fan, reject: (reason: unknown) => void): Promise<void> {

@@ -132,10 +132,11 @@ export function commentTexts(sourceFile: TypeScript.SourceFile, node: Node): str
   const seen = new Map<number, string>();
   const pending = [node];
   for (const current of pending) {
-    for (const range of commentRangesAround(text, current)) {
-      if (range.pos >= start && range.end <= node.end) {
-        seen.set(range.pos, text.slice(range.pos, range.end));
-      }
+    const inside = commentRangesAround(text, current).filter(
+      (range) => range.pos >= start && range.end <= node.end,
+    );
+    for (const range of inside) {
+      seen.set(range.pos, text.slice(range.pos, range.end));
     }
     for (const child of current.getChildren(sourceFile)) {
       pending.push(child);

@@ -139,7 +139,9 @@ describe('fixes replayed from the engine', () => {
   it('offers a suggestion described by its text when it has no message id', () => {
     const offered = offeredOf(undefined, [['', [1, 2, 'x'], { desc: 'Use x' }]]);
     const [suggestion] = offerOf(offered).suggest ?? [];
-    expect(suggestion).toMatchObject({ desc: 'Use x' });
-    expect(typeof suggestion?.fix).toBe('function');
+    expect({ ...suggestion, fix: typeof suggestion?.fix }).toEqual({
+      desc: 'Use x',
+      fix: 'function',
+    });
   });
 });

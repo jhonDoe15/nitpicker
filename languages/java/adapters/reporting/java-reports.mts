@@ -27,11 +27,7 @@ import { sarifFindings } from './sarif/sarif-reports.mts';
 import { readCustomRuleFindings } from '../custom-rules/custom-rule-findings.mts';
 import { projectWideReport, reportModuleProjects } from '../../builds/project-wide.mts';
 import { applyRuleMessages } from '../../messages/rule-messages.mts';
-import {
-  readKotlinFindings,
-  requireKotlinManifest,
-  sourceLocator,
-} from './kotlin-checks/kotlin-reports.mts';
+import { readKotlinFindings, requireKotlinManifest, sourceLocator } from './kotlin-reports.mts';
 import {
   type Findings,
   type ModuleContext,
@@ -57,7 +53,7 @@ import type { StartupFacts } from './startup-state/startup-only.mts';
 export { lazyStartupFacts } from './startup-state/startup-only.mts';
 import { listsOf, SOURCE_ROOTS, springFindings } from './spring-config/spring-config-findings.mts';
 import { callUntyped } from '../typed/java-values.mts';
-import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
 type Options = Readonly<Record<string, unknown>>;
 type ReportRun = {

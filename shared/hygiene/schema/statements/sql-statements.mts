@@ -166,7 +166,9 @@ function actionFacts(
   schema: SchemaFacts,
 ): void {
   if (!isWord(action[0], 'add')) {
-    schema.changes?.push(...alteration(table, action));
+    for (const change of alteration(table, action)) {
+      schema.changes?.push(change);
+    }
     return;
   }
   const body = action.slice(1);

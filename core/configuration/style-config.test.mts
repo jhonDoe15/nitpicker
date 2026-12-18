@@ -32,40 +32,36 @@ function edit(root: string, relative: string, contents: string): void {
   writeFileSync(path.join(root, relative), contents);
 }
 
-function pythonHash(config: NitpickerConfig): (root: string) => unknown {
-  const full = { preset: 'python', ...config };
+function hashOf(
+  config: NitpickerConfig,
+  {
+    preset,
+    analyzers,
+    index,
+  }: { preset: string; analyzers: Parameters<typeof configureAnalyzers>[0]; index: number },
+): (root: string) => unknown {
+  const full = { preset, ...config };
   const analyzer = analyzerAt(
-    configureAnalyzers(pythonAnalyzers(), full, {
-      headPolicy: resolveHeadPolicy(full),
-      environment: {},
-    }),
-    0,
+    configureAnalyzers(analyzers, full, { headPolicy: resolveHeadPolicy(full), environment: {} }),
+    index,
   );
   return (root: string) => configurationHashOf(analyzer, root);
+}
+
+function pythonHash(config: NitpickerConfig): (root: string) => unknown {
+  return hashOf(config, { preset: 'python', analyzers: pythonAnalyzers(), index: 0 });
 }
 
 function mutationHash(config: NitpickerConfig): (root: string) => unknown {
-  const full = { preset: 'python', ...config };
-  const analyzer = analyzerAt(
-    configureAnalyzers(pythonAnalyzers(), full, {
-      headPolicy: resolveHeadPolicy(full),
-      environment: {},
-    }),
-    1,
-  );
-  return (root: string) => configurationHashOf(analyzer, root);
+  return hashOf(config, { preset: 'python', analyzers: pythonAnalyzers(), index: 1 });
 }
 
 function kotlinHash(config: NitpickerConfig): (root: string) => unknown {
-  const full = { preset: 'kotlin', ...config };
-  const analyzer = analyzerAt(
-    configureAnalyzers(analyzersOf([createJavaAnalyzer({ kotlin: true })]), full, {
-      headPolicy: resolveHeadPolicy(full),
-      environment: {},
-    }),
-    0,
-  );
-  return (root: string) => configurationHashOf(analyzer, root);
+  return hashOf(config, {
+    preset: 'kotlin',
+    analyzers: analyzersOf([createJavaAnalyzer({ kotlin: true })]),
+    index: 0,
+  });
 }
 
 describe('the cache key of the Python analyzer', () => {

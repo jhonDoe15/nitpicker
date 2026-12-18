@@ -16,7 +16,7 @@ import { kotlinFormatAdvice } from '../../adapters/kotlin/style/kotlin-format-ad
 import {
   ktfmtMessage,
   ktlintAdvice,
-} from '../../adapters/reporting/kotlin-checks/kotlin-reports.mts';
+} from '../../adapters/reporting/kotlin-reports.mts';
 import { JVM_BUILDS } from '../catalog-rules.mts';
 import { blockingMessage } from '../../adapters/kotlin/review-rules/blocking/blocking-findings.mts';
 import { timeoutMessage } from '../../adapters/kotlin/review-rules/blocking/timeouts.mts';

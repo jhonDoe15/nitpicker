@@ -5,7 +5,7 @@ import { javaCommand, runJava } from '../../programs/java-command.mts';
 import { detektJava, skipWithoutJdk } from '../../errorprone/maven-jdk.mts';
 import { DETEKT_SKIPPED } from '../../../adapters/reporting/skips/skipped-tools.mts';
 import { EMPTY_SARIF, kotlinFiles, lintedRoots } from './kotlin-files.mts';
-import { writeKotlinNotes } from '../../../adapters/reporting/kotlin-checks/kotlin-notes.mts';
+import { writeKotlinNotes } from '../../../adapters/reporting/kotlin-notes/kotlin-notes.mts';
 import { GRADLE_DIRECTORY } from '../../../catalog/java-build.mts';
 import { toolchainJdkHome } from '../../configuration/toolchain/toolchain-jdk.mts';
 import type { JdkRequirements, ToolchainContext } from '../../typed/toolchain-types.mts';

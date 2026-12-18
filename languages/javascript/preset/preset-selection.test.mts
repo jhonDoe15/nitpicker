@@ -125,7 +125,7 @@ describe('preset selection', () => {
 
   it('prefers injected analyzers over any preset', () => {
     const injected = [{ name: 'custom' }];
-    expect(presetAnalyzers({ preset: 'javascript' }, injected, {})).toBe(injected);
+    expect(presetAnalyzers({ preset: 'python' }, injected, {})).toBe(injected);
   });
 
   it('runs the same checks as the TypeScript preset', () => {

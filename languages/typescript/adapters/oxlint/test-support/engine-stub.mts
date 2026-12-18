@@ -81,14 +81,12 @@ export async function reportedLines(
 }
 
 export async function reportedRows(
-  { root, patterns, engine }: { root: string; patterns: readonly string[]; engine: string },
+  run: { root: string; patterns: readonly string[]; engine: string; environment: Environment },
   keep: (ruleId: string | undefined) => boolean,
 ): Promise<string[]> {
-  return reportedLines(
-    { root, patterns, engine, environment: process.env },
-    (file, { ruleId, line, column, endLine, endColumn, message }) =>
-      keep(ruleId)
-        ? [file, line, column, endLine, endColumn, ruleId, message].join(' | ')
-        : undefined,
+  return reportedLines(run, (file, { ruleId, line, column, endLine, endColumn, message }) =>
+    keep(ruleId)
+      ? [file, line, column, endLine, endColumn, ruleId, message].join(' | ')
+      : undefined,
   );
 }
