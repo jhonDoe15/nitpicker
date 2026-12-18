@@ -226,3 +226,39 @@ fn available_asked_by_a_lambda_or_an_inner_class_leaves_the_read_at_normal_prior
     let low = lines("RR_NOT_CHECKED", "taps-low", "creek/Taps.java", TAPS, &["--spotbugs-low-priority"]);
     assert_eq!(low, vec![17, 33, 40, 47]);
 }
+
+const LOOPS: &str = "package drift;
+
+import java.io.IOException;
+import java.io.InputStream;
+
+public class Loops {
+    void askInUpdate(InputStream in, byte[] buf) throws IOException {
+        for (int i = 0; i < 3; i += in.available()) {
+            in.read(buf);
+        }
+    }
+
+    void readInUpdate(InputStream in, byte[] buf) throws IOException {
+        for (int i = 0; i < 3; in.read(buf)) {
+            i += in.available();
+        }
+    }
+
+    void askInBody(InputStream in, byte[] buf) throws IOException {
+        for (int i = 0; i < 3; i++) {
+            in.available();
+            in.read(buf);
+        }
+    }
+}
+";
+
+/// javac puts a `for` loop's update clauses after its body, and SpotBugs 4.9.8 orders by the class file:
+/// `available()` in the update comes after a read in the body (9, priority 2), and in the body before a read in the
+/// update (14, priority 3), as in the body before a read there (22, priority 3).
+#[test]
+fn available_asked_in_a_for_update_counts_in_compiled_order() {
+    assert_eq!(lines("RR_NOT_CHECKED", "loops", "drift/Loops.java", LOOPS, &[]), vec![9]);
+    assert_eq!(lines("RR_NOT_CHECKED", "loops-low", "drift/Loops.java", LOOPS, &["--spotbugs-low-priority"]), vec![9, 14, 22]);
+}

@@ -46,12 +46,35 @@ fn pattern_of(context: &Context, name: &str, parameters: &[Type], on: &str) -> O
     }
 }
 
+/// Whether a call comes before the end of the read in the class file. That is source order, except that javac puts
+/// the update clauses of a `for` loop after its body: a call in the update of a loop whose body holds the read comes
+/// after it, and a call in the body comes before a read in the update.
+fn compiled_before(call: Node, read: Node) -> bool {
+    let within = |inner: Node, outer: Node| outer.start_byte() <= inner.start_byte() && inner.end_byte() <= outer.end_byte();
+    let mut at = call;
+    while let Some(above) = parent(at) {
+        at = above;
+        let Some(body) = above.child_by_field_name("body").filter(|_| above.kind() == "for_statement") else { continue };
+        let mut cursor = above.walk();
+        let updates: Vec<Node> = above.children_by_field_name("update", &mut cursor).collect();
+        let updated = |node: Node| updates.iter().any(|update| within(node, *update));
+        if updated(call) && within(read, body) {
+            return false;
+        }
+        if updated(read) && within(call, body) {
+            return true;
+        }
+    }
+    call.start_byte() < read.end_byte()
+}
+
 /// Whether the method calls `available()` of an `InputStream` or `length()` of a `java.io.File` before the read ends,
 /// its own arguments included: SpotBugs 4.9.8 then reports the read at priority 3, as measured on test code, wherever
 /// the call sits before it (another statement, another branch, a buffer or a length argument) and whatever stream or
 /// file it asks. A call after the read does not count, and a buffer of a constant, parameter, `size()`,
 /// `String.length()` or `Files.size` length stays at priority 2. A lambda or a class body inside the method is a
-/// method of its own in the class file, so a call there does not count.
+/// method of its own in the class file, so a call there does not count. Before and after follow the compiled order
+/// (`compiled_before`).
 fn measured_before<'a>(context: &Context<'a>, read: Node<'a>) -> bool {
     let own = |kind: &str| matches!(kind, "method_declaration" | "constructor_declaration" | "lambda_expression" | "class_body");
     let mut body = read;
@@ -71,7 +94,7 @@ fn measured_before<'a>(context: &Context<'a>, read: Node<'a>) -> bool {
     let mut found = false;
     crate::engine::source::walk(body, |node| {
         let bare = node.child_by_field_name("arguments").is_some_and(|listed| named_children(listed).is_empty());
-        if found || node.kind() != "method_invocation" || !bare || node.start_byte() >= read.end_byte() || nested(node) {
+        if found || node.kind() != "method_invocation" || !bare || !compiled_before(node, read) || nested(node) {
             return;
         }
         let name = node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
