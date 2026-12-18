@@ -73,5 +73,13 @@ fn lines(fixture: &str, name: &str) -> Vec<String> {
 /// injected field that a public setter also writes still is.
 #[test]
 fn spring_immutable_beans_leaves_injected_fields_alone() {
-    assert_eq!(lines("immutable-beans", "SpringImmutableBeans"), ["Injected.java:14"]);
+    assert_eq!(lines("bean-injected", "SpringImmutableBeans"), ["Injected.java:14"]);
+}
+
+/// A field written only by set-up code that runs once before the bean is published (`@PostConstruct`,
+/// `afterPropertiesSet`) is not reported (#4141). Still reported: a field also written by a `@Scheduled` refresh or a
+/// runtime method, and one only constructors write, which can be `final`.
+#[test]
+fn spring_immutable_beans_leaves_lifecycle_writes_alone() {
+    assert_eq!(lines("bean-lifecycle", "SpringImmutableBeans"), ["Lifecycle.java:13", "Lifecycle.java:14", "Lifecycle.java:15"]);
 }
