@@ -13,11 +13,11 @@ await loadLanguages(['python']);
 const { callsLog, pythonRepository, run } = usePythonFixtures(nitpickerCli);
 
 describe('nitpicker with "preset": "python" running the analyzers as child processes', () => {
-  it('passes the followed conventions to the formatter', () => {
+  it('passes the followed conventions to the formatter', async () => {
     const calls = callsLog();
     const root = conventionsChange(pythonRepository);
 
-    const result = run(root, [], { subprocess: true });
+    const result = await run(root, [], { subprocess: true });
 
     expect(result.exitCode, result.text).toBe(0);
     expect(formatterChecks(calls())).toEqual(FOLLOWED_CHECKS);

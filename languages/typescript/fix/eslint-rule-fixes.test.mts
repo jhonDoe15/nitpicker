@@ -270,12 +270,12 @@ function topic(changed: Readonly<Record<string, string>>) {
   return topicRepository(createGitRepository, COMMITTED, changed);
 }
 
-function fix(
+async function fix(
   repository: { readonly root: string },
   selectedRules?: readonly string[],
   analyzeFixes?: (request: unknown) => unknown,
 ) {
-  const result = fixWorkingTree(
+  const result = await fixWorkingTree(
     fixOptions(repository.root, {
       ...(selectedRules === undefined ? {} : { selectedRules }),
       ...(analyzeFixes === undefined ? {} : { analyzeFixes }),
@@ -288,9 +288,9 @@ function fix(
 }
 
 describe('the fixes of nitpicker own ESLint rules', () => {
-  it('applies one fix per safe rule with a plain fix and leaves the review rules alone', () => {
+  it('applies one fix per safe rule with a plain fix and leaves the review rules alone', async () => {
     const repository = topic({ ...SAFE_INPUT, ...REVIEW_INPUT });
-    const { result, read } = fix(repository);
+    const { result, read } = await fix(repository);
 
     expect(result.toolErrors).toEqual([]);
     expect(Object.fromEntries(Object.keys(SAFE_OUTPUT).map((name) => [name, read(name)]))).toEqual(
@@ -301,9 +301,9 @@ describe('the fixes of nitpicker own ESLint rules', () => {
       REVIEW_INPUT['src/main/features/orders/adapters/net.ts'],
     );
   });
-  it('applies the suggestion of each selected review rule and nothing else', () => {
+  it('applies the suggestion of each selected review rule and nothing else', async () => {
     const repository = topic({ ...SAFE_INPUT, ...REVIEW_INPUT });
-    const { result, read } = fix(repository, REVIEW_RULES);
+    const { result, read } = await fix(repository, REVIEW_RULES);
 
     expect(result.toolErrors).toEqual([]);
     expect(
@@ -311,7 +311,7 @@ describe('the fixes of nitpicker own ESLint rules', () => {
     ).toEqual(REVIEW_OUTPUT);
     expect(read('src/main/feature.ts')).toBe(SAFE_INPUT['src/main/feature.ts']);
   });
-  it('applies the logging rule fix from the logging check that plain --fix runs too', () => {
+  it('applies the logging rule fix from the logging check that plain --fix runs too', async () => {
     const repository = createGitRepository(
       { ...COMMITTED, 'package.json': '{ "name": "demo", "dependencies": { "pino": "9.0.0" } }\n' },
       { baseRef: 'base' },
@@ -333,17 +333,17 @@ describe('the fixes of nitpicker own ESLint rules', () => {
         '',
       ].join('\n'),
     });
-    const { result, read } = fix(repository);
+    const { result, read } = await fix(repository);
 
     expect(result.toolErrors).toEqual([]);
     expect(read('src/main/log.ts').split('\n')[8]).toBe(
       "    logger.error({ err: error }, 'failed');",
     );
   });
-  it('rolls back a suggestion that adds a type error and names it in the notes', () => {
+  it('rolls back a suggestion that adds a type error and names it in the notes', async () => {
     const repository = topic(REVIEW_INPUT);
     const requests: unknown[] = [];
-    const { result, read } = fix(repository, REVIEW_RULES, (request) => {
+    const { result, read } = await fix(repository, REVIEW_RULES, (request) => {
       requests.push(request);
       return { findings: typeErrorWhenFixed(repository.root, TIMEOUT_FILE) };
     });
@@ -360,17 +360,17 @@ describe('the fixes of nitpicker own ESLint rules', () => {
       tools: ['eslint-lint'],
     });
   });
-  it('keeps the suggestions when the analysis finds nothing new', () => {
+  it('keeps the suggestions when the analysis finds nothing new', async () => {
     const repository = topic(REVIEW_INPUT);
-    const { result, read } = fix(repository, REVIEW_RULES, () => ({ findings: [] }));
+    const { result, read } = await fix(repository, REVIEW_RULES, () => ({ findings: [] }));
 
     expect(rollbackNotes(result.notes)).toEqual([]);
     expect(read(TIMEOUT_FILE)).toBe(REVIEW_OUTPUT[TIMEOUT_FILE]);
     expect(read(NET_FILE)).toBe(REVIEW_OUTPUT[NET_FILE]);
   });
-  it('rolls back every suggestion of one file together and keeps the other file', () => {
+  it('rolls back every suggestion of one file together and keeps the other file', async () => {
     const repository = topic(REVIEW_INPUT);
-    const { result, read } = fix(repository, REVIEW_RULES, () => ({
+    const { result, read } = await fix(repository, REVIEW_RULES, () => ({
       findings: typeErrorWhenFixed(repository.root, NET_FILE),
     }));
 
@@ -388,18 +388,22 @@ describe('the fixes of nitpicker own ESLint rules', () => {
       ),
     ]);
   });
-  it('rolls a suggestion back when its finding is still reported', () => {
+  it('rolls a suggestion back when its finding is still reported', async () => {
     const repository = topic(REVIEW_INPUT);
-    const { result, read } = fix(repository, ['eslint-lint/nitpicker/no-falsy-default'], () => ({
-      findings: [
-        {
-          tool: 'eslint-lint',
-          rule: 'nitpicker/no-falsy-default',
-          path: NET_FILE,
-          classification: 'enforceable',
-        },
-      ],
-    }));
+    const { result, read } = await fix(
+      repository,
+      ['eslint-lint/nitpicker/no-falsy-default'],
+      () => ({
+        findings: [
+          {
+            tool: 'eslint-lint',
+            rule: 'nitpicker/no-falsy-default',
+            path: NET_FILE,
+            classification: 'enforceable',
+          },
+        ],
+      }),
+    );
 
     expect(read(NET_FILE)).toBe(REVIEW_INPUT[NET_FILE]);
     expect(rollbackNotes(result.notes)).toEqual([

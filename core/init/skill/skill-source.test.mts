@@ -63,22 +63,22 @@ describe('the source init prints for the agent skill', () => {
     );
   });
 
-  it('is the release tag of the running version in a project without node_modules', () => {
+  it('is the release tag of the running version in a project without node_modules', async () => {
     const root = project(PYTHON);
 
-    expect(skillSection(init(root).stdoutText)).toBe(
+    expect(skillSection((await init(root)).stdoutText)).toBe(
       `Install the agent skill:\n  npx skills add jhonDoe15/nitpicker#v${textOf(packageVersion())} --skill nitpicker-python`,
     );
   });
 
-  it('is printed by init for an installed package', () => {
+  it('is printed by init for an installed package', async () => {
     const root = project({
       'package.json': '{}',
       'src/index.ts': 'export const value = 1;\n',
       ...INSTALLED,
     });
 
-    expect(skillSection(init(root).stdoutText)).toBe(
+    expect(skillSection((await init(root)).stdoutText)).toBe(
       'Install the agent skill:\n  npx skills add ./node_modules/nitpicker --skill nitpicker-typescript',
     );
   });

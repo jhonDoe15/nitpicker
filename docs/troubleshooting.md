@@ -222,8 +222,7 @@ test suite that waits on the network, or a project larger than the budget allows
 
 **Symptom.** `<analyzer> crashed with exit 1: ...`, `crashed with signal SIGKILL`, `<analyzer> did not
 produce valid JSON`, `<analyzer> exceeded the analyzer output limit`, `<analyzer> emitted a finding for
-unexpected tool <tool>`, `Analyzer scheduler crashed with exit 1: ...`, `Analyzer scheduler returned
-invalid JSON`, `Hygiene check failed: ...` or `History check failed: ...`, `<analyzer> reported a finding
+unexpected tool <tool>`, `Hygiene check failed: ...` or `History check failed: ...`, `<analyzer> reported a finding
 that nitpicker cannot check, left out of the result; its other findings are kept`, or an `internal-error`
 tool error of the `java` (or `kotlin`) analyzer: `Internal error in the java analyzer: ...`.
 
@@ -257,14 +256,16 @@ please open an issue with the message and the project's tool versions.
 ### A run crashes or stops partway
 
 **Symptom.** A tool error named `analyzer-scheduler` after a long run, such as
-`Analyzer scheduler crashed with exit 2: <output>`, or a crash such as a `RangeError` (Maximum call
-stack size exceeded) followed by `at` lines and
+`Analyzer scheduler timed out after <n> ms` or `Analyzer scheduler stopped by SIGTERM`, with each
+analyzer that was still running reported as `<analyzer> was stopped with the analyzer scheduler`, or
+a crash such as a `RangeError` (Maximum call stack size exceeded) followed by `at` lines and
 `This is a bug in nitpicker, not in the project.` On the rerun:
 `nitpicker: head: 3 analyzers resumed from an unfinished run (<folder>; use --no-cache to rerun)`.
 
-**Cause.** The analyzers run in one scheduler process. Each analyzer that finishes writes its report to
-the cache folder at once, so when the scheduler crashes, runs out of memory or is stopped with Ctrl-C,
-the run still reports the findings of the analyzers that finished and lists the scheduler failure as a
+**Cause.** The analyzer scheduler runs inside the nitpicker process (in a monorepo, inside the project
+worker), and each analyzer is its own child process. Each analyzer that finishes writes its report to
+the cache folder at once, so when the run crashes, runs out of memory, passes its deadline or is stopped
+with Ctrl-C, the run still reports the findings of the analyzers that finished and lists the scheduler failure as a
 tool error (exit code 2). The head side of a full comparison and an `--all` run keep these reports in
 `resume/` inside the cache folder until a run finishes, so the next run on the same working tree only
 runs the analyzers that did not finish. A crash with `at` lines is a defect in nitpicker itself, not in

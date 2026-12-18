@@ -11,8 +11,6 @@ import {
   chainedSemaphore,
   createWeightedSemaphore,
 } from '../capacity.mts';
-import { createProgressReporter, writeToDescriptor } from '../progress.mts';
-import { fieldOf } from '../../../../shared/values/readers.mts';
 import { resolveMaxParallel } from '../../../../shared/processes/machine-capacity.mts';
 import { admissionMemoryMegabytes } from '../../../../shared/processes/memory/node-heap.mts';
 import {
@@ -76,7 +74,7 @@ export async function runTaskGraph(
     memoryLeases,
     execute = executeAnalyzerTask,
     signal,
-    onSettled = descriptorProgress(tasks),
+    onSettled,
   }: GraphOptions = {},
 ): Promise<GraphResult> {
   if (!Number.isInteger(maxParallel) || maxParallel < 1) {
@@ -132,21 +130,6 @@ function scheduleTasks(
     taskPromises.set(task.name, reportWhenSettled(runTask(task, dependencies, run), onSettled));
   }
   return taskPromises;
-}
-
-function descriptorProgress(tasks: unknown): OnSettled {
-  const progress = fieldOf(fieldOf(tasks, '0'), 'progress');
-  if (progress === undefined) {
-    return undefined;
-  }
-  const report = createProgressReporter({
-    write: writeToDescriptor,
-    label: fieldOf(progress, 'label'),
-    total: fieldOf(tasks, 'length'),
-  });
-  return (event) => {
-    report({ because: undefined, ...event });
-  };
 }
 
 async function reportWhenSettled(

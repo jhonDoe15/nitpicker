@@ -34,12 +34,12 @@ describe('nitpicker with "preset": "python" and mutation testing', () => {
         mutated: MUTATED_VALUE,
       },
     });
-  it('fails a new surviving mutant and reports it with the function and the change', () => {
+  it('fails a new surviving mutant and reports it with the function and the change', async () => {
     const root = pythonRepository({ 'mutants-data.json': mutants([1]) });
     writeFiles(root, { 'mutants-data.json': mutants([1, 0]) });
     commit(root, 'a mutant survives');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(mutantFindings(result)).toEqual([
@@ -66,12 +66,12 @@ describe('nitpicker with "preset": "python" and mutation testing', () => {
       },
     ]);
   });
-  it('fails a new mutant that no test reaches', () => {
+  it('fails a new mutant that no test reaches', async () => {
     const root = pythonRepository({ 'mutants-data.json': mutants([1]) });
     writeFiles(root, { 'mutants-data.json': mutants([1, 33]) });
     commit(root, 'a mutant is not covered');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(mutantFindings(result)).toEqual([
@@ -97,22 +97,22 @@ describe('nitpicker with "preset": "python" and mutation testing', () => {
       },
     ]);
   });
-  it('does not fail the survivor the base already had, even when its line moves', () => {
+  it('does not fail the survivor the base already had, even when its line moves', async () => {
     const root = pythonRepository({ 'mutants-data.json': mutants([0]) });
     writeFiles(root, { 'src/demo/a.py': 'import os\n\n\n\ndef value():\n    return 1\n' });
     commit(root, 'move the function');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(mutantFindings(result)).toEqual([]);
   });
-  it('lists the mutants that are neither killed, survived nor uncovered without failing', () => {
+  it('lists the mutants that are neither killed, survived nor uncovered without failing', async () => {
     const root = pythonRepository({ 'mutants-data.json': mutants([1]) });
     writeFiles(root, { 'mutants-data.json': mutants([36]) });
     commit(root, 'a mutant times out');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(mutantFindings(result)).toEqual([
@@ -141,31 +141,34 @@ describe('nitpicker with "preset": "python" and mutation testing', () => {
       [],
     ],
     ['a test changed too', { 'tests/test_a.py': 'x = 2\n', 'src/demo/b.py': 'x = 1\n' }, []],
-  ])('reuses the base results of the untouched modules on head when %s', (_, changes, reused) => {
-    const calls = callsLog();
-    const root = pythonRepository({
-      'mutants-data.json': mutants([0]),
-      'tests/test_a.py': 'x = 1\n',
-    });
-    writeFiles(root, changes);
-    commit(root, 'change');
+  ])(
+    'reuses the base results of the untouched modules on head when %s',
+    async (_, changes, reused) => {
+      const calls = callsLog();
+      const root = pythonRepository({
+        'mutants-data.json': mutants([0]),
+        'tests/test_a.py': 'x = 1\n',
+      });
+      writeFiles(root, changes);
+      commit(root, 'change');
 
-    const result = run(root);
+      const result = await run(root);
 
-    expect(result.exitCode, result.text).toBe(0);
-    const seeded = calls()
-      .filter(({ tool }) => tool === 'mutmut-seeded')
-      .map(({ seeded: files }) => files);
-    expect(seeded).toEqual([[], reused]);
-  });
-  it('keeps the lint and format findings when mutmut is missing, and says how to disable mutation', () => {
+      expect(result.exitCode, result.text).toBe(0);
+      const seeded = calls()
+        .filter(({ tool }) => tool === 'mutmut-seeded')
+        .map(({ seeded: files }) => files);
+      expect(seeded).toEqual([[], reused]);
+    },
+  );
+  it('keeps the lint and format findings when mutmut is missing, and says how to disable mutation', async () => {
     const root = pythonRepository({ 'no-mutmut.txt': '' });
     writeFiles(root, {
       'violations.txt': `${LEGACY_VIOLATION}B006|src/demo/a.py|Mutable default\n`,
     });
     commit(root, 'a new violation');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(pickFields(result.json('new-findings.json'), 'rule')).toEqual([['B006']]);
@@ -178,7 +181,7 @@ describe('nitpicker with "preset": "python" and mutation testing', () => {
     });
     expect(result.json('tool-errors.json')).toEqual([missing('base'), missing('head')]);
   });
-  it('does not run mutmut when mutation is disabled', () => {
+  it('does not run mutmut when mutation is disabled', async () => {
     const calls = callsLog();
     const root = pythonRepository({
       'nitpicker.config.json': '{ "preset": "python", "disable": ["mutation"] }\n',
@@ -187,30 +190,30 @@ describe('nitpicker with "preset": "python" and mutation testing', () => {
     writeFiles(root, { 'src/demo/b.py': 'x = 1\n' });
     commit(root, 'change');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(toolNames(result.json('summary.json'))).toEqual(['python', 'repository-hygiene']);
     expect(calls().filter(({ tool }) => tool === 'mutmut')).toEqual([]);
   });
-  it('does not run mutmut when the tests fail, and the tests-not-run error is the only one', () => {
+  it('does not run mutmut when the tests fail, and the tests-not-run error is the only one', async () => {
     const calls = callsLog();
     const root = pythonRepository();
     writeFiles(root, { 'test-exit.txt': '1\n' });
     commit(root, 'break the tests');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(2);
     expect(pickFields(result.json('tool-errors.json'), 'rule')).toEqual([['tests-not-run']]);
     expect(calls().filter(({ tool }) => tool === 'mutmut')).toHaveLength(1);
   });
-  it('reports a failing mutmut run as a tool error on head', () => {
+  it('reports a failing mutmut run as a tool error on head', async () => {
     const root = pythonRepository();
     writeFiles(root, { 'mutmut-exit.txt': '2\n' });
     commit(root, 'break mutmut');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(2);
     expect(result.json('tool-errors.json')).toEqual([

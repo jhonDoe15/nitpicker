@@ -36,8 +36,8 @@ const NO_OPTIONS = {
   logRoot: undefined,
 };
 
-function runWith(projectRoot: string, schedule: () => unknown) {
-  return runAnalyzers({
+async function runWith(projectRoot: string, schedule: () => unknown) {
+  return await runAnalyzers({
     ...NO_OPTIONS,
     analyzers: [analyzer],
     projectRoot,
@@ -106,8 +106,8 @@ describe('withoutSnapshotRoot', () => {
 });
 
 describe('runAnalyzers tool errors', () => {
-  it('never names the temporary snapshot directory', () => {
-    const run = runWith(WORKTREE, failing);
+  it('never names the temporary snapshot directory', async () => {
+    const run = await runWith(WORKTREE, failing);
 
     expect(run.toolErrors.map(({ message }) => message)).toEqual([
       `Java preset failed in head: ${path.join('services', 'Handler.java')}:44: error`,
@@ -117,8 +117,8 @@ describe('runAnalyzers tool errors', () => {
     ).toEqual([`missing ${path.join('services', 'Handler.java')}`, `kept ${SOURCE}`]);
   });
 
-  it('keeps the paths of a run on the live project', () => {
-    const run = runWith(LIVE, () => ({
+  it('keeps the paths of a run on the live project', async () => {
+    const run = await runWith(LIVE, () => ({
       reports: [],
       errors: [{ name: 'java', message: `failed in ${LIVE}` }],
       timings: [],
@@ -129,9 +129,9 @@ describe('runAnalyzers tool errors', () => {
 });
 
 describe('runAnalyzers log folder', () => {
-  function invocationContext(logRoot: string | undefined): unknown {
+  async function invocationContext(logRoot: string | undefined): Promise<unknown> {
     const seen: unknown[] = [];
-    runAnalyzers({
+    await runAnalyzers({
       ...NO_OPTIONS,
       analyzers: [
         {
@@ -153,21 +153,21 @@ describe('runAnalyzers log folder', () => {
     return seen[0];
   }
 
-  it('names a log folder inside the live project by its relative path', () => {
+  it('names a log folder inside the live project by its relative path', async () => {
     const logRoot = path.join(LIVE, 'reports', 'quality', 'diff', LOG_DIRECTORY);
 
-    const logLabel = fieldOf(invocationContext(logRoot), 'logLabel');
+    const logLabel = fieldOf(await invocationContext(logRoot), 'logLabel');
 
     expect(logLabel).toBe(`reports/quality/diff/${LOG_DIRECTORY}`);
   });
 
-  it('names a log folder outside the live project by its full path, and none when there is none', () => {
+  it('names a log folder outside the live project by its full path, and none when there is none', async () => {
     const logRoot = path.join(path.sep, 'tmp', 'out', LOG_DIRECTORY);
 
-    const outside = invocationContext(logRoot);
+    const outside = await invocationContext(logRoot);
 
     expect([fieldOf(outside, 'logRoot'), fieldOf(outside, 'logLabel')]).toEqual([logRoot, logRoot]);
-    expect('logRoot' in fieldsOf(invocationContext(undefined))).toBe(false);
+    expect('logRoot' in fieldsOf(await invocationContext(undefined))).toBe(false);
   });
 });
 

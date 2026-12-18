@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 describe('--fix for Java', () => {
-  it('formats the changed Java files with google-java-format and leaves the rest alone', () => {
+  it('formats the changed Java files with google-java-format and leaves the rest alone', async () => {
     const repository = topic(
       {
         ...GRADLE,
@@ -44,7 +44,7 @@ describe('--fix for Java', () => {
     );
     const tools = fakeJvmTools();
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     expect(result).toEqual({
       fixedFiles: [`${JAVA}/New.java`],
@@ -59,11 +59,11 @@ describe('--fix for Java', () => {
     expect(read(repository, `${JAVA}/Same.java`)).toBe('class  Same {}\n');
     expect(tools.operations()).toEqual(['fix-tools', 'java-format-fix', 'java-format-fix']);
   });
-  it('runs the pinned google-java-format jar on copies of the files', () => {
+  it('runs the pinned google-java-format jar on copies of the files', async () => {
     const repository = topic(GRADLE, { [`${JAVA}/New.java`]: 'class  New {}\n' });
     const tools = fakeJvmTools();
 
-    fix(repository, tools);
+    await fix(repository, tools);
 
     expect(launchOf(tools)).toEqual({
       operation: 'java-format-fix',
@@ -75,22 +75,22 @@ describe('--fix for Java', () => {
     });
     expect(toolsProperty(tools)).toBe(`${TOOLS_PROPERTY}${GOOGLE_COORDINATES}`);
   });
-  it('formats with --aosp when the project indents with four spaces', () => {
+  it('formats with --aosp when the project indents with four spaces', async () => {
     const repository = topic(GRADLE, { [`${JAVA}/New.java`]: 'class  New {}\n' });
     const tools = fakeJvmTools();
 
-    const result = fix(repository, tools, {
+    const result = await fix(repository, tools, {
       headPolicy: { conventions: { 'java.indentation': '4' } },
     });
 
     expect(launchOf(tools).args).toEqual(['--aosp', '--replace', '<cwd>/0/New.java']);
     expect(result.notes).toEqual([`google-java-format --aosp rewrote ${JAVA}/New.java`]);
   });
-  it('formats with palantir-java-format when the project uses it', () => {
+  it('formats with palantir-java-format when the project uses it', async () => {
     const repository = topic(GRADLE, { [`${JAVA}/New.java`]: 'class  New {}\n' });
     const tools = fakeJvmTools();
 
-    const result = fix(repository, tools, {
+    const result = await fix(repository, tools, {
       headPolicy: { conventions: { 'java.formatter': 'palantir' } },
     });
 
@@ -104,11 +104,11 @@ describe('--fix for Java', () => {
     );
     expect(result.notes).toEqual([`palantir-java-format rewrote ${JAVA}/New.java`]);
   });
-  it('rewrites nothing and says so when the project runs no Java formatter', () => {
+  it('rewrites nothing and says so when the project runs no Java formatter', async () => {
     const repository = topic(GRADLE, { [`${JAVA}/New.java`]: 'class  New {}\n' });
     const tools = fakeJvmTools();
 
-    const result = fix(repository, tools, {
+    const result = await fix(repository, tools, {
       headPolicy: { conventions: { 'java.formatter': 'none' } },
     });
 
@@ -122,11 +122,11 @@ describe('--fix for Java', () => {
     });
     expect(tools.calls).toEqual([]);
   });
-  it('resolves the formatter through Maven for a Maven project', () => {
+  it('resolves the formatter through Maven for a Maven project', async () => {
     const repository = topic(MAVEN, { [`${JAVA}/New.java`]: 'class  New {}\n' });
     const tools = fakeJvmTools();
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     const [call] = tools.calls;
     expect(result.fixedFiles).toEqual([`${JAVA}/New.java`]);
@@ -140,7 +140,7 @@ describe('--fix for Java', () => {
     ]);
     expect(launchOf(tools).classpath.replace(MAVEN_TOOLS, '<tools>/')).toBe('<tools>/pom.xml');
   });
-  it('ignores Kotlin sources under the java preset, excluded paths and non-Java files', () => {
+  it('ignores Kotlin sources under the java preset, excluded paths and non-Java files', async () => {
     const repository = topic(GRADLE, {
       'src/main/kotlin/A.kt': 'class  A\n',
       [`${JAVA}/gen/Api.java`]: 'class  Api {}\n',
@@ -148,13 +148,13 @@ describe('--fix for Java', () => {
     });
     const tools = fakeJvmTools();
 
-    const result = fix(repository, tools, { headPolicy: { exclude: [`${JAVA}/gen/**`] } });
+    const result = await fix(repository, tools, { headPolicy: { exclude: [`${JAVA}/gen/**`] } });
 
     expect(result.fixedFiles).toEqual([`${JAVA}/Ok.java`]);
     expect(read(repository, `${JAVA}/gen/Api.java`)).toBe('class  Api {}\n');
     expect(read(repository, 'src/main/kotlin/A.kt')).toBe('class  A\n');
   });
-  it('touches only the files the format check of the gate covers', () => {
+  it('touches only the files the format check of the gate covers', async () => {
     const repository = topic(
       {
         ...GRADLE,
@@ -178,7 +178,7 @@ describe('--fix for Java', () => {
     );
     const tools = fakeJvmTools();
 
-    const result = fix(repository, tools, {
+    const result = await fix(repository, tools, {
       config: { preset: 'kotlin', kotlin: { formatter: 'ktlint' } },
     });
 
@@ -188,12 +188,12 @@ describe('--fix for Java', () => {
       `${KT}/Main.kt`,
     ]);
   });
-  it('leaves a file that is not UTF-8 text alone and says so', () => {
+  it('leaves a file that is not UTF-8 text alone and says so', async () => {
     const repository = topic(GRADLE, { [`${JAVA}/Ok.java`]: 'class  Ok {}\n' });
     const latin1 = Buffer.from('class  Caf\u00e9 {}\n', 'latin1');
     writeFileSync(path.join(repository.root, JAVA, 'Latin.java'), latin1);
 
-    const result = fix(repository, fakeJvmTools());
+    const result = await fix(repository, fakeJvmTools());
 
     expect(result.notes).toEqual([
       `google-java-format rewrote ${JAVA}/Ok.java`,
@@ -201,20 +201,20 @@ describe('--fix for Java', () => {
     ]);
     expect(readFileSync(path.join(repository.root, JAVA, 'Latin.java'))).toEqual(latin1);
   });
-  it('does nothing when no Java file changed', () => {
+  it('does nothing when no Java file changed', async () => {
     const repository = topic(GRADLE, { 'notes.md': 'a  b\n' });
     const tools = fakeJvmTools();
 
-    expect(fix(repository, tools)).toEqual({ fixedFiles: [], toolErrors: [], notes: [] });
+    expect(await fix(repository, tools)).toEqual({ fixedFiles: [], toolErrors: [], notes: [] });
     expect(tools.calls).toEqual([]);
   });
-  it('reports a file the formatter cannot parse without failing', () => {
+  it('reports a file the formatter cannot parse without failing', async () => {
     const repository = topic(GRADLE, {
       [`${JAVA}/Broken.java`]: 'class BROKEN {\n',
       [`${JAVA}/Ok.java`]: 'class  Ok {}\n',
     });
 
-    const result = fix(repository, fakeJvmTools());
+    const result = await fix(repository, fakeJvmTools());
 
     expect(result).toEqual({
       fixedFiles: [`${JAVA}/Ok.java`],
@@ -226,13 +226,13 @@ describe('--fix for Java', () => {
       ],
     });
   });
-  it('reports a failing formatter as a tool error', () => {
+  it('reports a failing formatter as a tool error', async () => {
     const repository = topic(GRADLE, { [`${JAVA}/New.java`]: 'class  New {}\n' });
     const tools = fakeJvmTools({
       failure: { 'java-format-fix': { status: 1, stdout: '', stderr: 'Exception in thread main' } },
     });
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     expect(result.fixedFiles).toEqual([]);
     expect(result.toolErrors).toEqual([
@@ -243,13 +243,13 @@ describe('--fix for Java', () => {
       },
     ]);
   });
-  it('reports a build that cannot resolve the formatter as one tool error', () => {
+  it('reports a build that cannot resolve the formatter as one tool error', async () => {
     const repository = topic(GRADLE, { [`${JAVA}/New.java`]: 'class  New {}\n' });
     const tools = fakeJvmTools({
       failure: { 'fix-tools': { status: 1, stdout: '', stderr: 'Could not resolve artifact' } },
     });
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     expect(
       result.toolErrors.map((error) => ({

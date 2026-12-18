@@ -194,11 +194,12 @@ describe('buildOnce', () => {
 });
 
 describe('withSharedBuildDirectory', () => {
-  it('hands the operation a directory that exists only while it runs', () => {
+  it('hands the operation a directory that exists until it settles', async () => {
     let directory = '';
 
-    const result = withSharedBuildDirectory((environment) => {
+    const result = await withSharedBuildDirectory(async (environment) => {
       directory = textOf(environment[SHARED_BUILD_DIRECTORY_ENVIRONMENT]);
+      await Promise.resolve();
       expect(existsSync(directory)).toBe(true);
       return 'done';
     });
@@ -207,26 +208,27 @@ describe('withSharedBuildDirectory', () => {
     expect(existsSync(directory)).toBe(false);
   });
 
-  it('removes the directory through the temporary path registry if the process is interrupted', () => {
+  it('removes the directory through the temporary path registry if the process is interrupted', async () => {
     let directory = '';
 
-    withSharedBuildDirectory((environment) => {
+    await withSharedBuildDirectory((environment) => {
       directory = textOf(environment[SHARED_BUILD_DIRECTORY_ENVIRONMENT]);
       removeTrackedTemporaryPaths();
       expect(existsSync(directory)).toBe(false);
+      return Promise.resolve();
     });
   });
 
-  it('removes the directory when the operation throws', () => {
+  it('removes the directory when the operation rejects', async () => {
     let directory = '';
 
-    expect(() =>
+    await expect(
       withSharedBuildDirectory((environment) => {
         directory = textOf(environment[SHARED_BUILD_DIRECTORY_ENVIRONMENT]);
         writeFileSync(path.join(directory, 'key.result'), 'graph');
-        throw new Error('scheduler crashed');
+        return Promise.reject(new Error('scheduler crashed'));
       }),
-    ).toThrow('scheduler crashed');
+    ).rejects.toThrow('scheduler crashed');
 
     expect(existsSync(directory)).toBe(false);
   });

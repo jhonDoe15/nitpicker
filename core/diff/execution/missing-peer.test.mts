@@ -64,7 +64,7 @@ describe('a peer tool the project does not have', () => {
 
   it.each(['base', 'head'])(
     'is a tool error with the missing-peer link for each test analyzer on the %s',
-    (snapshot) => {
+    async (snapshot) => {
       const root = projectWithoutPackages();
       const analyzers = ['coverage', 'mutation', 'test-console'].map((name) => ({
         name,
@@ -77,7 +77,7 @@ describe('a peer tool the project does not have', () => {
         },
       }));
 
-      const { toolErrors } = runAnalyzers({
+      const { toolErrors } = await runAnalyzers({
         analyzers,
         projectRoot: root,
         policyRoot: PACKAGE_ROOT,

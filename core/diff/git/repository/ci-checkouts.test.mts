@@ -141,9 +141,13 @@ describe('a checkout whose history stops before the merge base', () => {
 });
 
 describe('nitpicker base', () => {
-  function base(checkout: string, arguments_: readonly string[], environment: NodeJS.ProcessEnv) {
+  async function base(
+    checkout: string,
+    arguments_: readonly string[],
+    environment: NodeJS.ProcessEnv,
+  ) {
     const output = captureOutput();
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['base', ...arguments_],
       currentProjectRoot: checkout,
       environment,
@@ -160,32 +164,38 @@ describe('nitpicker base', () => {
     return checkout;
   }
 
-  it('prints the base a comparison would use, from the CI target branch', () => {
-    expect(base(fullClone(), [], { CI_MERGE_REQUEST_TARGET_BRANCH_NAME: 'develop' })).toEqual({
+  it('prints the base a comparison would use, from the CI target branch', async () => {
+    expect(await base(fullClone(), [], { CI_MERGE_REQUEST_TARGET_BRANCH_NAME: 'develop' })).toEqual(
+      {
+        exitCode: 0,
+        stdout: 'origin/develop\n',
+        stderr: '',
+      },
+    );
+  });
+
+  it('takes the base of nitpicker.config.json when CI names no target', async () => {
+    const checkout = fullClone();
+    writeFiles(checkout, { 'nitpicker.config.json': '{ "base": "origin/develop" }\n' });
+
+    expect(await base(checkout, [], {})).toEqual({
       exitCode: 0,
       stdout: 'origin/develop\n',
       stderr: '',
     });
   });
 
-  it('takes the base of nitpicker.config.json when CI names no target', () => {
-    const checkout = fullClone();
-    writeFiles(checkout, { 'nitpicker.config.json': '{ "base": "origin/develop" }\n' });
-
-    expect(base(checkout, [], {})).toEqual({ exitCode: 0, stdout: 'origin/develop\n', stderr: '' });
-  });
-
-  it('prefers --base and falls back to the remote default branch', () => {
+  it('prefers --base and falls back to the remote default branch', async () => {
     const checkout = fullClone();
 
-    expect(base(checkout, ['--base', 'origin/main'], { GITHUB_BASE_REF: 'develop' }).stdout).toBe(
-      'origin/main\n',
-    );
-    expect(base(checkout, [], {}).stdout).toBe('origin/feature\n');
+    expect(
+      (await base(checkout, ['--base', 'origin/main'], { GITHUB_BASE_REF: 'develop' })).stdout,
+    ).toBe('origin/main\n');
+    expect((await base(checkout, [], {})).stdout).toBe('origin/feature\n');
   });
 
-  it('rejects an unknown argument', () => {
-    expect(base(fullClone(), ['--all'], {})).toEqual({
+  it('rejects an unknown argument', async () => {
+    expect(await base(fullClone(), ['--all'], {})).toEqual({
       exitCode: 2,
       stdout: '',
       stderr: 'nitpicker failed: Unknown argument: --all. Usage: nitpicker base [--base <ref>]\n',

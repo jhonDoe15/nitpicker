@@ -18,7 +18,7 @@ import { startWorkerPool, type WorkerPool } from './workers/worker-pool.mts';
 import {
   clearReports,
   failedOutcome,
-  runRow,
+  runRowsInTurn,
   type RunContext,
   type SelectedRun,
   selectedRunOf,
@@ -229,9 +229,9 @@ async function runRowsInParallel(
 export function runRows(
   rows: readonly ProjectRow[],
   context: RunContext,
-): readonly ProjectRow[] | Promise<readonly ProjectRow[]> {
+): Promise<readonly ProjectRow[]> {
   const capacity = capacityOf(rows, context.cli);
   return capacity.slots > 1
     ? runRowsInParallel(rows, context, capacity)
-    : rows.map((row) => runRow(row, context));
+    : runRowsInTurn(rows, context);
 }

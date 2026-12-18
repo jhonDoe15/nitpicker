@@ -46,7 +46,10 @@ function requiresPreparedDependencies(analyzers: readonly unknown[]): boolean {
   return analyzers.some((analyzer) => fieldOf(analyzer, 'requiresDependencies') === true);
 }
 
-function withPreparedAnalyzerDependencies<T>(roots: PreparedRoots, operation: () => T): T {
+async function withPreparedAnalyzerDependencies<T>(
+  roots: PreparedRoots,
+  operation: () => Promise<T>,
+): Promise<T> {
   const { headSnapshotRoot, liveProjectRoot, toolRoot } = roots;
   const preparedDependencies: unknown[] = [];
   try {
@@ -68,7 +71,7 @@ function withPreparedAnalyzerDependencies<T>(roots: PreparedRoots, operation: ()
       preparedDependencies.push(headDependencies);
     }
 
-    return operation();
+    return await operation();
   } finally {
     for (const dependencies of preparedDependencies.reverse()) {
       remove(dependencies);
@@ -79,8 +82,8 @@ function withPreparedAnalyzerDependencies<T>(roots: PreparedRoots, operation: ()
 export function withPreparedDependencies<T>(
   analyzers: readonly unknown[],
   roots: PreparedRoots,
-  operation: () => T,
-): T {
+  operation: () => Promise<T>,
+): Promise<T> {
   return requiresPreparedDependencies(analyzers)
     ? withPreparedAnalyzerDependencies(roots, operation)
     : operation();

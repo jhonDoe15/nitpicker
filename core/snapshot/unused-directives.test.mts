@@ -17,7 +17,7 @@ function unused(tool: string) {
   };
 }
 
-function snapshot(usedBy?: string) {
+async function snapshot(usedBy?: string) {
   const analyzers = NAMES.map((name) => ({
     name,
     version: '1',
@@ -26,7 +26,7 @@ function snapshot(usedBy?: string) {
     lintedGlobs: { include: ['src/**/*.ts'], exclude: [] },
     createInvocation: () => ({ command: process.execPath, args: [] }),
   }));
-  return runQualitySnapshot({
+  return await runQualitySnapshot({
     analyzers,
     projectRoot: temporaryRoot('nitpicker-snapshot-directives-'),
     scope: undefined,
@@ -39,8 +39,8 @@ function snapshot(usedBy?: string) {
 }
 
 describe('unused directives in standalone snapshots', () => {
-  it('counts an unused directive once in findings and per-tool totals', () => {
-    const report = snapshot();
+  it('counts an unused directive once in findings and per-tool totals', async () => {
+    const report = await snapshot();
 
     expect(report.toolErrors).toEqual([]);
     expect(report.findings).toEqual([unused('eslint-errors')]);
@@ -52,8 +52,8 @@ describe('unused directives in standalone snapshots', () => {
     ]);
   });
 
-  it('does not report a directive used by another analyzer', () => {
-    const report = snapshot('eslint-logging');
+  it('does not report a directive used by another analyzer', async () => {
+    const report = await snapshot('eslint-logging');
 
     expect(report.toolErrors).toEqual([]);
     expect(report.findings).toEqual([]);

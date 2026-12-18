@@ -60,8 +60,8 @@ describe.skipIf(!goE2eEnabled)('Go findings on lines gofmt only re-spaced', () =
     removeWorkspace(workspace);
   });
 
-  it('keeps legacy findings baselined when gofmt only re-spaces their lines', () => {
-    const result = gate(project, 'reformatted');
+  it('keeps legacy findings baselined when gofmt only re-spaces their lines', async () => {
+    const result = await gate(project, 'reformatted');
     expect(toolErrors(result)).toEqual([]);
     expect(newLines(result, 'changed-branch-coverage')).toEqual([]);
     expect(newLines(result, 'errcheck/unchecked')).toEqual([]);

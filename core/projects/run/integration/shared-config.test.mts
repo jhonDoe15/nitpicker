@@ -41,11 +41,11 @@ function reportOf(result: MonorepoRun, project: string) {
 }
 
 describe('projects that extend a shared config', () => {
-  it('run with the merged config, and the cache key shows it', () => {
+  it('run with the merged config, and the cache key shows it', async () => {
     const root = sharedMonorepo();
     writeFiles(root, { 'web/src/a.ts': violation('w'), 'api/src/a.ts': violation('a') });
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(reportOf(result, 'web').summary.configOverrides).toEqual([
       'thresholds: {"fileLines":200,"crapLimit":8}',
@@ -55,13 +55,13 @@ describe('projects that extend a shared config', () => {
     ]);
   });
 
-  it('are all run, with the reason named, when only the shared file changed', () => {
+  it('are all run, with the reason named, when only the shared file changed', async () => {
     const root = sharedMonorepo();
     writeFiles(root, {
       'shared/base.json': JSON.stringify({ thresholds: { fileLines: 100, crapLimit: 8 } }),
     });
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(0);
     expect(result.plan.split('\n').slice(1)).toEqual([
@@ -71,11 +71,11 @@ describe('projects that extend a shared config', () => {
     ]);
   });
 
-  it('name the shared file when it is not valid, and fail every project that uses it', () => {
+  it('name the shared file when it is not valid, and fail every project that uses it', async () => {
     const root = sharedMonorepo();
     writeFiles(root, { 'shared/base.json': '{"colour":"red"}' });
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(2);
     expect(statusList(result)).toEqual(['error', 'error', 'skipped']);
@@ -84,11 +84,11 @@ describe('projects that extend a shared config', () => {
     );
   });
 
-  it('fail a project whose config extends null', () => {
+  it('fail a project whose config extends null', async () => {
     const root = sharedMonorepo();
     writeFiles(root, { 'tools/nitpicker.config.json': '{"extends":null}' });
 
-    const result = run(root);
+    const result = await run(root);
 
     expect([result.exitCode, result.err]).toEqual([
       2,
@@ -110,20 +110,20 @@ function workspaceWithRootConfig(rootConfig: object): string {
 }
 
 describe('the root config of a workspace', () => {
-  it('still applies to each member, with its paths taken from the member', () => {
+  it('still applies to each member, with its paths taken from the member', async () => {
     const root = workspaceWithRootConfig({ exclude: ['packages/a/src/**'] });
     writeFiles(root, { 'packages/a/src/a.ts': violation('a') });
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(reportOf(result, 'packages/a').summary.configOverrides).toEqual(['exclude: ["src/**"]']);
   });
 
-  it('still applies when the root holds files of another language', () => {
+  it('still applies when the root holds files of another language', async () => {
     const root = workspaceWithRootConfig({ exclude: ['packages/a/src/gen/**'] });
     writeFiles(root, { 'requirements.txt': 'mkdocs\n', 'packages/a/src/a.ts': violation('a') });
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(reportOf(result, 'packages/a').summary.configOverrides).toEqual([
       'exclude: ["src/gen/**"]',

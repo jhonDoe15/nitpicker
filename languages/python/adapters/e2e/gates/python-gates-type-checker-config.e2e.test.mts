@@ -40,8 +40,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset type checker configuration end
     commitBranch(project, 'hidden-from-types', { 'src/demo/hidden.py': HIDDEN_ERROR });
   });
   afterAll(removeRepositories);
-  it('runs pyright when the project has a pyright config, in its strict mode', () => {
-    const result = gate(project, 'pyright');
+  it('runs pyright when the project has a pyright config, in its strict mode', async () => {
+    const result = await gate(project, 'pyright');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(result.json('summary.json').tools[0].version).toMatch(
@@ -49,20 +49,20 @@ describe.skipIf(!pythonE2eEnabled)('Python preset type checker configuration end
     );
     expect(withoutMutants(enforceable(result))).toEqual(['pyright reportReturnType typed.py']);
   });
-  it('keeps checking when the project config switches mypy off for the file', () => {
-    const result = gate(project, 'weakened-mypy');
+  it('keeps checking when the project config switches mypy off for the file', async () => {
+    const result = await gate(project, 'weakened-mypy');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(withoutMutants(enforceable(result))).toEqual(['mypy return-value typed.py']);
   });
-  it('keeps checking when the project config ignores or excludes the file in pyright', () => {
-    const result = gate(project, 'weakened-pyright');
+  it('keeps checking when the project config ignores or excludes the file in pyright', async () => {
+    const result = await gate(project, 'weakened-pyright');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(withoutMutants(enforceable(result))).toEqual(['pyright reportReturnType typed.py']);
   });
-  it('fails code hidden from the checkers with @no_type_check', () => {
-    const result = gate(project, 'hidden-from-types');
+  it('fails code hidden from the checkers with @no_type_check', async () => {
+    const result = await gate(project, 'hidden-from-types');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(withoutMutants(enforceable(result))).toEqual(['python-rules no-type-check hidden.py']);

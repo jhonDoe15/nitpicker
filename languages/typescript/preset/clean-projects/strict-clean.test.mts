@@ -76,8 +76,9 @@ describe('the strict-clean fixture project', () => {
 
   it(
     'passes `nitpicker --all` with no enforceable findings',
-    () => {
-      const { exitCode, stderrText, summary, toolErrors, findings } = runSnapshot(createProject());
+    async () => {
+      const { exitCode, stderrText, summary, toolErrors, findings } =
+        await runSnapshot(createProject());
 
       expect(stderrText).toBe('');
       expect(
@@ -95,11 +96,11 @@ describe('the strict-clean fixture project', () => {
 
   it(
     'passes `nitpicker --all` on the project once `nitpicker init` has written its config',
-    () => {
+    async () => {
       const root = createProject();
 
-      const init = runNitpicker(root, ['init']);
-      const { exitCode, stderrText, summary, toolErrors } = runSnapshot(root);
+      const init = await runNitpicker(root, ['init']);
+      const { exitCode, stderrText, summary, toolErrors } = await runSnapshot(root);
 
       expect(init.exitCode).toBe(0);
       expect(readFileSync(path.join(root, 'nitpicker.config.json'), 'utf8')).toBe(
@@ -113,7 +114,7 @@ describe('the strict-clean fixture project', () => {
     FIXTURE_TIMEOUT_MS,
   );
 
-  it('fails when a banned form is added, so the run above is a real check', () => {
+  it('fails when a banned form is added, so the run above is a real check', async () => {
     const root = createProject();
     const target = path.join(root, 'src/main/features/greeting/domain/greet.ts');
     writeFileSync(
@@ -121,7 +122,7 @@ describe('the strict-clean fixture project', () => {
       `${readFileSync(target, 'utf8')}\nexport const widened = ['a'] as readonly string[];\n`,
     );
 
-    const { exitCode, stdoutText } = runSnapshot(root, ['--analyzer', 'eslint-lint']);
+    const { exitCode, stdoutText } = await runSnapshot(root, ['--analyzer', 'eslint-lint']);
 
     expect(exitCode).toBe(1);
     expect(maskedDiagnostics(stdoutText)).toBe(BANNED_FORM_OUTPUT);
@@ -129,12 +130,12 @@ describe('the strict-clean fixture project', () => {
 
   it(
     'writes new findings that match spec/findings.schema.json, with every kind of field it fills in',
-    () => {
+    async () => {
       const root = createProject();
       appendFileSync(path.join(root, 'src/main/features/greeting/domain/greet.ts'), REFUSED_CODE);
       git(root, process.env, 'add', '-A');
       git(root, process.env, 'commit', '-q', '-m', 'add code the gate refuses');
-      runNitpicker(root, [
+      await runNitpicker(root, [
         '--base',
         'HEAD~1',
         ...SCHEMA_ANALYZERS.flatMap((name) => ['--analyzer', name]),
@@ -175,12 +176,12 @@ describe('the strict-clean fixture project', () => {
       rmSync(sharedRoot, { recursive: true, force: true });
     });
 
-    function runBranch(branch: string, files: Record<string, string>) {
+    async function runBranch(branch: string, files: Record<string, string>) {
       git(sharedRoot, process.env, 'switch', '-q', '-f', '-c', branch, 'main');
       for (const [file, text] of Object.entries(files)) {
         writeFileSync(path.join(sharedRoot, file), text);
       }
-      const result = runNitpicker(sharedRoot, [
+      const result = await runNitpicker(sharedRoot, [
         '--base',
         'main',
         '--analyzer',
@@ -195,8 +196,11 @@ describe('the strict-clean fixture project', () => {
       return runBranch(branch, { 'src/main/legacy.ts': edit(LEGACY) });
     }
 
-    function newStrictLines(branch: string, files: Record<string, string>): string[] {
-      runBranch(branch, files);
+    async function newStrictLines(
+      branch: string,
+      files: Record<string, string>,
+    ): Promise<string[]> {
+      await runBranch(branch, files);
       return viewFindings(readReport(sharedRoot, 'reports/diff/new-findings.json'))
         .filter(({ rule }) => rule === 'no-restricted-syntax')
         .map(({ path: file, location }) => `${file}:${String(location['line'])}`);
@@ -204,8 +208,8 @@ describe('the strict-clean fixture project', () => {
 
     it(
       'keeps a legacy violation baselined when the edit is elsewhere in the file',
-      () => {
-        const { exitCode, summary } = runDifference('elsewhere', (text) =>
+      async () => {
+        const { exitCode, summary } = await runDifference('elsewhere', (text) =>
           text.replace('first = 1', 'first = 2'),
         );
 
@@ -215,8 +219,8 @@ describe('the strict-clean fixture project', () => {
       FIXTURE_TIMEOUT_MS,
     );
 
-    it('fails when the edit changes the line of a legacy violation, and says why', () => {
-      const { exitCode, stdoutText } = runDifference('touched', (text) =>
+    it('fails when the edit changes the line of a legacy violation, and says why', async () => {
+      const { exitCode, stdoutText } = await runDifference('touched', (text) =>
         text.replace('string[];', 'string[], extra = 1;'),
       );
 
@@ -237,16 +241,16 @@ describe('the strict-clean fixture project', () => {
       expect(exitCode).toBe(1);
     });
 
-    it('holds a legacy line that the diff shows moved past unchanged code to the rule', () => {
-      const moved = newStrictLines('moved', {
+    it('holds a legacy line that the diff shows moved past unchanged code to the rule', async () => {
+      const moved = await newStrictLines('moved', {
         'src/main/moved.ts': lines(DOUBLED, TOTAL, '', WIDENED, 'export { doubled };'),
       });
 
       expect(moved).toEqual(['src/main/moved.ts:4']);
     });
 
-    it('keeps legacy findings baselined when the formatter rewrites the file', () => {
-      const formatted = newStrictLines('formatted', {
+    it('keeps legacy findings baselined when the formatter rewrites the file', async () => {
+      const formatted = await newStrictLines('formatted', {
         'src/main/messy.ts': lines(
           "export const first = ['a'] as readonly string[];",
           "export const second = ['b'] as readonly string[];",
@@ -256,8 +260,8 @@ describe('the strict-clean fixture project', () => {
       expect(formatted).toEqual([]);
     });
 
-    it('reports a repeated finding on the line the change added, not on a legacy one', () => {
-      const repeated = newStrictLines('repeated', {
+    it('reports a repeated finding on the line the change added, not on a legacy one', async () => {
+      const repeated = await newStrictLines('repeated', {
         'src/main/repeated.ts': lines(RUN, LOG, '  log([]);', LOG, LOG, '}'),
         'src/main/logged.ts': lines(LOGGED, LOGGED, 'console.info([]);', LOGGED),
       });

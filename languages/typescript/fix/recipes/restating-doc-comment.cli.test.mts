@@ -14,8 +14,8 @@ const NODE_MODULES = path.join(
 );
 
 describe('nitpicker --fix with the TypeScript doc comment recipe', () => {
-  it('deletes a restating doc comment and lists it under Fixed findings', () => {
-    const result = fix({
+  it('deletes a restating doc comment and lists it under Fixed findings', async () => {
+    const result = await fix({
       committed: {
         'src/main/placeholder.ts': 'export const placeholder = 1;\n',
         'tests/placeholder.ts': 'export const placeholder = true;\n',

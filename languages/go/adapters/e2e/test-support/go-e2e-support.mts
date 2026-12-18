@@ -1,3 +1,4 @@
+import { mkdtemp } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -94,16 +95,16 @@ export function commitBranch(
   git(root, 'commit', '-q', '-m', name);
 }
 
-export function gate(root: string, branch: string): GateResult {
+export async function gate(root: string, branch: string): Promise<GateResult> {
   git(root, 'checkout', '-q', branch);
-  const reports = mkdtempSync(`${root}-reports-`);
+  const reports = await mkdtemp(`${root}-reports-`);
   const output = { text: '' };
   const sink = {
     write(value: string) {
       output.text += value;
     },
   };
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_: ['--base', 'main', '--output', reports],
     environment: { NO_COLOR: '1' },
     currentProjectRoot: root,

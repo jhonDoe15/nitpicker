@@ -84,22 +84,22 @@ describe.skipIf(!pythonE2eEnabled)('Python preset on a nose2 project', () => {
     branch('uncovered', ['positive', 1, 1]);
     branch('weak', ['positive', 2, 1], ['negative', -2, -1]);
   });
-  it('runs the test functions with nose2 under coverage and mutmut', () => {
-    const result = gate(nose2, 'tested');
+  it('runs the test functions with nose2 under coverage and mutmut', async () => {
+    const result = await gate(nose2, 'tested');
 
     expect(result.exitCode, result.text).toBe(0);
     expect(result.json('summary.json').tools[0].version).toMatch(
       /^ruff@[\d.]+;(?:mypy|pyright)@[\d.]+;coverage@[\d.]+;nose2@[\d.]+;jscpd@[\d.]+$/,
     );
   });
-  it('fails a branch no nose2 test takes', () => {
-    const result = gate(nose2, 'uncovered');
+  it('fails a branch no nose2 test takes', async () => {
+    const result = await gate(nose2, 'uncovered');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(enforceable(result)).toEqual(UNCOVERED_FINDINGS);
   });
-  it('fails the survivors that weak nose2 tests leave', () => {
-    const result = gate(nose2, 'weak');
+  it('fails the survivors that weak nose2 tests leave', async () => {
+    const result = await gate(nose2, 'weak');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(enforceable(result)).toEqual(WEAK_FINDINGS);
@@ -123,8 +123,8 @@ describe.skipIf(!pythonE2eEnabled)(
           'import unittest\n\nfrom calc.sign import sign\n\n\nclass SignTest(unittest.TestCase):\n    def test_signs(self):\n        self.assertEqual([sign(1), sign(-2)], [1, -1])\n',
       });
     });
-    it('runs the mutants against the tests.py of unittest and fails a survivor', () => {
-      const result = gate(plain, 'weak');
+    it('runs the mutants against the tests.py of unittest and fails a survivor', async () => {
+      const result = await gate(plain, 'weak');
 
       expect(result.exitCode, result.text).toBe(1);
       expect(enforceable(result)).toEqual(['mutmut mutant-survived sign.py']);
@@ -152,8 +152,8 @@ describe.skipIf(!pythonE2eEnabled)(
           'import unittest\n\nfrom calc.child import run_in_child\n\n\nclass ChildTest(unittest.TestCase):\n    def test_both_values(self):\n        self.assertEqual([run_in_child(1), run_in_child(-1)], [0, 0])\n',
       });
     });
-    it('measures the code that only a child process runs', () => {
-      const result = gate(processes, 'child');
+    it('measures the code that only a child process runs', async () => {
+      const result = await gate(processes, 'child');
 
       expect(result.exitCode, result.text).toBe(0);
       expect(enforceable(result)).toEqual([]);
