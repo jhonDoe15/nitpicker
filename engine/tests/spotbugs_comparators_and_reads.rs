@@ -160,3 +160,69 @@ fn a_read_into_a_buffer_as_long_as_the_stream_says_is_low_priority() {
     let low = lines("RR_NOT_CHECKED", "reads-low", "s/Reader.java", READER, &["--spotbugs-low-priority"]);
     assert_eq!(low, vec![12, 19, 26, 32, 38, 44, 50, 56, 63, 68, 74]);
 }
+
+const TAPS: &str = "package creek;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.function.IntSupplier;
+
+public class Taps {
+    void lambdaFirst(InputStream in) throws IOException {
+        byte[] buf = new byte[64];
+        IntSupplier probe = () -> {
+            try {
+                return in.available();
+            } catch (IOException e) {
+                return 0;
+            }
+        };
+        in.read(buf, 0, buf.length);
+        System.out.println(probe.getAsInt());
+    }
+
+    void innerFirst(InputStream in) throws IOException {
+        byte[] buf = new byte[64];
+        Object shown = new Object() {
+            @Override
+            public String toString() {
+                try {
+                    return \"left \" + in.available();
+                } catch (IOException e) {
+                    return \"none\";
+                }
+            }
+        };
+        in.read(buf);
+        System.out.println(shown);
+    }
+
+    void plainFirst(InputStream in) throws IOException {
+        byte[] buf = new byte[64];
+        System.out.println(in.available());
+        in.read(buf);
+    }
+
+    void insideLambda(InputStream in) {
+        Runnable step = () -> {
+            try {
+                byte[] buf = new byte[in.available()];
+                in.read(buf);
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        };
+        step.run();
+    }
+}
+";
+
+/// `available()` asked in a lambda or an anonymous class before the read is asked by another method of the class
+/// file, so SpotBugs 4.9.8 keeps the read at priority 2; asked in the method itself, or in the lambda that reads, it
+/// is 3.
+#[test]
+fn available_asked_by_a_lambda_or_an_inner_class_leaves_the_read_at_normal_priority() {
+    assert_eq!(lines("RR_NOT_CHECKED", "taps", "creek/Taps.java", TAPS, &[]), vec![17, 33]);
+    let low = lines("RR_NOT_CHECKED", "taps-low", "creek/Taps.java", TAPS, &["--spotbugs-low-priority"]);
+    assert_eq!(low, vec![17, 33, 40, 47]);
+}

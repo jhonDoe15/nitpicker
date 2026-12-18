@@ -50,17 +50,28 @@ fn pattern_of(context: &Context, name: &str, parameters: &[Type], on: &str) -> O
 /// its own arguments included: SpotBugs 4.9.8 then reports the read at priority 3, as measured on test code, wherever
 /// the call sits before it (another statement, another branch, a buffer or a length argument) and whatever stream or
 /// file it asks. A call after the read does not count, and a buffer of a constant, parameter, `size()`,
-/// `String.length()` or `Files.size` length stays at priority 2.
+/// `String.length()` or `Files.size` length stays at priority 2. A lambda or a class body inside the method is a
+/// method of its own in the class file, so a call there does not count.
 fn measured_before<'a>(context: &Context<'a>, read: Node<'a>) -> bool {
+    let own = |kind: &str| matches!(kind, "method_declaration" | "constructor_declaration" | "lambda_expression" | "class_body");
     let mut body = read;
-    while let Some(above) = parent(body).filter(|above| !matches!(above.kind(), "method_declaration" | "constructor_declaration" | "lambda_expression")) {
+    while let Some(above) = parent(body).filter(|above| !own(above.kind())) {
         body = above;
     }
+    let nested = |mut node: Node<'a>| {
+        while let Some(above) = parent(node).filter(|above| *above != body) {
+            if own(above.kind()) {
+                return true;
+            }
+            node = above;
+        }
+        false
+    };
     let index = context.resolver.index;
     let mut found = false;
     crate::engine::source::walk(body, |node| {
         let bare = node.child_by_field_name("arguments").is_some_and(|listed| named_children(listed).is_empty());
-        if found || node.kind() != "method_invocation" || !bare || node.start_byte() >= read.end_byte() {
+        if found || node.kind() != "method_invocation" || !bare || node.start_byte() >= read.end_byte() || nested(node) {
             return;
         }
         let name = node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
