@@ -10,6 +10,8 @@ use crate::java::types::model::Type;
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
+mod lock_sections;
+mod locks;
 mod polling;
 
 /// The code that runs as one piece: a method, constructor, initializer or field initializer.
@@ -480,6 +482,7 @@ pub fn call(machine: &Machine, name: &str, arguments: &[Seq], focus: &Focus) -> 
         "nitpicker:changedOnlyAt" if !names.is_empty() => machine.only_at(*node, &names, true),
         "nitpicker:injected" if names.is_empty() => machine.injected(*node),
         "nitpicker:polling" if names.is_empty() => machine.polling(*node),
+        "nitpicker:inMemoryLock" if names.is_empty() => machine.in_memory_lock(*node),
         _ => return None,
     }))
 }

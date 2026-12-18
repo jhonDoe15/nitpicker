@@ -142,7 +142,7 @@ fn yes_or_no(predicate: &Expr) -> bool {
             "not" | "exists" | "empty" | "starts-with" | "ends-with" | "contains" | "matches" | "boolean" | "true" | "false"
                 | "pmd-java:typeIs" | "pmd-java:typeIsExactly" | "pmd-java:matchesSig" | "pmd-java:hasAnnotation" | "pmd-java:nodeIs"
                 | "nitpicker:runsAt" | "nitpicker:writtenOnlyAt" | "nitpicker:changedOnlyAt" | "nitpicker:injected"
-                | "nitpicker:polling"
+                | "nitpicker:polling" | "nitpicker:inMemoryLock"
         ),
         _ => false,
     }
