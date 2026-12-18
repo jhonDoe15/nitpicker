@@ -18,7 +18,12 @@ Part of the [Java preset guide](../java-preset.md).
   the files the engine left. A build's own `dependsOn`, `mustRunAfter` and `shouldRunAfter` on the
   Checkstyle task apply to the engine step too, `-x checkstyleMain` leaves both out, and turning the
   Checkstyle task off (`enabled = false`) skips both. When the engine step did not run (its own
-  `onlyIf`), the Checkstyle task does that work itself before it starts, as it did before the split.
+  `onlyIf`, or it was up to date), the Checkstyle task does that work itself before it starts, as it
+  did before the split. The engine step never fails itself: the Checkstyle task fails with its
+  error, so failure reports name the Checkstyle task as before. An `onlyIf` on the Checkstyle task
+  alone, or a Checkstyle task skipped for want of a JDK 21 launcher, does not stop the engine step,
+  which still runs and writes `checkstyle-guards/<task>/` in the report directory; to skip the engine
+  pass too, put the `onlyIf` on `nitpicker<Task>Engine` as well.
 - **Configuration.** The preset uses `google_checks.xml` from the pinned
   Checkstyle jar, with the layout checks the formatter owns (see [Style](style.md)) and `MissingJavadocMethod` and
   `MissingJavadocType` suppressed (`languages/java/gradle/checkstyle-suppressions.xml`): Javadoc is

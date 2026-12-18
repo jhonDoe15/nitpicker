@@ -765,6 +765,13 @@ allprojects {
                     checkstyleTask().dependsOn.findAll { !it.is(own) }
                 }
                 inputs.files({ checkstyleTask().source }).withPropertyName('sources')
+                inputs.files({ checkstyleTask().ext.properties.nitpickerBaseConfig ?: [] }).withPropertyName('config')
+                inputs.files(writeCheckstyleConfig).withPropertyName('nitpickerConfig')
+                inputs.dir(new File(initScriptDir, 'rules')).withPropertyName('rules')
+                inputs.property('engine', providers.environmentVariable('NITPICKER_ENGINE').orElse(''))
+                // Up to date when the Checkstyle task is too; a Checkstyle task that runs after an up-to-date
+                // engine step does the engine pass itself.
+                outputs.dir(reportDir.map { it.dir('checkstyle-guards/' + name) }).withPropertyName('guards')
                 mustRunAfter { checkstyleTask().mustRunAfter.getDependencies(checkstyleTask()) }
                 shouldRunAfter { checkstyleTask().shouldRunAfter.getDependencies(checkstyleTask()) }
                 onlyIf { checkstyleTask().enabled && !checkstyleTask().source.isEmpty() }

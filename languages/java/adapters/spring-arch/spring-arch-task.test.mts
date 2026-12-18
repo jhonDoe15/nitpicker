@@ -149,7 +149,9 @@ describe('empty-project onlyIf skips across Gradle analysis tasks', () => {
     ]);
 
     const cpd = taskBody('nitpickerCpd', gradleScript('tasks/cpd-task.gradle'));
-    expect(linesWith(cpd, 'onlyIf', "include '**/*.java'", '.asFile.delete()')).toEqual([
+    expect(
+      linesWith(cpd, 'onlyIf', "include '**/*.java'", '.delete()', 'reportFile.exists()'),
+    ).toEqual([
       "inputs.files({ sourceDirectories().collect { project.fileTree(it) { include '**/*.java' } } })",
       'onlyIf {',
       "if (sourceDirectories().any { !project.fileTree(it) { include '**/*.java' }.isEmpty() }) {",
@@ -159,6 +161,8 @@ describe('empty-project onlyIf skips across Gradle analysis tasks', () => {
       'report.get().asFile.delete()',
       'failure.get().asFile.delete()',
       'skipped.get().asFile.delete()',
+      'if (reportFile.exists()) {',
+      'reportFile.delete()',
     ]);
 
     const deps = taskBody('nitpickerDependencies', gradleScript('tasks/dependency-tasks.gradle'));
