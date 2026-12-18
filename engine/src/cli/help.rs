@@ -101,7 +101,8 @@ nitpicker-engine spring-arch <output.json> <main class folders> <unit test class
 nitpicker-engine run-plugin --plugin <file.wasm> --kind <kind,...> [--capture NAME] [--fresh] [--stats] <file>..."),
     internal("java-requests", "several Java calls in one process, each class path entry read once", "\
 nitpicker-engine [settings] java-requests --requests <file|-> [--rules <a,b>] [--custom-rules <path>]...
-  each line of --requests: the JSON array of one java call's own arguments, --out included
+  each line of --requests: the JSON array of one java call's own arguments, --out included, with its own
+  request settings and --rules
   stdout: one JSON line per request, {request, out, files, findings, ms, peakMb}"),
     internal("java-design-facts", "the modules and types of the Java design rules' facts", "\
 nitpicker-engine java-design-facts --out <file> --project <folder> --files <list>"),

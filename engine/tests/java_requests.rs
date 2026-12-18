@@ -123,14 +123,36 @@ fn requests_report_what_separate_calls_report() {
 }
 
 #[test]
+fn each_request_keeps_its_own_rules_and_settings() {
+    let root = scratch("settings");
+    let (marked, plain) = libraries(&root);
+    let uses = fixtures().join("java-requests").join("sources").display().to_string();
+    let run = fixtures().join("errorprone-engine-run").display().to_string();
+    let classpath = path_list(&[&marked, &plain]);
+    let calls = [
+        vec![uses.clone(), "--classpath".into(), classpath.clone(), "--rules".into(), "_ErrorProne".into(), "--errorprone-only".into(), "RestrictedApi".into()],
+        vec![run.clone(), "--rules".into(), "UnnecessaryStringBuilder".into()],
+        vec![uses, "--classpath".into(), classpath, "--rules".into(), "_ErrorProne".into(), "--errorprone-only".into(), "UnusedMethod".into()],
+        vec![run],
+    ];
+    let (alone, streamed) = both(&[], &calls, &root);
+    let _ = std::fs::remove_dir_all(&root);
+    for (at, (alone, streamed)) in alone.iter().zip(&streamed).enumerate() {
+        assert_eq!(alone, streamed, "request {}", at + 1);
+    }
+    assert_eq!(restricted_rows(&streamed[0]).len(), 1, "{}", streamed[0]);
+    assert!(restricted_rows(&streamed[2]).is_empty(), "{}", streamed[2]);
+}
+
+#[test]
 fn a_request_line_cannot_change_what_holds_for_every_request() {
     let root = scratch("refused");
     let requests = root.join("requests.jsonl");
-    std::fs::write(&requests, r#"["src", "--out", "x.json", "--rules", "_ErrorProne"]"#).expect("requests");
+    std::fs::write(&requests, r#"["src", "--out", "x.json", "--jdk", "/elsewhere"]"#).expect("requests");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["java-requests", "--requests"]).arg(&requests).output().expect("engine runs");
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(output.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&output.stderr).contains("line 1: --rules goes on the command line"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("line 1: --jdk goes on the command line"));
     let root = scratch("missing");
     let requests = root.join("requests.jsonl");
     std::fs::write(&requests, "[\"no/such/folder\", \"--out\", \"x.json\"]").expect("requests");
