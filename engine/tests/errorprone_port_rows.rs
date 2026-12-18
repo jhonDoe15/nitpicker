@@ -90,3 +90,19 @@ fn string_splitter_reports_a_local_named_like_a_field() {
     ]);
     assert_eq!(rows("Cells.java", &["StringSplitter"]), expected);
 }
+
+/// `TRUE` and `FALSE` imported statically from `Boolean` are the constants as much as `Boolean.TRUE` is; a parameter
+/// named `TRUE` hides the import and is not reported, nor is `TRUE.hashCode()`.
+#[test]
+fn boolean_literal_reports_statically_imported_constants() {
+    let expected = wanted(&[
+        (
+            10,
+            "BooleanLiteral",
+            "Did you mean 'return values.stream().anyMatch(value -> \"true\".equalsIgnoreCase(value));'?",
+        ),
+        (14, "BooleanLiteral", "Did you mean 'return false;'?"),
+        (18, "BooleanLiteral", "Did you mean 'return \"true\";'?"),
+    ]);
+    assert_eq!(rows("Flags.java", &["BooleanLiteral"]), expected);
+}
