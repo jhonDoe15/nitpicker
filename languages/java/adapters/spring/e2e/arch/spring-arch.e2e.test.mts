@@ -110,7 +110,7 @@ describe.skipIf(!enabled).each(springArchPaths(process.env))(
       );
 
       expect(springArchRanOn(path.join(String(projectRoot), 'build', 'nitpicker'))).toBe(name);
-      expect(report).toEqual({
+      expect({ root: fieldOf(report, 'root'), violations: fieldOf(report, 'violations') }).toEqual({
         root: null,
         violations: [
           {

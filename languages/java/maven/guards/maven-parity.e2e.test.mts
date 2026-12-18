@@ -45,8 +45,16 @@ describe.skipIf(!enabled)('Maven guard parity and compile modes', () => {
     const guards = path.join(gradleFixtures, 'guards-project');
     const gradleProject = copyOf(guards);
     const mavenProject = withoutGradle(copyOf(guards, path.join(fixtures, 'guards')));
-    const fromGradle = collectJavaFindings(gradleProject, { gradle, policy: {} });
-    const fromMaven = collectJavaFindings(mavenProject, { maven, policy: {} });
+    const fromGradle = collectJavaFindings(gradleProject, {
+      gradle,
+      policy: {},
+      environment: { ...process.env },
+    });
+    const fromMaven = collectJavaFindings(mavenProject, {
+      maven,
+      policy: {},
+      environment: { ...process.env },
+    });
 
     expect(comparable(acrossBuilds(fromMaven))).toEqual(comparable(acrossBuilds(fromGradle)));
     expect(

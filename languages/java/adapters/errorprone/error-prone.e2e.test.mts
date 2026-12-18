@@ -15,7 +15,7 @@ import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/re
 import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { JOBS_CHECK, SAMPLES } from './test-support/jobs-sources.mts';
-import { runInitScriptGradle, writeJobsProject } from './test-support/jobs-project.mts';
+import { runInitScriptGradleWith, writeJobsProject } from './test-support/jobs-project.mts';
 import {
   WIRED,
   OWNER,
@@ -75,7 +75,12 @@ function project(extraBuild = '') {
 }
 
 function runGradle(root: string, ...tasks: readonly string[]): SpawnSyncReturns<string> {
-  return runInitScriptGradle(gradle, root, ...tasks);
+  return runInitScriptGradleWith(
+    { ...process.env, NITPICKER_ENGINE: 'off' },
+    gradle,
+    root,
+    ...tasks,
+  );
 }
 
 function regularClass(root: string): Buffer {

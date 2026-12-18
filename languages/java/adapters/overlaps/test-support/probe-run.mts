@@ -150,6 +150,7 @@ export function runProbe(
       gradle,
       maven,
       resolveOverlaps: (reported) => reported,
+      environment: { ...process.env, NITPICKER_ENGINE: 'off' },
     });
     return { sources, findings: probeEntries(findings) };
   } finally {
