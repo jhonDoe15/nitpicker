@@ -218,7 +218,7 @@ pub fn typed_serve(rest: &[String]) {
     if let Some(argument) = rest.first() {
         Args::new("typescript-typed-serve", rest).unknown(argument);
     }
-    typescript::typed::serve::serve(std::io::stdin().lock(), std::io::stdout().lock()).expect("typed server pipe");
+    typescript::typed::serve::serve(std::io::stdin().lock(), std::io::stdout()).expect("typed server pipe");
 }
 
 /// `typescript-type-replay --compiler <tsc> --project <tsconfig.json> --questions <jsonl> --kinds <json> [--out <jsonl>]`:

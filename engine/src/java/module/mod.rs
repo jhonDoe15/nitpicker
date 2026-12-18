@@ -28,6 +28,7 @@ pub fn run(rest: &[String]) {
     request::refuse_request_flags().unwrap_or_else(|problem| args::fail(&format!("java-module: {problem}")));
     let module = request::read(&args::read(&path)).unwrap_or_else(|problem| args::fail(&format!("java-module: {path}: {problem}")));
     let started = Instant::now();
+    crate::java::types::index::entries::keep();
     let stops = if crate::engine::settings::debug_value("module-view") == Some("separate") { separate(&module) } else { together(&module) };
     let handed: Vec<serde_json::Value> = module
         .families
@@ -57,8 +58,8 @@ fn together(module: &ModuleRequest) -> Vec<Option<Stop>> {
     let (mut java, mut structure, mut alone) = (Vec::new(), None, Vec::new());
     for (at, family) in families.iter().enumerate() {
         match family.command {
-            Command::Java => match stop::family(|| crate::cli::java::prepare(&family.arguments, family.request.clone())) {
-                Ok(Some(call)) => java.push((at, call)),
+            Command::Java => match stop::family(|| java_lens(family)) {
+                Ok(Some(lens)) => java.push((at, lens)),
                 Ok(None) => {}
                 Err(stopped) => stops[at] = Some(stopped),
             },
@@ -71,20 +72,23 @@ fn together(module: &ModuleRequest) -> Vec<Option<Stop>> {
     }
     let mut encodings = Vec::new();
     for (_, call) in &java {
-        if !encodings.contains(&call.options.encoding) {
-            encodings.push(call.options.encoding);
+        if !encodings.contains(&call.call.options.encoding) {
+            encodings.push(call.call.options.encoding);
         }
     }
     if structure.is_some() && !encodings.contains(&None) {
         encodings.push(None);
     }
     for encoding in encodings {
-        let lenses: Vec<&(usize, crate::cli::java::Call)> = java.iter().filter(|(_, call)| call.options.encoding == encoding).collect();
+        let lenses: Vec<&(usize, shared::JavaLens)> = java.iter().filter(|(_, lens)| lens.call.options.encoding == encoding).collect();
         let joined = if encoding.is_none() { structure.take() } else { None };
-        let calls: Vec<&crate::cli::java::Call> = lenses.iter().map(|(_, call)| call).collect();
+        let calls: Vec<&shared::JavaLens> = lenses.iter().map(|(_, lens)| lens).collect();
         let answers = shared::visit(&calls, joined.as_ref().map(|(_, call)| call), encoding);
-        for ((at, call), result) in lenses.into_iter().zip(answers.java) {
-            stops[*at] = result.and_then(|result| stop::family(|| crate::cli::java::finish(call, &result))).err();
+        for ((at, lens), result) in lenses.into_iter().zip(answers.java) {
+            let written = |result: crate::engine::runner::RunResult| {
+                stop::family(|| crate::cli::java::write_report(&lens.call, &result, report::Format::given(), (lens.started, lens.listed)))
+            };
+            stops[*at] = result.and_then(written).err();
         }
         if let (Some((at, call)), Some(described)) = (joined, answers.structure) {
             stops[at] = stop::family(|| call.write(described)).err();
@@ -95,4 +99,12 @@ fn together(module: &ModuleRequest) -> Vec<Option<Stop>> {
         stops[at] = stop::family(|| family.command.run_alone(&family.arguments, family.request.clone())).err();
     }
     stops
+}
+
+/// A `java` family read from its arguments, with its files listed; `None` for `--dump`.
+fn java_lens(family: &Family) -> Option<shared::JavaLens> {
+    let started = Instant::now();
+    let (call, only) = crate::cli::java::prepare(&family.arguments, family.request.clone())?;
+    let files = crate::cli::java::files_of(&call);
+    Some(shared::JavaLens { call, only, files, started, listed: started.elapsed() })
 }
