@@ -429,15 +429,15 @@ one of three plans:
     it cannot decode as the JDK does.
 
 The plan of every source set is written to `errorprone-plan.json` beside `errorprone.json` in the module's report
-folder, as `{set, plan, reason, files, of, checks}`: `files` of `of` sources go to Error Prone, `checks` are the
-ones it runs (`*` for all), and for a narrowed plan `reason` lists those checks. A narrowed plan that runs
-more checks than the engine planned also has `planned`, the planned ones, and its note names them. The Java
-analyzer turns each record into one note of the run, listed under `Notes:` in `report.txt` and in `notes` of the `--json` output, on Gradle and
-Maven alike, for example `errorprone (head): Error Prone compiled 73 of 267 files of main of module core for 5 checks
-the engine does not run: ...`, `Error Prone did not start for test of the project: the engine ran every check that can
-report there.` or `Error Prone compiled all 40 files of main of module app: no engine.` Source sets with no files get
-no note, and notes never fail the run. The engine's findings go
-to `errorprone-engine.json`, in the shape of `errorprone.json`, and both are read together.
+folder, as `{set, plan, reason, files, of, checks}`: `files` of `of` sources go to Error Prone, `checks` are the ones it
+runs (`*` for all), and for a narrowed plan `reason` lists those checks. A narrowed plan that runs more checks than the
+engine planned also has `planned`, the planned ones, and its note names them. The Java analyzer turns each record into
+one note of the run, listed under `Notes:` in `report.txt` and in `notes` of the `--json` output, on Gradle and Maven
+alike, for example `errorprone (head): Error Prone compiled 73 of 267 files of main of module core for 5 checks the
+engine does not run: ...`, `Error Prone did not start for test of the project: the engine ran every check that can
+report there.` or `Error Prone compiled all 40 files of main of module app: no engine.` Source sets with no files get no
+note, and notes never fail the run. The engine's findings go to `errorprone-engine.json`, in the shape of
+`errorprone.json`, and both are read together.
 
 `languages/java/adapters/java-e2e/errorprone-start/` keeps this honest: a default run of the in-repo Spring fixture
 (Gradle) and of the legacy parser fixture (Maven) must plan `none` for every source set, leave `errorprone.json`
