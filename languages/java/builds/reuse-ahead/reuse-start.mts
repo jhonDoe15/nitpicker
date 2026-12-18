@@ -7,9 +7,10 @@ import { MAVEN_REPORT_DIRECTORY } from '../../maven/typed/maven-values.mts';
 import type { MavenModule } from '../../maven/typed/maven-values.mts';
 import { filesUnder } from '../../../../shared/filesystem.mts';
 import { fieldOf, listOf, textsOf } from '../../../../shared/values/readers.mts';
-import { isProjectRoot, moduleProjectOf } from '../java-modules.mts';
+import { isProjectRoot, mavenReportProjects, moduleProjectOf } from '../java-modules.mts';
 import { reportModuleProjects } from '../project-wide.mts';
 import { startReuseAhead } from './reuse-ahead.mts';
+import { attempt } from '../../../../shared/values/attempt/attempt.mts';
 import { reuseRequest, reviewRequest } from './reuse-request.mts';
 
 const KOTLIN = 'kotlin';
@@ -50,17 +51,21 @@ export function hasManySources(
   return Array.from({ length: enough }, () => sources.next()).every((step) => step.done !== true);
 }
 
+type Parts = { readonly policy: JavaPolicy; readonly reuse: boolean; readonly review: boolean };
+
 function startFor(
   projectRoot: string,
   projects: readonly unknown[],
-  { policy, review }: { readonly policy: JavaPolicy; readonly review: boolean },
+  { policy, reuse, review }: Parts,
 ): void {
   if (!hasManySources(projectRoot, projects)) {
     return;
   }
   const options = readOptions(policy);
   const inputs = { projects, kotlin: options['preset'] === KOTLIN, policy: options };
-  startReuseAhead(reuseRequest(projectRoot, inputs));
+  if (reuse) {
+    startReuseAhead(reuseRequest(projectRoot, inputs));
+  }
   const request = review ? reviewRequest(projectRoot, inputs) : undefined;
   if (request !== undefined) {
     startReuseAhead(request);
@@ -102,7 +107,11 @@ export function startMavenReuse(
   modules: readonly MavenModule[],
   policy: JavaPolicy = {},
 ): void {
-  startFor(projectRoot, mavenProjects(projectRoot, modules), { policy, review: false });
+  startFor(projectRoot, mavenProjects(projectRoot, modules), {
+    policy,
+    reuse: true,
+    review: false,
+  });
 }
 
 export function startGradleReuse(
@@ -112,5 +121,18 @@ export function startGradleReuse(
 ): void {
   const modules = listOf(fieldOf(report, 'modules'));
   const projects = listOf(callUntyped(reportModuleProjects, modules, 'root'));
-  startFor(projectRoot, projects, { policy, review: true });
+  startFor(projectRoot, projects, { policy, reuse: true, review: true });
+}
+
+export function startMavenReview(
+  projectRoot: string,
+  moduleDirs: readonly string[],
+  policy: JavaPolicy = {},
+): void {
+  const projects = attempt(() =>
+    mavenReportProjects(projectRoot, moduleDirs, MAVEN_REPORT_DIRECTORY),
+  );
+  if (projects.ok) {
+    startFor(projectRoot, projects.value, { policy, reuse: false, review: true });
+  }
 }

@@ -77,6 +77,8 @@ const RESOURCE_FILES = [
   'languages/java/gradle/tasks/dependency-tasks.gradle',
   'languages/java/gradle/tasks/lint-tasks.gradle',
   'languages/java/gradle/tasks/tool-host.gradle',
+  'languages/java/gradle/tasks/node-calls.gradle',
+  'languages/java/builds/host/calls/node-calls.mjs',
   'languages/java/gradle/tasks/tool-jdk.gradle',
   'languages/java/builds/host/gradle/host-job.mjs',
   'languages/java/gradle/tasks/analysis/effects-task.gradle',
