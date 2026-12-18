@@ -1,0 +1,4 @@
+[
+  ["q/UsesLabels.java", "RedundantNullCheck", 6, 21],
+  ["q/UsesQuoted.java", "RedundantNullCheck", 6, 21]
+]
