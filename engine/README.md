@@ -551,7 +551,8 @@ method.
   the lifecycle callbacks, a `@ConfigurationProperties` setter), `construction` (the part of `init` that runs
   per instance: constructors and instance initializers), `post-construct` (`@PostConstruct`,
   `afterPropertiesSet`, a `@Bean(initMethod)` target), `startup` (`ApplicationRunner`, `CommandLineRunner`,
-  `afterSingletonsInstantiated`, an `@EventListener` of `ApplicationReadyEvent`, `ApplicationStartedEvent` or
+  `afterSingletonsInstantiated`, a Play plugin's `onApplicationStart` or `afterApplicationStart`, an
+  `@EventListener` of `ApplicationReadyEvent`, `ApplicationStartedEvent` or
   `ContextRefreshedEvent`), `setup` (`init` and `startup`), `shutdown` (`@PreDestroy`, `destroy`, `close`,
   `stop`, an `@EventListener` of `ContextClosedEvent`), `scheduled` (`@Scheduled`), `listener` (the message
   listener annotations, and any other `@EventListener`), `boundary` (`scheduled` and `listener`), `request`
