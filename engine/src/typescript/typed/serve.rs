@@ -9,6 +9,7 @@ use crate::typescript::types::session::Session;
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::Instant;
 
 /// Exit status of a call when the compiler's types are not available: the binary is missing, its version is
@@ -41,16 +42,21 @@ pub struct Answer {
     /// call, the diagnostics of a `typescript-typecheck` call.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub findings: Option<serde_json::Value>,
+    /// The number of the job it answers, when the run's server gave the job one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<u64>,
 }
 
 impl Answer {
     pub fn failed(status: i32, stderr: String) -> Answer {
-        Answer { status, stderr, report: None, findings: None }
+        Answer { status, stderr, report: None, findings: None, id: None }
     }
 }
 
 #[derive(Deserialize)]
 struct Job {
+    #[serde(default)]
+    id: Option<u64>,
     args: Vec<String>,
     /// `typescript-lint` for the typed rules of a lint call, `typescript-typecheck` for a type check; a
     /// `typescript-typed` call names none.
@@ -83,6 +89,22 @@ impl Kept {
         server.references.forget();
         Kept { compiler: compiler.to_path_buf(), version, server }
     }
+
+    /// A server for one more call on the same compiler, when the compiler answers several calls at once.
+    fn another(&self) -> Option<Kept> {
+        Some(Kept { compiler: self.compiler.clone(), version: self.version.clone(), server: self.server.another()? })
+    }
+
+    /// The server with no snapshot of a call left in use, to hand out servers for later calls.
+    fn idle(mut self) -> Kept {
+        self.server.leave();
+        self
+    }
+}
+
+thread_local! {
+    /// Whether a new compiler on this thread is to answer several calls at once: true on the threads of `serve`.
+    static SHARING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 pub fn parse(args: &[String]) -> Result<Request, String> {
@@ -157,9 +179,9 @@ pub fn answer(request: &Request, kept: &mut Option<Kept>) -> Answer {
     };
     let stderr = format!("{} checks; {:.0} ms; {}", request.checks.len(), started.elapsed().as_secs_f64() * 1e3, report["session"]);
     match &request.out {
-        None => Answer { status: 0, stderr, report: Some(report.to_string()), findings: None },
+        None => Answer { status: 0, stderr, report: Some(report.to_string()), findings: None, id: None },
         Some(out) => match std::fs::write(out, report.to_string()) {
-            Ok(()) => Answer { status: 0, stderr, report: None, findings: None },
+            Ok(()) => Answer { status: 0, stderr, report: None, findings: None, id: None },
             Err(error) => Answer::failed(STOPPED, format!("cannot write {out}: {error}")),
         },
     }
@@ -174,7 +196,8 @@ pub(crate) fn server_for(compiler: &Path, project: &str, kept: &mut Option<Kept>
         None => {
             let version = compiler::supported_version(compiler)?;
             let folder = Path::new(&absolute(project)).parent().map(Path::to_path_buf).ok_or("the tsconfig has no folder")?;
-            Ok((Server::start(compiler, &folder)?, version))
+            let server = if SHARING.with(std::cell::Cell::get) { Server::start_shared(compiler, &folder)? } else { Server::start(compiler, &folder)? };
+            Ok((server, version))
         }
     }
 }
@@ -188,11 +211,17 @@ pub(crate) fn session_for(compiler: &Path, project: &str, kept: &mut Option<Kept
 }
 
 fn answer_line(line: &str, kept: &mut Option<Kept>) -> Answer {
-    use crate::typescript::rules::typed::served;
     let job = match serde_json::from_str::<Job>(line) {
         Ok(job) => job,
         Err(error) => return Answer::failed(BAD_REQUEST, error.to_string()),
     };
+    let id = job.id;
+    let answer = answered_job(job, kept);
+    Answer { id, ..answer }
+}
+
+fn answered_job(job: Job, kept: &mut Option<Kept>) -> Answer {
+    use crate::typescript::rules::typed::served;
     let answered: Box<dyn FnOnce(&mut Option<Kept>) -> Answer> = match job.command.as_deref() {
         Some(served::COMMAND) => Box::new(move |kept| served::answer(&job.args, (job.files, job.settings), kept)),
         Some(super::typecheck::COMMAND) => Box::new(move |kept| super::typecheck::answer(&job.args, kept)),
@@ -209,18 +238,56 @@ fn answer_line(line: &str, kept: &mut Option<Kept>) -> Answer {
     })
 }
 
-/// `typescript-typed-serve`: answers calls read from standard input, one JSON line each (`{"args": [...]}`),
-/// with one JSON line each (`{"status": 0, "stderr": "..."}`), until the input ends.
-pub fn serve(input: impl BufRead, mut output: impl Write) -> std::io::Result<()> {
-    let mut kept = None;
-    for line in input.lines() {
-        let answer = answer_line(&line?, &mut kept);
-        writeln!(output, "{}", serde_json::to_string(&answer).expect("json"))?;
-        output.flush()?;
-        drop(answer);
-        crate::release_freed_memory();
+/// `typescript-typed-serve`: answers calls read from standard input, one JSON line each (`{"id": 1, "args": [...]}`),
+/// with one JSON line each (`{"status": 0, "stderr": "...", "id": 1}`), until the input ends. Each call runs on a
+/// thread of its own as soon as it arrives, and all of them ask the same compiler, so answers come in the order the
+/// calls finish; the caller bounds how many it sends at once.
+pub fn serve(input: impl BufRead, output: impl Write + Send) -> std::io::Result<()> {
+    let output = Mutex::new(output);
+    let shared = Mutex::new(None);
+    std::thread::scope(|scope| {
+        for line in input.lines() {
+            let line = line?;
+            let (output, shared) = (&output, &shared);
+            scope.spawn(move || {
+                SHARING.with(|sharing| sharing.set(true));
+                let answer = served(&line, shared);
+                if let Ok(mut output) = output.lock() {
+                    let written = writeln!(output, "{}", serde_json::to_string(&answer).expect("json")).and_then(|()| output.flush());
+                    drop(written);
+                }
+                drop(answer);
+                crate::release_freed_memory();
+            });
+        }
+        Ok(())
+    })
+}
+
+/// Answers one call on its own server of the run's compiler. The first call, and the first after the compiler
+/// stopped or a call left it unfit, starts the compiler while later calls wait for it.
+fn served(line: &str, shared: &Mutex<Option<Kept>>) -> Answer {
+    let Ok(mut current) = shared.lock() else { return Answer::failed(STOPPED, "the typed server stopped".to_string()) };
+    let usable = current.as_mut().is_some_and(|kept| kept.server.channel.is_usable());
+    if !usable {
+        let mut kept = current.take();
+        let answer = answer_line(line, &mut kept);
+        *current = kept.map(Kept::idle);
+        return answer;
     }
-    Ok(())
+    let mut kept = current.as_ref().and_then(Kept::another);
+    let started = current.as_ref().map(|kept| (kept.compiler.clone(), kept.server.channel.process_id()));
+    drop(current);
+    let answer = answer_line(line, &mut kept);
+    let ended = kept.as_ref().map(|kept| (kept.compiler.clone(), kept.server.channel.process_id()));
+    if ended != started {
+        if let Ok(mut current) = shared.lock() {
+            if current.as_ref().map(|kept| (kept.compiler.clone(), kept.server.channel.process_id())) == started {
+                *current = kept.map(Kept::idle);
+            }
+        }
+    }
+    answer
 }
 
 /// Hands a call to the run's server and waits for its answer. An error means no server answered: the caller

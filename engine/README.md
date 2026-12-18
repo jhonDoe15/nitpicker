@@ -860,6 +860,17 @@ compiler's own diagnostics (`configErrors`, `program`, `diagnostics`, `rootFiles
 tsconfig's `files`), and nitpicker turns them into findings as it does with a compiler of the check's own, which it
 opens when no answer comes.
 
+The served calls run at once. `typescript-typed-serve` reads one job line after another, each with an `id` the
+run's server adds, runs each on a thread of its own and writes each answer with the same `id` when it is done. All
+of them ask one compiler, started in its JSON-RPC mode (`--api --async`), which takes a question while it still
+works on others; each call has its own channel to it and waits only for its own answers. A call's first snapshot is
+built from the latest one any call made (`src/typescript/types/shared/`), so the files both programs hold are parsed
+once, and a snapshot is released once no call uses it and a newer one is the latest. The run's server
+(`shared/engine/typed-server/`) sends a job whenever none runs, and each further one only while fewer than the
+machine's cores run and the run's memory ledger leases room for its program (half the compiler's memory limit); a
+call that has to wait for room waits for the running ones instead. A compiler of a call's own, outside the server,
+still uses the MessagePack pipe.
+
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option
 TypeScript 7 removed such as `baseUrl` or `moduleResolution: node10`): nitpicker then runs the check with the

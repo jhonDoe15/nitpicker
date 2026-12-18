@@ -7,6 +7,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 
 #[derive(Deserialize, Clone, Debug)]
 pub struct Symbol {
@@ -80,7 +81,7 @@ pub struct Server {
     /// The tsconfig of the project loaded last, closed when the next one is loaded.
     opened: Option<String>,
     /// Files the server has read, with what they looked like then: a file changed since is read again.
-    read: HashMap<String, Option<Stamp>>,
+    read: Arc<Mutex<HashMap<String, Option<Stamp>>>>,
     /// When the last project began to load: a file written after that may have been read before the write.
     loading_since: std::time::SystemTime,
     /// The symbols the server sent for the project loaded last, for the questions that name them. A server that
@@ -92,17 +93,60 @@ pub struct Server {
 
 impl Server {
     pub fn start(executable: &Path, directory: &Path) -> Result<Server, String> {
-        let mut channel = Channel::start(executable, directory).map_err(|error| format!("cannot start {}: {error}", executable.display()))?;
+        Server::started(Channel::start(executable, directory), executable)
+    }
+
+    /// A server whose compiler answers several calls at once: each call asks on a server of its own from `another`.
+    pub fn start_shared(executable: &Path, directory: &Path) -> Result<Server, String> {
+        Server::started(Channel::start_shared(executable, directory), executable)
+    }
+
+    fn started(channel: std::io::Result<Channel>, executable: &Path) -> Result<Server, String> {
+        let mut channel = channel.map_err(|error| format!("cannot start {}: {error}", executable.display()))?;
         channel.request("initialize", b"null")?;
-        Ok(Server {
+        Ok(Server::on(channel, Arc::default()))
+    }
+
+    fn on(channel: Channel, read: Arc<Mutex<HashMap<String, Option<Stamp>>>>) -> Server {
+        Server {
             channel,
             snapshot: 0,
             opened: None,
-            read: HashMap::new(),
+            read,
             loading_since: std::time::SystemTime::now(),
             references: References::default(),
             project: 0,
-        })
+        }
+    }
+
+    /// A server for one more call on the same shared compiler, starting from the latest snapshot that calls on it
+    /// made, so it parses again only what its own program adds. None for a compiler of this server's own.
+    pub fn another(&self) -> Option<Server> {
+        let mut server = Server::on(self.channel.another()?, Arc::clone(&self.read));
+        if let Some((snapshot, project)) = server.channel.shared().and_then(|shared| shared.snapshots.join()) {
+            server.snapshot = snapshot;
+            server.opened = project;
+        }
+        Some(server)
+    }
+
+    /// Stops using this call's snapshot on a shared compiler, releasing what no call uses any more.
+    pub fn leave(&mut self) {
+        let snapshot = std::mem::take(&mut self.snapshot);
+        self.opened = None;
+        let released = match self.channel.shared() {
+            Some(shared) if snapshot != 0 => shared.snapshots.leave(snapshot),
+            _ => return,
+        };
+        self.release(&released);
+    }
+
+    fn release(&mut self, snapshots: &[u64]) {
+        for snapshot in snapshots {
+            if self.channel.request("release", json!({ "snapshot": snapshot }).to_string().as_bytes()).is_err() {
+                return;
+            }
+        }
     }
 
     fn ask(&mut self, method: &str, mut parameters: Value) -> Result<Value, String> {
@@ -134,10 +178,14 @@ impl Server {
             self.ask("updateSnapshot", json!({ "snapshot": self.snapshot, "changes": changes }))?
         };
         let snapshot = answer["snapshot"].as_u64().ok_or("no snapshot")?;
-        if self.snapshot != 0 {
-            self.ask("release", json!({ "snapshot": self.snapshot }))?;
+        let from = std::mem::replace(&mut self.snapshot, snapshot);
+        let opened = answer["projects"].as_array().filter(|projects| projects.len() == 1).and_then(|projects| projects[0]["configFileName"].as_str());
+        if let Some(shared) = self.channel.shared() {
+            let released = shared.snapshots.adopt(snapshot, opened.map(String::from), from);
+            self.release(&released);
+        } else if from != 0 {
+            self.ask("release", json!({ "snapshot": from }))?;
         }
-        self.snapshot = snapshot;
         Ok(answer)
     }
 
@@ -274,6 +322,12 @@ impl Server {
         parameters["snapshot"] = json!(self.snapshot);
         parameters["project"] = json!(project.id);
         self.ask(method, parameters)
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        self.leave();
     }
 }
 
