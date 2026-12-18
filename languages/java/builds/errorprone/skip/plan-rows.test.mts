@@ -2,6 +2,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { argumentSetOf } from '../engine-arguments.mts';
+import { narrowedPlan } from '../options/narrowed-flags.mts';
+import { runnerLevels } from '../options/runner-levels.mts';
 import {
   crashesOf,
   handBackOf,
@@ -58,6 +60,27 @@ describe('keptRows', () => {
     expect(
       keptRows(rows, { ...context, excluded: (file) => file === b, plan: { kind: 'none' } }),
     ).toStrictEqual([rows[0], rows[3]]);
+  });
+});
+
+describe('keptRows of a grown plan', () => {
+  it('leaves a check that shares a name with a planned check to Error Prone only on the compiled files', () => {
+    const set = sourceSet();
+    const [a = '', b = ''] = set.sources;
+    const row = (file: string) => ({
+      file,
+      rule: 'ReturnValueIgnored',
+      line: 1,
+      column: 1,
+      message: '[ReturnValueIgnored] x',
+    });
+    const wanted = runnerLevels([], { lombokUnsuppressed: false, immutableInReach: true });
+    const asked = { kind: 'narrowed', files: [a], checks: ['CheckReturnValue'] } as const;
+    const { plan } = narrowedPlan([], asked, wanted ?? new Map());
+    const context = { set, plan, lombokOff: [], excluded: () => false };
+
+    expect(plan).toStrictEqual({ ...asked, checks: ['CheckReturnValue', 'ReturnValueIgnored'] });
+    expect(keptRows([row(a), row(b)], context)).toStrictEqual([row(b)]);
   });
 });
 

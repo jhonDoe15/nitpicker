@@ -34,7 +34,7 @@ import {
   type EngineDiagnostic,
 } from './engine-diagnostics.mts';
 import type { CheckLevels } from './options/check-levels.mts';
-import { narrowedFlags } from './options/narrowed-flags.mts';
+import { narrowedPlan } from './options/narrowed-flags.mts';
 import { excludedFile, quietInGeneratedCode } from './options/project-options.mts';
 import { lombokOff } from './options/runner-levels.mts';
 import { lombokUnsuppressed } from './skip/runner-checks.mts';
@@ -128,16 +128,17 @@ type Planned = {
   readonly levels: CheckLevels;
 };
 
-function writePlan(file: string, { set, plan, levels }: Planned): void {
-  const flags = plan.kind === 'narrowed' ? narrowedFlags(set.head, plan.checks, levels) : [];
+function announcePlan(
+  file: string,
+  planned: Planned & { name: string },
+  setting: Setting,
+): SourceSetPlan {
+  const { set, name } = planned;
+  const { plan, flags } = narrowedPlan(set.head, planned.plan, planned.levels);
   writeFileSync(file, plannedArguments(set, plan, flags));
-}
-
-function announcePlan(file: string, planned: Planned & { name: string }, setting: Setting): void {
-  const { set, plan, name } = planned;
-  writePlan(file, planned);
-  setting.records.push(planRecord(name, set, plan));
+  setting.records.push(planRecord(name, set, plan, planned.plan));
   setting.log.write(planLine(name, set, plan));
+  return plan;
 }
 
 function unreadHandBacks(
@@ -235,9 +236,9 @@ function diagnosticsFrom(
       joinedHandBacks(loggedRewrites(report, { name, checks: selected.checks }, setting), crashes),
     ),
   });
-  announcePlan(file, { set, plan, levels, name }, setting);
+  const run = announcePlan(file, { set, plan, levels, name }, setting);
   return engineDiagnostics(
-    keptRows(found, { set, plan, lombokOff: passes.lombokOff, excluded: passes.excluded }),
+    keptRows(found, { set, plan: run, lombokOff: passes.lombokOff, excluded: passes.excluded }),
   );
 }
 

@@ -80,6 +80,24 @@ describe('errorPronePlanNotes', () => {
     ]);
   });
 
+  it('names the planned checks when Error Prone ran more of them', () => {
+    const checks = ['CheckReturnValue', 'ReturnValueIgnored'];
+    const planned = ['CheckReturnValue'];
+    const root = reportRoot([
+      { set: 'main', plan: 'narrowed', reason: '', files: 3, of: 538, checks, planned },
+    ]);
+
+    expect(errorPronePlanNotes([{ dir: 'core', reportRoot: root }])).toEqual([
+      {
+        tool: 'errorprone',
+        message:
+          'Error Prone compiled 3 of 538 files of main of module core for 2 checks the engine does not run: ' +
+          'CheckReturnValue, ReturnValueIgnored. The engine planned only CheckReturnValue; ' +
+          'no level flags keep only those checks.',
+      },
+    ]);
+  });
+
   it('reads a missing reason as empty and skips a plan it does not know', () => {
     const root = reportRoot([
       { set: 'main', plan: 'none', files: 0, of: 4, checks: [] },
