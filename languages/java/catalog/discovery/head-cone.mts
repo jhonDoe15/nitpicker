@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { readBlobTexts } from '../../../../core/diff/git/repository/blobs.mts';
 import { runGit } from '../../../../core/diff/git/repository/command.mts';
 import { fieldOf, optionalText } from '../../../../shared/values/readers.mts';
 import { describeBuildFiles } from '../java-build.mts';
@@ -37,6 +38,8 @@ const LINK_MODE = '120000';
 const FILE_MODE = /^100/u;
 
 type HeadEntry = { readonly mode: string; readonly blob: string; readonly file: string };
+/** A script or link with its text at head; no text when git could not read the blob. */
+type ReadEntry = HeadEntry & { readonly text: string | undefined };
 
 function entriesAtHead({ repositoryRoot, commitSha }: HeadCommit, folder: string): HeadEntry[] {
   const listed = runGit(repositoryRoot, ['ls-tree', '-r', '-z', commitSha, '--', `${folder}/`]);
@@ -48,8 +51,16 @@ function entriesAtHead({ repositoryRoot, commitSha }: HeadCommit, folder: string
   });
 }
 
-function textAtHead(repositoryRoot: string, { blob }: HeadEntry): string {
-  return runGit(repositoryRoot, ['cat-file', 'blob', blob]);
+/** Reads every build script and link of the folder through one `git cat-file --batch`. */
+function scriptsAndLinksAtHead(repositoryRoot: string, entries: readonly HeadEntry[]): ReadEntry[] {
+  const wanted = entries.filter(
+    ({ mode, file }) => mode === LINK_MODE || (FILE_MODE.test(mode) && BUILD_SCRIPT.test(file)),
+  );
+  const texts = readBlobTexts(
+    repositoryRoot,
+    wanted.map(({ blob }) => blob),
+  );
+  return wanted.map((entry) => ({ ...entry, text: texts.get(entry.blob) }));
 }
 
 function leavesFolder(folder: string, { link, target }: { link: string; target: string }): boolean {
@@ -57,26 +68,21 @@ function leavesFolder(folder: string, { link, target }: { link: string; target: 
   return path.posix.isAbsolute(target) || !`${resolved}/`.startsWith(`${folder}/`);
 }
 
-function linkLeaving(
-  repositoryRoot: string,
-  folder: string,
-  entries: readonly HeadEntry[],
-): string | undefined {
-  return entries.find(
-    (entry) =>
-      entry.mode === LINK_MODE &&
-      leavesFolder(folder, { link: entry.file, target: textAtHead(repositoryRoot, entry) }),
-  )?.file;
+/** An unread script or link counts as reaching out, so a read failure costs only the cone. */
+function reachesOut(folder: string, { mode, file, text }: ReadEntry): boolean {
+  if (text === undefined) {
+    return true;
+  }
+  return mode === LINK_MODE
+    ? leavesFolder(folder, { link: file, target: text })
+    : READS_OUTSIDE_OR_UNRESOLVED.some((shape) => shape.test(text));
 }
 
-function scriptReaching(repositoryRoot: string, entries: readonly HeadEntry[]): string | undefined {
-  return entries.find((entry) => {
-    if (!(FILE_MODE.test(entry.mode) && BUILD_SCRIPT.test(entry.file))) {
-      return false;
-    }
-    const text = textAtHead(repositoryRoot, entry);
-    return READS_OUTSIDE_OR_UNRESOLVED.some((shape) => shape.test(text));
-  })?.file;
+function reasonOf({ mode, text }: ReadEntry): string {
+  if (text === undefined) {
+    return 'may read a path';
+  }
+  return mode === LINK_MODE ? 'links to a path' : 'reads a path';
 }
 
 function filesAtHead({ repositoryRoot, commitSha }: HeadCommit, folder: string): Set<string> {
@@ -117,8 +123,9 @@ function fullCheckout(folder: string, file: string, reason: string): HeadCone {
  * Picks the head cone of `folder` (POSIX, from the repository root) for a java Gradle build with
  * its own settings file, reading scripts, links and build files from the head commit. A script
  * naming `..`, a parent accessor, `resolveSibling`, `includeFlat`, an unresolvable `includeBuild`
- * or `apply from`, or a link leaving the folder keeps the full checkout with a note; other builds
- * keep it silently. The checkout re-checks its links for the shapes this prediction misses.
+ * or `apply from`, a link leaving the folder, or a script git cannot read keeps the full checkout
+ * with a note; other builds keep it silently. The checkout re-checks its links for the shapes
+ * this prediction misses.
  */
 export function gradleHeadCone(head: HeadCommit, folder: string, build: HeadBuild): HeadCone {
   const { repositoryRoot } = head;
@@ -131,11 +138,10 @@ export function gradleHeadCone(head: HeadCommit, folder: string, build: HeadBuil
   ) {
     return {};
   }
-  const entries = entriesAtHead(head, folder);
-  const script = scriptReaching(repositoryRoot, entries);
-  if (script !== undefined) {
-    return fullCheckout(folder, script, 'reads a path');
-  }
-  const link = linkLeaving(repositoryRoot, folder, entries);
-  return link === undefined ? { cone: folder } : fullCheckout(folder, link, 'links to a path');
+  const reaching = scriptsAndLinksAtHead(repositoryRoot, entriesAtHead(head, folder)).find(
+    (entry) => reachesOut(folder, entry),
+  );
+  return reaching === undefined
+    ? { cone: folder }
+    : fullCheckout(folder, reaching.file, reasonOf(reaching));
 }

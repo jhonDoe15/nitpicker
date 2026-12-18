@@ -135,6 +135,38 @@ describe('gradleHeadCone', () => {
     expect(gradleHeadCone(captured, LEDGER, JAVA)).toEqual({ note: noteFor('api.gradle') });
   });
 
+  it('reads each build script as the head commit holds it, not as it stands on disk', () => {
+    const repository = createGitRepository({
+      'apps/ledger/settings.gradle': "include 'api'\n",
+      'apps/ledger/api/build.gradle': "apply from: '../../versions.gradle'\n",
+    });
+    const head = headOf(repository);
+    const settings = path.join(repository.root, LEDGER, 'settings.gradle');
+    writeFileSync(settings, "includeFlat 'shared'\n");
+    writeFileSync(path.join(repository.root, LEDGER, 'api', 'build.gradle'), '');
+
+    expect(gradleHeadCone(head, LEDGER, JAVA)).toEqual({ note: noteFor('api/build.gradle') });
+    commit(repository.root, 'reaching settings, clean subproject');
+    expect(gradleHeadCone(headOf(repository), LEDGER, JAVA)).toEqual({
+      note: noteFor('settings.gradle'),
+    });
+    writeFileSync(settings, "include 'api'\n");
+    expect(gradleHeadCone(headOf(repository), LEDGER, JAVA)).toEqual({
+      note: noteFor('settings.gradle'),
+    });
+  });
+
+  it('keeps the full checkout, with a note, for a build script too large to read', () => {
+    const large = `// ${'x'.repeat(1_000_000)}\n`;
+
+    expect(
+      coneOf({ 'apps/ledger/settings.gradle': "include 'api'\n", 'apps/ledger/api.gradle': large }),
+    ).toEqual({ note: noteFor('api.gradle', 'may read') });
+    expect(
+      coneOf({ 'apps/ledger/settings.gradle': "include 'api'\n", 'apps/ledger/api.gradle': '' }),
+    ).toEqual({ cone: LEDGER });
+  });
+
   it('keeps the full checkout for an untracked link the captured head commit holds', () => {
     const repository = createGitRepository({ 'apps/ledger/settings.gradle': "include 'api'\n" });
     const head = headOf(repository);
