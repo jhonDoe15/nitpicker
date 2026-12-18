@@ -60,8 +60,7 @@ const CREATED: &[&str] = &[
 const REPLACING: &[&str] = &["Setter", "AllArgsConstructor", "Builder", "With", "Data"];
 
 fn leave(reason: &str) -> ! {
-    eprintln!("nitpicker-engine {PASS}: {reason}");
-    std::process::exit(LEAVE_TO_JVM)
+    crate::engine::stop::stop(LEAVE_TO_JVM, &format!("nitpicker-engine {PASS}: {reason}"))
 }
 
 pub fn run(args: &[String]) {

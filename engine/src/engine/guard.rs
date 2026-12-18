@@ -31,7 +31,7 @@ pub fn start() -> Result<(), String> {
     let _ = SLOW.set(slow);
     let earlier = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        if !info.payload().is::<TooDeep>() {
+        if !info.payload().is::<TooDeep>() && !super::stop::is_stop(info.payload()) {
             earlier(info);
         }
     }));
@@ -48,7 +48,7 @@ pub fn file<R>(pass: &str, file: &str, work: impl FnOnce() -> R) -> Result<R, St
         }
         work()
     }))
-    .map_err(|payload| reason(payload.as_ref()));
+    .map_err(|payload| if super::stop::is_stop(payload.as_ref()) { std::panic::resume_unwind(payload) } else { reason(payload.as_ref()) });
     let took = started.elapsed();
     if SLOW.get().copied().flatten().is_some_and(|limit| took > limit) {
         eprintln!("nitpicker-engine: slow file: {} ms {pass} {file}", took.as_millis());
@@ -89,7 +89,7 @@ pub fn within_limit(tree: &tree_sitter::Tree) -> bool {
     }
 }
 
-fn reason(payload: &(dyn std::any::Any + Send)) -> String {
+pub(super) fn reason(payload: &(dyn std::any::Any + Send)) -> String {
     let message = payload
         .downcast_ref::<&str>()
         .map(|text| text.to_string())
