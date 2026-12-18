@@ -1,0 +1,51 @@
+//! Error Prone checks the engine ports, held to the rows of the real tool. Each file in
+//! `fixtures/errorprone-port-rows/kiln` was compiled with Error Prone 2.50.0 and NullAway 0.14.2
+//! (`-XepDisableAllChecks`, the checks below enabled, `-XepOpt:NullAway:AnnotatedPackages=kiln`); a test lists
+//! every row of its checks on its file: line, check and the first fix as Error Prone prints it.
+use std::path::Path;
+use std::process::Command;
+
+type Row = (u64, String, String);
+
+/// The engine's rows of `checks` on `file` of the fixture: line, check and the "Did you mean" line, if any.
+fn rows(file: &str, checks: &[&str]) -> Vec<Row> {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/errorprone-port-rows/kiln");
+    let source = folder.join(file);
+    let stem = std::env::temp_dir().join(format!("nitpicker-port-rows-{}-{file}", std::process::id()));
+    let (list, out) = (stem.with_extension("txt"), stem.with_extension("json"));
+    std::fs::write(&list, format!("{}\n", source.display())).expect("list");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
+    command.arg("--files").arg(&list).args(["--rules", "_ErrorProne", "--out"]).arg(&out);
+    command.status().expect("engine runs");
+    let text = std::fs::read_to_string(&out).expect("report");
+    let report: serde_json::Value = serde_json::from_str(&text).expect("json");
+    let _ = (std::fs::remove_file(&out), std::fs::remove_file(&list));
+    let mut found: Vec<Row> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter(|finding| checks.iter().any(|check| finding["rule"] == *check))
+        .map(|finding| {
+            let message = finding["message"].as_str().expect("message");
+            let fix = message.lines().map(str::trim).find(|line| line.starts_with("Did you mean")).unwrap_or_default();
+            let check = finding["rule"].as_str().expect("rule").to_string();
+            (finding["line"].as_u64().expect("line"), check, fix.to_string())
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+fn wanted(rows: &[(u64, &str, &str)]) -> Vec<Row> {
+    rows.iter().map(|(line, check, fix)| (*line, check.to_string(), fix.to_string())).collect()
+}
+
+/// A `null` arm of a conditional that is itself an arm of another conditional is unboxed only when that outer
+/// conditional is primitive: Error Prone takes the outer conditional's type as the target, not the place the outer one
+/// stands in. `fixed ? boxed : live ? boxed() : null` and `auto ? boxed() : (sync ? (int) size : null)` are `Integer`,
+/// even returned from an `int` method; `auto ? 1 : (sync ? (int) size : null)` is `int` and still reported.
+#[test]
+fn null_ternary_reports_an_inner_null_arm_only_where_the_outer_conditional_is_primitive() {
+    let expected = wanted(&[(30, "NullTernary", ""), (35, "NullTernary", "")]);
+    assert_eq!(rows("Gauges.java", &["NullTernary"]), expected);
+}
