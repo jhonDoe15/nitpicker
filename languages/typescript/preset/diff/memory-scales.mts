@@ -12,19 +12,17 @@ type Sizing = {
   readonly perThousandFiles: number;
   readonly base: number;
   readonly program?: number;
-  readonly servedProgram?: boolean;
 };
 
 const NODE_PROCESS_MEGABYTES = 300;
 const TYPED_TOOLS_MEGABYTES = 400;
 
+const SERVED_PROGRAM_CHECKS = new Set(['structure']);
+
 const SIZINGS = new Map<string, Sizing>([
   ['eslint-lint', { perThousandFiles: 600, base: TYPED_TOOLS_MEGABYTES, program: 1750 }],
   ['typescript-typecheck', { perThousandFiles: 1000, base: NODE_PROCESS_MEGABYTES, program: 1850 }],
-  [
-    'structure',
-    { perThousandFiles: 700, base: NODE_PROCESS_MEGABYTES, program: 2850, servedProgram: true },
-  ],
+  ['structure', { perThousandFiles: 700, base: NODE_PROCESS_MEGABYTES, program: 2850 }],
   ['coding-standards', { perThousandFiles: 300, base: TYPED_TOOLS_MEGABYTES, program: 0 }],
   ['eslint-errors', { perThousandFiles: 512, base: TYPED_TOOLS_MEGABYTES }],
   ['eslint-logging', { perThousandFiles: 512, base: TYPED_TOOLS_MEGABYTES }],
@@ -66,25 +64,25 @@ export function withSizeScales<
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
-/**
- * A step whose typed checks go to the run's shared typed server does not hold the program
- * itself: the server holds it, and leases its memory from the run's ledger on its own.
- */
 function ownProgramCheck(
-  { servedProgram = false }: Sizing,
+  servedProgram: boolean,
   environment: Environment,
 ): (projectRoot: string) => boolean {
   return (projectRoot) =>
     !(servedProgram && sharedTypedServer(environment) !== undefined) && holdsProgram(projectRoot);
 }
 
-function programScale(sizing: Sizing, environment: Environment): Partial<MemoryScale> {
+function programScale(
+  analyzerName: string,
+  sizing: Sizing,
+  environment: Environment,
+): Partial<MemoryScale> {
   return sizing.program === undefined
     ? {}
     : {
         roots: programReachRoots,
         programMegabytes: sizing.program,
-        holdsProgram: ownProgramCheck(sizing, environment),
+        holdsProgram: ownProgramCheck(SERVED_PROGRAM_CHECKS.has(analyzerName), environment),
       };
 }
 
@@ -99,6 +97,6 @@ export function memoryScaleOf(
         perThousandFilesMegabytes: sizing.perThousandFiles,
         baseMegabytes: sizing.base,
         extensions: codeExtensionNames,
-        ...programScale(sizing, environment),
+        ...programScale(analyzerName, sizing, environment),
       };
 }

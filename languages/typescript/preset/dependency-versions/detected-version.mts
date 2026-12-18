@@ -5,6 +5,8 @@ import { pathToFileURL } from 'node:url';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { lockedVersion } from './lockfile-versions.mts';
 
+const MANIFEST = 'package.json';
+
 type VersionSource = 'installed' | 'lockfile' | 'declared';
 
 type DetectedVersion = {
@@ -23,7 +25,7 @@ function readJson(file: string): unknown {
 
 function installedVersion(projectRoot: string, name: string): unknown {
   try {
-    const manifest = pathToFileURL(path.join(projectRoot, 'package.json')).href;
+    const manifest = pathToFileURL(path.join(projectRoot, MANIFEST)).href;
     const files = [findPackageJSON(name, manifest)].filter((file) => file !== undefined);
     return files.map((file) => fieldOf(readJson(file), 'version'))[0];
   } catch {
@@ -32,7 +34,7 @@ function installedVersion(projectRoot: string, name: string): unknown {
 }
 
 function declaredRange(projectRoot: string, name: string): string | undefined {
-  const manifest = readJson(path.join(projectRoot, 'package.json'));
+  const manifest = readJson(path.join(projectRoot, MANIFEST));
   const declared =
     fieldsOf(fieldOf(manifest, 'dependencies'))[name] ??
     fieldsOf(fieldOf(manifest, 'devDependencies'))[name];
@@ -74,7 +76,7 @@ export function majorOf(version: string | undefined): number | undefined {
 }
 
 export function lowestPeerMajor(projectRoot: string, name: string): number | undefined {
-  const manifest = readJson(path.join(projectRoot, 'package.json'));
+  const manifest = readJson(path.join(projectRoot, MANIFEST));
   const range = fieldsOf(fieldOf(manifest, 'peerDependencies'))[name];
   if (fieldOf(manifest, 'private') === true || typeof range !== 'string') {
     return undefined;
@@ -83,7 +85,10 @@ export function lowestPeerMajor(projectRoot: string, name: string): number | und
     .split('||')
     .map((alternative) => (/^\s*</u.test(alternative) ? undefined : majorOf(alternative)))
     .filter((major) => major !== undefined);
-  return majors.length === 0 ? undefined : Math.min(...majors);
+  return majors.reduce<number | undefined>(
+    (lowest, major) => (lowest === undefined || major < lowest ? major : lowest),
+    undefined,
+  );
 }
 
 export function detectedMajor(projectRoot: string, name: string): number | undefined {

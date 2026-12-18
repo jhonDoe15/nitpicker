@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { ESLint, type Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
+import { fieldOf, fieldsOf } from '../../../../../../shared/values/readers.mts';
 import { accessibilityRuleOptions, reactPlugins } from '../react-plugins.mts';
 import { ENGINE_JSX_A11Y_RULES, isJsxA11yRuleOnEngine } from './accessibility-engine.mts';
 
@@ -29,14 +30,13 @@ describe('the jsx-a11y rules on the engine', () => {
     );
     const plugins = { 'jsx-a11y': { rules: reactPlugins['jsx-a11y']?.rules ?? {} } };
     const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: [{ plugins, rules }] });
-    const resolved: Record<string, unknown> = (await eslint.calculateConfigForFile('page.js'))
-      .rules;
-    for (const [ruleId, setting] of Object.entries(accessibilityRuleOptions)) {
-      const forms = [setting, resolved[ruleId]].map((form) =>
-        isJsxA11yRuleOnEngine([ruleId, form], {}),
-      );
-      expect([ruleId, forms]).toEqual([ruleId, [true, true]]);
-    }
+    const config: unknown = await eslint.calculateConfigForFile('page.js');
+    const resolved = fieldsOf(fieldOf(config, 'rules'));
+    const entries = Object.entries(accessibilityRuleOptions);
+    const forms = entries.map(([ruleId, setting]) =>
+      [setting, resolved[ruleId]].map((form) => isJsxA11yRuleOnEngine([ruleId, form], {})),
+    );
+    expect(forms).toEqual(entries.map(() => [true, true]));
   });
 
   it('leaves a rule given other options, or any jsx-a11y-x setting, to the plugin', () => {
