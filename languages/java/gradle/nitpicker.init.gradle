@@ -1755,6 +1755,9 @@ allprojects {
                     testGuava      : hasGuava(sourceSets.test),
                     testAwaitility : hasAwaitility(),
                     published      : publishesLibrary(),
+                    javaLibrary    : ['java-library', 'maven-publish', 'ivy-publish'].any { pluginId ->
+                        project.pluginManager.hasPlugin(pluginId)
+                    },
                     unrunTestSourceSets: unrunTestSourceSets,
                     sourceJava     : project.ext.nitpickerSourceJava(),
                 ])

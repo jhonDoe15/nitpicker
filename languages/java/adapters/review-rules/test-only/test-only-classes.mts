@@ -34,6 +34,7 @@ type ReadProject = ReportProject &
   TextProject &
   UsageProject & {
     readonly publishes: boolean;
+    readonly javaLibrary: boolean;
     readonly testEdges: readonly CouplingEdge[];
   };
 
@@ -43,6 +44,7 @@ type DeclaredProject = ReadProject & {
 };
 
 type Candidate = {
+  readonly publicApi: boolean;
   readonly file: string;
   readonly className: string;
   readonly line: number;
@@ -60,6 +62,8 @@ const messageFields: (
 const pathInside: (base: string, relative: string) => string = untypedPathInside;
 
 const REPORTS = ['jdeps.txt', 'jdeps-classes.txt', 'jdeps-test.txt'];
+const API_MESSAGE =
+  'Only tests use public API {name} in this repository. Check external callers before moving it to test sources.';
 const MESSAGE = `Class {name} is only used by tests: no production code or project file names it. ${allowedForm('Move it to the test sources, or use it from production code.')} A framework may still load it by name or by scanning, so check that first. ${EXCEPTION_HINT}`;
 
 function readProject(project: ReportProject): ReadProject {
@@ -74,6 +78,7 @@ function readProject(project: ReportProject): ReadProject {
     ...project,
     kotlinSourceRoots: project.kotlinSourceRoots ?? [],
     resourceRoots: project.resourceRoots ?? [],
+    javaLibrary: fieldOf(manifest, 'javaLibrary') === true,
     publishes: fieldOf(manifest, 'published') === true,
     classes: report('jdeps-classes.txt').split(/\r?\n/u).filter(Boolean),
     mainEdges: parseJdeps(report('jdeps.txt')),
@@ -125,7 +130,7 @@ function withDeclarations(projectRoot: string, project: ReadProject): DeclaredPr
   };
 }
 
-function finding({ file, className, line }: Candidate): TestOnlyFinding {
+function finding({ file, className, line, publicApi }: Candidate): TestOnlyFinding {
   const exception = exceptionText(TEST_ONLY_EXCEPTION_RULE, file);
   return {
     tool: TEST_ONLY_TOOL,
@@ -134,8 +139,8 @@ function finding({ file, className, line }: Candidate): TestOnlyFinding {
     identity: `class:${className}`,
     symbol: className,
     location: { line },
-    ...messageFields(MESSAGE, { name: className, exception }),
-    classification: 'enforceable',
+    ...messageFields(publicApi ? API_MESSAGE : MESSAGE, { name: className, exception }),
+    classification: publicApi ? 'descriptive' : 'enforceable',
   };
 }
 
@@ -155,19 +160,21 @@ function candidates(projectRoot: string, read: readonly ReadProject[]): Candidat
       ]),
   );
   function isLibrary(project: DeclaredProject): boolean {
-    return project.publishes && !project.hasEntryPoint && !applications.has(project.qualifier);
+    return !project.hasEntryPoint && !applications.has(project.qualifier);
   }
   return keys
     .map((key) => ({
       project: byQualifier.get(key.split('\0')[0] ?? ''),
       className: key.split('\0')[1] ?? '',
     }))
-    .filter(({ project }) => project === undefined || !isLibrary(project))
     .flatMap(({ project, className }) => {
       const declared = project?.declarations.get(className);
-      return declared === undefined || declared.entryPoint
-        ? []
-        : [{ file: declared.file, className, line: declared.line }];
+      if (project === undefined || declared === undefined || declared.entryPoint) return [];
+      const library = isLibrary(project);
+      if (library && project.publishes && declared.publicJava === undefined) return [];
+      const publicApi =
+        library && declared.publicJava === true && (project.publishes || project.javaLibrary);
+      return [{ file: declared.file, className, line: declared.line, publicApi }];
     });
 }
 

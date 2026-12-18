@@ -8,7 +8,11 @@ import {
   sourceFilesUnder as untypedSourceFilesUnder,
 } from './java-sources.mts';
 
-type Declared = { readonly line: number; readonly entryPoint: boolean };
+type Declared = {
+  readonly publicJava?: boolean;
+  readonly line: number;
+  readonly entryPoint: boolean;
+};
 type DeclaredEntry = readonly [string, Declared];
 type FileDeclaration = readonly [string, Declared & { readonly file: string }];
 type BodyRange = { readonly open: number; readonly close: number };
@@ -99,6 +103,15 @@ function facadeOf(file: string, raw: string, { text, depths, qualify }: Scan): D
   return [[qualify(facadeName(file, raw)), { line, entryPoint }]];
 }
 
+function publicModifier(text: string, depths: Int32Array, start: number): boolean {
+  for (let at = start - 1; at >= 0; at -= 1) {
+    if (depths[at + 1] === 0 && ';}'.includes(text.charAt(at))) {
+      return /\bpublic\b/u.test(text.slice(at + 1, start));
+    }
+  }
+  return /\bpublic\b/u.test(text.slice(0, start));
+}
+
 function declarationsIn(file: string): DeclaredEntry[] {
   const raw = readFileSync(file, 'utf8');
   const text = blankLiterals(raw);
@@ -115,6 +128,7 @@ function declarationsIn(file: string): DeclaredEntry[] {
       qualify(match[1] ?? ''),
       {
         line: lineAt(text, match.index),
+        ...(!kotlin && { publicJava: publicModifier(text, depths, match.index) }),
         entryPoint: mainPattern.test(bodyOf(text, depths, match.index)),
       },
     ]);

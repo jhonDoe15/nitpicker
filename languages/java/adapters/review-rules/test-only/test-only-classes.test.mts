@@ -95,7 +95,7 @@ describe('readTestOnlyClassFindings', () => {
     expect(findings).toEqual([]);
   });
 
-  it("spares a published library's classes that its own or another module's tests use", () => {
+  it("describes a published library's public classes that its own or another module's tests use", () => {
     const root = project({
       'lib/src/main/java/shop/Codec.java': source('Codec'),
       'lib/src/main/java/shop/Format.java': source('Format'),
@@ -123,8 +123,36 @@ describe('readTestOnlyClassFindings', () => {
       ],
     });
 
-    expect(summary(findings)).toEqual(['app/src/main/java/shop/Dead.java:3 class:shop.Dead']);
+    expect(findings.map(({ symbol, classification }) => [symbol, classification])).toEqual([
+      ['shop.Dead', 'enforceable'],
+      ['shop.Codec', 'descriptive'],
+      ['shop.Format', 'descriptive'],
+    ]);
+    expect(findings[1]?.message).toBe(
+      'Only tests use public API shop.Codec in this repository. ' +
+        'Check external callers before moving it to test sources.',
+    );
   });
+
+  it.each(['published', 'javaLibrary'])(
+    'keeps package-private classes enforceable in a %s module',
+    (flag) => {
+      const root = project({
+        'src/main/java/shop/Codec.java':
+          'package shop; public final class Codec {} /* public */ class Helper {}',
+      });
+      const lib = module(root, '', {
+        classes: ['shop.Codec', 'shop.Helper'],
+        tests: tested('Codec', 'Helper'),
+      });
+      writeFiles(lib.reportRoot, { 'manifest.json': JSON.stringify({ [flag]: true }) });
+      const findings = readTestOnlyClassFindings(root, { projects: [lib] });
+      expect(findings.map(({ symbol, classification }) => [symbol, classification])).toEqual([
+        ['shop.Codec', 'descriptive'],
+        ['shop.Helper', 'enforceable'],
+      ]);
+    },
+  );
 
   it('counts a published module that starts a Spring Boot application as an application', () => {
     const root = project({ 'src/main/java/shop/Cart.java': source('Cart') });
