@@ -516,4 +516,79 @@ fn check_return_value_skips_fluent_method_references() {
     assert_eq!(lines("CheckReturnValue", &files, &["--checkreturnvalue-packages", "e", "--lombok"]), vec![50, 51, 52, 53, 54]);
 }
 
+const MOCKED_STATIC_API: &str = "package org.mockito;
 
+import org.mockito.stubbing.OngoingStubbing;
+import org.mockito.verification.VerificationMode;
+
+public interface MockedStatic<T> extends AutoCloseable {
+  @FunctionalInterface
+  interface Verification {
+    void apply() throws Throwable;
+  }
+  <S> OngoingStubbing<S> when(Verification verification);
+  void verify(Verification verification);
+  void verify(Verification verification, VerificationMode mode);
+  @Override void close();
+}
+";
+
+const MOCKED_STATIC_MOCKITO: &str = "package org.mockito;
+
+import org.mockito.verification.VerificationMode;
+
+public class Mockito {
+  public static <T> MockedStatic<T> mockStatic(Class<T> type) { return null; }
+  public static VerificationMode times(int count) { return null; }
+}
+";
+
+const MOCKED_STATIC_TEST: &str = "package e;
+
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
+import java.util.List;
+import org.mockito.MockedStatic;
+
+class MockedStaticTest {
+  static class Texts {
+    static List<String> split(String input) { return List.of(input); }
+    static String defaultTag() { return \"a\"; }
+  }
+
+  void skipped(String input) {
+    try (MockedStatic<Texts> mocked = mockStatic(Texts.class)) {
+      mocked.when(() -> Texts.split(input)).thenReturn(List.of(\"a\"));
+      mocked.when(() -> { Texts.split(input); }).thenReturn(List.of(\"a\"));
+      mocked.verify(() -> Texts.split(input));
+      mocked.verify(() -> Texts.split(input), times(1));
+      mocked.when(Texts::defaultTag).thenReturn(\"x\");
+      mocked.verify(Texts::defaultTag, times(1));
+    }
+  }
+
+  void reported(String input) {
+    try (MockedStatic<Texts> mocked = mockStatic(Texts.class)) {
+      Texts.split(input);
+      mocked.when(() -> {
+        Texts.split(input);
+        Texts.defaultTag();
+      }).thenReturn(List.of(\"a\"));
+      Runnable r = () -> Texts.split(input);
+      r.run();
+    }
+  }
+}
+";
+
+#[test]
+fn check_return_value_skips_mocked_static_when_and_verify() {
+    let files = [
+        ("org/mockito/MockedStatic.java", MOCKED_STATIC_API),
+        ("org/mockito/Mockito.java", MOCKED_STATIC_MOCKITO),
+        ("org/mockito/stubbing/OngoingStubbing.java", MOCKITO_ONGOING),
+        ("org/mockito/verification/VerificationMode.java", "package org.mockito.verification; public interface VerificationMode {}"),
+        ("e/MockedStaticTest.java", MOCKED_STATIC_TEST),
+    ];
+    assert_eq!(lines("CheckReturnValue", &files, &["--checkreturnvalue-packages", "e"]), vec![27, 29, 30, 32]);
+}

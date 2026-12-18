@@ -196,7 +196,7 @@ fn reference(context: &Context, node: Node) {
     let index = context.resolver.index;
     let Some(target) = context.resolver.type_of(node) else { return };
     let Some((functional, function)) = index.functional_method(&target.name()) else { return };
-    if function.returns != VOID || throwing_type(context, &target.name()) {
+    if function.returns != VOID || throwing_type(context, &target.name()) || mocking(context, node) {
         return;
     }
     let consumer = !function.parameters.is_empty();

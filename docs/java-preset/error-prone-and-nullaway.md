@@ -958,6 +958,10 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   returns `this` (including casts, parentheses or a zero-argument `self()` helper that returns `this`) or it is a
   Lombok-generated builder or chained setter returning its owner. Method references to methods returning other values,
   constructors, static factories and zero-argument `Runnable` references stay reported.
+- `CheckReturnValue` (#4185): a call that is the sole body of a lambda (expression or single-statement block), or a
+  method reference, passed to `MockedStatic.when` or `MockedStatic.verify` (or `InOrder.verify` with a
+  `MockedStatic.Verification`) is not reported, matching Mockito's `when`/`verify`. Ignored calls in other statements
+  or in multi-statement lambdas stay reported.
 
 ## Checks spared in annotated classes
 
