@@ -36,20 +36,25 @@ function guavaRead(manifest: unknown, testRoots: readonly string[]): (file: stri
   return (file) => fieldOf(manifest, inRoots(file, testRoots) ? 'testGuava' : 'guava') !== false;
 }
 
-export function readErrorProneFindings(context: ReportContext): Finding[] {
-  const reportPath = path.join(context.reportRoot, ERROR_PRONE_REPORT);
-  if (!existsSync(reportPath)) {
-    return [toolError('missing-report', `Error Prone wrote no report at ${reportPath}.`)];
-  }
+function placementOf(context: ReportContext): Placement {
   const roots = textsOf(context['roots']);
   const manifest = context['manifest'];
   const moduleDir = textOf(fieldOf(context['module'], 'moduleDir') ?? '');
-  const placement = {
+  return {
     roots,
     lintedRoots: textsOf(context['lintedRoots']),
     outside: new Set<string>(),
     skipped: (file: string) => isInOutsideRoot(file, { roots, moduleDir, manifest }),
   };
+}
+
+export function readErrorProneFindings(context: ReportContext): Finding[] {
+  const reportPath = path.join(context.reportRoot, ERROR_PRONE_REPORT);
+  if (!existsSync(reportPath)) {
+    return [toolError('missing-report', `Error Prone wrote no report at ${reportPath}.`)];
+  }
+  const placement = placementOf(context);
+  const manifest = context['manifest'];
   const testRoots = textsOf(fieldOf(manifest, 'testSourceRoots'));
   const report = withEngineDiagnostics(
     JSON.parse(readFileSync(reportPath, 'utf8')),
@@ -75,8 +80,8 @@ export function readErrorProneFindings(context: ReportContext): Finding[] {
         .map((finding) => fieldsOf(finding)),
       (file) => inRoots(file, testRoots),
     ).map((finding) => withExceptionRoute(finding, testRoots, checks)),
-    ...(placement.outside.size === 0 ? [] : [unmappedError(placement.outside, roots)]),
-    ...crashNotes(crashes, roots, enumsReported),
+    ...(placement.outside.size === 0 ? [] : [unmappedError(placement.outside, placement.roots)]),
+    ...crashNotes(crashes, placement.roots, enumsReported),
   ];
 }
 

@@ -12,8 +12,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INIT_SCRIPT as INIT_SCRIPT_UNTYPED } from '../../../catalog/java-build.mts';
-import { reportsUnder } from '../../../builds/host/session/test-support/report-parity.mts';
-import { collectJavaFindings } from '../../java-diff.mts';
+import {
+  analyzedRun,
+  type ParityRun,
+} from '../../../builds/host/session/test-support/parity-project.mts';
 import { GRADLE_STEP_TIMEOUT_MS } from '../../test-support/gradle-e2e.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 
@@ -29,8 +31,6 @@ const fixture = path.resolve(import.meta.dirname, '../../fixtures/guards-project
 const CONCURRENT_RUNS = 3;
 const SERIAL = 'org.gradle.workers.max=1\n';
 const CONCURRENT = 'org.gradle.workers.max=4\n';
-const DUPLICATE_REPORTS =
-  /(?:^|\/)(?:jscpd(?:-renamed)?\/|(?:renamed-)?(?:kotlin-)?duplicates\.json$)/u;
 // A work item that waits for the project's next task, and one that fails: both through the same
 // hand-off the tool tasks use.
 const PROBE_TASKS = `
@@ -141,8 +141,6 @@ if (kind === 'spotbugs-engine') {
 `;
 const temporary: string[] = [];
 
-type Run = { readonly reports: Record<string, string>; readonly findings: unknown };
-
 function projectWith(properties: string, extra = ''): string {
   const root = path.join(mkdtempSync(path.join(tmpdir(), 'nitpicker-tool-workers-')), 'guards');
   temporary.push(path.dirname(root));
@@ -157,25 +155,9 @@ function projectWith(properties: string, extra = ''): string {
   return root;
 }
 
-// SpotBugs names source roots by a hash of their path, so every run analyzes the same copy.
-function analyze(root: string, properties: string): Run {
+function analyze(root: string, properties: string): ParityRun {
   writeFileSync(path.join(root, 'gradle.properties'), properties);
-  const reportDirectory = path.join(root, 'reports');
-  try {
-    const findings = collectJavaFindings(root, {
-      gradle,
-      policy: { quick: true },
-      reportDirectory,
-    });
-    const reports = Object.fromEntries(
-      Object.entries(reportsUnder(reportDirectory, root)).filter(
-        ([name]) => !DUPLICATE_REPORTS.test(name),
-      ),
-    );
-    return { reports, findings };
-  } finally {
-    rmSync(reportDirectory, { recursive: true, force: true });
-  }
+  return analyzedRun(root, { gradle, preset: 'java' });
 }
 
 function runGradle(
@@ -248,8 +230,8 @@ afterAll(() => {
 });
 
 describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle workers', () => {
-  let serial: Run;
-  let concurrent: Run[];
+  let serial: ParityRun;
+  let concurrent: ParityRun[];
 
   beforeAll(() => {
     const root = projectWith(SERIAL);
@@ -371,7 +353,7 @@ describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle worker
       expect(report(excluded)).toBeUndefined();
       expect(report(off)).toBeUndefined();
       expect(report(skipped)).toBe(report(usual));
-      expect(report(usual)).toMatch(/<checkstyle /u);
+      expect(report(usual)).toMatch(/^<\?xml [^>]*\?>\s*<checkstyle [\s\S]*<\/checkstyle>\s*$/u);
     },
     PROBE_TIMEOUT_MS,
   );

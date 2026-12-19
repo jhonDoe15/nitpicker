@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { fieldOf, parseJson, textOf } from '../../values/readers.mts';
 import { useTempProjects } from '../../test-support/temp-projects.mts';
 import type { EngineLaunch, EngineRun } from '../engine-run.mts';
 import { moduleLaunch } from './module-launch.mts';
@@ -40,7 +41,7 @@ function writingHandBack(
 ): (argumentList: readonly string[]) => EngineRun {
   return (argumentList) => {
     const file = argumentList[argumentList.indexOf('java-module') + 1] ?? '';
-    const { handBack } = JSON.parse(readFileSync(file, 'utf8')) as { handBack: string };
+    const handBack = textOf(fieldOf(parseJson(readFileSync(file, 'utf8')), 'handBack'));
     writeFileSync(handBack, JSON.stringify({ command: 'java-module', families }));
     return DONE;
   };
@@ -72,7 +73,8 @@ describe('moduleLaunch', () => {
       '/jdk',
       'java-module',
     ]);
-    expect(engine.calls[0]?.request).toMatchObject({
+    expect(engine.calls[0]?.request).toStrictEqual({
+      handBack: expect.stringMatching(/hand-back\.json$/u),
       families: [
         { name: 'family-0', command: 'java', arguments: MAIN },
         { name: 'family-1', command: 'java', arguments: TEST },

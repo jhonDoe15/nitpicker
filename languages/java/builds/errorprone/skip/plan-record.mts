@@ -29,8 +29,7 @@ export function wholeRecord(set: string, sources: number, reason: string): PlanR
 export function planRecord(
   name: string,
   set: ArgumentSet,
-  plan: SourceSetPlan,
-  asked: SourceSetPlan = plan,
+  { plan, asked = plan }: { readonly plan: SourceSetPlan; readonly asked?: SourceSetPlan },
 ): PlanRecord {
   const of = set.sources.length;
   if (plan.kind === 'none') {

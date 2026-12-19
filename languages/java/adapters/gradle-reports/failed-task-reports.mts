@@ -44,15 +44,24 @@ export function toolTaskKeepsProject(task: string): boolean {
   return notRunReportsOf(task) !== undefined;
 }
 
+function insideReportRoot(reportRoot: string, file: string): string {
+  const base = path.resolve(reportRoot);
+  const full = path.resolve(base, file);
+  if (!full.startsWith(base + path.sep)) {
+    throw new Error(`The report ${file} lies outside ${reportRoot}`);
+  }
+  return full;
+}
+
 export function markTasksNotRun(reportRoot: string, tasks: readonly string[]): void {
   for (const task of tasks) {
     const { blank = {}, remove = [] } = notRunReportsOf(task) ?? {};
     mkdirSync(reportRoot, { recursive: true });
     for (const file of remove) {
-      rmSync(path.join(reportRoot, file), { force: true });
+      rmSync(insideReportRoot(reportRoot, file), { force: true });
     }
     for (const [file, content] of Object.entries(blank)) {
-      writeFileSync(path.join(reportRoot, file), content);
+      writeFileSync(insideReportRoot(reportRoot, file), content);
     }
   }
 }

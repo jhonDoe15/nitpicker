@@ -1,40 +1,11 @@
-import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
+import { engineFamilyCalls, fakeEngine } from '../test-support/fake-module-engine.mts';
 import { runGradleFamilies } from './gradle-families.mts';
 
 const projectWith = useTempProjects('nitpicker-gradle-families-');
-
-const FAKE_ENGINE = [
-  "const fs = require('node:fs');",
-  'const [log, ...args] = process.argv.slice(2);',
-  "const at = args.indexOf('java-module');",
-  "const request = at < 0 ? undefined : JSON.parse(fs.readFileSync(args[at + 1], 'utf8'));",
-  'const families = request === undefined ? [{ command: args[0], arguments: args }] : request.families;',
-  "fs.appendFileSync(log, JSON.stringify({ families: families.map((f) => f.command) }) + '\\n');",
-  'for (const family of families) {',
-  '  const list = family.arguments;',
-  '  const value = (flag) => list[list.indexOf(flag) + 1];',
-  "  if (family.command === 'java-structure') {",
-  "    fs.writeFileSync(value('--structure'), '[]\\n');",
-  "    fs.writeFileSync(value('--classes'), '{}\\n');",
-  "  } else if (family.command === 'cpd') {",
-  "    fs.writeFileSync(value('--report'), '<pmd-cpd/>\\n');",
-  '  }',
-  '}',
-  'if (request !== undefined) fs.writeFileSync(request.handBack, JSON.stringify({ families: [] }));',
-].join('\n');
-
-function fakeEngine(root: string): { readonly binary: string; readonly log: string } {
-  const script = path.join(root, 'engine.cjs');
-  const log = path.join(root, 'engine-calls.jsonl');
-  writeFileSync(script, FAKE_ENGINE);
-  const binary = path.join(root, 'nitpicker-engine');
-  writeFileSync(binary, `#!/bin/sh\nexec "${process.execPath}" "${script}" "${log}" "$@"\n`);
-  chmodSync(binary, 0o755);
-  return { binary, log };
-}
 
 function written(file: string, value: unknown): string {
   writeFileSync(file, JSON.stringify(value));
@@ -73,8 +44,7 @@ describe('runGradleFamilies', () => {
       { NITPICKER_ENGINE: binary, PATH: process.env['PATH'] },
     );
 
-    const calls = readFileSync(log, 'utf8').trim().split('\n');
-    expect(calls).toEqual([JSON.stringify({ families: ['java-structure', 'cpd'] })]);
+    expect(engineFamilyCalls(log)).toStrictEqual([['java-structure', 'cpd']]);
     expect(readFileSync(path.join(report, 'structure.json'), 'utf8')).toBe('[]\n');
     expect(readFileSync(path.join(report, 'cpd.xml'), 'utf8')).toBe('<pmd-cpd/>\n');
     expect(JSON.parse(readFileSync(outcome, 'utf8'))).toEqual({ answered: ['structure', 'cpd'] });
@@ -153,7 +123,14 @@ describe('runGradleFamilies', () => {
       { NITPICKER_ENGINE: 'off' },
     );
 
-    expect(readFileSync(output, 'utf8')).toContain('TreeWalker');
+    expect(readFileSync(output, 'utf8')).toBe(
+      [
+        '<module name="Checker">',
+        '  <property name="haltOnException" value="false"/><module name="TreeWalker">',
+        '</module></module>',
+        '',
+      ].join('\n'),
+    );
     expect(existsSync(path.join(root, 'engine.xml'))).toBe(false);
     expect(JSON.parse(readFileSync(outcome, 'utf8'))).toEqual({ answered: ['checkstyleMain'] });
   });

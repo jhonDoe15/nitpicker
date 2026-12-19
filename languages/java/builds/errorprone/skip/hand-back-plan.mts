@@ -24,7 +24,7 @@ export function withoutHandedBack<Row extends { readonly rule: string; readonly 
 }
 
 /** The record of a source set where Error Prone does not start although the engine handed files back. */
-export function handBackRecord(
+function handBackRecord(
   name: string,
   set: ArgumentSet,
   back: ReadonlyMap<string, readonly string[]>,
@@ -41,7 +41,7 @@ export function handBackRecord(
 }
 
 /** One line for the log: the files of the source set that no Error Prone check looked at for the checks handed back. */
-export function handBackLine(name: string, back: ReadonlyMap<string, readonly string[]>): string {
+function handBackLine(name: string, back: ReadonlyMap<string, readonly string[]>): string {
   const checks = new Set([...back.values()].flat()).size;
   const files = back.size === 1 ? '1 file' : `${String(back.size)} files`;
   const named = checks === 1 ? '1 check' : `${String(checks)} checks`;
@@ -67,6 +67,6 @@ export function announceHandBacks(
   setting: SetSetting,
 ): void {
   writeFileSync(file, plannedArguments(set, { kind: 'none' }, []));
-  setting.records.push(handBackRecord(name, set, back));
+  setting.record(handBackRecord(name, set, back));
   setting.log.write(handBackLine(name, back));
 }

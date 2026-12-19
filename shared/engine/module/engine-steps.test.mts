@@ -53,11 +53,11 @@ describe('runSteps', () => {
       }
     }
 
-    expect(() =>
+    expect(() => {
       runSteps(withCleanup(), () => {
         throw new Error('spawn failed');
-      }),
-    ).toThrow('spawn failed');
+      });
+    }).toThrow('spawn failed');
     expect(cleaned).toStrictEqual(['a']);
   });
 });
@@ -98,7 +98,7 @@ describe('runStepsTogether', () => {
       launch: recording([]),
     });
 
-    expect(outcomes[0]).toMatchObject({ ok: false, error: new Error('bad report') });
+    expect(outcomes[0]).toStrictEqual({ ok: false, error: new Error('bad report') });
     expect(outcomes[1]).toStrictEqual({ ok: true, value: 'a:1' });
   });
 
@@ -165,7 +165,7 @@ describe('runStepsTogether', () => {
 
     const outcomes = runStepsTogether([withCleanup(), family(['a'], [])], { launch });
 
-    expect(outcomes[0]).toMatchObject({ ok: false, error: new Error('no temporary folder') });
+    expect(outcomes[0]).toStrictEqual({ ok: false, error: new Error('no temporary folder') });
     expect(outcomes[1]).toStrictEqual({ ok: true, value: 'a:0' });
     expect(cleaned).toStrictEqual(['x']);
   });

@@ -68,6 +68,35 @@ function notChecked(
   return true;
 }
 
+function* engineCall(
+  plan: SpringArchEnginePlan,
+  { binary, environment }: { binary: string; environment: EngineEnvironment },
+): EngineSteps<EngineRun> {
+  const scratch = mkdtempSync(path.join(tmpdir(), 'nitpicker-spring-arch-'));
+  const classpath = path.join(scratch, 'classpath.txt');
+  writeFileSync(classpath, plan.classpath.map((entry) => `${entry}\n`).join(''));
+  try {
+    return yield {
+      argumentList: [
+        'spring-arch',
+        plan.output,
+        plan.main.join(path.delimiter),
+        plan.unitTests.join(path.delimiter),
+        plan.otherTests.join(path.delimiter),
+        '--classpath',
+        classpath,
+        ...(plan.roles === undefined ? [] : ['--roles', plan.roles]),
+        ...['--jdk', plan.javaHome],
+      ],
+      binary,
+      environment,
+      timeoutMs: plan.timeoutMs,
+    };
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
 /**
  * The engine's part of the Spring architecture rules as steps (see `runSteps`): ends true once spring-arch.json is
  * written for a module, by the engine as ArchRules would, or empty with a notice when the engine is off, cannot
@@ -89,30 +118,7 @@ export function* springArchSteps(
   if (!engineReadsJdk(plan.javaHome)) {
     return notChecked(plan, { reason: noJdkReason(plan.javaHome), failed: false }, log);
   }
-  const scratch = mkdtempSync(path.join(tmpdir(), 'nitpicker-spring-arch-'));
-  const classpath = path.join(scratch, 'classpath.txt');
-  writeFileSync(classpath, plan.classpath.map((entry) => `${entry}\n`).join(''));
-  let ran: EngineRun;
-  try {
-    ran = yield {
-      argumentList: [
-        'spring-arch',
-        plan.output,
-        plan.main.join(path.delimiter),
-        plan.unitTests.join(path.delimiter),
-        plan.otherTests.join(path.delimiter),
-        '--classpath',
-        classpath,
-        ...(plan.roles === undefined ? [] : ['--roles', plan.roles]),
-        ...['--jdk', plan.javaHome],
-      ],
-      binary,
-      environment,
-      timeoutMs: plan.timeoutMs,
-    };
-  } finally {
-    rmSync(scratch, { recursive: true, force: true });
-  }
+  const ran = yield* engineCall(plan, { binary, environment });
   const { status, stderr } = ran;
   if (status !== 0 || !existsSync(plan.output)) {
     const why = stderr.trim() === '' ? `exit status ${String(status)}` : stderr.trim();
