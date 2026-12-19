@@ -1,0 +1,8 @@
+[package]
+name = "async-io-fixture"
+edition = "2021"
+version = "0.1.0"
+
+[dependencies]
+tokio = "1"
+async-compression = "0.4"
