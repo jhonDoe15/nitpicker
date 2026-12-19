@@ -397,9 +397,11 @@ file back for one of its own checks when it cannot answer for that file exactly.
 one of three plans:
 
 - **none**: Error Prone does not start for the source set. Its findings are the engine's. The reason is
-  `the engine ran every check that can report there`.
-- **narrowed**: Error Prone compiles only the files where a remaining or handed-back check may report, with only those
-  checks on, against the build's own classes. A file the engine cannot read (a syntax error its parser does not
+  `the engine ran every check that can report there`, or, when the engine handed files back and nothing else would
+  start Error Prone, the files and checks it handed back (see below).
+- **narrowed**: Error Prone compiles only the files where a remaining check may report (one the engine does not run,
+  or one the project turns on under a name Error Prone does not know), with only those checks on, and the handed-back
+  files and checks with them, against the build's own classes. A file the engine cannot read (a syntax error its parser does not
   accept, an engine pass that panics on it, nesting past its depth limit) is handed back with every check, and the
   engine's findings in the other files are kept. If that compile reports an error, the runner compiles the whole source
   set with the same checks. Every file is compiled when the processor path brings an Error Prone check plugin other
@@ -428,8 +430,22 @@ one of three plans:
   - Any error of the engine on the source set, with its text, for example the engine stopping on a source encoding
     it cannot decode as the JDK does.
 
+**Handed-back files do not start Error Prone (#4500).** A file the engine hands back (it cannot answer a check there
+exactly, cannot read the file, knows Error Prone crashes on it, cannot model a Lombok rewrite in it, or a `-Werror`
+recompile decides a suggestion) no longer starts a narrowed Error Prone compile on its own. The source set's plan is
+`none`, the engine's rows of each handed-back check in each handed-back file are dropped, since the engine cannot
+answer them exactly, and the record lists the files and checks under `handedBack`, so the run note names them:
+`Error Prone did not start for main of module core. The engine cannot check 2 of its files exactly for the checks
+named, so those checks were not run there: core/src/main/java/A.java (MissingFail), ...`. A check that Error Prone
+crashes on keeps the engine's rows in every other file, as Error Prone's own rerun without the crashing file does. When
+a remaining check starts Error Prone for the source set anyway, the handed-back files and checks go to that compile as
+before. `NITPICKER_ERRORPRONE_HAND_BACKS=compile` brings back the narrowed compile for handed-back files, for parity
+work (`scripts/errorprone-skip/skip-compare.mts` sets it). On rc.5's Spring Boot run these compiles took 67 of 1,129
+files in 30 source sets, about 290 CPU-s.
+
 The plan of every source set is written to `errorprone-plan.json` beside `errorprone.json` in the module's report
-folder, as `{set, plan, reason, files, of, checks}`: `files` of `of` sources go to Error Prone, `checks` are the ones it
+folder, as `{set, plan, reason, files, of, checks}` (plus `handedBack: [{file, checks}]` for handed-back files that did not start
+Error Prone): `files` of `of` sources go to Error Prone, `checks` are the ones it
 runs (`*` for all), and for a narrowed plan `reason` lists those checks. A narrowed plan that runs more checks than the
 engine planned also has `planned`, the planned ones, and its note names them. The Java analyzer turns each record into
 one note of the run, listed under `Notes:` in `report.txt` and in `notes` of the `--json` output, on Gradle and Maven

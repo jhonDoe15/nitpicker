@@ -47,10 +47,14 @@ import {
   mayReportOf,
   recompiledHandBacks,
   survivingRows,
+  unreadHandBacks,
+  withoutFiles,
 } from './skip/plan-rows.mts';
 import { auditArguments, contextRoots, rewrittenOf } from './processors/processor-sources.mts';
 import { planRecord, wholeRecord, wholeRecordOfFile } from './skip/plan-record.mts';
+import { announceHandBacks, compilesHandBacks, withoutHandedBack } from './skip/hand-back-plan.mts';
 import {
+  handBackChecks,
   plannedArguments,
   planLine,
   remainingChecks,
@@ -141,20 +145,6 @@ function announcePlan(
   return plan;
 }
 
-function unreadHandBacks(
-  report: unknown,
-  checks: readonly string[],
-): ReadonlyMap<string, readonly string[]> {
-  return new Map(textsOf(fieldOf(report, 'syntaxErrorFiles')).map((file) => [file, checks]));
-}
-
-function withoutFiles(
-  answers: ReadonlyMap<string, readonly string[]>,
-  files: ReadonlyMap<string, readonly string[]>,
-): ReadonlyMap<string, readonly string[]> {
-  return new Map([...answers].filter(([file]) => !files.has(file)));
-}
-
 type EngineSet = {
   readonly set: ArgumentSet;
   readonly name: string;
@@ -224,22 +214,26 @@ function diagnosticsFrom(
     lombokOff: lombokOff(set.head, true),
     excluded: excludedFile(set.head),
   };
-  const { crashes, found } = survivingRows(
+  const { crashes, found, all } = survivingRows(
     report,
     { selected: selected.checks, remaining, roots: unreportedRoots(set) },
     passes,
   );
-  const plan = sourceSetPlan(set, remaining, {
-    mayReport: withoutFiles(mayReportOf(report), unread),
-    handedBack: joinedHandBacks(
-      joinedHandBacks(joinedHandBacks(handBackOf(report), unread), recompiledHandBacks(set, found)),
-      joinedHandBacks(loggedRewrites(report, { name, checks: selected.checks }, setting), crashes),
-    ),
-  });
-  const run = announcePlan(file, { set, plan, levels, name }, setting);
-  return engineDiagnostics(
-    keptRows(found, { set, plan: run, lombokOff: passes.lombokOff, excluded: passes.excluded }),
+  const mayReport = withoutFiles(mayReportOf(report), unread);
+  const handedBack = joinedHandBacks(
+    joinedHandBacks(joinedHandBacks(handBackOf(report), unread), recompiledHandBacks(set, found)),
+    joinedHandBacks(loggedRewrites(report, { name, checks: selected.checks }, setting), crashes),
   );
+  const rows = { lombokOff: passes.lombokOff, excluded: passes.excluded };
+  const asked = sourceSetPlan(set, remaining, { mayReport });
+  if (asked.kind === 'none' && !compilesHandBacks(setting.environment)) {
+    const back = handBackChecks(set, handedBack);
+    announceHandBacks(file, { set, name, back }, setting);
+    return engineDiagnostics(keptRows(withoutHandedBack(all, back), { set, plan: asked, ...rows }));
+  }
+  const plan = sourceSetPlan(set, remaining, { mayReport, handedBack });
+  const run = announcePlan(file, { set, plan, levels, name }, setting);
+  return engineDiagnostics(keptRows(found, { set, plan: run, ...rows }));
 }
 
 function startDiagnostics(holds: EntryHolds) {

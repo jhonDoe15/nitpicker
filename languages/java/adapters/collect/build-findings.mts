@@ -206,7 +206,7 @@ function reportsAfterGradleExited(
       imports: read.imports,
       testsFailures: withRootSourceRoots(testsFailures, report.modules),
       notAffected: readNotAffected(reportBase),
-      runNotes: javaRunNotes(report.modules),
+      runNotes: javaRunNotes(report.modules, projectRoot),
     };
   } finally {
     awaitEffects();
@@ -284,6 +284,7 @@ function mavenFindings(projectRoot: string, options: JavaRunOptions): JavaReport
         dir: path.relative(projectRoot, moduleDir),
         reportRoot: path.join(moduleDir, MAVEN_REPORT_DIRECTORY),
       })),
+      projectRoot,
     ),
   };
 }

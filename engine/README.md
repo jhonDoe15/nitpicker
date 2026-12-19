@@ -1425,8 +1425,9 @@ the reason in the log when the version is outside the range compared (`TESTED_LO
 engine when its Lombok version is in that range, Lombok is the only processor that changes code (processors that only
 write files, such as MapStruct, may sit next to it), and the sources' `lombok.config` files mark what Lombok writes
 (`@lombok.Generated`). The engine then runs with `--lombok --classes <the module's class directories>` and without
-`--errorprone-audit-classes`, and a file with a `_LombokRewrite` row is handed back to a narrowed Error Prone run for every
-check the engine ran. NullAway runs on the engine too (#2932): the class files give it the constructors Lombok wrote,
+`--errorprone-audit-classes`, and a file with a `_LombokRewrite` row is handed back for every check the engine ran: it is named in
+the run's notes with those checks, and goes to a narrowed Error Prone run only when another check starts one (see
+"When Error Prone starts" in `docs/java-preset/error-prone-and-nullaway.md`). NullAway runs on the engine too (#2932): the class files give it the constructors Lombok wrote,
 which fields each stores, and the nullness annotations Lombok copied onto accessors and builder setters. Java runs keep
 NullAway's findings inside generated code, since a field a generated constructor leaves without a value is fixed in
 written code, so the engine reports those at the annotation that asked for the constructor (the line javac gives it);
