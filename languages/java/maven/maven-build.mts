@@ -61,6 +61,10 @@ import type {
 
 const REPORT_CLOCK_SKEW_MS = 2000;
 
+function skipEffects(): undefined {
+  return undefined;
+}
+
 function readClasspaths(
   work: string,
   module: MavenModule,
@@ -247,7 +251,7 @@ function presetInWork(
   });
   const engine = { ...run, ...prepared, environment, effectsOptions: effectsOptions(projectRoot) };
   let testsFailures: unknown[];
-  let joinEffects: EffectsJoin = () => undefined;
+  let joinEffects: EffectsJoin = skipEffects;
   try {
     joinEffects = startMavenEffects(engine);
     testsFailures = analyzeAll({

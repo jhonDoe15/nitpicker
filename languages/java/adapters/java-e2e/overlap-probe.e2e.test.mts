@@ -11,7 +11,7 @@ describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
     let drift: ReturnType<typeof currentDrift>;
 
     beforeAll(() => {
-      drift = currentDrift({ gradle, maven, build });
+      drift = currentDrift({ environment: process.env, gradle, maven, build });
     });
 
     it('equals a fresh run of the pinned tools (run npm run gen:overlap-probe)', () => {

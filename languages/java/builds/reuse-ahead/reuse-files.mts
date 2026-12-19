@@ -20,6 +20,15 @@ export function pause(milliseconds: number): void {
   );
 }
 
+export function pollsWhile(isWaiting: () => boolean, milliseconds: number): Iterable<number> {
+  return {
+    [Symbol.iterator]: () => ({
+      next: (): IteratorResult<number, undefined> =>
+        isWaiting() ? { done: false, value: milliseconds } : { done: true, value: undefined },
+    }),
+  };
+}
+
 function listIn(value: unknown, key: string): readonly unknown[] | undefined {
   const list = fieldOf(value, key);
   return Array.isArray(list) ? list : undefined;

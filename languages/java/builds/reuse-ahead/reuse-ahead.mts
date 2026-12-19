@@ -21,6 +21,7 @@ import {
   HEARTBEAT_FILE,
   SILENCE_LIMIT_MS,
   pause,
+  pollsWhile,
   reusePartOf,
 } from './reuse-files.mts';
 import { removeQuietly } from '../cleanup/remove-quietly.mts';
@@ -150,8 +151,10 @@ function plannedRequest(run: Started): string | undefined {
   }
   const request = path.join(run.folder, REQUEST_FILE);
   const status = path.join(run.folder, STATUS_FILE);
-  const waiting = (): boolean => !existsSync(request) && !existsSync(status) && isRunning(run);
-  for (const milliseconds of pollsWhile(waiting)) {
+  for (const milliseconds of pollsWhile(
+    () => !existsSync(request) && !existsSync(status) && isRunning(run),
+    POLL_MS,
+  )) {
     pause(milliseconds);
   }
   return existsSync(request) ? readFileSync(request, 'utf8') : undefined;
@@ -179,18 +182,9 @@ function isRunning({ folder, since }: Started): boolean {
   return Date.now() - last < SILENCE_LIMIT_MS;
 }
 
-function pollsWhile(isWaiting: () => boolean): Iterable<number> {
-  return {
-    [Symbol.iterator]: () => ({
-      next: (): IteratorResult<number, undefined> =>
-        isWaiting() ? { done: false, value: POLL_MS } : { done: true, value: undefined },
-    }),
-  };
-}
-
 function awaitStatus(run: Started): boolean {
   const status = path.join(run.folder, STATUS_FILE);
-  for (const milliseconds of pollsWhile(() => !existsSync(status) && isRunning(run))) {
+  for (const milliseconds of pollsWhile(() => !existsSync(status) && isRunning(run), POLL_MS)) {
     pause(milliseconds);
   }
   return existsSync(status) && fieldOf(JSON.parse(readFileSync(status, 'utf8')), 'passed') === true;

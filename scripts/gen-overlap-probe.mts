@@ -45,7 +45,7 @@ function driftReport({
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  const options = runOptions(process.argv);
+  const options = { ...runOptions(process.argv), environment: process.env };
   if (process.argv.includes('--check')) {
     const drift = currentDrift(options);
     if (!drift.formatted) {
