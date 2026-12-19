@@ -100,7 +100,7 @@ jobs:
           nitpicker --all
           SMOKE
 
-  # Builds the engine once for the test and self-gate shards. Without it the lint runner writes a notice
+  # Builds the engine once for the test, self-gate and installed jobs. Without it the lint runner writes a notice
   # instead of linting, so the oxlint and ESLint tests and the gate's own lint have nothing to check.
   # It runs whenever either of them does, and reuses the no-LTO build and cache of java-e2e.yml.
   engine:
@@ -448,6 +448,7 @@ jobs:
   # oldest supported version; its bundled npm 10 installs the repository from the lockfile.
   installed:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')
+    needs: engine
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -462,4 +463,11 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
+      # The packed tarball carries the engine under engine/bin/<platform>-<arch>/, where a release
+      # puts its prebuilt binaries; without one the consumer gets engine notices instead of lint.
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: typescript-engine
+          path: engine/bin/linux-x64
+      - run: chmod +x engine/bin/linux-x64/nitpicker-engine
       - run: npm run test:installed
