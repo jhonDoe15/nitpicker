@@ -635,6 +635,20 @@
       "reason": "Loads modules of the installed dependency-cruiser package by their path inside it."
     },
     {
+      "file": "languages/typescript/adapters/dependency-graph/graph-entry/graph-entry.mts",
+      "kind": "repo-files",
+      "calls": ["import(REGISTER_HOOKS)"],
+      "loads": ["languages/typescript/adapters/dependency-graph/cruiser-hooks/register.mts"],
+      "reason": "Registers the dependency-cruiser loader hooks once per host, by the URL cruiser-process.mts builds."
+    },
+    {
+      "file": "languages/java/builds/host/calls/node-calls.mts",
+      "kind": "repo-files",
+      "calls": ["import(request.url)"],
+      "loads": ["languages/java/**", "!**/*.test.*"],
+      "reason": "Call server of the Java Node helpers: loads the module URL each request names, sent by the Gradle init script and the Maven tool calls."
+    },
+    {
       "file": "languages/typescript/adapters/dependency-graph/project-dependency-graph.test.mts",
       "kind": "repo-files",
       "calls": ["import(workerData.module)"],
