@@ -2,6 +2,7 @@ import path from 'node:path';
 import { commitOf } from '../../../diff/git/repository/base-ref.mts';
 import { captureWorkingTree } from '../../../diff/git/repository/git.mts';
 import { addTemporaryWorktree } from '../../../diff/git/repository/worktree.mts';
+import { listCheckoutForRun } from '../../../../shared/project-files/project-files.mts';
 import {
   type HeadCommit,
   gradleHeadCone,
@@ -59,6 +60,7 @@ export function sharedCheckout(
     }
   }
   try {
+    listCheckoutForRun(added.worktreeRoot);
     return releasedAfter(run(added), release);
   } catch (error) {
     release();
