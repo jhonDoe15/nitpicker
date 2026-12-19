@@ -42,7 +42,7 @@ describe('fixingPullRequests', () => {
 describe('windowStart', () => {
   it('starts a few days before the latest main merge', () => {
     const start = windowStart(
-      ['2026-12-01T10:00:00Z', '2026-12-18T10:04:00Z', ''],
+      ['2026-12-01T10:00:00Z', '2026-12-18T10:04:00Z', '2026-12-05T00:00:00Z', ''],
       new Date('2026-12-20T00:00:00Z'),
     );
     expect(start).toBe('2026-12-15');

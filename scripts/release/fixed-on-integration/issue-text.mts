@@ -39,7 +39,7 @@ function sortedNumbers(found: Iterable<number>): number[] {
 export function closingReferences(text: string): number[] {
   const lists = proseLines(text).matchAll(KEYWORD_LIST);
   return sortedNumbers(
-    [...lists].flatMap((match) => referencedNumbers(match[1] ?? '', ISSUE_REFERENCE)),
+    [...lists].flatMap((match) => referencedNumbers(match.slice(1).join(''), ISSUE_REFERENCE)),
   );
 }
 

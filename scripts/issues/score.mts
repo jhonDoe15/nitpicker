@@ -1,16 +1,16 @@
-export const IMPACT: Readonly<Record<string, number>> = {
+const IMPACT: Readonly<Record<string, number>> = {
   'impact: high': 1,
   'impact: medium': 0.4,
   'impact: small': 0.1,
 };
 
-export const CONFIDENCE: Readonly<Record<string, number>> = {
+const CONFIDENCE: Readonly<Record<string, number>> = {
   'confidence: measured': 1,
   'confidence: estimated': 0.7,
   'confidence: guess': 0.4,
 };
 
-export const SIZE: Readonly<Record<string, number>> = {
+const SIZE: Readonly<Record<string, number>> = {
   'size: XS': 1,
   'size: S': 2,
   'size: M': 4,
@@ -20,7 +20,7 @@ export const SIZE: Readonly<Record<string, number>> = {
 
 export const LOWEST_BUCKET = 'score: under 0.0175';
 
-export const BUCKETS: readonly { readonly label: string; readonly floor: number }[] = [
+const BUCKETS: readonly { readonly label: string; readonly floor: number }[] = [
   { label: 'score: 0.4+', floor: 0.4 },
   { label: 'score: 0.28+', floor: 0.28 },
   { label: 'score: 0.2+', floor: 0.2 },
