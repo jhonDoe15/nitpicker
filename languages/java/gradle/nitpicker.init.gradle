@@ -11,7 +11,6 @@ def pinned = [
     pitest          : '1.22.1',
     pitestJunit5    : '1.2.1',
     pitestTestng    : '1.0.0',
-    archunit        : '1.5.1',
     asm             : '9.9',
     detekt          : '1.23.8',
     detektKotlin    : '2.0.21',
