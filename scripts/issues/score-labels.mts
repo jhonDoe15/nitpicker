@@ -187,6 +187,6 @@ export function parseArguments(args: readonly string[], environment: NodeJS.Proc
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const options = parseArguments(process.argv.slice(2), process.env);
   run(ghApi(options.repository), options, (line) => {
-    console.log(line);
+    process.stdout.write(`${line}\n`);
   });
 }
