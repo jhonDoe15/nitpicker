@@ -2,7 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { argumentSetOf } from '../engine-arguments.mts';
-import { narrowedPlan } from '../options/narrowed-flags.mts';
+import { narrowedPlan } from './narrowed-flags.mts';
 import { runnerLevels } from '../options/runner-levels.mts';
 import {
   crashesOf,

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { callPool, type CallPool } from './call-pool.mts';
+import { CALL_DONE } from './call-protocol.mts';
 import type { PoolRequest } from './call-pool.mts';
 
 const TARGETS = pathToFileURL(path.join(import.meta.dirname, 'test-support/call-targets.mts')).href;
@@ -31,7 +32,15 @@ function request(
   args: readonly unknown[],
   more: Partial<PoolRequest> = {},
 ): PoolRequest {
-  return { url: TARGETS, name, arguments: args, environment: {}, ...more };
+  return {
+    url: TARGETS,
+    name,
+    arguments: args,
+    environment: {},
+    unset: [],
+    replaceEnvironment: false,
+    ...more,
+  };
 }
 
 describe('callPool', () => {
@@ -46,7 +55,7 @@ describe('callPool', () => {
     );
     const removed = await pool.run(
       request('environmentValue', ['NITPICKER_CALL_BASE'], {
-        environment: { NITPICKER_CALL_BASE: null },
+        unset: ['NITPICKER_CALL_BASE'],
       }),
       TIMEOUT_MS,
     );
@@ -75,7 +84,7 @@ describe('callPool', () => {
   it('passes stdout through ahead of the reply, also when the call left a line open', async () => {
     const reply = await started().run(request('beside', []), TIMEOUT_MS);
 
-    expect(reply).toMatchObject({ status: 0, value: 'finished', stdout: 'beside\npartial' });
+    expect(reply).toEqual({ status: 0, value: 'finished', stderr: '', stdout: 'beside\npartial' });
   });
 
   it('turns a thrown error and an exit code into the status of that call only', async () => {
@@ -85,10 +94,11 @@ describe('callPool', () => {
     const coded = await pool.run(request('exitCode', [4]), TIMEOUT_MS);
     const next = await pool.run(request('later', [21]), TIMEOUT_MS);
 
-    expect(thrown).toMatchObject({ status: 1, message: 'no plan' });
-    expect(thrown.stderr).toContain('Error: no plan');
-    expect(coded.status).toBe(4);
-    expect(next).toMatchObject({ status: 0, value: 42 });
+    const { stderr: thrownStderr, ...thrownRest } = thrown;
+    expect(thrownRest).toEqual({ status: 1, message: 'no plan', stdout: '' });
+    expect(thrownStderr.split('\n')[0]).toBe('Error: no plan');
+    expect(coded).toEqual({ status: 4, stderr: '', stdout: '' });
+    expect(next).toEqual({ status: 0, value: 42, stderr: '', stdout: '' });
   });
 
   it('fails only the call whose server died, and starts a new server for the next one', async () => {
@@ -97,9 +107,13 @@ describe('callPool', () => {
     const crashed = await pool.run(request('crashing', []), TIMEOUT_MS);
     const next = await pool.run(request('later', [2]), TIMEOUT_MS);
 
-    expect(crashed.status).toBe(1);
-    expect(crashed.message).toContain('the Node call host ended (exit code 3)');
-    expect(next).toMatchObject({ status: 0, value: 4 });
+    expect(crashed).toEqual({
+      status: 1,
+      message: 'the Node call host ended (exit code 3)',
+      stderr: '',
+      stdout: '',
+    });
+    expect(next).toEqual({ status: 0, value: 4, stderr: '', stdout: '' });
   });
 
   it('runs calls at once on several servers and ends a call that runs past its time', async () => {
@@ -110,15 +124,20 @@ describe('callPool', () => {
       pool.run(request('later', [5]), TIMEOUT_MS),
     ]);
 
-    expect(stalled.status).toBe(1);
-    expect(stalled.message).toContain('ran past 300 ms');
-    expect(quick).toMatchObject({ status: 0, value: 10 });
+    expect(stalled).toEqual({
+      status: 1,
+      message: `the call stalled of ${TARGETS} ran past 300 ms`,
+      stderr: '',
+      stdout: '',
+    });
+    expect(quick).toEqual({ status: 0, value: 10, stderr: '', stdout: '' });
   });
 
   it('fails a call to a function the module does not have', async () => {
     const reply = await started().run(request('missing', []), TIMEOUT_MS);
 
-    expect(reply).toMatchObject({ status: 1, message: `${TARGETS} has no function missing` });
+    expect(reply.status).toBe(1);
+    expect(reply.message).toBe(`${TARGETS} has no function missing`);
   });
 
   it('keeps a line that looks like another reply in the call output and answers the call itself', async () => {
@@ -127,9 +146,13 @@ describe('callPool', () => {
     const forged = await pool.run(request('forged', []), TIMEOUT_MS);
     const next = await pool.run(request('later', [3]), TIMEOUT_MS);
 
-    expect(forged).toMatchObject({ status: 0, value: 'real' });
-    expect(forged.stdout).toContain('"value":"fake"');
-    expect(next).toMatchObject({ status: 0, value: 6 });
+    expect(forged).toEqual({
+      status: 0,
+      value: 'real',
+      stderr: '',
+      stdout: `${CALL_DONE}fake:{"status":0,"value":"fake","stderr":""}\n`,
+    });
+    expect(next).toEqual({ status: 0, value: 6, stderr: '', stdout: '' });
   });
 
   it('fails a call whose value or stderr file cannot be used, and serves the next call', async () => {
@@ -142,11 +165,19 @@ describe('callPool', () => {
     );
     const next = await pool.run(request('later', [1]), TIMEOUT_MS);
 
-    expect(unsent.status).toBe(1);
-    expect(unsent.message).toContain('the reply cannot be sent');
-    expect(unopened.status).toBe(1);
-    expect(unopened.message).toContain('ENOENT');
-    expect(next).toMatchObject({ status: 0, value: 2 });
+    expect(unsent).toEqual({
+      status: 1,
+      message: 'the reply cannot be sent: Do not know how to serialize a BigInt',
+      stderr: '',
+      stdout: '',
+    });
+    expect(unopened).toEqual({
+      status: 1,
+      message: "ENOENT: no such file or directory, open '/nonexistent/folder/call.log'",
+      stderr: '',
+      stdout: '',
+    });
+    expect(next).toEqual({ status: 0, value: 2, stderr: '', stdout: '' });
   });
 
   it('puts the environment, folder and exit code a call changed back for the next call', async () => {
@@ -155,7 +186,12 @@ describe('callPool', () => {
     await pool.run(request('leaking', []), TIMEOUT_MS);
     const next = await pool.run(request('state', []), TIMEOUT_MS);
 
-    expect(next).toMatchObject({ status: 0, value: { leak: '(unset)', cwd: process.cwd() } });
+    expect(next).toEqual({
+      status: 0,
+      value: { leak: '(unset)', cwd: process.cwd() },
+      stderr: '',
+      stdout: '',
+    });
   });
 
   it('replaces the whole environment for a call that asks for it', async () => {
@@ -176,6 +212,12 @@ describe('callPool', () => {
 
     const reply = await pool.run(request('later', [1]), TIMEOUT_MS);
 
-    expect(reply).toMatchObject({ status: 1, unserved: true });
+    expect(reply).toEqual({
+      status: 1,
+      message: 'the Node call host could not run: spawn /nonexistent/node ENOENT',
+      stderr: '',
+      stdout: '',
+      unserved: true,
+    });
   });
 });

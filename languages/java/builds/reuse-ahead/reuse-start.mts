@@ -200,8 +200,7 @@ export function planGradleReview(
 export function startGradleReuse(
   projectRoot: string,
   report: unknown,
-  policy: JavaPolicy = {},
-  planned?: string,
+  { policy = {}, planned }: { policy?: JavaPolicy | undefined; planned?: string | undefined } = {},
 ): void {
   const modules = listOf(fieldOf(report, 'modules'));
   const projects = listOf(callUntyped(reportModuleProjects, modules, 'root'));

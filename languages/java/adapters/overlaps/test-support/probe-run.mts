@@ -17,6 +17,7 @@ type Probe = {
   readonly findings: readonly unknown[];
 };
 type ProbeOptions = {
+  readonly environment: NodeJS.ProcessEnv;
   readonly gradle?: string;
   readonly maven?: string | undefined;
   readonly build?: string;
@@ -141,7 +142,7 @@ function probeEntries(findings: readonly JavaFinding[]): ProbeEntry[] {
 
 export function runProbe(
   sources: Record<string, string>,
-  { gradle = 'gradle', maven, build = 'gradle' }: ProbeOptions = {},
+  { environment, gradle = 'gradle', maven, build = 'gradle' }: ProbeOptions,
 ): Probe {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-overlap-probe-'));
   try {
@@ -150,7 +151,7 @@ export function runProbe(
       gradle,
       maven,
       resolveOverlaps: (reported) => reported,
-      environment: { ...process.env, NITPICKER_ENGINE: 'off' },
+      environment: { ...environment, NITPICKER_ENGINE: 'off' },
     });
     return { sources, findings: probeEntries(findings) };
   } finally {

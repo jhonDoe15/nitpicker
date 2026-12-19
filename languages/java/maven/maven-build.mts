@@ -61,6 +61,10 @@ import type {
 
 const REPORT_CLOCK_SKEW_MS = 2000;
 
+function skipEffects(): undefined {
+  return undefined;
+}
+
 function readClasspaths(
   work: string,
   module: MavenModule,
@@ -139,7 +143,7 @@ function formatterVersion(policy: JavaPolicy): unknown {
   return fieldOf(javaFormatterSettings(policy.conventions), 'version');
 }
 
-function extraTools({ modules, analyzed, policy, pinned, kotlin }: ToolsRequest): unknown[] {
+function extraTools({ modules, policy, pinned, kotlin }: ToolsRequest): unknown[] {
   return [
     ...modules
       .map((module): unknown => processorTool(compilerOf(module['compiler'])))
@@ -247,7 +251,7 @@ function presetInWork(
   });
   const engine = { ...run, ...prepared, environment, effectsOptions: effectsOptions(projectRoot) };
   let testsFailures: unknown[];
-  let joinEffects: EffectsJoin = () => undefined;
+  let joinEffects: EffectsJoin = skipEffects;
   try {
     joinEffects = startMavenEffects(engine);
     testsFailures = analyzeAll({

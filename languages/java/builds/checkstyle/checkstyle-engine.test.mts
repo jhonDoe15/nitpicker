@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import type { EngineStart } from '../../../../shared/engine/engine-run.mts';
+import { NO_ENGINE_REASON } from '../../../../shared/engine/notices/engine-notices.mts';
 import { ingestCheckstyle } from '../../ingest/formatting/checkstyle.mts';
 import { unformattedCheckstyle } from '../../adapters/tool-config/checkstyle/unformatted-checks.mts';
 import {
@@ -35,6 +36,12 @@ const GOOGLE_CHECKS = [
   '  </module>',
   '</module>',
 ].join('\n');
+const CHECKSTYLE_NOTICE = {
+  step: 'checkstyle',
+  tool: 'checkstyle',
+  label: 'Checkstyle',
+  unchecked: "nitpicker's Checkstyle checks that run on the engine",
+};
 const PACKAGE = 'com.puppycrawl.tools.checkstyle.checks';
 const METHOD_NAME = `${PACKAGE}.naming.MethodNameCheck`;
 const MAGIC_NUMBER = `${PACKAGE}.coding.MagicNumberCheck`;
@@ -277,7 +284,11 @@ describe('checkstyleOnEngine', () => {
     };
     expect(checkstyleOnEngine(plan, environment, { run })).toEqual([]);
     expect(readFileSync(plan.engineReport, 'utf8')).not.toContain('<file ');
-    expect(noticeIn(plan)).toMatchObject({ step: 'checkstyle', failed: true });
+    expect(noticeIn(plan)).toEqual({
+      ...CHECKSTYLE_NOTICE,
+      reason: 'the engine failed: the engine did not read every file',
+      failed: true,
+    });
   });
 
   it('leaves a configuration it does not cover to Checkstyle without calling the engine', () => {
@@ -291,13 +302,21 @@ describe('checkstyleOnEngine', () => {
   it('writes a notice and leaves Checkstyle nothing when the engine is off or fails', () => {
     const { plan, environment } = setup(['checkstyle-all.xml']);
     expect(checkstyleOnEngine(plan, { NITPICKER_ENGINE: 'off' })).toEqual([]);
-    expect(noticeIn(plan)).toMatchObject({ failed: false });
+    expect(noticeIn(plan)).toEqual({
+      ...CHECKSTYLE_NOTICE,
+      reason: NO_ENGINE_REASON,
+      failed: false,
+    });
     expect(readFileSync(plan.left, 'utf8')).toBe('');
     const written: string[] = [];
     const failing: EngineStart = () => ({ status: 2, stdout: '', stderr: 'broken\n' });
     const log = { write: (text: string) => written.push(text) };
     expect(checkstyleOnEngine(plan, environment, { run: failing, log })).toEqual([]);
-    expect(noticeIn(plan)).toMatchObject({ failed: true, reason: 'the engine failed: broken' });
+    expect(noticeIn(plan)).toEqual({
+      ...CHECKSTYLE_NOTICE,
+      reason: 'the engine failed: broken',
+      failed: true,
+    });
     expect(written).toEqual([
       'nitpicker: the engine did not run the Checkstyle checks, and Checkstyle does not run them: broken\n',
     ]);

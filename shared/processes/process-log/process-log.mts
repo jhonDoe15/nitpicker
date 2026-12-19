@@ -11,7 +11,7 @@ const PRELOAD_MODULE = checkoutModuleUrl(new URL('./process-log-preload.mjs', im
 const MICROSECONDS_PER_MS = 1000;
 const KILOBYTES_PER_MB = 1024;
 
-export type ProcessLogLine = {
+type ProcessLogLine = {
   readonly script: string;
   readonly pid: number;
   readonly parent: number;
@@ -74,7 +74,7 @@ export function enterProcessTask(
   }
 }
 
-export function processLogLine(host: LogHost, wallMs: number): ProcessLogLine {
+function processLogLine(host: LogHost, wallMs: number): ProcessLogLine {
   const usage = host.resourceUsage();
   return {
     script: scriptName(host.argv[1]),

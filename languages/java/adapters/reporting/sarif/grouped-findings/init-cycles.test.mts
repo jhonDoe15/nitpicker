@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SarifResult } from '../../jpa/jpa-types.mts';
+import type { SarifResult } from '../../../jpa/jpa-types.mts';
 import { withInitCyclesGrouped } from './init-cycles.mts';
 
 const RULE = 'IC_INIT_CIRCULARITY';

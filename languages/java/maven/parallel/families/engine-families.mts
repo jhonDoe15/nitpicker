@@ -57,10 +57,10 @@ function stepsOf(value: unknown): EngineSteps<unknown> {
 }
 
 /**
- * The structure metrics, CPD, the Checkstyle reports (main, then test) and the Spring architecture rules of one module, with their
- * engine calls sent to one `java-module` process per round (see `runStepsTogether`); each family then runs its own
- * tool for what the engine left, as its task would alone. The first family that failed fails the task, once every
- * family has run.
+ * The structure metrics, CPD, the Checkstyle reports (main, then test) and the Spring architecture rules of one
+ * module, with their engine calls sent to one `java-module` process per round (see `runStepsTogether`); each
+ * family then runs its own tool for what the engine left, as its task would alone. The first family that failed
+ * fails the task, once every family has run.
  */
 export function runEngineFamilies(
   options: EngineFamiliesOptions,

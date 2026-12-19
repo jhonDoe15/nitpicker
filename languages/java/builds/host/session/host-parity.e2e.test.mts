@@ -167,7 +167,7 @@ describe.skipIf(!enabled)('the shared tool JVMs', () => {
     'write the reports of fresh JVMs for %s run back to back, and host the tools',
     (_label, modules, name) => {
       const javaTools = Object.keys(HOSTED_TOOLS).filter(
-        (tool) => !KOTLIN_TOOLS.includes(tool) && !HAND_BACK_TOOLS.includes(tool),
+        (tool) => !(KOTLIN_TOOLS.includes(tool) || HAND_BACK_TOOLS.includes(tool)),
       );
       const tools = [...javaTools, 'javac', 'jdeps'];
       const run = parity(modules, 'java', name);
