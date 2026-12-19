@@ -3,6 +3,7 @@ use super::super::taint::lines;
 use super::super::{Context, folds, place};
 use crate::engine::source::{named_children, parent};
 use crate::java::types::expr::{Binding, unwrap};
+use crate::java::types::model::Type;
 use std::collections::HashSet;
 use tree_sitter::Node;
 
@@ -40,7 +41,10 @@ fn literal_assignment(context: &Context, node: Node) -> bool {
     let Some(right) = node.child_by_field_name("right") else { return false };
     left.kind() == "identifier"
         && node.child_by_field_name("operator").is_some_and(|op| op.kind() == "=")
-        && matches!(context.resolver.binding(left, context.text(left)), Some(Binding::Local(_)))
+        && matches!(
+            context.resolver.binding(left, context.text(left)),
+            Some(Binding::Local(Some(Type::Primitive("boolean"))))
+        )
         && (folds::fixed(context, Some(right)).is_some() || matches!(folds::number(context, right), Some(0 | 1)))
 }
 

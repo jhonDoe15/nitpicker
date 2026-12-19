@@ -38,5 +38,9 @@ class Flags {
         if (a = false) use();
     }
 
+    void boxed(Boolean a) {
+        if (a = true) use();
+    }
+
     void use() {}
 }

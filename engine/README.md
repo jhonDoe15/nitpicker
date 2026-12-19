@@ -4143,6 +4143,16 @@ On the comparison code bases, SARIF results: Elasticsearch server 2 (SA_FIELD_SE
 SA_LOCAL_SELF_COMPUTATION, as SpotBugs), guava, commons-lang, jackson-databind, javaparser-core, mybatis-3 and
 Nacos 0.
 
+### Loop counters and boolean assignments
+
+Two whole detectors (#3051, #3087, `src/java/spotbugs/tail/loops/` and `tail/booleans/`): FindBadForLoop and
+QuestionableBooleanAssignment; SpotBugs no longer runs them. Labs in `tests/fixtures/spotbugs-conditions`.
+- QF_QUESTIONABLE_FOR_LOOP: a `for` loop whose counter is initialised, tested and updated in a complicated, subtle
+  or wrong way (message "Complicated, subtle or wrong increment in for-loop"). Priority 2.
+- QBA_QUESTIONABLE_BOOLEAN_ASSIGNMENT: a boolean literal (or 0 or 1) assigned with `=` to a local of the primitive
+  type `boolean` inside a tested expression: a condition, an operand of `&&`, `||` or `!`, a comparison with
+  `false`. Priority 1, once per line. A boxed `Boolean` target is not reported, as SpotBugs does not.
+
 ### Comparators and equals operand types
 
 Three whole detectors (#2533): ComparatorIdiom (`src/java/spotbugs/comparators/mod.rs`), FindComparatorProblems
