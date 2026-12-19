@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   type MemoryBroker,
   MEMORY_BROKER_VARIABLE,
+  leaseRequests,
   serveLedger,
   startMemoryBroker,
 } from './memory-broker.mts';
@@ -123,5 +124,54 @@ describe('immediate leases', () => {
     (await waiting)();
     expect(revoked).toEqual([]);
     idle?.();
+  });
+
+  it('does not tell a closed socket about a revoked immediate lease', async () => {
+    const written: string[] = [];
+    const socket = { destroyed: false, write: (text: string) => written.push(text) };
+    const revokers: Array<() => void> = [];
+    const ledger = {
+      semaphore: {
+        acquire: () => Promise.resolve(keep),
+        tryAcquire: (_weight: number, revoke: () => void) => {
+          revokers.push(revoke);
+          return Promise.resolve(keep);
+        },
+      },
+      capacity: 100,
+    };
+    const requests = leaseRequests(socket, ledger);
+
+    requests.handle('{"id":1,"acquire":10,"now":true}');
+    await settle();
+    revokers[0]?.();
+    socket.destroyed = true;
+    revokers[0]?.();
+
+    expect(written).toEqual(['{"id":1}\n', '{"id":1,"revoke":true}\n']);
+  });
+
+  it('gives back an immediate lease granted to a socket that closed meanwhile', async () => {
+    const written: string[] = [];
+    const socket = { destroyed: false, write: (text: string) => written.push(text) };
+    const released: string[] = [];
+    const ledger = {
+      semaphore: {
+        acquire: () => Promise.resolve(keep),
+        tryAcquire: async () => {
+          socket.destroyed = true;
+          await Promise.resolve();
+          return () => released.push('released');
+        },
+      },
+      capacity: 100,
+    };
+    const requests = leaseRequests(socket, ledger);
+
+    requests.handle('{"id":2,"acquire":10,"now":true}');
+    await settle();
+
+    expect(released).toEqual(['released']);
+    expect(written).toEqual([]);
   });
 });

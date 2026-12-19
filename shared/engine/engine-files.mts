@@ -44,15 +44,18 @@ function readOutput<Result>(
   }
 }
 
-function missingReason(environment: Environment): string | undefined {
+type Located = { readonly binary: string } | { readonly missing: string };
+
+function located(environment: Environment): Located {
   if (environment[SWITCH] === 'off') {
-    return `the structure engine is off (${SWITCH}=off)`;
+    return { missing: `the structure engine is off (${SWITCH}=off)` };
   }
-  if (findEngine(environment) === undefined) {
+  const binary = findEngine(environment);
+  if (binary === undefined) {
     checkNotRequired(environment, 'there is no engine binary');
-    return NO_ENGINE_REASON;
+    return { missing: NO_ENGINE_REASON };
   }
-  return undefined;
+  return { binary };
 }
 
 function ranEngine<Result>(
@@ -73,11 +76,14 @@ export function engineOutput<Result>(
   { files, environment }: Run,
   read: (out: string) => Result,
 ): Result | undefined {
-  if (files.length === 0 || missingReason(environment) !== undefined) {
+  if (files.length === 0) {
     return undefined;
   }
-  const binary = findEngine(environment) ?? '';
-  const ran = ranEngine(command, { files, environment, binary }, read);
+  const engine = located(environment);
+  if ('missing' in engine) {
+    return undefined;
+  }
+  const ran = ranEngine(command, { files, environment, binary: engine.binary }, read);
   return 'result' in ran ? ran.result : undefined;
 }
 
@@ -86,16 +92,15 @@ export function engineStepOutput<Result>(
   { files, environment, step }: Run & { readonly step: NoticeStep },
   read: (out: string) => Result,
 ): Result | typeof UNANSWERED | undefined {
-  const missing = missingReason(environment);
-  if (missing !== undefined) {
-    noteMissingEngine(step, missing);
+  const engine = located(environment);
+  if ('missing' in engine) {
+    noteMissingEngine(step, engine.missing);
     return UNANSWERED;
   }
   if (files.length === 0) {
     return undefined;
   }
-  const binary = findEngine(environment) ?? '';
-  const ran = ranEngine(command, { files, environment, binary }, read);
+  const ran = ranEngine(command, { files, environment, binary: engine.binary }, read);
   if ('result' in ran) {
     return ran.result;
   }

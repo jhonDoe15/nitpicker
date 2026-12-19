@@ -1,6 +1,9 @@
 import { withJavascriptOracle } from '../engine/notices/javascript-oracle.mts';
 import { withEngineNotices } from '../engine/notices/notice-scope.mts';
-import { describe, expect, it } from 'vitest';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findNearDuplicates } from './engine.mts';
 import type { NearFinding } from './engine.mts';
 import { COPIES as FIXTURE } from './test-support/copies.mts';
@@ -20,6 +23,19 @@ const MARKED = [
 function functionsOf(source: string): string[] {
   return source.split(/\n(?=function )/u);
 }
+
+const ENGINE_SCRIPT = [
+  "const fs = require('node:fs');",
+  "const rows = fs.readFileSync(process.argv[4], 'utf8').split('\\n').filter(Boolean);",
+  'const [header, ...trees] = rows.map((row) => JSON.parse(row));',
+  'const lines = trees.map((tree) => ({ size: 40, tree }));',
+  'for (const list of header.lists) {',
+  '  const members = list.map((item) => item[0]);',
+  '  const pairs = members.flatMap((one, at) => members.slice(at + 1).map((other, step) => [at, at + 1 + step]));',
+  '  lines.push({ members, pairs });',
+  '}',
+  "fs.writeFileSync(process.argv[6], lines.map((line) => JSON.stringify(line)).join('\\n') + '\\n');",
+].join('\n');
 
 describe('finding near-duplicate functions', () => {
   it('gives the same verdicts and template hashes on every machine', () => {
@@ -162,5 +178,29 @@ describe('finding near-duplicate functions', () => {
     expect(findNearDuplicates(units, { environment: { NITPICKER_ENGINE: 'off' } })).toEqual(
       withJavascriptOracle(() => findNearDuplicates(units)),
     );
+  });
+
+  describe('with an engine that answers the search', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-near-test-'));
+    const binary = path.join(folder, 'engine');
+
+    beforeAll(() => {
+      writeFileSync(binary, `#!${process.execPath}\n${ENGINE_SCRIPT}\n`);
+      chmodSync(binary, 0o755);
+    });
+
+    afterAll(() => {
+      rmSync(folder, { recursive: true, force: true });
+    });
+
+    it('proves the pairs the answer lists, on the trees the answer carries', () => {
+      const units = javascriptUnits(FIXTURE, { file: 'copies.js' });
+      const found = findNearDuplicates(units, { environment: { NITPICKER_ENGINE: binary } });
+
+      expect(summary(found).map(({ verdict, units: pair }) => [verdict, ...pair])).toEqual([
+        ['parameterizable', 'copies.js#alignBottom', 'copies.js#alignTop'],
+        ['partial-run', 'copies.js#jwkMiddleware', 'copies.js#jwtMiddleware'],
+      ]);
+    });
   });
 });
