@@ -11,6 +11,7 @@ import {
 import { collectJavaFindings } from '../../java-diff.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
 import { overlapPairs } from '../static-overlaps.mts';
+import { ENGINE_GAPS } from './engine-gaps.mts';
 
 type Probe = {
   readonly sources: Record<string, string>;
@@ -123,13 +124,14 @@ function fixtureEntry({
   };
 }
 
-function entryKey(entry: ProbeEntry): string {
+function sortKey(entry: unknown): string {
+  const { tool, rule, path: file, line, symbol } = fieldsOf(entry);
   return [
-    entry.tool,
-    entry.path,
-    String(entry.line ?? ''),
-    entry.rule,
-    textOf(entry.symbol ?? ''),
+    textOf(tool),
+    textOf(file),
+    line === undefined ? '' : String(line),
+    textOf(rule),
+    textOf(symbol ?? ''),
   ].join('\u0000');
 }
 
@@ -137,7 +139,7 @@ function probeEntries(findings: readonly JavaFinding[]): ProbeEntry[] {
   return findings
     .filter(({ tool }) => KEPT_TOOLS.has(tool))
     .map(fixtureEntry)
-    .sort((left, right) => entryKey(left).localeCompare(entryKey(right), 'en'));
+    .sort((left, right) => sortKey(left).localeCompare(sortKey(right), 'en'));
 }
 
 export function runProbe(
@@ -151,7 +153,7 @@ export function runProbe(
       gradle,
       maven,
       resolveOverlaps: (reported) => reported,
-      environment: { ...environment, NITPICKER_ENGINE: 'off' },
+      environment: { ...environment, NITPICKER_SPOTBUGS_JVM: '1' },
     });
     return { sources, findings: probeEntries(findings) };
   } finally {
@@ -163,18 +165,45 @@ function lines(probe: Probe): string[] {
   return probe.findings.map((entry) => JSON.stringify(entry));
 }
 
+function gapKey(entry: unknown): string {
+  const { tool, rule, path: file, line, symbol } = fieldsOf(entry);
+  return [tool, rule, file, line, symbol].map((value) => JSON.stringify(value ?? null)).join(' ');
+}
+
+const GAP_KEYS = new Set(ENGINE_GAPS.map(gapKey));
+
+function isEngineGap(entry: unknown): boolean {
+  return GAP_KEYS.has(gapKey(entry));
+}
+
+export function withEngineGaps(fresh: Probe, committed: Probe): Probe {
+  const reported = new Set(fresh.findings.map(gapKey));
+  const kept = committed.findings.filter(
+    (entry) => isEngineGap(entry) && !reported.has(gapKey(entry)),
+  );
+  return {
+    sources: fresh.sources,
+    findings: [...fresh.findings, ...kept].sort((left, right) =>
+      sortKey(left).localeCompare(sortKey(right), 'en'),
+    ),
+  };
+}
+
 export function currentDrift(options: ProbeOptions): {
   added: string[];
   removed: string[];
   formatted: boolean;
+  closedGaps: string[];
 } {
   const committed = readProbe();
-  const fresh = runProbe(committed.sources, options);
+  const raw = runProbe(committed.sources, options);
+  const fresh = withEngineGaps(raw, committed);
   const had = new Set(lines(committed));
   const has = new Set(lines(fresh));
   return {
     added: [...has].filter((line) => !had.has(line)),
     removed: [...had].filter((line) => !has.has(line)),
     formatted: printProbe(fresh) === readFileSync(PROBE_FILE, 'utf8'),
+    closedGaps: lines(raw).filter((line) => isEngineGap(JSON.parse(line))),
   };
 }
