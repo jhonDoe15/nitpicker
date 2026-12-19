@@ -238,8 +238,8 @@
     {
       "file": "languages/typescript/adapters/quality-areas/knip/runs/knip-runs.mts",
       "kind": "package",
-      "calls": ["import(`${pathToFileURL(cli).href}?run=${String(index)}`)"],
-      "reason": "Runs the installed knip CLI once per configuration, with a new module URL for each run."
+      "calls": ["import(pathToFileURL(path.join(dist, file)).href)"],
+      "reason": "Loads createOptions, run and runReporters from the installed knip's dist folder."
     },
     {
       "file": "languages/typescript/adapters/quality-areas/runners/tooling.mts",
