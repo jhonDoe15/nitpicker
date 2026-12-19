@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import {
   formattingOf as untypedFormattingOf,
   nitpickerCheckstyleConfig as untypedCheckstyleConfig,
@@ -47,4 +47,11 @@ export function planText(plan: RulesPlan, key: string): string {
     throw new TypeError(`The rule configuration plan needs a string ${key}`);
   }
   return value;
+}
+
+export function writeCheckstyleGuards(plan: RulesPlan): void {
+  writeFileSync(
+    planText(plan, 'output'),
+    withGuardChecks(readFileSync(planText(plan, 'source'), 'utf8'), plan['files']),
+  );
 }

@@ -8,7 +8,7 @@ import {
   reportingCheckstyleConfig,
   type RulesPlan,
   unformattedCheckstyle,
-  withGuardChecks,
+  writeCheckstyleGuards,
   writeGuardRulesets,
 } from './rules-plan.mts';
 import { enginePlanOf, pmdRulesetsWithEngine } from './engine/pmd-engine.mts';
@@ -26,6 +26,7 @@ import { writtenEmptySpotbugsReport } from '../spotbugs/detectors/spotbugs-plan.
 import { checkstyleEnginePlanOf, checkstyleOnEngine } from '../checkstyle/checkstyle-engine.mts';
 import { springArchEnginePlanOf, springArchOnEngine } from '../spring-arch/spring-arch-engine.mts';
 import { mergeReports } from '../checkstyle/checkstyle-xml.mts';
+import { runGradleFamilies } from '../engine-families/gradle-families.mts';
 
 export const PMD_RULESETS_LIST = 'pmd-rulesets.txt';
 export const PMD_RUN_RULESETS_LIST = 'pmd-run-rulesets.txt';
@@ -75,13 +76,6 @@ function writeCheckstyleConfig(plan: RulesPlan): void {
   );
 }
 
-function writeCheckstyleGuards(plan: RulesPlan): void {
-  writeFileSync(
-    planText(plan, 'output'),
-    withGuardChecks(readFileSync(planText(plan, 'source'), 'utf8'), plan['files']),
-  );
-}
-
 const WRITERS = new Map<string, (plan: RulesPlan) => void>([
   ['pmd-guards', writePmdRulesets],
   [
@@ -115,6 +109,12 @@ const WRITERS = new Map<string, (plan: RulesPlan) => void>([
     'checkstyle-engine',
     (plan) => {
       checkstyleOnEngine(checkstyleEnginePlanOf(plan), process.env, { log: process.stderr });
+    },
+  ],
+  [
+    'engine-families',
+    (plan) => {
+      runGradleFamilies(plan, process.env, process.stderr);
     },
   ],
   [
