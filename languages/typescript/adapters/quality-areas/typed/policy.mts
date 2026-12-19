@@ -9,6 +9,10 @@ import {
   needsProductionRun as untypedNeedsProductionRun,
   testOnlyExportFindings as untypedTestOnlyExportFindings,
 } from '../../../preset/unused-api/test-only/test-only-exports.mts';
+import {
+  type ReexportScan,
+  reexportScan as untypedReexportScan,
+} from '../../../preset/unused-api/test-only/reexported-exports.mts';
 import type { PackagesInfo } from '../../../preset/unused-api/workspace/workspace-types.mts';
 import type {
   KnipConfig,
@@ -47,13 +51,21 @@ export const loadPackages: (projectRoot: string, layout: Layout) => PackagesInfo
 export const testOnlyExportFindings: (run: {
   readonly normal: KnipReport;
   readonly production: KnipReport;
-  readonly entryExportsRun: () => KnipReport;
+  readonly reexports:
+    { readonly scan: ReexportScan; readonly entryExports: KnipReport } | undefined;
   readonly packagesInfo: PackagesInfo;
   readonly context: {
-    readonly layout: Layout;
-    readonly entryPatterns: readonly string[];
     readonly projectRoot: string;
     readonly analyzerName: string;
     readonly isExcepted: IsExcepted;
   };
 }) => Finding[] = untypedTestOnlyExportFindings;
+
+export type { ReexportScan };
+
+export const reexportScan: (options: {
+  readonly projectRoot: string;
+  readonly entryPatterns: readonly string[];
+  readonly packagesInfo: PackagesInfo;
+  readonly layout: Layout;
+}) => ReexportScan | undefined = untypedReexportScan;
