@@ -153,6 +153,16 @@ describe('runCheckstyle', () => {
     );
   });
 
+  it('runs the full Checkstyle config over every file when the engine cannot read one under javaStyle none', () => {
+    const { ran, report } = run('B.java', true, true, BUNDLED, { javaStyle: 'none' });
+
+    expect(ran.checked.map((files) => files.map((file) => path.basename(file)))).toEqual([
+      ['A.java', 'B.java'],
+    ]);
+    expect(ran.configs.map((config) => path.basename(config))).toEqual(['checkstyle.xml']);
+    expect(readFileSync(report, 'utf8')).toBe(CHECKSTYLE_REPORT);
+  });
+
   it('runs no Checkstyle and keeps an empty report when the engine is off', () => {
     const { ran, report } = run('none', true, false);
 

@@ -77,8 +77,7 @@ export function requestOf(line: string): CallRequest {
 function exitStatus(): number {
   const code = process.exitCode;
   process.exitCode = undefined;
-  const status = Number(code ?? 0);
-  return Number.isInteger(status) ? status : 1;
+  return Number(code ?? 0);
 }
 
 async function invoke(request: CallRequest): Promise<unknown> {

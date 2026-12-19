@@ -324,6 +324,17 @@ describe('gradleSpawnFailure', () => {
     expect(error.cause).toBe(cause);
   });
 
+  it('reports no minutes when the budget sets no command timeout', () => {
+    const cause = Object.assign(new Error('spawnSync gradle ETIMEDOUT'), { code: 'ETIMEDOUT' });
+
+    const error = gradleSpawnFailure(cause, { command: 'gradle', budget: {}, projectRoot: '/p' });
+
+    expect(error.message).toBe(
+      'Gradle did not finish in /p within 0 minutes and was stopped. ' +
+        'Set NITPICKER_GRADLE_TIMEOUT_MINUTES to give each Gradle command more time',
+    );
+  });
+
   it('names the three ways to provide Gradle when the command is not found', () => {
     const cause = Object.assign(new Error('spawnSync gradle ENOENT'), { code: 'ENOENT' });
 
@@ -335,6 +346,17 @@ describe('gradleSpawnFailure', () => {
     );
     expect(isExplainedError(error)).toBe(true);
     expect(error.cause).toBe(cause);
+  });
+
+  it('wraps a thrown value that is not an error', () => {
+    const error = gradleSpawnFailure('spawn failed', {
+      command: 'gradle',
+      budget,
+      projectRoot: '/project',
+    });
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toBe('spawn failed');
   });
 
   it('returns any other error as it is', () => {

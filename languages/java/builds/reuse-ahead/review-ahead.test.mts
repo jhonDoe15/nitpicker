@@ -311,4 +311,14 @@ describe('starting the review child from the Maven module reports', () => {
     expect(calls).toEqual([]);
     expect(findings).toHaveLength(49);
   });
+
+  it('starts nothing when the module reports cannot be read', () => {
+    const root = project({ [`${JAVA_ROOT}/shop/A.java`]: 'package shop;\nclass A {}\n' });
+    const calls: Inputs[] = [];
+
+    startMavenReview(root, [path.join(root, 'missing')]);
+
+    expect(reviewRulesAhead(root, inputsWith(), inProcess(calls))).toEqual([]);
+    expect(calls).toEqual([inputsWith()]);
+  });
 });

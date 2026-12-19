@@ -61,3 +61,19 @@ export function leaking(): void {
 export function state(): { readonly leak: string; readonly cwd: string } {
   return { leak: process.env['NITPICKER_CALL_LEAK'] || '(unset)', cwd: process.cwd() };
 }
+
+export function crashingLoudly(): void {
+  writeSync(2, 'boom');
+  process.exit(CRASH_EXIT_CODE);
+}
+
+export function rejecting(): void {
+  const value: unknown = 'plain text';
+  throw value;
+}
+
+export function stackless(): void {
+  const error = new Error('no stack');
+  Reflect.deleteProperty(error, 'stack');
+  throw error;
+}

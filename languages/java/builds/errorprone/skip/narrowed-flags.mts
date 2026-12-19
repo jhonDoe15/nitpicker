@@ -92,7 +92,7 @@ function namedTogether(grown: ReadonlySet<string>, wanted: CheckLevels): Readonl
       rounds.push(next);
     }
   }
-  return rounds.at(-1) ?? grown;
+  return rounds.reduce((_, round) => round, grown);
 }
 
 function wholeRunFlags(wanted: CheckLevels): string[] {
