@@ -102,15 +102,16 @@ jobs:
 
   # Builds the engine once for the test and self-gate shards. Without it the lint runner writes a notice
   # instead of linting, so the oxlint and ESLint tests and the gate's own lint have nothing to check.
-  # It shares the no-LTO build and its cache with java-e2e.yml.
+  # It runs whenever either of them does, and reuses the no-LTO build and cache of java-e2e.yml.
   engine:
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')
+    if: >-
+      github.ref != 'refs/heads/main' || github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'run-ci')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7.0.1
-      - id: cargo-cache
-        uses: actions/cache/restore@v5.1.0
+      - uses: actions/cache/restore@v5.1.0
         with:
           path: |
             ~/.cargo/registry
