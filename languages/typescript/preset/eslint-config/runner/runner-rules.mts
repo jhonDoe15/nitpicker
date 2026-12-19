@@ -1,10 +1,13 @@
 import type { ESLint, Linter } from 'eslint';
-import vitest from '@vitest/eslint-plugin';
-import jest from 'eslint-plugin-jest';
 import globals from 'globals';
 import { RUNNER_NAMES, TEST_RUNNERS } from '../../test-runner/runners.mts';
 import { runnerVocabulary } from '../../test-runner/vocabulary/runner-vocabulary.mts';
 import { nodeTestPlugin } from './node-test-plugin.mts';
+import { policyPlugin, policySharedConfig } from '../registry/policy-plugins.mts';
+import { fieldsOf } from '../../../../../shared/values/readers.mts';
+
+const VITEST_RECOMMENDED = '@vitest/eslint-plugin/recommended';
+const jest = policyPlugin('eslint-plugin-jest');
 
 export type RunnerLintConfig = {
   readonly plugins: Readonly<Record<string, ESLint.Plugin>>;
@@ -135,13 +138,29 @@ function withAssertions(runner: string, rules: Linter.RulesRecord): Linter.Rules
   };
 }
 
+type GlobalAccess = boolean | 'readonly' | 'writable';
+
+function isGlobalAccess(value: unknown): value is GlobalAccess {
+  return typeof value === 'boolean' || value === 'readonly' || value === 'writable';
+}
+
+function globalsOf(value: unknown): Readonly<Record<string, GlobalAccess>> {
+  return Object.fromEntries(
+    Object.entries(fieldsOf(value)).filter((entry): entry is [string, GlobalAccess] =>
+      isGlobalAccess(entry[1]),
+    ),
+  );
+}
+
 function vitestConfig(): RunnerParts {
   return {
-    plugins: vitest.configs.recommended.plugins,
-    globals: vitest.configs.env.languageOptions.globals,
+    plugins: policySharedConfig(VITEST_RECOMMENDED).plugins ?? {},
+    globals: globalsOf(
+      policySharedConfig('@vitest/eslint-plugin/env').languageOptions?.['globals'],
+    ),
     settings: {},
     rules: {
-      ...vitest.configs.recommended.rules,
+      ...policySharedConfig(VITEST_RECOMMENDED).rules,
       'vitest/expect-expect': ['error', { assertFunctionNames: ASSERTION_NAMES['vitest'] }],
       'vitest/no-conditional-in-test': 'error',
       'vitest/valid-expect': ['error', { maxArgs: 2 }],
