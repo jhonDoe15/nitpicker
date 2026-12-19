@@ -63,7 +63,7 @@ const work = mkdtempSync(join(tmpdir(), 'nitpicker-module-resolution-'));
 const rows = projects.flatMap((project) => {
   const root = join(work, project.name);
   return materialized(root, project).flatMap((probe) =>
-    project.probes[probe].map((source) => {
+    (project.probes[probe] ?? []).map((source) => {
       const found = resolveModuleSpecifier(source, join(root, probe));
       const file = found.kind === 'file' ? found.path : undefined;
       return { project: project.name, probe, source, file: shown(root, file), path: shown(root, found.path) };
