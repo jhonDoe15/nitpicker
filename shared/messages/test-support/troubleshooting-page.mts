@@ -106,19 +106,28 @@ export function anchorsLinkedFrom(
   );
 }
 
-function literalText(typescript: typeof ts, node: ts.Expression): string | undefined {
-  if (typescript.isStringLiteralLike(node)) {
-    return node.text;
+function isJoin(typescript: typeof ts, node: ts.Expression): node is ts.BinaryExpression {
+  return (
+    typescript.isBinaryExpression(node) &&
+    node.operatorToken.kind === typescript.SyntaxKind.PlusToken
+  );
+}
+
+function literalText(typescript: typeof ts, expression: ts.Expression): string | undefined {
+  const pieces: ts.Expression[] = [];
+  const chain = [expression];
+  for (const node of chain) {
+    if (isJoin(typescript, node)) {
+      pieces.unshift(node.right);
+      chain.push(node.left);
+    } else {
+      pieces.unshift(node);
+    }
   }
-  if (
-    !typescript.isBinaryExpression(node) ||
-    node.operatorToken.kind !== typescript.SyntaxKind.PlusToken
-  ) {
-    return undefined;
-  }
-  const left = literalText(typescript, node.left);
-  const right = literalText(typescript, node.right);
-  return left === undefined || right === undefined ? undefined : left + right;
+  const texts = pieces.map((piece) =>
+    typescript.isStringLiteralLike(piece) ? piece.text : undefined,
+  );
+  return texts.includes(undefined) ? undefined : texts.join('');
 }
 
 export function stringConstants(typescript: typeof ts, source: ts.SourceFile): Map<string, string> {
