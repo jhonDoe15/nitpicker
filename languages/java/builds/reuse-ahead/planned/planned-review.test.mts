@@ -128,6 +128,21 @@ describe('the review rules started before Gradle from its module plan', () => {
     expect(existsSync(path.dirname(planned?.planFile ?? ''))).toBe(false);
   });
 
+  it('stops the planned run when the plan lists no module', () => {
+    const root = largeProject();
+    const reportBase = mkdtempSync(path.join(tmpdir(), 'nitpicker-report-'));
+    const planned = planGradleReview(root, reportBase, POLICY);
+    writeFileSync(planned?.planFile ?? '', '[]');
+    const report = gradleReport(reportBase);
+    const calls: Inputs[] = [];
+
+    startGradleReuse(root, report, { policy: POLICY, planned: planned?.key });
+
+    expect(existsSync(path.dirname(planned?.planFile ?? ''))).toBe(false);
+    expect(reviewRulesAhead(root, reviewInputs(report), inProcess(calls))).toHaveLength(49);
+    expect(calls).toEqual([]);
+  });
+
   it('is not planned for a project with too few sources', () => {
     const root = project({ [`${JAVA_ROOT}/shop/Walker.java`]: WALKER });
 
@@ -172,6 +187,17 @@ describe('the review rules started when Maven lists the modules', () => {
     };
   }
 
+  function kotlinModule(root: string): MavenModule {
+    const entry = module(root, '');
+    return {
+      ...entry,
+      kotlin: {
+        sourceRoots: [path.join(entry.basedir, 'src/main/kotlin')],
+        testSourceRoots: [path.join(entry.basedir, 'src/test/kotlin')],
+      },
+    };
+  }
+
   function writeManifest(entry: MavenModule): void {
     const directory = path.join(entry.basedir, MAVEN_REPORT_DIRECTORY);
     mkdirSync(directory, { recursive: true });
@@ -205,6 +231,28 @@ describe('the review rules started when Maven lists the modules', () => {
       return [];
     });
     expect(findings).toHaveLength(count);
+    expect(calls).toEqual([]);
+  });
+
+  it('keeps the kotlin roots of a Kotlin project in the request the written manifests give', () => {
+    const root = project(walkers());
+    const entry = kotlinModule(root);
+    const kotlinPolicy: JavaPolicy = { ...POLICY, preset: 'kotlin' };
+
+    startMavenReuse(root, [entry], kotlinPolicy);
+    writeManifest(entry);
+
+    const calls: unknown[] = [];
+    const inputs = {
+      projects: mavenReportProjects(root, [entry.basedir], MAVEN_REPORT_DIRECTORY),
+      kotlin: true,
+      policy: readOptions(kotlinPolicy),
+    };
+    const findings = reviewRulesAhead(root, inputs, (_root, options) => {
+      calls.push(options);
+      return [];
+    });
+    expect(findings).toHaveLength(49);
     expect(calls).toEqual([]);
   });
 });

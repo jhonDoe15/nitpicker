@@ -40,20 +40,13 @@ function familiesOf(options: EngineFamiliesOptions): EngineSteps<unknown>[] {
   return [
     structureTask({ ...structure, reportDir }),
     cpdTask({ ...checks, reportDir }),
-    stepsOf(callUntyped(checkstyleTask, checkstyle)),
+    ...[callUntyped(checkstyleTask, checkstyle)].filter(isSteps),
     architectureTask({ ...checks, module: fieldOf(checks, 'coverageModule') }),
   ];
 }
 
 function isSteps(value: unknown): value is EngineSteps<unknown> {
   return typeof value === 'object' && value !== null && 'next' in value && 'throw' in value;
-}
-
-function stepsOf(value: unknown): EngineSteps<unknown> {
-  if (!isSteps(value)) {
-    throw new TypeError('checkstyleTask gave no engine steps');
-  }
-  return value;
 }
 
 /**

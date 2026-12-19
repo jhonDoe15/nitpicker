@@ -129,7 +129,7 @@ function sortKey(entry: unknown): string {
   return [
     textOf(tool),
     textOf(file),
-    line === undefined ? '' : String(line),
+    typeof line === 'number' ? String(line) : '',
     textOf(rule),
     textOf(symbol ?? ''),
   ].join('\u0000');

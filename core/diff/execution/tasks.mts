@@ -125,6 +125,10 @@ function validateTaskResources(task: unknown, name: string): void {
       throw new TypeError(`${name} ${field} must be a non-negative safe integer`);
     }
   }
+  validateTaskCheckpoint(task, name);
+}
+
+function validateTaskCheckpoint(task: unknown, name: string): void {
   const checkpoint = fieldOf(task, 'checkpoint');
   if (
     checkpoint !== undefined &&

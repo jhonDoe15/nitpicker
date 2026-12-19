@@ -16,6 +16,16 @@ const sources = new Map([
   ],
   ['app/mysrc/a/b/util/Six.java', 'package a.b.util;\n'],
   ['lib/mysrc/a/b/util/Seven.java', 'package a.b.util;\n'],
+  ['Lonely.java', 'package a.b.util;\n'],
+  ['Other.java', 'package a.b.util;\n'],
+  ['src/main/java/a/b/util/Rootless.java', 'package a.b.util;\n'],
+  ['src/main/java/a/b/util/Rootless2.java', 'package a.b.util;\n'],
+  ['odd/Misplaced.java', 'package a.b.util;\n'],
+  ['odd/Misplaced2.java', 'package a.b.util;\n'],
+  ...Array.from({ length: 7 }, (_, index): [string, string] => [
+    `many/src/main/java/a/b/util/F${String(index)}.java`,
+    'package a.b.util;\n',
+  ]),
 ]);
 
 function finding(uri: string, ruleId = RULE): SarifResult {
@@ -91,6 +101,64 @@ describe('withGenericPackagesOnce', () => {
       finding('lib/mysrc/a/b/util/Seven.java'),
     ]);
     expect(urisOf(results)).toHaveLength(2);
+  });
+
+  it('groups files outside a src folder by the folder above the package path', () => {
+    const results = resultsOf([
+      finding('Lonely.java'),
+      finding('Other.java'),
+      finding('odd/Misplaced.java'),
+      finding('odd/Misplaced2.java'),
+    ]);
+
+    expect(urisOf(results)).toEqual(['Lonely.java', 'odd/Misplaced.java']);
+  });
+
+  it('groups files of a project whose src folder is at the root', () => {
+    const results = resultsOf([
+      finding('src/main/java/a/b/util/Rootless2.java'),
+      finding('src/main/java/a/b/util/Rootless.java'),
+    ]);
+
+    expect(urisOf(results)).toEqual(['src/main/java/a/b/util/Rootless.java']);
+  });
+
+  it('lists five other files and counts the rest', () => {
+    const files = Array.from(
+      { length: 7 },
+      (_, index) => `many/src/main/java/a/b/util/F${String(index)}.java`,
+    );
+
+    const results = resultsOf(files.map((file) => finding(file)));
+
+    expect(results.map((result) => result.message?.text)).toEqual([
+      `${MESSAGE} The package a.b.util is declared in 6 other files: ${files.slice(1, 6).join(', ')} and 1 more.`,
+    ]);
+  });
+
+  it('merges findings that have no message text', () => {
+    const bare = (uri: string): SarifResult => ({
+      ruleId: RULE,
+      locations: [{ physicalLocation: { artifactLocation: { uri } } }],
+    });
+
+    const results = resultsOf([
+      bare('m/src/main/java/a/b/util/One.java'),
+      bare('m/src/main/java/a/b/util/Two.java'),
+    ]);
+
+    expect(results.map((result) => result.message?.text)).toEqual([
+      ' The package a.b.util is declared in 1 other file: m/src/main/java/a/b/util/Two.java.',
+    ]);
+  });
+
+  it('keeps a log without runs and a run without results as they are', () => {
+    const noResults = { runs: [{}] };
+
+    expect(withGenericPackagesOnce({}, () => undefined)).toEqual({ runs: [] });
+    expect(withGenericPackagesOnce(noResults, () => undefined)).toEqual({
+      runs: [{ results: [] }],
+    });
   });
 
   it('leaves other rules and findings whose package cannot be read as they are', () => {

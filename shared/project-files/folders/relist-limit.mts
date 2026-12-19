@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { lastOf } from '../../lists/lists.mts';
 import { byText } from '../../text-order/by-text.mts';
 
 const MAX_RELISTED_FOLDERS = 64;
@@ -33,5 +34,5 @@ export function withinRelistLimit(folders: readonly string[]): string[] {
       );
     }
   }
-  return rounds.at(-1) ?? [];
+  return lastOf(rounds, []);
 }

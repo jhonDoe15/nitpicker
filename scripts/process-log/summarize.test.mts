@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summarize, summaryTable } from './summarize.mts';
+import { runSummary, summarize, summaryTable } from './summarize.mts';
 
 const LOG = [
   '{"script":"core/project-worker.mts","tasks":3,"wallMs":9000,"userCpuMs":2500,"systemCpuMs":500,"peakRssMb":300}',
@@ -48,5 +48,54 @@ describe('summarize', () => {
         '',
       ].join('\n'),
     );
+  });
+
+  it('orders scripts of the same CPU time by name', () => {
+    const tied = [
+      '{"script":"b.mts","userCpuMs":100}',
+      '{"script":"a.mts","userCpuMs":100}',
+      '{"script":"c.mts","userCpuMs":100}',
+    ].join('\n');
+
+    expect(summarize(tied).map((row) => row.script)).toEqual(['a.mts', 'b.mts', 'c.mts']);
+  });
+});
+
+describe('runSummary', () => {
+  function streams() {
+    const written = { stdout: '', stderr: '' };
+    return {
+      written,
+      streams: {
+        stdout(text: string) {
+          written.stdout += text;
+        },
+        stderr(text: string) {
+          written.stderr += text;
+        },
+      },
+    };
+  }
+
+  it('prints the table of the log file it is given', () => {
+    const { written, streams: output } = streams();
+    const read = (file: string) => (file === 'run.jsonl' ? LOG : '');
+
+    expect([runSummary('run.jsonl', read, output), written]).toEqual([
+      0,
+      { stdout: summaryTable(summarize(LOG)), stderr: '' },
+    ]);
+  });
+
+  it('prints the usage without a file', () => {
+    const { written, streams: output } = streams();
+
+    expect([runSummary(undefined, () => LOG, output), written]).toEqual([
+      2,
+      {
+        stdout: '',
+        stderr: 'usage: node scripts/process-log/summarize-cli.mts <NITPICKER_PROCESS_LOG file>\n',
+      },
+    ]);
   });
 });

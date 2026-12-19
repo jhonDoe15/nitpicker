@@ -1,5 +1,5 @@
 import { explainedError } from '../../../../../shared/messages/troubleshooting.mts';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import type { JavaBudget } from '../../typed/java-run-options.mts';
 
 type SpawnContext = {
@@ -82,8 +82,8 @@ function unsupportedJavaMessage(output: string): string | undefined {
   if (groups === undefined) {
     return undefined;
   }
-  const gradle = groups['gradle'] ?? '';
-  const java = groups['java'] ?? '';
+  const gradle = textOf(groups['gradle']);
+  const java = textOf(groups['java']);
   return `Gradle ${gradle} does not run on JDK ${java}. Set JAVA_HOME to a JDK this Gradle supports.`;
 }
 
@@ -111,7 +111,7 @@ function thrownBy(lines: readonly string[]): Thrown[] {
     const groups = (UNCAUGHT.exec(line) ?? CAUSE.exec(line))?.groups;
     return groups === undefined
       ? []
-      : [{ type: groups['type'] ?? '', message: groups['message'] ?? '' }];
+      : [{ type: textOf(groups['type']), message: groups['message'] ?? '' }];
   });
 }
 

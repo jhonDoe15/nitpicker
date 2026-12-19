@@ -11,6 +11,7 @@ import { isEngineReport } from '../../../../../shared/engine/report/engine-repor
 import {
   fieldOf,
   listOf,
+  numberOr,
   parseJson,
   textOf,
   textsOf,
@@ -128,7 +129,7 @@ function answered(
   report: unknown,
   { sources, home }: { sources: ReadonlySet<string>; home: string },
 ): EngineLint {
-  const categories = lintedCategories(plan, javacMajor(home) ?? 0);
+  const categories = lintedCategories(plan, numberOr(javacMajor(home), 0));
   const handed = new Set(
     listOf(fieldOf(report, 'handBacks'))
       .flatMap((entry) => handedFile(categories, entry))

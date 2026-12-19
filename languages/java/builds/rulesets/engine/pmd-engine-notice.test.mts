@@ -70,6 +70,19 @@ describe('pmdRulesetsWithEngine without a working engine', () => {
     expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
   });
 
+  it('names the exit status when the engine fails without a word', () => {
+    const { plan, environment } = setup();
+    const mute = () => ({ status: 2, stdout: '', stderr: '' });
+
+    pmdRulesetsWithEngine(plan, environment, { run: mute, loadCheck: loadsFine });
+
+    expect(noticeIn(plan.reportDir)).toEqual({
+      ...PMD_NOTICE,
+      reason: 'the engine failed: exit status 2',
+      failed: true,
+    });
+  });
+
   it('writes a failure notice when the engine ends well without a report it can read', () => {
     const { plan, environment } = setup();
     const silent = () => ({ status: 0, stdout: '', stderr: '' });

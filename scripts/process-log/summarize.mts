@@ -1,6 +1,3 @@
-import { readFileSync, realpathSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
-
 type Row = {
   readonly script: string;
   processes: number;
@@ -74,14 +71,22 @@ export function summaryTable(rows: readonly Row[]): string {
   return `${lines.join('\n')}\n`;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  const file = process.argv[2];
+export type SummaryStreams = {
+  readonly stdout: (text: string) => void;
+  readonly stderr: (text: string) => void;
+};
+
+export function runSummary(
+  file: string | undefined,
+  read: (path: string) => string,
+  streams: SummaryStreams,
+): number {
   if (file === undefined) {
-    process.stderr.write(
-      'usage: node scripts/process-log/summarize.mts <NITPICKER_PROCESS_LOG file>\n',
+    streams.stderr(
+      'usage: node scripts/process-log/summarize-cli.mts <NITPICKER_PROCESS_LOG file>\n',
     );
-    process.exitCode = 2;
-  } else {
-    process.stdout.write(summaryTable(summarize(readFileSync(file, 'utf8'))));
+    return 2;
   }
+  streams.stdout(summaryTable(summarize(read(file))));
+  return 0;
 }

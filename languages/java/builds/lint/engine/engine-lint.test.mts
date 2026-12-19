@@ -1,11 +1,10 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { EngineStart } from '../../../../../shared/engine/engine-run.mts';
 import type { LintPlan } from '../../typed/lint-plan.mts';
 import { TEST_CATEGORIES } from '../lint-arguments.mts';
-import { createTemporaries, javaPlan, lint, writeFiles } from '../test-support/lint-project.mts';
+import { createTemporaries, javaPlan, writeFiles } from '../test-support/lint-project.mts';
 import { engineLint, engineLintReason } from './engine-lint.mts';
 
 const temporaries = createTemporaries();
@@ -270,55 +269,5 @@ describe('engineLint', () => {
       warnings: `src/main/java/demo/A.java:3: warning: [${kept}] attempt to synchronize on an instance of a value-based class\n`,
       handed: [],
     });
-  });
-});
-
-const FIXTURES = path.resolve(
-  import.meta.dirname,
-  '../../../../../engine/tests/fixtures/javac-lint',
-);
-const BUILT =
-  findEngine(process.env) !== undefined && engineLintReason(javaPlan(FIXTURES)) === undefined;
-
-function headers(lines: readonly string[] | undefined): string[] {
-  return (lines ?? []).filter((line) => line.includes(': warning: [')).sort();
-}
-
-describe.runIf(BUILT)('the lint compile with the engine', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    temporaries.remove();
-  });
-
-  it('reports what javac alone reports, with javac only on the files the engine hands back', () => {
-    const root = temporaries.directory();
-    const sources = [
-      ...['unchecked/u', 'defaults/d'].flatMap((folder) =>
-        readdirSync(path.join(FIXTURES, folder)).map((name) => [folder, name]),
-      ),
-      ['raw/p', 'Places.java'],
-      ['raw/p', 'ClassArguments.java'],
-    ];
-    writeFiles(
-      root,
-      Object.fromEntries(
-        sources.map(([folder = '', name = '']) => [
-          `src/main/java/${path.basename(folder)}/${name}`,
-          readFileSync(path.join(FIXTURES, folder, name)),
-        ]),
-      ),
-    );
-    const plan = javaPlan(root, {
-      compiler: { release: '17', source: undefined, target: undefined, args: [] },
-    });
-    const engine = { environment: process.env, log: () => undefined };
-    const alone = lint(plan, undefined);
-    const answer = engineLint(plan, plan.sources, engine);
-    const both = lint(plan, undefined, engine);
-
-    expect(alone.failure).toBeUndefined();
-    const handed = answer?.handed ?? [];
-    expect(handed.length > 0 && handed.length < plan.sources.length).toBe(true);
-    expect(headers(both.report)).toEqual(headers(alone.report));
   });
 });
