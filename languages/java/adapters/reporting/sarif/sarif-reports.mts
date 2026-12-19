@@ -42,6 +42,7 @@ import { pmdLogRuleCrashes, pmdLoggedCrashFiles } from './processing/pmd-rule-cr
 import { readPmdReport } from './engine/pmd-engine-findings.mts';
 import { readSpotbugsReport } from './engine/spotbugs-engine-findings.mts';
 import { withoutLineReferences } from '../../../../../shared/ingest/line-references.mts';
+import { withoutBeanConstructors } from './spotbugs-context.mts';
 import { withoutClassesWithoutSource } from './spotbugs-sources.mts';
 import { withTracedLogForging } from '../../security/log-forging/log-forging.mts';
 import { withInitCyclesGrouped } from './grouped-findings/init-cycles.mts';
@@ -240,7 +241,7 @@ export function sarifFindings(context: SarifContext): unknown[] {
     dropEntityAssociations(spotbugs, projectRoot),
     projectRoot,
   );
-  const withSources = withInitCyclesGrouped(sourced.log);
+  const withSources = withInitCyclesGrouped(withoutBeanConstructors(sourced.log, projectRoot));
   const filtered: unknown =
     typeof spotbugsFilter === 'function' ? callUntyped(spotbugsFilter, withSources) : withSources;
   const secured = withTracedLogForging(
