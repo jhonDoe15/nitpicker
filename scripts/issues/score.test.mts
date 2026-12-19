@@ -10,6 +10,7 @@ describe('scoreOf', () => {
     expect(scoreOf(['impact: small', 'confidence: guess', 'size: XL'], 0).score).toBeCloseTo(
       0.0025,
     );
+    expect(scoreOf(['impact: negligible', 'confidence: measured', 'size: XS'], 0).score).toBe(0.025);
   });
 
   it('grows the size with the log of the open blockers', () => {

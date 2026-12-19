@@ -407,8 +407,11 @@
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
-      "paths": ["languages/typescript/adapters/quality-areas/knip/knip-reporter.mts"],
-      "reason": "Entry point inside the knip process: knip passes a reporter no options of ours, so the report file and knip's JSON reporter path come from the environment the adapter sets."
+      "paths": [
+        "languages/typescript/adapters/quality-areas/knip/knip-reporter.mts",
+        "languages/typescript/adapters/quality-areas/knip/runs/knip-runs.mts"
+      ],
+      "reason": "Entry points inside the knip process: knip passes a reporter no options of ours, so the report file and knip's JSON reporter path come from the environment; the runs entry sets the report file before each knip run and sets argv for knip's CLI."
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",

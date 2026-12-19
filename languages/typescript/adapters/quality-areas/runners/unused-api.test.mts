@@ -4,7 +4,7 @@ import {
   createAnalyzerRunnerProject,
   removeAnalyzerRunnerProject,
 } from './test-support/analyzer-runner-project.mts';
-import { runTestOnlyExports } from './unused-api.mts';
+import { testOnlyRuns } from './unused-api.mts';
 
 let directory: string;
 let options: QualityAreaOptions;
@@ -24,15 +24,13 @@ afterEach(() => {
 
 describe('the unused API runners', () => {
   it('turns a failed knip run without tests into a tool error', () => {
-    const runs = {
-      config: { entry: [], project: [] },
-      normal: { issues: [] },
-      knip: () => {
-        throw new Error('knip exited with 2');
-      },
-    };
+    const runs = testOnlyRuns(
+      { ...options, analyzerName: 'dead-code' },
+      { entry: [], project: [] },
+    );
 
-    expect(runTestOnlyExports({ ...options, analyzerName: 'dead-code' }, runs)).toEqual([
+    expect(runs.configs).toHaveLength(1);
+    expect(runs.findings({ issues: [] }, [new Error('knip exited with 2')])).toEqual([
       {
         tool: 'dead-code',
         rule: 'test-only-export',

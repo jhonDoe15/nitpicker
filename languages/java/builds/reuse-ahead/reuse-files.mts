@@ -6,8 +6,19 @@ export const REQUEST_FILE = 'request.json';
 export const RESULT_FILE = 'result.json';
 export const STATUS_FILE = 'status.json';
 export const HEARTBEAT_FILE = 'heartbeat';
+export const PLANNED_FILE = 'planned.json';
+export const GRADLE_PLAN_FILE = 'gradle-plan.json';
 export const HEARTBEAT_MS = 1000;
 export const SILENCE_LIMIT_MS = 30 * HEARTBEAT_MS;
+
+export function pause(milliseconds: number): void {
+  Atomics.wait(
+    new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)),
+    0,
+    0,
+    milliseconds,
+  );
+}
 
 function listIn(value: unknown, key: string): readonly unknown[] | undefined {
   const list = fieldOf(value, key);

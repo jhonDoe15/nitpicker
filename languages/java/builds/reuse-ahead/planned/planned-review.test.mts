@@ -1,0 +1,200 @@
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { JavaFinding, JavaPolicy } from '../../../adapters/typed/java-values.mts';
+import { readOptions } from '../../../adapters/options/java-read-options.mts';
+import { moduleReviewRoots } from '../../../maven/manifest/maven-manifest.mts';
+import { MAVEN_REPORT_DIRECTORY, type MavenModule } from '../../../maven/typed/maven-values.mts';
+import {
+  createReuseProjects,
+  JAVA_ROOT,
+} from '../../../adapters/reuse/test-support/reuse-projects.mts';
+import { mavenReportProjects } from '../../java-modules.mts';
+import { reportModuleProjects, reviewRuleFindings } from '../../project-wide.mts';
+import { reviewRulesAhead, stopReuseAhead } from '../reuse-ahead.mts';
+import { reviewRequest, sourceStamps } from '../reuse-request.mts';
+import { planGradleReview, startGradleReuse, startMavenReuse } from '../reuse-start.mts';
+
+const { project } = createReuseProjects();
+
+const TEST_ROOT = 'src/test/java';
+const WALKER = `package shop;
+
+class Walker {
+  int total(Node node) {
+    if (node == null) { return 0; }
+    return node.value + total(node.next);
+  }
+}
+`;
+const ROOTS = {
+  sourceRoots: [JAVA_ROOT],
+  kotlinSourceRoots: [],
+  testSourceRoots: [TEST_ROOT],
+  resourceRoots: [],
+};
+const POLICY: JavaPolicy = { exclude: ['**/Walker7.java'] };
+
+type Inputs = Parameters<typeof reviewRuleFindings>[1];
+
+function walkers(prefix = ''): Record<string, string> {
+  return Object.fromEntries(
+    Array.from({ length: 50 }, (_, index) => [
+      path.join(prefix, `${JAVA_ROOT}/shop/Walker${String(index)}.java`),
+      WALKER.replace('class Walker', `class Walker${String(index)}`),
+    ]),
+  );
+}
+
+function largeProject(): string {
+  const root = project({ ...walkers(), 'src/main/resources/.keep': '' });
+  mkdirSync(path.join(root, TEST_ROOT), { recursive: true });
+  return root;
+}
+
+function inProcess(calls: Inputs[]) {
+  return (root: string, options: Inputs): JavaFinding[] => {
+    calls.push(options);
+    return reviewRuleFindings(root, options);
+  };
+}
+
+function gradleReport(reportBase: string, roots = ROOTS) {
+  const manifest = { ...roots, versions: {}, spring: false };
+  return {
+    modules: [
+      { key: 'root', path: ':', dir: '', reportRoot: path.join(reportBase, 'root'), manifest },
+    ],
+  };
+}
+
+function reviewInputs(report: { modules: readonly unknown[] }): Inputs {
+  return {
+    projects: reportModuleProjects(report.modules as never, 'root'),
+    kotlin: false,
+    policy: readOptions(POLICY),
+  };
+}
+
+function writePlan(planFile: string, roots: Readonly<Record<string, unknown>> = ROOTS): void {
+  writeFileSync(planFile, JSON.stringify([{ key: 'root', path: ':', dir: '', manifest: roots }]));
+}
+
+afterEach(() => {
+  stopReuseAhead();
+});
+
+describe('the review rules started before Gradle from its module plan', () => {
+  it('keeps the planned run when the plan reads as the report, with the in-process findings', () => {
+    const root = largeProject();
+    const reportBase = mkdtempSync(path.join(tmpdir(), 'nitpicker-report-'));
+    const planned = planGradleReview(root, reportBase, POLICY);
+    writePlan(planned?.planFile ?? '');
+    const report = gradleReport(reportBase);
+    const calls: Inputs[] = [];
+
+    startGradleReuse(root, report, POLICY, planned?.key);
+
+    expect(existsSync(path.dirname(planned?.planFile ?? ''))).toBe(true);
+    const findings = reviewRulesAhead(root, reviewInputs(report), inProcess(calls));
+    expect(calls).toEqual([]);
+    expect(findings).toEqual(reviewRuleFindings(root, reviewInputs(report)));
+    expect(findings).toHaveLength(49);
+  });
+
+  it('stops the planned run when the report lists other roots, and still reads the findings', () => {
+    const root = largeProject();
+    const reportBase = mkdtempSync(path.join(tmpdir(), 'nitpicker-report-'));
+    const planned = planGradleReview(root, reportBase, POLICY);
+    writePlan(planned?.planFile ?? '', { ...ROOTS, testSourceRoots: [] });
+    const report = gradleReport(reportBase);
+    const calls: Inputs[] = [];
+
+    startGradleReuse(root, report, POLICY, planned?.key);
+
+    expect(existsSync(path.dirname(planned?.planFile ?? ''))).toBe(false);
+    expect(reviewRulesAhead(root, reviewInputs(report), inProcess(calls))).toHaveLength(49);
+    expect(calls).toEqual([]);
+  });
+
+  it('stops the planned run at once when Gradle wrote no plan', () => {
+    const root = largeProject();
+    const reportBase = mkdtempSync(path.join(tmpdir(), 'nitpicker-report-'));
+    const planned = planGradleReview(root, reportBase, POLICY);
+    const since = Date.now();
+
+    startGradleReuse(root, gradleReport(reportBase), POLICY, planned?.key);
+
+    expect(Date.now() - since).toBeLessThan(5000);
+    expect(existsSync(path.dirname(planned?.planFile ?? ''))).toBe(false);
+  });
+
+  it('is not planned for a project with too few sources', () => {
+    const root = project({ [`${JAVA_ROOT}/shop/Walker.java`]: WALKER });
+
+    expect(planGradleReview(root, root, POLICY)).toBeUndefined();
+  });
+
+  it('stamps the Spring config files, so a result computed during the build sees their changes', () => {
+    const root = largeProject();
+    writeFileSync(path.join(root, 'src/main/resources/application.yml'), 'a: 1\n', {
+      flag: 'w',
+    });
+    const request = reviewRequest(root, { ...reviewInputs(gradleReport(root)), policy: {} });
+
+    expect(Object.keys(sourceStamps(request ?? ''))).toContain(
+      'src/main/resources/application.yml',
+    );
+  });
+
+  it('is not planned when the review inputs cannot go to a process', () => {
+    const root = largeProject();
+
+    expect(planGradleReview(root, root, { exclude: new Set(['x']) } as never)).toBeUndefined();
+  });
+});
+
+describe('the review rules started when Maven lists the modules', () => {
+  function module(root: string, name: string): MavenModule {
+    const basedir = path.join(root, name);
+    return {
+      coordinates: `shop:${name || 'root'}:1`,
+      packaging: 'jar',
+      basedir,
+      buildDirectory: path.join(basedir, 'target'),
+      sourceRoots: [path.join(basedir, JAVA_ROOT)],
+      testSourceRoots: [path.join(basedir, TEST_ROOT)],
+      resourceRoots: [path.join(basedir, 'src/main/resources')],
+      published: name === 'shop-a',
+    };
+  }
+
+  function writeManifest(entry: MavenModule): void {
+    const directory = path.join(entry.basedir, MAVEN_REPORT_DIRECTORY);
+    mkdirSync(directory, { recursive: true });
+    const manifest = { ...moduleReviewRoots(entry), build: 'maven', published: entry['published'] };
+    writeFileSync(path.join(directory, 'manifest.json'), JSON.stringify(manifest));
+  }
+
+  it.each([
+    ['a reactor of two modules', ['shop-a', 'shop-b']],
+    ['a single module at the root', ['']],
+  ])('computes the request the written manifests give, in %s', (_, names) => {
+    const root = project(Object.assign({}, ...names.map((name) => walkers(name))));
+    const modules = names.map((name) => module(root, name));
+
+    startMavenReuse(root, modules, POLICY);
+    modules.forEach(writeManifest);
+
+    const moduleDirs = modules.map(({ basedir }) => basedir);
+    const calls: Inputs[] = [];
+    const inputs = {
+      projects: mavenReportProjects(root, moduleDirs, MAVEN_REPORT_DIRECTORY) as Inputs['projects'],
+      kotlin: false,
+      policy: readOptions(POLICY),
+    };
+    expect(reviewRulesAhead(root, inputs, inProcess(calls)).length).toBeGreaterThan(0);
+    expect(calls).toEqual([]);
+  });
+});
