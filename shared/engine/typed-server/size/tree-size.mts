@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
+import { appendAll } from '../../../lists/lists.mts';
 import { valueOr } from '../../../values/attempt/attempt.mts';
 
 export type ProcessFiles = {
@@ -41,13 +42,12 @@ export function treeResidentMegabytes(
   const waiting = [...childrenOf(files, pid)];
   let kib = own;
   for (const child of waiting) {
-    if (!seen.has(child)) {
-      seen.add(child);
-      kib += residentKib(files, child) ?? 0;
-      for (const grandchild of childrenOf(files, child)) {
-        waiting.push(grandchild);
-      }
+    if (seen.has(child)) {
+      continue;
     }
+    seen.add(child);
+    kib += residentKib(files, child) ?? 0;
+    appendAll(waiting, childrenOf(files, child));
   }
   return Math.round(kib / KIB_PER_MIB);
 }

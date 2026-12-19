@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 import type { TestSequencer, TestSpecification, Vitest } from 'vitest/node';
 import {
@@ -27,11 +29,8 @@ class DurationSequencer implements TestSequencer {
 
 const { include, passWithNoTests } = testInclude(import.meta.dirname, process.env);
 
-const mavenCentralRetries = [
-  '-Daether.connector.http.retryHandler.count=6',
-  '-Daether.connector.http.retryHandler.interval=10000',
-  '-Daether.connector.http.retryHandler.serviceUnavailable=429,503',
-];
+const MAVEN_RETRIES = path.join(import.meta.dirname, '.github', 'maven-retries.txt');
+const mavenCentralRetries = readFileSync(MAVEN_RETRIES, 'utf8').trim().split(' ');
 
 export default defineConfig({
   test: {

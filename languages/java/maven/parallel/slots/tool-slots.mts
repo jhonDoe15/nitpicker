@@ -20,7 +20,7 @@ export function withToolHeap(jvmArgs: readonly string[], slots = toolSlots()): s
   return sized ? [...jvmArgs] : [...toolHeapFlags(slots), ...jvmArgs];
 }
 
-export function javaOptions(slots: number, environment: NodeJS.ProcessEnv = process.env): string {
+export function javaOptions(slots: number, environment: NodeJS.ProcessEnv): string {
   const own = (environment['JDK_JAVA_OPTIONS'] ?? '').split(/\s+/u).filter((flag) => flag !== '');
   return withToolHeap(own, slots).join(' ');
 }

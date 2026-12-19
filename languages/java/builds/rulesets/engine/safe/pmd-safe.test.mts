@@ -23,12 +23,17 @@ describe('pmdSafeRulesets', () => {
     const plain = path.join(root, 'rules/plain.xml');
     const [wrapper, kept] = pmdSafeRulesets([path.join(root, 'wrapper.xml'), plain], report);
     expect(kept).toBe(plain);
-    expect(path.dirname(wrapper ?? '')).toBe(report);
-    const text = readFileSync(wrapper ?? '', 'utf8');
-    const facts = /ref="([^"]+facts\.xml)\/Asks"/u.exec(text)?.[1] ?? '';
-    expect(path.dirname(facts)).toBe(report);
-    expect(text).toContain(`ref="${plain}"`);
-    expect(readFileSync(facts, 'utf8')).toContain('//FieldDeclaration[not(false() and false())]');
+    const facts = path.join(report, 'pmd-safe-facts.xml');
+    expect(wrapper).toBe(path.join(report, 'pmd-safe-wrapper.xml'));
+    expect(readFileSync(wrapper ?? '', 'utf8')).toBe(
+      `${HEAD}<rule ref="${facts}/Asks"/><rule ref="${plain}"/></ruleset>`,
+    );
+    expect(readFileSync(facts, 'utf8')).toBe(
+      FACTS.replace(
+        "nitpicker:writtenOnlyAt('setup', 'shutdown') and nitpicker:injected()",
+        'false() and false()',
+      ),
+    );
   });
 
   it('reads the set-up moments from the declaring method, constructor or initializer', () => {
@@ -38,13 +43,20 @@ describe('pmdSafeRulesets', () => {
 ]]></value></property></properties></rule></ruleset>`,
     });
     const [copy] = pmdSafeRulesets([path.join(root, 'facts.xml')], root);
-    const text = readFileSync(copy ?? '', 'utf8');
-    expect(text).toContain("pmd-java:hasAnnotation('jakarta.annotation.PostConstruct')");
-    expect(text).toContain(
-      '//FieldAccess[exists(ancestor-or-self::*[self::MethodDeclaration or self::ConstructorDeclaration or ' +
-        'self::Initializer][1][self::ConstructorDeclaration or self::Initializer[not(@Static = true())]])]',
+    const unit = 'self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer';
+    const postConstruct =
+      "self::MethodDeclaration[pmd-java:hasAnnotation('jakarta.annotation.PostConstruct') or " +
+      "pmd-java:hasAnnotation('javax.annotation.PostConstruct') or " +
+      "(@Name = 'afterPropertiesSet' and @Arity = 0)]";
+    const construction = 'self::ConstructorDeclaration or self::Initializer[not(@Static = true())]';
+    const around = `exists(ancestor-or-self::*[${unit}][1]`;
+    const methodCall = `//MethodCall[${around}[${postConstruct}])]`;
+    const fieldAccess = `//FieldAccess[${around}[${construction}])]`;
+    expect(readFileSync(copy ?? '', 'utf8')).toBe(
+      `${HEAD}<rule name="Asks"><properties><property name="xpath"><value><![CDATA[
+${methodCall} | ${fieldAccess}
+]]></value></property></properties></rule></ruleset>`,
     );
-    expect(text).not.toContain('nitpicker:');
   });
 
   it('hands back a ruleset with no fact call, and a name it cannot find, as they are', () => {

@@ -19,6 +19,7 @@ on:
       - 'shared/**'
       - 'languages/**'
       - '.github/container-smoke/**'
+      - '.github/maven-retries.txt'
       - 'scripts/ci/**'
       - '.github/workflows/container.yml'
   pull_request:

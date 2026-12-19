@@ -9,7 +9,7 @@ import {
   type EngineHooks,
   type EngineLaunch,
 } from '../../../../shared/engine/engine-run.mts';
-import { fieldOf, messageOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { engineSarif } from './results/spotbugs-engine-sarif.mts';
 import { withoutLombokWrites } from './spotbugs-lombok.mts';
 import { visibleArguments } from './detectors/spotbugs-visible.mts';

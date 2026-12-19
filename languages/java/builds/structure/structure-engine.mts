@@ -23,11 +23,12 @@ export type StructureEnginePlan = {
 };
 
 export const STRUCTURE_ENGINE_LOG = 'structure-engine-log.txt';
+const STRUCTURE_NAME = 'structure';
 const ENGINE_USED = 'the engine wrote these reports\n';
 
 export function structureEnginePlanOf(plan: unknown): StructureEnginePlan {
   return {
-    structure: String(fieldOf(plan, 'structure')),
+    structure: String(fieldOf(plan, STRUCTURE_NAME)),
     classes: String(fieldOf(plan, 'classes')),
     projectDir: String(fieldOf(plan, 'projectDir')),
     roots: textsOf(fieldOf(plan, 'roots')),
@@ -52,8 +53,8 @@ function leftToJvm(plan: StructureEnginePlan, reason: string, log: EngineLog | u
 }
 
 const STRUCTURE_STEP = {
-  step: 'structure',
-  tool: 'structure',
+  step: STRUCTURE_NAME,
+  tool: STRUCTURE_NAME,
   label: 'StructureMetrics',
   unchecked: 'The structure metrics (method size, nesting, complexity and the CRAP check)',
 };
@@ -70,6 +71,28 @@ function notChecked(plan: StructureEnginePlan, reason: string, failed: boolean):
   return true;
 }
 
+function clearedOutputs(plan: StructureEnginePlan): string {
+  const directory = path.dirname(plan.structure);
+  const logFile = path.join(directory, STRUCTURE_ENGINE_LOG);
+  removeReports(plan);
+  rmSync(logFile, { force: true });
+  clearEngineNotice(directory, STRUCTURE_STEP.step);
+  return logFile;
+}
+
+function argumentsOf(plan: StructureEnginePlan): string[] {
+  return [
+    'java-structure',
+    '--structure',
+    plan.structure,
+    '--classes',
+    plan.classes,
+    '--project',
+    plan.projectDir,
+    ...plan.roots,
+  ];
+}
+
 /**
  * The engine's part of the structure metrics as steps (see `runSteps`): ends true once the engine wrote
  * structure.json and classes.json (empty, with a notice, when the engine is off or fails), false, with no report
@@ -81,10 +104,7 @@ export function* structureSteps(
   environment: EngineEnvironment,
   log?: EngineLog,
 ): EngineSteps<boolean> {
-  const logFile = path.join(path.dirname(plan.structure), STRUCTURE_ENGINE_LOG);
-  removeReports(plan);
-  rmSync(logFile, { force: true });
-  clearEngineNotice(path.dirname(plan.structure), STRUCTURE_STEP.step);
+  const logFile = clearedOutputs(plan);
   if (plan.roots.length === 0) {
     return false;
   }
@@ -93,16 +113,7 @@ export function* structureSteps(
     return notChecked(plan, NO_ENGINE_REASON, false);
   }
   const { status, stderr } = yield {
-    argumentList: [
-      'java-structure',
-      '--structure',
-      plan.structure,
-      '--classes',
-      plan.classes,
-      '--project',
-      plan.projectDir,
-      ...plan.roots,
-    ],
+    argumentList: argumentsOf(plan),
     binary,
     environment,
   };

@@ -14,7 +14,7 @@ import {
   stopReuseAhead,
 } from './reuse-ahead.mts';
 import { REQUEST_FILE, RESULT_FILE, SILENCE_LIMIT_MS, STATUS_FILE } from './reuse-files.mts';
-import { reuseRequest, reviewRequest, sourceStamps } from './reuse-request.mts';
+import { REVIEW_PART, reuseRequest, reviewRequest, sourceStamps } from './reuse-request.mts';
 import { startGradleReuse, startMavenReview } from './reuse-start.mts';
 import { mavenReportProjects } from '../java-modules.mts';
 import { MAVEN_REPORT_DIRECTORY } from '../../maven/typed/maven-values.mts';
@@ -214,7 +214,7 @@ describe('policy options that do not survive JSON', () => {
     const projects = [{ ...PROJECTS[0], bare }];
 
     expect(JSON.parse(reviewRequest(root, { projects, kotlin: true, policy }) ?? '{}')).toEqual({
-      part: 'review',
+      part: REVIEW_PART,
       projectRoot: root,
       kotlin: true,
       projects: [{ ...PROJECTS[0], bare: { depth: 2, parent: null } }],

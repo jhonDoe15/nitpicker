@@ -477,15 +477,20 @@ The base ref is the first match of:
    `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`, `SYSTEM_PULLREQUEST_TARGETBRANCH`,
    `BITBUCKET_PR_DESTINATION_BRANCH` or `BUILDKITE_PULL_REQUEST_BASE_BRANCH`)
 3. `base` in `nitpicker.config.json` (not `HEAD`, the branch you are on, or its commit)
-4. the remote's default branch (`refs/remotes/<remote>/HEAD`, using `upstream` if it exists and
-   `origin` otherwise)
-5. `origin/main`, then `origin/master`
-6. the branch's upstream (`@{upstream}`), unless it is the same branch on a remote, such as
-   `origin/feature` for `feature`
-7. a local `main`, then `master`, unless you are on one of them
+4. the nearest of three candidates: the remote's default branch (`refs/remotes/<remote>/HEAD`,
+   using `upstream` if it exists and `origin` otherwise, or else `origin/main`, then
+   `origin/master`), the remote's `integration` branch when it exists, and the branch's upstream
+   (`@{upstream}`, unless it is the same branch on a remote, such as `origin/feature` for
+   `feature`). The nearest is the candidate that lacks the fewest commits of your branch, which are
+   the commits a run reports as new; if that ties, the candidate with the fewest commits of its own
+   that your branch lacks is nearer. A tie on both goes to the remote's default branch, then to
+   `integration`, then to the upstream. So a branch cut from `integration` is compared with
+   `integration`, and the changes `integration` already has are not reported as new. On a checkout
+   that is level with `integration`, only uncommitted changes are compared.
+5. a local `main`, then `master`, unless you are on one of them
 
 The `Base:` line names the source (`argument`, `ci`, `config`, `remote-head`, `fallback`,
-`upstream` or `local-branch`), and `nitpicker base` prints the ref it would use. So a new repository
+`upstream`, `integration` or `local-branch`), and `nitpicker base` prints the ref it would use. So a new repository
 without a remote compares a feature branch with its local `main`. When nothing matches, the error
 lists what was missing and the ways out: `--base <ref>`, `"base"` in `nitpicker.config.json`, or
 `nitpicker --all` to check the whole project. A repository with no commits needs one first.

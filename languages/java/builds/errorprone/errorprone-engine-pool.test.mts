@@ -110,7 +110,7 @@ describe('errorProneOnEngine with several source sets', () => {
 
     errorProneOnEngine(sets.plan, environment, {
       cpus: 16,
-      oneProcess: false,
+      oneProcess: 'off',
       log: { write: (text: string) => notes.push(text) },
     });
     const pooled = outputsOf(sets.plan);
@@ -122,7 +122,7 @@ describe('errorProneOnEngine with several source sets', () => {
     const serialNotes: string[] = [];
     errorProneOnEngine(sets.plan, environment, {
       cpus: 1,
-      oneProcess: false,
+      oneProcess: 'off',
       log: { write: (text: string) => serialNotes.push(text) },
     });
 
@@ -234,7 +234,7 @@ describe('errorProneOnEngine with several source sets', () => {
     errorProneOnEngine(
       sets.plan,
       { NITPICKER_ENGINE: process.execPath },
-      { launch, oneProcess: true, cpus: 4 },
+      { launch, oneProcess: 'on', cpus: 4 },
     );
 
     expect(requests).toHaveLength(1);

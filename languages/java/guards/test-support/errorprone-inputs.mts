@@ -8,7 +8,7 @@ export type ErrorProneInputs = {
 
 function linesOf(file: string): string[] {
   return readFileSync(file, 'utf8')
-    .split('\n')
+    .split(/\r\n|\r|\n/u)
     .filter((line) => line !== '');
 }
 

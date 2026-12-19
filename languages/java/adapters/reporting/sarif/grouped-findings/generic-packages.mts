@@ -1,6 +1,6 @@
-import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
-import { byText } from '../../../../../shared/text-order/by-text.mts';
-import type { SourceReader } from '../../typed/java-values.mts';
+import type { SarifLog, SarifResult } from '../../../jpa/jpa-types.mts';
+import { byText } from '../../../../../../shared/text-order/by-text.mts';
+import type { SourceReader } from '../../../typed/java-values.mts';
 import { fingerprintsOf } from './init-cycles.mts';
 
 const RULE = 'GenericPackageName';

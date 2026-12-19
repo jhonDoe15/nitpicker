@@ -4,6 +4,7 @@ import type TypeScript from 'typescript';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { isStrictlyInside } from '../../../../../shared/filesystem.mts';
 import { fieldsOf } from '../../../../../shared/values/readers.mts';
+import { isAmbientStatement } from '../../../typescript-api/ambient-statement.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import { spawnCollected } from '../oxlint-process.mts';
 
@@ -78,17 +79,6 @@ function declaresGlobals(ts: typeof TypeScript, file: string): boolean {
   ];
   return (
     references.some((list) => list.length > 0) ||
-    source.statements.some((statement) => augments(ts, statement))
-  );
-}
-
-function augments(ts: typeof TypeScript, statement: TypeScript.Statement): boolean {
-  if (ts.isNamespaceExportDeclaration(statement)) {
-    return true;
-  }
-  return (
-    ts.isModuleDeclaration(statement) &&
-    (ts.isStringLiteral(statement.name) ||
-      (statement.flags & ts.NodeFlags.GlobalAugmentation) !== 0)
+    source.statements.some((statement) => isAmbientStatement(ts, statement))
   );
 }

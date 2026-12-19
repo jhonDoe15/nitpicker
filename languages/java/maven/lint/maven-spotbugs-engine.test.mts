@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runSpotbugs } from '../maven-lint.mts';
 import { parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { sourceModule } from '../__tests__/maven-lint-support.mts';
+import { EXCLUDE_FILE } from '../../builds/spotbugs/detectors/spotbugs-detectors.mts';
 
 const EMPTY_SARIF = JSON.stringify({
   version: '2.1.0',
@@ -32,11 +33,6 @@ function script(file: string, lines: readonly string[]): string {
   writeFileSync(file, [`#!${process.execPath}`, ...lines].join('\n'));
   chmodSync(file, 0o755);
   return file;
-}
-
-function omitted(run: readonly string[] = []): string | undefined {
-  const at = run.indexOf('-omitVisitors');
-  return at === -1 ? undefined : run[at + 1];
 }
 
 // A SpotBugs that records the arguments of every run and writes its report, and an engine that
@@ -102,8 +98,8 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
     expect(runs).toHaveLength(1);
     const [first = []] = runs;
     expect(first[first.indexOf('-pluginList') + 2]).toBe('-omitVisitors');
-    expect(first.filter((argument) => argument.endsWith('spotbugs-engine-exclude.xml'))).toEqual([
-      path.join(reportDir, 'spotbugs-engine-exclude.xml'),
+    expect(first.filter((argument) => argument.endsWith(EXCLUDE_FILE))).toEqual([
+      path.join(reportDir, EXCLUDE_FILE),
     ]);
     expect(readFileSync(path.join(reportDir, 'spotbugs-engine.sarif'), 'utf8')).toBe(EMPTY_SARIF);
   });
@@ -121,10 +117,19 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
     const { runs, reportDir } = runWith(true);
 
     expect(runs).toHaveLength(1);
-    expect(runs[0]).toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
-    expect(readFileSync(path.join(reportDir, 'engine-notice-spotbugs.json'), 'utf8')).toContain(
-      '"failed":true',
-    );
+    expect(runs[0]?.filter((argument) => argument.endsWith(EXCLUDE_FILE))).toEqual([
+      path.join(reportDir, EXCLUDE_FILE),
+    ]);
+    expect(
+      parseJson(readFileSync(path.join(reportDir, 'engine-notice-spotbugs.json'), 'utf8')),
+    ).toEqual({
+      step: 'spotbugs',
+      tool: 'spotbugs',
+      label: 'SpotBugs',
+      unchecked: 'The SpotBugs patterns that run on the engine',
+      reason: 'the engine failed: broken',
+      failed: true,
+    });
   });
 
   it('starts no SpotBugs when the engine covers every enabled detector', () => {

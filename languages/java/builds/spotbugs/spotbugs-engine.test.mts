@@ -1,9 +1,18 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
-import { engineFolders, engineWriting, type Started } from '../test-support/engine-writing.mts';
+import {
+  NO_ENGINE_REASON,
+  noJdkReason,
+} from '../../../../shared/engine/notices/engine-notices.mts';
+import {
+  engineFolders,
+  engineWriting,
+  SPOTBUGS_NOTICE,
+  type Started,
+} from '../test-support/engine-writing.mts';
 import { flagValue, runSetting } from '../test-support/engine-flags.mts';
 import {
   ON_ENGINE,
@@ -20,6 +29,7 @@ import {
   spotbugsDroppedArguments,
 } from './detectors/spotbugs-detectors.mts';
 import { DROPPED_DETECTORS, DROPPED_PATTERNS } from './detectors/spotbugs-dropped.mts';
+import { lombokPlanOf, processorPlanOf } from './test-support/processor-plans.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-engine-');
 
@@ -53,45 +63,11 @@ function planIn(processorPath: readonly string[] = []): SpotbugsEnginePlan {
 }
 
 function lombokPlanIn(version: string | undefined, extra: object = {}): SpotbugsEnginePlan {
-  const plan = planIn();
-  const lombok = path.join(plan.reportDir, 'lombok');
-  const output = path.join(plan.reportDir, 'generated');
-  mkdirSync(path.join(lombok, 'META-INF/services'), { recursive: true });
-  mkdirSync(output, { recursive: true });
-  writeFileSync(
-    path.join(lombok, 'META-INF/services/javax.annotation.processing.Processor'),
-    'lombok.launch.AnnotationProcessorHider$AnnotationProcessor\n',
-  );
-  if (version !== undefined) {
-    writeFileSync(path.join(lombok, 'META-INF/MANIFEST.MF'), `Lombok-Version: ${version}\n`);
-  }
-  return {
-    ...plan,
-    processorPath: [lombok],
-    runsProcessors: true,
-    classes: ['/build/classes/java/main'],
-    processorOutputs: [output],
-    ...extra,
-  };
+  return lombokPlanOf(planIn(), version, extra);
 }
 
 function processorPlanIn(): SpotbugsEnginePlan {
-  const plan = planIn();
-  const processors = path.join(plan.reportDir, 'processors');
-  const output = path.join(plan.reportDir, 'generated');
-  mkdirSync(path.join(processors, 'META-INF/services'), { recursive: true });
-  mkdirSync(output, { recursive: true });
-  writeFileSync(
-    path.join(processors, 'META-INF/services/javax.annotation.processing.Processor'),
-    'com.example.Proc\n',
-  );
-  return {
-    ...plan,
-    processorPath: [processors],
-    runsProcessors: true,
-    classes: ['/build/classes/java/main'],
-    processorOutputs: [output],
-  };
+  return processorPlanOf(planIn());
 }
 
 function finding(rule: string, message: string): Record<string, unknown> {
@@ -141,14 +117,19 @@ describe('spotbugsOnEngine', () => {
   });
 
   it.each([
-    ['the engine fails', () => ({ status: 3, stdout: '', stderr: 'broken' })],
+    [
+      'the engine fails',
+      () => ({ status: 3, stdout: '', stderr: 'broken' }),
+      'the engine failed: broken',
+    ],
     [
       'a finding cannot be read',
       engineWriting({ findings: [finding('CT_CONSTRUCTOR_THROW', 'odd')] }),
+      'the engine failed: the engine wrote a CT_CONSTRUCTOR_THROW finding nitpicker cannot read: odd',
     ],
   ])(
     'leaves SpotBugs only its own patterns, with an empty engine report and a notice, when %s',
-    (_, run) => {
+    (_, run, reason) => {
       const plan = planIn();
       const lines: string[] = [];
 
@@ -159,7 +140,7 @@ describe('spotbugsOnEngine', () => {
 
       expect(added).toStrictEqual(spotbugsArgumentsFor(plan.reportDir, ON_ENGINE));
       expect(sarifResults(plan)).toStrictEqual([]);
-      expect(noticeIn(plan)).toMatchObject({ step: 'spotbugs' });
+      expect(noticeIn(plan)).toEqual({ ...SPOTBUGS_NOTICE, reason, failed: true });
       expect(lines.join('')).toMatch(
         /^nitpicker: the engine did not run its SpotBugs patterns, and SpotBugs does not run them: .+\n$/u,
       );
@@ -173,15 +154,23 @@ describe('spotbugsOnEngine', () => {
     const run = engineWriting({ findings: [] }, started);
     const left = spotbugsArgumentsFor(plan.reportDir, ON_ENGINE);
 
-    expect(spotbugsOnEngine(plan, { ...environment, NITPICKER_ENGINE: 'off' }, { run })).toStrictEqual(
-      left,
-    );
+    expect(
+      spotbugsOnEngine(plan, { ...environment, NITPICKER_ENGINE: 'off' }, { run }),
+    ).toStrictEqual(left);
     expect(sarifResults(plan)).toStrictEqual([]);
-    expect(noticeIn(plan)).toMatchObject({ failed: false });
+    expect(noticeIn(plan)).toEqual({
+      ...SPOTBUGS_NOTICE,
+      reason: NO_ENGINE_REASON,
+      failed: false,
+    });
     expect(
       spotbugsOnEngine({ ...plan, javaHome: plan.reportDir }, environment, { run }),
     ).toStrictEqual(left);
-    expect(noticeIn(plan)).toMatchObject({ failed: false });
+    expect(noticeIn(plan)).toEqual({
+      ...SPOTBUGS_NOTICE,
+      reason: noJdkReason(plan.reportDir),
+      failed: false,
+    });
     expect(spotbugsOnEngine({ ...plan, sources: [] }, environment, { run })).toStrictEqual([]);
     expect(noticeIn(plan)).toBeUndefined();
     expect(started).toStrictEqual([]);
@@ -196,7 +185,11 @@ describe('spotbugsOnEngine', () => {
     });
 
     expect(added).toStrictEqual(spotbugsArgumentsFor(plan.reportDir, ON_ENGINE));
-    expect(noticeIn(plan)).toMatchObject({ failed: true });
+    expect(noticeIn(plan)).toEqual({
+      ...SPOTBUGS_NOTICE,
+      reason: `the engine failed: ${process.execPath}: bad option: --files`,
+      failed: true,
+    });
     expect(messages).toHaveLength(1);
   });
 

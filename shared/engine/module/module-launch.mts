@@ -44,29 +44,31 @@ function groupKey(held: Held): string {
 }
 
 function groupsOf(pending: readonly Held[]): Held[][] {
-  const groups = new Map<string, Held[]>();
-  for (const held of pending) {
-    const key = groupKey(held);
-    groups.set(key, [...(groups.get(key) ?? []), held]);
-  }
-  return [...groups.values()];
+  return [...Map.groupBy(pending, groupKey).values()];
 }
 
-function handedBackOf(file: string): Map<string, EngineRun> | undefined {
+type HandedBack =
+  | { readonly kind: 'read'; readonly families: ReadonlyMap<string, EngineRun> }
+  | { readonly kind: 'unreadable' };
+
+function handedBackOf(file: string): HandedBack {
   try {
     const families = listOf(fieldOf(parseJson(readFileSync(file, 'utf8')), 'families'));
-    return new Map(
-      families.map((family) => [
-        textOf(fieldOf(family, 'name')),
-        {
-          status: numberOr(fieldOf(family, 'status'), USAGE_FAILURE),
-          stdout: '',
-          stderr: `${textOf(fieldOf(family, 'reason'))}\n`,
-        },
-      ]),
-    );
+    return {
+      kind: 'read',
+      families: new Map(
+        families.map((family) => [
+          textOf(fieldOf(family, 'name')),
+          {
+            status: numberOr(fieldOf(family, 'status'), USAGE_FAILURE),
+            stdout: '',
+            stderr: `${textOf(fieldOf(family, 'reason'))}\n`,
+          },
+        ]),
+      ),
+    };
   } catch {
-    return undefined;
+    return { kind: 'unreadable' };
   }
 }
 
@@ -152,13 +154,19 @@ function whyAlone(ran: EngineRun): string {
   return ran.status === 0 ? 'no hand-back file' : `exit status ${String(ran.status)}`;
 }
 
-function answered(group: readonly Held[], ran: EngineRun, handBack: string, pool: Pool): void {
-  const handedBack = ran.status === 0 ? handedBackOf(handBack) : undefined;
+type Together = {
+  readonly group: readonly Held[];
+  readonly handBack: string;
+  readonly pool: Pool;
+};
+
+function answered({ group, handBack, pool }: Together, ran: EngineRun): void {
+  const handedBack: HandedBack = ran.status === 0 ? handedBackOf(handBack) : { kind: 'unreadable' };
   if (ran.status === undefined && ran.stderr === NOT_FINISHED) {
     for (const held of group) {
       held.result = ran;
     }
-  } else if (handedBack === undefined) {
+  } else if (handedBack.kind === 'unreadable') {
     pool.log?.write(
       `nitpicker: the engine could not answer ${String(group.length)} calls in one process, ` +
         `each runs alone: ${whyAlone(ran)}\n`,
@@ -168,9 +176,9 @@ function answered(group: readonly Held[], ran: EngineRun, handBack: string, pool
       pool.width,
     );
   } else {
-    group.forEach((held, at) => {
-      held.result = handedBack.get(familyName(at)) ?? ANSWERED;
-    });
+    for (const [at, held] of group.entries()) {
+      held.result = handedBack.families.get(familyName(at)) ?? ANSWERED;
+    }
   }
 }
 
@@ -181,9 +189,9 @@ function togetherStart(group: readonly Held[], pool: Pool): Start {
       return () => undefined;
     }
     const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-module-'));
-    const cleaned = (): void => {
+    function cleaned(): void {
       rmSync(directory, { recursive: true, force: true });
-    };
+    }
     try {
       const { request, handBack } = requestIn(directory, group);
       const wait = pool.launch(
@@ -192,7 +200,7 @@ function togetherStart(group: readonly Held[], pool: Pool): Start {
       );
       return () => {
         try {
-          answered(group, wait(), handBack, pool);
+          answered({ group, handBack, pool }, wait());
         } finally {
           cleaned();
         }
@@ -224,7 +232,7 @@ export function moduleLaunch(
 ): EngineLaunch {
   const pool: Pool = { launch, width, log };
   let pending: Held[] = [];
-  const flush = (): void => {
+  function flush(): void {
     const taken = pending;
     pending = [];
     inWaves(
@@ -235,7 +243,7 @@ export function moduleLaunch(
       ),
       width,
     );
-  };
+  }
   return (argumentList, options): EngineHandle => {
     const family = familyOf(argumentList);
     const settings = family === undefined ? undefined : buildWideOf(family.familyArguments);

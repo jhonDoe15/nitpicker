@@ -126,9 +126,10 @@ upstream remote, or no origin/main or origin/master. Or `"base" is <ref>, the co
 on, so the change would be compared with itself`.
 
 **Cause.** nitpicker takes the first of `--base`, the pull request target branch from CI
-(`CHANGE_TARGET`, `GITHUB_BASE_REF`, `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`), `base` in the config, the
-default branch of the `upstream` remote when there is one (else of `origin`), then `origin/main` and
-`origin/master`. None exists in this clone, for example
+(`CHANGE_TARGET`, `GITHUB_BASE_REF`, `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`) and `base` in the config.
+Otherwise it takes the nearest of three: the default branch of the `upstream` remote when there is one
+(else of `origin`, or else `origin/main` and `origin/master`), the remote's `integration` branch, and
+the branch's upstream ([usage](usage.md) describes the rule). None exists in this clone, for example
 a fresh `git init` with no remote, or a CI checkout that fetched one branch only. A configured `base`
 that equals `HEAD`, the branch you are on, or its commit is refused.
 
@@ -1031,6 +1032,20 @@ Maven runs on is older, and no suitable one is installed in the places nitpicker
 (hosted CI images set it), add a `jdkHome` entry in `~/.m2/toolchains.xml`, or install it with SDKMAN or
 the system package. Or run Maven itself on JDK 21. On Gradle, the toolchain service finds or downloads
 the JDK.
+
+### Design facts cannot find a JDK 21
+
+**Symptom.** `design-facts-failure` reports `DesignFacts needs a JDK 21 or newer with a javac to compile and run,
+and <java> is JDK 17. nitpicker found no such JDK in JAVA_HOME, the JAVA_HOME_<N>_X64 variables,
+~/.m2/toolchains.xml, SDKMAN, ~/.gradle/jdks, /usr/lib/jvm or /Library/Java/JavaVirtualMachines.`
+
+**Cause.** The design rules run a small program written with pattern `switch`, so it compiles and runs only
+on a JDK 21 or newer, whatever release the project targets. Every JDK nitpicker finds is older, or has no
+`javac` (a JRE), so the design rules of the project are skipped; the other checks still run.
+
+**Fix.** Install a JDK 21 or newer in a place from the message: set `JAVA_HOME_21_X64` (hosted CI images set
+it), add a `jdkHome` entry in `~/.m2/toolchains.xml`, or install it with SDKMAN or the system package. Or point
+`JAVA_HOME` at it.
 
 ### Tool hosting misbehaves
 

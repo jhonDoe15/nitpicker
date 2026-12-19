@@ -19,6 +19,7 @@ import { QUIET_AT_SUGGESTION } from './options/check-levels.mts';
 import { HAND_BACKS_SWITCH } from './skip/hand-back-plan.mts';
 
 import { engineWriting, type Started } from '../test-support/engine-writing.mts';
+import { errorProneLayout, writeDemoSources } from '../test-support/errorprone-layout.mts';
 import { flagValue, runSetting } from '../test-support/engine-flags.mts';
 
 const NARROWED_NOTE =
@@ -45,24 +46,15 @@ type Setup = {
 
 function setup(...lines: readonly string[]): Setup {
   const root = projectWith({});
-  const reportDir = path.join(root, 'report');
-  const javaHome = path.join(root, 'jdk');
-  const own = path.join(root, 'classes');
+  const { reportDir, javaHome, header } = errorProneLayout(root);
   const source = path.join(root, 'src/demo/A.java');
   const generated = path.join(root, 'gen/demo/B.java');
-  for (const directory of [reportDir, path.join(javaHome, 'jmods'), path.join(own, 'demo')]) {
-    mkdirSync(directory, { recursive: true });
-  }
-  writeFileSync(path.join(own, 'demo/A.class'), '');
-  for (const file of [source, generated]) {
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, 'package demo;\nclass A {\n\tvoid run() { System.out.println(); }\n}\n');
-  }
+  writeDemoSources([source, generated]);
   const argumentFile = path.join(reportDir, 'main.args');
   writeFileSync(
     argumentFile,
     [
-      ...['-classpath', '/lib.jar', '-processorpath', '', `--own-classes=${own}`, '--release=17'],
+      ...header,
       ...['--skip-generated', `--generated-root=${path.join(root, 'gen')}`, ...lines],
       ...['--sources', source, generated, ''],
     ].join('\n'),

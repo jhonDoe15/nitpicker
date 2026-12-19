@@ -59,11 +59,11 @@ function fingerprint(repositoryRoot: string, file: string): Fingerprint {
   }
 }
 
-export function repositoryRootOf(directory: string): string {
+function repositoryRootOf(directory: string): string {
   return runGit(directory, ['rev-parse', '--show-toplevel']).trim();
 }
 
-export function repositoryDigest(repositoryRoot: string, skipped: readonly string[]): string {
+function repositoryDigest(repositoryRoot: string, skipped: readonly string[]): string {
   const exclusions = repositoryFolders(repositoryRoot, skipped);
   const hash = createHash('sha256');
   hash.update(runGit(repositoryRoot, ['rev-parse', 'HEAD']));

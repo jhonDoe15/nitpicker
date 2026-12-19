@@ -17,6 +17,7 @@ finding. The ones this preset meets:
 - [Tool hosting misbehaves](../troubleshooting.md#tool-hosting-misbehaves): `NITPICKER_NO_TOOL_HOSTS=1` runs each tool in its own JVM per module again.
 - [A project tool config is missing or broken](../troubleshooting.md#a-project-tool-config-is-missing-or-broken):
   a Checkstyle or PMD config named by `precedence`.
-- [A step did not run because the engine is off, missing or failed](../troubleshooting.md#a-step-did-not-run-because-the-engine-is-off-missing-or-failed): a run note or an
-  `engine-unavailable` tool error names the step.
+- [A step did not run because the engine is off, missing or failed](../troubleshooting.md#a-step-did-not-run-because-the-engine-is-off-missing-or-failed):
+  PMD CPD, nitpicker's PMD rules, Checkstyle, the structure metrics, the Spring architecture rules
+  and the SpotBugs patterns run on the engine, and without it they write a notice instead.
 - Every preset: [Exit code 2 and tool errors](../troubleshooting.md#exit-code-2-and-tool-errors), [no merge base](../troubleshooting.md#no-merge-base) (a shallow clone), [tests fail](../troubleshooting.md#tests-fail), [on the base](../troubleshooting.md#tests-fail-on-the-base) and [another run is in progress](../troubleshooting.md#another-run-is-in-progress).

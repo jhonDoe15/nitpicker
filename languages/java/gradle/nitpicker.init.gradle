@@ -817,8 +817,9 @@ allprojects {
                 shouldRunAfter { checkstyleTask().shouldRunAfter.getDependencies(checkstyleTask()) }
                 onlyIf { checkstyleTask().enabled && !checkstyleTask().source.isEmpty() }
                 doLast {
-                    passes.set(engineFamilies[name].answered.getAndSet(null))
-                    if (passes.get() != null) {
+                    def answered = engineFamilies[name].answered.getAndSet(null)
+                    if (answered != null && answered.output != null && answered.output.isFile()) {
+                        passes.set(answered)
                         return
                     }
                     try {

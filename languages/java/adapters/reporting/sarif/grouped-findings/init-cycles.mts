@@ -1,6 +1,6 @@
-import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
-import { stableName } from '../../security/security-advice.mts';
-import { chainOf } from '../../../../../shared/traversal.mts';
+import type { SarifLog, SarifResult } from '../../../jpa/jpa-types.mts';
+import { stableName } from '../../../security/security-advice.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 
 const RULE = 'IC_INIT_CIRCULARITY';
 const BETWEEN = /between (\S+) and (\S+?)\.?$/u;

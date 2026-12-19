@@ -36,7 +36,7 @@ const SHOWN_HAND_BACKS = 3;
 
 export const ENGINE_FALLBACK = 'pmd-engine-fallback.txt';
 
-export function logFallback(
+function logFallback(
   reportDir: string,
   log: EngineLog | undefined,
   reasons: readonly string[],

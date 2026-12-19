@@ -3,6 +3,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { skipWithoutEngine } from './engine-required.mts';
 import {
   type StartRun,
+  byErrorProne,
+  ENGINE_OFF,
   errorProneRun,
   planKinds,
   removeFolders,
@@ -35,7 +37,10 @@ describe.skipIf(!enabled)('a default Maven run of the legacy parser fixture', ()
       `Error Prone did not start for main of the project: ${NOT_STARTED}`,
       `Error Prone did not start for test of the project: ${NOT_STARTED}`,
     ]);
-    expect(off.notes).toEqual([
+    const [errorProneNotes, engineNotices] = byErrorProne(off.notes);
+    expect(engineNotices.length).toBeGreaterThan(0);
+    expect(engineNotices.filter((note) => !note.includes(ENGINE_OFF))).toEqual([]);
+    expect(errorProneNotes).toEqual([
       expect.stringMatching(
         /^Error Prone compiled all \d+ files of main of the project: no engine\.$/u,
       ),

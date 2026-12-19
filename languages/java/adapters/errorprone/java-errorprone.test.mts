@@ -211,8 +211,10 @@ describe('readErrorProneFindings', () => {
       ['DeadException', 'src/main/java/demo/A.java'],
       ['unmapped-path', '.'],
     ]);
-    expect(fieldOf(findings[1], 'message')).toContain('1 file(s)');
-    expect(fieldOf(findings[1], 'message')).toContain('/elsewhere/src/main/java/demo/C.java');
+    expect(fieldOf(findings[1], 'message')).toBe(
+      `Error Prone reported 1 file(s) outside the project (${projectRoot}), so their findings ` +
+        'cannot be placed: /elsewhere/src/main/java/demo/C.java',
+    );
   });
 
   it('maps the long form of a project root that the build canonicalized', () => {

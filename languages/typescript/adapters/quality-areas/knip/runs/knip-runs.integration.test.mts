@@ -1,7 +1,13 @@
+import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { parseJson } from '../../../../../../shared/values/readers.mts';
 import { scratchTrees } from '../../../../../../shared/test-support/scratch-trees.mts';
 import { testOptions } from '../../../test-runners/typed/test-options.mts';
-import { knipReports } from '../knip-run.mts';
+import { knipConfigFile, knipReports } from '../knip-run.mts';
+import { KNIP_JSON_REPORTER_VARIABLE, KNIP_REPORT_FILE_VARIABLE } from '../knip-reporter.mts';
 
 const tree = scratchTrees('knip-runs-');
 
@@ -23,7 +29,35 @@ function exportNames(report: unknown): string[] {
   return (JSON.stringify(report).match(/"name":"\w+"/gu) ?? []).toSorted();
 }
 
+const KNIP_DIST = path.dirname(fileURLToPath(import.meta.resolve('knip')));
+const FILE_REPORTER = fileURLToPath(new URL('../knip-reporter.mts', import.meta.url));
+
+function cliReport(project: string, config: typeof CONFIG): unknown {
+  const file = knipConfigFile(project, config, 'cli-knip');
+  writeFileSync(file.path, file.text);
+  const report = path.join(project, 'cli-report.json');
+  spawnSync(
+    process.execPath,
+    [path.join(KNIP_DIST, 'cli.js'), '--config', file.path, '--reporter', FILE_REPORTER],
+    {
+      cwd: project,
+      env: {
+        ...process.env,
+        [KNIP_JSON_REPORTER_VARIABLE]: path.join(KNIP_DIST, 'reporters', 'json.js'),
+        [KNIP_REPORT_FILE_VARIABLE]: report,
+      },
+    },
+  );
+  return parseJson(readFileSync(report, 'utf8'));
+}
+
 describe('knip runs in one process', () => {
+  it("gives the report knip's own CLI writes for the same config", () => {
+    const project = tree(PROJECT);
+    const options = testOptions({ projectRoot: project, liveProjectRoot: project });
+    expect(knipReports(options, [CONFIG])).toEqual([cliReport(project, CONFIG)]);
+  }, 60_000);
+
   it('gives each config the report a separate knip process gives it', () => {
     const project = tree(PROJECT);
     const options = testOptions({ projectRoot: project, liveProjectRoot: project });

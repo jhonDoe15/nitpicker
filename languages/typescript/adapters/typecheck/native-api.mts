@@ -2,7 +2,7 @@ import type TypeScript from 'typescript';
 import path from 'node:path';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 
-export type Awaitable<T> = T | Promise<T>;
+type Awaitable<T> = T | Promise<T>;
 
 const NON_FATAL_CONFIG_CODES = new Set([5023, 5025]);
 
