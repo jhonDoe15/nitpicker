@@ -101,7 +101,7 @@ export function engineNoticesUnder(roots: readonly string[]): EngineNotice[] {
   return [...byStep.values()].toSorted((left, right) => left.step.localeCompare(right.step));
 }
 
-function engineNoticeMessage({ unchecked, reason, label }: EngineNotice): string {
+export function engineNoticeMessage({ unchecked, reason, label }: EngineNotice): string {
   const why = reason.replace(/\.$/u, '');
   const instead = `nitpicker does not start ${label} in their place`;
   return `${unchecked} did not run: ${why}. ${instead}; install or fix the engine to check them.`;

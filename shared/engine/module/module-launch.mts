@@ -23,10 +23,11 @@ type Held = {
   readonly command: string;
   readonly familyArguments: readonly string[];
   readonly settings: BuildWide;
-  result?: EngineRun | undefined;
+  result: EngineRun;
 };
 
 const ANSWERED: EngineRun = { status: 0, stdout: '', stderr: '' };
+const PENDING: EngineRun = { status: undefined, stdout: '', stderr: '' };
 const USAGE_FAILURE = 2;
 
 function familyOf(
@@ -43,8 +44,20 @@ function groupKey(held: Held): string {
   return JSON.stringify([held.options.binary, held.options.environment, held.settings]);
 }
 
-function groupsOf(pending: readonly Held[]): Held[][] {
-  return [...Map.groupBy(pending, groupKey).values()];
+type Group = [Held, ...Held[]];
+
+function groupsOf(pending: readonly Held[]): Group[] {
+  const groups = new Map<string, Group>();
+  for (const held of pending) {
+    const key = groupKey(held);
+    const group = groups.get(key);
+    if (group === undefined) {
+      groups.set(key, [held]);
+    } else {
+      group.push(held);
+    }
+  }
+  return [...groups.values()];
 }
 
 type HandedBack =
@@ -81,7 +94,7 @@ type Pool = {
 };
 
 function failed(group: readonly Held[], error: unknown): void {
-  for (const held of group.filter(({ result }) => result === undefined)) {
+  for (const held of group.filter(({ result }) => result === PENDING)) {
     held.result = { status: undefined, stdout: '', stderr: messageOf(error) };
   }
 }
@@ -160,34 +173,40 @@ type Together = {
   readonly pool: Pool;
 };
 
-function answered({ group, handBack, pool }: Together, ran: EngineRun): void {
+function runAlone({ group, pool }: Together, ran: EngineRun): void {
+  pool.log?.write(
+    `nitpicker: the engine could not answer ${String(group.length)} calls in one process, ` +
+      `each runs alone: ${whyAlone(ran)}\n`,
+  );
+  inWaves(
+    group.map((held) => aloneStart(held, pool.launch)),
+    pool.width,
+  );
+}
+
+function handBackTo(group: readonly Held[], families: ReadonlyMap<string, EngineRun>): void {
+  for (const [at, held] of group.entries()) {
+    held.result = families.get(familyName(at)) ?? ANSWERED;
+  }
+}
+
+function answered(together: Together, ran: EngineRun): void {
+  const { group, handBack } = together;
   const handedBack: HandedBack = ran.status === 0 ? handedBackOf(handBack) : { kind: 'unreadable' };
   if (ran.status === undefined && ran.stderr === NOT_FINISHED) {
     for (const held of group) {
       held.result = ran;
     }
   } else if (handedBack.kind === 'unreadable') {
-    pool.log?.write(
-      `nitpicker: the engine could not answer ${String(group.length)} calls in one process, ` +
-        `each runs alone: ${whyAlone(ran)}\n`,
-    );
-    inWaves(
-      group.map((held) => aloneStart(held, pool.launch)),
-      pool.width,
-    );
+    runAlone(together, ran);
   } else {
-    for (const [at, held] of group.entries()) {
-      held.result = handedBack.families.get(familyName(at)) ?? ANSWERED;
-    }
+    handBackTo(group, handedBack.families);
   }
 }
 
-function togetherStart(group: readonly Held[], pool: Pool): Start {
+function togetherStart(group: Group, pool: Pool): Start {
   return guarded(group, () => {
     const [first] = group;
-    if (first === undefined) {
-      return () => undefined;
-    }
     const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-module-'));
     function cleaned(): void {
       rmSync(directory, { recursive: true, force: true });
@@ -237,9 +256,7 @@ export function moduleLaunch(
     pending = [];
     inWaves(
       groupsOf(taken).map((group) =>
-        group.length === 1 && group[0] !== undefined
-          ? aloneStart(group[0], launch)
-          : togetherStart(group, pool),
+        group.length === 1 ? aloneStart(group[0], launch) : togetherStart(group, pool),
       ),
       width,
     );
@@ -250,13 +267,13 @@ export function moduleLaunch(
     if (family === undefined || settings === undefined) {
       return launch(argumentList, options);
     }
-    const held: Held = { argumentList, options, ...family, settings };
+    const held: Held = { argumentList, options, ...family, settings, result: PENDING };
     pending.push(held);
     return () => {
-      if (held.result === undefined) {
+      if (held.result === PENDING) {
         flush();
       }
-      return held.result ?? ANSWERED;
+      return held.result;
     };
   };
 }

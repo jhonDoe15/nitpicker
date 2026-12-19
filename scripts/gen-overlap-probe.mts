@@ -1,12 +1,13 @@
-import { realpathSync, writeFileSync, writeSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { writeFileSync, writeSync } from 'node:fs';
 import {
   PROBE_FILE,
   currentDrift,
   printProbe,
   readProbe,
   runProbe,
+  withEngineGaps,
 } from '../languages/java/adapters/overlaps/test-support/probe-run.mts';
+import { probeCommand } from './overlap-probe/probe-command.mts';
 import { fieldAt, fieldsOf } from './json/fields.mts';
 
 const OPTIONS = ['gradle', 'maven', 'build'];
@@ -33,27 +34,29 @@ function runOptions(argv: readonly string[]): Record<string, string> {
 function driftReport({
   added,
   removed,
+  closedGaps,
 }: {
   readonly added: readonly string[];
   readonly removed: readonly string[];
+  readonly closedGaps: readonly string[];
 }): string {
   return [
     'Stale overlap probe fixture (run npm run gen:overlap-probe):',
     ...removed.map((line) => `- ${line}`),
     ...added.map((line) => `+ ${line}`),
+    ...closedGaps.map((line) => `engine reports it now, remove it from ENGINE_GAPS: ${line}`),
   ].join('\n');
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  const options = { ...runOptions(process.argv), environment: process.env };
-  if (process.argv.includes('--check')) {
-    const drift = currentDrift(options);
-    if (!drift.formatted) {
-      writeSync(STDERR, `${driftReport(drift)}\n`);
-      process.exitCode = 1;
-    }
-  } else {
-    const probe: unknown = readProbe();
-    writeFileSync(PROBE_FILE, printProbe(runProbe(sourcesOf(fieldAt(probe, 'sources')), options)));
-  }
-}
+const options = { ...runOptions(process.argv), environment: process.env };
+process.exitCode = probeCommand(process.argv, {
+  drift: () => currentDrift(options),
+  regenerate() {
+    const committed = readProbe();
+    const fresh = runProbe(sourcesOf(fieldAt(committed, 'sources')), options);
+    writeFileSync(PROBE_FILE, printProbe(withEngineGaps(fresh, committed)));
+  },
+  report(drift) {
+    writeSync(STDERR, `${driftReport(drift)}\n`);
+  },
+});

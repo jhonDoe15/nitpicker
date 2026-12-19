@@ -370,6 +370,14 @@ ruleTester.run('structured-catch-logging', withoutFixes(ruleModule(structuredCat
   valid: [
     {
       filename: '/repo/src/main/feature.ts',
+      code: "const prefix = 'load'; try { load(); } catch (error) { logger.error({ err: error, operation: prefix }, 'failed'); }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { load(); } catch (error) { let pending; const { code } = error; const { size } = other; const alias = error; logger.error({ err: alias, code, size, pending }, 'failed'); }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
       code: "try { execute(); } catch (error) { logger.error({ err: error, operation: 'execute' }, 'failed'); }",
     },
     {
@@ -422,6 +430,7 @@ ruleTester.run(
 ruleTester.run('preserve wrapped error causes', withoutFixes(ruleModule(preserveErrorCause)), {
   valid: [
     'try { load(); } catch (error) { throw normalizeFailure(error); }',
+    "export const failure = new Error('failed');",
     "try { load(); } catch (error) { throw new Error('failed', { cause: error }); }",
     {
       code: "try { load(); } catch (error) { throw new DomainFailure('invalid-input'); }",

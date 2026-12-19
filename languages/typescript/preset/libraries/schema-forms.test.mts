@@ -62,6 +62,7 @@ tester.run('other ways to call a parse', guardRule('zod', 'joi', 'valibot', 'io-
     "import Joi = require('joi'); const d = Joi.attempt(JSON.parse(t), S);",
     "const Joi = require('joi'); const s = Joi.object({}); const d = s.validate(JSON.parse(t));",
     "const Joi = require('joi'); const d = Joi.attempt(JSON.parse(t), S);",
+    "const Joi = await require('joi'); const d = Joi.attempt(JSON.parse(t), S);",
     "import Joi from 'joi'; const s = Joi.object({}); const v = s.validate.bind(s); v(JSON.parse(t));",
     "import { parser } from 'valibot'; const p = parser(S); const d = p(JSON.parse(t));",
     "import * as v from 'valibot'; const d = v.is(S, JSON.parse(t));",

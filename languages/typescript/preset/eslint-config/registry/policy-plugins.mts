@@ -1,11 +1,14 @@
 import type { ESLint, Linter, Rule } from 'eslint';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import { pluginRule } from '../../eslint-plugin/plugin-rules.mts';
+import { METADATA_ONLY_PARAMETER } from '../../../../../shared/processes/run-hosts/fresh-modules.mts';
 import { decodedValue, readRuleData, type Reference } from './data/rule-data.mts';
 import {
+  type LazyParser,
   type ParserData,
   type RuleData,
-  lazyParser,
+  policyLazyParser,
+  ruleDataOf,
   lazyRule,
   preloadLazy,
 } from './lazy-rules.mts';
@@ -17,9 +20,7 @@ type RuleTable = Readonly<Record<string, Rule.RuleModule>>;
 export type PolicyPlugin = ESLint.Plugin & { readonly meta: Fields; readonly rules: RuleTable };
 
 /** A parser of the lint policy, loaded on its first call. */
-export type PolicyParser = Linter.Parser & {
-  readonly parseForESLint: (code: string, options?: unknown) => Linter.ESLintParseResult;
-};
+export type PolicyParser = LazyParser;
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -55,12 +56,7 @@ function resolved(reference: Reference): unknown {
 }
 
 function dataOfRule(value: unknown): RuleData {
-  const meta = fieldOf(value, 'meta');
-  const fields = fieldOf(value, 'fields');
-  return {
-    ...(meta === undefined ? {} : { meta: fieldsOf(decoded(meta)) }),
-    ...(fields === undefined ? {} : { fields: fieldsOf(decoded(fields)) }),
-  };
+  return ruleDataOf(value, decoded);
 }
 
 function thirdPartyRules(key: string, rules: Fields): RuleTable {
@@ -131,10 +127,6 @@ export function policyPlugin(key: string): PolicyPlugin {
   return view;
 }
 
-function isPolicyParser(value: unknown): value is PolicyParser {
-  return typeof fieldOf(value, 'parseForESLint') === 'function';
-}
-
 function policyParser(key: string): PolicyParser {
   const known = state.parsers.get(key);
   if (known !== undefined) {
@@ -145,10 +137,7 @@ function policyParser(key: string): PolicyParser {
     fields: fieldsOf(decoded(entry['fields'])),
     methods: listOf(entry['methods']).map(String),
   };
-  const built = lazyParser(parserSource(key), data);
-  if (!isPolicyParser(built)) {
-    throw new TypeError(`The registry data of the parser ${key} names no parseForESLint method`);
-  }
+  const built = policyLazyParser(key, parserSource(key), data);
   state.parsers.set(key, built);
   return built;
 }
@@ -221,6 +210,15 @@ export async function preloadPolicyEntries(entries: readonly Fields[]): Promise<
   const rules = enabledRuleIds(entries).map((ruleId) => ruleOf(plugins, ruleId));
   const loaded = await Promise.all([...new Set([...parsers, ...rules])].map(preloadLazy));
   return [...new Set(loaded.filter((url) => url !== undefined))];
+}
+
+export function preloadUnlessMetadataOnly(
+  entries: readonly Fields[],
+  moduleUrl: string,
+): Promise<string[]> {
+  return URL.parse(moduleUrl)?.searchParams.has(METADATA_ONLY_PARAMETER) === true
+    ? Promise.resolve([])
+    : preloadPolicyEntries(entries);
 }
 
 /** The parts of `typescript-eslint` the lint policy uses, each read from the registry when first used. */

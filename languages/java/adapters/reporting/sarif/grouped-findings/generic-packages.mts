@@ -17,14 +17,18 @@ function uriOf(result: SarifResult): string | undefined {
   return result.locations?.[0]?.physicalLocation?.artifactLocation?.uri;
 }
 
-function siteOf(result: SarifResult, sourceText: SourceReader): Site | undefined {
-  const uri = uriOf(result);
-  const text = result.ruleId === RULE && uri !== undefined ? sourceText(uri) : undefined;
+function declaredPackage(text: string | undefined): string | undefined {
   const declared =
     text === undefined
       ? undefined
       : DECLARATION.exec(text.replaceAll(COMMENTS, ' '))?.[1]?.replaceAll(WHITESPACE, '');
-  const name = declared !== undefined && NAME.test(declared) ? declared : undefined;
+  return declared !== undefined && NAME.test(declared) ? declared : undefined;
+}
+
+function siteOf(result: SarifResult, sourceText: SourceReader): Site | undefined {
+  const uri = uriOf(result);
+  const text = result.ruleId === RULE && uri !== undefined ? sourceText(uri) : undefined;
+  const name = declaredPackage(text);
   return uri === undefined || name === undefined ? undefined : { result, uri, name };
 }
 
@@ -51,11 +55,7 @@ function listing(sites: readonly Site[]): string {
   return more > 0 ? `${shown.join(', ')} and ${String(more)} more` : shown.join(', ');
 }
 
-function merged(sites: readonly Site[]): SarifResult {
-  const [first, ...others] = sites;
-  if (first === undefined) {
-    return {};
-  }
+function merged(first: Site, others: readonly Site[]): SarifResult {
   const plural = others.length === 1 ? '' : 's';
   const text = `${first.result.message?.text ?? ''} The package ${first.name} is declared in ${String(others.length)} other file${plural}: ${listing(others)}.`;
   const place =
@@ -95,7 +95,7 @@ function grouped(results: readonly SarifResult[], sourceText: SourceReader): Sar
     if (site === undefined || members === undefined) {
       return [result];
     }
-    return members[0] === site ? [merged(members)] : [];
+    return members[0] === site ? [merged(site, members.slice(1))] : [];
   });
 }
 

@@ -127,6 +127,29 @@ describe('errorPronePlanNotes', () => {
     );
   });
 
+  it('keeps the file names as given without a project folder and shows a missing file as empty', () => {
+    const root = reportRoot([
+      {
+        set: 'main',
+        plan: 'none',
+        reason: 'handed back',
+        files: 0,
+        of: 2,
+        checks: [],
+        handedBack: [{ file: 'core/src/A.java', checks: ['MissingFail'] }, { checks: [] }],
+      },
+    ]);
+
+    expect(errorPronePlanNotes([{ dir: 'core', reportRoot: root }])).toEqual([
+      {
+        tool: 'errorprone',
+        message:
+          'Error Prone did not start for main of module core. The engine cannot check 2 of its files exactly for ' +
+          'the checks named, so those checks were not run there: core/src/A.java (MissingFail),  ().',
+      },
+    ]);
+  });
+
   it('reads a missing reason as empty and skips a plan it does not know', () => {
     const root = reportRoot([
       { set: 'main', plan: 'none', files: 0, of: 4, checks: [] },

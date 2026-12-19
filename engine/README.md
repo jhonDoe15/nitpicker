@@ -927,8 +927,10 @@ The TypeScript structure analyzer asks the engine for the function and class met
 for the definitions, imports, exports and near-duplicate units the reuse rules read (`typescript-reuse`). Imported
 names in the units keep their module specifier; nitpicker resolves them to modules afterwards. A file the engine
 cannot read the way the TypeScript compiler does is handed back, and nitpicker reads that file, and any file
-whose path holds a tab or a line break, with the JavaScript analyzer. `NITPICKER_STRUCTURE_ENGINE=off` reads every
-file that way; `NITPICKER_STRUCTURE_ENGINE=required` fails instead when the engine is missing or stops.
+whose path holds a tab or a line break, with the JavaScript analyzer. When the engine is off (`NITPICKER_ENGINE=off` or
+`NITPICKER_STRUCTURE_ENGINE=off`), missing or fails, the structure analyzer reads no file and reports an engine notice
+instead (docs/internals.md, Engine notices); `NITPICKER_STRUCTURE_ENGINE=required` fails instead when the engine is
+missing or stops.
 
 `java-reuse` writes the near-duplicate units of each listed Java file (`nearDuplicateUnits`: methods, constructors and
 lambda fields as language-neutral trees, in the shape the Java analyzer builds with web-tree-sitter), and its reuse
@@ -1028,8 +1030,10 @@ A compiler of a call's own, outside the server, still uses the MessagePack pipe.
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option
 TypeScript 7 removed such as `baseUrl` or `moduleResolution: node10`): nitpicker then runs the check with the
-JavaScript compiler in its own process. `NITPICKER_TYPED_ENGINE=off` always does that; `NITPICKER_TYPED_ENGINE=required` fails
-instead when the engine or the compiler is missing or the engine stops in any other way.
+JavaScript compiler in its own process. When the engine is off (`NITPICKER_ENGINE=off` or `NITPICKER_TYPED_ENGINE=off`),
+missing or stops in any other way, the checks report nothing and an engine notice instead (docs/internals.md, Engine
+notices); `NITPICKER_TYPED_ENGINE=required` fails instead when the engine or the compiler is missing or the engine stops
+in any other way.
 
 `typescript-type-replay` asks the compiler the questions `parity/typescript-type-questions.mts` recorded from
 the plugin rules and counts matching answers; `--kinds` is the compiler's `SyntaxKind` table as JSON.

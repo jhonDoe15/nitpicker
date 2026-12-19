@@ -8,8 +8,9 @@ import { writeSpringRoles } from '../../catalog/settings/spring-roles.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { assigned } from './test-support/views/assigned.mts';
 import {
-  springArchPaths,
-  springArchRanOn,
+  skipWithoutSpringArchEngine,
+  springArchEngineMissing,
+  springArchRanOnEngine,
 } from '../../builds/spring-arch/test-support/spring-arch-paths.mts';
 
 const enabled = process.env['NITPICKER_KOTLIN_E2E'] === '1';
@@ -67,12 +68,15 @@ const EXPECTED = [
   'spring-unmapped-exception shop.returns.ReturnController show:ReturnNotFound:ReturnService.find Returns.kt',
 ];
 
-describe.skipIf(!enabled).each(springArchPaths(process.env))(
-  'Spring architecture rules on a Kotlin Spring project ($name)',
-  ({ name, environment }) => {
+describe.skipIf(!enabled)(
+  'Spring architecture rules on a Kotlin Spring project on the engine',
+  () => {
     let projectRoot: string;
 
     beforeAll(() => {
+      if (springArchEngineMissing(process.env)) {
+        return;
+      }
       projectRoot = path.join(
         mkdtempSync(path.join(tmpdir(), 'nitpicker-kotlin-spring-arch-')),
         'shop',
@@ -89,7 +93,7 @@ describe.skipIf(!enabled).each(springArchPaths(process.env))(
           `-Pnitpicker.spring.roles=${assigned(roles, 'roles file')}`,
           'nitpickerSpringArch',
         ],
-        { cwd: projectRoot, encoding: 'utf8', timeout: 170_000, env: environment },
+        { cwd: projectRoot, encoding: 'utf8', timeout: 170_000, env: process.env },
       );
       if (result.status !== 0) {
         throw new Error(`Gradle failed: ${result.stderr}`);
@@ -102,12 +106,13 @@ describe.skipIf(!enabled).each(springArchPaths(process.env))(
       }
     });
 
-    it('reports Kotlin classes against their .kt files, leaving out accessors and web entry points', () => {
+    it('reports Kotlin classes against their .kt files, leaving out accessors and web entry points', (context) => {
+      skipWithoutSpringArchEngine(context, process.env);
       const report = parseJson(
         readFileSync(path.join(projectRoot, 'build', 'nitpicker', 'spring-arch.json'), 'utf8'),
       );
 
-      expect(springArchRanOn(path.join(projectRoot, 'build', 'nitpicker'))).toBe(name);
+      expect(springArchRanOnEngine(path.join(projectRoot, 'build', 'nitpicker'))).toBe(true);
       expect(fieldOf(report, 'root')).toBe('shop');
       expect(
         listOf(fieldOf(report, 'violations')).map((violation) =>

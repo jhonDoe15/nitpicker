@@ -36,6 +36,7 @@
         "scripts/knip-plugins/write-plugin-table.mts",
         "scripts/record-eslint-reports.mts",
         "scripts/issues/score-labels-cli.mts",
+        "scripts/process-log/summarize-cli.mts",
         "scripts/release/fixed-on-integration/cli.mts",
         "scripts/rule-cost/**",
         "scripts/rule-plugins/**",
@@ -238,8 +239,8 @@
     {
       "file": "languages/typescript/adapters/quality-areas/knip/runs/knip-runs.mts",
       "kind": "package",
-      "calls": ["import(`${pathToFileURL(cli).href}?run=${String(index)}`)"],
-      "reason": "Runs the installed knip CLI once per configuration, with a new module URL for each run."
+      "calls": ["import(pathToFileURL(path.join(dist, file)).href)"],
+      "reason": "Loads createOptions, run and runReporters from the installed knip's dist folder."
     },
     {
       "file": "languages/typescript/adapters/quality-areas/runners/tooling.mts",
@@ -677,7 +678,14 @@
       "reason": "Call server of the Java Node helpers: loads the module URL each request names, sent by the Gradle init script and the Maven tool calls."
     },
     {
-      "file": "languages/typescript/adapters/dependency-graph/project-dependency-graph.test.mts",
+      "file": "languages/java/builds/host/calls/node-calls.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(`${NODE_CALLS}?entry`)", "import(`${NODE_CALLS}?failing`)"],
+      "loads": ["languages/java/builds/host/calls/node-calls.mts"],
+      "reason": "Loads node-calls.mts afresh under a query string, so each test runs the call server entry in a module of its own."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/project-dependency-graph.integration.test.mts",
       "kind": "repo-files",
       "calls": ["import(workerData.module)"],
       "loads": ["languages/typescript/adapters/dependency-graph/project-dependency-graph.mts"],

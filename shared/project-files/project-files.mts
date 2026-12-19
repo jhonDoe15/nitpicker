@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { ancestorDirectories } from '../filesystem.mts';
 import type {
@@ -131,4 +131,36 @@ export function projectFilesUnderEach(
     const directory = path.resolve(root);
     return absoluteFilesIn(directory, filePathsIn(directory, options, lookup));
   });
+}
+
+function realDirectory(directory: string): string {
+  return existsSync(directory) ? realpathSync(directory) : directory;
+}
+
+function isUnder(file: string, folder: string): boolean {
+  return folder === ROOT_DIRECTORY || file.startsWith(`${folder}/`);
+}
+
+function countUnder(
+  { top, tree }: Repository,
+  directory: string,
+  matches: (name: string) => boolean,
+): number {
+  const folder = posixRelative(top, directory);
+  const submodules = [...tree.submodules].map((submodule) => posixRelative(top, submodule));
+  return tree.files.filter(
+    (file) =>
+      isUnder(file, folder) &&
+      !submodules.some((submodule) => isUnder(file, submodule)) &&
+      matches(path.posix.basename(file)),
+  ).length;
+}
+
+export function countListedFiles(
+  root: string,
+  matches: (name: string) => boolean,
+): number | undefined {
+  const directory = realDirectory(path.resolve(root));
+  const repository = repositoryOf(directory);
+  return repository === undefined ? undefined : countUnder(repository, directory, matches);
 }

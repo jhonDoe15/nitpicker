@@ -35,6 +35,8 @@ tester.run('no-hardcoded-secret', rule, {
     'enum Keys { Token = "abc123def" }',
     'function f({ password } = {}) { return password; }',
     'const apiKey = process.env.API_KEY || readKey();',
+    'let password;',
+    'class Client { password; }',
     'const text = "see the docs at https://example.com";',
   ].map((code) => ({ filename, code })),
   invalid: [
@@ -49,6 +51,7 @@ tester.run('no-hardcoded-secret', rule, {
       code: 'class Client { private secret = "abc123def456"; }',
       errors: [secret('secret')],
     },
+    { code: 'class Client { ["secret"] = "abc123def456"; }', errors: [secret('secret')] },
     { code: 'client.password = "Passw0rd!";', errors: [secret('password')] },
     { code: 'config["api_key"] = "abc123def456";', errors: [secret('api_key')] },
     { code: 'function f(token = "abc123def456") { return token; }', errors: [secret('token')] },

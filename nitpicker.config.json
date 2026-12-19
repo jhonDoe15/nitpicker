@@ -19,6 +19,7 @@
       "scripts/test-shards/repository-timeouts.mts",
       "scripts/test-coverage/coverage-provider.mts",
       "scripts/issues/score-labels-cli.mts",
+      "scripts/process-log/summarize-cli.mts",
       "scripts/release/fixed-on-integration/cli.mts",
       "core/fix/prettier-base-runner.mts",
       "languages/python/adapters/python-runner.mts",
@@ -349,9 +350,9 @@
     {
       "rule": "nitpicker/no-raised-test-timeout",
       "paths": [
-        "languages/javascript/preset/clean-project/js-clean.test.mts",
+        "languages/javascript/preset/clean-project/js-clean.integration.test.mts",
         "languages/typescript/preset/clean-projects/react-project.test.mts",
-        "languages/typescript/preset/clean-projects/strict-clean.test.mts"
+        "languages/typescript/preset/clean-projects/strict-clean.integration.test.mts"
       ],
       "reason": "The tests that keep a raised timeout run real nitpicker analyzers (ESLint, TypeScript, Prettier, coverage and Stryker mutation for the full runs) over a copy of a fixture project. Measured on a four-CPU machine while other test suites were running, they take 14 to 52 seconds each, and the full `--all` runs 36 to 79 seconds, so the 30-second default cannot hold them; the tests in these files that take under about ten seconds (a single analyzer or a single edited line) use the default."
     },
@@ -364,6 +365,7 @@
         "scripts/reference/kotlin-scan-registry.mjs",
         "scripts/reference/pmd-rulesets.mjs",
         "scripts/reference/registry-files.mjs",
+        "scripts/reference/rule-meta/run-mode.mjs",
         "shared/lists/items.mjs",
         "languages/typescript/adapters/test-runners/node-test/restore-mocks.cjs"
       ],
@@ -591,9 +593,9 @@
           "runner-js-acceptance": {
             "language": "javascript",
             "include": [
-              "languages/javascript/preset/clean-project/runner-projects.test.mts",
-              "languages/javascript/preset/clean-project/runner-switch.test.mts",
-              "languages/javascript/preset/clean-project/test-runners.test.mts"
+              "languages/javascript/preset/clean-project/runner-projects.integration.test.mts",
+              "languages/javascript/preset/clean-project/runner-switch.integration.test.mts",
+              "languages/javascript/preset/clean-project/test-runners.integration.test.mts"
             ],
             "testTimeoutMs": 180000,
             "hookTimeoutMs": 180000,
@@ -602,7 +604,9 @@
           },
           "runner-dom-acceptance": {
             "language": "typescript",
-            "include": ["languages/typescript/preset/clean-projects/jest-dom-project.test.mts"],
+            "include": [
+              "languages/typescript/preset/clean-projects/jest-dom-project.integration.test.mts"
+            ],
             "testTimeoutMs": 180000,
             "hookTimeoutMs": 180000,
             "testDeclarationCeilingMs": 180000,

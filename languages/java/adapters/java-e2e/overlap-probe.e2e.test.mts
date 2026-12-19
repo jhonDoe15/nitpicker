@@ -15,7 +15,7 @@ describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
     });
 
     it('equals a fresh run of the pinned tools (run npm run gen:overlap-probe)', () => {
-      expect(drift).toStrictEqual({ added: [], removed: [], formatted: true });
+      expect(drift).toStrictEqual({ added: [], removed: [], formatted: true, closedGaps: [] });
     });
   },
 );

@@ -67,6 +67,26 @@ function ledger(capacity: number, answer: 'at once' | 'never' = 'at once'): Ledg
   };
 }
 
+type Pending = ImmediateLease & {
+  readonly answers: ((release: Release | undefined) => void)[];
+  readonly revokers: (() => void)[];
+};
+
+function pendingLedger(): Pending {
+  const answers: ((release: Release | undefined) => void)[] = [];
+  const revokers: (() => void)[] = [];
+  return {
+    answers,
+    revokers,
+    tryAcquire(_weight: number, onRevoke: () => void): Promise<Release | undefined> {
+      revokers.push(onRevoke);
+      return new Promise((resolve) => {
+        answers.push(resolve);
+      });
+    },
+  };
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
 });
@@ -196,5 +216,69 @@ describe('idle hosts of one process', () => {
     await vi.advanceTimersByTimeAsync(0);
     memory.revokers[0]?.();
     expect([host.ended(), memory.held(), idleHostCount()]).toEqual([true, 0, 0]);
+  });
+
+  it('leaves a host that was taken alone when its lease is taken back later', async () => {
+    const memory = ledger(1_000);
+    keepIdleHosts({ maxIdle: 4, lingerMs: 5_000, memory });
+    const host = fakeHost('a', 1_000, 300);
+    shelveHost(host);
+    await vi.advanceTimersByTimeAsync(0);
+    takeIdleHost('a');
+    memory.revokers[0]?.();
+    expect([host.ended(), idleHostCount()]).toEqual([false, 0]);
+  });
+
+  it('does not end a host that was taken while its lease request got no answer', async () => {
+    keepIdleHosts({ maxIdle: 4, lingerMs: 5_000, memory: ledger(1_000, 'never') });
+    const host = fakeHost('a', 1_000, 200);
+    shelveHost(host);
+    takeIdleHost('a');
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect([host.ended(), idleHostCount()]).toEqual([false, 0]);
+  });
+
+  it('leaves a host that was taken alone when its lease is refused afterwards', async () => {
+    const memory = pendingLedger();
+    keepIdleHosts({ maxIdle: 4, lingerMs: 5_000, memory });
+    const host = fakeHost('a', 1_000, 200);
+    shelveHost(host);
+    takeIdleHost('a');
+    memory.answers[0]?.(undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    expect([host.ended(), idleHostCount()]).toEqual([false, 0]);
+  });
+
+  it('gives back a lease granted after its host was taken', async () => {
+    const memory = pendingLedger();
+    keepIdleHosts({ maxIdle: 4, lingerMs: 5_000, memory });
+    const host = fakeHost('a', 1_000, 200);
+    const released: string[] = [];
+    shelveHost(host);
+    takeIdleHost('a');
+    memory.answers[0]?.(() => released.push('released'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect([released, host.ended()]).toEqual([['released'], false]);
+  });
+
+  it('ends the hosts that remain when ending one host takes another away', () => {
+    const second = fakeHost('b');
+    const first: FakeHost = {
+      ...fakeHost('a'),
+      end: () => {
+        forgetIdleHost(second);
+      },
+    };
+    shelveHost(first);
+    shelveHost(second);
+    endIdleHosts();
+    expect([second.ended(), idleHostCount()]).toEqual([true, 0]);
+  });
+
+  it('forgets a host that is not idle without touching the others', () => {
+    const idle = fakeHost('a');
+    shelveHost(idle);
+    forgetIdleHost(fakeHost('b'));
+    expect(idleHostCount()).toBe(1);
   });
 });

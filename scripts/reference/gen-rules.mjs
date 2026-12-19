@@ -12,8 +12,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ESLINT_REGISTRY_PART_FOLDERS, eslintRegistrySources } from './eslint-registry.mjs';
 import { KOTLIN_SCAN_REGISTRY, kotlinScanRegistrySource } from './kotlin-scan-registry.mjs';
 import { pmdRulesetSources } from './pmd-rulesets.mjs';
+import { DATA_FLAG, generate, requireTypeStripping } from './rule-meta/run-mode.mjs';
 
-const DATA_FLAG = '--data';
 const repositoryRoot = path.resolve(import.meta.dirname, '../..');
 const STRIPS_TYPES = typeof process.features.typescript === 'string';
 const REFERENCE_SOURCE = path.join(repositoryRoot, 'core/reference/generate.mts');
@@ -32,15 +32,8 @@ function referenceModule() {
   return import(pathToFileURL(opened).href);
 }
 
-async function ruleMetaEntries(options) {
-  if (options.includes(DATA_FLAG)) {
-    return [];
-  }
-  if (!STRIPS_TYPES) {
-    throw new Error(
-      'Building the lint policy rule data needs Node.js 22.18 or newer, which strips types',
-    );
-  }
+async function ruleMetaEntries() {
+  requireTypeStripping(STRIPS_TYPES);
   const { RULE_META_FILE, ruleMetaSource } = await import(pathToFileURL(RULE_META_SOURCE).href);
   return [[RULE_META_FILE, await ruleMetaSource(repositoryRoot)]];
 }
@@ -138,11 +131,12 @@ async function refreshSnapshots(options, context) {
   }
 }
 
-function writeRequested(options, reference) {
-  if (options.includes(DATA_FLAG)) {
-    writeGenerated(reference.referenceDataFiles(repositoryRoot));
-    return 0;
-  }
+function writeData({ reference }) {
+  writeGenerated(reference.referenceDataFiles(repositoryRoot));
+  return 0;
+}
+
+function writeAll({ reference }) {
   writeGenerated(reference.referenceFiles(repositoryRoot));
   return 0;
 }
@@ -167,22 +161,26 @@ export async function main(options, { stderr }) {
     stderr.write(USAGE);
     return 2;
   }
-  const registry = new Map([
-    ...(await eslintRegistrySources(repositoryRoot)),
-    [KOTLIN_SCAN_REGISTRY, await kotlinScanRegistrySource(repositoryRoot)],
-    ...pmdRulesetSources(repositoryRoot),
-    ...(await ruleMetaEntries(options)),
-  ]);
-  if (!(options.includes('--check') || options.includes(DATA_FLAG))) {
-    removeStaleParts(registry);
-    writeGenerated(registry);
-  }
-  const reference = await referenceModule();
-  await buildEslintInventory(reference);
-  await refreshSnapshots(options, { stderr, reference });
-  return options.includes('--check')
-    ? reportStale(registry, reference, stderr)
-    : writeRequested(options, reference);
+  return generate(options, {
+    registry: async () => [
+      ...(await eslintRegistrySources(repositoryRoot)),
+      [KOTLIN_SCAN_REGISTRY, await kotlinScanRegistrySource(repositoryRoot)],
+      ...pmdRulesetSources(repositoryRoot),
+    ],
+    ruleMeta: ruleMetaEntries,
+    writeRegistry(registry) {
+      removeStaleParts(registry);
+      writeGenerated(registry);
+    },
+    reference: referenceModule,
+    async refresh(reference) {
+      await buildEslintInventory(reference);
+      await refreshSnapshots(options, { stderr, reference });
+    },
+    reportStale: ({ registry, reference }) => reportStale(registry, reference, stderr),
+    writeData,
+    writeAll,
+  });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {

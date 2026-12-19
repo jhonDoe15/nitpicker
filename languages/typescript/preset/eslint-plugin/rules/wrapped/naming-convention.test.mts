@@ -58,3 +58,55 @@ typescriptRuleTester().run('nitpicker/naming-convention next to import-equals', 
     },
   ],
 });
+
+const ZOD = "import { z } from 'zod';";
+const IMPORTED_BASE = "import { Base } from './base';";
+
+function chainOfSchemas(length: number): string {
+  const links = Array.from({ length }, (_, index) =>
+    index === 0
+      ? 'const part0 = z.object({});'
+      : `const part${String(index)} = part${String(index - 1)}.extend({});`,
+  );
+  return `${ZOD} ${links.join(' ')} export const Order = part${String(length - 1)}.extend({});`;
+}
+
+function withOptions(codes: readonly string[]) {
+  return codes.map((code) => ({ code, options: OPTIONS }));
+}
+
+function pascalCase(codes: readonly string[], count = 1) {
+  return codes.map((code) => ({
+    code,
+    options: OPTIONS,
+    errors: Array.from({ length: count }, () => ({ messageId: 'doesNotMatchFormat' })),
+  }));
+}
+
+typescriptRuleTester().run('nitpicker/naming-convention for schemas and components', rule, {
+  valid: withOptions([
+    `${ZOD} export const Order = z.object({});`,
+    `${ZOD} const part = z.object({}); export const Order = part.extend({}) satisfies unknown;`,
+    `${IMPORTED_BASE} export const Order = Base.extend({});`,
+    'export function render(Slot: ComponentType) {}',
+    'export function render(Slot: React.FC) {}',
+    'export function render(ItemComponent) {}',
+  ]),
+  invalid: [
+    ...pascalCase([
+      `${IMPORTED_BASE} export const Order = Base.custom({});`,
+      `${IMPORTED_BASE} export const Order = Base;`,
+      `${IMPORTED_BASE} export const Order = Base['extend']({});`,
+      'export const Order = Missing.extend({});',
+      'export const Order = 5;',
+      'export let Order;',
+      `${ZOD} let part = z.object({}); export const Order = part.extend({});`,
+      chainOfSchemas(6),
+      'export function render(Slot: string) {}',
+      'export function render(Slot: Missing) {}',
+      'export function render(Slot) {}',
+      'export function render({ Slot }) {}',
+    ]),
+    ...pascalCase(['const Left = Right.extend({}); const Right = Left.extend({});'], 2),
+  ],
+});

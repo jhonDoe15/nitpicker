@@ -305,4 +305,8 @@ describe('no-copied-constant', () => {
     expect(named.map(({ line }) => line)).toEqual([2, 3]);
     expect(namespace).toHaveLength(1);
   });
+
+  it('reports nothing for a test that holds no literal', () => {
+    expect(reported('run();')).toEqual([]);
+  });
 });

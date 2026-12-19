@@ -7,6 +7,7 @@ import {
   type ProgramLike,
 } from './recursion-identity.mts';
 import { policyPlugin, policyRule } from '../../eslint-config/registry/policy-plugins.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 
 const functional = policyPlugin('eslint-plugin-functional');
 
@@ -32,11 +33,7 @@ function isProgramLike(value: unknown): value is ProgramLike {
 }
 
 function programOf(context: ImmutableContext): ProgramLike | undefined {
-  const services: unknown = Reflect.get(context.sourceCode, 'parserServices');
-  const program: unknown =
-    typeof services === 'object' && services !== null
-      ? Reflect.get(services, 'program')
-      : undefined;
+  const program = fieldOf(Reflect.get(context.sourceCode, 'parserServices'), 'program');
   return isProgramLike(program) ? program : undefined;
 }
 

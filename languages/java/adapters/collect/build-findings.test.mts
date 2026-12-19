@@ -297,3 +297,22 @@ describe('buildFindings with the effects engine beside the report read', () => {
     expect(existsSync(engine.done)).toBe(true);
   });
 });
+
+describe('buildFindings under the kotlin preset', () => {
+  it('asks for the Kotlin plugin when the Gradle build reports no Kotlin module', () => {
+    const projectRoot = gradleProject();
+
+    expect(() =>
+      buildFindings(projectRoot, {
+        gradle: 'gradle',
+        policy: { preset: 'kotlin' },
+        spawn: (_command, _args, options) => {
+          writeEmptyModuleReport(reportDirFrom(options));
+          return spawnReturn({ status: 0 });
+        },
+      }),
+    ).toThrow(
+      'The kotlin preset needs a project that applies the Kotlin plugin (org.jetbrains.kotlin.jvm, org.jetbrains.kotlin.multiplatform or org.jetbrains.kotlin.android for Gradle, kotlin-maven-plugin for Maven); this one does not',
+    );
+  });
+});

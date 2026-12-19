@@ -2,6 +2,7 @@ import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { withoutJvmNoise } from '../../../../../../shared/messages/jvm/jvm-noise.mts';
 
 const JAVAC = 'javac';
 const TIMEOUT_MS = 60_000;
@@ -34,7 +35,11 @@ export function compileFilesStatus(
       writeFileSync(file, source);
       return file;
     });
-    return spawnSync(JAVAC, ['-d', root, ...names], { encoding: 'utf8', timeout: TIMEOUT_MS });
+    const result = spawnSync(JAVAC, ['-d', root, ...names], {
+      encoding: 'utf8',
+      timeout: TIMEOUT_MS,
+    });
+    return { ...result, stderr: withoutJvmNoise(result.stderr) };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

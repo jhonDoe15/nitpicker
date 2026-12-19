@@ -3,6 +3,11 @@ import {
   noteFailedEngine,
   noteMissingEngine,
 } from '../../../../../shared/engine/notices/notice-scope.mts';
+import {
+  TROUBLESHOOTING_ANCHORS,
+  troubleshootingUrl,
+} from '../../../../../shared/messages/troubleshooting.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { writeAdapterReport } from '../static-checks.mts';
 
 const LINT = { step: 'lint', tool: 'eslint', label: 'ESLint', unchecked: 'The lint rules' };
@@ -102,5 +107,24 @@ describe('an analyzer report with engine notices', () => {
         },
       ],
     });
+  });
+
+  it.each([
+    ['named by a text', 'failed'],
+    ['named by its arguments', { failurePrefix: 'failed', args: [] }],
+  ])('writes a failed run under the failure prefix of an adapter %s', async (_form, adapter) => {
+    const err: string[] = [];
+
+    const code = await writeAdapterReport(adapter, () => Promise.reject(new Error('boom')), {
+      stdout: { write: () => true },
+      stderr: { write: (piece: string) => err.push(piece) },
+    });
+
+    expect([code, err]).toEqual([
+      2,
+      [
+        `failed: boom. See ${textOf(troubleshootingUrl(TROUBLESHOOTING_ANCHORS.typescriptToolFails))}\n`,
+      ],
+    ]);
   });
 });

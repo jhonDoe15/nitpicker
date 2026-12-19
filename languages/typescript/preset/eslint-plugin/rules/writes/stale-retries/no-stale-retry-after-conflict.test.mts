@@ -19,35 +19,40 @@ const LOOP = (
 const error = (messageId: string, entity: string) => [{ messageId, data: { entity } }];
 
 typescriptRuleTester().run('no-stale-retry-after-conflict', rule, {
-  valid: cases(
-    [
-      `await pRetry(async () => { const row = await orderRepo.findOneByOrFail({ id }); row.status = next; return orderRepo.save(row); }, ${CONFLICTS});`,
-      `await pRetry(async () => { const row = await orderRepo.findOneByOrFail({ id }); Object.assign(row, next); return orderRepo.save(row); }, ${CONFLICTS});`,
-      `await pRetry(async () => { const row = await orderRepo.findOneByOrFail({ id }); return orderRepo.save({ ...row, status: next }); }, ${CONFLICTS});`,
-      `await pRetry(async () => { const row = await orderRepo.findOneByOrFail({ id }); return orderRepo.save(apply(row, next)); }, ${CONFLICTS});`,
-      `await retry(async () => { order = await orderRepo.findOneByOrFail({ id }); order.status = next; return orderRepo.save(order); }, ${CONFLICTS});`,
-      `await pRetry(async () => { const current = await orderRepo.findOneByOrFail({ id }); log(current); return orderRepo.save(order); }, ${CONFLICTS});`,
-      `await pRetry(async () => { await order.reload(); order.status = next; return orderRepo.save(order); }, ${CONFLICTS});`,
-      `await pRetry(async () => { await orderRepo.manager.refresh(order); return orderRepo.save(order); }, ${CONFLICTS});`,
-      LOOP(
-        'await orderRepo.save(order);',
-        'if (!(error instanceof OptimisticLockVersionMismatchError)) { throw error; } await order.reload();',
-      ),
-      'await pRetry(() => orderRepo.save(order), { retries: 3 });',
-      `await pRetry(() => other.save(order), ${CONFLICTS});`,
-      'await pRetry(() => orderRepo.save(order));\nconst kind = OptimisticLockVersionMismatchError;',
-      LOOP(
-        'const row = await orderRepo.findOneByOrFail({ id }); row.status = next; await orderRepo.save(row);',
-      ),
-      LOOP(
-        'order = await orderRepo.findOneByOrFail({ id }); order.status = next; await orderRepo.save(order);',
-      ),
-      LOOP('await orderRepo.save(order);', 'log(error);'),
-      `await orderRepo.save(order);`,
-      `for (const item of items) { await orderRepo.save(item); }`,
-      `const fresh = await orderRepo.findOneByOrFail({ id }); await orderRepo.save(fresh);`,
-    ].map(inFunction),
-  ),
+  valid: [
+    {
+      code: "import pRetry from 'p-retry';\nexport async function run(repo, order) { await pRetry(() => repo.save(order)); }",
+    },
+    ...cases(
+      [
+        `await pRetry(async () => { const row = await orderRepo.findOneByOrFail({ id }); row.status = next; return orderRepo.save(row); }, ${CONFLICTS});`,
+        `await pRetry(async () => { const row = await orderRepo.findOneByOrFail({ id }); Object.assign(row, next); return orderRepo.save(row); }, ${CONFLICTS});`,
+        `await pRetry(async () => { const row = await orderRepo.findOneByOrFail({ id }); return orderRepo.save({ ...row, status: next }); }, ${CONFLICTS});`,
+        `await pRetry(async () => { const row = await orderRepo.findOneByOrFail({ id }); return orderRepo.save(apply(row, next)); }, ${CONFLICTS});`,
+        `await retry(async () => { order = await orderRepo.findOneByOrFail({ id }); order.status = next; return orderRepo.save(order); }, ${CONFLICTS});`,
+        `await pRetry(async () => { const current = await orderRepo.findOneByOrFail({ id }); log(current); return orderRepo.save(order); }, ${CONFLICTS});`,
+        `await pRetry(async () => { await order.reload(); order.status = next; return orderRepo.save(order); }, ${CONFLICTS});`,
+        `await pRetry(async () => { await orderRepo.manager.refresh(order); return orderRepo.save(order); }, ${CONFLICTS});`,
+        LOOP(
+          'await orderRepo.save(order);',
+          'if (!(error instanceof OptimisticLockVersionMismatchError)) { throw error; } await order.reload();',
+        ),
+        'await pRetry(() => orderRepo.save(order), { retries: 3 });',
+        `await pRetry(() => other.save(order), ${CONFLICTS});`,
+        'await pRetry(() => orderRepo.save(order));\nconst kind = OptimisticLockVersionMismatchError;',
+        LOOP(
+          'const row = await orderRepo.findOneByOrFail({ id }); row.status = next; await orderRepo.save(row);',
+        ),
+        LOOP(
+          'order = await orderRepo.findOneByOrFail({ id }); order.status = next; await orderRepo.save(order);',
+        ),
+        LOOP('await orderRepo.save(order);', 'log(error);'),
+        `await orderRepo.save(order);`,
+        `for (const item of items) { await orderRepo.save(item); }`,
+        `const fresh = await orderRepo.findOneByOrFail({ id }); await orderRepo.save(fresh);`,
+      ].map(inFunction),
+    ),
+  ],
   invalid: [
     {
       code: inFunction(

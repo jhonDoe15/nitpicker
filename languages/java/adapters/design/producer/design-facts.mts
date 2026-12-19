@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { isGeneratedJvm } from '../../generated/generated-sources.mts';
+import { toolJava } from './design-jdk.mts';
 import { compileDesignProgram, runDesignProgram } from './design-program.mts';
 import { removeQuietly } from '../../../builds/cleanup/remove-quietly.mts';
 import type { JavaEnvironment, JavaSpawn } from '../../typed/java-values.mts';
@@ -139,12 +140,13 @@ function programFacts({
   const fileList = path.join(work, 'files.txt');
   writeFileSync(fileList, files.join('\n'));
   const spawned = spawn === undefined ? {} : { spawn };
+  const jdk = toolJava({ java, environment, ...spawned });
   runDesignProgram({
-    classes: compileDesignProgram({ environment, ...spawned }),
+    classes: compileDesignProgram({ environment, java: jdk, ...spawned }),
     projectRoot,
     fileList,
     output: target,
-    java,
+    java: jdk,
     ...spawned,
   });
   return JSON.parse(readFileSync(target, 'utf8'));

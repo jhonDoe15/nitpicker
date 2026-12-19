@@ -54,6 +54,10 @@ tester.run('no-repeated-call', rule, {
       errors: [CALL('lookup(key)')],
     },
     {
+      code: `export function f(key: string) { return !lookup(key) ? false : lookup(key)?.enabled; }${LOOKUP}`,
+      errors: [CALL('lookup(key)')],
+    },
+    {
       code: 'export class Types { typeOf(name: string): string | undefined { return undefined; } check(name: string) { if (this.typeOf(name) !== undefined) { const type = this.typeOf(name); return type; } return ""; } }',
       errors: [CALL('this.typeOf(name)')],
     },

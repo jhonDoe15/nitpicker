@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { type ESLint, Linter, type Rule } from 'eslint';
 import jest from 'eslint-plugin-jest';
 import { describe, expect, it } from 'vitest';
@@ -10,10 +10,15 @@ import {
   policyRule,
   policySharedConfig,
   preloadPolicyEntries,
+  preloadUnlessMetadataOnly,
   tseslint,
 } from './policy-plugins.mts';
 import { ruleModulesNamed } from '../../eslint-plugin/plugin-rules.mts';
-import { withLazySourceOf } from './lazy-rules.mts';
+import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
+import { loadedValue } from './lazy-loading.mts';
+import { lazyRule, policyLazyParser, ruleDataOf, withLazySourceOf } from './lazy-rules.mts';
+
+const tree = scratchTrees('nitpicker-lazy-registry-');
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../../../../', import.meta.url));
 const POLICY_ENTRIES = [
@@ -157,5 +162,123 @@ describe('the lint policy registry', () => {
     ]);
 
     expect(loaded).toEqual([import.meta.resolve('eslint-plugin-jest')]);
+  });
+});
+
+describe('preloading for the wrapper module', () => {
+  const entries = [
+    {
+      plugins: { jest: policyPlugin('eslint-plugin-jest') },
+      rules: { 'jest/no-focused-tests': 'error' },
+    },
+  ];
+
+  it('loads the rule modules unless the module was imported for its metadata only', async () => {
+    const plain = pathToFileURL('/project/wrapper.mjs').href;
+
+    await expect(preloadUnlessMetadataOnly(entries, `${plain}?run=1`)).resolves.toEqual([
+      import.meta.resolve('eslint-plugin-jest'),
+    ]);
+    await expect(preloadUnlessMetadataOnly(entries, `${plain}?metadata-only=`)).resolves.toEqual(
+      [],
+    );
+  });
+});
+
+describe('shared configurations of the registry', () => {
+  it('refuses a key that holds no configuration and one that is not a single object', () => {
+    expect(() => policySharedConfig('eslint-plugin-unknown/recommended')).toThrow(
+      'npm run gen:rules',
+    );
+    expect(() => policySharedConfig('typescript-eslint/strictTypeChecked')).toThrow(
+      'The shared configuration typescript-eslint/strictTypeChecked is not one configuration object',
+    );
+  });
+});
+
+function moduleUrl(source: string): string {
+  const folder = tree({ 'module.cjs': source });
+  return pathToFileURL(`${folder}/module.cjs`).href;
+}
+
+const REPORTING_RULE = [
+  'module.exports = { create(context) {',
+  "  return { Program(node) { context.report({ node, message: 'hit' }); } };",
+  '} };',
+].join('\n');
+
+function linted(rule: Rule.RuleModule) {
+  return new Linter().verify('const a = 1;', [
+    { plugins: { sample: { rules: { rule } } }, rules: { 'sample/rule': 'error' } },
+  ]);
+}
+
+function whole(module: unknown): unknown {
+  return module;
+}
+
+describe('rules and parsers loaded when first used', () => {
+  it('reads a rule without meta or plain fields from its data', () => {
+    const decode = (encoded: unknown): unknown => encoded;
+
+    expect([
+      ruleDataOf({}, decode),
+      ruleDataOf({ meta: { a: 1 }, fields: { b: 2 } }, decode),
+    ]).toEqual([{}, { meta: { a: 1 }, fields: { b: 2 } }]);
+  });
+
+  it('gives a lazy rule without meta only its fields, and runs the rule of its module', () => {
+    const url = moduleUrl(REPORTING_RULE);
+    const rule = lazyRule({ url, pick: whole }, { fields: { fixable: 'code' } });
+
+    expect(Object.keys(rule).sort()).toEqual(['create', 'fixable']);
+    expect(linted(rule).map(({ message }) => message)).toEqual(['hit']);
+  });
+
+  it('refuses a module that holds no rule', () => {
+    const url = moduleUrl("module.exports = { create: 'no' };");
+
+    expect(() => linted(lazyRule({ url, pick: whole }, {}))).toThrow(
+      `${url} does not hold an ESLint rule`,
+    );
+  });
+
+  it('refuses a module that does not hold the value the policy names', () => {
+    const url = moduleUrl('module.exports = {};');
+
+    expect(() => loadedValue({ url, pick: () => undefined })).toThrow(
+      `${url} does not hold the value nitpicker's lint policy names`,
+    );
+  });
+
+  it('calls the method of a lazy parser and refuses a module without it', () => {
+    const url = moduleUrl('module.exports = { parseForESLint(code) { return { ast: code }; } };');
+    const parser = policyLazyParser(
+      'sample',
+      { url, pick: whole },
+      { methods: ['parseForESLint'] },
+    );
+    const lacking = policyLazyParser(
+      'sample',
+      { url, pick: () => ({}) },
+      { methods: ['parseForESLint'] },
+    );
+    const plain = policyLazyParser(
+      'sample',
+      { url, pick: () => 'text' },
+      { methods: ['parseForESLint'] },
+    );
+
+    expect(parser.parseForESLint('code')).toEqual({ ast: 'code' });
+    expect(() => lacking.parseForESLint('code')).toThrow(`${url} has no parseForESLint`);
+    expect(() => plain.parseForESLint('code')).toThrow(`${url} has no parseForESLint`);
+  });
+
+  it('refuses parser data that names no parseForESLint method', () => {
+    const url = moduleUrl('module.exports = {};');
+
+    expect(() => policyLazyParser('sample', { url, pick: whole }, { methods: [] })).toThrow(
+      'The registry data of the parser sample names no parseForESLint method',
+    );
   });
 });

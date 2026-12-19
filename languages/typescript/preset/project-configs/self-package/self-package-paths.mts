@@ -107,10 +107,7 @@ function inheritedPaths(
   if (paths === undefined) {
     return {};
   }
-  const base =
-    optionalText(fieldOf(parsed.options, 'baseUrl')) ??
-    optionalText(pathsBasePath) ??
-    projectDirectory;
+  const base = optionalText(fieldOf(parsed.options, 'baseUrl')) ?? textOf(pathsBasePath);
   return Object.fromEntries(
     Object.entries(paths).map(([key, targets]) => [
       key,

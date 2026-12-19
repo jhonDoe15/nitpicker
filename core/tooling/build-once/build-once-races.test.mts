@@ -25,6 +25,7 @@ vi.mock('node:fs', async (importOriginal) => {
 });
 
 const { buildOnce } = await import('./build-once.mts');
+const { buildOnceAsync } = await import('./build-once-async.mts');
 
 const ABSENT_PROCESS_ID = 2_147_483_646;
 const { temporaryRoot } = useGitFixtures();
@@ -67,6 +68,20 @@ describe('buildOnce races', () => {
     const build = vi.fn(() => 'own');
 
     expect(buildOnce('key', build, { directory })).toBe('from the other builder');
+
+    expect(build).not.toHaveBeenCalled();
+    expect(readdirSync(directory)).toEqual(['key.result']);
+  });
+
+  it('returns the result another builder finished before this async caller got the lock', async () => {
+    const directory = sharedDirectory();
+    hooks.beforeLockCreate = () => {
+      hooks.beforeLockCreate = () => {};
+      writeFileSync(path.join(directory, 'key.result'), 'from the other builder');
+    };
+    const build = vi.fn(() => Promise.resolve('own'));
+
+    expect(await buildOnceAsync('key', build, { directory })).toBe('from the other builder');
 
     expect(build).not.toHaveBeenCalled();
     expect(readdirSync(directory)).toEqual(['key.result']);
