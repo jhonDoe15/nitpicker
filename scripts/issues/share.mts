@@ -33,12 +33,8 @@ function cellsOf(nodes: readonly Node[]): Cell[] {
   });
   const byNumber = new Map(cells.map((cell) => [cell.node.number, cell]));
   for (const cell of cells) {
-    for (const number of new Set(cell.node.blockedBy)) {
-      const blocker = byNumber.get(number);
-      if (blocker && blocker !== cell) {
-        cell.blockers.push(blocker);
-      }
-    }
+    const found = [...new Set(cell.node.blockedBy)].flatMap((number) => byNumber.get(number) ?? []);
+    cell.blockers.push(...found.filter((blocker) => blocker !== cell));
   }
   return cells;
 }
