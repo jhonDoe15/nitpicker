@@ -17,6 +17,27 @@ import jakarta.annotation.PostConstruct;
   private int initial = 1;
   @PostConstruct void init() { this.ready = 1; mixed = 2; }
   public void change() { mixed++; this.count = 3; }
+}
+class Helpers {
+  Helpers() { first(); this.direct(); }
+  private void first() { java.net.http.HttpClient.newHttpClient(); }
+  private void direct() { java.net.http.HttpClient.newHttpClient(); }
+  @org.springframework.context.annotation.Bean
+  Object factory() { second(); shared(); return new Object(); }
+  private void second() { java.net.http.HttpClient.newHttpClient(); }
+  public void afterSingletonsInstantiated() { Runnable task = this::third; }
+  private void third() { java.net.http.HttpClient.newHttpClient(); }
+  public void other() { shared(); }
+  private void shared() { java.net.http.HttpClient.newHttpClient(); }
+  private void unused() { java.net.http.HttpClient.newHttpClient(); }
+  @org.springframework.context.annotation.Bean(initMethod = "warm")
+  Loader loader() { return new Loader(); }
+}
+class Loader {
+  void warm() { java.net.http.HttpClient.newHttpClient(); }
+}
+class Other {
+  void warm() { java.net.http.HttpClient.newHttpClient(); }
 }`;
 
 const BUILD = `repositories { mavenCentral() }
@@ -37,7 +58,7 @@ tasks.register('checkFallback', JavaExec) {
 describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')('Spring rules on PMD', () => {
   const projectWith = useTempProjects('nitpicker-spring-fallback-');
 
-  it('keeps mixed and public writes and fields that could be final', () => {
+  it('distinguishes setup from public writes and shared or unused helpers', () => {
     const root = projectWith({
       'settings.gradle': '',
       'build.gradle': BUILD,
@@ -59,5 +80,8 @@ describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')('Spring rules on PMD'
     expect(
       [...report.matchAll(/Sample\.java:(\d+):\s+SpringImmutableBeans:/gu)].map((row) => row[1]),
     ).toEqual(['7', '8', '9']);
+    expect(
+      [...report.matchAll(/Sample\.java:(\d+):\s+SpringHttpClientPerCall:/gu)].map((row) => row[1]),
+    ).toEqual(['23', '24', '32']);
   }, 200_000);
 });

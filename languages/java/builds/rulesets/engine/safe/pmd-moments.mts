@@ -1,4 +1,12 @@
+const BEAN_INIT = `(@Arity = 0 and (
+  let $owner := ancestor::ClassDeclaration[1]/@SimpleName, $method := @Name
+  return exists(root(.)//MethodDeclaration[ClassType/@SimpleName = $owner]
+    /ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Bean')]
+    /AnnotationMemberList/MemberValuePair[@Name = 'initMethod']/StringLiteral[@ConstValue = $method])
+))`;
+
 const POST_CONSTRUCT = [
+  BEAN_INIT,
   "pmd-java:hasAnnotation('jakarta.annotation.PostConstruct')",
   "pmd-java:hasAnnotation('javax.annotation.PostConstruct')",
   "(@Name = 'afterPropertiesSet' and @Arity = 0)",
@@ -41,6 +49,18 @@ const ARGUMENT = /'([^']*)'/gu;
 const UNIT =
   'ancestor-or-self::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer][1]';
 
+function runsAt(test: string): string {
+  return `(let $direct := function($unit) { exists($unit[${test}]) },
+      $unit := ${UNIT}
+    return $direct($unit) or exists($unit[self::MethodDeclaration][pmd-java:modifiers() = 'private'][
+      let $method := @Name,
+          $body := parent::ClassBody,
+          $uses := $body//(MethodCall[not(*[1][not(self::ArgumentList or self::TypeArguments or self::ThisExpression)])]
+            | MethodReference[ThisExpression])[@MethodName = $method][ancestor::ClassBody[1] is $body]
+      return exists($uses) and empty($uses[not($direct(${UNIT}))])
+    ]))`;
+}
+
 function writtenOnlyAt(names: readonly string[], test: string): string {
   const setup = names.includes('setup') || names.includes('init');
   const construction = setup || names.includes('construction');
@@ -67,5 +87,5 @@ export function pmdMoments(call: string): string {
   if (call.startsWith('nitpicker:writtenOnlyAt(')) {
     return writtenOnlyAt(names, test);
   }
-  return call.startsWith('nitpicker:runsAt(') ? `exists(${UNIT}[${test}])` : 'false()';
+  return call.startsWith('nitpicker:runsAt(') ? runsAt(test) : 'false()';
 }

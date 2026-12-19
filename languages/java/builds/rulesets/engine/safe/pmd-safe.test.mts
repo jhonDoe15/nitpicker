@@ -43,20 +43,12 @@ describe('pmdSafeRulesets', () => {
 ]]></value></property></properties></rule></ruleset>`,
     });
     const [copy] = pmdSafeRulesets([path.join(root, 'facts.xml')], root);
-    const unit = 'self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer';
-    const postConstruct =
-      "self::MethodDeclaration[pmd-java:hasAnnotation('jakarta.annotation.PostConstruct') or " +
-      "pmd-java:hasAnnotation('javax.annotation.PostConstruct') or " +
-      "(@Name = 'afterPropertiesSet' and @Arity = 0)]";
-    const construction = 'self::ConstructorDeclaration or self::Initializer[not(@Static = true())]';
-    const around = `exists(ancestor-or-self::*[${unit}][1]`;
-    const methodCall = `//MethodCall[${around}[${postConstruct}])]`;
-    const fieldAccess = `//FieldAccess[${around}[${construction}])]`;
-    expect(readFileSync(copy ?? '', 'utf8')).toBe(
-      `${HEAD}<rule name="Asks"><properties><property name="xpath"><value><![CDATA[
-${methodCall} | ${fieldAccess}
-]]></value></property></properties></rule></ruleset>`,
-    );
+    const rewritten = readFileSync(copy ?? '', 'utf8');
+    expect(rewritten).not.toContain('nitpicker:');
+    expect(rewritten).toContain("pmd-java:hasAnnotation('jakarta.annotation.PostConstruct')");
+    expect(rewritten).toContain("MemberValuePair[@Name = 'initMethod']");
+    expect(rewritten).toContain('MethodReference[ThisExpression]');
+    expect(rewritten).toContain('self::Initializer[not(@Static = true())]');
   });
 
   it('hands back a ruleset with no fact call, and a name it cannot find, as they are', () => {
