@@ -8,6 +8,7 @@ const SHOWN = 'shown';
 export const VALUE_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   OptionalReturnNull: ['NP_OPTIONAL_RETURN_NULL'],
   FindBadEndOfStreamCheck: ['EOS_BAD_END_OF_STREAM_CHECK'],
+  FindBadForLoop: ['QF_QUESTIONABLE_FOR_LOOP'],
   DontIgnoreResultOfPutIfAbsent: ['RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED'],
 };
 
@@ -52,6 +53,10 @@ export const VALUES_PLACED: Readonly<Record<string, Placed>> = {
     text: 'Data read is converted before comparison to -1',
     levels: { 2: ERROR },
     placement: SHOWN,
+  },
+  QF_QUESTIONABLE_FOR_LOOP: {
+    text: 'Complicated, subtle or wrong increment in for-loop',
+    levels: { 2: NOTE },
   },
   RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED: {
     text: 'Return value of putIfAbsent ignored, value passed to putIfAbsent reused',

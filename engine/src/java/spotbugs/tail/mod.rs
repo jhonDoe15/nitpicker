@@ -3,6 +3,7 @@
 mod casts;
 mod doubles;
 mod enums;
+mod loops;
 mod overridable;
 mod starts;
 mod waits;
@@ -24,6 +25,7 @@ pub const PATTERNS: &[&str] = &[
     enums::MUTABLE,
     doubles::DOUBLE,
     doubles::PARTIAL,
+    loops::RULE,
     overridable::CONSTRUCTOR,
     overridable::CLONE,
     overridable::READ_OBJECT,
@@ -41,6 +43,7 @@ pub fn tail<'a>(context: &Context<'a>, class: Node<'a>) {
     starts::check(context, &own, class, &methods);
     enums::check(context, &own, class);
     doubles::check(context, &own, &methods);
+    loops::check(context, &methods);
     overridable::check(context, &own, &methods);
 }
 
