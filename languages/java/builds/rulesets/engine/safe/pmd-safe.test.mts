@@ -6,13 +6,13 @@ import { pmdSafeRulesets } from './pmd-safe.mts';
 
 const HEAD = '<ruleset name="demo" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">';
 const FACTS = `${HEAD}<rule name="Asks"><properties><property name="xpath"><value><![CDATA[
-//FieldDeclaration[not(nitpicker:writtenOnlyAt('setup', 'shutdown') and nitpicker:injected())]
+//FieldDeclaration[not(nitpicker:changedOnlyAt('setup', 'shutdown') and nitpicker:runsAt('health'))]
 ]]></value></property></properties></rule></ruleset>`;
 
 describe('pmdSafeRulesets', () => {
   const projectWith = useTempProjects('nitpicker-pmd-safe-');
 
-  it('reads every fact call as false() in a copy, and points the rulesets that use the rule to it', () => {
+  it('reads an unsupported fact call as false() in a copy, and points the rulesets that use the rule to it', () => {
     const root = projectWith({
       'rules/facts.xml': FACTS,
       'rules/plain.xml': `${HEAD}<rule ref="category/java/bestpractices.xml/MissingOverride"/></ruleset>`,
@@ -30,7 +30,7 @@ describe('pmdSafeRulesets', () => {
     );
     expect(readFileSync(facts, 'utf8')).toBe(
       FACTS.replace(
-        "nitpicker:writtenOnlyAt('setup', 'shutdown') and nitpicker:injected()",
+        "nitpicker:changedOnlyAt('setup', 'shutdown') and nitpicker:runsAt('health')",
         'false() and false()',
       ),
     );

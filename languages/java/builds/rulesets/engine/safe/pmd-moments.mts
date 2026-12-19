@@ -4,14 +4,19 @@ const POST_CONSTRUCT = [
   "(@Name = 'afterPropertiesSet' and @Arity = 0)",
 ];
 
-const INJECTION = [
-  'org.springframework.context.annotation.Bean',
+const FIELD_INJECTION = [
   'org.springframework.beans.factory.annotation.Autowired',
   'jakarta.inject.Inject',
   'javax.inject.Inject',
   'jakarta.annotation.Resource',
   'javax.annotation.Resource',
 ].map((name) => `pmd-java:hasAnnotation('${name}')`);
+
+const INJECTION = [
+  "pmd-java:hasAnnotation('org.springframework.context.annotation.Bean')",
+  ...FIELD_INJECTION,
+];
+const INJECTED = `self::FieldDeclaration[${[...FIELD_INJECTION, "pmd-java:hasAnnotation('org.springframework.beans.factory.annotation.Value')"].join(' or ')}]`;
 
 const STARTUP = [
   "(@Name = 'run' and @Arity = 1)",
@@ -33,16 +38,34 @@ const MOMENTS: Readonly<Record<string, readonly string[]>> = {
 
 const ARGUMENT = /'([^']*)'/gu;
 
-/**
- * What PMD reads for `nitpicker:runsAt(...)`: the nearest method, constructor or initializer
- * around the node declares one of the set-up moments by its own annotations or name. The other
- * moments, and every other fact, read `false()`.
- */
+const UNIT =
+  'ancestor-or-self::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer][1]';
+
+function writtenOnlyAt(names: readonly string[], test: string): string {
+  const setup = names.includes('setup') || names.includes('init');
+  const construction = setup || names.includes('construction');
+  const initial = construction ? 'VariableDeclarator/*[2]' : 'false()';
+  const injected = setup ? INJECTED : 'false()';
+  return `exists(self::FieldDeclaration[pmd-java:modifiers() = 'private'][count(VariableDeclarator) = 1][
+    let $n := VariableDeclarator/VariableId/@Name,
+        $writes := ancestor::ClassBody[1]//(AssignmentExpression | UnaryExpression[@Operator = ('++', '--')])
+          /*[1][self::VariableAccess or self::FieldAccess][@Name = $n]
+    return (${initial} or ${injected} or exists($writes))
+      and empty($writes[not(self::VariableAccess or ThisExpression) or not(${UNIT}[${test}])])
+  ])`;
+}
+
 export function pmdMoments(call: string): string {
-  const tests = [...call.matchAll(ARGUMENT)].flatMap(([, name = '']) => MOMENTS[name] ?? []);
-  if (!call.startsWith('nitpicker:runsAt(') || tests.length === 0) {
+  if (call === 'nitpicker:injected()') {
+    return `exists(${INJECTED})`;
+  }
+  const names = [...call.matchAll(ARGUMENT)].map(([, name = '']) => name);
+  const test = names.flatMap((name) => MOMENTS[name] ?? []).join(' or ');
+  if (test === '') {
     return 'false()';
   }
-  const unit = 'self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer';
-  return `exists(ancestor-or-self::*[${unit}][1][${tests.join(' or ')}])`;
+  if (call.startsWith('nitpicker:writtenOnlyAt(')) {
+    return writtenOnlyAt(names, test);
+  }
+  return call.startsWith('nitpicker:runsAt(') ? `exists(${UNIT}[${test}])` : 'false()';
 }
