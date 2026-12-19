@@ -16,6 +16,7 @@ import {
   MODULE_COMMANDS,
   type BuildWide,
 } from './module-settings.mts';
+import { sessionInbox, sessionsOf, type EngineSessions } from './session/engine-session.mts';
 
 type Held = {
   readonly argumentList: readonly string[];
@@ -91,6 +92,7 @@ type Pool = {
   readonly launch: EngineLaunch;
   readonly width: number;
   readonly log: EngineLog | undefined;
+  readonly sessions: EngineSessions | undefined;
 };
 
 function failed(group: readonly Held[], error: unknown): void {
@@ -204,6 +206,12 @@ function answered(together: Together, ran: EngineRun): void {
   }
 }
 
+function moduleCommand({ options, settings }: Held, { sessions }: Pool): string[] {
+  const inbox =
+    sessions === undefined ? undefined : sessionInbox(sessions, { ...options, settings });
+  return inbox === undefined ? ['java-module'] : ['java-module', '--session', inbox];
+}
+
 function togetherStart(group: Group, pool: Pool): Start {
   return guarded(group, () => {
     const [first] = group;
@@ -214,7 +222,7 @@ function togetherStart(group: Group, pool: Pool): Start {
     try {
       const { request, handBack } = requestIn(directory, group);
       const wait = pool.launch(
-        [...buildWideArguments(first.settings), 'java-module', request],
+        [...buildWideArguments(first.settings), ...moduleCommand(first, pool), request],
         first.options,
       );
       return () => {
@@ -235,6 +243,8 @@ export type ModuleLaunchOptions = {
   readonly log?: EngineLog | undefined;
   /** How many engine processes run at once: requests, calls that run alone, and the calls of a request rerun alone. */
   readonly width?: number | undefined;
+  /** Where requests go to a build session (`java-module --session`); by default the one the environment names. */
+  readonly sessions?: EngineSessions | undefined;
 };
 
 /**
@@ -243,13 +253,14 @@ export type ModuleLaunchOptions = {
  * one request. A family the engine hands back gets the status and reason its own call would have ended with. A call
  * that cannot be a family, a group of one, and every call of a request the engine could not answer (a usage
  * failure, no hand-back file, a process that was killed) run alone, as `launch` starts them; a request that did not
- * finish in time ends every call it holds. No more than `width` processes run at once.
+ * finish in time ends every call it holds. No more than `width` processes run at once. With `sessions`, a request
+ * goes to the build session of its group, which the first request of the group starts.
  */
 export function moduleLaunch(
   launch: EngineLaunch,
-  { log, width = Number.POSITIVE_INFINITY }: ModuleLaunchOptions = {},
+  { log, width = Number.POSITIVE_INFINITY, sessions = sessionsOf() }: ModuleLaunchOptions = {},
 ): EngineLaunch {
-  const pool: Pool = { launch, width, log };
+  const pool: Pool = { launch, width, log, sessions };
   let pending: Held[] = [];
   function flush(): void {
     const taken = pending;

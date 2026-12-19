@@ -57,6 +57,10 @@ import type {
   PrepareRequest,
 } from './typed/maven-build-types.mts';
 import { runnerEnvironment } from './parallel/calls/call-environment.config.mts';
+import {
+  withEngineSessions,
+  withSessionRoot,
+} from '../../../shared/engine/module/session/engine-session.mts';
 
 const REPORT_CLOCK_SKEW_MS = 2000;
 
@@ -250,22 +254,30 @@ function presetInWork(
     pinned: run.pinned,
     warn: options.warn ?? { write: () => undefined },
   });
-  const engine = { ...run, ...prepared, environment, effectsOptions: effectsOptions(projectRoot) };
-  const testsFailures = withMavenEffects(
-    engine,
-    () =>
-      analyzeAll({
-        ...engine,
-        testsSkipped: timedOut.length > 0,
-        pitDeadline,
-        configs,
-        policy,
-        kotlin,
-        work,
-        project: guardProject(projectRoot, policy, built),
-      }),
-    hosts,
-  );
+  const testsFailures = withEngineSessions(work, (sessions) => {
+    const toolEnvironment = withSessionRoot(environment, sessions) ?? environment;
+    const engine = {
+      ...run,
+      ...prepared,
+      environment: toolEnvironment,
+      effectsOptions: effectsOptions(projectRoot),
+    };
+    return withMavenEffects(
+      engine,
+      () =>
+        analyzeAll({
+          ...engine,
+          testsSkipped: timedOut.length > 0,
+          pitDeadline,
+          configs,
+          policy,
+          kotlin,
+          work,
+          project: guardProject(projectRoot, policy, built),
+        }),
+      hosts,
+    );
+  });
   return {
     moduleDirs: modules.map((module) => module.basedir),
     testsFailures: [...testsFailures, ...timedOut],

@@ -1,15 +1,21 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fieldOf, parseJson, textOf } from '../../values/readers.mts';
 import { useTempProjects } from '../../test-support/temp-projects.mts';
 import type { EngineLaunch, EngineRun } from '../engine-run.mts';
 import { moduleLaunch } from './module-launch.mts';
 import { BUILD_WIDE_SETTINGS, PER_REQUEST_SETTINGS } from './module-settings.mts';
+import type { SessionCall } from './session/engine-session.mts';
+import { SESSIONS_VARIABLE } from './session/sessions-root.config.mts';
 
 const projectWith = useTempProjects('nitpicker-module-launch-');
 const OPTIONS = { binary: '/engine', environment: { A: '1' } };
 const DONE: EngineRun = { status: 0, stdout: '', stderr: '' };
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 type Call = { readonly argumentList: readonly string[]; readonly request?: unknown };
 
@@ -21,8 +27,7 @@ function engineOf(answer: (argumentList: readonly string[]) => EngineRun): {
   const calls: Call[] = [];
   const events: string[] = [];
   const launch: EngineLaunch = (argumentList) => {
-    const at = argumentList.indexOf('java-module');
-    const file = at < 0 ? undefined : argumentList[at + 1];
+    const file = argumentList.includes('java-module') ? argumentList.at(-1) : undefined;
     const request: unknown =
       file === undefined ? undefined : JSON.parse(readFileSync(file, 'utf8'));
     calls.push({ argumentList, request });
@@ -40,7 +45,7 @@ function writingHandBack(
   families: readonly unknown[],
 ): (argumentList: readonly string[]) => EngineRun {
   return (argumentList) => {
-    const file = argumentList[argumentList.indexOf('java-module') + 1] ?? '';
+    const file = argumentList.at(-1) ?? '';
     const handBack = textOf(fieldOf(parseJson(readFileSync(file, 'utf8')), 'handBack'));
     writeFileSync(handBack, JSON.stringify({ command: 'java-module', families }));
     return DONE;
@@ -225,6 +230,49 @@ describe('moduleLaunch', () => {
     expect(engine.calls).toHaveLength(4);
     held();
     expect(engine.calls).toHaveLength(5);
+  });
+
+  it('hands each request to the session of its group, which the request starts', () => {
+    const root = projectWith({});
+    const started: (readonly [string, SessionCall])[] = [];
+    const sessions = {
+      root,
+      start: (inbox: string, call: SessionCall) => started.push([inbox, call]),
+    };
+    const engine = engineOf(writingHandBack([]));
+    const launch = moduleLaunch(engine.launch, { sessions });
+    const main = launch(MAIN, OPTIONS);
+    launch(TEST, OPTIONS);
+    launch([...MAIN, '--synthetic-parameter-names'], OPTIONS);
+    launch([...TEST, '--synthetic-parameter-names'], OPTIONS);
+
+    expect(main()).toStrictEqual(DONE);
+    const inboxes = engine.calls.map(({ argumentList }) => {
+      const at = argumentList.indexOf('--session');
+      expect(argumentList.slice(at - 1, at)).toStrictEqual(['java-module']);
+      return argumentList[at + 1];
+    });
+    expect(new Set(inboxes).size).toBe(2);
+    expect(inboxes.every((inbox) => path.dirname(inbox ?? '') === root)).toBe(true);
+    expect(started.map(([inbox]) => inbox)).toStrictEqual(inboxes);
+    expect(started.map(([, call]) => call.settings)).toStrictEqual([
+      [['--jdk', '/jdk']],
+      [
+        ['--jdk', '/jdk'],
+        ['--synthetic-parameter-names', undefined],
+      ],
+    ]);
+  });
+
+  it('sends the request to a process of its own when sessions are off', () => {
+    vi.stubEnv(SESSIONS_VARIABLE, 'off');
+    const engine = engineOf(writingHandBack([]));
+    const launch = moduleLaunch(engine.launch);
+    const main = launch(MAIN, OPTIONS);
+    launch(TEST, OPTIONS);
+
+    expect(main()).toStrictEqual(DONE);
+    expect(engine.calls[0]?.argumentList).not.toContain('--session');
   });
 
   it('keeps its lists of settings in step with the engine', () => {

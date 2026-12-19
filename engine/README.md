@@ -213,7 +213,8 @@ the listings and decoded classes of earlier ones. A jar is kept under its canoni
 folder under the bytes, the count and the latest time of the files under it, so a folder that the build recompiles
 between two units is listed again. The scheduler and the inbox (`src/engine/session/`) know no language: a kind of
 unit (`session::Units`, here `src/java/module/unit.rs`) says how to estimate, serve and keep what its units share.
-#4444 makes the Gradle and the Maven runners use the session the same way.
+The Gradle and the Maven runners use it through `moduleLaunch` (#4444): one session per group of build-wide settings,
+started by the group's first request (`docs/internals.md`, "Engine sessions").
 
 **Budget.** `--memory-budget-mb` defaults to half the machine's memory (4 GB where it is unknown). A unit's footprint
 is estimated as 48 MB plus 40 times the bytes of its source files (each counted once: `--files` lists and source

@@ -1,4 +1,9 @@
+import { tmpdir } from 'node:os';
 import path from 'node:path';
+import {
+  withEngineSessions,
+  withSessionRoot,
+} from '../../../../shared/engine/module/session/engine-session.mts';
 import { runJavaDuplicates } from '../metrics/java-duplicates.mts';
 import { runKotlinDuplicates } from '../kotlin/kotlin-duplicates.mts';
 import { readOptions } from '../options/java-read-options.mts';
@@ -90,10 +95,20 @@ function runJavaPreset(
         budget,
       });
       const checkTests = testsFailedModules.length === 0 && !testsSkipped;
-      const run = { gradle, budget, reportBase, policy, spawn, environment, failedTools };
-      for (const stage of stages) {
-        runGradleStage({ args: stage(), checkTests, projectRoot, since, ...run });
-      }
+      withEngineSessions(tmpdir(), (sessions) => {
+        const toolEnvironment = withSessionRoot(environment, sessions);
+        const run = { gradle, budget, reportBase, policy, spawn, failedTools };
+        for (const stage of stages) {
+          runGradleStage({
+            args: stage(),
+            checkTests,
+            projectRoot,
+            since,
+            environment: toolEnvironment,
+            ...run,
+          });
+        }
+      });
     });
   });
 }
