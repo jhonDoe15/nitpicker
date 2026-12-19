@@ -10,8 +10,8 @@ function parsedPlan(file: string): unknown {
       readFileSync(file, 'utf8'),
       (_: string, value: unknown) => value ?? undefined,
     );
-  } catch {
-    throw new TypeError(`${file} must hold a rule configuration plan object`);
+  } catch (error) {
+    throw new TypeError(`${file} must hold a rule configuration plan object`, { cause: error });
   }
 }
 

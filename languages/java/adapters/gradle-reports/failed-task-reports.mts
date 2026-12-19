@@ -1,7 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
 
-import { containedPath } from '../../../../shared/paths/contained-path.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 
 type NotRunReports = {
   readonly blank?: Readonly<Record<string, string>>;
@@ -46,21 +45,15 @@ export function toolTaskKeepsProject(task: string): boolean {
   return notRunReportsOf(task) !== undefined;
 }
 
-function insideReportRoot(reportRoot: string, file: string): string {
-  return containedPath(path.resolve(reportRoot), file, {
-    outside: (name) => `The report ${name} lies outside ${reportRoot}`,
-  });
-}
-
 export function markTasksNotRun(reportRoot: string, tasks: readonly string[]): void {
   for (const task of tasks) {
     const { blank = {}, remove = [] } = notRunReportsOf(task) ?? {};
     mkdirSync(reportRoot, { recursive: true });
     for (const file of remove) {
-      rmSync(insideReportRoot(reportRoot, file), { force: true });
+      rmSync(insideFolder(reportRoot, file, 'The report'), { force: true });
     }
     for (const [file, content] of Object.entries(blank)) {
-      writeFileSync(insideReportRoot(reportRoot, file), content);
+      writeFileSync(insideFolder(reportRoot, file, 'The report'), content);
     }
   }
 }
