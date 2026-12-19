@@ -1,7 +1,5 @@
 import path from 'node:path';
 import type { Linter } from 'eslint';
-import tseslint from 'typescript-eslint';
-import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import {
   productionGuardEntries,
   transactionGuardEntries,
@@ -22,6 +20,7 @@ import {
   securitySupportGlobs,
   type SecurityFacts,
 } from './security-facts.mts';
+import { tseslint, nitpickerRules } from '../registry/policy-plugins.mts';
 
 export type PolicyOptions = LearnedConfig & {
   readonly react?: unknown;

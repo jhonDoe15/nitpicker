@@ -13,10 +13,12 @@ import { ESLINT_REGISTRY_PART_FOLDERS, eslintRegistrySources } from './eslint-re
 import { KOTLIN_SCAN_REGISTRY, kotlinScanRegistrySource } from './kotlin-scan-registry.mjs';
 import { pmdRulesetSources } from './pmd-rulesets.mjs';
 
+const DATA_FLAG = '--data';
 const repositoryRoot = path.resolve(import.meta.dirname, '../..');
 const STRIPS_TYPES = typeof process.features.typescript === 'string';
 const REFERENCE_SOURCE = path.join(repositoryRoot, 'core/reference/generate.mts');
 const REFERENCE_EMITTED = path.join(repositoryRoot, 'core/reference/generate.mjs');
+const RULE_META_SOURCE = path.join(repositoryRoot, 'scripts/reference/rule-meta/rule-meta.mts');
 
 function referenceModule() {
   const opened =
@@ -28,6 +30,19 @@ function referenceModule() {
     );
   }
   return import(pathToFileURL(opened).href);
+}
+
+async function ruleMetaEntries(options) {
+  if (options.includes(DATA_FLAG)) {
+    return [];
+  }
+  if (!STRIPS_TYPES) {
+    throw new Error(
+      'Building the lint policy rule data needs Node.js 22.18 or newer, which strips types',
+    );
+  }
+  const { RULE_META_FILE, ruleMetaSource } = await import(pathToFileURL(RULE_META_SOURCE).href);
+  return [[RULE_META_FILE, await ruleMetaSource(repositoryRoot)]];
 }
 
 async function refreshRuff(ruff, { stderr, reference }) {
@@ -108,7 +123,7 @@ function writeGenerated(generated) {
   }
 }
 
-const FLAGS = ['--check', '--data', '--refresh-jvm'];
+const FLAGS = ['--check', DATA_FLAG, '--refresh-jvm'];
 const RUFF_OPTION = /^--refresh-ruff(?:=(.+))?$/u;
 const USAGE =
   'Usage: node scripts/reference/gen-rules.mjs [--check | --data] [--refresh-jvm] [--refresh-ruff[=<path>]]\n';
@@ -124,7 +139,7 @@ async function refreshSnapshots(options, context) {
 }
 
 function writeRequested(options, reference) {
-  if (options.includes('--data')) {
+  if (options.includes(DATA_FLAG)) {
     writeGenerated(reference.referenceDataFiles(repositoryRoot));
     return 0;
   }
@@ -156,8 +171,9 @@ export async function main(options, { stderr }) {
     ...(await eslintRegistrySources(repositoryRoot)),
     [KOTLIN_SCAN_REGISTRY, await kotlinScanRegistrySource(repositoryRoot)],
     ...pmdRulesetSources(repositoryRoot),
+    ...(await ruleMetaEntries(options)),
   ]);
-  if (!options.includes('--check') && !options.includes('--data')) {
+  if (!(options.includes('--check') || options.includes(DATA_FLAG))) {
     removeStaleParts(registry);
     writeGenerated(registry);
   }

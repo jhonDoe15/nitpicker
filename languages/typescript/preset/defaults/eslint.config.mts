@@ -3,7 +3,6 @@ import path from 'node:path';
 import eslint from '@eslint/js';
 import { defineConfig } from 'eslint/config';
 import globals from 'globals';
-import tseslint from 'typescript-eslint';
 import {
   UNUSED_PARAMETERS,
   analyzedProjectRoot,
@@ -59,6 +58,7 @@ import {
   type Entry,
   type ParserOptions,
 } from './eslint-inputs.mts';
+import { tseslint } from '../eslint-config/registry/policy-plugins.mts';
 
 const policy = readHeadPolicy();
 const testRunner = policyTestRunner(policy, analyzedProjectRoot());

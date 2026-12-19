@@ -1,5 +1,8 @@
 import path from 'node:path';
-import { configModuleUrl } from '../../../shared/processes/run-hosts/fresh-modules.mts';
+import {
+  configModuleUrl,
+  METADATA_ONLY_PARAMETER,
+} from '../../../shared/processes/run-hosts/fresh-modules.mts';
 import { checkoutModulePath as untypedCheckoutModulePath } from '../../../shared/paths/checkout-module.mts';
 import { layeredPolicy as untypedLayeredPolicy } from './lint-engine/project-layer.mts';
 import { fieldOf, fieldsOf, listOf, parseJson, textsOf } from '../../../shared/values/readers.mts';
@@ -7,6 +10,7 @@ import type { Environment } from '../../../shared/processes/environment.mts';
 import { isParser, releasingChildren } from './lint-engine/memory/released-children.mts';
 import { shareLintRunState } from './lint-run-state/lint-run-state.mts';
 import { guardedEntries } from '../preset/eslint-config/fix-guards/guarded-plugins.mts';
+import { preloadPolicyEntries } from '../preset/eslint-config/registry/policy-plugins.mts';
 
 const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
 
@@ -43,7 +47,7 @@ const selectedRules = selectedRuleIds(process.env['NITPICKER_DIFF_ESLINT_ONLY_RU
 
 shareLintRunState(process.env);
 
-export default guardedEntries(
+const wrappedEntries = guardedEntries(
   (
     await layeredPolicy(
       [...entriesOf(policyModule), ...scopedEntries(extraPolicyModule)],
@@ -51,6 +55,12 @@ export default guardedEntries(
     )
   ).map((entry) => rebaseTypeScriptProject(entry, projectRoot, projectConfigPath)),
 );
+
+if (!new URL(import.meta.url).searchParams.has(METADATA_ONLY_PARAMETER)) {
+  await preloadPolicyEntries(wrappedEntries);
+}
+
+export default wrappedEntries;
 
 function entriesOf(module: unknown): PolicyEntry[] {
   return listOf(fieldOf(module, DEFAULT_EXPORT)).map(fieldsOf);
