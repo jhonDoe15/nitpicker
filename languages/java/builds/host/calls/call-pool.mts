@@ -1,7 +1,7 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
-import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
+import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import {
   fieldOf,
   numberOr,
@@ -31,8 +31,8 @@ type Server = {
   hasStarted: boolean;
 };
 
-export const CALL_SERVER = checkoutModulePath(
-  fileURLToPath(new URL('node-calls.mjs', import.meta.url)),
+export const CALL_SERVER = fileURLToPath(
+  checkoutModuleUrl(new URL('node-calls.mjs', import.meta.url)),
 );
 const KEPT_ERROR_CHARACTERS = 4000;
 
