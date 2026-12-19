@@ -14,7 +14,7 @@
 //!   class the code names it by.
 mod doubled;
 mod flow;
-mod reach;
+pub(super) mod reach;
 mod same;
 mod suggest;
 
