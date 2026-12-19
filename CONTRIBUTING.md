@@ -74,7 +74,7 @@ requests start fewer CI runs, and every change still passes the same checks.
   the square root of two (`0.4+`, `0.28+`, `0.2+`, `0.14+`, `0.1+`, `0.07+`, `0.05+`, `0.035+`,
   `0.025+`, `0.0175+` and `under 0.0175`, each a lower bound), so no bucket mixes scores more than
   about 1.4 times apart. An issue's own score is impact x confidence /
-  effective size, with impact high 1, medium 0.4, small 0.1; confidence measured 1, estimated 0.7,
+  effective size, with impact high 1, medium 0.4, small 0.1, negligible 0.025; confidence measured 1, estimated 0.7,
   guess 0.4; size XS 1, S 2, M 4, L 8, XL 16. Effective size is size x (1 + log2(1 + open
   blockers)), so an issue that waits on others sinks until they close. Each open issue then hands
   half of its value (impact x confidence / size before that penalty, plus what it received) to its
