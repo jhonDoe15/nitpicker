@@ -119,6 +119,24 @@ function testsFailuresOrStopped(
   }
 }
 
+function runDuplicates(
+  projectRoot: string,
+  options: JavaRunOptions,
+  { reportRoot, manifest }: { readonly reportRoot: string; readonly manifest: unknown },
+): void {
+  const duplicates = {
+    reportRoot,
+    manifest,
+    skippedFolders: options.policy?.duplicateSkippedFolders,
+    analyzeGeneratedSources: options.policy?.analyzeGeneratedSources === true,
+    environment: options.environment,
+  };
+  callUntyped(runJavaDuplicates, projectRoot, duplicates);
+  if (options.policy?.preset === 'kotlin') {
+    runKotlinDuplicates(projectRoot, duplicates);
+  }
+}
+
 type FinishedGradle = {
   readonly reportBase: string;
   readonly plannedReview: string | undefined;
@@ -138,17 +156,10 @@ function reportsAfterGradleExited(
   const awaitEffects = startGradleEffects(reportRoots, { environment: options.environment ?? {} });
   try {
     startGradleReuse(projectRoot, report, { policy: options.policy, planned: plannedReview });
-    const duplicates = {
+    runDuplicates(projectRoot, options, {
       reportRoot: reportBase,
       manifest: fieldOf(report, 'manifest'),
-      skippedFolders: options.policy?.duplicateSkippedFolders,
-      analyzeGeneratedSources: options.policy?.analyzeGeneratedSources === true,
-      environment: options.environment,
-    };
-    callUntyped(runJavaDuplicates, projectRoot, duplicates);
-    if (preset === 'kotlin') {
-      runKotlinDuplicates(projectRoot, duplicates);
-    }
+    });
     const read = readJavaFindings(projectRoot, {
       ...readOptions(options.policy),
       formatAdvice: fieldOf(kotlinRun, 'advice'),
@@ -208,24 +219,6 @@ function withGradleReports(projectRoot: string, options: JavaRunOptions): JavaRe
   );
 }
 
-function runMavenDuplicates(
-  projectRoot: string,
-  options: JavaRunOptions,
-  manifest: ReturnType<typeof mergedRoots>,
-): void {
-  const duplicates = {
-    reportRoot: path.join(projectRoot, MAVEN_REPORT_DIRECTORY),
-    manifest,
-    skippedFolders: options.policy?.duplicateSkippedFolders,
-    analyzeGeneratedSources: options.policy?.analyzeGeneratedSources === true,
-    environment: options.environment,
-  };
-  callUntyped(runJavaDuplicates, projectRoot, duplicates);
-  if (options.policy?.preset === 'kotlin') {
-    runKotlinDuplicates(projectRoot, duplicates);
-  }
-}
-
 function mavenFindings(projectRoot: string, options: JavaRunOptions): JavaReport {
   const run = runMavenPreset(projectRoot, {
     ...options,
@@ -242,7 +235,10 @@ function mavenFindings(projectRoot: string, options: JavaRunOptions): JavaReport
   const { moduleDirs } = run;
   startMavenReview(projectRoot, moduleDirs, options.policy);
   const manifest = mergedRoots(projectRoot, moduleDirs, MAVEN_REPORT_DIRECTORY);
-  runMavenDuplicates(projectRoot, options, manifest);
+  runDuplicates(projectRoot, options, {
+    reportRoot: path.join(projectRoot, MAVEN_REPORT_DIRECTORY),
+    manifest,
+  });
   const read = readModuleReport(projectRoot, moduleDirs, {
     ...readOptions(options.policy),
     formatAdvice: run.formatAdvice,

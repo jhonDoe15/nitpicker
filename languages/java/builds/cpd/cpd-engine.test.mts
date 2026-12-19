@@ -102,6 +102,15 @@ describe('cpdOnEngine', () => {
     expect(noticeOf(plan.report)).toBeUndefined();
   });
 
+  it('leaves a module without directories to CPD and clears the old report', () => {
+    const { plan, environment } = setup();
+    const run: EngineStart = () => {
+      throw new Error('not called');
+    };
+    expect(cpdOnEngine({ ...plan, directories: [] }, environment, { run })).toBe(false);
+    expect(existsSync(plan.report)).toBe(false);
+  });
+
   it('reads the plan and the environment it is given', () => {
     expect(cpdPlanOf({ report: 'r.xml', directories: ['a', 'b'] })).toEqual({
       report: 'r.xml',

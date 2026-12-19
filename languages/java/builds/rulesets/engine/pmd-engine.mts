@@ -261,13 +261,13 @@ function rulesetsAfterEngine(
       : fellBack(plan, log, []);
   }
   const stop = stopBeforeEngine({ plan, found, rules, loadCheck });
-  if (stop !== undefined || binary === undefined) {
-    return fellBack(plan, log, stop ?? []);
+  if (stop !== undefined) {
+    return fellBack(plan, log, stop);
   }
   let report: unknown;
   try {
     report = engineRun(plan, [...rules, ...contextMarkRules()], () =>
-      engineStart(plan, { binary, environment, run }),
+      engineStart(plan, { binary: textOf(binary), environment, run }),
     );
   } catch (error) {
     return notChecked(plan, found.splits, { reason: engineReasonOf(error), failed: true });
