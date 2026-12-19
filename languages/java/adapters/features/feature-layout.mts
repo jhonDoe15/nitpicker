@@ -50,6 +50,9 @@ export const SPRING_LAYER_PACKAGES = [
   'usecases',
   'helper',
   'helpers',
+  'db',
+  'config',
+  'properties',
 ];
 const SHARED_PACKAGE = 'shared';
 const ARCHUNIT_EDGE_RULES = new Set(['spring-feature-boundary', 'spring-shared-pure']);

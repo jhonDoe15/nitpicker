@@ -140,16 +140,30 @@ describe('Spring package-by-feature roles', () => {
 });
 
 describe('Spring layer packages', () => {
-  it('names the same layer packages as the ArchUnit spring-layout rule', () => {
+  it('keeps persistence and configuration layers separate from named features', () => {
+    expect(SPRING_LAYER_PACKAGES).toEqual(
+      expect.arrayContaining(['db', 'persistence', 'dao', 'config', 'properties']),
+    );
+    expect(SPRING_LAYER_PACKAGES).not.toContain('consumers');
+  });
+
+  it('names the same layer packages as the engine and ArchUnit', () => {
+    const engine = readFileSync(
+      new URL('../../../../engine/src/java/spring_arch/layout.rs', import.meta.url),
+      'utf8',
+    );
+    const [, rust = ''] = /const LAYER_PACKAGES:[^=]+= &\[([^\]]*)\]/u.exec(engine) ?? [];
     const layoutRule = readFileSync(
       new URL('../../gradle/archunit/Layout.java', import.meta.url),
       'utf8',
     );
     const [, listed = ''] = /LAYER_PACKAGES =\s*Set\.of\(([^)]*)\)/u.exec(layoutRule) ?? [];
 
-    expect([...listed.matchAll(/"(\w+)"/gu)].map(([, name = '']) => name).toSorted(byText)).toEqual(
-      SPRING_LAYER_PACKAGES.toSorted(),
-    );
+    for (const names of [rust, listed]) {
+      expect(
+        [...names.matchAll(/"(\w+)"/gu)].map(([, name = '']) => name).toSorted(byText),
+      ).toEqual(SPRING_LAYER_PACKAGES.toSorted());
+    }
   });
 });
 
