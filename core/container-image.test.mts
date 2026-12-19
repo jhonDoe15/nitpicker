@@ -122,9 +122,9 @@ describe('container image Dockerfile', () => {
     const rust = setting(read('engine/rust-toolchain.toml'), /channel = "([\d.]+)"/);
     const debian = setting(stage('base')[0], /^FROM node:[\d.]+-(\w+)-slim AS base$/);
     expect(stage('engine')[0]).toBe(`FROM rust:${rust}-${debian} AS engine`);
-    expect(stage('base')).toContain(
-      'COPY --from=engine /nitpicker-engine /opt/nitpicker/engine/target/release/nitpicker-engine',
-    );
+    const copy =
+      'COPY --from=engine /nitpicker-engine /opt/nitpicker/engine/target/release/nitpicker-engine';
+    expect(stage('base').find((line) => line.startsWith('COPY --from=engine'))).toBe(copy);
   });
 
   it('uses the Node major version that CI targets', () => {

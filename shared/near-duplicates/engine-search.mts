@@ -38,7 +38,7 @@ export type SearchedSets = {
   readonly mixedPairs: Pair[];
 };
 
-export const NEAR_DUPLICATE_STEP = {
+const NEAR_DUPLICATE_STEP = {
   step: 'near-duplicate-search',
   tool: 'structure',
   label: 'the JavaScript near-duplicate search',
@@ -53,7 +53,10 @@ const UNANSWERED_SETS: SearchedSets = {
   mixedPairs: [],
 };
 
-type Search = { readonly environment: Environment; readonly engineNotices: boolean };
+type Search = {
+  readonly environment: Environment;
+  readonly withoutEngine: 'notice' | 'javascript';
+};
 
 const SWITCH = 'NITPICKER_NEAR_DUPLICATE_ENGINE';
 const TIME_LIMIT_MS = 30 * 60 * 1000;
@@ -112,6 +115,21 @@ function writeLines(file: string, values: readonly unknown[]): void {
   }
 }
 
+function writeInput(
+  file: string,
+  values: readonly unknown[],
+  environment: Environment,
+): string | undefined {
+  try {
+    writeLines(file, values);
+    return undefined;
+  } catch (error) {
+    const reason = `its input could not be written: ${String(error)}`;
+    checkOptional(environment, reason, error);
+    return reason;
+  }
+}
+
 function runSearch(
   units: readonly NearUnit[],
   header: unknown,
@@ -121,12 +139,9 @@ function runSearch(
   try {
     const input = path.join(folder, 'units.jsonl');
     const out = path.join(folder, 'out.jsonl');
-    try {
-      writeLines(input, [header, ...units.map(({ tree }) => tree)]);
-    } catch (error) {
-      const reason = `its input could not be written: ${String(error)}`;
-      checkOptional(environment, reason, error);
-      return reason;
+    const unwritten = writeInput(input, [header, ...units.map(({ tree }) => tree)], environment);
+    if (unwritten !== undefined) {
+      return unwritten;
     }
     const { status, stderr } = runEngineSync(
       ['near-duplicate-search', '--in', input, '--out', out],
@@ -167,11 +182,11 @@ function engineFor(sorted: readonly NearUnit[], environment: Environment): Engin
 }
 
 function unanswered(
-  { engineNotices }: Search,
+  { withoutEngine }: Search,
   reason: string,
   failed: boolean,
 ): SearchedSets | undefined {
-  if (!engineNotices) {
+  if (withoutEngine === 'javascript') {
     return undefined;
   }
   if (failed) {
@@ -223,12 +238,12 @@ function setsOf(
 
 export function searchedSets(
   units: readonly NearUnit[],
-  { environment = engineEnvironment(), engineNotices = false }: Partial<Search> = {},
+  { environment = engineEnvironment(), withoutEngine = 'javascript' }: Partial<Search> = {},
 ): SearchedSets | undefined {
   if (javascriptOracle() || units.length === 0) {
     return undefined;
   }
-  const search = { environment, engineNotices };
+  const search = { environment, withoutEngine };
   const sorted = sortedUnits(units);
   const trees = inlinedTrees(units);
   const { binary, missing } = engineFor(sorted, environment);
