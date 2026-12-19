@@ -16,7 +16,11 @@ image=${1:?usage: run.sh <image> <case>[@<user>]...}
 shift
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-read -r -a docker_args <<<"${DOCKER_RUN_ARGS:-}"
+# The image sets user.home (see the Dockerfile), and -e replaces the image's MAVEN_OPTS, so the value keeps it.
+# The Maven retry options come from .github/maven-retries.txt, which vitest.config.mts reads too.
+docker_args=(-e "MAVEN_OPTS=-Duser.home=/home/nitpicker $(cat "$repo/.github/maven-retries.txt")")
+read -r -a caller_args <<<"${DOCKER_RUN_ARGS:-}"
+docker_args+=(${caller_args[@]+"${caller_args[@]}"})
 directories=()
 volumes=()
 
