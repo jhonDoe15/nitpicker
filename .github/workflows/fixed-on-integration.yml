@@ -28,4 +28,4 @@ jobs:
       - name: Sync the fixed-on-integration label
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/release/fixed-on-integration/fixed-on-integration.mts ${{ github.ref_name == 'main' && 'close' || 'label' }} --apply
+        run: node scripts/release/fixed-on-integration/cli.mts ${{ github.ref_name == 'main' && 'close' || 'label' }} --apply

@@ -40,4 +40,4 @@ jobs:
       - name: Rescore issues
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/issues/score-labels.mts --apply
+        run: node scripts/issues/score-labels-cli.mts --apply
