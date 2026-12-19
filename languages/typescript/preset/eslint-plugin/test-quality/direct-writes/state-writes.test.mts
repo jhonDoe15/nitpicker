@@ -34,8 +34,11 @@ tester.run('fake-timers-require-restore storage, cookies and the working directo
     "beforeEach(() => { vi.spyOn(process, 'chdir').mockImplementation(() => {}); }); it('a', () => { process.chdir('/x'); });",
     "it('a', async () => { const seed = () => { localStorage.setItem('k', '1'); }; await page.evaluate(seed); });",
     "it('a', async () => { await browser.execute(() => localStorage.setItem('k', '1')); });",
+    "it('a', () => { run(!flag); expect(count()).toBe(0); expect(total).toBe(0); });",
+    "it('a', () => { expect(window.title.length).toBe(null); expect(document.title).toBe(count); });",
   ],
   invalid: [
+    { code: "it('a', () => { window[name] = 1; });", errors: [global] },
     {
       code: "it('a', () => { localStorage.setItem('k', '1'); window.sessionStorage.setItem('k', '1'); });",
       errors: [storage, storage],

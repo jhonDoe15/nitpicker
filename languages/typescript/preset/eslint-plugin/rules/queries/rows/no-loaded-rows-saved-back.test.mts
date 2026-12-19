@@ -1,4 +1,5 @@
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
+import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { rule } from './no-loaded-rows-saved-back.mts';
 
 const STORE = [
@@ -53,6 +54,8 @@ const LOAD = 'const stale = await orderRepo.find({ where: { status: "pending" } 
 
 tester.run('no-loaded-rows-saved-back', rule, {
   valid: [
+    'const value = await load(); await save(value);',
+    'const value = await 1; await save(value);',
     'const rows = await parentRepo.find(); await parentRepo.remove(rows);',
     'const rows = await parentRepo.find(); for (const row of rows) { row.status = "x"; } await parentRepo.save(rows);',
     'const rows = await orderRepo.find(); await tokenRepo.delete(rows.map((row) => row.status));',
@@ -193,6 +196,16 @@ tester.run('no-loaded-rows-saved-back with drizzle', rule, {
         'const rows = await db.select().from(orders).where(eq(orders.status, "old")); await db.update(orders).set({ status: "x" }).where(inArray(orders.id, rows.map((row) => row.id)));',
       ),
       errors: [{ messageId: 'update' }],
+    },
+  ],
+});
+
+typescriptRuleTester().run('no-loaded-rows-saved-back without types', rule, {
+  valid: [],
+  invalid: [
+    {
+      code: 'const rows = await prisma.order.findMany({ where: { id: { in: [] } } }); await prisma.order.deleteMany({ where: { id: { in: rows.map((row) => row.id) } } });',
+      errors: [{ messageId: 'delete' }],
     },
   ],
 });

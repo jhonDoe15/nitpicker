@@ -39,6 +39,9 @@ tester.run('time-unit-mismatch on arithmetic and comparisons', rule, {
     'export const same = (aSeconds: number, bSecs: number) => aSeconds + bSecs;',
     'export const count = (items: number[], atoms: number) => items.length + atoms;',
     'export const pick = (fast: boolean, ms: number) => fast ? ms : 0;',
+    'export const scale = (ttlSeconds: number, n: number) => ttlSeconds * n < Date.now();',
+    'export const deadline = (ttlSeconds: number) => Date.now() + 1000 * ttlSeconds;',
+    'export const small = (timeoutMs: number) => Math.sqrt(timeoutMs) > 1;',
     'export const elapsed = (elapsedMs: number) => { const elapsedSeconds = elapsedMs / 1000.0; return elapsedSeconds; };',
     'export const timeout = (timeoutSeconds: number) => { const timeoutMs = timeoutSeconds * 1000; return timeoutMs; };',
   ],
@@ -62,6 +65,14 @@ tester.run('time-unit-mismatch on arithmetic and comparisons', rule, {
     ),
     invalid('export const late = (delayMs: number) => Date.now() + delayMs * 1000;', 'mixedUnits'),
     invalid('export const tick = () => performance.now() > process.uptime();', 'mixedUnits'),
+    invalid(
+      'export const f = (ttlSeconds: number) => (ttlSeconds | 0) + Date.now();',
+      'mixedUnits',
+    ),
+    invalid(
+      'export const late = (limitMs: number) => Math.floor(Date.now() / 1000) > limitMs;',
+      'mixedUnits',
+    ),
   ],
 });
 
@@ -75,8 +86,31 @@ tester.run('time-unit-mismatch on names, options and arguments', rule, {
     'export const read = ({ timeoutMs }: { timeoutMs: number }) => timeoutMs;',
     "import { setTimeout } from 'node:timers/promises'; export const pause = (pauseMs: number) => setTimeout(pauseMs);",
     'function retry(delayMs: number) { return delayMs; } export const go = (backoffMs: number) => retry(backoffMs);',
+    'export const config = (ttlSeconds: number, key: string) => ({ [key]: ttlSeconds });',
+    'export const put = (o: Record<string, number>, key: string, ttlSeconds: number) => { o[key] = ttlSeconds; };',
+    'export const put = (o: number[], ttlSeconds: number) => { o[1] = ttlSeconds; };',
+    'export const make = (waitSeconds: number) => new Widget(waitSeconds);',
+    'export const make = (waitSeconds: number) => new Date(2020, waitSeconds);',
+    'export const config = (ttlMs: number) => ({ ttlMs });',
+    'export const config = (ttlSeconds: number) => ({ ttlMs() { return ttlSeconds; } });',
+    'export const split = (o: { a: number }) => { const { a } = o; return a; };',
+    'export const first = ([head] = [1]) => head;',
+    'export const wait = ({ delayMs = 5 }: { delayMs?: number }) => delayMs;',
+    'export const wait = (delayMs = 5) => delayMs;',
   ],
   invalid: [
+    invalid(
+      'export const put = (o: Record<string, number>, waitSeconds: number) => { o["timeoutMs"] = waitSeconds; };',
+      'assignedUnit',
+    ),
+    invalid(
+      'export const reset = (waitSeconds: number) => { let delayMs = 0; delayMs = waitSeconds; return delayMs; };',
+      'assignedUnit',
+    ),
+    invalid(
+      'export const wait = (waitSeconds: number, delayMs = waitSeconds) => delayMs;',
+      'assignedUnit',
+    ),
     invalid(
       'export class Lock { lockWaitTimeoutMillis: number; constructor(waitSeconds: number) { this.lockWaitTimeoutMillis = waitSeconds; } }',
       'assignedUnit',

@@ -1,5 +1,6 @@
 import { afterAll } from 'vitest';
 import { typedCases } from '../../test-support/typed-cases.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { rule } from './no-blank-number-coercion.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-blank-number-', { types: [] });
@@ -88,4 +89,9 @@ tester.run('no-blank-number-coercion', rule, {
       found('text'),
     ),
   ],
+});
+
+typescriptRuleTester().run('no-blank-number-coercion without types', rule, {
+  valid: [{ code: 'export const n = Number(input.value);' }],
+  invalid: [],
 });
