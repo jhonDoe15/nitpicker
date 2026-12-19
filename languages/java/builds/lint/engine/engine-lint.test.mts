@@ -79,7 +79,7 @@ function report(plan: LintPlan): unknown {
 }
 
 const UNKNOWN_JAVAC =
-  'the lint compile runs an unknown javac, and the engine matches javac 21 and 25';
+  'the lint compile runs an unknown javac, and the engine matches javac 17, 21 and 25';
 
 describe('engineLint', () => {
   afterEach(() => {
@@ -189,14 +189,12 @@ describe('engineLint', () => {
     writeFiles(lombok.basedir, { 'lib/lombok-1.18.36.jar': '' });
 
     expect(engineLintReason(project('23.0.1'))).toBe(
-      'the lint compile runs javac 23, and the engine matches javac 21 and 25',
+      'the lint compile runs javac 23, and the engine matches javac 17, 21 and 25',
     );
     expect(engineLintReason(project('1.8.0_402'))).toBe(
-      'the lint compile runs javac 8, and the engine matches javac 21 and 25',
+      'the lint compile runs javac 8, and the engine matches javac 17, 21 and 25',
     );
-    expect(engineLintReason(project('17.0.9'))).toBe(
-      'the lint compile runs javac 17, and the engine matches javac 21 and 25',
-    );
+    expect(engineLintReason(project('17.0.9'))).toBeUndefined();
     expect(engineLintReason(project('25.0.1'))).toBeUndefined();
     expect(
       engineLintReason({
@@ -242,7 +240,7 @@ describe('engineLint', () => {
       }),
     ).toBeUndefined();
     expect(logged).toEqual([
-      'nitpicker: the engine does not stand in for the javac lint compile, javac runs it: the lint compile runs javac 24, and the engine matches javac 21 and 25\n',
+      'nitpicker: the engine does not stand in for the javac lint compile, javac runs it: the lint compile runs javac 24, and the engine matches javac 17, 21 and 25\n',
     ]);
   });
 
@@ -311,7 +309,7 @@ describe.runIf(BUILT)('the lint compile with the engine', () => {
       ),
     );
     const plan = javaPlan(root, {
-      compiler: { release: '21', source: undefined, target: undefined, args: [] },
+      compiler: { release: '17', source: undefined, target: undefined, args: [] },
     });
     const engine = { environment: process.env, log: () => undefined };
     const alone = lint(plan, undefined);
