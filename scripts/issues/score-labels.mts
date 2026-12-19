@@ -85,7 +85,7 @@ function openBlockers(api: Api, repository: string, issue: Issue): number[] {
     .map((blocker) => blocker.number);
 }
 
-export function nodes(api: Api, repository: string): Node[] {
+function nodes(api: Api, repository: string): Node[] {
   return pages(api, `repos/${repository}/issues?state=open`)
     .filter((issue) => !issue.pullRequest)
     .map((issue) => ({
