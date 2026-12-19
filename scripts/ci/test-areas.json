@@ -236,6 +236,12 @@
       "reason": "Loads knip's JSON reporter, resolved from the knip that runs (knip-run.mts)."
     },
     {
+      "file": "languages/typescript/adapters/quality-areas/knip/runs/knip-runs.mts",
+      "kind": "package",
+      "calls": ["import(`${pathToFileURL(cli).href}?run=${String(index)}`)"],
+      "reason": "Runs the installed knip CLI once per configuration, with a new module URL for each run."
+    },
+    {
       "file": "languages/typescript/adapters/quality-areas/runners/tooling.mts",
       "kind": "repo-files",
       "calls": [
