@@ -63,10 +63,10 @@ export function outsideRootNotes(modules: readonly ReportedModule[]): RunNote[] 
   }));
 }
 
-export function javaRunNotes(modules: readonly ReportedModule[]): RunNote[] {
+export function javaRunNotes(modules: readonly ReportedModule[], root = ''): RunNote[] {
   return [
     ...outsideRootNotes(modules),
-    ...errorPronePlanNotes(modules),
+    ...errorPronePlanNotes(modules, root),
     ...engineRunNotes(engineNoticesUnder(modules.map(({ reportRoot }) => reportRoot))),
   ];
 }
