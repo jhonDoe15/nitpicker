@@ -64,12 +64,13 @@ function leftToCpd(plan: CpdEnginePlan, reason: string, log: EngineLog | undefin
   return false;
 }
 
-function notChecked(
-  plan: CpdEnginePlan,
-  reason: string,
-  log: EngineLog | undefined,
-  failed = false,
-): true {
+type NotChecked = {
+  readonly reason: string;
+  readonly log: EngineLog | undefined;
+  readonly failed?: boolean;
+};
+
+function notChecked(plan: CpdEnginePlan, { reason, log, failed = false }: NotChecked): true {
   const directory = path.dirname(plan.report);
   writeFileSync(plan.report, EMPTY_REPORT);
   writeFileSync(path.join(directory, CPD_ENGINE_LOG), `not checked: ${reason}\n`);
@@ -80,21 +81,27 @@ function notChecked(
   return true;
 }
 
+function clearedOutputs(plan: CpdEnginePlan): string {
+  const directory = path.dirname(plan.report);
+  const logFile = path.join(directory, CPD_ENGINE_LOG);
+  rmSync(plan.report, { force: true });
+  rmSync(logFile, { force: true });
+  clearEngineNotice(directory, CPD_STEP.step);
+  return logFile;
+}
+
 export function* cpdSteps(
   plan: CpdEnginePlan,
   environment: EngineEnvironment,
   log?: EngineLog,
 ): EngineSteps<boolean> {
-  const logFile = path.join(path.dirname(plan.report), CPD_ENGINE_LOG);
-  rmSync(plan.report, { force: true });
-  rmSync(logFile, { force: true });
-  clearEngineNotice(path.dirname(plan.report), CPD_STEP.step);
+  const logFile = clearedOutputs(plan);
   if (plan.directories.length === 0) {
     return false;
   }
   const binary = findEngine(environment);
   if (binary === undefined) {
-    return notChecked(plan, NO_ENGINE_REASON, log);
+    return notChecked(plan, { reason: NO_ENGINE_REASON, log });
   }
   const { status, stderr } = yield {
     argumentList: ['cpd', '--report', plan.report, ...plan.directories],
@@ -106,7 +113,7 @@ export function* cpdSteps(
     return leftToCpd(plan, why, log);
   }
   if (status !== 0 || !existsSync(plan.report)) {
-    return notChecked(plan, `the engine failed: ${why}`, log, true);
+    return notChecked(plan, { reason: `the engine failed: ${why}`, log, failed: true });
   }
   writeFileSync(logFile, ENGINE_USED);
   return true;

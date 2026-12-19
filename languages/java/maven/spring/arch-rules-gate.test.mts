@@ -7,8 +7,6 @@ import {
   withFeatureFolders,
 } from './arch-rules-gate.mts';
 
-const jarsOn = (...jars: string[]) => ({ mainCompile: jars.map((jar) => `/repo/${jar}`) });
-
 describe('usesSpring', () => {
   const classpaths = (...jars: string[]) => ({ mainCompile: jars.map((jar) => `/repo/${jar}`) });
 

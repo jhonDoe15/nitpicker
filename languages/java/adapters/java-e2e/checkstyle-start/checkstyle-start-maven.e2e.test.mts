@@ -64,6 +64,6 @@ describe.skipIf(!enabled)('Checkstyle in a default Maven run of the legacy parse
     expect(engine.rows).toHaveLength(6);
     expect(engine.notices).toEqual([]);
     expect(off.rows).toEqual([]);
-    expect(off.notices).not.toEqual([]);
+    expect(off.notices).toHaveLength(2);
   }, 180_000);
 });

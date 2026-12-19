@@ -3,6 +3,10 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
+import {
+  NO_ENGINE_REASON,
+  noJdkReason,
+} from '../../../../shared/engine/notices/engine-notices.mts';
 import type { EngineStart } from '../../../../shared/engine/engine-run.mts';
 import {
   SPRING_ARCH_ENGINE_LOG,
@@ -11,6 +15,13 @@ import {
 } from './spring-arch-engine.mts';
 
 const projectWith = useTempProjects('nitpicker-spring-arch-engine-');
+
+const SPRING_ARCH_NOTICE = {
+  step: 'spring-arch',
+  tool: 'archunit',
+  label: 'ArchUnit',
+  unchecked: 'The Spring architecture rules',
+};
 
 function setup({ jmods = true }: { jmods?: boolean } = {}) {
   const root = projectWith({});
@@ -95,8 +106,12 @@ describe('springArchOnEngine', () => {
     expect(springArchOnEngine(plan, { NITPICKER_ENGINE: 'off' }, { run })).toBe(true);
     expect(called).toBe(false);
     expect(readFileSync(plan.output, 'utf8')).toBe(EMPTY);
-    expect(readFileSync(log, 'utf8')).toContain('not checked: the engine is off');
-    expect(noticeIn(plan)).toMatchObject({ step: 'spring-arch', tool: 'archunit', failed: false });
+    expect(readFileSync(log, 'utf8')).toBe(`not checked: ${NO_ENGINE_REASON}\n`);
+    expect(noticeIn(plan)).toEqual({
+      ...SPRING_ARCH_NOTICE,
+      reason: NO_ENGINE_REASON,
+      failed: false,
+    });
   });
 
   it('writes a notice, not an ArchUnit run, when the JDK has no class files the engine reads', () => {
@@ -110,7 +125,11 @@ describe('springArchOnEngine', () => {
       }),
     ).toBe(true);
     expect(readFileSync(plan.output, 'utf8')).toBe(EMPTY);
-    expect(noticeIn(plan)).toMatchObject({ failed: false });
+    expect(noticeIn(plan)).toEqual({
+      ...SPRING_ARCH_NOTICE,
+      reason: noJdkReason(plan.javaHome),
+      failed: false,
+    });
     expect(written).toHaveLength(1);
   });
 
@@ -123,9 +142,10 @@ describe('springArchOnEngine', () => {
 
     expect(springArchOnEngine(plan, environment, { run: failing })).toBe(true);
     expect(readFileSync(plan.output, 'utf8')).toBe(EMPTY);
-    expect(noticeIn(plan)).toMatchObject({
-      failed: true,
+    expect(noticeIn(plan)).toEqual({
+      ...SPRING_ARCH_NOTICE,
       reason: 'the engine failed: cannot write the report',
+      failed: true,
     });
     expect(springArchOnEngine(plan, environment, { run: writing })).toBe(true);
     expect(noticeIn(plan)).toBeUndefined();
@@ -158,7 +178,11 @@ describe('springArchOnEngine', () => {
     const silent: EngineStart = () => ({ status: 4, stdout: '', stderr: '' });
 
     expect(springArchOnEngine(plan, environment, { run: silent })).toBe(true);
-    expect(noticeIn(plan)).toMatchObject({ reason: 'the engine failed: exit status 4' });
+    expect(noticeIn(plan)).toEqual({
+      ...SPRING_ARCH_NOTICE,
+      reason: 'the engine failed: exit status 4',
+      failed: true,
+    });
   });
 
   it('passes the step time limit and removes the class path list when the run throws', () => {

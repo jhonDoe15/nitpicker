@@ -2,7 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
-import { spotbugsPlanIn } from '../test-support/engine-writing.mts';
+import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
+import { NO_ENGINE_REASON } from '../../../../shared/engine/notices/engine-notices.mts';
+import { SPOTBUGS_NOTICE, spotbugsPlanIn } from '../test-support/engine-writing.mts';
 import {
   SPOTBUGS_ENGINE_SARIF,
   spotbugsOnEngine,
@@ -19,13 +21,13 @@ function notStarting(): never {
   throw new Error('no such engine');
 }
 
-function engineResults(reportDir: string): unknown {
-  const sarif = JSON.parse(readFileSync(path.join(reportDir, SPOTBUGS_ENGINE_SARIF), 'utf8'));
-  return sarif.runs[0].results;
+function engineResults(reportDir: string): readonly unknown[] {
+  const sarif = parseJson(readFileSync(path.join(reportDir, SPOTBUGS_ENGINE_SARIF), 'utf8'));
+  return listOf(fieldOf(listOf(fieldOf(sarif, 'runs'))[0], 'results'));
 }
 
 function failedNotice(reportDir: string): unknown {
-  return JSON.parse(readFileSync(path.join(reportDir, 'engine-notice-spotbugs.json'), 'utf8'));
+  return parseJson(readFileSync(path.join(reportDir, 'engine-notice-spotbugs.json'), 'utf8'));
 }
 
 describe('an engine that cannot start', () => {
@@ -36,7 +38,11 @@ describe('an engine that cannot start', () => {
 
     expect(existsSync(path.join(plan.reportDir, EXCLUDE_FILE))).toBe(true);
     expect(added).toStrictEqual(spotbugsArgumentsFor(plan.reportDir, ON_ENGINE));
-    expect(failedNotice(plan.reportDir)).toMatchObject({ failed: true });
+    expect(failedNotice(plan.reportDir)).toEqual({
+      ...SPOTBUGS_NOTICE,
+      reason: 'the engine failed: no such engine',
+      failed: true,
+    });
   });
 
   it('starts no SpotBugs by default and writes a failure notice', () => {
@@ -59,7 +65,11 @@ describe('an engine that cannot start', () => {
       false,
       true,
     ]);
-    expect(failedNotice(plan.reportDir)).toMatchObject({ failed: true });
+    expect(failedNotice(plan.reportDir)).toEqual({
+      ...SPOTBUGS_NOTICE,
+      reason: 'the engine failed: no such engine',
+      failed: true,
+    });
   });
 });
 
@@ -77,9 +87,10 @@ describe('an engine that fails beside SpotBugs', () => {
     expect(engine?.finish()).toBe(true);
     expect(engineResults(plan.reportDir)).toStrictEqual([]);
     expect(existsSync(path.join(plan.reportDir, EXCLUDE_FILE))).toBe(true);
-    expect(failedNotice(plan.reportDir)).toMatchObject({
-      failed: true,
+    expect(failedNotice(plan.reportDir)).toEqual({
+      ...SPOTBUGS_NOTICE,
       reason: 'the engine failed: broken',
+      failed: true,
     });
     expect(messages).toEqual([
       'nitpicker: the engine did not run its SpotBugs patterns, and SpotBugs does not run them: ' +
@@ -96,7 +107,11 @@ describe('an engine that fails beside SpotBugs', () => {
     });
 
     expect(engine?.finish()).toBe(true);
-    expect(failedNotice(plan.reportDir)).toMatchObject({ failed: true });
+    expect(failedNotice(plan.reportDir)).toEqual({
+      ...SPOTBUGS_NOTICE,
+      reason: `the engine failed: ${process.execPath}: bad option: --files`,
+      failed: true,
+    });
     expect(messages).toHaveLength(1);
   });
 });

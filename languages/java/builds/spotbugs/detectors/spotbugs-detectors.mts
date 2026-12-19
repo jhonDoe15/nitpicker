@@ -51,7 +51,7 @@ import {
 } from './spotbugs-dropped.mts';
 
 export const EXCLUDE_FILE = 'spotbugs-engine-exclude.xml';
-export const DROPPED_EXCLUDE_FILE = 'spotbugs-dropped-exclude.xml';
+const DROPPED_EXCLUDE_FILE = 'spotbugs-dropped-exclude.xml';
 const HARD_CODE_PASSWORD = 'HARD_CODE_PASSWORD';
 export const FILTERED_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   CookieReadDetector: ['COOKIE_USAGE'],

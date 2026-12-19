@@ -131,7 +131,6 @@ describe('empty-project onlyIf skips across Gradle analysis tasks', () => {
     expect(linesWith(taskBody('nitpickerStructure'), 'onlyIf')).toEqual([
       'onlyIf { structureReady() }',
     ]);
-    expect(taskBody('nitpickerStructure')).toContain('onlyIf { structureReady() }');
 
     const jdeps = taskBody('nitpickerJdeps');
     expect(linesWith(jdeps, 'hasClassFiles(classDirs)', "'jdeps.txt'")).toEqual([

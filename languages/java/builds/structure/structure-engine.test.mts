@@ -2,10 +2,18 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
+import { NO_ENGINE_REASON } from '../../../../shared/engine/notices/engine-notices.mts';
 import type { EngineStart } from '../../../../shared/engine/engine-run.mts';
 import { STRUCTURE_ENGINE_LOG, structureOnEngine } from './structure-engine.mts';
 
 const projectWith = useTempProjects('nitpicker-structure-engine-');
+
+const STRUCTURE_NOTICE = {
+  step: 'structure',
+  tool: 'structure',
+  label: 'StructureMetrics',
+  unchecked: 'The structure metrics (method size, nesting, complexity and the CRAP check)',
+};
 
 function setup() {
   const root = projectWith({});
@@ -101,7 +109,11 @@ describe('structureOnEngine', () => {
     };
     expect(structureOnEngine(plan, environment, { run })).toBe(true);
     expect(readFileSync(plan.structure, 'utf8')).toBe('[]');
-    expect(noticeIn(plan)).toMatchObject({ step: 'structure', failed: true });
+    expect(noticeIn(plan)).toEqual({
+      ...STRUCTURE_NOTICE,
+      reason: 'the engine failed: exit status 0',
+      failed: true,
+    });
   });
 
   it('writes empty reports and a notice, and runs no StructureMetrics, when the engine is off', () => {
@@ -111,7 +123,11 @@ describe('structureOnEngine', () => {
     };
     expect(structureOnEngine(plan, { NITPICKER_ENGINE: 'off' }, { run })).toBe(true);
     expect(readFileSync(plan.classes, 'utf8')).toBe('{"files":{},"classes":[]}');
-    expect(noticeIn(plan)).toMatchObject({ failed: false });
+    expect(noticeIn(plan)).toEqual({
+      ...STRUCTURE_NOTICE,
+      reason: NO_ENGINE_REASON,
+      failed: false,
+    });
     expect(structureOnEngine(plan, setup().environment, { run: writing })).toBe(true);
     expect(noticeIn(plan)).toBeUndefined();
   });
