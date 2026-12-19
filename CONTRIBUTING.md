@@ -25,8 +25,8 @@ One npm package (`nitpicker`) serves every language; the package root is the rep
   (`metrics/`); it reuses the generic ingesters in `shared/ingest/`.
 - `languages/go/`: the Go analyzer (`adapters/`) and the `go/ast` metrics program (`inspect/`, a Go
   module on the standard library only).
-- `engine/`: a prototype of nitpicker's own analysis engine, a Rust program with its own
-  [README](engine/README.md) and its own conventions. Nothing calls it yet. Not shipped.
+- `engine/`: nitpicker's own analysis engine, a Rust program with its own
+  [README](engine/README.md) and its own conventions. The npm package ships one binary per platform.
 - `spec/`, `docs/`, `evals/` and `scripts/`: the language-neutral contract, documentation,
   agent evaluations and maintenance scripts. Not shipped.
 
@@ -131,9 +131,16 @@ before it is merged:
 
 ```sh
 npm ci
+(cd engine && CARGO_PROFILE_RELEASE_LTO=false cargo build --release)
 git fetch origin main
 npm run check
 ```
+
+The tests and the self-gate need the engine binary in `engine/target/release/` (or `NITPICKER_ENGINE` set to its
+path), built with the Rust toolchain that `engine/rust-toolchain.toml` names (turning off link-time optimisation, as
+above, builds it several times faster than the shipped binaries): without it, the steps that run on the engine report
+an engine notice instead of their findings, and the tests that expect those findings fail or skip. The `typescript`
+workflow builds it once per run in its `engine` job.
 
 `npm run check` runs the full test suite with coverage, recording its results in
 `reports/test-results`, and then the self-gate (nitpicker checks your change against the remote's
