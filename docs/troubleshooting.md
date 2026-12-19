@@ -1000,9 +1000,9 @@ but drops tests and coverage too.
 (NITPICKER_ENGINE=off) or has no binary for this platform. nitpicker does not start PMD CPD in their
 place; install or fix the engine to check them.` The same note can name nitpicker's PMD rules, the
 Checkstyle checks, the structure metrics, the Spring architecture rules or the engine's SpotBugs
-patterns.
+patterns, and on TypeScript the lint rules that run on the engine or the coding-standards rules.
 
-**Cause.** These Java checks run on nitpicker's Rust engine, and nitpicker no longer starts the
+**Cause.** These checks run on nitpicker's Rust engine, and nitpicker no longer starts the
 original tool when the engine cannot answer. `NITPICKER_ENGINE=off` is set, the package has no engine
 binary for this operating system and CPU, the JDK has neither `jmods` nor `lib/modules` (the note says
 so), or the engine failed. A failure is a tool error and the run exits with code 2; an engine that is
