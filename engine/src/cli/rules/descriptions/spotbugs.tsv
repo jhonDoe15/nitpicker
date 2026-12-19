@@ -281,6 +281,7 @@ URLCONNECTION_SSRF_FD	own	A URL connection opened to an address built from a val
 URL_REWRITING	own	A session id added to URLs with encodeURL or encodeRedirectURL, where logs and referrers can leak it.
 UR_UNINIT_READ	spotbugs/UR_UNINIT_READ	Uninitialized read of field in constructor
 VA_FORMAT_STRING_USES_NEWLINE	spotbugs/VA_FORMAT_STRING_USES_NEWLINE	Format string should use n rather than n
+VA_PRIMITIVE_ARRAY_PASSED_TO_OBJECT_VARARG	spotbugs/VA_PRIMITIVE_ARRAY_PASSED_TO_OBJECT_VARARG	Primitive array passed to function expecting a variable number of object arguments
 VO_VOLATILE_INCREMENT	spotbugs/VO_VOLATILE_INCREMENT	An increment to a volatile field isn't atomic
 VO_VOLATILE_REFERENCE_TO_ARRAY	spotbugs/VO_VOLATILE_REFERENCE_TO_ARRAY	A volatile reference to an array doesn't treat the array elements as volatile
 WA_AWAIT_NOT_IN_LOOP	spotbugs/WA_AWAIT_NOT_IN_LOOP	Condition await not in loop
@@ -289,6 +290,7 @@ WEAK_HOSTNAME_VERIFIER	own	A HostnameVerifier that accepts every host name.
 WEAK_MESSAGE_DIGEST_MD5	own	MD5 or another broken digest (MD2, MD4) used as a message digest.
 WEAK_MESSAGE_DIGEST_SHA1	own	SHA-1 used as a message digest.
 WEAK_TRUST_MANAGER	own	A TrustManager that accepts every certificate.
+WL_USING_GETCLASS_RATHER_THAN_CLASS_LITERAL	spotbugs/WL_USING_GETCLASS_RATHER_THAN_CLASS_LITERAL	Synchronization on getclass rather than class literal
 WMI_WRONG_MAP_ITERATOR	spotbugs/WMI_WRONG_MAP_ITERATOR	Inefficient use of keyset iterator instead of entryset iterator
 XML_DECODER	own	java.beans.XMLDecoder reading input the code does not control, which can run any code.
 XSS_SERVLET	own	Servlet output (a response writer, stream or error message) written from a value the code does not control.
