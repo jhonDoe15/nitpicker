@@ -112,6 +112,10 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   independent adversarial reviews: one tries to break it with real reproductions, the other checks
   it against these rules, compares the docs with the code, and looks at maintainability. A
   documentation or configuration change gets one. Fix the real findings before it merges.
+- When a review catches a real bug, ask whether a static rule could catch that class of mistake,
+  in any codebase or in nitpicker's own (self-gate). If one could, file a rule issue with the
+  review's finding as evidence, in the same unit. If not, say why in the pull request (for
+  example: a missing process step, or a design choice a rule cannot see).
 - Don't add a stop-gap patch for a problem that a bigger planned fix will solve before the next
   release.
 
