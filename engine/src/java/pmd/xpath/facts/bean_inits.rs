@@ -92,18 +92,30 @@ impl<'a, 't> Machine<'a, 't> {
         let mut calls = Vec::new();
         for ret in self.below(method).filter(|node| self.name(*node) == "ReturnStatement").collect::<Vec<_>>() {
             for expr in self.tree.nodes[ret as usize].children.clone() {
-                match self.name(expr) {
-                    "ConstructorCall" => calls.push(expr),
-                    "VariableAccess" => {
-                        if let Some(var) = self.text_of(expr, "Name") {
-                            calls.extend(self.news_assigned_to(method, &var));
-                        }
-                    }
-                    _ => {}
-                }
+                self.returned_expr(method, expr, &mut calls);
             }
         }
         calls
+    }
+
+    /// Adds the `new` an expression yields: through a cast, or as either branch of a conditional.
+    fn returned_expr(&self, method: u32, expr: u32, calls: &mut Vec<u32>) {
+        let kids = self.tree.nodes[expr as usize].children.clone();
+        match self.name(expr) {
+            "ConstructorCall" => calls.push(expr),
+            "CastExpression" => kids.last().into_iter().for_each(|inner| self.returned_expr(method, *inner, calls)),
+            "ConditionalExpression" => {
+                for branch in kids.iter().skip(1) {
+                    self.returned_expr(method, *branch, calls);
+                }
+            }
+            "VariableAccess" => {
+                if let Some(var) = self.text_of(expr, "Name") {
+                    calls.extend(self.news_assigned_to(method, &var));
+                }
+            }
+            _ => {}
+        }
     }
 
     fn news_assigned_to(&self, method: u32, var: &str) -> Vec<u32> {
