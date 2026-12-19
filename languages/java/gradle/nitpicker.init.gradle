@@ -617,6 +617,17 @@ allprojects {
         project.ext.nitpickerToolHost = toolHost
         project.ext.nitpickerProcessFailure = processFailure
         project.ext.nitpickerWriteRules = writeRules
+        // The tasks whose engine calls the project's nitpickerEngineFamilies task sends to one engine process
+        // (tasks/engine/engine-families.gradle): task, kind, ready, plan, after, and answered, which holds what
+        // plan gave once the engine answered it there; the task then reads the reports instead of calling.
+        def engineFamilies = new java.util.concurrent.ConcurrentHashMap<String, Map>()
+        project.ext.nitpickerEngineFamilies = engineFamilies
+        def engineFamily = { String name, Map family ->
+            engineFamilies[name] = [after: { [] }] + family +
+                [answered: new java.util.concurrent.atomic.AtomicReference<Map>()]
+            engineFamilies[name]
+        }
+        project.ext.nitpickerEngineFamily = engineFamily
         def testsFailedModules = (nitpickerArgument('nitpicker.testsFailed') ?: '').toString().split(',').findAll { it }
         def testsFailed = nitpickerArgument('nitpicker.testsSkipped') == 'true' ||
             testsFailedModules.contains(relativeToRoot(project.projectDir) ?: '.')
@@ -775,15 +786,27 @@ allprojects {
             def name = sourceSet.getTaskName('checkstyle', null)
             def passes = new java.util.concurrent.atomic.AtomicReference<Map>()
             checkstyleEnginePasses[name] = passes
-            tasks.register("nitpicker${name.capitalize()}Engine") { engine ->
+            def checkstyleTask = { tasks.named(name, Checkstyle).get() }
+            def engineName = "nitpicker${name.capitalize()}Engine".toString()
+            def checkstyleDependencies = {
+                def own = checkstyleTask().ext.properties.nitpickerEngineDependency
+                checkstyleTask().dependsOn.findAll { !it.is(own) }
+            }
+            engineFamily(name, [task: engineName, kind: 'checkstyle',
+                ready: { checkstyleTask().enabled && !checkstyleTask().source.isEmpty() },
+                plan: { planCheckstyleEnginePass(checkstyleTask()) },
+                // Not after another Checkstyle task: that one waits for its engine step, so for this task too.
+                after: {
+                    !tasks.names.contains(name) ? [] : ([writeCheckstyleConfig] + checkstyleDependencies() +
+                        checkstyleTask().mustRunAfter.getDependencies(checkstyleTask()))
+                        .findAll { !(it instanceof Checkstyle) }
+                }])
+            tasks.register(engineName) { engine ->
                 group = 'nitpicker'
                 description = "Runs nitpicker's engine on the Checkstyle modules it has; ${name} runs the rest."
-                def checkstyleTask = { tasks.named(name, Checkstyle).get() }
+                dependsOn 'nitpickerEngineFamilies'
                 dependsOn writeCheckstyleConfig
-                dependsOn {
-                    def own = checkstyleTask().ext.properties.nitpickerEngineDependency
-                    checkstyleTask().dependsOn.findAll { !it.is(own) }
-                }
+                dependsOn checkstyleDependencies
                 inputs.files({ checkstyleTask().source }).withPropertyName('sources')
                 inputs.files({ checkstyleTask().ext.properties.nitpickerBaseConfig ?: [] }).withPropertyName('config')
                 inputs.files(writeCheckstyleConfig).withPropertyName('nitpickerConfig')
@@ -796,7 +819,10 @@ allprojects {
                 shouldRunAfter { checkstyleTask().shouldRunAfter.getDependencies(checkstyleTask()) }
                 onlyIf { checkstyleTask().enabled && !checkstyleTask().source.isEmpty() }
                 doLast {
-                    passes.set(null)
+                    passes.set(engineFamilies[name].answered.getAndSet(null))
+                    if (passes.get() != null) {
+                        return
+                    }
                     try {
                         def pass = planCheckstyleEnginePass(checkstyleTask())
                         passes.set(pass)
@@ -1715,31 +1741,44 @@ allprojects {
         // there; otherwise languages/java/gradle/StructureMetrics.java parses the main sources with the
         // JDK's own compiler tree API in single-file source mode, run by the newest JDK that runs Gradle
         // or compiles the sources: no extra dependency and no version to pin.
+        def structureReady = {
+            if (hasJavaFilesIn(lintedMainDirs())) {
+                return true
+            }
+            reportDir.get().asFile.mkdirs()
+            reportDir.get().file('structure.json').asFile.text = '[]'
+            reportDir.get().file('classes.json').asFile.text = '{"files":{},"classes":[]}'
+            false
+        }
+        def structurePlan = {
+            reportDir.get().asFile.mkdirs()
+            def roots = lintedMainDirs().findAll { it.exists() }.collect { relativeToRoot(it) }
+            def output = reportDir.get().file('structure.json').asFile
+            def classesOutput = reportDir.get().file('classes.json').asFile
+            def temporary = tasks.named('nitpickerStructure').get().temporaryDir
+            def enginePlan = new File(temporary, 'structure-engine-plan.json')
+            enginePlan.text = groovy.json.JsonOutput.toJson([
+                structure : output.absolutePath,
+                classes   : classesOutput.absolutePath,
+                projectDir: analysisRoot.absolutePath,
+                roots     : roots,
+            ])
+            [enginePlan: enginePlan, roots: roots, output: output, classesOutput: classesOutput]
+        }
+        engineFamily('structure', [task: 'nitpickerStructure', kind: 'structure',
+            ready: { hasJavaFilesIn(lintedMainDirs()) }, plan: structurePlan])
         tasks.register('nitpickerStructure') { task ->
             group = 'nitpicker'
             def metricsSource = new File(initScriptDir, 'StructureMetrics.java')
-            onlyIf {
-                if (hasJavaFilesIn(lintedMainDirs())) {
-                    return true
-                }
-                reportDir.get().asFile.mkdirs()
-                reportDir.get().file('structure.json').asFile.text = '[]'
-                reportDir.get().file('classes.json').asFile.text = '{"files":{},"classes":[]}'
-                false
-            }
+            dependsOn 'nitpickerEngineFamilies'
+            onlyIf { structureReady() }
             doLast {
-                reportDir.get().asFile.mkdirs()
-                def roots = lintedMainDirs().findAll { it.exists() }.collect { relativeToRoot(it) }
-                def output = reportDir.get().file('structure.json').asFile
-                def classesOutput = reportDir.get().file('classes.json').asFile
+                def answered = engineFamilies.structure.answered.getAndSet(null)
+                def planned = answered ?: structurePlan()
+                def roots = planned.roots
+                def output = planned.output
+                def classesOutput = planned.classesOutput
                 def skipped = reportDir.get().file('structure-skipped.txt').asFile
-                def enginePlan = new File(temporaryDir, 'structure-engine-plan.json')
-                enginePlan.text = groovy.json.JsonOutput.toJson([
-                    structure : output.absolutePath,
-                    classes   : classesOutput.absolutePath,
-                    projectDir: analysisRoot.absolutePath,
-                    roots     : roots,
-                ])
                 // The JDK StructureMetrics would run on, found here on the task's thread; a failure to find it
                 // counts only when the engine leaves the metrics to StructureMetrics.
                 def java = null
@@ -1752,7 +1791,9 @@ allprojects {
                 // The engine call and StructureMetrics run on a Gradle worker, so the project's other tool tasks
                 // run meanwhile.
                 toolHost.inWorker(task) {
-                    writeRules('structure-engine', enginePlan)
+                    if (answered == null) {
+                        writeRules('structure-engine', planned.enginePlan)
+                    }
                     if (output.isFile() && classesOutput.isFile()) {
                         return
                     }
@@ -1996,7 +2037,7 @@ allprojects {
         }
         tasks.named('nitpickerJava') { dependsOn 'nitpickerJdeps' }
         ['lint-tasks.gradle', 'cpd-task.gradle', 'dependency-tasks.gradle', 'tool-jdk.gradle',
-         'analysis/effects-task.gradle'].each {
+         'analysis/effects-task.gradle', 'engine/engine-families.gradle'].each {
             project.apply from: new File(initScriptDir, 'tasks/' + it)
         }
         // --- end coupling ---
