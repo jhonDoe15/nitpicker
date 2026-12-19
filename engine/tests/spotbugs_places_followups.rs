@@ -15,6 +15,7 @@ fn places_follow_the_stored_type_and_the_null_local() {
     let expected = vec![
         ("DMI_RANDOM_USED_ONLY_ONCE".to_string(), "function:java.security.SecureRandom.nextBytes(byte[])".to_string()),
         ("NP_NULL_ON_SOME_PATH".to_string(), "variable:p.K.someNull(boolean)#g".to_string()),
+        ("THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION".to_string(), "function:p.K.someNull(boolean)".to_string()),
     ];
     assert_eq!(found, expected);
 }

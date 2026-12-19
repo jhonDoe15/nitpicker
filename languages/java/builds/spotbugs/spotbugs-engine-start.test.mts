@@ -13,7 +13,7 @@ import { ON_ENGINE } from './spotbugs-patterns.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-engine-start-');
 
-const environment = { NITPICKER_ENGINE: process.execPath };
+const environment = { NITPICKER_ENGINE: process.execPath, NITPICKER_SPOTBUGS_JVM: '1' };
 
 function notStarting(): never {
   throw new Error('no such engine');
@@ -36,6 +36,16 @@ describe('an engine that cannot start', () => {
 
     expect(existsSync(path.join(plan.reportDir, EXCLUDE_FILE))).toBe(true);
     expect(added).toStrictEqual(spotbugsArgumentsFor(plan.reportDir, ON_ENGINE));
+    expect(failedNotice(plan.reportDir)).toMatchObject({ failed: true });
+  });
+
+  it('starts no SpotBugs by default and writes a failure notice', () => {
+    const plan = spotbugsPlanIn(projectWith({}));
+
+    const added = spotbugsOnEngine(plan, { NITPICKER_ENGINE: process.execPath }, { run: notStarting });
+
+    expect(added).toStrictEqual([]);
+    expect(existsSync(path.join(plan.reportDir, 'spotbugs.sarif'))).toBe(true);
     expect(failedNotice(plan.reportDir)).toMatchObject({ failed: true });
   });
 
