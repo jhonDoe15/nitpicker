@@ -24,6 +24,7 @@ import {
 } from './native-api.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 import { reportedOf } from './reported/reported-files.mts';
+import { checkedRequests, reportedFileNames } from './reported/reported-requests.mts';
 
 type Started =
   | { readonly api: NativeApi; readonly startError?: undefined }
@@ -68,7 +69,7 @@ export async function nativeDiagnostics({
     return { unsupported: true, cause: startError };
   }
   const hint = engineHint ? `\n${ENGINE_HINT}` : '';
-  const collected = await collectedBy(api, { configPath, scopedConfigPath, hint });
+  const collected = await collectedBy(api, { configPath, scopedConfigPath, hint, reportsFile });
   return settledDiagnostics(ts, collected, reportsFile);
 }
 
@@ -85,20 +86,16 @@ export async function ownNativeDiagnostics({
   if (api === undefined) {
     throw ownStartError(startError);
   }
-  const collected = await collectedBy(api, { configPath, scopedConfigPath, hint: '' });
+  const collected = await collectedBy(api, { configPath, scopedConfigPath, hint: '', reportsFile });
   return ownDiagnostics(ts, collected, reportsFile);
 }
 
 async function collectedBy(
   api: NativeApi,
-  {
-    configPath,
-    scopedConfigPath,
-    hint,
-  }: { configPath: string; scopedConfigPath: string | undefined; hint: string },
+  { hint, ...request }: Omit<CollectedRequest, 'api'> & { hint: string },
 ): Promise<Collected> {
   try {
-    return await collectedDiagnostics(api, configPath, scopedConfigPath);
+    return await collectedDiagnostics({ api, ...request });
   } catch (error) {
     throw troubleshootingError(
       `TypeScript 7 type check failed: ${String(fieldOf(error, 'message'))}${hint}`,
@@ -166,11 +163,19 @@ async function programFiles(
     : { complete, scoped: await scoped.program.getSourceFileNames() };
 }
 
-async function collectedDiagnostics(
-  api: NativeApi,
-  configPath: string,
-  scopedConfigPath: string | undefined,
-): Promise<Collected> {
+type CollectedRequest = {
+  readonly api: NativeApi;
+  readonly configPath: string;
+  readonly scopedConfigPath: string | undefined;
+  readonly reportsFile: ReportsFile | undefined;
+};
+
+async function collectedDiagnostics({
+  api,
+  configPath,
+  scopedConfigPath,
+  reportsFile,
+}: CollectedRequest): Promise<Collected> {
   const [project] = await openedProjects(api, [configPath]);
   if (project === undefined) {
     throw new Error(`TypeScript 7 opened no project for ${configPath}`);
@@ -178,13 +183,8 @@ async function collectedDiagnostics(
   const { program, compilerOptions } = project;
   const emitsDeclarations =
     compilerOptions['declaration'] === true || compilerOptions['composite'] === true;
-  const requests = [
-    () => program.getSyntacticDiagnostics(),
-    () => program.getGlobalDiagnostics(),
-    () => program.getBindDiagnostics(),
-    () => program.getSemanticDiagnostics(),
-    ...(emitsDeclarations ? [() => program.getDeclarationDiagnostics()] : []),
-  ];
+  const reported = await reportedFileNames(program, reportsFile);
+  const requests = checkedRequests(program, { files: reported, emitsDeclarations });
   const configErrors = (await program.getConfigFileParsingDiagnostics()).map((diagnostic) =>
     withoutRootConfigLocation(diagnostic, configPath),
   );

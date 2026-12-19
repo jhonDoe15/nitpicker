@@ -2,7 +2,7 @@ import type TypeScript from 'typescript';
 import path from 'node:path';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 
-type Awaitable<T> = T | Promise<T>;
+export type Awaitable<T> = T | Promise<T>;
 
 const NON_FATAL_CONFIG_CODES = new Set([5023, 5025]);
 
@@ -18,14 +18,16 @@ export type NativeDiagnostic = {
   readonly messageChain?: readonly NativeDiagnostic[];
 };
 
-type DiagnosticRequest = () => Awaitable<readonly NativeDiagnostic[]>;
+export type DiagnosticRequest = () => Awaitable<readonly NativeDiagnostic[]>;
+
+type FileDiagnosticRequest = (files?: readonly string[]) => Awaitable<readonly NativeDiagnostic[]>;
 
 export type NativeProgram = {
-  readonly getSyntacticDiagnostics: DiagnosticRequest;
+  readonly getSyntacticDiagnostics: FileDiagnosticRequest;
   readonly getGlobalDiagnostics: DiagnosticRequest;
-  readonly getBindDiagnostics: DiagnosticRequest;
-  readonly getSemanticDiagnostics: DiagnosticRequest;
-  readonly getDeclarationDiagnostics: DiagnosticRequest;
+  readonly getBindDiagnostics: FileDiagnosticRequest;
+  readonly getSemanticDiagnostics: FileDiagnosticRequest;
+  readonly getDeclarationDiagnostics: FileDiagnosticRequest;
   readonly getConfigFileParsingDiagnostics: DiagnosticRequest;
   readonly getProgramDiagnostics: DiagnosticRequest;
   readonly getSourceFileNames: () => Awaitable<readonly string[]>;
