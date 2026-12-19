@@ -46,3 +46,16 @@ fn wrong_loop_counter() {
     });
     assert_eq!(rows("Loops", "QF_QUESTIONABLE_FOR_LOOP"), expected);
 }
+
+#[test]
+fn boolean_assignments_in_conditions() {
+    let row = |line, label: &str| {
+        let message = format!("{label} assigns boolean literal in boolean expression");
+        (line, label.to_owned(), message, 1)
+    };
+    let mut expected = [5, 6, 7, 8, 9, 10, 11, 21, 22, 25]
+        .map(|line| row(line, "Flags.test(boolean, boolean, int)"))
+        .to_vec();
+    expected.push(row(31, "Flags.repeat(boolean)"));
+    assert_eq!(rows("Flags", "QBA_QUESTIONABLE_BOOLEAN_ASSIGNMENT"), expected);
+}
