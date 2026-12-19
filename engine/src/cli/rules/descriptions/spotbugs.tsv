@@ -236,6 +236,8 @@ SING_SINGLETON_IMPLEMENTS_CLONEABLE	spotbugs/SING_SINGLETON_IMPLEMENTS_CLONEABLE
 SING_SINGLETON_IMPLEMENTS_CLONE_METHOD	spotbugs/SING_SINGLETON_IMPLEMENTS_CLONE_METHOD	Class using singleton design pattern implements clone method without being an unconditional clonenotsupportedexception thrower
 SING_SINGLETON_IMPLEMENTS_SERIALIZABLE	spotbugs/SING_SINGLETON_IMPLEMENTS_SERIALIZABLE	Class using singleton design pattern directly or indirectly implements serializable interface
 SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE	spotbugs/SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE	Class using singleton design pattern indirectly implements cloneable interface
+SQL_BAD_PREPARED_STATEMENT_ACCESS	spotbugs/SQL_BAD_PREPARED_STATEMENT_ACCESS	Method attempts to access a prepared statement parameter with index 0
+SQL_BAD_RESULTSET_ACCESS	spotbugs/SQL_BAD_RESULTSET_ACCESS	Method attempts to access a result set field with index 0
 SQL_INJECTION	own	An SQL query built from a value the code does not control.
 SQL_INJECTION_HIBERNATE	own	A Hibernate HQL or SQL query built from a value the code does not control.
 SQL_INJECTION_JDBC	own	A JDBC query built from a value the code does not control.

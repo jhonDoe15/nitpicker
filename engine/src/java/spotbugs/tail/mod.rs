@@ -15,6 +15,8 @@ use tree_sitter::Node;
 
 pub const PATTERNS: &[&str] = &[
     io::APPEND,
+    io::jdbc::PARAMETER,
+    io::jdbc::RESULT,
     casts::DIVISION,
     casts::CEIL,
     casts::ROUND,

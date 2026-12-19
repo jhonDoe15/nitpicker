@@ -1,3 +1,5 @@
+pub(super) mod jdbc;
+
 use super::super::dumb::numbers::values;
 use super::super::idioms::Compiled;
 use super::super::{Context, folds, place};
@@ -61,12 +63,18 @@ fn appending(context: &Context, stream: Node) -> bool {
 }
 
 pub fn check(context: &Context, methods: &[Compiled]) {
-    if !context.wants(&[APPEND]) {
+    let streams = context.wants(&[APPEND]);
+    let queries = context.wants(&[jdbc::RESULT, jdbc::PARAMETER]);
+    if !streams && !queries {
         return;
     }
     for method in methods {
+        let mut seen = std::collections::HashSet::new();
         for &node in &method.nodes {
-            if !creates(context, node, "java.io.ObjectOutputStream") {
+            if queries && node.kind() == "method_invocation" {
+                jdbc::check(context, node, &method.label, &mut seen);
+            }
+            if !streams || !creates(context, node, "java.io.ObjectOutputStream") {
                 continue;
             }
             let args = arguments(node);
