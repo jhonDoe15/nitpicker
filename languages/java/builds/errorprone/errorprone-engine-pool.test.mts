@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
@@ -7,6 +7,7 @@ import type { EngineLaunch } from '../../../../shared/engine/engine-run.mts';
 import { ENGINE_REPORT } from './engine-diagnostics.mts';
 import { errorProneOnEngine, type ErrorProneEnginePlan } from './errorprone-engine.mts';
 import { poolWidth } from './engine-sets.mts';
+import { messagesOf, recordsOf, setsIn, type Sets } from '../test-support/errorprone-layout.mts';
 
 const projectWith = useTempProjects('nitpicker-errorprone-pool-');
 const SETS = ['main', 'test', 'integration'];
@@ -17,30 +18,8 @@ const TWO_AT_ONCE = [
   ...['start integration', 'wait test', 'wait integration'],
 ];
 
-type Sets = {
-  readonly root: string;
-  readonly plan: ErrorProneEnginePlan;
-  readonly source: string;
-};
-
-// One project with a source file and an arguments file per named source set.
 function setsOf(names: readonly string[]): Sets {
-  const root = projectWith({});
-  const reportDir = path.join(root, 'report');
-  const javaHome = path.join(root, 'jdk');
-  const source = path.join(root, 'src/demo/A.java');
-  for (const directory of [reportDir, path.join(javaHome, 'jmods'), path.dirname(source)]) {
-    mkdirSync(directory, { recursive: true });
-  }
-  writeFileSync(source, 'package demo;\nclass A {\n\tvoid run() { System.out.println(); }\n}\n');
-  const argumentFiles = names.map((name) => path.join(reportDir, `${name}.args`));
-  for (const file of argumentFiles) {
-    writeFileSync(
-      file,
-      ['-classpath', '/lib.jar', '--release=17', '--sources', source, ''].join('\n'),
-    );
-  }
-  return { root, plan: { reportDir, argumentFiles, javaHome }, source };
+  return setsIn(projectWith({}), names);
 }
 
 function setOf(argumentList: readonly string[]): string {
@@ -85,19 +64,6 @@ function slowMainEngine({ root, source }: Sets): Record<string, string> {
 function outputsOf({ reportDir }: ErrorProneEnginePlan): readonly string[] {
   return [ENGINE_REPORT, 'errorprone-plan.json'].map((name) =>
     readFileSync(path.join(reportDir, name), 'utf8'),
-  );
-}
-
-function messagesOf({ reportDir }: ErrorProneEnginePlan): unknown[] {
-  return listOf(parseJson(readFileSync(path.join(reportDir, ENGINE_REPORT), 'utf8'))).map((row) =>
-    fieldOf(row, 'message'),
-  );
-}
-
-function recordsOf({ reportDir }: ErrorProneEnginePlan): (readonly [unknown, unknown])[] {
-  const records = parseJson(readFileSync(path.join(reportDir, 'errorprone-plan.json'), 'utf8'));
-  return listOf(records).map(
-    (record) => [fieldOf(record, 'set'), fieldOf(record, 'plan')] as const,
   );
 }
 

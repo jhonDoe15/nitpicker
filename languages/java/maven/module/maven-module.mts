@@ -115,10 +115,11 @@ export function familyTasks(request: {
   readonly structure: ModuleOptions;
   readonly checkstyle: ModuleOptions;
   readonly checks: ModuleOptions;
+  readonly errorProne: ModuleOptions;
 }): SourceTask[] {
-  const { together, structure, checkstyle, checks } = request;
+  const { together, structure, checkstyle, checks, errorProne } = request;
   return together
-    ? [sourceTask(runEngineFamilies, FAMILIES_URL, { structure, checkstyle, checks })]
+    ? [sourceTask(runEngineFamilies, FAMILIES_URL, { structure, checkstyle, checks, errorProne })]
     : [
         sourceTask(runCheckstyle, LINT_URL, checkstyle),
         sourceTask(runStructure, METRICS_URL, structure),
@@ -139,10 +140,11 @@ function runSourceTools(options: ModuleOptions): void {
   const checks = withoutFunctions({ ...options, coverageModule });
   const checkstyle = { ...base, pinned, style };
   const together = engineFamiliesOn(options['environment']);
-  const families = familyTasks({ together, structure: base, checkstyle, checks });
+  const errorProne = { ...base, classpaths };
+  const families = familyTasks({ together, structure: base, checkstyle, checks, errorProne });
   const tasks = [
     ...coverageTasks(options, coverageModule),
-    sourceTask(runErrorProne, ERRORPRONE_URL, { ...base, classpaths }),
+    ...(together ? [] : [sourceTask(runErrorProne, ERRORPRONE_URL, errorProne)]),
     sourceTask(runPmd, LINT_URL, {
       ...base,
       classpaths,

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
@@ -23,6 +22,7 @@ import {
 } from '../compile-sets/compile-sets.mts';
 import { ERROR_PRONE_SKIPPED } from '../../adapters/reporting/skips/skipped-tools.mts';
 import { errorProneJava, isNoFittingJdk, skipWithoutJdk } from './maven-jdk.mts';
+import { processorPath } from './processor-path.mts';
 import { toolHeapFlags, toolSlots } from '../parallel/slots/tool-slots.mts';
 import { analyzesGenerated, generatedRoots } from '../generated/generated-roots.mts';
 import { mavenBudget } from '../../adapters/gradle-wrapper/gradle-budget.mts';
@@ -30,10 +30,13 @@ import {
   argumentFilesToCompile,
   errorProneOnEngine,
   javaHomeOf,
+  type ErrorProneEnginePlan,
 } from '../../builds/errorprone/errorprone-engine.mts';
 import { ENGINE_REPORT } from '../../builds/errorprone/engine-diagnostics.mts';
 
-type ErrorProneContext = {
+export { processorPath, processorTool } from './processor-path.mts';
+
+export type ErrorProneContext = {
   readonly module: SourceModule;
   readonly reportDir: string;
   readonly tools: ToolClasspaths;
@@ -49,6 +52,7 @@ type ArgumentSet = CompileSet & {
   readonly skipRoots: readonly string[] | undefined;
   readonly processorOutput: string;
 };
+export type Prepared = { readonly java: string; readonly plan: ErrorProneEnginePlan };
 
 const ERROR_PRONE = 'errorprone';
 const ERROR_PRONE_TOOL = 'Error Prone';
@@ -67,51 +71,6 @@ const JVM_FLAGS = [
 ];
 const ERROR_PRONE_SHARES = 2;
 const DEADLINE_MARGIN_MS = 30_000;
-const OWN_JARS = /^(?:error_prone_|nullaway-)/u;
-
-export function processorTool(
-  compiler: Pick<CompilerSettings, 'processorPaths' | 'processorRepositories'>,
-):
-  | {
-      readonly name: string;
-      readonly coordinates: string[];
-      readonly repositories?: string[];
-    }
-  | undefined {
-  if (compiler.processorPaths === undefined || compiler.processorPaths.length === 0) {
-    return undefined;
-  }
-  const repositories = compiler.processorRepositories ?? [];
-  const key = createHash('sha256')
-    .update([...compiler.processorPaths, ...repositories].join('\n'))
-    .digest('hex');
-  return {
-    name: `processors-${key.slice(0, 16)}`,
-    coordinates: compiler.processorPaths,
-    ...(repositories.length === 0 ? {} : { repositories }),
-  };
-}
-
-function declaredProcessors(
-  configured: { readonly name: string } | undefined,
-  tools: ToolClasspaths,
-): readonly string[] {
-  return configured === undefined ? [] : (tools[configured.name] ?? []);
-}
-
-export function processorPath(
-  classpath: readonly string[],
-  compiler: Pick<CompilerSettings, 'processorPaths' | 'processorRepositories' | 'proc'>,
-  tools: ToolClasspaths,
-): readonly string[] {
-  if (compiler.proc === 'none') {
-    return [];
-  }
-  const configured = processorTool(compiler);
-  const found =
-    compiler.processorPaths === undefined ? classpath : declaredProcessors(configured, tools);
-  return found.filter((entry) => !OWN_JARS.test(path.basename(entry)));
-}
 
 function levelLines(compiler: CompilerSettings): string[] {
   if (compiler.release !== undefined) {
@@ -224,24 +183,41 @@ function argumentFilesOf(
   );
 }
 
-function analyze(context: ErrorProneContext, modular: Modular): void {
-  const { module, reportDir, spawn, timeoutMs, environment } = context;
-  const report = path.join(reportDir, 'errorprone.json');
+function reportOf({ reportDir }: Pick<ErrorProneContext, 'reportDir'>): string {
+  return path.join(reportDir, 'errorprone.json');
+}
+
+/** Writes a module's arguments files and finds its JDK; none when no set has sources (the report is then empty). */
+export function prepared(context: ErrorProneContext, modular: Modular): Prepared | undefined {
+  const { module, reportDir, spawn, environment } = context;
   const compiler = compilerOf(module.compiler);
   const argumentFiles = argumentFilesOf(context, compiler, modular);
   rmSync(path.join(reportDir, ENGINE_REPORT), { force: true });
   if (argumentFiles.length === 0) {
-    writeFileSync(report, '[]\n');
-    return;
+    writeFileSync(reportOf(context), '[]\n');
+    return undefined;
   }
   const java = errorProneJava({ preview: usesPreview(compiler), spawn, environment });
-  errorProneOnEngine({ reportDir, argumentFiles, javaHome: javaHomeOf(java) }, environment);
-  const compiled = argumentFilesToCompile(argumentFiles);
+  return { java, plan: { reportDir, argumentFiles, javaHome: javaHomeOf(java) } };
+}
+
+function compileLeft(context: ErrorProneContext, { java, plan }: Prepared): void {
+  const report = reportOf(context);
+  const compiled = argumentFilesToCompile(plan.argumentFiles);
   if (compiled.length === 0) {
     writeFileSync(report, '[]\n');
     return;
   }
-  runReport({ module, spawn, timeoutMs }, java, { report, argumentFiles: compiled });
+  runReport(context, java, { report, argumentFiles: compiled });
+}
+
+function analyze(context: ErrorProneContext, modular: Modular): void {
+  const ready = prepared(context, modular);
+  if (ready === undefined) {
+    return;
+  }
+  errorProneOnEngine(ready.plan, context.environment);
+  compileLeft(context, ready);
 }
 
 function runReport(
@@ -274,19 +250,11 @@ function runReport(
   });
 }
 
-function analyzeWithFallback(context: ErrorProneContext): void {
-  const modular = isModular(javaFiles(context.module.sourceRoots));
-  try {
-    analyze(context, modular);
-  } catch (error) {
-    if (!modular || isNoFittingJdk(error)) {
-      throw error;
-    }
-    analyze(context, 'all');
-  }
+export function modularOf(context: ErrorProneContext): Modular {
+  return isModular(javaFiles(context.module.sourceRoots));
 }
 
-export function runErrorProne(context: ErrorProneContext): void {
+function guarded(context: ErrorProneContext, modular: Modular, action: () => void): void {
   skipWithoutJdk(
     {
       reportDir: context.reportDir,
@@ -294,7 +262,28 @@ export function runErrorProne(context: ErrorProneContext): void {
       placeholders: { 'errorprone.json': '[]\n' },
     },
     () => {
-      analyzeWithFallback(context);
+      try {
+        action();
+      } catch (error) {
+        if (!modular || isNoFittingJdk(error)) {
+          throw error;
+        }
+        analyze(context, 'all');
+      }
     },
   );
+}
+
+export function runErrorProne(context: ErrorProneContext): void {
+  const modular = modularOf(context);
+  guarded(context, modular, () => {
+    analyze(context, modular);
+  });
+}
+
+/** Compiles what the engine left of a prepared module, skipped or run again whole as `runErrorProne` would. */
+export function compileLeftOf(context: ErrorProneContext, modular: Modular, ready: Prepared): void {
+  guarded(context, modular, () => {
+    compileLeft(context, ready);
+  });
 }

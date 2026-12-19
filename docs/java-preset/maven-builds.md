@@ -58,9 +58,13 @@ by field. Per snapshot:
    `$XDG_CACHE_HOME/nitpicker/spring-arch/<hash>` (else `~/.cache/nitpicker/spring-arch/<hash>`, private
    to the user; the hash is computed like Gradle's, but the cache is separate from Gradle's) and run in
    one extra JVM per module (`languages/java/maven/spring/maven-spring-arch.mts`).
-   With nitpicker's engine binary for the platform, the structure metrics, CPD, the Checkstyle reports and the
-   Spring architecture rules of a module run as one tool goal
-   (`languages/java/maven/parallel/families/engine-families.mts`). `shared/engine/module/engine-steps.mts` runs each
+   With nitpicker's engine binary for the platform, the structure metrics, CPD, the Checkstyle reports, Error Prone
+   and the Spring architecture rules of a module run as one tool goal
+   (`languages/java/maven/parallel/families/engine-families.mts`). Error Prone joins as one family per source
+   set (`languages/java/maven/parallel/families/errorprone-families.mts`), so every set's engine call is in the
+   first round; the set that ends last writes the engine report and runs one Error Prone compile for the sets the
+   engine left, as its own goal did. Its calls give `--jdk`, like the Spring architecture rules, so they go to a
+   `java-module` process beside the one of the others. `shared/engine/module/engine-steps.mts` runs each
    family up to its engine call, sends the calls of that round through `moduleLaunch`, then resumes each family with
    its own result: the structure metrics, CPD and the main Checkstyle pass go to one `java-module` process, so the
    Checkstyle pass and the structure metrics share one parse of each file. The test Checkstyle pass follows the main

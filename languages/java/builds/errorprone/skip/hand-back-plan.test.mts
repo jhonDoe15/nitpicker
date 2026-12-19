@@ -178,9 +178,6 @@ describe('the line for the files the engine handed back', () => {
       {
         binary: 'engine',
         environment: {},
-        launch: () => {
-          throw new Error('not called');
-        },
         javaHome: 'home',
         record: (record) => records.push(record),
         log: { write: (text) => lines.push(text) },

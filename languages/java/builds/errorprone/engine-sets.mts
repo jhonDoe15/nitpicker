@@ -3,11 +3,14 @@ import { machineMemory } from '../../../../shared/processes/machine-capacity.mts
 import {
   engineLaunch,
   type EngineEnvironment,
+  type EngineHandle,
   type EngineHooks,
   type EngineLaunch,
-  type EngineLog,
+  type EngineRun,
 } from '../../../../shared/engine/engine-run.mts';
 import { moduleLaunch } from '../../../../shared/engine/module/module-launch.mts';
+import type { EngineStep, EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
+import { drawnItems } from '../../../../shared/traversal.mts';
 import { toolSlots } from '../../maven/parallel/slots/tool-slots.mts';
 import { messageOf } from '../../../../shared/values/readers.mts';
 import type { EngineDiagnostic } from './engine-diagnostics.mts';
@@ -33,14 +36,15 @@ const TOOL_SLOTS_MEMORY_SHARE = 0.75;
 export type SetSetting = {
   readonly binary: string;
   readonly environment: EngineEnvironment;
-  readonly launch: EngineLaunch;
   readonly javaHome: string;
   readonly record: (record: PlanRecord) => void;
   readonly log: { write(text: string): unknown };
 };
 
-/** Starts the engine on one arguments file; the returned function waits and returns its rows. */
-export type SetStart = (file: string, setting: SetSetting) => () => EngineDiagnostic[];
+export type SetShared = Omit<SetSetting, 'record' | 'log'>;
+
+/** The engine work of one arguments file: it yields its engine call and returns the set's rows. */
+export type SetSteps = (file: string, setting: SetSetting) => EngineSteps<EngineDiagnostic[]>;
 
 export type SetOutcome = {
   readonly diagnostics: readonly EngineDiagnostic[];
@@ -57,37 +61,97 @@ function wholeAfter(file: string, error: unknown, setting: SetSetting): EngineDi
   return [];
 }
 
-function startedOrWhole(file: string, setting: SetSetting, start: SetStart) {
+/**
+ * The step form of one source set's Error Prone engine work, with its own plan records and log lines: a family for
+ * `runStepsTogether` beside a module's other engine families, or one set of `runSets`. A set whose work fails before,
+ * during or after its engine call is recorded whole for Error Prone; the family itself never fails.
+ */
+export function* errorProneSteps(
+  file: string,
+  shared: SetShared,
+  steps: SetSteps,
+): EngineSteps<SetOutcome> {
+  const records: PlanRecord[] = [];
+  const lines: string[] = [];
+  const setting = {
+    ...shared,
+    record: (item: PlanRecord) => {
+      records.push(item);
+    },
+    log: { write: (text: string) => lines.push(text) },
+  };
   try {
-    return start(file, setting);
+    const diagnostics = yield* steps(file, setting);
+    return { diagnostics, records, lines };
   } catch (error) {
-    const none = wholeAfter(file, error, setting);
-    return () => none;
+    return { diagnostics: wholeAfter(file, error, setting), records, lines };
   }
 }
 
-function startSet(
-  file: string,
-  shared: Omit<SetSetting, 'record' | 'log'>,
-  start: SetStart,
-): () => SetOutcome {
-  const records: PlanRecord[] = [];
-  const lines: string[] = [];
-  function record(item: PlanRecord): void {
-    records.push(item);
-  }
-  const setting = {
-    ...shared,
-    record,
-    log: { write: (text: string) => lines.push(text) },
-  };
-  const finish = startedOrWhole(file, setting, start);
-  return () => {
-    try {
-      return { diagnostics: finish(), records, lines };
-    } catch (error) {
-      return { diagnostics: wholeAfter(file, error, setting), records, lines };
+/**
+ * Families that each run one set's steps; the family whose set ends last hands every outcome, in the sets' order, to
+ * `done`, so work that needs all of them (writing the module's reports, compiling what the engine left) runs once,
+ * inside the families. With no sets, one family that only calls `done`.
+ */
+export function gatheredSets(
+  sets: readonly EngineSteps<SetOutcome>[],
+  done: (outcomes: readonly SetOutcome[]) => void,
+): EngineSteps<void>[] {
+  const ended = new Map<number, SetOutcome>();
+  function* gathered(set: EngineSteps<SetOutcome> | undefined, at: number): EngineSteps<void> {
+    if (set !== undefined) {
+      ended.set(at, yield* set);
     }
+    if (ended.size === sets.length) {
+      const outcomes = sets.flatMap((_, index) => {
+        const outcome = ended.get(index);
+        return outcome === undefined ? [] : [outcome];
+      });
+      done(outcomes);
+    }
+  }
+  return sets.length === 0 ? [gathered(undefined, 0)] : sets.map((set, at) => gathered(set, at));
+}
+
+function launchedStep(step: EngineStep, launch: EngineLaunch): EngineHandle {
+  try {
+    return launch(step.argumentList, { binary: step.binary, environment: step.environment });
+  } catch (error) {
+    return () => {
+      throw error;
+    };
+  }
+}
+
+function resumedWith<T>(
+  steps: EngineSteps<T>,
+  handle: EngineHandle,
+): IteratorResult<EngineStep, T> {
+  let result: EngineRun;
+  try {
+    result = handle();
+  } catch (error) {
+    return steps.throw(error);
+  }
+  return steps.next(result);
+}
+
+/**
+ * Runs steps to their first engine call and starts it; the returned wait resumes them with its result, and runs any
+ * later call to its end before going on. A call that cannot start or end is thrown inside the steps.
+ */
+function startedSteps<T>(steps: EngineSteps<T>, launch: EngineLaunch): () => T {
+  const first = steps.next();
+  const handle = first.done === true ? undefined : launchedStep(first.value, launch);
+  return () => {
+    let step = handle === undefined ? first : resumedWith(steps, handle);
+    for (const next of drawnItems(() => (step.done === true ? undefined : step.value))) {
+      step = resumedWith(steps, launchedStep(next, launch));
+    }
+    if (step.done !== true) {
+      throw new Error('The Error Prone steps stopped before they finished');
+    }
+    return step.value;
   };
 }
 
@@ -121,36 +185,25 @@ export function poolWidth(
 }
 
 /**
- * Runs the engine step of every arguments file at once, as many as `width` (by default `poolWidth`) allows: the calls
- * share no file, and many sets at a few hundred MB each must not run the machine out of memory.
- * Outcomes and log lines come back in arguments-file order whatever order the calls finish in.
- * A set that fails while starting or waiting is recorded whole for Error Prone; others still report.
+ * Runs the steps of every set (see `errorProneSteps`) at once, as many as `width` (by default `poolWidth`) allows:
+ * the calls share no file, and many sets at a few hundred MB each must not run the machine out of memory.
+ * Outcomes come back in the sets' order whatever order the calls finish in.
  */
-export function runSets(
-  files: readonly string[],
-  shared: Omit<SetSetting, 'record' | 'log'>,
+export function runSets<T>(
+  sets: readonly EngineSteps<T>[],
   {
-    start,
+    launch,
     cpus = availableParallelism(),
     memory = machineMemory(),
-    log,
-    width = poolWidth(files.length, { cpus, memory }),
+    width = poolWidth(sets.length, { cpus, memory }),
   }: {
-    start: SetStart;
+    launch: EngineLaunch;
     cpus?: number | undefined;
     memory?: number | undefined;
-    log?: EngineLog | undefined;
     width?: number | undefined;
   },
-): readonly SetOutcome[] {
-  const outcomes = waitedInStartOrder(
-    files.map((file) => () => startSet(file, shared, start)),
-    width,
-  );
-  for (const line of outcomes.flatMap((outcome) => outcome.lines)) {
-    log?.write(line);
-  }
-  return outcomes;
+): T[] {
+  return waitedInStartOrder(sets.map((set) => () => startedSteps(set, launch)), width);
 }
 
 /**
