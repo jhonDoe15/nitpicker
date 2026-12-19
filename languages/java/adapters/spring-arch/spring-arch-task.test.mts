@@ -110,8 +110,8 @@ describe('empty-project onlyIf skips across Gradle analysis tasks', () => {
     ]);
 
     const structure = script.slice(
-      script.indexOf('def structureReady'),
-      script.indexOf("tasks.register('nitpickerStructure')"),
+      script.indexOf('def structureReady = {'),
+      script.indexOf("tasks.register('nitpickerStructure'"),
     );
     expect(
       linesWith(
@@ -127,6 +127,9 @@ describe('empty-project onlyIf skips across Gradle analysis tasks', () => {
       "def output = reportDir.get().file('structure.json').asFile",
       "def classesOutput = reportDir.get().file('classes.json').asFile",
       'ready: { hasJavaFilesIn(lintedMainDirs()) }, plan: structurePlan])',
+    ]);
+    expect(linesWith(taskBody('nitpickerStructure'), 'onlyIf')).toEqual([
+      'onlyIf { structureReady() }',
     ]);
     expect(taskBody('nitpickerStructure')).toContain('onlyIf { structureReady() }');
 
@@ -151,16 +154,25 @@ describe('empty-project onlyIf skips across Gradle analysis tasks', () => {
       "it.exists() && !project.fileTree(it) { include '**/*.class' }.isEmpty()",
     ]);
 
-    const cpdScript = gradleScript('tasks/cpd-task.gradle');
-    expect(linesWith(cpdScript, 'def hasSources')).toEqual([
-      "def hasSources = { sourceDirectories().any { !project.fileTree(it) { include '**/*.java' }.isEmpty() } }",
-    ]);
-    const cpd = taskBody('nitpickerCpd', cpdScript);
+    const cpd = gradleScript('tasks/cpd-task.gradle');
     expect(
-      linesWith(cpd, 'onlyIf', "include '**/*.java'", '.delete()', 'reportFile.exists()'),
+      linesWith(
+        cpd,
+        'onlyIf',
+        "include '**/*.java'",
+        'hasSources',
+        '.delete()',
+        'reportFile.exists()',
+      ),
     ).toEqual([
+      "def hasSources = { sourceDirectories().any { !project.fileTree(it) { include '**/*.java' }.isEmpty() } }",
+      'report.get().asFile.delete()',
+      'failure.get().asFile.delete()',
+      'skipped.get().asFile.delete()',
+      "def cpdFamily = project.ext.nitpickerEngineFamily('cpd', [task: 'nitpickerCpd', kind: 'cpd', ready: hasSources,",
       "inputs.files({ sourceDirectories().collect { project.fileTree(it) { include '**/*.java' } } })",
       'onlyIf {',
+      'if (hasSources()) {',
       'report.get().asFile.delete()',
       'failure.get().asFile.delete()',
       'skipped.get().asFile.delete()',

@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runSpotbugs } from '../maven-lint.mts';
 import { parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { sourceModule } from '../__tests__/maven-lint-support.mts';
+import { omittedDetectorNames } from '../../builds/spotbugs/detectors/spotbugs-detectors.mts';
 
 const EMPTY_SARIF = JSON.stringify({
   version: '2.1.0',
@@ -32,6 +33,11 @@ function script(file: string, lines: readonly string[]): string {
   writeFileSync(file, [`#!${process.execPath}`, ...lines].join('\n'));
   chmodSync(file, 0o755);
   return file;
+}
+
+function omitted(run: readonly string[] = []): string | undefined {
+  const at = run.indexOf('-omitVisitors');
+  return at === -1 ? undefined : run[at + 1];
 }
 
 // A SpotBugs that records the arguments of every run and writes its report, and an engine that

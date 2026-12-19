@@ -7,7 +7,7 @@ import { writeFiles } from '../../../core/diff/git/test-support/fixture-files.mt
 import { readConfigFile } from '../../../core/configuration/config.mts';
 import { createJavaAnalyzer } from './java-analyzer.mts';
 import { JAVA_TOOLS } from '../catalog/gradle-presets.mts';
-import { lintBaselineProperties } from './collect/build-findings.mts';
+import { lintBaselineProperties } from './collect/gradle-run/gradle-arguments.mts';
 import { configureJavaAnalyzer, parseJavaRunnerArguments } from './java-policy.mts';
 import { validateJavaConfig } from '../catalog/java-config.mts';
 
