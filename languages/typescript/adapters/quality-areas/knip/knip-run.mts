@@ -61,10 +61,10 @@ function readKnipReport(reportFile: string, logged: string): KnipReport {
   return report;
 }
 
-function knipPaths(options: QualityAreaOptions): { cli: string; jsonReporter: string } {
+function knipPaths(options: QualityAreaOptions): { dist: string; jsonReporter: string } {
   const bin = toolBinaryPath('knip', { projectRoot: options.liveProjectRoot, bin: 'bin/knip.js' });
   const dist = path.join(path.dirname(bin), '..', 'dist');
-  return { cli: path.join(dist, 'cli.js'), jsonReporter: path.join(dist, 'reporters', 'json.js') };
+  return { dist, jsonReporter: path.join(dist, 'reporters', 'json.js') };
 }
 const CONFIG_BASENAME = '.nitpicker-diff-knip';
 
@@ -125,17 +125,6 @@ function writtenRuns(root: string, configs: readonly KnipConfig[]): KnipRunFiles
   });
 }
 
-type RuntimeVersions = Readonly<Record<string, string | undefined>>;
-
-export function knipRunGroups<Run>(
-  runs: readonly Run[],
-  versions: RuntimeVersions = process.versions,
-): Run[][] {
-  return versions['deno'] === undefined && versions['bun'] === undefined
-    ? [[...runs]]
-    : runs.map((run) => [run]);
-}
-
 function groupOutcomes(
   options: QualityAreaOptions,
   group: readonly KnipRunFiles[],
@@ -147,7 +136,7 @@ function groupOutcomes(
     absoluteToolPath: RUNS_ENTRY,
     nodeArguments: ['--import', manifestGuard(path.join(options.projectRoot, 'package.json'))],
     arguments_: [
-      knip.cli,
+      knip.dist,
       FILE_REPORTER,
       ...group.flatMap((files) => [files.config, files.report]),
     ],
@@ -166,9 +155,7 @@ export function knipReports(
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-knip-report-'));
   trackTemporaryPath(root);
   try {
-    return knipRunGroups(writtenRuns(root, configs)).flatMap((group) =>
-      groupOutcomes(options, group, run),
-    );
+    return groupOutcomes(options, writtenRuns(root, configs), run);
   } finally {
     rmSync(root, { recursive: true, force: true });
     untrackTemporaryPath(root);
