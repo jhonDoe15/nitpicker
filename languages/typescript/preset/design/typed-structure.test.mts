@@ -1,3 +1,5 @@
+import { withJavascriptOracle } from '../../../../shared/engine/notices/javascript-oracle.mts';
+import { withEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
 import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
@@ -50,7 +52,7 @@ it.runIf(hasEngine)(
       NITPICKER_ENGINE: counted.binary,
       NITPICKER_TYPED_ENGINE: 'required',
     });
-    const viaNode = typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' });
+    const viaNode = withJavascriptOracle(() => typedStructureOf(root, {}));
 
     expect(counted.calls().map(checksOf)).toEqual(['unused-api,design']);
     expect(viaEngine).toEqual(viaNode);
@@ -89,7 +91,7 @@ it.runIf(hasEngine)(
     });
 
     expect(logged.calls().map(checksOf)).toEqual(['unused-api,design']);
-    expect(viaEngine).toEqual(typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' }));
+    expect(viaEngine).toEqual(withJavascriptOracle(() => typedStructureOf(root, {})));
   },
 );
 
@@ -105,19 +107,32 @@ it.runIf(hasEngine)(
     });
 
     expect(logged.calls().map(checksOf)).toEqual(['unused-api,design']);
-    expect(viaEngine).toEqual(typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' }));
+    expect(viaEngine).toEqual(withJavascriptOracle(() => typedStructureOf(root, {})));
   },
 );
 
 it('reports a failed plan for its own check and still runs the other one', () => {
   const root = createProject({ files: { 'tsconfig.json': '{' } });
   folders.push(root);
-  const outcome = typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' });
+  const outcome = withJavascriptOracle(() => typedStructureOf(root, {}));
   const failure = outcome['design-signals'];
   expect(outcome['unused-api']).toEqual([]);
   expect(
     typeof failure === 'object' && 'error' in failure ? failure.error.split(':')[0] : failure,
   ).toBe('The TypeScript config could not be read');
+});
+
+it('reports nothing for the checks that asked the engine and leaves one notice without it', async () => {
+  const root = scriptProject('/** @param {string} options */');
+  const { value, runNotes, failures } = await withEngineNotices(() =>
+    Promise.resolve(typedStructureOf(root, { NITPICKER_ENGINE: 'off' })),
+  );
+
+  expect([value, runNotes.length, failures]).toEqual([
+    { 'unused-api': [], 'design-signals': [] },
+    1,
+    [],
+  ]);
 });
 
 it('reports a failed engine run for every check that asked it', () => {
@@ -189,7 +204,7 @@ it.runIf(process.platform !== 'win32')(
     const outcome = typedStructureOf(root, { NITPICKER_ENGINE: stub });
 
     expect(outcome['design-signals']).toEqual(
-      typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' })['design-signals'],
+      withJavascriptOracle(() => typedStructureOf(root, {}))['design-signals'],
     );
   },
 );

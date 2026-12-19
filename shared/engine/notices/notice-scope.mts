@@ -3,6 +3,7 @@ import type { Finding, RunNote } from '../../values/findings.mts';
 import {
   type EngineNotice,
   engineFailureFindings,
+  engineNoticeMessage,
   engineRunNotes,
   NO_ENGINE_REASON,
   type NoticeStep,
@@ -29,16 +30,38 @@ function sharedScopes(): Scopes {
 
 const scopes = sharedScopes();
 
+export const UNANSWERED: unique symbol = Symbol('the engine did not answer');
+
+export function isUnanswered(value: unknown): value is typeof UNANSWERED {
+  return value === UNANSWERED;
+}
+const warned = new Set<string>();
+
+function warnOutsideScope(notice: EngineNotice): void {
+  if (!warned.has(notice.step)) {
+    warned.add(notice.step);
+    process.emitWarning(engineNoticeMessage(notice));
+  }
+}
+
 export function noteEngineNotice(notice: EngineNotice): void {
   const notices = scopes.getStore();
-  const known = notices?.get(notice.step);
-  if (notices !== undefined && (known === undefined || (notice.failed && !known.failed))) {
+  if (notices === undefined) {
+    warnOutsideScope(notice);
+    return;
+  }
+  const known = notices.get(notice.step);
+  if (known === undefined || (notice.failed && !known.failed)) {
     notices.set(notice.step, notice);
   }
 }
 
 export function noteMissingEngine(step: NoticeStep, reason = NO_ENGINE_REASON): void {
   noteEngineNotice(noticeFor(step, reason));
+}
+
+export function noteEngineFailure(step: NoticeStep, reason: string): void {
+  noteEngineNotice(noticeFor(step, reason, true));
 }
 
 type EngineEnd = { readonly status: number | undefined; readonly stderr: string };

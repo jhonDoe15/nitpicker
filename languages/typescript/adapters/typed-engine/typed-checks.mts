@@ -2,6 +2,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { NO_ENGINE_REASON } from '../../../../shared/engine/notices/engine-notices.mts';
+import {
+  noteEngineFailure,
+  noteMissingEngine,
+  UNANSWERED,
+} from '../../../../shared/engine/notices/notice-scope.mts';
 import { traceArguments } from '../../../../shared/engine/engine-rows.mts';
 import { runEngineSync } from '../../../../shared/engine/engine-run.mts';
 import { pathInside, readTextIfExists } from '../../../../shared/filesystem.mts';
@@ -13,6 +19,7 @@ import {
 } from '../../../../shared/engine/typed-server/typed-server.mts';
 import { fieldOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { configuredCompiler, nativeCompilerPath, type CompilerRoots } from './compiler-binary.mts';
+import { javascriptOracle } from '../../../../shared/engine/notices/javascript-oracle.mts';
 
 export type TypedChecksRequest = {
   readonly project: string | ((folder: string) => string);
@@ -28,10 +35,12 @@ export type TypedChecksOutcome =
       readonly report: unknown;
       readonly unavailable?: undefined;
       readonly failed?: undefined;
+      readonly missing?: undefined;
     }
   | {
       readonly unavailable: string;
       readonly failed?: true;
+      readonly missing?: true;
       readonly checks?: undefined;
       readonly report?: undefined;
     };
@@ -122,7 +131,9 @@ function engineOutcome(
   return { failed: true, unavailable: failureText(status, stderr) };
 }
 
-function toolsIn(request: TypedChecksRequest): Tools | { readonly unavailable: string } {
+function toolsIn(
+  request: TypedChecksRequest,
+): Tools | { readonly unavailable: string; readonly missing?: true } {
   const { environment } = request;
   const engine = findEngine(environment);
   const roots = {
@@ -134,18 +145,21 @@ function toolsIn(request: TypedChecksRequest): Tools | { readonly unavailable: s
   if (engine !== undefined && compiler !== undefined) {
     return { engine, compiler };
   }
-  const missing = roots.compiler === 'tsrs' ? 'no tsrs compiler' : 'no TypeScript 7 compiler';
-  const unavailable = engine === undefined ? 'no engine binary' : missing;
+  const noCompiler = roots.compiler === 'tsrs' ? 'no tsrs compiler' : 'no TypeScript 7 compiler';
+  const unavailable = engine === undefined ? 'no engine binary' : noCompiler;
   if (environment[SWITCH] === 'required') {
     throw new Error(`${SWITCH}=required, but there is ${unavailable}`);
   }
-  return { unavailable };
+  return engine === undefined ? { unavailable: NO_ENGINE_REASON, missing: true } : { unavailable };
 }
 
 export function runTypedChecks(request: TypedChecksRequest): TypedChecksOutcome {
   const { environment } = request;
+  if (javascriptOracle()) {
+    return { unavailable: 'the JavaScript oracle answers' };
+  }
   if (environment[SWITCH] === 'off') {
-    return { unavailable: `${SWITCH}=off` };
+    return { unavailable: `the typed engine is off (${SWITCH}=off)`, missing: true };
   }
   const tools = toolsIn(request);
   if ('unavailable' in tools) {
@@ -161,6 +175,25 @@ export function runTypedChecks(request: TypedChecksRequest): TypedChecksOutcome 
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+}
+
+export const TYPED_STEP = {
+  step: 'typescript-typed',
+  tool: 'typescript',
+  label: 'the JavaScript TypeScript compiler',
+  unchecked: 'The typed fact checks (unused API, design signals, public contract use)',
+};
+
+export function noteIfUnanswered(outcome: TypedChecksOutcome): boolean {
+  if (outcome.failed === true) {
+    noteEngineFailure(TYPED_STEP, outcome.unavailable);
+    return true;
+  }
+  if (outcome.missing === true) {
+    noteMissingEngine(TYPED_STEP, outcome.unavailable);
+    return true;
+  }
+  return false;
 }
 
 export type TypedCheckPart = {
@@ -201,8 +234,9 @@ export function runTypedCheckParts(
       inputs: Object.fromEntries(grouped.map(({ part }) => [part.check, part.input])),
       environment,
     });
+    const unanswered = noteIfUnanswered(outcome);
     for (const { index, part } of grouped) {
-      results[index] = outcome.checks?.[part.check];
+      results[index] = unanswered ? UNANSWERED : outcome.checks?.[part.check];
     }
   }
   return results;

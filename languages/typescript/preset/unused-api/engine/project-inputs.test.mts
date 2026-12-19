@@ -1,3 +1,4 @@
+import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
 import {
   chmodSync,
   mkdirSync,
@@ -90,7 +91,7 @@ it.runIf(hasEngine)(
     });
 
     expect(logged.statuses()).toEqual(['0']);
-    expect(viaEngine).toEqual(typedStructure({ NITPICKER_TYPED_ENGINE: 'off' }));
+    expect(viaEngine).toEqual(withJavascriptOracle(() => typedStructure({})));
     const unused = viaEngine['unused-api'];
     expect(
       Array.isArray(unused) ? unused.map(({ rule, identity }) => [rule, identity]) : unused,

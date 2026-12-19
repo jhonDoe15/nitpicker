@@ -16,6 +16,17 @@ import { nativeCompilerPath } from '../../../adapters/typed-engine/compiler-bina
 import { listOf } from '../../../../../shared/values/readers.mts';
 import { analyzePublicContractUsage } from '../public-contract-usage.mts';
 import { engineUnusedMethods } from './contract-engine.mts';
+import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
+import { withEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
+
+function viaNode(
+  config: string,
+  displayRoot?: string,
+): ReturnType<typeof analyzePublicContractUsage> {
+  return withJavascriptOracle(() =>
+    analyzePublicContractUsage(config, displayRoot === undefined ? {} : { displayRoot }),
+  );
+}
 
 const PROJECT = path.resolve(
   import.meta.dirname,
@@ -23,26 +34,31 @@ const PROJECT = path.resolve(
 );
 const WORKSPACE = path.resolve(PROJECT, '../../workspace/tsconfig.json');
 const OWN_ROOT = path.resolve(WORKSPACE, '../src/app');
-const NODE_ONLY = { ...process.env, NITPICKER_TYPED_ENGINE: 'off' };
 const ENGINE = { ...process.env, NITPICKER_TYPED_ENGINE: 'required' };
 const hasEngine = findEngine(process.env) !== undefined && nativeCompilerPath() !== undefined;
 
-it('leaves the check to the compiler in this process when the engine is switched off', () => {
-  expect(engineUnusedMethods(PROJECT, NODE_ONLY)).toBeUndefined();
+it('reports nothing and leaves a notice when the engine is switched off', async () => {
+  const environment = { ...process.env, NITPICKER_TYPED_ENGINE: 'off' };
+  const { value, runNotes } = await withEngineNotices(() =>
+    Promise.resolve(analyzePublicContractUsage(PROJECT, { environment })),
+  );
+
+  expect([value, runNotes.length]).toEqual([[], 1]);
 });
 
-it('leaves the check to the compiler in this process when the project cannot be read', () => {
-  const missing = path.join(path.dirname(PROJECT), 'missing', 'tsconfig.json');
+it.runIf(hasEngine)(
+  'leaves the check to the compiler in this process when the project cannot be read',
+  () => {
+    const missing = path.join(path.dirname(PROJECT), 'missing', 'tsconfig.json');
 
-  expect(engineUnusedMethods(missing, process.env)).toBeUndefined();
-});
+    expect(engineUnusedMethods(missing, process.env)).toBeUndefined();
+  },
+);
 
 it.runIf(hasEngine)('reports through the engine what the compiler in this process reports', () => {
   const viaEngine = engineUnusedMethods(PROJECT, ENGINE);
 
-  expect(viaEngine?.findings).toEqual(
-    analyzePublicContractUsage(PROJECT, { environment: NODE_ONLY }),
-  );
+  expect(viaEngine?.findings).toEqual(viaNode(PROJECT));
   expect(viaEngine?.findings.map(({ contract, method }) => `${contract}.${method}`)).toEqual([
     'Clock.sleep',
     'Deferred.cancel',
@@ -56,12 +72,7 @@ it.runIf(hasEngine)('reports through the engine what the compiler in this proces
       displayRoot: path.dirname(PROJECT),
       environment: ENGINE,
     }),
-  ).toEqual(
-    analyzePublicContractUsage(PROJECT, {
-      displayRoot: path.dirname(PROJECT),
-      environment: NODE_ONLY,
-    }),
-  );
+  ).toEqual(viaNode(PROJECT, path.dirname(PROJECT)));
 });
 
 it.runIf(hasEngine)(
@@ -72,9 +83,7 @@ it.runIf(hasEngine)(
       environment: ENGINE,
     });
 
-    expect(viaEngine).toEqual(
-      analyzePublicContractUsage(WORKSPACE, { displayRoot: OWN_ROOT, environment: NODE_ONLY }),
-    );
+    expect(viaEngine).toEqual(viaNode(WORKSPACE, OWN_ROOT));
     expect(viaEngine).toEqual([{ file: 'ports.ts', contract: 'Repository', method: 'save' }]);
     expect(engineUnusedMethods(WORKSPACE, ENGINE)?.findings.map(({ method }) => method)).toEqual([
       'log',
@@ -114,9 +123,7 @@ it.runIf(hasEngine)(
 
       const viaEngine = engineUnusedMethods(config, ENGINE);
 
-      expect(viaEngine?.findings).toEqual(
-        analyzePublicContractUsage(config, { environment: NODE_ONLY }),
-      );
+      expect(viaEngine?.findings).toEqual(viaNode(config));
       expect(viaEngine?.findings.map(({ contract, method }) => `${contract}.${method}`)).toEqual([
         'Clock.sleep',
         'Deferred.cancel',

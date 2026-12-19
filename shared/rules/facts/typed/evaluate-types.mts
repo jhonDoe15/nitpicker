@@ -24,6 +24,7 @@ export type EvaluatorOptions = {
   readonly collisionFixFor?: unknown;
   readonly siblingCopiesAcrossPackages?: unknown;
   readonly decisionWorkers?: unknown;
+  readonly engineNotices?: unknown;
   readonly [option: string]: unknown;
 };
 

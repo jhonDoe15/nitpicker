@@ -12,6 +12,7 @@ import { jsxTagNames, referencePositions } from '../../syntax/references.mts';
 import { nearDuplicateUnits } from './near-duplicates/units.mts';
 import type TypeScript from 'typescript';
 import { engineReuseFacts, resolvedUnits, type EngineFileFacts } from '../engine/engine-reuse.mts';
+import { isUnanswered } from '../../../../../shared/engine/notices/notice-scope.mts';
 import type { Environment } from '../../../../../shared/engine/engine-files.mts';
 import type { Definition } from './typed/syntax-types.mts';
 import type {
@@ -159,6 +160,9 @@ export function productionFacts(
     .filter((file) => layout.isSourceFile(file) && isReuseProductionPath(file));
   const listed = files.map((file) => ({ path: insideRoot(projectRoot, file), display: file }));
   const engine = engineReuseFacts(listed, environment);
+  if (isUnanswered(engine)) {
+    return [];
+  }
   return files.map((file) => {
     const fact = engine?.get(file);
     return fact === undefined
