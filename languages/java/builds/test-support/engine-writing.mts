@@ -3,6 +3,13 @@ import path from 'node:path';
 import type { SpotbugsEnginePlan } from '../spotbugs/spotbugs-engine.mts';
 import type { EngineRun } from '../../../../shared/engine/engine-run.mts';
 
+export const SPOTBUGS_NOTICE = {
+  step: 'spotbugs',
+  tool: 'spotbugs',
+  label: 'SpotBugs',
+  unchecked: 'The SpotBugs patterns that run on the engine',
+};
+
 export type Started = { readonly argumentList: readonly string[]; readonly environment: unknown };
 
 export function engineWriting(

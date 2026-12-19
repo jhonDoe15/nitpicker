@@ -58,8 +58,13 @@ import type {
   ReadModules,
   PrepareRequest,
 } from './typed/maven-build-types.mts';
+import { runnerEnvironment } from './parallel/calls/call-environment.config.mts';
 
 const REPORT_CLOCK_SKEW_MS = 2000;
+
+function skipEffects(): undefined {
+  return undefined;
+}
 
 function readClasspaths(
   work: string,
@@ -139,7 +144,7 @@ function formatterVersion(policy: JavaPolicy): unknown {
   return fieldOf(javaFormatterSettings(policy.conventions), 'version');
 }
 
-function extraTools({ modules, analyzed, policy, pinned, kotlin }: ToolsRequest): unknown[] {
+function extraTools({ modules, policy, pinned, kotlin }: ToolsRequest): unknown[] {
   return [
     ...modules
       .map((module): unknown => processorTool(compilerOf(module['compiler'])))
@@ -234,7 +239,13 @@ function presetInWork(
   options: MavenPresetOptions,
   work: string,
 ): MavenPresetRun {
-  const { policy = {}, configs, environment = {}, pitDeadline, onModules } = options;
+  const {
+    policy = {},
+    configs,
+    environment = runnerEnvironment(),
+    pitDeadline,
+    onModules,
+  } = options;
   const run = mavenRunOf(projectRoot, options);
   const request = { policy, environment, configs, work, onModules };
   const { modules, built, scope, kotlin, timedOut, failed, ...prepared } = prepare(run, request);
@@ -247,7 +258,7 @@ function presetInWork(
   });
   const engine = { ...run, ...prepared, environment, effectsOptions: effectsOptions(projectRoot) };
   let testsFailures: unknown[];
-  let joinEffects: EffectsJoin = () => undefined;
+  let joinEffects: EffectsJoin = skipEffects;
   try {
     joinEffects = startMavenEffects(engine);
     testsFailures = analyzeAll({

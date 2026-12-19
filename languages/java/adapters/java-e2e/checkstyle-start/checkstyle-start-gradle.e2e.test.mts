@@ -31,6 +31,6 @@ describe.skipIf(!enabled)('Checkstyle in a default Gradle run of the Spring fixt
     expect(engine.rows).toHaveLength(76);
     expect(engine.notices).toEqual([]);
     expect(off.rows).toEqual([]);
-    expect(off.notices).not.toEqual([]);
+    expect(off.notices).toHaveLength(1);
   }, 180_000);
 });

@@ -1,64 +1,14 @@
-import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import type { Socket } from 'node:net';
-import { type Environment, definedEntries } from '../../processes/environment.mts';
+import { definedEntries } from '../../processes/environment.mts';
 import type { Semaphore } from '../../processes/memory/memory-lease.mts';
+import { whileHolds } from '../../traversal.mts';
 import { valueOr } from '../../values/attempt/attempt.mts';
 import { noRelease } from '../../values/no-ops/no-ops.mts';
 import { fieldOf, parseJson } from '../../values/readers.mts';
 import { type Job, numbered, takeLiveJob } from './typed-jobs.mts';
-import type { Reservation } from './size/reservation.mts';
-import { type Measure, watchSize } from './size/size-watch.mts';
-
-type Running = {
-  readonly job: Job;
-  readonly timer: NodeJS.Timeout;
-  readonly release: () => void;
-  readonly megabytes: number;
-};
-
-export type Engine = {
-  readonly child: ChildProcessWithoutNullStreams;
-  pending: string;
-  readonly release: () => void;
-};
-
-export type State = {
-  queue: readonly Job[];
-  readonly running: Map<number, Running>;
-  engine: Engine | undefined;
-  closed: boolean;
-  lastId: number;
-  asking: AbortController | undefined;
-};
-
-export type Room = {
-  readonly calls: number;
-  readonly memory?: Semaphore | undefined;
-  readonly megabytes: number;
-};
-
-export type Served = {
-  readonly state: State;
-  readonly binary: string;
-  readonly arguments: readonly string[];
-  readonly environment: Environment;
-  readonly limitMs: number;
-  readonly reserve?: (() => Reservation) | undefined;
-  readonly measure?: Measure | undefined;
-  readonly sampleMs: number;
-  readonly room: Room;
-};
-
-export function emptyState(): State {
-  return {
-    queue: [],
-    running: new Map(),
-    engine: undefined,
-    closed: false,
-    lastId: 0,
-    asking: undefined,
-  };
-}
+import { watchSize } from './size/size-watch.mts';
+import type { Engine, Served, State } from './typed-state.mts';
 
 function answerLine(status: number, stderr: string): string {
   return JSON.stringify({ status, stderr });
@@ -231,42 +181,66 @@ function granted(served: Served, asking: AbortController, release: () => void): 
   } else {
     dispatch(served, job, { release, megabytes: served.room.megabytes });
   }
-  next(served);
 }
 
-function askForRoom(served: Served, memory: Semaphore): void {
+async function roomGranted(served: Served, memory: Semaphore): Promise<boolean> {
   const { state } = served;
   if (state.asking !== undefined) {
-    return;
+    return false;
   }
   const asking = new AbortController();
   state.asking = asking;
-  memory.acquire(served.room.megabytes, asking.signal).then(
-    (release) => {
-      granted(served, asking, release);
-    },
-    () => {
-      if (state.asking === asking) {
-        state.asking = undefined;
-      }
-    },
-  );
+  let release: () => void;
+  try {
+    release = await memory.acquire(served.room.megabytes, asking.signal);
+  } catch {
+    if (state.asking === asking) {
+      state.asking = undefined;
+    }
+    return false;
+  }
+  granted(served, asking, release);
+  return true;
 }
 
-function next(served: Served): void {
+function hasRoomForJob({ state, room }: Served): boolean {
+  return !state.closed && state.running.size < room.calls && hasLiveJob(state);
+}
+
+function dispatchedUntilRoomIsNeeded(served: Served): Semaphore | undefined {
   const { state, room } = served;
-  while (!state.closed && state.running.size < room.calls && hasLiveJob(state)) {
+  for (const current of whileHolds(served, hasRoomForJob)) {
     if (state.running.size > 0 && room.memory !== undefined) {
-      askForRoom(served, room.memory);
-      return;
+      return room.memory;
     }
     const job = takeLiveJob(state);
     if (job !== undefined) {
-      dispatch(served, job, { release: noRelease, megabytes: 0 });
+      dispatch(current, job, { release: noRelease, megabytes: 0 });
     }
   }
   if (!hasLiveJob(state)) {
     withdrawAsking(state);
+  }
+  return undefined;
+}
+
+async function askForRoom(served: Served, first: Semaphore): Promise<void> {
+  const asks = [first];
+  for (const memory of asks) {
+    if (!(await roomGranted(served, memory))) {
+      return;
+    }
+    const again = dispatchedUntilRoomIsNeeded(served);
+    if (again !== undefined) {
+      asks.push(again);
+    }
+  }
+}
+
+function next(served: Served): void {
+  const memory = dispatchedUntilRoomIsNeeded(served);
+  if (memory !== undefined) {
+    void askForRoom(served, memory);
   }
 }
 

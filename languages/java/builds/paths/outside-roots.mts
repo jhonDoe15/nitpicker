@@ -19,7 +19,7 @@ type OutsidePlace = {
 
 const MANIFEST = 'manifest.json';
 
-export function outsideSourceRoots(manifest: unknown): string[] {
+function outsideSourceRoots(manifest: unknown): string[] {
   return textsOf(fieldOf(manifest, 'outsideSourceRoots'));
 }
 

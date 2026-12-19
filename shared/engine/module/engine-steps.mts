@@ -7,6 +7,7 @@ import {
   type EngineRun,
   type EngineStart,
 } from '../engine-run.mts';
+import { drawnItems } from '../../traversal.mts';
 import { TOOL_RUN_CEILING_MS } from '../../processes/deadlines.mts';
 
 export type EngineStep = {
@@ -22,7 +23,9 @@ export type EngineSteps<T> = Generator<EngineStep, T, EngineRun>;
 export type StepsOutcome =
   { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: unknown };
 
-const blocking: EngineStart = (argumentList, options) => runEngineSync(argumentList, options);
+function blocking(argumentList: readonly string[], options: Parameters<EngineStart>[1]): EngineRun {
+  return runEngineSync(argumentList, options);
+}
 
 function resumed<T>(steps: EngineSteps<T>, ran: () => EngineRun): IteratorResult<EngineStep, T> {
   let result: EngineRun;
@@ -40,9 +43,13 @@ function resumed<T>(steps: EngineSteps<T>, ran: () => EngineRun): IteratorResult
  */
 export function runSteps<T>(steps: EngineSteps<T>, run: EngineStart = blocking): T {
   let step = steps.next();
-  while (step.done !== true) {
-    const { argumentList, ...options } = step.value;
+  for (const { argumentList, ...options } of drawnItems(() =>
+    step.done === true ? undefined : step.value,
+  )) {
     step = resumed(steps, () => run(argumentList, options));
+  }
+  if (step.done !== true) {
+    throw new Error('The engine steps stopped before they finished');
   }
   return step.value;
 }
@@ -71,7 +78,7 @@ export function runStepsTogether(
   { launch, start = startAlone }: TogetherOptions,
 ): StepsOutcome[] {
   const outcomes: StepsOutcome[] = families.map(() => ({ ok: true, value: undefined }));
-  const advanced = (at: number, advance: Advance): EngineStep | undefined => {
+  function advanced(at: number, advance: Advance): EngineStep | undefined {
     try {
       const step = advance();
       if (step.done === true) {
@@ -83,8 +90,8 @@ export function runStepsTogether(
       outcomes[at] = { ok: false, error };
       return undefined;
     }
-  };
-  const started = (step: EngineStep): EngineHandle => {
+  }
+  function started(step: EngineStep): EngineHandle {
     try {
       return step.timeoutMs === undefined
         ? launch(step.argumentList, { binary: step.binary, environment: step.environment })
@@ -94,10 +101,12 @@ export function runStepsTogether(
         throw error;
       };
     }
-  };
+  }
   let round = families.map((steps, at) => advanced(at, () => steps.next()));
-  while (round.some((step) => step !== undefined)) {
-    const handles = round.map((step) => (step === undefined ? undefined : started(step)));
+  for (const current of drawnItems(() =>
+    round.some((step) => step !== undefined) ? round : undefined,
+  )) {
+    const handles = current.map((step) => (step === undefined ? undefined : started(step)));
     round = handles.map((handle, at) => {
       const steps = families[at];
       return handle === undefined || steps === undefined

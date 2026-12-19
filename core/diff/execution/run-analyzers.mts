@@ -1,6 +1,7 @@
 import { analyzerName as nameOf } from '../reporting/report-model.mts';
 import { type PreparedTask, type TaskContext, prepareTask } from './preparation/prepare-task.mts';
 import { memoizedFileCounter } from './preparation/project-size.mts';
+import { withFrozenListings } from '../../../shared/project-files/listing-cache.mts';
 import {
   type CarryPlan,
   carriedNames,
@@ -78,7 +79,7 @@ export async function runAnalyzers({
   }
 
   const plan = planCarried(analyzers);
-  const { tasks, toolErrors, metadata } = prepareTasks(
+  const { tasks, toolErrors, metadata } = prepareFrozen(
     { analyzers, plan },
     {
       projectRoot,
@@ -190,6 +191,14 @@ async function scheduleTasks(
     });
   }
   return outcome;
+}
+
+function prepareFrozen(
+  request: { readonly analyzers: readonly unknown[]; readonly plan: CarryPlan },
+  context: TaskContext,
+  checkpoints: Checkpoints,
+): ReturnType<typeof prepareTasks> {
+  return withFrozenListings(() => prepareTasks(request, context, checkpoints));
 }
 
 function prepareTasks(

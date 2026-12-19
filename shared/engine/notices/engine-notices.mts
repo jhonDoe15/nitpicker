@@ -46,23 +46,34 @@ export function noticeFor(step: NoticeStep, reason: string, failed = false): Eng
   return { ...step, reason, failed };
 }
 
-function noticeOf(file: string): EngineNotice | undefined {
+type NoticeRead =
+  { readonly kind: 'read'; readonly value: unknown } | { readonly kind: 'unreadable' };
+
+function readNoticeFile(file: string): NoticeRead {
   try {
-    const value = parseJson(readFileSync(file, 'utf8'));
-    const step = optionalText(fieldOf(value, 'step')) ?? '';
-    return step === ''
-      ? undefined
-      : {
-          step,
-          tool: textOf(fieldOf(value, 'tool')),
-          label: textOf(fieldOf(value, 'label')),
-          unchecked: textOf(fieldOf(value, 'unchecked')),
-          reason: textOf(fieldOf(value, 'reason')),
-          failed: fieldOf(value, 'failed') === true,
-        };
+    return { kind: 'read', value: parseJson(readFileSync(file, 'utf8')) };
   } catch {
+    return { kind: 'unreadable' };
+  }
+}
+
+function noticeOf(file: string): EngineNotice | undefined {
+  const read = readNoticeFile(file);
+  if (read.kind === 'unreadable') {
     return undefined;
   }
+  const { value } = read;
+  const step = optionalText(fieldOf(value, 'step')) ?? '';
+  return step === ''
+    ? undefined
+    : {
+        step,
+        tool: textOf(fieldOf(value, 'tool')),
+        label: textOf(fieldOf(value, 'label')),
+        unchecked: textOf(fieldOf(value, 'unchecked')),
+        reason: textOf(fieldOf(value, 'reason')),
+        failed: fieldOf(value, 'failed') === true,
+      };
 }
 
 function noticeFilesUnder(root: string): string[] {

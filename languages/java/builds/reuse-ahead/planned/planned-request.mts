@@ -1,10 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
+import { parsedJsonc } from '../../../../../shared/jsonc/jsonc.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { callUntyped } from '../../../adapters/typed/java-values.mts';
 import { reportModuleProjects } from '../../project-wide.mts';
-import { GRADLE_PLAN_FILE, PLANNED_FILE, pause } from '../reuse-files.mts';
+import { GRADLE_PLAN_FILE, PLANNED_FILE, pause, pollsWhile } from '../reuse-files.mts';
 import { reviewRequest } from '../reuse-request.mts';
 import { hasManySources } from '../reuse-start.mts';
 
@@ -18,17 +19,18 @@ type PlannedModule = {
 };
 
 function readJson(file: string): unknown {
-  return JSON.parse(readFileSync(file, 'utf8'));
+  const parsed = parsedJsonc(readFileSync(file, 'utf8'));
+  return parsed.kind === 'json' ? parsed.value : undefined;
 }
 
 function awaitPlan(folder: string): unknown {
   const plan = path.join(folder, GRADLE_PLAN_FILE);
   const supervisor = process.ppid;
-  while (!existsSync(plan)) {
+  for (const milliseconds of pollsWhile(() => !existsSync(plan), PLAN_POLL_MS)) {
     if (process.ppid !== supervisor || !existsSync(folder)) {
       return [];
     }
-    pause(PLAN_POLL_MS);
+    pause(milliseconds);
   }
   return readJson(plan);
 }
@@ -60,6 +62,9 @@ function plannedProjects(reportBase: string, plan: unknown): readonly unknown[] 
  */
 export function plannedReviewRequest(folder: string): string | undefined {
   const planned = readJson(path.join(folder, PLANNED_FILE));
+  if (planned === undefined) {
+    return undefined;
+  }
   const projectRoot = textOf(fieldOf(planned, 'projectRoot'));
   const projects = plannedProjects(textOf(fieldOf(planned, 'reportBase')), awaitPlan(folder));
   if (projects === undefined || !hasManySources(projectRoot, projects)) {

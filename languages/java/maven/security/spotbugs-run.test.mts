@@ -341,7 +341,10 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
       const run = analyzed({ generated: true, engine: { fails: true, alone: true } });
 
       expect(run.spotbugsRuns).toEqual([]);
-      expect(parseJson(reportOf(run))).toMatchObject({ runs: [{ results: [] }] });
+      expect(parseJson(reportOf(run))).toEqual({
+        version: '2.1.0',
+        runs: [{ tool: { driver: { name: 'SpotBugs', rules: [] } }, results: [] }],
+      });
     });
   });
 });

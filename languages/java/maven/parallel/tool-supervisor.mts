@@ -40,7 +40,7 @@ function runTool(task: ToolTask, slots: number): Promise<ToolOutcome> {
     const child = spawn(process.execPath, ['--input-type=module', '--eval', TOOL_SOURCE], {
       stdio: ['pipe', 'pipe', 'pipe'],
       timeout: TOOL_RUN_CEILING_MS,
-      env: { ...process.env, JDK_JAVA_OPTIONS: javaOptions(slots) },
+      env: { ...process.env, JDK_JAVA_OPTIONS: javaOptions(slots, process.env) },
     });
     const output: ToolOutput = { stdout: [], stderr: [] };
     child.stdout.on('data', (chunk: Buffer) => output.stdout.push(chunk));

@@ -141,17 +141,15 @@ function engineOutcome(reportDir: string, started?: SpotbugsEngineStart): Engine
   return 'covered';
 }
 
-export function runSpotbugs(options: SpotbugsOptions): void {
-  withoutSpotbugsEngineReport(options.reportDir);
-  if (writtenWhenNoOutput(options)) {
-    return;
-  }
-  const auxiliary = existingEntries(options.module.outputDirectory, options.auxClasspath ?? []);
-  const { settings, started } = settingsNextToEngine(options, auxiliary);
-  const outcome = engineOutcome(options.reportDir, started);
-  if (outcome === 'covered') {
-    return;
-  }
+type Remaining = {
+  readonly settings: ReturnType<typeof settingsNextToEngine>['settings'];
+  readonly started: SpotbugsEngineStart | undefined;
+  readonly outcome: EngineOutcome;
+  readonly auxiliary: string[];
+};
+
+function analyzedRemaining(options: SpotbugsOptions, remaining: Remaining): void {
+  const { settings, started, outcome, auxiliary } = remaining;
   const targets = analyzedTargets(options);
   if (targets?.empty === true) {
     withoutTargets(options, started);
@@ -162,5 +160,18 @@ export function runSpotbugs(options: SpotbugsOptions): void {
     analyze(outcome.handBack);
   } else {
     analyzeNextToEngine(started, analyze);
+  }
+}
+
+export function runSpotbugs(options: SpotbugsOptions): void {
+  withoutSpotbugsEngineReport(options.reportDir);
+  if (writtenWhenNoOutput(options)) {
+    return;
+  }
+  const auxiliary = existingEntries(options.module.outputDirectory, options.auxClasspath ?? []);
+  const { settings, started } = settingsNextToEngine(options, auxiliary);
+  const outcome = engineOutcome(options.reportDir, started);
+  if (outcome !== 'covered') {
+    analyzedRemaining(options, { settings, started, outcome, auxiliary });
   }
 }

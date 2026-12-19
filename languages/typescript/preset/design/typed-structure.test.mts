@@ -2,10 +2,24 @@ import { withJavascriptOracle } from '../../../../shared/engine/notices/javascri
 import { withEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
 import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { nativeCompilerPath } from '../../adapters/typed-engine/compiler-binary.mts';
-import { createProject, typedStructureOf } from './test-support/project.mts';
+import { createProject, findingsOf, typedStructureOf } from './test-support/project.mts';
+
+const race = vi.hoisted(() => ({ afterListing: (_directory: string): void => {} }));
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return {
+    ...actual,
+    readdirSync(...args: Parameters<typeof actual.readdirSync>) {
+      const entries = actual.readdirSync(...args);
+      race.afterListing(String(args[0]));
+      return entries;
+    },
+  };
+});
 
 const engine = findEngine(process.env);
 const hasEngine =
@@ -208,3 +222,29 @@ it.runIf(process.platform !== 'win32')(
     );
   },
 );
+
+it('finishes the design-signals scan when a folder vanishes after its parent listed it', () => {
+  const root = createProject({
+    manifest: { name: 'fixture', private: true, workspaces: ['packages/*'] },
+    files: {
+      'packages/app/package.json': { name: 'app', private: true },
+      'packages/app/src/index.ts': 'export const value = 1;\n',
+      'packages/lib/package.json': { name: 'lib', private: true },
+      'packages/lib/reports/quality/duplicates/renamed-race/report/jscpd-report.json': '{}\n',
+    },
+  });
+  folders.push(root);
+  const duplicates = path.join(root, 'packages/lib/reports/quality/duplicates');
+  const scratch = path.join(duplicates, 'renamed-race');
+  race.afterListing = (directory) => {
+    if (directory === duplicates) {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  };
+
+  try {
+    expect(() => findingsOf(root)).not.toThrow();
+  } finally {
+    race.afterListing = () => {};
+  }
+});

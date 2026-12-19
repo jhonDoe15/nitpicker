@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../../../shared/engine/engine-binary.mts';
-import { runCpd, type Build, type CpdRun } from '../../../test-support/pmd/cpd-engine-inputs.mts';
+import { runCpd, type Build } from '../../../test-support/pmd/cpd-engine-inputs.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const engineAvailable = findEngine(process.env) !== undefined;

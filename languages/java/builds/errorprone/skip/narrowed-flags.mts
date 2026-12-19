@@ -1,13 +1,13 @@
-import { IMMUTABLE } from '../skip/runner-checks.mts';
-import type { SourceSetPlan } from '../skip/source-set-plan.mts';
+import { IMMUTABLE } from './runner-checks.mts';
+import type { SourceSetPlan } from './source-set-plan.mts';
 import {
   checksNamed,
   knownName,
   NOT_DISABLEABLE,
   type CheckLevels,
   type Severity,
-} from './check-levels.mts';
-import { lombokOff, runnerLevels, type RunnerGroup } from './runner-levels.mts';
+} from '../options/check-levels.mts';
+import { lombokOff, runnerLevels, type RunnerGroup } from '../options/runner-levels.mts';
 
 const LEVEL_NAMES: Readonly<Record<Severity, string>> = {
   ERROR: 'ERROR',
@@ -83,16 +83,16 @@ function sharesName(check: string, kept: ReadonlySet<string>): boolean {
   );
 }
 
-function namedTogether(checks: readonly string[], wanted: CheckLevels): Set<string> {
-  const grown = new Set(checks);
-  let size = 0;
-  while (size !== grown.size) {
-    size = grown.size;
-    for (const check of [...wanted.keys()].filter((name) => sharesName(name, grown))) {
-      grown.add(check);
+function namedTogether(grown: ReadonlySet<string>, wanted: CheckLevels): ReadonlySet<string> {
+  const rounds: ReadonlySet<string>[] = [grown];
+  for (const current of rounds) {
+    const sharing = [...wanted.keys()].filter((name) => sharesName(name, current));
+    const next = new Set([...current, ...sharing]);
+    if (next.size !== current.size) {
+      rounds.push(next);
     }
   }
-  return grown;
+  return rounds.at(-1) ?? grown;
 }
 
 function wholeRunFlags(wanted: CheckLevels): string[] {
@@ -118,7 +118,7 @@ export function narrowedRun(
   if (planned !== undefined) {
     return { checks, flags: planned };
   }
-  const grown = namedTogether(checks, wanted);
+  const grown = namedTogether(new Set(checks), wanted);
   const widened = settledFlags({ head, kept: grown, wanted });
   return widened === undefined
     ? {

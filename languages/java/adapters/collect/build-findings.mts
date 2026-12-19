@@ -15,9 +15,8 @@ import { runGradleStage } from '../red-base/gradle-stage.mts';
 import { failingTestsUnlessStopped, withRootSourceRoots } from '../red-base/tests-failed.mts';
 import { gradleBudget } from '../gradle-wrapper/gradle-budget.mts';
 import { gradleStages } from '../gradle-wrapper/gradle-stages.mts';
-import { gradleWorkerArguments } from '../gradle-wrapper/memory/gradle-memory.mts';
 import { gradleDesignFindings, mavenDesignFindings } from '../design/design-modules.mts';
-import { type JavaPolicy, callUntyped, findingsOf } from '../typed/java-values.mts';
+import { callUntyped, findingsOf } from '../typed/java-values.mts';
 import { type JavaReport, type JavaRunOptions, budgetOf } from '../typed/java-run-options.mts';
 import { fieldOf, optionalText } from '../../../../shared/values/readers.mts';
 import { stopReuseAhead } from '../../builds/reuse-ahead/reuse-ahead.mts';
@@ -27,7 +26,6 @@ import {
   startMavenReuse,
   startMavenReview,
 } from '../../builds/reuse-ahead/reuse-start.mts';
-import { openGradleHosts } from '../../builds/host/gradle/gradle-hosts.mts';
 import {
   type FailedToolRecord,
   type FailedToolTasks,
@@ -139,7 +137,7 @@ function reportsAfterGradleExited(
   const reportRoots = report.modules.map((module) => module.reportRoot);
   const awaitEffects = startGradleEffects(reportRoots, { environment: options.environment ?? {} });
   try {
-    startGradleReuse(projectRoot, report, options.policy, plannedReview);
+    startGradleReuse(projectRoot, report, { policy: options.policy, planned: plannedReview });
     const duplicates = {
       reportRoot: reportBase,
       manifest: fieldOf(report, 'manifest'),
@@ -210,6 +208,24 @@ function withGradleReports(projectRoot: string, options: JavaRunOptions): JavaRe
   );
 }
 
+function runMavenDuplicates(
+  projectRoot: string,
+  options: JavaRunOptions,
+  manifest: ReturnType<typeof mergedRoots>,
+): void {
+  const duplicates = {
+    reportRoot: path.join(projectRoot, MAVEN_REPORT_DIRECTORY),
+    manifest,
+    skippedFolders: options.policy?.duplicateSkippedFolders,
+    analyzeGeneratedSources: options.policy?.analyzeGeneratedSources === true,
+    environment: options.environment,
+  };
+  callUntyped(runJavaDuplicates, projectRoot, duplicates);
+  if (options.policy?.preset === 'kotlin') {
+    runKotlinDuplicates(projectRoot, duplicates);
+  }
+}
+
 function mavenFindings(projectRoot: string, options: JavaRunOptions): JavaReport {
   const run = runMavenPreset(projectRoot, {
     ...options,
@@ -226,17 +242,7 @@ function mavenFindings(projectRoot: string, options: JavaRunOptions): JavaReport
   const { moduleDirs } = run;
   startMavenReview(projectRoot, moduleDirs, options.policy);
   const manifest = mergedRoots(projectRoot, moduleDirs, MAVEN_REPORT_DIRECTORY);
-  const duplicates = {
-    reportRoot: path.join(projectRoot, MAVEN_REPORT_DIRECTORY),
-    manifest,
-    skippedFolders: options.policy?.duplicateSkippedFolders,
-    analyzeGeneratedSources: options.policy?.analyzeGeneratedSources === true,
-    environment: options.environment,
-  };
-  callUntyped(runJavaDuplicates, projectRoot, duplicates);
-  if (options.policy?.preset === 'kotlin') {
-    runKotlinDuplicates(projectRoot, duplicates);
-  }
+  runMavenDuplicates(projectRoot, options, manifest);
   const read = readModuleReport(projectRoot, moduleDirs, {
     ...readOptions(options.policy),
     formatAdvice: run.formatAdvice,

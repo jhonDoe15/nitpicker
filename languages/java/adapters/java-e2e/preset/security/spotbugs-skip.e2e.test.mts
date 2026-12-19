@@ -206,6 +206,9 @@ function run(
 
 const NOTICE = 'engine-notice-spotbugs.json';
 
+const ENGINE_FAILED_ROW =
+  'engine-unavailable .:undefined The SpotBugs patterns that run on the engine did not run: the engine failed: ';
+
 describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
   'a %s module whose enabled SpotBugs detectors the engine covers',
   (build) => {
@@ -235,7 +238,7 @@ describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
 
     it('reports the row when the engine runs beside SpotBugs, and a tool error when it fails there', (context) => {
       context.skip(!engineAvailable, 'the engine binary is what runs beside SpotBugs');
-      const beside = run(build, {});
+      const beside = run(build, { NITPICKER_SPOTBUGS_JVM: '1' });
       const wrapper = path.join(
         mkdtempSync(path.join(tmpdir(), 'nitpicker-spotbugs-engine-wrapper-')),
         'engine',
@@ -257,9 +260,7 @@ describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
       const [sarif] = reportFiles(beside.reports, 'spotbugs.sarif');
       expect(readFileSync(sarif ?? '', 'utf8')).not.toBe(EMPTY_SPOTBUGS_REPORT);
       expect(failed.rows).toHaveLength(1);
-      expect(failed.rows[0]).toMatch(
-        /^engine-unavailable \.:undefined The SpotBugs patterns that run on the engine did not run: the engine failed: /u,
-      );
+      expect(failed.rows[0]?.startsWith(ENGINE_FAILED_ROW)).toBe(true);
     }, 180_000);
 
     it('reports the SQL injection rows the engine takes over, and none when it is off', (context) => {

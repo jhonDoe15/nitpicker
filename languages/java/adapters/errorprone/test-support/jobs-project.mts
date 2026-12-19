@@ -20,14 +20,6 @@ export function writeJobsProject(prefix: string, files: Readonly<Record<string, 
   return root;
 }
 
-export function runInitScriptGradle(
-  gradle: string,
-  root: string,
-  ...tasks: readonly string[]
-): SpawnSyncReturns<string> {
-  return runInitScriptGradleWith(process.env, gradle, root, ...tasks);
-}
-
 export function runInitScriptGradleWith(
   environment: NodeJS.ProcessEnv,
   gradle: string,

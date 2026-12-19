@@ -1,5 +1,4 @@
-import { mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -11,6 +10,7 @@ import { analyzeEntryPoints as untypedAnalyzeEntryPoints } from '../../preset/en
 import { defaultResolvedLayout } from '../../preset/layout.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { writeFileTree } from '../test-support/file-tree.mts';
+import { realDirectoryMaker } from '../test-support/temporary-roots.mts';
 import { type CruiseReport, loadDependencyGraph } from './project-dependency-graph.mts';
 
 const analyzeEntryPoints: (
@@ -20,20 +20,11 @@ const analyzeEntryPoints: (
 ) => { readonly summary: Readonly<Record<string, number>> } = untypedAnalyzeEntryPoints;
 
 const ALL_SOURCES = ['src/a.ts', 'src/b.ts', 'src/leaky.ts', 'test/a.test.ts', 'test/fixture.ts'];
-const temporaryRoots: string[] = [];
+const temporaryDirectory = realDirectoryMaker(afterEach);
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  for (const root of temporaryRoots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
 });
-
-function temporaryDirectory(prefix: string): string {
-  const directory = realpathSync(mkdtempSync(path.join(tmpdir(), prefix)));
-  temporaryRoots.push(directory);
-  return directory;
-}
 
 function projectWith(files: Record<string, string>): string {
   const root = temporaryDirectory('nitpicker-project-graph-');
