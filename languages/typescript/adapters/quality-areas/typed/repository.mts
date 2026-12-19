@@ -57,7 +57,6 @@ export const renamedDuplicatesReport: (run: {
   readonly projectRoot: string;
   readonly config: JscpdConfig;
   readonly runJscpd: JscpdRun;
-  readonly scratchRoot: string;
 }) => RenamedReport | undefined = untypedRenamedDuplicatesReport;
 
 export const baselinePathsOf: (options: QualityAreaOptions) => unknown = untypedBaselinePathsOf;

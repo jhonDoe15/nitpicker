@@ -2,7 +2,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { filesEndingWith, pathInside, readBoundedText, readTextIfExists } from './filesystem.mts';
+import {
+  filesEndingWith,
+  filesUnder,
+  pathInside,
+  readBoundedText,
+  readTextIfExists,
+} from './filesystem.mts';
 
 describe('pathInside', () => {
   it('resolves a path inside the root and refuses one that leaves it', () => {
@@ -68,6 +74,33 @@ describe('readTextIfExists', () => {
       expect(() => readTextIfExists(root)).toThrow(
         'EISDIR: illegal operation on a directory, read',
       );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('filesUnder', () => {
+  it('skips a folder that vanishes after its parent lists it and keeps walking the rest', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'files-under-vanish-'));
+    try {
+      const scratch = path.join(root, 'a/scratch');
+      mkdirSync(path.join(scratch, 'report'), { recursive: true });
+      writeFileSync(path.join(root, 'a/One.ts'), '');
+      writeFileSync(path.join(scratch, 'report/Two.ts'), '');
+
+      const found = [
+        ...filesUnder(root, {
+          skipDirectory: (absolute) => {
+            if (absolute === scratch) {
+              rmSync(scratch, { recursive: true, force: true });
+            }
+            return false;
+          },
+        }),
+      ];
+
+      expect(found).toEqual([path.join(root, 'a/One.ts')]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
