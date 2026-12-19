@@ -645,7 +645,6 @@ allprojects {
             nitpickerSpotbugs { canBeConsumed = false }
             nitpickerSpotbugsPlugins { canBeConsumed = false; transitive = false }
             nitpickerFormat { canBeConsumed = false }
-            nitpickerSpringArch { canBeConsumed = false }
             nitpickerCheckstyle { canBeConsumed = false }
         }
         if (projectRepositories.allowed) {
@@ -662,8 +661,6 @@ allprojects {
                 nitpickerFormat "com.google.googlejavaformat:google-java-format:${javaFormatterVersion ?: pinned.googleJavaFormat}"
             }
             nitpickerCheckstyle "com.puppycrawl.tools:checkstyle:${pinned.checkstyle}"
-            nitpickerSpringArch "com.tngtech.archunit:archunit:${pinned.archunit}"
-            nitpickerSpringArch "org.ow2.asm:asm-analysis:${pinned.asm}"
         }
         jacoco { toolVersion = pinned.jacoco }
         def mainSources = sourceSets.main.allJava.sourceDirectories.filter { insideAnalysisRoot(it) }
@@ -1157,15 +1154,8 @@ allprojects {
                     jarsFailure = unresolved
                 }
                 def exclude = new File(initScriptDir, 'security/exclude.xml').absolutePath
-                // The JVM options JavaExec adds to every JVM it starts, for the SpotBugs JVM started below
-                // without it.
-                def locale = Locale.default
-                def javaExecDefaults = ["-Dfile.encoding=${java.nio.charset.Charset.defaultCharset().name()}",
-                    "-Duser.country=${locale.country}", "-Duser.language=${locale.language}",
-                    "-Duser.variant=${locale.variant}"]*.toString()
                 def spotbugsJava = launcher.executablePath.asFile.absolutePath
                 def projectDirectory = projectDir
-                def taskLogger = task.logger
                 // The engine, GeneratedClasses and SpotBugs run on a Gradle worker, so the project's other tool
                 // tasks run meanwhile.
                 toolHost.inWorker(task) { ExecOperations exec ->
@@ -1190,38 +1180,6 @@ allprojects {
                             spec.ignoreExitValue = true
                             spec.workingDir = projectDirectory
                         }
-                    }
-                    // The SpotBugs run beside the engine is started without exec, the way exec would start
-                    // it, so that it can be stopped: when the engine fails first, its report is replaced anyway.
-                    def first = null
-                    def startFirst = { List<String> arguments ->
-                        if (jarsFailure != null) {
-                            throw jarsFailure
-                        }
-                        def process = new ProcessBuilder([spotbugsJava] + javaExecDefaults +
-                            spotbugsProperties.collect { name, value -> "-D${name}=${value}".toString() } +
-                            ['-cp', classpath*.absolutePath.join(File.pathSeparator),
-                             'edu.umd.cs.findbugs.FindBugs2'] +
-                            arguments).directory(projectDirectory).start()
-                        process.outputStream.close()
-                        first = [process: process, output: [process.consumeProcessOutputStream(System.out),
-                            process.consumeProcessErrorStream(System.err)]]
-                    }
-                    // Waits for the first run to end, after stopping it when stop is true; it is gone on return. It
-                    // stays known until then, so a wait that throws still leaves it to the catch below to stop.
-                    def firstDone = { boolean stop ->
-                        if (first == null) {
-                            return
-                        }
-                        if (stop && first.process.isAlive()) {
-                            first.process.destroy()
-                            if (!first.process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
-                                first.process.destroyForcibly()
-                            }
-                        }
-                        first.process.waitFor()
-                        first.output*.join()
-                        first = null
                     }
                     def engineArguments = []
                     if (enginePlan != null) {
@@ -1263,37 +1221,13 @@ allprojects {
                                 (loaded.isEmpty() ? [] : ['-auxclasspathFromFile', auxiliaryFile.absolutePath]) +
                                 analyzed
                         }
-                        if (engine == null) {
-                            spotbugs(spotbugsArguments(engineArguments))
-                            return
-                        }
-                        // The engine writes its report before it ends, so an engine that ended without one failed.
-                        def engineFailed = { !engine.isAlive() && !engineSarif.exists() }
-                        // An engine that already failed leaves nothing for a first run: only the full run below.
-                        if (!engineFailed()) {
-                            startFirst(spotbugsArguments(engineArguments))
-                            java.util.concurrent.CompletableFuture.anyOf(first.process.onExit(), engine.onExit()).get()
-                            def stop = engineFailed()
-                            if (stop && first.process.isAlive()) {
-                                taskLogger.info('nitpicker stopped the first SpotBugs run: the engine failed, ' +
-                                    'so SpotBugs runs again with only the deliberate drops left out')
-                            }
-                            firstDone(stop)
-                        }
+                        spotbugs(spotbugsArguments(engineArguments))
                         engineFinished()
-                        if (!engineSarif.exists()) {
-                            // The engine failed while SpotBugs ran with its omitted detectors and exclude
-                            // filter (failing removes that filter, so the first run may even have failed to
-                            // start): SpotBugs runs again with only nitpicker's deliberate drops left out, the
-                            // arguments write-rules leaves in spotbugs-fallback-arguments.txt. A stopped first
-                            // run may have left part of a report, so none is kept for the full run to replace.
-                            sarif.delete()
-                            def fallback = new File(directory, 'spotbugs-fallback-arguments.txt')
-                            spotbugs(spotbugsArguments(fallback.exists()
-                                ? fallback.readLines().findAll { !it.isEmpty() } : []))
+                        def handBack = new File(directory, 'spotbugs-hand-back-arguments.txt')
+                        if (handBack.isFile()) {
+                            spotbugs(spotbugsArguments(handBack.readLines().findAll { !it.isEmpty() }))
                         }
                     } catch (Throwable stopped) {
-                        firstDone(true)
                         engineFinished()
                         throw stopped
                     }
@@ -1456,13 +1390,6 @@ allprojects {
                 reportDir.get().file('spring-arch-engine-log.txt').asFile.delete()
                 false
             }
-            def ruleSources = []
-            new File(initScriptDir, 'archunit').eachFileRecurse(groovy.io.FileType.FILES) {
-                if (it.name.endsWith('.java')) {
-                    ruleSources << it
-                }
-            }
-            ruleSources = ruleSources.sort { it.path }
             def springRoles = findProperty('nitpicker.spring.roles')
             doLast {
                 def directory = reportDir.get().dir('spring-arch').asFile
@@ -1474,12 +1401,10 @@ allprojects {
                 def testClasses = existing(testSourceSets().collectMany { it.output.classesDirs.files })
                 def unitTestClasses = existing(unitTestSet == null ? [] : unitTestSet.output.classesDirs.files)
                 def otherTestClasses = testClasses - unitTestClasses
-                def libraries = existing(configurations.nitpickerSpringArch.files)
                 def projectPath = existing(mainClasses + testClasses + sourceSets.main.compileClasspath.files
                     + testSourceSets().collectMany { it.compileClasspath.files })
                 def output = reportDir.get().file('spring-arch.json').asFile
-                // The engine runs the same rules on the class files when its binary is there; ArchRules on
-                // ArchUnit runs only when the engine is off or fails.
+                // The engine runs the rules on the class files; without it the report is empty, with a notice.
                 def enginePlan = new File(directory, 'spring-arch-engine-plan.json')
                 enginePlan.text = groovy.json.JsonOutput.toJson([
                     output    : output.absolutePath,
@@ -1490,64 +1415,12 @@ allprojects {
                     roles     : springRoles == null ? null : project.file(springRoles).absolutePath,
                     javaHome  : System.getProperty('java.home'),
                 ])
-                def engineLog = reportDir.get().file('spring-arch-engine-log.txt').asFile
-                def cacheRoot = new File(gradle.gradleUserHomeDir, 'caches/nitpicker/spring-arch')
-                def projectDirectory = projectDir
-                def warnings = logger
-                // The engine call and the ArchUnit fallback run on a Gradle worker, so the project's other tool
-                // tasks run meanwhile.
+                // The engine call runs on a Gradle worker, so the project's other tool tasks run meanwhile.
                 toolHost.inWorker(task) {
                     writeRules('spring-arch-engine', enginePlan)
-                    if (output.isFile()) {
-                        return
+                    if (!output.isFile()) {
+                        throw new GradleException('nitpicker: the Spring architecture step wrote no report')
                     }
-                    def fellBack = engineLog.isFile() ? engineLog.getText('UTF-8').trim() : ''
-                    if (fellBack.startsWith('ArchUnit runs: ')) {
-                        warnings.warn('nitpicker: the engine did not run the Spring architecture rules, ' +
-                            'ArchUnit runs them: ' + fellBack.substring('ArchUnit runs: '.length()))
-                    }
-                    def argumentFile = { String name, Collection<File> entries ->
-                        def file = new File(directory, name)
-                        def joined = entries.unique()*.absolutePath.join(File.pathSeparator).replace('\\', '\\\\')
-                        file.text = "-cp\n\"${joined}\"\n"
-                        "@${file.absolutePath}".toString()
-                    }
-                    def run = { List<String> command ->
-                        def process = new ProcessBuilder(command).directory(projectDirectory).redirectErrorStream(true)
-                            .start()
-                        def log = process.inputStream.getText('UTF-8')
-                        def exit = process.waitFor()
-                        if (exit != 0) {
-                            throw new GradleException(processFailure('Spring architecture rules', exit, log))
-                        }
-                    }
-                    def bin = { String name -> new File(System.getProperty('java.home'), "bin/${name}").absolutePath }
-                    def digest = java.security.MessageDigest.getInstance('SHA-256')
-                    ruleSources.each { digest.update(it.bytes) }
-                    def jdk = "${System.getProperty('java.vendor')}|${System.getProperty('java.version')}"
-                    digest.update("${pinned.archunit}|${pinned.asm}|${jdk}".getBytes('UTF-8'))
-                    def classes = new File(cacheRoot, digest.digest().encodeHex().toString())
-                    if (!classes.isDirectory()) {
-                        def staging = new File(cacheRoot, "${classes.name}.${UUID.randomUUID()}")
-                        staging.mkdirs()
-                        run([bin('javac'), '-proc:none', '-nowarn', '-d', staging.absolutePath,
-                             argumentFile('compile.args', libraries)] + ruleSources*.absolutePath)
-                        try {
-                            java.nio.file.Files.move(staging.toPath(), classes.toPath(),
-                                java.nio.file.StandardCopyOption.ATOMIC_MOVE)
-                        } catch (java.nio.file.FileSystemException raced) {
-                            staging.deleteDir()
-                            if (!classes.isDirectory()) {
-                                throw raced
-                            }
-                        }
-                    }
-                    output.delete()
-                    def roles = springRoles == null ? [] : ["-Dnitpicker.spring.roles=${springRoles}".toString()]
-                    run([bin('java'), argumentFile('run.args', [classes] + libraries + projectPath)] + roles +
-                        ['ArchRules', output.absolutePath, mainClasses*.absolutePath.join(File.pathSeparator),
-                         unitTestClasses*.absolutePath.join(File.pathSeparator),
-                         otherTestClasses*.absolutePath.join(File.pathSeparator)])
                 }
             }
         }

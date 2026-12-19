@@ -37,7 +37,7 @@ import {
 import { checkedModules, isWholeBuild } from './checked-modules.mts';
 import { startGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
-import { javaRunNotes } from '../../builds/paths/outside-roots.mts';
+import { javaEngineFailures, javaRunNotes } from '../../builds/paths/outside-roots.mts';
 import { withFrozenListings } from '../../../../shared/project-files/listing-cache.mts';
 
 type KotlinArgumentsRun = (kotlinArguments: readonly string[]) => void;
@@ -201,6 +201,7 @@ function reportsAfterGradleExited(
         ...findingsOf(read.findings),
         ...design,
         ...keptModuleFindings(report.modules, failedTools),
+        ...javaEngineFailures(report.modules),
         ...skippedModuleFindings(report.skipped, failedTools),
       ],
       imports: read.imports,
@@ -270,21 +271,21 @@ function mavenFindings(projectRoot: string, options: JavaRunOptions): JavaReport
     completeBuild: run.complete,
   });
   const design = mavenDesignFindings(projectRoot, moduleDirs, options);
+  const reported = moduleDirs.map((moduleDir) => ({
+    dir: path.relative(projectRoot, moduleDir),
+    reportRoot: path.join(moduleDir, MAVEN_REPORT_DIRECTORY),
+  }));
   return {
     findings: [
       ...read.findings,
       ...design,
       ...failedModuleFindings(run.failedModules, projectRoot),
+      ...javaEngineFailures(reported),
     ],
     imports: read.imports,
     testsFailures: run.testsFailures,
     notAffected: run.notAffected,
-    runNotes: javaRunNotes(
-      moduleDirs.map((moduleDir) => ({
-        dir: path.relative(projectRoot, moduleDir),
-        reportRoot: path.join(moduleDir, MAVEN_REPORT_DIRECTORY),
-      })),
-    ),
+    runNotes: javaRunNotes(reported),
   };
 }
 

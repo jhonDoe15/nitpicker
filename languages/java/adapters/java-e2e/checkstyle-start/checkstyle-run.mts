@@ -22,6 +22,7 @@ type CheckstyleSet = { readonly name: string; readonly ran: 'engine' | typeof CH
 export type CheckstyleRun = {
   readonly sets: readonly CheckstyleSet[];
   readonly rows: readonly string[];
+  readonly notices: readonly string[];
   readonly folders: readonly string[];
 };
 
@@ -32,6 +33,13 @@ function setDirectories(directory: string): string[] {
     .filter((entry) => entry.isFile() && entry.name === FILE_LIST)
     .map((entry) => entry.parentPath)
     .filter((folder) => path.relative(directory, folder).includes(CHECKSTYLE))
+    .toSorted();
+}
+
+function noticesUnder(directory: string): string[] {
+  return readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name === 'engine-notice-checkstyle.json')
+    .map((entry) => path.relative(directory, entry.parentPath))
     .toSorted();
 }
 
@@ -58,8 +66,10 @@ export function checkstyleRunOf(
   report: StartReport,
   { build, project, reportDirectory }: StartFolders,
 ): CheckstyleRun {
+  const folder = 'maven' in build ? project : reportDirectory;
   return {
-    sets: setDirectories('maven' in build ? project : reportDirectory).map(setOf),
+    sets: setDirectories(folder).map(setOf),
+    notices: noticesUnder(folder),
     rows: report.findings
       .filter(({ tool }) => tool === CHECKSTYLE)
       .map(rowOf)

@@ -122,6 +122,14 @@ function engineWriting(findings: readonly object[], syntaxErrorFiles: readonly s
   return { calls, lists, run };
 }
 
+function noticeIn({ engineReport }: { readonly engineReport: string }): unknown {
+  const file = path.join(path.dirname(engineReport), 'engine-notice-checkstyle.json');
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
+}
+
+const NOT_RUN =
+  'nitpicker: the engine did not run the Checkstyle checks, and Checkstyle does not run them: ';
+
 describe('checkstyleShare', () => {
   it('gives the engine the whole configuration a Java run writes for main and test sources', () => {
     const main = [...ALL, 'checkstyle-main.xml'];
@@ -261,14 +269,15 @@ describe('checkstyleOnEngine', () => {
     expect(readFileSync(plan.engineReport, 'utf8')).toContain(path.basename(b));
   });
 
-  it('leaves everything to Checkstyle when the engine skipped a file', () => {
+  it('writes a failure notice and leaves Checkstyle nothing when the engine skipped a file', () => {
     const { plan, environment } = setup(['checkstyle-all.xml']);
     const run: EngineStart = (argumentList) => {
       writeFileSync(String(argumentList[5]), JSON.stringify({ files: 2, findings: [] }));
       return { status: 0, stdout: '', stderr: '' };
     };
-    expect(checkstyleOnEngine(plan, environment, { run })).toBeUndefined();
-    expect(existsSync(plan.engineReport)).toBe(false);
+    expect(checkstyleOnEngine(plan, environment, { run })).toEqual([]);
+    expect(readFileSync(plan.engineReport, 'utf8')).not.toContain('<file ');
+    expect(noticeIn(plan)).toMatchObject({ step: 'checkstyle', failed: true });
   });
 
   it('leaves a configuration it does not cover to Checkstyle without calling the engine', () => {
@@ -279,17 +288,31 @@ describe('checkstyleOnEngine', () => {
     expect(existsSync(plan.left)).toBe(false);
   });
 
-  it('leaves everything to Checkstyle when the engine is off or fails', () => {
+  it('writes a notice and leaves Checkstyle nothing when the engine is off or fails', () => {
     const { plan, environment } = setup(['checkstyle-all.xml']);
-    expect(checkstyleOnEngine(plan, { NITPICKER_ENGINE: 'off' })).toBeUndefined();
+    expect(checkstyleOnEngine(plan, { NITPICKER_ENGINE: 'off' })).toEqual([]);
+    expect(noticeIn(plan)).toMatchObject({ failed: false });
+    expect(readFileSync(plan.left, 'utf8')).toBe('');
     const written: string[] = [];
     const failing: EngineStart = () => ({ status: 2, stdout: '', stderr: 'broken\n' });
     const log = { write: (text: string) => written.push(text) };
-    expect(checkstyleOnEngine(plan, environment, { run: failing, log })).toBeUndefined();
-    expect(existsSync(plan.engineReport)).toBe(false);
+    expect(checkstyleOnEngine(plan, environment, { run: failing, log })).toEqual([]);
+    expect(noticeIn(plan)).toMatchObject({ failed: true, reason: 'the engine failed: broken' });
     expect(written).toEqual([
-      'nitpicker: the engine did not run the Checkstyle checks, Checkstyle does: broken\n',
+      'nitpicker: the engine did not run the Checkstyle checks, and Checkstyle does not run them: broken\n',
     ]);
+    const { run } = engineWriting([]);
+    expect(checkstyleOnEngine(plan, environment, { run })).toEqual([]);
+    expect(noticeIn(plan)).toBeUndefined();
+  });
+
+  it('under javaStyle none leaves Checkstyle the project checks on every file when the engine is off', () => {
+    const config = unformatted(ALL);
+    const { plan, sources } = setup(ALL, config);
+    expect(checkstyleOnEngine(plan, { NITPICKER_ENGINE: 'off' })).toEqual(sources);
+    expect(readFileSync(plan.leftConfig, 'utf8')).toBe(
+      checkstyleShare(config, GOOGLE_CHECKS, ALL)?.checkstyle,
+    );
   });
 
   it('sorts the findings of a file by line and column and reads a check named without a package', () => {
@@ -306,18 +329,18 @@ describe('checkstyleOnEngine', () => {
     expect(findings.map(({ message }) => message)).toEqual(['no column', 'first', 'second']);
   });
 
-  it('leaves everything to Checkstyle when the engine writes no report or names a file it was not given', () => {
+  it('writes a failure notice when the engine writes no report or names a file it was not given', () => {
     const { plan, environment } = setup(['checkstyle-all.xml']);
     const written: string[] = [];
     const log = { write: (text: string) => written.push(text) };
     const silent: EngineStart = () => ({ status: 0, stdout: '', stderr: '' });
     const other = path.join(path.dirname(plan.files), 'Other.java');
     const { run } = engineWriting([], [other]);
-    expect(checkstyleOnEngine(plan, environment, { run: silent, log })).toBeUndefined();
-    expect(checkstyleOnEngine(plan, environment, { run, log })).toBeUndefined();
+    expect(checkstyleOnEngine(plan, environment, { run: silent, log })).toEqual([]);
+    expect(checkstyleOnEngine(plan, environment, { run, log })).toEqual([]);
     expect(written).toEqual([
-      'nitpicker: the engine did not run the Checkstyle checks, Checkstyle does: exit status 0\n',
-      `nitpicker: the engine did not run the Checkstyle checks, Checkstyle does: the engine named a file it was not given: ${other}\n`,
+      `${NOT_RUN}exit status 0\n`,
+      `${NOT_RUN}the engine named a file it was not given: ${other}\n`,
     ]);
   });
 
@@ -350,14 +373,10 @@ describe('checkstyleOnEngine', () => {
   it('leaves a javaStyle none run to Checkstyle whole when the engine could not parse a file', () => {
     const { plan, environment, sources } = setup(ALL, unformatted(ALL));
     const [, b = ''] = sources;
-    const written: string[] = [];
-    const log = { write: (text: string) => written.push(text) };
     const { run } = engineWriting([], [b]);
-    expect(checkstyleOnEngine(plan, environment, { run, log })).toBeUndefined();
+    expect(checkstyleOnEngine(plan, environment, { run })).toBeUndefined();
     expect(existsSync(plan.leftConfig)).toBe(false);
     expect(existsSync(plan.engineReport)).toBe(false);
-    expect(written).toEqual([
-      `nitpicker: the engine did not run the Checkstyle checks, Checkstyle does: the engine could not parse ${b}\n`,
-    ]);
+    expect(noticeIn(plan)).toBeUndefined();
   });
 });

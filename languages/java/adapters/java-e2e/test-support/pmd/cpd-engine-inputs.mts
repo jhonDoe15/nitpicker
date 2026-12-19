@@ -10,7 +10,11 @@ import path from 'node:path';
 import { collectJavaFindings } from '../../../java-diff.mts';
 
 export type Build = 'gradle' | 'maven';
-export type CpdRun = { readonly rows: readonly string[]; readonly logs: readonly string[] };
+export type CpdRun = {
+  readonly rows: readonly string[];
+  readonly logs: readonly string[];
+  readonly notices: readonly string[];
+};
 
 const MAVEN: Build = 'maven';
 const POM = `<?xml version="1.0" encoding="UTF-8"?>
@@ -79,6 +83,13 @@ function projectOf(build: Build, workspace: string): Folders {
   return { root, reports };
 }
 
+function noticesUnder(directory: string): string[] {
+  return readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.startsWith('engine-notice-'))
+    .map((entry) => entry.name)
+    .sort();
+}
+
 function logsUnder(directory: string): string[] {
   return readdirSync(directory, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name === 'cpd-engine-log.txt')
@@ -105,5 +116,6 @@ export function runCpd(
         `${rule} ${path.basename(file)} ${JSON.stringify(location)} ${message}`,
     )
     .sort();
-  return { rows, logs: logsUnder(build === MAVEN ? project : reports) };
+  const folder = build === MAVEN ? project : reports;
+  return { rows, logs: logsUnder(folder), notices: noticesUnder(folder) };
 }
