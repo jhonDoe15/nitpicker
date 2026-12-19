@@ -41,6 +41,10 @@ const page = (route: string) => `GET ${route}${route.includes('?') ? '&' : '?'}p
 
 let output: string[];
 let errors: string[];
+const streams = {
+  out: { write: (text: string) => output.push(text) },
+  err: { write: (text: string) => errors.push(text) },
+};
 
 beforeEach(() => {
   responses.clear();
@@ -48,8 +52,6 @@ beforeEach(() => {
   output = [];
   errors = [];
   process.exitCode = undefined;
-  vi.spyOn(process.stdout, 'write').mockImplementation((text) => output.push(String(text)) > 0);
-  vi.spyOn(process.stderr, 'write').mockImplementation((text) => errors.push(String(text)) > 0);
 });
 
 afterEach(() => {
@@ -101,7 +103,7 @@ describe('label mode', () => {
     responses.set(page(`${base}/issues/1/comments`), []);
     responses.set(page(`${base}/issues/2/comments`), [{ body: 'unrelated' }]);
     responses.set(page(`${base}/issues/4/comments`), [{ body: comment(30) }]);
-    main(['label', '--apply'], { GITHUB_REPOSITORY: repository });
+    main(['label', '--apply'], { GITHUB_REPOSITORY: repository }, streams);
     expect(output).toEqual(['#1: fixed by #30\n', '#2: fixed by #30\n']);
     expect(calls.filter((call) => call.startsWith('POST'))).toEqual([
       `POST ${base}/issues/1/labels`,
@@ -118,7 +120,7 @@ describe('label mode', () => {
     responses.set(page(`${base}/issues/1/comments`), []);
     responses.set(page(`${base}/issues/4/comments`), []);
     responses.set(`GET ${base}/issues/2`, undefined);
-    main(['label'], { GITHUB_REPOSITORY: repository });
+    main(['label'], { GITHUB_REPOSITORY: repository }, streams);
     expect(output).toEqual(['#1: fixed by #30 (dry run)\n', '#4: fixed by #30 (dry run)\n']);
     expect(calls.some((call) => call.startsWith('POST'))).toBe(false);
   });
@@ -141,7 +143,7 @@ describe('close mode', () => {
     responses.set(`GET ${base}/pulls/40`, { merged_at: '2026-12-18', merge_commit_sha: 'aaa' });
     responses.set(`GET ${base}/compare/main...aaa`, { status: 'identical' });
     responses.set(`GET ${base}/pulls/41`, { merged_at: '', merge_commit_sha: '' });
-    main(['close', '--apply'], { GITHUB_REPOSITORY: repository });
+    main(['close', '--apply'], { GITHUB_REPOSITORY: repository }, streams);
     expect(output).toEqual([
       '#5: on main through #40\n',
       '#7: labelled without a "Fixed on `integration` by #N" comment, check by hand\n',
@@ -162,7 +164,7 @@ describe('close mode', () => {
     responses.set(`GET ${base}/compare/main...aaa`, { status: 'behind' });
     responses.set(page(`${base}/issues/10/comments`), [{ body: comment(50) }]);
     responses.set(`GET ${base}/pulls/50`, { merged_at: '2026-12-18', merge_commit_sha: 'boom' });
-    main(['close'], { GITHUB_REPOSITORY: repository });
+    main(['close'], { GITHUB_REPOSITORY: repository }, streams);
     expect(output).toEqual(['#5: on main through #40 (dry run)\n']);
     expect(errors).toEqual(['#10 failed: Error: gh failed\n']);
     expect(process.exitCode).toBe(1);
@@ -171,7 +173,7 @@ describe('close mode', () => {
 
 describe('usage', () => {
   it('exits 2 on an unknown mode', () => {
-    main(['other'], {});
+    main(['other'], {}, streams);
     expect(errors).toEqual([
       'Usage: node scripts/release/fixed-on-integration/cli.mts label|close [--apply]\n',
     ]);

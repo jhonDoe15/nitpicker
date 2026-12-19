@@ -112,7 +112,7 @@ function notes(change: Planned): string[] {
   ].filter((note) => note !== '');
 }
 
-function describe(change: Planned): string {
+function summary(change: Planned): string {
   const score = change.score === undefined ? 'unscored' : change.score.toFixed(4);
   return [`#${String(change.number)}`, score, ...notes(change)].join('  ');
 }
@@ -142,7 +142,7 @@ export function run(api: Api, options: Options, log: (line: string) => void): Pl
   const planned = plan(nodes(api, options.repository));
   const changed = planned.filter(hasChange);
   for (const change of planned.filter(worthReporting)) {
-    log(describe(change));
+    log(summary(change));
   }
   for (const change of options.apply ? changed : []) {
     apply(api, change);

@@ -24,21 +24,25 @@ import {
 
 const USAGE_EXIT_CODE = 2;
 
-type Run = { readonly github: GitHub; readonly apply: boolean };
+type Writer = { write(text: string): unknown };
 
-function say(line: string): void {
-  process.stdout.write(`${line}\n`);
+type Streams = { readonly out: Writer; readonly err: Writer };
+
+type Run = { readonly github: GitHub; readonly apply: boolean; readonly streams: Streams };
+
+function say(run: Run, line: string): void {
+  run.streams.out.write(`${line}\n`);
 }
 
 function dryRunNote(run: Run): string {
   return run.apply ? '' : ' (dry run)';
 }
 
-function attempt(issue: number, step: () => void): void {
+function attempt(run: Run, issue: number, step: () => void): void {
   try {
     step();
   } catch (error) {
-    process.stderr.write(`#${String(issue)} failed: ${String(error)}\n`);
+    run.streams.err.write(`#${String(issue)} failed: ${String(error)}\n`);
     process.exitCode = 1;
   }
 }
@@ -73,7 +77,7 @@ function labelIssue(run: Run, number: number, pullRequest: number): void {
   if (labelled && commented) {
     return;
   }
-  say(`#${String(number)}: fixed by #${String(pullRequest)}${dryRunNote(run)}`);
+  say(run, `#${String(number)}: fixed by #${String(pullRequest)}${dryRunNote(run)}`);
   if (run.apply && !labelled) {
     call(run.github, `${route}/labels`, ['-X', 'POST', '-f', `labels[]=${LABEL}`]);
   }
@@ -89,7 +93,7 @@ function labelIssue(run: Run, number: number, pullRequest: number): void {
 
 function label(run: Run): void {
   for (const [issue, pullRequest] of pendingFixes(run.github)) {
-    attempt(issue, () => {
+    attempt(run, issue, () => {
       labelIssue(run, issue, pullRequest);
     });
   }
@@ -98,13 +102,13 @@ function label(run: Run): void {
 function closeIssue(run: Run, number: number): void {
   const fixedBy = fixingPullRequests(comments(run.github, number));
   if (fixedBy.length === 0) {
-    say(`#${String(number)}: labelled without a "${COMMENT_PREFIX}N" comment, check by hand`);
+    say(run, `#${String(number)}: labelled without a "${COMMENT_PREFIX}N" comment, check by hand`);
     return;
   }
   if (!fixedBy.every((pullRequest) => onMain(run.github, pullRequest))) {
     return;
   }
-  say(`#${String(number)}: on main through #${fixedBy.join(', #')}${dryRunNote(run)}`);
+  say(run, `#${String(number)}: on main through #${fixedBy.join(', #')}${dryRunNote(run)}`);
   if (!run.apply) {
     return;
   }
@@ -118,24 +122,29 @@ function close(run: Run): void {
   const labelled = pages(run.github, route).filter(isOpenIssue);
   for (const issue of labelled) {
     const number = numberAt(issue, 'number');
-    attempt(number, () => {
+    attempt(run, number, () => {
       closeIssue(run, number);
     });
   }
 }
 
-export function main(argv: readonly string[], environment: NodeJS.ProcessEnv): void {
+export function main(
+  argv: readonly string[],
+  environment: NodeJS.ProcessEnv,
+  streams: Streams,
+): void {
   const [mode] = argv;
   const run = {
     github: gitHub(environment['GITHUB_REPOSITORY'] || 'jhonDoe15/nitpicker'),
     apply: argv.includes('--apply'),
+    streams,
   };
   if (mode === 'label') {
     label(run);
   } else if (mode === 'close') {
     close(run);
   } else {
-    process.stderr.write(
+    streams.err.write(
       'Usage: node scripts/release/fixed-on-integration/cli.mts label|close [--apply]\n',
     );
     process.exitCode = USAGE_EXIT_CODE;
