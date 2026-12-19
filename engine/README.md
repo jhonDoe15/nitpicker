@@ -3883,7 +3883,11 @@ StartInConstructor, MutableEnum, FindDoubleCheck and FindOverridableMethodCall w
   chain and consecutive nested guards. A repeated group with internal branches or a change of
   bytecode line between tests has priority 2. The engine ignores redundant parentheses and skips
   calls known to change state. A prefix increment or decrement of a local before the first test
-  leaves the updated value for both tests.
+  leaves the updated value for both tests. A test is reported only where the operand stack is empty when
+  it starts: not as a later argument or the argument of an instance call, nor after another operand. `if`,
+  `while` and `for` headers are reported unless the first statement of the body is a return, a `break`, a
+  call to a static method without arguments, or an increment, decrement or small `+=` or `-=` of an `int` local
+  (the update of a `for` stands in for an empty body). The test of a `do` loop ignores its last term.
 - UW_UNCOND_WAIT (#3017, FindUnconditionalWait) checks the first wait reached before a conditional
   jump inside an explicit `synchronized` block. A synchronized method has no monitor entry instruction.
   An untimed wait has priority 2. A timed wait has priority 3 and is hidden. This check runs independently

@@ -1,3 +1,8 @@
+mod skip;
+mod stack;
+
+use skip::skipped_body;
+
 use super::super::compare::reach;
 use super::super::idioms::Compiled;
 use super::super::taint::lines;
@@ -131,27 +136,6 @@ fn repeated<'a>(context: &Context, terms: &[Node<'a>]) -> Option<(Node<'a>, u8)>
     None
 }
 
-fn skipped_body(context: &Context, guard: Node) -> bool {
-    let Some(mut body) = guard.child_by_field_name("consequence") else { return false };
-    while body.kind() == "block" {
-        let Some(first) = named_children(body).into_iter().find(|part| !part.kind().ends_with("comment")) else {
-            return true;
-        };
-        body = first;
-    }
-    if body.kind() == "return_statement" {
-        return body.named_child_count() == 0;
-    }
-    if body.kind() != "expression_statement" {
-        return body.kind() == ";";
-    }
-    body.named_child(0).is_some_and(|call| {
-        call.kind() == "method_invocation"
-            && call.child_by_field_name("arguments").is_some_and(|args| args.named_child_count() == 0)
-            && context.resolver.resolve_call(call).is_some_and(|found| found.method.is_static)
-    })
-}
-
 fn nested<'a>(context: &Context, node: Node<'a>) -> Option<(Node<'a>, u8)> {
     let mut inner = node.child_by_field_name("consequence")?;
     if inner.kind() == "block" {
@@ -182,12 +166,16 @@ fn candidate<'a>(context: &Context, node: Node<'a>) -> Option<(Node<'a>, u8)> {
         "if_statement" => nested(context, node),
         "binary_expression" => {
             let op = logical(node)?;
-            let holder = outer(node);
-            if holder.and_then(logical) == Some(op) {
+            if outer(node).and_then(logical) == Some(op) || !stack::fresh(context, node) {
                 return None;
             }
-            let found = repeated(context, &terms(context, node, op))?;
-            if holder.is_some_and(|up| up.kind() == "if_statement" && skipped_body(context, up)) {
+            let chain = terms(context, node, op);
+            let guard = stack::guard(node);
+            let kind = guard.map(|up| up.kind());
+            let open = if kind == Some("do_statement") { &chain[..chain.len().saturating_sub(1)] } else { &chain[..] };
+            let found = repeated(context, open)?;
+            let tested = matches!(kind, Some("if_statement" | "while_statement" | "for_statement"));
+            if tested && guard.is_some_and(|up| skipped_body(context, up)) {
                 return None;
             }
             Some(found)

@@ -34,6 +34,14 @@ class Repeated {
             s.isEmpty();
     }
 
+    void doTail(int n) {
+        do { flip(); } while (ready && ready && n > 0);
+    }
+
+    void countedFor(int n) {
+        for (int i = 0; i < n && i < n; i++) {}
+    }
+
     boolean spaced(int x) {
         return x == 1 || x == 2 || x == 1;
     }
@@ -80,5 +88,42 @@ class Repeated {
 
     boolean flip() {
         return ready = !ready;
+    }
+
+    void whileHeader(int n) {
+        while (n > 0 && n > 0) n--;
+    }
+
+    void forHeader() {
+        for (; ready && ready; ) flip();
+    }
+
+    void doHeader() {
+        do { flip(); } while (ready && ready);
+    }
+
+    boolean spaced(boolean g) {
+        return ready && g && ready;
+    }
+
+    void instanceArgument() {
+        accept(ready && ready);
+    }
+
+    void staticArgument() {
+        consume(ready && ready);
+    }
+
+    void negatedGuard() {
+        if (!(ready && ready)) idle();
+    }
+
+    void accept(boolean value) {
+    }
+
+    static void idle() {
+    }
+
+    static void consume(boolean value) {
     }
 }

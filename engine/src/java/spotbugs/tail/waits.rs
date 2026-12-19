@@ -201,9 +201,8 @@ pub fn check(context: &Context, methods: &[Compiled]) {
             let Some(call) = unconditional(context, method) else { continue };
             let label = &method.label;
             let message = format!("Unconditional wait in {label}");
-            context.report_listed(
-                UNCONDITIONAL, call, lines::line(context, call), message, place::function(label), 2, vec![label.clone()],
-            );
+            let line = lines::line(context, call);
+            context.report_listed(UNCONDITIONAL, call, line, message, place::function(label), 2, vec![label.clone()]);
         }
     }
     if !context.wants(&[WAIT, AWAIT]) {
