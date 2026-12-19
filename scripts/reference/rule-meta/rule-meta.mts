@@ -142,7 +142,11 @@ async function ruleMetaText(repositoryRoot: string): Promise<string> {
   );
   const plugins = { [NITPICKER]: await nitpickerPlugin(repositoryRoot), ...packages };
   const configs = sharedConfigs(collected.modules);
-  return encodedText({ plugins, parsers, configs }, collected.references);
+  const checkoutPrefix = JSON.stringify(`${repositoryRoot}${path.sep}`).slice(1, -1);
+  return encodedText({ plugins, parsers, configs }, collected.references).replaceAll(
+    checkoutPrefix,
+    '',
+  );
 }
 
 /** The text of the committed registry data, as Prettier formats it. */
