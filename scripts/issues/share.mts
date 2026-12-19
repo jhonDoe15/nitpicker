@@ -21,7 +21,7 @@ type Cell = {
   readonly node: Node;
   readonly scored: Scored;
   readonly own: number;
-  readonly blockers: Cell[];
+  blockers: readonly Cell[];
   boost: number;
   next: number;
 };
@@ -34,7 +34,7 @@ function cellsOf(nodes: readonly Node[]): Cell[] {
   const byNumber = new Map(cells.map((cell) => [cell.node.number, cell]));
   for (const cell of cells) {
     const found = [...new Set(cell.node.blockedBy)].flatMap((number) => byNumber.get(number) ?? []);
-    cell.blockers.push(...found.filter((blocker) => blocker !== cell));
+    cell.blockers = found.filter((blocker) => blocker !== cell);
   }
   return cells;
 }
