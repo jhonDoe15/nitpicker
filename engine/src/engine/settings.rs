@@ -40,6 +40,7 @@ pub const SETTINGS: &[Setting] = &[
     setting("--spotbugs-exact", "", None, "report what SpotBugs reports, without the engine's false-positive hardening (parity checks)"),
     setting("--main-roots", "", Some("<paths>"), "the main source folders: ThreadLocalNeverRemoved reads only the files under them (default: every file)"),
     setting("--deeply-nested-max-depth", "NP_DEEPLY_NESTED_MAX_DEPTH", Some("<n>"), "Error Prone DeeplyNested's maxDepth"),
+    setting("--custom-rules-root", "", Some("<folder>"), "the folder the `files` globs of custom Java rules are matched from (default: the working folder)"),
 ];
 
 pub struct Debug {

@@ -211,7 +211,7 @@ fn callers_serve_the_request_themselves_without_a_usable_session() {
     let paths = write_requests(&out, &requests(&out, &marked, &plain));
     let none = submit(&root.join("no-inbox"), &paths[..1], &[0], &[]);
     let other_inbox = root.join("other");
-    let other = start(&other_inbox, &["--suppress-marker", "KEEP"], &[]);
+    let other = start(&other_inbox, &["--slow-files", "60000"], &[]);
     let differing = submit(&other_inbox, &paths[1..2], &[0], &[]);
     let quiet = String::from_utf8_lossy(&finish(&other_inbox, other).stderr).into_owned();
     let inbox = root.join("inbox");

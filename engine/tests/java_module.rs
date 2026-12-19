@@ -46,9 +46,10 @@ fn families(out: &Path) -> Vec<(&'static str, &'static str, Vec<String>, Vec<Pat
     std::fs::create_dir_all(classes.join("unit")).expect("folder");
     let at = |name: &str| out.join(name);
     let strings = |items: &[&str]| items.iter().map(|item| item.to_string()).collect::<Vec<String>>();
+    let xpath = text(&tests().join("rules/all.json"));
     vec![
-        ("pmd-main", "java", [strings(&["--files", &text(&main_list), "--rules", "_XPath", "--out"]), vec![text(&at("pmd-main.json"))]].concat(), vec![at("pmd-main.json")]),
-        ("pmd-test", "java", strings(&["--files", &text(&both_list), "--rules", "_XPath", "--xpath-only", "CatchOnlyLogsOrReturnsDefault,LogAndRethrow", "--out", &text(&at("pmd-test.json"))]), vec![at("pmd-test.json")]),
+        ("pmd-main", "java", [strings(&["--files", &text(&main_list), "--rules", "_XPath", "--xpath-rules", &xpath, "--out"]), vec![text(&at("pmd-main.json"))]].concat(), vec![at("pmd-main.json")]),
+        ("pmd-test", "java", strings(&["--files", &text(&both_list), "--rules", "_XPath", "--xpath-rules", &xpath, "--xpath-only", "CatchOnlyLogsOrReturnsDefault,LogAndRethrow", "--out", &text(&at("pmd-test.json"))]), vec![at("pmd-test.json")]),
         ("errorprone", "java", strings(&["--files", &text(&both_list), "--rules", "_ErrorProne", "--main-roots", &text(&main), "--out", &text(&at("errorprone.json"))]), vec![at("errorprone.json")]),
         ("own", "java", strings(&[&text(&main), "--duplicates", "20", "--out", &text(&at("own.json"))]), vec![at("own.json")]),
         ("structure", "java-structure", strings(&["--structure", &text(&at("structure.json")), "--classes", &text(&at("structure-classes.json")), "--project", &text(&project), "src/main/java"]), vec![at("structure.json"), at("structure-classes.json")]),
@@ -60,7 +61,7 @@ fn families(out: &Path) -> Vec<(&'static str, &'static str, Vec<String>, Vec<Pat
 }
 
 fn settings(debug: &[&str]) -> Vec<String> {
-    let mut given = vec!["--xpath-rules".to_string(), text(&tests().join("rules/all.json"))];
+    let mut given = Vec::new();
     for switch in debug {
         given.extend(["--debug".to_string(), switch.to_string()]);
     }

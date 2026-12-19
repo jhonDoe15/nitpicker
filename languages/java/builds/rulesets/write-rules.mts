@@ -13,8 +13,10 @@ import {
   type RulesPlan,
   writeCheckstyleGuards,
 } from '../engine-families/plan-file.mts';
-import { enginePlanOf, pmdRulesetsWithEngine } from './engine/pmd-engine.mts';
-import { customRulesOnEngine } from '../custom-rules/custom-rules-engine.mts';
+import { enginePlanOf, pmdSteps } from './engine/pmd-engine.mts';
+import { pmdWithCustomRules } from '../custom-rules/custom-rules-engine.mts';
+import { engineLaunch } from '../../../../shared/engine/engine-run.mts';
+import { moduleLaunch } from '../../../../shared/engine/module/module-launch.mts';
 import { errorProneOnEngine, errorPronePlanOf } from '../errorprone/errorprone-engine.mts';
 import { cpdOnEngine, cpdPlanOf } from '../cpd/cpd-engine.mts';
 import { structureEnginePlanOf, structureOnEngine } from '../structure/structure-engine.mts';
@@ -40,11 +42,14 @@ function writePmdRulesets(plan: RulesPlan): void {
   writeFileSync(path.join(reportDir, PMD_RULESETS_LIST), guards.join(','));
   const engine = enginePlanOf(plan['engine'], reportDir, guards);
   if (engine !== undefined) {
-    customRulesOnEngine(engine, process.env);
-    writeFileSync(
-      path.join(reportDir, PMD_RUN_RULESETS_LIST),
-      pmdRulesetsWithEngine(engine, process.env, { log: process.stderr }).join(','),
+    const log = process.stderr;
+    const rulesets = pmdWithCustomRules(
+      engine,
+      process.env,
+      pmdSteps(engine, process.env, { log }),
+      moduleLaunch(engineLaunch({}, 'detached'), { log }),
     );
+    writeFileSync(path.join(reportDir, PMD_RUN_RULESETS_LIST), rulesets.join(','));
   }
 }
 

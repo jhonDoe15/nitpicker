@@ -65,6 +65,8 @@ pub struct Active {
     rules: Vec<Rule>,
     /// Nanoseconds and findings per rule, kept when `NP_CUSTOM_STATS` names a file.
     stats: Option<Vec<(AtomicU64, AtomicU64)>>,
+    /// The request's `--custom-rules-root`, made absolute: the `files` globs match paths from it.
+    root: Option<std::path::PathBuf>,
 }
 
 pub struct Rules {
@@ -154,11 +156,13 @@ fn compile(rule: &Rule, queries: &mut Vec<Expr>) -> Compiled {
     }
 }
 
-/// The Java rules of `rules`, for the request whose files they check.
-pub fn activate(rules: Vec<Rule>) -> Arc<Active> {
+/// The Java rules of `rules`, for the request whose files they check; their `files` globs match paths from `root`
+/// (default: the working folder).
+pub fn activate(rules: Vec<Rule>, root: Option<std::path::PathBuf>) -> Arc<Active> {
     let rules: Vec<Rule> = rules.into_iter().filter(|rule| rule.language == Language::Java).collect();
     let stats = crate::engine::settings::debug_value("custom-stats").map(|_| rules.iter().map(|_| Default::default()).collect());
-    Arc::new(Active { id: crate::engine::request::cache::next_number(), rules, stats })
+    let root = root.map(|root| std::path::absolute(&root).unwrap_or(root));
+    Arc::new(Active { id: crate::engine::request::cache::next_number(), rules, stats, root })
 }
 
 fn compiled(active: &Active) -> std::rc::Rc<Rules> {
@@ -207,7 +211,7 @@ pub fn run(active: Option<&Active>, machine: &Machine, out: &mut Vec<Finding>) {
     let Some(active) = active.filter(|active| !active.rules.is_empty()) else { return };
     let compiled = compiled(active);
     let (tree, file) = (machine.tree, machine.file);
-    let path = super::shown(&file.path);
+    let path = super::shown(&file.path, active.root.as_deref());
     let selected: Vec<std::cell::OnceCell<Result<Vec<u32>, String>>> = compiled.queries.iter().map(|_| Default::default()).collect();
     let lines = std::cell::OnceCell::new();
     let pmd = crate::custom::plugin::java::Pmd { machine };

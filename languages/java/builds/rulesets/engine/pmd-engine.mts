@@ -8,15 +8,15 @@ import {
   writeEngineNotice,
 } from '../../../../../shared/engine/notices/engine-notices.mts';
 import {
-  runEngineSync,
-  writtenFile,
-  type EngineCall,
   type EngineEnvironment as Environment,
   type EngineHooks,
   type EngineLog,
-  type EngineRun,
-  type EngineStart,
 } from '../../../../../shared/engine/engine-run.mts';
+import {
+  runSteps,
+  type EngineStep,
+  type EngineSteps,
+} from '../../../../../shared/engine/module/engine-steps.mts';
 import {
   engineFindingOf,
   type EngineFinding as Row,
@@ -29,7 +29,7 @@ import {
   textOf,
   textsOf,
 } from '../../../../../shared/values/readers.mts';
-import { covers, crashLog, isCrashed, onlyFiles, renderedRuleset, sarifOf } from './pmd-render.mts';
+import { crashLog, isCrashed, pmdRulesetFiles, sarifOf } from './pmd-render.mts';
 import { engineRule, type EngineRule, ruleLevel } from './pmd-rule-parts.mts';
 import {
   ENGINE_FALLBACK,
@@ -107,39 +107,6 @@ function engineRuleArguments({ mainSources = [] }: PmdEnginePlan): string[] {
       ];
 }
 
-function pmdRulesets(
-  { reportDir, rulesets }: PmdEnginePlan,
-  splits: ReadonlyMap<string, Split>,
-  unparsed: readonly string[],
-): string[] {
-  return rulesets.flatMap((file, index) => {
-    const split = splits.get(file);
-    if (split === undefined) {
-      return [file];
-    }
-    const base = `pmd-${String(index)}`;
-    const again = unparsed.filter((source) => covers(split, source));
-    return [
-      ...(split.onPmd.length === 0
-        ? []
-        : [
-            writtenFile(
-              path.join(reportDir, `${base}-coded.xml`),
-              renderedRuleset(split.name, split, split.onPmd),
-            ),
-          ]),
-      ...(again.length === 0 || split.onEngine.length === 0
-        ? []
-        : [
-            writtenFile(
-              path.join(reportDir, `${base}-unparsed.xml`),
-              renderedRuleset(`${split.name}-unparsed`, onlyFiles(again), split.onEngine),
-            ),
-          ]),
-    ];
-  });
-}
-
 const PMD_STEP = {
   step: 'pmd',
   tool: 'pmd',
@@ -147,13 +114,13 @@ const PMD_STEP = {
   unchecked: "nitpicker's PMD rules that run on the engine",
 };
 
-function engineRun(
+function* engineRun(
   plan: PmdEnginePlan,
   rules: readonly EngineRule[],
-  start: () => EngineRun,
-): unknown {
+  step: EngineStep,
+): EngineSteps<unknown> {
   writeFileSync(path.join(plan.reportDir, ENGINE_RULES), JSON.stringify(rules));
-  const { status, stderr } = start();
+  const { status, stderr } = yield step;
   if (status !== 0) {
     throw new Error(stderr.trim() === '' ? `exit status ${String(status)}` : stderr.trim());
   }
@@ -168,21 +135,22 @@ function notChecked(
   withoutEngineReports(plan.reportDir);
   writeEngineNotice(plan.reportDir, noticeFor(PMD_STEP, reason, failed));
   const ours = new Map([...splits].filter(([file]) => !plan.project.includes(file)));
-  return pmdRulesets(plan, ours, []);
+  return pmdRulesetFiles(plan, ours, []);
 }
 
-function engineStart(plan: PmdEnginePlan, { binary, environment, run }: EngineCall): EngineRun {
-  return run(
-    [
-      ...plan.sources,
+function engineStep(plan: PmdEnginePlan, binary: string, environment: Environment): EngineStep {
+  return {
+    argumentList: [
       ...engineRuleArguments(plan),
+      ...plan.sources,
       ...['--classpath', plan.auxClasspath],
       ...['--xpath-rules', path.join(plan.reportDir, ENGINE_RULES)],
       ...['--suppress-marker', plan.suppressMarker, '--jdk', plan.javaHome],
       ...['--out', path.join(plan.reportDir, ENGINE_REPORT)],
     ],
-    { binary, environment },
-  );
+    binary,
+    environment,
+  };
 }
 
 function writeEngineReports(
@@ -232,23 +200,21 @@ function withEngineReport({ plan, splits, report, log }: EngineReport): string[]
     withoutEngineReports(plan.reportDir);
     return fellBack(plan, log, [handedBack]);
   }
-  const forPmd = pmdRulesets(plan, splits, unparsed);
+  const forPmd = pmdRulesetFiles(plan, splits, unparsed);
   writeEngineReports(plan.reportDir, all, splits);
   return forPmd;
 }
 
 type Hooks = {
-  readonly run: EngineStart;
-  readonly log: EngineLog | undefined;
-  readonly loadCheck: LoadCheck;
+  readonly log?: EngineLog | undefined;
+  readonly loadCheck?: LoadCheck | undefined;
 };
 
-function rulesetsAfterEngine(
+function* rulesetsAfterEngine(
   plan: PmdEnginePlan,
   environment: Environment,
-  hooks: Hooks,
-): string[] {
-  const { run, log, loadCheck } = hooks;
+  { log, loadCheck = spawnedLoadCheck }: Hooks,
+): EngineSteps<string[]> {
   const found = engineSplits(plan);
   const rules = [...found.splits.values()].flatMap((split) =>
     split.onEngine.map((rule) => engineRule(rule, split, split.vouched.has(rule.name))),
@@ -266,32 +232,33 @@ function rulesetsAfterEngine(
   }
   let report: unknown;
   try {
-    report = engineRun(plan, [...rules, ...contextMarkRules()], () =>
-      engineStart(plan, { binary: textOf(binary), environment, run }),
-    );
+    const step = engineStep(plan, textOf(binary), environment);
+    report = yield* engineRun(plan, [...rules, ...contextMarkRules()], step);
   } catch (error) {
     return notChecked(plan, found.splits, { reason: engineReasonOf(error), failed: true });
   }
   return withEngineReport({ plan, splits: found.splits, report, log });
 }
 
+/** The module's PMD pass on the engine: it yields its one engine call and ends with the rulesets PMD still runs. */
+export function* pmdSteps(
+  plan: PmdEnginePlan,
+  environment: Environment,
+  hooks: Hooks = {},
+): EngineSteps<string[]> {
+  withoutEngineReports(plan.reportDir);
+  try {
+    return pmdSafeRulesets(yield* rulesetsAfterEngine(plan, environment, hooks), plan.reportDir);
+  } catch (error) {
+    withoutEngineReports(plan.reportDir);
+    return pmdSafeRulesets(fellBack(plan, hooks.log, [messageOf(error)]), plan.reportDir);
+  }
+}
+
 export function pmdRulesetsWithEngine(
   plan: PmdEnginePlan,
   environment: Environment,
-  {
-    run = (argumentList, options) => runEngineSync(argumentList, options),
-    log,
-    loadCheck = spawnedLoadCheck,
-  }: PmdEngineHooks = {},
+  { run, log, loadCheck }: PmdEngineHooks = {},
 ): string[] {
-  withoutEngineReports(plan.reportDir);
-  try {
-    return pmdSafeRulesets(
-      rulesetsAfterEngine(plan, environment, { run, log, loadCheck }),
-      plan.reportDir,
-    );
-  } catch (error) {
-    withoutEngineReports(plan.reportDir);
-    return pmdSafeRulesets(fellBack(plan, log, [messageOf(error)]), plan.reportDir);
-  }
+  return runSteps(pmdSteps(plan, environment, { log, loadCheck }), run);
 }

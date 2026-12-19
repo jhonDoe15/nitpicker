@@ -124,7 +124,7 @@ fn applies(rule: &Compiled, path: &str) -> bool {
 pub fn run(file: &SourceFile, out: &mut Vec<Finding>) {
     let Some(rules) = ACTIVE.get().filter(|rules| !rules.is_empty()) else { return };
     let compiled = compiled(rules);
-    let path = super::shown(&file.path);
+    let path = super::shown(&file.path, None);
     let wanted: Vec<&Compiled> = compiled.iter().filter(|rule| applies(rule, &path)).collect();
     if wanted.is_empty() {
         return;

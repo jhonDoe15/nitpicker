@@ -52,7 +52,8 @@ What changes the findings of a run is a flag that every command takes (`src/engi
 `nitpicker-engine --help`): `--xpath-rules`, `--suppress-marker`, `--jdk`, `--slow-files`, `--nullaway-packages`, `--checkreturnvalue-packages`,
 `--errorprone-may-report`, `--errorprone-quiet-generated`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`, `--spotbugs-low-priority`, `--spotbugs-exact`,
-`--main-roots`, `--deeply-nested-max-depth`, `--errorprone-only`, `--spotbugs-only` and `--xpath-only`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
+`--main-roots`, `--deeply-nested-max-depth`, `--errorprone-only`, `--spotbugs-only`, `--xpath-only` and
+`--custom-rules-root`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
 adds to the list. Debug and tracing switches go under one flag, `--debug <name>[=<value>],...` (`trace`,
 `xpath-stats`, `slow-xpath`, `resolver`, `steps`, `tree-out`, `cpd-tokens`, `errorprone-profile`, `nullness`,
 `custom-stats`, `test-panic` and more; a part that names no switch belongs to the value before it).
@@ -60,12 +61,14 @@ adds to the list. Debug and tracing switches go under one flag, `--debug <name>[
 The settings that differ between the source sets of one build are values of the request, not of the process
 (`src/engine/request/`, `PER_REQUEST`): `--errorprone-only`, `--errorprone-may-report`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-only`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`,
-`--xpath-only`, `--main-roots`, `--checkreturnvalue-packages`, `--nullaway-packages` and
-`--errorprone-quiet-generated`, with the group members `--rules` names and the
-custom Java rules. The command line fills them from the same flags; they travel in `Options::request` and the
-project keeps them, so one process can answer several Java requests, each with its own values. `settings` refuses
-to answer for them, and a test fails on any source that reads one from it. Caches kept across files on a thread are
-keyed by the request (`JavaProject::run`, the id of the compiled XPath and custom rules). The rest stays build-wide.
+`--xpath-only`, `--main-roots`, `--checkreturnvalue-packages`, `--nullaway-packages`,
+`--errorprone-quiet-generated`, `--xpath-rules`, `--suppress-marker` and `--custom-rules-root` (the folder the
+custom Java rules' `files` globs match paths from, the working folder by default), with the group members `--rules`
+names and the custom Java rules. The command line fills them from the same flags; they travel in `Options::request`
+and the project keeps them, so one process can answer several Java requests, each with its own values. `settings`
+refuses to answer for them, and a test fails on any source that reads one from it. Caches kept across files on a
+thread are keyed by the request (`JavaProject::run`, the id of the compiled XPath and custom rules); an XPath rule
+file is read once for every request that names it while it stays unchanged. The rest stays build-wide.
 `--debug errorprone-profile` and `--audit-calls` keep process-wide counters: they are single-request debug modes.
 
 `--run <file.json>` gives flags as one JSON object, keys without their `--`: `true` turns a switch on, `false` and

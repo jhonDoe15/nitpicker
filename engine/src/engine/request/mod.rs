@@ -1,6 +1,7 @@
 //! The settings of one request: what differs between the source sets of a build (the narrowing of a group, the
-//! roots a check reads or skips, the custom rules). They travel in `Options`, so one process can answer several
-//! requests, each with its own values. Settings that are the same for the whole build stay in `settings`.
+//! roots a check reads or skips, the XPath rule file and suppress marker, the custom rules and their root). They
+//! travel in `Options`, so one process can answer several requests, each with its own values. Settings that are the
+//! same for the whole build stay in `settings`.
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -21,6 +22,9 @@ pub const PER_REQUEST: &[&str] = &[
     "--checkreturnvalue-packages",
     "--nullaway-packages",
     "--errorprone-quiet-generated",
+    "--xpath-rules",
+    "--suppress-marker",
+    "--custom-rules-root",
 ];
 
 #[derive(Default, Clone)]

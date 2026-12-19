@@ -209,6 +209,28 @@ describe('moduleLaunch', () => {
     expect(engine.events).toStrictEqual(['start 1', 'start 2', 'wait', 'wait']);
   });
 
+  it('sends the PMD and custom rules calls of one module, each with its own settings, to one request', () => {
+    const engine = engineOf(writingHandBack([]));
+    const launch = moduleLaunch(engine.launch);
+    const pmd = [
+      ...['--rules', '_XPath', 'src', '--xpath-rules', 'pmd-rules.json'],
+      ...['--suppress-marker', 'QUIET', '--jdk', '/jdk', '--out', 'pmd.json'],
+    ];
+    const custom = [
+      ...['--rules', 'custom/a', 'src', '--custom-rules', '/project/rules'],
+      ...['--custom-rules-root', '/project', '--jdk', '/jdk', '--out', 'custom.json'],
+    ];
+    const first = launch(pmd, OPTIONS);
+    const second = launch(custom, OPTIONS);
+
+    expect([first(), second()]).toStrictEqual([DONE, DONE]);
+    expect(engine.calls).toHaveLength(1);
+    expect(fieldOf(engine.calls[0]?.request, 'families')).toStrictEqual([
+      { name: 'family-0', command: 'java', arguments: pmd },
+      { name: 'family-1', command: 'java', arguments: custom },
+    ]);
+  });
+
   it('starts at once, alone, a call that cannot be a family', () => {
     const root = projectWith({
       'wide.json': JSON.stringify({ jdk: '/jdk' }),

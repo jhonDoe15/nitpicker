@@ -72,6 +72,23 @@ fn custom_and_xpath_rules_share_one_run() {
 }
 
 #[test]
+fn files_globs_match_from_the_custom_rules_root_as_from_the_working_folder() {
+    let folder = std::env::temp_dir().join(format!("custom-java-root-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("folder");
+    let rule = |id: &str, files: &str| format!("id: {id}\nlanguage: java\nmessage: a synchronized block\nfiles: {{ {files} }}\nmatch: {{ kind: SynchronizedStatement }}\n");
+    std::fs::write(folder.join("in-app.yaml"), rule("in-app", "include: [\"src/app/**\"]")).expect("rule");
+    std::fs::write(folder.join("not-in-app.yaml"), rule("not-in-app", "exclude: [\"src/app/**\"]")).expect("rule");
+    let (rules, names, sources) = (folder.display().to_string(), "custom/in-app,custom/not-in-app", format!("{ROOT}/src"));
+    let from_working_folder = rows(&engine(&["src", "--custom-rules", &rules, "--rules", names], None));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
+    command.args([sources.as_str(), "--custom-rules", rules.as_str(), "--rules", names, "--custom-rules-root", ROOT]);
+    let from_root = rows(&command.current_dir(&folder).env_remove("NP_XPATH_RULES").output().expect("engine"));
+    std::fs::remove_dir_all(&folder).ok();
+    assert_eq!(from_working_folder, vec!["src/app/Orders.java:53:9 custom/in-app a synchronized block".to_string()]);
+    assert_eq!(from_root, from_working_folder.iter().map(|row| format!("{ROOT}/{row}")).collect::<Vec<_>>());
+}
+
+#[test]
 fn unknown_custom_rules_stop_the_run() {
     let output = engine(&["src", "--custom-rules", "rules", "--rules", "custom/none"], None);
     assert_eq!(output.status.code(), Some(2));

@@ -94,12 +94,13 @@ pub fn prepare(rest: &[String], request: engine::request::Request) -> Option<(Ca
 pub fn selected(only: Option<Vec<String>>, custom_paths: &[PathBuf], request: &mut engine::request::Request) -> Option<Vec<String>> {
     let mut only = only;
     if !custom_paths.is_empty() || only.iter().flatten().any(|name| name.starts_with("custom/")) {
-        request.custom_java = Some(custom::java::activate(custom_rules(custom_paths, only.as_deref(), |language| language == custom::language::Language::Java)));
+        let rules = custom_rules(custom_paths, only.as_deref(), |language| language == custom::language::Language::Java);
+        request.custom_java = Some(custom::java::activate(rules, request.text("--custom-rules-root").map(PathBuf::from)));
         only = only.map(|ids| ids.into_iter().filter(|id| !id.starts_with("custom/")).collect());
     }
     let names = only?;
     let ids: Vec<&'static str> = java::Java::built_in().iter().map(|rule| rule.id()).chain([java::XPATH_RULES]).collect();
-    let (ids, named) = java::selection::resolve(&names, &ids).unwrap_or_else(|unknown| args::fail(&format!("unknown rules: {}", unknown.join(", "))));
+    let (ids, named) = java::selection::resolve(&names, &ids, request).unwrap_or_else(|unknown| args::fail(&format!("unknown rules: {}", unknown.join(", "))));
     request.named = named;
     Some(ids)
 }

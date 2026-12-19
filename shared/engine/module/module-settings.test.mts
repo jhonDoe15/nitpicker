@@ -23,6 +23,15 @@ describe('buildWideOf', () => {
     expect(refused).toStrictEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 
+  it('leaves the XPath rules, the suppress marker and the custom rules root to the family', () => {
+    expect(
+      buildWideOf([
+        ...['--xpath-rules', 'rules.json', '--suppress-marker', 'QUIET'],
+        ...['--custom-rules-root', '/project', '--jdk', '/jdk'],
+      ]),
+    ).toStrictEqual([['--jdk', '/jdk']]);
+  });
+
   it('takes a --run file that sets only the settings a request gives itself', () => {
     const root = projectWith({ 'own.json': '{"main-roots":"src","xpath-only":"a"}' });
     expect(buildWideOf(['--run', path.join(root, 'own.json'), '--jdk', '/jdk'])).toStrictEqual([

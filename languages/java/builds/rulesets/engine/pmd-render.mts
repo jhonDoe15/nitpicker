@@ -1,5 +1,7 @@
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { EngineFinding as Row } from '../../../../../shared/engine/engine-rows.mts';
+import { writtenFile } from '../../../../../shared/engine/engine-run.mts';
 import type { XmlElement } from '../../../../../shared/ingest/report-records.mts';
 import { element, renderXml } from '../../../../../shared/xml/xml-write.mts';
 import type { ResolvedRule } from './pmd-catalog.mts';
@@ -67,6 +69,46 @@ export function renderedRuleset(
 
 export function onlyFiles(files: readonly string[]): RulesetScope {
   return { exclude: [EVERY_FILE], include: files.map((file) => String.raw`\Q${file}\E`) };
+}
+
+type SplitRules = RulesetScope & {
+  readonly name: string;
+  readonly onEngine: readonly ResolvedRule[];
+  readonly onPmd: readonly ResolvedRule[];
+};
+
+/** The rulesets PMD runs: whole ones, and of a split one its PMD rules and its engine rules on unparsed files. */
+export function pmdRulesetFiles(
+  { reportDir, rulesets }: { readonly reportDir: string; readonly rulesets: readonly string[] },
+  splits: ReadonlyMap<string, SplitRules>,
+  unparsed: readonly string[],
+): string[] {
+  return rulesets.flatMap((file, index) => {
+    const split = splits.get(file);
+    if (split === undefined) {
+      return [file];
+    }
+    const base = `pmd-${String(index)}`;
+    const again = unparsed.filter((source) => covers(split, source));
+    return [
+      ...(split.onPmd.length === 0
+        ? []
+        : [
+            writtenFile(
+              path.join(reportDir, `${base}-coded.xml`),
+              renderedRuleset(split.name, split, split.onPmd),
+            ),
+          ]),
+      ...(again.length === 0 || split.onEngine.length === 0
+        ? []
+        : [
+            writtenFile(
+              path.join(reportDir, `${base}-unparsed.xml`),
+              renderedRuleset(`${split.name}-unparsed`, onlyFiles(again), split.onEngine),
+            ),
+          ]),
+    ];
+  });
 }
 
 export function isCrashed(row: Row): boolean {

@@ -47,10 +47,16 @@ pub(crate) fn glob(pattern: &str) -> regex::Regex {
     regex::Regex::new(&source).unwrap_or_else(|_| regex::Regex::new(&format!("^{}$", regex::escape(pattern))).expect("escaped glob"))
 }
 
-/// The path a `files` glob is matched against: forward slashes, relative to the working folder when inside it.
-pub(crate) fn shown(path: &str) -> String {
+/// The path a `files` glob is matched against: forward slashes, relative to `root` when inside it. `root` is the
+/// absolute folder of `--custom-rules-root`, which a relative path is compared with once made absolute; without it,
+/// the working folder.
+pub(crate) fn shown(path: &str, root: Option<&Path>) -> String {
     static HERE: std::sync::LazyLock<Option<PathBuf>> = std::sync::LazyLock::new(|| std::env::current_dir().ok());
-    let relative = HERE.as_ref().and_then(|here| Path::new(path).strip_prefix(here).ok().map(|inside| inside.display().to_string()));
+    let inside = |full: &Path, root: &Path| full.strip_prefix(root).ok().map(|inside| inside.display().to_string());
+    let relative = match root {
+        Some(root) => std::path::absolute(path).ok().and_then(|full| inside(full.as_path(), root)),
+        None => HERE.as_ref().and_then(|here| inside(Path::new(path), here.as_path())),
+    };
     relative.unwrap_or_else(|| path.to_string()).replace('\\', "/").trim_start_matches("./").to_string()
 }
 

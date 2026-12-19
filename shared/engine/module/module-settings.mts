@@ -4,8 +4,6 @@ import { parseJson } from '../../values/readers.mts';
 /** The engine's build-wide settings (`engine::settings::SETTINGS` without `PER_REQUEST`): `true` takes a value. */
 export const BUILD_WIDE_SETTINGS: ReadonlyMap<string, boolean> = new Map([
   ['--format', true],
-  ['--xpath-rules', true],
-  ['--suppress-marker', true],
   ['--jdk', true],
   ['--slow-files', true],
   ['--synthetic-parameter-names', false],
@@ -28,6 +26,9 @@ export const PER_REQUEST_SETTINGS: ReadonlySet<string> = new Set([
   '--checkreturnvalue-packages',
   '--nullaway-packages',
   '--errorprone-quiet-generated',
+  '--xpath-rules',
+  '--suppress-marker',
+  '--custom-rules-root',
 ]);
 
 /** The commands a family of `java-module` can be. */

@@ -12,7 +12,7 @@ fn a_request_keeps_its_own_values() {
 #[test]
 #[should_panic(expected = "no setting of a request")]
 fn a_build_wide_setting_is_not_a_request_value() {
-    let _ = Request::default().with("--xpath-rules", "rules.json");
+    let _ = Request::default().with("--jdk", "/jdk");
 }
 
 #[test]
@@ -41,9 +41,7 @@ const BUILD_WIDE: &[&str] = &[
     "--slow-files",
     "--spotbugs-exact",
     "--spotbugs-low-priority",
-    "--suppress-marker",
     "--synthetic-parameter-names",
-    "--xpath-rules",
 ];
 
 #[test]
@@ -86,6 +84,38 @@ fn two_requests_in_one_process_keep_their_own_settings() {
     std::fs::remove_dir_all(&folder).ok();
     assert_eq!(before, vec!["SelfAssignment:7".to_string(), "ThreadLocalNeverRemoved:3".to_string()]);
     assert_eq!(other, vec!["DeadException:8".to_string()]);
+    assert_eq!(after, before);
+}
+
+fn xpath_findings(folder: &std::path::Path, request: Request) -> Vec<String> {
+    let files = vec![folder.join("Quiet.java")];
+    let only = ["_XPath".to_string()];
+    let options = crate::engine::Options { request, ..crate::engine::Options::default() };
+    let result = crate::engine::runner::run(&files, &crate::java::Java, Some(&only), 0, &options);
+    let mut found: Vec<String> = result.findings.iter().map(|found| format!("{}:{}", found.rule, found.line)).collect();
+    found.sort();
+    found
+}
+
+#[test]
+fn two_requests_in_one_process_keep_their_own_xpath_rules_and_suppress_marker() {
+    let folder = std::env::temp_dir().join(format!("np-request-xpath-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("folder");
+    let source = "package p;\nclass Quiet {\n  void a() {} // KEEPQUIET\n  void b() {} // NOPMD\n}\n";
+    std::fs::write(folder.join("Quiet.java"), source).expect("source");
+    for name in ["First", "Second"] {
+        let rules = serde_json::json!([{ "name": name, "xpath": "//MethodDeclaration", "message": "a method" }]);
+        std::fs::write(folder.join(format!("{name}.json")), rules.to_string()).expect("rules");
+    }
+    let rules_of = |name: &str| folder.join(format!("{name}.json")).display().to_string();
+    let first = || Request::default().with("--xpath-rules", &rules_of("First")).with("--suppress-marker", "KEEPQUIET");
+    let second = Request::default().with("--xpath-rules", &rules_of("Second"));
+    let before = xpath_findings(&folder, first());
+    let other = xpath_findings(&folder, second);
+    let after = xpath_findings(&folder, first());
+    std::fs::remove_dir_all(&folder).ok();
+    assert_eq!(before, vec!["First:4".to_string()]);
+    assert_eq!(other, vec!["Second:3".to_string()]);
     assert_eq!(after, before);
 }
 
