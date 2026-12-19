@@ -22,11 +22,9 @@ import { readPinnedTools } from '../catalog/java-build.mts';
 import { kotlinSetup } from './kotlin/kotlin-setup.mts';
 import { pitHistoryOf } from '../builds/pit-history/pit-history.mts';
 import { effectsOptions } from '../adapters/effects/effects-options.mts';
-import { startMavenEffects } from './effects/maven-effects-engine.mts';
-import type { EffectsJoin } from '../builds/effects/effects-engine.mts';
+import { withMavenEffects } from './effects/effects-session.mts';
 import { dependencyFile } from './quick/maven-build-arguments.mts';
 import { analyzeModule, staleOutputs } from './module/maven-module.mts';
-import { stopToolCalls } from './parallel/calls/tool-calls.mts';
 import { startJavaToolHosts } from './programs/tool-host-program.mts';
 import { holdsWholeReactor, mavenScope } from './reactor/maven-scope.mts';
 import { reactorRootFor } from './reactor/reactor-root.mts';
@@ -61,10 +59,6 @@ import type {
 import { runnerEnvironment } from './parallel/calls/call-environment.config.mts';
 
 const REPORT_CLOCK_SKEW_MS = 2000;
-
-function skipEffects(): undefined {
-  return undefined;
-}
 
 function readClasspaths(
   work: string,
@@ -257,25 +251,21 @@ function presetInWork(
     warn: options.warn ?? { write: () => undefined },
   });
   const engine = { ...run, ...prepared, environment, effectsOptions: effectsOptions(projectRoot) };
-  let testsFailures: unknown[];
-  let joinEffects: EffectsJoin = skipEffects;
-  try {
-    joinEffects = startMavenEffects(engine);
-    testsFailures = analyzeAll({
-      ...engine,
-      testsSkipped: timedOut.length > 0,
-      pitDeadline,
-      configs,
-      policy,
-      kotlin,
-      work,
-      project: guardProject(projectRoot, policy, built),
-    });
-  } finally {
-    joinEffects();
-    stopToolCalls();
-    hosts?.stop();
-  }
+  const testsFailures = withMavenEffects(
+    engine,
+    () =>
+      analyzeAll({
+        ...engine,
+        testsSkipped: timedOut.length > 0,
+        pitDeadline,
+        configs,
+        policy,
+        kotlin,
+        work,
+        project: guardProject(projectRoot, policy, built),
+      }),
+    hosts,
+  );
   return {
     moduleDirs: modules.map((module) => module.basedir),
     testsFailures: [...testsFailures, ...timedOut],
