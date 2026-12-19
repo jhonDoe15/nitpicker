@@ -48,7 +48,11 @@ describe('an engine that cannot start', () => {
   it('starts no SpotBugs by default and writes a failure notice', () => {
     const plan = spotbugsPlanIn(projectWith({}));
 
-    const added = spotbugsOnEngine(plan, { NITPICKER_ENGINE: process.execPath }, { run: notStarting });
+    const added = spotbugsOnEngine(
+      plan,
+      { NITPICKER_ENGINE: process.execPath },
+      { run: notStarting },
+    );
 
     expect(added).toStrictEqual([]);
     expect(existsSync(path.join(plan.reportDir, 'spotbugs.sarif'))).toBe(true);

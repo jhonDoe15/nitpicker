@@ -187,9 +187,9 @@ describe('spotbugsOnEngine', () => {
     const run = engineWriting({ findings: [] }, started);
     const left = spotbugsArgumentsFor(plan.reportDir, ON_ENGINE);
 
-    expect(spotbugsOnEngine(plan, { ...environment, NITPICKER_ENGINE: 'off' }, { run })).toStrictEqual(
-      left,
-    );
+    expect(
+      spotbugsOnEngine(plan, { ...environment, NITPICKER_ENGINE: 'off' }, { run }),
+    ).toStrictEqual(left);
     expect(sarifResults(plan)).toStrictEqual([]);
     expect(noticeIn(plan)).toEqual({
       ...SPOTBUGS_NOTICE,
