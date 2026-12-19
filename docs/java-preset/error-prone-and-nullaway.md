@@ -689,8 +689,11 @@ preset run over them with overlap resolution off (`findings`: tool, rule, path, 
 of a SpotBugs finding), sorted so a run is reproducible. Do not edit the findings by hand after a
 tool upgrade or a new pair: `npm run gen:overlap-probe` copies the sources into a throwaway Gradle
 project (`adapters/fixtures/gradle-project` with JUnit 4 and JSpecify added), runs the Java preset
-with the pinned tools on it (`collectJavaFindings` with `resolveOverlaps` set to the identity;
-this needs a JDK 21 and Gradle, and takes several minutes) and rewrites the file. `-- --build=maven`
+with the engine and `NITPICKER_SPOTBUGS_JVM=1` on it (`collectJavaFindings` with `resolveOverlaps` set to
+the identity; this needs a JDK 21, Gradle and the engine binary, and takes several minutes) and rewrites the
+file. The SpotBugs rows the engine does not report yet (#4420) are listed in
+`adapters/overlaps/test-support/engine-gaps.mts` and kept from the committed file; once the engine reports
+one, `--check` fails and names it, so it can leave that list. `-- --build=maven`
 runs the same sources as a Maven project (`maven/fixtures/single/pom.xml` with the same two
 dependencies) instead, and `--gradle=<command>` or `--maven=<command>` names another Gradle or Maven.
 The overlap table serves both builds, so both must report the same findings. To probe a new case,

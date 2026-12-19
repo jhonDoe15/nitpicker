@@ -36,7 +36,6 @@ describe('readPinnedTools', () => {
       'pitest',
       'pitestJunit5',
       'pitestTestng',
-      'archunit',
       'asm',
       'detekt',
       'detektKotlin',
