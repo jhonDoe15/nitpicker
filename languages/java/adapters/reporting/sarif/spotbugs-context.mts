@@ -12,6 +12,39 @@ const BEANS = new Set([
 ]);
 const IMPORT = /\bimport\s+([\w.]+\*?)/gu;
 const DECLARATION = /@([\w.]+)(?:\s*\((?:[^()]|\([^()]*\))*\))?|\bclass\s+([\w$]+)|[;{}]/gu;
+const NESTING =
+  /(?<![@\w.])(?:class|record|enum|interface|object)\s+(?!(?:class|interface)\b)([A-Za-z_]\w*)|[;{}()]|\b(?:fun|val|var)\b/gu;
+
+function chainsByOffset(code: string): Map<number, string> {
+  const chains = new Map<number, string>();
+  const open: (string | undefined)[] = [];
+  let pending: string | undefined;
+  let depth = 0;
+  for (const match of code.matchAll(NESTING)) {
+    const [token, name] = match;
+    if (name !== undefined) {
+      const outer = open.filter((entry) => entry !== undefined);
+      chains.set(match.index, [...outer, name].join('$'));
+      pending = name;
+    } else if (token === '(') {
+      depth += 1;
+    } else if (token === ')') {
+      depth -= 1;
+    } else if (token === '{') {
+      open.push(pending);
+      pending = undefined;
+    } else if (token === '}') {
+      open.pop();
+    } else if (depth === 0) {
+      pending = undefined;
+    }
+  }
+  return chains;
+}
+
+function named(subject: string, chain: string): boolean {
+  return subject === chain || subject.endsWith(`.${chain}`);
+}
 
 function springAnnotation(name: string, imports: Set<string>): boolean {
   if (name.includes('.')) {
@@ -27,15 +60,17 @@ function springAnnotation(name: string, imports: Set<string>): boolean {
 function managedClasses(source: string): Set<string> {
   const code = blankLiterals(source);
   const imports = new Set([...code.matchAll(IMPORT)].map((match) => match[1] ?? ''));
+  const chains = chainsByOffset(code);
   const beans = new Set<string>();
   let managed = false;
-  for (const [, annotation, name] of code.matchAll(DECLARATION)) {
+  for (const match of code.matchAll(DECLARATION)) {
+    const [, annotation, name] = match;
     if (annotation !== undefined) {
       managed ||= springAnnotation(annotation, imports);
       continue;
     }
     if (managed && name !== undefined) {
-      beans.add(name);
+      beans.add(chains.get(match.index) ?? name);
     }
     managed = false;
   }
@@ -46,41 +81,48 @@ const COLLECTION = /^(kotlin\.collections\.)?(List|Set|Map)\s*</u;
 const OTHER_IMPORT =
   /\bimport\s+(?!kotlin\.collections\.(?:List|Set|Map)\b)([\w.]+)(?:\s+as\s+(\w+))?/gu;
 
-function readOnlyProperties(source: string): Set<string> {
+function readOnlyProperties(source: string): Map<string, Set<string>> {
   const { code } = maskKotlinSource(source);
   const shadowed = new Set(
     [...code.matchAll(OTHER_IMPORT)].map(([, type, alias]) => alias ?? type?.split('.').at(-1)),
   );
-  const properties = new Set<string>();
+  const chains = chainsByOffset(code);
+  const properties = new Map<string, Set<string>>();
   for (const declaration of classesIn({ code, kotlin: true })) {
+    const chain = chains.get(declaration.offset) ?? declaration.name;
     for (const member of declaration.members) {
       const match = COLLECTION.exec(member.type ?? '');
       if (match !== null && (match[1] !== undefined || !shadowed.has(match[2]))) {
-        properties.add(`${declaration.name}.${member.name}`);
+        properties.set(chain, (properties.get(chain) ?? new Set<string>()).add(member.name));
       }
     }
   }
   return properties;
 }
 
-function accessor(rule: string | undefined, method: string, field: unknown): string | undefined {
+function accessor(
+  rule: string | undefined,
+  method: string,
+  field: unknown,
+): { readonly owner: string; readonly name: string } | undefined {
   const prefix = rule === 'EI_EXPOSE_REP' ? 'get' : 'set';
   if (typeof field !== 'string' || (rule !== 'EI_EXPOSE_REP' && rule !== 'EI_EXPOSE_REP2')) {
     return undefined;
   }
-  const [name, owner] = field.split(/[.$]/u).reverse();
-  if (!name || !owner) {
-    return undefined;
-  }
-  const signature = method.split('(')[0]?.split(/[.$]/u).slice(-2).join('.');
+  const split = field.lastIndexOf('.');
+  const name = field.slice(split + 1);
+  const fieldOwner = field.slice(0, split);
+  const signature = method.split('(')[0] ?? '';
+  const owner = signature.slice(0, signature.lastIndexOf('.'));
   const expected = prefix + name.charAt(0).toUpperCase() + name.slice(1);
-  return signature === `${owner}.${expected}` ? `${owner}.${name}` : undefined;
+  const matches = signature.slice(owner.length + 1) === expected && named(owner, fieldOwner);
+  return split > 0 && name !== '' && matches ? { owner, name } : undefined;
 }
 
 export function withSpotbugsSourceContext(log: SarifLog, projectRoot: string): SarifLog {
   const read = sourceTextReader(projectRoot);
   const beans = new Map<string, Set<string>>();
-  const properties = new Map<string, Set<string>>();
+  const properties = new Map<string, Map<string, Set<string>>>();
   return keepResults(log, (result) => {
     const file = result.locations?.[0]?.physicalLocation?.artifactLocation?.uri;
     const [subject, field] = result.message?.arguments ?? [];
@@ -90,7 +132,7 @@ export function withSpotbugsSourceContext(log: SarifLog, projectRoot: string): S
     if (result.ruleId === 'CT_CONSTRUCTOR_THROW') {
       const managed = beans.get(file) ?? managedClasses(read(file) ?? '');
       beans.set(file, managed);
-      return !managed.has(subject.split(/[.$]/u).at(-1) ?? '');
+      return ![...managed].some((chain) => named(subject, chain));
     }
     const property = accessor(result.ruleId, subject, field);
     if (property === undefined || !file.endsWith('.kt')) {
@@ -98,6 +140,8 @@ export function withSpotbugsSourceContext(log: SarifLog, projectRoot: string): S
     }
     const collections = properties.get(file) ?? readOnlyProperties(read(file) ?? '');
     properties.set(file, collections);
-    return !collections.has(property);
+    return ![...collections].some(
+      ([chain, names]) => named(property.owner, chain) && names.has(property.name),
+    );
   });
 }

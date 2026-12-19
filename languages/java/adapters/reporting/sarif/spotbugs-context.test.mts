@@ -83,6 +83,61 @@ describe('SpotBugs source context', () => {
     ]);
   });
 
+  it('matches Spring beans by their nested class chain, not the last name', () => {
+    const source = [
+      'import org.springframework.context.annotation.Configuration;',
+      'import org.springframework.stereotype.Repository;',
+      'import org.springframework.stereotype.Controller;',
+      'class A { @Configuration class Cfg {} }',
+      'class B { class Cfg {} }',
+      '@Repository class Store {}',
+      '@Controller class Web {}',
+    ].join('\n');
+    const classes = ['A$Cfg', 'B$Cfg', 'Store', 'Web'];
+    const sites = classes.map((name): Site => [THROW, `p.${name}`, `new p.${name}()`]);
+
+    expect(reported('src/A.java', source, sites)).toStrictEqual(['new p.B$Cfg()']);
+  });
+
+  it('skips configuration classes at the top level', () => {
+    const source = [
+      'import org.springframework.context.annotation.Configuration;',
+      '@Configuration public class Wiring {}',
+      'class Plain {}',
+    ].join('\n');
+    const sites = ['Wiring', 'Plain'].map((name): Site => [THROW, `p.${name}`, `new p.${name}()`]);
+
+    expect(reported('src/Wiring.java', source, sites)).toStrictEqual(['new p.Plain()']);
+  });
+
+  it('matches Kotlin read-only properties by nested class chain', () => {
+    const source = [
+      'class A { class Box(val items: List<String>) }',
+      'class B { class Box(val items: ArrayList<String>) }',
+      'class Plain { val labels: Set<String> = setOf() }',
+    ].join('\n');
+
+    expect(
+      reported('src/A.kt', source, [
+        ['EI_EXPOSE_REP', 'p.A$Box.getItems()', 'A$Box.items'],
+        ['EI_EXPOSE_REP', 'p.B$Box.getItems()', 'B$Box.items'],
+        ['EI_EXPOSE_REP', 'p.Plain.getLabels()', 'Plain.labels'],
+      ]),
+    ).toStrictEqual(['B$Box.items']);
+  });
+
+  it('skips a Kotlin val collection without a setter and keeps other types', () => {
+    const source = 'class Holder { val items: List<String> = listOf()\n val count: Int = 0 }';
+
+    expect(
+      reported('src/Holder.kt', source, [
+        ['EI_EXPOSE_REP', 'p.Holder.getItems()', 'Holder.items'],
+        ['EI_EXPOSE_REP2', 'p.Holder.setItems(List)', 'Holder.items'],
+        ['EI_EXPOSE_REP', 'p.Holder.getCount()', 'Holder.count'],
+      ]),
+    ).toStrictEqual(['Holder.count']);
+  });
+
   it.each(['java.util.List', 'kotlin.collections.MutableList as List'])(
     'keeps the mutable import %s',
     (type) => {
