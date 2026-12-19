@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
 import { scoreLabelChange, type LabelChange } from './score.mts';
 import { rank, type Node, type Ranked } from './share.mts';
 
@@ -86,7 +85,7 @@ function openBlockers(api: Api, repository: string, issue: Issue): number[] {
     .map((blocker) => blocker.number);
 }
 
-export function nodes(api: Api, repository: string): Node[] {
+function nodes(api: Api, repository: string): Node[] {
   return pages(api, `repos/${repository}/issues?state=open`)
     .filter((issue) => !issue.pullRequest)
     .map((issue) => ({
@@ -97,11 +96,10 @@ export function nodes(api: Api, repository: string): Node[] {
 }
 
 export function plan(graph: readonly Node[], share?: number): Planned[] {
-  const ranked = rank(graph, share);
-  return graph.flatMap((node) => {
-    const scored = ranked.get(node.number);
-    return scored ? [{ ...scored, ...scoreLabelChange(node.labels, scored.score) }] : [];
-  });
+  return [...rank(graph, share).values()].map((scored) => ({
+    ...scored,
+    ...scoreLabelChange(scored.labels, scored.score),
+  }));
 }
 
 function notes(change: Planned): string[] {
@@ -114,7 +112,7 @@ function notes(change: Planned): string[] {
   ].filter((note) => note !== '');
 }
 
-function describe(change: Planned): string {
+function summary(change: Planned): string {
   const score = change.score === undefined ? 'unscored' : change.score.toFixed(4);
   return [`#${String(change.number)}`, score, ...notes(change)].join('  ');
 }
@@ -144,7 +142,7 @@ export function run(api: Api, options: Options, log: (line: string) => void): Pl
   const planned = plan(nodes(api, options.repository));
   const changed = planned.filter(hasChange);
   for (const change of planned.filter(worthReporting)) {
-    log(describe(change));
+    log(summary(change));
   }
   for (const change of options.apply ? changed : []) {
     apply(api, change);
@@ -182,11 +180,4 @@ export function ghApi(repository: string): Api {
 export function parseArguments(args: readonly string[], environment: NodeJS.ProcessEnv): Options {
   const repository = environment['GITHUB_REPOSITORY'] ?? 'jhonDoe15/nitpicker';
   return { repository, apply: args.includes('--apply') };
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const options = parseArguments(process.argv.slice(2), process.env);
-  run(ghApi(options.repository), options, (line) => {
-    console.log(line);
-  });
 }

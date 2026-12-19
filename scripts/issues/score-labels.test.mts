@@ -145,7 +145,49 @@ describe('run', () => {
   });
 });
 
+describe('run on odd input', () => {
+  it('skips bad pages and items, drops a score it cannot compute, and names repeated labels', () => {
+    const { api, calls } = fakeApi(
+      new Map<string, unknown>([
+        [
+          list,
+          [
+            null,
+            labelled(4, ['impact: high', 'score: 0.2+']),
+            labelled(5, [...high, 'size: M', 'score: 0.4+']),
+          ],
+        ],
+        [`repos/${repository}/issues/6/dependencies/blocked_by?per_page=100&page=1`, {}],
+      ]),
+    );
+    const lines: string[] = [];
+    run(api, { repository, apply: true }, (line) => lines.push(line));
+    expect(lines).toEqual([
+      '#4  unscored  remove score: 0.2+  missing confidence, size',
+      '#5  1.0000  several size labels',
+      '2 issues checked, 1 relabelled',
+    ]);
+    expect(calls).toEqual(['remove #4 score: 0.2+']);
+  });
+
+  it('reads a blocked-by page that is not a list as no blockers', () => {
+    const { api } = fakeApi(
+      new Map<string, unknown>([
+        [list, [labelled(6, [...high, 'score: 0.4+'], 1)]],
+        [`repos/${repository}/issues/6/dependencies/blocked_by?per_page=100&page=1`, {}],
+      ]),
+    );
+    const lines: string[] = [];
+    run(api, { repository, apply: false }, (line) => lines.push(line));
+    expect(lines).toEqual(['1 issues checked, 0 to relabel']);
+  });
+});
+
 describe('toIssue', () => {
+  it('reads an issue without labels', () => {
+    expect(toIssue({ number: 8, state: 'closed' })?.labels).toEqual([]);
+  });
+
   it('rejects values without a number and state, and fills defaults', () => {
     expect(toIssue({ number: 'x' })).toBeUndefined();
     expect(toIssue(null)).toBeUndefined();
