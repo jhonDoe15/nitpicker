@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../test-support/temp-projects.mts';
+import { sameSides, seededClones } from '../clone-pairs/test-support/seeded-clones.mts';
 import { renamedClones, renamedFindings, withoutRenamedCopies } from './findings.mts';
 import { present } from '../near-duplicates/tree/nodes.mts';
 import { isRepeatingShape } from './repetition.mts';
@@ -205,5 +206,16 @@ describe('clones that only repeat one or two statements', () => {
         syntax: 'python',
       }),
     ).toEqual([]);
+  });
+});
+
+describe('plain clones next to many renamed ones', () => {
+  it('drops the same plain clones as comparing each with every renamed clone', () => {
+    const plain = seededClones(2_000, 30, 17);
+    const renamed = seededClones(2_000, 30, 19);
+    const expected = plain.filter((clone) => !renamed.some((other) => sameSides(clone, other)));
+
+    expect(expected.length).toBeLessThan(plain.length);
+    expect(withoutRenamedCopies(plain, renamed)).toEqual(expected);
   });
 });

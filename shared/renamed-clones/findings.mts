@@ -1,3 +1,4 @@
+import { pairIndex } from '../clone-pairs/pair-index.mts';
 import { RENAMED_IDENTITY_PREFIX } from '../exceptions/matching.mts';
 import { evaluateDuplicates } from '../rules/duplicates.mts';
 import { isBoilerplate } from './boilerplate.mts';
@@ -41,9 +42,15 @@ function spans(clone: Clone): readonly [Span, Span] {
   return [span(sideOf(clone['first']), lines), span(sideOf(clone['second']), lines)];
 }
 
-function sameClone(clone: Clone, other: Clone): boolean {
+type SpanPair = { readonly first: Span; readonly second: Span };
+
+function spanPair(clone: Clone): SpanPair {
   const [first, second] = spans(clone);
-  const [otherFirst, otherSecond] = spans(other);
+  return { first, second };
+}
+
+function sameSpans({ first, second }: SpanPair, other: SpanPair): boolean {
+  const { first: otherFirst, second: otherSecond } = other;
   return (
     (touches(first, otherFirst) && touches(second, otherSecond)) ||
     (touches(first, otherSecond) && touches(second, otherFirst))
@@ -93,7 +100,14 @@ export function withoutRenamedCopies<Item extends Clone>(
   plainClones: readonly Item[],
   renamed: readonly Clone[],
 ): Item[] {
-  return plainClones.filter((clone) => !renamed.some((other) => sameClone(clone, other)));
+  if (renamed.length === 0) {
+    return [...plainClones];
+  }
+  const renamedOf = pairIndex(renamed.map(spanPair));
+  return plainClones.filter((clone) => {
+    const pair = spanPair(clone);
+    return !renamedOf(pair).some((other) => sameSpans(pair, other));
+  });
 }
 
 function withTestAdvice(finding: Finding, { isTestFile, text }: TestAdvice): Finding {
