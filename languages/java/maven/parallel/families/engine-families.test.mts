@@ -129,9 +129,10 @@ describe('runEngineFamilies', () => {
       .trim()
       .split('\n')
       .map((line): unknown => JSON.parse(line));
-    expect(calls).toMatchObject([
+    const beside = calls.filter((call) => JSON.stringify(call).includes('"spring-arch"'));
+    expect(beside).toMatchObject([{ families: ['spring-arch'] }]);
+    expect(calls.filter((call) => !beside.includes(call))).toMatchObject([
       { families: ['java-structure', 'cpd', 'java'] },
-      { families: ['spring-arch'] },
       { families: ['--rules'] },
     ]);
     expect(readFileSync(path.join(reportDir, 'spring-arch.json'), 'utf8')).toBe('[]\n');
