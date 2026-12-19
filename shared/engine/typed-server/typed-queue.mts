@@ -181,13 +181,12 @@ function granted(served: Served, asking: AbortController, release: () => void): 
   } else {
     dispatch(served, job, { release, megabytes: served.room.megabytes });
   }
-  next(served);
 }
 
-async function askForRoom(served: Served, memory: Semaphore): Promise<void> {
+async function roomGranted(served: Served, memory: Semaphore): Promise<boolean> {
   const { state } = served;
   if (state.asking !== undefined) {
-    return;
+    return false;
   }
   const asking = new AbortController();
   state.asking = asking;
@@ -198,21 +197,21 @@ async function askForRoom(served: Served, memory: Semaphore): Promise<void> {
     if (state.asking === asking) {
       state.asking = undefined;
     }
-    return;
+    return false;
   }
   granted(served, asking, release);
+  return true;
 }
 
 function hasRoomForJob({ state, room }: Served): boolean {
   return !state.closed && state.running.size < room.calls && hasLiveJob(state);
 }
 
-function next(served: Served): void {
+function dispatchedUntilRoomIsNeeded(served: Served): Semaphore | undefined {
   const { state, room } = served;
   for (const current of whileHolds(served, hasRoomForJob)) {
     if (state.running.size > 0 && room.memory !== undefined) {
-      void askForRoom(current, room.memory);
-      return;
+      return room.memory;
     }
     const job = takeLiveJob(state);
     if (job !== undefined) {
@@ -221,6 +220,29 @@ function next(served: Served): void {
   }
   if (!hasLiveJob(state)) {
     withdrawAsking(state);
+  }
+  return undefined;
+}
+
+async function askForRoom(served: Served, first: Semaphore): Promise<void> {
+  const asks = [first];
+  for (const memory of asks) {
+    if (!(await roomGranted(served, memory))) {
+      return;
+    }
+    const again = dispatchedUntilRoomIsNeeded(served);
+    if (again !== undefined) {
+      asks.push(again);
+    }
+  }
+}
+
+function next(served: Served): void {
+  const memory = dispatchedUntilRoomIsNeeded(served);
+  if (memory !== undefined) {
+    void askForRoom(served, memory).catch(() => {
+      withdrawAsking(served.state);
+    });
   }
 }
 

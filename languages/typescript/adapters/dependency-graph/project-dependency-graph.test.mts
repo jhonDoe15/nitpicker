@@ -10,7 +10,7 @@ import { analyzeEntryPoints as untypedAnalyzeEntryPoints } from '../../preset/en
 import { defaultResolvedLayout } from '../../preset/layout.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { writeFileTree } from '../test-support/file-tree.mts';
-import { realDirectoryMaker, temporaryRoots } from '../test-support/temporary-roots.mts';
+import { realDirectoryMaker } from '../test-support/temporary-roots.mts';
 import { type CruiseReport, loadDependencyGraph } from './project-dependency-graph.mts';
 
 const analyzeEntryPoints: (
@@ -20,7 +20,7 @@ const analyzeEntryPoints: (
 ) => { readonly summary: Readonly<Record<string, number>> } = untypedAnalyzeEntryPoints;
 
 const ALL_SOURCES = ['src/a.ts', 'src/b.ts', 'src/leaky.ts', 'test/a.test.ts', 'test/fixture.ts'];
-const temporaryDirectory = realDirectoryMaker(temporaryRoots());
+const temporaryDirectory = realDirectoryMaker(afterEach);
 
 afterEach(() => {
   vi.unstubAllEnvs();

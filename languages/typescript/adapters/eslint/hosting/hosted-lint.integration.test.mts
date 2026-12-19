@@ -96,6 +96,12 @@ function linkedAlone({ args, env }: Invocation): unknown {
   return findingsOf(result.stdout);
 }
 
+const SUCCESS_STATUS = /^\{"status":0,"megabytes":\d+\}$/u;
+
+function statusKind(line: string): string {
+  return SUCCESS_STATUS.test(line) ? 'ok' : line;
+}
+
 async function lintedInOneHost(invocations: readonly Invocation[]): Promise<unknown[]> {
   const host = spawn(process.execPath, [HOST_SCRIPT], {
     cwd: PACKAGE_ROOT,
@@ -113,7 +119,7 @@ async function lintedInOneHost(invocations: readonly Invocation[]): Promise<unkn
   const outputs = mkdtempSync(path.join(tmpdir(), 'nitpicker-hosted-lint-'));
   created.push(outputs);
   const linted: unknown[] = [];
-  const statusLines: unknown[] = [];
+  const statusLines: string[] = [];
   const diagnostics: string[] = [];
   for (const [index, { args, env }] of invocations.entries()) {
     const stdoutFile = path.join(outputs, `${String(index)}.out`);
@@ -123,15 +129,13 @@ async function lintedInOneHost(invocations: readonly Invocation[]): Promise<unkn
     const request = { script: args[0], args: args.slice(1), cwd: PACKAGE_ROOT, env };
     requests.write(`${JSON.stringify({ ...request, stdoutFile, stderrFile })}\n`);
     const status = await statuses.next();
-    statusLines.push(status.value);
+    statusLines.push(statusKind(String(status.value)));
     diagnostics.push(readFileSync(stderrFile, 'utf8'));
     linted.push(findingsOf(readFileSync(stdoutFile, 'utf8')));
   }
   requests.end();
   await once(host, 'close');
-  expect(statusLines, diagnostics.join('\n')).toEqual(
-    invocations.map(() => expect.stringMatching(/^\{"status":0,"megabytes":\d+\}$/u)),
-  );
+  expect(statusLines, diagnostics.join('\n')).toEqual(invocations.map(() => 'ok'));
   return linted;
 }
 

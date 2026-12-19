@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { inspect } from 'node:util';
 import { KNIP_REPORT_FILE_VARIABLE } from '../knip-reporter.mts';
 
 type KnipRun = { readonly config: string; readonly report: string };
@@ -32,7 +33,7 @@ async function ranKnip({ cli, reporter }: Request, run: KnipRun, index: number):
   process.exitCode = undefined;
   const outcome = await importedCli(cli, index);
   if (outcome.kind === 'failed') {
-    console.error(outcome.error);
+    process.stderr.write(`${inspect(outcome.error)}\n`);
     return false;
   }
   return existsSync(run.report);
