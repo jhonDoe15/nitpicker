@@ -23,6 +23,40 @@ function childrenOf(node: ts.Node): readonly ts.Node[] {
   return node.getChildren();
 }
 
+function topLevelBindings(sourceFile: ts.SourceFile): Map<string, ts.Node> {
+  const bindings = new Map<string, ts.Node>();
+  for (const statement of sourceFile.statements) {
+    if (
+      (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
+      statement.name !== undefined
+    ) {
+      bindings.set(statement.name.text, statement);
+    }
+    if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name)) {
+          bindings.set(declaration.name.text, declaration);
+        }
+      }
+    }
+  }
+  return bindings;
+}
+
+function reachableFrom(entry: ts.Node, sourceFile: ts.SourceFile): ts.Node[] {
+  const bindings = topLevelBindings(sourceFile);
+  const reached = new Set<ts.Node>([entry]);
+  for (const node of reached) {
+    for (const child of depthFirst<ts.Node>(node, childrenOf)) {
+      const target = ts.isIdentifier(child) ? bindings.get(child.text) : undefined;
+      if (target !== undefined) {
+        reached.add(target);
+      }
+    }
+  }
+  return [...reached];
+}
+
 function isModuleFactory(value: unknown): value is ModuleFactory {
   return typeof value === 'function';
 }
@@ -42,7 +76,9 @@ export function entryShape({ file, text, entry }: { file: string; text: string; 
   }
   return {
     params: declaration.parameters.map((parameter) => parameter.name.getText(sourceFile)),
-    async: depthFirst<ts.Node>(sourceFile, childrenOf).some(isAsyncLike),
+    async: reachableFrom(declaration, sourceFile).some((node) =>
+      depthFirst<ts.Node>(node, childrenOf).some(isAsyncLike),
+    ),
   };
 }
 

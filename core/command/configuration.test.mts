@@ -187,10 +187,10 @@ describe('nitpicker config file', () => {
     const summary = existsSync(summaryPath) ? readSummary(summaryPath) : undefined;
     return { exitCode, output, summary, outputRoot };
   }
-  it('names the ESLint config it ignores until the project opts in', () => {
+  it('names the ESLint config it ignores until the project opts in', async () => {
     const notice =
       'Ignoring eslint.config.mjs; opt in with "tools": { "eslint": { "precedence": ["project", "nitpicker"] } }';
-    const run = (config: unknown) => {
+    const run = async (config: unknown) => {
       const repository = createRepository({
         'quality-policy.json': policy(),
         'src/main/clean.ts': 'export const clean = true;\n',
@@ -198,7 +198,7 @@ describe('nitpicker config file', () => {
         'nitpicker.config.json': JSON.stringify(config),
       });
       const output = captureOutput();
-      void runCli({
+      await runCli({
         arguments_: ['--output', makeOutputRoot(), '--base', 'HEAD'],
         environment: {},
         currentProjectRoot: repository.root,
@@ -209,8 +209,8 @@ describe('nitpicker config file', () => {
       return output.stdoutText.split('\n').filter((line) => line.startsWith('Ignoring'));
     };
 
-    expect(run({})).toEqual([notice]);
-    expect(run({ tools: { eslint: { precedence: ['nitpicker', 'project'] } } })).toEqual([]);
+    expect(await run({})).toEqual([notice]);
+    expect(await run({ tools: { eslint: { precedence: ['nitpicker', 'project'] } } })).toEqual([]);
   });
   it('reports a strict exception and changes the policy hash', async () => {
     const exception = {

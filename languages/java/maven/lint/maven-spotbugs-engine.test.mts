@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runSpotbugs } from '../maven-lint.mts';
 import { parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { sourceModule } from '../__tests__/maven-lint-support.mts';
+import { omittedDetectorNames } from '../../builds/spotbugs/detectors/spotbugs-detectors.mts';
 
 const EMPTY_SARIF = JSON.stringify({
   version: '2.1.0',
@@ -32,6 +33,11 @@ function script(file: string, lines: readonly string[]): string {
   writeFileSync(file, [`#!${process.execPath}`, ...lines].join('\n'));
   chmodSync(file, 0o755);
   return file;
+}
+
+function omitted(run: readonly string[] = []): string | undefined {
+  const at = run.indexOf('-omitVisitors');
+  return at === -1 ? undefined : run[at + 1];
 }
 
 // A SpotBugs that records the arguments of every run and writes its report, and an engine that
@@ -111,13 +117,13 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
     expect(readFileSync(path.join(reportDir, 'spotbugs-engine-visible.txt'), 'utf8')).toBe('');
   });
 
-  it('runs SpotBugs again with every pattern when the engine fails', () => {
+  it('runs SpotBugs again with only the deliberate drops when the engine fails', () => {
     const { runs, reportDir } = runWith(true);
 
     expect(runs).toHaveLength(2);
     expect(runs[0]).toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
     expect(runs[1]).not.toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
-    expect(runs[1]).not.toContain('-omitVisitors');
+    expect(omitted(runs[1])).toBe(omittedDetectorNames([]).join(','));
   });
 
   it('starts no SpotBugs when the engine covers every enabled detector', () => {
@@ -130,11 +136,11 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
     expect(readFileSync(path.join(reportDir, 'spotbugs-engine.sarif'), 'utf8')).toBe(EMPTY_SARIF);
   });
 
-  it('runs SpotBugs once with every pattern when the engine covering the detectors fails', () => {
+  it('runs SpotBugs once with only the deliberate drops when the engine covering the detectors fails', () => {
     const { runs, reportDir } = runWith(true, { NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' });
 
     expect(runs).toHaveLength(1);
     expect(runs[0]).not.toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
-    expect(runs[0]).not.toContain('-omitVisitors');
+    expect(omitted(runs[0])).toBe(omittedDetectorNames([]).join(','));
   });
 });

@@ -16,10 +16,10 @@ if (list === undefined || out === undefined || rules === undefined) {
   throw new Error('usage: regexp-lint-expected.mts <list> <out.json> <rules> [globals]');
 }
 const PRESET_OPTIONS = new Map([['regexp/no-useless-flag', { ignore: ['i', 'm', 's'] }]]);
-const enabled = Object.fromEntries(
+const enabled: Linter.RulesRecord = Object.fromEntries(
   rules.split(',').map((name) => {
     const options = PRESET_OPTIONS.get(name);
-    return [name, options === undefined ? 'error' : ['error', options]];
+    return [name, options === undefined ? 'error' : ['error', options]] as const;
   }),
 );
 const untyped = {
