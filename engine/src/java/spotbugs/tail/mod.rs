@@ -16,6 +16,7 @@ pub const PATTERNS: &[&str] = &[
     casts::DIVISION,
     casts::CEIL,
     casts::ROUND,
+    waits::UNCONDITIONAL,
     waits::WAIT,
     waits::AWAIT,
     waits::NOTIFY,

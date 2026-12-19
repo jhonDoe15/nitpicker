@@ -43,6 +43,7 @@ export const OVERRIDABLE_PATTERNS: readonly string[] = [
 
 export const TAIL_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   IDivResultCastToDouble: DIVISION_PATTERNS,
+  FindUnconditionalWait: ['UW_UNCOND_WAIT'],
   WaitInLoop: WAIT_PATTERNS,
   StartInConstructor: START_PATTERNS,
   MutableEnum: ENUM_PATTERNS,
@@ -70,6 +71,7 @@ export const TAIL_PLACED: Readonly<Record<string, Placed>> = {
     text: 'int value cast to float and then passed to Math.round',
     levels: { 2: ERROR },
   },
+  UW_UNCOND_WAIT: { text: 'Unconditional wait', levels: { 2: WARNING } },
   WA_NOT_IN_LOOP: { text: 'Wait not in loop', levels: { 2: WARNING } },
   WA_AWAIT_NOT_IN_LOOP: { text: 'Condition.await() not in loop', levels: { 2: WARNING } },
   SC_START_IN_CTOR: {

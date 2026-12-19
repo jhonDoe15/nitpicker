@@ -3873,6 +3873,9 @@ SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, StartInConstructor, 
   `ceil(double)` or `round(float)` given an `int` or `long` value (an unboxed one too), converted on the way or by a
   cast; not when the last instruction of the value pushes a constant (`c ? x : 1`). Priority 1 and 2. A division
   handed to them is reported only as these. Each of the three once per method, at its first place.
+- UW_UNCOND_WAIT (#3017, FindUnconditionalWait) reports the first untimed `wait()` reached before a
+  conditional jump inside an explicit `synchronized` block. A synchronized method has no monitor entry
+  instruction. A timed wait has priority 3 and is hidden. This check runs independently of WaitInLoop.
 - WA_NOT_IN_LOOP and WA_AWAIT_NOT_IN_LOOP: only the first `wait(…)` or `await()`/`awaitUninterruptibly()` call of a
   method counts (`await` written against `Condition` itself; the timed `await` forms are not counted). Reported
   when no loop around it jumps back over it: a loop body, condition or `for` update holds it, the `for` setup

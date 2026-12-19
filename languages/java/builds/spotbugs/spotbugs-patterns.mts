@@ -202,6 +202,7 @@ export const ON_ENGINE: readonly string[] = [
   ...INVOCATION_PATTERNS,
   ...CAST_PATTERNS,
   ...DIVISION_PATTERNS,
+  'UW_UNCOND_WAIT',
   ...WAIT_PATTERNS,
   ...START_PATTERNS,
   ...ENUM_PATTERNS,

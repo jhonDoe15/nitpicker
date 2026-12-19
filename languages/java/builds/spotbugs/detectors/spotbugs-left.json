@@ -59,7 +59,6 @@
   "FindHEmismatch",
   "FindRunInvocations",
   "FindSpinLoop",
-  "FindUnconditionalWait",
   "InitializationChain",
   "SynchronizingOnContentsOfFieldToProtectField",
   "MutableLock",
