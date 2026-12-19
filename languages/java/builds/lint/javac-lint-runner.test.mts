@@ -238,6 +238,16 @@ describe('runJavacLint', () => {
     ]);
   });
 
+  it('leaves the notice the JVM prints for its option variables out of the report', () => {
+    const head = temporaries.directory();
+    writeFiles(head, { 'src/main/java/demo/A.java': RAW_NAMES });
+    const quiet = lint(javaPlan(head), undefined);
+    vi.stubEnv('JAVA_TOOL_OPTIONS', '-Xss4m');
+    vi.stubEnv('_JAVA_OPTIONS', '-Xss4m');
+
+    expect(lint(javaPlan(head), undefined)).toEqual(quiet);
+  });
+
   it('reads the options of an argument file in the compiler arguments, leaving out the ones that hide warnings', () => {
     const head = temporaries.directory();
     writeFiles(head, {
