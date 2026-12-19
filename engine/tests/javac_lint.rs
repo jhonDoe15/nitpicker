@@ -1,10 +1,11 @@
 //! Runs `_JavacLint` on the folders of `tests/fixtures/javac-lint` and compares what it reports with the
 //! warnings `javac` gives for the same sources (`-Xlint:rawtypes,unchecked,deprecation,removal,cast` and the categories
-//! on by default, `--release 21`, or N for a folder whose name starts with `release<N>`). `parity/javac/lint.sh` writes the expected rows. Rows are
-//! compared as a multiset of file, line, rule and text, except the categories a file is handed back for, which
-//! must be the ones `HANDED_BACK` lists.
+//! on by default, `--release` the javac's major, or N for a folder whose name starts with `release<N>`).
+//! It runs once per javac major the engine matches (`MAJORS`), with that JDK as `--jdk`, against the rows
+//! `parity/javac/lint.sh` wrote with the same JDK. Rows are compared as a multiset of file, line, rule and text, except
+//! the categories a file is handed back for, which must be the ones `HANDED_BACK` lists.
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 type Row = (String, u64, String, String);
@@ -46,11 +47,33 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("unchecked/u/Handed.java", "unchecked"),
 ];
 
-fn found_in(case: &Path, name: &str) -> (Vec<Row>, BTreeSet<(String, String)>) {
-    let out = std::env::temp_dir().join(format!("nitpicker-engine-javac-lint-{name}-{}.json", std::process::id()));
+/// The javac majors the engine matches, with the file of the rows that javac gives.
+const MAJORS: &[(u32, &str)] = &[(21, "javac-lint.json"), (25, "javac-lint-25.json")];
+
+/// Folders whose sources need release 21, left out for an older javac (as `lint.sh` does).
+const NEEDS_21: &[&str] = &["members"];
+
+fn major_of(home: &Path) -> Option<u32> {
+    let text = std::fs::read_to_string(home.join("release")).ok()?;
+    let version = text.lines().find_map(|line| line.strip_prefix("JAVA_VERSION="))?.trim_matches('"');
+    let first = version.split(['.', '-', '+']).next()?;
+    let major = if first == "1" { version.split('.').nth(1)? } else { first };
+    major.parse().ok()
+}
+
+/// The JDK of a major: `NITPICKER_JDK_<major>`, then `JAVA_HOME_<major>_X64` (as `actions/setup-java` sets it), then
+/// `JAVA_HOME` when it is that major.
+fn jdk_of(major: u32) -> Option<PathBuf> {
+    let named = [format!("NITPICKER_JDK_{major}"), format!("JAVA_HOME_{major}_X64"), "JAVA_HOME".to_string()];
+    named.iter().filter_map(|name| std::env::var(name).ok()).map(PathBuf::from).find(|home| major_of(home) == Some(major))
+}
+
+fn found_in(case: &Path, name: &str, (jdk, major): (&Path, u32)) -> (Vec<Row>, BTreeSet<(String, String)>) {
+    let out = std::env::temp_dir().join(format!("nitpicker-engine-javac-lint-{major}-{name}-{}.json", std::process::id()));
     let digits: String = name.strip_prefix("release").unwrap_or_default().chars().take_while(char::is_ascii_digit).collect();
-    let release = if digits.is_empty() { "21".to_string() } else { digits };
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(case).args(["--rules", "_JavacLint", "--release", &release, "--out"]).arg(&out).status().expect("engine runs");
+    let release = digits.parse::<u32>().unwrap_or(major).to_string();
+    let engine = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(case).args(["--rules", "_JavacLint", "--release", &release, "--jdk"]).arg(jdk).arg("--out").arg(&out).status();
+    let status = engine.expect("engine runs");
     assert!(status.success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
@@ -82,18 +105,39 @@ fn counted(rows: impl IntoIterator<Item = Row>) -> BTreeMap<Row, i64> {
 
 #[test]
 fn lint_warnings_are_the_ones_javac_gives() {
+    let mut ran = Vec::new();
+    for &(major, expected) in MAJORS {
+        match jdk_of(major) {
+            Some(jdk) => {
+                compared(&jdk, major, expected);
+                ran.push(major);
+            }
+            None if std::env::var_os("CI").is_some() => panic!("no JDK {major}: set NITPICKER_JDK_{major}"),
+            None => eprintln!("javac-lint: no JDK {major} (NITPICKER_JDK_{major}), its rows are not compared"),
+        }
+    }
+    assert!(!ran.is_empty(), "no JDK of {MAJORS:?}");
+}
+
+fn compared(jdk: &Path, major: u32, expected: &str) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("javac-lint.json")).expect("expected")).expect("rows");
-    let (mut found, mut handed) = (Vec::new(), BTreeSet::new());
+    let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join(expected)).expect("expected")).expect("rows");
+    let (mut found, mut handed, mut names) = (Vec::new(), BTreeSet::new(), BTreeSet::new());
     for case in std::fs::read_dir(root.join("fixtures").join("javac-lint")).expect("fixtures") {
         let case = case.expect("entry").path();
         let name = case.file_name().and_then(|name| name.to_str()).expect("name").to_string();
-        let (rows, files) = found_in(&case, &name);
+        if major < 21 && NEEDS_21.contains(&name.as_str()) {
+            continue;
+        }
+        let (rows, files) = found_in(&case, &name, (jdk, major));
         found.extend(rows);
         handed.extend(files);
+        names.insert(name);
     }
-    let listed: BTreeSet<(String, String)> = HANDED_BACK.iter().map(|(file, rule)| (file.to_string(), rule.to_string())).collect();
-    assert_eq!(handed, listed, "hand-backs");
+    let folder = |file: &str| file.split('/').next().unwrap_or_default().to_string();
+    let listed: BTreeSet<(String, String)> =
+        HANDED_BACK.iter().filter(|(file, _)| names.contains(&folder(file))).map(|(file, rule)| (file.to_string(), rule.to_string())).collect();
+    assert_eq!(handed, listed, "hand-backs with javac {major}");
     let kept = |row: &Row| !handed.contains(&(row.0.clone(), row.2.clone()));
     let mut diff = counted(expected.iter().filter(|row| kept(row)).cloned());
     for (row, count) in counted(found.into_iter().filter(|row| kept(row))) {
@@ -101,6 +145,6 @@ fn lint_warnings_are_the_ones_javac_gives() {
     }
     let missed: Vec<_> = diff.iter().filter(|(_, count)| **count > 0).collect();
     let extra: Vec<_> = diff.iter().filter(|(_, count)| **count < 0).collect();
-    assert!(missed.is_empty() && extra.is_empty(), "missed {missed:?}, extra {extra:?}");
+    assert!(missed.is_empty() && extra.is_empty(), "javac {major}: missed {missed:?}, extra {extra:?}");
     assert!(expected.len() > 200);
 }

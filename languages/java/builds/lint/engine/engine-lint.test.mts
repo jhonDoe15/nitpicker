@@ -78,7 +78,8 @@ function report(plan: LintPlan): unknown {
   };
 }
 
-const UNKNOWN_JAVAC = 'the lint compile runs an unknown javac, and the engine matches javac 21';
+const UNKNOWN_JAVAC =
+  'the lint compile runs an unknown javac, and the engine matches javac 21 and 25';
 
 describe('engineLint', () => {
   afterEach(() => {
@@ -187,9 +188,16 @@ describe('engineLint', () => {
     const lombok = project();
     writeFiles(lombok.basedir, { 'lib/lombok-1.18.36.jar': '' });
 
-    expect(engineLintReason(project('17.0.9'))).toBe(
-      'the lint compile runs javac 17, and the engine matches javac 21',
+    expect(engineLintReason(project('23.0.1'))).toBe(
+      'the lint compile runs javac 23, and the engine matches javac 21 and 25',
     );
+    expect(engineLintReason(project('1.8.0_402'))).toBe(
+      'the lint compile runs javac 8, and the engine matches javac 21 and 25',
+    );
+    expect(engineLintReason(project('17.0.9'))).toBe(
+      'the lint compile runs javac 17, and the engine matches javac 21 and 25',
+    );
+    expect(engineLintReason(project('25.0.1'))).toBeUndefined();
     expect(
       engineLintReason({
         ...lombok,
@@ -224,7 +232,7 @@ describe('engineLint', () => {
   });
 
   it('logs why javac runs the lint compile when the engine does not match it', () => {
-    const plan = project('17.0.9');
+    const plan = project('24.0.2');
     const logged: string[] = [];
 
     expect(
@@ -234,8 +242,36 @@ describe('engineLint', () => {
       }),
     ).toBeUndefined();
     expect(logged).toEqual([
-      'nitpicker: the engine does not stand in for the javac lint compile, javac runs it: the lint compile runs javac 17, and the engine matches javac 21\n',
+      'nitpicker: the engine does not stand in for the javac lint compile, javac runs it: the lint compile runs javac 24, and the engine matches javac 21 and 25\n',
     ]);
+  });
+
+  it.each([
+    ['21.0.5', 'synchronization', 'identity'],
+    ['25.0.1', 'identity', 'synchronization'],
+  ])('on javac %s keeps the value-based lock rows as %s, not %s', (version, kept, dropped) => {
+    const plan = project(version);
+    const row = (rule: string, line: number): unknown => ({
+      file: file(plan, 'A.java'),
+      rule,
+      line,
+      column: 0,
+      message: 'attempt to synchronize on an instance of a value-based class',
+    });
+    const answer = engineLint(plan, [file(plan, 'A.java')], {
+      environment: ENGINE,
+      run: reporting({
+        schemaVersion: 1,
+        findings: [row(kept, 3), row(dropped, 4)],
+        handBacks: [],
+      }),
+      log: () => undefined,
+    });
+
+    expect(answer).toEqual({
+      warnings: `src/main/java/demo/A.java:3: warning: [${kept}] attempt to synchronize on an instance of a value-based class\n`,
+      handed: [],
+    });
   });
 });
 
