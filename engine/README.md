@@ -412,7 +412,8 @@ engine is found.
 | SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | with `NITPICKER_SPOTBUGS_JVM` set, for the detectors not yet ported (#4499); always, without the omissions, for a module outside the engine's plan (Kotlin, processors, project SpotBugs settings) or one the engine hands back | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
 | oxlint and ESLint (JS-plugin rules) | the rules of `ENGINE_PLUGIN_RULES` and, with simple settings, the testing-library rules; their findings are replayed | always: the native oxlint rules and the rules not ported run there | rules left to port |
 | typed lint (tsgolint) | typed rules on the engine, through TypeScript 7's compiler | for the rules and files the engine does not cover, and with no native `tsc` or `NITPICKER_TYPED_LINT_ENGINE=off` | rules left to port |
-| jdeps, forbiddenapis, the formatter, the effects tool, detekt, Kotlin PSI | nothing | always | not moved |
+| effects (Java bytecode: scopes, locks, retries, async, jobs, data rules) | every rule of the tool, read from the class files | never: with the engine off or no binary for the platform, it writes one `effects/effects-unavailable` notice and runs nothing else | none left |
+| jdeps, forbiddenapis, the formatter, detekt, Kotlin PSI | nothing | always | not moved |
 
 ## In a Java run
 
