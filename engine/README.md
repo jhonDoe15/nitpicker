@@ -4319,3 +4319,35 @@ All 29 SpotBugs findings inside lambdas on the seven code bases name a method th
 Not rebuilt, found on test code only: two implicitly typed lambdas handed to a generic method can be numbered
 in the opposite order when the type of the first depends on the second; an anonymous class written with `<>`
 whose argument holds another anonymous class skips a number; a lambda parameter typed with an anonymous class.
+
+## Python analysis
+
+Run `nitpicker-engine python src --target-version py312` or pass `--root <project> --files <list>`
+with one relative path per line. The preset supplies its detected target. The standalone command
+defaults to Python 3.15. The v1 report includes functions, classes, import statements and canonical
+tokens for module-level functions. The definition collector normalizes string values and supplies
+bindings, references, doc comments and near-duplicate trees. A file that fails parsing or target
+validation contributes one `rules-skipped` finding and no facts.
+
+Python YAML and JSON custom rules match Ruff node kinds such as `ExprCall` and `StmtImportFrom`.
+Inspect a file with `nitpicker-engine tree file.py`. Run the examples with
+`nitpicker-engine test-rules tests/fixtures/python/print.yaml` and pass that file to the Python
+command with `--custom-rules`. Pattern captures, structural relations and regular expressions use
+the shared matcher. Python rules have no field or type predicates.
+
+### Updating Ruff
+
+The four `=0.0.24` crates and CLI 0.17.7 were published from the same Git revision.
+Keep these dependencies out of automatic updates. For each release:
+
+1. Read the Ruff changelog for parser, target-version and rule changes. Verify that each
+   published crate's `.cargo_vcs_info.json` revision matches the CLI tag.
+2. Change the exact pins in `Cargo.toml`, refresh `Cargo.lock` and update the release pair
+   in `languages/python/reference/ruff-entries.test.mts`. Update the CLI constraint in
+   `.github/python-e2e-constraints.txt` and run `npm run gen:rules -- --refresh-ruff` with
+   the matching Ruff on PATH.
+3. Diff stable and preview findings on the Python fixtures at the same explicit target
+   version before and after the bump. Check rule codes, locations and messages. Run
+   `cargo test --test python` from this folder and the Python fixture suite
+   (`npm run test:python` from the repository root). Compare engine facts on the same corpus
+   and run the rule parity harness once available. Explain every difference in the PR.

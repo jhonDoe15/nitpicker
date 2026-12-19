@@ -162,11 +162,11 @@ export function runPythonTools(context: ToolContext): ToolFailure[] {
           retimeSlowTests,
         ]),
     typeCheck,
-    checkRules,
     structure,
+    checkRules,
     runDuplicates,
     (stepContext) => {
-      scanImports(stepContext, run);
+      scanImports(stepContext);
       scanTestStrings(stepContext, run);
       scanDependencies(stepContext, run);
     },

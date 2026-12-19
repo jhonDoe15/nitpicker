@@ -172,7 +172,6 @@ describe('npm package contents', () => {
         'languages/java/adapters/java-e2e/__tests__/java-preset-project.mjs',
         'languages/java/adapters/fixtures/fake-gradle.mjs',
         'languages/python/metrics/__pycache__/class_metrics.cpython-313.pyc',
-        'languages/python/metrics/class_metrics.py',
         'core/reference/render.mjs',
         'core/command/reference/reference.mjs',
         'shared/reference/checks/check-entries.mjs',
@@ -221,8 +220,7 @@ describe('npm package contents', () => {
     expect(packedFiles.has('languages/java/gradle/checkstyle-suppressions.xml')).toBe(true);
     expect(packedFiles.has('languages/python/rules/nitpicker_rules.py')).toBe(true);
     expect(packedFiles.has('languages/python/rules/rule-hints.mjs')).toBe(true);
-    expect(packedFiles.has('languages/python/metrics/structure_metrics.py')).toBe(true);
-    expect(packedFiles.has('languages/python/adapters/import-scan.py')).toBe(true);
+    expect(packedFiles.has('languages/python/adapters/definition-facts.py')).toBe(true);
     expect(packedFiles.has('languages/java/gradle/spring-ruleset.xml')).toBe(true);
     expect(packedFiles.has('languages/java/gradle/pmd-ruleset.xml')).toBe(true);
     expect(packedFiles.has('languages/java/gradle/security/exclude.xml')).toBe(true);

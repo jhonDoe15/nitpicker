@@ -69,6 +69,7 @@
     "shared/reference/rules/*.json",
     "languages/**",
     "engine/bin/**",
+    "engine/licenses/Ruff-MIT.txt",
     "!**/*.test.mjs",
     "!**/*.mts",
     "!**/*_test.go",

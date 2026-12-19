@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { normalizeReportPath } from '../../../../shared/ingest/report-records.mts';
 import { run } from '../execution/python-process.mts';
+import { canAnalyze } from './engine/python-engine.mts';
 import { detectTargetVersion } from '../../catalog/python-project.mts';
 import { readPackageFacts } from '../../rules/libraries/package-facts.mts';
 import { ruffConfigFor } from '../configuration/python-ruff-config.mts';
@@ -126,7 +127,7 @@ function rulesOptions(
 export function checkRules(context: ToolContext): void {
   const list = path.join(context.reportRoot, FILE_LIST);
   const options = path.join(context.reportRoot, OPTIONS_FILE);
-  const sources = pythonSources(context);
+  const sources = pythonSources(context).filter((file) => canAnalyze(context, file));
   const pytestConfig = readPytestConfig(context.projectRoot);
   const design = designFiles(context, sources);
   writeFileSync(list, sources.join('\n'));

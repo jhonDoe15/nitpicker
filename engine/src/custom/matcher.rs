@@ -153,6 +153,8 @@ impl Reader<'_> {
             }
             "xpath" => self.problem(at, "`xpath` is for java rules only".into()),
             "imports" if matches!(self.language, Language::TypeScript | Language::JavaScript) => self.imports(item),
+            "imports" if self.language == Language::Python =>
+                self.problem(at, "match a Python import with StmtImport or StmtImportFrom".into()),
             "imports" if self.language == Language::Rust => self.problem(at, "`imports` is for typescript and javascript rules; a rust rule matches the `use_declaration` with `pattern`".into()),
             "imports" => self.problem(at, "`imports` is for typescript and javascript rules; a java rule matches the class with `type`".into()),
             "type" | "subtypeOf" | "annotated" if self.language == Language::Java => {
@@ -172,6 +174,8 @@ impl Reader<'_> {
                 }
                 Some(Matcher::Type { name: name.to_string(), exact: key == "type" })
             }
+            "type" | "subtypeOf" if self.language == Language::Python =>
+                self.problem(at, format!("Python rules run without types and cannot use `{key}`")),
             "type" | "subtypeOf" if self.language == Language::Rust => self.problem(at, format!("`{key}` is for typescript and java rules: custom rust rules run without types")),
             "type" | "subtypeOf" => self.problem(at, format!("`{key}` is for typescript and java rules: javascript rules run without the compiler's types")),
             "annotated" => self.problem(at, "`annotated` is for java rules only".into()),

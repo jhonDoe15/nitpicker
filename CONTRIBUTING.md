@@ -341,9 +341,9 @@ Rust end-to-end CI uses one shard and the final `rust-e2e` check. The suite (`np
 needs `cargo` on the `PATH` with the `clippy` and `rustfmt` components
 (`rustup component add clippy rustfmt`); timings are in `scripts/test-shards/rust-e2e.json`.
 
-`npm test` runs `languages/python/metrics/structure_metrics.py` on a real `python3`, so it needs
-`python3` 3.10 or newer on the `PATH` (that test file is skipped, with its reason in the name,
-without one). The Python end-to-end suite (`npm run test:python`) needs more tools and the
+Python analysis tests need the engine. Build it with `cd engine && cargo build --locked`
+and point `NITPICKER_ENGINE` at the absolute path of `engine/target/debug/nitpicker-engine`.
+The Python end-to-end suite (`npm run test:python`) needs more tools and the
 network; see [docs/python-preset.md](docs/python-preset.md).
 
 A pull request that adds or changes a rule of the ESLint plugin runs `npm run rules:cost` as well. It

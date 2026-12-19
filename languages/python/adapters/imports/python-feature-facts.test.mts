@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -252,7 +251,6 @@ describe('foreign-feature-persistence over the Python facts', () => {
   });
 });
 
-const SCAN_TIMEOUT_MS = 30_000;
 const fixture = path.resolve(import.meta.dirname, '../fixtures/feature-project');
 const reportRoots: string[] = [];
 
@@ -265,11 +263,6 @@ afterAll(() => {
 function scanFixture() {
   const reportRoot = mkdtempSync(path.join(tmpdir(), 'nitpicker-python-features-'));
   reportRoots.push(reportRoot);
-  const run = (_: unknown, [, ...args]: readonly string[]) => {
-    const scanned = spawnSync('python3', args, { encoding: 'utf8', timeout: SCAN_TIMEOUT_MS });
-    expect(scanned.status).toBe(0);
-    return scanned;
-  };
   return collectImports(
     createToolContext({
       projectRoot: fixture,
@@ -277,7 +270,6 @@ function scanFixture() {
       reportRoot,
       settings: { sourceRoots: ['src'] },
     }),
-    run,
   );
 }
 

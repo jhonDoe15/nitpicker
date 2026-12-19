@@ -107,7 +107,7 @@ describe('Python analyzer', () => {
       'shared/ingest/sarif.mts',
       'shared/policy.mts',
       'shared/rules/baseline-expansion.mts',
-      'languages/python/metrics/structure_metrics.py',
+      'languages/python/adapters/analysis/engine/python-engine.mts',
     ];
     expect(required.filter((file) => !files.includes(file))).toEqual([]);
     expect(

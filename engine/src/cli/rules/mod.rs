@@ -101,6 +101,7 @@ fn custom_entries(paths: &[PathBuf]) -> Vec<Entry> {
         .map(|(_, rule)| {
             let language = match rule.language {
                 custom::language::Language::Java => "java",
+                custom::language::Language::Python => "python",
                 custom::language::Language::Rust => "rust",
                 _ => "typescript",
             };
@@ -130,8 +131,9 @@ pub fn list(rest: &[String]) {
         }
         Some("java") => entries.extend(java_entries()),
         Some("typescript" | "javascript") => entries.extend(typescript_entries()),
-        Some("rust") => {}
-        Some(other) => args::fail(&format!("list-rules: --language is java, typescript or rust, not {other:?}")),
+        Some("rust" | "python") => {}
+        Some(other) => args::fail(&format!(
+            "list-rules: --language is java, typescript, rust or python, not {other:?}")),
     }
     let wanted = language.as_deref().map(|name| if name == "javascript" { "typescript" } else { name });
     entries.retain(|entry| wanted.is_none_or(|name| entry.language == name));

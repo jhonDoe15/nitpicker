@@ -1,8 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { PROBE_TIMEOUT_MS, TOOL_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
+import { PROBE_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
+
+import { pythonEngine } from '../adapters/analysis/engine/python-engine.mts';
 
 type MetricEntry = {
   file: string;
@@ -19,7 +21,7 @@ type MetricEntry = {
 
 const parseMetrics: (text: string) => MetricEntry[] = JSON.parse;
 
-export const script = path.resolve(import.meta.dirname, 'structure_metrics.py');
+export { pythonEngine };
 
 export function pythonUsable(): boolean {
   const interpreter = spawnSync(
@@ -66,17 +68,9 @@ export function createMetrics(): StructureMetricsRun {
   function metricsOf(files: Readonly<Record<string, string>>): MetricEntry[] {
     const root = directory();
     writeFiles(root, files);
-    const listing = path.join(root, 'listing.txt');
-    writeFileSync(listing, Object.keys(files).join('\n'));
-    const output = path.join(root, 'metrics.json');
-    const result = spawnSync('python3', [script, output, root, listing], {
-      encoding: 'utf8',
-      timeout: TOOL_TIMEOUT_MS,
-    });
-    if (result.status !== 0) {
-      throw result.error ?? new Error(result.stderr);
-    }
-    return parseMetrics(readFileSync(output, 'utf8'));
+    return parseMetrics(
+      JSON.stringify(pythonEngine({ projectRoot: root }, Object.keys(files), 'py312').functions),
+    );
   }
 
   function functionsOf(source: readonly string[]): MetricEntry[] {

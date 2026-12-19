@@ -92,6 +92,7 @@ fn extension(language: Language, snippet: &str) -> &'static str {
         Language::JavaScript => "js",
         Language::Java => "java",
         Language::Rust => "rs",
+        Language::Python => "py",
     }
 }
 
@@ -234,7 +235,7 @@ pub fn run(paths: &[PathBuf], scratch: &Path, compiler: Option<&Path>) -> Result
         }
     }
     let family = |language: Language| match language {
-        Language::Java | Language::Rust => language,
+        Language::Java | Language::Rust | Language::Python => language,
         _ => Language::TypeScript,
     };
     let unfiltered = |rules: Vec<(String, Rule)>, wanted: Language| {
@@ -248,6 +249,17 @@ pub fn run(paths: &[PathBuf], scratch: &Path, compiler: Option<&Path>) -> Result
     let on = |wanted: Language| examples.iter().filter(|example| family(rules[example.rule].1.language) == wanted).collect::<Vec<_>>();
     let mut rows = rows_of_typescript(&on(Language::TypeScript), unfiltered(load()?, Language::TypeScript), compiler, scratch)?;
     rows.extend(rows_of_java(&on(Language::Java), unfiltered(load()?, Language::Java)));
+    let python = unfiltered(load()?, Language::Python);
+    let compiled: Vec<_> = python.iter().map(super::rust::compile).collect();
+    for example in on(Language::Python) {
+        let path = example.path.display().to_string();
+        let text = crate::cli::args::read(&path);
+        match crate::python::tree::parse(&text) {
+            Ok(tree) => rows.extend(super::rust::python(&tree, &text, &path, &compiled).into_iter()
+                .map(|f| (f.file, f.rule, f.line, f.column, f.message))),
+            Err(error) => rows.push((path, "!parse".to_string(), 0, 0, error)),
+        }
+    }
     rows.extend(rows_of_rust(&on(Language::Rust), unfiltered(load()?, Language::Rust)));
     let failures = examples
         .iter()

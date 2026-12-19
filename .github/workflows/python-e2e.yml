@@ -4,6 +4,10 @@ on:
   push:
     branches: [main, integration]
     paths:
+      - 'engine/src/python/**'
+      - 'engine/Cargo.toml'
+      - 'engine/Cargo.lock'
+      - '.github/workflows/python-analysis-engine.yml'
       - 'core/**'
       - 'shared/**'
       - 'languages/python/**'
@@ -55,9 +59,14 @@ jobs:
             const { selectWorkflowJobs } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/affected-jobs.mts`);
             await selectWorkflowJobs({ github, context, core, workflow: '.github/workflows/python-e2e.yml', suite: 'python', shards: 2 });
 
+  python-analysis-engine:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    uses: ./.github/workflows/python-analysis-engine.yml
+
   python-shard:
     name: python shard ${{ matrix.shard }}/${{ strategy.job-total }}
-    needs: changes
+    needs: [changes, python-analysis-engine]
     if: needs.changes.outputs.run == 'true'
     # setup-python has no Python 3.9 build for the newer ubuntu-latest image.
     runs-on: ubuntu-24.04
@@ -129,6 +138,13 @@ jobs:
       - run: corepack enable
         if: env.SHARD_RUNS == 'true'
       - run: npm ci
+        if: env.SHARD_RUNS == 'true'
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: python-analysis-engine
+          path: engine/target/release
+        if: env.SHARD_RUNS == 'true'
+      - run: chmod +x engine/target/release/nitpicker-engine
         if: env.SHARD_RUNS == 'true'
       - name: Write the test selection
         if: env.SHARD_RUNS == 'true'

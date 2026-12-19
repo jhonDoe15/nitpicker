@@ -31,7 +31,7 @@ pub struct RustTree {
     pub nodes: Vec<Node>,
     /// The last node below each node, so a node's descendants are `id + 1..=last[id]`.
     pub last: Vec<u32>,
-    lines: Vec<usize>,
+    pub(crate) lines: Vec<usize>,
 }
 
 const PUNCTUATION: &[&str] = &["(", ")", "[", "]", "{", "}", ",", ";", "->", ":", "=>"];

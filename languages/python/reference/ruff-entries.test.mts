@@ -15,6 +15,22 @@ describe('the ruff snapshot of the rule reference', () => {
     expect(readRuffSnapshot().version).toBe(PINNED_RUFF.exec(constraints)?.[1]);
   });
 
+  it('pins every engine crate to the release used by the preset', () => {
+    const manifest = readFileSync(new URL('../../../engine/Cargo.toml', import.meta.url), 'utf8');
+    const releases: Readonly<Record<string, string>> = { '0.17.7': '0.0.24' };
+    const version = releases[readRuffSnapshot().version];
+    expect(version).toBeDefined();
+    const crates = manifest
+      .split('\n')
+      .filter((line) => line.startsWith('ruff_'))
+      .sort();
+    expect(crates).toEqual(
+      ['ruff_python_ast', 'ruff_python_parser', 'ruff_python_semantic', 'ruff_text_size'].map(
+        (name) => `${name} = "=${String(version)}"`,
+      ),
+    );
+  });
+
   it('holds only rules the ruff config of the preset selects', () => {
     expect(readRuffSnapshot().rules.filter(({ code }) => !isPresetRule(code))).toEqual([]);
   });

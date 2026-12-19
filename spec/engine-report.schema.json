@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/jhonDoe15/nitpicker/blob/main/spec/engine-report.schema.json",
   "title": "nitpicker-engine findings report",
-  "description": "What `nitpicker-engine java`, `nitpicker-engine typescript-lint` and `nitpicker-engine rust` write by default (`--format json`). `--format sarif` writes the same findings as SARIF 2.1.0; `--format legacy` writes the output from before schemaVersion 1, for one release.",
+  "description": "What `nitpicker-engine java`, `nitpicker-engine typescript-lint`, `nitpicker-engine python` and `nitpicker-engine rust` write by default (`--format json`). `--format sarif` writes the same findings as SARIF 2.1.0; `--format legacy` writes the output from before schemaVersion 1, for one release.",
   "type": "object",
   "required": ["schemaVersion", "engine", "command", "findings", "handBacks"],
   "properties": {
@@ -19,7 +19,7 @@
       },
       "additionalProperties": false
     },
-    "command": { "enum": ["java", "typescript-lint", "rust"] },
+    "command": { "enum": ["java", "typescript-lint", "rust", "python"] },
     "findings": {
       "type": "array",
       "items": { "$ref": "#/definitions/finding" }
@@ -42,6 +42,9 @@
       "description": "Java and Rust runs with --duplicates: token duplicates.",
       "items": { "type": "object" }
     },
+    "classes": { "type": "object" },
+    "imports": { "type": "object" },
+    "canonical": { "type": "object" },
     "callAudit": { "description": "Java runs with --audit-calls: the counts of the audit." }
   },
   "definitions": {
