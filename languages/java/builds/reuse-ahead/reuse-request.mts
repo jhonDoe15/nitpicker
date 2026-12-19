@@ -14,6 +14,7 @@ import {
   textsOf,
 } from '../../../../shared/values/readers.mts';
 import { callUntyped, type JavaPolicy } from '../../adapters/typed/java-values.mts';
+import { configFiles } from './stamps/config-files.mts';
 
 type ReuseProject = {
   readonly qualifier: string;
@@ -37,7 +38,7 @@ type WideInputs = {
 export type ReviewInputs = WideInputs & { readonly projectRoot: string };
 
 const REUSE_PART = 'reuse';
-const REVIEW_PART = 'review';
+export const REVIEW_PART = 'review';
 
 const pathInside: (root: string, file: string) => string = untypedPathInside;
 
@@ -203,7 +204,7 @@ function sourceFiles(
 
 /**
  * A hash of each source an ahead run read, to drop a result whose sources changed after it ran:
- * the main sources, and for the review part the test sources too.
+ * the main sources, and for the review part the test sources and the Spring config files too.
  */
 export function sourceStamps(request: string): Record<string, string> {
   const review = reviewInputsOf(request);
@@ -211,7 +212,9 @@ export function sourceStamps(request: string): Record<string, string> {
   const { projectRoot } = inputs;
   const files = [
     ...sourceFiles(projectRoot, inputs, false),
-    ...(review === undefined ? [] : sourceFiles(projectRoot, inputs, true)),
+    ...(review === undefined
+      ? []
+      : [...sourceFiles(projectRoot, inputs, true), ...configFiles(projectRoot, inputs.projects)]),
   ];
   return Object.fromEntries(
     files.map((file) => [

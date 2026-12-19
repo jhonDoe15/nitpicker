@@ -398,6 +398,8 @@ gradle.projectsEvaluated {
 gradle.ext.nitpickerAffected = [argument: nitpickerArgument('nitpicker.changedFiles'), analysisRoot: analysisRoot,
     javaModules: javaModules, notAffected: [] as Set, reportBase: reportBase, relativeToRoot: relativeToRoot]
 apply from: new File(initScriptDir, 'affected/affected-projects.gradle')
+gradle.ext.nitpickerReviewPlan = [argument: nitpickerArgument('nitpicker.reviewPlan'), javaModules: javaModules]
+apply from: new File(initScriptDir, 'review/review-plan.gradle')
 
 gradle.projectsEvaluated {
     if (reportBase && gradle.parent == null) {
@@ -1818,6 +1820,22 @@ allprojects {
         project.ext.nitpickerReportDir = reportDir
         project.apply from: new File(initScriptDir, 'errorprone/error-prone.gradle')
 
+        // The source roots the manifest lists and the review rules read (review/review-plan.gradle writes
+        // them before the tool tasks run, so the review rules can start during the build).
+        project.ext.nitpickerReviewRoots = {
+            def generatedRoot = layout.buildDirectory.get().asFile.toPath()
+            def kotlinRoots = !project.plugins.hasPlugin('org.jetbrains.kotlin.jvm') ? [] :
+                project.kotlin.sourceSets.main.kotlin.srcDirs.findAll {
+                    it.exists() && it.toPath().startsWith(projectDir.toPath()) && !it.toPath().startsWith(generatedRoot)
+                }.sort().collect { relativeToRoot(it) }
+            [
+                sourceRoots      : mainSources.files.collect { relativeToRoot(it) },
+                kotlinSourceRoots: kotlinRoots,
+                testSourceRoots  : testSourceDirectories().collect { relativeToRoot(it) },
+                resourceRoots    : sourceSets.main.resources.srcDirs.findAll { insideAnalysisRoot(it) }
+                    .collect { relativeToRoot(it) },
+            ]
+        }
         tasks.register('nitpickerJava') {
             group = 'nitpicker'
             description = 'Runs PMD, SpotBugs, Error Prone, the formatter check, JaCoCo, Checkstyle, ' +
@@ -1861,10 +1879,7 @@ allprojects {
                 if (!pmdReport.exists() || pmdReport.length() == 0) {
                     pmdReport.text = '{"version":"2.1.0","runs":[]}'
                 }
-                def roots = mainSources.files.collect { relativeToRoot(it) }
-                def testRoots = testSourceDirectories().collect { relativeToRoot(it) }
-                def resourceRoots = sourceSets.main.resources.srcDirs.findAll { insideAnalysisRoot(it) }
-                    .collect { relativeToRoot(it) }
+                def reviewRoots = project.ext.nitpickerReviewRoots()
                 def generatedRoot = layout.buildDirectory.get().asFile.toPath()
                 def sourceDirsOf = { set ->
                     def languages = set instanceof ExtensionAware
@@ -1879,19 +1894,13 @@ allprojects {
                 def unrunTestSourceSets = quickRun ? [] : testSourceSets()
                     .findAll { set -> !set.output.classesDirs.files.any { runTestClassDirs.contains(it) } }
                     .collect { set -> [name: set.name, roots: sourceDirsOf(set).collect { relativeToRoot(it) }] }
-                def kotlinRoots = []
-                if (project.plugins.hasPlugin('org.jetbrains.kotlin.jvm')) {
-                    kotlinRoots = project.kotlin.sourceSets.main.kotlin.srcDirs.findAll {
-                        it.exists() && it.toPath().startsWith(projectDir.toPath()) && !it.toPath().startsWith(generatedRoot)
-                    }.sort().collect { relativeToRoot(it) }
-                }
                 reportDir.get().file('manifest.json').asFile.text = groovy.json.JsonOutput.toJson([
                     versions       : pinned,
                     moduleKey      : moduleKey,
-                    sourceRoots    : roots,
-                    kotlinSourceRoots: kotlinRoots,
-                    testSourceRoots: testRoots,
-                    resourceRoots  : resourceRoots,
+                    sourceRoots    : reviewRoots.sourceRoots,
+                    kotlinSourceRoots: reviewRoots.kotlinSourceRoots,
+                    testSourceRoots: reviewRoots.testSourceRoots,
+                    resourceRoots  : reviewRoots.resourceRoots,
                     spring         : usesSpring(),
                     testsFailed    : testsFailed,
                     springArch     : runsArchRules(),
@@ -2187,6 +2196,15 @@ allprojects {
 
                 // Reports a skipped tool would have written, so the Nitpicker side reads the same files for
                 // every module; and the Kotlin entries of the manifest. The Java source roots stay Java-only.
+                project.ext.nitpickerKotlinReviewRoots = {
+                    [
+                        sourceRoots          : sourceSets.main.java.srcDirs.findAll { insideAnalysisRoot(it) }
+                            .collect { relative(it) },
+                        kotlinSourceRoots    : kotlinSourceDirs().collect { relative(it) },
+                        kotlinTestSourceRoots: kotlinSourceDirsOf('test').collect { relative(it) },
+                        kotlinExcludedFiles  : kotlinExcludedFiles().collect { relative(it) },
+                    ]
+                }
                 tasks.named('nitpickerJava') {
                     dependsOn 'nitpickerDetekt', 'nitpickerKtlint', 'nitpickerKtfmt', 'nitpickerKotlinPsi'
                     doLast {
@@ -2208,12 +2226,8 @@ allprojects {
                         }
                         def manifestFile = new File(directory, 'manifest.json')
                         def manifest = new groovy.json.JsonSlurper().parse(manifestFile)
-                        manifest.sourceRoots = sourceSets.main.java.srcDirs.findAll { insideAnalysisRoot(it) }
-                            .collect { relative(it) }
+                        manifest.putAll(project.ext.nitpickerKotlinReviewRoots())
                         manifest.kotlin = true
-                        manifest.kotlinSourceRoots = kotlinSourceDirs().collect { relative(it) }
-                        manifest.kotlinTestSourceRoots = kotlinSourceDirsOf('test').collect { relative(it) }
-                        manifest.kotlinExcludedFiles = kotlinExcludedFiles().collect { relative(it) }
                         manifest.kotlinFormatter = kotlinFormatter()
                         def buildFacts = kotlinCallerGaps(project.rootProject)
                         manifest.kotlinCallerGaps = buildFacts.gaps
