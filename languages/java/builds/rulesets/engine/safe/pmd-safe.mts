@@ -46,17 +46,21 @@ function changedFiles(rulesets: ReadonlyMap<string, Ruleset>): Set<string> {
     .filter(({ text }) => HAS_FACT_CALL.test(text))
     .map(({ file }) => file);
   for (const file of queue) {
-    if (!changed.has(file)) {
-      changed.add(file);
-      const referrers = [...rulesets.values()].filter(({ targets }) =>
-        [...targets.values()].includes(file),
-      );
-      for (const referrer of referrers) {
-        queue.push(referrer.file);
-      }
+    if (changed.has(file)) {
+      continue;
+    }
+    changed.add(file);
+    for (const referrer of referrersOf(rulesets, file)) {
+      queue.push(referrer);
     }
   }
   return changed;
+}
+
+function referrersOf(rulesets: ReadonlyMap<string, Ruleset>, file: string): string[] {
+  return [...rulesets.values()]
+    .filter(({ targets }) => [...targets.values()].includes(file))
+    .map((ruleset) => ruleset.file);
 }
 
 function copyName(file: string, count: number, reportDir: string): string {
