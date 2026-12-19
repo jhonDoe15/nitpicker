@@ -3,7 +3,10 @@ import { gradleOptions } from '../gradle-wrapper/gradle-stages.mts';
 import { type GradleResult, runGradle } from '../gradle-wrapper/gradle-process.mts';
 import { gradleLog, withGradleLog } from '../gradle-wrapper/diagnostics/failure-log.mts';
 import { condenseFailure, isRateLimited } from '../gradle-wrapper/diagnostics/failure-text.mts';
-import { gradleSpawnFailure } from '../gradle-wrapper/diagnostics/spawn-failure.mts';
+import {
+  gradleEnvironmentError,
+  gradleSpawnFailure,
+} from '../gradle-wrapper/diagnostics/environment-failure.mts';
 import { memoryAdvice } from '../gradle-wrapper/memory/gradle-memory.mts';
 import { type FailedToolRecord } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
 import { usesConfigRetries } from '../../../../shared/conventions/tool-precedence.mts';
@@ -47,6 +50,10 @@ function failedStage(
 ): Error {
   if (result.error !== undefined) {
     return gradleSpawnFailure(result.error, { command, budget, projectRoot });
+  }
+  const environment = gradleEnvironmentError(outputOf(result));
+  if (environment !== undefined) {
+    return environment;
   }
   const detail = condenseFailure(outputOf(result), projectRoot) || 'no diagnostic output';
   const where = policy.snapshot === 'base' ? 'on the base' : 'on your change';
