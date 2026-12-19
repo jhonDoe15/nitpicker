@@ -35,6 +35,7 @@ import type {
 import { appendAll, largest } from '../../../../shared/lists/lists.mts';
 import { blockingParseDiagnostics } from '../syntax/diagnostics/legacy-scripts.mts';
 import { engineMetrics } from './engine/engine-metrics.mts';
+import { isUnanswered } from '../../../../shared/engine/notices/notice-scope.mts';
 import type { Environment } from '../../../../shared/engine/engine-files.mts';
 
 const ts = typescriptApi();
@@ -256,6 +257,15 @@ export function analyzeProductionFiles(
     display: normalizePath(path.join(displayRoot, path.relative(root, file))),
   }));
   const engine = engineMetrics(files, environment);
+  if (isUnanswered(engine)) {
+    return productionAnalysis({
+      files: files.length,
+      lines: 0,
+      functions: [],
+      classes: [],
+      unparsed: [],
+    });
+  }
   const functions: AnalysisFunction[] = [];
   const classes: AnalysisClass[] = [];
   const unparsed: UnparsedSource[] = [];

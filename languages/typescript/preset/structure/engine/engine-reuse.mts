@@ -1,9 +1,12 @@
 import { appendAll } from '../../../../../shared/lists/lists.mts';
+import { javascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
+import type { UNANSWERED } from '../../../../../shared/engine/notices/notice-scope.mts';
+import { STRUCTURE_STEP } from './structure-step.mts';
 import { readEngineLinesSync } from '../../../../../shared/engine/engine-rows.mts';
 import type { Converted, TreeNode, UnitFact } from '../reuse/near-duplicates/typed/tree-types.mts';
 import type { DefinitionFact, ExportFacts, ImportFact } from '../reuse/typed/syntax-types.mts';
 import {
-  engineOutput,
+  engineStepOutput,
   isListable,
   type Environment,
   type ListedFile,
@@ -92,9 +95,13 @@ export function resolvedUnits(
 export function engineReuseFacts(
   files: readonly ListedFile[],
   environment: Environment,
-): Map<string, EngineFileFacts> | undefined {
+): Map<string, EngineFileFacts> | typeof UNANSWERED | undefined {
+  if (javascriptOracle()) {
+    return undefined;
+  }
   const listed = files.filter((file) => isListable(file));
-  return engineOutput('typescript-reuse', { files: listed, environment }, (out) => {
+  const run = { files: listed, environment, step: STRUCTURE_STEP };
+  return engineStepOutput('typescript-reuse', run, (out) => {
     const facts = new Map<string, EngineFileFacts>();
     for (const fact of readEngineLinesSync(out, parseLine)) {
       if (!isFileFacts(fact)) {

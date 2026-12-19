@@ -51,6 +51,12 @@ const CACHE_SCHEMA = 1;
 
 const UNAVAILABLE_STORE: CacheStore = { get: () => undefined, put: () => false };
 
+const STEP_SWITCHES = [
+  'NITPICKER_TYPED_ENGINE',
+  'NITPICKER_STRUCTURE_ENGINE',
+  'NITPICKER_NEAR_DUPLICATE_ENGINE',
+];
+
 export function cacheKey({
   mergeBaseSha,
   projectRelativePath,
@@ -76,6 +82,7 @@ export function cacheKey({
         fieldOf(analyzer, 'legacyInventory'),
         ...(fieldOf(analyzer, 'quick') === true ? ['quick'] : []),
         ...(findEngine(environment) === undefined ? ['no-engine'] : []),
+        ...STEP_SWITCHES.filter((name) => environment[name] === 'off'),
       ]),
     )
     .digest('hex');

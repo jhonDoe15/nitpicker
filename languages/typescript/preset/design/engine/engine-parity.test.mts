@@ -1,3 +1,4 @@
+import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -100,6 +101,6 @@ it.runIf(hasEngine)(
     const viaEngine = factsWith(root, 'required');
 
     expect(readFileSync(log, 'utf8')).toBe('typescript-typed 0\n');
-    expect(viaEngine).toEqual(factsWith(root, 'off'));
+    expect(viaEngine).toEqual(withJavascriptOracle(() => factsOf(root)));
   },
 );

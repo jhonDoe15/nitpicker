@@ -2,11 +2,14 @@ import { readFileSync } from 'node:fs';
 import { addToGroup } from '../../../../../shared/lists/lists.mts';
 import type { AnalysisClass, AnalysisFunction, SourceAnalysis } from '../typed/analysis-types.mts';
 import {
-  engineOutput,
+  engineStepOutput,
   isListable,
   type Environment,
   type ListedFile,
 } from '../../../../../shared/engine/engine-files.mts';
+import { javascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
+import type { UNANSWERED } from '../../../../../shared/engine/notices/notice-scope.mts';
+import { STRUCTURE_STEP } from './structure-step.mts';
 
 type EngineAnalysis = {
   readonly summary: { readonly lines: number };
@@ -56,9 +59,13 @@ function metricsOf(analysis: EngineAnalysis, listed: readonly ListedFile[]): Eng
 export function engineMetrics(
   files: readonly ListedFile[],
   environment: Environment,
-): EngineMetrics | undefined {
+): EngineMetrics | typeof UNANSWERED | undefined {
+  if (javascriptOracle()) {
+    return undefined;
+  }
   const listed = files.filter((file) => isListable(file));
-  return engineOutput('typescript-structure', { files: listed, environment }, (out) =>
+  const run = { files: listed, environment, step: STRUCTURE_STEP };
+  return engineStepOutput('typescript-structure', run, (out) =>
     metricsOf(parseAnalysis(readFileSync(out, 'utf8')), listed),
   );
 }

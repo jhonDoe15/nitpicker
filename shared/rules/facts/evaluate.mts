@@ -104,8 +104,11 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
       baselineFile: options.baselineFile,
       acrossPackages: options.siblingCopiesAcrossPackages === true,
     }),
-  'near-duplicate': ({ facts, context }) =>
-    nearDuplicateFindings(unitsOf(facts), context, proveSameLogicWith(solverAnswers())),
+  'near-duplicate': ({ facts, context, options }) =>
+    nearDuplicateFindings(unitsOf(facts), context, {
+      proveLogic: proveSameLogicWith(solverAnswers()),
+      engineNotices: options.engineNotices === true,
+    }),
   'decided-condition': ({ facts, context, options }) =>
     decidedAhead(
       () => decidedConditionFindings(namedUnits(facts), context),

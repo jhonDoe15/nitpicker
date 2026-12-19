@@ -5,20 +5,43 @@ import { afterAll, expect, it } from 'vitest';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { nativeCompilerPath } from './compiler-binary.mts';
+import { NO_ENGINE_REASON } from '../../../../shared/engine/notices/engine-notices.mts';
+import { withJavascriptOracle } from '../../../../shared/engine/notices/javascript-oracle.mts';
+import { UNANSWERED, withEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
 import { runTypedCheckParts, runTypedChecks } from './typed-checks.mts';
 
 const REQUEST = { project: '/nowhere/tsconfig.json', checks: ['public-contracts'] };
 
-it('answers nothing when the typed engine is switched off', () => {
+it('answers nothing when the typed engine is switched off, as a missing engine', () => {
   expect(runTypedChecks({ ...REQUEST, environment: { NITPICKER_TYPED_ENGINE: 'off' } })).toEqual({
-    unavailable: 'NITPICKER_TYPED_ENGINE=off',
+    unavailable: 'the typed engine is off (NITPICKER_TYPED_ENGINE=off)',
+    missing: true,
   });
 });
 
-it('answers nothing when there is no engine binary', () => {
+it('answers nothing when there is no engine binary, as a missing engine', () => {
   expect(runTypedChecks({ ...REQUEST, environment: { NITPICKER_ENGINE: 'off' } })).toEqual({
-    unavailable: 'no engine binary',
+    unavailable: NO_ENGINE_REASON,
+    missing: true,
   });
+});
+
+it('hands every check back to the JavaScript compiler for the JavaScript oracle', () => {
+  expect(
+    withJavascriptOracle(() => runTypedChecks({ ...REQUEST, environment: process.env })),
+  ).toEqual({ unavailable: 'the JavaScript oracle answers' });
+});
+
+it('answers parts with a notice when there is no engine binary', async () => {
+  const part = { check: 'public-contracts', input: {}, project: {} };
+  const { value, runNotes } = await withEngineNotices(() =>
+    Promise.resolve(runTypedCheckParts([part, part], { NITPICKER_ENGINE: 'off' })),
+  );
+
+  expect([value, runNotes.map(({ message }) => message.split(':')[0])]).toEqual([
+    [UNANSWERED, UNANSWERED],
+    ['The typed fact checks (unused API, design signals, public contract use) did not run'],
+  ]);
 });
 
 it('fails when the engine is required and there is no binary', () => {
