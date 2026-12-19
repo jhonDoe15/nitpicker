@@ -15,6 +15,7 @@ type RunNote = { readonly tool: string; readonly message: string };
 
 const PLAN_FILE = 'errorprone-plan.json';
 const SHOWN_CHECKS = 10;
+const SHOWN_FILES = 10;
 
 function whereOf(dir: string): string {
   return dir === '' || dir === '.' ? 'the project' : `module ${dir}`;
@@ -41,7 +42,24 @@ function narrowedMessage(record: unknown, set: string, of: number): string | und
   return `Error Prone compiled ${files} of ${set} for ${count}: ${checksText(checks)}.${why}`;
 }
 
-function planMessage(record: unknown, where: string): string | undefined {
+function handBackMessage(record: unknown, set: string, root: string): string | undefined {
+  const entries = listOf(fieldOf(record, 'handedBack')).map((entry) => {
+    const file = textOf(fieldOf(entry, 'file') ?? '');
+    const shown = root === '' ? file : path.relative(root, file).split(path.sep).join('/');
+    return `${shown} (${textsOf(fieldOf(entry, 'checks')).join(', ')})`;
+  });
+  if (entries.length === 0) {
+    return undefined;
+  }
+  const hidden = entries.length - SHOWN_FILES;
+  const more = hidden > 0 ? ` and ${String(hidden)} more` : '';
+  return (
+    `Error Prone did not start for ${set}. The engine cannot check ${String(entries.length)} of its files exactly ` +
+    `for the checks named, so those checks were not run there: ${entries.slice(0, SHOWN_FILES).join(', ')}${more}.`
+  );
+}
+
+function planMessage(record: unknown, where: string, root: string): string | undefined {
   const name = fieldOf(record, 'set');
   const of = numberOr(fieldOf(record, 'of'), 0);
   if (typeof name !== 'string' || name === '' || of === 0) {
@@ -51,7 +69,9 @@ function planMessage(record: unknown, where: string): string | undefined {
   const reason = textOf(fieldOf(record, 'reason') ?? '').replace(/\.$/u, '');
   switch (fieldOf(record, 'plan')) {
     case 'none': {
-      return `Error Prone did not start for ${set}: ${reason}.`;
+      return (
+        handBackMessage(record, set, root) ?? `Error Prone did not start for ${set}: ${reason}.`
+      );
     }
     case 'narrowed': {
       return narrowedMessage(record, set, of);
@@ -79,7 +99,7 @@ function planFileIn(reportRoot: string): PlanFile {
   }
 }
 
-function moduleNotes({ dir, reportRoot }: PlannedModule): RunNote[] {
+function moduleNotes({ dir, reportRoot }: PlannedModule, root: string): RunNote[] {
   const where = whereOf(dir);
   const plan = planFileIn(reportRoot);
   if ('unreadable' in plan) {
@@ -87,12 +107,12 @@ function moduleNotes({ dir, reportRoot }: PlannedModule): RunNote[] {
     return [{ tool: 'errorprone', message }];
   }
   return plan.records.flatMap((record) => {
-    const message = planMessage(record, where);
+    const message = planMessage(record, where, root);
     return message === undefined ? [] : [{ tool: 'errorprone', message }];
   });
 }
 
 /** One run note per source set a module's Error Prone step planned: whether Error Prone started there, and why. */
-export function errorPronePlanNotes(modules: readonly PlannedModule[]): RunNote[] {
-  return modules.flatMap(moduleNotes);
+export function errorPronePlanNotes(modules: readonly PlannedModule[], root = ''): RunNote[] {
+  return modules.flatMap((module) => moduleNotes(module, root));
 }

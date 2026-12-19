@@ -12,6 +12,7 @@ export type PlanRecord = {
   readonly of: number;
   readonly checks: readonly string[];
   readonly planned?: readonly string[];
+  readonly handedBack?: readonly { readonly file: string; readonly checks: readonly string[] }[];
 };
 
 const NO_CHECK_NEEDED = 'the engine ran every check that can report there';

@@ -16,6 +16,7 @@ import { ENGINE_CHECKS, NULL_AWAY } from './engine-checks.mts';
 import CHECKS from '../../gradle/errorprone/checks.json' with { type: 'json' };
 import { ENABLED_CHECKS, IMMUTABLE } from './skip/runner-checks.mts';
 import { QUIET_AT_SUGGESTION } from './options/check-levels.mts';
+import { HAND_BACKS_SWITCH } from './skip/hand-back-plan.mts';
 
 import { engineWriting, type Started } from '../test-support/engine-writing.mts';
 import { flagValue, runSetting } from '../test-support/engine-flags.mts';
@@ -36,6 +37,7 @@ const ON_ENGINE = ENGINE_CHECKS.filter(
 type Setup = {
   readonly plan: ErrorProneEnginePlan;
   readonly environment: Record<string, string>;
+  readonly compiling: Record<string, string>;
   readonly source: string;
   readonly generated: string;
   readonly argumentFile: string;
@@ -68,6 +70,7 @@ function setup(...lines: readonly string[]): Setup {
   return {
     plan: { reportDir, argumentFiles: [argumentFile], javaHome },
     environment: { NITPICKER_ENGINE: process.execPath },
+    compiling: { NITPICKER_ENGINE: process.execPath, [HAND_BACKS_SWITCH]: 'compile' },
     source,
     generated,
     argumentFile,
@@ -153,7 +156,7 @@ describe('errorProneOnEngine', () => {
   });
 
   it('runs a Lombok set with --lombok and its class folders, without the rewrite audit, and checks rewritten files', () => {
-    const { plan, environment, source, generated, argumentFile } = setup();
+    const { plan, compiling, source, generated, argumentFile } = setup();
     const root = path.dirname(plan.reportDir);
     const jar = path.join(root, 'lombok.jar');
     writeFileSync(
@@ -183,7 +186,7 @@ describe('errorProneOnEngine', () => {
       mayReportIn(generated),
     ];
 
-    errorProneOnEngine(plan, environment, {
+    errorProneOnEngine(plan, compiling, {
       run: engineWriting({ findings }, started),
       log: { write: (text: string) => written.push(text) },
     });
@@ -213,7 +216,7 @@ describe('errorProneOnEngine', () => {
   });
 
   it('narrows Error Prone to the files and checks the engine cannot answer', () => {
-    const { plan, environment, source, generated, argumentFile } = setup();
+    const { plan, compiling, source, generated, argumentFile } = setup();
     const notes: string[] = [];
     const findings = [
       { ...rowIn(source, 'UnicodeDirectionalityCharacters'), line: 1, column: 1 },
@@ -224,7 +227,7 @@ describe('errorProneOnEngine', () => {
       mayReportIn(generated),
     ];
 
-    errorProneOnEngine(plan, environment, {
+    errorProneOnEngine(plan, compiling, {
       run: engineWriting({ findings }),
       log: { write: (text: string) => notes.push(text) },
     });
@@ -341,7 +344,7 @@ describe('errorProneOnEngine', () => {
   });
 
   it('hands only a file the engine cannot read back to Error Prone, with every check', () => {
-    const { plan, environment, source, generated, argumentFile } = setup();
+    const { plan, compiling, source, generated, argumentFile } = setup();
     const notes: string[] = [];
     const findings = [
       rowIn(source, 'SystemOut'),
@@ -350,7 +353,7 @@ describe('errorProneOnEngine', () => {
       mayReportIn(generated),
     ];
 
-    errorProneOnEngine(plan, environment, {
+    errorProneOnEngine(plan, compiling, {
       run: engineWriting({ findings, syntaxErrorFiles: [source] }),
       log: { write: (text: string) => notes.push(text) },
     });
