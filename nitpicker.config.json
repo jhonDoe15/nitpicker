@@ -16,6 +16,8 @@
       "languages/java/builds/host/gradle/host-job.mts",
       "scripts/test-shards/repository-timeouts.mts",
       "scripts/test-coverage/coverage-provider.mts",
+      "scripts/issues/score-labels-cli.mts",
+      "scripts/release/fixed-on-integration/cli.mts",
       "core/fix/prettier-base-runner.mts",
       "languages/python/adapters/python-runner.mts",
       "languages/typescript/adapters/entry-points-runner.mts",

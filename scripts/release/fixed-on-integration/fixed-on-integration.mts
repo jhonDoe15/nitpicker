@@ -1,4 +1,3 @@
-import { pathToFileURL } from 'node:url';
 import { fieldOf, listOf } from '../../../shared/values/readers.mts';
 import {
   type GitHub,
@@ -125,10 +124,10 @@ function close(run: Run): void {
   }
 }
 
-function main(argv: readonly string[]): void {
+export function main(argv: readonly string[], environment: NodeJS.ProcessEnv): void {
   const [mode] = argv;
   const run = {
-    github: gitHub(process.env['GITHUB_REPOSITORY'] || 'jhonDoe15/nitpicker'),
+    github: gitHub(environment['GITHUB_REPOSITORY'] || 'jhonDoe15/nitpicker'),
     apply: argv.includes('--apply'),
   };
   if (mode === 'label') {
@@ -137,12 +136,8 @@ function main(argv: readonly string[]): void {
     close(run);
   } else {
     process.stderr.write(
-      'Usage: node scripts/release/fixed-on-integration/fixed-on-integration.mts label|close [--apply]\n',
+      'Usage: node scripts/release/fixed-on-integration/cli.mts label|close [--apply]\n',
     );
     process.exitCode = USAGE_EXIT_CODE;
   }
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  main(process.argv.slice(2));
 }

@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
 import { scoreLabelChange, type LabelChange } from './score.mts';
 import { rank, type Node, type Ranked } from './share.mts';
 
@@ -97,11 +96,10 @@ export function nodes(api: Api, repository: string): Node[] {
 }
 
 export function plan(graph: readonly Node[], share?: number): Planned[] {
-  const ranked = rank(graph, share);
-  return graph.flatMap((node) => {
-    const scored = ranked.get(node.number);
-    return scored ? [{ ...scored, ...scoreLabelChange(node.labels, scored.score) }] : [];
-  });
+  return [...rank(graph, share).values()].map((scored) => ({
+    ...scored,
+    ...scoreLabelChange(scored.labels, scored.score),
+  }));
 }
 
 function notes(change: Planned): string[] {
@@ -182,11 +180,4 @@ export function ghApi(repository: string): Api {
 export function parseArguments(args: readonly string[], environment: NodeJS.ProcessEnv): Options {
   const repository = environment['GITHUB_REPOSITORY'] ?? 'jhonDoe15/nitpicker';
   return { repository, apply: args.includes('--apply') };
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const options = parseArguments(process.argv.slice(2), process.env);
-  run(ghApi(options.repository), options, (line) => {
-    process.stdout.write(`${line}\n`);
-  });
 }
