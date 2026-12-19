@@ -1,5 +1,4 @@
 import type { Rule } from 'eslint';
-import formatjs from 'eslint-plugin-formatjs';
 import {
   type ReportFilter,
   withHint,
@@ -8,8 +7,11 @@ import {
 } from '../typed/rule-views.mts';
 import { dropParseErrors, reportOncePerNode } from './i18n-filters.mts';
 import { i18nRules } from './i18n-rules.mts';
+import { policyPlugin } from '../registry/policy-plugins.mts';
 
-const formatjsRules: Readonly<Record<string, Rule.RuleModule>> = formatjs.rules ?? {};
+const formatjs = policyPlugin('eslint-plugin-formatjs');
+
+const formatjsRules: Readonly<Record<string, Rule.RuleModule>> = formatjs.rules;
 
 function upstreamRule(name: string): Rule.RuleModule {
   const rule = formatjsRules[name];

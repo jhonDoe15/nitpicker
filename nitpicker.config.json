@@ -92,6 +92,33 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "large-file",
+      "paths": ["languages/typescript/preset/eslint-config/registry/data/rule-meta.generated.json"],
+      "reason": "Generated rule meta of the lint policy's ESLint plugins, read at run time so the analyzer processes do not import every plugin (#3686); npm run gen:rules writes it and the stale check compares it."
+    },
+    {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": [
+        "languages/typescript/preset/eslint-config/registry/lazy-loading.mts",
+        "languages/typescript/preset/eslint-config/registry/policy-plugins.mts"
+      ],
+      "reason": "Deliberate per-process caches of the lint policy registry: ESLint refuses two plugin objects under one namespace, so each plugin, parser and rule module must be one object per process."
+    },
+    {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
+      "packages": [
+        "eslint-plugin-cypress",
+        "eslint-plugin-functional",
+        "eslint-plugin-playwright",
+        "eslint-plugin-react-dom",
+        "eslint-plugin-react-web-api",
+        "eslint-plugin-react-x",
+        "eslint-plugin-testing-library"
+      ],
+      "reason": "The lint policy loads these plugins by package name through its registry (registry/plugin-sources.mts), with import.meta.resolve and require when a rule is first created."
+    },
+    {
       "rule": "nitpicker/no-silent-catch",
       "paths": [
         "languages/java/adapters/kotlin/detekt/detekt-lists.mts",

@@ -27,8 +27,7 @@ afterAll(() => {
 });
 
 const policy = [
-  `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};`,
-  `import { nitpickerRules } from ${presetModule('eslint-plugin/index.mjs')};`,
+  `import { nitpickerRules, tseslint } from ${presetModule('eslint-config/registry/policy-plugins.mjs')};`,
   `import { reactScopeConfigFor } from ${presetModule('eslint-config/react/react-scope.mjs')};`,
   `import { resolveLayout } from ${presetModule('layout.mjs')};`,
   'export default [',
