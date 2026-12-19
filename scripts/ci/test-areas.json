@@ -685,7 +685,7 @@
       "reason": "Loads node-calls.mts afresh under a query string, so each test runs the call server entry in a module of its own."
     },
     {
-      "file": "languages/typescript/adapters/dependency-graph/project-dependency-graph.test.mts",
+      "file": "languages/typescript/adapters/dependency-graph/project-dependency-graph.integration.test.mts",
       "kind": "repo-files",
       "calls": ["import(workerData.module)"],
       "loads": ["languages/typescript/adapters/dependency-graph/project-dependency-graph.mts"],

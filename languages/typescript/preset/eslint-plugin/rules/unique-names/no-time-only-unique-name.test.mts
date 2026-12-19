@@ -9,6 +9,7 @@ function flagged(code: string, messageId: 'directory' | 'file' | 'id') {
 
 tester.run('no-time-only-unique-name', rule, {
   valid: [
+    'const dir = pick()(tmpdir(), "pwa-fixed");',
     'const dir = await fsp.mkdtemp(join(tmpdir(), "pwa-"));',
     `const dir = join(tmpdir(), \`pwa-\${randomUUID()}\`);`,
     `const dir = join(tmpdir(), \`pwa-\${Date.now()}-\${randomUUID()}\`);`,

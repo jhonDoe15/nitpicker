@@ -30,6 +30,8 @@ tester.run('require-client-timeout', rule, {
     'import pg from "pg"; export const pool = new pg.Pool({ statement_timeout: 30_000 });',
     'const { Pool } = require("pg"); module.exports = new Pool({ statement_timeout: 30_000 });',
     'import { Pool } from "./pool.js"; export const pool = new Pool();',
+    `${PG} export const pool = new Pool({ [name]: 1 });`,
+    'import pg from "pg"; export const pool = new pg.sub.Pool({ max: 10 });',
     'import postgres from "postgres"; export const sql = postgres(process.env.URL, { connection: { statement_timeout: 30_000 } });',
     'import postgres from "postgres"; export const sql = (options) => postgres(process.env.URL, options);',
     `${TYPEORM} export const db = new DataSource({ type: "postgres", extra: { statement_timeout: 30_000 } });`,

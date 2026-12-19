@@ -28,6 +28,8 @@ tester.run('require-process-timeout', rule, {
     `${CP} export function run(signal) { return new Promise((resolve) => { spawn('tool', [], { signal }).on('exit', resolve); }); }`,
     `${CP} ${EVENTS} export async function run() { const child = fork('worker.js', [], { timeout: 1000 }); await once(child, 'exit'); }`,
     "import { execa } from 'execa'; export async function run() { await execa('tool', [], { timeout: 1000 }); }",
+    `${CP} export class Runner { run() { return new Promise((resolve) => { const child = spawn('tool', []); child.#watch('exit', resolve); }); } }`,
+    "import { promisify } from 'node:util'; const run = promisify(); export async function f() { await run('git', []); }",
     "import { execa } from 'execa'; export async function run() { await execa('tool', { cancelSignal: AbortSignal.timeout(1000) }); }",
     "import { execa } from 'execa'; export function start() { return execa('server'); }",
     "import { execSync } from 'other-library'; execSync('tool');",

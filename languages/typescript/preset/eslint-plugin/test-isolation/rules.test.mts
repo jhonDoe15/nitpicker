@@ -14,6 +14,7 @@ const setupFile = '/repo/test/setup.ts';
 tester.run('no-production-imports-in-setup-files', noProductionImportsInSetupFiles, {
   valid: [
     { filename: setupFile, code: "import '@testing-library/jest-dom/vitest';" },
+    { filename: setupFile, code: 'export const retries = 3;' },
     { filename: setupFile, code: "import { afterEach } from 'vitest'; afterEach(() => {});" },
     { filename: setupFile, code: "import { build } from './helpers/build.js';" },
     { filename: setupFile, code: "import { build } from '../src/main/feature.test.js';" },

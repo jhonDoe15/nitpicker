@@ -19,6 +19,7 @@ typescriptRuleTester().run('no-dataloader-batch-mismatch', rule, {
     `${head}new DataLoader(async (keys) => { const found = await db.user.findMany(); const lookup = new Map(found.map((u) => [u.id, u])); return keys.map((k) => lookup.get(k)); });`,
     "import DataLoader from 'other-loader';\nnew DataLoader(async (keys) => []);",
     'const Loader = class {};\nnew Loader(async (keys) => []);',
+    `${head}new loaders.DataLoader(async (keys) => []);`,
     `${head}new DataLoader(async (keys) => keys.map((key) => key.toString()));`,
     `${head}function other(keys) { return []; }\nnew DataLoader(async (keys) => keys.map((key) => key));`,
     `${head}new DataLoader(async (keys) => { const rows = rows; return rows; });`,

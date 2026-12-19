@@ -55,6 +55,15 @@ describe('a path in the head or base folder of a quality-diff worktree', () => {
     );
   });
 
+  it('reads as a dot when the project is the whole head folder', () => {
+    const { root } = worktreeAt();
+    const projectRoot = path.join(root, 'head');
+    const message = `Cannot write into '${projectRoot}' or '${projectRoot}/src/a.ts'.`;
+    expect(withoutSnapshotFolder(message, projectRoot)).toBe(
+      `Cannot write into '.' or 'src/a.ts'.`,
+    );
+  });
+
   it('reads the same in the base folder', () => {
     const { root, projectRoot } = worktreeAt('base');
     expect(withoutSnapshotFolder(siblingMessage(path.join(root, 'base')), projectRoot)).toBe(

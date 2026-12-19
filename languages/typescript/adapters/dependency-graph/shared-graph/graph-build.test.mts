@@ -181,4 +181,23 @@ describe('building a graph on the run hosts', () => {
     expect(await hostedRun([requestFile], { stdout: sink, stderr: sink })).toBe(1);
     expect(seededTree(folder)).toBeUndefined();
   });
+
+  it('passes on the failure of a graph child that cannot start', async () => {
+    const missing = path.join(temporaryDirectory('nitpicker-graph-missing-'), 'no-such-package');
+
+    await expect(
+      builtGraphText({ ...GRAPH_REQUEST, projectRoot: missing }, answering(undefined)),
+    ).rejects.toThrow(/ENOENT/u);
+  });
+
+  it('gives a transient failure when the graph child is killed', async () => {
+    const root = project();
+    const killer = path.join(temporaryDirectory('nitpicker-graph-killer-'), 'kill.cjs');
+    writeFileSync(killer, "process.kill(process.pid, 'SIGKILL');\n");
+    vi.stubEnv('NODE_OPTIONS', `--require ${killer}`);
+
+    await expect(
+      builtGraphText({ ...GRAPH_REQUEST, projectRoot: root }, answering(undefined)),
+    ).rejects.toBeInstanceOf(TransientBuildError);
+  });
 });

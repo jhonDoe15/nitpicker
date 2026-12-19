@@ -1,4 +1,5 @@
 import { afterAll } from 'vitest';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedCases } from '../../test-support/typed-cases.mts';
 import { rule } from './no-in-presence-check.mts';
 
@@ -74,4 +75,9 @@ tester.run('no-in-presence-check', rule, {
       found('a', 'x'),
     ),
   ],
+});
+
+typescriptRuleTester().run('no-in-presence-check without types', rule, {
+  valid: [{ code: 'export function f(x) { if ("a" in x) { return 1; } return 2; }' }],
+  invalid: [],
 });

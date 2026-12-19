@@ -273,6 +273,11 @@ ruleTester.run('no-node-process-per-test', noNodeProcessPerTest, {
       ),
       errors: [{ messageId: 'nodeProcessPerTest' }],
     },
+    {
+      filename: testFile,
+      code: lines(childProcess, "it('compiles', function () { execSync('npx tsc --noEmit'); });"),
+      errors: [{ messageId: 'nodeProcessPerTest' }],
+    },
   ],
 });
 ruleTester.run('no-server-or-worker-per-test', noServerOrWorkerPerTest, {
