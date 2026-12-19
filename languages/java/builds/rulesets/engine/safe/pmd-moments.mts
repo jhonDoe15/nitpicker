@@ -24,7 +24,8 @@ const INJECTION = [
   "pmd-java:hasAnnotation('org.springframework.context.annotation.Bean')",
   ...FIELD_INJECTION,
 ];
-const INJECTED = `self::FieldDeclaration[${[...FIELD_INJECTION, "pmd-java:hasAnnotation('org.springframework.beans.factory.annotation.Value')"].join(' or ')}]`;
+const VALUE_INJECTION = "pmd-java:hasAnnotation('org.springframework.beans.factory.annotation.Value')";
+const INJECTED = `self::FieldDeclaration[${[...FIELD_INJECTION, VALUE_INJECTION].join(' or ')}]`;
 
 const STARTUP = [
   "(@Name = 'run' and @Arity = 1)",
@@ -34,7 +35,8 @@ const STARTUP = [
 ];
 
 const CONSTRUCTION = 'self::ConstructorDeclaration or self::Initializer[not(@Static = true())]';
-const INIT = `self::ConstructorDeclaration or self::Initializer or self::MethodDeclaration[${[...POST_CONSTRUCT, ...INJECTION].join(' or ')}]`;
+const INIT_METHODS = [...POST_CONSTRUCT, ...INJECTION].join(' or ');
+const INIT = `self::ConstructorDeclaration or self::Initializer or self::MethodDeclaration[${INIT_METHODS}]`;
 
 const MOMENTS: Readonly<Record<string, readonly string[]>> = {
   construction: [CONSTRUCTION],
@@ -54,9 +56,9 @@ function runsAt(test: string): string {
       $unit := ${UNIT}
     return $direct($unit) or exists($unit[self::MethodDeclaration][pmd-java:modifiers() = 'private'][
       let $method := @Name,
-          $body := parent::ClassBody,
-          $uses := $body//(MethodCall[not(*[1][not(self::ArgumentList or self::TypeArguments or self::ThisExpression)])]
-            | MethodReference[ThisExpression])[@MethodName = $method][ancestor::ClassBody[1] is $body]
+          $top := ancestor::ClassDeclaration[last()],
+          $uses := $top//(MethodCall[not(*[1][not(self::ArgumentList or self::TypeArguments or self::ThisExpression)])]
+            | MethodReference[ThisExpression])[@MethodName = $method]
       return exists($uses) and empty($uses[not($direct(${UNIT}))])
     ]))`;
 }
@@ -68,7 +70,8 @@ function writtenOnlyAt(names: readonly string[], test: string): string {
   const injected = setup ? INJECTED : 'false()';
   return `exists(self::FieldDeclaration[pmd-java:modifiers() = 'private'][count(VariableDeclarator) = 1][
     let $n := VariableDeclarator/VariableId/@Name,
-        $writes := ancestor::ClassBody[1]//(AssignmentExpression | UnaryExpression[@Operator = ('++', '--')])
+        $writes := ancestor::ClassDeclaration[last()]//(AssignmentExpression
+          | UnaryExpression[@Operator = ('++', '--')])
           /*[1][self::VariableAccess or self::FieldAccess][@Name = $n]
     return (${initial} or ${injected} or exists($writes))
       and empty($writes[not(self::VariableAccess or ThisExpression) or not(${UNIT}[${test}])])

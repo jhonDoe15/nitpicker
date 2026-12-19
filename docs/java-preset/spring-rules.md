@@ -61,7 +61,10 @@ a `?:`, the subject or a label of a `switch`, a comparison or logical operator (
 **When PMD runs without the engine.** PMD recognizes injection and checks assignments and
 increments in the field's class. For calls in a private helper, PMD follows one level of
 unqualified calls, `this` calls and `this::method` references in that class. Every use must
-run during the relevant lifecycle phase. PMD matches a literal `@Bean(initMethod = "...")`
+run during the relevant lifecycle phase, wherever in the declaring top-level class they sit, so a call from an
+inner or anonymous class counts and lifts the exemption. Calls on another instance (`other.helper()`) are not
+counted. A field-write exemption applies only to a private field with a single declarator, and counts only writes
+inside the same top-level class. PMD matches a literal `@Bean(initMethod = "...")`
 in the same file by method name and the factory's declared return type. A deeper chain of
 helpers, setup in another class or a listener registered elsewhere can still produce an
 extra client or collection warning. PMD can miss startup I/O when the factory is in another
