@@ -153,12 +153,11 @@ describe('runCheckstyle', () => {
     );
   });
 
-  it('runs Checkstyle on every file when the engine is off', () => {
-    const { ran } = run('none', true, false);
+  it('runs no Checkstyle and keeps an empty report when the engine is off', () => {
+    const { ran, report } = run('none', true, false);
 
-    expect(ran.checked.map((files) => files.map((file) => path.basename(file)).toSorted())).toEqual(
-      [['A.java', 'B.java']],
-    );
+    expect(ran.checked).toEqual([]);
+    expect(readFileSync(report, 'utf8')).not.toContain('<file ');
   });
 
   it('fails without a resolved Checkstyle jar to read the Google checks from', () => {

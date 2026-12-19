@@ -7,6 +7,11 @@ import { CPD_ENGINE_LOG, cpdOnEngine, cpdPlanOf, environmentOf } from './cpd-eng
 
 const projectWith = useTempProjects('nitpicker-cpd-engine-');
 
+function noticeOf(report: string): unknown {
+  const file = path.join(path.dirname(report), 'engine-notice-cpd.json');
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
+}
+
 function setup() {
   const root = projectWith({});
   const binary = path.join(root, 'nitpicker-engine');
@@ -55,13 +60,26 @@ describe('cpdOnEngine', () => {
     ]);
   });
 
-  it('does not call the engine when it is switched off', () => {
+  it('writes an empty report and a notice, and runs no CPD, when the engine is switched off', () => {
     const { plan } = setup();
     const run: EngineStart = () => {
       throw new Error('not called');
     };
-    expect(cpdOnEngine(plan, { NITPICKER_ENGINE: 'off' }, { run })).toBe(false);
-    expect(existsSync(plan.report)).toBe(false);
+    expect(cpdOnEngine(plan, { NITPICKER_ENGINE: 'off' }, { run })).toBe(true);
+    expect(readFileSync(plan.report, 'utf8')).toContain('</pmd-cpd>');
+    expect(noticeOf(plan.report)).toMatchObject({ step: 'cpd', failed: false });
+  });
+
+  it('writes a failure notice, and runs no CPD, when the engine breaks', () => {
+    const { plan, environment } = setup();
+    const run: EngineStart = () => ({ status: 101, stdout: '', stderr: 'panicked\n' });
+    expect(cpdOnEngine(plan, environment, { run, log: { write: () => true } })).toBe(true);
+    expect(noticeOf(plan.report)).toMatchObject({
+      failed: true,
+      reason: 'the engine failed: panicked',
+    });
+    expect(cpdOnEngine(plan, environment, { run: writing })).toBe(true);
+    expect(noticeOf(plan.report)).toBeUndefined();
   });
 
   it('reads the plan and the environment it is given', () => {

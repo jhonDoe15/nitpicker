@@ -24,6 +24,11 @@ import { DROPPED_DETECTORS, DROPPED_PATTERNS } from './detectors/spotbugs-droppe
 const projectWith = useTempProjects('nitpicker-spotbugs-engine-');
 
 const environment = { NITPICKER_ENGINE: process.execPath };
+
+function noticeIn({ reportDir }: { readonly reportDir: string }): unknown {
+  const file = path.join(reportDir, 'engine-notice-spotbugs.json');
+  return existsSync(file) ? parseJson(readFileSync(file, 'utf8')) : undefined;
+}
 const ALWAYS_OMITTED = [...Object.keys(DROPPED_DETECTORS), ...Object.keys(FILTERED_DETECTORS)].join(
   ',',
 );
@@ -138,45 +143,49 @@ describe('spotbugsOnEngine', () => {
   it.each([
     ['the engine fails', () => ({ status: 3, stdout: '', stderr: 'broken' })],
     [
-      'a source does not parse',
-      engineWriting({ findings: [], syntaxErrorFiles: ['/src/p/A.java'] }),
-    ],
-    [
       'a finding cannot be read',
       engineWriting({ findings: [finding('CT_CONSTRUCTOR_THROW', 'odd')] }),
     ],
-  ])('leaves every pattern but the deliberate drops to SpotBugs when %s', (_, run) => {
-    const plan = planIn();
-    const lines: string[] = [];
+  ])(
+    'leaves SpotBugs only its own patterns, with an empty engine report and a notice, when %s',
+    (_, run) => {
+      const plan = planIn();
+      const lines: string[] = [];
 
-    const added = spotbugsOnEngine(plan, environment, {
-      run,
-      log: { write: (text: string) => lines.push(text) },
-    });
+      const added = spotbugsOnEngine(plan, environment, {
+        run,
+        log: { write: (text: string) => lines.push(text) },
+      });
 
-    expect(added).toStrictEqual(spotbugsDroppedArguments(plan.reportDir));
-    expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
-    expect(lines.join('')).toMatch(
-      /^nitpicker: the engine did not run its SpotBugs patterns, SpotBugs runs them: .+\n$/u,
-    );
-  });
+      expect(added).toStrictEqual(spotbugsArgumentsFor(plan.reportDir, ON_ENGINE));
+      expect(sarifResults(plan)).toStrictEqual([]);
+      expect(noticeIn(plan)).toMatchObject({ step: 'spotbugs' });
+      expect(lines.join('')).toMatch(
+        /^nitpicker: the engine did not run its SpotBugs patterns, and SpotBugs does not run them: .+\n$/u,
+      );
+    },
+  );
 
-  it('does not start the engine when it is off, the JDK has no jmods or no source is listed', () => {
+  it('starts no engine and writes a notice when it is off or the JDK has no jmods', () => {
     const plan = planIn();
     writeFileSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF), '{}');
     const started: Started[] = [];
     const run = engineWriting({ findings: [] }, started);
+    const left = spotbugsArgumentsFor(plan.reportDir, ON_ENGINE);
 
-    expect(spotbugsOnEngine(plan, { NITPICKER_ENGINE: 'off' }, { run })).toStrictEqual([]);
-    expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
+    expect(spotbugsOnEngine(plan, { NITPICKER_ENGINE: 'off' }, { run })).toStrictEqual(left);
+    expect(sarifResults(plan)).toStrictEqual([]);
+    expect(noticeIn(plan)).toMatchObject({ failed: false });
     expect(
       spotbugsOnEngine({ ...plan, javaHome: plan.reportDir }, environment, { run }),
-    ).toStrictEqual([]);
+    ).toStrictEqual(left);
+    expect(noticeIn(plan)).toMatchObject({ failed: false });
     expect(spotbugsOnEngine({ ...plan, sources: [] }, environment, { run })).toStrictEqual([]);
+    expect(noticeIn(plan)).toBeUndefined();
     expect(started).toStrictEqual([]);
   });
 
-  it('runs the engine itself when no runner is given and leaves SpotBugs every pattern on failure', () => {
+  it('runs the engine itself when no runner is given and writes a failure notice when it breaks', () => {
     const plan = planIn();
     const messages: string[] = [];
 
@@ -184,7 +193,8 @@ describe('spotbugsOnEngine', () => {
       log: { write: (text) => messages.push(text) },
     });
 
-    expect(added).toStrictEqual(spotbugsDroppedArguments(plan.reportDir));
+    expect(added).toStrictEqual(spotbugsArgumentsFor(plan.reportDir, ON_ENGINE));
+    expect(noticeIn(plan)).toMatchObject({ failed: true });
     expect(messages).toHaveLength(1);
   });
 
@@ -353,7 +363,7 @@ describe('spotbugsOnEngine', () => {
     expect(started[0]?.argumentList.includes('--lombok')).toBe(false);
   });
 
-  it('leaves SpotBugs every pattern when a class file shows a processor rewrote its source', () => {
+  it('hands every pattern back to SpotBugs when a class file shows a processor rewrote its source', () => {
     const messages: string[] = [];
     const plan = processorPlanIn();
     const rewritten = finding('_Rewritten', 'p.A: field log');
@@ -364,11 +374,25 @@ describe('spotbugsOnEngine', () => {
     });
 
     expect(start?.finish()).toBe(false);
+    expect(start?.handBack).toStrictEqual(spotbugsDroppedArguments(plan.reportDir));
     expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
+    expect(noticeIn(plan)).toBeUndefined();
     expect(messages).toStrictEqual([
-      'nitpicker: the engine did not run its SpotBugs patterns, SpotBugs runs them: ' +
-        'a class file does not match its source (p.A: field log)\n',
+      'nitpicker: the engine handed its SpotBugs patterns back, SpotBugs runs them: ' +
+        'the engine a class file does not match its source (p.A: field log)\n',
     ]);
+  });
+
+  it('hands every pattern but the deliberate drops back to SpotBugs when a source does not parse', () => {
+    const plan = planIn();
+
+    const added = spotbugsOnEngine(plan, environment, {
+      run: engineWriting({ findings: [], syntaxErrorFiles: ['/src/p/A.java'] }),
+    });
+
+    expect(added).toStrictEqual(spotbugsDroppedArguments(plan.reportDir));
+    expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
+    expect(noticeIn(plan)).toBeUndefined();
   });
 
   it('takes the Lombok version the build names when the processor path has no manifest', () => {
@@ -462,36 +486,6 @@ describe('startSpotbugsOnEngine', () => {
 
     expect(beside?.alone).toBe(false);
     expect(alone?.alone).toBe(true);
-  });
-
-  it('says SpotBugs must run again, with no engine report left, when the engine fails', () => {
-    const plan = planIn();
-    const messages: string[] = [];
-
-    const engine = startSpotbugsOnEngine(plan, environment, {
-      run: () => ({ status: 3, stdout: '', stderr: 'broken' }),
-      log: { write: (text) => messages.push(text) },
-    });
-
-    expect(engine?.finish()).toBe(false);
-    expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
-    expect(existsSync(path.join(plan.reportDir, EXCLUDE_FILE))).toBe(false);
-    expect(messages).toEqual([
-      'nitpicker: the engine did not run its SpotBugs patterns, SpotBugs runs them: broken\n',
-    ]);
-  });
-
-  it('runs the engine in its own process when no runner is given, and says when it fails', () => {
-    const plan = planIn();
-    const messages: string[] = [];
-
-    const engine = startSpotbugsOnEngine(plan, environment, {
-      log: { write: (text) => messages.push(text) },
-    });
-
-    expect(engine?.finish()).toBe(false);
-    expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
-    expect(messages).toHaveLength(1);
   });
 
   it('starts nothing when the engine cannot run these sources', () => {

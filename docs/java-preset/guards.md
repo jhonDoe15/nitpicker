@@ -63,7 +63,7 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   request value is the framework's form, overriding methods, whose signature is fixed, and
   injection points the container fills (an injected field, a parameter of a `@Bean`, `@Autowired`
   or `@Inject` method or constructor, or of a stereotype class's only constructor), where
-  `Optional` is how Spring injects a bean that may be missing. On PMD (engine off or fallen back)
+  `Optional` is how Spring injects a bean that may be missing. On PMD (a module the engine hands back)
   injection points are still reported.
   `OptionalOfCollection` leaves fields, parameters and record components to
   `OptionalAsFieldOrParameter`. `StreamResourceNotClosed` skips a stream, or a chain of calls that

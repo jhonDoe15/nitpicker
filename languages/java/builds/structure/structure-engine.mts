@@ -8,6 +8,12 @@ import {
   type EngineHooks,
   type EngineLog,
 } from '../../../../shared/engine/engine-run.mts';
+import {
+  clearEngineNotice,
+  NO_ENGINE_REASON,
+  noticeFor,
+  writeEngineNotice,
+} from '../../../../shared/engine/notices/engine-notices.mts';
 
 export type StructureEnginePlan = {
   readonly structure: string;
@@ -45,10 +51,30 @@ function leftToJvm(plan: StructureEnginePlan, reason: string, log: EngineLog | u
   return false;
 }
 
+const STRUCTURE_STEP = {
+  step: 'structure',
+  tool: 'structure',
+  label: 'StructureMetrics',
+  unchecked: 'The structure metrics (method size, nesting, complexity and the CRAP check)',
+};
+const LEFT_TO_JVM = 3;
+
+function notChecked(plan: StructureEnginePlan, reason: string, failed: boolean): true {
+  writeFileSync(plan.structure, '[]');
+  writeFileSync(plan.classes, '{"files":{},"classes":[]}');
+  writeFileSync(
+    path.join(path.dirname(plan.structure), STRUCTURE_ENGINE_LOG),
+    `not measured: ${reason}\n`,
+  );
+  writeEngineNotice(path.dirname(plan.structure), noticeFor(STRUCTURE_STEP, reason, failed));
+  return true;
+}
+
 /**
  * The engine's part of the structure metrics as steps (see `runSteps`): ends true once the engine wrote
- * structure.json and classes.json, false, with no report left behind, when the engine is off or declines the
- * module (exit status 3 with the reason on stderr), so the caller runs StructureMetrics instead.
+ * structure.json and classes.json (empty, with a notice, when the engine is off or fails), false, with no report
+ * left behind, when the engine declines the module (exit status 3 with the reason on stderr), so the caller runs
+ * StructureMetrics instead.
  */
 export function* structureSteps(
   plan: StructureEnginePlan,
@@ -58,9 +84,13 @@ export function* structureSteps(
   const logFile = path.join(path.dirname(plan.structure), STRUCTURE_ENGINE_LOG);
   removeReports(plan);
   rmSync(logFile, { force: true });
-  const binary = findEngine(environment);
-  if (binary === undefined || plan.roots.length === 0) {
+  clearEngineNotice(path.dirname(plan.structure), STRUCTURE_STEP.step);
+  if (plan.roots.length === 0) {
     return false;
+  }
+  const binary = findEngine(environment);
+  if (binary === undefined) {
+    return notChecked(plan, NO_ENGINE_REASON, false);
   }
   const { status, stderr } = yield {
     argumentList: [
@@ -76,8 +106,12 @@ export function* structureSteps(
     binary,
     environment,
   };
+  const why = stderr.trim() === '' ? `exit status ${String(status)}` : stderr.trim();
+  if (status === LEFT_TO_JVM) {
+    return leftToJvm(plan, why, log);
+  }
   if (status !== 0 || !existsSync(plan.structure) || !existsSync(plan.classes)) {
-    return leftToJvm(plan, stderr.trim() || `exit status ${String(status)}`, log);
+    return notChecked(plan, `the engine failed: ${why}`, true);
   }
   writeFileSync(logFile, ENGINE_USED);
   return true;

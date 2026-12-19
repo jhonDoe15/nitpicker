@@ -117,13 +117,14 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
     expect(readFileSync(path.join(reportDir, 'spotbugs-engine-visible.txt'), 'utf8')).toBe('');
   });
 
-  it('runs SpotBugs again with only the deliberate drops when the engine fails', () => {
+  it('runs SpotBugs once, on its own detectors, and writes a failure notice when the engine fails', () => {
     const { runs, reportDir } = runWith(true);
 
-    expect(runs).toHaveLength(2);
+    expect(runs).toHaveLength(1);
     expect(runs[0]).toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
-    expect(runs[1]).not.toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
-    expect(omitted(runs[1])).toBe(omittedDetectorNames([]).join(','));
+    expect(readFileSync(path.join(reportDir, 'engine-notice-spotbugs.json'), 'utf8')).toContain(
+      '"failed":true',
+    );
   });
 
   it('starts no SpotBugs when the engine covers every enabled detector', () => {
@@ -136,11 +137,10 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
     expect(readFileSync(path.join(reportDir, 'spotbugs-engine.sarif'), 'utf8')).toBe(EMPTY_SARIF);
   });
 
-  it('runs SpotBugs once with only the deliberate drops when the engine covering the detectors fails', () => {
+  it('starts no SpotBugs when the engine covering the detectors fails', () => {
     const { runs, reportDir } = runWith(true, { NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' });
 
-    expect(runs).toHaveLength(1);
-    expect(runs[0]).not.toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
-    expect(omitted(runs[0])).toBe(omittedDetectorNames([]).join(','));
+    expect(runs).toEqual([]);
+    expect(readFileSync(path.join(reportDir, 'spotbugs.sarif'), 'utf8')).toBe(EMPTY_SARIF);
   });
 });

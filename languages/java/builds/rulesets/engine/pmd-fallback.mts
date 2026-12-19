@@ -7,8 +7,12 @@ import {
 } from '../../../../../shared/engine/engine-run.mts';
 import { TOOL_TIMEOUT_MS } from '../../../../../shared/processes/deadlines.mts';
 import { HAND_BACK_RULE, type EngineFinding } from '../../../../../shared/engine/engine-rows.mts';
-import { engineReadsJdk } from '../../../../../shared/engine/engine-binary.mts';
 import { messageOf } from '../../../../../shared/values/readers.mts';
+import { engineReadsJdk } from '../../../../../shared/engine/engine-binary.mts';
+import {
+  NO_ENGINE_REASON,
+  noJdkReason,
+} from '../../../../../shared/engine/notices/engine-notices.mts';
 import type { EngineRule } from './pmd-rule-parts.mts';
 import {
   wholeRunOnEngine,
@@ -47,7 +51,7 @@ export function logFallback(
   }
 }
 
-/** Every ruleset for PMD, as when the engine is off; the reasons, if any, go to the log in one line. */
+/** Every ruleset for PMD, for a module the engine hands back; the reasons, if any, go to the log in one line. */
 export function fellBack(
   { rulesets, reportDir }: { readonly rulesets: readonly string[]; readonly reportDir: string },
   log: EngineLog | undefined,
@@ -77,8 +81,8 @@ function loadStop(
 }
 
 /**
- * What stops the engine from answering before it starts: the reasons to log, an empty list to stay
- * quiet (nothing for the engine to run), or undefined to go on.
+ * What stops the engine from answering before it starts, once it is known to be there: the reasons to
+ * log, an empty list to stay quiet (nothing for the engine to run), or undefined to go on.
  *
  * PMD drops a ruleset it rejects (an unknown property, priority 9, a bad pattern) and still runs the
  * others, with only stderr to say so. A rule the engine answers from such a file would report where PMD
@@ -90,14 +94,19 @@ export function stopBeforeEngine({
   rules,
   loadCheck,
 }: EngineStop): readonly string[] | undefined {
-  const { splits, unsplit } = found;
-  if (unsplit.length > 0 || !wholeRunOnEngine(plan, splits)) {
-    return [...unsplit, ...[...splits.values()].flatMap((split) => split.reasons)];
-  }
-  if (rules.length === 0 || !engineReadsJdk(plan.javaHome)) {
-    return [];
-  }
-  return loadStop(plan, splits, loadCheck);
+  return (
+    projectStop(plan, found) ?? (rules.length === 0 ? [] : loadStop(plan, found.splits, loadCheck))
+  );
+}
+
+/** The project's rulesets that keep every ruleset on PMD, wherever the engine stands; undefined when none. */
+export function projectStop(
+  plan: SplitPlan,
+  { splits, unsplit }: EngineSplits,
+): string[] | undefined {
+  return unsplit.length > 0 || !wholeRunOnEngine(plan, splits)
+    ? [...unsplit, ...[...splits.values()].flatMap((split) => split.reasons)]
+    : undefined;
 }
 
 /** The rules the engine handed back, as one log reason; undefined when it answered every rule. */
@@ -113,6 +122,16 @@ export function handBackReason(rows: readonly EngineFinding[]): string | undefin
   return names.length === 0
     ? undefined
     : `the engine handed back ${withMore(shown, Math.max(0, names.length - SHOWN_HAND_BACKS))}`;
+}
+
+export function unavailableReason(
+  plan: { readonly javaHome: string },
+  binary: string | undefined,
+): string | undefined {
+  if (binary === undefined) {
+    return NO_ENGINE_REASON;
+  }
+  return engineReadsJdk(plan.javaHome) ? undefined : noJdkReason(plan.javaHome);
 }
 
 const LOAD_CHECK_REPORT = 'pmd-load-check.txt';
