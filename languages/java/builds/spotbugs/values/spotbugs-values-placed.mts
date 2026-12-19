@@ -6,6 +6,8 @@ const NOTE = 'note';
 const SHOWN = 'shown';
 
 export const VALUE_DETECTORS: Readonly<Record<string, readonly string[]>> = {
+  SynchronizeOnClassLiteralNotGetClass: ['WL_USING_GETCLASS_RATHER_THAN_CLASS_LITERAL'],
+  VarArgsProblems: ['VA_PRIMITIVE_ARRAY_PASSED_TO_OBJECT_VARARG'],
   OptionalReturnNull: ['NP_OPTIONAL_RETURN_NULL'],
   FindBadEndOfStreamCheck: ['EOS_BAD_END_OF_STREAM_CHECK'],
   DontIgnoreResultOfPutIfAbsent: ['RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED'],
@@ -43,6 +45,14 @@ export const VALUES_PLACED: Readonly<Record<string, Placed>> = {
     text: 'Hard coded key',
     levels: { 1: WARNING, 2: WARNING },
     placement: SHOWN,
+  },
+  WL_USING_GETCLASS_RATHER_THAN_CLASS_LITERAL: {
+    text: 'Synchronization on getClass rather than class literal',
+    levels: { 1: WARNING, 2: WARNING },
+  },
+  VA_PRIMITIVE_ARRAY_PASSED_TO_OBJECT_VARARG: {
+    text: 'Primitive array passed to function expecting a variable number of object arguments',
+    levels: { 1: ERROR, 2: ERROR },
   },
   NP_OPTIONAL_RETURN_NULL: {
     text: 'Method with Optional return type returns explicit null',
