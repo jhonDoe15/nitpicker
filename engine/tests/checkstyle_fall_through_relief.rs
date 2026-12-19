@@ -42,10 +42,10 @@ fn fall_through_lines() -> Vec<u64> {
         .arg(&out)
         .status()
         .expect("engine runs");
-    assert!(status.success());
-    let text = std::fs::read_to_string(&out).expect("report");
-    let report: serde_json::Value = serde_json::from_str(&text).expect("json");
+    let text = std::fs::read_to_string(&out);
     let _ = std::fs::remove_dir_all(&root);
+    assert!(status.success());
+    let report: serde_json::Value = serde_json::from_str(&text.expect("report")).expect("json");
     let mut lines: Vec<u64> = report["findings"]
         .as_array()
         .expect("findings")
