@@ -11,4 +11,10 @@ describe("the lint policy registry's data", () => {
 
     expect(committed).toBe(await ruleMetaSource(REPOSITORY_ROOT));
   });
+
+  it('holds no path of the checkout it was generated in', async () => {
+    const generated = await ruleMetaSource(REPOSITORY_ROOT);
+
+    expect(generated.includes(REPOSITORY_ROOT)).toBe(false);
+  });
 });
