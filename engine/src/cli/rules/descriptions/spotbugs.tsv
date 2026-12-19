@@ -182,6 +182,7 @@ PA_PUBLIC_ARRAY_ATTRIBUTE	spotbugs/PA_PUBLIC_ARRAY_ATTRIBUTE	Array type field is
 PA_PUBLIC_PRIMITIVE_ATTRIBUTE	spotbugs/PA_PUBLIC_PRIMITIVE_ATTRIBUTE	Primitive field is public
 PREDICTABLE_RANDOM	own	java.util.Random or Math.random where the value may need to be unguessable.
 PREDICTABLE_RANDOM_SCALA	own	scala.util.Random where the value may need to be unguessable.
+QBA_QUESTIONABLE_BOOLEAN_ASSIGNMENT	spotbugs/QBA_QUESTIONABLE_BOOLEAN_ASSIGNMENT	Method assigns boolean literal in boolean expression
 QF_QUESTIONABLE_FOR_LOOP	spotbugs/QF_QUESTIONABLE_FOR_LOOP	Complicated subtle or wrong increment in for loop
 RANGE_ARRAY_INDEX	spotbugs/RANGE_ARRAY_INDEX	Array index is out of bounds
 RANGE_ARRAY_LENGTH	spotbugs/RANGE_ARRAY_LENGTH	Array length is out of bounds

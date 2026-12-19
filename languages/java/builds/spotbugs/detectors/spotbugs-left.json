@@ -84,7 +84,6 @@
   "FindPuzzlers",
   "IntCast2LongAsInstant",
   "ConfusedInheritance",
-  "QuestionableBooleanAssignment",
   "AppendingToAnObjectOutputStream",
   "FindUnrelatedTypesInGenericContainer",
   "CrossSiteScripting",

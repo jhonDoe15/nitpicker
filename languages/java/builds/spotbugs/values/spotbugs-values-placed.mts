@@ -9,6 +9,7 @@ export const VALUE_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   OptionalReturnNull: ['NP_OPTIONAL_RETURN_NULL'],
   FindBadEndOfStreamCheck: ['EOS_BAD_END_OF_STREAM_CHECK'],
   FindBadForLoop: ['QF_QUESTIONABLE_FOR_LOOP'],
+  QuestionableBooleanAssignment: ['QBA_QUESTIONABLE_BOOLEAN_ASSIGNMENT'],
   DontIgnoreResultOfPutIfAbsent: ['RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED'],
 };
 
@@ -57,6 +58,10 @@ export const VALUES_PLACED: Readonly<Record<string, Placed>> = {
   QF_QUESTIONABLE_FOR_LOOP: {
     text: 'Complicated, subtle or wrong increment in for-loop',
     levels: { 2: NOTE },
+  },
+  QBA_QUESTIONABLE_BOOLEAN_ASSIGNMENT: {
+    text: 'Method assigns boolean literal in boolean expression',
+    levels: { 1: ERROR },
   },
   RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED: {
     text: 'Return value of putIfAbsent ignored, value passed to putIfAbsent reused',
