@@ -16,7 +16,8 @@ import { wholeRecordOfFile, type PlanRecord } from './skip/plan-record.mts';
 /**
  * `cpus` and `memory` (bytes) size the pool and default to the machine's (see `poolWidth`). A
  * `launch` hook starts one engine call and returns its wait; a `run` hook runs each call to its end
- * before the next starts. `oneProcess` `'on'` (`'auto'`, the default, without hooks) holds the sets for `java-module` (see `setsLaunch`).
+ * before the next starts. `oneProcess` `'on'` (`'auto'`, the default, without hooks) holds the sets
+ * for `java-module` (see `setsLaunch`).
  */
 export type ErrorProneHooks = EngineHooks & {
   readonly cpus?: number;
@@ -34,7 +35,6 @@ export type SetSetting = {
   readonly environment: EngineEnvironment;
   readonly launch: EngineLaunch;
   readonly javaHome: string;
-  readonly records: PlanRecord[];
   readonly record: (record: PlanRecord) => void;
   readonly log: { write(text: string): unknown };
 };
@@ -53,7 +53,7 @@ function wholeAfter(file: string, error: unknown, setting: SetSetting): EngineDi
   setting.log.write(
     `nitpicker: the engine did not run its Error Prone checks, Error Prone runs them: ${reason}\n`,
   );
-  setting.records.push(wholeRecordOfFile(file, reason));
+  setting.record(wholeRecordOfFile(file, reason));
   return [];
 }
 
@@ -68,7 +68,7 @@ function startedOrWhole(file: string, setting: SetSetting, start: SetStart) {
 
 function startSet(
   file: string,
-  shared: Omit<SetSetting, 'records' | 'record' | 'log'>,
+  shared: Omit<SetSetting, 'record' | 'log'>,
   start: SetStart,
 ): () => SetOutcome {
   const records: PlanRecord[] = [];
@@ -78,7 +78,6 @@ function startSet(
   }
   const setting = {
     ...shared,
-    records,
     record,
     log: { write: (text: string) => lines.push(text) },
   };
@@ -129,7 +128,7 @@ export function poolWidth(
  */
 export function runSets(
   files: readonly string[],
-  shared: Omit<SetSetting, 'records' | 'record' | 'log'>,
+  shared: Omit<SetSetting, 'record' | 'log'>,
   {
     start,
     cpus = availableParallelism(),

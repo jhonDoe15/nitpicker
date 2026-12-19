@@ -23,7 +23,6 @@ export function withoutHandedBack<Row extends { readonly rule: string; readonly 
   return rows.filter(({ rule, file }) => !(back.get(file) ?? []).includes(rule));
 }
 
-/** The record of a source set where Error Prone does not start although the engine handed files back. */
 function handBackRecord(
   name: string,
   set: ArgumentSet,
@@ -40,7 +39,6 @@ function handBackRecord(
   };
 }
 
-/** One line for the log: the files of the source set that no Error Prone check looked at for the checks handed back. */
 function handBackLine(name: string, back: ReadonlyMap<string, readonly string[]>): string {
   const checks = new Set([...back.values()].flat()).size;
   const files = back.size === 1 ? '1 file' : `${String(back.size)} files`;

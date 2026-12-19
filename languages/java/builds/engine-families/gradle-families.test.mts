@@ -85,7 +85,14 @@ describe('runGradleFamilies', () => {
 
     expect(JSON.parse(readFileSync(outcome, 'utf8'))).toEqual({ answered: ['structure', 'cpd'] });
     expect(readFileSync(path.join(report, 'structure.json'), 'utf8')).toBe('[]');
-    expect(readFileSync(path.join(report, 'cpd.xml'), 'utf8')).toContain('<pmd-cpd');
+    expect(readFileSync(path.join(report, 'cpd.xml'), 'utf8')).toBe(
+      [
+        '<?xml version="1.0" encoding="UTF-8" standalone="no"?>',
+        '<pmd-cpd xmlns="https://pmd-code.org/schema/cpd-report" version="1.0.0">',
+        '</pmd-cpd>',
+        '',
+      ].join('\n'),
+    );
     expect(existsSync(path.join(report, 'engine-notice-structure.json'))).toBe(true);
     expect(existsSync(path.join(report, 'engine-notice-cpd.json'))).toBe(true);
   });

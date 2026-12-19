@@ -60,6 +60,16 @@ describe('runSteps', () => {
     }).toThrow('spawn failed');
     expect(cleaned).toStrictEqual(['a']);
   });
+
+  it('throws when a family yields no call before it ends', () => {
+    const broken = Object.assign(family(['a'], []), {
+      next: () => ({ done: false, value: undefined }),
+    });
+
+    expect(() => runSteps(broken, () => DONE)).toThrow(
+      'The engine steps stopped before they finished',
+    );
+  });
 });
 
 describe('runStepsTogether', () => {

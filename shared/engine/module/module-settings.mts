@@ -66,6 +66,33 @@ function runFileIsPerRequest(file: string | undefined): boolean {
   );
 }
 
+type Taken =
+  | { readonly kind: 'rejected' }
+  | {
+      readonly kind: 'taken';
+      readonly setting: readonly [string, string | undefined] | undefined;
+      readonly skip: number;
+    };
+
+function takenFrom(argument: string, next: string | undefined): Taken {
+  if (argument === '--debug' || (argument === '--run' && !runFileIsPerRequest(next))) {
+    return { kind: 'rejected' };
+  }
+  const takesValue = BUILD_WIDE_SETTINGS.get(argument);
+  if (takesValue !== undefined) {
+    return {
+      kind: 'taken',
+      setting: [argument, takesValue ? next : undefined],
+      skip: takesValue ? 1 : 0,
+    };
+  }
+  return {
+    kind: 'taken',
+    setting: undefined,
+    skip: argument === '--run' || PER_REQUEST_SETTINGS.has(argument) ? 1 : 0,
+  };
+}
+
 /**
  * The build-wide settings a call gives, in order, or undefined when the call cannot be a family: it
  * gives `--debug`, or a `--run` file that sets more than the family's own settings.
@@ -78,19 +105,14 @@ export function buildWideOf(argumentList: readonly string[]): BuildWide | undefi
       skipped -= 1;
       continue;
     }
-    if (
-      argument === '--debug' ||
-      (argument === '--run' && !runFileIsPerRequest(argumentList[at + 1]))
-    ) {
+    const taken = takenFrom(argument, argumentList[at + 1]);
+    if (taken.kind === 'rejected') {
       return undefined;
     }
-    const takesValue = BUILD_WIDE_SETTINGS.get(argument);
-    if (takesValue !== undefined) {
-      found.push([argument, takesValue ? argumentList[at + 1] : undefined]);
-      skipped = takesValue ? 1 : 0;
-    } else if (argument === '--run' || PER_REQUEST_SETTINGS.has(argument)) {
-      skipped = 1;
+    if (taken.setting !== undefined) {
+      found.push([...taken.setting]);
     }
+    skipped = taken.skip;
   }
   return found;
 }

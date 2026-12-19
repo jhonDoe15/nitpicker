@@ -4,11 +4,19 @@ import { withGuardChecks } from '../checkstyle/checkstyle-config.mts';
 
 export type RulesPlan = Readonly<Record<string, unknown>>;
 
+function parsedPlan(file: string): unknown {
+  try {
+    return JSON.parse(
+      readFileSync(file, 'utf8'),
+      (_: string, value: unknown) => value ?? undefined,
+    );
+  } catch {
+    throw new TypeError(`${file} must hold a rule configuration plan object`);
+  }
+}
+
 export function readPlan(file: string): RulesPlan {
-  const plan: unknown = JSON.parse(
-    readFileSync(file, 'utf8'),
-    (_: string, value: unknown) => value ?? undefined,
-  );
+  const plan = parsedPlan(file);
   if (typeof plan !== 'object' || plan === null || Array.isArray(plan)) {
     throw new TypeError(`${file} must hold a rule configuration plan object`);
   }

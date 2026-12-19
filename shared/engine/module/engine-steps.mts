@@ -48,7 +48,10 @@ export function runSteps<T>(steps: EngineSteps<T>, run: EngineStart = blocking):
   )) {
     step = resumed(steps, () => run(argumentList, options));
   }
-  return (step as IteratorReturnResult<T>).value;
+  if (step.done !== true) {
+    throw new Error('The engine steps stopped before they finished');
+  }
+  return step.value;
 }
 
 type Advance = () => IteratorResult<EngineStep, unknown>;

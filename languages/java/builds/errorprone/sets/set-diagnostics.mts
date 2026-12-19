@@ -61,7 +61,7 @@ function announcePlan(
   const { set, name } = planned;
   const { plan, flags } = narrowedPlan(set.head, planned.plan, planned.levels);
   writeFileSync(file, plannedArguments(set, plan, flags));
-  setting.records.push(planRecord(name, set, { plan, asked: planned.plan }));
+  setting.record(planRecord(name, set, { plan, asked: planned.plan }));
   setting.log.write(planLine(name, set, plan));
   return plan;
 }
@@ -84,9 +84,9 @@ export function engineSetOf(
   const whole = wholeReason(set, levels);
   if (whole !== undefined) {
     setting.log.write(`nitpicker: Error Prone compiles ${name} whole: ${whole}\n`);
-    setting.records.push(wholeRecord(name, set.sources.length, whole));
+    setting.record(wholeRecord(name, set.sources.length, whole));
   } else if (set.sources.length === 0) {
-    setting.records.push(planRecord(name, set, { plan: { kind: 'none' } }));
+    setting.record(planRecord(name, set, { plan: { kind: 'none' } }));
   }
   return whole !== undefined || levels === undefined || set.sources.length === 0
     ? undefined
@@ -102,7 +102,7 @@ function changedClass(report: unknown, { set, name }: EngineSet, setting: Settin
   if (rewritten !== undefined) {
     const reason = `a class file does not match its source (${rewritten})`;
     setting.log.write(`nitpicker: Error Prone compiles ${name} whole: ${reason}\n`);
-    setting.records.push(wholeRecord(name, set.sources.length, reason));
+    setting.record(wholeRecord(name, set.sources.length, reason));
   }
   return rewritten !== undefined;
 }

@@ -2,6 +2,7 @@ import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 
+const EXECUTABLE_MODE = 0o755;
 const FAKE_ENGINE = [
   "const fs = require('node:fs');",
   'const [log, ...args] = process.argv.slice(2);',
@@ -33,13 +34,13 @@ export function fakeEngine(root: string): { readonly binary: string; readonly lo
   writeFileSync(script, FAKE_ENGINE);
   const binary = path.join(root, 'nitpicker-engine');
   writeFileSync(binary, `#!/bin/sh\nexec "${process.execPath}" "${script}" "${log}" "$@"\n`);
-  chmodSync(binary, 0o755);
+  chmodSync(binary, EXECUTABLE_MODE);
   return { binary, log };
 }
 
 export function engineFamilyCalls(log: string): string[][] {
   return readFileSync(log, 'utf8')
     .trim()
-    .split('\n')
+    .split(/\r\n|\r|\n/u)
     .map((line) => listOf(fieldOf(parseJson(line), 'families')).map(textOf));
 }

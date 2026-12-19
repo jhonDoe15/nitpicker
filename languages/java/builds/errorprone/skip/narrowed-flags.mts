@@ -84,9 +84,15 @@ function sharesName(check: string, kept: ReadonlySet<string>): boolean {
 }
 
 function namedTogether(grown: ReadonlySet<string>, wanted: CheckLevels): ReadonlySet<string> {
-  const sharing = [...wanted.keys()].filter((name) => sharesName(name, grown));
-  const next = new Set([...grown, ...sharing]);
-  return next.size === grown.size ? next : namedTogether(next, wanted);
+  const rounds: ReadonlySet<string>[] = [grown];
+  for (const current of rounds) {
+    const sharing = [...wanted.keys()].filter((name) => sharesName(name, current));
+    const next = new Set([...current, ...sharing]);
+    if (next.size !== current.size) {
+      rounds.push(next);
+    }
+  }
+  return rounds.at(-1) ?? grown;
 }
 
 function wholeRunFlags(wanted: CheckLevels): string[] {

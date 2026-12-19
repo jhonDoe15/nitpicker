@@ -8,7 +8,6 @@ import { moduleLaunch } from '../../../../shared/engine/module/module-launch.mts
 import {
   runStepsTogether,
   type EngineSteps,
-  type TogetherOptions,
 } from '../../../../shared/engine/module/engine-steps.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { checkstyleEnginePlanOf, checkstyleSteps } from '../checkstyle/checkstyle-engine.mts';
@@ -63,7 +62,6 @@ function familyOf(value: unknown): Family {
 
 type GradleFamiliesOptions = {
   readonly log?: EngineLog | undefined;
-  readonly together?: TogetherOptions | undefined;
 };
 
 /**
@@ -75,15 +73,12 @@ type GradleFamiliesOptions = {
 export function runGradleFamilies(
   plan: RulesPlan,
   environment: EngineEnvironment,
-  {
-    log,
-    together = { launch: moduleLaunch(engineLaunch({}, 'detached'), { log }) },
-  }: GradleFamiliesOptions = {},
+  { log }: GradleFamiliesOptions = {},
 ): void {
   const families = listOf(plan['families']).map(familyOf);
   const outcomes = runStepsTogether(
     families.map((family) => familySteps(family, environment, log)),
-    together,
+    { launch: moduleLaunch(engineLaunch({}, 'detached'), { log }) },
   );
   const answered = families.filter((_, at) => outcomes[at]?.ok === true).map(({ name }) => name);
   writeFileSync(planText(plan, 'outcome'), `${JSON.stringify({ answered })}\n`);

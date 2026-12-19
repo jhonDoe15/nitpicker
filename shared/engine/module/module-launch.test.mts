@@ -73,13 +73,12 @@ describe('moduleLaunch', () => {
       '/jdk',
       'java-module',
     ]);
-    expect(engine.calls[0]?.request).toStrictEqual({
-      handBack: expect.stringMatching(/hand-back\.json$/u),
-      families: [
-        { name: 'family-0', command: 'java', arguments: MAIN },
-        { name: 'family-1', command: 'java', arguments: TEST },
-      ],
-    });
+    const request = engine.calls[0]?.request;
+    expect(path.basename(textOf(fieldOf(request, 'handBack')))).toBe('hand-back.json');
+    expect(fieldOf(request, 'families')).toStrictEqual([
+      { name: 'family-0', command: 'java', arguments: MAIN },
+      { name: 'family-1', command: 'java', arguments: TEST },
+    ]);
   });
 
   it('gives a handed back family the status and reason its own call would end with', () => {
@@ -106,11 +105,9 @@ describe('moduleLaunch', () => {
     const test = launch(TEST, OPTIONS);
 
     expect([main(), test()]).toStrictEqual([DONE, DONE]);
-    expect(engine.calls.map(({ argumentList }) => argumentList.at(-1))).toStrictEqual([
-      expect.stringMatching(/request\.json$/u),
-      'main.json',
-      'test.json',
-    ]);
+    expect(
+      engine.calls.map(({ argumentList }) => path.basename(argumentList.at(-1) ?? '')),
+    ).toStrictEqual(['request.json', 'main.json', 'test.json']);
     expect(notes).toStrictEqual([
       'nitpicker: the engine could not answer 2 calls in one process, each runs alone: unknown command\n',
     ]);

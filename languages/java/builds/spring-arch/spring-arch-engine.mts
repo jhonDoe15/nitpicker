@@ -97,6 +97,11 @@ function* engineCall(
   }
 }
 
+function engineFailure({ status, stderr }: Pick<EngineRun, 'status' | 'stderr'>): string {
+  const why = stderr.trim() === '' ? `exit status ${String(status)}` : stderr.trim();
+  return `the engine failed: ${why}`;
+}
+
 /**
  * The engine's part of the Spring architecture rules as steps (see `runSteps`): ends true once spring-arch.json is
  * written for a module, by the engine as ArchRules would, or empty with a notice when the engine is off, cannot
@@ -119,10 +124,8 @@ export function* springArchSteps(
     return notChecked(plan, { reason: noJdkReason(plan.javaHome), failed: false }, log);
   }
   const ran = yield* engineCall(plan, { binary, environment });
-  const { status, stderr } = ran;
-  if (status !== 0 || !existsSync(plan.output)) {
-    const why = stderr.trim() === '' ? `exit status ${String(status)}` : stderr.trim();
-    return notChecked(plan, { reason: `the engine failed: ${why}`, failed: true }, log);
+  if (ran.status !== 0 || !existsSync(plan.output)) {
+    return notChecked(plan, { reason: engineFailure(ran), failed: true }, log);
   }
   writeFileSync(path.join(directory, SPRING_ARCH_ENGINE_LOG), ENGINE_USED);
   return true;
