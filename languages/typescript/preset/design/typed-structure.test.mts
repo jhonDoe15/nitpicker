@@ -139,7 +139,9 @@ it('reports a failed plan for its own check and still runs the other one', () =>
 it('reports nothing for the checks that asked the engine and leaves one notice without it', async () => {
   const root = scriptProject('/** @param {string} options */');
   const { value, runNotes, failures } = await withEngineNotices(() =>
-    Promise.resolve(typedStructureOf(root, { NITPICKER_ENGINE: 'off' })),
+    Promise.resolve(
+      typedStructureOf(root, { NITPICKER_ENGINE: 'off', NITPICKER_TYPED_ENGINE: undefined }),
+    ),
   );
 
   expect([value, runNotes.length, failures]).toEqual([
