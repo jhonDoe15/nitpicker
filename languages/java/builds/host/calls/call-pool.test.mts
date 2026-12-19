@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { callPool, type CallPool } from './call-pool.mts';
 import { CALL_DONE } from './call-protocol.mts';
 import type { PoolRequest } from './call-pool.mts';
@@ -219,5 +219,64 @@ describe('callPool', () => {
       stdout: '',
       unserved: true,
     });
+  });
+
+  it('adds what the server wrote to stderr to the failure of a call it dropped', async () => {
+    const reply = await started().run(request('crashingLoudly', []), TIMEOUT_MS);
+
+    expect(reply).toEqual({
+      status: 1,
+      message: 'the Node call host ended (exit code 3): boom',
+      stderr: 'boom',
+      stdout: '',
+    });
+  });
+});
+
+const FAKE_SERVER = `#!${process.execPath}
+const { createInterface } = require('node:readline');
+const { writeFileSync } = require('node:fs');
+writeFileSync(process.env.FAKE_PID_FILE, String(process.pid));
+createInterface({ input: process.stdin }).on('line', (line) => {
+  const reply = '\\0nitpicker-call:' + JSON.parse(line).id + ':{"status":0,"value":"ok"}\\nstray\\n';
+  process.stdout.write(reply, () => process.exit(0));
+});
+`;
+
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+describe('callPool with a server that answers without stderr and then ends', () => {
+  it('reads a reply without stderr, ignores later output, and replaces the ended server', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-calls-'));
+    roots.push(root);
+    const node = path.join(root, 'fake-node');
+    const pidFile = path.join(root, 'pid');
+    writeFileSync(node, FAKE_SERVER);
+    chmodSync(node, 0o755);
+    const pool = callPool({ node, environment: { ...process.env, FAKE_PID_FILE: pidFile } });
+    pools.push(pool);
+
+    const first = await pool.run(request('any', []), TIMEOUT_MS);
+    await vi.waitFor(() => {
+      if (!existsSync(pidFile) || isAlive(Number(readFileSync(pidFile, 'utf8')))) {
+        throw new Error('the fake server is still running');
+      }
+    });
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+    const second = await pool.run(request('any', []), TIMEOUT_MS);
+
+    expect([first, second]).toEqual([
+      { status: 0, value: 'ok', stderr: '', stdout: '' },
+      { status: 0, value: 'ok', stderr: '', stdout: '' },
+    ]);
   });
 });

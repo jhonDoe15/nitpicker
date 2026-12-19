@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { zipOf } from '../../../../../shared/test-support/archives/zip-writer.mts';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { engineFamilyCalls, fakeEngine } from '../../../builds/test-support/fake-module-engine.mts';
@@ -65,6 +65,24 @@ describe('runEngineFamilies', () => {
       path.join(basedir, 'src/main/java/A.java'),
     );
     expect(existsSync(path.join(reportDir, 'checkstyle-test.xml'))).toBe(false);
+  });
+
+  it('hands an injected spawn to every family', () => {
+    const { basedir, module, jar, reportDir } = moduleProject();
+    const { binary } = fakeEngine(basedir);
+    const environment = { NITPICKER_ENGINE: binary, PATH: process.env['PATH'] };
+    const base = { module, reportDir, tools: { checkstyle: [jar] }, configs: {}, environment };
+    const spawn = vi.fn();
+
+    runEngineFamilies({
+      spawn,
+      structure: base,
+      checkstyle: { ...base, pinned: { checkstyle: VERSION }, style: {} },
+      checks: { ...base, coverageModule: module },
+    });
+
+    expect(readFileSync(path.join(reportDir, 'cpd.xml'), 'utf8')).toBe('<pmd-cpd/>\n');
+    expect(spawn).toHaveBeenCalledTimes(0);
   });
 
   it('runs the test Checkstyle pass after the main one, and the Spring rules beside the process', () => {
