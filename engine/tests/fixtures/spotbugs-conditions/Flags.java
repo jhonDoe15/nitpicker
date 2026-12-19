@@ -23,12 +23,19 @@ class Flags {
         do {
             use();
         } while (b = false);
-
+        for (; a = false; ) use();
         return a = true;
     }
 
     void repeat(boolean a) {
         for (; a = false; ) use();
+    }
+
+    void nested(boolean a, boolean b) {
+        if (a = true) {
+            if (b = false) use();
+        }
+        if (a = false) use();
     }
 
     void use() {}
