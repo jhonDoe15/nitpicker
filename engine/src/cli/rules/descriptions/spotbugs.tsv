@@ -114,6 +114,7 @@ INT_BAD_COMPARISON_WITH_SIGNED_BYTE	spotbugs/INT_BAD_COMPARISON_WITH_SIGNED_BYTE
 INT_BAD_REM_BY_1	spotbugs/INT_BAD_REM_BY_1	Integer remainder modulo 1
 INT_VACUOUS_BIT_OPERATION	spotbugs/INT_VACUOUS_BIT_OPERATION	Vacuous bit mask operation on integer value
 INT_VACUOUS_COMPARISON	spotbugs/INT_VACUOUS_COMPARISON	Vacuous comparison of integer value
+IO_APPENDING_TO_OBJECT_OUTPUT_STREAM	spotbugs/IO_APPENDING_TO_OBJECT_OUTPUT_STREAM	Doomed attempt to append to an object output stream
 IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN	spotbugs/IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN	A parameter is dead upon entry to a method but overwritten
 IS2_INCONSISTENT_SYNC	spotbugs/IS2_INCONSISTENT_SYNC	Inconsistent synchronization
 IT_NO_SUCH_ELEMENT	spotbugs/IT_NO_SUCH_ELEMENT	Iterator next method cannot throw nosuchelementexception
@@ -235,6 +236,8 @@ SING_SINGLETON_IMPLEMENTS_CLONEABLE	spotbugs/SING_SINGLETON_IMPLEMENTS_CLONEABLE
 SING_SINGLETON_IMPLEMENTS_CLONE_METHOD	spotbugs/SING_SINGLETON_IMPLEMENTS_CLONE_METHOD	Class using singleton design pattern implements clone method without being an unconditional clonenotsupportedexception thrower
 SING_SINGLETON_IMPLEMENTS_SERIALIZABLE	spotbugs/SING_SINGLETON_IMPLEMENTS_SERIALIZABLE	Class using singleton design pattern directly or indirectly implements serializable interface
 SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE	spotbugs/SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE	Class using singleton design pattern indirectly implements cloneable interface
+SQL_BAD_PREPARED_STATEMENT_ACCESS	spotbugs/SQL_BAD_PREPARED_STATEMENT_ACCESS	Method attempts to access a prepared statement parameter with index 0
+SQL_BAD_RESULTSET_ACCESS	spotbugs/SQL_BAD_RESULTSET_ACCESS	Method attempts to access a result set field with index 0
 SQL_INJECTION	own	An SQL query built from a value the code does not control.
 SQL_INJECTION_HIBERNATE	own	A Hibernate HQL or SQL query built from a value the code does not control.
 SQL_INJECTION_JDBC	own	A JDBC query built from a value the code does not control.
