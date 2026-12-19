@@ -218,11 +218,11 @@ export function survivingRows(
 ): {
   readonly crashes: ReadonlyMap<string, readonly string[]>;
   readonly found: EngineRow[];
-  readonly all: EngineRow[];
+  readonly withCrashed: EngineRow[];
 } {
   const crashes = crashesOf(report, [...checks.selected, ...checks.remaining], passes);
-  const all = rowsOf(report, checks.selected, checks.roots);
-  return { crashes, found: withoutCrashed(all, crashes, passes.unsuppressed), all };
+  const withCrashed = rowsOf(report, checks.selected, checks.roots);
+  return { crashes, found: withoutCrashed(withCrashed, crashes, passes.unsuppressed), withCrashed };
 }
 
 /** Every check for each file the engine could not parse. */

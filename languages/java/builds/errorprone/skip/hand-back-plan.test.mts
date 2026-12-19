@@ -98,7 +98,7 @@ describe('Error Prone and the files the engine hands back', () => {
       },
     ]);
     expect(log).toStrictEqual([
-      'nitpicker: Error Prone does not compile main: the engine handed back 1 files for 1 checks, ' +
+      'nitpicker: Error Prone does not compile main: the engine handed back 1 file for 1 check, ' +
         'which are not checked there\n',
     ]);
   });

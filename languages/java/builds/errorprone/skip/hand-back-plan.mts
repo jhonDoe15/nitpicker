@@ -2,8 +2,8 @@ import type { EngineEnvironment } from '../../../../../shared/engine/engine-run.
 import { writeFileSync } from 'node:fs';
 import type { ArgumentSet } from '../engine-arguments.mts';
 import type { SetSetting } from '../engine-sets.mts';
-import { planRecord, type PlanRecord } from './plan-record.mts';
-import { plannedArguments, planLine } from './source-set-plan.mts';
+import type { PlanRecord } from './plan-record.mts';
+import { plannedArguments } from './source-set-plan.mts';
 
 export const HAND_BACKS_SWITCH = 'NITPICKER_ERRORPRONE_HAND_BACKS';
 const COMPILE = 'compile';
@@ -42,10 +42,12 @@ export function handBackRecord(
 
 /** One line for the log: the files of the source set that no Error Prone check looked at for the checks handed back. */
 export function handBackLine(name: string, back: ReadonlyMap<string, readonly string[]>): string {
-  const checks = new Set([...back.values()].flat());
+  const checks = new Set([...back.values()].flat()).size;
+  const files = back.size === 1 ? '1 file' : `${String(back.size)} files`;
+  const named = checks === 1 ? '1 check' : `${String(checks)} checks`;
   return (
-    `nitpicker: Error Prone does not compile ${name}: the engine handed back ${String(back.size)} files for ` +
-    `${String(checks.size)} checks, which are not checked there\n`
+    `nitpicker: Error Prone does not compile ${name}: the engine handed back ${files} for ${named}, ` +
+    'which are not checked there\n'
   );
 }
 
@@ -56,8 +58,8 @@ type HandBacks = {
 };
 
 /**
- * Writes the arguments file with no sources for Error Prone, and the record and log line of the source set: that the
- * engine ran every check, or the files it handed back that no check looked at.
+ * Writes the arguments file with no sources for Error Prone, and the record and log line of the source set that name
+ * the files the engine handed back, which no check looked at.
  */
 export function announceHandBacks(
   file: string,
@@ -65,11 +67,6 @@ export function announceHandBacks(
   setting: SetSetting,
 ): void {
   writeFileSync(file, plannedArguments(set, { kind: 'none' }, []));
-  if (back.size === 0) {
-    setting.records.push(planRecord(name, set, { kind: 'none' }));
-    setting.log.write(planLine(name, set, { kind: 'none' }));
-    return;
-  }
   setting.records.push(handBackRecord(name, set, back));
   setting.log.write(handBackLine(name, back));
 }
