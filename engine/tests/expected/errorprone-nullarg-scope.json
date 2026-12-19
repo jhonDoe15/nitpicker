@@ -1,0 +1,6 @@
+[
+["com/google/common/nullargscope/Plain.java", "NullArgumentForNonNullParameter", 13, 10],
+["com/google/common/nullargscope/Unsure.java", "NullArgumentForNonNullParameter", 17, 13],
+["com/google/common/nullargscope/Unsure.java", "NullArgumentForNonNullParameter", 18, 11],
+["scope/Outside.java", "NullArgumentForNonNullParameter", 30, 17]
+]

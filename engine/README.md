@@ -541,10 +541,14 @@ the way javac prints them.
   `null`, a `?:`, switch expression, cast, parenthesised or assigned form of it, `Optional.orNull()`,
   `Strings.emptyToNull`, or a value of type `Void`, passed to a primitive parameter, to `Optional.of` or
   `ArgumentCaptor.forClass`, or to a parameter in `@NullMarked` code of `com.google.common` (the check's default
-  `Nullness:Conservative` trusts no other package). A file goes back to Error Prone (a `_HandBack` row) when a call that
-  passes such an argument cannot be resolved or typed, for an anonymous class, a union in a `catch`, a nullable annotation
-  on an array parameter, a type variable with a bound, a unicode escape that changes how javac reads the file, or a
-  syntax error.
+  `Nullness:Conservative` trusts no other package, so a reference parameter elsewhere is never reported, whatever its
+  annotations or type). A file goes back to Error Prone (a `_HandBack` row) when a call that passes such an argument
+  cannot be resolved or the class it calls is not known, and for a unicode escape that changes how javac reads the file
+  or a syntax error. For a parameter that may be non-null, it also goes back for an anonymous class, a union in a
+  `catch`, or an argument or catch type the engine cannot type. Inside `com.google.common` it goes back too for a
+  parameter with both a nullable and a non-null annotation, for a nullable annotation on an array parameter whose class
+  is not known or a nullable mark written inside the array's type, for a type variable with a bound, and for an
+  enclosing class it does not know.
 - `RefactorSwitch` decides which arrow-case switch statements Error Prone would rewrite as a `return switch` or an
   assignment switch (`src/java/errorprone/refactor_switch.rs`), and hands the file back (a `_HandBack` row) for each one,
   since Error Prone prints the fixes; a switch it rejects is silent, as on Error Prone. The decision follows Error Prone's
