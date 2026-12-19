@@ -152,11 +152,6 @@ export function detectorsLeft(
   return enabledDetectors(environment).filter((name) => !omitted.has(name));
 }
 
-/**
- * Whether the run keeps the SpotBugs JVM for the detectors the engine has not rebuilt. By default
- * it does not (#4499): the engine's patterns are the SpotBugs findings. Any value of
- * `NITPICKER_SPOTBUGS_JVM` keeps it.
- */
 function keepsSpotbugsJvm(environment: Environment): boolean {
   return (environment[SPOTBUGS_JVM_VARIABLE] ?? '').trim() !== '';
 }
