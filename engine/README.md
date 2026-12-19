@@ -406,7 +406,8 @@ also need a JDK with a `jmods` folder or a readable `lib/modules` for PMD, Error
 | SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | always today: the detectors with patterns not yet ported stay; without the omissions when the engine fails or the module is outside its plan (Kotlin, processors, project SpotBugs settings) | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
 | oxlint and ESLint (JS-plugin rules) | the rules of `ENGINE_PLUGIN_RULES` and, with simple settings, the testing-library rules; their findings are replayed | always: the native oxlint rules and the rules not ported run there | rules left to port |
 | typed lint (tsgolint) | typed rules on the engine, through TypeScript 7's compiler | for the rules and files the engine does not cover, and with no native `tsc` or `NITPICKER_TYPED_LINT_ENGINE=off` | rules left to port |
-| jdeps, forbiddenapis, the formatter, the effects tool, detekt, Kotlin PSI | nothing | always | not moved |
+| Java effects | all effects rules | never | If the engine is off, missing or cannot read the JDK, each module gets one `effects/effects-unavailable` notice. An engine failure is a tool error. |
+| jdeps, forbiddenapis, the formatter, detekt, Kotlin PSI | nothing | always | not moved |
 
 ## In a Java run
 
