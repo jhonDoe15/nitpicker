@@ -61,7 +61,8 @@ jobs:
             await selectWorkflowJobs({ github, context, core, workflow: '.github/workflows/kotlin-e2e.yml', suite: 'kotlin', shards: 3 });
 
   # Builds the engine once for every shard. The Java tools that run on the engine (PMD, CPD, Checkstyle,
-  # structure) write a notice instead of findings without it. Shipped binaries use fat LTO (engine-binaries.yml); this one skips it to build faster.
+  # structure) write a notice instead of findings without it. Shipped binaries use fat LTO
+  # (engine-binaries.yml); this one skips it to build faster.
   engine:
     needs: changes
     if: needs.changes.outputs.run == 'true'
