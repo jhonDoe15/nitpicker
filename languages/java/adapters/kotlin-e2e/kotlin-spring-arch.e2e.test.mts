@@ -8,6 +8,7 @@ import { writeSpringRoles } from '../../catalog/settings/spring-roles.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { assigned } from './test-support/views/assigned.mts';
 import {
+  skipWithoutSpringArchEngine,
   springArchEngineMissing,
   springArchRanOnEngine,
 } from '../../builds/spring-arch/test-support/spring-arch-paths.mts';
@@ -67,12 +68,15 @@ const EXPECTED = [
   'spring-unmapped-exception shop.returns.ReturnController show:ReturnNotFound:ReturnService.find Returns.kt',
 ];
 
-describe.skipIf(!enabled || springArchEngineMissing(process.env))(
+describe.skipIf(!enabled)(
   'Spring architecture rules on a Kotlin Spring project on the engine',
   () => {
     let projectRoot: string;
 
     beforeAll(() => {
+      if (springArchEngineMissing(process.env)) {
+        return;
+      }
       projectRoot = path.join(
         mkdtempSync(path.join(tmpdir(), 'nitpicker-kotlin-spring-arch-')),
         'shop',
@@ -102,7 +106,8 @@ describe.skipIf(!enabled || springArchEngineMissing(process.env))(
       }
     });
 
-    it('reports Kotlin classes against their .kt files, leaving out accessors and web entry points', () => {
+    it('reports Kotlin classes against their .kt files, leaving out accessors and web entry points', (context) => {
+      skipWithoutSpringArchEngine(context, process.env);
       const report = parseJson(
         readFileSync(path.join(projectRoot, 'build', 'nitpicker', 'spring-arch.json'), 'utf8'),
       );
