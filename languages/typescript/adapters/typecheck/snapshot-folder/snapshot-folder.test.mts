@@ -8,17 +8,17 @@ import { typescriptApi } from '../../typed/typescript-program.mts';
 import { withoutSnapshotFolder } from './snapshot-folder.mts';
 
 const ts = typescriptApi();
-const roots: string[] = [];
+const roots = new Set<string>();
 
 afterAll(() => {
-  for (const root of roots.splice(0)) {
+  for (const root of roots) {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
 function worktreeAt(folder: 'head' | 'base' = 'head'): { root: string; projectRoot: string } {
   const root = mkdtempSync(path.join(realTemporaryDirectory(), 'nitpicker-diff-'));
-  roots.push(root);
+  roots.add(root);
   const projectRoot = path.join(root, folder, 'packages', 'vue-query');
   mkdirSync(projectRoot, { recursive: true });
   return { root, projectRoot };
@@ -80,7 +80,7 @@ describe('a path in the head or base folder of a quality-diff worktree', () => {
 
   it('leaves messages alone when the project is in a folder that is neither head nor base', () => {
     const root = mkdtempSync(path.join(realTemporaryDirectory(), 'nitpicker-diff-'));
-    roots.push(root);
+    roots.add(root);
     const projectRoot = path.join(root, 'other', 'packages', 'vue-query');
     const message = siblingMessage(path.join(root, 'other'));
     expect(withoutSnapshotFolder(message, projectRoot)).toBe(message);
@@ -88,7 +88,7 @@ describe('a path in the head or base folder of a quality-diff worktree', () => {
 
   it('leaves messages alone outside a quality-diff worktree', () => {
     const project = mkdtempSync(path.join(realTemporaryDirectory(), 'nitpicker-project-'));
-    roots.push(project);
+    roots.add(project);
     const message = siblingMessage(path.join(project, 'packages', 'query-core'));
     expect(withoutSnapshotFolder(message, project)).toBe(message);
   });
