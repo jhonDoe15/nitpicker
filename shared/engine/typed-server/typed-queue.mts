@@ -6,8 +6,15 @@ import { valueOr } from '../../values/attempt/attempt.mts';
 import { noRelease } from '../../values/no-ops/no-ops.mts';
 import { fieldOf, parseJson } from '../../values/readers.mts';
 import { type Job, numbered, takeLiveJob } from './typed-jobs.mts';
+import type { Reservation } from './size/reservation.mts';
+import { type Measure, watchSize } from './size/size-watch.mts';
 
-type Running = { readonly job: Job; readonly timer: NodeJS.Timeout; readonly release: () => void };
+type Running = {
+  readonly job: Job;
+  readonly timer: NodeJS.Timeout;
+  readonly release: () => void;
+  readonly megabytes: number;
+};
 
 export type Engine = {
   readonly child: ChildProcessWithoutNullStreams;
@@ -36,12 +43,21 @@ export type Served = {
   readonly arguments: readonly string[];
   readonly environment: Environment;
   readonly limitMs: number;
-  readonly reserve?: (() => () => void) | undefined;
+  readonly reserve?: (() => Reservation) | undefined;
+  readonly measure?: Measure | undefined;
+  readonly sampleMs: number;
   readonly room: Room;
 };
 
 export function emptyState(): State {
-  return { queue: [], running: new Map(), engine: undefined, closed: false, lastId: 0, asking: undefined };
+  return {
+    queue: [],
+    running: new Map(),
+    engine: undefined,
+    closed: false,
+    lastId: 0,
+    asking: undefined,
+  };
 }
 
 function answerLine(status: number, stderr: string): string {
@@ -119,13 +135,34 @@ function stopIfCurrent(served: Served, engine: Engine): void {
   }
 }
 
+function heldByCalls({ running }: State): number {
+  return [...running.values()].reduce((sum, { megabytes }) => sum + megabytes, 0);
+}
+
+function reserved(served: Served, pid: number | undefined): () => void {
+  const reservation = served.reserve?.();
+  if (reservation === undefined) {
+    return noRelease;
+  }
+  const { measure } = served;
+  return measure === undefined
+    ? reservation.release
+    : watchSize({
+        pid,
+        reservation,
+        measure,
+        everyMs: served.sampleMs,
+        heldByCalls: () => heldByCalls(served.state),
+      });
+}
+
 function startedEngine(served: Served): Engine {
   const child = spawn(served.binary, served.arguments, {
     env: definedEntries(served.environment),
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
   });
-  const engine: Engine = { child, pending: '', release: served.reserve?.() ?? noRelease };
+  const engine: Engine = { child, pending: '', release: reserved(served, child.pid) };
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', readAnswers(served, engine));
   child.stderr.resume();
@@ -154,7 +191,9 @@ function limitTimer(served: Served, id: number): NodeJS.Timeout {
   return timer;
 }
 
-function dispatch(served: Served, job: Job, release: () => void): void {
+type Lease = { readonly release: () => void; readonly megabytes: number };
+
+function dispatch(served: Served, job: Job, { release, megabytes }: Lease): void {
   const { state } = served;
   const line = numbered(job.line, state.lastId + 1);
   if (line === undefined) {
@@ -165,7 +204,12 @@ function dispatch(served: Served, job: Job, release: () => void): void {
   state.lastId += 1;
   const engine = state.engine ?? startedEngine(served);
   state.engine = engine;
-  state.running.set(state.lastId, { job, timer: limitTimer(served, state.lastId), release });
+  state.running.set(state.lastId, {
+    job,
+    timer: limitTimer(served, state.lastId),
+    release,
+    megabytes,
+  });
   engine.child.stdin.write(`${line}\n`);
 }
 
@@ -178,11 +222,14 @@ function granted(served: Served, asking: AbortController, release: () => void): 
   if (state.asking === asking) {
     state.asking = undefined;
   }
-  const job = asking.signal.aborted || state.closed || state.running.size >= served.room.calls ? undefined : takeLiveJob(state);
+  const job =
+    asking.signal.aborted || state.closed || state.running.size >= served.room.calls
+      ? undefined
+      : takeLiveJob(state);
   if (job === undefined) {
     release();
   } else {
-    dispatch(served, job, release);
+    dispatch(served, job, { release, megabytes: served.room.megabytes });
   }
   next(served);
 }
@@ -215,7 +262,7 @@ function next(served: Served): void {
     }
     const job = takeLiveJob(state);
     if (job !== undefined) {
-      dispatch(served, job, noRelease);
+      dispatch(served, job, { release: noRelease, megabytes: 0 });
     }
   }
   if (!hasLiveJob(state)) {
@@ -225,7 +272,8 @@ function next(served: Served): void {
 
 function leave(served: Served, socket: Socket): void {
   const { running } = served.state;
-  const alone = running.size === 1 && [...running.values()].some(({ job }) => job.socket === socket);
+  const alone =
+    running.size === 1 && [...running.values()].some(({ job }) => job.socket === socket);
   if (alone) {
     stopEngine(served, undefined, undefined);
   } else if (!hasLiveJob(served.state)) {

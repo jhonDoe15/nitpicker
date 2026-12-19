@@ -7,6 +7,7 @@ import { fieldOf, parseJson, textOf } from '../../values/readers.mts';
 import { sharedCompilerLimitMegabytes } from '../../processes/memory/node-heap.mts';
 import { TYPED_SERVER_VARIABLE, type TypedServer, startTypedServer } from './typed-server.mts';
 import type { Semaphore } from '../../processes/memory/memory-lease.mts';
+import { recordingLedger } from './size/recording-ledger.mts';
 
 const servers: TypedServer[] = [];
 
@@ -40,20 +41,11 @@ type Started = {
   readonly memory?: Semaphore;
   readonly environment?: Record<string, string>;
   readonly calls?: number;
+  readonly measure?: (pid: number) => number | undefined;
+  readonly sampleMs?: number;
 };
 
-function ledger(): Semaphore & { readonly events: string[] } {
-  const events: string[] = [];
-  return {
-    events,
-    acquire: (weight) => {
-      events.push(`lease ${String(weight)}`);
-      return Promise.resolve(() => {
-        events.push('release');
-      });
-    },
-  };
-}
+const ledger = recordingLedger;
 
 async function started({ environment = {}, ...options }: Started = {}): Promise<string> {
   const server = await startTypedServer(environment, {
@@ -143,7 +135,11 @@ describe('typed server', () => {
     const address = await started({ calls: 2 });
     const answers = await Promise.all(['slow', 'b', 'c'].map((name) => call(address, name)));
     expect(answers.map(({ stderr }) => stderr.split(' ')[0])).toEqual(['slow', 'b', 'c']);
-    expect(answers.map(({ stderr }) => stderr.includes('overlapping'))).toEqual([false, true, true]);
+    expect(answers.map(({ stderr }) => stderr.includes('overlapping'))).toEqual([
+      false,
+      true,
+      true,
+    ]);
     expect(new Set(answers.map(pidOf)).size).toBe(1);
   });
 
@@ -221,6 +217,24 @@ describe('typed server', () => {
     });
     await call(address, 'c');
     expect(memory.events).toEqual(['lease 3072', 'release', 'lease 3072']);
+  });
+
+  it('grows its lease to the measured size of the engine while it runs, and gives it all back', async () => {
+    const memory = ledger();
+    const address = await started({
+      memoryMegabytes: 2560,
+      memory,
+      calls: 1,
+      measure: () => 3372,
+      sampleMs: 10,
+    });
+
+    expect((await call(address, 'slow')).status).toBe(0);
+    expect(memory.events).toEqual(['lease 3072', 'lease 512']);
+    expect((await call(address, 'quit')).stderr).toBe('bye');
+    await vi.waitFor(() => {
+      expect(memory.events).toEqual(['lease 3072', 'lease 512', 'release', 'release']);
+    });
   });
 
   it('answers typed calls while its lease still waits for memory', async () => {
