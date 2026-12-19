@@ -4,7 +4,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { listNativeRules } from './plan/rule-listing.mts';
-import { listedFiles } from './plan/listed-files.mts';
 import { readLayout } from '../../preset/head-policy.mts';
 import { END_TO_END_ROOT } from '../../preset/layout/end-to-end.mts';
 import { isInvokedModule } from '../typed/static-checks.mts';
@@ -219,11 +218,10 @@ function normalizedFiles(files: readonly string[]): string[] {
 
 function candidateFiles(root: string, globs: readonly string[]) {
   return normalizedFiles(
-    listedFiles(process.env) ??
-      globSync([...globs], {
-        cwd: root,
-        exclude: (entry) => entry === 'node_modules' || entry.endsWith('/node_modules'),
-      }),
+    globSync([...globs], {
+      cwd: root,
+      exclude: (entry) => entry === 'node_modules' || entry.endsWith('/node_modules'),
+    }),
   );
 }
 

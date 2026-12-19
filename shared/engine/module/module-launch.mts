@@ -23,10 +23,11 @@ type Held = {
   readonly command: string;
   readonly familyArguments: readonly string[];
   readonly settings: BuildWide;
-  result?: EngineRun | undefined;
+  result: EngineRun;
 };
 
 const ANSWERED: EngineRun = { status: 0, stdout: '', stderr: '' };
+const PENDING: EngineRun = { status: undefined, stdout: '', stderr: '' };
 const USAGE_FAILURE = 2;
 
 function familyOf(
@@ -43,30 +44,44 @@ function groupKey(held: Held): string {
   return JSON.stringify([held.options.binary, held.options.environment, held.settings]);
 }
 
-function groupsOf(pending: readonly Held[]): Held[][] {
-  const groups = new Map<string, Held[]>();
+type Group = [Held, ...Held[]];
+
+function groupsOf(pending: readonly Held[]): Group[] {
+  const groups = new Map<string, Group>();
   for (const held of pending) {
     const key = groupKey(held);
-    groups.set(key, [...(groups.get(key) ?? []), held]);
+    const group = groups.get(key);
+    if (group === undefined) {
+      groups.set(key, [held]);
+    } else {
+      group.push(held);
+    }
   }
   return [...groups.values()];
 }
 
-function handedBackOf(file: string): Map<string, EngineRun> | undefined {
+type HandedBack =
+  | { readonly kind: 'read'; readonly families: ReadonlyMap<string, EngineRun> }
+  | { readonly kind: 'unreadable' };
+
+function handedBackOf(file: string): HandedBack {
   try {
     const families = listOf(fieldOf(parseJson(readFileSync(file, 'utf8')), 'families'));
-    return new Map(
-      families.map((family) => [
-        textOf(fieldOf(family, 'name')),
-        {
-          status: numberOr(fieldOf(family, 'status'), USAGE_FAILURE),
-          stdout: '',
-          stderr: `${textOf(fieldOf(family, 'reason'))}\n`,
-        },
-      ]),
-    );
+    return {
+      kind: 'read',
+      families: new Map(
+        families.map((family) => [
+          textOf(fieldOf(family, 'name')),
+          {
+            status: numberOr(fieldOf(family, 'status'), USAGE_FAILURE),
+            stdout: '',
+            stderr: `${textOf(fieldOf(family, 'reason'))}\n`,
+          },
+        ]),
+      ),
+    };
   } catch {
-    return undefined;
+    return { kind: 'unreadable' };
   }
 }
 
@@ -79,7 +94,7 @@ type Pool = {
 };
 
 function failed(group: readonly Held[], error: unknown): void {
-  for (const held of group.filter(({ result }) => result === undefined)) {
+  for (const held of group.filter(({ result }) => result === PENDING)) {
     held.result = { status: undefined, stdout: '', stderr: messageOf(error) };
   }
 }
@@ -152,38 +167,50 @@ function whyAlone(ran: EngineRun): string {
   return ran.status === 0 ? 'no hand-back file' : `exit status ${String(ran.status)}`;
 }
 
-function answered(group: readonly Held[], ran: EngineRun, handBack: string, pool: Pool): void {
-  const handedBack = ran.status === 0 ? handedBackOf(handBack) : undefined;
+type Together = {
+  readonly group: readonly Held[];
+  readonly handBack: string;
+  readonly pool: Pool;
+};
+
+function runAlone({ group, pool }: Together, ran: EngineRun): void {
+  pool.log?.write(
+    `nitpicker: the engine could not answer ${String(group.length)} calls in one process, ` +
+      `each runs alone: ${whyAlone(ran)}\n`,
+  );
+  inWaves(
+    group.map((held) => aloneStart(held, pool.launch)),
+    pool.width,
+  );
+}
+
+function handBackTo(group: readonly Held[], families: ReadonlyMap<string, EngineRun>): void {
+  for (const [at, held] of group.entries()) {
+    held.result = families.get(familyName(at)) ?? ANSWERED;
+  }
+}
+
+function answered(together: Together, ran: EngineRun): void {
+  const { group, handBack } = together;
+  const handedBack: HandedBack = ran.status === 0 ? handedBackOf(handBack) : { kind: 'unreadable' };
   if (ran.status === undefined && ran.stderr === NOT_FINISHED) {
     for (const held of group) {
       held.result = ran;
     }
-  } else if (handedBack === undefined) {
-    pool.log?.write(
-      `nitpicker: the engine could not answer ${String(group.length)} calls in one process, ` +
-        `each runs alone: ${whyAlone(ran)}\n`,
-    );
-    inWaves(
-      group.map((held) => aloneStart(held, pool.launch)),
-      pool.width,
-    );
+  } else if (handedBack.kind === 'unreadable') {
+    runAlone(together, ran);
   } else {
-    group.forEach((held, at) => {
-      held.result = handedBack.get(familyName(at)) ?? ANSWERED;
-    });
+    handBackTo(group, handedBack.families);
   }
 }
 
-function togetherStart(group: readonly Held[], pool: Pool): Start {
+function togetherStart(group: Group, pool: Pool): Start {
   return guarded(group, () => {
     const [first] = group;
-    if (first === undefined) {
-      return () => undefined;
-    }
     const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-module-'));
-    const cleaned = (): void => {
+    function cleaned(): void {
       rmSync(directory, { recursive: true, force: true });
-    };
+    }
     try {
       const { request, handBack } = requestIn(directory, group);
       const wait = pool.launch(
@@ -192,7 +219,7 @@ function togetherStart(group: readonly Held[], pool: Pool): Start {
       );
       return () => {
         try {
-          answered(group, wait(), handBack, pool);
+          answered({ group, handBack, pool }, wait());
         } finally {
           cleaned();
         }
@@ -224,31 +251,29 @@ export function moduleLaunch(
 ): EngineLaunch {
   const pool: Pool = { launch, width, log };
   let pending: Held[] = [];
-  const flush = (): void => {
+  function flush(): void {
     const taken = pending;
     pending = [];
     inWaves(
       groupsOf(taken).map((group) =>
-        group.length === 1 && group[0] !== undefined
-          ? aloneStart(group[0], launch)
-          : togetherStart(group, pool),
+        group.length === 1 ? aloneStart(group[0], launch) : togetherStart(group, pool),
       ),
       width,
     );
-  };
+  }
   return (argumentList, options): EngineHandle => {
     const family = familyOf(argumentList);
     const settings = family === undefined ? undefined : buildWideOf(family.familyArguments);
     if (family === undefined || settings === undefined) {
       return launch(argumentList, options);
     }
-    const held: Held = { argumentList, options, ...family, settings };
+    const held: Held = { argumentList, options, ...family, settings, result: PENDING };
     pending.push(held);
     return () => {
-      if (held.result === undefined) {
+      if (held.result === PENDING) {
         flush();
       }
-      return held.result ?? ANSWERED;
+      return held.result;
     };
   };
 }

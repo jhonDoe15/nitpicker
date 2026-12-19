@@ -50,11 +50,13 @@ finding present right now, with no baseline.
 
 ## Verification and limits
 
-The lint rules of this gate read no types. A project of 1,500 code files or more runs them through
-oxlint's JS plugin bridge (`lint/policy-lint.mjs`), the way `eslint-lint` runs its rules; a smaller
-project, where the start-up of oxlint costs more than it saves, and a project with
-`tools.eslint.engine: "eslint"` run them in ESLint. Both paths ignore inline `eslint-disable`
-comments, and a file oxlint cannot parse is linted by ESLint, so the findings are the same.
+The lint rules of this gate read no types and run on nitpicker's engine (`lint/engine-lint.mjs`).
+ESLint runs them instead for a project with `tools.eslint.engine: "eslint"`, when a rule of the policy
+does not run on the engine, and for a file the engine cannot parse but the parser accepts (only that
+file). Both paths ignore inline `eslint-disable` comments, so the findings are the same. When the
+engine is off, missing or fails, no rule of this gate runs: the run gets a note, or a tool error when
+the engine failed (see "A step did not run because the engine is off, missing or failed" in
+[docs/troubleshooting.md](../../../../docs/troubleshooting.md)).
 
 Run the policy tests after changing a detector or policy. Include bad and good synthetic examples
 and run the actual standards gate. Behavioral bug regressions belong with the affected production

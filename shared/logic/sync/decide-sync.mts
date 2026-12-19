@@ -1,10 +1,9 @@
-import {
-  MessageChannel,
-  type MessagePort,
-  Worker,
-  receiveMessageOnPort,
-} from 'node:worker_threads';
+import { type MessagePort, type Worker, receiveMessageOnPort } from 'node:worker_threads';
 import { chainOf } from '../../traversal.mts';
+import {
+  type SignalledWorker,
+  signalledWorker,
+} from '../../processes/workers/signalled-worker.mts';
 import { checkoutModuleUrl } from '../../paths/checkout-module.mts';
 import { spendRun } from './budget.mts';
 import { aheadAnswers } from './ahead-answers.mts';
@@ -32,15 +31,8 @@ const SAFETY_NET_MS = 120_000;
 const MAX_ANSWERS = 20_000;
 const WORKER = checkoutModuleUrl(new URL('decide-worker.mjs', import.meta.url));
 
-export function solverThread(signal: Int32Array): { worker: Worker; replies: MessagePort } {
-  const { port1, port2 } = new MessageChannel();
-  const worker = new Worker(WORKER, {
-    workerData: { signal, replies: port2 },
-    transferList: [port2],
-  });
-  worker.unref();
-  port1.unref();
-  return { worker, replies: port1 };
+export function solverThread(signal: Int32Array): SignalledWorker {
+  return signalledWorker(WORKER, signal);
 }
 
 function startBridge(): Bridge {

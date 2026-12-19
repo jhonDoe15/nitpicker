@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { temporaryTrees } from '../../test-support/temporary-trees.mts';
 import { moduleManifest } from '../manifest/maven-manifest.mts';
+import { familyTasks } from './maven-module.mts';
 import { buildAndTest } from '../quick/maven-test-phase.mts';
 import { type ModuleDescription, reactorModules } from '../typed/module-description.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
@@ -78,6 +79,18 @@ describe('moduleManifest', () => {
     });
   });
 
+  it('lists the roots outside the module relative to it, and only when there are some', () => {
+    const classpaths = { mainCompile: [], mainRuntime: [], testCompile: [], testRuntime: [] };
+    const module = singleModule();
+    const manifestOf = (outsideSourceRoots: string[]) =>
+      moduleManifest({ module: { ...module, outsideSourceRoots }, classpaths, pinned: {} });
+
+    expect([
+      manifestOf([path.resolve(module.basedir, '../shared/src/main/java')])['outsideSourceRoots'],
+      manifestOf([])['outsideSourceRoots'],
+    ]).toEqual([['../shared/src/main/java'], undefined]);
+  });
+
   it.each([
     [['/m2/spring-context-6.1.14.jar'], true],
     [['/m2/spring-core-6.1.14.jar', '/m2/spring-web-6.1.14.jar'], false],
@@ -109,6 +122,25 @@ describe('moduleManifest', () => {
     const manifest = moduleManifest({ module: singleModule(), classpaths, pinned: {} });
 
     expect([manifest['spring'], manifest['springArch']]).toEqual([false, true]);
+  });
+});
+
+describe('familyTasks', () => {
+  const request = { structure: { id: 'structure' }, checkstyle: { id: 'style' }, checks: {} };
+
+  it('runs the families as one engine task when the engine is there', () => {
+    expect(familyTasks({ together: true, ...request }).map(({ name }) => name)).toEqual([
+      'runEngineFamilies',
+    ]);
+  });
+
+  it('runs Checkstyle and the structure metrics as tasks of their own otherwise', () => {
+    const tasks = familyTasks({ together: false, ...request });
+
+    expect(tasks.map(({ name, options }) => [name, options])).toEqual([
+      ['runCheckstyle', request.checkstyle],
+      ['runStructure', request.structure],
+    ]);
   });
 });
 

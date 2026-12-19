@@ -75,8 +75,10 @@ for (const name of readdirSync(folder).toSorted()) {
       throw new Error(`${name}: ${message.message}`);
     }
     const row = [name, message.ruleId, message.line, message.column, message.message];
-    const fixed = message.fix !== undefined && FIXED.has(message.ruleId);
-    const fix = fixed ? [null, [...message.fix.range, message.fix.text]] : [];
+    const fix =
+      message.fix !== undefined && FIXED.has(message.ruleId)
+        ? [null, [...message.fix.range, message.fix.text]]
+        : [];
     rows.push([...row, message.endLine, message.endColumn, ...fix]);
   }
 }

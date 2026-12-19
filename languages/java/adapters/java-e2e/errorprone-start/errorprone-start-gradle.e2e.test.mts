@@ -3,6 +3,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { skipWithoutEngine } from './engine-required.mts';
 import {
   type StartRun,
+  byErrorProne,
+  ENGINE_OFF,
   errorProneRun,
   planKinds,
   removeFolders,
@@ -30,7 +32,10 @@ describe.skipIf(!enabled)('a default Gradle run of the Spring fixture', () => {
     expect(engine.notes).toEqual([
       'Error Prone did not start for main of the project: the engine ran every check that can report there.',
     ]);
-    expect(off.notes).toEqual([
+    const [errorProneNotes, engineNotices] = byErrorProne(off.notes);
+    expect(engineNotices.length).toBeGreaterThan(0);
+    expect(engineNotices.filter((note) => !note.includes(ENGINE_OFF))).toEqual([]);
+    expect(errorProneNotes).toEqual([
       expect.stringMatching(
         /^Error Prone compiled all \d+ files of main of the project: no engine\.$/u,
       ),

@@ -3,7 +3,7 @@ import type { Finding } from '../../../../../shared/values/findings.mts';
 import type { PackagesInfo } from '../workspace/workspace-types.mts';
 import { entriesOf, keyOf } from './knip-report.mts';
 import type { KnipReport } from './typed/knip-types.mts';
-import { type ReexportLayout, reexportedTestOnlyEntries } from './reexported-exports.mts';
+import { type ReexportScan, reexportedTestOnlyEntries } from './reexported-exports.mts';
 import { TYPESCRIPT_TEST_ONLY_MESSAGES, testOnlyFindings } from './typed/judgement-views.mts';
 
 function isPublishedFile(packagesInfo: PackagesInfo, absoluteFile: string): boolean {
@@ -21,31 +21,28 @@ export function needsProductionRun(packagesInfo: PackagesInfo, projectRoot: stri
 export function testOnlyExportFindings({
   normal,
   production,
-  entryExportsRun,
+  reexports,
   packagesInfo,
   context,
 }: {
   normal: KnipReport;
   production: KnipReport;
-  entryExportsRun: () => KnipReport;
+  reexports?: { scan: ReexportScan; entryExports: KnipReport } | undefined;
   packagesInfo: PackagesInfo;
   context: {
-    layout: ReexportLayout;
     projectRoot: string;
-    entryPatterns: readonly string[];
     analyzerName: string;
     isExcepted: (rule: string, ...candidates: readonly unknown[]) => boolean;
   };
 }): Finding[] {
   const unusedEverywhere = new Set(entriesOf(normal).map(keyOf));
-  const reexported = reexportedTestOnlyEntries({
-    production,
-    entryExportsRun,
-    packagesInfo,
-    layout: context.layout,
-    projectRoot: context.projectRoot,
-    entryPatterns: context.entryPatterns,
-  });
+  const reexported =
+    reexports === undefined
+      ? []
+      : reexportedTestOnlyEntries(reexports.scan, {
+          production,
+          entryExports: reexports.entryExports,
+        });
   return testOnlyFindings(
     [...entriesOf(production).filter((item) => !unusedEverywhere.has(keyOf(item))), ...reexported],
     {

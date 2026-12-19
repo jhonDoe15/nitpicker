@@ -1,6 +1,6 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { engineReadsJdk, findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import {
   engineLaunch,
   writtenFile,
@@ -9,7 +9,7 @@ import {
   type EngineHooks,
   type EngineLaunch,
 } from '../../../../shared/engine/engine-run.mts';
-import { fieldOf, messageOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { engineSarif } from './results/spotbugs-engine-sarif.mts';
 import { withoutLombokWrites } from './spotbugs-lombok.mts';
 import { visibleArguments } from './detectors/spotbugs-visible.mts';
@@ -28,14 +28,17 @@ import {
   reportedSources,
   type GeneratedPlan,
 } from './processors/spotbugs-generated.mts';
-import {
-  EXCLUDE_FILE,
-  spotbugsArgumentsFor,
-  spotbugsDroppedArguments,
-} from './detectors/spotbugs-detectors.mts';
+import { spotbugsArgumentsFor, spotbugsDroppedArguments } from './detectors/spotbugs-detectors.mts';
 import { spotbugsArgumentsLeft, spotbugsLeft } from './detectors/spotbugs-plan.mts';
 import { ON_ENGINE } from './spotbugs-patterns.mts';
 import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
+import {
+  failed,
+  notChecked,
+  SPOTBUGS_ENGINE_SARIF,
+  unavailableReason,
+  withoutSpotbugsEngineReport,
+} from './results/spotbugs-engine-notice.mts';
 
 export { ON_ENGINE } from './spotbugs-patterns.mts';
 
@@ -50,9 +53,12 @@ export type SpotbugsEnginePlan = EngineInputs & {
   readonly javaHome: string;
 };
 
-export const SPOTBUGS_ENGINE_SARIF = 'spotbugs-engine.sarif';
-export const SPOTBUGS_ENGINE_ARGUMENTS = 'spotbugs-engine-arguments.txt';
-export const SPOTBUGS_FALLBACK_ARGUMENTS = 'spotbugs-fallback-arguments.txt';
+export {
+  SPOTBUGS_ENGINE_ARGUMENTS,
+  SPOTBUGS_ENGINE_SARIF,
+  SPOTBUGS_HAND_BACK_ARGUMENTS,
+  withoutSpotbugsEngineReport,
+} from './results/spotbugs-engine-notice.mts';
 const SOURCES_FILE = 'spotbugs-engine-sources.txt';
 const CLASSPATH_FILE = 'spotbugs-engine-classpath.txt';
 const CLASSES_FILE = 'spotbugs-engine-classes.txt';
@@ -107,6 +113,8 @@ function inputArguments(plan: SpotbugsEnginePlan, lombok: boolean): string[] {
   ];
 }
 
+class HandBackError extends Error {}
+
 function collected(wait: EngineHandle, report: string): unknown {
   const { status, stderr } = wait();
   if (status !== 0) {
@@ -115,11 +123,11 @@ function collected(wait: EngineHandle, report: string): unknown {
   const parsed = javaReport(parseJson(readFileSync(report, 'utf8')));
   const [unparsed] = textsOf(fieldOf(parsed, 'syntaxErrorFiles'));
   if (unparsed !== undefined) {
-    throw new Error(`it could not read ${unparsed}`);
+    throw new HandBackError(`it could not read ${unparsed}`);
   }
   const [rewritten] = rewrittenOf(parsed);
   if (rewritten !== undefined) {
-    throw new Error(`a class file does not match its source (${rewritten})`);
+    throw new HandBackError(`a class file does not match its source (${rewritten})`);
   }
   return parsed;
 }
@@ -153,23 +161,13 @@ function startReport(
   return () => collected(wait, report);
 }
 
-function usable(plan: SpotbugsEnginePlan, binary: string | undefined): binary is string {
-  return binary !== undefined && reportedSources(plan).length > 0 && engineReadsJdk(plan.javaHome);
-}
-
-export function withoutSpotbugsEngineReport(reportDir: string): void {
-  for (const name of [SPOTBUGS_ENGINE_SARIF, EXCLUDE_FILE, SPOTBUGS_ENGINE_ARGUMENTS]) {
-    rmSync(path.join(reportDir, name), { force: true });
-  }
-}
-
 function enginePatterns(plan: SpotbugsEnginePlan, lombok: boolean): readonly string[] {
   const classes = (plan.classes ?? []).length > 0 ? 'compiled' : 'uncompiled';
   return lombok ? withoutLombokWrites(ON_ENGINE, classes) : ON_ENGINE;
 }
 
 type Prepared = {
-  readonly binary: string;
+  readonly binary: string | undefined;
   readonly lombok: boolean;
   readonly patterns: readonly string[];
 };
@@ -180,8 +178,7 @@ function preparedFor(
   log: EngineHooks['log'],
 ): Prepared | undefined {
   withoutSpotbugsEngineReport(plan.reportDir);
-  const binary = findEngine(environment);
-  if (!usable(plan, binary)) {
+  if (reportedSources(plan).length === 0) {
     return undefined;
   }
   const reason = spotbugsWholeReason(plan);
@@ -192,16 +189,16 @@ function preparedFor(
     return undefined;
   }
   const lombok = lombokVersionIn(plan) !== undefined;
-  return { binary, lombok, patterns: enginePatterns(plan, lombok) };
-}
-
-function failed(plan: SpotbugsEnginePlan, error: unknown, log: EngineHooks['log']): string[] {
-  const reason = messageOf(error);
-  log?.write(
-    `nitpicker: the engine did not run its SpotBugs patterns, SpotBugs runs them: ${reason}\n`,
-  );
-  withoutSpotbugsEngineReport(plan.reportDir);
-  return spotbugsDroppedArguments(plan.reportDir);
+  const binary = findEngine(environment);
+  const unavailable = unavailableReason(plan, binary);
+  if (unavailable !== undefined) {
+    notChecked(plan, { reason: unavailable, failed: false }, log);
+  }
+  return {
+    binary: unavailable === undefined ? binary : undefined,
+    lombok,
+    patterns: enginePatterns(plan, lombok),
+  };
 }
 
 function reported(
@@ -216,8 +213,14 @@ function reported(
     );
     return true;
   } catch (error) {
-    failed(plan, error, log);
-    return false;
+    if (error instanceof HandBackError) {
+      log?.write(
+        `nitpicker: the engine handed its SpotBugs patterns back, SpotBugs runs them: the engine ${error.message}\n`,
+      );
+      withoutSpotbugsEngineReport(plan.reportDir);
+      return false;
+    }
+    return failed(plan, error, log);
   }
 }
 
@@ -231,30 +234,35 @@ export function spotbugsOnEngine(
     return [];
   }
   const { binary, lombok, patterns } = prepared;
-  try {
-    const collect = startReport(plan, lombok, {
-      binary,
-      environment,
-      launch: engineLaunch(hooks, 'blocking'),
-    });
-    return reported(plan, { patterns, collect }, hooks.log)
-      ? spotbugsArgumentsLeft(plan.reportDir, patterns, environment)
-      : spotbugsDroppedArguments(plan.reportDir);
-  } catch (error) {
-    return failed(plan, error, hooks.log);
+  if (binary !== undefined) {
+    try {
+      const collect = startReport(plan, lombok, {
+        binary,
+        environment,
+        launch: engineLaunch(hooks, 'blocking'),
+      });
+      if (!reported(plan, { patterns, collect }, hooks.log)) {
+        return spotbugsDroppedArguments(plan.reportDir);
+      }
+    } catch (error) {
+      failed(plan, error, hooks.log);
+    }
   }
+  return spotbugsArgumentsLeft(plan.reportDir, patterns, environment);
 }
 
 /**
  * The engine's SpotBugs patterns running next to SpotBugs. `arguments` are the ones the sequential
- * run would give SpotBugs, so it can start at once; `finish` waits for the engine and returns false
- * when it failed, so SpotBugs runs again with `fallback`, the deliberate drops alone. When `alone`
- * is true, nothing is left for SpotBugs but that rerun; an engine that cannot start is alone.
+ * run would give SpotBugs, so it can start at once; `finish` waits for the engine and leaves its report
+ * written: empty, with a notice, when the engine is off, cannot read the JDK or fails, since SpotBugs
+ * does not run the engine's patterns in its place. It returns false only when the engine hands the module
+ * back (a class file it cannot read or that does not match its source): SpotBugs then runs again with
+ * `handBack`, the deliberate drops alone. When `alone` is true, nothing else is left for SpotBugs.
  */
 export type SpotbugsEngineStart = {
   readonly arguments: readonly string[];
   readonly alone: boolean;
-  readonly fallback: readonly string[];
+  readonly handBack: readonly string[];
   finish(): boolean;
 };
 
@@ -269,6 +277,10 @@ export function startSpotbugsOnEngine(
   }
   const { binary, lombok, patterns } = prepared;
   const added = spotbugsArgumentsFor(plan.reportDir, patterns);
+  const alone = !spotbugsLeft(patterns, environment);
+  if (binary === undefined) {
+    return { arguments: added, alone, handBack: [], finish: () => true };
+  }
   try {
     const collect = startReport(plan, lombok, {
       binary,
@@ -277,16 +289,12 @@ export function startSpotbugsOnEngine(
     });
     return {
       arguments: added,
-      alone: !spotbugsLeft(patterns, environment),
-      fallback: spotbugsDroppedArguments(plan.reportDir),
+      alone,
+      handBack: spotbugsDroppedArguments(plan.reportDir),
       finish: () => reported(plan, { patterns, collect }, hooks.log),
     };
   } catch (error) {
-    return {
-      arguments: [],
-      alone: true,
-      fallback: failed(plan, error, hooks.log),
-      finish: () => false,
-    };
+    failed(plan, error, hooks.log);
+    return { arguments: added, alone, handBack: [], finish: () => true };
   }
 }

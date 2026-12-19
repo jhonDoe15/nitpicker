@@ -3,6 +3,9 @@ import { lstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runGit } from '../../git/repository/command.mts';
 import { isStrictlyInside } from '../../../../shared/filesystem.mts';
+import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
+
+export const RUN_WORKING_TREE_VARIABLE = 'NITPICKER_RUN_WORKING_TREE';
 
 const MAX_HASHED_BYTES = 1024 * 1024;
 const DEFAULT_OUTPUT_PARENT = 'reports/quality';
@@ -15,14 +18,14 @@ type DigestResult =
 
 const strictlyInside: (parent: string, child: string) => boolean = isStrictlyInside;
 
-function outputExclusions(
-  repositoryRoot: string,
-  projectRoot: string,
-  outputRoot: string,
-): string[] {
-  return [path.resolve(projectRoot, outputRoot), path.resolve(projectRoot, DEFAULT_OUTPUT_PARENT)]
+function repositoryFolders(repositoryRoot: string, folders: readonly string[]): string[] {
+  return folders
     .filter((directory) => strictlyInside(repositoryRoot, directory))
     .map((directory) => path.relative(repositoryRoot, directory).split(path.sep).join('/'));
+}
+
+export function outputFolders(projectRoot: string, outputRoot: string): string[] {
+  return [path.resolve(projectRoot, outputRoot), path.resolve(projectRoot, DEFAULT_OUTPUT_PARENT)];
 }
 
 function isExcluded(file: string, exclusions: readonly string[]): boolean {
@@ -56,9 +59,12 @@ function fingerprint(repositoryRoot: string, file: string): Fingerprint {
   }
 }
 
-function computeDigest(projectRoot: string, outputRoot: string): string {
-  const repositoryRoot = runGit(projectRoot, ['rev-parse', '--show-toplevel']).trim();
-  const exclusions = outputExclusions(repositoryRoot, projectRoot, outputRoot);
+function repositoryRootOf(directory: string): string {
+  return runGit(directory, ['rev-parse', '--show-toplevel']).trim();
+}
+
+function repositoryDigest(repositoryRoot: string, skipped: readonly string[]): string {
+  const exclusions = repositoryFolders(repositoryRoot, skipped);
   const hash = createHash('sha256');
   hash.update(runGit(repositoryRoot, ['rev-parse', 'HEAD']));
   hash.update(
@@ -68,7 +74,7 @@ function computeDigest(projectRoot: string, outputRoot: string): string {
       '--no-ext-diff',
       '--',
       '.',
-      ...exclusions.map((skipped) => `:(exclude)${skipped}`),
+      ...exclusions.map((excluded) => `:(exclude)${excluded}`),
     ]),
   );
   for (const file of untrackedFiles(repositoryRoot, exclusions)) {
@@ -78,12 +84,44 @@ function computeDigest(projectRoot: string, outputRoot: string): string {
   return hash.digest('hex');
 }
 
-export function workingTreeDigest(projectRoot: string, outputRoot: string): DigestResult {
+function computeDigest(projectRoot: string, outputRoot: string): string {
+  return repositoryDigest(repositoryRootOf(projectRoot), outputFolders(projectRoot, outputRoot));
+}
+
+function attempted(compute: () => string | undefined): DigestResult {
   try {
-    return { kind: 'digest', value: computeDigest(projectRoot, outputRoot) };
+    const value = compute();
+    return value === undefined
+      ? { kind: 'unavailable', reason: 'no digest of this repository was shared' }
+      : { kind: 'digest', value };
   } catch (error) {
     return { kind: 'unavailable', reason: error instanceof Error ? error.message : String(error) };
   }
+}
+
+function sharedDigest(projectRoot: string, shared: string): string | undefined {
+  const record = parseJson(shared);
+  const digest = fieldOf(record, 'digest');
+  return typeof digest === 'string' &&
+    fieldOf(record, 'repositoryRoot') === repositoryRootOf(projectRoot)
+    ? digest
+    : undefined;
+}
+
+function runDigest(projectRoot: string): DigestResult {
+  const shared = process.env[RUN_WORKING_TREE_VARIABLE] ?? '';
+  return attempted(() => (shared === '' ? undefined : sharedDigest(projectRoot, shared)));
+}
+
+export function runWorkingTreeValue(root: string, skipped: readonly string[]): DigestResult {
+  return attempted(() => {
+    const repositoryRoot = repositoryRootOf(root);
+    return JSON.stringify({ repositoryRoot, digest: repositoryDigest(repositoryRoot, skipped) });
+  });
+}
+
+export function workingTreeDigest(projectRoot: string, outputRoot: string): DigestResult {
+  return attempted(() => computeDigest(projectRoot, outputRoot));
 }
 
 export function runStamp({
@@ -95,7 +133,9 @@ export function runStamp({
   readonly outputRoot: string;
   readonly now?: Date;
 }): { readonly generatedAt: string; readonly workingTree?: string } {
-  const workingTree = workingTreeDigest(projectRoot, outputRoot);
+  const shared = runDigest(projectRoot);
+  const workingTree =
+    shared.kind === 'digest' ? shared : workingTreeDigest(projectRoot, outputRoot);
   return {
     generatedAt: now.toISOString(),
     ...(workingTree.kind === 'digest' ? { workingTree: workingTree.value } : {}),

@@ -2,6 +2,7 @@ const IMPACT: Readonly<Record<string, number>> = {
   'impact: high': 1,
   'impact: medium': 0.4,
   'impact: small': 0.1,
+  'impact: negligible': 0.025,
 };
 
 const CONFIDENCE: Readonly<Record<string, number>> = {

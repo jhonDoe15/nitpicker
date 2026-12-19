@@ -329,6 +329,7 @@
 ["unchecked/r/Handed.java", 37, "rawtypes", "found raw type: List"],
 ["unchecked/r/Handed.java", 38, "unchecked", "unchecked conversion"],
 ["unchecked/r/Handed.java", 44, "cast", "redundant cast to T"],
+["unchecked/r/ObjectBound.java", 20, "rawtypes", "found raw type: Collection"],
 ["unchecked/u/Casts.java", 8, "unchecked", "unchecked cast"],
 ["unchecked/u/Casts.java", 9, "unchecked", "unchecked cast"],
 ["unchecked/u/Casts.java", 10, "unchecked", "unchecked cast"],

@@ -56,7 +56,7 @@ fn empty_catch(file: &SourceFile, node: Node, report: &mut Report) {
 
 fn relief() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
-    PATTERN.get_or_init(|| Regex::new("falls?[ -]?thr(u|ough)").expect("pattern"))
+    PATTERN.get_or_init(|| Regex::new("(?i)falls?[ -]?thr(u|ough)").expect("pattern"))
 }
 
 fn fall_through(file: &SourceFile, node: Node, report: &mut Report) {

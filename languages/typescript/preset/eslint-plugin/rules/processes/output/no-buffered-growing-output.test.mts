@@ -46,6 +46,7 @@ tester.run('no-buffered-growing-output', rule, {
     `${CP} export const f = () => spawnSync('tool', [], { maxBuffer: 1024 }).stdout.length;`,
     `${CP} export const f = () => JSON.parse(execFileSync('tool', ['--json'], { encoding: 'utf8' }));`,
     `${CP} exec('git ls-files', (error) => report(error));`,
+    `${CP} exec('git ls-files');`,
     "import { execa } from 'execa'; export async function f() { const r = await execa('git', ['ls-files'], { buffer: false }); return r.exitCode; }",
     "import { execFileSync } from 'other'; export const f = () => execFileSync('git', ['ls-files']);",
   ],

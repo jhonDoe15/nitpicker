@@ -6,13 +6,12 @@ Spring projects (same detection as the Spring ruleset: `spring-context` or `spri
 compile classpath, `spring: true` in the manifest) also get nitpicker's own ArchUnit rules, and so
 does a module with `jmolecules-ddd` on its main compile classpath (for the aggregate rules below). They are
 separate from the project's own `*ArchTest` classes of slice 4 and need nothing from the project:
-the init script's `nitpickerSpringArch` task resolves ArchUnit 1.5.1 (Apache-2.0) and ASM's
-`asm-analysis` 9.9 (BSD-3-Clause), both pinned in the `pinned` map, into its own configuration, compiles the rule classes in
-[`languages/java/gradle/archunit/`](../../languages/java/gradle/archunit/) with the JDK that runs Gradle
-and runs them once, in one separate JVM, over the compiled main and test classes. That is one extra
-JVM per side (base and head), a few seconds. The compiled rule classes are cached in the Gradle
-user home (`caches/nitpicker/spring-arch/<hash>`, keyed by the rule sources, the ArchUnit version
-and the JDK), so `javac` runs only the first time. The report is `build/nitpicker/spring-arch.json`
+the init script's `nitpickerSpringArch` task runs them on nitpicker's Rust engine (`spring-arch`), which reads
+the compiled main and test classes and the compile class path without a JVM. The rules were written first as
+ArchUnit classes in [`languages/java/gradle/archunit/`](../../languages/java/gradle/archunit/), which stay as the
+reference the engine is compared with. When the engine is off, missing, cannot read the JDK or fails, the rules do
+not run: the report stays empty and the run says so in one notice (see
+[troubleshooting](../troubleshooting.md#a-step-did-not-run-because-the-engine-is-off-missing-or-failed)). The report is `build/nitpicker/spring-arch.json`
 (format in [internals.md](../internals.md)); the manifest then says `springArch: true`, and a
 manifest that says so without the report is a tool error. Maven builds run these rules too (see
 [Maven builds](maven-builds.md)) and write the report to `target/nitpicker/spring-arch.json`.

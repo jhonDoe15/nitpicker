@@ -63,6 +63,9 @@ function centrallyHandled() {
 
 tester.run('react-mutation-drops-failure', rule, {
   valid: [
+    valid('const total = compute(values); log(total);'),
+    valid(`const { mutate } = client.useMutation({ mutationFn: save, onError: show });
+      mutate(values);`),
     valid(`const { mutate } = useUpdateUser(user.id, options);
       mutate(values, { onSuccess: () => onClose() });`),
     valid(`const { mutate } = useUpdateUser(user.id, { onError: show });

@@ -193,6 +193,22 @@ describe('buildOnce', () => {
   });
 });
 
+describe('a failure that is not an error object', () => {
+  it('is shared as its text', () => {
+    const directory = sharedDirectory();
+    const other = countingBuild('own');
+    const failure: unknown = 'plain failure';
+    const plain = vi.fn(() => {
+      throw failure;
+    });
+
+    expect(() => buildOnce('plain', plain, { directory })).toThrow('plain failure');
+    expect(() => buildOnce('plain', other, { directory })).toThrow('plain failure');
+    expect(readFileSync(path.join(directory, 'plain.failure'), 'utf8')).toBe('plain failure');
+    expect(other).not.toHaveBeenCalled();
+  });
+});
+
 describe('withSharedBuildDirectory', () => {
   it('hands the operation a directory that exists until it settles', async () => {
     let directory = '';

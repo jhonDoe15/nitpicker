@@ -1,5 +1,5 @@
 import type { Linter } from 'eslint';
-import tseslint from 'typescript-eslint';
+import { tseslint } from '../registry/policy-plugins.mts';
 export function nestScopeConfigFor(files: string[]): Linter.Config[] {
   return [
     {

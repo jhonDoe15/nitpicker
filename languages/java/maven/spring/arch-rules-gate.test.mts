@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildRunsArchRules,
   runsArchRules,
   springAotSkip,
   usesSpring,
   withDeclaredSpring,
   withFeatureFolders,
 } from './arch-rules-gate.mts';
-
-const jarsOn = (...jars: string[]) => ({ mainCompile: jars.map((jar) => `/repo/${jar}`) });
 
 describe('usesSpring', () => {
   const classpaths = (...jars: string[]) => ({ mainCompile: jars.map((jar) => `/repo/${jar}`) });
@@ -80,18 +77,5 @@ describe('withFeatureFolders', () => {
       { spring: true, springArch: true },
       { spring: false, springArch: false },
     ]);
-  });
-});
-
-describe('buildRunsArchRules', () => {
-  it('resolves ArchUnit for a declared Spring build, feature folders or a module that runs the rules', () => {
-    const plain = [{ classpaths: jarsOn('guava.jar') }];
-
-    expect([
-      buildRunsArchRules({ spring: true }, plain),
-      buildRunsArchRules({ featureFolders: true }, plain),
-      buildRunsArchRules({}, [{ classpaths: jarsOn('jmolecules-ddd-2.0.1.jar') }]),
-      buildRunsArchRules({}, plain),
-    ]).toEqual([true, true, true, false]);
   });
 });

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { withTypescript7Config } from '../../../adapters/typecheck/removed-options/typescript7-config.mts';
-import { runTypedChecks } from '../../../adapters/typed-engine/typed-checks.mts';
+import { noteIfUnanswered, runTypedChecks } from '../../../adapters/typed-engine/typed-checks.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 
@@ -35,6 +35,9 @@ export function engineUnusedMethods(
       environment,
     }),
   );
+  if (noteIfUnanswered(outcome)) {
+    return { sourceRoot: path.dirname(absoluteConfig), findings: [] };
+  }
   const sourceRoot = fieldOf(outcome.report, 'sourceRoot');
   const result = outcome.checks?.[CHECK];
   if (result === undefined || typeof sourceRoot !== 'string') {

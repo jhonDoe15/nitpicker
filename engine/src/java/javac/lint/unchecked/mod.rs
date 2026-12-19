@@ -97,6 +97,8 @@ impl Unchecked<'_, '_> {
     }
 }
 
+const OBJECT_BOUND_UNBOUNDED_FROM: u32 = 21;
+
 /// javac's reifiable types: primitives, classes with no type arguments or only `?`, and arrays of those.
 pub fn reifiable(kind: &Type) -> bool {
     match kind {
@@ -107,11 +109,41 @@ pub fn reifiable(kind: &Type) -> bool {
     }
 }
 
-/// `?`, or `? extends Object`, which javac takes as the same.
+/// A cast target javac checks as reifiable: its class type arguments count `? extends Object` as `?` on every javac,
+/// while an array element is the reifiable check of the javac.
+pub fn cast_reifiable(kind: &Type) -> bool {
+    match kind {
+        Type::Class(_, arguments) => arguments.iter().all(|argument| matches!(argument, Type::Wildcard) || object_bound(argument)),
+        _ => reifiable(kind),
+    }
+}
+
+fn object_bound(argument: &Type) -> bool {
+    matches!(argument, Type::Bounded(false, bound) if matches!(bound.as_ref(), Type::Class(name, arguments) if name == crate::java::types::model::OBJECT && arguments.is_empty()))
+}
+
+/// `?`, or `? extends Object`, which javac 21 and later take as the same and javac 17 does not.
 pub fn unbounded(argument: &Type) -> bool {
     match argument {
         Type::Wildcard => true,
-        Type::Bounded(false, bound) => matches!(bound.as_ref(), Type::Class(name, arguments) if name == crate::java::types::model::OBJECT && arguments.is_empty()),
+        bounded @ Type::Bounded(..) => object_bound_unbounded() && object_bound(bounded),
+        _ => false,
+    }
+}
+
+/// Whether the javac takes `? extends Object` as `?`: from 21, and when the JDK's major is unknown.
+pub fn object_bound_unbounded() -> bool {
+    let major = crate::java::types::project::jdk_major();
+    major == 0 || major >= OBJECT_BOUND_UNBOUNDED_FROM
+}
+
+/// An array type whose element class has a `? extends Object` argument, at any depth of the array.
+pub fn object_bound_array(kind: &Type) -> bool {
+    match kind {
+        Type::Array(element) => match element.as_ref() {
+            Type::Class(_, arguments) => arguments.iter().any(object_bound),
+            inner => object_bound_array(inner),
+        },
         _ => false,
     }
 }

@@ -31,6 +31,8 @@ tester.run('no-secret-in-log', rule, {
     'logger.info(redactedPassword);',
     'logger.info(nextToken, pageToken, continuationToken, cancellationToken);',
     'console.log(await load());',
+    'getLogger().info(token);',
+    'new Widget(token);',
   ].map((code) => ({ filename, code })),
   invalid: [
     { code: 'logger.info(csrfToken);', errors: [logged('csrfToken')] },

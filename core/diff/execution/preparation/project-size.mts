@@ -3,6 +3,7 @@ import { readdirSync, type Dirent } from 'node:fs';
 import path from 'node:path';
 import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
 import { GIT_OUTPUT_LIMIT_BYTES, GIT_TIMEOUT_MS } from '../../../../shared/processes/deadlines.mts';
+import { countListedFiles } from '../../../../shared/project-files/project-files.mts';
 
 type CountedRoots = (liveProjectRoot: string) => readonly string[];
 
@@ -127,7 +128,7 @@ export function memoizedFileCounter(): FileCounter {
   };
 }
 
-function listedFileCount(root: string, patterns: readonly string[]): number {
+function gitFileCount(root: string, patterns: readonly string[]): number {
   const listed = spawnSync(
     'git',
     ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...patterns],
@@ -172,7 +173,7 @@ function countedFiles(
   patterns: readonly string[],
   matches: (name: string) => boolean,
 ) {
-  const listed = listedFileCount(root, patterns);
+  const listed = countListedFiles(root, matches) ?? gitFileCount(root, patterns);
   return listed > 0 ? listed : walkedFileCount(root, matches);
 }
 
@@ -180,7 +181,8 @@ export function projectFileCount(root: string, extensions: readonly string[]): n
   return countedFiles(
     root,
     extensions.map((extension) => `*.${extension}`),
-    (name) => extensions.some((extension) => name.endsWith(`.${extension}`)),
+    (name) =>
+      extensions.length === 0 || extensions.some((extension) => name.endsWith(`.${extension}`)),
   );
 }
 

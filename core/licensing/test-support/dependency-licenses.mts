@@ -25,7 +25,6 @@ export const JAVA_TOOL_LICENSES: Readonly<Record<string, string>> = {
   pitest: APACHE,
   pitestJunit5: APACHE,
   pitestTestng: APACHE,
-  archunit: APACHE,
   asm: 'BSD-3-Clause',
   detekt: APACHE,
   detektKotlin: APACHE,

@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import tseslint from 'typescript-eslint';
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { nameOf } from '../typed/node-views.mts';
 import { pluginRule, reportedNode, withReportFilter, type WrappedDocs } from './report-filter.mts';
 
@@ -86,7 +87,7 @@ function isStatusProperty(expression: TSESTree.Node): boolean {
   return (
     member.type === AST_NODE_TYPES.MemberExpression &&
     !member.computed &&
-    STATUS_PROPERTIES.has(nameOf(member.property) ?? '')
+    STATUS_PROPERTIES.has(textOf(nameOf(member.property)))
   );
 }
 
@@ -152,8 +153,8 @@ function isAllowedNumber(node: TSESTree.Node): boolean {
 }
 
 function keepsReport(descriptor: TSESLint.ReportDescriptor<MessageId>): boolean {
-  const node = reportedNode(descriptor);
-  return descriptor.messageId !== 'noMagic' || node === undefined || !isAllowedNumber(node);
+  const nodes = [reportedNode(descriptor)].filter((node) => node !== undefined);
+  return descriptor.messageId !== 'noMagic' || !nodes.some(isAllowedNumber);
 }
 
 export const rule: TSESLint.RuleModule<MessageId, Options, WrappedDocs> = withReportFilter(

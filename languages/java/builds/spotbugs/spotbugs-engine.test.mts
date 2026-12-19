@@ -1,9 +1,18 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
-import { engineFolders, engineWriting, type Started } from '../test-support/engine-writing.mts';
+import {
+  NO_ENGINE_REASON,
+  noJdkReason,
+} from '../../../../shared/engine/notices/engine-notices.mts';
+import {
+  engineFolders,
+  engineWriting,
+  SPOTBUGS_NOTICE,
+  type Started,
+} from '../test-support/engine-writing.mts';
 import { flagValue, runSetting } from '../test-support/engine-flags.mts';
 import {
   ON_ENGINE,
@@ -20,10 +29,16 @@ import {
   spotbugsDroppedArguments,
 } from './detectors/spotbugs-detectors.mts';
 import { DROPPED_DETECTORS, DROPPED_PATTERNS } from './detectors/spotbugs-dropped.mts';
+import { lombokPlanOf, processorPlanOf } from './test-support/processor-plans.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-engine-');
 
-const environment = { NITPICKER_ENGINE: process.execPath };
+const environment = { NITPICKER_ENGINE: process.execPath, NITPICKER_SPOTBUGS_JVM: '1' };
+
+function noticeIn({ reportDir }: { readonly reportDir: string }): unknown {
+  const file = path.join(reportDir, 'engine-notice-spotbugs.json');
+  return existsSync(file) ? parseJson(readFileSync(file, 'utf8')) : undefined;
+}
 const ALWAYS_OMITTED = [...Object.keys(DROPPED_DETECTORS), ...Object.keys(FILTERED_DETECTORS)].join(
   ',',
 );
@@ -48,45 +63,11 @@ function planIn(processorPath: readonly string[] = []): SpotbugsEnginePlan {
 }
 
 function lombokPlanIn(version: string | undefined, extra: object = {}): SpotbugsEnginePlan {
-  const plan = planIn();
-  const lombok = path.join(plan.reportDir, 'lombok');
-  const output = path.join(plan.reportDir, 'generated');
-  mkdirSync(path.join(lombok, 'META-INF/services'), { recursive: true });
-  mkdirSync(output, { recursive: true });
-  writeFileSync(
-    path.join(lombok, 'META-INF/services/javax.annotation.processing.Processor'),
-    'lombok.launch.AnnotationProcessorHider$AnnotationProcessor\n',
-  );
-  if (version !== undefined) {
-    writeFileSync(path.join(lombok, 'META-INF/MANIFEST.MF'), `Lombok-Version: ${version}\n`);
-  }
-  return {
-    ...plan,
-    processorPath: [lombok],
-    runsProcessors: true,
-    classes: ['/build/classes/java/main'],
-    processorOutputs: [output],
-    ...extra,
-  };
+  return lombokPlanOf(planIn(), version, extra);
 }
 
 function processorPlanIn(): SpotbugsEnginePlan {
-  const plan = planIn();
-  const processors = path.join(plan.reportDir, 'processors');
-  const output = path.join(plan.reportDir, 'generated');
-  mkdirSync(path.join(processors, 'META-INF/services'), { recursive: true });
-  mkdirSync(output, { recursive: true });
-  writeFileSync(
-    path.join(processors, 'META-INF/services/javax.annotation.processing.Processor'),
-    'com.example.Proc\n',
-  );
-  return {
-    ...plan,
-    processorPath: [processors],
-    runsProcessors: true,
-    classes: ['/build/classes/java/main'],
-    processorOutputs: [output],
-  };
+  return processorPlanOf(planIn());
 }
 
 function finding(rule: string, message: string): Record<string, unknown> {
@@ -112,7 +93,7 @@ describe('spotbugsOnEngine', () => {
 
     expect(added.slice(0, 3)).toStrictEqual([
       '-omitVisitors',
-      `MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,FormatStringChecker,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindUnsatisfiedObligation,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,FindReturnRef,LdapInjectionDetector,XssServletDetector,HttpResponseSplittingDetector,ObjectDeserializationDetector,ReDosDetector,SamlIgnoreCommentsDetector,CipherWithNoIntegrityDetector,CustomMessageDigestDetector,DesUsageDetector,HashUnsafeEqualsDetector,InsufficientKeySizeBlowfishDetector,InsufficientKeySizeRsaDetector,NullCipherDetector,RsaNoPaddingDetector,StaticIvDetector,WeakMessageDigestDetector,HazelcastSymmetricEncryptionDetector,BadHexadecimalConversionDetector,PredictableRandomDetector,XxeDetector,SchemaFactoryDetector,TransformerFactoryDetector,ValidatorDetector,XmlStreamReaderDetector,XmlDecoderDetector,WeakTLSDetector,WeakTrustManagerDetector,UnencryptedSocketDetector,UnencryptedServerSocketDetector,CookieFlagsDetector,PersistentCookieDetector,CommandInjectionDetector,PathTraversalDetector,SqlInjectionDetector,LdapEntryPoisoningDetector,ConstantPasswordDetector,IntuitiveHardcodePasswordDetector,HardcodePasswordInMapDetector,HardcodedPasswordEqualsDetector,JschPasswordDetector,RuntimeExceptionCapture,EsapiEncryptorDetector,InsecureSmtpSslDetector,UnvalidatedRedirectDetector,UrlRewritingDetector,FindPublicAttributes,LoadOfKnownNullValue,NoteUnconditionalParamDerefs,CheckRelaxingNullnessAnnotation,${ALWAYS_OMITTED}`,
+      `MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ThrowingExceptions,PreferZeroLengthArrays,RedundantInterfaces,DateFormatStringChecker,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,FormatStringChecker,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindUnsatisfiedObligation,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,FindReturnRef,LdapInjectionDetector,XssServletDetector,HttpResponseSplittingDetector,ObjectDeserializationDetector,ReDosDetector,SamlIgnoreCommentsDetector,CipherWithNoIntegrityDetector,CustomMessageDigestDetector,DesUsageDetector,HashUnsafeEqualsDetector,InsufficientKeySizeBlowfishDetector,InsufficientKeySizeRsaDetector,NullCipherDetector,RsaNoPaddingDetector,StaticIvDetector,WeakMessageDigestDetector,HazelcastSymmetricEncryptionDetector,BadHexadecimalConversionDetector,PredictableRandomDetector,XxeDetector,SchemaFactoryDetector,TransformerFactoryDetector,ValidatorDetector,XmlStreamReaderDetector,XmlDecoderDetector,WeakTLSDetector,WeakTrustManagerDetector,UnencryptedSocketDetector,UnencryptedServerSocketDetector,CookieFlagsDetector,PersistentCookieDetector,CommandInjectionDetector,PathTraversalDetector,SqlInjectionDetector,LdapEntryPoisoningDetector,ConstantPasswordDetector,IntuitiveHardcodePasswordDetector,HardcodePasswordInMapDetector,HardcodedPasswordEqualsDetector,JschPasswordDetector,RuntimeExceptionCapture,EsapiEncryptorDetector,InsecureSmtpSslDetector,UnvalidatedRedirectDetector,UrlRewritingDetector,FindPublicAttributes,LoadOfKnownNullValue,NoteUnconditionalParamDerefs,CheckRelaxingNullnessAnnotation,${ALWAYS_OMITTED}`,
       '-exclude',
     ]);
     expect(sarifResults(plan).map((result) => fieldOf(result, 'ruleId'))).toStrictEqual([
@@ -136,47 +117,66 @@ describe('spotbugsOnEngine', () => {
   });
 
   it.each([
-    ['the engine fails', () => ({ status: 3, stdout: '', stderr: 'broken' })],
     [
-      'a source does not parse',
-      engineWriting({ findings: [], syntaxErrorFiles: ['/src/p/A.java'] }),
+      'the engine fails',
+      () => ({ status: 3, stdout: '', stderr: 'broken' }),
+      'the engine failed: broken',
     ],
     [
       'a finding cannot be read',
       engineWriting({ findings: [finding('CT_CONSTRUCTOR_THROW', 'odd')] }),
+      'the engine failed: the engine wrote a CT_CONSTRUCTOR_THROW finding nitpicker cannot read: odd',
     ],
-  ])('leaves every pattern but the deliberate drops to SpotBugs when %s', (_, run) => {
-    const plan = planIn();
-    const lines: string[] = [];
+  ])(
+    'leaves SpotBugs only its own patterns, with an empty engine report and a notice, when %s',
+    (_, run, reason) => {
+      const plan = planIn();
+      const lines: string[] = [];
 
-    const added = spotbugsOnEngine(plan, environment, {
-      run,
-      log: { write: (text: string) => lines.push(text) },
-    });
+      const added = spotbugsOnEngine(plan, environment, {
+        run,
+        log: { write: (text: string) => lines.push(text) },
+      });
 
-    expect(added).toStrictEqual(spotbugsDroppedArguments(plan.reportDir));
-    expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
-    expect(lines.join('')).toMatch(
-      /^nitpicker: the engine did not run its SpotBugs patterns, SpotBugs runs them: .+\n$/u,
-    );
-  });
+      expect(added).toStrictEqual(spotbugsArgumentsFor(plan.reportDir, ON_ENGINE));
+      expect(sarifResults(plan)).toStrictEqual([]);
+      expect(noticeIn(plan)).toEqual({ ...SPOTBUGS_NOTICE, reason, failed: true });
+      expect(lines.join('')).toMatch(
+        /^nitpicker: the engine did not run its SpotBugs patterns, and SpotBugs does not run them: .+\n$/u,
+      );
+    },
+  );
 
-  it('does not start the engine when it is off, the JDK has no jmods or no source is listed', () => {
+  it('starts no engine and writes a notice when it is off or the JDK has no jmods', () => {
     const plan = planIn();
     writeFileSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF), '{}');
     const started: Started[] = [];
     const run = engineWriting({ findings: [] }, started);
+    const left = spotbugsArgumentsFor(plan.reportDir, ON_ENGINE);
 
-    expect(spotbugsOnEngine(plan, { NITPICKER_ENGINE: 'off' }, { run })).toStrictEqual([]);
-    expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
+    expect(
+      spotbugsOnEngine(plan, { ...environment, NITPICKER_ENGINE: 'off' }, { run }),
+    ).toStrictEqual(left);
+    expect(sarifResults(plan)).toStrictEqual([]);
+    expect(noticeIn(plan)).toEqual({
+      ...SPOTBUGS_NOTICE,
+      reason: NO_ENGINE_REASON,
+      failed: false,
+    });
     expect(
       spotbugsOnEngine({ ...plan, javaHome: plan.reportDir }, environment, { run }),
-    ).toStrictEqual([]);
+    ).toStrictEqual(left);
+    expect(noticeIn(plan)).toEqual({
+      ...SPOTBUGS_NOTICE,
+      reason: noJdkReason(plan.reportDir),
+      failed: false,
+    });
     expect(spotbugsOnEngine({ ...plan, sources: [] }, environment, { run })).toStrictEqual([]);
+    expect(noticeIn(plan)).toBeUndefined();
     expect(started).toStrictEqual([]);
   });
 
-  it('runs the engine itself when no runner is given and leaves SpotBugs every pattern on failure', () => {
+  it('runs the engine itself when no runner is given and writes a failure notice when it breaks', () => {
     const plan = planIn();
     const messages: string[] = [];
 
@@ -184,7 +184,12 @@ describe('spotbugsOnEngine', () => {
       log: { write: (text) => messages.push(text) },
     });
 
-    expect(added).toStrictEqual(spotbugsDroppedArguments(plan.reportDir));
+    expect(added).toStrictEqual(spotbugsArgumentsFor(plan.reportDir, ON_ENGINE));
+    expect(noticeIn(plan)).toEqual({
+      ...SPOTBUGS_NOTICE,
+      reason: `the engine failed: ${process.execPath}: bad option: --files`,
+      failed: true,
+    });
     expect(messages).toHaveLength(1);
   });
 
@@ -249,7 +254,7 @@ describe('spotbugsOnEngine', () => {
     expect(added[1]?.split(',').includes('ConstructorThrow')).toBe(true);
     expect(added[1]?.split(',').includes('MutableEnum')).toBe(false);
     expect(plain[1]).toBe(
-      `MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,FormatStringChecker,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindUnsatisfiedObligation,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,FindReturnRef,LdapInjectionDetector,XssServletDetector,HttpResponseSplittingDetector,ObjectDeserializationDetector,ReDosDetector,SamlIgnoreCommentsDetector,CipherWithNoIntegrityDetector,CustomMessageDigestDetector,DesUsageDetector,HashUnsafeEqualsDetector,InsufficientKeySizeBlowfishDetector,InsufficientKeySizeRsaDetector,NullCipherDetector,RsaNoPaddingDetector,StaticIvDetector,WeakMessageDigestDetector,HazelcastSymmetricEncryptionDetector,BadHexadecimalConversionDetector,PredictableRandomDetector,XxeDetector,SchemaFactoryDetector,TransformerFactoryDetector,ValidatorDetector,XmlStreamReaderDetector,XmlDecoderDetector,WeakTLSDetector,WeakTrustManagerDetector,UnencryptedSocketDetector,UnencryptedServerSocketDetector,CookieFlagsDetector,PersistentCookieDetector,CommandInjectionDetector,PathTraversalDetector,SqlInjectionDetector,LdapEntryPoisoningDetector,ConstantPasswordDetector,IntuitiveHardcodePasswordDetector,HardcodePasswordInMapDetector,HardcodedPasswordEqualsDetector,JschPasswordDetector,RuntimeExceptionCapture,EsapiEncryptorDetector,InsecureSmtpSslDetector,UnvalidatedRedirectDetector,UrlRewritingDetector,FindPublicAttributes,LoadOfKnownNullValue,NoteUnconditionalParamDerefs,CheckRelaxingNullnessAnnotation,${ALWAYS_OMITTED}`,
+      `MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ThrowingExceptions,PreferZeroLengthArrays,RedundantInterfaces,DateFormatStringChecker,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,FormatStringChecker,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindUnsatisfiedObligation,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,FindReturnRef,LdapInjectionDetector,XssServletDetector,HttpResponseSplittingDetector,ObjectDeserializationDetector,ReDosDetector,SamlIgnoreCommentsDetector,CipherWithNoIntegrityDetector,CustomMessageDigestDetector,DesUsageDetector,HashUnsafeEqualsDetector,InsufficientKeySizeBlowfishDetector,InsufficientKeySizeRsaDetector,NullCipherDetector,RsaNoPaddingDetector,StaticIvDetector,WeakMessageDigestDetector,HazelcastSymmetricEncryptionDetector,BadHexadecimalConversionDetector,PredictableRandomDetector,XxeDetector,SchemaFactoryDetector,TransformerFactoryDetector,ValidatorDetector,XmlStreamReaderDetector,XmlDecoderDetector,WeakTLSDetector,WeakTrustManagerDetector,UnencryptedSocketDetector,UnencryptedServerSocketDetector,CookieFlagsDetector,PersistentCookieDetector,CommandInjectionDetector,PathTraversalDetector,SqlInjectionDetector,LdapEntryPoisoningDetector,ConstantPasswordDetector,IntuitiveHardcodePasswordDetector,HardcodePasswordInMapDetector,HardcodedPasswordEqualsDetector,JschPasswordDetector,RuntimeExceptionCapture,EsapiEncryptorDetector,InsecureSmtpSslDetector,UnvalidatedRedirectDetector,UrlRewritingDetector,FindPublicAttributes,LoadOfKnownNullValue,NoteUnconditionalParamDerefs,CheckRelaxingNullnessAnnotation,${ALWAYS_OMITTED}`,
     );
     expect(started.map(({ argumentList }) => argumentList.includes('--lombok'))).toStrictEqual([
       true,
@@ -353,7 +358,7 @@ describe('spotbugsOnEngine', () => {
     expect(started[0]?.argumentList.includes('--lombok')).toBe(false);
   });
 
-  it('leaves SpotBugs every pattern when a class file shows a processor rewrote its source', () => {
+  it('hands every pattern back to SpotBugs when a class file shows a processor rewrote its source', () => {
     const messages: string[] = [];
     const plan = processorPlanIn();
     const rewritten = finding('_Rewritten', 'p.A: field log');
@@ -364,11 +369,25 @@ describe('spotbugsOnEngine', () => {
     });
 
     expect(start?.finish()).toBe(false);
+    expect(start?.handBack).toStrictEqual(spotbugsDroppedArguments(plan.reportDir));
     expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
+    expect(noticeIn(plan)).toBeUndefined();
     expect(messages).toStrictEqual([
-      'nitpicker: the engine did not run its SpotBugs patterns, SpotBugs runs them: ' +
-        'a class file does not match its source (p.A: field log)\n',
+      'nitpicker: the engine handed its SpotBugs patterns back, SpotBugs runs them: ' +
+        'the engine a class file does not match its source (p.A: field log)\n',
     ]);
+  });
+
+  it('hands every pattern but the deliberate drops back to SpotBugs when a source does not parse', () => {
+    const plan = planIn();
+
+    const added = spotbugsOnEngine(plan, environment, {
+      run: engineWriting({ findings: [], syntaxErrorFiles: ['/src/p/A.java'] }),
+    });
+
+    expect(added).toStrictEqual(spotbugsDroppedArguments(plan.reportDir));
+    expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
+    expect(noticeIn(plan)).toBeUndefined();
   });
 
   it('takes the Lombok version the build names when the processor path has no manifest', () => {
@@ -462,36 +481,6 @@ describe('startSpotbugsOnEngine', () => {
 
     expect(beside?.alone).toBe(false);
     expect(alone?.alone).toBe(true);
-  });
-
-  it('says SpotBugs must run again, with no engine report left, when the engine fails', () => {
-    const plan = planIn();
-    const messages: string[] = [];
-
-    const engine = startSpotbugsOnEngine(plan, environment, {
-      run: () => ({ status: 3, stdout: '', stderr: 'broken' }),
-      log: { write: (text) => messages.push(text) },
-    });
-
-    expect(engine?.finish()).toBe(false);
-    expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
-    expect(existsSync(path.join(plan.reportDir, EXCLUDE_FILE))).toBe(false);
-    expect(messages).toEqual([
-      'nitpicker: the engine did not run its SpotBugs patterns, SpotBugs runs them: broken\n',
-    ]);
-  });
-
-  it('runs the engine in its own process when no runner is given, and says when it fails', () => {
-    const plan = planIn();
-    const messages: string[] = [];
-
-    const engine = startSpotbugsOnEngine(plan, environment, {
-      log: { write: (text) => messages.push(text) },
-    });
-
-    expect(engine?.finish()).toBe(false);
-    expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
-    expect(messages).toHaveLength(1);
   });
 
   it('starts nothing when the engine cannot run these sources', () => {

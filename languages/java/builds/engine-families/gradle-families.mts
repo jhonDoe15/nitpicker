@@ -8,17 +8,11 @@ import { moduleLaunch } from '../../../../shared/engine/module/module-launch.mts
 import {
   runStepsTogether,
   type EngineSteps,
-  type TogetherOptions,
 } from '../../../../shared/engine/module/engine-steps.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { checkstyleEnginePlanOf, checkstyleSteps } from '../checkstyle/checkstyle-engine.mts';
 import { cpdPlanOf, cpdSteps } from '../cpd/cpd-engine.mts';
-import {
-  planText,
-  readPlan,
-  writeCheckstyleGuards,
-  type RulesPlan,
-} from '../rulesets/rules-plan.mts';
+import { planText, readPlan, writeCheckstyleGuards, type RulesPlan } from './plan-file.mts';
 import { structureEnginePlanOf, structureSteps } from '../structure/structure-engine.mts';
 
 type Family = {
@@ -66,6 +60,10 @@ function familyOf(value: unknown): Family {
   };
 }
 
+type GradleFamiliesOptions = {
+  readonly log?: EngineLog | undefined;
+};
+
 /**
  * The engine work of a Gradle project's structure, CPD and Checkstyle tasks, with their engine calls sent to one
  * `java-module` process per round (see `runStepsTogether`). The outcome file names the families that ended
@@ -75,13 +73,12 @@ function familyOf(value: unknown): Family {
 export function runGradleFamilies(
   plan: RulesPlan,
   environment: EngineEnvironment,
-  log?: EngineLog,
-  together: TogetherOptions = { launch: moduleLaunch(engineLaunch({}, 'detached'), { log }) },
+  { log }: GradleFamiliesOptions = {},
 ): void {
   const families = listOf(plan['families']).map(familyOf);
   const outcomes = runStepsTogether(
     families.map((family) => familySteps(family, environment, log)),
-    together,
+    { launch: moduleLaunch(engineLaunch({}, 'detached'), { log }) },
   );
   const answered = families.filter((_, at) => outcomes[at]?.ok === true).map(({ name }) => name);
   writeFileSync(planText(plan, 'outcome'), `${JSON.stringify({ answered })}\n`);

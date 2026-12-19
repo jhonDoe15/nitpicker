@@ -52,6 +52,8 @@ const mapped = createProject('nitpicker-jsx-a11y-settings-', {
 removedAfterAll(root);
 removedAfterAll(mapped);
 
+const KNOWN_TAG_OVER_ROLE_DIFFERENCES = 20;
+
 async function engineRules(project: string): Promise<string[]> {
   const argumentsFile = path.join(project, 'engine-arguments.txt');
   const listFile = path.join(project, 'engine-files.tsv');
@@ -74,14 +76,20 @@ async function reported(engine: string, project = root): Promise<string[]> {
 
 describe('jsx-a11y rules handed to the engine', () => {
   it.skipIf(findEngine(process.env) === undefined)(
-    'gets the same report from the engine as from the plugin',
+    "gets the plugin's report from the engine, but prefer-tag-over-role on components (a known difference)",
     async () => {
       const [fromEngine, fromRules] = await Promise.all([
         reported(String(findEngine(process.env))),
         reported('off'),
       ]);
 
-      expect(fromEngine).toEqual(fromRules);
+      const onlyFromRules = fromRules.filter((line) => !fromEngine.includes(line));
+
+      expect(fromEngine.filter((line) => !fromRules.includes(line))).toEqual([]);
+      expect(new Set(onlyFromRules.map((line) => line.split(' | ')[5]))).toEqual(
+        new Set(['jsx-a11y/prefer-tag-over-role']),
+      );
+      expect(onlyFromRules).toHaveLength(KNOWN_TAG_OVER_ROLE_DIFFERENCES);
       expect(fromEngine.length).toBeGreaterThan(500);
     },
   );

@@ -36,7 +36,6 @@ async function linted(route: Route): Promise<readonly [string, boolean][]> {
     policyRoot,
     files,
     environment: {},
-    nativeFrom: Infinity,
     routes: routesOf(route),
   });
   return results.map(({ filePath, messages }) => [
@@ -68,7 +67,7 @@ describe('the route a coding-standards lint takes', () => {
   });
 
   it("reports the parser's own error for a file the engine could not parse, like ESLint does", async () => {
-    const policy = { files, environment: {}, nativeFrom: Infinity, root, policyRoot };
+    const policy = { files, environment: {}, root, policyRoot };
     const fromEslint = await lintPolicy({
       ...policy,
       routes: routesOf({ eslint: { engine: 'eslint' } }),
@@ -108,7 +107,7 @@ describe('the route a coding-standards lint takes', () => {
     expect(results).toEqual([]);
   });
 
-  it('lints without the engine when the engine does not run', async () => {
+  it('lints with ESLint when a rule of the policy does not run on the engine', async () => {
     expect(await linted({})).toEqual([
       ['src/a.ts', true],
       ['src/b.ts', false],

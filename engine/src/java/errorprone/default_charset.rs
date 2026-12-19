@@ -45,6 +45,18 @@ fn is_file(context: &Context, node: Node) -> bool {
     matches!(context.resolver.type_of(node), Some(Type::Class(name, _)) if context.resolver.index.is_subtype(&name, "java.io.File"))
 }
 
+fn is_ascii_constant(context: &Context, node: Node) -> bool {
+    context.resolver.constant_string(node).is_some_and(|value| value.is_ascii())
+}
+
+fn is_ascii_constant_bytes(context: &Context, node: Node) -> bool {
+    node.kind() == "method_invocation"
+        && node.child_by_field_name("name").is_some_and(|name| context.text(name) == "getBytes")
+        && node.child_by_field_name("object").is_some_and(|object| is_ascii_constant(context, object))
+        && arguments(node).is_empty()
+        && context.resolver.matches_sig(node, "java.lang.String#getBytes()")
+}
+
 fn to_path(context: &Context, arg: Node) -> Option<String> {
     if is_string(context, arg) {
         Some(format!("Paths.get({})", context.text(arg)))
@@ -193,6 +205,7 @@ pub fn default_charset(context: &Context, node: Node) {
             let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else { return };
             let select_end = node.child_by_field_name("name").map_or(node.start_byte(), |name| name.end_byte());
             match name {
+                "getBytes" if is_ascii_constant_bytes(context, node) => return,
                 "getBytes" if node.child_by_field_name("object").is_some() && context.resolver.matches_sig(node, "java.lang.String#getBytes()") => {
                     let outer = parent(node).and_then(parent).filter(|outer| outer.kind() == "method_invocation");
                     match outer.filter(|outer| parent(node).is_some_and(|list| list.kind() == "argument_list") && context.resolver.matches_sig(*outer, "com.google.protobuf.ByteString#copyFrom(_*)")) {
@@ -207,8 +220,12 @@ pub fn default_charset(context: &Context, node: Node) {
         }
         "object_creation_expression" => {
             let class_end = node.child_by_field_name("type").map_or(node.end_byte(), |written| written.end_byte());
-            if constructor_of(context, node, "java.lang.String", &[&["byte[]"], &["byte[]", "int", "int"]])
-                || constructor_of(context, node, "java.io.OutputStreamWriter", &[&["java.io.OutputStream"]])
+            if constructor_of(context, node, "java.lang.String", &[&["byte[]"], &["byte[]", "int", "int"]]) {
+                if arguments(node).first().is_some_and(|bytes| is_ascii_constant_bytes(context, *bytes)) {
+                    return;
+                }
+                append_charsets(node, class_end)
+            } else if constructor_of(context, node, "java.io.OutputStreamWriter", &[&["java.io.OutputStream"]])
                 || constructor_of(context, node, "java.io.InputStreamReader", &[&["java.io.InputStream"]])
             {
                 append_charsets(node, class_end)

@@ -2,8 +2,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { argumentSetOf } from '../engine-arguments.mts';
-import { narrowedPlan } from '../options/narrowed-flags.mts';
+import { narrowedPlan } from './narrowed-flags.mts';
 import { runnerLevels } from '../options/runner-levels.mts';
+import { planRecord } from './plan-record.mts';
 import {
   crashesOf,
   handBackOf,
@@ -235,5 +236,44 @@ describe('lombokRewritesOf', () => {
     );
     expect(lombokRewriteNotes(report)).toStrictEqual(['ExtensionMethod', 'Helper']);
     expect(lombokRewritesOf({ findings: [] }, ['SystemOut'])).toStrictEqual(new Map());
+  });
+});
+
+describe('planRecord', () => {
+  const set = { head: [], sources: ['A.java', 'B.java'] };
+  const plan = { kind: 'narrowed', files: ['A.java'], checks: ['Two', 'One'] } as const;
+  const narrowed = {
+    set: 'main',
+    plan: 'narrowed',
+    reason: 'One, Two',
+    files: 1,
+    of: 2,
+    checks: ['One', 'Two'],
+  };
+
+  it('names the sorted checks of a narrowed plan, and nothing planned when it kept what was asked', () => {
+    expect(planRecord('main', set, { plan })).toStrictEqual(narrowed);
+    expect(
+      planRecord('main', set, { plan, asked: { ...plan, checks: ['Two', 'One'] } }),
+    ).toStrictEqual(narrowed);
+    expect(planRecord('main', set, { plan, asked: { kind: 'none' } })).toStrictEqual(narrowed);
+  });
+
+  it('names the asked checks when the run keeps more', () => {
+    expect(planRecord('main', set, { plan, asked: { ...plan, checks: ['Two'] } })).toStrictEqual({
+      ...narrowed,
+      planned: ['Two'],
+    });
+  });
+
+  it('records a plan with nothing to compile', () => {
+    expect(planRecord('main', set, { plan: { kind: 'none' } })).toStrictEqual({
+      set: 'main',
+      plan: 'none',
+      reason: 'the engine ran every check that can report there',
+      files: 0,
+      of: 2,
+      checks: [],
+    });
   });
 });

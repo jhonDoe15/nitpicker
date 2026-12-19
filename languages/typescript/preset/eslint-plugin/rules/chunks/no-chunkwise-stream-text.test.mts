@@ -1,3 +1,4 @@
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
 import { rule } from './no-chunkwise-stream-text.mts';
 
@@ -99,4 +100,9 @@ tester.run('no-chunkwise-stream-text', rule, {
     'let out = ""; (async () => { for await (const chunk of fs.createReadStream("x", "utf8")) { out += chunk; } })();',
   ].map(body),
   invalid: INVALID.map(({ code, id }) => ({ ...body(code), errors: [kinds(id)] })),
+});
+
+typescriptRuleTester().run('no-chunkwise-stream-text without types', rule, {
+  valid: ['let out = ""; child.stdout.on("data", (chunk) => { out += chunk; });'],
+  invalid: [],
 });
