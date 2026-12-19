@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, renameSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixtureGit, useGitFixtures } from '../../git/test-support/git-repository.mts';
 import { writeFiles } from '../../git/test-support/fixture-files.mts';
 import { prepareTask } from './prepare-task.mts';
@@ -85,6 +85,10 @@ function preparedMemory(source: object, liveProjectRoot: string): number | undef
   const preparation = prepareTask(source, contextFor(liveProjectRoot), undefined);
   return preparation.kind === 'ready' ? preparation.task.memoryMegabytes : undefined;
 }
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('analyzer budgets scaled with project size', () => {
   it('adds the per-thousand allowance for each started thousand source files', () => {
@@ -316,5 +320,19 @@ describe('analyzer budgets scaled with project size', () => {
     const { root } = git.createGitRepository(sources(2), { prefix: 'nitpicker-deadline-' });
 
     expect(projectFileCount(path.join(root, 'missing'), ['ts'])).toBe(0);
+  });
+
+  it('asks git for the files of a folder whose repository folder lies elsewhere', () => {
+    const { root } = git.createGitRepository(
+      { ...sources(2), 'README.md': '' },
+      { prefix: 'nitpicker-deadline-' },
+    );
+    const gitDirectory = `${root}-git`;
+    renameSync(path.join(root, '.git'), gitDirectory);
+    vi.stubEnv('GIT_DIR', gitDirectory);
+    vi.stubEnv('GIT_WORK_TREE', root);
+
+    expect(projectFileCount(root, ['ts'])).toBe(2);
+    rmSync(gitDirectory, { recursive: true, force: true });
   });
 });

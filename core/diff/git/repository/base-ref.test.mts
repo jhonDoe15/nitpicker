@@ -432,6 +432,19 @@ describe('resolveBase', () => {
     });
   });
 
+  it('ranks a candidate that cannot be measured behind one that can', () => {
+    const repositoryRoot = createRepository();
+    addRemote(repositoryRoot, 'origin');
+    setRemoteHead(repositoryRoot, 'origin', 'main');
+    fixtureGit(repositoryRoot, ['update-ref', '-d', 'refs/remotes/origin/main']);
+    setRemoteBranch(repositoryRoot, 'origin', 'integration');
+
+    expect(resolveBase({ repositoryRoot, environment: {} })).toEqual({
+      baseRef: 'origin/integration',
+      source: 'integration',
+    });
+  });
+
   it('bases a branch on the candidate it was cut from, not on an older one it contains', () => {
     const repositoryRoot = createRepository();
     addRemote(repositoryRoot, 'origin');
