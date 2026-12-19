@@ -6,6 +6,7 @@ import { requiredFields } from '../../../scripts/json/fields.mts';
 import { compareWithOracle } from './compare.mts';
 import type { Comparison } from './compare.mts';
 import { runOracle } from './oracle.mts';
+import { entryShape } from './compile.mts';
 
 const PAID_A = 'paid-before-publish|bus.publish|A';
 const EXACT_FIELDS = [
@@ -122,6 +123,21 @@ describe('concrete oracle', () => {
       { executions: [], exhausted: false, unsupported: 'async' },
       { mode: 'unsupported', agree: false, executions: 0, unsupported: 'async' },
     ]);
+  });
+
+  it.each([
+    [
+      'declines an async class method the entry reaches',
+      'class A { async m() {} }',
+      'new A().m()',
+      true,
+    ],
+    ['declines an async helper the entry reaches', 'const h = async () => 1;', 'h()', true],
+    ['runs an entry that reaches no async code', 'async function z() {}', '1', false],
+  ])('%s', (_, helper, body, isAsync) => {
+    const text = `${helper}\nexport function f() {\n  return ${body};\n}\n`;
+
+    expect(entryShape({ file: 'a.ts', text, entry: 'f' }).async).toBe(isAsync);
   });
 
   it('enumerates every input value and effect outcome, including both sides of an ambiguous commit', () => {

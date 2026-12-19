@@ -9,6 +9,8 @@ const DECLARE = '\ndeclare function summarize(text: string): void;';
 
 tester.run('no-read-all-before-pass', rule, {
   valid: [
+    'export const limit = 5;',
+    `${FS}export async function f(ids: string[]) { const rows = await store.load(ids); return rows; }`,
     `${FS}export async function f(paths: string[]) { const documents = await Promise.all(paths.map((path) => readFile(path, "utf8"))); for (const document of documents) { await fs.promises.writeFile("out", document); } }`,
     `${FS}export async function f(paths: string[]) { const documents = await Promise.all(paths.map((path) => readFile(path, "utf8"))); documents.forEach((document, index) => { writeBack(paths[index]!, document); }); }\ndeclare function writeBack(path: string, text: string): void;`,
     `${FS}export async function f(paths: string[]) { for (const path of paths) { summarize(await readFile(path, "utf8")); } }${DECLARE}`,

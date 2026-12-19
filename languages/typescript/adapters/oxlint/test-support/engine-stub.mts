@@ -74,6 +74,7 @@ export async function reportedLines(
       NITPICKER_DIFF_ESLINT_PROJECT_ROOT: root,
     },
     runEslintCli: () => Promise.resolve([]),
+    ...(engine === 'off' ? { parityOracle: 'javascript-rules' as const } : {}),
   });
   return results.flatMap(({ filePath, messages }) =>
     messages.flatMap((message) => line(path.basename(filePath), message) ?? []),

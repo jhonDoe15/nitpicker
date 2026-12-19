@@ -26,16 +26,20 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
 - Impact labels say what an issue is worth on its own, never what it unblocks:
   - `impact: high`: a large measured saving on its own.
   - `impact: medium`: saves some real time.
-  - `impact: small`: saves little or nothing on its own.
+  - `impact: small`: a modest saving or a real but uncommon false positive.
+  - `impact: negligible`: an edge case no real build hits, or a saving too small to notice.
 - Every issue also carries one `size:` and one `confidence:` label, and work that needs another
   issue done first is linked to it as blocked-by, not only named in a comment. These set the issue's
   `score:` label: impact x confidence / size, with size growing for each open blocker, plus a share
   of the score of every open issue it blocks (see
   [Score labels](CONTRIBUTING.md#batching-issues-into-pull-requests)). The `issue-score` workflow
   keeps every score label current; nobody sets one by hand.
-- Pick the next issue by its `score:` label, highest first. An `impact: small` issue that blocks no
-  open issue stays on hold: never start it while an issue with any other impact label is available
-  to start (#4472). One that blocks open work starts when its score puts it first.
+- Pick the next issue by its `score:` label, highest first. An `impact: small` issue starts only when
+  no `impact: high` or `impact: medium` issue is available to start. An `impact: negligible` issue
+  starts when its score puts it first, like any other: one that blocks open work, or one so small and
+  clear (`size: XS`, `scope: clear`, about one line) that its score is high enough. Most negligible
+  issues are too big for their worth and stay on hold (#4472, #4574, #4585). A tiny, clear issue can go to a
+  small, cheap model, one issue per unit, so trying it costs little.
 - Fixed on `integration` is not fixed on `main`: closing keywords only close issues once the fix
   reaches `main`. So:
   - A pull request names every issue it fixes, each with its own closing keyword (`Fixes #1`,
@@ -108,6 +112,11 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   independent adversarial reviews: one tries to break it with real reproductions, the other checks
   it against these rules, compares the docs with the code, and looks at maintainability. A
   documentation or configuration change gets one. Fix the real findings before it merges.
+- When a review catches a real bug, the change's owner asks whether a static rule could catch
+  that class of mistake, in any codebase or in nitpicker's own self-gate. If one could, they file a
+  rule issue with the finding as evidence before the pull request merges, and don't build the rule
+  in that change. If not, they say why in the pull request (for example: a missed process step, or
+  a choice only the change's purpose explains).
 - Don't add a stop-gap patch for a problem that a bigger planned fix will solve before the next
   release.
 

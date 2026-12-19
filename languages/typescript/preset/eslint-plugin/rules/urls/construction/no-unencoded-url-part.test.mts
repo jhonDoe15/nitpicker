@@ -36,6 +36,7 @@ tester.run('no-unencoded-url-part', rule, {
     `const link = \`\${apiUrl}?page=1\`;`,
     `const link = \`?q=\${encodeURIComponent(term)}\`;`,
     `const url = new URL(\`\${path}\`);`,
+    'const label = `plain text`; const url = new URL(path, origin);',
     `const url = new URL(\`/\${path}\`, base);`,
     `const url = new URL(\`\${origin}/x\`, base);`,
     `const db = \`postgres://\${encodeURIComponent(user)}:\${encodeURIComponent(password)}@\${host}/db\`;`,

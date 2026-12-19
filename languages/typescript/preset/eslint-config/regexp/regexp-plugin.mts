@@ -1,7 +1,9 @@
 import type { ESLint, Rule } from 'eslint';
-import regexp from 'eslint-plugin-regexp';
 import { replayedByEngine } from '../../eslint-plugin/replay/engine-replay.mts';
 import { ENGINE_REGEXP_RULES } from './regexp-engine.mts';
+import { policyPlugin } from '../registry/policy-plugins.mts';
+
+const regexp = policyPlugin('eslint-plugin-regexp');
 
 function replayed(name: string, rule: Rule.RuleModule): Rule.RuleModule {
   const ruleId = `regexp/${name}`;

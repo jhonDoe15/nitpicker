@@ -41,7 +41,7 @@ impl FileRule for JavacLint {
         let lint = Lint { index: &project.index, resolver, file, scope, found: RefCell::new(Vec::new()), handed: RefCell::new(Vec::new()) };
         raw::check(&lint);
         if file.tree.root_node().has_error() {
-            let all = [cast::CAST, DEPRECATION, REMOVAL, unchecked::UNCHECKED, default_on::DEP_ANN, default_on::STRICTFP, default_on::SYNCHRONIZATION];
+            let all = [cast::CAST, DEPRECATION, REMOVAL, unchecked::UNCHECKED, default_on::DEP_ANN, default_on::STRICTFP, default_on::lock_category()];
             lint.hand_back(&all, file.tree.root_node(), "the file does not parse");
         } else {
             cast::check(&lint);

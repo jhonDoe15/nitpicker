@@ -1,4 +1,5 @@
 //! The built-in Rust rules: forms of the shared design rules and rules from bugs fixed in the engine.
+pub mod crates;
 pub mod loops;
 pub mod state;
 pub mod support;
@@ -38,6 +39,15 @@ fn found(rule: &dyn FileRule, path: &str, text: &str) -> Vec<crate::engine::find
     rule.check(&file, &mut out);
     out.sort_by_key(|found| (found.line, found.column));
     out
+}
+
+/// The findings a rule reports in a file read from disk, its path taken from the engine's folder, for tests that check
+/// a rule on fixture crates.
+#[cfg(test)]
+pub fn found_in(rule: &dyn FileRule, path: &str) -> Vec<crate::engine::finding::Finding> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    found(rule, &path.to_string_lossy(), &text)
 }
 
 /// The lines a rule reports in a source, with the file named `path`, for tests.

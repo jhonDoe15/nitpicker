@@ -16,6 +16,7 @@ import {
   addTemporaryWorktree,
   isSparseWorktree,
   withNamedTemporaryWorktree as withNamedWorktreeJs,
+  withNamedTemporaryWorktreeAsync,
   withTemporaryWorktree as withWorktreeJs,
 } from './worktree.mts';
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
@@ -206,6 +207,37 @@ describe('withTemporaryWorktree', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it('runs an asynchronous operation in the named worktree and removes it afterwards', async () => {
+    const repository = createGitRepository({ 'a.txt': 'a\n' });
+    const warn = vi.fn();
+
+    const root = await withNamedTemporaryWorktreeAsync(
+      repository.root,
+      { commitSha: repository.baseSha, directoryName: 'head', warn },
+      (worktreeRoot) => Promise.resolve(worktreeRoot),
+    );
+
+    expect(path.basename(root)).toBe('head');
+    expect(existsSync(root)).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('does not run an asynchronous operation when git could not add the worktree', async () => {
+    const repository = createGitRepository({ 'a.txt': 'a\n' });
+    const warn = vi.fn();
+    const operation = vi.fn(() => Promise.resolve('never'));
+
+    await expect(
+      withNamedTemporaryWorktreeAsync(
+        repository.root,
+        { commitSha: 'missing-commit', directoryName: 'head', warn },
+        operation,
+      ),
+    ).rejects.toThrow(/missing-commit/u);
+    expect(operation).not.toHaveBeenCalled();
+    expect(registeredWorktrees(repository.root)).toEqual([`worktree ${repository.root}`]);
+  });
+
   it('removes only the folder when git could not add the worktree', () => {
     const repository = createGitRepository({ 'a.txt': 'a\n' });
     const warn = vi.fn();
@@ -301,6 +333,19 @@ describe('sparse head checkout', () => {
         existsSync(path.join(worktree.worktreeRoot, file)),
       ),
     ).toEqual([true, true]);
+    worktree.remove();
+  });
+
+  it('redoes the worktree as a full checkout when the links of the cone cannot be checked', () => {
+    const repository = createGitRepository(SPLIT_REPOSITORY);
+
+    const worktree = addTemporaryWorktree(repository.root, {
+      commitSha: repository.baseSha,
+      directoryName: 'head',
+      cone: ['services/orders', 'services/missing'],
+    });
+
+    expect(checkedOutFiles(worktree.worktreeRoot)).toEqual(Object.keys(SPLIT_REPOSITORY));
     worktree.remove();
   });
 

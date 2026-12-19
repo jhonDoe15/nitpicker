@@ -41,6 +41,8 @@ tester.run('no-unscoped-record-access', rule, {
     'export function f(c: Command) { return messageRepository.findOne({ _environmentId: c.environmentId, _subscriberId: c.subscriberId, _id: c.notificationId }); }',
     'export function f(c: Command, s: string) { return messageRepository.findOne({ _subscriberId: s, _id: c.notificationId, _environmentId: c.environmentId }); }',
     'export function f(c: Command) { return noteRepository.findOne({ _id: c.notificationId }); }',
+    'export function f(c: Command) { return messageRepository.findOne(c.notificationId); }',
+    'export function f(c: Command) { return pick().findOne({ _id: c.notificationId }); }',
     'export function f(id: string) { return messageRepository.findOne({ _id: id }); }',
     'export function f(c: Command) { const own = "x"; return messageRepository.findOne({ _id: own }); }',
     'export function f(c: Command) { return messageRepository.findOne({ ...c, _id: c.notificationId }); }',

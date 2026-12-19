@@ -1,12 +1,12 @@
 import globals from 'globals';
 import type { Layout } from '../../adapters/typed/head-policy.mts';
 import type { EnvironmentScope, Environments } from './typed/environment-types.mts';
-import { nitpickerRules } from '../eslint-plugin/index.mts';
 import {
   TEST_ENVIRONMENTS_VARIABLE,
   TEST_ENVIRONMENT_RULE,
   isDomEnvironment as untypedIsDomEnvironment,
 } from './environments.mts';
+import { nitpickerRules } from '../eslint-config/registry/policy-plugins.mts';
 
 type RunnerLayout = Layout & { readonly runnableTestGlobs: readonly string[] };
 

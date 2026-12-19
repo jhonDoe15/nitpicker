@@ -72,6 +72,7 @@ tester.run('no-switched-off-tests under node:test, Mocha and test options', noSw
 tester.run('no-unpinned-assertion', noUnpinnedAssertion, {
   valid: [
     'assert.strictEqual(result, 3);',
+    "import { expect } from 'chai'; import 'setup'; helper.check(result); pick()(result);",
     'assert.ok(result > 2);',
     "assert.ok(isValid('x'));",
     "assert.throws(() => run(), { message: 'bad' });",

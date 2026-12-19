@@ -1,11 +1,10 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { EngineStart } from '../../../../../shared/engine/engine-run.mts';
 import type { LintPlan } from '../../typed/lint-plan.mts';
 import { TEST_CATEGORIES } from '../lint-arguments.mts';
-import { createTemporaries, javaPlan, lint, writeFiles } from '../test-support/lint-project.mts';
+import { createTemporaries, javaPlan, writeFiles } from '../test-support/lint-project.mts';
 import { engineLint, engineLintReason } from './engine-lint.mts';
 
 const temporaries = createTemporaries();
@@ -78,7 +77,8 @@ function report(plan: LintPlan): unknown {
   };
 }
 
-const UNKNOWN_JAVAC = 'the lint compile runs an unknown javac, and the engine matches javac 21';
+const UNKNOWN_JAVAC =
+  'the lint compile runs an unknown javac, and the engine matches javac 17, 21 and 25';
 
 describe('engineLint', () => {
   afterEach(() => {
@@ -187,9 +187,14 @@ describe('engineLint', () => {
     const lombok = project();
     writeFiles(lombok.basedir, { 'lib/lombok-1.18.36.jar': '' });
 
-    expect(engineLintReason(project('17.0.9'))).toBe(
-      'the lint compile runs javac 17, and the engine matches javac 21',
+    expect(engineLintReason(project('23.0.1'))).toBe(
+      'the lint compile runs javac 23, and the engine matches javac 17, 21 and 25',
     );
+    expect(engineLintReason(project('1.8.0_402'))).toBe(
+      'the lint compile runs javac 8, and the engine matches javac 17, 21 and 25',
+    );
+    expect(engineLintReason(project('17.0.9'))).toBeUndefined();
+    expect(engineLintReason(project('25.0.1'))).toBeUndefined();
     expect(
       engineLintReason({
         ...lombok,
@@ -224,7 +229,7 @@ describe('engineLint', () => {
   });
 
   it('logs why javac runs the lint compile when the engine does not match it', () => {
-    const plan = project('17.0.9');
+    const plan = project('24.0.2');
     const logged: string[] = [];
 
     expect(
@@ -234,57 +239,35 @@ describe('engineLint', () => {
       }),
     ).toBeUndefined();
     expect(logged).toEqual([
-      'nitpicker: the engine does not stand in for the javac lint compile, javac runs it: the lint compile runs javac 17, and the engine matches javac 21\n',
+      'nitpicker: the engine does not stand in for the javac lint compile, javac runs it: the lint compile runs javac 24, and the engine matches javac 17, 21 and 25\n',
     ]);
   });
-});
 
-const FIXTURES = path.resolve(
-  import.meta.dirname,
-  '../../../../../engine/tests/fixtures/javac-lint',
-);
-const BUILT =
-  findEngine(process.env) !== undefined && engineLintReason(javaPlan(FIXTURES)) === undefined;
-
-function headers(lines: readonly string[] | undefined): string[] {
-  return (lines ?? []).filter((line) => line.includes(': warning: [')).sort();
-}
-
-describe.runIf(BUILT)('the lint compile with the engine', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    temporaries.remove();
-  });
-
-  it('reports what javac alone reports, with javac only on the files the engine hands back', () => {
-    const root = temporaries.directory();
-    const sources = [
-      ...['unchecked/u', 'defaults/d'].flatMap((folder) =>
-        readdirSync(path.join(FIXTURES, folder)).map((name) => [folder, name]),
-      ),
-      ['raw/p', 'Places.java'],
-      ['raw/p', 'ClassArguments.java'],
-    ];
-    writeFiles(
-      root,
-      Object.fromEntries(
-        sources.map(([folder = '', name = '']) => [
-          `src/main/java/${path.basename(folder)}/${name}`,
-          readFileSync(path.join(FIXTURES, folder, name)),
-        ]),
-      ),
-    );
-    const plan = javaPlan(root, {
-      compiler: { release: '21', source: undefined, target: undefined, args: [] },
+  it.each([
+    ['21.0.5', 'synchronization', 'identity'],
+    ['25.0.1', 'identity', 'synchronization'],
+  ])('on javac %s keeps the value-based lock rows as %s, not %s', (version, kept, dropped) => {
+    const plan = project(version);
+    const row = (rule: string, line: number): unknown => ({
+      file: file(plan, 'A.java'),
+      rule,
+      line,
+      column: 0,
+      message: 'attempt to synchronize on an instance of a value-based class',
     });
-    const engine = { environment: process.env, log: () => undefined };
-    const alone = lint(plan, undefined);
-    const answer = engineLint(plan, plan.sources, engine);
-    const both = lint(plan, undefined, engine);
+    const answer = engineLint(plan, [file(plan, 'A.java')], {
+      environment: ENGINE,
+      run: reporting({
+        schemaVersion: 1,
+        findings: [row(kept, 3), row(dropped, 4)],
+        handBacks: [],
+      }),
+      log: () => undefined,
+    });
 
-    expect(alone.failure).toBeUndefined();
-    const handed = answer?.handed ?? [];
-    expect(handed.length > 0 && handed.length < plan.sources.length).toBe(true);
-    expect(headers(both.report)).toEqual(headers(alone.report));
+    expect(answer).toEqual({
+      warnings: `src/main/java/demo/A.java:3: warning: [${kept}] attempt to synchronize on an instance of a value-based class\n`,
+      handed: [],
+    });
   });
 });

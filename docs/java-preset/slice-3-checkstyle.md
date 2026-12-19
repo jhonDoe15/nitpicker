@@ -95,6 +95,9 @@ differs from the original tool's:
   checked by the Javadoc layout checks. This covers a license header before the `package` line, the earlier of two
   consecutive doc comments, and a comment at the end of a file. A `package-info.java` comment, and a comment
   separated from its declaration only by `//` lines, are still checked.
+- **Fall-through relief comments in any case.** Checkstyle's FallThrough check excuses a fall-through only for a
+  comment that matches its lowercase relief pattern. Nitpicker matches the pattern case-insensitively, so `// FALL THROUGH`
+  and `// Fall through` also excuse it (#4241). A comment that names no fall-through still reports.
 - **Identifier-shaped first words in SummaryJavadoc.** A summary whose first word looks like an identifier is
   not reported by `SummaryJavadoc`, where Checkstyle would flag it.
 - **Own-line braces in four-space code.** google_checks sets the `Indentation` check's `braceAdjustment` to 2 for

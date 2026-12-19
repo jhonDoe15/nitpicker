@@ -106,6 +106,30 @@ export function anchorsLinkedFrom(
   );
 }
 
+function isJoin(typescript: typeof ts, node: ts.Expression): node is ts.BinaryExpression {
+  return (
+    typescript.isBinaryExpression(node) &&
+    node.operatorToken.kind === typescript.SyntaxKind.PlusToken
+  );
+}
+
+function literalText(typescript: typeof ts, expression: ts.Expression): string | undefined {
+  const pieces: ts.Expression[] = [];
+  const chain = [expression];
+  for (const node of chain) {
+    if (isJoin(typescript, node)) {
+      pieces.unshift(node.right);
+      chain.push(node.left);
+    } else {
+      pieces.unshift(node);
+    }
+  }
+  const texts = pieces.map((piece) =>
+    typescript.isStringLiteralLike(piece) ? piece.text : undefined,
+  );
+  return texts.includes(undefined) ? undefined : texts.join('');
+}
+
 export function stringConstants(typescript: typeof ts, source: ts.SourceFile): Map<string, string> {
   const constants = new Map<string, string>();
   for (const statement of source.statements) {
@@ -113,12 +137,9 @@ export function stringConstants(typescript: typeof ts, source: ts.SourceFile): M
       ? statement.declarationList.declarations
       : [];
     for (const { name, initializer } of declarations) {
-      if (
-        typescript.isIdentifier(name) &&
-        initializer !== undefined &&
-        typescript.isStringLiteralLike(initializer)
-      ) {
-        constants.set(name.text, initializer.text);
+      const text = initializer === undefined ? undefined : literalText(typescript, initializer);
+      if (typescript.isIdentifier(name) && text !== undefined) {
+        constants.set(name.text, text);
       }
     }
   }

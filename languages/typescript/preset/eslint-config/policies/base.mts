@@ -1,7 +1,5 @@
 import type { Linter } from 'eslint';
 import globals from 'globals';
-import tseslint from 'typescript-eslint';
-import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import {
   applyJavascriptDialect,
   applyMatchingRuleExceptions,
@@ -10,6 +8,7 @@ import {
 } from '../typed/policy-views.mts';
 import { linterConfigs } from '../typed/config-types.mts';
 import { carriedPolicyNames, productionPolicy } from '../production/carried-policies.mts';
+import { tseslint, nitpickerRules } from '../registry/policy-plugins.mts';
 
 const MODULE_EFFECTS = 'nitpicker/report-module-load-effects';
 

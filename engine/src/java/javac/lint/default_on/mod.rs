@@ -1,19 +1,24 @@
 //! The categories javac prints with any `-Xlint` list because they are on by default: `dep-ann` (from Java 9) for a
 //! declaration with a `@deprecated` Javadoc tag and no `@Deprecated`, `strictfp` (from Java 17) for the modifier, and
-//! `synchronization` for a `synchronized` block on a value of a value-based class (one the platform marks
-//! `jdk.internal.ValueBased`, which the class files of `--release` 16 and later keep).
+//! `synchronization` (`identity` from javac 25) for a `synchronized` block on a value of a value-based class (one the
+//! platform marks `jdk.internal.ValueBased`, which the class files and release signatures of 16 and later keep).
 use super::Lint;
 use crate::engine::source::{children, named_children};
 use crate::java::errorprone::nodes::class_position;
 use crate::java::types::deprecation::{annotated, tagged};
 use crate::java::types::model::Type;
+use crate::java::types::project::jdk_major;
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use tree_sitter::Node;
 
 pub const DEP_ANN: &str = "dep-ann";
 pub const STRICTFP: &str = "strictfp";
 pub const SYNCHRONIZATION: &str = "synchronization";
+pub const IDENTITY: &str = "identity";
+const IDENTITY_FROM: u32 = 25;
 const VALUE_BASED: &str = "jdk.internal.ValueBased";
+/// The name the JDK's release signatures (`lib/ct.sym`) give the mark.
+const VALUE_BASED_SIGNATURE: &str = "jdk.internal.ValueBased+Annotation";
 const MEMBERS: &[&str] = &["method_declaration", "constructor_declaration", "compact_constructor_declaration", "annotation_type_element_declaration"];
 const FIELDS: &[&str] = &["field_declaration", "constant_declaration"];
 
@@ -72,24 +77,25 @@ fn strictfp(lint: &Lint, node: Node) -> bool {
     modifiers.is_some_and(|modifiers| children(modifiers).iter().any(|part| lint.file.text_of(*part) == "strictfp"))
 }
 
-/// javac 21 marks value-based classes from `--release` 16 on; the engine reads the mark from the class files of 21 only.
-fn older_release(lint: &Lint) -> bool {
-    (16..21).contains(&lint.index.source_level)
+/// The category javac reports a lock on a value-based class under: `identity` from javac 25.
+pub fn lock_category() -> &'static str {
+    if jdk_major() >= IDENTITY_FROM { IDENTITY } else { SYNCHRONIZATION }
+}
+
+fn value_based(annotation: &str) -> bool {
+    annotation == VALUE_BASED || annotation == VALUE_BASED_SIGNATURE
 }
 
 fn synchronization(lint: &Lint, statement: Node) {
     let Some(lock) = named_children(statement).into_iter().find(|part| part.kind() == "parenthesized_expression") else { return };
     let resolver = lint.resolver.printing();
     match resolver.type_of(lock) {
-        Some(Type::Class(name, _)) if older_release(lint) && lint.index.get(&name).is_some() && !lint.index.from_source(&name) => {
-            lint.hand_back(&[SYNCHRONIZATION], lock, "a lock of a platform class under a release before 21, whose value-based mark the engine does not read");
-        }
         Some(Type::Class(name, _)) if lint.index.get(&name).is_some() => {
-            if lint.index.get(&name).is_some_and(|info| info.class_annotations.iter().any(|annotation| annotation == VALUE_BASED)) {
-                lint.report(Lint::line(lock), SYNCHRONIZATION, "attempt to synchronize on an instance of a value-based class".to_string());
+            if lint.index.get(&name).is_some_and(|info| info.class_annotations.iter().any(|annotation| value_based(annotation))) {
+                lint.report(Lint::line(lock), lock_category(), "attempt to synchronize on an instance of a value-based class".to_string());
             }
         }
         Some(Type::Variable(_) | Type::Array(_)) => {}
-        _ => lint.hand_back(&[SYNCHRONIZATION], lock, "a lock whose class the engine does not know"),
+        _ => lint.hand_back(&[lock_category()], lock, "a lock whose class the engine does not know"),
     }
 }

@@ -5,6 +5,7 @@ import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 import { engineRegistryPart } from './engine/engine-registry.mts';
 import { type TypedPlan, engineAnswer, runTypedPlan } from './engine/typed-plans.mts';
+import { isUnanswered } from '../../../../shared/engine/notices/notice-scope.mts';
 import { registryData } from './engine/registry-data.mts';
 import { type ProgramRequest, createProjectProgram } from './program.mts';
 import {
@@ -85,6 +86,9 @@ export function unusedApiPlan({
   return {
     part: engine?.part,
     finish(result) {
+      if (isUnanswered(result)) {
+        return [];
+      }
       const { registry, owned } = engineAnswer(engine, result) ?? nodeRegistry(request, react);
       return registryDataFindings(registry, {
         owned,

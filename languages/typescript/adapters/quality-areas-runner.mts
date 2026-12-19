@@ -66,7 +66,7 @@ export function hostedRun(
   environment: NodeJS.ProcessEnv,
 ): Promise<number> {
   return writeAdapterReport(
-    'Quality area adapter failed',
+    { failurePrefix: 'Quality area adapter failed', args },
     () =>
       runQualityAreaReport({
         ...parseArguments(args, environment),

@@ -116,7 +116,7 @@ describe('engine source gathering', () => {
 
   it('leaves patterns the engine does not match to dependency-cruiser', () => {
     expect(engineGather(['src'], { exclude: { path: '(' } })).toBeUndefined();
-    expect(engineGather(['src'], { includeOnly: { path: '(?<n>a)|(?<n>b)' } })).toBeUndefined();
+    expect(engineGather(['src'], { includeOnly: { path: '[' } })).toBeUndefined();
     expect(engineGather(['src'], { extraExtensionsToScan: ['.md'] })).toBeUndefined();
   });
 

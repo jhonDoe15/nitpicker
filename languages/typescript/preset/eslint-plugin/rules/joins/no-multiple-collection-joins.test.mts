@@ -270,3 +270,8 @@ for (const [name, projectRoot] of [
     },
   );
 }
+
+typescriptRuleTester().run('no-multiple-collection-joins without types', rule, {
+  valid: ["em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'joined' });"],
+  invalid: [],
+});

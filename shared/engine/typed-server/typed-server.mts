@@ -15,14 +15,8 @@ import type { Environment } from '../../processes/environment.mts';
 import { sizedReservation } from './size/reservation.mts';
 import type { Measure } from './size/size-watch.mts';
 import { treeResidentMegabytes } from './size/tree-size.mts';
-import {
-  type Engine,
-  type Served,
-  type State,
-  accept,
-  emptyState,
-  withdrawAsking,
-} from './typed-queue.mts';
+import { accept, withdrawAsking } from './typed-queue.mts';
+import { type Engine, type Served, type State, emptyState } from './typed-state.mts';
 
 export const TYPED_SERVER_VARIABLE = 'NITPICKER_TYPED_SERVER';
 export const TYPED_CALL_LIMIT_MS = 20 * 60 * 1000;

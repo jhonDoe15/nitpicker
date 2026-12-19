@@ -2,12 +2,15 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import vitest from '@vitest/eslint-plugin';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import { regexpPlugin } from '../../../preset/eslint-config/regexp/regexp-plugin.mts';
 import { browserTestPlugins } from '../../../preset/eslint-config/test-honesty/browser-tests/browser-test-rules.mts';
 import { nitpickerRules } from '../../../preset/eslint-plugin/index.mts';
+import {
+  nitpickerRules as policyNitpickerRules,
+  policyPlugin,
+} from '../../../preset/eslint-config/registry/policy-plugins.mts';
 import { ENGINE_PLUGIN_RULES } from '../../../preset/eslint-plugin/engine/engine-rules.mts';
 import type { Translation } from '../plan/oxlint-shapes.mts';
 import { bridgedPlugin } from '../oxlint-bridge.mts';
@@ -21,11 +24,11 @@ const SHIPPED_POLICIES = [
   ),
 ];
 const DIRECT_PLUGINS: ReadonlyMap<string, unknown> = new Map<string, unknown>([
-  ['nitpicker', nitpickerRules],
+  ['nitpicker', policyNitpickerRules],
   ['regexp', regexpPlugin],
   ['cypress', browserTestPlugins.cypress],
   ['playwright', browserTestPlugins.playwright],
-  ['vitest', vitest],
+  ['vitest', policyPlugin('@vitest/eslint-plugin')],
 ]);
 const stage = mkdtempSync(path.join(tmpdir(), 'nitpicker-shipped-bridge-'));
 mkdirSync(path.join(stage, '.nitpicker-oxlint'));

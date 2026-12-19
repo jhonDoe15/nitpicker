@@ -35,12 +35,14 @@ The first match wins:
 2. The pull request's target branch from CI: `CHANGE_TARGET`, `GITHUB_BASE_REF`, or
    `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`.
 3. A `base:` value in the config file.
-4. `git symbolic-ref refs/remotes/<remote>/HEAD`, using the remote `upstream` if it exists and
-   `origin` otherwise.
-5. `origin/main`, then `origin/master`, whichever exists.
-6. `@{upstream}`, but only when it names another branch: a feature branch pushed with
-   `git push -u` tracks its own copy (`origin/feature`), which is not a base.
-7. A local `main`, then `master`, unless HEAD is on one of them, for repositories without a remote.
+4. The nearest of three: the default branch from `git symbolic-ref refs/remotes/<remote>/HEAD`
+   (the remote `upstream` if it exists, else `origin`; when that is missing, `origin/main`, then
+   `origin/master`), the remote's `integration` branch when it exists, and `@{upstream}` when it
+   names another branch. A feature branch pushed with `git push -u` tracks its own copy
+   (`origin/feature`), which is not a base. The nearest is the candidate that lacks the fewest
+   commits of your branch; a tie goes to the default branch, then to `integration`, then to the
+   upstream.
+5. A local `main`, then `master`, unless HEAD is on one of them, for repositories without a remote.
 
 ## Config file
 

@@ -2,11 +2,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { skipWithoutEngine } from '../java-e2e/errorprone-start/engine-required.mts';
-import {
-  runInitScriptGradle,
-  runInitScriptGradleWith,
-  writeJobsProject,
-} from './test-support/jobs-project.mts';
+import { runInitScriptGradleWith, writeJobsProject } from './test-support/jobs-project.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
@@ -86,13 +82,19 @@ describe.skipIf(!enabled)('a build that hooks nitpickerErrorProne', () => {
     );
 
     expect(statuses).toEqual([0, false, 0, false, 0]);
-    expect(sources.split('\n').map((file) => path.basename(file))).toContain('Broken.java');
+    expect(
+      sources
+        .split(/\r\n|\r|\n/u)
+        .filter((file) => file !== '')
+        .map((file) => path.basename(file))
+        .toSorted(),
+    ).toEqual(['Broken.java', 'Jobs.java']);
   }, 180_000);
 
   it('keeps the build going with an empty report when the build skips the engine step', () => {
     const skipped = hookedProject(ENGINE_SKIPPED_BY_THE_BUILD);
     const reports = path.join(skipped, 'build/nitpicker');
-    const result = runInitScriptGradle(gradle, skipped, 'nitpickerErrorProne');
+    const result = runInitScriptGradleWith(process.env, gradle, skipped, 'nitpickerErrorProne');
     const reportFiles = ['errorprone.json', 'errorprone-skipped.txt', 'errorprone-engine.json'].map(
       (file) =>
         existsSync(path.join(reports, file)) && readFileSync(path.join(reports, file), 'utf8'),

@@ -126,9 +126,10 @@ upstream remote, or no origin/main or origin/master. Or `"base" is <ref>, the co
 on, so the change would be compared with itself`.
 
 **Cause.** nitpicker takes the first of `--base`, the pull request target branch from CI
-(`CHANGE_TARGET`, `GITHUB_BASE_REF`, `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`), `base` in the config, the
-default branch of the `upstream` remote when there is one (else of `origin`), then `origin/main` and
-`origin/master`. None exists in this clone, for example
+(`CHANGE_TARGET`, `GITHUB_BASE_REF`, `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`) and `base` in the config.
+Otherwise it takes the nearest of three: the default branch of the `upstream` remote when there is one
+(else of `origin`, or else `origin/main` and `origin/master`), the remote's `integration` branch, and
+the branch's upstream ([usage](usage.md) describes the rule). None exists in this clone, for example
 a fresh `git init` with no remote, or a CI checkout that fetched one branch only. A configured `base`
 that equals `HEAD`, the branch you are on, or its commit is refused.
 
@@ -874,7 +875,7 @@ repository rate-limited the build (HTTP 429)`: nothing is wrong with the project
 `Caused by:` lines in the message come from the failure itself; a stack trace that a tool logged as a
 warning and went past (PMD's "continuing with next rule", for example) is left out.
 
-A helper process of the build (Error Prone, `StructureMetrics`, the Spring rules) that dies without
+A helper process of the build (Error Prone, `StructureMetrics` on a module the engine hands back) that dies without
 output reads `exited with 137 (killed, usually by the out-of-memory killer; ...), and its log is empty`:
 give the job more memory or run fewer jobs at once. A killed Maven or Java tool reads `was killed by
 SIGKILL`, with the same remedy.
@@ -994,6 +995,28 @@ no mutation findings are reported, and the run says on stderr that the config tu
 Everything else (tests, coverage, CRAP and the other tools) still runs. `--quick` also skips mutation,
 but drops tests and coverage too.
 
+### A step did not run because the engine is off, missing or failed
+
+**Symptom.** A run note or a tool error such as `The copy-paste search did not run: the engine is off
+(NITPICKER_ENGINE=off) or has no binary for this platform. nitpicker does not start PMD CPD in their
+place; install or fix the engine to check them.` The same note can name nitpicker's PMD rules, the
+Checkstyle checks, the structure metrics, the Spring architecture rules or the engine's SpotBugs
+patterns, and on TypeScript the lint rules that run on the engine, the coding-standards rules, the typed fact checks
+(unused API, design signals, public contract use), the structure metrics and the reuse checks, or the near-duplicate
+check.
+
+**Cause.** These checks run on nitpicker's Rust engine, and nitpicker no longer starts the
+original tool when the engine cannot answer. `NITPICKER_ENGINE=off` is set (or, on TypeScript, a step's own switch:
+`NITPICKER_TYPED_ENGINE`, `NITPICKER_STRUCTURE_ENGINE` or `NITPICKER_NEAR_DUPLICATE_ENGINE` is `off`), the package has no engine
+binary for this operating system and CPU, the JDK has neither `jmods` nor `lib/modules` (the note says
+so), or the engine failed. A failure is a tool error and the run exits with code 2; an engine that is
+off or missing is a run note only. Either way the step's findings are missing from the run.
+
+**Fix.** Unset `NITPICKER_ENGINE=off` and the step switches set to `off`, or point `NITPICKER_ENGINE` at a working binary. Install
+nitpicker on the machine and platform that runs it, so `engine/bin/<platform>-<arch>/` holds the
+binary. For the JDK note, run the build with a full JDK. If the engine failed, the note carries its
+message; report it with the project shape that triggers it.
+
 ### Error Prone cannot find a JDK
 
 **Symptom.** `Error Prone needs at least JDK 21 (JDK 21 or newer, and at least the project's own JDK),
@@ -1009,6 +1032,20 @@ Maven runs on is older, and no suitable one is installed in the places nitpicker
 (hosted CI images set it), add a `jdkHome` entry in `~/.m2/toolchains.xml`, or install it with SDKMAN or
 the system package. Or run Maven itself on JDK 21. On Gradle, the toolchain service finds or downloads
 the JDK.
+
+### Design facts cannot find a JDK 21
+
+**Symptom.** `design-facts-failure` reports `DesignFacts needs a JDK 21 or newer with a javac to compile and run,
+and <java> is JDK 17. nitpicker found no such JDK in JAVA_HOME, the JAVA_HOME_<N>_X64 variables,
+~/.m2/toolchains.xml, SDKMAN, ~/.gradle/jdks, /usr/lib/jvm or /Library/Java/JavaVirtualMachines.`
+
+**Cause.** The design rules run a small program written with pattern `switch`, so it compiles and runs only
+on a JDK 21 or newer, whatever release the project targets. Every JDK nitpicker finds is older, or has no
+`javac` (a JRE), so the design rules of the project are skipped; the other checks still run.
+
+**Fix.** Install a JDK 21 or newer in a place from the message: set `JAVA_HOME_21_X64` (hosted CI images set
+it), add a `jdkHome` entry in `~/.m2/toolchains.xml`, or install it with SDKMAN or the system package. Or point
+`JAVA_HOME` at it.
 
 ### Tool hosting misbehaves
 
