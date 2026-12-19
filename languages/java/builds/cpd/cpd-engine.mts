@@ -67,10 +67,10 @@ function leftToCpd(plan: CpdEnginePlan, reason: string, log: EngineLog | undefin
 type NotChecked = {
   readonly reason: string;
   readonly log: EngineLog | undefined;
-  readonly failed?: boolean;
+  readonly failed: boolean;
 };
 
-function notChecked(plan: CpdEnginePlan, { reason, log, failed = false }: NotChecked): true {
+function notChecked(plan: CpdEnginePlan, { reason, log, failed }: NotChecked): true {
   const directory = path.dirname(plan.report);
   writeFileSync(plan.report, EMPTY_REPORT);
   writeFileSync(path.join(directory, CPD_ENGINE_LOG), `not checked: ${reason}\n`);
@@ -101,7 +101,7 @@ export function* cpdSteps(
   }
   const binary = findEngine(environment);
   if (binary === undefined) {
-    return notChecked(plan, { reason: NO_ENGINE_REASON, log });
+    return notChecked(plan, { reason: NO_ENGINE_REASON, log, failed: false });
   }
   const { status, stderr } = yield {
     argumentList: ['cpd', '--report', plan.report, ...plan.directories],

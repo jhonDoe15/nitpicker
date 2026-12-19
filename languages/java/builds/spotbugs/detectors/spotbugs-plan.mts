@@ -157,7 +157,7 @@ export function detectorsLeft(
  * it does not (#4499): the engine's patterns are the SpotBugs findings. Any value of
  * `NITPICKER_SPOTBUGS_JVM` keeps it.
  */
-export function keepsSpotbugsJvm(environment: Environment): boolean {
+function keepsSpotbugsJvm(environment: Environment): boolean {
   return (environment[SPOTBUGS_JVM_VARIABLE] ?? '').trim() !== '';
 }
 

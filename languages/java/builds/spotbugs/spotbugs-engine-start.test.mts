@@ -3,7 +3,6 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
-import { NO_ENGINE_REASON } from '../../../../shared/engine/notices/engine-notices.mts';
 import { SPOTBUGS_NOTICE, spotbugsPlanIn } from '../test-support/engine-writing.mts';
 import {
   SPOTBUGS_ENGINE_SARIF,
@@ -56,7 +55,11 @@ describe('an engine that cannot start', () => {
 
     expect(added).toStrictEqual([]);
     expect(existsSync(path.join(plan.reportDir, 'spotbugs.sarif'))).toBe(true);
-    expect(failedNotice(plan.reportDir)).toMatchObject({ failed: true });
+    expect(failedNotice(plan.reportDir)).toEqual({
+      ...SPOTBUGS_NOTICE,
+      reason: 'the engine failed: no such engine',
+      failed: true,
+    });
   });
 
   it('starts SpotBugs on its own detectors beside an engine that is already done', () => {

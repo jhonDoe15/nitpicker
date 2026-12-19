@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
@@ -29,6 +29,7 @@ import {
   spotbugsDroppedArguments,
 } from './detectors/spotbugs-detectors.mts';
 import { DROPPED_DETECTORS, DROPPED_PATTERNS } from './detectors/spotbugs-dropped.mts';
+import { lombokPlanOf, processorPlanOf } from './test-support/processor-plans.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-engine-');
 
@@ -62,45 +63,11 @@ function planIn(processorPath: readonly string[] = []): SpotbugsEnginePlan {
 }
 
 function lombokPlanIn(version: string | undefined, extra: object = {}): SpotbugsEnginePlan {
-  const plan = planIn();
-  const lombok = path.join(plan.reportDir, 'lombok');
-  const output = path.join(plan.reportDir, 'generated');
-  mkdirSync(path.join(lombok, 'META-INF/services'), { recursive: true });
-  mkdirSync(output, { recursive: true });
-  writeFileSync(
-    path.join(lombok, 'META-INF/services/javax.annotation.processing.Processor'),
-    'lombok.launch.AnnotationProcessorHider$AnnotationProcessor\n',
-  );
-  if (version !== undefined) {
-    writeFileSync(path.join(lombok, 'META-INF/MANIFEST.MF'), `Lombok-Version: ${version}\n`);
-  }
-  return {
-    ...plan,
-    processorPath: [lombok],
-    runsProcessors: true,
-    classes: ['/build/classes/java/main'],
-    processorOutputs: [output],
-    ...extra,
-  };
+  return lombokPlanOf(planIn(), version, extra);
 }
 
 function processorPlanIn(): SpotbugsEnginePlan {
-  const plan = planIn();
-  const processors = path.join(plan.reportDir, 'processors');
-  const output = path.join(plan.reportDir, 'generated');
-  mkdirSync(path.join(processors, 'META-INF/services'), { recursive: true });
-  mkdirSync(output, { recursive: true });
-  writeFileSync(
-    path.join(processors, 'META-INF/services/javax.annotation.processing.Processor'),
-    'com.example.Proc\n',
-  );
-  return {
-    ...plan,
-    processorPath: [processors],
-    runsProcessors: true,
-    classes: ['/build/classes/java/main'],
-    processorOutputs: [output],
-  };
+  return processorPlanOf(planIn());
 }
 
 function finding(rule: string, message: string): Record<string, unknown> {
