@@ -215,14 +215,28 @@ export function survivingRows(
     readonly roots: readonly string[];
   },
   passes: LombokPasses,
-): { readonly crashes: ReadonlyMap<string, readonly string[]>; readonly found: EngineRow[] } {
+): {
+  readonly crashes: ReadonlyMap<string, readonly string[]>;
+  readonly found: EngineRow[];
+  readonly withCrashed: EngineRow[];
+} {
   const crashes = crashesOf(report, [...checks.selected, ...checks.remaining], passes);
-  return {
-    crashes,
-    found: withoutCrashed(
-      rowsOf(report, checks.selected, checks.roots),
-      crashes,
-      passes.unsuppressed,
-    ),
-  };
+  const withCrashed = rowsOf(report, checks.selected, checks.roots);
+  return { crashes, found: withoutCrashed(withCrashed, crashes, passes.unsuppressed), withCrashed };
+}
+
+/** Every check for each file the engine could not parse. */
+export function unreadHandBacks(
+  report: unknown,
+  checks: readonly string[],
+): ReadonlyMap<string, readonly string[]> {
+  return new Map(textsOf(fieldOf(report, 'syntaxErrorFiles')).map((file) => [file, checks]));
+}
+
+/** The engine's answers without those for the given files. */
+export function withoutFiles(
+  answers: ReadonlyMap<string, readonly string[]>,
+  files: ReadonlyMap<string, readonly string[]>,
+): ReadonlyMap<string, readonly string[]> {
+  return new Map([...answers].filter(([file]) => !files.has(file)));
 }

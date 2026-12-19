@@ -53,6 +53,6 @@ export function outsideRootNotes(modules: readonly ReportedModule[]): RunNote[] 
   }));
 }
 
-export function javaRunNotes(modules: readonly ReportedModule[]): RunNote[] {
-  return [...outsideRootNotes(modules), ...errorPronePlanNotes(modules)];
+export function javaRunNotes(modules: readonly ReportedModule[], root = ''): RunNote[] {
+  return [...outsideRootNotes(modules), ...errorPronePlanNotes(modules, root)];
 }

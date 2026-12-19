@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { computeAheadPart } from './reuse-ahead-compute.mts';
@@ -11,17 +11,35 @@ import {
   STATUS_FILE,
 } from './reuse-files.mts';
 import { sourceStamps } from './reuse-request.mts';
+import { plannedReviewRequest } from './planned/planned-request.mts';
 
 const COMPUTE = 'compute';
 
-function writeWhole(file: string, value: unknown): void {
+function writeText(file: string, text: string): void {
   const partial = `${file}.partial`;
-  writeFileSync(partial, JSON.stringify(value));
+  writeFileSync(partial, text);
   renameSync(partial, file);
 }
 
+function writeWhole(file: string, value: unknown): void {
+  writeText(file, JSON.stringify(value));
+}
+
+function requestIn(folder: string): string {
+  const file = path.join(folder, REQUEST_FILE);
+  if (existsSync(file)) {
+    return readFileSync(file, 'utf8');
+  }
+  const planned = plannedReviewRequest(folder);
+  if (planned === undefined) {
+    process.exit(1);
+  }
+  writeText(file, planned);
+  return planned;
+}
+
 function compute(folder: string): void {
-  const request = readFileSync(path.join(folder, REQUEST_FILE), 'utf8');
+  const request = requestIn(folder);
   const stamps = sourceStamps(request);
   writeWhole(path.join(folder, RESULT_FILE), { stamps, part: computeAheadPart(request) });
 }

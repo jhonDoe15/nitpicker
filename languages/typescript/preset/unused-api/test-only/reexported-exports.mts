@@ -48,10 +48,10 @@ export type Options = {
   readonly entryPatterns: readonly string[];
   readonly packagesInfo: PackagesInfo;
   readonly layout: ReexportLayout;
-  readonly production: KnipReport;
-  readonly entryExportsRun: () => KnipReport;
   readonly walk?: Walk;
 };
+
+export type KnipRuns = { readonly production: KnipReport; readonly entryExports: KnipReport };
 
 type ModuleOf = (file: string) => ResolvedModule;
 type Graph = ReturnType<typeof reexportGraph>;
@@ -200,9 +200,9 @@ function reportedItem(group: Group, projectRoot: string): KnipItem {
   return { ...(item ?? declared), reexportedBy: hosts[0] };
 }
 
-function revealedEntries({ production, entryExportsRun, projectRoot }: Options): Known {
+function revealedEntries({ production, entryExports }: KnipRuns, projectRoot: string): Known {
   const known = new Set(entriesOf(production).map(keyOf));
-  const items = entriesOf(entryExportsRun())
+  const items = entriesOf(entryExports)
     .filter(({ category }) => category !== 'files')
     .map((item) => ({
       item,
@@ -241,21 +241,7 @@ function needsProductionCheck(group: Group): boolean {
 
 function survivors(
   groups: readonly Group[],
-  {
-    project,
-    graph,
-    moduleOf,
-    testUsed,
-    known,
-    options,
-  }: {
-    project: Project;
-    graph: Graph;
-    moduleOf: ModuleOf;
-    testUsed: ReadonlySet<string>;
-    known: Known;
-    options: Options;
-  },
+  { project, graph, moduleOf, testUsed, known, options }: ReexportScan & { readonly known: Known },
 ): Group[] {
   const { files, productionFiles } = project;
   const { projectRoot, packagesInfo } = options;
@@ -271,27 +257,37 @@ function survivors(
     .filter((group) => !needsProductionCheck(group) || !isCovered(productionUsed(), group[0]));
 }
 
-export function reexportedTestOnlyEntries(options: Options): KnipItem[] {
+export type ReexportScan = {
+  readonly options: Options;
+  readonly chains: readonly Chain[];
+  readonly project: Project;
+  readonly graph: Graph;
+  readonly moduleOf: ModuleOf;
+  readonly testUsed: ReadonlySet<string>;
+};
+
+export function reexportScan(options: Options): ReexportScan | undefined {
   const walk = options.walk ?? codeFilesUnder;
   const moduleOf = projectModules(options);
   const graph = reexportGraph(moduleOf);
   const reexports = entryFilesOf(options, walk).flatMap((file) => graph.chainsOf(file));
   if (reexports.length === 0) {
-    return [];
+    return undefined;
   }
   const project = projectOf(options, walk);
   const testUsed = graph.usedBy(project.supportFiles.flatMap((file) => usesOf(moduleOf(file))));
   const chains = reexports.filter(({ node }) => isTested(testUsed, node));
-  if (chains.length === 0) {
-    return [];
-  }
-  const known = revealedEntries(options);
+  return chains.length === 0 ? undefined : { options, chains, project, graph, moduleOf, testUsed };
+}
+
+export function reexportedTestOnlyEntries(scan: ReexportScan, runs: KnipRuns): KnipItem[] {
+  const { options, chains } = scan;
+  const known = revealedEntries(runs, options.projectRoot);
   const groups = Map.groupBy(
     chains.flatMap((chain) => candidatesOf(chain, known)),
     ({ file, name }) => slotOf(file, name),
   );
-  const context = { project, graph, moduleOf, testUsed, known, options };
-  return survivors([...groups.values()].filter(isNonEmpty), context).map((group) =>
+  return survivors([...groups.values()].filter(isNonEmpty), { ...scan, known }).map((group) =>
     reportedItem(group, options.projectRoot),
   );
 }

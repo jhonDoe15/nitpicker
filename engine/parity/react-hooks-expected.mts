@@ -18,7 +18,7 @@ const configFor = (rule: string) => [
     files: ['**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}'],
     languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { 'react-hooks': { rules: hooks.rules } },
-    rules: { [rule]: 'error' },
+    rules: { [rule]: 'error' } satisfies Linter.RulesRecord,
   },
 ];
 

@@ -11,7 +11,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import * as parser from '@typescript-eslint/parser';
-import { Linter } from 'eslint';
+import { type ESLint, Linter } from 'eslint';
+import { isRuleModule } from '../../shared/values/readers.mts';
 import { ruleModulesNamed } from '../../languages/typescript/preset/eslint-plugin/plugin-rules.mts';
 import { ruleLoaders } from '../../languages/typescript/preset/eslint-plugin/rules.generated.mts';
 import { reactPlugins } from '../../languages/typescript/preset/eslint-config/react/react-plugins.mts';
@@ -32,11 +33,24 @@ const files = readFileSync(list, 'utf8')
 const react = rule.startsWith('react-x/');
 const functional = rule.startsWith('functional/');
 const ruleId = react || functional ? rule : `nitpicker/${rule}`;
-const plugins = react
-  ? { 'react-x': reactPlugins['react-x'] }
-  : functional
-    ? { functional: functionalPlugin }
-    : { nitpicker: { rules: { [rule]: directoryRules[rule] } } };
+function chosenPlugin(name: string): [string, ESLint.Plugin] {
+  if (react) {
+    const reactX = reactPlugins['react-x'];
+    if (reactX === undefined) {
+      throw new Error('the preset has no react-x plugin');
+    }
+    return ['react-x', reactX];
+  }
+  if (functional) {
+    return ['functional', functionalPlugin];
+  }
+  const own = directoryRules[name];
+  if (!isRuleModule(own)) {
+    throw new TypeError(`${name} is not an ESLint rule module`);
+  }
+  return ['nitpicker', { rules: { [name]: own } }];
+}
+const plugins: Record<string, ESLint.Plugin> = Object.fromEntries([chosenPlugin(rule)]);
 const withFixes = process.env['NITPICKER_PARITY_FIXES'] === '1';
 const editCell = (edit: Linter.LintMessage['fix']) =>
   edit === undefined ? null : [edit.range[0], edit.range[1], edit.text];

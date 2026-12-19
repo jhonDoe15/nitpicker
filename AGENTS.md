@@ -26,16 +26,18 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
 - Impact labels say what an issue is worth on its own, never what it unblocks:
   - `impact: high`: a large measured saving on its own.
   - `impact: medium`: saves some real time.
-  - `impact: small`: saves little or nothing on its own.
+  - `impact: small`: a modest saving or a real but uncommon false positive.
+  - `impact: negligible`: an edge case no real build hits, or a saving too small to notice.
 - Every issue also carries one `size:` and one `confidence:` label, and work that needs another
   issue done first is linked to it as blocked-by, not only named in a comment. These set the issue's
   `score:` label: impact x confidence / size, with size growing for each open blocker, plus a share
   of the score of every open issue it blocks (see
   [Score labels](CONTRIBUTING.md#batching-issues-into-pull-requests)). The `issue-score` workflow
   keeps every score label current; nobody sets one by hand.
-- Pick the next issue by its `score:` label, highest first. An `impact: small` issue that blocks no
-  open issue stays on hold: never start it while an issue with any other impact label is available
-  to start (#4472). One that blocks open work starts when its score puts it first.
+- Pick the next issue by its `score:` label, highest first. An `impact: small` issue starts only when
+  no `impact: high` or `impact: medium` issue is available to start. An `impact: negligible` issue that
+  blocks no open issue stays on hold (#4472, #4574); one that blocks open work starts when its score puts it
+  first.
 - Fixed on `integration` is not fixed on `main`: closing keywords only close issues once the fix
   reaches `main`. So:
   - A pull request names every issue it fixes, each with its own closing keyword (`Fixes #1`,
