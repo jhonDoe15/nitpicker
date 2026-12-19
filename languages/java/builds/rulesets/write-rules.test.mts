@@ -180,6 +180,7 @@ function spotbugsEngineRun(
   detectors: string | undefined,
   engine: { script: string } | { off: true } = { script: WRITING_ENGINE },
   inProcess = false,
+  jvm = '1',
 ): {
   readonly stdout: string;
   readonly reportDir: string;
@@ -209,6 +210,7 @@ function spotbugsEngineRun(
   if (inProcess) {
     vi.stubEnv('NITPICKER_ENGINE', engineEnvironment);
     vi.stubEnv('NITPICKER_SPOTBUGS_DETECTORS', detectors ?? '');
+    vi.stubEnv('NITPICKER_SPOTBUGS_JVM', jvm);
     main(['spotbugs-engine', plan]);
     return { stdout: '', reportDir };
   }
@@ -221,6 +223,7 @@ function spotbugsEngineRun(
       env: {
         ...process.env,
         NITPICKER_ENGINE: engineEnvironment,
+        NITPICKER_SPOTBUGS_JVM: jvm,
         ...(detectors === undefined ? {} : { NITPICKER_SPOTBUGS_DETECTORS: detectors }),
       },
     },
@@ -246,6 +249,15 @@ describe('write-rules spotbugs-engine', () => {
 
     expect(stdout).toBe('');
     expect(readFileSync(path.join(reportDir, SPOTBUGS_ENGINE_ARGUMENTS), 'utf8')).toBe('');
+    expect(existsSync(path.join(reportDir, 'spotbugs.sarif'))).toBe(true);
+  });
+
+  it('starts no SpotBugs beside the engine by default, though detectors are left off the engine', () => {
+    const { stdout, reportDir } = spotbugsEngineRun(undefined, undefined, false, '');
+
+    expect(stdout).toBe('');
+    expect(readFileSync(path.join(reportDir, SPOTBUGS_ENGINE_ARGUMENTS), 'utf8')).toBe('');
+    expect(existsSync(path.join(reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(true);
     expect(existsSync(path.join(reportDir, 'spotbugs.sarif'))).toBe(true);
   });
 

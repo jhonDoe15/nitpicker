@@ -1223,6 +1223,9 @@ A full run always runs its head.
 - `NITPICKER_CACHE_URL`: remote cache prefix; an entry is `GET`/`PUT` at `<url>/<key>.json`.
   Optional `NITPICKER_CACHE_AUTH_HEADER` and `NITPICKER_CACHE_TIMEOUT_MS`. Comparison runs only
   read the remote; give write credentials only to the job that runs `cache publish` on `main`.
+- `NITPICKER_SPOTBUGS_JVM`: any non-blank value keeps SpotBugs running beside nitpicker's engine on Java modules the
+  engine covers, for the SpotBugs detectors the engine has not rebuilt. By default no SpotBugs JVM starts there
+  and those patterns are not reported (see [how the Java preset runs](java-preset/how-it-works.md)).
 - `NITPICKER_NO_TOOL_HOSTS`: any value turns off the shared tool JVMs a Maven run with two or more
   modules, or a Gradle run with three or more projects, uses (see [tool hosting](troubleshooting.md#tool-hosting-misbehaves)). Each tool then starts
   its own JVM per module, as before. Results are identical; only the time differs.

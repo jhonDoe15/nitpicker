@@ -23,7 +23,7 @@ import { DROPPED_DETECTORS, DROPPED_PATTERNS } from './detectors/spotbugs-droppe
 
 const projectWith = useTempProjects('nitpicker-spotbugs-engine-');
 
-const environment = { NITPICKER_ENGINE: process.execPath };
+const environment = { NITPICKER_ENGINE: process.execPath, NITPICKER_SPOTBUGS_JVM: '1' };
 
 function noticeIn({ reportDir }: { readonly reportDir: string }): unknown {
   const file = path.join(reportDir, 'engine-notice-spotbugs.json');
@@ -173,7 +173,9 @@ describe('spotbugsOnEngine', () => {
     const run = engineWriting({ findings: [] }, started);
     const left = spotbugsArgumentsFor(plan.reportDir, ON_ENGINE);
 
-    expect(spotbugsOnEngine(plan, { NITPICKER_ENGINE: 'off' }, { run })).toStrictEqual(left);
+    expect(spotbugsOnEngine(plan, { ...environment, NITPICKER_ENGINE: 'off' }, { run })).toStrictEqual(
+      left,
+    );
     expect(sarifResults(plan)).toStrictEqual([]);
     expect(noticeIn(plan)).toMatchObject({ failed: false });
     expect(

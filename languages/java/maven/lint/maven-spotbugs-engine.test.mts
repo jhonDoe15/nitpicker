@@ -13,7 +13,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runSpotbugs } from '../maven-lint.mts';
 import { parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { sourceModule } from '../__tests__/maven-lint-support.mts';
-import { omittedDetectorNames } from '../../builds/spotbugs/detectors/spotbugs-detectors.mts';
 
 const EMPTY_SARIF = JSON.stringify({
   version: '2.1.0',
@@ -85,6 +84,7 @@ function runWith(
       environment: {
         JAVA_HOME: path.join(basedir, 'jdk'),
         NITPICKER_ENGINE: engine,
+        NITPICKER_SPOTBUGS_JVM: '1',
         FAKE_ENGINE_FAILS: engineFails ? 'yes' : 'no',
         ...extraEnvironment,
       },

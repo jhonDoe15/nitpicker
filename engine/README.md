@@ -409,7 +409,7 @@ engine is found.
 | Checkstyle | the bundled configuration with the guard checks | the project adds its own configuration, or for the files the engine cannot parse (only those files) | Checkstyle is skipped when the engine answers every file |
 | StructureMetrics | `structure.json` and `classes.json` | the engine declines the module | none left |
 | Error Prone and NullAway | the checks in `languages/java/gradle/errorprone/engine-checks.json`, NullAway on main sources | a source set still has a check that may report in one of its files: a check the engine lacks or hands back, a check plugin other than NullAway; or the whole source set when an option, a processor setup or Lombok version is outside what the engine follows | no compile starts when no remaining check may report |
-| SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | always today: the detectors with patterns not yet ported stay; without the omissions when the module is outside the engine's plan (Kotlin, processors, project SpotBugs settings) | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
+| SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | with `NITPICKER_SPOTBUGS_JVM` set, for the detectors not yet ported (#4499); always, without the omissions, for a module outside the engine's plan (Kotlin, processors, project SpotBugs settings) or one the engine hands back | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
 | oxlint and ESLint (JS-plugin rules) | the rules of `ENGINE_PLUGIN_RULES` and, with simple settings, the testing-library rules; their findings are replayed | always: the native oxlint rules and the rules not ported run there | rules left to port |
 | typed lint (tsgolint) | typed rules on the engine, through TypeScript 7's compiler | for the rules and files the engine does not cover, and with no native `tsc` or `NITPICKER_TYPED_LINT_ENGINE=off` | rules left to port |
 | jdeps, forbiddenapis, the formatter, the effects tool, detekt, Kotlin PSI | nothing | always | not moved |
@@ -1587,7 +1587,17 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   one job instance handed to several threads at once. A field read by a public getter is still reported, since the
   analyzer cannot see which thread calls it.
 
-When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
+By default a run whose module the engine covers starts no SpotBugs at all, even though some detectors are not
+rebuilt yet (#4499): the engine's patterns are the SpotBugs findings, and the patterns of the detectors in
+`languages/java/builds/spotbugs/detectors/spotbugs-left.json` are no longer reported. On Spring Boot that JVM was
+about 2,270 of 5,970 CPU seconds (38%) for 541 of 1,505 findings, most of them `CRLF_INJECTION_LOGS` and
+`IMPROPER_UNICODE` after #4498. `NITPICKER_SPOTBUGS_JVM=1` (any non-blank value) keeps SpotBugs running beside the
+engine for those detectors, as before. A module outside the engine's plan (Kotlin, annotation processors other than
+Lombok, project SpotBugs settings) still runs SpotBugs, and so does a module the engine hands back; an engine that is
+off, missing or fails leaves a notice and starts no SpotBugs (#4501). A Lombok module runs fewer patterns on the
+engine, so by default it loses the ones the engine leaves to SpotBugs there too.
+
+When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module outside the engine's plan, or one the engine hands back, still starts SpotBugs; an engine failure leaves a notice instead (#4501). The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,
 `NoteDirectlyRelevantTypeQualifiers`, `FunctionsThatMightBeMistakenForProcedures`, `BuildObligationPolicyDatabase`,
 `CalledMethods`, `BuildAccessMethodsDatabase`, `BuildStringPassthruGraph`, `ExplicitSerialization`,
@@ -4230,7 +4240,7 @@ with `-low` and `low-priority.xml`:
   call is reported, identical rows merged; the string may be a constant, a final local, a sum of constants that is
   a `String`, an `int`, `char` or `boolean` literal in such a sum, or `.trim()` of one of these.
 
-Not ported, still on SpotBugs: `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD` (#4583) and
+Not ported, still on SpotBugs with `NITPICKER_SPOTBUGS_JVM`: `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD` (#4583) and
 `DE_MIGHT_IGNORE` (#4584), whose priorities in lab code follow rules not yet pinned down. `MF_CLASS_MASKS_FIELD` is dropped
 (#3024).
 

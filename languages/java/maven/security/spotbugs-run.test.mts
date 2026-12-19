@@ -48,6 +48,7 @@ type Scenario = {
     readonly fails: boolean;
     readonly alone: boolean;
     readonly handsBack?: boolean;
+    readonly jvm?: boolean;
   };
 };
 
@@ -132,6 +133,7 @@ function analyzed(scenario: Scenario = {}): Run {
             environment: {
               JAVA_HOME: path.join(basedir, 'jdk'),
               NITPICKER_ENGINE: engineFile,
+              NITPICKER_SPOTBUGS_JVM: scenario.engine.jvm === false ? '' : '1',
               FAKE_ENGINE_FAILS: scenario.engine.fails ? 'yes' : 'no',
               FAKE_ENGINE_HANDS_BACK: scenario.engine.handsBack === true ? 'yes' : 'no',
               ...(scenario.engine.alone
@@ -249,6 +251,13 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
         '-omitVisitors',
         expect.any(String),
       ]);
+    });
+
+    it('starts no SpotBugs beside a working engine by default', () => {
+      const run = analyzed({ engine: { fails: false, alone: false, jvm: false } });
+
+      expect(run.engineRan).toBe(true);
+      expect(run.spotbugsRuns).toEqual([]);
     });
 
     it('runs SpotBugs once, without the engine detectors, when the engine failed', () => {

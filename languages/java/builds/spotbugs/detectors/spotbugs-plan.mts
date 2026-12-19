@@ -5,6 +5,7 @@ import { omittedDetectorNames, spotbugsArgumentsFor } from './spotbugs-detectors
 
 export const SPOTBUGS_SARIF = 'spotbugs.sarif';
 const SPOTBUGS_DETECTORS_VARIABLE = 'NITPICKER_SPOTBUGS_DETECTORS';
+const SPOTBUGS_JVM_VARIABLE = 'NITPICKER_SPOTBUGS_JVM';
 
 export const SPOTBUGS_PLAN: readonly string[] = [
   'NoteSuppressedWarnings,FindBugsSummaryStats,OverridingEqualsNotSymmetrical,',
@@ -151,8 +152,17 @@ export function detectorsLeft(
   return enabledDetectors(environment).filter((name) => !omitted.has(name));
 }
 
+/**
+ * Whether the run keeps the SpotBugs JVM for the detectors the engine has not rebuilt. By default
+ * it does not (#4499): the engine's patterns are the SpotBugs findings. Any value of
+ * `NITPICKER_SPOTBUGS_JVM` keeps it.
+ */
+export function keepsSpotbugsJvm(environment: Environment): boolean {
+  return (environment[SPOTBUGS_JVM_VARIABLE] ?? '').trim() !== '';
+}
+
 export function spotbugsLeft(patterns: readonly string[], environment: Environment): boolean {
-  return detectorsLeft(patterns, environment).length > 0;
+  return keepsSpotbugsJvm(environment) && detectorsLeft(patterns, environment).length > 0;
 }
 
 export function writtenEmptySpotbugsReport(reportDir: string): void {

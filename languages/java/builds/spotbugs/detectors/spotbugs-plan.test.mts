@@ -15,7 +15,7 @@ import { EXCLUDE_FILE, FILTERED_DETECTORS, spotbugsArgumentsFor } from './spotbu
 import { DROPPED_DETECTORS, DROPPED_PATTERNS, FILTERED_PATTERNS } from './spotbugs-dropped.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-plan-');
-const ENGINE = { NITPICKER_ENGINE: process.execPath };
+const ENGINE = { NITPICKER_ENGINE: process.execPath, NITPICKER_SPOTBUGS_JVM: '1' };
 const MOVED = { ...ENGINE, NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' };
 
 function planIn(): SpotbugsEnginePlan {
@@ -94,6 +94,19 @@ describe('the SpotBugs plan', () => {
 
     expect(added[0]).toBe('-omitVisitors');
     expect(existsSync(reportOf(plan))).toBe(false);
+  });
+
+  it('starts no SpotBugs by default, though the default plan has detectors off the engine', () => {
+    const plan = planIn();
+
+    const added = spotbugsOnEngine(
+      plan,
+      { NITPICKER_ENGINE: process.execPath },
+      { run: engineWriting({ findings: [] }) },
+    );
+
+    expect(added).toStrictEqual([]);
+    expect(existsSync(reportOf(plan))).toBe(true);
   });
 
   it('runs no SpotBugs for the engine detectors when the engine fails', () => {
