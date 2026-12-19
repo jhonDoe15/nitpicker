@@ -1001,15 +1001,18 @@ but drops tests and coverage too.
 (NITPICKER_ENGINE=off) or has no binary for this platform. nitpicker does not start PMD CPD in their
 place; install or fix the engine to check them.` The same note can name nitpicker's PMD rules, the
 Checkstyle checks, the structure metrics, the Spring architecture rules or the engine's SpotBugs
-patterns, and on TypeScript the lint rules that run on the engine or the coding-standards rules.
+patterns, and on TypeScript the lint rules that run on the engine, the coding-standards rules, the typed fact checks
+(unused API, design signals, public contract use), the structure metrics and the reuse checks, or the near-duplicate
+check.
 
 **Cause.** These checks run on nitpicker's Rust engine, and nitpicker no longer starts the
-original tool when the engine cannot answer. `NITPICKER_ENGINE=off` is set, the package has no engine
+original tool when the engine cannot answer. `NITPICKER_ENGINE=off` is set (or, on TypeScript, a step's own switch:
+`NITPICKER_TYPED_ENGINE`, `NITPICKER_STRUCTURE_ENGINE` or `NITPICKER_NEAR_DUPLICATE_ENGINE` is `off`), the package has no engine
 binary for this operating system and CPU, the JDK has neither `jmods` nor `lib/modules` (the note says
 so), or the engine failed. A failure is a tool error and the run exits with code 2; an engine that is
 off or missing is a run note only. Either way the step's findings are missing from the run.
 
-**Fix.** Unset `NITPICKER_ENGINE=off`, or point `NITPICKER_ENGINE` at a working binary. Install
+**Fix.** Unset `NITPICKER_ENGINE=off` and the step switches set to `off`, or point `NITPICKER_ENGINE` at a working binary. Install
 nitpicker on the machine and platform that runs it, so `engine/bin/<platform>-<arch>/` holds the
 binary. For the JDK note, run the build with a full JDK. If the engine failed, the note carries its
 message; report it with the project shape that triggers it.

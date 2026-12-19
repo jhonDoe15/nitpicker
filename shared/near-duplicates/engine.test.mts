@@ -1,3 +1,5 @@
+import { withJavascriptOracle } from '../engine/notices/javascript-oracle.mts';
+import { withEngineNotices } from '../engine/notices/notice-scope.mts';
 import { describe, expect, it } from 'vitest';
 import { findNearDuplicates } from './engine.mts';
 import type { NearFinding } from './engine.mts';
@@ -101,9 +103,7 @@ describe('finding near-duplicate functions', () => {
     const source = `${FIXTURE}\n\n${MARKED}\n\n${MARKED.replace('markLeft', 'markRight')}`;
     const units = javascriptUnits(source, { file: 'copies.js' });
     const found = findNearDuplicates(units);
-    const inNode = findNearDuplicates(units, {
-      environment: { ...process.env, NITPICKER_NEAR_DUPLICATE_ENGINE: 'off' },
-    });
+    const inNode = withJavascriptOracle(() => findNearDuplicates(units));
 
     expect(found).toEqual(inNode);
     expect(found.map(({ units: pair }) => pair)).toEqual([
@@ -113,5 +113,54 @@ describe('finding near-duplicate functions', () => {
       ['copies.js#markLeft', 'copies.js#markRight'],
       ['copies.js#readUri', 'copies.js#readUrl'],
     ]);
+  });
+
+  it('finds nothing and leaves a notice without the engine when the caller takes notices', async () => {
+    const units = javascriptUnits(FIXTURE, { file: 'copies.js' });
+    const environment = { NITPICKER_ENGINE: 'off' };
+    const { value, runNotes } = await withEngineNotices(() =>
+      Promise.resolve(findNearDuplicates(units, { environment, withoutEngine: 'notice' })),
+    );
+
+    expect([value, runNotes.map(({ message }) => message.split(':')[0])]).toEqual([
+      [],
+      ['The near-duplicate check did not run'],
+    ]);
+  });
+
+  it('finds nothing and leaves a notice when the near-duplicate engine is switched off', async () => {
+    const units = javascriptUnits(FIXTURE, { file: 'copies.js' });
+    const environment = { ...process.env, NITPICKER_NEAR_DUPLICATE_ENGINE: 'off' };
+    const { value, runNotes } = await withEngineNotices(() =>
+      Promise.resolve(findNearDuplicates(units, { environment, withoutEngine: 'notice' })),
+    );
+
+    expect([value, runNotes.map(({ message }) => message.split(': ')[1])]).toEqual([
+      [],
+      [
+        'the near-duplicate engine is off (NITPICKER_NEAR_DUPLICATE_ENGINE=off). nitpicker does not start the JavaScript near-duplicate search in their place; install or fix the engine to check them.',
+      ],
+    ]);
+  });
+
+  it('turns an engine that fails into a failure notice when the caller takes notices', async () => {
+    const units = javascriptUnits(FIXTURE, { file: 'copies.js' });
+    const environment = { NITPICKER_ENGINE: process.execPath };
+    const { value, failures } = await withEngineNotices(() =>
+      Promise.resolve(findNearDuplicates(units, { environment, withoutEngine: 'notice' })),
+    );
+
+    expect([value, failures.map(({ rule, identity }) => [rule, identity])]).toEqual([
+      [],
+      [['engine-unavailable', 'engine-unavailable:near-duplicate-search']],
+    ]);
+  });
+
+  it('keeps the JavaScript search without the engine for a caller that takes no notices', () => {
+    const units = javascriptUnits(FIXTURE, { file: 'copies.js' });
+
+    expect(findNearDuplicates(units, { environment: { NITPICKER_ENGINE: 'off' } })).toEqual(
+      withJavascriptOracle(() => findNearDuplicates(units)),
+    );
   });
 });

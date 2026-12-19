@@ -11,3 +11,4 @@ languages/typescript/reference/eslint-inventory.json
 **/*.test.mjs
 **/*.test.mts
 **/fixtures
+engine/target

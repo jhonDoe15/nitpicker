@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  noteEngineFailure,
   noteEngineNotice,
   noteFailedEngine,
   noteMissingEngine,
@@ -55,9 +56,27 @@ describe('engine notice scopes', () => {
     ]).toEqual([['eslint'], ['standards']]);
   });
 
-  it('drops a notice outside a scope', async () => {
-    noteEngineNotice(noticeFor(LINT, 'off'));
+  it('warns once per step about a notice outside a scope and keeps it out of later scopes', async () => {
+    const warn = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    const outside = { ...LINT, step: 'outside' };
+    noteEngineNotice(noticeFor(outside, 'off'));
+    noteEngineNotice(noticeFor(outside, 'off'));
 
     expect((await withEngineNotices(() => Promise.resolve())).runNotes).toEqual([]);
+    expect(warn.mock.calls.map(([message]) => String(message).split(':')[0])).toEqual([
+      'The lint rules did not run',
+    ]);
+    warn.mockRestore();
+  });
+
+  it('records a failure with its reason as written', async () => {
+    const { failures } = await withEngineNotices(() => {
+      noteEngineFailure(LINT, 'the engine ended with status 1');
+      return Promise.resolve();
+    });
+
+    expect(failures.map(({ message }) => message.split('.')[0])).toEqual([
+      'The lint rules did not run: the engine ended with status 1',
+    ]);
   });
 });

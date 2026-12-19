@@ -7,6 +7,17 @@
 # Run against a checkout:  docker run --rm -v "$PWD":/work nitpicker:typescript
 # Every base image is pinned to an exact version; bump the versions here together.
 
+# The engine binary: the TypeScript lint pass, the typed fact checks, the structure analyzer, the near-duplicate
+# search and the Java engine steps run on it, and report an engine notice instead of running without it. The Rust
+# version is the one engine/rust-toolchain.toml names, on the Debian release of the Node image. Link-time optimisation
+# is off, as in the CI builds, so an image build stays within the workflow's time limit.
+FROM rust:1.100.0-bookworm AS engine
+COPY engine/ /src/engine/
+RUN cd /src/engine \
+    && CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release --locked \
+    && cp target/release/nitpicker-engine /nitpicker-engine \
+    && rm -rf target /usr/local/cargo/registry
+
 FROM node:24.22.1-bookworm-slim AS base
 
 # The repository the image is built from; the container workflow passes its own.
@@ -44,6 +55,7 @@ COPY docs/ /opt/nitpicker/docs/
 COPY spec/ /opt/nitpicker/spec/
 COPY scripts/reference/ /opt/nitpicker/scripts/reference/
 COPY scripts/typescript/emit.mjs /opt/nitpicker/scripts/typescript/emit.mjs
+COPY --from=engine /nitpicker-engine /opt/nitpicker/engine/target/release/nitpicker-engine
 RUN cd /opt/nitpicker \
     && npm ci --omit=dev --no-audit --no-fund \
     && node scripts/typescript/emit.mjs \
