@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { type LintMessage, type LintResult, lintPolicy } from './lint/policy-lint.mts';
 import { engineTrace } from '../../../../shared/engine/engine-rows.mts';
+import { withEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
 import { analyzePublicContractUsage } from '../architecture/public-contract-usage.mts';
 import { analyzeRuntimeBoundaries } from '../architecture/runtime-dependency-boundaries.mts';
 import { analyzeProductionCallbacks } from '../callback-protocols/analyze.mts';
@@ -106,7 +107,14 @@ export function readLegacyInventory(inventoryPath = defaultLegacyInventoryPath):
 
 async function check(): Promise<number> {
   const baseline = readLegacyInventory();
-  const signals = [...(await collectSignals()), ...collectArchitectureSignals()].filter(
+  const { value: collected, runNotes, failures } = await withEngineNotices(() => collectSignals());
+  for (const { message } of [...runNotes, ...failures]) {
+    process.stderr.write(`${message}\n`);
+  }
+  if (failures.length > 0) {
+    return 2;
+  }
+  const signals = [...collected, ...collectArchitectureSignals()].filter(
     (signal) => signal.unparsed !== true,
   );
   const regressions = compareSignals(signals, baseline.sites);

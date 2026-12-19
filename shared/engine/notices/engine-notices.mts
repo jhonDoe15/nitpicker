@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Finding } from '../../values/findings.mts';
+import type { Finding, RunNote } from '../../values/findings.mts';
 import { fieldOf, messageOf, optionalText, parseJson, textOf } from '../../values/readers.mts';
 
-type EngineNotice = {
+export type EngineNotice = {
   readonly step: string;
   readonly tool: string;
   readonly label: string;
@@ -11,7 +11,6 @@ type EngineNotice = {
   readonly reason: string;
   readonly failed: boolean;
 };
-type RunNote = { readonly tool: string; readonly message: string };
 
 const ENGINE_UNAVAILABLE_RULE = 'engine-unavailable';
 export const NO_ENGINE_REASON =
@@ -41,7 +40,7 @@ export function noJdkReason(javaHome: string): string {
   return `the engine cannot read the JDK's own classes (no jmods or lib/modules under ${javaHome})`;
 }
 
-type NoticeStep = Pick<EngineNotice, 'step' | 'tool' | 'label' | 'unchecked'>;
+export type NoticeStep = Pick<EngineNotice, 'step' | 'tool' | 'label' | 'unchecked'>;
 
 export function noticeFor(step: NoticeStep, reason: string, failed = false): EngineNotice {
   return { ...step, reason, failed };

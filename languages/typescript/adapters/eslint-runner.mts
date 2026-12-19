@@ -55,7 +55,7 @@ export function hostedRun(
   environment: NodeJS.ProcessEnv,
 ): Promise<number> {
   return writeAdapterFindings(
-    'ESLint differential adapter failed',
+    { failurePrefix: 'ESLint differential adapter failed', args },
     () => runEslint(parseArguments(args, environment)),
     output,
   );
