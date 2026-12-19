@@ -66,7 +66,7 @@ describe('nitpickerSpringArch in the init script', () => {
   it('skips when neither main nor test output has compiled classes and writes an empty spring-arch.json', () => {
     const body = taskBody('nitpickerSpringArch');
     const secondOnlyIf = body.indexOf('onlyIf {', body.indexOf('onlyIf {') + 1);
-    const guard = body.slice(secondOnlyIf, body.indexOf('def ruleSources', secondOnlyIf));
+    const guard = body.slice(secondOnlyIf, body.indexOf('def springRoles', secondOnlyIf));
 
     expect(secondOnlyIf).toBeGreaterThan(-1);
     expect(
@@ -87,11 +87,9 @@ describe('nitpickerSpringArch in the init script', () => {
     );
   });
 
-  it('resolves the pinned ArchUnit version', () => {
-    expect(captured(/archunit\s*: '([^']+)'/, script, 1)).toBe('1.5.1');
-    expect(captured(/nitpickerSpringArch "([^"]+)"/, script, 1)).toBe(
-      `com.tngtech.archunit:archunit:$\{pinned.archunit}`,
-    );
+  it('resolves no ArchUnit for the rules, which run on the engine only', () => {
+    expect(script).not.toMatch(/nitpickerSpringArch "/u);
+    expect(taskBody('nitpickerSpringArch')).not.toContain("'ArchRules'");
   });
 });
 
@@ -133,6 +131,7 @@ describe('empty-project onlyIf skips across Gradle analysis tasks', () => {
     expect(linesWith(taskBody('nitpickerStructure'), 'onlyIf')).toEqual([
       'onlyIf { structureReady() }',
     ]);
+    expect(taskBody('nitpickerStructure')).toContain('onlyIf { structureReady() }');
 
     const jdeps = taskBody('nitpickerJdeps');
     expect(linesWith(jdeps, 'hasClassFiles(classDirs)', "'jdeps.txt'")).toEqual([

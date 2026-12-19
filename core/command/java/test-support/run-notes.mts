@@ -1,44 +1,76 @@
 export type RunNotes = 'error-prone' | 'none';
 
 const NO_NOTES: RunNotes = 'none';
+const ENGINE_OFF = 'the engine is off (NITPICKER_ENGINE=off) or has no binary for this platform';
+const ENGINE_STEPS: readonly (readonly [tool: string, unchecked: string, label: string])[] = [
+  ['checkstyle', "nitpicker's Checkstyle checks that run on the engine", 'Checkstyle'],
+  ['cpd', 'The copy-paste search', 'PMD CPD'],
+  [
+    'structure',
+    'The structure metrics (method size, nesting, complexity and the CRAP check)',
+    'StructureMetrics',
+  ],
+];
+
+type Note = { readonly tool: string; readonly message: string };
 
 function errorProneRunNote(files: number): string {
   return `Error Prone compiled all ${String(files)} files of main of the project: no engine.`;
 }
 
-export function errorProneRunNotes(notes: RunNotes, files: number): unknown[] {
+function engineOffNote(unchecked: string, label: string): string {
+  return (
+    `${unchecked} did not run: ${ENGINE_OFF}. nitpicker does not start ${label} in their place; ` +
+    'install or fix the engine to check them.'
+  );
+}
+
+function headNotes(notes: RunNotes, files: number): Note[] {
   return notes === NO_NOTES
     ? []
     : [
-        {
-          tool: 'errorprone',
-          snapshot: 'head',
-          rule: 'run-note',
-          path: '.',
-          message: errorProneRunNote(files),
-        },
-      ];
+        ...ENGINE_STEPS.map(([tool, unchecked, label]) => ({
+          tool,
+          message: engineOffNote(unchecked, label),
+        })),
+        { tool: 'errorprone', message: errorProneRunNote(files) },
+      ].toSorted((left, right) => left.tool.localeCompare(right.tool));
+}
+
+export function withHeadRunNotes(
+  notes: RunNotes,
+  files: number,
+  others: readonly (Readonly<Record<string, unknown>> & { readonly tool: string })[],
+): unknown[] {
+  return [
+    ...headNotes(notes, files).map(({ tool, message }) => ({
+      tool,
+      snapshot: 'head',
+      rule: 'run-note',
+      path: '.',
+      message,
+    })),
+    ...others,
+  ].toSorted((left, right) => left.tool.localeCompare(right.tool));
 }
 
 export function junitRunNotes(notes: RunNotes): string {
-  return notes === NO_NOTES
-    ? ''
-    : `  <system-out>Notes:\nerrorprone (head): ${errorProneRunNote(1)}</system-out>\n`;
+  const lines = headNotes(notes, 1).map(({ tool, message }) =>
+    `${tool} (head): ${message}`.replaceAll("'", '&apos;'),
+  );
+  return lines.length === 0 ? '' : `  <system-out>Notes:\n${lines.join('\n')}</system-out>\n`;
 }
 
 export function sarifRunNotes(notes: RunNotes): string {
-  if (notes === NO_NOTES) {
-    return '[]';
-  }
-  const text = JSON.stringify(`errorprone (head): ${errorProneRunNote(1)}`);
-  return [
-    '[',
-    '            {',
-    '              "level": "note",',
-    '              "message": {',
-    `                "text": ${text}`,
-    '              }',
-    '            }',
-    '          ]',
-  ].join('\n');
+  const entries = headNotes(notes, 1).map(({ tool, message }) =>
+    [
+      '            {',
+      '              "level": "note",',
+      '              "message": {',
+      `                "text": ${JSON.stringify(`${tool} (head): ${message}`)}`,
+      '              }',
+      '            }',
+    ].join('\n'),
+  );
+  return entries.length === 0 ? '[]' : ['[', entries.join(',\n'), '          ]'].join('\n');
 }

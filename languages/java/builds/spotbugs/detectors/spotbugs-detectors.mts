@@ -260,12 +260,6 @@ export function spotbugsArgumentsFor(reportDir: string, patterns: readonly strin
   return argumentsWith(path.join(reportDir, EXCLUDE_FILE), patterns);
 }
 
-/**
- * The arguments of a SpotBugs run that replaces a failed engine: the deliberate drops of
- * spotbugs-dropped.mts and nothing the engine owns, so the project reports the same findings
- * whether the engine ran or not. Its exclude filter has a file of its own, which a failing engine
- * does not remove.
- */
 export function spotbugsDroppedArguments(reportDir: string): string[] {
   return argumentsWith(path.join(reportDir, DROPPED_EXCLUDE_FILE), []);
 }

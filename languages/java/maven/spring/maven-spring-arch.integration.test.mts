@@ -1,12 +1,11 @@
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
-  realpathSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,35 +16,10 @@ import { runSpringArch } from './maven-spring-arch.mts';
 const roots: string[] = [];
 let savedCache: string | undefined;
 
-const RECORDING_RULES = `import java.nio.file.Files;
-import java.nio.file.Path;
-
-public class ArchRules {
-  public static void main(String[] args) throws Exception {
-    String here = Path.of("").toAbsolutePath().toRealPath().toString();
-    Files.writeString(Path.of(args[0]), String.join("|", args[1], args[2], here));
-  }
-}
-`;
-
-const FAILING_RULES = `public class ArchRules {
-  public static void main(String[] args) {
-    System.err.println("boom");
-    System.exit(1);
-  }
-}
-`;
-
 function temporary() {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-spring-arch-unit-'));
   roots.push(root);
   return root;
-}
-
-function rulesWith(source: string) {
-  const rules = temporary();
-  writeFileSync(path.join(rules, 'ArchRules.java'), source);
-  return rules;
 }
 
 function moduleIn(root: string) {
@@ -58,33 +32,12 @@ function moduleIn(root: string) {
   return { module: { basedir, outputDirectory, testOutputDirectory }, reportDir };
 }
 
-function run({
-  rules,
-  archRules = true,
-  scope = moduleIn(temporary()),
-}: {
-  rules: string;
-  archRules?: boolean;
-  scope?: ReturnType<typeof moduleIn>;
-}) {
-  const { module, reportDir } = scope;
-  const options = {
-    module,
-    reportDir,
-    tools: { archunit: [] },
-    classpaths: { mainCompile: [], testCompile: [] },
-    pinned: { archunit: '1.0' },
-    archRules,
-    rules,
-    environment: { ...process.env, NITPICKER_ENGINE: 'off' },
-  };
-  runSpringArch(options);
-  return { module, reportDir };
-}
-
-function cached() {
-  const root = path.join(String(process.env['XDG_CACHE_HOME']), 'nitpicker', 'spring-arch');
-  return { root, entries: readdirSync(root) };
+function jdkWithModules() {
+  const jdk = temporary();
+  mkdirSync(path.join(jdk, 'bin'));
+  writeFileSync(path.join(jdk, 'bin', 'java'), '');
+  mkdirSync(path.join(jdk, 'jmods'));
+  return jdk;
 }
 
 beforeEach(() => {
@@ -105,66 +58,38 @@ afterEach(() => {
 
 describe('runSpringArch', () => {
   it('does nothing for a module that runs no architecture rules', () => {
-    const { reportDir } = run({ rules: rulesWith(RECORDING_RULES), archRules: false });
+    const { module, reportDir } = moduleIn(temporary());
 
-    expect([readdirSync(reportDir), readdirSync(String(process.env['XDG_CACHE_HOME']))]).toEqual([
-      [],
-      [],
-    ]);
+    runSpringArch({
+      module,
+      reportDir,
+      archRules: false,
+      environment: { NITPICKER_ENGINE: 'off' },
+    });
+
+    expect(readdirSync(reportDir)).toEqual([]);
   });
 
-  it('compiles the rules into the cache and runs them over the module class directories', () => {
-    const { module, reportDir } = run({ rules: rulesWith(RECORDING_RULES) });
-    const { root, entries } = cached();
+  it('writes an empty report and a notice, and compiles nothing, when the engine is off', () => {
+    const { module, reportDir } = moduleIn(temporary());
+    writeFileSync(path.join(reportDir, 'spring-arch.json'), 'stale');
+
+    runSpringArch({
+      module,
+      reportDir,
+      archRules: true,
+      environment: { JAVA_HOME: jdkWithModules(), NITPICKER_ENGINE: 'off' },
+    });
 
     expect(readFileSync(path.join(reportDir, 'spring-arch.json'), 'utf8')).toBe(
-      [module.outputDirectory, module.testOutputDirectory, realpathSync(module.basedir)].join('|'),
+      '{"root":"","violations":[]}\n',
     );
-    expect(entries.map((name) => name.length)).toEqual([64]);
-    expect(readdirSync(path.join(root, entries[0] ?? ''))).toEqual(['ArchRules.class']);
-  });
-
-  it('reuses the compiled rules while their sources are unchanged and compiles again when they change', () => {
-    const rules = rulesWith(RECORDING_RULES);
-    run({ rules });
-    const first = cached();
-    const compiled = path.join(first.root, first.entries[0] ?? '', 'ArchRules.class');
-    const before = statSync(compiled);
-    run({ rules });
-    const after = statSync(compiled);
-    writeFileSync(path.join(rules, 'ArchRules.java'), `${RECORDING_RULES}\n`);
-    run({ rules });
-
-    expect([after.ino, after.mtimeMs, cached().entries.length]).toEqual([
-      before.ino,
-      before.mtimeMs,
-      2,
-    ]);
-  });
-
-  it('removes the previous report and reports a failing run with its output', () => {
-    const scope = moduleIn(temporary());
-    writeFileSync(path.join(scope.reportDir, 'spring-arch.json'), 'stale');
-
-    expect(() => {
-      run({ rules: rulesWith(FAILING_RULES), scope });
-    }).toThrow(new Error('Spring architecture rules failed with exit code 1: boom'));
-    expect(readdirSync(scope.reportDir)).toEqual([]);
-  });
-
-  it('leaves no half-built rules in the cache when javac fails', () => {
-    expect(() => run({ rules: rulesWith('class ArchRules {') })).toThrow(
-      /^Spring architecture rules failed with exit code 1/u,
-    );
-    expect(cached().entries).toEqual([]);
+    expect(existsSync(path.join(reportDir, 'engine-notice-spring-arch.json'))).toBe(true);
+    expect(readdirSync(String(process.env['XDG_CACHE_HOME']))).toEqual([]);
   });
 
   it('lets the engine write the report and compiles nothing when it ran', () => {
     const scope = moduleIn(temporary());
-    const jdk = temporary();
-    mkdirSync(path.join(jdk, 'bin'));
-    writeFileSync(path.join(jdk, 'bin', 'java'), '');
-    mkdirSync(path.join(jdk, 'jmods'));
     const engine = path.join(temporary(), 'nitpicker-engine');
     writeFileSync(
       engine,
@@ -178,7 +103,7 @@ describe('runSpringArch', () => {
       archRules: true,
       springRoles: 'roles.txt',
       timeoutMs: 20_000,
-      environment: { JAVA_HOME: jdk, NITPICKER_ENGINE: engine },
+      environment: { JAVA_HOME: jdkWithModules(), NITPICKER_ENGINE: engine },
     });
 
     expect(readFileSync(path.join(scope.reportDir, 'spring-arch.json'), 'utf8')).toBe('engine');

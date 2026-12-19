@@ -11,8 +11,7 @@ import {
   javaFormatterFlags,
   javaFormatterSettings,
 } from '../adapters/style/java-style.mts';
-import { archunitTool, formatTool, hostAsmTool, resolveTools } from './maven-tools.mts';
-import { buildRunsArchRules } from './spring/arch-rules-gate.mts';
+import { formatTool, hostAsmTool, resolveTools } from './maven-tools.mts';
 import { writeSpringRoles } from '../catalog/settings/spring-roles.mts';
 import { writeSpringRuleset } from '../adapters/spring/proxies/proxy-ruleset.mts';
 import { MAVEN_PRESETS } from '../catalog/gradle-presets.mts';
@@ -147,9 +146,6 @@ function extraTools({ modules, analyzed, policy, pinned, kotlin }: ToolsRequest)
       .filter((tool) => tool !== undefined),
     ...listOf(callUntyped(formatTool, policy.javaStyle, pinned, formatterVersion(policy))),
     ...listOf(fieldOf(kotlin, 'extraTools')),
-    ...listOf(
-      callUntyped(archunitTool, pinned, { runsRules: buildRunsArchRules(policy, analyzed) }),
-    ),
     ...listOf(callUntyped(hostAsmTool, pinned)),
   ];
 }

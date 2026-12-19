@@ -76,7 +76,7 @@ function analyzeNextToEngine(
 ): void {
   analyze(started?.arguments ?? []);
   if (started?.finish() === false) {
-    analyze(started.fallback);
+    analyze(started.handBack);
   }
 }
 
@@ -128,29 +128,17 @@ function writtenWhenNoOutput({ module, reportDir }: SpotbugsOptions): boolean {
   return true;
 }
 
-type EngineOutcome = 'covered' | 'beside' | { readonly fallback: readonly string[] };
+type EngineOutcome = 'covered' | 'beside' | { readonly handBack: readonly string[] };
 
 function engineOutcome(reportDir: string, started?: SpotbugsEngineStart): EngineOutcome {
   if (started?.alone !== true) {
     return 'beside';
   }
   if (!started.finish()) {
-    return { fallback: started.fallback };
+    return { handBack: started.handBack };
   }
   writtenEmptySpotbugsReport(reportDir);
   return 'covered';
-}
-
-function analyzedAfterEngine(
-  analyze: (added: readonly string[]) => void,
-  outcome: EngineOutcome,
-  started: SpotbugsEngineStart | undefined,
-): void {
-  if (typeof outcome === 'object') {
-    analyze(outcome.fallback);
-  } else {
-    analyzeNextToEngine(started, analyze);
-  }
 }
 
 export function runSpotbugs(options: SpotbugsOptions): void {
@@ -170,5 +158,9 @@ export function runSpotbugs(options: SpotbugsOptions): void {
     return;
   }
   const analyze = spotbugsAnalysis(options, { settings, targets, auxiliary });
-  analyzedAfterEngine(analyze, outcome, started);
+  if (typeof outcome === 'object') {
+    analyze(outcome.handBack);
+  } else {
+    analyzeNextToEngine(started, analyze);
+  }
 }

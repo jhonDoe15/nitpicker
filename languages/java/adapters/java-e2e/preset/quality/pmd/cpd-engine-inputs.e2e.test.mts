@@ -14,33 +14,42 @@ const commands: Readonly<Record<Build, string>> = {
   maven: process.env['NITPICKER_MAVEN'] ?? 'mvn',
 };
 
+const CLONE =
+  'duplicate-clone Left.java {"line":3} This code repeats src/main/java/demo/more/Right.java:3 (14 lines).';
+const NO_ENGINE_LOG =
+  'not checked: the engine is off (NITPICKER_ENGINE=off) or has no binary for this platform\n';
+
 describe.skipIf(!enabled).each(builds)(
   'a %s module whose sources reach a linked folder',
   (build) => {
     const workspace = mkdtempSync(path.join(tmpdir(), 'nitpicker-cpd-inputs-'));
-    const off: { run?: CpdRun } = {};
 
     afterAll(() => {
       rmSync(workspace, { recursive: true, force: true });
     });
 
-    it('finds the clones with PMD CPD when the engine is off', (context) => {
-      context.skip(!engineAvailable, NO_ENGINE);
-      off.run = runCpd(build, commands[build], workspace, {
-        ...process.env,
-        NITPICKER_ENGINE: 'off',
-      });
-
-      expect(off.run.rows).not.toEqual([]);
-      expect(off.run.logs).toEqual([]);
-    }, 180_000);
-
-    it('finds the same clones on the engine, without starting PMD CPD', (context) => {
+    it('finds the clones on the engine, without starting PMD CPD', (context) => {
       context.skip(!engineAvailable, NO_ENGINE);
       const on = runCpd(build, commands[build], workspace, process.env);
 
       expect(on.logs).toEqual(['the engine wrote this report\n']);
-      expect(on.rows).toEqual(off.run?.rows);
+      expect(on.rows.map((row) => row.slice(0, CLONE.length))).toEqual([CLONE]);
+      expect(on.notices).toEqual([]);
+    }, 180_000);
+
+    it('starts no PMD CPD when the engine is off, with one notice per step the engine would run', () => {
+      const off = runCpd(build, commands[build], workspace, {
+        ...process.env,
+        NITPICKER_ENGINE: 'off',
+      });
+
+      expect(off.rows).toEqual([]);
+      expect(off.logs).toEqual([NO_ENGINE_LOG]);
+      expect(off.notices).toEqual(
+        ['checkstyle', 'cpd', 'pmd', 'spotbugs', 'structure'].map(
+          (step) => `engine-notice-${step}.json`,
+        ),
+      );
     }, 180_000);
   },
 );

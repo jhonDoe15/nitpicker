@@ -99,7 +99,7 @@ describe('runGradleFamilies', () => {
     expect(existsSync(path.join(report, 'cpd.xml'))).toBe(true);
   });
 
-  it('ends every family as its own call would when the engine is off: answered, no report, the tool runs', () => {
+  it('answers every family when the engine is off, with empty reports and a notice each', () => {
     const { report, structure, cpd, outcome } = projectFamilies();
 
     runGradleFamilies(
@@ -114,8 +114,10 @@ describe('runGradleFamilies', () => {
     );
 
     expect(JSON.parse(readFileSync(outcome, 'utf8'))).toEqual({ answered: ['structure', 'cpd'] });
-    expect(existsSync(path.join(report, 'structure.json'))).toBe(false);
-    expect(existsSync(path.join(report, 'cpd.xml'))).toBe(false);
+    expect(readFileSync(path.join(report, 'structure.json'), 'utf8')).toBe('[]');
+    expect(readFileSync(path.join(report, 'cpd.xml'), 'utf8')).toContain('<pmd-cpd');
+    expect(existsSync(path.join(report, 'engine-notice-structure.json'))).toBe(true);
+    expect(existsSync(path.join(report, 'engine-notice-cpd.json'))).toBe(true);
   });
 
   it('leaves a family of an unknown kind to its own task', () => {
