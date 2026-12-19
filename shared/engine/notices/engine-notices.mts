@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Finding } from '../../values/findings.mts';
+import type { Finding, RunNote } from '../../values/findings.mts';
 import { fieldOf, messageOf, optionalText, parseJson, textOf } from '../../values/readers.mts';
 
 export type EngineNotice = {
@@ -11,7 +11,6 @@ export type EngineNotice = {
   readonly reason: string;
   readonly failed: boolean;
 };
-export type RunNote = { readonly tool: string; readonly message: string };
 
 const ENGINE_UNAVAILABLE_RULE = 'engine-unavailable';
 export const NO_ENGINE_REASON =

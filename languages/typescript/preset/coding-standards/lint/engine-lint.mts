@@ -175,11 +175,6 @@ async function runPlanned(
 }
 
 export async function lintWithEngine(request: EngineLint): Promise<EngineLinted | undefined> {
-  const binary = findEngine(request.environment);
-  if (binary === undefined) {
-    noteMissingEngine(STANDARDS_STEP);
-    return NOTHING_LINTED;
-  }
   const files = [...new Set(request.files.map((file) => path.resolve(request.root, file)))];
   const plans = await Promise.all(files.map((file) => planned(request.eslint, file)));
   const settings = plans.flatMap(({ rules }) => Object.entries(rules));
@@ -188,6 +183,11 @@ export async function lintWithEngine(request: EngineLint): Promise<EngineLinted 
   }
   const linted = plans.filter(({ rules }) => Object.keys(rules).length > 0);
   if (linted.length === 0) {
+    return NOTHING_LINTED;
+  }
+  const binary = findEngine(request.environment);
+  if (binary === undefined) {
+    noteMissingEngine(STANDARDS_STEP);
     return NOTHING_LINTED;
   }
   return runPlanned(request, binary, linted);

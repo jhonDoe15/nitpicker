@@ -147,12 +147,16 @@ describe.skipIf(process.platform === 'win32')('coding standards linted on the en
     );
 
     expect(value).toEqual({ results: [], unparsed: [] });
-    expect(failures.map(({ rule, classification }) => [rule, classification])).toEqual([
-      ['engine-unavailable', 'tool-error'],
+    expect(
+      failures.map(({ rule, classification, message }) => [rule, classification, message]),
+    ).toEqual([
+      [
+        'engine-unavailable',
+        'tool-error',
+        'The coding-standards rules did not run: the engine failed: typescript-lint ended with status 1. ' +
+          'nitpicker does not start ESLint or oxlint in their place; install or fix the engine to check them.',
+      ],
     ]);
-    expect(failures[0]?.message).toMatch(
-      /^The coding-standards rules did not run: the engine failed: /u,
-    );
   });
 
   it('lints nothing and notes it when the engine is missing', async () => {
@@ -166,6 +170,15 @@ describe.skipIf(process.platform === 'win32')('coding standards linted on the en
   it('leaves the files to ESLint when a rule does not run on the engine', async () => {
     const configs = { [file('b.ts')]: { rules: { eqeqeq: 'error' } } };
     expect(await lintWithEngine(request(working, ['src/b.ts'], configs))).toBeUndefined();
+  });
+
+  it('leaves the files to ESLint when a rule does not run on the engine, with the engine missing', async () => {
+    const configs = { [file('b.ts')]: { rules: { eqeqeq: 'error' } } };
+    const missing = request(path.join(root, 'missing'), ['src/b.ts'], configs);
+
+    const { value, runNotes } = await withEngineNotices(() => lintWithEngine(missing));
+
+    expect([value, runNotes]).toEqual([undefined, []]);
   });
 
   it('reports nothing when no file has an enabled rule', async () => {

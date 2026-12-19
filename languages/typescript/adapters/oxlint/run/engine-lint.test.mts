@@ -189,7 +189,7 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
       [
         'eslint',
         'engine-unavailable',
-        "The lint rules that run on the engine (nitpicker's own and the ported plugin rules) did not run: " +
+        'The lint rules that run on the engine did not run: ' +
           'the engine failed: typescript-lint ended with status 1: broken. nitpicker does not start ESLint ' +
           'or the oxlint JavaScript plugin host in their place; install or fix the engine to check them.',
       ],
@@ -213,7 +213,10 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
   });
 
   it('leaves every rule to JavaScript when the caller asks for the rules there', async () => {
-    const pass = { ...enginePass(path.join(root, 'tsconfig.json')), rulesInJavaScript: true };
+    const pass = {
+      ...enginePass(path.join(root, 'tsconfig.json')),
+      parityOracle: 'javascript-rules' as const,
+    };
 
     const { value: coverage, runNotes } = await withEngineNotices(() =>
       withEngineLint(pass, (engine) => Promise.resolve(engine.coverage)),

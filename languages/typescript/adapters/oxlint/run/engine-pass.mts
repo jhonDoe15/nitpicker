@@ -46,6 +46,7 @@ import {
   importEngineRequests,
   thirdPartyRulesOnEngine,
 } from './requests/engine-requests.mts';
+import { filesOfRules, LINT_COMMAND, LINT_STEP } from './requests/lint-step.mts';
 
 type EnginePass = {
   readonly plan: OxlintPlan;
@@ -56,7 +57,7 @@ type EnginePass = {
   readonly directory: string;
   readonly requests: EngineRequests;
   readonly trace?: Trace | undefined;
-  readonly rulesInJavaScript?: boolean | undefined;
+  readonly parityOracle?: 'javascript-rules' | undefined;
 };
 
 type EngineLint = {
@@ -75,12 +76,6 @@ type EngineRules = {
 };
 
 const TYPED_SWITCH = 'NITPICKER_TYPED_LINT_ENGINE';
-const LINT_STEP = {
-  step: 'typescript-lint',
-  tool: 'eslint',
-  label: 'ESLint or the oxlint JavaScript plugin host',
-  unchecked: "The lint rules that run on the engine (nitpicker's own and the ported plugin rules)",
-};
 
 type TypesSource = { readonly compiler: string; readonly project: string };
 
@@ -188,7 +183,7 @@ function engineArguments(
         ];
   return {
     argumentList: [
-      'typescript-lint',
+      LINT_COMMAND,
       '--files',
       list,
       '--rules',
@@ -234,17 +229,17 @@ function runEngine(pass: EnginePass, rules: EngineRules, binary: string) {
 
 async function engineLint(pass: EnginePass): Promise<EngineLint> {
   const rules = engineRulesOf(pass);
-  if (pass.rulesInJavaScript === true || rules.ids.length === 0) {
+  if (pass.parityOracle === 'javascript-rules' || rules.ids.length === 0) {
     return { environment: pass.environment, coverage: NO_COVERAGE };
   }
   const binary = findEngine(pass.environment);
   if (binary === undefined) {
     noteMissingEngine(LINT_STEP);
-    return engineOutput(pass, rules, { files: engineArguments(pass, rules).files, findings: [] });
+    return engineOutput(pass, rules, { files: filesOfRules(pass.plan, rules.ids), findings: [] });
   }
   const { files, out, run } = runEngine(pass, rules, binary);
   if (run.status !== 0) {
-    noteFailedEngine(LINT_STEP, 'typescript-lint', run);
+    noteFailedEngine(LINT_STEP, LINT_COMMAND, run);
   }
   const findings = run.status === 0 ? readEngineFindings(out) : [];
   return engineOutput(pass, rules, { files, findings });

@@ -18,7 +18,8 @@ function namesOf(list: readonly unknown[]): string[] {
 }
 
 const analyzer = { name: 'a', version: '1', configurationHash: 'h' };
-const key = { mergeBaseSha: 'abc', projectRelativePath: '.', analyzer };
+const ENGINE = { NITPICKER_ENGINE: process.execPath };
+const key = { mergeBaseSha: 'abc', projectRelativePath: '.', analyzer, environment: ENGINE };
 const finding = {
   tool: 'a',
   rule: 'r',
@@ -41,6 +42,7 @@ describe('cache key', () => {
     ['head policy thresholds', { headPolicy: { thresholds: { crapLimit: 10 } } }],
     ['head policy exceptions', { headPolicy: { exceptions: [{ rule: 'x' }] } }],
     ['legacy inventory path', { analyzer: { ...analyzer, legacyInventory: 'legacy.json' } }],
+    ['engine being off or missing', { environment: { NITPICKER_ENGINE: 'off' } }],
   ])('changes with the %s', (_label, change) => {
     expect(cacheKey({ ...key, ...change })).not.toBe(cacheKey(key));
   });

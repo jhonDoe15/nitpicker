@@ -6,6 +6,7 @@ import type { Finding } from '../static-checks/shared.mts';
 import type { CruiseViolation } from '../dependency-graph/project-dependency-graph.mts';
 import { withTypeScriptHint } from '../hints/tool-failure-hint.mts';
 import { withEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
+import type { RunNote } from '../../../../shared/values/findings.mts';
 import {
   prepareSnapshotDependencies as prepareUntypedSnapshotDependencies,
   removeSnapshotDependencies as removeUntypedSnapshotDependencies,
@@ -95,35 +96,37 @@ export type AdapterOutput = {
   readonly stderr: { write(text: string): unknown };
 };
 
+type AdapterRun = string | { readonly failurePrefix: string; readonly args: readonly string[] };
+
 export async function writeAdapterFindings(
-  failurePrefix: string,
+  adapter: AdapterRun,
   findingsOf: () => Promise<readonly Finding[]>,
   output: AdapterOutput,
-  analyzerName?: string,
 ): Promise<number> {
-  return writeAdapterReport(
-    failurePrefix,
-    async () => ({ findings: await findingsOf() }),
-    output,
-    analyzerName,
-  );
+  return writeAdapterReport(adapter, async () => ({ findings: await findingsOf() }), output);
 }
 
-export function analyzerNameOf(args: readonly string[]): string | undefined {
+function analyzerNameOf(adapter: AdapterRun): string | undefined {
+  const args = typeof adapter === 'string' ? [] : adapter.args;
   const index = args.indexOf('--analyzer-name');
   return index === -1 ? undefined : args[index + 1];
 }
 
+type AdapterReport = {
+  readonly findings: readonly Finding[];
+  readonly runNotes?: readonly RunNote[];
+};
+
 export async function writeAdapterReport(
-  failurePrefix: string,
-  reportOf: () => Promise<{ readonly findings: readonly Finding[] }>,
+  adapter: AdapterRun,
+  reportOf: () => Promise<AdapterReport>,
   output: AdapterOutput,
-  analyzerName?: string,
 ): Promise<number> {
   try {
-    const noticed = await withEngineNotices(reportOf, analyzerName);
-    const { value: report, runNotes, failures } = noticed;
+    const noticed = await withEngineNotices(reportOf, analyzerNameOf(adapter));
+    const { value: report, failures } = noticed;
     const findings = compactMetricFindings([...report.findings, ...failures]);
+    const runNotes = [...(report.runNotes ?? []), ...noticed.runNotes];
     writePieces(
       compactJsonLines({ ...report, findings, ...(runNotes.length === 0 ? {} : { runNotes }) }),
       (text) => output.stdout.write(text),
@@ -132,6 +135,7 @@ export async function writeAdapterReport(
     return 0;
   } catch (failure) {
     const error = withTypeScriptHint(failure);
+    const failurePrefix = typeof adapter === 'string' ? adapter : adapter.failurePrefix;
     output.stderr.write(`${failurePrefix}: ${error.message}\n`);
     return 2;
   }

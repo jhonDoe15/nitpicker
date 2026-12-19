@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { Finding } from '../../values/findings.mts';
+import type { Finding, RunNote } from '../../values/findings.mts';
 import {
   type EngineNotice,
   engineFailureFindings,
@@ -7,10 +7,27 @@ import {
   NO_ENGINE_REASON,
   type NoticeStep,
   noticeFor,
-  type RunNote,
 } from './engine-notices.mts';
 
-const scopes = new AsyncLocalStorage<Map<string, EngineNotice>>();
+type Scopes = AsyncLocalStorage<Map<string, EngineNotice>>;
+
+const SCOPES_KEY = Symbol.for('nitpicker.engine-notice-scopes');
+
+function isScopes(value: unknown): value is Scopes {
+  return value instanceof AsyncLocalStorage;
+}
+
+function sharedScopes(): Scopes {
+  const known: unknown = Reflect.get(globalThis, SCOPES_KEY);
+  if (isScopes(known)) {
+    return known;
+  }
+  const created: Scopes = new AsyncLocalStorage();
+  Reflect.set(globalThis, SCOPES_KEY, created);
+  return created;
+}
+
+const scopes = sharedScopes();
 
 export function noteEngineNotice(notice: EngineNotice): void {
   const notices = scopes.getStore();
@@ -24,7 +41,7 @@ export function noteMissingEngine(step: NoticeStep, reason = NO_ENGINE_REASON): 
   noteEngineNotice(noticeFor(step, reason));
 }
 
-type EngineEnd = { readonly status: number | null | undefined; readonly stderr: string };
+type EngineEnd = { readonly status: number | undefined; readonly stderr: string };
 
 export function noteFailedEngine(
   step: NoticeStep,

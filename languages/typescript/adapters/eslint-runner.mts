@@ -3,7 +3,6 @@ import { type EslintOptions, parseArguments } from './eslint/arguments.mts';
 import { realpathSync, statSync } from 'node:fs';
 import {
   type AdapterOutput,
-  analyzerNameOf,
   isInvokedModule,
   prepareSnapshotDependencies,
   removeSnapshotDependencies,
@@ -56,10 +55,9 @@ export function hostedRun(
   environment: NodeJS.ProcessEnv,
 ): Promise<number> {
   return writeAdapterFindings(
-    'ESLint differential adapter failed',
+    { failurePrefix: 'ESLint differential adapter failed', args },
     () => runEslint(parseArguments(args, environment)),
     output,
-    analyzerNameOf(args),
   );
 }
 

@@ -243,6 +243,11 @@
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["core/diff/cache/findings-cache.mts"],
+      "reason": "The cache key says whether the engine is found the way the analyzers this process starts will find it: they inherit this process's environment, so it is the default parameter, and callers and tests can pass their own."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": ["languages/typescript/preset/test-environment/jest/read-jest-config.mts"],
       "reason": "Config loader: it spawns the project's own Jest to print its resolved config, and the child must inherit the caller's environment with the test script's variables added. The environment is a default parameter, so callers and tests can pass their own."
     },
