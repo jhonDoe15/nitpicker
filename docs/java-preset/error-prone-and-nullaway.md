@@ -390,7 +390,10 @@ build's own `dependsOn`, `mustRunAfter` and `shouldRunAfter` on `nitpickerErrorP
 must change what Error Prone compiles goes on `nitpickerErrorProneEngine`. An `onlyIf` on `nitpickerErrorProne` alone
 does not stop the engine step, which still runs and rewrites the report files in `build/nitpicker`; to skip Error
 Prone, put it on `nitpickerErrorProneEngine`. When the engine step is skipped, `nitpickerErrorProne`
-runs no checks and writes an empty report, so the build goes on with no Error Prone findings.
+runs no checks and writes an empty report, so the build goes on with no Error Prone findings. When the project's
+`nitpickerEngineFamilies` task runs other engine families too, it runs the engine step there once every compile
+task has run, in the same round as the others; `nitpickerErrorProneEngine` then only reads what the engine left, so
+a `doFirst` on it that changes the sources comes too late for the engine step and the arguments files.
 
 For every other check that is on, the engine says for each file whether the check can report there, and it hands a
 file back for one of its own checks when it cannot answer for that file exactly. The step then gives each source set

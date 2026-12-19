@@ -184,11 +184,9 @@ def compileTasks = {
 def hasSources = { !compileTasks().values().every { it.source.isEmpty() } }
 def runner = new File(scriptDir, 'ErrorProneReport.java')
 
-// On a worker: writes the arguments files of one compile mode and lets nitpicker's engine run the checks
-// it has (their -Xep:<Check>:OFF lines are added to the arguments files and their findings go to
-// errorprone-engine.json). Returns the arguments files that keep sources for Error Prone; with none
-// left, the report is empty and no JVM starts.
-def engineStep = { Map run, String mode ->
+// Writes the arguments files of one compile mode and the engine plan over them: what the engine step reads,
+// in its own call or in the project's nitpickerEngineFamilies task (tasks/engine/engine-families.gradle).
+def enginePlanOf = { Map run, String mode ->
     def argumentFiles = writeArguments(run.workDirectory, run.linesByMode[mode])
     def enginePlan = new File(run.workDirectory, 'engine-plan.json')
     enginePlan.text = groovy.json.JsonOutput.toJson([
@@ -196,7 +194,13 @@ def engineStep = { Map run, String mode ->
         argumentFiles: argumentFiles*.absolutePath,
         javaHome: new File(run.java).parentFile.parentFile.absolutePath,
     ])
-    run.writeRules('errorprone-engine', enginePlan)
+    [argumentFiles: argumentFiles, enginePlan: enginePlan]
+}
+
+// The arguments files that keep sources for Error Prone once the engine ran the checks it has (their
+// -Xep:<Check>:OFF lines are added to the arguments files and their findings go to errorprone-engine.json);
+// with none left, the report is empty and no JVM starts.
+def leftForErrorProne = { Map run, List<File> argumentFiles ->
     def withSources = argumentFiles.findAll { file ->
         def lines = file.readLines('UTF-8')
         lines.indexOf('--sources') < lines.size() - 1
@@ -205,6 +209,13 @@ def engineStep = { Map run, String mode ->
         run.report.text = '[]\n'
     }
     withSources
+}
+
+// On a worker: the engine step of one compile mode in its own engine call; returns what it left for Error Prone.
+def engineStep = { Map run, String mode ->
+    def planned = enginePlanOf(run, mode)
+    run.writeRules('errorprone-engine', planned.enginePlan)
+    leftForErrorProne(run, planned.argumentFiles)
 }
 
 // On a worker: runs Error Prone's JVM over the arguments files left; returns why it could not compile them, or null.
@@ -231,69 +242,104 @@ def errorProneStep = { Map run, String tools, List<File> withSources ->
 // cannot resolve them: Gradle resolves a configuration only on a thread that holds the project.
 def engineRun = new java.util.concurrent.atomic.AtomicReference<Map>()
 
+// On the task's thread: clears the reports and reads the build model, the JDK and the arguments of each compile
+// mode the runs may need. With no JDK that fits, writes why to errorprone-skipped.txt and returns a run with
+// nothing left for Error Prone.
+def preparedRun = {
+    project.delete(workDir)
+    def workDirectory = workDir.get().asFile
+    workDirectory.mkdirs()
+    def report = reportFile.get().asFile
+    report.delete()
+    def skipped = new File(report.parentFile, 'errorprone-skipped.txt')
+    skipped.delete()
+    new File(report.parentFile, 'errorprone-engine.json').delete()
+    def compiles = compileTasks()
+    def modular = compiles.main.source.files.any { it.name == 'module-info.java' }
+    def java
+    try {
+        java = runnerJava(compiles.values().findAll { !it.source.isEmpty() })
+    } catch (GradleException e) {
+        skipped.text = e.message.replaceAll(/\s+/, ' ').trim() + '\n'
+        report.text = '[]\n'
+        return [left: []]
+    }
+    def deadline = gradle.startParameter.projectProperties['nitpicker.pit.deadline']
+    def modes = modular ? ['modules', 'all'] : ['plain']
+    Collections.synchronizedMap([
+        workDirectory   : workDirectory,
+        report          : report,
+        skipped         : skipped,
+        java            : java,
+        modular         : modular,
+        modes           : modes,
+        linesByMode     : modes.collectEntries { mode ->
+            [(mode): compiles.collectEntries { name, compile ->
+                [(name): argumentLines(name, compile, name != 'main', name == 'main' ? mode : 'plain')]
+            }]
+        },
+        runnerFlags     :
+            ["-Dnitpicker.errorprone.workers=${Runtime.runtime.availableProcessors()}".toString()] +
+            (deadline == null ? [] : ["-Dnitpicker.errorprone.deadline=${deadline}".toString()]),
+        writeRules      : project.ext.nitpickerWriteRules,
+        processFailure  : project.ext.nitpickerProcessFailure,
+        projectDirectory: projectDir,
+        rootPrefix      : rootDir.absolutePath + File.separator,
+    ])
+}
+
+def errorProneTask = { tasks.named('nitpickerErrorProne').get() }
+// What nitpickerErrorProneEngine waits for besides itself: every source set compiled, and what the build orders
+// before nitpickerErrorProne.
+def errorProneDependencies = { String own ->
+    [tasks.named('classes')] + project.ext.nitpickerTestSourceSets().collect { tasks.named(it.classesTaskName) } +
+        errorProneTask().dependsOn.findAll { it != own }
+}
+
+// The engine step as a family of the project's nitpickerEngineFamilies task. It runs there only once every
+// compile task has run; a Checkstyle task in what it runs after would wait for that task itself (a cycle).
+def errorProneFamily = project.ext.nitpickerEngineFamily('errorProne', [task: 'nitpickerErrorProneEngine',
+    kind: 'errorprone',
+    ready: { errorProneTask().enabled && hasSources() && compileTasks().values().every { it.state.executed } },
+    plan: {
+        def run = preparedRun()
+        run.left != null ? null : enginePlanOf(run, run.modes[0]) + [errorProneRun: run]
+    },
+    after: {
+        (errorProneDependencies('nitpickerErrorProneEngine') +
+            errorProneTask().mustRunAfter.getDependencies(errorProneTask())).findAll { !(it instanceof Checkstyle) }
+    }])
+
 tasks.register('nitpickerErrorProneEngine') { task ->
     group = 'nitpicker'
     description = "Runs nitpicker's engine on the Error Prone checks it has; nitpickerErrorProne runs the rest."
     // A build hooks nitpickerErrorProne, the task it knows. What that task depends on or runs after comes
     // before this one too, since this one reads the sources; -x nitpickerErrorProne leaves both out, and
     // with nitpickerErrorProne turned off the engine does not run either.
-    def errorProne = { tasks.named('nitpickerErrorProne').get() }
-    dependsOn {
-        [tasks.named('classes')] + project.ext.nitpickerTestSourceSets().collect { tasks.named(it.classesTaskName) } +
-            errorProne().dependsOn.findAll { it != task.name }
-    }
+    def errorProne = errorProneTask
+    dependsOn 'nitpickerEngineFamilies'
+    dependsOn { errorProneDependencies(task.name) }
     mustRunAfter { errorProne().mustRunAfter.getDependencies(errorProne()) }
     shouldRunAfter { errorProne().shouldRunAfter.getDependencies(errorProne()) }
     onlyIf { errorProne().enabled && hasSources() }
     doLast {
         engineRun.set(null)
         try {
-            project.delete(workDir)
-            def workDirectory = workDir.get().asFile
-            workDirectory.mkdirs()
-            def report = reportFile.get().asFile
-            report.delete()
-            def skipped = new File(report.parentFile, 'errorprone-skipped.txt')
-            skipped.delete()
-            new File(report.parentFile, 'errorprone-engine.json').delete()
-            def compiles = compileTasks()
-            def modular = compiles.main.source.files.any { it.name == 'module-info.java' }
-            def java
-            try {
-                java = runnerJava(compiles.values().findAll { !it.source.isEmpty() })
-            } catch (GradleException e) {
-                skipped.text = e.message.replaceAll(/\s+/, ' ').trim() + '\n'
-                report.text = '[]\n'
-                engineRun.set([left: []])
+            // The engine families task ran the engine step: only what it left for Error Prone is read here.
+            def answered = errorProneFamily.answered.getAndSet(null)
+            if (answered != null && answered.argumentFiles.every { it.isFile() }) {
+                answered.errorProneRun.left = leftForErrorProne(answered.errorProneRun, answered.argumentFiles)
+                engineRun.set(answered.errorProneRun)
                 return
             }
-            def deadline = gradle.startParameter.projectProperties['nitpicker.pit.deadline']
-            // The build model is read here, on the task's thread: the arguments of each compile mode the runs may need.
-            def modes = modular ? ['modules', 'all'] : ['plain']
-            def run = Collections.synchronizedMap([
-                workDirectory   : workDirectory,
-                report          : report,
-                skipped         : skipped,
-                java            : java,
-                modular         : modular,
-                modes           : modes,
-                linesByMode     : modes.collectEntries { mode ->
-                    [(mode): compiles.collectEntries { name, compile ->
-                        [(name): argumentLines(name, compile, name != 'main', name == 'main' ? mode : 'plain')]
-                    }]
-                },
-                runnerFlags     :
-                    ["-Dnitpicker.errorprone.workers=${Runtime.runtime.availableProcessors()}".toString()] +
-                    (deadline == null ? [] : ["-Dnitpicker.errorprone.deadline=${deadline}".toString()]),
-                writeRules      : project.ext.nitpickerWriteRules,
-                processFailure  : project.ext.nitpickerProcessFailure,
-                projectDirectory: projectDir,
-                rootPrefix      : rootDir.absolutePath + File.separator,
-            ])
+            def run = preparedRun()
             engineRun.set(run)
+            if (run.left != null) {
+                return
+            }
             project.ext.nitpickerToolHost.inWorker(task) {
                 try {
-                    run.left = engineStep(run, modes[0])
+                    run.left = engineStep(run, run.modes[0])
                 } catch (Throwable failed) {
                     run.failure = failed
                 }
@@ -305,13 +351,15 @@ tasks.register('nitpickerErrorProneEngine') { task ->
 }
 
 // Leaves the reports nitpicker reads as "Error Prone found nothing": an empty errorprone.json and no
-// errorprone-skipped.txt (read as a tool that did not run) or engine rows. Used when there is nothing to compile
-// and when the build skipped the engine step (an onlyIf on nitpickerErrorProneEngine).
+// errorprone-skipped.txt (read as a tool that did not run), engine rows or set plans. Used when there is nothing
+// to compile and when the build skipped the engine step (an onlyIf on nitpickerErrorProneEngine), which the engine
+// families task may have run already.
 def emptyReport = {
     def report = reportFile.get().asFile
     report.parentFile.mkdirs()
     new File(report.parentFile, 'errorprone-skipped.txt').delete()
     new File(report.parentFile, 'errorprone-engine.json').delete()
+    new File(report.parentFile, 'errorprone-plan.json').delete()
     report.text = '[]\n'
 }
 

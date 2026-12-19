@@ -72,9 +72,10 @@ by field. Per snapshot:
    which the others do not, so their call runs beside the process, as does a call with a timeout of its own. A family
    the engine hands back runs as its own goal would: StructureMetrics, PMD CPD, Checkstyle or ArchUnit for what the
    engine left. Without the engine each of them is its own goal again. Gradle sends the engine calls of a project's
-   structure, CPD and Checkstyle tasks to one `java-module` process from its `nitpickerEngineFamilies` task; the
-   Spring architecture rules stay in their own task there, because they need the compiled classes (see
-   [docs/internals.md](../internals.md)).
+   structure, CPD, Checkstyle and Error Prone engine tasks to one round from its `nitpickerEngineFamilies` task;
+   there Error Prone's engine task covers every source set, so its family waits for every compile task, and Error
+   Prone's own compile of what the engine left stays in `nitpickerErrorProne`. The Spring architecture rules stay in
+   their own task there, because they need the compiled classes (see [docs/internals.md](../internals.md)).
 
 - **Integration tests.** Failsafe runs in a module whose effective POM (`<build><plugins>`, so
   neither `<pluginManagement>` alone nor an inactive profile) binds maven-failsafe-plugin's

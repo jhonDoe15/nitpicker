@@ -8,10 +8,17 @@ import { moduleLaunch } from '../../../../shared/engine/module/module-launch.mts
 import {
   runStepsTogether,
   type EngineSteps,
+  type StepsOutcome,
 } from '../../../../shared/engine/module/engine-steps.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { checkstyleEnginePlanOf, checkstyleSteps } from '../checkstyle/checkstyle-engine.mts';
 import { cpdPlanOf, cpdSteps } from '../cpd/cpd-engine.mts';
+import { gatheredSets } from '../errorprone/engine-sets.mts';
+import {
+  errorPronePlanOf,
+  errorProneSetSteps,
+  writeSetOutcomes,
+} from '../errorprone/errorprone-engine.mts';
 import { planText, readPlan, writeCheckstyleGuards, type RulesPlan } from './plan-file.mts';
 import { structureEnginePlanOf, structureSteps } from '../structure/structure-engine.mts';
 
@@ -50,6 +57,35 @@ function* familySteps(
   }
 }
 
+function errorProneFamily(
+  family: Family,
+  environment: EngineEnvironment,
+  log: EngineLog | undefined,
+): EngineSteps<unknown>[] {
+  const plan = errorPronePlanOf(readPlan(family.plan));
+  const sets = errorProneSetSteps(plan, environment, log);
+  return gatheredSets(sets ?? [], (outcomes) => {
+    if (sets !== undefined) {
+      writeSetOutcomes(plan, outcomes, log);
+    }
+  });
+}
+
+function stepsOf(
+  family: Family,
+  environment: EngineEnvironment,
+  log: EngineLog | undefined,
+): EngineSteps<unknown>[] | undefined {
+  if (family.kind !== 'errorprone') {
+    return [familySteps(family, environment, log)];
+  }
+  try {
+    return errorProneFamily(family, environment, log);
+  } catch {
+    return undefined;
+  }
+}
+
 function familyOf(value: unknown): Family {
   const guards = fieldOf(value, 'guards');
   return {
@@ -60,15 +96,30 @@ function familyOf(value: unknown): Family {
   };
 }
 
+function endedWell(
+  planned: readonly (readonly EngineSteps<unknown>[] | undefined)[],
+  outcomes: readonly StepsOutcome[],
+): boolean[] {
+  const counts = planned.map((steps) => steps?.length ?? 0);
+  return planned.map((steps, at) => {
+    const start = counts.slice(0, at).reduce((sum, count) => sum + count, 0);
+    return (
+      steps !== undefined &&
+      outcomes.slice(start, start + steps.length).every((outcome) => outcome.ok)
+    );
+  });
+}
+
 type GradleFamiliesOptions = {
   readonly log?: EngineLog | undefined;
 };
 
 /**
- * The engine work of a Gradle project's structure, CPD and Checkstyle tasks, with their engine calls sent to one
- * `java-module` process per round (see `runStepsTogether`). The outcome file names the families that ended
- * without an error: their tasks read what the engine left on disk, as after their own call; the others make
- * their own call.
+ * The engine work of a Gradle project's structure, CPD, Checkstyle and Error Prone engine tasks, with their engine
+ * calls sent to one `java-module` process per round (see `runStepsTogether`); Error Prone is one family per source
+ * set, and the set that ends last writes the project's Error Prone engine reports (see `gatheredSets`). The outcome
+ * file names the families that ended without an error: their tasks read what the engine left on disk, as after
+ * their own call; the others make their own call.
  */
 export function runGradleFamilies(
   plan: RulesPlan,
@@ -76,10 +127,11 @@ export function runGradleFamilies(
   { log }: GradleFamiliesOptions = {},
 ): void {
   const families = listOf(plan['families']).map(familyOf);
-  const outcomes = runStepsTogether(
-    families.map((family) => familySteps(family, environment, log)),
-    { launch: moduleLaunch(engineLaunch({}, 'detached'), { log }) },
-  );
-  const answered = families.filter((_, at) => outcomes[at]?.ok === true).map(({ name }) => name);
+  const planned = families.map((family) => stepsOf(family, environment, log));
+  const outcomes = runStepsTogether(planned.flatMap((steps) => steps ?? []), {
+    launch: moduleLaunch(engineLaunch({}, 'detached'), { log }),
+  });
+  const ended = endedWell(planned, outcomes);
+  const answered = families.filter((_, at) => ended[at] === true).map(({ name }) => name);
   writeFileSync(planText(plan, 'outcome'), `${JSON.stringify({ answered })}\n`);
 }

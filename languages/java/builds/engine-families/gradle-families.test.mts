@@ -2,6 +2,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
+import { argumentFilesToCompile } from '../errorprone/errorprone-engine.mts';
+import { messagesOf, recordsOf, setsIn } from '../test-support/errorprone-layout.mts';
 import { engineFamilyCalls, fakeEngine } from '../test-support/fake-module-engine.mts';
 import { runGradleFamilies } from './gradle-families.mts';
 
@@ -26,6 +28,12 @@ function projectFamilies() {
     directories: [path.join(root, 'src/main/java')],
   });
   return { root, report, structure, cpd, outcome: path.join(root, 'outcome.json') };
+}
+
+function errorProneFamily(root: string) {
+  const { plan } = setsIn(path.join(root, 'errorprone'), ['main', 'test']);
+  const file = written(path.join(root, 'errorprone-engine-plan.json'), plan);
+  return { plan, family: { name: 'errorProne', kind: 'errorprone', plan: file } };
 }
 
 describe('runGradleFamilies', () => {
@@ -140,5 +148,64 @@ describe('runGradleFamilies', () => {
     );
     expect(existsSync(path.join(root, 'engine.xml'))).toBe(false);
     expect(JSON.parse(readFileSync(outcome, 'utf8'))).toEqual({ answered: ['checkstyleMain'] });
+  });
+
+  it('runs the Error Prone source sets in the round of the other families and answers them', () => {
+    const { root, structure, cpd, outcome } = projectFamilies();
+    const { binary, log } = fakeEngine(root);
+    const { plan, family } = errorProneFamily(root);
+
+    runGradleFamilies(
+      {
+        outcome,
+        families: [
+          { name: 'structure', kind: 'structure', plan: structure },
+          { name: 'cpd', kind: 'cpd', plan: cpd },
+          family,
+        ],
+      },
+      { NITPICKER_ENGINE: binary, PATH: process.env['PATH'] },
+    );
+
+    const calls = engineFamilyCalls(log).map((families) => families.join(','));
+    expect(calls.toSorted()).toStrictEqual(['java,java', 'java-structure,cpd']);
+    expect(JSON.parse(readFileSync(outcome, 'utf8'))).toEqual({
+      answered: ['structure', 'cpd', 'errorProne'],
+    });
+    expect(messagesOf(plan)).toStrictEqual([]);
+    expect(argumentFilesToCompile(plan.argumentFiles)).toStrictEqual([]);
+  });
+
+  it('leaves Error Prone to its own task when its plan cannot be read', () => {
+    const { root, cpd, outcome } = projectFamilies();
+    const { binary, log } = fakeEngine(root);
+
+    runGradleFamilies(
+      {
+        outcome,
+        families: [
+          { name: 'errorProne', kind: 'errorprone', plan: path.join(root, 'missing.json') },
+          { name: 'cpd', kind: 'cpd', plan: cpd },
+        ],
+      },
+      { NITPICKER_ENGINE: binary, PATH: process.env['PATH'] },
+    );
+
+    expect(JSON.parse(readFileSync(outcome, 'utf8'))).toEqual({ answered: ['cpd'] });
+    expect(engineFamilyCalls(log)).toStrictEqual([['cpd']]);
+  });
+
+  it('answers Error Prone with every set left whole for Error Prone when the engine is off', () => {
+    const { root, outcome } = projectFamilies();
+    const { plan, family } = errorProneFamily(root);
+
+    runGradleFamilies({ outcome, families: [family] }, { NITPICKER_ENGINE: 'off' });
+
+    expect(JSON.parse(readFileSync(outcome, 'utf8'))).toEqual({ answered: ['errorProne'] });
+    expect(recordsOf(plan)).toStrictEqual([
+      ['main', 'whole'],
+      ['test', 'whole'],
+    ]);
+    expect(argumentFilesToCompile(plan.argumentFiles)).toStrictEqual(plan.argumentFiles);
   });
 });
