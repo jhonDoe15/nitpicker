@@ -1,8 +1,10 @@
 //! Small SpotBugs detectors of the long tail, one per module: IDivResultCastToDouble (`casts`), WaitInLoop
 //! (`waits`), StartInConstructor (`starts`), MutableEnum (`enums`), FindDoubleCheck (`doubles`) and FindOverridableMethodCall (`overridable`).
+mod booleans;
 mod casts;
 mod doubles;
 mod enums;
+mod loops;
 mod overridable;
 mod starts;
 mod waits;
@@ -24,6 +26,8 @@ pub const PATTERNS: &[&str] = &[
     enums::MUTABLE,
     doubles::DOUBLE,
     doubles::PARTIAL,
+    loops::RULE,
+    booleans::RULE,
     overridable::CONSTRUCTOR,
     overridable::CLONE,
     overridable::READ_OBJECT,
@@ -41,6 +45,8 @@ pub fn tail<'a>(context: &Context<'a>, class: Node<'a>) {
     starts::check(context, &own, class, &methods);
     enums::check(context, &own, class);
     doubles::check(context, &own, &methods);
+    loops::check(context, &methods);
+    booleans::check(context, &methods);
     overridable::check(context, &own, &methods);
 }
 
