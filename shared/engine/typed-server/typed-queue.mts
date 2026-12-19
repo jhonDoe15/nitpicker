@@ -240,9 +240,7 @@ async function askForRoom(served: Served, first: Semaphore): Promise<void> {
 function next(served: Served): void {
   const memory = dispatchedUntilRoomIsNeeded(served);
   if (memory !== undefined) {
-    void askForRoom(served, memory).catch(() => {
-      withdrawAsking(served.state);
-    });
+    void askForRoom(served, memory);
   }
 }
 

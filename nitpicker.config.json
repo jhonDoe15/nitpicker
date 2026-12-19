@@ -275,6 +275,11 @@
       "reason": "Lint rules and Maven's in-build tool calls have no composition root: their worker is started once, lazily, when a rule asks a question or a build makes its first tool call, and unref'd so it never keeps the process alive."
     },
     {
+      "rule": "nitpicker/no-unhandled-void-promise",
+      "paths": ["shared/engine/typed-server/typed-queue.mts"],
+      "reason": "The detached memory ask cannot reject: roomGranted catches a failed or aborted acquire, and the dispatch after a grant only writes a line to an engine whose errors arrive as events; a catch there would be dead code."
+    },
+    {
       "rule": "nitpicker/no-node-process-per-test",
       "paths": ["languages/typescript/adapters/eslint/hosting/hosted-lint.integration.test.mts"],
       "reason": "The file checks that lint runs sent one after another to one analyzer host give the same findings as each run in a process of its own, so both the host process and the separate processes are the thing under test."

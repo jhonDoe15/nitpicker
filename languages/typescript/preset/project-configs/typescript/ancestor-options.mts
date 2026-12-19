@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import type TypeScript from 'typescript';
 import { lazyTypeScriptApi } from '../../../typescript-api/lazy-typescript-api.mts';
 import { isAmbientStatement } from '../../../typescript-api/ambient-statement.mts';
 import { fieldsOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
