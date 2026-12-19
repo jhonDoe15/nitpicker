@@ -161,7 +161,7 @@ fn spring_http_client_per_call_leaves_set_up_builds_alone() {
 /// to an executor does not run in the callback, and runtime methods are not the callback.
 #[test]
 fn spring_no_post_construct_io_leaves_client_builds_alone() {
-    let expected = ["Loader.java:15", "Loader.java:89", "Loader.java:103", "Startup.java:26", "Startup.java:32"];
+    let expected = ["Loader.java:15", "Loader.java:89", "Loader.java:103", "Loader.java:129", "Startup.java:26", "Startup.java:32"];
     assert_eq!(lines("post-construct-io", "SpringNoPostConstructIo"), expected);
 }
 

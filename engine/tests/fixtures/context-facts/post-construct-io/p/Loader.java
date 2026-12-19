@@ -114,3 +114,18 @@ class Elsewhere {
         }
     }
 }
+
+class Ternary {
+    @Bean(initMethod = "init")
+    Object pick(JdbcOperations jdbc, boolean on) {
+        return on ? (Object) new Tern(jdbc) : null;
+    }
+}
+
+class Tern {
+    private final JdbcOperations jdbc = null;
+
+    void init() {
+        jdbc.execute("select 9");
+    }
+}
