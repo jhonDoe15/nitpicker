@@ -14,14 +14,25 @@ function requestOf([cli = '', reporter = '', ...files]: readonly string[]): Requ
   return { cli, reporter, runs };
 }
 
+type Imported =
+  { readonly kind: 'imported' } | { readonly kind: 'failed'; readonly error: unknown };
+
+async function importedCli(cli: string, index: number): Promise<Imported> {
+  try {
+    await import(`${pathToFileURL(cli).href}?run=${String(index)}`);
+    return { kind: 'imported' };
+  } catch (error) {
+    return { kind: 'failed', error };
+  }
+}
+
 async function ranKnip({ cli, reporter }: Request, run: KnipRun, index: number): Promise<boolean> {
   process.argv = [process.execPath, cli, '--config', run.config, '--reporter', reporter];
   process.env[KNIP_REPORT_FILE_VARIABLE] = run.report;
   process.exitCode = undefined;
-  try {
-    await import(`${pathToFileURL(cli).href}?run=${String(index)}`);
-  } catch (error) {
-    console.error(error);
+  const outcome = await importedCli(cli, index);
+  if (outcome.kind === 'failed') {
+    console.error(outcome.error);
     return false;
   }
   return existsSync(run.report);

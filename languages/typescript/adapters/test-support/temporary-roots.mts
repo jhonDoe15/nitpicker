@@ -1,4 +1,6 @@
-import { rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterAll, afterEach } from 'vitest';
 
 export function temporaryRoots(): string[] {
@@ -19,4 +21,12 @@ export function rootsRemovedAfterAll(): string[] {
     }
   });
   return created;
+}
+
+export function realDirectoryMaker(created: string[]): (prefix: string) => string {
+  return (prefix) => {
+    const directory = realpathSync(mkdtempSync(path.join(tmpdir(), prefix)));
+    created.push(directory);
+    return directory;
+  };
 }

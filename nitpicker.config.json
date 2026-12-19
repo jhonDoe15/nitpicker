@@ -68,7 +68,8 @@
       "languages/java/adapters/gradle-wrapper/test-support/build-tree.mts",
       "languages/typescript/adapters/dependency-graph/graph-entry/graph-entry.mts",
       "languages/java/builds/host/calls/test-support/call-targets.mts",
-      "languages/java/maven/parallel/test-support/marker-tools.mts"
+      "languages/java/maven/parallel/test-support/marker-tools.mts",
+      "languages/typescript/adapters/quality-areas/knip/runs/knip-runs.mts"
     ]
   },
   "exclude": [
@@ -272,6 +273,16 @@
       "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",
       "paths": ["shared/processes/workers/signalled-worker.mts"],
       "reason": "Lint rules and Maven's in-build tool calls have no composition root: their worker is started once, lazily, when a rule asks a question or a build makes its first tool call, and unref'd so it never keeps the process alive."
+    },
+    {
+      "rule": "nitpicker/no-node-process-per-test",
+      "paths": ["languages/typescript/adapters/eslint/hosting/hosted-lint.integration.test.mts"],
+      "reason": "The file checks that lint runs sent one after another to one analyzer host give the same findings as each run in a process of its own, so both the host process and the separate processes are the thing under test."
+    },
+    {
+      "rule": "nitpicker/no-production-console",
+      "paths": ["languages/typescript/adapters/dependency-graph/shared-graph/cruiser-process.mts"],
+      "reason": "Default output of the import graph build, which runs in its own child or in a shared analyzer host: the host captures each job's stderr through process.stderr, so the graph's warnings and skipped-file lines must go there and not to file descriptor 2."
     },
     {
       "rule": "nitpicker/no-node-process-per-test",

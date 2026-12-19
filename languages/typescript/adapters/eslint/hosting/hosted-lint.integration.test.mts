@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
@@ -13,7 +14,7 @@ import {
   type ResolvedHeadPolicy,
   resolveHeadPolicy,
 } from '../../dependency-graph/typed/head-policy-views.mts';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { applyLayout, configuredAnalyzers } from '../../../preset/diff/configured-analyzers.mts';
 
 type Package = {
@@ -62,7 +63,9 @@ function invocationOf({ root, policy, policyFile }: Package): Invocation {
     (analyzer) => analyzer.name === 'eslint-lint',
   );
   const invocation: unknown = lint?.createInvocation(request);
-  expect(fieldOf(invocation, 'launch')).toBe('hosted');
+  if (fieldOf(invocation, 'launch') !== 'hosted') {
+    throw new TypeError('eslint-lint is not launched in a host');
+  }
   const args = fieldOf(invocation, 'args');
   if (!Array.isArray(args)) {
     throw new TypeError('eslint-lint has no arguments');
@@ -77,10 +80,7 @@ function findingsOf(stdout: string): unknown {
   return stdout
     .split('\n')
     .filter((line) => line.trim() !== '')
-    .flatMap((line) => {
-      const findings = fieldOf(JSON.parse(line), 'findings');
-      return Array.isArray(findings) ? findings : [];
-    });
+    .flatMap((line) => listOf(fieldOf(JSON.parse(line), 'findings')));
 }
 
 function linkedAlone({ args, env }: Invocation): unknown {
@@ -90,7 +90,9 @@ function linkedAlone({ args, env }: Invocation): unknown {
     encoding: 'utf8',
     timeout: 120_000,
   });
-  expect(result.status, result.stderr).toBe(0);
+  if (result.status !== 0) {
+    throw new Error(`the lint process ended with ${String(result.status)}: ${result.stderr}`);
+  }
   return findingsOf(result.stdout);
 }
 
@@ -103,12 +105,16 @@ async function lintedInOneHost(invocations: readonly Invocation[]): Promise<unkn
   if (requests === null) {
     throw new Error('the analyzer host has no input');
   }
-  const statuses = createInterface({ input: host.stdio[3] as NodeJS.ReadableStream })[
-    Symbol.asyncIterator
-  ]();
+  const statusStream = host.stdio[3];
+  if (!(statusStream instanceof Readable)) {
+    throw new TypeError('the analyzer host has no status output');
+  }
+  const statuses = createInterface({ input: statusStream })[Symbol.asyncIterator]();
   const outputs = mkdtempSync(path.join(tmpdir(), 'nitpicker-hosted-lint-'));
   created.push(outputs);
   const linted: unknown[] = [];
+  const statusLines: unknown[] = [];
+  const diagnostics: string[] = [];
   for (const [index, { args, env }] of invocations.entries()) {
     const stdoutFile = path.join(outputs, `${String(index)}.out`);
     const stderrFile = `${stdoutFile}.stderr`;
@@ -117,13 +123,15 @@ async function lintedInOneHost(invocations: readonly Invocation[]): Promise<unkn
     const request = { script: args[0], args: args.slice(1), cwd: PACKAGE_ROOT, env };
     requests.write(`${JSON.stringify({ ...request, stdoutFile, stderrFile })}\n`);
     const status = await statuses.next();
-    expect(status.value, readFileSync(stderrFile, 'utf8')).toMatch(
-      /^\{"status":0,"megabytes":\d+\}$/u,
-    );
+    statusLines.push(status.value);
+    diagnostics.push(readFileSync(stderrFile, 'utf8'));
     linted.push(findingsOf(readFileSync(stdoutFile, 'utf8')));
   }
   requests.end();
   await once(host, 'close');
+  expect(statusLines, diagnostics.join('\n')).toEqual(
+    invocations.map(() => expect.stringMatching(/^\{"status":0,"megabytes":\d+\}$/u)),
+  );
   return linted;
 }
 
@@ -144,5 +152,5 @@ describe('the lint runner in an analyzer host', () => {
     const alone = invocations.slice(0, 2).map(linkedAlone);
     expect(alone[0]).not.toEqual(alone[1]);
     expect(await lintedInOneHost(invocations)).toEqual([...alone, alone[0]]);
-  }, 300_000);
+  }, 180_000);
 });

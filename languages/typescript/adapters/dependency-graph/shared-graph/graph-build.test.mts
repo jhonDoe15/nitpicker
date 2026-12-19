@@ -1,7 +1,6 @@
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TransientBuildError } from '../../../../../core/tooling/build-once/build-once.mts';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { startRunHosts } from '../../../../../core/projects/run/execution/run-hosts/run-hosts.mts';
@@ -15,28 +14,17 @@ import {
 import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { resolveHeadPolicy } from '../typed/head-policy-views.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';
+import { realDirectoryMaker, rootsRemovedAfterAll } from '../../test-support/temporary-roots.mts';
 import { type CruiseReport, loadDependencyGraph } from '../project-dependency-graph.mts';
 import { builtGraphText } from './graph-build.mts';
 import { hostedRun } from '../graph-entry/graph-entry.mts';
 import { seededTree } from '../../../../../shared/project-files/seeded/seeded-trees.mts';
 
-const roots: string[] = [];
+const temporaryDirectory = realDirectoryMaker(rootsRemovedAfterAll());
 
 afterEach(() => {
   vi.unstubAllEnvs();
 });
-
-afterAll(() => {
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-function temporaryDirectory(prefix: string): string {
-  const directory = realpathSync(mkdtempSync(path.join(tmpdir(), prefix)));
-  roots.push(directory);
-  return directory;
-}
 
 function project(): string {
   const root = temporaryDirectory('nitpicker-graph-build-');

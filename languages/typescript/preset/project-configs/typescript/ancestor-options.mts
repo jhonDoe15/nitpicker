@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { lazyTypeScriptApi } from '../../../typescript-api/lazy-typescript-api.mts';
+import { isAmbientStatement } from '../../../typescript-api/ambient-statement.mts';
 import { fieldsOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { configFileNames, parsedTsconfig } from '../../modules/tsconfig-files.mts';
 import { nearestAncestorTsconfig } from './ancestor-tsconfig.mts';
@@ -45,17 +46,6 @@ export function withAncestorSourceOptions(text: string, projectDirectory: string
   const config = fieldsOf(parseJson(text));
   const compilerOptions = { ...fieldsOf(config['compilerOptions']), ...options };
   return `${JSON.stringify({ ...config, compilerOptions }, null, 2)}\n`;
-}
-
-function isAmbientStatement(ts: typeof TypeScript, statement: TypeScript.Statement): boolean {
-  if (ts.isNamespaceExportDeclaration(statement)) {
-    return true;
-  }
-  return (
-    ts.isModuleDeclaration(statement) &&
-    (ts.isStringLiteral(statement.name) ||
-      (statement.flags & ts.NodeFlags.GlobalAugmentation) !== 0)
-  );
 }
 
 function isAmbientDeclaration(file: string, text: string): boolean {

@@ -1,24 +1,26 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
+import { fieldOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { selfPackagePaths, withSelfPackagePaths } from './self-package-paths.mts';
 
-const roots: string[] = [];
+const tempProject = useTempProjects('nitpicker-self-package-');
+const PINNED = { types: [], lib: ['ES2022'] };
 
-afterEach(() => {
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+function baseConfig(): Record<string, unknown> {
+  return { compilerOptions: { paths: { '#shared/*': ['./shared/*'] } } };
+}
 
 function workspace(manifest: Record<string, unknown>, { linked = true } = {}): string {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-self-package-')));
-  roots.push(root);
+  const root = realpathSync(
+    tempProject({
+      'plugins/node/package.json': JSON.stringify(manifest),
+      'plugins/node/src/index.ts': '',
+      'tsconfig.base.json': JSON.stringify(baseConfig()),
+    }),
+  );
   const project = path.join(root, 'plugins', 'node');
-  mkdirSync(path.join(project, 'src'), { recursive: true });
-  writeFileSync(path.join(project, 'package.json'), JSON.stringify(manifest));
-  writeFileSync(path.join(root, 'tsconfig.base.json'), JSON.stringify(baseConfig()));
   mkdirSync(path.join(root, 'node_modules', '@scope'), { recursive: true });
   const link = path.join(root, 'node_modules', '@scope', 'node');
   if (linked) {
@@ -29,15 +31,9 @@ function workspace(manifest: Record<string, unknown>, { linked = true } = {}): s
   return project;
 }
 
-function baseConfig(): Record<string, unknown> {
-  return { compilerOptions: { paths: { '#shared/*': ['./shared/*'] } } };
-}
-
-function writtenPaths(text: string, project: string): Record<string, string[]> {
-  const written = JSON.parse(withSelfPackagePaths(text, project)) as {
-    compilerOptions: { paths: Record<string, string[]> };
-  };
-  return written.compilerOptions.paths;
+function writtenPaths(text: string, project: string): unknown {
+  const written = parseJson(withSelfPackagePaths(text, project));
+  return fieldOf(fieldOf(written, 'compilerOptions'), 'paths');
 }
 
 const EXPORTS = {
@@ -72,12 +68,9 @@ describe('self package paths', () => {
 
   it('keeps inherited paths, resolved against the config that declares them', () => {
     const project = workspace(EXPORTS);
-    const text = JSON.stringify({ extends: '../../tsconfig.base.json', compilerOptions: {} });
-    const written = JSON.parse(withSelfPackagePaths(text, project)) as {
-      compilerOptions: { paths: Record<string, string[]> };
-    };
+    const text = JSON.stringify({ extends: '../../tsconfig.base.json', compilerOptions: PINNED });
 
-    expect(written.compilerOptions.paths).toEqual({
+    expect(writtenPaths(text, project)).toEqual({
       '#shared/*': [path.join(path.dirname(path.dirname(project)), 'shared/*')],
       '@scope/node': ['./src/index.ts'],
       '@scope/node/alpha': ['./src/alpha.ts'],
@@ -90,11 +83,18 @@ describe('self package paths', () => {
     const root = path.dirname(path.dirname(project));
     writeFileSync(
       path.join(root, 'tsconfig.base.json'),
-      JSON.stringify({ compilerOptions: { baseUrl: 'src', paths: { '@lib/*': ['lib/*'] } } }),
+      JSON.stringify({
+        compilerOptions: { ...PINNED, baseUrl: 'src', paths: { '@lib/*': ['lib/*'] } },
+      }),
     );
     const text = JSON.stringify({ extends: '../../tsconfig.base.json' });
 
-    expect(writtenPaths(text, project)['@lib/*']).toEqual([path.join(root, 'src', 'lib/*')]);
+    expect(writtenPaths(text, project)).toEqual({
+      '@lib/*': [path.join(root, 'src', 'lib/*')],
+      '@scope/node': ['./src/index.ts'],
+      '@scope/node/alpha': ['./src/alpha.ts'],
+      '@scope/node/package.json': ['./package.json'],
+    });
   });
 
   it('reads a string export, nested conditions and arrays', () => {
@@ -114,13 +114,13 @@ describe('self package paths', () => {
   it('adds to the config own paths and never replaces a mapping the project wrote', () => {
     const project = workspace(EXPORTS);
     const own = { '@scope/node': ['./lib/index.ts'] };
-    const text = JSON.stringify({ compilerOptions: { paths: own } });
-    const written = JSON.parse(withSelfPackagePaths(text, project)) as {
-      compilerOptions: { paths: Record<string, string[]> };
-    };
+    const text = JSON.stringify({ compilerOptions: { ...PINNED, paths: own } });
 
-    expect(written.compilerOptions.paths['@scope/node']).toEqual(['./lib/index.ts']);
-    expect(written.compilerOptions.paths['@scope/node/alpha']).toEqual(['./src/alpha.ts']);
+    expect(writtenPaths(text, project)).toEqual({
+      '@scope/node': ['./lib/index.ts'],
+      '@scope/node/alpha': ['./src/alpha.ts'],
+      '@scope/node/package.json': ['./package.json'],
+    });
   });
 
   it('returns the text unchanged when there is nothing to add', () => {
