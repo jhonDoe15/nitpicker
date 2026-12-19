@@ -18,6 +18,7 @@ use crate::java::types::model::Type;
 use crate::java::types::scope::enclosing_types;
 use tree_sitter::Node;
 
+pub const UNCONDITIONAL: &str = "UW_UNCOND_WAIT";
 pub const WAIT: &str = "WA_NOT_IN_LOOP";
 pub const AWAIT: &str = "WA_AWAIT_NOT_IN_LOOP";
 pub const NOTIFY: &str = "NO_NOTIFY_NOT_NOTIFYALL";
@@ -163,7 +164,48 @@ fn is_init(statement: Node, child: Node) -> bool {
     statement.children_by_field_name("init", &mut cursor).any(|init| init == child)
 }
 
+fn branches(context: &Context, node: Node) -> bool {
+    match node.kind() {
+        "if_statement" | "while_statement" | "for_statement" | "ternary_expression" => {
+            let condition = node.child_by_field_name("condition");
+            condition.is_some() && folds::fixed(context, condition).is_none()
+        }
+        "enhanced_for_statement" | "switch_expression" | "assert_statement" => true,
+        "binary_expression" => node.child_by_field_name("operator")
+            .is_some_and(|op| matches!(context.text(op), "&&" | "||")),
+        _ => false,
+    }
+}
+
+fn unconditional<'a>(context: &Context, method: &Compiled<'a>) -> Option<Node<'a>> {
+    let mut end = 0;
+    for &node in &method.nodes {
+        if node.kind() == "block" && parent(node).is_some_and(|p| p.kind() == "synchronized_statement") {
+            end = node.end_byte();
+        } else if node.start_byte() < end {
+            if branches(context, node) {
+                end = 0;
+            } else if let Some((WAIT, priority)) = waiting(context, node)
+                && !super::super::compare::reach::dead(context, node)
+            {
+                return (priority == 2).then_some(node);
+            }
+        }
+    }
+    None
+}
+
 pub fn check(context: &Context, methods: &[Compiled]) {
+    if context.wants(&[UNCONDITIONAL]) {
+        for method in methods {
+            let Some(call) = unconditional(context, method) else { continue };
+            let label = &method.label;
+            let message = format!("Unconditional wait in {label}");
+            context.report_listed(
+                UNCONDITIONAL, call, lines::line(context, call), message, place::function(label), 2, vec![label.clone()],
+            );
+        }
+    }
     if !context.wants(&[WAIT, AWAIT]) {
         return;
     }
