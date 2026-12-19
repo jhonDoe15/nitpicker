@@ -21,6 +21,7 @@ export type ArchEntry = { readonly key: string; readonly symbol: string; readonl
 export type ArchOptions = {
   readonly resolvePath: (className: string, fileName: string | undefined) => string | undefined;
   readonly isExcepted?: ((rule: string, file: string | undefined) => boolean) | undefined;
+  readonly isGeneratedTarget?: (className: string) => boolean;
   readonly isFeatureFace?: ((file: string) => boolean) | undefined;
   readonly spring?: false;
   readonly demoModule: boolean;
