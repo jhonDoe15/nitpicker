@@ -117,6 +117,14 @@ describe('the JDK that runs the design facts program', () => {
     );
   });
 
+  it('says the parser java reports no version when it cannot be run', () => {
+    const { spawn } = probing(() => undefined);
+
+    expect(() => toolJava({ java: '/jdks/broken/bin/java', spawn })).toThrow(
+      `${NEEDED}, and /jdks/broken/bin/java reports no version.`,
+    );
+  });
+
   it('compiles with the javac beside the JDK the program runs on', () => {
     const { probed, spawn } = probing(() => PATTERN_SWITCH_JDK);
 

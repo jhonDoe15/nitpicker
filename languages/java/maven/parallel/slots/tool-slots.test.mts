@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toolHeapFlags, toolSlots, withToolHeap } from './tool-slots.mts';
+import { javaOptions, toolHeapFlags, toolSlots, withToolHeap } from './tool-slots.mts';
 
 const GIB = 1024 ** 3;
 
@@ -43,4 +43,16 @@ describe('withToolHeap', () => {
       expect(withToolHeap([flag], 4)).toEqual([flag]);
     },
   );
+});
+
+describe('javaOptions', () => {
+  it('sizes the heap alone when the environment sets no options', () => {
+    expect(javaOptions(2, {})).toBe('-XX:MaxRAMPercentage=37.5 -XX:GCTimeRatio=4');
+  });
+
+  it('keeps the options of the environment after the slot heap', () => {
+    expect(javaOptions(2, { JDK_JAVA_OPTIONS: ' -Dfile.encoding=UTF-8  -Dx=1 ' })).toBe(
+      '-XX:MaxRAMPercentage=37.5 -XX:GCTimeRatio=4 -Dfile.encoding=UTF-8 -Dx=1',
+    );
+  });
 });

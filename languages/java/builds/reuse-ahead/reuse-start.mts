@@ -60,13 +60,12 @@ export function hasManySources(
 type Parts = {
   readonly policy: JavaPolicy;
   readonly reuse: boolean;
-  readonly review: boolean;
   readonly reviewProjects?: readonly unknown[];
   readonly planned?: string | undefined;
 };
 
 function startFor(projectRoot: string, projects: readonly unknown[], parts: Parts): void {
-  const { policy, reuse, review, reviewProjects = projects, planned } = parts;
+  const { policy, reuse, reviewProjects = projects, planned } = parts;
   if (!hasManySources(projectRoot, projects)) {
     claimPlannedReview(planned, undefined);
     return;
@@ -76,9 +75,7 @@ function startFor(projectRoot: string, projects: readonly unknown[], parts: Part
   if (reuse) {
     startReuseAhead(reuseRequest(projectRoot, { projects, kotlin, policy: options }));
   }
-  const request = review
-    ? reviewRequest(projectRoot, { projects: reviewProjects, kotlin, policy: options })
-    : undefined;
+  const request = reviewRequest(projectRoot, { projects: reviewProjects, kotlin, policy: options });
   claimPlannedReview(planned, request);
   if (request !== undefined) {
     startReuseAhead(request);
@@ -167,7 +164,6 @@ export function startMavenReuse(
   startFor(projectRoot, mavenProjects(projectRoot, modules), {
     policy,
     reuse: true,
-    review: true,
     reviewProjects: mavenReviewProjects(
       projectRoot,
       modules,
@@ -204,7 +200,7 @@ export function startGradleReuse(
 ): void {
   const modules = listOf(fieldOf(report, 'modules'));
   const projects = listOf(callUntyped(reportModuleProjects, modules, 'root'));
-  startFor(projectRoot, projects, { policy, reuse: true, review: true, planned });
+  startFor(projectRoot, projects, { policy, reuse: true, planned });
 }
 
 export function startMavenReview(
@@ -216,6 +212,6 @@ export function startMavenReview(
     mavenReportProjects(projectRoot, moduleDirs, MAVEN_REPORT_DIRECTORY),
   );
   if (projects.ok) {
-    startFor(projectRoot, projects.value, { policy, reuse: false, review: true });
+    startFor(projectRoot, projects.value, { policy, reuse: false });
   }
 }

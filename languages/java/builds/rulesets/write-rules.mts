@@ -22,6 +22,7 @@ import {
   SPOTBUGS_ENGINE_ARGUMENTS,
   SPOTBUGS_HAND_BACK_ARGUMENTS,
   spotbugsPlanOf,
+  type SpotbugsEngineStart,
   startSpotbugsOnEngine,
 } from '../spotbugs/spotbugs-engine.mts';
 import { writtenEmptySpotbugsReport } from '../spotbugs/detectors/spotbugs-plan.mts';
@@ -47,27 +48,33 @@ function writePmdRulesets(plan: RulesPlan): void {
   }
 }
 
+function writeSpotbugsAlone(reportDir: string, started: SpotbugsEngineStart | undefined): void {
+  const covered = started?.finish() === true;
+  writeFileSync(
+    path.join(reportDir, SPOTBUGS_ENGINE_ARGUMENTS),
+    started !== undefined && !covered ? started.handBack.join('\n') : '',
+  );
+  if (covered) {
+    writtenEmptySpotbugsReport(reportDir);
+  }
+}
+
+function writeSpotbugsBeside(reportDir: string, started: SpotbugsEngineStart): void {
+  writeFileSync(path.join(reportDir, SPOTBUGS_ENGINE_ARGUMENTS), started.arguments.join('\n'));
+  writeSync(1, 'beside\n');
+  if (!started.finish()) {
+    writeFileSync(path.join(reportDir, SPOTBUGS_HAND_BACK_ARGUMENTS), started.handBack.join('\n'));
+  }
+}
+
 function writeSpotbugsEngine(plan: RulesPlan): void {
   const engine = spotbugsPlanOf(plan);
   const started = startSpotbugsOnEngine(engine, process.env, { log: process.stderr });
-  const argumentsFile = path.join(engine.reportDir, SPOTBUGS_ENGINE_ARGUMENTS);
-  const handBackFile = path.join(engine.reportDir, SPOTBUGS_HAND_BACK_ARGUMENTS);
   if (started === undefined || started.alone) {
-    const covered = started?.finish() === true;
-    writeFileSync(
-      argumentsFile,
-      started !== undefined && !covered ? started.handBack.join('\n') : '',
-    );
-    if (covered) {
-      writtenEmptySpotbugsReport(engine.reportDir);
-    }
+    writeSpotbugsAlone(engine.reportDir, started);
     return;
   }
-  writeFileSync(argumentsFile, started.arguments.join('\n'));
-  writeSync(1, 'beside\n');
-  if (!started.finish()) {
-    writeFileSync(handBackFile, started.handBack.join('\n'));
-  }
+  writeSpotbugsBeside(engine.reportDir, started);
 }
 
 function writeCheckstyleConfig(plan: RulesPlan): void {
