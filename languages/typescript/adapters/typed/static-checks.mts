@@ -5,6 +5,7 @@ import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import type { Finding } from '../static-checks/shared.mts';
 import type { CruiseViolation } from '../dependency-graph/project-dependency-graph.mts';
 import { withTypeScriptHint } from '../hints/tool-failure-hint.mts';
+import { withEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
 import {
   prepareSnapshotDependencies as prepareUntypedSnapshotDependencies,
   removeSnapshotDependencies as removeUntypedSnapshotDependencies,
@@ -98,19 +99,33 @@ export async function writeAdapterFindings(
   failurePrefix: string,
   findingsOf: () => Promise<readonly Finding[]>,
   output: AdapterOutput,
+  analyzerName?: string,
 ): Promise<number> {
-  return writeAdapterReport(failurePrefix, async () => ({ findings: await findingsOf() }), output);
+  return writeAdapterReport(
+    failurePrefix,
+    async () => ({ findings: await findingsOf() }),
+    output,
+    analyzerName,
+  );
+}
+
+export function analyzerNameOf(args: readonly string[]): string | undefined {
+  const index = args.indexOf('--analyzer-name');
+  return index === -1 ? undefined : args[index + 1];
 }
 
 export async function writeAdapterReport(
   failurePrefix: string,
   reportOf: () => Promise<{ readonly findings: readonly Finding[] }>,
   output: AdapterOutput,
+  analyzerName?: string,
 ): Promise<number> {
   try {
-    const report = await reportOf();
+    const noticed = await withEngineNotices(reportOf, analyzerName);
+    const { value: report, runNotes, failures } = noticed;
+    const findings = compactMetricFindings([...report.findings, ...failures]);
     writePieces(
-      compactJsonLines({ ...report, findings: compactMetricFindings(report.findings) }),
+      compactJsonLines({ ...report, findings, ...(runNotes.length === 0 ? {} : { runNotes }) }),
       (text) => output.stdout.write(text),
     );
     output.stdout.write('\n');

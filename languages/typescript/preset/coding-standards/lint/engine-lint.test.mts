@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { withEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
 import { lintWithEngine } from './engine-lint.mts';
 import { parseOutcome } from './parse-failures.mts';
 
@@ -138,11 +139,28 @@ describe.skipIf(process.platform === 'win32')('coding standards linted on the en
     });
   });
 
-  it('gives no answer when the engine fails or is missing', async () => {
+  it('lints nothing and notes a failure when the engine fails', async () => {
     const failing = stubEngine('failing.sh', [], 1);
 
-    expect(await lintWithEngine(request(failing, ['src/b.ts']))).toBeUndefined();
-    expect(await lintWithEngine(request(path.join(root, 'missing'), ['src/b.ts']))).toBeUndefined();
+    const { value, failures } = await withEngineNotices(() =>
+      lintWithEngine(request(failing, ['src/b.ts'])),
+    );
+
+    expect(value).toEqual({ results: [], unparsed: [] });
+    expect(failures.map(({ rule, classification }) => [rule, classification])).toEqual([
+      ['engine-unavailable', 'tool-error'],
+    ]);
+    expect(failures[0]?.message).toMatch(
+      /^The coding-standards rules did not run: the engine failed: /u,
+    );
+  });
+
+  it('lints nothing and notes it when the engine is missing', async () => {
+    const missing = request(path.join(root, 'missing'), ['src/b.ts']);
+
+    const { value, runNotes, failures } = await withEngineNotices(() => lintWithEngine(missing));
+
+    expect([value, runNotes.length, failures]).toEqual([{ results: [], unparsed: [] }, 1, []]);
   });
 
   it('leaves the files to ESLint when a rule does not run on the engine', async () => {

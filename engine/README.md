@@ -396,7 +396,8 @@ gives no `!types` row.
 With `NITPICKER_ENGINE=off`, or with no engine binary for the platform, nitpicker does not start the original Java
 tools in the engine's place (#4501): PMD runs only the rules the engine never covers, CPD, the Spring architecture
 rules and the structure metrics write empty reports, Checkstyle runs only the project's own checks, and SpotBugs keeps
-the engine's detectors omitted. Each skipped step leaves one notice for the run (see "Engine notices" in
+the engine's detectors omitted. On TypeScript, the lint rules the engine would run are neither handed to the oxlint
+JavaScript plugin host nor to the residual ESLint run, and the coding-standards rules do not run at all. Each skipped step leaves one notice for the run (see "Engine notices" in
 [docs/internals.md](../docs/internals.md)). The same holds when the engine fails, and then the run reports a tool
 error. The PMD, SpotBugs and Spring architecture steps also need a JDK with a `jmods` folder or a readable
 `lib/modules`; without one they give the same notice. Error Prone is not covered yet. Each row below assumes the
@@ -410,8 +411,9 @@ engine is found.
 | StructureMetrics | `structure.json` and `classes.json` | the engine declines the module | none left |
 | Error Prone and NullAway | the checks in `languages/java/gradle/errorprone/engine-checks.json`, NullAway on main sources | a source set still has a check that may report in one of its files: a check the engine lacks or hands back, a check plugin other than NullAway; or the whole source set when an option, a processor setup or Lombok version is outside what the engine follows | no compile starts when no remaining check may report |
 | SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | with `NITPICKER_SPOTBUGS_JVM` set, for the detectors not yet ported (#4499); always, without the omissions, for a module outside the engine's plan (Kotlin, processors, project SpotBugs settings) or one the engine hands back | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
-| oxlint and ESLint (JS-plugin rules) | the rules of `ENGINE_PLUGIN_RULES` and, with simple settings, the testing-library rules; their findings are replayed | always: the native oxlint rules and the rules not ported run there | rules left to port |
-| typed lint (tsgolint) | typed rules on the engine, through TypeScript 7's compiler | for the rules and files the engine does not cover, and with no native `tsc` or `NITPICKER_TYPED_LINT_ENGINE=off` | rules left to port |
+| oxlint and ESLint (JS-plugin rules) | the rules of `ENGINE_PLUGIN_RULES` and, with simple settings, the testing-library rules; their findings are replayed | always: the native oxlint rules and the rules not ported run there, and an engine rule runs there for a file the engine hands back; not for the engine's rules when it is off, missing or fails | rules left to port |
+| typed lint (tsgolint) | typed rules on the engine, through TypeScript 7's compiler | for the rules and files the engine does not cover, and with no native `tsc` or `NITPICKER_TYPED_LINT_ENGINE=off`; not when the engine is off, missing or fails | rules left to port |
+| coding-standards (ESLint) | the whole policy | `tools.eslint.engine = "eslint"`, a policy rule the engine lacks, or a file the engine cannot parse but the parser accepts (only those files); oxlint no longer runs it | none left |
 | effects (Java bytecode: scopes, locks, retries, async, jobs, data rules) | every rule of the tool, read from the class files | never: with the engine off or no binary for the platform, it writes one `effects/effects-unavailable` notice and runs nothing else | none left |
 | jdeps, forbiddenapis, the formatter, detekt, Kotlin PSI | nothing | always | not moved |
 

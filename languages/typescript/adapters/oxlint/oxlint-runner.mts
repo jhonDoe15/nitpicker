@@ -77,6 +77,7 @@ type StagedLint = {
   readonly runEslintCli: RunEslintCli;
   readonly spawnReport?: ReportSpawner;
   readonly trace?: Trace | undefined;
+  readonly rulesInJavaScript?: boolean | undefined;
 };
 
 export async function lintWithOxlint(request: StagedLint): Promise<LintResult[]> {
@@ -105,6 +106,7 @@ async function lintStage({
   runEslintCli,
   spawnReport,
   trace,
+  rulesInJavaScript,
   plan,
   files,
   stage,
@@ -119,7 +121,7 @@ async function lintStage({
   const directiveFiles = directiveFilesOf(options.projectRoot, files, plan.noInlineConfig);
   const { projectRoot, timeoutMs } = options;
   const { results, residual } = await withEngineLint(
-    { plan, projectRoot, projectConfigPath, environment, timeoutMs, trace },
+    { plan, projectRoot, projectConfigPath, environment, timeoutMs, trace, rulesInJavaScript },
     (engine) =>
       lintUntilAccepted({
         plan: withNodeReplay(withTypedCoverage(plan, engine.coverage), engine.replay),

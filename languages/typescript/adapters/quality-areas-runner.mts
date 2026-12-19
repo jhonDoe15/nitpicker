@@ -7,7 +7,12 @@ import type {
   TextOutput,
 } from './quality-areas/typed/area-types.mts';
 import { parseArguments } from './quality-areas/arguments.mts';
-import { type AdapterOutput, isInvokedModule, writeAdapterReport } from './typed/static-checks.mts';
+import {
+  type AdapterOutput,
+  analyzerNameOf,
+  isInvokedModule,
+  writeAdapterReport,
+} from './typed/static-checks.mts';
 import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
 import { hasProjectTests } from './test-runners/test-run.mts';
 import type { Finding } from './static-checks/shared.mts';
@@ -75,6 +80,7 @@ export function hostedRun(
         preparedBaseTestResults: environment[BASE_TEST_RESULTS_VARIABLE],
       }),
     output,
+    analyzerNameOf(args),
   );
 }
 

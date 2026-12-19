@@ -883,6 +883,17 @@ failed ones into one `tool-error` finding per step (rule `engine-unavailable`, p
 code 2. A module the engine hands back on purpose (exit status 3, a project's own ruleset or configuration, files
 it cannot parse) still runs the original tool and writes no notice.
 
+The TypeScript steps run in the analyzer's own process, so they hand their notice back without a file:
+`noteMissingEngine` and `noteFailedEngine` (`shared/engine/notices/notice-scope.mts`) add it to the scope that
+`withEngineNotices` opens with `AsyncLocalStorage`, one per step (failed wins). `writeAdapterReport`
+(`languages/typescript/adapters/typed/static-checks.mts`) opens that scope around every analyzer report and adds the
+notices as `runNotes` and `engine-unavailable` tool errors, like the Java run. The steps are `typescript-lint` (tool
+`eslint`: the lint pass answers every file for the engine's rules with no findings, so neither the oxlint
+JavaScript plugin host nor the residual ESLint run starts them) and `coding-standards` (no rule runs). A notice
+outside a scope is dropped. The `--fix` replay opens its own scope and, when the engine failed, fixes in JavaScript
+as before. `lintWithOxlint`'s `rulesInJavaScript` option skips the engine and runs its rules in the JavaScript host
+and residual ESLint: the parity tests use it as their oracle, and no run sets it.
+
 ### Shared tool JVMs on Maven
 
 A Maven run with two or more modules runs PMD, Checkstyle, SpotBugs, forbiddenapis, google-java-format, the CPD report, the generated-class lister, the structure metrics, detekt, the Kotlin PSI reader, and the `javac` and `jdeps` of the lint and dependency reports once per module. Starting a JVM and loading each tool's classes dominated those runs, so `startToolHosts` (`languages/java/builds/host/session/host-session.mts`) starts one resident JVM per tool and settings instead.

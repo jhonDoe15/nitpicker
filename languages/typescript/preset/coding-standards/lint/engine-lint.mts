@@ -23,6 +23,10 @@ import {
   runsOnEngine,
 } from '../../eslint-plugin/engine/engine-requests.mts';
 import type { LintMessage, LintResult } from '../../../adapters/oxlint/plan/oxlint-shapes.mts';
+import {
+  noteFailedEngine,
+  noteMissingEngine,
+} from '../../../../../shared/engine/notices/notice-scope.mts';
 
 type Rules = Readonly<Record<string, unknown>>;
 type Planned = { readonly file: string; readonly rules: Rules };
@@ -38,6 +42,14 @@ export type EngineLinted = {
   readonly results: readonly LintResult[];
   readonly unparsed: readonly string[];
 };
+
+const STANDARDS_STEP = {
+  step: 'coding-standards',
+  tool: 'coding-standards',
+  label: 'ESLint or oxlint',
+  unchecked: 'The coding-standards rules',
+};
+const NOTHING_LINTED: EngineLinted = { results: [], unparsed: [] };
 
 const SEVERITIES: Readonly<Record<string, number>> = { off: 0, warn: 1, error: 2 };
 
@@ -136,7 +148,7 @@ async function runPlanned(
   request: EngineLint,
   binary: string,
   plans: readonly Planned[],
-): Promise<EngineLinted | undefined> {
+): Promise<EngineLinted> {
   const chosen = new Set(plans.flatMap(({ rules }) => Object.keys(rules)));
   const directory = trackTemporaryPath(
     await mkdtemp(path.join(tmpdir(), 'nitpicker-coding-standards-')),
@@ -151,7 +163,11 @@ async function runPlanned(
       ),
       { binary, cwd: request.root },
     );
-    return run.status === 0 ? lintedFrom(out, plans, request.trace) : undefined;
+    if (run.status === 0) {
+      return lintedFrom(out, plans, request.trace);
+    }
+    noteFailedEngine(STANDARDS_STEP, 'typescript-lint', run);
+    return NOTHING_LINTED;
   } finally {
     await rm(directory, { recursive: true, force: true });
     untrackTemporaryPath(directory);
@@ -161,7 +177,8 @@ async function runPlanned(
 export async function lintWithEngine(request: EngineLint): Promise<EngineLinted | undefined> {
   const binary = findEngine(request.environment);
   if (binary === undefined) {
-    return undefined;
+    noteMissingEngine(STANDARDS_STEP);
+    return NOTHING_LINTED;
   }
   const files = [...new Set(request.files.map((file) => path.resolve(request.root, file)))];
   const plans = await Promise.all(files.map((file) => planned(request.eslint, file)));
@@ -171,7 +188,7 @@ export async function lintWithEngine(request: EngineLint): Promise<EngineLinted 
   }
   const linted = plans.filter(({ rules }) => Object.keys(rules).length > 0);
   if (linted.length === 0) {
-    return { results: [], unparsed: [] };
+    return NOTHING_LINTED;
   }
   return runPlanned(request, binary, linted);
 }
