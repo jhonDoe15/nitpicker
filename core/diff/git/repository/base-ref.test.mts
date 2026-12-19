@@ -387,6 +387,70 @@ describe('resolveBase', () => {
     );
   });
 
+  it('bases a branch cut from integration on integration while integration is ahead', () => {
+    const repositoryRoot = createRepository();
+    addRemote(repositoryRoot, 'origin');
+    setRemoteHead(repositoryRoot, 'origin', 'main');
+    fixtureGit(repositoryRoot, ['commit', '--allow-empty', '-m', 'integration']);
+    setRemoteBranch(repositoryRoot, 'origin', 'integration');
+    fixtureGit(repositoryRoot, ['checkout', '-q', '-b', 'feature']);
+    fixtureGit(repositoryRoot, ['commit', '--allow-empty', '-m', 'feature']);
+
+    expect(resolveBase({ repositoryRoot, environment: {} })).toEqual({
+      baseRef: 'origin/integration',
+      source: 'integration',
+    });
+  });
+
+  it('keeps the remote default for a branch cut from main while integration is ahead', () => {
+    const repositoryRoot = createRepository();
+    addRemote(repositoryRoot, 'origin');
+    setRemoteHead(repositoryRoot, 'origin', 'main');
+    fixtureGit(repositoryRoot, ['commit', '--allow-empty', '-m', 'integration']);
+    setRemoteBranch(repositoryRoot, 'origin', 'integration');
+    fixtureGit(repositoryRoot, ['checkout', '-q', '-b', 'feature', 'origin/main']);
+    fixtureGit(repositoryRoot, ['commit', '--allow-empty', '-m', 'feature']);
+
+    expect(resolveBase({ repositoryRoot, environment: {} })).toEqual({
+      baseRef: 'origin/main',
+      source: 'remote-head',
+    });
+  });
+
+  it('bases a branch on its upstream when the upstream is nearer than the remote default', () => {
+    const repositoryRoot = createRepository();
+    addRemote(repositoryRoot, 'origin');
+    setRemoteHead(repositoryRoot, 'origin', 'main');
+    fixtureGit(repositoryRoot, ['commit', '--allow-empty', '-m', 'release']);
+    setRemoteBranch(repositoryRoot, 'origin', 'release');
+    fixtureGit(repositoryRoot, ['checkout', '-q', '-b', 'feature', '--track', 'origin/release']);
+    fixtureGit(repositoryRoot, ['commit', '--allow-empty', '-m', 'feature']);
+
+    expect(resolveBase({ repositoryRoot, environment: {} })).toEqual({
+      baseRef: 'origin/release',
+      source: 'upstream',
+    });
+  });
+
+  it('bases a branch on the candidate it was cut from, not on an older one it contains', () => {
+    const repositoryRoot = createRepository();
+    addRemote(repositoryRoot, 'origin');
+    setRemoteHead(repositoryRoot, 'origin', 'main');
+    fixtureGit(repositoryRoot, ['commit', '--allow-empty', '-m', 'cut point']);
+    fixtureGit(repositoryRoot, ['checkout', '-q', '-b', 'integration']);
+    for (const name of ['one', 'two', 'three']) {
+      fixtureGit(repositoryRoot, ['commit', '--allow-empty', '-m', name]);
+    }
+    setRemoteBranch(repositoryRoot, 'origin', 'integration');
+    fixtureGit(repositoryRoot, ['checkout', '-q', '-b', 'feature', 'integration~3']);
+    fixtureGit(repositoryRoot, ['commit', '--allow-empty', '-m', 'feature']);
+
+    expect(resolveBase({ repositoryRoot, environment: {} })).toEqual({
+      baseRef: 'origin/integration',
+      source: 'integration',
+    });
+  });
+
   it('says the repository has no commits, even with an explicit base', () => {
     const repositoryRoot = createRepository();
     fixtureGit(repositoryRoot, ['checkout', '-q', '--orphan', 'empty']);
