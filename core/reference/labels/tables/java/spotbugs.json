@@ -186,6 +186,7 @@
   "spotbugs/SE_TRANSIENT_FIELD_NOT_RESTORED": ["bug"],
   "spotbugs/SE_TRANSIENT_FIELD_OF_NONSERIALIZABLE_CLASS": ["simplification"],
   "spotbugs/SF_SWITCH_NO_DEFAULT": ["maintainability"],
+  "spotbugs/SIC_INNER_SHOULD_BE_STATIC": ["performance"],
   "spotbugs/SING_SINGLETON_HAS_NONPRIVATE_CONSTRUCTOR": ["maintainability"],
   "spotbugs/SING_SINGLETON_IMPLEMENTS_CLONEABLE": ["maintainability"],
   "spotbugs/SING_SINGLETON_IMPLEMENTS_CLONE_METHOD": ["maintainability"],

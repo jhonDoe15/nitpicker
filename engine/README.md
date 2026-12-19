@@ -409,7 +409,7 @@ engine is found.
 | Checkstyle | the bundled configuration with the guard checks | the project adds its own configuration, or for the files the engine cannot parse (only those files) | Checkstyle is skipped when the engine answers every file |
 | StructureMetrics | `structure.json` and `classes.json` | the engine declines the module | none left |
 | Error Prone and NullAway | the checks in `languages/java/gradle/errorprone/engine-checks.json`, NullAway on main sources | a source set still has a check that may report in one of its files: a check the engine lacks or hands back, a check plugin other than NullAway; or the whole source set when an option, a processor setup or Lombok version is outside what the engine follows | no compile starts when no remaining check may report |
-| SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | always today: the detectors with patterns not yet ported stay; without the omissions when the module is outside the engine's plan (Kotlin, processors, project SpotBugs settings) | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
+| SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | with `NITPICKER_SPOTBUGS_JVM` set, for the detectors not yet ported (#4499); always, without the omissions, for a module outside the engine's plan (Kotlin, processors, project SpotBugs settings) or one the engine hands back | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
 | oxlint and ESLint (JS-plugin rules) | the rules of `ENGINE_PLUGIN_RULES` and, with simple settings, the testing-library rules; their findings are replayed | always: the native oxlint rules and the rules not ported run there | rules left to port |
 | typed lint (tsgolint) | typed rules on the engine, through TypeScript 7's compiler | for the rules and files the engine does not cover, and with no native `tsc` or `NITPICKER_TYPED_LINT_ENGINE=off` | rules left to port |
 | jdeps, forbiddenapis, the formatter, the effects tool, detekt, Kotlin PSI | nothing | always | not moved |
@@ -1587,7 +1587,17 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   one job instance handed to several threads at once. A field read by a public getter is still reported, since the
   analyzer cannot see which thread calls it.
 
-When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
+By default a run whose module the engine covers starts no SpotBugs at all, even though some detectors are not
+rebuilt yet (#4499): the engine's patterns are the SpotBugs findings, and the patterns of the detectors in
+`languages/java/builds/spotbugs/detectors/spotbugs-left.json` are no longer reported. On Spring Boot that JVM was
+about 2,270 of 5,970 CPU seconds (38%) for 541 of 1,505 findings, most of them `CRLF_INJECTION_LOGS` and
+`IMPROPER_UNICODE` after #4498. `NITPICKER_SPOTBUGS_JVM=1` (any non-blank value) keeps SpotBugs running beside the
+engine for those detectors, as before. A module outside the engine's plan (Kotlin, annotation processors other than
+Lombok, project SpotBugs settings) still runs SpotBugs, and so does a module the engine hands back; an engine that is
+off, missing or fails leaves a notice and starts no SpotBugs (#4501). A Lombok module runs fewer patterns on the
+engine, so by default it loses the ones the engine leaves to SpotBugs there too.
+
+When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module outside the engine's plan, or one the engine hands back, still starts SpotBugs; an engine failure leaves a notice instead (#4501). The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,
 `NoteDirectlyRelevantTypeQualifiers`, `FunctionsThatMightBeMistakenForProcedures`, `BuildObligationPolicyDatabase`,
 `CalledMethods`, `BuildAccessMethodsDatabase`, `BuildStringPassthruGraph`, `ExplicitSerialization`,
@@ -1643,8 +1653,9 @@ else). `XssJspDetector` keeps running until the 11 `XSS_SERVLET` rows #3041 name
 which every omitted detector causes (#3915). That also hides a suppression that is useless for a detector that still
 runs; useless suppressions were dropped with `UselessSuppressionDetector` above. Duplicate branches, uncalled
 private methods and unused fields stay covered by the structure and PMD rules. The engine's own rows of
-`SE_BAD_FIELD` and `SE_NO_SERIALVERSIONID` are kept. The micro-performance checks
-(`SIC_INNER_SHOULD_BE_STATIC`, `HSC_HUGE_SHARED_STRING_CONSTANT`) are kept and are to be ported.
+`SE_BAD_FIELD` and `SE_NO_SERIALVERSIONID` are kept. The micro-performance checks are kept:
+`SIC_INNER_SHOULD_BE_STATIC` is ported (see "Declaration patterns"), `HSC_HUGE_SHARED_STRING_CONSTANT` is to be
+ported.
 
 Done: `EI_EXPOSE_REP`, `MS_EXPOSE_REP`, `EI_EXPOSE_REP2` and `EI_EXPOSE_STATIC_REP2` (#2098) and
 `CT_CONSTRUCTOR_THROW` (#2112), together 76% of what SpotBugs with FindSecBugs reports on the seven code bases
@@ -4188,6 +4199,55 @@ superclass chain that loops (code mid-edit) is skipped.
 On seven code bases built from their release jars and source jars (commons-lang 3.17.0, MyBatis 3.5.16,
 jackson-databind 2.18.2, Guava 33.3.1, commons-collections 4.4, javaparser-core 3.26.2, joda-time 2.13.0), the
 three patterns are exact: Guava 7, jackson-databind 5, the others 0.
+
+### Declaration patterns (#4498)
+
+Seven patterns that need no dataflow (`src/java/spotbugs/declared/`, fixtures `declared_*`), so SpotBugs no longer
+runs ThrowingExceptions, PreferZeroLengthArrays, RedundantInterfaces and DateFormatStringChecker.
+`SIC_INNER_SHOULD_BE_STATIC` is one of several patterns of `UnreadFields`, which stays. Measured on SpotBugs 4.9.8
+with `-low` and `low-priority.xml`:
+
+- `THROWS_METHOD_THROWS_RUNTIMEEXCEPTION` (priority 3): a `throw` whose value has the static type
+  `java.lang.RuntimeException` exactly (a field, parameter, call, cast or type variable bounded by it; a local
+  variable by the closest common superclass of the values stored in it; a `c ? a : b` only when both sides are); a
+  subclass is not reported. One finding per method and line; a lambda is a
+  method of its own (a field-initializer lambda counted once, not once per constructor) and the static initializer
+  counts. A `throw` in a handler of a `try` whose body javac compiles to
+  nothing is not reported, since javac drops the handler.
+- `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION` and `THROWS_METHOD_THROWS_CLAUSE_THROWABLE` (priority 3): the first
+  of `Exception` or `Throwable` written in a `throws` clause (a type variable there does not count), once per method
+  or constructor. Not reported when a superclass or interface SpotBugs sees declares the same method or constructor
+  with that class in its own clause: same name, a type variable there matches any type, a type without type
+  arguments matches the erased type here, and a type with type arguments (`List<String>`, `List<?>`, `T[]`) matches
+  nothing, not even the same type. Not reported either when the method's own code calls a method whose clause names
+  that class (a type variable counts as its bound), the `close()` of a resource or of a Lombok `@Cleanup` local included, except through `super.`,
+  `this(...)`, `super(...)` or `new`, or in a branch a constant condition rules out. A missing superclass or callee
+  does not exempt. The line is the method's first line; a constructor's is its explicit
+  `this(...)` or `super(...)` call, else its `{`; an abstract or native method has none.
+- `PZLA_PREFER_ZERO_LENGTH_ARRAYS` (priority 3): `return null`, or `return c ? a : null` (the last branch null), in
+  a method or lambda returning an array; a local, a cast or `c ? null : a` is not reported, nor a `return` javac
+  separates from its value (inside a `try` with `finally`, a `try` with resources or a `synchronized` block). A `@Synchronized` method and a
+  `return` after a Lombok `@Cleanup` local count as separated too. Once per method, at the first such return.
+- `SIC_INNER_SHOULD_BE_STATIC` (priority 2): a member class that keeps its outer instance and never uses it, also
+  not in its constructors. javac 18 and later keep the outer instance only in serializable classes, so then only
+  those are reported. Not reported: an outer class that is itself inner or generic, a superclass declared inside
+  another class (static or not), a class extended elsewhere in the run. The line is the class's first line in javac's line table.
+- `RI_REDUNDANT_INTERFACES` (priority 3): a class that lists an interface its superclass already implements, other
+  than `java.io.Serializable`. The place is the one such interface whose name sorts last.
+- `FS_BAD_DATE_FORMAT_FLAG_COMBO` (priority 2): a known pattern string given to `new SimpleDateFormat`,
+  `applyPattern`, `applyLocalizedPattern`, `DateTimeFormatter.ofPattern` or `FastDateFormat.getInstance` that mixes,
+  outside quotes, `h` or `K` without `a`, `H` or `k` with `a`, or week year `Y` without `w` beside `M` or `d`. Every such
+  call is reported, identical rows merged; the string may be a constant, a final local, a sum of constants that is
+  a `String`, an `int`, `char` or `boolean` literal in such a sum, or `.trim()` of one of these.
+
+Not ported, still on SpotBugs with `NITPICKER_SPOTBUGS_JVM`: `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD` (#4583) and
+`DE_MIGHT_IGNORE` (#4584), whose priorities in lab code follow rules not yet pinned down. `MF_CLASS_MASKS_FIELD` is dropped
+(#3024).
+
+Compared with SpotBugs 4.9.8 on the `spring-boot` 3.4.1 release jar and its sources jar (782 files), the engine
+reports the same 69 findings of these patterns (35 `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION`, 23
+`THROWS_METHOD_THROWS_RUNTIMEEXCEPTION`, 10 `PZLA_PREFER_ZERO_LENGTH_ARRAYS`, 1 `SIC_INNER_SHOULD_BE_STATIC`), none
+missed and none extra.
 
 ## Names the compiler makes up
 
