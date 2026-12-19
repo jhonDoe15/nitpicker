@@ -51,7 +51,10 @@ fn access(context: &Context, node: Node) -> Option<(&'static str, &'static str, 
     if !indexed(suffix) {
         return None;
     }
-    let index = *arguments(node).first()?;
+    let mut index = *arguments(node).first()?;
+    if index.kind() == "update_expression" && index.child(0).is_some_and(|part| part.kind() == "identifier") {
+        index = index.child(0)?;
+    }
     let priority = if values::whole(context, index) == Some(0) {
         1
     } else if starts_at_zero(context, index) {

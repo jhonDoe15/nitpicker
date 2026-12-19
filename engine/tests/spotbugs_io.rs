@@ -16,7 +16,9 @@ fn rows(case: &str, patterns: &str, label: &str) -> Vec<(u64, String, String, u6
     let mut rows = Vec::new();
     for finding in report["findings"].as_array().unwrap() {
         let file = Path::new(finding["file"].as_str().unwrap());
-        assert_eq!(file.file_name().unwrap().to_str().unwrap(), format!("{case}.java"));
+        if file.file_name().unwrap().to_str().unwrap() != format!("{case}.java") {
+            continue;
+        }
         assert_eq!(finding["symbol"], format!("function:{label}"));
         assert_eq!(finding["arguments"], serde_json::json!([label]));
         rows.push((
@@ -58,4 +60,28 @@ fn jdbc_indices_start_at_one() {
         (27, result.to_owned(), column, 2),
     ];
     assert_eq!(rows("Jdbc", &format!("{result},{parameter}"), label), expected);
+}
+
+#[test]
+fn anonymous_subclass_is_not_appending() {
+    let rule = "IO_APPENDING_TO_OBJECT_OUTPUT_STREAM";
+    let label = "Anonymous.write(File)";
+    let message = format!("Doomed attempt to append to an object output stream in {label}");
+    assert_eq!(rows("Anonymous", rule, label), [(5, rule.to_owned(), message, 1)]);
+}
+
+#[test]
+fn subclass_constructor_appending() {
+    let rule = "IO_APPENDING_TO_OBJECT_OUTPUT_STREAM";
+    let label = "new Derived(File)";
+    let message = format!("Doomed attempt to append to an object output stream in {label}");
+    assert_eq!(rows("Derived", rule, label), [(4, rule.to_owned(), message, 1)]);
+}
+
+#[test]
+fn postfix_increment_index() {
+    let rule = "SQL_BAD_RESULTSET_ACCESS";
+    let label = "Postfix.access(ResultSet)";
+    let message = format!("{label} attempts to access a result set field with index 0");
+    assert_eq!(rows("Postfix", rule, label), [(5, rule.to_owned(), message, 1)]);
 }

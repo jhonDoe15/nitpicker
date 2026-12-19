@@ -4153,6 +4153,17 @@ QuestionableBooleanAssignment; SpotBugs no longer runs them. Labs in `tests/fixt
   type `boolean` inside a tested expression: a condition, an operand of `&&`, `||` or `!`, a comparison with
   `false`. Priority 1, once per line. A boxed `Boolean` target is not reported, as SpotBugs does not.
 
+### Object output streams and JDBC indices
+
+Two whole detectors (#3060, #3061, `src/java/spotbugs/tail/io/`): AppendingToAnObjectOutputStream and
+BadResultSetAccess; SpotBugs no longer runs them. Labs in `tests/fixtures/spotbugs-io`.
+- IO_APPENDING_TO_OBJECT_OUTPUT_STREAM: `new ObjectOutputStream(..)`, or `super(..)` in a constructor of a direct
+  subclass, fed a `FileOutputStream` opened in append mode, through any number of `BufferedOutputStream`s, a local
+  or a try-with-resources variable. Priority 1. An anonymous subclass is not reported, as SpotBugs does not.
+- SQL_BAD_RESULTSET_ACCESS and SQL_BAD_PREPARED_STATEMENT_ACCESS: a `ResultSet` getter or updater, or a
+  `PreparedStatement` setter, with the index 0. Priority 1 for a constant, 2 for a counter that starts at 0 and is
+  incremented later, as in `for (int i = 0; ..; i++)`; `rows.getInt(index++)` on a counter still at 0 is priority 1.
+
 ### Comparators and equals operand types
 
 Three whole detectors (#2533): ComparatorIdiom (`src/java/spotbugs/comparators/mod.rs`), FindComparatorProblems

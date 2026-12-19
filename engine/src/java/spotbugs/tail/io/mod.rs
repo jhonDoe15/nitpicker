@@ -45,7 +45,19 @@ fn arguments(node: Node) -> Vec<Node> {
 
 fn creates(context: &Context, node: Node, class: &str) -> bool {
     node.kind() == "object_creation_expression"
+        && !named_children(node).iter().any(|part| part.kind() == "class_body")
         && context.resolver.type_of(node).is_some_and(|kind| kind.name() == class)
+}
+
+fn wraps(context: &Context, node: Node) -> bool {
+    if node.kind() != "explicit_constructor_invocation" {
+        return creates(context, node, "java.io.ObjectOutputStream");
+    }
+    node.child_by_field_name("constructor").is_some_and(|word| word.kind() == "super")
+        && context
+            .resolver
+            .resolve_delegation(node)
+            .is_some_and(|call| call.declaring == "java.io.ObjectOutputStream")
 }
 
 fn appending(context: &Context, stream: Node) -> bool {
@@ -74,7 +86,7 @@ pub fn check(context: &Context, methods: &[Compiled]) {
             if queries && node.kind() == "method_invocation" {
                 jdbc::check(context, node, &method.label, &mut seen);
             }
-            if !streams || !creates(context, node, "java.io.ObjectOutputStream") {
+            if !streams || !wraps(context, node) {
                 continue;
             }
             let args = arguments(node);
