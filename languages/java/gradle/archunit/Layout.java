@@ -102,6 +102,9 @@ final class Layout {
   }
 
   private static void featureClass(JavaClass type, String feature, String root, Set<Found> sink) {
+    if ((feature.equals("config") || feature.equals("configuration")) && type.isMetaAnnotatedWith(Spring.CONFIGURATION)) {
+      return;
+    }
     for (Dependency dependency : type.getDirectDependenciesFromSelf()) {
       String[] target = relativePath(dependency.getTargetClass(), root);
       if (target != null && target.length > 1 && isFeature(target[0]) && !target[0].equals(feature)) {
