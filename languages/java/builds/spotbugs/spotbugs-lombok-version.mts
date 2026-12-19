@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { zipEntryOf } from '../../../../shared/archives/zip-entry.mts';
+import { jarFacts } from '../jar-facts/jar-facts.mts';
 
 const MANIFEST = 'META-INF/MANIFEST.MF';
 const VERSION_LINE = /^Lombok-Version:\s*(\S+)/mu;
@@ -20,7 +21,7 @@ function manifestOf(entry: string): ManifestRead {
       const file = path.join(entry, MANIFEST);
       return { kind: 'read', text: existsSync(file) ? readFileSync(file, 'utf8') : undefined };
     }
-    return { kind: 'read', text: zipEntryOf(entry, MANIFEST) };
+    return { kind: 'read', text: jarFacts(entry)?.manifest ?? zipEntryOf(entry, MANIFEST) };
   } catch (error) {
     return { kind: 'unreadable', cause: error };
   }

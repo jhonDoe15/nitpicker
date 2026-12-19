@@ -16,6 +16,7 @@ import { fieldOf } from '../../../../shared/values/readers.mts';
 import { type LintPlan } from '../typed/lint-plan.mts';
 import { inheritedLombokConfigs, lombokConfigs } from './lint-staging.mts';
 import { centralDirectory } from '../../../../shared/archives/zip-entries.mts';
+import { jarFacts } from '../jar-facts/jar-facts.mts';
 
 const DIGEST = 'sha256';
 const lombokJars: (plan: LintPlan) => string[] = lombokPath;
@@ -60,6 +61,10 @@ function fileDigest(file: string): string {
 }
 
 function pathEntryDigest(file: string): string {
+  const facts = jarFacts(file);
+  if (facts !== undefined) {
+    return facts.digest;
+  }
   const directory = centralDirectory(file);
   return directory.kind !== 'directory'
     ? fileDigest(file)

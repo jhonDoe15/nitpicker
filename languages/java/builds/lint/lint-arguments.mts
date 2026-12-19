@@ -1,6 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { readZipOrFailure } from '../../../../shared/archives/zip-entries.mts';
+import { factsJavaModule, jarFacts } from '../jar-facts/jar-facts.mts';
 import type { LintPlan } from '../typed/lint-plan.mts';
 import { optionalText } from '../../../../shared/values/readers.mts';
 import { languageLevel, lintCompatible, lintCompiler } from './javac-options.mts';
@@ -23,6 +24,10 @@ export function isJavaModule(file: string): boolean {
   }
   if (!file.endsWith('.jar')) {
     return false;
+  }
+  const facts = jarFacts(file);
+  if (facts !== undefined) {
+    return factsJavaModule(facts);
   }
   const read = readZipOrFailure(file);
   if (read.kind !== 'zip') {

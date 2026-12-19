@@ -2,6 +2,7 @@ import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { readZipOrFailure } from '../../../../shared/archives/zip-entries.mts';
 import { entriesRunProcessors } from '../spotbugs/processors/processor-entries.mts';
+import { jarFacts } from '../jar-facts/jar-facts.mts';
 
 const OUTPUT_ARGUMENTS = 2;
 
@@ -119,13 +120,16 @@ export function runsProcessors(head: readonly string[]): boolean {
   return entriesRunProcessors(processorPathEntries(head));
 }
 
+function manifestOf(entry: string): string | undefined {
+  const read = readZipOrFailure(entry);
+  return read.kind === 'zip' ? read.zip.text(MANIFEST) : undefined;
+}
+
 function lombokVersionIn(entry: string): string | undefined {
   if (!existsSync(entry) || statSync(entry).isDirectory()) {
     return undefined;
   }
-  const read = readZipOrFailure(entry);
-  const manifest = read.kind === 'zip' ? read.zip.text(MANIFEST) : undefined;
-  return LOMBOK_VERSION.exec(manifest ?? '')?.[1];
+  return LOMBOK_VERSION.exec(jarFacts(entry)?.manifest ?? manifestOf(entry) ?? '')?.[1];
 }
 
 export function lombokVersions(head: readonly string[]): string[] {

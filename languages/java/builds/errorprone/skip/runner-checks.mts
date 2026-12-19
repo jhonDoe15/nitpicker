@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import CHECKS from '../../../gradle/errorprone/checks.json' with { type: 'json' };
-import { zipEntryOf } from '../../../../../shared/archives/zip-entry.mts';
+import { archiveService } from '../../jar-facts/jar-facts.mts';
 import {
   type EntryHolds,
   entryHolds,
@@ -82,7 +82,7 @@ function checkersIn(entry: string): string[] {
   }
   const text = statSync(entry).isDirectory()
     ? readTextIfExists(path.join(entry, CHECKER_SERVICE))
-    : (zipEntryOf(entry, CHECKER_SERVICE) ?? '');
+    : (archiveService(entry, CHECKER_SERVICE) ?? '');
   return text
     .split('\n')
     .map((line) => line.replace(/#.*/u, '').trim())

@@ -2,6 +2,7 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { type ZipRead, readZipOrFailure } from '../../../../../shared/archives/zip-entries.mts';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
+import { factHolds, jarFacts } from '../../jar-facts/jar-facts.mts';
 
 const PROCESSOR_SERVICE = 'META-INF/services/javax.annotation.processing.Processor';
 const ARCHIVE_NAME = /\.(?:jar|zip)$/iu;
@@ -28,11 +29,17 @@ export type EntryHolds = (entry: string, name: string) => boolean;
 /** Reads an archive file for `archiveLookup`; the default is the whole-directory zip read. */
 export type ArchiveRead = (file: string) => ZipRead;
 
+function buildHolds(entry: string, name: string): boolean | undefined {
+  const facts = jarFacts(entry);
+  return facts === undefined ? undefined : factHolds(facts, name);
+}
+
 /**
  * The check whether a path entry holds a named file, for one run over a project's source sets, which share most class
  * path jars. It keeps each jar's entry names, so a jar is read once for all names, and never checks whether a jar
  * changed: the caller makes one per run, while the class path is fixed. A jar it could not read counts as holding the
- * name and is read again next time, so a passing error such as too many open files costs only that answer.
+ * name and is read again next time, so a passing error such as too many open files costs only that answer. With the
+ * default read, a name the build's `jarFacts` record is answered from them, so other processes and modules share it.
  */
 export function archiveLookup(read: ArchiveRead = readZipOrFailure): EntryHolds {
   const names = new Map<string, ReadonlySet<string>>();
@@ -50,6 +57,10 @@ export function archiveLookup(read: ArchiveRead = readZipOrFailure): EntryHolds 
     }
     if (javacSkips(entry)) {
       return false;
+    }
+    const recorded = read === readZipOrFailure ? buildHolds(entry, name) : undefined;
+    if (recorded !== undefined) {
+      return recorded;
     }
     const zip = read(entry);
     if (zip.kind !== 'zip') {

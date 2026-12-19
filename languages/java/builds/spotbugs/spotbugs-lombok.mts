@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { ancestorDirectories } from '../../../../shared/filesystem.mts';
-import { zipEntryOf } from '../../../../shared/archives/zip-entry.mts';
+import { archiveService } from '../jar-facts/jar-facts.mts';
 import { javacSkips } from './processors/processor-entries.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import { LOMBOK_WITHOUT_CLASSES, LOMBOK_WRITES } from './spotbugs-patterns.mts';
@@ -86,7 +86,7 @@ function readProcessors(entry: string): string[] {
     const service = path.join(entry, PROCESSOR_SERVICE);
     return existsSync(service) ? meaningfulLines(readFileSync(service, 'utf8')) : [];
   }
-  const service = zipEntryOf(entry, PROCESSOR_SERVICE);
+  const service = archiveService(entry, PROCESSOR_SERVICE);
   return service === undefined ? [] : meaningfulLines(service);
 }
 
