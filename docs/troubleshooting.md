@@ -126,9 +126,10 @@ upstream remote, or no origin/main or origin/master. Or `"base" is <ref>, the co
 on, so the change would be compared with itself`.
 
 **Cause.** nitpicker takes the first of `--base`, the pull request target branch from CI
-(`CHANGE_TARGET`, `GITHUB_BASE_REF`, `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`), `base` in the config, the
-default branch of the `upstream` remote when there is one (else of `origin`), then `origin/main` and
-`origin/master`. None exists in this clone, for example
+(`CHANGE_TARGET`, `GITHUB_BASE_REF`, `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`) and `base` in the config.
+Otherwise it takes the nearest of three: the default branch of the `upstream` remote when there is one
+(else of `origin`, or else `origin/main` and `origin/master`), the remote's `integration` branch, and
+the branch's upstream ([usage](usage.md) describes the rule). None exists in this clone, for example
 a fresh `git init` with no remote, or a CI checkout that fetched one branch only. A configured `base`
 that equals `HEAD`, the branch you are on, or its commit is refused.
 
