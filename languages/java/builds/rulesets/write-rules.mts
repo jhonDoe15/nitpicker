@@ -3,14 +3,16 @@ import path from 'node:path';
 import {
   formattingOf,
   nitpickerCheckstyleConfig,
-  planText,
-  readPlan,
   reportingCheckstyleConfig,
-  type RulesPlan,
   unformattedCheckstyle,
-  writeCheckstyleGuards,
   writeGuardRulesets,
 } from './rules-plan.mts';
+import {
+  planText,
+  readPlan,
+  type RulesPlan,
+  writeCheckstyleGuards,
+} from '../engine-families/plan-file.mts';
 import { enginePlanOf, pmdRulesetsWithEngine } from './engine/pmd-engine.mts';
 import { customRulesOnEngine } from '../custom-rules/custom-rules-engine.mts';
 import { errorProneOnEngine, errorPronePlanOf } from '../errorprone/errorprone-engine.mts';
@@ -118,7 +120,7 @@ const WRITERS = new Map<string, (plan: RulesPlan) => void>([
   [
     'engine-families',
     (plan) => {
-      runGradleFamilies(plan, process.env, process.stderr);
+      runGradleFamilies(plan, process.env, { log: process.stderr });
     },
   ],
   [

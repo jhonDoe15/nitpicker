@@ -4,6 +4,7 @@ import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts'
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { toolSlots } from './slots/tool-slots.mts';
 import { runToolCalls } from './calls/tool-calls.mts';
+import { callsAreOff } from './calls/call-environment.config.mts';
 import { attempt } from '../../../../shared/values/attempt/attempt.mts';
 
 type ToolRun = (options: Readonly<Record<string, unknown>>) => void;
@@ -26,10 +27,9 @@ const SUPERVISOR_SOURCE = [
   'process.stdout.write(JSON.stringify(outcomes));',
 ].join('\n');
 const MAX_OUTCOME_BYTES = 16 * 1024 * 1024;
-const CALLS_OFF_VARIABLE = 'NITPICKER_NODE_CALLS_OFF';
 
 function runInProcesses(tasks: readonly ToolTask[]): readonly unknown[] {
-  if (process.env[CALLS_OFF_VARIABLE] === '1') {
+  if (callsAreOff()) {
     return runInSupervisor(tasks);
   }
   const calls = tasks.map(({ url, name, options }) => ({ url, name, options }));

@@ -1,32 +1,36 @@
 import { closeSync, openSync, writeSync } from 'node:fs';
 
-export type CallEnvironment = Readonly<Record<string, string | null>>;
-type StderrWrite = typeof process.stderr.write;
+export type CallEnvironment = Readonly<Record<string, string>>;
+export type EnvironmentChange = {
+  readonly environment: CallEnvironment;
+  readonly unset: readonly string[];
+  readonly replaceEnvironment: boolean;
+};
+export type StderrStream = Pick<NodeJS.WriteStream, 'write'>;
 export type StderrScope = { readonly text: () => string; readonly restore: () => void };
 
-export function withEnvironment(environment: CallEnvironment, replace = false): () => void {
-  const saved = { ...process.env };
-  if (replace) {
-    for (const name of Object.keys(process.env)) {
-      if (!(name in environment)) {
-        Reflect.deleteProperty(process.env, name);
-      }
-    }
+function removeAll(target: NodeJS.ProcessEnv, names: Iterable<string>): void {
+  for (const name of names) {
+    Reflect.deleteProperty(target, name);
   }
-  for (const [name, value] of Object.entries(environment)) {
-    if (value === null) {
-      Reflect.deleteProperty(process.env, name);
-    } else {
-      process.env[name] = value;
-    }
+}
+
+export function withEnvironment(target: NodeJS.ProcessEnv, change: EnvironmentChange): () => void {
+  const saved = { ...target };
+  if (change.replaceEnvironment) {
+    removeAll(
+      target,
+      Object.keys(target).filter((name) => !(name in change.environment)),
+    );
   }
+  removeAll(target, change.unset);
+  Object.assign(target, change.environment);
   return () => {
-    for (const name of Object.keys(process.env)) {
-      if (!(name in saved)) {
-        Reflect.deleteProperty(process.env, name);
-      }
-    }
-    Object.assign(process.env, saved);
+    removeAll(
+      target,
+      Object.keys(target).filter((name) => !(name in saved)),
+    );
+    Object.assign(target, saved);
   };
 }
 
@@ -39,14 +43,27 @@ function chunkText(chunk: unknown): string {
 
 function callbackOf(values: readonly unknown[]): (() => void) | undefined {
   const last = values.at(-1);
-  return typeof last === 'function' ? () => Reflect.apply(last, undefined, []) : undefined;
+  if (typeof last !== 'function') {
+    return undefined;
+  }
+  return () => {
+    Reflect.apply(last, undefined, []);
+  };
 }
 
-export function withStderr(file: string | undefined): StderrScope {
-  const original: StderrWrite = process.stderr.write;
+function replaceWrite(stream: StderrStream, descriptor: PropertyDescriptor | undefined): void {
+  if (descriptor === undefined) {
+    Reflect.deleteProperty(stream, 'write');
+    return;
+  }
+  Object.defineProperty(stream, 'write', descriptor);
+}
+
+export function withStderr(stream: StderrStream, file: string | undefined): StderrScope {
+  const original = Object.getOwnPropertyDescriptor(stream, 'write');
   const descriptor = file === undefined ? undefined : openSync(file, 'w');
   const kept: string[] = [];
-  const write = (chunk: unknown, ...rest: unknown[]): boolean => {
+  function write(chunk: unknown, ...rest: unknown[]): boolean {
     const text = chunkText(chunk);
     if (descriptor === undefined) {
       kept.push(text);
@@ -58,20 +75,12 @@ export function withStderr(file: string | undefined): StderrScope {
       queueMicrotask(done);
     }
     return true;
-  };
-  Object.defineProperty(process.stderr, 'write', {
-    value: write,
-    configurable: true,
-    writable: true,
-  });
+  }
+  Object.defineProperty(stream, 'write', { value: write, configurable: true, writable: true });
   return {
     text: () => kept.join(''),
     restore() {
-      Object.defineProperty(process.stderr, 'write', {
-        value: original,
-        configurable: true,
-        writable: true,
-      });
+      replaceWrite(stream, original);
       if (descriptor !== undefined) {
         closeSync(descriptor);
       }

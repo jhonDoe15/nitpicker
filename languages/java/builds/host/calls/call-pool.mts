@@ -31,9 +31,7 @@ type Server = {
   hasStarted: boolean;
 };
 
-export const CALL_SERVER = fileURLToPath(
-  checkoutModuleUrl(new URL('node-calls.mjs', import.meta.url)),
-);
+const CALL_SERVER = fileURLToPath(checkoutModuleUrl(new URL('node-calls.mjs', import.meta.url)));
 const KEPT_ERROR_CHARACTERS = 4000;
 
 function replyOf(text: string, stdout: readonly string[]): PooledReply {
@@ -81,7 +79,7 @@ function onLine(server: Server, line: string): void {
 
 type PoolOptions = { readonly environment?: NodeJS.ProcessEnv; readonly node?: string };
 
-function startServer({ environment = process.env, node = process.execPath }: PoolOptions): Server {
+function startServer({ environment, node = process.execPath }: PoolOptions): Server {
   const child = spawn(node, [CALL_SERVER], {
     stdio: ['pipe', 'pipe', 'pipe'],
     env: environment,
@@ -131,21 +129,24 @@ function callOn(server: Server, call: PoolRequest, timeoutMs: number): Promise<P
   });
 }
 
+function borrowed(idle: Server[], all: Set<Server>): Server | undefined {
+  const live = idle.splice(0).filter((server) => !server.isGone);
+  for (const server of all) {
+    if (server.isGone) {
+      all.delete(server);
+    }
+  }
+  const server = live.pop();
+  idle.push(...live);
+  return server;
+}
+
 export function callPool(options: PoolOptions = {}): CallPool {
   const idle: Server[] = [];
   const all = new Set<Server>();
-  const borrowed = (): Server => {
-    for (let server = idle.pop(); server !== undefined; server = idle.pop()) {
-      if (!server.isGone) {
-        return server;
-      }
-      all.delete(server);
-    }
-    return startServer(options);
-  };
   return {
     async run(request, timeoutMs) {
-      const server = borrowed();
+      const server = borrowed(idle, all) ?? startServer(options);
       all.add(server);
       const reply = await callOn(server, request, timeoutMs);
       if (server.isGone) {
@@ -156,11 +157,14 @@ export function callPool(options: PoolOptions = {}): CallPool {
       return reply;
     },
     stop() {
-      for (const server of all) {
-        server.child.stdin.end();
+      try {
+        for (const server of all) {
+          server.child.stdin.end();
+        }
+      } finally {
+        all.clear();
+        idle.length = 0;
       }
-      all.clear();
-      idle.length = 0;
     },
   };
 }
