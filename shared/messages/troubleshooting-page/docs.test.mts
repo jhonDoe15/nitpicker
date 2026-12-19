@@ -20,6 +20,7 @@ const EVERY_PRESET = [
 ];
 const SECTION_LINK = /\]\(\.\.\/troubleshooting\.md#([a-z0-9-]+)\)/gu;
 const PROJECT_TOOL_CONFIG = 'a-project-tool-config-is-missing-or-broken';
+const ENGINE_NOTICE = 'a-step-did-not-run-because-the-engine-is-off-missing-or-failed';
 const WINDOWS = 'windows-and-wsl';
 type PresetGuide = {
   readonly guide: string;
@@ -44,7 +45,7 @@ const PRESET_GUIDES: readonly PresetGuide[] = [
   {
     guide: 'docs/typescript-strict-preset.md',
     sections: ['TypeScript and JavaScript', 'Tests'],
-    others: [PROJECT_TOOL_CONFIG, WINDOWS],
+    others: [PROJECT_TOOL_CONFIG, WINDOWS, ENGINE_NOTICE],
   },
 ];
 const entries = pageEntries();
