@@ -27,10 +27,10 @@ import {
 } from '../typed/repository.mts';
 import { spawnedEntryFiles } from '../../dependency-graph/spawned-entries.mts';
 import { runTypedStructure } from './program/typed-structure.mts';
-import { runTestOnlyExports } from './unused-api.mts';
+import { testOnlyRuns } from './unused-api.mts';
 import { withPackageEntries as untypedWithPackageEntries } from '../knip/package-entries.mts';
 import { knipConfigOf } from '../../../preset/typed/tool-config/tool-config-guards.mts';
-import { knipReport, withProjectKnipConfig } from '../knip/knip-run.mts';
+import { knipReportOf, knipReports, withProjectKnipConfig } from '../knip/knip-run.mts';
 import { rootListedConfigDependency } from '../knip/report/root-listed.mts';
 import { wholeFileHash } from '../hashing/whole-file-hash.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
@@ -246,7 +246,9 @@ export function runDeadCode(options: QualityAreaOptions): Finding[] {
     options.projectRoot,
     layout,
   );
-  const normal = knipReport(options, config);
+  const testOnly = testOnlyRuns(options, config);
+  const [normalOutcome, ...testOnlyOutcomes] = knipReports(options, [config, ...testOnly.configs]);
+  const normal = knipReportOf(normalOutcome);
   const isRootListed = rootListedConfigDependency(options.projectRoot);
   return [
     ...normalizeDeadCode(
@@ -254,10 +256,6 @@ export function runDeadCode(options: QualityAreaOptions): Finding[] {
       options.analyzerName,
       { exceptions: readHeadPolicy().exceptions },
     ).filter((finding) => !isRootListed(finding)),
-    ...runTestOnlyExports(options, {
-      config,
-      normal,
-      knip: (productionConfig: KnipConfig) => knipReport(options, productionConfig),
-    }),
+    ...testOnly.findings(normal, testOnlyOutcomes),
   ];
 }

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +23,7 @@ import {
   withoutTemporaryFiles,
   writtenKnipConfig,
 } from './knip-layers.mts';
-import { KNIP_JSON_REPORTER_VARIABLE, KNIP_REPORT_FILE_VARIABLE } from './knip-reporter.mts';
+import { KNIP_JSON_REPORTER_VARIABLE } from './knip-reporter.mts';
 
 const hasEncodedRegExp: (value: KnipConfig) => boolean = untypedHasEncodedRegExp;
 const revivedExpression: (value: KnipConfig) => string = untypedRevivedExpression;
@@ -36,6 +36,7 @@ const MANIFEST_GUARD = checkoutModuleUrl(new URL('manifest-guard.mjs', import.me
 const FILE_REPORTER = fileURLToPath(
   checkoutModuleUrl(new URL('knip-reporter.mjs', import.meta.url)),
 );
+const RUNS_ENTRY = fileURLToPath(checkoutModuleUrl(new URL('runs/knip-runs.mjs', import.meta.url)));
 
 function manifestGuard(manifestPath: string): string {
   const source = [
@@ -60,11 +61,11 @@ function readKnipReport(reportFile: string, logged: string): KnipReport {
   return report;
 }
 
-function jsonReporterPath(options: QualityAreaOptions): string {
+function knipPaths(options: QualityAreaOptions): { cli: string; jsonReporter: string } {
   const bin = toolBinaryPath('knip', { projectRoot: options.liveProjectRoot, bin: 'bin/knip.js' });
-  return path.join(path.dirname(bin), '..', 'dist', 'reporters', 'json.js');
+  const dist = path.join(path.dirname(bin), '..', 'dist');
+  return { cli: path.join(dist, 'cli.js'), jsonReporter: path.join(dist, 'reporters', 'json.js') };
 }
-
 const CONFIG_BASENAME = '.nitpicker-diff-knip';
 
 export function withProjectKnipConfig(config: KnipConfig): KnipConfig {
@@ -74,48 +75,82 @@ export function withProjectKnipConfig(config: KnipConfig): KnipConfig {
 export function knipConfigFile(
   projectRoot: string,
   config: KnipConfig,
+  basename = CONFIG_BASENAME,
 ): { path: string; text: string } {
   const written = withoutTemporaryFiles(writtenKnipConfig(config));
   return hasEncodedRegExp(written)
     ? {
-        path: path.join(projectRoot, `${CONFIG_BASENAME}.mjs`),
+        path: path.join(projectRoot, `${basename}.mjs`),
         text: `export default ${revivedExpression(written)};\n`,
       }
     : {
-        path: path.join(projectRoot, `${CONFIG_BASENAME}.json`),
+        path: path.join(projectRoot, `${basename}.json`),
         text: `${JSON.stringify(written, null, 2)}\n`,
       };
 }
 
-type RunKnip = (request: Parameters<typeof runNodeTool>[0]) => { readonly stdout: string };
+type RunKnip = (request: Parameters<typeof runNodeTool>[0]) => {
+  readonly stdout: string;
+  readonly stderr?: string;
+};
 
-export function knipReport(
-  options: QualityAreaOptions,
-  config: KnipConfig,
-  run: RunKnip = runNodeTool,
-): KnipReport {
-  const file = knipConfigFile(options.projectRoot, config);
-  trackTemporaryPath(file.path);
-  writeFileSync(file.path, file.text);
-  const reportRoot = mkdtempSync(path.join(tmpdir(), 'nitpicker-knip-report-'));
-  trackTemporaryPath(reportRoot);
-  const reportFile = path.join(reportRoot, 'report.json');
+export type KnipOutcome = KnipReport | Error;
+
+export function knipReportOf(outcome: KnipOutcome | undefined): KnipReport {
+  if (outcome === undefined) {
+    throw new Error('knip gave no report');
+  }
+  if (outcome instanceof Error) {
+    throw outcome;
+  }
+  return outcome;
+}
+
+function outcomeOf(reportFile: string, printed: string): KnipOutcome {
   try {
+    return readKnipReport(reportFile, printed);
+  } catch (error) {
+    return error instanceof Error ? error : new Error(String(error), { cause: error });
+  }
+}
+
+type KnipRunFiles = { readonly config: string; readonly report: string };
+
+function writtenRuns(root: string, configs: readonly KnipConfig[]): KnipRunFiles[] {
+  return configs.map((config, index) => {
+    const name = `${CONFIG_BASENAME}-${String(index)}`;
+    const file = knipConfigFile(root, config, name);
+    writeFileSync(file.path, file.text);
+    return { config: file.path, report: path.join(root, `${name}.report.json`) };
+  });
+}
+
+export function knipReports(
+  options: QualityAreaOptions,
+  configs: readonly KnipConfig[],
+  run: RunKnip = runNodeTool,
+): KnipOutcome[] {
+  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-knip-report-'));
+  trackTemporaryPath(root);
+  try {
+    const runs = writtenRuns(root, configs);
+    const knip = knipPaths(options);
     const result = run({
       options,
-      relativeToolPath: 'knip/bin/knip.js',
+      absoluteToolPath: RUNS_ENTRY,
       nodeArguments: ['--import', manifestGuard(path.join(options.projectRoot, 'package.json'))],
-      arguments_: ['--config', file.path, '--reporter', FILE_REPORTER],
-      environment: {
-        [KNIP_JSON_REPORTER_VARIABLE]: jsonReporterPath(options),
-        [KNIP_REPORT_FILE_VARIABLE]: reportFile,
-      },
+      arguments_: [
+        knip.cli,
+        FILE_REPORTER,
+        ...runs.flatMap((files) => [files.config, files.report]),
+      ],
+      environment: { [KNIP_JSON_REPORTER_VARIABLE]: knip.jsonReporter },
       acceptedStatuses: [0, 1],
     });
-    return readKnipReport(reportFile, result.stdout);
+    const printed = [result.stdout, result.stderr ?? ''].join('\n');
+    return runs.map((files) => outcomeOf(files.report, printed));
   } finally {
-    unlinkSync(file.path);
-    rmSync(reportRoot, { recursive: true, force: true });
-    untrackTemporaryPath(reportRoot);
+    rmSync(root, { recursive: true, force: true });
+    untrackTemporaryPath(root);
   }
 }
