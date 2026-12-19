@@ -238,7 +238,7 @@ describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
 
     it('reports the row when the engine runs beside SpotBugs, and a tool error when it fails there', (context) => {
       context.skip(!engineAvailable, 'the engine binary is what runs beside SpotBugs');
-      const beside = run(build, {});
+      const beside = run(build, { NITPICKER_SPOTBUGS_JVM: '1' });
       const wrapper = path.join(
         mkdtempSync(path.join(tmpdir(), 'nitpicker-spotbugs-engine-wrapper-')),
         'engine',
