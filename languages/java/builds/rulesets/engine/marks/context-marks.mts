@@ -51,7 +51,6 @@ export function withoutContextMarks(
   return rows.filter(({ rule }) => !guards.has(rule));
 }
 
-/** Whether the module's engine run marked the line of the absolute `file` as cleared for `rule`. */
 function markKey(rule: string, file: string, line: unknown): string {
   return JSON.stringify([rule, file, String(line)]);
 }

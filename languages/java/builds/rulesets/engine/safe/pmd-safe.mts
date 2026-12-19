@@ -51,7 +51,9 @@ function changedFiles(rulesets: ReadonlyMap<string, Ruleset>): Set<string> {
       const referrers = [...rulesets.values()].filter(({ targets }) =>
         [...targets.values()].includes(file),
       );
-      queue.push(...referrers.map((referrer) => referrer.file));
+      for (const referrer of referrers) {
+        queue.push(referrer.file);
+      }
     }
   }
   return changed;

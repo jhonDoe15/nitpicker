@@ -143,7 +143,7 @@ function formatterVersion(policy: JavaPolicy): unknown {
   return fieldOf(javaFormatterSettings(policy.conventions), 'version');
 }
 
-function extraTools({ modules, analyzed, policy, pinned, kotlin }: ToolsRequest): unknown[] {
+function extraTools({ modules, policy, pinned, kotlin }: ToolsRequest): unknown[] {
   return [
     ...modules
       .map((module): unknown => processorTool(compilerOf(module['compiler'])))
