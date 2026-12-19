@@ -57,5 +57,7 @@ fn boolean_assignments_in_conditions() {
         .map(|line| row(line, "Flags.test(boolean, boolean, int)"))
         .to_vec();
     expected.push(row(31, "Flags.repeat(boolean)"));
+    expected.push(row(35, "Flags.nested(boolean, boolean)"));
+    expected.push(row(38, "Flags.nested(boolean, boolean)"));
     assert_eq!(rows("Flags", "QBA_QUESTIONABLE_BOOLEAN_ASSIGNMENT"), expected);
 }
