@@ -1643,8 +1643,9 @@ else). `XssJspDetector` keeps running until the 11 `XSS_SERVLET` rows #3041 name
 which every omitted detector causes (#3915). That also hides a suppression that is useless for a detector that still
 runs; useless suppressions were dropped with `UselessSuppressionDetector` above. Duplicate branches, uncalled
 private methods and unused fields stay covered by the structure and PMD rules. The engine's own rows of
-`SE_BAD_FIELD` and `SE_NO_SERIALVERSIONID` are kept. The micro-performance checks
-(`SIC_INNER_SHOULD_BE_STATIC`, `HSC_HUGE_SHARED_STRING_CONSTANT`) are kept and are to be ported.
+`SE_BAD_FIELD` and `SE_NO_SERIALVERSIONID` are kept. The micro-performance checks are kept:
+`SIC_INNER_SHOULD_BE_STATIC` is ported (see "Declaration patterns"), `HSC_HUGE_SHARED_STRING_CONSTANT` is to be
+ported.
 
 Done: `EI_EXPOSE_REP`, `MS_EXPOSE_REP`, `EI_EXPOSE_REP2` and `EI_EXPOSE_STATIC_REP2` (#2098) and
 `CT_CONSTRUCTOR_THROW` (#2112), together 76% of what SpotBugs with FindSecBugs reports on the seven code bases
@@ -4188,6 +4189,55 @@ superclass chain that loops (code mid-edit) is skipped.
 On seven code bases built from their release jars and source jars (commons-lang 3.17.0, MyBatis 3.5.16,
 jackson-databind 2.18.2, Guava 33.3.1, commons-collections 4.4, javaparser-core 3.26.2, joda-time 2.13.0), the
 three patterns are exact: Guava 7, jackson-databind 5, the others 0.
+
+### Declaration patterns (#4498)
+
+Seven patterns that need no dataflow (`src/java/spotbugs/declared/`, fixtures `declared_*`), so SpotBugs no longer
+runs ThrowingExceptions, PreferZeroLengthArrays, RedundantInterfaces and DateFormatStringChecker.
+`SIC_INNER_SHOULD_BE_STATIC` is one of several patterns of `UnreadFields`, which stays. Measured on SpotBugs 4.9.8
+with `-low` and `low-priority.xml`:
+
+- `THROWS_METHOD_THROWS_RUNTIMEEXCEPTION` (priority 3): a `throw` whose value has the static type
+  `java.lang.RuntimeException` exactly (a field, parameter, call, cast or type variable bounded by it; a local
+  variable by the closest common superclass of the values stored in it; a `c ? a : b` only when both sides are); a
+  subclass is not reported. One finding per method and line; a lambda is a
+  method of its own (a field-initializer lambda counted once, not once per constructor) and the static initializer
+  counts. A `throw` in a handler of a `try` whose body javac compiles to
+  nothing is not reported, since javac drops the handler.
+- `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION` and `THROWS_METHOD_THROWS_CLAUSE_THROWABLE` (priority 3): the first
+  of `Exception` or `Throwable` written in a `throws` clause (a type variable there does not count), once per method
+  or constructor. Not reported when a superclass or interface SpotBugs sees declares the same method or constructor
+  with that class in its own clause: same name, a type variable there matches any type, a type without type
+  arguments matches the erased type here, and a type with type arguments (`List<String>`, `List<?>`, `T[]`) matches
+  nothing, not even the same type. Not reported either when the method's own code calls a method whose clause names
+  that class (a type variable counts as its bound), the `close()` of a resource or of a Lombok `@Cleanup` local included, except through `super.`,
+  `this(...)`, `super(...)` or `new`, or in a branch a constant condition rules out. A missing superclass or callee
+  does not exempt. The line is the method's first line; a constructor's is its explicit
+  `this(...)` or `super(...)` call, else its `{`; an abstract or native method has none.
+- `PZLA_PREFER_ZERO_LENGTH_ARRAYS` (priority 3): `return null`, or `return c ? a : null` (the last branch null), in
+  a method or lambda returning an array; a local, a cast or `c ? null : a` is not reported, nor a `return` javac
+  separates from its value (inside a `try` with `finally`, a `try` with resources or a `synchronized` block). A `@Synchronized` method and a
+  `return` after a Lombok `@Cleanup` local count as separated too. Once per method, at the first such return.
+- `SIC_INNER_SHOULD_BE_STATIC` (priority 2): a member class that keeps its outer instance and never uses it, also
+  not in its constructors. javac 18 and later keep the outer instance only in serializable classes, so then only
+  those are reported. Not reported: an outer class that is itself inner or generic, a superclass declared inside
+  another class (static or not), a class extended elsewhere in the run. The line is the class's first line in javac's line table.
+- `RI_REDUNDANT_INTERFACES` (priority 3): a class that lists an interface its superclass already implements, other
+  than `java.io.Serializable`. The place is the one such interface whose name sorts last.
+- `FS_BAD_DATE_FORMAT_FLAG_COMBO` (priority 2): a known pattern string given to `new SimpleDateFormat`,
+  `applyPattern`, `applyLocalizedPattern`, `DateTimeFormatter.ofPattern` or `FastDateFormat.getInstance` that mixes,
+  outside quotes, `h` or `K` without `a`, `H` or `k` with `a`, or week year `Y` without `w` beside `M` or `d`. Every such
+  call is reported, identical rows merged; the string may be a constant, a final local, a sum of constants that is
+  a `String`, an `int`, `char` or `boolean` literal in such a sum, or `.trim()` of one of these.
+
+Not ported, still on SpotBugs: `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD` (#4583) and
+`DE_MIGHT_IGNORE` (#4584), whose priorities in lab code follow rules not yet pinned down. `MF_CLASS_MASKS_FIELD` is dropped
+(#3024).
+
+Compared with SpotBugs 4.9.8 on the `spring-boot` 3.4.1 release jar and its sources jar (782 files), the engine
+reports the same 69 findings of these patterns (35 `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION`, 23
+`THROWS_METHOD_THROWS_RUNTIMEEXCEPTION`, 10 `PZLA_PREFER_ZERO_LENGTH_ARRAYS`, 1 `SIC_INNER_SHOULD_BE_STATIC`), none
+missed and none extra.
 
 ## Names the compiler makes up
 
