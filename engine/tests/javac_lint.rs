@@ -47,8 +47,12 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("unchecked/u/Handed.java", "unchecked"),
 ];
 
+/// What a javac before 21 adds to `HANDED_BACK`: casts to arrays of `? extends Object` types, whose verdict depends on
+/// the operand's array type.
+const HANDED_BACK_BEFORE_21: &[(&str, &str)] = &[("unchecked/r/ObjectBoundArrays.java", "unchecked")];
+
 /// The javac majors the engine matches, with the file of the rows that javac gives.
-const MAJORS: &[(u32, &str)] = &[(21, "javac-lint.json"), (25, "javac-lint-25.json")];
+const MAJORS: &[(u32, &str)] = &[(17, "javac-lint-17.json"), (21, "javac-lint.json"), (25, "javac-lint-25.json")];
 
 /// Folders whose sources need release 21, left out for an older javac (as `lint.sh` does).
 const NEEDS_21: &[&str] = &["members"];
@@ -135,8 +139,13 @@ fn compared(jdk: &Path, major: u32, expected: &str) {
         names.insert(name);
     }
     let folder = |file: &str| file.split('/').next().unwrap_or_default().to_string();
-    let listed: BTreeSet<(String, String)> =
-        HANDED_BACK.iter().filter(|(file, _)| names.contains(&folder(file))).map(|(file, rule)| (file.to_string(), rule.to_string())).collect();
+    let before_21 = if major < 21 { HANDED_BACK_BEFORE_21 } else { &[] };
+    let listed: BTreeSet<(String, String)> = HANDED_BACK
+        .iter()
+        .chain(before_21)
+        .filter(|(file, _)| names.contains(&folder(file)))
+        .map(|(file, rule)| (file.to_string(), rule.to_string()))
+        .collect();
     assert_eq!(handed, listed, "hand-backs with javac {major}");
     let kept = |row: &Row| !handed.contains(&(row.0.clone(), row.2.clone()));
     let mut diff = counted(expected.iter().filter(|row| kept(row)).cloned());

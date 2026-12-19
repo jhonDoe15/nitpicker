@@ -35,7 +35,7 @@ const REPORT = 'report.json';
 const ENGINE_TIMEOUT_MS = 15 * 60 * 1000;
 const FILES = 'files.txt';
 const CLASSPATH = 'classpath.txt';
-const MATCHED_JAVAC: ReadonlySet<number> = new Set([21, 25]);
+const MATCHED_JAVAC: ReadonlySet<number> = new Set([17, 21, 25]);
 const IDENTITY_FROM = 25;
 const ON_BY_DEFAULT = ['dep-ann', 'strictfp', 'removal'];
 const JAVA_VERSION = /^JAVA_VERSION="(?:1\.)?(\d+)/mu;
