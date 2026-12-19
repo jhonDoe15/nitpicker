@@ -125,6 +125,39 @@ function writtenRuns(root: string, configs: readonly KnipConfig[]): KnipRunFiles
   });
 }
 
+type RuntimeVersions = Readonly<Record<string, string | undefined>>;
+
+export function knipRunGroups<Run>(
+  runs: readonly Run[],
+  versions: RuntimeVersions = process.versions,
+): Run[][] {
+  return versions['deno'] === undefined && versions['bun'] === undefined
+    ? [[...runs]]
+    : runs.map((run) => [run]);
+}
+
+function groupOutcomes(
+  options: QualityAreaOptions,
+  group: readonly KnipRunFiles[],
+  run: RunKnip,
+): KnipOutcome[] {
+  const knip = knipPaths(options);
+  const result = run({
+    options,
+    absoluteToolPath: RUNS_ENTRY,
+    nodeArguments: ['--import', manifestGuard(path.join(options.projectRoot, 'package.json'))],
+    arguments_: [
+      knip.cli,
+      FILE_REPORTER,
+      ...group.flatMap((files) => [files.config, files.report]),
+    ],
+    environment: { [KNIP_JSON_REPORTER_VARIABLE]: knip.jsonReporter },
+    acceptedStatuses: [0, 1],
+  });
+  const printed = [result.stdout, result.stderr ?? ''].join('\n');
+  return group.map((files) => outcomeOf(files.report, printed));
+}
+
 export function knipReports(
   options: QualityAreaOptions,
   configs: readonly KnipConfig[],
@@ -133,22 +166,9 @@ export function knipReports(
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-knip-report-'));
   trackTemporaryPath(root);
   try {
-    const runs = writtenRuns(root, configs);
-    const knip = knipPaths(options);
-    const result = run({
-      options,
-      absoluteToolPath: RUNS_ENTRY,
-      nodeArguments: ['--import', manifestGuard(path.join(options.projectRoot, 'package.json'))],
-      arguments_: [
-        knip.cli,
-        FILE_REPORTER,
-        ...runs.flatMap((files) => [files.config, files.report]),
-      ],
-      environment: { [KNIP_JSON_REPORTER_VARIABLE]: knip.jsonReporter },
-      acceptedStatuses: [0, 1],
-    });
-    const printed = [result.stdout, result.stderr ?? ''].join('\n');
-    return runs.map((files) => outcomeOf(files.report, printed));
+    return knipRunGroups(writtenRuns(root, configs)).flatMap((group) =>
+      groupOutcomes(options, group, run),
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
     untrackTemporaryPath(root);

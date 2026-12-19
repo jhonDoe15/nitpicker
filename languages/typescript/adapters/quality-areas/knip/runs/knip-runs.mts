@@ -28,7 +28,7 @@ async function importedCli(cli: string, index: number): Promise<Imported> {
 }
 
 async function ranKnip({ cli, reporter }: Request, run: KnipRun, index: number): Promise<boolean> {
-  process.argv = [process.execPath, cli, '--config', run.config, '--reporter', reporter];
+  process.argv.splice(1, Number.POSITIVE_INFINITY, cli, '--config', run.config, '--reporter', reporter);
   process.env[KNIP_REPORT_FILE_VARIABLE] = run.report;
   process.exitCode = undefined;
   const outcome = await importedCli(cli, index);
