@@ -74,9 +74,9 @@ through the real tools.
   later ruff cannot add a rule (or a preview rule) to the gate. `ruffConfigFor`
   (`adapters/configuration/python-ruff-config.mjs`) writes the toml into the report directory
   without the codes that the installed ruff does not know or lists as preview or removed
-  (`ruff rule --all --output-format json`), which lets ruff 0.9 up to 0.16 run the same selection;
+  (`ruff rule --all --output-format json`), which lets ruff 0.9 up to 0.17 run the same selection;
   a prefix such as `E4` or `T20` stays when a known rule starts with it. A code the preset lists that
-  the installed ruff still has in preview (`PLW1514` unspecified-encoding, `RUF071`) runs in a second
+  the installed ruff still has in preview (`PLW1514` unspecified-encoding, and `RUF071` on Ruff 0.16) runs in a second
   `ruff check --preview --select <codes>` pass with the same options (like the stable codes the
   preset selects, a project's own ruff `ignore` does not turn them off), and its results are merged
   into `ruff.sarif` under their codes

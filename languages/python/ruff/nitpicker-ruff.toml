@@ -317,7 +317,7 @@ extend-function-names = [
 [lint.flake8-unused-arguments]
 ignore-variadic-names = true
 
-# Reviewed exclusions: stable codes of the listed groups that are not selected (Ruff 0.16.8).
+# Reviewed exclusions: stable codes of the listed groups that are not selected (Ruff 0.17.8).
 # S101: assert is the native pytest assertion API; stripping it is not evidence of a defect.
 # S103, S104: a file mode or server bind address alone does not establish exposure.
 # S105, S106, S107: hardcoded-secret owns credential recognition with narrower evidence.

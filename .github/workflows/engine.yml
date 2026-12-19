@@ -21,6 +21,9 @@ on:
       - 'languages/python/adapters/analysis/**'
       - 'languages/python/adapters/facts/**'
       - 'languages/python/fix/recipes/inputs/**'
+      - 'languages/python/reference/ruff-entries.test.mts'
+      - 'languages/python/ruff/ruff-rules.json'
+      - '.github/python-e2e-constraints.txt'
       - 'shared/engine/**'
       - 'shared/near-duplicates/**'
       - 'shared/rules/near-duplicates/**'
@@ -145,6 +148,7 @@ jobs:
           languages/python/adapters/analysis/python-structure.test.mts
           languages/python/adapters/analysis/python-coupling.test.mts
           languages/python/adapters/facts/python-facts.test.mts
+          languages/python/reference/ruff-entries.test.mts
         env:
           NITPICKER_STRUCTURE_ENGINE: required
       - name: Near-duplicate search through the engine

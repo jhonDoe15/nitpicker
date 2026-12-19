@@ -776,6 +776,28 @@ A Python run in nitpicker tries `python-structure` and `python-import-scan` thro
 `NITPICKER_STRUCTURE_ENGINE=required`, bypassed when `NITPICKER_STRUCTURE_ENGINE=off` or `context.spawn` is mocked)
 and falls back to the Python scripts otherwise.
 
+### Keeping Ruff crates and CLI in step
+
+Ruff publishes its internal crates (`ruff_python_parser`, `ruff_python_ast`, `ruff_python_semantic`,
+`ruff_text_size`) as `0.0.x` releases with no semver stability guarantee. Every `ruff_*` dependency in
+`engine/Cargo.toml` is exact-pinned with `=` to `[package.metadata.ruff].crate_version`, and
+`[package.metadata.ruff].cli_version` must match `.github/python-e2e-constraints.txt` (`ruff==...`) and
+`languages/python/ruff/ruff-rules.json`. Both `engine/tests/python_module.rs` (`ruff_crates_and_cli_pin_stay_in_step`)
+and `languages/python/reference/ruff-entries.test.mts` fail CI on any version skew. Automatic dependency updates
+(Dependabot/Renovate) must stay disabled for these crates so they never drift from the pinned CLI release.
+
+Bump procedure (crates and CLI always move together in one change):
+
+1. Read Ruff's changelog between the current and target CLI release for parser, AST, or rule-catalog changes.
+2. Check the exact `ruff_*` crate version that the target `ruff_linter` release depends on on crates.io, and update
+   `[package.metadata.ruff]` and every `ruff_* = "=..."` entry in `engine/Cargo.toml` (refreshing `engine/Cargo.lock`).
+3. Update `ruff==<version>` in `.github/python-e2e-constraints.txt` and refresh `languages/python/ruff/ruff-rules.json`
+   with `node scripts/reference/gen-rules.mjs --refresh-ruff=<path-to-ruff>` followed by `npm run gen:checks`.
+4. Diff Ruff findings on `languages/python/rules/fixtures/ruff-pitfalls` between the old and new Ruff CLI versions,
+   update `languages/python/ruff/nitpicker-ruff.toml` and `languages/python/ruff/ruff-rules.e2e.test.mts` if any
+   stable or preview rule changed status, and run both `NITPICKER_PYTHON_E2E=1 NITPICKER_RUFF=<path-to-ruff> npx vitest run languages/python/ruff/`
+   and the Rust engine Python test suite (`cargo test --test python_module --test report_schema --test fact_schemas`).
+
 ## TypeScript checks that need types
 
 The engine has no TypeScript type system. A check that needs types reads the tree the TypeScript compiler's

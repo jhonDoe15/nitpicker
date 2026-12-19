@@ -284,6 +284,79 @@ fn escapes_fixture_with_nul_byte_is_rejected_like_python_ast() {
 }
 
 #[test]
+fn ruff_crates_and_cli_pin_stay_in_step() {
+    let repo_root = Path::new(ROOT).parent().expect("repo root");
+    let manifest_text = std::fs::read_to_string(Path::new(ROOT).join("Cargo.toml")).expect("Cargo.toml");
+    let manifest: toml::Value = toml::from_str(&manifest_text).expect("parse Cargo.toml");
+    let ruff_meta = &manifest["package"]["metadata"]["ruff"];
+    let cli_version = ruff_meta["cli_version"].as_str().expect("package.metadata.ruff.cli_version");
+    let crate_version = ruff_meta["crate_version"].as_str().expect("package.metadata.ruff.crate_version");
+    let expected_pin = format!("={crate_version}");
+
+    let mut dep_tables: Vec<&toml::value::Table> = Vec::new();
+    for key in ["dependencies", "dev-dependencies", "build-dependencies"] {
+        if let Some(table) = manifest.get(key).and_then(toml::Value::as_table) {
+            dep_tables.push(table);
+        }
+    }
+    if let Some(targets) = manifest.get("target").and_then(toml::Value::as_table) {
+        for target in targets.values() {
+            for key in ["dependencies", "dev-dependencies", "build-dependencies"] {
+                if let Some(table) = target.get(key).and_then(toml::Value::as_table) {
+                    dep_tables.push(table);
+                }
+            }
+        }
+    }
+    let ruff_deps: Vec<(&String, &toml::Value)> = dep_tables
+        .into_iter()
+        .flat_map(|table| table.iter().filter(|(name, _)| name.starts_with("ruff_")))
+        .collect();
+    assert!(!ruff_deps.is_empty(), "expected at least one ruff_* crate dependency");
+    for (name, spec) in &ruff_deps {
+        let version = spec
+            .as_str()
+            .or_else(|| spec.get("version").and_then(toml::Value::as_str))
+            .unwrap_or("");
+        assert_eq!(version, expected_pin, "{name} must be exact-pinned to {expected_pin}");
+    }
+
+    let lock_text = std::fs::read_to_string(Path::new(ROOT).join("Cargo.lock")).expect("Cargo.lock");
+    let lock: toml::Value = toml::from_str(&lock_text).expect("parse Cargo.lock");
+    let locked_ruff: Vec<(&str, &str)> = lock["package"]
+        .as_array()
+        .expect("package array")
+        .iter()
+        .filter_map(|pkg| {
+            let name = pkg.get("name")?.as_str()?;
+            let version = pkg.get("version")?.as_str()?;
+            name.starts_with("ruff_").then_some((name, version))
+        })
+        .collect();
+    assert!(locked_ruff.len() >= ruff_deps.len());
+    for (name, version) in locked_ruff {
+        assert_eq!(version, crate_version, "Cargo.lock {name} must match crate_version {crate_version}");
+    }
+
+    let constraints =
+        std::fs::read_to_string(repo_root.join(".github/python-e2e-constraints.txt")).expect("constraints");
+    let pinned_cli = constraints
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("ruff=="))
+        .expect("ruff== pin in .github/python-e2e-constraints.txt");
+    assert_eq!(pinned_cli, cli_version, "CLI pin in python-e2e-constraints.txt must match Cargo.toml");
+
+    let snapshot_text =
+        std::fs::read_to_string(repo_root.join("languages/python/ruff/ruff-rules.json")).expect("ruff-rules.json");
+    let snapshot: Value = serde_json::from_str(&snapshot_text).expect("parse ruff-rules.json");
+    assert_eq!(
+        snapshot["version"].as_str(),
+        Some(cli_version),
+        "ruff-rules.json version must match Cargo.toml"
+    );
+}
+
+#[test]
 fn adversarial_edge_cases_fields_encodings_shown_paths_and_plugins() {
     let dir = temp_dir("adversarial");
 

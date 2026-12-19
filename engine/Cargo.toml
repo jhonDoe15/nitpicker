@@ -4,6 +4,10 @@ version = "0.0.1"
 edition = "2024"
 license = "MIT"
 
+[package.metadata.ruff]
+cli_version = "0.17.8"
+crate_version = "0.0.25"
+
 [dependencies]
 rayon = "1.12.0"
 serde = { version = "1.0.229", features = ["derive"] }
