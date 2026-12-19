@@ -9,10 +9,10 @@ const { createRepository, makeOutputRoot, runCli } = useCliFixtures(nitpickerCli
 const HINT_START =
   'nitpicker: no "preset" is set, so the TypeScript preset runs, but these sources';
 
-function stderrOf(files: FileMap) {
+async function stderrOf(files: FileMap) {
   const repository = createRepository({ 'quality-policy.json': policy(), ...files });
   const output = captureOutput();
-  void runCli({
+  await runCli({
     arguments_: ['--base', repository.baseRef, '--output', makeOutputRoot()],
     environment: {},
     currentProjectRoot: repository.root,
@@ -24,22 +24,22 @@ function stderrOf(files: FileMap) {
 }
 
 describe('a run without a preset', () => {
-  it('hints at the javascript preset on stderr for a JavaScript project', () => {
-    expect(stderrOf({ 'src/main/clean.js': 'export const clean = true;\n' })).toBe(
+  it('hints at the javascript preset on stderr for a JavaScript project', async () => {
+    expect(await stderrOf({ 'src/main/clean.js': 'export const clean = true;\n' })).toBe(
       `${HINT_START} are JavaScript (no TypeScript files or tsconfig.json). Add "preset": "javascript" to nitpicker.config.json, or run \`nitpicker init\`.\n`,
     );
   });
 
-  it('says nothing for a TypeScript project', () => {
-    expect(stderrOf({ 'src/main/clean.ts': 'export const clean = true;\n' })).toBe('');
+  it('says nothing for a TypeScript project', async () => {
+    expect(await stderrOf({ 'src/main/clean.ts': 'export const clean = true;\n' })).toBe('');
   });
 
-  it('says nothing once the preset is declared', () => {
+  it('says nothing once the preset is declared', async () => {
     const files = {
       'nitpicker.config.json': '{ "preset": "javascript" }\n',
       'src/main/clean.js': 'export const clean = true;\n',
     };
 
-    expect(stderrOf(files)).toBe('');
+    expect(await stderrOf(files)).toBe('');
   });
 });
