@@ -112,6 +112,22 @@ describe('runStepsTogether', () => {
     expect(outcomes[1]).toStrictEqual({ ok: true, value: 'a:1' });
   });
 
+  it('runs a call with a deadline of its own as its own engine process by default', () => {
+    function* timed(): EngineSteps<number | undefined> {
+      const ran = yield {
+        argumentList: ['-e', 'process.exit(3)'],
+        binary: process.execPath,
+        environment: { ...process.env },
+        timeoutMs: 60_000,
+      };
+      return ran.status;
+    }
+
+    const outcomes = runStepsTogether([timed()], { launch: recording([]) });
+
+    expect(outcomes).toStrictEqual([{ ok: true, value: 3 }]);
+  });
+
   it('starts a call with a deadline of its own beside the shared launch', () => {
     const events: string[] = [];
     const deadlines: (number | undefined)[] = [];

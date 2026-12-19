@@ -5,7 +5,8 @@ import type { Job } from './typed-jobs.mts';
 import type { Reservation } from './size/reservation.mts';
 import type { Measure } from './size/size-watch.mts';
 
-type Running = {
+export type Running = {
+  readonly id: number;
   readonly job: Job;
   readonly timer: NodeJS.Timeout;
   readonly release: () => void;

@@ -31,7 +31,7 @@ afterEach(() => {
 const MEASURED_FIELDS = ['wallMs', 'userCpuMs', 'systemCpuMs', 'peakRssMb'];
 
 function measuredFieldsZeroed(file: string, fields: readonly string[]): Record<string, unknown> {
-  const value: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  const value: unknown = JSON.parse(readFileSync(file, 'utf8').trim().split('\n').pop() ?? '');
   const line: Record<string, unknown> =
     typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value)) : {};
   expect(fields.map((field) => typeof line[field])).toEqual(fields.map(() => 'number'));
@@ -102,6 +102,18 @@ describe('enableProcessLog', () => {
     const host = fakeHost({ [PROCESS_LOG_VARIABLE]: file });
     enableProcessLog(host);
     expect(host.env['NODE_OPTIONS']).toBe(withPreload(undefined));
+    const second = fakeHost({ [PROCESS_LOG_VARIABLE]: file });
+    enableProcessLog(second);
+    expect(second.exits).toEqual([]);
+    for (const exit of host.exits) {
+      exit();
+    }
+    expect(measuredFieldsZeroed(file, ['wallMs'])['packages']).toEqual(['/work/repo']);
+    host.env[PROCESS_PACKAGE_VARIABLE] = 'packages/labelled';
+    for (const exit of host.exits) {
+      exit();
+    }
+    expect(measuredFieldsZeroed(file, ['wallMs'])['packages']).toEqual(['packages/labelled']);
     enterProcessTask({ [PROCESS_PACKAGE_VARIABLE]: 'packages/a' }, '/work/repo/a', host);
     enterProcessTask({}, '/work/repo/b', host);
     expect(host.env[PROCESS_PACKAGE_VARIABLE]).toBeUndefined();

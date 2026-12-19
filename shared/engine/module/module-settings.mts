@@ -74,8 +74,12 @@ type Taken =
       readonly skip: number;
     };
 
+function cannotBeFamily(argument: string, next: string | undefined): boolean {
+  return argument === '--debug' || (argument === '--run' && !runFileIsPerRequest(next));
+}
+
 function takenFrom(argument: string, next: string | undefined): Taken {
-  if (argument === '--debug' || (argument === '--run' && !runFileIsPerRequest(next))) {
+  if (cannotBeFamily(argument, next)) {
     return { kind: 'rejected' };
   }
   const takesValue = BUILD_WIDE_SETTINGS.get(argument);
