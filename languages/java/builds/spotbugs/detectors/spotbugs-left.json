@@ -52,7 +52,6 @@
   "DoInsideDoPrivileged",
   "HugeSharedStringConstants",
   "InconsistentAnnotations",
-  "RepeatedConditionals",
   "DroppedException",
   "NumberConstructor",
   "FindSqlInjection",

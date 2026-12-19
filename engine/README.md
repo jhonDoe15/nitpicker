@@ -3863,8 +3863,10 @@ runs first gave it one (a field initializer or initializer block before the use,
 
 ### Division casts, waits, thread starts, mutable enums, double-checked locking and overridable calls
 
-Six small detectors of the long tail (#2535, `src/java/spotbugs/tail/`), labs in `tests/fixtures/spotbugs/tail_*`.
-SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, StartInConstructor, MutableEnum, FindDoubleCheck and FindOverridableMethodCall.
+Small detectors of the long tail (#2535, `src/java/spotbugs/tail/`), with examples in
+`tests/fixtures/spotbugs/tail_*` and `tests/fixtures/spotbugs-guards/`.
+SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, FindUnconditionalWait, RepeatedConditionals,
+StartInConstructor, MutableEnum, FindDoubleCheck and FindOverridableMethodCall when the engine covers them.
 - ICAST_IDIV_CAST_TO_DOUBLE: an `int` or `long` division (not one javac folds) whose result javac converts to
   `float` or `double` right away: a cast, an assignment, an argument, a return, the other operand of arithmetic or
   a comparison, a branch of a `double` conditional or switch. SpotBugs looks at the instruction just before the
@@ -3873,9 +3875,15 @@ SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, StartInConstructor, 
   `ceil(double)` or `round(float)` given an `int` or `long` value (an unboxed one too), converted on the way or by a
   cast; not when the last instruction of the value pushes a constant (`c ? x : 1`). Priority 1 and 2. A division
   handed to them is reported only as these. Each of the three once per method, at its first place.
-- UW_UNCOND_WAIT (#3017, FindUnconditionalWait) reports the first untimed `wait()` reached before a
-  conditional jump inside an explicit `synchronized` block. A synchronized method has no monitor entry
-  instruction. A timed wait has priority 3 and is hidden. This check runs independently of WaitInLoop.
+- RpC_REPEATED_CONDITIONAL_TEST (#2964, RepeatedConditionals) checks adjacent tests in a short-circuit
+  chain and consecutive nested guards. A repeated group with internal branches or a change of
+  bytecode line between tests has priority 2. The engine ignores redundant parentheses and skips
+  calls known to change state. A prefix increment or decrement of a local before the first test
+  leaves the updated value for both tests.
+- UW_UNCOND_WAIT (#3017, FindUnconditionalWait) checks the first wait reached before a conditional
+  jump inside an explicit `synchronized` block. A synchronized method has no monitor entry instruction.
+  An untimed wait has priority 2. A timed wait has priority 3 and is hidden. This check runs independently
+  of WaitInLoop.
 - WA_NOT_IN_LOOP and WA_AWAIT_NOT_IN_LOOP: only the first `wait(…)` or `await()`/`awaitUninterruptibly()` call of a
   method counts (`await` written against `Condition` itself; the timed `await` forms are not counted). Reported
   when no loop around it jumps back over it: a loop body, condition or `for` update holds it, the `for` setup

@@ -44,6 +44,7 @@ export const OVERRIDABLE_PATTERNS: readonly string[] = [
 export const TAIL_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   IDivResultCastToDouble: DIVISION_PATTERNS,
   FindUnconditionalWait: ['UW_UNCOND_WAIT'],
+  RepeatedConditionals: ['RpC_REPEATED_CONDITIONAL_TEST'],
   WaitInLoop: WAIT_PATTERNS,
   StartInConstructor: START_PATTERNS,
   MutableEnum: ENUM_PATTERNS,
@@ -72,6 +73,7 @@ export const TAIL_PLACED: Readonly<Record<string, Placed>> = {
     levels: { 2: ERROR },
   },
   UW_UNCOND_WAIT: { text: 'Unconditional wait', levels: { 2: WARNING } },
+  RpC_REPEATED_CONDITIONAL_TEST: { text: 'Repeated conditional tests', levels: { 1: ERROR, 2: ERROR } },
   WA_NOT_IN_LOOP: { text: 'Wait not in loop', levels: { 2: WARNING } },
   WA_AWAIT_NOT_IN_LOOP: { text: 'Condition.await() not in loop', levels: { 2: WARNING } },
   SC_START_IN_CTOR: {

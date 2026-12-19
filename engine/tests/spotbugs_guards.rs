@@ -2,6 +2,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 use std::process::Command;
 
+const REPEAT: &str = "RpC_REPEATED_CONDITIONAL_TEST";
 const WAIT: &str = "UW_UNCOND_WAIT";
 
 #[test]
@@ -11,7 +12,7 @@ fn guard_rows() {
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(root)
         .args(["--format", "legacy", "--rules", "_SpotBugs", "--spotbugs-exact", "--spotbugs-only"])
-        .arg(WAIT)
+        .arg(format!("{WAIT},{REPEAT}"))
         .arg("--out")
         .arg(&out)
         .status()
@@ -28,7 +29,19 @@ fn guard_rows() {
         let message = format!("Unconditional wait in {label}");
         json!(["Waits.java", line, WAIT, 2, message, [label]])
     };
+    let repeat = |line, priority, label: &str| {
+        let message = format!("Repeated conditional test in {label}");
+        json!(["Repeated.java", line, REPEAT, priority, message, [label]])
+    };
     let expected = [
+        repeat(5, 1, "Repeated.equal(int)"),
+        repeat(9, 1, "Repeated.field()"),
+        repeat(13, 1, "Repeated.chain(int)"),
+        repeat(17, 2, "Repeated.group(boolean, boolean)"),
+        repeat(21, 1, "Repeated.sequence(int)"),
+        repeat(26, 2, "Repeated.nested(boolean)"),
+        repeat(33, 2, "Repeated.call(String)"),
+        repeat(62, 1, "Repeated.prefix(int)"),
         wait(7, "Waits.plain()"),
         wait(15, "Waits.outside()"),
         wait(34, "Waits.reset()"),
