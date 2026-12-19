@@ -25,6 +25,17 @@ function hasProjectSource(result: SarifResult, projectRoot: string): boolean {
   return full !== undefined && existsSync(full);
 }
 
+function generatedGroovyMember(result: SarifResult): boolean {
+  const location = result.locations?.[0];
+  const line = fieldOf(location?.physicalLocation?.region, 'startLine');
+  if (typeof line !== 'number' || line < 1) {
+    return true;
+  }
+  const qualified = location?.logicalLocations?.[0]?.fullyQualifiedName ?? '';
+  const [signature = ''] = qualified.split('(', 1);
+  return signature.slice(signature.lastIndexOf('.') + 1).startsWith('$');
+}
+
 function fromEngine(result: SarifResult): boolean {
   return fieldOf(result['properties'], ENGINE_RESULT) === true;
 }
@@ -62,7 +73,8 @@ export function withoutClassesWithoutSource(
     if (!found && fromEngine(result)) {
       dropped.push(result);
     }
-    return found;
+    const uri = uriOf(result);
+    return found && !(typeof uri === 'string' && uri.endsWith('.groovy') && generatedGroovyMember(result));
   });
   return { log: kept, unplaced: dropped.length === 0 ? [] : [unplacedFinding(dropped)] };
 }

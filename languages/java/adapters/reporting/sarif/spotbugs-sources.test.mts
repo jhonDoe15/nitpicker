@@ -81,6 +81,32 @@ describe('withoutClassesWithoutSource', () => {
     expect([rulesOf(kept), unplaced]).toStrictEqual([['URF_UNREAD_FIELD'], []]);
   });
 
+  it('drops unlined Groovy bytecode and generated members but keeps handwritten methods', () => {
+    const uri = 'Coord.groovy';
+    const root = projectWith({ [uri]: 'class Coord {\n  String key\n  boolean matches() { true }\n}' });
+    const cast = 'BC_VACUOUS_INSTANCEOF';
+    const lazy = 'LI_LAZY_INIT_STATIC';
+    const unlined = { physicalLocation: { artifactLocation: { uri } } };
+    const physicalLocation = { ...unlined.physicalLocation, region: { startLine: 3 } };
+    const named = (fullyQualifiedName: string) => ({
+      ruleId: lazy,
+      locations: [{ physicalLocation, logicalLocations: [{ fullyQualifiedName }] }],
+    });
+    const handwritten = named('Coord$Nested.matches()');
+    const report = log(
+      { ruleId: cast, locations: [unlined] },
+      { ruleId: lazy, locations: [unlined] },
+      named('Coord.$staticClassInfo'),
+      handwritten,
+      result(cast, uri),
+    );
+
+    const { log: kept, unplaced } = withoutClassesWithoutSource(report, root);
+
+    expect(kept).toStrictEqual(log(handwritten, result(cast, uri)));
+    expect(unplaced).toStrictEqual([]);
+  });
+
   it('keeps a result without a file', () => {
     const root = projectWith({});
     const located = { ruleId: 'SE_BAD_FIELD', message: { text: 'x' } };
