@@ -21,7 +21,10 @@ function isWithin(file: string, folder: string): boolean {
   return file === folder || file.startsWith(folder + path.sep);
 }
 
-export function isInOutsideRoot(file: string, { roots, moduleDir, manifest }: OutsidePlace): boolean {
+export function isInOutsideRoot(
+  file: string,
+  { roots, moduleDir, manifest }: OutsidePlace,
+): boolean {
   const absolute = path.resolve(file);
   const outside = outsideSourceRoots(manifest);
   return roots.some((root) =>
@@ -36,7 +39,8 @@ function manifestOf(reportRoot: string): unknown {
 
 function moduleNotes({ dir, reportRoot }: ReportedModule): string[] {
   const manifest = manifestOf(reportRoot);
-  const where = fieldOf(manifest, 'build') === 'maven' ? 'its Maven module folder' : 'the project folder';
+  const where =
+    fieldOf(manifest, 'build') === 'maven' ? 'its Maven module folder' : 'the project folder';
   return outsideSourceRoots(manifest).map((folder) => {
     const shown = path.posix.normalize(path.posix.join(dir === '' ? '.' : dir, folder));
     return (
@@ -53,6 +57,6 @@ export function outsideRootNotes(modules: readonly ReportedModule[]): RunNote[] 
   }));
 }
 
-export function javaRunNotes(modules: readonly ReportedModule[]): RunNote[] {
-  return [...outsideRootNotes(modules), ...errorPronePlanNotes(modules)];
+export function javaRunNotes(modules: readonly ReportedModule[], root = ''): RunNote[] {
+  return [...outsideRootNotes(modules), ...errorPronePlanNotes(modules, root)];
 }
