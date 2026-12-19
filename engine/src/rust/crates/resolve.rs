@@ -12,8 +12,11 @@ use crate::engine::source::{SourceFile, ancestor, parent, walk};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::rc::Rc;
 use std::sync::Arc;
 use tree_sitter::Node;
+
+mod written;
 
 /// Crates every crate can name without a manifest entry.
 const BUILT_IN_CRATES: &[&str] = &["std", "core", "alloc", "proc_macro"];
@@ -79,26 +82,39 @@ enum Position<'f> {
     Module(Home, Vec<String>),
 }
 
+/// What a model keeps between the lookups of one file: the scopes it has read and the globs it has resolved. The keys
+/// are the places of the nodes (their bytes and kind), so a cache is valid for one text under one path. Only
+/// `rules::crates` makes one, per file.
+#[derive(Default)]
+pub(in crate::rust) struct Cache {
+    scopes: RefCell<HashMap<(usize, usize, u16), Arc<Scope>>>,
+    /// The module each (scope, glob path) names, `None` when unknown: a glob is resolved once per file, however
+    /// many names are looked up through it.
+    targets: RefCell<HashMap<(String, String), Option<Place>>>,
+}
+
 /// The crate model as one file sees it. Make one per file and ask it about any node of that file.
 pub struct Model<'f> {
     file: &'f SourceFile,
     package: Option<Arc<Package>>,
     /// The crate whose module tree reaches the file, and the file's module path in it.
     home: Option<(Home, Vec<String>)>,
-    scopes: RefCell<HashMap<usize, Arc<Scope>>>,
+    cache: Rc<Cache>,
     /// The (scope, name) lookups under way, so a cycle of globs or re-exports ends as unknown.
     visiting: RefCell<HashSet<(String, String)>>,
-    /// The module each (scope, glob path) names, `None` when unknown: a glob is resolved once per file, however
-    /// many names are looked up through it.
-    targets: RefCell<HashMap<(String, String), Option<Place>>>,
 }
 
 impl<'f> Model<'f> {
     pub fn of(file: &'f SourceFile) -> Model<'f> {
+        Model::with_cache(file, Rc::default())
+    }
+
+    /// A model that keeps its lookups in `cache`, which must come from a parse of the same text under the same path.
+    pub(in crate::rust) fn with_cache(file: &'f SourceFile, cache: Rc<Cache>) -> Model<'f> {
         let path = normal(Path::new(&file.path));
         let package = manifest::of(&path);
         let home = package.as_ref().and_then(|found| found.home_of(&path).map(|(root, module)| (Home { package: found.clone(), root }, module)));
-        Model { file, package, home, scopes: RefCell::default(), visiting: RefCell::default(), targets: RefCell::default() }
+        Model { file, package, home, cache, visiting: RefCell::default() }
     }
 
     /// The canonical path a path node names (`tokio::sync::Mutex::lock`, `std::thread::sleep`): the node may be a
@@ -110,15 +126,7 @@ impl<'f> Model<'f> {
             "macro_invocation" => node.child_by_field_name("macro"),
             _ => None,
         };
-        let path = segments(self.file.text_of(written.unwrap_or(node)))?;
-        let first = path.first()?;
-        if first == "Self" || first == "$crate" || (path.len() == 1 && bound_locally(self.file, node, first)) {
-            return None;
-        }
-        match self.path_from(&Position::Lexical(holder(node)?), &path, 0, None) {
-            Lookup::Found(place) => Some(place.render()),
-            _ => None,
-        }
+        self.resolve_written(node, self.file.text_of(written.unwrap_or(node)))
     }
 
     /// A dependency of the file's package, by the name its code uses (`-` or `_`) or by its package name.
@@ -171,8 +179,8 @@ impl<'f> Model<'f> {
     }
 
     fn lexical(&self, holder: Node<'f>) -> Arc<Scope> {
-        let mut known = self.scopes.borrow_mut();
-        known.entry(holder.id()).or_insert_with(|| Arc::new(scope::of(self.file, holder))).clone()
+        let mut known = self.cache.scopes.borrow_mut();
+        known.entry(cache_key(holder)).or_insert_with(|| Arc::new(scope::of(self.file, holder))).clone()
     }
 
     /// The scope a position climbs to next: the next block or module around a block; nothing past a module.
@@ -226,7 +234,10 @@ impl<'f> Model<'f> {
 
     fn key(&self, here: &Position<'f>) -> String {
         match here {
-            Position::Lexical(node) => format!("@{}", node.id()),
+            Position::Lexical(node) => {
+                let (start, end, kind) = cache_key(*node);
+                format!("@{start}:{end}:{kind}")
+            }
             Position::Module(home, path) => format!("{}#{}#{}", home.package.directory.display(), home.root, path.join("::")),
         }
     }
@@ -234,7 +245,7 @@ impl<'f> Model<'f> {
     /// The module a glob imports from, resolved once per scope and glob.
     fn target(&self, here: &Position<'f>, glob: &[String], depth: usize) -> Option<Place> {
         let key = (self.key(here), glob.join("::"));
-        let known = self.targets.borrow().get(&key).cloned();
+        let known = self.cache.targets.borrow().get(&key).cloned();
         if let Some(known) = known {
             return known;
         }
@@ -242,7 +253,7 @@ impl<'f> Model<'f> {
             Lookup::Found(target) => Some(target),
             _ => None,
         };
-        self.targets.borrow_mut().insert(key, found.clone());
+        self.cache.targets.borrow_mut().insert(key, found.clone());
         found
     }
 
@@ -376,6 +387,10 @@ fn holder(node: Node) -> Option<Node> {
         at = parent(inner);
     }
     None
+}
+
+fn cache_key(node: Node) -> (usize, usize, u16) {
+    (node.start_byte(), node.end_byte(), node.kind_id())
 }
 
 fn module_holder(node: Node) -> bool {
