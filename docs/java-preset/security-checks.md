@@ -12,6 +12,12 @@ on a small project plus a taint analysis that grows with the code. Its findings 
 `spotbugs/<PATTERN>` (for example `spotbugs/SQL_INJECTION_SPRING_JDBC`), which is also the `rule` of a
 config exception.
 
+On a module nitpicker's engine covers, the patterns rebuilt on the engine are reported and no SpotBugs JVM starts
+(#4499). The detectors not rebuilt yet (`languages/java/builds/spotbugs/detectors/spotbugs-left.json`, among them
+`CRLF_INJECTION_LOGS`, `IMPROPER_UNICODE`, SSRF, XPath, template and script injection, permissive CORS, entity
+leaks and unsafe Jackson deserialization) then report nothing; set `NITPICKER_SPOTBUGS_JVM=1` to run SpotBugs for
+them as before.
+
 Every message is rewritten to the allowed form, for example: "Pass values as bind parameters (...)
 and never build query text from input."; the gate appends the shared exception sentence for
 `spotbugs/SQL_INJECTION_JPA`, as it does for every rule. The texts live in
