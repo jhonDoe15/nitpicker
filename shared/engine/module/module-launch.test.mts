@@ -113,6 +113,36 @@ describe('moduleLaunch', () => {
     ]);
   });
 
+  it('says the exit status when a failed request leaves no reason', () => {
+    const engine = engineOf((argumentList) =>
+      argumentList.includes('java-module') ? { status: 5, stdout: '', stderr: ' ' } : DONE,
+    );
+    const notes: string[] = [];
+    const launch = moduleLaunch(engine.launch, {
+      log: { write: (text: string) => notes.push(text) },
+    });
+    const main = launch(MAIN, OPTIONS);
+    launch(TEST, OPTIONS);
+
+    expect(main()).toStrictEqual(DONE);
+    expect(notes).toStrictEqual([
+      'nitpicker: the engine could not answer 2 calls in one process, each runs alone: exit status 5\n',
+    ]);
+  });
+
+  it('names the command of a family that starts with one of the module commands', () => {
+    const engine = engineOf(writingHandBack([]));
+    const launch = moduleLaunch(engine.launch);
+    const main = launch(['cpd', ...MAIN], OPTIONS);
+    launch(TEST, OPTIONS);
+
+    expect(main()).toStrictEqual(DONE);
+    expect(fieldOf(engine.calls[0]?.request, 'families')).toStrictEqual([
+      { name: 'family-0', command: 'cpd', arguments: MAIN },
+      { name: 'family-1', command: 'java', arguments: TEST },
+    ]);
+  });
+
   it('runs each call alone, no more at once than the width, after the request process was killed', () => {
     const engine = engineOf((argumentList) =>
       argumentList.includes('java-module') ? { status: undefined, stdout: '', stderr: '' } : DONE,
@@ -187,13 +217,14 @@ describe('moduleLaunch', () => {
     const engine = engineOf(() => DONE);
     const launch = moduleLaunch(engine.launch);
     launch(['effects', 'plan.json'], OPTIONS);
+    launch([], OPTIONS);
     launch([...MAIN, '--debug', 'trace'], OPTIONS);
     launch([...MAIN, '--run', path.join(root, 'wide.json')], OPTIONS);
     const held = launch([...MAIN, '--run', path.join(root, 'own.json')], OPTIONS);
 
-    expect(engine.calls).toHaveLength(3);
-    held();
     expect(engine.calls).toHaveLength(4);
+    held();
+    expect(engine.calls).toHaveLength(5);
   });
 
   it('keeps its lists of settings in step with the engine', () => {

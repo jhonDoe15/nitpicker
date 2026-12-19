@@ -8,7 +8,6 @@ import {
   type EngineStart,
 } from '../engine-run.mts';
 import { drawnItems } from '../../traversal.mts';
-import { TOOL_RUN_CEILING_MS } from '../../processes/deadlines.mts';
 
 export type EngineStep = {
   readonly argumentList: readonly string[];
@@ -54,17 +53,19 @@ export function runSteps<T>(steps: EngineSteps<T>, run: EngineStart = blocking):
   return step.value;
 }
 
+type TimedStep = EngineStep & { readonly timeoutMs: number };
+
 type Advance = () => IteratorResult<EngineStep, unknown>;
 
 export type TogetherOptions = {
   /** Starts the calls with no deadline of their own: all of a round's calls start before the first wait. */
   readonly launch: EngineLaunch;
   /** Starts a call that carries its own deadline, beside the others. */
-  readonly start?: ((step: EngineStep) => EngineHandle) | undefined;
+  readonly start?: ((step: TimedStep) => EngineHandle) | undefined;
 };
 
-function startAlone({ argumentList, timeoutMs, ...options }: EngineStep): EngineHandle {
-  return startEngine(argumentList, { ...options, timeoutMs: timeoutMs ?? TOOL_RUN_CEILING_MS });
+function startAlone({ argumentList, ...options }: TimedStep): EngineHandle {
+  return startEngine(argumentList, options);
 }
 
 /**
@@ -93,9 +94,10 @@ export function runStepsTogether(
   }
   function started(step: EngineStep): EngineHandle {
     try {
-      return step.timeoutMs === undefined
+      const { timeoutMs } = step;
+      return timeoutMs === undefined
         ? launch(step.argumentList, { binary: step.binary, environment: step.environment })
-        : start(step);
+        : start({ ...step, timeoutMs });
     } catch (error) {
       return () => {
         throw error;

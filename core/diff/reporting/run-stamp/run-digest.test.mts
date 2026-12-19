@@ -5,7 +5,7 @@ import { useGitFixtures } from '../../git/test-support/git-repository.mts';
 import { withRunWorkingTree } from './run-digest.mts';
 import { RUN_WORKING_TREE_VARIABLE, runStamp } from './run-stamp.mts';
 
-const { createGitRepository } = useGitFixtures();
+const { createGitRepository, temporaryRoot } = useGitFixtures();
 const OUTPUT = 'reports/quality/snapshot';
 
 afterEach(() => {
@@ -64,5 +64,31 @@ describe('one working-tree digest for every package of a run', () => {
     vi.stubEnv(RUN_WORKING_TREE_VARIABLE, '{');
 
     expect(packageStamp(root, 'a')).toMatch(/^[0-9a-f]{64}$/u);
+  });
+
+  it('puts back the value the variable had before the run', () => {
+    const root = monorepo();
+    vi.stubEnv(RUN_WORKING_TREE_VARIABLE, 'earlier');
+
+    const inside = withRunWorkingTree(
+      { root, outputRoot: path.join(root, OUTPUT) },
+      [],
+      () => process.env[RUN_WORKING_TREE_VARIABLE],
+    );
+
+    expect(inside).not.toBe('earlier');
+    expect(process.env[RUN_WORKING_TREE_VARIABLE]).toBe('earlier');
+  });
+
+  it('runs outside a repository without sharing a digest', () => {
+    const root = temporaryRoot('nitpicker-run-digest-plain-');
+
+    const inside = withRunWorkingTree(
+      { root, outputRoot: path.join(root, OUTPUT) },
+      [],
+      () => process.env[RUN_WORKING_TREE_VARIABLE],
+    );
+
+    expect(inside).toBeUndefined();
   });
 });

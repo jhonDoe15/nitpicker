@@ -149,7 +149,12 @@ describe('remote findings cache', () => {
       {
         subprocess,
         analyzer = fakeAnalyzer(),
-      }: { readonly subprocess?: true; readonly analyzer?: FixtureAnalyzer } = {},
+        fromCurrentFolder,
+      }: {
+        readonly subprocess?: true;
+        readonly analyzer?: FixtureAnalyzer;
+        readonly fromCurrentFolder?: true;
+      } = {},
     ) => {
       const createInvocation = analyzer.createInvocation.bind(analyzer);
       analyzer.createInvocation = (context) => {
@@ -163,7 +168,7 @@ describe('remote findings cache', () => {
           NITPICKER_CACHE_DIR: makeTemporaryRoot('nitpicker-cli-cache-'),
           NITPICKER_CACHE_URL: url,
         },
-        currentProjectRoot: repository.root,
+        ...(fromCurrentFolder === true ? {} : { currentProjectRoot: repository.root }),
         analyzers: [analyzer],
         stdout: output.stdout,
         stderr: output.stderr,
@@ -173,7 +178,7 @@ describe('remote findings cache', () => {
     };
     const compare = async (url?: string) =>
       await execute(['--base', repository.baseRef, '--output', makeOutputRoot()], url);
-    return { remote, snapshots, execute, compare };
+    return { remote, snapshots, execute, compare, repository };
   }
   it('publishes a base snapshot that a fresh checkout then reuses', async () => {
     const { remote, snapshots, execute, compare } = await setup();
@@ -203,6 +208,23 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
       );
       expect(snapshots).toEqual(['base', 'head']);
     } finally {
+      await remote.close();
+    }
+  });
+  it('publishes the base snapshot of the project the current folder belongs to', async () => {
+    const { remote, execute, repository } = await setup();
+    const previous = process.cwd();
+    process.chdir(repository.root);
+    try {
+      const published = await execute(['cache', 'publish'], remote.url, {
+        subprocess: true,
+        fromCurrentFolder: true,
+      });
+
+      expect(published.exitCode).toBe(0);
+      expect(await remote.keys()).toHaveLength(1);
+    } finally {
+      process.chdir(previous);
       await remote.close();
     }
   });
