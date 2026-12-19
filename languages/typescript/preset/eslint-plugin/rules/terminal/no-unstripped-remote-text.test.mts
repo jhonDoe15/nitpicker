@@ -17,6 +17,7 @@ function allowed(code: string) {
 
 tester.run('no-unstripped-remote-text', rule, {
   valid: [
+    allowed('const res = await fetch(u); getStream().write(await res.text());'),
     allowed('const res = await fetch(u); const body = await res.json(); console.log(body);'),
     allowed('socket.on("message", (data) => console.log(data));'),
     allowed(`socket.on("message", (data) => this.logger.debug(\`got \${data.text}\`));`),

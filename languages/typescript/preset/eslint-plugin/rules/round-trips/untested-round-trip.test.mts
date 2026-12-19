@@ -110,6 +110,7 @@ describe('untested-round-trip', () => {
       'export function from(value: string): string { return value; }',
       'export function parseDate(text: string): string { return text; }',
       'export function formatTime(value: string): string { return value; }',
+      'export const LIMIT = 5;',
     ].join('\n');
 
     expect(reported(root, code)).toEqual([]);

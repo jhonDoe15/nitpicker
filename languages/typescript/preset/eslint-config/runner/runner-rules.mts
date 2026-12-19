@@ -154,7 +154,7 @@ function globalsOf(value: unknown): Readonly<Record<string, GlobalAccess>> {
 
 function vitestConfig(): RunnerParts {
   return {
-    plugins: policySharedConfig(VITEST_RECOMMENDED).plugins ?? {},
+    plugins: { vitest: policyPlugin('@vitest/eslint-plugin') },
     globals: globalsOf(
       policySharedConfig('@vitest/eslint-plugin/env').languageOptions?.['globals'],
     ),

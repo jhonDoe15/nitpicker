@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { inspect } from 'node:util';
-import { fieldOf, fieldsOf } from '../../../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, textOf } from '../../../../../../shared/values/readers.mts';
 import { KNIP_REPORT_FILE_VARIABLE } from '../knip-reporter.mts';
 
 type KnipRun = { readonly config: string; readonly report: string };
@@ -15,8 +15,8 @@ type Knip = { readonly createOptions: Step; readonly run: Step; readonly runRepo
 
 function requestOf([dist = '', reporter = '', ...files]: readonly string[]): Request {
   const runs = Array.from({ length: Math.floor(files.length / 2) }, (_, index) => ({
-    config: files[index * 2] ?? '',
-    report: files[index * 2 + 1] ?? '',
+    config: textOf(files[index * 2]),
+    report: textOf(files[index * 2 + 1]),
   }));
   return { dist, reporter, runs };
 }

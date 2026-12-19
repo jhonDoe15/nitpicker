@@ -61,6 +61,7 @@ tester.run('no-tri-state-boolean', rule, {
       '`force`',
     ),
     flagged('export const run = (force?: boolean) => force;', '`force`'),
+    flagged('export class Check { constructor(private force?: boolean) {} }', '`force`'),
     flagged('export function run(): boolean | undefined { return undefined; }', 'The return value'),
     flagged(
       'export async function run(): Promise<boolean | undefined> { return undefined; }',

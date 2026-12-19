@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { validateFacts } from '../../../../../shared/rules/facts/schema.mts';
-import { type ProjectFacts, byId, factsOfFixture } from '../test-support/project.mts';
+import { type ProjectFacts, byId, factsOfFiles, factsOfFixture } from '../test-support/project.mts';
 
 let facts: ProjectFacts;
 
@@ -153,4 +153,18 @@ describe('the decisions of a fixture project', () => {
       expect(byId(facts.callables, id).calls).toEqual(expected);
     },
   );
+
+  it('reads an enum member of a merged namespace as no constant', () => {
+    const merged = factsOfFiles({
+      'src/merged.ts': [
+        'export enum Level { Low, High }',
+        'export namespace Level { export const Extra = 1; }',
+        'export function pick(level: number): number {',
+        '  if (level === Level.Low) { return 1; } else if (level === Level.Extra) { return 2; }',
+        '  return 0;',
+        '}',
+      ].join('\n'),
+    });
+    expect(byId(merged.callables, 'src/merged.ts#pick').decisions).toEqual(undefined);
+  });
 });

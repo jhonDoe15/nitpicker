@@ -12,6 +12,7 @@ const rejects = [
   'function get(list, index) { if (list.length < index) { return undefined; } return list[index]; }',
   'function get(list, index) { if (index > list.size()) { throw new Error("x"); } return list[index]; }',
   'class A { get(index) { if (index > this.items.length) { return null; } return this.items[index]; } }',
+  'if (index > list.length) { throw new RangeError("x"); } log(list[index]);',
 ];
 
 const accepts = [

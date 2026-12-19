@@ -131,6 +131,15 @@ describe('engineSiblingFiles', () => {
     expect(engineSiblingFiles(request(echoEngine({ files: ['/x/a.ts', 5] })))).toBeUndefined();
   });
 
+  it('leaves the pick to Node when there is no engine binary, unless the run requires one', () => {
+    const missing = { NITPICKER_ENGINE: path.join(root, 'bin', 'no-engine') };
+
+    expect(engineSiblingFiles(request(missing))).toBeUndefined();
+    expect(() =>
+      engineSiblingFiles(request({ ...missing, NITPICKER_STRUCTURE_ENGINE: 'required' })),
+    ).toThrow(/there is no engine binary/u);
+  });
+
   it('fails a run that requires the engine when the engine fails', () => {
     const environment = { ...echoEngine({ files: [] }, 1), NITPICKER_STRUCTURE_ENGINE: 'required' };
     expect(() => engineSiblingFiles(request(environment))).toThrow(/required/u);

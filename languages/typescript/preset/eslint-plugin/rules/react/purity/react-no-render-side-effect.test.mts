@@ -33,6 +33,8 @@ tester.run('react-no-render-side-effect', rule, {
     "past.push('/next');",
     "router.prefetch('/next');",
     'const target = router.push;',
+    "const alias = router; alias.push('/next');",
+    "const nested = nav.useRouter(); nested.push('/next');",
     "window.addEventListener('resize', onResize);",
     "node.addEventListener('click', onClick);",
     "const document = useFrame(); document.addEventListener('click', onClick); document.title = title;",

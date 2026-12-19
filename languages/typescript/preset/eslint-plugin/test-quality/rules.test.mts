@@ -10,6 +10,7 @@ const EACH_CASE = 'give each case its own test with it.each';
 
 tester.run('no-shared-test-state', noSharedTestState, {
   valid: [
+    "registry[name]('./session', () => ({}));",
     'const limit = 3;',
     'let handle; beforeEach(() => { handle = open(); });',
     'class Suite { run() { registry.#reset(); } #reset() {} }',

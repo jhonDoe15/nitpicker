@@ -1,4 +1,5 @@
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { rule } from './no-unguarded-deleted-items.mts';
 
 const TYPES = [
@@ -247,4 +248,9 @@ includingTester.run('no-unguarded-deleted-items leaves including-deleted collect
       errors: [{ messageId: 'unguarded' }],
     },
   ],
+});
+
+typescriptRuleTester().run('no-unguarded-deleted-items without types', rule, {
+  valid: [{ code: 'export const live = items.filter((item) => item.isDeleted === false);' }],
+  invalid: [],
 });

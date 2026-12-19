@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { nativeCompilerPath } from '../../../adapters/typed-engine/compiler-binary.mts';
-import { createProject, factsOf, removeProject } from '../test-support/project.mts';
+import { createProject, factsOf, factsViaEngine, removeProject } from '../test-support/project.mts';
 
 const SWITCH = 'NITPICKER_TYPED_ENGINE';
 const engine = findEngine(process.env);
@@ -85,7 +85,7 @@ function statusLoggingEngine(): string {
 function factsWith(root: string, setting: string): unknown {
   vi.stubEnv(SWITCH, setting);
   try {
-    return factsOf(root);
+    return factsViaEngine(root);
   } finally {
     vi.unstubAllEnvs();
   }

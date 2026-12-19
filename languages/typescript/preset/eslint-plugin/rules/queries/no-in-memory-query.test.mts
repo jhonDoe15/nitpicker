@@ -18,6 +18,7 @@ const tester = typescriptRuleTester();
 tester.run('no-in-memory-query', rule, {
   valid: [
     inService(TYPEORM, 'return repo.count({ where: { status: "open" } });'),
+    inService(TYPEORM, 'const rows = await load(); return rows.length;'),
     inService(TYPEORM, 'const rows = await repo.find(); return rows.length > 0 ? rows : [];'),
     inService(
       TYPEORM,

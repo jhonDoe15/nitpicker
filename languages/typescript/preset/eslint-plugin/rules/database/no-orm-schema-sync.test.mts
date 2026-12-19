@@ -28,6 +28,7 @@ tester.run('no-orm-schema-sync', rule, {
     `${MIKRO} export async function start(orm) { await orm.migrator.up(); }`,
     `${MIKRO} export async function start(orm) { await orm.schema.ensureDatabase(); }`,
     'export async function start(generator) { await generator.updateSchema(); }',
+    'export class Starter { start() { return this.store.sync(); } }',
     `${TYPEORM} export async function start(db) { await db.runMigrations(); }`,
     `${SEQUELIZE} import { rimraf } from "rimraf"; export const clean = (p) => rimraf.sync(p);`,
     `${SEQUELIZE} const glob = require("glob"); export const files = glob.sync("*.ts");`,
