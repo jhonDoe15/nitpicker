@@ -160,7 +160,6 @@ const PINNED_TOOLS = [
   'pitest',
   'pitestJunit5',
   'pitestTestng',
-  'archunit',
   'asm',
   'detekt',
   'detektKotlin',
