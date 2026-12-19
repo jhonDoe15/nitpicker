@@ -1,5 +1,7 @@
 import { keepResults } from '../../jpa/jpa-source-filters.mts';
 import type { SarifLog } from '../../jpa/jpa-types.mts';
+import { maskKotlinSource } from '../../kotlin/rules/kotlin-literals.mts';
+import { classesIn } from '../../spring/unbound-keys/classes/class-members.mts';
 import { SPRING_MANAGED_CLASSES } from '../../kotlin/review-rules/spring/spring-types.mts';
 import { blankLiterals } from '../../review-rules/java-sources.mts';
 import { sourceTextReader } from '../function-locator.mts';
@@ -40,21 +42,62 @@ function managedClasses(source: string): Set<string> {
   return beans;
 }
 
-export function withoutBeanConstructors(log: SarifLog, projectRoot: string): SarifLog {
+const COLLECTION = /^(kotlin\.collections\.)?(List|Set|Map)\s*</u;
+const OTHER_IMPORT =
+  /\bimport\s+(?!kotlin\.collections\.(?:List|Set|Map)\b)([\w.]+)(?:\s+as\s+(\w+))?/gu;
+
+function readOnlyProperties(source: string): Set<string> {
+  const { code } = maskKotlinSource(source);
+  const shadowed = new Set(
+    [...code.matchAll(OTHER_IMPORT)].map(([, type, alias]) => alias ?? type?.split('.').at(-1)),
+  );
+  const properties = new Set<string>();
+  for (const declaration of classesIn({ code, kotlin: true })) {
+    for (const member of declaration.members) {
+      const match = COLLECTION.exec(member.type ?? '');
+      if (match !== null && (match[1] !== undefined || !shadowed.has(match[2]))) {
+        properties.add(`${declaration.name}.${member.name}`);
+      }
+    }
+  }
+  return properties;
+}
+
+function accessor(rule: string | undefined, method: string, field: unknown): string | undefined {
+  const prefix = rule === 'EI_EXPOSE_REP' ? 'get' : 'set';
+  if (typeof field !== 'string' || (rule !== 'EI_EXPOSE_REP' && rule !== 'EI_EXPOSE_REP2')) {
+    return undefined;
+  }
+  const [name, owner] = field.split(/[.$]/u).reverse();
+  if (!name || !owner) {
+    return undefined;
+  }
+  const signature = method.split('(')[0]?.split(/[.$]/u).slice(-2).join('.');
+  const expected = prefix + name.charAt(0).toUpperCase() + name.slice(1);
+  return signature === `${owner}.${expected}` ? `${owner}.${name}` : undefined;
+}
+
+export function withSpotbugsSourceContext(log: SarifLog, projectRoot: string): SarifLog {
   const read = sourceTextReader(projectRoot);
-  const byFile = new Map<string, Set<string>>();
+  const beans = new Map<string, Set<string>>();
+  const properties = new Map<string, Set<string>>();
   return keepResults(log, (result) => {
     const file = result.locations?.[0]?.physicalLocation?.artifactLocation?.uri;
-    const [owner] = result.message?.arguments ?? [];
-    if (
-      result.ruleId !== 'CT_CONSTRUCTOR_THROW' ||
-      file === undefined ||
-      typeof owner !== 'string'
-    ) {
+    const [subject, field] = result.message?.arguments ?? [];
+    if (file === undefined || typeof subject !== 'string') {
       return true;
     }
-    const beans = byFile.get(file) ?? managedClasses(read(file) ?? '');
-    byFile.set(file, beans);
-    return !beans.has(owner.split(/[.$]/u).at(-1) ?? '');
+    if (result.ruleId === 'CT_CONSTRUCTOR_THROW') {
+      const managed = beans.get(file) ?? managedClasses(read(file) ?? '');
+      beans.set(file, managed);
+      return !managed.has(subject.split(/[.$]/u).at(-1) ?? '');
+    }
+    const property = accessor(result.ruleId, subject, field);
+    if (property === undefined || !file.endsWith('.kt')) {
+      return true;
+    }
+    const collections = properties.get(file) ?? readOnlyProperties(read(file) ?? '');
+    properties.set(file, collections);
+    return !collections.has(property);
   });
 }

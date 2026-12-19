@@ -52,4 +52,44 @@ describe('SpotBugs source context', () => {
       'new p.Other()',
     ]);
   });
+
+  it('uses the Kotlin property type for getter and setter exposure', () => {
+    const source = [
+      'abstract class ScanSettings(val flags: Set<String>) {',
+      '  var excludes: List<String> = listOf()',
+      '  val labels: kotlin.collections.Map<String, String> = mapOf()',
+      '  var names: MutableList<String> = mutableListOf()',
+      '  val ids: Array<String> = arrayOf()',
+      '}',
+      'class Other(val excludes: MutableSet<String>)',
+    ].join('\n');
+
+    expect(
+      reported('src/ScanSettings.kt', source, [
+        ['EI_EXPOSE_REP', 'p.ScanSettings.getExcludes()', 'ScanSettings.excludes'],
+        ['EI_EXPOSE_REP2', 'p.ScanSettings.setExcludes(List)', 'ScanSettings.excludes'],
+        ['EI_EXPOSE_REP', 'p.ScanSettings.getFlags()', 'ScanSettings.flags'],
+        ['EI_EXPOSE_REP', 'p.ScanSettings.getLabels()', 'ScanSettings.labels'],
+        ['EI_EXPOSE_REP2', 'p.ScanSettings.setNames(List)', 'ScanSettings.names'],
+        ['EI_EXPOSE_REP', 'p.ScanSettings.getIds()', 'ScanSettings.ids'],
+        ['EI_EXPOSE_REP', 'p.Other.getExcludes()', 'Other.excludes'],
+        ['EI_EXPOSE_REP', 'p.ScanSettings.snapshot()', 'ScanSettings.excludes'],
+      ]),
+    ).toStrictEqual([
+      'ScanSettings.names',
+      'ScanSettings.ids',
+      'Other.excludes',
+      'ScanSettings.excludes',
+    ]);
+  });
+
+  it.each(['java.util.List', 'kotlin.collections.MutableList as List'])(
+    'keeps the mutable import %s',
+    (type) => {
+      const source = `import ${type}\nclass Data(val names: List<String>)`;
+      expect(
+        reported('src/Data.kt', source, [['EI_EXPOSE_REP', 'p.Data.getNames()', 'Data.names']]),
+      ).toStrictEqual(['Data.names']);
+    },
+  );
 });
