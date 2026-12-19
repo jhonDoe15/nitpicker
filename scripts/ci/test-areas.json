@@ -677,7 +677,7 @@
       "reason": "Call server of the Java Node helpers: loads the module URL each request names, sent by the Gradle init script and the Maven tool calls."
     },
     {
-      "file": "languages/typescript/adapters/dependency-graph/project-dependency-graph.test.mts",
+      "file": "languages/typescript/adapters/dependency-graph/project-dependency-graph.integration.test.mts",
       "kind": "repo-files",
       "calls": ["import(workerData.module)"],
       "loads": ["languages/typescript/adapters/dependency-graph/project-dependency-graph.mts"],
