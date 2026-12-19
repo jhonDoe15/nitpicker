@@ -1,8 +1,6 @@
 import { optionalText } from '../../../../../shared/values/readers.mts';
 import type { Linter } from 'eslint';
 import globals from 'globals';
-import tseslint from 'typescript-eslint';
-import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { codeExtensions } from '../../layout.mts';
 import {
   defaultStylingApproach,
@@ -33,6 +31,7 @@ import {
   storyGlobs,
   testsCleanUpAutomatically,
 } from '../typed/scope-views.mts';
+import { tseslint, nitpickerRules } from '../registry/policy-plugins.mts';
 
 export { isReactProject } from '../scope-support.mts';
 

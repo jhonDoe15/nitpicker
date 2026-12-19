@@ -27,14 +27,18 @@ export function isParser(value: unknown): value is Parser {
 }
 
 export function releasingChildren(parser: Parser): Parser {
-  const release = releaseOfCompiler();
-  if (!isRelease(release)) {
-    return parser;
-  }
-  const state: { previous: object | undefined } = { previous: undefined };
+  const state: { previous: object | undefined; release: unknown } = {
+    previous: undefined,
+    release: undefined,
+  };
   return {
     ...parser,
     parseForESLint(code, options) {
+      state.release ??= releaseOfCompiler() ?? false;
+      const { release } = state;
+      if (!isRelease(release)) {
+        return parser.parseForESLint(code, options);
+      }
       if (state.previous !== undefined) {
         release(state.previous, {});
       }
