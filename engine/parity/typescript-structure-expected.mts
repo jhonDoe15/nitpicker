@@ -16,8 +16,11 @@ let lines = 0;
 const files = readFileSync(list, 'utf8')
   .split('\n')
   .filter((line) => line !== '')
-  .map((line) => line.split('\t'));
-for (const [file, display = file] of files) {
+  .map((line) => {
+    const [file = line, display = file] = line.split('\t');
+    return [file, display] as const;
+  });
+for (const [file, display] of files) {
   try {
     const analysis = analyzeSource(readFileSync(file, 'utf8'), display);
     lines += analysis.lines;
