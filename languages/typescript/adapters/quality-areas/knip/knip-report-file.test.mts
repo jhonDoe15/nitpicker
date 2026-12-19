@@ -66,6 +66,10 @@ describe('the report knip writes to a file', () => {
     expect(outcomes[1]).toEqual(new Error('knip wrote no report; it printed: run 2 failed'));
   });
 
+  it('says so when knip gave no outcome for a run', () => {
+    expect(() => knipReportOf(undefined)).toThrow('knip gave no report');
+  });
+
   it('refuses a report that is not an object', () => {
     expect(reported('null')).toThrow('knip did not report a JSON object');
   });

@@ -5,9 +5,8 @@ type Parse = (code: string, options?: unknown) => unknown;
 type Parser = Readonly<Record<string, unknown>> & { readonly parseForESLint: Parse };
 type Release = (sourceFile: object, target: object) => void;
 
-function releaseOfCompiler(): unknown {
-  const compiler: unknown = createRequire(import.meta.resolve('typescript-eslint'))('typescript');
-  return fieldOf(compiler, 'transferSourceFileChildren');
+function compilerOfLinter(): unknown {
+  return createRequire(import.meta.resolve('typescript-eslint'))('typescript');
 }
 
 function sourceFileOf(parsed: unknown): object | undefined {
@@ -26,7 +25,10 @@ export function isParser(value: unknown): value is Parser {
   return typeof fieldOf(value, 'parseForESLint') === 'function';
 }
 
-export function releasingChildren(parser: Parser): Parser {
+export function releasingChildren(
+  parser: Parser,
+  compilerOf: () => unknown = compilerOfLinter,
+): Parser {
   const state: { previous: object | undefined; release: unknown } = {
     previous: undefined,
     release: undefined,
@@ -34,7 +36,7 @@ export function releasingChildren(parser: Parser): Parser {
   return {
     ...parser,
     parseForESLint(code, options) {
-      state.release ??= releaseOfCompiler() ?? false;
+      state.release ??= fieldOf(compilerOf(), 'transferSourceFileChildren') ?? false;
       const { release } = state;
       if (!isRelease(release)) {
         return parser.parseForESLint(code, options);

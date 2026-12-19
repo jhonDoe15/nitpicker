@@ -1,6 +1,7 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import {
   headPolicyEnvironment as untypedHeadPolicyEnvironment,
@@ -82,8 +83,12 @@ function withProject<T>(root: string, policy: Policy, run: (options: ProjectOpti
   });
 }
 
-export function factsOf(root: string, policy: Policy = {}): ProjectFacts {
+export function factsViaEngine(root: string, policy: Policy = {}): ProjectFacts {
   return withProject(root, policy, projectDesignFacts);
+}
+
+export function factsOf(root: string, policy: Policy = {}): ProjectFacts {
+  return withJavascriptOracle(() => factsViaEngine(root, policy));
 }
 
 const STRUCTURE = 'structure';
@@ -96,8 +101,10 @@ export function engineDesignAnswerOf(root: string): unknown {
 }
 
 export function findingsOf(root: string, policy: Policy = {}): Finding[] {
-  return withProject(root, policy, (options) =>
-    analyzeDesignSignals({ ...options, analyzerName: STRUCTURE }),
+  return withJavascriptOracle(() =>
+    withProject(root, policy, (options) =>
+      analyzeDesignSignals({ ...options, analyzerName: STRUCTURE }),
+    ),
   );
 }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseJson } from '../../../../../../shared/values/readers.mts';
 import { decodedValue, encodedText, type Reference } from './rule-data.mts';
 
 const plugin = { rules: {} };
@@ -30,10 +31,18 @@ describe('the registry data format', () => {
     });
   });
 
+  it('holds an object without a prototype as a plain one', () => {
+    const bare: Record<string, number> = { depth: 2 };
+    Object.setPrototypeOf(bare, null);
+
+    expect(parseJson(encodedText({ bare }, references))).toEqual({ bare: { depth: 2 } });
+  });
+
   it('refuses what it cannot hold instead of dropping it', () => {
     expect(() => encodedText({ meta: { check: () => true } }, references)).toThrow(
       '`check` is a function',
     );
+    expect(() => encodedText(() => true, references)).toThrow('`the value` is a function');
     expect(() => encodedText({ pattern: /a/u }, references)).toThrow(
       '`pattern` is not a plain object',
     );

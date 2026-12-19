@@ -7,6 +7,7 @@ import {
   createProject,
   engineDesignAnswerOf,
   factsOf,
+  factsViaEngine,
   removeProject,
 } from '../test-support/project.mts';
 
@@ -46,7 +47,7 @@ function handedBack(root: string): unknown {
 
 function factsWith(root: string, setting: string): unknown {
   vi.stubEnv(SWITCH, setting);
-  return factsOf(root);
+  return factsViaEngine(root);
 }
 
 const READ_ALIKE = {
