@@ -1,4 +1,5 @@
-import type { Rule } from 'eslint';
+import type { Linter, Rule } from 'eslint';
+import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
 import { type LazySource, loadedValue, preloadValue } from './lazy-loading.mts';
 
 const LAZY_SOURCE = Symbol.for('nitpicker.lazy-source');
@@ -10,6 +11,10 @@ export type RuleData = { readonly meta?: Fields; readonly fields?: Fields };
 
 /** What the registry knows of a parser without loading it: its plain fields and the names of its methods. */
 export type ParserData = { readonly fields?: Fields; readonly methods: readonly string[] };
+
+export type LazyParser = Linter.Parser & {
+  readonly parseForESLint: (code: string, options?: unknown) => Linter.ESLintParseResult;
+};
 
 type Implementation = { readonly create: (context: Rule.RuleContext) => Rule.RuleListener };
 
@@ -36,6 +41,15 @@ function sourceOf(value: unknown): LazySource | undefined {
   }
   const source: unknown = Reflect.get(value, LAZY_SOURCE);
   return isLazySource(source) ? source : undefined;
+}
+
+export function ruleDataOf(value: unknown, decode: (encoded: unknown) => unknown): RuleData {
+  const meta = fieldOf(value, 'meta');
+  const fields = fieldOf(value, 'fields');
+  return {
+    ...(meta === undefined ? {} : { meta: fieldsOf(decode(meta)) }),
+    ...(fields === undefined ? {} : { fields: fieldsOf(decode(fields)) }),
+  };
 }
 
 /**
@@ -72,8 +86,7 @@ function methodOf(value: unknown, name: string): Method | undefined {
   };
 }
 
-/** A parser whose plain fields come from the registry's data and whose module is loaded on its first call. */
-export function lazyParser(source: LazySource, data: ParserData): Fields {
+function lazyParser(source: LazySource, data: ParserData): Fields {
   const methods = data.methods.map((name): [string, Method] => [
     name,
     (...values) => {
@@ -85,6 +98,18 @@ export function lazyParser(source: LazySource, data: ParserData): Fields {
     },
   ]);
   return { ...data.fields, ...Object.fromEntries(methods), [LAZY_SOURCE]: source };
+}
+
+function isLazyParser(value: unknown): value is LazyParser {
+  return typeof fieldOf(value, 'parseForESLint') === 'function';
+}
+
+export function policyLazyParser(key: string, source: LazySource, data: ParserData): LazyParser {
+  const built = lazyParser(source, data);
+  if (!isLazyParser(built)) {
+    throw new TypeError(`The registry data of the parser ${key} names no parseForESLint method`);
+  }
+  return built;
 }
 
 /** Gives a rule built around another one, which `inner` returns, that rule's source, so `preloadLazy` finds it. */

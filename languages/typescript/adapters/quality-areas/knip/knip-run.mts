@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
-import { parseJson } from '../../../../../shared/values/readers.mts';
+import { messageOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { toolBinaryPath, trackTemporaryPath, untrackTemporaryPath } from '../../typed/tooling.mts';
 import {
   hasEncodedRegExp as untypedHasEncodedRegExp,
@@ -110,7 +110,7 @@ function outcomeOf(reportFile: string, printed: string): KnipOutcome {
   try {
     return readKnipReport(reportFile, printed);
   } catch (error) {
-    return error instanceof Error ? error : new Error(String(error), { cause: error });
+    return new Error(messageOf(error), { cause: error });
   }
 }
 

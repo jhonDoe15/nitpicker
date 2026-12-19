@@ -8,7 +8,7 @@ import { nativeCompilerPath } from './compiler-binary.mts';
 import { NO_ENGINE_REASON } from '../../../../shared/engine/notices/engine-notices.mts';
 import { withJavascriptOracle } from '../../../../shared/engine/notices/javascript-oracle.mts';
 import { UNANSWERED, withEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
-import { runTypedCheckParts, runTypedChecks } from './typed-checks.mts';
+import { noteIfUnanswered, runTypedCheckParts, runTypedChecks } from './typed-checks.mts';
 
 const REQUEST = { project: '/nowhere/tsconfig.json', checks: ['public-contracts'] };
 
@@ -42,6 +42,27 @@ it('answers parts with a notice when there is no engine binary', async () => {
     [UNANSWERED, UNANSWERED],
     ['The typed fact checks (unused API, design signals, public contract use) did not run'],
   ]);
+});
+
+it('notes a failed engine run as a failure', async () => {
+  const { value, runNotes, failures } = await withEngineNotices(() =>
+    Promise.resolve(
+      noteIfUnanswered({ unavailable: 'the engine ended with status 1', failed: true }),
+    ),
+  );
+
+  expect([value, runNotes.length, failures.length]).toEqual([true, 0, 1]);
+});
+
+it('notes a missing engine as a notice, and an answer as nothing', async () => {
+  const { value, runNotes, failures } = await withEngineNotices(() =>
+    Promise.resolve([
+      noteIfUnanswered({ unavailable: NO_ENGINE_REASON, missing: true }),
+      noteIfUnanswered({ checks: {}, report: undefined }),
+    ]),
+  );
+
+  expect([value, runNotes.length, failures.length]).toEqual([[true, false], 1, 0]);
 });
 
 it('fails when the engine is required and there is no binary', () => {

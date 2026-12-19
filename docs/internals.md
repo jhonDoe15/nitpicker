@@ -131,7 +131,17 @@ Contributor notes on formats and protocols that code and names cannot carry. Sou
 `NITPICKER_PROCESS_LOG=<file>` turns on a log of the Node processes a run starts. `enableProcessLog` (called first in `core/bin.mts`) makes the path absolute, creates its folder, and adds `--import=<process-log-preload module>` to `NODE_OPTIONS`, so every Node child that inherits the environment, nitpicker's own scripts and Node tools such as dependency-cruiser, loads the preload, which registers an `exit` listener. That listener appends one line with a single `appendFileSync`, so parallel processes never interleave:
 
 ```json
-{"script":"core/project-worker.mts","pid":1201,"parent":1072,"packages":["packages/p1","packages/p6"],"tasks":2,"wallMs":15634,"userCpuMs":2638,"systemCpuMs":713,"peakRssMb":315}
+{
+  "script": "core/project-worker.mts",
+  "pid": 1201,
+  "parent": 1072,
+  "packages": ["packages/p1", "packages/p6"],
+  "tasks": 2,
+  "wallMs": 15634,
+  "userCpuMs": 2638,
+  "systemCpuMs": 713,
+  "peakRssMb": 315
+}
 ```
 
 - `script`: `process.argv[1]` relative to the package root (`.mts` in a checkout, `.mjs` when installed, so compare logs of the same kind of install), the full path for a script outside it, `eval` for `--eval`.
@@ -912,7 +922,10 @@ the JavaScript host and residual ESLint: the parity tests use it as their oracle
 oracle: `withJavascriptOracle(run)` (`shared/engine/notices/javascript-oracle.mts`, an `AsyncLocalStorage` kept on
 `globalThis` like the notice scope) makes the typed checks, the structure engine and the near-duplicate search hand
 everything back to their JavaScript implementations while `run` runs; the parity tests compare the engine with it,
-and no run sets it. The findings
+and no run sets it. Tests that check the JavaScript implementations themselves run inside it too, so they cover that
+code whether or not the engine is there: the design facts helpers `factsOf` and `findingsOf`
+(`languages/typescript/preset/design/test-support/project.mts`, with `factsViaEngine` as the engine side of the
+design parity tests) and the unused-API oracle test. The findings
 cache keys a run without an engine apart (`no-engine` in `cacheKey`), so a cached report from such a run is never
 reused by a run with the engine.
 

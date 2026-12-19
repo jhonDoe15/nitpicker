@@ -61,9 +61,41 @@ describe('self package paths', () => {
     });
   });
 
+  it('maps only the subpaths of a package whose entry fields are all empty', () => {
+    const manifest = { name: '@scope/node', types: '', typings: '', main: '' };
+
+    expect(selfPackagePaths(workspace(manifest))).toEqual({ '@scope/node/*': ['./*'] });
+  });
+
   it('leaves packages alone that no workspace link points to', () => {
     expect(selfPackagePaths(workspace(EXPORTS, { linked: false }))).toBeUndefined();
     expect(selfPackagePaths(workspace({ exports: './src/index.ts' }))).toBeUndefined();
+  });
+
+  it('leaves a package alone whose manifest is not JSON', () => {
+    const project = workspace(EXPORTS);
+    writeFileSync(path.join(project, 'package.json'), '{ not json');
+
+    expect(selfPackagePaths(project)).toBeUndefined();
+  });
+
+  it('writes the mappings alone when the config declares and inherits no paths', () => {
+    expect(writtenPaths(JSON.stringify({ compilerOptions: PINNED }), workspace(EXPORTS))).toEqual({
+      '@scope/node': ['./src/index.ts'],
+      '@scope/node/alpha': ['./src/alpha.ts'],
+      '@scope/node/package.json': ['./package.json'],
+    });
+  });
+
+  it('returns the text unchanged when the config already maps every export', () => {
+    const own = {
+      '@scope/node': ['./lib/index.ts'],
+      '@scope/node/alpha': ['./lib/alpha.ts'],
+      '@scope/node/package.json': ['./package.json'],
+    };
+    const text = JSON.stringify({ compilerOptions: { ...PINNED, paths: own } });
+
+    expect(withSelfPackagePaths(text, workspace(EXPORTS))).toBe(text);
   });
 
   it('keeps inherited paths, resolved against the config that declares them', () => {
