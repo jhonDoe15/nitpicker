@@ -92,7 +92,7 @@ fn shares_file_with_allowed(classes: &Classes, facade: &str) -> bool {
 }
 
 fn feature_class(classes: &Classes, name: &str, feature: &str, root: &str, sink: &mut Vec<Found>) {
-    if matches!(feature, "config" | "configuration") && classes.meta_annotated(name, CONFIGURATION) {
+    if matches!(feature, "config" | "configuration") && classes.meta_annotated(classes.owner(name), CONFIGURATION) {
         return;
     }
     for target in &classes.main[name].references {
