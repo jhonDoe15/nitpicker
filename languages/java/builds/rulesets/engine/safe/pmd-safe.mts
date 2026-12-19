@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { pmdMoments } from './pmd-moments.mts';
 
 const FACT_CALL = /nitpicker:[A-Za-z]+\(\s*(?:'[^']*'\s*(?:,\s*'[^']*'\s*)*)?\)/gu;
@@ -72,11 +73,7 @@ function freeCopyName(file: string, taken: ReadonlySet<string>, reportDir: strin
   const candidates = Array.from({ length: taken.size + 1 }, (_, count) =>
     copyName(file, count, reportDir),
   );
-  const free = candidates.find((candidate) => !taken.has(candidate));
-  if (free === undefined) {
-    throw new Error(`no free copy name for ${file}`);
-  }
-  return free;
+  return textOf(candidates.find((candidate) => !taken.has(candidate)));
 }
 
 function copyNames(changed: ReadonlySet<string>, reportDir: string): Map<string, string> {
@@ -110,9 +107,9 @@ export function pmdSafeRulesets(rulesets: readonly string[], reportDir: string):
   const roots = rulesets.filter((file) => existsSync(file)).map((file) => path.resolve(file));
   const all = readRulesets(roots);
   const names = copyNames(changedFiles(all), reportDir);
-  for (const [file, copy] of names) {
-    const ruleset = all.get(file);
-    if (ruleset !== undefined) {
+  for (const ruleset of all.values()) {
+    const copy = names.get(ruleset.file);
+    if (copy !== undefined) {
       writeCopy(ruleset, copy, names);
     }
   }

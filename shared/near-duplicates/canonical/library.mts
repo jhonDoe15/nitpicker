@@ -1,4 +1,5 @@
 import { NONE, categoryOf, isOneOf, make, placed, present, rebuild } from '../tree/nodes.mts';
+import { textOf } from '../../values/readers.mts';
 import type { TreeNode } from '../tree/tree-types.mts';
 
 type Predicate = { readonly name: TreeNode; readonly value: TreeNode };
@@ -79,9 +80,9 @@ function implicitParameter(): TreeNode {
 
 function referenceParts(node: TreeNode): Reference | undefined {
   const groups = REFERENCE.exec(node.value ?? '')?.groups;
-  const owner = groups?.['owner'];
-  const method = groups?.['method'];
-  return owner === undefined || method === undefined ? undefined : { owner, method };
+  return groups === undefined
+    ? undefined
+    : { owner: textOf(groups['owner']), method: textOf(groups['method']) };
 }
 
 function referencePredicate(node: TreeNode): Predicate | undefined {

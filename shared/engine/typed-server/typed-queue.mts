@@ -6,9 +6,9 @@ import { whileHolds } from '../../traversal.mts';
 import { valueOr } from '../../values/attempt/attempt.mts';
 import { noRelease } from '../../values/no-ops/no-ops.mts';
 import { fieldOf, parseJson } from '../../values/readers.mts';
-import { type Job, numbered, takeLiveJob } from './typed-jobs.mts';
+import { type Job, numbered, takeLiveJob, withLiveJob } from './typed-jobs.mts';
 import { watchSize } from './size/size-watch.mts';
-import type { Engine, Served, State } from './typed-state.mts';
+import type { Engine, Running, Served, State } from './typed-state.mts';
 
 function answerLine(status: number, stderr: string): string {
   return JSON.stringify({ status, stderr });
@@ -18,14 +18,10 @@ function reply(socket: Socket, line: string): void {
   socket.end(`${line}\n`);
 }
 
-function finish(served: Served, id: number, line: string | undefined): void {
-  const running = served.state.running.get(id);
-  if (running === undefined) {
-    return;
-  }
+function finish(served: Served, running: Running, line: string | undefined): void {
   clearTimeout(running.timer);
   running.release();
-  served.state.running.delete(id);
+  served.state.running.delete(running.id);
   if (line === undefined) {
     running.job.socket.destroy();
   } else {
@@ -43,8 +39,8 @@ function stopEngine(served: Served, timedOut: number | undefined, line: string |
   const { engine } = state;
   state.engine = undefined;
   engine?.child.kill();
-  for (const id of [...state.running.keys()]) {
-    finish(served, id, id === timedOut ? line : undefined);
+  for (const running of [...state.running.values()]) {
+    finish(served, running, running.id === timedOut ? line : undefined);
   }
   next(served);
 }
@@ -53,6 +49,11 @@ function answeredId(line: string): number | undefined {
   const answer = valueOr(() => parseJson(line), undefined);
   const id = fieldOf(answer, 'id');
   return typeof fieldOf(answer, 'status') === 'number' && typeof id === 'number' ? id : undefined;
+}
+
+function answeredRun({ running }: State, line: string): Running | undefined {
+  const id = answeredId(line);
+  return [...running.values()].find((call) => call.id === id);
 }
 
 function readAnswers(served: Served, engine: Engine): (chunk: string) => void {
@@ -68,12 +69,12 @@ function readAnswers(served: Served, engine: Engine): (chunk: string) => void {
       if (served.state.engine !== engine) {
         return;
       }
-      const id = answeredId(line);
-      if (id === undefined || !served.state.running.has(id)) {
+      const running = answeredRun(served.state, line);
+      if (running === undefined) {
         stopEngine(served, undefined, undefined);
         return;
       }
-      finish(served, id, line);
+      finish(served, running, line);
       next(served);
     }
   };
@@ -155,6 +156,7 @@ function dispatch(served: Served, job: Job, { release, megabytes }: Lease): void
   const engine = state.engine ?? startedEngine(served);
   state.engine = engine;
   state.running.set(state.lastId, {
+    id: state.lastId,
     job,
     timer: limitTimer(served, state.lastId),
     release,
@@ -213,10 +215,9 @@ function dispatchedUntilRoomIsNeeded(served: Served): Semaphore | undefined {
     if (state.running.size > 0 && room.memory !== undefined) {
       return room.memory;
     }
-    const job = takeLiveJob(state);
-    if (job !== undefined) {
+    withLiveJob(state, (job) => {
       dispatch(current, job, { release: noRelease, megabytes: 0 });
-    }
+    });
   }
   if (!hasLiveJob(state)) {
     withdrawAsking(state);

@@ -1,11 +1,12 @@
 import { readdirSync } from 'node:fs';
+import { textOf } from '../../values/readers.mts';
 import type { TreeListing, TreeSources } from '../project-files-types.mts';
 
 const ROOT_DIRECTORY = '.';
 const GIT_ENTRY = '.git';
 
 function firstSegment(relative: string): string {
-  return relative.split('/')[0] ?? relative;
+  return textOf(relative.split('/')[0]);
 }
 
 function listedNames(tree: TreeListing, folders: readonly string[]): Set<string> {

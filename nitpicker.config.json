@@ -19,6 +19,7 @@
       "scripts/test-shards/repository-timeouts.mts",
       "scripts/test-coverage/coverage-provider.mts",
       "scripts/issues/score-labels-cli.mts",
+      "scripts/process-log/summarize-cli.mts",
       "scripts/release/fixed-on-integration/cli.mts",
       "core/fix/prettier-base-runner.mts",
       "languages/python/adapters/python-runner.mts",
@@ -349,7 +350,7 @@
     {
       "rule": "nitpicker/no-raised-test-timeout",
       "paths": [
-        "languages/javascript/preset/clean-project/js-clean.test.mts",
+        "languages/javascript/preset/clean-project/js-clean.integration.test.mts",
         "languages/typescript/preset/clean-projects/react-project.test.mts",
         "languages/typescript/preset/clean-projects/strict-clean.integration.test.mts"
       ],
@@ -364,6 +365,7 @@
         "scripts/reference/kotlin-scan-registry.mjs",
         "scripts/reference/pmd-rulesets.mjs",
         "scripts/reference/registry-files.mjs",
+        "scripts/reference/rule-meta/run-mode.mjs",
         "shared/lists/items.mjs",
         "languages/typescript/adapters/test-runners/node-test/restore-mocks.cjs"
       ],
@@ -591,9 +593,9 @@
           "runner-js-acceptance": {
             "language": "javascript",
             "include": [
-              "languages/javascript/preset/clean-project/runner-projects.test.mts",
-              "languages/javascript/preset/clean-project/runner-switch.test.mts",
-              "languages/javascript/preset/clean-project/test-runners.test.mts"
+              "languages/javascript/preset/clean-project/runner-projects.integration.test.mts",
+              "languages/javascript/preset/clean-project/runner-switch.integration.test.mts",
+              "languages/javascript/preset/clean-project/test-runners.integration.test.mts"
             ],
             "testTimeoutMs": 180000,
             "hookTimeoutMs": 180000,

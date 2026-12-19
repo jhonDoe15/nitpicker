@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { collectJavaReport } from '../../java-diff.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
-import { NO_ENGINE_REASON } from '../../../../../shared/engine/notices/engine-notices.mts';
+import {
+  NO_ENGINE_REASON,
+  engineNoticeMessage,
+} from '../../../../../shared/engine/notices/engine-notices.mts';
 
 /** The build tool to run, by its command: `{ gradle }` or `{ maven }`. */
 export type BuildCommand = { readonly gradle: string } | { readonly maven: string };
@@ -117,6 +120,17 @@ export function withoutEngineDepartures(rows: readonly string[]): string[] {
 }
 
 export const ENGINE_OFF = `did not run: ${NO_ENGINE_REASON}`;
+
+export function engineOffNotice(unchecked: string, label: string): string {
+  return engineNoticeMessage({
+    step: '',
+    tool: '',
+    unchecked,
+    label,
+    reason: NO_ENGINE_REASON,
+    failed: false,
+  });
+}
 
 export function byErrorProne(notes: readonly string[]): [string[], string[]] {
   return [

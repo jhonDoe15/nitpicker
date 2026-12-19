@@ -71,6 +71,22 @@ describe('describeModule test roots of other compilers and outside the module', 
     ]);
   });
 
+  it('reads an empty build-helper source as the module directory itself', () => {
+    const helper = plugin(
+      'build-helper-maven-plugin',
+      '<executions><execution><goals><goal>add-source</goal></goals><configuration>' +
+        '<sources><source/></sources></configuration></execution></executions>',
+      'org.codehaus.mojo',
+    );
+
+    const module = soloModule(inBuild(helper));
+
+    expect(module.sourceRoots).toEqual([
+      path.join(module.basedir, 'src/main/java'),
+      module.basedir,
+    ]);
+  });
+
   it('lists the existing build-helper roots it keeps out, so the run can name them', () => {
     const shared = mkdtempSync(path.join(tmpdir(), 'nitpicker-shared-root-'));
     const helper = plugin(

@@ -1,5 +1,4 @@
-import { realpathSync, writeFileSync, writeSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { writeFileSync, writeSync } from 'node:fs';
 import {
   PROBE_FILE,
   currentDrift,
@@ -8,6 +7,7 @@ import {
   runProbe,
   withEngineGaps,
 } from '../languages/java/adapters/overlaps/test-support/probe-run.mts';
+import { probeCommand } from './overlap-probe/probe-command.mts';
 import { fieldAt, fieldsOf } from './json/fields.mts';
 
 const OPTIONS = ['gradle', 'maven', 'build'];
@@ -48,17 +48,15 @@ function driftReport({
   ].join('\n');
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  const options = { ...runOptions(process.argv), environment: process.env };
-  if (process.argv.includes('--check')) {
-    const drift = currentDrift(options);
-    if (!drift.formatted || drift.closedGaps.length > 0) {
-      writeSync(STDERR, `${driftReport(drift)}\n`);
-      process.exitCode = 1;
-    }
-  } else {
+const options = { ...runOptions(process.argv), environment: process.env };
+process.exitCode = probeCommand(process.argv, {
+  drift: () => currentDrift(options),
+  regenerate() {
     const committed = readProbe();
     const fresh = runProbe(sourcesOf(fieldAt(committed, 'sources')), options);
     writeFileSync(PROBE_FILE, printProbe(withEngineGaps(fresh, committed)));
-  }
-}
+  },
+  report(drift) {
+    writeSync(STDERR, `${driftReport(drift)}\n`);
+  },
+});
