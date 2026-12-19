@@ -35,9 +35,11 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   [Score labels](CONTRIBUTING.md#batching-issues-into-pull-requests)). The `issue-score` workflow
   keeps every score label current; nobody sets one by hand.
 - Pick the next issue by its `score:` label, highest first. An `impact: small` issue starts only when
-  no `impact: high` or `impact: medium` issue is available to start. An `impact: negligible` issue that
-  blocks no open issue stays on hold (#4472, #4574); one that blocks open work starts when its score puts it
-  first.
+  no `impact: high` or `impact: medium` issue is available to start. An `impact: negligible` issue
+  starts when its score puts it first, like any other: one that blocks open work, or one so small and
+  clear (`size: XS`, `scope: clear`, about one line) that its score is high enough. Most negligible
+  issues are too big for their worth and stay on hold (#4472, #4574, #4585). A tiny, clear issue can go to a
+  small, cheap model, one issue per unit, so trying it costs little.
 - Fixed on `integration` is not fixed on `main`: closing keywords only close issues once the fix
   reaches `main`. So:
   - A pull request names every issue it fixes, each with its own closing keyword (`Fixes #1`,
