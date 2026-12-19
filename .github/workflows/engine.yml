@@ -63,7 +63,8 @@ jobs:
             await selectWorkflowJobs({ github, context, core, workflow: '.github/workflows/engine.yml' });
 
   # Builds the engine and compares its findings on the Java fixtures with the findings PMD gave for
-  # the same rules (engine/tests/expected). The JDK supplies the class files the type index reads.
+  # the same rules (engine/tests/expected). The JDK supplies the class files the type index reads. JDK 17 and 25
+  # are installed next to the default 21 for the javac lint comparison (JAVA_HOME_17_X64, JAVA_HOME_25_X64).
   engine:
     needs: changes
     if: needs.changes.outputs.run == 'true'
@@ -74,7 +75,10 @@ jobs:
       - uses: actions/setup-java@v6.1.0
         with:
           distribution: temurin
-          java-version: 21
+          java-version: |
+            17
+            25
+            21
       # The checks that need types ask the TypeScript 7 compiler of the installed packages.
       - uses: actions/setup-node@v7.1.0
         with:

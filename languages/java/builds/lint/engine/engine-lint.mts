@@ -35,8 +35,9 @@ const REPORT = 'report.json';
 const ENGINE_TIMEOUT_MS = 15 * 60 * 1000;
 const FILES = 'files.txt';
 const CLASSPATH = 'classpath.txt';
-const MATCHED_JAVAC = 21;
-const ON_BY_DEFAULT = ['dep-ann', 'strictfp', 'synchronization', 'removal'];
+const MATCHED_JAVAC: ReadonlySet<number> = new Set([17, 21, 25]);
+const IDENTITY_FROM = 25;
+const ON_BY_DEFAULT = ['dep-ann', 'strictfp', 'removal'];
 const JAVA_VERSION = /^JAVA_VERSION="(?:1\.)?(\d+)/mu;
 
 function javacHome(javac: string): string | undefined {
@@ -51,10 +52,23 @@ function javacMajor(home: string): number | undefined {
   return version === undefined ? undefined : Number(version);
 }
 
-function lintedCategories(plan: LintPlan): ReadonlySet<string> {
+function lockCategory(major: number): string {
+  return major >= IDENTITY_FROM ? 'identity' : 'synchronization';
+}
+
+function lintedCategories(plan: LintPlan, major: number): ReadonlySet<string> {
   const option =
     typeof plan['lintCategories'] === 'string' ? plan['lintCategories'] : MAIN_CATEGORIES;
-  return new Set([...option.replace(/^-Xlint:/u, '').split(','), ...ON_BY_DEFAULT]);
+  return new Set([
+    ...option.replace(/^-Xlint:/u, '').split(','),
+    ...ON_BY_DEFAULT,
+    lockCategory(major),
+  ]);
+}
+
+function matchedJavac(): string {
+  const majors = [...MATCHED_JAVAC].map(String);
+  return `${majors.slice(0, -1).join(', ')} and ${String(majors.at(-1))}`;
 }
 
 export function engineLintReason(plan: LintPlan): string | undefined {
@@ -63,9 +77,9 @@ export function engineLintReason(plan: LintPlan): string | undefined {
     return `it cannot read the JDK of ${plan.javac}`;
   }
   const major = javacMajor(home);
-  if (major !== MATCHED_JAVAC) {
+  if (major === undefined || !MATCHED_JAVAC.has(major)) {
     const runs = major === undefined ? 'an unknown javac' : `javac ${String(major)}`;
-    return `the lint compile runs ${runs}, and the engine matches javac ${String(MATCHED_JAVAC)}`;
+    return `the lint compile runs ${runs}, and the engine matches javac ${matchedJavac()}`;
   }
   if (lombokPath(plan).length > 0) {
     return 'Lombok runs in the lint compile';
@@ -109,8 +123,13 @@ function handedFile(categories: ReadonlySet<string>, handBack: unknown): string[
     : [];
 }
 
-function answered(plan: LintPlan, report: unknown, sources: ReadonlySet<string>): EngineLint {
-  const categories = lintedCategories(plan);
+function answered(
+  plan: LintPlan,
+  report: unknown,
+  sources: ReadonlySet<string>,
+  home: string,
+): EngineLint {
+  const categories = lintedCategories(plan, javacMajor(home) ?? 0);
   const handed = new Set(
     listOf(fieldOf(report, 'handBacks'))
       .flatMap((entry) => handedFile(categories, entry))
@@ -153,7 +172,7 @@ function ran(plan: LintPlan, sources: readonly string[], call: EngineCall): Engi
     );
     return undefined;
   }
-  return answered(plan, parsed, new Set(sources));
+  return answered(plan, parsed, new Set(sources), home);
 }
 
 /**

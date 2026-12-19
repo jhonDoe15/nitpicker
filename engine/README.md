@@ -4198,11 +4198,15 @@ class files `javac` writes for `tests/fixtures/javac`; `tests/expected/javac.jso
 them, and `parity/javac/run.sh` writes it again. `--rules _JavacNames` lists the names of a source list, and
 `parity/javac/compare.py report.json <classes dir> [-v]` compares them with compiled classes.
 
-`--rules _JavacLint` is the start of reporting the `-Xlint` warnings from the type index instead of a second
-compile (#2430). It reports `rawtypes` alone for now, as `found raw type: List` at the line of the name, without
-honoring `@SuppressWarnings`, and nothing in the TypeScript side reads it yet. `tests/javac_lint.rs` compares it
-with the warnings `javac` 21 gives for `tests/fixtures/javac-lint`; `parity/javac/lint.sh` writes
-`tests/expected/javac-lint.json` again.
+`--rules _JavacLint` reports the `-Xlint:rawtypes,unchecked,deprecation,removal,cast` warnings and the categories
+javac keeps on by default from the type index instead of a second compile (#2430), without honoring
+`@SuppressWarnings`, and hands a file back for the categories it cannot settle. It matches javac 17, 21 and 25, the
+major of the `--jdk` JDK: javac 25 names the value-based lock category `identity` instead of `synchronization`, and
+javac 17 does not take `? extends Object` as `?` when it checks whether a type is reifiable (a cast to a class type
+still does). `tests/javac_lint.rs` compares it with the warnings each of those javacs gives for
+`tests/fixtures/javac-lint`, with the JDK of `NITPICKER_JDK_<major>`, `JAVA_HOME_<major>_X64` or `JAVA_HOME` (a
+major with no JDK is skipped, and fails the test under `CI`); `parity/javac/lint.sh` writes
+`tests/expected/javac-lint.json` (javac 21) or `javac-lint-<major>.json` again with the javac of `JAVA_HOME`.
 
 - Anonymous and local classes (`Outer$1`, `Outer$1Local`) are numbered per enclosing class and simple name, in
   the order the compiler works through the code: members in source order, and inside a call the receiver, then
