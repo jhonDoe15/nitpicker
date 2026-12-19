@@ -58,6 +58,7 @@ import type {
   ReadModules,
   PrepareRequest,
 } from './typed/maven-build-types.mts';
+import { runnerEnvironment } from './parallel/calls/call-environment.config.mts';
 
 const REPORT_CLOCK_SKEW_MS = 2000;
 
@@ -238,7 +239,13 @@ function presetInWork(
   options: MavenPresetOptions,
   work: string,
 ): MavenPresetRun {
-  const { policy = {}, configs, environment = {}, pitDeadline, onModules } = options;
+  const {
+    policy = {},
+    configs,
+    environment = runnerEnvironment(),
+    pitDeadline,
+    onModules,
+  } = options;
   const run = mavenRunOf(projectRoot, options);
   const request = { policy, environment, configs, work, onModules };
   const { modules, built, scope, kotlin, timedOut, failed, ...prepared } = prepare(run, request);

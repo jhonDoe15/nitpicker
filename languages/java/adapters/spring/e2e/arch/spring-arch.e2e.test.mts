@@ -18,16 +18,16 @@ import {
   textOf,
 } from '../../../../../../shared/values/readers.mts';
 import {
-  springArchPaths,
-  springArchRanOn,
+  springArchEngineMissing,
+  springArchRanOnEngine,
 } from '../../../../builds/spring-arch/test-support/spring-arch-paths.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 
-describe.skipIf(!enabled).each(springArchPaths(process.env))(
-  'Spring architecture rules on a Spring project ($name)',
-  ({ name, environment }) => {
+describe.skipIf(!enabled || springArchEngineMissing(process.env))(
+  'Spring architecture rules on a Spring project on the engine',
+  () => {
     let projectRoot: string | undefined;
 
     beforeAll(() => {
@@ -44,7 +44,7 @@ describe.skipIf(!enabled).each(springArchPaths(process.env))(
           `-Pnitpicker.spring.roles=${String(roles)}`,
           'nitpickerSpringArch',
         ],
-        { cwd: projectRoot, encoding: 'utf8', timeout: 180_000, env: environment },
+        { cwd: projectRoot, encoding: 'utf8', timeout: 180_000, env: process.env },
       );
       if (result.status !== 0) {
         throw new Error(`Gradle failed: ${result.stderr}`);
@@ -65,7 +65,9 @@ describe.skipIf(!enabled).each(springArchPaths(process.env))(
         ),
       );
 
-      expect(springArchRanOn(path.join(String(projectRoot), 'build', 'nitpicker'))).toBe(name);
+      expect(springArchRanOnEngine(path.join(String(projectRoot), 'build', 'nitpicker'))).toBe(
+        true,
+      );
       expect(fieldOf(report, 'root')).toBe('shop');
       expect(
         listOf(fieldOf(report, 'violations')).map((violation) => {
@@ -77,9 +79,9 @@ describe.skipIf(!enabled).each(springArchPaths(process.env))(
   },
 );
 
-describe.skipIf(!enabled).each(springArchPaths(process.env))(
-  'Aggregate rules on a jMolecules project without Spring ($name)',
-  ({ name, environment }) => {
+describe.skipIf(!enabled || springArchEngineMissing(process.env))(
+  'Aggregate rules on a jMolecules project without Spring on the engine',
+  () => {
     let projectRoot: string | undefined;
 
     beforeAll(() => {
@@ -88,7 +90,7 @@ describe.skipIf(!enabled).each(springArchPaths(process.env))(
       const result = spawnSync(
         gradle,
         ['--console=plain', '--quiet', '-I', INIT_SCRIPT, 'nitpickerSpringArch'],
-        { cwd: projectRoot, encoding: 'utf8', timeout: 180_000, env: environment },
+        { cwd: projectRoot, encoding: 'utf8', timeout: 180_000, env: process.env },
       );
       if (result.status !== 0) {
         throw new Error(`Gradle failed: ${result.stderr}`);
@@ -109,7 +111,9 @@ describe.skipIf(!enabled).each(springArchPaths(process.env))(
         ),
       );
 
-      expect(springArchRanOn(path.join(String(projectRoot), 'build', 'nitpicker'))).toBe(name);
+      expect(springArchRanOnEngine(path.join(String(projectRoot), 'build', 'nitpicker'))).toBe(
+        true,
+      );
       expect({ root: fieldOf(report, 'root'), violations: fieldOf(report, 'violations') }).toEqual({
         root: null,
         violations: [
