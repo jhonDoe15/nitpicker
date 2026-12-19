@@ -16,6 +16,7 @@ on:
       - 'spec/**'
       - 'evals/**'
       - 'skills/**'
+      - 'engine/**'
       - 'Dockerfile'
       - '.dockerignore'
       - 'README.md'
@@ -100,8 +101,9 @@ jobs:
           nitpicker --all
           SMOKE
 
-  # Builds the engine once for the test, self-gate and installed jobs. Without it the lint runner writes a notice
-  # instead of linting, so the oxlint and ESLint tests and the gate's own lint have nothing to check.
+  # Builds the engine once for the test, self-gate and installed jobs. Without it the lint runner, the typed fact
+  # checks, the structure analyzer and the near-duplicate search write a notice instead of checking, so their
+  # tests and the gate's own checks have nothing to check.
   # It runs whenever either of them does, and reuses the no-LTO build and cache of java-e2e.yml.
   engine:
     if: >-
@@ -291,6 +293,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARD_COUNT: ${{ strategy.job-total }}
           SELF_GATE_BASE: ${{ github.event.pull_request.base.sha || (github.ref_name == 'integration' && github.event.before) || 'origin/main' }}
+          NITPICKER_ENGINE: ${{ github.workspace }}/engine/target/release/nitpicker-engine
         run: |
           node core/cli.mts --base "$SELF_GATE_BASE" --shard-count "$SHARD_COUNT" --shard-index "$((SHARD - 1))" \
             --output "reports/shards/$((SHARD - 1))"

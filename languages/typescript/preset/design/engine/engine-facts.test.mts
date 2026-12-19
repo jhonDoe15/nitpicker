@@ -1,3 +1,4 @@
+import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { nativeCompilerPath } from '../../../adapters/typed-engine/compiler-binary.mts';
@@ -101,7 +102,7 @@ describe.runIf(hasEngine)('scripts that declare types in documentation comments'
     const root = projectWith(source);
 
     expect(handedBack(root)).toBeUndefined();
-    expect(factsWith(root, 'required')).toEqual(factsWith(root, 'off'));
+    expect(factsWith(root, 'required')).toEqual(withJavascriptOracle(() => factsOf(root)));
   });
 
   it.each(Object.entries(READ_DIFFERENTLY))(
@@ -112,7 +113,7 @@ describe.runIf(hasEngine)('scripts that declare types in documentation comments'
       expect(handedBack(root)).toMatch(
         /^(?:.*\/)?case\.js declares types in documentation comments that the two compilers read differently$/u,
       );
-      expect(factsWith(root, 'required')).toEqual(factsWith(root, 'off'));
+      expect(factsWith(root, 'required')).toEqual(withJavascriptOracle(() => factsOf(root)));
     },
   );
 });
