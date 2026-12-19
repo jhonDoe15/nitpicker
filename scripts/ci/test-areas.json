@@ -35,6 +35,8 @@
         "scripts/gen-overlap-probe.mts",
         "scripts/knip-plugins/write-plugin-table.mts",
         "scripts/record-eslint-reports.mts",
+        "scripts/issues/score-labels-cli.mts",
+        "scripts/release/fixed-on-integration/cli.mts",
         "scripts/rule-cost/**",
         "scripts/rule-plugins/**",
         "scripts/shard-weights/**",

@@ -84,7 +84,7 @@ requests start fewer CI runs, and every change still passes the same checks.
   issue's score. The score label is the own score plus the shares received. Impact labels never
   carry what an issue unblocks; the share does. `scripts/issues/score.mts` and
   `scripts/issues/share.mts` hold the weights, the share and the buckets, and
-  `scripts/issues/score-labels.mts` sweeps every open issue: it prints the changes, and applies
+  `scripts/issues/score-labels-cli.mts` sweeps every open issue: it prints the changes, and applies
   them with `--apply`. The `issue-score` workflow runs it when an impact, size, confidence or score
   label changes, when an issue opens, closes or reopens, and every six hours, since a blocked-by link
   change fires no workflow event. Like every issue workflow it runs the copy on the default branch,
@@ -113,7 +113,7 @@ requests start fewer CI runs, and every change still passes the same checks.
   can still ship alone.
 - **Fixed on integration.** Closing keywords close an issue only when its fix reaches `main`, so
   until the next main merge a fixed issue still looks open. The `fixed-on-integration` workflow
-  runs `scripts/release/fixed-on-integration/fixed-on-integration.mts` on every push. On
+  runs `scripts/release/fixed-on-integration/cli.mts` on every push. On
   `integration` it gives each open issue that a merged pull request names with a closing keyword
   the `status: fixed-on-integration` label and a ``Fixed on `integration` by #<PR>.`` comment. On
   `main` it closes the labelled issues whose fixing pull requests are now on `main`. Without
