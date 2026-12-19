@@ -1,5 +1,6 @@
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { containedPath } from '../../../../../../shared/paths/contained-path.mts';
 import { collectJavaFindings } from '../../../../adapters/java-diff.mts';
 import { reportsUnder } from './report-parity.mts';
 
@@ -11,8 +12,14 @@ const FIXTURES = path.resolve(import.meta.dirname, '../../../../adapters/fixture
 const DUPLICATE_REPORTS =
   /(?:^|\/)(?:jscpd(?:-renamed)?\/|(?:renamed-)?(?:kotlin-)?duplicates\.json$)/u;
 
+function within(base: string, name: string): string {
+  return containedPath(path.resolve(base), name, {
+    outside: (item) => `${item} is outside ${base}`,
+  });
+}
+
 export function fixtureProject(source: string, root: string): string {
-  cpSync(path.join(FIXTURES, source), root, { recursive: true });
+  cpSync(within(FIXTURES, source), root, { recursive: true });
   return root;
 }
 
@@ -23,8 +30,9 @@ export function gradleModulesProject(root: string, name: string, modules: Parity
     `rootProject.name = '${name}'\n${modules.map(([, module]) => `include '${module}'\n`).join('')}`,
   );
   for (const [sources, module] of modules) {
-    cpSync(path.join(FIXTURES, sources), path.join(root, module), { recursive: true });
-    rmSync(path.join(root, module, 'settings.gradle'), { force: true });
+    const moduleRoot = within(root, module);
+    cpSync(within(FIXTURES, sources), moduleRoot, { recursive: true });
+    rmSync(path.join(moduleRoot, 'settings.gradle'), { force: true });
   }
   return root;
 }

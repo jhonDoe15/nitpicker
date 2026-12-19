@@ -6,7 +6,9 @@ export type EnvironmentChange = {
   readonly unset: readonly string[];
   readonly replaceEnvironment: boolean;
 };
-export type StderrStream = Pick<NodeJS.WriteStream, 'write'>;
+const WRITE = 'write';
+
+export type StderrStream = Pick<NodeJS.WriteStream, typeof WRITE>;
 export type StderrScope = { readonly text: () => string; readonly restore: () => void };
 
 function removeAll(target: NodeJS.ProcessEnv, names: Iterable<string>): void {
@@ -53,14 +55,14 @@ function callbackOf(values: readonly unknown[]): (() => void) | undefined {
 
 function replaceWrite(stream: StderrStream, descriptor: PropertyDescriptor | undefined): void {
   if (descriptor === undefined) {
-    Reflect.deleteProperty(stream, 'write');
+    Reflect.deleteProperty(stream, WRITE);
     return;
   }
-  Object.defineProperty(stream, 'write', descriptor);
+  Object.defineProperty(stream, WRITE, descriptor);
 }
 
 export function withStderr(stream: StderrStream, file: string | undefined): StderrScope {
-  const original = Object.getOwnPropertyDescriptor(stream, 'write');
+  const original = Object.getOwnPropertyDescriptor(stream, WRITE);
   const descriptor = file === undefined ? undefined : openSync(file, 'w');
   const kept: string[] = [];
   function write(chunk: unknown, ...rest: unknown[]): boolean {
@@ -76,7 +78,7 @@ export function withStderr(stream: StderrStream, file: string | undefined): Stde
     }
     return true;
   }
-  Object.defineProperty(stream, 'write', { value: write, configurable: true, writable: true });
+  Object.defineProperty(stream, WRITE, { value: write, configurable: true, writable: true });
   return {
     text: () => kept.join(''),
     restore() {

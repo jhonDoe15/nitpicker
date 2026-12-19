@@ -1,3 +1,4 @@
+import { Console } from 'node:console';
 import { tmpdir } from 'node:os';
 import { writeSync } from 'node:fs';
 import { CALL_DONE } from '../call-protocol.mts';
@@ -12,7 +13,7 @@ export function environmentValue(name: string): string {
 
 export function logged(text: string): void {
   process.stderr.write(text);
-  console.error('console line');
+  new Console(process.stderr).error('console line');
 }
 
 export function beside(): string {

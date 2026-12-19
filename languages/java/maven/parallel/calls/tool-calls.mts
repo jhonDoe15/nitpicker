@@ -18,7 +18,6 @@ type Bridge = {
 const WORKER = checkoutModuleUrl(new URL('tool-calls-worker.mjs', import.meta.url));
 const ANSWER_GRACE_MS = 60_000;
 const WAIT_STEP_MS = 1000;
-const bridges: { current: Bridge | undefined } = { current: undefined };
 
 function startBridge(): Bridge {
   const signal = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
@@ -32,12 +31,23 @@ function startBridge(): Bridge {
   return bridge;
 }
 
-function liveBridge(): Bridge {
-  if (bridges.current === undefined || bridges.current.isDead) {
-    bridges.current = startBridge();
-  }
-  return bridges.current;
+function bridgeSlot(): { readonly live: () => Bridge; readonly forget: () => Bridge | undefined } {
+  const held: Bridge[] = [];
+  return {
+    live() {
+      const [existing] = held;
+      if (existing !== undefined && !existing.isDead) {
+        return existing;
+      }
+      const started = startBridge();
+      held.splice(0, held.length, started);
+      return started;
+    },
+    forget: () => held.splice(0)[0],
+  };
 }
+
+const slot = bridgeSlot();
 
 function received(bridge: Bridge, id: number): readonly unknown[] | undefined {
   for (const message of messagesOn(bridge.replies)) {
@@ -65,7 +75,7 @@ function answerOf(bridge: Bridge, id: number, rounds: number): readonly unknown[
 }
 
 export function runToolCalls(tasks: readonly ToolCallTask[], limit: number): readonly unknown[] {
-  const bridge = liveBridge();
+  const bridge = slot.live();
   bridge.next += 1;
   const id = bridge.next;
   bridge.worker.postMessage({
@@ -84,7 +94,5 @@ export function runToolCalls(tasks: readonly ToolCallTask[], limit: number): rea
 }
 
 export function stopToolCalls(): void {
-  const bridge = bridges.current;
-  bridges.current = undefined;
-  bridge?.worker.postMessage({ stop: true });
+  slot.forget()?.worker.postMessage({ stop: true });
 }

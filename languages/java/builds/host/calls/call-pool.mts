@@ -137,7 +137,9 @@ function borrowed(idle: Server[], all: Set<Server>): Server | undefined {
     }
   }
   const server = live.pop();
-  idle.push(...live);
+  for (const kept of live) {
+    idle.push(kept);
+  }
   return server;
 }
 
