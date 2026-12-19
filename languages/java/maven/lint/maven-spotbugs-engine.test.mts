@@ -10,8 +10,14 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
+import {
+  DROPPED_EXCLUDE_FILE,
+  omittedDetectorNames,
+} from '../../builds/spotbugs/detectors/spotbugs-detectors.mts';
 import { runSpotbugs } from '../maven-lint.mts';
 import { parseJson, textsOf } from '../../../../shared/values/readers.mts';
+import { classFile } from '../test-support/class-constants.mts';
 import { sourceModule } from '../__tests__/maven-lint-support.mts';
 
 const EMPTY_SARIF = JSON.stringify({
@@ -39,6 +45,7 @@ function script(file: string, lines: readonly string[]): string {
 function runWith(
   engineFails: boolean,
   extraEnvironment: Record<string, string> = {},
+  addSources?: (source: string, classes: string) => void,
 ): { readonly runs: string[][]; readonly reportDir: string; readonly external: string } {
   const basedir = mkdtempSync(path.join(tmpdir(), 'nitpicker-spotbugs-engine-run-'));
   roots.push(basedir);
@@ -63,6 +70,7 @@ function runWith(
   mkdirSync(classes, { recursive: true });
   writeFileSync(path.join(source, 'A.java'), 'class A {}');
   writeFileSync(path.join(classes, 'A.class'), '');
+  addSources?.(source, classes);
   // A class directory stands in for an external jar: an empty file would read as a jar of unknown content.
   const external = path.join(basedir, 'repository/lib-classes');
   mkdirSync(external, { recursive: true });
@@ -89,6 +97,19 @@ function runWith(
   return { runs, reportDir, external };
 }
 
+function expectFallback(args: readonly string[] = [], reportDir: string): void {
+  expect(args.slice(args.indexOf('-pluginList'), args.indexOf('-output'))).toStrictEqual([
+    '-pluginList',
+    'plugin.jar',
+    '-omitVisitors',
+    omittedDetectorNames([]).join(','),
+    '-exclude',
+    path.join(reportDir, DROPPED_EXCLUDE_FILE),
+    '-exclude',
+    path.join(GRADLE_DIRECTORY, 'security', 'exclude.xml'),
+  ]);
+}
+
 describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () => {
   it('starts SpotBugs while the engine runs, omitting the detectors the engine took over after the plugin list', () => {
     const { runs, reportDir } = runWith(false);
@@ -111,13 +132,34 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
     expect(readFileSync(path.join(reportDir, 'spotbugs-engine-visible.txt'), 'utf8')).toBe('');
   });
 
-  it('runs SpotBugs again with every pattern when the engine fails', () => {
+  it('runs SpotBugs again with only the deliberate drops when the engine fails', () => {
     const { runs, reportDir } = runWith(true);
 
     expect(runs).toHaveLength(2);
     expect(runs[0]).toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
-    expect(runs[1]).not.toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
-    expect(runs[1]).not.toContain('-omitVisitors');
+    expectFallback(runs[1], reportDir);
+  });
+
+  it('keeps the whole module on the engine when Loggers.java declares only Sample', () => {
+    const { runs, reportDir } = runWith(
+      false,
+      { NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' },
+      (source, classes) => {
+        mkdirSync(path.join(source, 'demo'));
+        mkdirSync(path.join(classes, 'demo'));
+        writeFileSync(path.join(source, 'demo/Loggers.java'), 'package demo; class Sample {}');
+        writeFileSync(
+          path.join(classes, 'demo/Sample.class'),
+          classFile({ sourceFile: 'Loggers.java' }),
+        );
+      },
+    );
+
+    const source = path.resolve(reportDir, '../src');
+    expect(runs).toEqual([]);
+    expect(readFileSync(path.join(reportDir, 'spotbugs-engine-sources.txt'), 'utf8')).toBe(
+      [path.join(source, 'A.java'), path.join(source, 'demo/Loggers.java'), ''].join('\n'),
+    );
   });
 
   it('starts no SpotBugs when the engine covers every enabled detector', () => {
@@ -130,11 +172,10 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
     expect(readFileSync(path.join(reportDir, 'spotbugs-engine.sarif'), 'utf8')).toBe(EMPTY_SARIF);
   });
 
-  it('runs SpotBugs once with every pattern when the engine covering the detectors fails', () => {
+  it('runs SpotBugs once with only the deliberate drops when the engine ran alone and failed', () => {
     const { runs, reportDir } = runWith(true, { NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' });
 
     expect(runs).toHaveLength(1);
-    expect(runs[0]).not.toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
-    expect(runs[0]).not.toContain('-omitVisitors');
+    expectFallback(runs[0], reportDir);
   });
 });
