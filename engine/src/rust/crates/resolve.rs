@@ -83,8 +83,8 @@ enum Position<'f> {
 }
 
 /// What a model keeps between the lookups of one file: the scopes it has read and the globs it has resolved. The keys
-/// are the places of the nodes (their bytes and kind), so a cache is valid for one text under one path. Only
-/// `rules::crates` makes one, per file.
+/// are the places of the nodes (their bytes and kind), so a cache is valid for one text under one path. The rules that
+/// check a file share one through `rules::crates`.
 #[derive(Default)]
 pub(in crate::rust) struct Cache {
     scopes: RefCell<HashMap<(usize, usize, u16), Arc<Scope>>>,

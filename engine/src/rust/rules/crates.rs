@@ -40,9 +40,10 @@ fn model_of(file: &SourceFile) -> Model<'_> {
 }
 
 /// The canonical path of the node `id` of the view's tree, `None` for what the model cannot place: a local variable,
-/// a generic parameter, a `select!` branch binding, a method of a value, `Self`, and a name a definition gives. A node
-/// with a counterpart in the file's tree is asked as that node; a node inside a macro's arguments is asked by its
-/// written text, in the scope of the macro's token tree.
+/// a generic parameter, a `select!` branch binding, a method of a value, `Self`, a name a definition, an alias or a
+/// pattern gives, and any node that is not a call, a macro call, a path, a type or a name. A node with a counterpart in
+/// the file's tree is asked as that node; a node inside a macro's arguments is asked by its written text, in the scope
+/// of the macro's token tree.
 pub fn resolved(view: &View, id: u32) -> Option<String> {
     let written = written(view, id)?;
     let first = written.split("::").next().unwrap_or(written);
@@ -72,9 +73,27 @@ fn written<'v>(view: &View<'v>, id: u32) -> Option<&'v str> {
     }
 }
 
+/// Whether the identifier names a definition, an alias or a pattern's binding, not a use. A struct literal's type is a
+/// use, and a path's last segment is part of the path, which is asked instead.
 fn names_a_binding(view: &View, id: u32) -> bool {
-    view.parent(id)
-        .is_some_and(|outer| ["name", "pattern", "alias"].iter().any(|field| view.field(outer, field) == Some(id)))
+    let named = view.parent(id).is_some_and(|outer| {
+        let definition = view.field(outer, "name") == Some(id) && view.kind(outer) != "struct_expression";
+        definition || view.field(outer, "alias") == Some(id)
+    });
+    named || in_pattern(view, id)
+}
+
+/// Whether the node is part of a pattern: the pattern of a `let`, `for`, `match` arm, parameter or `select!` branch, or
+/// the parameters of a closure.
+fn in_pattern(view: &View, id: u32) -> bool {
+    let mut at = id;
+    while let Some(outer) = view.parent(at) {
+        if view.field(outer, "pattern") == Some(at) || view.kind(outer) == "closure_parameters" {
+            return true;
+        }
+        at = outer;
+    }
+    false
 }
 
 /// Whether the node lies in the handler of a `select!` branch whose pattern binds the name.

@@ -57,7 +57,7 @@ fn answers(path: &str, text: &str, kind: &str, node_text: &str) -> Vec<Option<St
 }
 
 #[test]
-fn calls_and_macro_calls_resolve_through_aliases_imports_and_macro_arguments() {
+fn calls_resolve_through_imports_aliases_and_macro_arguments_but_not_locals() {
     let expected = [
         "std::thread::sleep",
         "std::time::Duration::from_millis",
@@ -164,6 +164,27 @@ fn a_local_named_like_an_import_stays_unresolved_inside_a_macro_argument() {
     let text =
         "use std::thread::sleep;\nfn f(x: u8) {\nlet sleep = |p: u8| p;\ntokio::select! { _ = sleep(x) => {} }\n}\n";
     assert_eq!(answers("src/a.rs", text, "call_expression", "sleep(x)"), [None]);
+}
+
+#[test]
+fn a_dependency_the_lock_does_not_hold_gives_its_requirement() {
+    let file = parse(APP);
+    let view = View::of(&file);
+    assert_eq!(dependency(&view, "itoa").as_deref(), Some("1"));
+}
+
+#[test]
+fn a_struct_literal_names_its_type_as_a_path() {
+    let text = "use std::time::Duration;\nfn f() { let d = Duration { secs: 1, nanos: 0 }; }\n";
+    let names = answers("src/a.rs", text, "type_identifier", "Duration");
+    assert_eq!(names.last(), Some(&Some("std::time::Duration".to_string())), "{names:?}");
+}
+
+#[test]
+fn a_name_bound_by_a_select_branch_pattern_names_no_path() {
+    let text = "use std::thread::sleep;\nfn f() { tokio::select! { Some(sleep) = x => { sleep() } } }\n";
+    let names = answers("src/a.rs", text, "identifier", "sleep");
+    assert!(!names.is_empty() && names.iter().all(Option::is_none), "{names:?}");
 }
 
 #[test]
