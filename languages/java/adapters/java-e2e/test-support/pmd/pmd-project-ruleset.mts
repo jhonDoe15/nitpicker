@@ -117,6 +117,10 @@ export function engineSarifs(directory: string): string[] {
   return reportFiles(directory, 'pmd-engine.sarif');
 }
 
+export function engineNotices(directory: string): string[] {
+  return reportFiles(directory, 'engine-notice-pmd.json');
+}
+
 export function engineFallbacks(directory: string): string[] {
   return reportFiles(directory, 'pmd-engine-fallback.txt').map((file) =>
     readFileSync(file, 'utf8'),

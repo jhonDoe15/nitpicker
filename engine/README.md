@@ -393,17 +393,23 @@ gives no `!types` row.
 
 ## What runs on the engine, per tool
 
-With `NITPICKER_ENGINE=off`, or with no engine binary for the platform, every tool runs as before. The Java steps
-also need a JDK with a `jmods` folder or a readable `lib/modules` for PMD, Error Prone and SpotBugs. Each row below assumes the engine is found.
+With `NITPICKER_ENGINE=off`, or with no engine binary for the platform, nitpicker does not start the original Java
+tools in the engine's place (#4501): PMD runs only the rules the engine never covers, CPD, the Spring architecture
+rules and the structure metrics write empty reports, Checkstyle runs only the project's own checks, and SpotBugs keeps
+the engine's detectors omitted. Each skipped step leaves one notice for the run (see "Engine notices" in
+[docs/internals.md](../docs/internals.md)). The same holds when the engine fails, and then the run reports a tool
+error. The PMD, SpotBugs and Spring architecture steps also need a JDK with a `jmods` folder or a readable
+`lib/modules`; without one they give the same notice. Error Prone is not covered yet. Each row below assumes the
+engine is found.
 
 | Tool | On the engine | The tool still starts when | Why |
 | --- | --- | --- | --- |
-| PMD | XPath rules of every ruleset and the Java rules ported to Rust (`PORTED_RULES` in `languages/java/builds/rulesets/engine/pmd-rule-parts.mts`), vouched for a project's own rulesets | a rule is neither, a project rule uses what the engine does not vouch for, a ruleset fails to load, the engine fails or hands a rule back; with `UnnecessaryPmdSuppression` on, one rule left to PMD sends them all | PMD is skipped when every rule of the module runs on the engine |
-| CPD | the whole duplicate search (`cpd.xml`) | the engine fails or writes no report | none left |
-| Checkstyle | the bundled configuration with the guard checks | the project adds its own configuration, the engine fails, or for the files the engine cannot parse (only those files) | Checkstyle is skipped when the engine answers every file |
-| StructureMetrics | `structure.json` and `classes.json` | the engine fails or declines the module | none left |
+| PMD | XPath rules of every ruleset and the Java rules ported to Rust (`PORTED_RULES` in `languages/java/builds/rulesets/engine/pmd-rule-parts.mts`), vouched for a project's own rulesets | a rule is neither, a project rule uses what the engine does not vouch for, a ruleset fails to load or the engine hands a rule back; with `UnnecessaryPmdSuppression` on, one rule left to PMD sends them all | PMD is skipped when every rule of the module runs on the engine |
+| CPD | the whole duplicate search (`cpd.xml`) | the engine hands the module back (exit status 3) | none left |
+| Checkstyle | the bundled configuration with the guard checks | the project adds its own configuration, or for the files the engine cannot parse (only those files) | Checkstyle is skipped when the engine answers every file |
+| StructureMetrics | `structure.json` and `classes.json` | the engine declines the module | none left |
 | Error Prone and NullAway | the checks in `languages/java/gradle/errorprone/engine-checks.json`, NullAway on main sources | a source set still has a check that may report in one of its files: a check the engine lacks or hands back, a check plugin other than NullAway; or the whole source set when an option, a processor setup or Lombok version is outside what the engine follows | no compile starts when no remaining check may report |
-| SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | always today: the detectors with patterns not yet ported stay; without the omissions when the engine fails or the module is outside its plan (Kotlin, processors, project SpotBugs settings) | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
+| SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | always today: the detectors with patterns not yet ported stay; without the omissions when the module is outside the engine's plan (Kotlin, processors, project SpotBugs settings) | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
 | oxlint and ESLint (JS-plugin rules) | the rules of `ENGINE_PLUGIN_RULES` and, with simple settings, the testing-library rules; their findings are replayed | always: the native oxlint rules and the rules not ported run there | rules left to port |
 | typed lint (tsgolint) | typed rules on the engine, through TypeScript 7's compiler | for the rules and files the engine does not cover, and with no native `tsc` or `NITPICKER_TYPED_LINT_ENGINE=off` | rules left to port |
 | jdeps, forbiddenapis, the formatter, the effects tool, detekt, Kotlin PSI | nothing | always | not moved |
@@ -421,7 +427,7 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   lists the module's main source folders (`mainSources`): `--rules _XPath,ThreadLocalNeverRemoved` and
   `--main-roots`. It reads every main file of the module before it reports a private or package-private
   `ThreadLocal` field that is set and never removed, and its rows print as `pmd/ThreadLocalNeverRemoved`. When the
-  engine run falls back to PMD, the rule does not run: PMD has no implementation of it.
+  engine does not run, the rule does not run either: PMD has no implementation of it.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
   inside `src/java/pmd/xpath/vouched.txt`, which records every XPath function (name/arity), element name,
   (node, attribute) pair and `{0}` message node type the parity-tested rules use. A rule that uses anything outside
@@ -442,7 +448,7 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
 - The engine's findings in a file PMD could not read are dropped: PMD reports none there.
 - A project's own PMD ruleset goes through the split, all or nothing per module: its rules go to the engine
   vouched, and only when PMD loads every ruleset and the engine answers every rule of the module. Otherwise
-  PMD runs every rule, as when the engine is off, and a line on stderr says why.
+  PMD runs every rule of the module, and a line on stderr says why.
 - The engine reads class declarations (supertypes, setter-like methods) from the whole compile class path, but
   SpotBugs only loads the entries it is given. `--spotbugs-classpath <file>` lists those entries; a class whose
   winning entry is not among them is hidden from the SpotBugs patterns (a source class of the same name replaces
@@ -453,8 +459,9 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   `NM_CLASS_NOT_EXCEPTION`, and the taint sink walk. The other families still read the whole compile class path
   (#3032). `tests/spotbugs_visible.rs` compares the three ways to run (no flag, flag listing
   the library, empty flag) with SpotBugs rows kept in `tests/expected/spotbugs-visible.json`.
-- PMD runs every rule, as before, when `NITPICKER_ENGINE=off`, when there is no engine binary for the
-  platform, when the engine fails, or when the JDK has neither a `jmods` folder nor a readable `lib/modules`.
+- When `NITPICKER_ENGINE=off`, when there is no engine binary for the platform, when the engine fails, or when the
+  JDK has neither a `jmods` folder nor a readable `lib/modules`, PMD runs only the rules the engine never covers and
+  the run carries an engine notice for the rest.
 
 The Error Prone step of a module (Gradle or Maven) asks the engine first
 (`languages/java/builds/errorprone/`) and starts Error Prone only where a check the engine does not run may report;
@@ -566,7 +573,8 @@ stays inside the group its first window falls in, so the order PMD visits them i
 - The engine leaves the module to CPD (exit status 3, the reason in `cpd-engine-log.txt`) when PMD would skip
   a file or report a lexical error in it, when a file is not UTF-8, when a source folder holds a symbolic
   link, and when two source folders reach the same file. `cpd-engine-log.txt` says which of the two wrote the report.
-- CPD runs as before when `NITPICKER_ENGINE=off` or there is no engine binary for the platform.
+- When `NITPICKER_ENGINE=off`, when there is no engine binary for the platform, or when the engine fails or writes
+  no report, CPD does not start: the step writes an empty `cpd.xml` and an engine notice.
 
 Every token of every Java file of Apache Kafka (6,321 files), Keycloak (8,730) and mall (524) is the same as
 PMD's, and CPD over each whole repository gives the same report (15,089, 8,805 and 5,240 duplications): 2.0 s
@@ -663,7 +671,7 @@ shutdown, a scheduler tick, a message, a request, a health probe); `src/java/pmd
 the PMD tree of a file, so a ruleset rule asks the question instead of spelling its own annotation list
 (#4357). Every function takes only string literals and answers yes or no.
 
-When PMD runs a ruleset (the engine is off, fell back or could not read a file), `pmdSafeRulesets`
+When PMD runs a ruleset (the rules the engine never covers, or a module the engine hands back), `pmdSafeRulesets`
 (`languages/java/builds/rulesets/engine/safe/pmd-safe.mts`) hands it a copy in the report folder that PMD can
 read. There `nitpicker:runsAt` asks only the nearest method, constructor or initializer: its annotations and
 names for `construction`, `init`, `post-construct`, `startup` and `setup` (`safe/pmd-moments.mts`), with no
@@ -756,9 +764,10 @@ rule a mark names on a marked line is dropped (`guards/forbidden-apis.mts`).
 [--roles <file>]` takes the
 arguments of `languages/java/gradle/archunit` `ArchRules` and writes the same `{root, violations}` JSON, from the class
 files alone and without a JVM. The Gradle and Maven steps run it when the engine binary is there
-(`languages/java/builds/spring-arch/spring-arch-engine.mts`, with the JDK that runs ArchRules as `--jdk`) and
-run ArchRules on ArchUnit only when the engine is off, cannot read that JDK, or fails; `spring-arch-engine-log.txt` in
-the module's report directory says which one ran. Directory lists are joined with the platform's path separator, and
+(`languages/java/builds/spring-arch/spring-arch-engine.mts`, with the module's JDK as `--jdk`) and write an empty
+report with an engine notice when the engine is off, cannot read that JDK, or fails; ArchRules on ArchUnit no longer
+runs in a build (it stays as the parity oracle), and `spring-arch-engine-log.txt` in the module's report directory
+says why. Directory lists are joined with the platform's path separator, and
 the `--classpath` file holds one entry per line.
 
 It ports every ArchRules rule: root-package detection and `spring-layout`, `spring-feature-boundary` and

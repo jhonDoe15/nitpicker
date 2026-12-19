@@ -14,7 +14,6 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readPinnedTools } from '../catalog/java-build.mts';
 import {
-  archunitTool,
   cacheDirectory,
   formatTool,
   publishDirectory,
@@ -58,7 +57,7 @@ afterEach(() => {
   }
 });
 
-function resolvedWith(javaStyle: string, spring = false) {
+function resolvedWith(javaStyle: string) {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-maven-tools-')));
   roots.push(root);
   const maven = path.join(root, 'fake-mvn');
@@ -71,10 +70,7 @@ function resolvedWith(javaStyle: string, spring = false) {
       environment: { XDG_CACHE_HOME: path.join(root, 'cache') },
       pinned,
       launcherVersions: [],
-      extraTools: [
-        ...formatTool(javaStyle, pinned),
-        ...archunitTool(pinned, { runsRules: spring }),
-      ],
+      extraTools: [...formatTool(javaStyle, pinned)],
     }),
   );
 }
@@ -102,26 +98,6 @@ describe('formatTool with a declared version', () => {
     ]);
     expect(formatTool('aosp', pinned, '1.17.0')).toEqual([
       { name: 'format', coordinates: ['com.google.googlejavaformat:google-java-format:1.17.0'] },
-    ]);
-  });
-});
-
-describe('archunitTool', () => {
-  it('asks for the pinned ArchUnit jar only for a build with a module that runs the architecture rules', () => {
-    expect([
-      archunitTool(pinned, { runsRules: true }),
-      archunitTool(pinned, { runsRules: false }),
-    ]).toEqual([
-      [
-        {
-          name: 'archunit',
-          coordinates: [
-            `com.tngtech.archunit:archunit:${String(pinned['archunit'])}`,
-            `org.ow2.asm:asm-analysis:${String(pinned['asm'])}`,
-          ],
-        },
-      ],
-      [],
     ]);
   });
 });
@@ -185,10 +161,6 @@ describe.skipIf(process.platform === 'win32')('resolveTools', () => {
     expect(resolvedWith('google')).toEqual([...common, 'format']);
     expect(resolvedWith('palantir')).toEqual([...common, 'format-palantir']);
     expect(resolvedWith('none')).toEqual(common);
-  });
-
-  it('resolves ArchUnit with the other tools, under its own cache key, when a module uses Spring', () => {
-    expect(resolvedWith('google', true)).toEqual([...common, 'format', 'archunit']);
   });
 });
 

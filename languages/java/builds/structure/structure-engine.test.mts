@@ -22,6 +22,11 @@ function setup() {
   };
 }
 
+function noticeIn({ structure }: { readonly structure: string }): unknown {
+  const file = path.join(path.dirname(structure), 'engine-notice-structure.json');
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
+}
+
 const writing: EngineStart = (argumentList) => {
   writeFileSync(String(argumentList[2]), '[]\n');
   writeFileSync(String(argumentList[4]), '{"files":{},"classes":[]}\n');
@@ -94,17 +99,21 @@ describe('structureOnEngine', () => {
       writeFileSync(String(argumentList[2]), '[]\n');
       return { status: 0, stdout: '', stderr: '' };
     };
-    expect(structureOnEngine(plan, environment, { run })).toBe(false);
-    expect(existsSync(plan.structure)).toBe(false);
+    expect(structureOnEngine(plan, environment, { run })).toBe(true);
+    expect(readFileSync(plan.structure, 'utf8')).toBe('[]');
+    expect(noticeIn(plan)).toMatchObject({ step: 'structure', failed: true });
   });
 
-  it('does not call the engine when it is switched off', () => {
+  it('writes empty reports and a notice, and runs no StructureMetrics, when the engine is off', () => {
     const { plan } = setup();
     const run: EngineStart = () => {
       throw new Error('not called');
     };
-    expect(structureOnEngine(plan, { NITPICKER_ENGINE: 'off' }, { run })).toBe(false);
-    expect(existsSync(plan.structure)).toBe(false);
+    expect(structureOnEngine(plan, { NITPICKER_ENGINE: 'off' }, { run })).toBe(true);
+    expect(readFileSync(plan.classes, 'utf8')).toBe('{"files":{},"classes":[]}');
+    expect(noticeIn(plan)).toMatchObject({ failed: false });
+    expect(structureOnEngine(plan, setup().environment, { run: writing })).toBe(true);
+    expect(noticeIn(plan)).toBeUndefined();
   });
 
   it('does not call the engine when the module has no source roots', () => {

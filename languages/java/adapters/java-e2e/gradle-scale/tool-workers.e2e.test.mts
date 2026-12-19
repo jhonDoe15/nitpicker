@@ -377,14 +377,10 @@ describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle worker
   );
 
   it(
-    "stop the first SpotBugs run once the engine has failed and keep only the full run's report",
+    'run SpotBugs once beside an engine that fails, with no second run in its place',
     () => {
       const root = projectWith(CONCURRENT);
       const report = path.join(root, 'build/nitpicker/spotbugs.sarif');
-      const alone = runGradle(root, ['nitpickerSpotbugs'], { NITPICKER_ENGINE: 'off' });
-      const aloneRules = spotbugsRules(report);
-      // The fake engine leaves every pattern to SpotBugs and, once the first SpotBugs run is running, ends
-      // without its report: it failed.
       const failed = runGradle(root, [
         '--info',
         `-Pnitpicker.node=${fakeEngineNode(root, 'fails')}`,
@@ -393,13 +389,9 @@ describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle worker
       ]);
       const output = failed.stdout + failed.stderr;
 
-      expect([alone.status, failed.status], output).toEqual([0, 0]);
-      expect(
-        output.match(/nitpicker stopped the first SpotBugs run: the engine failed/gu),
-      ).toHaveLength(1);
-      // SpotBugs lists the classes it missed when its analysis ends: only the full run gets there.
+      expect(failed.status, output).toBe(0);
       expect(output.match(SPOTBUGS_RUN_END)).toHaveLength(1);
-      expect(spotbugsRules(report)).toEqual(aloneRules);
+      expect(spotbugsRules(report)).not.toEqual(['no report']);
     },
     PROBE_TIMEOUT_MS,
   );

@@ -204,6 +204,8 @@ function run(
   return { rows, reports: build === 'maven' ? project : reports };
 }
 
+const NOTICE = 'engine-notice-spotbugs.json';
+
 describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
   'a %s module whose enabled SpotBugs detectors the engine covers',
   (build) => {
@@ -213,27 +215,26 @@ describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
       }
     });
 
-    it('reports what SpotBugs reports without starting it', (context) => {
-      context.skip(
-        !engineAvailable,
-        'the engine binary is what answers for the covered detectors, so there is nothing to compare without it',
-      );
-      const started = run(build, { NITPICKER_ENGINE: 'off' });
+    it('reports the covered row from the engine without starting SpotBugs', (context) => {
+      context.skip(!engineAvailable, 'the engine binary is what answers for the covered detectors');
       const skipped = run(build, { NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' });
 
-      expect(started.rows).toEqual([EXPECTED_ROW]);
       expect(skipped.rows).toEqual([EXPECTED_ROW]);
-      expect(reportFiles(started.reports, 'spotbugs-aux-classpath.txt')).toHaveLength(1);
       const [stub] = reportFiles(skipped.reports, 'spotbugs.sarif');
       expect(readFileSync(stub ?? '', 'utf8')).toBe(EMPTY_SPOTBUGS_REPORT);
       expect(reportFiles(skipped.reports, 'spotbugs-aux-classpath.txt')).toEqual([]);
+      expect(reportFiles(skipped.reports, NOTICE)).toEqual([]);
     }, 180_000);
 
-    it('reports what SpotBugs reports when the engine runs beside it, and when it fails there', (context) => {
-      context.skip(
-        !engineAvailable,
-        'the engine binary is what runs beside SpotBugs, so there is nothing to compare without it',
-      );
+    it('leaves the covered detectors out of SpotBugs and gives a notice when the engine is off', () => {
+      const off = run(build, { NITPICKER_ENGINE: 'off' });
+
+      expect(off.rows).toEqual([]);
+      expect(reportFiles(off.reports, NOTICE)).toHaveLength(1);
+    }, 180_000);
+
+    it('reports the row when the engine runs beside SpotBugs, and a tool error when it fails there', (context) => {
+      context.skip(!engineAvailable, 'the engine binary is what runs beside SpotBugs');
       const beside = run(build, {});
       const wrapper = path.join(
         mkdtempSync(path.join(tmpdir(), 'nitpicker-spotbugs-engine-wrapper-')),
@@ -253,21 +254,21 @@ describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
       const failed = run(build, { NITPICKER_ENGINE: wrapper });
 
       expect(beside.rows).toEqual([EXPECTED_ROW]);
-      expect(failed.rows).toEqual([EXPECTED_ROW]);
       const [sarif] = reportFiles(beside.reports, 'spotbugs.sarif');
       expect(readFileSync(sarif ?? '', 'utf8')).not.toBe(EMPTY_SPOTBUGS_REPORT);
+      expect(failed.rows).toHaveLength(1);
+      expect(failed.rows[0]).toMatch(
+        /^engine-unavailable \.:undefined The SpotBugs patterns that run on the engine did not run: the engine failed: /u,
+      );
     }, 180_000);
 
-    it('reports the SQL injection rows the engine takes over, as SpotBugs does without it', (context) => {
-      context.skip(
-        !engineAvailable,
-        'the engine binary is what answers for the SQL patterns, so there is nothing to compare without it',
-      );
-      const without = run(build, { NITPICKER_ENGINE: 'off' }, SQL_MODULE);
+    it('reports the SQL injection rows the engine takes over, and none when it is off', (context) => {
+      context.skip(!engineAvailable, 'the engine binary is what answers for the SQL patterns');
       const engine = run(build, {}, SQL_MODULE);
+      const without = run(build, { NITPICKER_ENGINE: 'off' }, SQL_MODULE);
 
-      expect(without.rows).toEqual(SQL_ROWS);
       expect(engine.rows).toEqual(SQL_ROWS);
+      expect(without.rows).toEqual([]);
     }, 180_000);
   },
 );

@@ -47,7 +47,7 @@ describe.skipIf(!enabled)('Checkstyle in a default Maven run of the legacy parse
     removeCheckstyleFolders(runs);
   });
 
-  it('never starts and reports the rows Checkstyle reports without the engine', (context) => {
+  it('never starts: the engine reports the rows, and with the engine off a notice stands in for them', (context) => {
     context.skip(
       findEngine(process.env) === undefined,
       'the engine binary is what keeps Checkstyle from starting, so there is nothing to check without it',
@@ -61,11 +61,9 @@ describe.skipIf(!enabled)('Checkstyle in a default Maven run of the legacy parse
       { name: 'checkstyle-config', ran: 'engine' },
       { name: 'checkstyle-test-config', ran: 'engine' },
     ]);
-    expect(off.sets).toEqual([
-      { name: 'checkstyle-config', ran: 'checkstyle' },
-      { name: 'checkstyle-test-config', ran: 'checkstyle' },
-    ]);
-    expect(off.rows).toHaveLength(6);
-    expect(engine.rows).toEqual(off.rows);
+    expect(engine.rows).toHaveLength(6);
+    expect(engine.notices).toEqual([]);
+    expect(off.rows).toEqual([]);
+    expect(off.notices).not.toEqual([]);
   }, 180_000);
 });

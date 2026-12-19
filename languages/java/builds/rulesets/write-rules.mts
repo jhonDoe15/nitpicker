@@ -18,7 +18,7 @@ import { cpdOnEngine, cpdPlanOf } from '../cpd/cpd-engine.mts';
 import { structureEnginePlanOf, structureOnEngine } from '../structure/structure-engine.mts';
 import {
   SPOTBUGS_ENGINE_ARGUMENTS,
-  SPOTBUGS_FALLBACK_ARGUMENTS,
+  SPOTBUGS_HAND_BACK_ARGUMENTS,
   spotbugsPlanOf,
   startSpotbugsOnEngine,
 } from '../spotbugs/spotbugs-engine.mts';
@@ -49,11 +49,13 @@ function writeSpotbugsEngine(plan: RulesPlan): void {
   const engine = spotbugsPlanOf(plan);
   const started = startSpotbugsOnEngine(engine, process.env, { log: process.stderr });
   const argumentsFile = path.join(engine.reportDir, SPOTBUGS_ENGINE_ARGUMENTS);
-  const fallback = (started?.fallback ?? []).join('\n');
-  writeFileSync(path.join(engine.reportDir, SPOTBUGS_FALLBACK_ARGUMENTS), fallback);
+  const handBackFile = path.join(engine.reportDir, SPOTBUGS_HAND_BACK_ARGUMENTS);
   if (started === undefined || started.alone) {
     const covered = started?.finish() === true;
-    writeFileSync(argumentsFile, covered ? '' : fallback);
+    writeFileSync(
+      argumentsFile,
+      started !== undefined && !covered ? started.handBack.join('\n') : '',
+    );
     if (covered) {
       writtenEmptySpotbugsReport(engine.reportDir);
     }
@@ -61,7 +63,9 @@ function writeSpotbugsEngine(plan: RulesPlan): void {
   }
   writeFileSync(argumentsFile, started.arguments.join('\n'));
   writeSync(1, 'beside\n');
-  started.finish();
+  if (!started.finish()) {
+    writeFileSync(handBackFile, started.handBack.join('\n'));
+  }
 }
 
 function writeCheckstyleConfig(plan: RulesPlan): void {

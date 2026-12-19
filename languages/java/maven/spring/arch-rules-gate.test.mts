@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildRunsArchRules,
   runsArchRules,
   springAotSkip,
   usesSpring,
@@ -80,18 +79,5 @@ describe('withFeatureFolders', () => {
       { spring: true, springArch: true },
       { spring: false, springArch: false },
     ]);
-  });
-});
-
-describe('buildRunsArchRules', () => {
-  it('resolves ArchUnit for a declared Spring build, feature folders or a module that runs the rules', () => {
-    const plain = [{ classpaths: jarsOn('guava.jar') }];
-
-    expect([
-      buildRunsArchRules({ spring: true }, plain),
-      buildRunsArchRules({ featureFolders: true }, plain),
-      buildRunsArchRules({}, [{ classpaths: jarsOn('jmolecules-ddd-2.0.1.jar') }]),
-      buildRunsArchRules({}, plain),
-    ]).toEqual([true, true, true, false]);
   });
 });

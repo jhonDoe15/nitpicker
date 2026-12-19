@@ -233,48 +233,6 @@ describe('pmdRulesetsWithEngine', () => {
       runs: [{ tool: { driver: { name: 'PMD', rules: [] } }, results: [] }],
     });
   });
-
-  it('leaves every rule to PMD when the engine is off, fails or has no JDK classes to read', () => {
-    const { plan, environment } = setup();
-    const failing = () => ({ status: 2, stdout: '', stderr: 'no' });
-    const unexpected = () => {
-      throw new Error('the engine must not start');
-    };
-    writeFileSync(path.join(plan.reportDir, ENGINE_SARIF), 'stale');
-
-    expect(pmdRulesetsWithEngine(plan, { NITPICKER_ENGINE: 'off' }, { run: unexpected })).toEqual(
-      plan.rulesets,
-    );
-    expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
-    expect(
-      pmdRulesetsWithEngine(plan, environment, { run: failing, loadCheck: loadsFine }),
-    ).toEqual(plan.rulesets);
-    expect(
-      pmdRulesetsWithEngine({ ...plan, javaHome: plan.reportDir }, environment, {
-        run: unexpected,
-        loadCheck: loadsFine,
-      }),
-    ).toEqual(plan.rulesets);
-    expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
-  });
-
-  it('leaves every rule to PMD when the engine ends well without a report it can read', () => {
-    const { plan, environment } = setup();
-    const silent = () => ({ status: 0, stdout: '', stderr: '' });
-    const garbled = () => {
-      writeFileSync(path.join(plan.reportDir, 'pmd-engine-report.json'), '{"findings": [');
-      return silent();
-    };
-    writeFileSync(path.join(plan.reportDir, 'pmd-engine-report.json'), '{"findings": []}');
-
-    expect(pmdRulesetsWithEngine(plan, environment, { run: silent, loadCheck: loadsFine })).toEqual(
-      plan.rulesets,
-    );
-    expect(
-      pmdRulesetsWithEngine(plan, environment, { run: garbled, loadCheck: loadsFine }),
-    ).toEqual(plan.rulesets);
-    expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
-  });
 });
 
 function wholeEngineSetup(extra: string): Setup {
