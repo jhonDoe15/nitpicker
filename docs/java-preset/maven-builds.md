@@ -67,8 +67,10 @@ by field. Per snapshot:
    one, as before (a failed main report still means no test report). The Spring architecture rules give `--jdk`,
    which the others do not, so their call runs beside the process, as does a call with a timeout of its own. A family
    the engine hands back runs as its own goal would: StructureMetrics, PMD CPD, Checkstyle or ArchUnit for what the
-   engine left. Without the engine each of them is its own goal again. Gradle runs these families in tasks of their
-   own for now.
+   engine left. Without the engine each of them is its own goal again. Gradle sends the engine calls of a project's
+   structure, CPD and Checkstyle tasks to one `java-module` process from its `nitpickerEngineFamilies` task; the
+   Spring architecture rules stay in their own task there, because they need the compiled classes (see
+   [docs/internals.md](../internals.md)).
 
 - **Integration tests.** Failsafe runs in a module whose effective POM (`<build><plugins>`, so
   neither `<pluginManagement>` alone nor an inactive profile) binds maven-failsafe-plugin's

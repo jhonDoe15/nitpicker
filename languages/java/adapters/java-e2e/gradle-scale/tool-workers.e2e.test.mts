@@ -67,7 +67,8 @@ tasks.register('failingWork') { task ->
 const SPOTBUGS_RUN_END = /The following classes needed for analysis were missing/gu;
 const TOOL_TASKS = ['nitpickerErrorProne', 'nitpickerLint', 'nitpickerSpotbugs'];
 const TOOL_REPORTS = ['errorprone.json', 'javac-lint.txt', 'spotbugs.sarif'];
-// The tool tasks that hand their work to a worker.
+// The tool tasks that hand their work to a worker. The Checkstyle engine tasks have none left when the engine
+// families task ran their engine pass.
 const WORKER_TASKS = [
   'nitpickerErrorProneEngine',
   'nitpickerErrorProne',
@@ -80,8 +81,6 @@ const WORKER_TASKS = [
   'nitpickerSpringArch',
   'nitpickerFormat',
   'nitpickerCpd',
-  'nitpickerCheckstyleMainEngine',
-  'nitpickerCheckstyleTestEngine',
 ];
 // A task that runs right after a tool task has started, and notes whether the tool task's work was still
 // running: a task of the same project can only start meanwhile when the tool task handed its work to a worker.
