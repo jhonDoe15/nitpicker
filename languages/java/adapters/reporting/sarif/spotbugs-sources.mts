@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { pathInside as untypedPathInside } from '../../../../../shared/filesystem.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { keepResults } from '../../jpa/jpa-source-filters.mts';
@@ -16,13 +16,24 @@ function uriOf(result: SarifResult): unknown {
   return result.locations?.[0]?.physicalLocation?.artifactLocation?.uri;
 }
 
+function countLines(file: string): number {
+  try {
+    if (!statSync(file).isFile()) {
+      return Infinity;
+    }
+    const lines = readFileSync(file, 'utf8').split(/\r\n?|\n/u);
+    return lines.at(-1) === '' ? lines.length - 1 : lines.length;
+  } catch {
+    return Infinity;
+  }
+}
+
 function lastSourceLine(file: string, counts: Map<string, number>): number {
   const cached = counts.get(file);
   if (cached !== undefined) {
     return cached;
   }
-  const lines = readFileSync(file, 'utf8').split(/\r\n?|\n/u);
-  const count = lines.at(-1) === '' ? lines.length - 1 : lines.length;
+  const count = countLines(file);
   counts.set(file, count);
   return count;
 }

@@ -125,6 +125,19 @@ describe('withoutClassesWithoutSource', () => {
     expect(unplaced).toStrictEqual([]);
   });
 
+  it('keeps a Kotlin finding whose source path is a directory', () => {
+    const root = projectWith({ 'Dir.kt/inner.txt': 'x' });
+    const finding = {
+      ruleId: 'BC_BAD_CAST_TO_ABSTRACT_COLLECTION',
+      locations: [{ physicalLocation: { artifactLocation: { uri: 'Dir.kt' }, region: { startLine: 95 } } }],
+    };
+
+    const { log: kept, unplaced } = withoutClassesWithoutSource(log(finding), root);
+
+    expect(kept).toStrictEqual(log(finding));
+    expect(unplaced).toStrictEqual([]);
+  });
+
   it('keeps a result without a file', () => {
     const root = projectWith({});
     const located = { ruleId: 'SE_BAD_FIELD', message: { text: 'x' } };
