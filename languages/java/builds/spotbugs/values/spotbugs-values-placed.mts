@@ -7,6 +7,7 @@ const SHOWN = 'shown';
 
 export const VALUE_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   AppendingToAnObjectOutputStream: ['IO_APPENDING_TO_OBJECT_OUTPUT_STREAM'],
+  BadResultSetAccess: ['SQL_BAD_PREPARED_STATEMENT_ACCESS', 'SQL_BAD_RESULTSET_ACCESS'],
   OptionalReturnNull: ['NP_OPTIONAL_RETURN_NULL'],
   FindBadEndOfStreamCheck: ['EOS_BAD_END_OF_STREAM_CHECK'],
   DontIgnoreResultOfPutIfAbsent: ['RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED'],
@@ -16,6 +17,14 @@ export const VALUES_PLACED: Readonly<Record<string, Placed>> = {
   IO_APPENDING_TO_OBJECT_OUTPUT_STREAM: {
     text: 'Doomed attempt to append to an object output stream',
     levels: { 1: ERROR },
+  },
+  SQL_BAD_PREPARED_STATEMENT_ACCESS: {
+    text: 'Method attempts to access a prepared statement parameter with index 0',
+    levels: { 1: ERROR, 2: ERROR },
+  },
+  SQL_BAD_RESULTSET_ACCESS: {
+    text: 'Method attempts to access a result set field with index 0',
+    levels: { 1: ERROR, 2: ERROR },
   },
   SR_NOT_CHECKED: {
     text: 'Method ignores results of InputStream.skip()',

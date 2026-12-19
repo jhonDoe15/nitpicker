@@ -72,7 +72,6 @@
   "FindInconsistentSync2",
   "IncompatMask",
   "LazyInit",
-  "BadResultSetAccess",
   "SuperfluousInstanceOf",
   "InstantiateStaticClass",
   "UnnecessaryMath",
