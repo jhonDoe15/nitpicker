@@ -39,3 +39,32 @@ class Constants {
         synchronized (getClass()) { System.out.println(LIMIT); }
     }
 }
+enum Plain {
+    ONE;
+    static int total;
+    void add() {
+        synchronized (getClass()) { total++; }
+    }
+}
+enum Bodied {
+    ONE { void run() { } };
+    static int total;
+    void add() {
+        synchronized (getClass()) { total++; }
+    }
+}
+record Pair(int left) {
+    static int total;
+    void add() {
+        synchronized (getClass()) { total++; }
+    }
+}
+class Casts {
+    static int total;
+    void object() {
+        synchronized (((Object) this).getClass()) { total++; }
+    }
+    void own() {
+        synchronized (((Casts) this).getClass()) { total++; }
+    }
+}

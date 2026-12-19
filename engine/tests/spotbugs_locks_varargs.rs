@@ -5,7 +5,6 @@ use std::process::Command;
 const LOCK: &str = "WL_USING_GETCLASS_RATHER_THAN_CLASS_LITERAL";
 const ARRAY: &str = "VA_PRIMITIVE_ARRAY_PASSED_TO_OBJECT_VARARG";
 
-// javac -g, SpotBugs 4.9.8 -medium, only SynchronizeOnClassLiteralNotGetClass and VarArgsProblems.
 #[test]
 fn lock_and_array_rows() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spotbugs-locks-varargs");
@@ -41,6 +40,9 @@ fn lock_and_array_rows() {
         lock(7, 1, "Locks.read()"),
         lock(10, 2, "Locks.empty()"),
         lock(23, 2, "Alone.update()"),
+        lock(53, 1, "Bodied.add()"),
+        lock(65, 2, "Casts.object()"),
+        lock(68, 2, "Casts.own()"),
         array(9, 1, "int[]", list, arrays),
         array(10, 1, "long[]", list, arrays),
         array(12, 1, "char[]", list, arrays),

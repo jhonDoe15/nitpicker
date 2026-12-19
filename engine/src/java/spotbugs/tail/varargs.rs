@@ -1,6 +1,3 @@
-//! VarArgsProblems, from SpotBugs 4.9.8 lab rows. javac packs a single
-//! primitive array into a one-element T[] for generic varargs. Passing it
-//! to plain Object... instead creates Object[], which did not trigger.
 use super::super::catches::slots::Slots;
 use super::super::idioms::{Compiled, called};
 use super::super::taint::lines;
@@ -71,9 +68,11 @@ pub fn check(context: &Context, methods: &[Compiled]) {
                 continue;
             }
             let Some((local, kind, target, priority)) = candidate(context, call) else { continue };
-            let (scopes, slots) = locals.get_or_insert_with(|| (Scopes::of(context.file, method.member), Slots::of(context, call)));
-            let Some(Found::Local(declared)) = declaration(context.resolver, scopes, local, context.text(local)) else { continue };
-            // The same load in slots 0, 1, 2 or 4 reports. Slot 3 is silent.
+            let (scopes, slots) = locals.get_or_insert_with(|| {
+                (Scopes::of(context.file, method.member), Slots::of(context, call))
+            });
+            let found = declaration(context.resolver, scopes, local, context.text(local));
+            let Some(Found::Local(declared)) = found else { continue };
             if slots.slot(declared) == Some(3) {
                 continue;
             }
@@ -83,7 +82,8 @@ pub fn check(context: &Context, methods: &[Compiled]) {
             }
             let label = &method.label;
             let message = format!("{kind} passed to varargs method {target} in {label}");
-            context.report_listed(RULE, call, line, message, place::function(label), priority, vec![kind, target, label.clone()]);
+            let arguments = vec![kind, target, label.clone()];
+            context.report_listed(RULE, call, line, message, place::function(label), priority, arguments);
         }
     }
 }
