@@ -22,6 +22,7 @@ import { type JavaReport, type JavaRunOptions, budgetOf } from '../typed/java-ru
 import { fieldOf, optionalText } from '../../../../shared/values/readers.mts';
 import { stopReuseAhead } from '../../builds/reuse-ahead/reuse-ahead.mts';
 import {
+  planGradleReview,
   startGradleReuse,
   startMavenReuse,
   startMavenReview,
@@ -39,61 +40,22 @@ import { startGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
 import { javaRunNotes } from '../../builds/paths/outside-roots.mts';
 import { withFrozenListings } from '../../../../shared/project-files/listing-cache.mts';
+import {
+  commonArguments,
+  withGradleHosts,
+  withKotlinArguments,
+} from './gradle-run/gradle-arguments.mts';
 
-type KotlinArgumentsRun = (kotlinArguments: readonly string[]) => void;
 type PresetRun = JavaRunOptions & {
   readonly reportBase: string;
   readonly kotlinRun?: unknown;
   readonly testsFailedModules?: readonly string[];
   readonly testsSkipped: boolean;
   readonly failedTools?: FailedToolRecord;
+  readonly reviewPlan?: string | undefined;
 };
 
 const CLOCK_SLACK_MS = 2000;
-const GRADLE_FLAGS = ['--console=plain', '--quiet', '--no-configuration-cache', '--continue'];
-
-export function lintBaselineProperties({ snapshot, baselineRoot }: JavaPolicy = {}): string[] {
-  return snapshot === 'head' && baselineRoot !== undefined
-    ? [`-Pnitpicker.lintBaseline=${baselineRoot}`]
-    : [];
-}
-
-function withKotlinArguments(kotlinRun: unknown, run: KotlinArgumentsRun): void {
-  const withArguments = fieldOf(kotlinRun, 'withArguments');
-  if (typeof withArguments === 'function') {
-    callUntyped(withArguments, run);
-    return;
-  }
-  run([]);
-}
-
-function withGradleHosts(
-  request: Parameters<typeof openGradleHosts>[0],
-  run: (hostArguments: readonly string[]) => void,
-): void {
-  const hosts = openGradleHosts(request);
-  try {
-    run(hosts.arguments);
-  } finally {
-    hosts.stop();
-  }
-}
-
-function commonArguments(
-  projectRoot: string,
-  { environment, reportBase, policy }: Pick<PresetRun, 'environment' | 'reportBase' | 'policy'>,
-  [hostArguments, kotlinArguments]: readonly [readonly string[], readonly string[]],
-): string[] {
-  return [
-    ...GRADLE_FLAGS,
-    ...gradleWorkerArguments(projectRoot, environment ?? {}),
-    `-Pnitpicker.reportDir=${reportBase}`,
-    `-Pnitpicker.node=${process.execPath}`,
-    ...hostArguments,
-    ...lintBaselineProperties(policy),
-    ...kotlinArguments,
-  ];
-}
 
 function runJavaPreset(
   projectRoot: string,
@@ -109,13 +71,14 @@ function runJavaPreset(
     testsSkipped,
     environment,
     failedTools,
+    reviewPlan,
     warn = { write: () => undefined },
   }: PresetRun,
 ): void {
   const since = Date.now() - CLOCK_SLACK_MS;
   withKotlinArguments(kotlinRun, (kotlinArguments) => {
     withGradleHosts({ timeoutMs: budget.commandTimeoutMs ?? 0, warn }, (hostArguments) => {
-      const common = commonArguments(projectRoot, { environment, reportBase, policy }, [
+      const common = commonArguments(projectRoot, { environment, reportBase, policy, reviewPlan }, [
         hostArguments,
         kotlinArguments,
       ]);
@@ -160,6 +123,7 @@ function testsFailuresOrStopped(
 
 type FinishedGradle = {
   readonly reportBase: string;
+  readonly plannedReview: string | undefined;
   readonly kotlinRun: unknown;
   readonly failedTools: FailedToolTasks;
   readonly testsFailures: ReturnType<typeof failingTestsUnlessStopped>;
@@ -168,14 +132,14 @@ type FinishedGradle = {
 function reportsAfterGradleExited(
   projectRoot: string,
   options: JavaRunOptions,
-  { reportBase, kotlinRun, failedTools, testsFailures }: FinishedGradle,
+  { reportBase, plannedReview, kotlinRun, failedTools, testsFailures }: FinishedGradle,
 ): JavaReport {
   const preset = options.policy?.preset ?? 'java';
   const report = checkedModules(failedTools, { reportBase, preset, projectRoot });
   const reportRoots = report.modules.map((module) => module.reportRoot);
   const awaitEffects = startGradleEffects(reportRoots, { environment: options.environment ?? {} });
   try {
-    startGradleReuse(projectRoot, report, options.policy);
+    startGradleReuse(projectRoot, report, options.policy, plannedReview);
     const duplicates = {
       reportRoot: reportBase,
       manifest: fieldOf(report, 'manifest'),
@@ -220,13 +184,22 @@ function gradleFindings(
 ): JavaReport {
   const kotlinRun: unknown = resolveKotlinRun(projectRoot, options.policy);
   const record = failedToolRecord();
+  const planned = planGradleReview(projectRoot, reportBase, options.policy);
   const testsFailures = testsFailuresOrStopped(projectRoot, {
     ...options,
     reportBase,
     kotlinRun,
     failedTools: record,
+    reviewPlan: planned?.planFile,
   });
-  const finished = { reportBase, kotlinRun, failedTools: record.current(), testsFailures };
+  const plannedReview = planned?.key;
+  const finished = {
+    reportBase,
+    plannedReview,
+    kotlinRun,
+    failedTools: record.current(),
+    testsFailures,
+  };
   return withFrozenListings(() => reportsAfterGradleExited(projectRoot, options, finished));
 }
 
