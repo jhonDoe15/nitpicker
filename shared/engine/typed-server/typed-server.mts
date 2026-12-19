@@ -5,13 +5,16 @@ import {
   admissionMemoryMegabytes,
   sharedCompilerLimitMegabytes,
 } from '../../processes/memory/node-heap.mts';
-import { type Semaphore, pendingLease } from '../../processes/memory/memory-lease.mts';
+import type { Semaphore } from '../../processes/memory/memory-lease.mts';
 import {
   boundSocket,
   closeServer,
   removeSocketFolder,
 } from '../../processes/sockets/local-socket.mts';
 import type { Environment } from '../../processes/environment.mts';
+import { sizedReservation } from './size/reservation.mts';
+import type { Measure } from './size/size-watch.mts';
+import { treeResidentMegabytes } from './size/tree-size.mts';
 import {
   type Engine,
   type Served,
@@ -32,6 +35,8 @@ const STOP_GRACE_MS = 5000;
 const GO_MEMORY_LIMIT = 'GOMEMLIMIT';
 const SERVER_PROCESS_MEGABYTES = 512;
 const CALL_SHARE = 2;
+const SAMPLE_MS = 2000;
+const MOST_OF_ADMISSION = 2;
 
 export type TypedServer = {
   readonly environment: Readonly<Record<string, string>>;
@@ -46,6 +51,8 @@ export type TypedServerOptions = {
   readonly memoryMegabytes?: number;
   readonly memory?: Semaphore | undefined;
   readonly calls?: number;
+  readonly measure?: Measure | undefined;
+  readonly sampleMs?: number;
 };
 
 type Listening = {
@@ -108,13 +115,14 @@ function reservation(memory: Semaphore | undefined, compilerMegabytes: number): 
   return memory === undefined
     ? undefined
     : () =>
-        pendingLease(
-          memory,
-          Math.min(
-            compilerMegabytes + SERVER_PROCESS_MEGABYTES,
-            Math.floor(admissionMemoryMegabytes() / 2),
-          ),
-        );
+        sizedReservation(memory, {
+          floor: compilerMegabytes + SERVER_PROCESS_MEGABYTES,
+          cap: Math.floor(admissionMemoryMegabytes() / MOST_OF_ADMISSION),
+        });
+}
+
+function measuring(options: TypedServerOptions): Measure | undefined {
+  return options.measure ?? (process.platform === 'linux' ? treeResidentMegabytes : undefined);
 }
 
 function servedBy(binary: string, environment: Environment, options: TypedServerOptions): Served {
@@ -131,6 +139,8 @@ function servedBy(binary: string, environment: Environment, options: TypedServer
     environment: compilerEnvironment(environment, compilerMegabytes),
     limitMs: options.limitMs ?? TYPED_CALL_LIMIT_MS,
     reserve: reservation(options.memory, compilerMegabytes),
+    measure: measuring(options),
+    sampleMs: options.sampleMs ?? SAMPLE_MS,
   };
 }
 
