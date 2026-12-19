@@ -107,7 +107,7 @@ export function startReuseAhead(request: string, launch: Launch = launchReusePro
 }
 
 function stop({ folder, child }: Started): void {
-  if (child.exitCode === null && child.signalCode === null) {
+  if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
     child.kill();
   }
   removeQuietly(folder);
