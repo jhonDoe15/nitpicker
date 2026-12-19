@@ -1,15 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { addToGroup } from '../../../../../shared/lists/lists.mts';
 import type { AnalysisClass, AnalysisFunction, SourceAnalysis } from '../typed/analysis-types.mts';
-import {
-  engineStepOutput,
-  isListable,
-  type Environment,
-  type ListedFile,
-} from '../../../../../shared/engine/engine-files.mts';
-import { javascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
+import type { Environment, ListedFile } from '../../../../../shared/engine/engine-files.mts';
 import type { UNANSWERED } from '../../../../../shared/engine/notices/notice-scope.mts';
-import { STRUCTURE_STEP } from './structure-step.mts';
+import { structureOutput } from './structure-step.mts';
 
 type EngineAnalysis = {
   readonly summary: { readonly lines: number };
@@ -60,12 +54,7 @@ export function engineMetrics(
   files: readonly ListedFile[],
   environment: Environment,
 ): EngineMetrics | typeof UNANSWERED | undefined {
-  if (javascriptOracle()) {
-    return undefined;
-  }
-  const listed = files.filter((file) => isListable(file));
-  const run = { files: listed, environment, step: STRUCTURE_STEP };
-  return engineStepOutput('typescript-structure', run, (out) =>
+  return structureOutput('typescript-structure', { files, environment }, (out, listed) =>
     metricsOf(parseAnalysis(readFileSync(out, 'utf8')), listed),
   );
 }

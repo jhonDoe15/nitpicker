@@ -34,7 +34,7 @@ const sharedFactFindings: (
     readonly rules: readonly string[];
     readonly policy: unknown;
     readonly baseline?: unknown;
-    readonly engineNotices?: boolean;
+    readonly withoutEngine?: 'notice' | 'javascript';
   },
 ) => Finding[] = untypedSharedFactFindings;
 
@@ -161,7 +161,7 @@ export function reuseFindings(
       rules: REUSE_RULES,
       policy: { exceptions, layout: featureLayout },
       baseline,
-      engineNotices: true,
+      withoutEngine: 'notice',
     }),
     ...sharedFactFindings(neutral, {
       language: 'typescript',

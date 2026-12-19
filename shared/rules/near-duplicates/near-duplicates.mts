@@ -167,7 +167,7 @@ function warnOfSkipped(failed: readonly SkippedPair[]): void {
 
 export type NearDuplicateSearch = {
   readonly proveLogic?: ProveLogic | undefined;
-  readonly engineNotices?: boolean;
+  readonly withoutEngine?: 'notice' | 'javascript';
 };
 
 export function nearDuplicateMatches(
@@ -185,7 +185,7 @@ export function nearDuplicateMatches(
   const findings = findNearDuplicates(identified, {
     failed,
     proveLogic: options.proveLogic,
-    engineNotices: options.engineNotices === true,
+    withoutEngine: options.withoutEngine ?? 'javascript',
   });
   warnOfSkipped(failed);
   return findings
@@ -199,9 +199,9 @@ export function nearDuplicateMatches(
 export function nearDuplicateFindings(
   units: readonly FactUnit[],
   { analyzerName, isExcepted }: RuleContext,
-  { proveLogic, engineNotices = false }: NearDuplicateSearch = {},
+  { proveLogic, withoutEngine = 'javascript' }: NearDuplicateSearch = {},
 ): Finding[] {
-  return nearDuplicateMatches(units, { isExcepted, proveLogic, engineNotices }).map(
+  return nearDuplicateMatches(units, { isExcepted, proveLogic, withoutEngine }).map(
     ({ finding, pair }) => nearDuplicateFinding(finding, { pair, analyzerName }),
   );
 }

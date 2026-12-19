@@ -34,7 +34,7 @@ import type {
 } from './typed/analysis-types.mts';
 import { appendAll, largest } from '../../../../shared/lists/lists.mts';
 import { blockingParseDiagnostics } from '../syntax/diagnostics/legacy-scripts.mts';
-import { engineMetrics } from './engine/engine-metrics.mts';
+import { type EngineMetrics, engineMetrics } from './engine/engine-metrics.mts';
 import { isUnanswered } from '../../../../shared/engine/notices/notice-scope.mts';
 import type { Environment } from '../../../../shared/engine/engine-files.mts';
 
@@ -244,28 +244,21 @@ function productionAnalysis({
   };
 }
 
-export function analyzeProductionFiles(
+function listedProductionFiles(
   root: string,
-  displayRoot: string = root,
-  {
-    layout = defaultResolvedLayout,
-    environment,
-  }: { readonly layout?: StructureLayout; readonly environment: Environment },
-): ProductionAnalysis {
-  const files = productionFiles(root, displayRoot, layout).map((file) => ({
+  displayRoot: string,
+  layout: StructureLayout,
+): { readonly path: string; readonly display: string }[] {
+  return productionFiles(root, displayRoot, layout).map((file) => ({
     path: file,
     display: normalizePath(path.join(displayRoot, path.relative(root, file))),
   }));
-  const engine = engineMetrics(files, environment);
-  if (isUnanswered(engine)) {
-    return productionAnalysis({
-      files: files.length,
-      lines: 0,
-      functions: [],
-      classes: [],
-      unparsed: [],
-    });
-  }
+}
+
+function analyzedFiles(
+  files: readonly { readonly path: string; readonly display: string }[],
+  engine: EngineMetrics | undefined,
+): Parameters<typeof productionAnalysis>[0] {
   const functions: AnalysisFunction[] = [];
   const classes: AnalysisClass[] = [];
   const unparsed: UnparsedSource[] = [];
@@ -283,6 +276,21 @@ export function analyzeProductionFiles(
     appendAll(functions, analysis.functions);
     appendAll(classes, analysis.classes);
   }
+  return { files: files.length, lines, functions, classes, unparsed };
+}
 
-  return productionAnalysis({ files: files.length, lines, functions, classes, unparsed });
+export function analyzeProductionFiles(
+  root: string,
+  displayRoot: string = root,
+  {
+    layout = defaultResolvedLayout,
+    environment,
+  }: { readonly layout?: StructureLayout; readonly environment: Environment },
+): ProductionAnalysis {
+  const files = listedProductionFiles(root, displayRoot, layout);
+  const engine = engineMetrics(files, environment);
+  if (isUnanswered(engine)) {
+    return productionAnalysis({ ...analyzedFiles([], undefined), files: files.length });
+  }
+  return productionAnalysis(analyzedFiles(files, engine));
 }

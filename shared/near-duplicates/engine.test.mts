@@ -119,7 +119,7 @@ describe('finding near-duplicate functions', () => {
     const units = javascriptUnits(FIXTURE, { file: 'copies.js' });
     const environment = { NITPICKER_ENGINE: 'off' };
     const { value, runNotes } = await withEngineNotices(() =>
-      Promise.resolve(findNearDuplicates(units, { environment, engineNotices: true })),
+      Promise.resolve(findNearDuplicates(units, { environment, withoutEngine: 'notice' })),
     );
 
     expect([value, runNotes.map(({ message }) => message.split(':')[0])]).toEqual([
@@ -132,7 +132,7 @@ describe('finding near-duplicate functions', () => {
     const units = javascriptUnits(FIXTURE, { file: 'copies.js' });
     const environment = { ...process.env, NITPICKER_NEAR_DUPLICATE_ENGINE: 'off' };
     const { value, runNotes } = await withEngineNotices(() =>
-      Promise.resolve(findNearDuplicates(units, { environment, engineNotices: true })),
+      Promise.resolve(findNearDuplicates(units, { environment, withoutEngine: 'notice' })),
     );
 
     expect([value, runNotes.map(({ message }) => message.split(': ')[1])]).toEqual([
@@ -147,7 +147,7 @@ describe('finding near-duplicate functions', () => {
     const units = javascriptUnits(FIXTURE, { file: 'copies.js' });
     const environment = { NITPICKER_ENGINE: process.execPath };
     const { value, failures } = await withEngineNotices(() =>
-      Promise.resolve(findNearDuplicates(units, { environment, engineNotices: true })),
+      Promise.resolve(findNearDuplicates(units, { environment, withoutEngine: 'notice' })),
     );
 
     expect([value, failures.map(({ rule, identity }) => [rule, identity])]).toEqual([

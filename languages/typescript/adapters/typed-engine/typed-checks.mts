@@ -177,7 +177,7 @@ export function runTypedChecks(request: TypedChecksRequest): TypedChecksOutcome 
   }
 }
 
-export const TYPED_STEP = {
+const TYPED_STEP = {
   step: 'typescript-typed',
   tool: 'typescript',
   label: 'the JavaScript TypeScript compiler',

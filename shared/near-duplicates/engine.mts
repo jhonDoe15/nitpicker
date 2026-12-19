@@ -55,7 +55,7 @@ export type SearchOptions = {
   readonly failed?: SkippedPair[];
   readonly proveLogic?: ProveLogic | undefined;
   readonly environment?: Environment;
-  readonly engineNotices?: boolean;
+  readonly withoutEngine?: 'notice' | 'javascript';
 };
 
 type Pair = readonly [PreparedUnit, PreparedUnit];
@@ -272,13 +272,7 @@ export function findNearDuplicates(
     proveLogic: options.proveLogic ?? proveSameLogic,
   };
   const changed = options.changed === undefined ? undefined : new Set(options.changed);
-  const searched =
-    changed === undefined
-      ? searchedSets(units, {
-          ...(options.environment === undefined ? {} : { environment: options.environment }),
-          engineNotices: options.engineNotices === true,
-        })
-      : undefined;
+  const searched = changed === undefined ? searchedSets(units, options) : undefined;
   const { originals, mixed, variants } = searched ?? preparedSets(units, tokensOf);
   const pairs = searched?.originalPairs ?? pairsIn(originals, changed);
   const seen = new Set(pairs.map(idsOf));
