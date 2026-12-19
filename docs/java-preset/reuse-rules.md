@@ -109,8 +109,13 @@ object`. Instance methods are left to the duplicates check, as class methods are
 - **`duplicate-branch`.** The same trees again: two arms of an `else if` chain, two `switch`
   cases (not one that falls through or that a case falls into; arrow cases never do) or two `when`
   arms whose bodies have the same canonical tree, with the locals declared in the arm renamed,
-  fail. Arms picked by a type test (`instanceof`, `is`, a type pattern) are not compared: the same
-  call can pick a different overload for each type. Error Prone
+  fail. When a Java case matches `default` or `case null`, the finding asks whether the cases should differ.
+  Only ordinary case labels get merge advice. In Java, a matching arm can guard the conditions
+  that follow it. The rule compares across an intervening condition only when that condition and
+  the matching tests read independent inputs and have no apparent side effects. The finding
+  then suggests sharing the code while keeping the conditions in order.
+  Arms picked by a type test (`instanceof`, `is`, a type pattern) are not compared because the
+  same call can pick a different overload for each type. Error Prone
   `DuplicateBranches` keeps the two-arm `if`/`else` and the ternary. Report-only: the statements
   every arm of a complete `if` chain or `when` starts or ends with, when moving them before or after
   it keeps behaviour (pure conditions over locals that the moved statements do not write; a tail
