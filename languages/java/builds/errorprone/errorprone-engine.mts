@@ -214,7 +214,7 @@ function diagnosticsFrom(
     lombokOff: lombokOff(set.head, true),
     excluded: excludedFile(set.head),
   };
-  const { crashes, found, all } = survivingRows(
+  const { crashes, found, withCrashed } = survivingRows(
     report,
     { selected: selected.checks, remaining, roots: unreportedRoots(set) },
     passes,
@@ -226,10 +226,11 @@ function diagnosticsFrom(
   );
   const rows = { lombokOff: passes.lombokOff, excluded: passes.excluded };
   const asked = sourceSetPlan(set, remaining, { mayReport });
-  if (asked.kind === 'none' && !compilesHandBacks(setting.environment)) {
-    const back = handBackChecks(set, handedBack);
+  const back = handBackChecks(set, handedBack);
+  if (asked.kind === 'none' && back.size > 0 && !compilesHandBacks(setting.environment)) {
     announceHandBacks(file, { set, name, back }, setting);
-    return engineDiagnostics(keptRows(withoutHandedBack(all, back), { set, plan: asked, ...rows }));
+    const kept = withoutHandedBack(withCrashed, back);
+    return engineDiagnostics(keptRows(kept, { set, plan: asked, ...rows }));
   }
   const plan = sourceSetPlan(set, remaining, { mayReport, handedBack });
   const run = announcePlan(file, { set, plan, levels, name }, setting);
