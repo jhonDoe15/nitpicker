@@ -42,6 +42,7 @@ import {
   WRONG_MAP_ITERATOR,
 } from '../spotbugs-patterns.mts';
 import { VALUE_DETECTORS } from '../values/spotbugs-values-placed.mts';
+import { DECLARED_DETECTORS } from '../declared/spotbugs-declared-placed.mts';
 import {
   DROPPED_DETECTORS,
   DROPPED_PATTERNS,
@@ -113,6 +114,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'DMI_COLLECTION_OF_URLS',
   ],
   ...TAIL_DETECTORS,
+  ...DECLARED_DETECTORS,
   ...COMPARATOR_DETECTORS,
   DontCatchNullPointerException: ['DCN_NULLPOINTER_EXCEPTION'],
   WrongMapIterator: [WRONG_MAP_ITERATOR],

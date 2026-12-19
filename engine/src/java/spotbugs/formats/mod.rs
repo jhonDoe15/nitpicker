@@ -11,7 +11,7 @@
 //!   size or its elements written out, not an array from a variable or `null`;
 //! - no other such call runs between the array and the call, as one inside its arguments does.
 mod fields;
-mod locals;
+pub(super) mod locals;
 
 use super::{Context, place, returns};
 use crate::engine::source::{ancestor, named_children, walk};
