@@ -82,6 +82,11 @@ tester.run('no-unversioned-orm-entity', rule, {
   ],
   invalid: [
     bad(
+      'const row = await locked<Plain>().findOne({ [Math.random()]: 1, 2: 3 }); row!.balance = 1; await locked<Plain>().save(row);',
+      'typeorm',
+      'Plain',
+    ),
+    bad(
       'const row = await repo<Plain>().findOne(1); row!.balance += 1; await repo<Plain>().save(row);',
       'typeorm',
       'Plain',

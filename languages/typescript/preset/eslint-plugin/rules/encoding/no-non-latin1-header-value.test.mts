@@ -11,6 +11,7 @@ tester.run('no-non-latin1-header-value', rule, {
   valid: [
     { code: 'res.setHeader("x-file-path", encodeURI(file.relative));' },
     { code: 'res.setHeader("content-type", "text/html");' },
+    { code: 'build().set("x-name", name);' },
     { code: 'res.setHeader("x-count", String(items.length));' },
     { code: 'res.setHeader("x-token", token);' },
     { code: 'res.setHeader("x-count", data);' },

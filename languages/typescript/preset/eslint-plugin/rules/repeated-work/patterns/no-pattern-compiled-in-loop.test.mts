@@ -63,6 +63,11 @@ tester.run('no-pattern-compiled-in-loop', rule, {
       'pattern',
     ),
     compiled(
+      'import * as mm from "minimatch";\nexport function each(files: string[], pattern: string) { for (const file of files) { new mm.Minimatch(pattern).match(file); } }',
+      'new mm.Minimatch',
+      'pattern',
+    ),
+    compiled(
       'import minimatch from "minimatch";\nexport function each(files: string[], root: string) { return files.map((file) => minimatch.makeRe(root + "/**")); }',
       'minimatch.makeRe',
       'root + "/**"',

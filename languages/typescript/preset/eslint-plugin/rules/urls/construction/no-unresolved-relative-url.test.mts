@@ -30,6 +30,9 @@ tester.run('no-unresolved-relative-url', rule, {
     'res.redirect("/login");',
     'function f() { const target = res.headers.location; if (/^https?:/.test(target)) { fetch(target); } }',
     'axios.get(res.headers.etag);',
+    'fetch(target);',
+    'function f(target) { fetch(target); }',
+    'let target; fetch(target);',
   ],
   invalid: [
     flagged('const next = new URL(res.headers.location);', 'location'),
@@ -42,6 +45,12 @@ tester.run('no-unresolved-relative-url', rule, {
       'function fetchJson(url, redirects) { return fetchJson(res.headers.location, redirects + 1); }',
       'location',
     ),
+    flagged('const fetchJson = (url, n) => fetchJson(res.headers.location, n + 1);', 'location'),
+    flagged(
+      'const fetchJson = function (url, n) { return fetchJson(res.headers.location, n + 1); };',
+      'location',
+    ),
+    flagged('app.use(function () { fetch(res.headers.location); });', 'location'),
     flagged('https.get(res.headers.location, cb);', 'location'),
     flagged('axios.get(response.headers.location);', 'location'),
     flagged(`return Response.redirect(\`\${pages.error}?error=Configuration\`);`, 'redirect'),

@@ -11,6 +11,7 @@ typescriptRuleTester().run('no-retry-without-idempotency', rule, {
     `${pRetry}await pRetry(() => db.query('SELECT * FROM orders WHERE id = $1', [id]));`,
     `${pRetry}await pRetry(() => fetch(url, { method: 'POST' }));`,
     `await retryLater(() => ${insert});`,
+    `await queue.execute(() => ${insert});`,
     `for (const id of ids) { try { await ${insert}; } catch { log(); } }`,
     `${pRetry}await pRetry(loadOrder);`,
     `${pRetry}const upsert = 'INSERT INTO orders (id) VALUES ($1) ON CONFLICT DO NOTHING';\nawait pRetry(() => db.query(upsert, [id]));`,

@@ -1,3 +1,4 @@
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedTsProject } from '../../test-support/projects/typed-ts-project.mts';
 import { rule } from './no-lossy-json-stringify.mts';
 
@@ -70,4 +71,9 @@ project.tester.run('no-lossy-json-stringify', rule, {
     flagged('JSON.stringify(row, null, 2);', 'bigint'),
     flagged('JSON.stringify({ key: pattern, n: 1 });', 'RegExp'),
   ],
+});
+
+typescriptRuleTester().run('no-lossy-json-stringify without types', rule, {
+  valid: ['JSON.stringify(new Map());'],
+  invalid: [],
 });

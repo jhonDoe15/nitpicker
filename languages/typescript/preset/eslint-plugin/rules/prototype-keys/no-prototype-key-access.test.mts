@@ -13,6 +13,9 @@ function lookup(code: string) {
 
 tester.run('no-prototype-key-access', rule, {
   valid: [
+    'for (const { a } of Object.keys(source)) { target[a] = 1; }',
+    'for (const [[a]] of Object.keys(source)) { target[a] = 1; }',
+    'Object.keys(source).forEach(() => { target[1] = 1; });',
     'function copy(source: Rec) { const out: Rec = {}; for (const key of Object.keys(source)) { out[key] = ' +
       'source[key]; } return out; }',
     'function merge(target: Rec, source: Rec) { for (const key of Object.keys(source)) { if (key === "__proto__" || ' +

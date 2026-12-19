@@ -63,6 +63,12 @@ tester.run('reusable-object-per-call', rule, {
   ],
   invalid: [
     hoisted(
+      'export function show(value: number) { return new Intl.NumberFormat(`en-US`).format(value); }',
+      'Intl.NumberFormat',
+      'NUMBER_FORMAT',
+      'const NUMBER_FORMAT = new Intl.NumberFormat(`en-US`);\n\nexport function show(value: number) { return NUMBER_FORMAT.format(value); }',
+    ),
+    hoisted(
       'export function show(value: number) { return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value); }',
       'Intl.NumberFormat',
       'NUMBER_FORMAT',

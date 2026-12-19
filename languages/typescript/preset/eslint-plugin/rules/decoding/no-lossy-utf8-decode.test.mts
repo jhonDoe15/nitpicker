@@ -53,6 +53,26 @@ tester.run('no-lossy-utf8-decode', rule, {
       code: 'import fs from "node:fs"; export const cfg = JSON.parse(fs.readFileSync(path, "utf8"));',
     },
     { code: 'export const a = new TextDecoder(opts).decode(bytes) === other;' },
+    {
+      code:
+        'import { readFile, writeFile } from "node:fs/promises"; export async function f(p: string) { const buf = ' +
+        'await readFile(p); const t = buf.toString("latin1"); await writeFile(p, t); }',
+    },
+    {
+      code:
+        'import { readFile, writeFile } from "node:fs/promises"; export async function f(p: string) { const buf = ' +
+        'await readFile(p, "utf8"); const t = buf.toString("utf8"); await writeFile(p, t); }',
+    },
+    {
+      code:
+        'import { writeFile } from "node:fs/promises"; export async function f(p: string) { ' +
+        'const t = load().toString("utf8"); await writeFile(p, t); }',
+    },
+    {
+      code:
+        'import { writeFile } from "node:fs/promises"; export async function f(p: string, buf: Buffer) { ' +
+        'const t = buf.toString("utf8"); await writeFile(p, t); }',
+    },
   ],
   invalid: [
     flagged('export const v = JSON.parse(new TextDecoder().decode(bytes));', 'decoder'),

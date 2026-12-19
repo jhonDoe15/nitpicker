@@ -1,4 +1,5 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
+import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 import { rule } from './no-unordered-query.mts';
 
 const tester = typescriptRuleTester();
@@ -140,4 +141,27 @@ tester.run('no-unordered-query', rule, {
       errors: aggregate('jsonArrayFrom(...)'),
     },
   ],
+});
+
+const BUILDER = (name: string) =>
+  `export declare class ${name} { with(name: string): ${name}; limit(count: number): ${name}; }`;
+const { tester: typedTester, typed } = typedIoProject(
+  'unordered-query',
+  'export {};',
+  {},
+  { kysely: BUILDER('Kysely'), 'drizzle-orm': BUILDER('PgDatabase'), plain: BUILDER('Plain') },
+);
+const pagedOn = (library: string, type: string) => ({
+  ...typed(
+    `import { ${type} } from "${library}"; export const f = (db: ${type}) => db.with("a").limit(10);`,
+  ),
+  errors: page('limit(10)'),
+});
+
+typedTester.run('no-unordered-query with types', rule, {
+  valid: [
+    typed('import { Plain } from "plain"; export const f = (db: Plain) => db.with("a").limit(10);'),
+    typed('export const f = (db: { with(name: string): number }) => db.with("a");'),
+  ],
+  invalid: [pagedOn('kysely', 'Kysely'), pagedOn('drizzle-orm', 'PgDatabase')],
 });
