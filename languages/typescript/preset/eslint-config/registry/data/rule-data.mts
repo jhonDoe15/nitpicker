@@ -20,7 +20,7 @@ function isPlainObject(value: object): boolean {
 }
 
 function encodedEntry(
-  references: ReadonlyMap<object, Reference>,
+  references: ReadonlyMap<unknown, Reference>,
   key: string,
   value: unknown,
 ): unknown {
@@ -48,7 +48,7 @@ function encodedEntry(
  * become their reference, and undefined fields are left out. A function, symbol or class instance is an error, so
  * the data never silently drops what a rule's `meta` holds.
  */
-export function encodedText(value: unknown, references: ReadonlyMap<object, Reference>): string {
+export function encodedText(value: unknown, references: ReadonlyMap<unknown, Reference>): string {
   return JSON.stringify(value, (key: string, entry: unknown) =>
     encodedEntry(references, key, entry),
   );
