@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { parseJson } from '../../../../../../shared/values/readers.mts';
 import { scratchTrees } from '../../../../../../shared/test-support/scratch-trees.mts';
 import { testOptions } from '../../../test-runners/typed/test-options.mts';
+import { runNodeTool } from '../../typed/tooling.mts';
 import { knipConfigFile, knipReports } from '../knip-run.mts';
 import { KNIP_JSON_REPORTER_VARIABLE, KNIP_REPORT_FILE_VARIABLE } from '../knip-reporter.mts';
 
@@ -36,18 +36,16 @@ function cliReport(project: string, config: typeof CONFIG): unknown {
   const file = knipConfigFile(project, config, 'cli-knip');
   writeFileSync(file.path, file.text);
   const report = path.join(project, 'cli-report.json');
-  spawnSync(
-    process.execPath,
-    [path.join(KNIP_DIST, 'cli.js'), '--config', file.path, '--reporter', FILE_REPORTER],
-    {
-      cwd: project,
-      env: {
-        ...process.env,
-        [KNIP_JSON_REPORTER_VARIABLE]: path.join(KNIP_DIST, 'reporters', 'json.js'),
-        [KNIP_REPORT_FILE_VARIABLE]: report,
-      },
+  runNodeTool({
+    options: testOptions({ projectRoot: project, liveProjectRoot: project }),
+    absoluteToolPath: path.join(KNIP_DIST, 'cli.js'),
+    arguments_: ['--config', file.path, '--reporter', FILE_REPORTER],
+    environment: {
+      [KNIP_JSON_REPORTER_VARIABLE]: path.join(KNIP_DIST, 'reporters', 'json.js'),
+      [KNIP_REPORT_FILE_VARIABLE]: report,
     },
-  );
+    acceptedStatuses: [0, 1],
+  });
   return parseJson(readFileSync(report, 'utf8'));
 }
 
