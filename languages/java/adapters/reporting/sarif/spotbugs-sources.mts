@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { pathInside as untypedPathInside } from '../../../../../shared/filesystem.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { keepResults } from '../../jpa/jpa-source-filters.mts';
@@ -16,13 +16,26 @@ function uriOf(result: SarifResult): unknown {
   return result.locations?.[0]?.physicalLocation?.artifactLocation?.uri;
 }
 
-function hasProjectSource(result: SarifResult, projectRoot: string): boolean {
-  const uri = uriOf(result);
-  if (typeof uri !== 'string') {
-    return true;
+function lastSourceLine(file: string, counts: Map<string, number>): number {
+  const cached = counts.get(file);
+  if (cached !== undefined) {
+    return cached;
   }
-  const full = pathInside(projectRoot, uri);
-  return full !== undefined && existsSync(full);
+  const lines = readFileSync(file, 'utf8').split(/\r\n?|\n/u);
+  const count = lines.at(-1) === '' ? lines.length - 1 : lines.length;
+  counts.set(file, count);
+  return count;
+}
+
+function generatedBytecode(result: SarifResult, file: string, counts: Map<string, number>): boolean {
+  if (file.endsWith('.groovy')) {
+    return generatedGroovyMember(result);
+  }
+  if (!file.endsWith('.kt') && !file.endsWith('.kts')) {
+    return false;
+  }
+  const line = fieldOf(result.locations?.[0]?.physicalLocation?.region, 'startLine');
+  return typeof line === 'number' && (line < 1 || line > lastSourceLine(file, counts));
 }
 
 function generatedGroovyMember(result: SarifResult): boolean {
@@ -67,14 +80,21 @@ export function withoutClassesWithoutSource(
   log: SarifLog,
   projectRoot: string,
 ): { readonly log: SarifLog; readonly unplaced: readonly JavaFinding[] } {
+  const counts = new Map<string, number>();
   const dropped: SarifResult[] = [];
   const kept = keepResults(log, (result) => {
-    const found = hasProjectSource(result, projectRoot);
-    if (!found && fromEngine(result)) {
+    const uri = uriOf(result);
+    if (typeof uri !== 'string') {
+      return true;
+    }
+    const file = pathInside(projectRoot, uri);
+    if (file !== undefined && existsSync(file)) {
+      return fromEngine(result) || !generatedBytecode(result, file, counts);
+    }
+    if (fromEngine(result)) {
       dropped.push(result);
     }
-    const uri = uriOf(result);
-    return found && !(typeof uri === 'string' && uri.endsWith('.groovy') && generatedGroovyMember(result));
+    return false;
   });
   return { log: kept, unplaced: dropped.length === 0 ? [] : [unplacedFinding(dropped)] };
 }

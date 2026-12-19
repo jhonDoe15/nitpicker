@@ -107,6 +107,24 @@ describe('withoutClassesWithoutSource', () => {
     expect(unplaced).toStrictEqual([]);
   });
 
+  it('drops inline bytecode beyond Kotlin sources, including the line after a final newline', () => {
+    const script = 'setup.gradle.kts';
+    const source = 'Names.kt';
+    const root = projectWith({ [script]: 'one\r\ntwo\r\n', [source]: 'one\ntwo' });
+    const cast = 'BC_BAD_CAST_TO_ABSTRACT_COLLECTION';
+    const at = (uri: string, startLine: number) => ({
+      ruleId: cast,
+      locations: [{ physicalLocation: { artifactLocation: { uri }, region: { startLine } } }],
+    });
+    const real = [at(script, 2), at(source, 2)];
+    const report = log(...real, at(script, 3), at(source, 95));
+
+    const { log: kept, unplaced } = withoutClassesWithoutSource(report, root);
+
+    expect(kept).toStrictEqual(log(...real));
+    expect(unplaced).toStrictEqual([]);
+  });
+
   it('keeps a result without a file', () => {
     const root = projectWith({});
     const located = { ruleId: 'SE_BAD_FIELD', message: { text: 'x' } };

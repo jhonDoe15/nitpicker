@@ -81,3 +81,7 @@ under a project source root, such as a class compiled from `target/generated-sou
 Known difference from SpotBugs for Groovy (#4205). nitpicker drops findings without a positive
 source line and findings on members whose names start with `$`, such as the compiler's
 `$staticClassInfo`. A `$` in the enclosing class name alone does not exclude a nested class.
+
+For Kotlin files and scripts (#4153), nitpicker drops SpotBugs bytecode findings with line numbers
+outside the source file. Kotlin can map inlined library code past the last line of a caller.
+Findings on real source lines stay visible. These filters apply to JVM reports in Gradle and Maven.
