@@ -10,6 +10,7 @@ import {
   readSpringArchFindings,
 } from '../../__tests__/spring-arch-project.mts';
 import {
+  skipWithoutSpringArchEngine,
   springArchEngineMissing,
   springArchRanOnEngine,
 } from '../../../../builds/spring-arch/test-support/spring-arch-paths.mts';
@@ -31,53 +32,47 @@ function runRules(projectRoot: string, properties: readonly string[]): boolean {
   return existsSync(path.join(projectRoot, REPORT));
 }
 
-describe.skipIf(!enabled || springArchEngineMissing(process.env))(
-  'Contract rules on a Java project without Spring on the engine',
-  () => {
-    let projectRoot: string | undefined;
-    let ranWithoutFeatureFolders: boolean | undefined;
+describe.skipIf(!enabled)('Contract rules on a Java project without Spring on the engine', () => {
+  let projectRoot: string | undefined;
+  let ranWithoutFeatureFolders: boolean | undefined;
 
-    beforeAll(() => {
-      projectRoot = path.join(
-        mkdtempSync(path.join(tmpdir(), 'nitpicker-contracts-')),
-        'contracts',
-      );
-      cpSync(fixture, projectRoot, { recursive: true });
-      ranWithoutFeatureFolders = runRules(projectRoot, []);
-      runRules(projectRoot, ['-Pnitpicker.featureFolders=true']);
-    }, 300_000);
+  beforeAll(() => {
+    if (springArchEngineMissing(process.env)) {
+      return;
+    }
+    projectRoot = path.join(mkdtempSync(path.join(tmpdir(), 'nitpicker-contracts-')), 'contracts');
+    cpSync(fixture, projectRoot, { recursive: true });
+    ranWithoutFeatureFolders = runRules(projectRoot, []);
+    runRules(projectRoot, ['-Pnitpicker.featureFolders=true']);
+  }, 300_000);
 
-    afterAll(() => {
-      if (projectRoot !== undefined) {
-        rmSync(path.dirname(projectRoot), { recursive: true, force: true });
-      }
+  afterAll(() => {
+    if (projectRoot !== undefined) {
+      rmSync(path.dirname(projectRoot), { recursive: true, force: true });
+    }
+  });
+
+  it('runs the rules only when the head checkout has a feature folder', (context) => {
+    skipWithoutSpringArchEngine(context, process.env);
+    expect(ranWithoutFeatureFolders).toBe(false);
+  });
+
+  it('reports the public classes directly in a feature folder, leaving web entry points to their frameworks', (context) => {
+    skipWithoutSpringArchEngine(context, process.env);
+    expect(springArchRanOnEngine(path.join(String(projectRoot), 'build', 'nitpicker'))).toBe(true);
+    const findings = readSpringArchFindings(path.join(String(projectRoot), 'build', 'nitpicker'), {
+      resolvePath: (className) => `src/main/java/${className.replaceAll('.', '/')}.java`,
+      spring: false,
+      demoModule: false,
+      isFeatureFace: featureFaceMatcher({ layout: {}, modulePath: '' }),
     });
 
-    it('runs the rules only when the head checkout has a feature folder', () => {
-      expect(ranWithoutFeatureFolders).toBe(false);
-    });
-
-    it('reports the public classes directly in a feature folder, leaving web entry points to their frameworks', () => {
-      expect(springArchRanOnEngine(path.join(String(projectRoot), 'build', 'nitpicker'))).toBe(
-        true,
-      );
-      const findings = readSpringArchFindings(
-        path.join(String(projectRoot), 'build', 'nitpicker'),
-        {
-          resolvePath: (className) => `src/main/java/${className.replaceAll('.', '/')}.java`,
-          spring: false,
-          demoModule: false,
-          isFeatureFace: featureFaceMatcher({ layout: {}, modulePath: '' }),
-        },
-      );
-
-      expect(findings.map(({ path: file, identity }) => `${file} ${identity}`)).toEqual([
-        'src/main/java/com/acme/features/orders/OrderHttp.java OrderHttp|open:Connection',
-        'src/main/java/com/acme/features/orders/OrderHttp.java OrderHttp|write:HttpServletResponse',
-        'src/main/java/com/acme/features/orders/OrderResource.java OrderResource|export:ResultSet',
-        'src/main/java/com/acme/features/orders/OrderStore.java OrderStore|connections:Connection',
-        'src/main/java/com/acme/features/orders/OrderStore.java OrderStore|first:DataSource',
-      ]);
-    });
-  },
-);
+    expect(findings.map(({ path: file, identity }) => `${file} ${identity}`)).toEqual([
+      'src/main/java/com/acme/features/orders/OrderHttp.java OrderHttp|open:Connection',
+      'src/main/java/com/acme/features/orders/OrderHttp.java OrderHttp|write:HttpServletResponse',
+      'src/main/java/com/acme/features/orders/OrderResource.java OrderResource|export:ResultSet',
+      'src/main/java/com/acme/features/orders/OrderStore.java OrderStore|connections:Connection',
+      'src/main/java/com/acme/features/orders/OrderStore.java OrderStore|first:DataSource',
+    ]);
+  });
+});
