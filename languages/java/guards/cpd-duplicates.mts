@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { keepFirstPerPair, pairIndex } from '../../../shared/clone-pairs/pair-index.mts';
 import { evaluateDuplicates } from '../../../shared/rules/duplicates.mts';
 import {
   projectFile,
@@ -177,14 +178,13 @@ function isBoilerplate(clone: Clone): boolean {
   return clone.fragment !== '' && (isAccessorOnly(clone.fragment) || isDataTable(clone.fragment));
 }
 
-function distinctClones(clones: readonly Clone[]): Clone[] {
-  const kept: Clone[] = [];
-  for (const clone of clones) {
-    if (!(overlaps(clone.first, clone.second) || kept.some((other) => sameClone(clone, other)))) {
-      kept.push(clone);
-    }
-  }
-  return kept;
+export function distinctClones<Item extends Pick<Clone, 'first' | 'second'>>(
+  clones: readonly Item[],
+): Item[] {
+  return keepFirstPerPair(
+    clones.filter((clone) => !overlaps(clone.first, clone.second)),
+    sameClone,
+  );
 }
 
 function jscpdRange(side: Pick<Side, 'file' | 'line'>, lines: number | undefined): Range {
@@ -208,15 +208,15 @@ export function coveredByCpd(
   modules: readonly unknown[],
   projectRoot: string,
 ): (clone: CoveredClone) => boolean {
-  const cpdCloneList = modules.flatMap((module) =>
-    readCpdRanges(textOf(fieldOf(module, 'reportRoot')), projectRoot),
+  const cpdRangesOf = pairIndex(
+    modules.flatMap((module) => readCpdRanges(textOf(fieldOf(module, 'reportRoot')), projectRoot)),
   );
   return (clone) => {
     const range = {
       first: jscpdRange(clone.first, clone.lines),
       second: jscpdRange(clone.second, clone.lines),
     };
-    return cpdCloneList.some((other) => sameClone(range, other));
+    return cpdRangesOf(range).some((other) => sameClone(range, other));
   };
 }
 
