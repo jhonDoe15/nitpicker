@@ -246,6 +246,36 @@ describe('known keys from the project', () => {
     ]);
   });
 
+  it('keeps reads that follow a non-ASCII literal, and ignores a constant inside a text block', () => {
+    expect(
+      problemsIn({
+        'src/main/java/shop/Store.java': [
+          'class A {',
+          '  String s = "\u{1F600}\u{1F600}";',
+          '  static final String K = "server.prot";',
+          '  Object r(Environment e) { return e.getProperty(K); }',
+          '}',
+        ].join('\n'),
+        [PROPERTIES]: 'server.prot=1\n',
+      }),
+    ).toEqual([]);
+    expect(
+      problemsIn({
+        'src/main/java/shop/Store.java': [
+          'class A {',
+          '  String t = """',
+          '    static final String K = "server.prot";',
+          '    """;',
+          '  Object r(Environment e) { return e.getProperty(K); }',
+          '}',
+        ].join('\n'),
+        [PROPERTIES]: 'server.prot=1\n',
+      }),
+    ).toEqual([
+      `${PROPERTIES}:1 server.prot binds to no property, so Spring ignores it; did you mean server.port?`,
+    ]);
+  });
+
   it('judges keys under a project properties class only for near misses of its members', () => {
     expect(
       problemsIn({

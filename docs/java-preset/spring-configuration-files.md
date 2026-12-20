@@ -87,9 +87,9 @@ decides what counts as a literal secret, and `java-spring.mjs` applies the rules
   that resolves. `containsProperty` is a presence check: a constant presence read that resolves fully binds
   its key only when a test source or test resource also writes that key, and a presence check whose argument
   does not resolve binds nothing. A production key that only a presence check names still reports. Literal
-  presence checks still bind as before. Not resolved, so their keys can still report: a constant in an
-  interface, a declaration built from several literals, a ternary or a call as the argument, and a parameter
-  that shadows a project-wide constant. This rule is nitpicker's own, so no other tool's parity is at stake;
+  presence checks still bind as before. Not resolved, so their keys can still report: an implicit interface
+  constant, a declaration built from several literals, a ternary or a call as the argument. A parameter or
+  local with the same name as a project-wide constant is read as that constant (#4713). This rule is nitpicker's own, so no other tool's parity is at stake;
   the presence-check choice is a deliberate false-positive hardening (#4251). Keys compare in relaxed
   form; a map or collection property and the keys Spring derives from endpoint and health indicator ids
   (`management.endpoint.<id>.access`, `management.health.<id>.enabled`) accept any suffix. A key is

@@ -1,9 +1,5 @@
 import { readFileSync } from 'node:fs';
-import {
-  blankComments,
-  blankLiterals,
-  sourceFilesUnder,
-} from '../../review-rules/java-sources.mts';
+import { blankComments, blankLiterals, sourceFilesUnder } from '../../review-rules/java-sources.mts';
 import { valueOr } from '../spring-config-files.mts';
 import { closingIndex, stringLiterals } from './classes/source-structure.mts';
 import { escapeRegExp } from '../typed/shared-views.mts';
@@ -16,6 +12,8 @@ import type {
   UnboundSource,
 } from '../typed/unbound-types.mts';
 
+const TEXT_BLOCK = /"""[\s\S]*?"""/g;
+const STRING_LITERAL = /"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"/g;
 const SOURCE_EXTENSIONS = ['.java', '.kt'];
 const RESOURCE_EXTENSIONS = ['.properties', '.yml', '.yaml', '.xml', '.json', '.conf', '.sql'];
 const PLACEHOLDER = /\$\{([^}:]+)/gu;
@@ -128,6 +126,14 @@ function evaluated(expression: string, constants: ReadonlyMap<string, string>): 
   return { value, complete: true };
 }
 
+function blankedInPlace(text: string, pattern: RegExp): string {
+  return text.replace(pattern, (literal) => literal.replace(/[^\n]/g, ' '));
+}
+
+function declarable(text: string): string {
+  return blankedInPlace(text, TEXT_BLOCK);
+}
+
 function argumentOf(text: string, match: RegExpMatchArray): string {
   const argument = match.at(-1) ?? '';
   const start = (match.index ?? 0) + match[0].length - 1 - argument.length;
@@ -138,7 +144,7 @@ function constantKeys(
   text: string,
   constants: ReadonlyMap<string, string>,
 ): ReferenceKeys {
-  const scan = blankLiterals(text);
+  const scan = blankedInPlace(text, STRING_LITERAL);
   const presence: string[] = [];
   const exact: string[] = [];
   const open: string[] = [];
@@ -167,7 +173,7 @@ function sourceKeys(
   shared: ReadonlyMap<string, string>,
 ): ReferenceKeys {
   const reads = [...text.matchAll(READ_CALL)];
-  const named = constantKeys(text, new Map([...shared, ...declaredIn([text])]));
+  const named = constantKeys(text, new Map([...shared, ...declaredIn([declarable(text)])]));
   return {
     presence: named.presence,
     exact: [
@@ -207,7 +213,7 @@ export function referencedKeys({
   sources,
   resourceRoots,
 }: ReferencedInput): ReferenceKeys {
-  const shared = declaredIn(sources.map(({ text }) => text));
+  const shared = declaredIn(sources.map(({ text }) => declarable(text)));
   const found = sources.map((source) => sourceKeys(source, shared));
   const resources = resourceRoots.flatMap((root) =>
     sourceFilesUnder(`${projectRoot}/${root}`, RESOURCE_EXTENSIONS),
