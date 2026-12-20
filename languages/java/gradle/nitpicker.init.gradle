@@ -863,7 +863,6 @@ allprojects {
                         spring: 'checkstyle-suppressions-spring.xml'][javaStyle] ?: 'checkstyle-suppressions.xml').absolutePath]
                 task.ext.nitpickerBaseConfig = configFile
                 def onEngine = [] as Set
-                def engineReport = null
                 exclude { element -> onEngine.contains(element.file) }
                 inputs.dir(new File(initScriptDir, 'rules'))
                 def engineName = "nitpicker${task.name.capitalize()}Engine".toString()
@@ -880,9 +879,10 @@ allprojects {
                     }
                     configFile = pass.output
                     onEngine.clear()
-                    engineReport = pass.engineReport
+                    def engineReport = pass.engineReport
+                    def mergePlan = new File(engineReport.parentFile, 'merge-plan.json')
+                    mergePlan.delete()
                     if (!engineReport.isFile() || !pass.left.isFile()) {
-                        engineReport = null
                         return
                     }
                     if (pass.leftConfig.isFile()) {
@@ -890,22 +890,17 @@ allprojects {
                     }
                     def leftFiles = pass.left.readLines('UTF-8').findAll { it }.collect { new File(it) } as Set
                     onEngine.addAll(pass.sources.findAll { !leftFiles.contains(it) })
-                    if (leftFiles.isEmpty()) {
-                        def report = task.reports.xml.outputLocation.get().asFile
-                        report.parentFile.mkdirs()
-                        java.nio.file.Files.copy(engineReport.toPath(), report.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-                        throw new StopExecutionException()
-                    }
-                }
-                doLast {
-                    if (engineReport != null) {
-                        def plan = new File(engineReport.parentFile, 'merge-plan.json')
-                        plan.text = groovy.json.JsonOutput.toJson([
+                    if (!leftFiles.isEmpty()) {
+                        mergePlan.text = groovy.json.JsonOutput.toJson([
                             report: task.reports.xml.outputLocation.get().asFile.absolutePath,
                             engineReport: engineReport.absolutePath,
                         ])
-                        writeRules('checkstyle-merge', plan)
+                        return
                     }
+                    def report = task.reports.xml.outputLocation.get().asFile
+                    report.parentFile.mkdirs()
+                    java.nio.file.Files.copy(engineReport.toPath(), report.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    throw new StopExecutionException()
                 }
             }
         }

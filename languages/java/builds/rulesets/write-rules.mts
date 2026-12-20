@@ -28,7 +28,6 @@ import { writtenEmptySpotbugsReport } from '../spotbugs/detectors/spotbugs-plan.
 import { checkstyleEnginePlanOf, checkstyleOnEngine } from '../checkstyle/checkstyle-engine.mts';
 import { springArchEnginePlanOf, springArchOnEngine } from '../spring-arch/spring-arch-engine.mts';
 import { forbiddenApisOnEngine, forbiddenApisPlanOf } from '../forbidden/forbidden-engine.mts';
-import { mergeReports } from '../checkstyle/checkstyle-xml.mts';
 import { runGradleFamilies } from '../engine-families/gradle-families.mts';
 
 function writePmdRulesets(plan: RulesPlan): void {
@@ -129,12 +128,6 @@ const WRITERS = new Map<string, (plan: RulesPlan) => void>([
     'engine-families',
     (plan) => {
       runGradleFamilies(plan, process.env, { log: process.stderr });
-    },
-  ],
-  [
-    'checkstyle-merge',
-    (plan) => {
-      mergeReports(planText(plan, 'report'), planText(plan, 'engineReport'));
     },
   ],
 ]);

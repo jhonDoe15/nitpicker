@@ -1,3 +1,4 @@
+import { readReportWithEngine } from '../../builds/checkstyle/checkstyle-xml.mts';
 import { reviewJavadoc } from './checkstyle-javadoc.mts';
 import { ingestCheckstyle } from '../../ingest/formatting/checkstyle.mts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -133,7 +134,7 @@ export function checkstyleFindings({
   const sourceSetReports = readdirSync(reportRoot)
     .filter((name) => CHECKSTYLE_SOURCE_SET_REPORT.test(name))
     .sort()
-    .map((name) => readFileSync(containedFilePath(reportRoot, name), 'utf8'));
+    .map((name) => readReportWithEngine(reportRoot, name));
   const review = reviewJavadoc((file) =>
     readFileSync(containedFilePath(projectRoot, file), 'utf8'),
   );
