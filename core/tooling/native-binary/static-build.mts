@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 
 const FETCH_TIMEOUT_MS = 5 * 60 * 1000;
+const failedFetches = new Set<string>();
 
 function cacheRoot(environment: Readonly<Record<string, string | undefined>>): string {
   const named = environment['NITPICKER_NATIVE_CACHE'];
@@ -30,6 +31,23 @@ export function fetchedBuild(
   if (existsSync(file)) {
     return file;
   }
+  if (failedFetches.has(file)) {
+    return undefined;
+  }
+  const fetched = fetchInto(target, file, name, version, executable);
+  if (fetched === undefined) {
+    failedFetches.add(file);
+  }
+  return fetched;
+}
+
+function fetchInto(
+  target: string,
+  file: string,
+  name: string,
+  version: string,
+  executable: string,
+): string | undefined {
   mkdirSync(path.dirname(target), { recursive: true });
   const work = mkdtempSync(`${target}.tmp-`);
   try {
