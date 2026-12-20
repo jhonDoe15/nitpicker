@@ -296,6 +296,8 @@ fn connect(address: &str) -> std::io::Result<std::fs::File> {
     }
 }
 
+#[path = "serve_idle.rs"]
+mod idle;
 #[path = "serve_threads.rs"]
 mod threads;
 

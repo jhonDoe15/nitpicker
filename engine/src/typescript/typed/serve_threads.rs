@@ -1,5 +1,6 @@
 //! `typescript-typed-serve` runs each call on a thread of its own as soon as it arrives. All of them ask the same
 //! compiler, so answers come in the order the calls finish; the caller bounds how many it sends at once.
+use super::idle::{Quiet, grace};
 use super::{Answer, Kept, SHARING, answer_numbered, compiler_of, job_of, server_for};
 use std::io::{BufRead, Write};
 use std::sync::Mutex;
@@ -9,10 +10,17 @@ use std::sync::Mutex;
 pub fn serve(input: impl BufRead, output: impl Write + Send) -> std::io::Result<()> {
     let output = Mutex::new(output);
     let shared = Mutex::new(None);
+    let quiet = Quiet::default();
     std::thread::scope(|scope| {
+        let _watching = quiet.watching();
+        if let Some(grace) = grace() {
+            let (quiet, shared) = (&quiet, &shared);
+            scope.spawn(move || quiet.watch(grace, || release_idle(shared)));
+        }
         for line in input.lines() {
             let line = line?;
             let (output, shared) = (&output, &shared);
+            let call = quiet.begin();
             scope.spawn(move || {
                 SHARING.with(|sharing| sharing.set(true));
                 let (answer, kept) = served(&line, shared);
@@ -22,10 +30,22 @@ pub fn serve(input: impl BufRead, output: impl Write + Send) -> std::io::Result<
                 }
                 drop((answer, kept));
                 crate::release_freed_memory();
+                drop(call);
             });
         }
         Ok(())
     })
+}
+
+/// Closes the project the run's compiler still holds when no call uses it.
+fn release_idle(shared: &Mutex<Option<Kept>>) {
+    let idle = shared.lock().ok().and_then(|current| current.as_ref().and_then(|kept| kept.server.joined_if_idle()));
+    if let Some(mut server) = idle {
+        let closed = server.close_idle();
+        if crate::engine::settings::debugging("trace") {
+            eprintln!("typed server: let go of the last project: {closed:?}");
+        }
+    }
 }
 
 fn identity(kept: Option<&Kept>) -> Option<(std::path::PathBuf, u32)> {
