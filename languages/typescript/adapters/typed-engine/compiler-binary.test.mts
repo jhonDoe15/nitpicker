@@ -1,4 +1,11 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { version as installedTsrsVersion } from 'tsrs';
@@ -30,6 +37,8 @@ writeFileSync(path.join(apiRoot, 'package.json'), '{}');
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
+
+const STARTS = '#!/bin/sh\nexit 0\n';
 
 describe('the native compiler binary', () => {
   it('is not found when the platform package is not installed', () => {
@@ -99,7 +108,8 @@ describe('the tsrs compiler binary', () => {
     mkdirSync(path.join(tsrsRoot, 'node_modules', 'tsrs'), { recursive: true });
     writeFileSync(path.join(tsrsRoot, 'node_modules', 'tsrs', 'package.json'), '{}');
     mkdirSync(path.dirname(executable), { recursive: true });
-    writeFileSync(executable, '');
+    writeFileSync(executable, STARTS);
+    chmodSync(executable, 0o755);
 
     expect(nativeCompilerPath({ compiler: 'tsrs', apiRoot: tsrsRoot, environment: {} })).toBe(
       executable,
