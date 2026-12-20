@@ -2,15 +2,17 @@
 
 Part of the [Java preset guide](../java-preset.md).
 
-- **What runs.** The init script's `nitpickerJdeps` task (a dependency of `nitpickerJava`) runs the
-  JDK's `jdeps -verbose:class -filter:none` once over the main and test class directories and
+- **What runs.** The init script's `nitpickerJdeps` task (a dependency of `nitpickerJava`) asks the
+  engine's `java-class-edges`, which prints the same edges as JDK 21's `jdeps -verbose:class -filter:none`
+  from the class files, and runs jdeps itself only when the engine is off, missing, hands a class file
+  or folder back (exit status 3) or fails, once over the main and test class directories and
   splits the edges by the side that declares the source class: `jdeps.txt` in the report directory
   (main classes), `jdeps-classes.txt` (the main classes, one binary name per line) and
   `jdeps-test.txt` (test classes), which only the [test-only class check](review-rules.md) reads. A
   test source set is one a `Test` task runs or one whose name has the word `it` or a word
   starting with `test` (`integrationTest`, `testFixtures`, not `latest`) and that is not generated (Spring Boot's `aotTest`, see Spring AOT); the task
   compiles only those, so a `jmh` or `benchmark` source set is neither compiled for it nor counted
-  as a test. Maven runs the same single jdeps call over
+  as a test. Maven does the same (engine first, one jdeps call as the fallback) over
   `target/classes` and `target/test-classes` (`builds/jdeps-reports.mts`). Neither build holds
   the jdeps output in memory: Gradle splits it line by line as jdeps writes it, Maven writes it to
   a file in the report directory and splits that in 1 MB chunks, so a module of any size works.

@@ -1830,7 +1830,7 @@ allprojects {
             }
         }
 
-        // --- coupling (SH6): class dependency graph from one jdeps run over the main and test classes ---
+        // --- coupling (SH6): class dependency graph from one engine run (jdeps when it is not there) over the main and test classes ---
         // The coupling metrics, stability-direction and test-only-export findings are computed on the
         // Nitpicker side from these files. jdeps ships with the JDK that runs Gradle; it is not a
         // pinned download.
@@ -1876,7 +1876,24 @@ allprojects {
                 (outside.classes.contains(outer) || outside.packages.contains(packageName))
         }
         // Runs on a Gradle worker: staged is a directory of the build's own, read on the task's thread.
+        def edgesFromEngine = { Collection<File> classDirs, File staged, Closure onLine ->
+            def edges = new File(staged.parentFile, 'nitpicker-class-edges.txt')
+            def plan = new File(staged.parentFile, 'nitpicker-class-edges-plan.json')
+            edges.delete()
+            plan.text = groovy.json.JsonOutput.toJson([out: edges.absolutePath, directories: classDirs*.absolutePath])
+            writeRules('class-edges-engine', plan)
+            plan.delete()
+            if (!edges.isFile()) {
+                return false
+            }
+            edges.eachLine('UTF-8') { onLine(it) }
+            edges.delete()
+            true
+        }
         def runJdeps = { Collection<File> classDirs, File staged, Closure onLine ->
+            if (edgesFromEngine(classDirs, staged, onLine)) {
+                return
+            }
             staged.deleteDir()
             staged.mkdirs()
             def analyzed = classDirs.withIndex().collect { directory, index ->

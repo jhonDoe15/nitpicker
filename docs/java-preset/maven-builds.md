@@ -150,7 +150,9 @@ by field. Per snapshot:
   all modules, as on Gradle, and its clone findings carry the module-prefixed paths.
 - **Module descriptors.** jdeps reads a class directory with a `module-info.class` as a module and
   must then resolve every module its descriptor `requires`; it stops on a plain jar ("Unable to
-  derive module descriptor"), a missing module or a split package. Both builds run jdeps on such a
+  derive module descriptor"), a missing module or a split package. Both builds ask the engine (`java-class-edges`) first, which skips `module-info.class` itself and
+  copies nothing, and run jdeps only when it is off, missing, hands the folders back or fails. jdeps
+  runs on such a
   module exactly as on one without a descriptor, with no module path: over a temporary copy of the
   class files of the modular class directories, without `module-info.class`, made in a
   temporary directory and removed afterwards (`languages/java/builds/classes/jdeps-reports.mts` on
