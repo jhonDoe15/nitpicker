@@ -1,12 +1,9 @@
-import { rmSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-import { engineReadsJdk, findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { writeFileSync } from 'node:fs';
 import type { EngineEnvironment } from '../../../../../shared/engine/engine-run.mts';
 import type { EngineSteps } from '../../../../../shared/engine/module/engine-steps.mts';
-import { ENGINE_REPORT, type EngineDiagnostic } from '../engine-diagnostics.mts';
+import type { EngineDiagnostic } from '../engine-diagnostics.mts';
 import {
-  PLAN_RECORD,
-  recordedWhole,
+  engineRunFilesOf,
   reportCall,
   selectionOf,
   type ErrorProneEnginePlan,
@@ -69,15 +66,11 @@ export function errorProneFamilies(
   environment: EngineEnvironment,
   hooks: Pick<ErrorProneHooks, 'log'> = {},
 ): ErrorProneFamilies {
-  const reportFile = path.join(plan.reportDir, ENGINE_REPORT);
-  const planFile = path.join(plan.reportDir, PLAN_RECORD);
-  rmSync(reportFile, { force: true });
-  const binary = findEngine(environment);
-  if (binary === undefined || !engineReadsJdk(plan.javaHome)) {
-    const reason = binary === undefined ? 'no engine' : 'no jmods or lib/modules';
-    recordedWhole(plan, { reason, planFile }, hooks.log);
+  const files = engineRunFilesOf(plan, environment, hooks.log);
+  if (files === undefined) {
     return { families: [], finish: () => undefined };
   }
+  const { reportFile, planFile, binary } = files;
   const shared = { binary, javaHome: plan.javaHome, environment };
   const outcomes: (SetOutcome | undefined)[] = plan.argumentFiles.map(() => undefined);
   return {

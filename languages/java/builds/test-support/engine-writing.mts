@@ -23,6 +23,17 @@ export function engineWriting(
   };
 }
 
+export function engineSandbox(
+  root: string,
+  { jmods = true }: { readonly jmods?: boolean } = {},
+): { readonly javaHome: string; readonly environment: { readonly NITPICKER_ENGINE: string } } {
+  const binary = path.join(root, 'nitpicker-engine');
+  writeFileSync(binary, '');
+  const javaHome = path.join(root, 'jdk');
+  mkdirSync(path.join(javaHome, jmods ? 'jmods' : 'bin'), { recursive: true });
+  return { javaHome, environment: { NITPICKER_ENGINE: binary } };
+}
+
 export function engineFolders(root: string): {
   readonly reportDir: string;
   readonly javaHome: string;

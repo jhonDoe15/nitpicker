@@ -33,7 +33,9 @@ export function rerunUnserved(
   served: readonly unknown[],
   rerunner: (rerunTasks: readonly ToolTask[]) => readonly unknown[],
 ): readonly unknown[] {
-  const isUnserved = (index: number): boolean => fieldOf(served[index], 'unserved') === true;
+  function isUnserved(index: number): boolean {
+    return fieldOf(served[index], 'unserved') === true;
+  }
   const unserved = tasks.filter((_, index) => isUnserved(index));
   if (unserved.length === 0) {
     return served;

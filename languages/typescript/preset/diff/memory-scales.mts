@@ -5,9 +5,8 @@ import { typecheckServed } from '../modules/program-reach/served-typecheck.mts';
 import { sharedTypedServer } from '../../../../shared/engine/typed-server/typed-server.mts';
 
 type ProgramRoots = (projectRoot: string) => readonly string[];
-const PROGRAM_ROOTS = new Map<string, ProgramRoots>([
-  ['typescript-typecheck', typecheckProgramRoots],
-]);
+const TYPECHECK = 'typescript-typecheck';
+const PROGRAM_ROOTS = new Map<string, ProgramRoots>([[TYPECHECK, typecheckProgramRoots]]);
 
 type Sizing = {
   readonly perThousandFiles: number;
@@ -20,10 +19,12 @@ const NODE_PROCESS_MEGABYTES = 300;
 const TYPED_TOOLS_MEGABYTES = 400;
 
 type Served = (projectRoot: string) => boolean;
-const ALWAYS_SERVED: Served = () => true;
+function alwaysServed(): boolean {
+  return true;
+}
 const SERVED_PROGRAM_CHECKS = new Map<string, Served>([
-  ['structure', ALWAYS_SERVED],
-  ['typescript-typecheck', typecheckServed],
+  ['structure', alwaysServed],
+  [TYPECHECK, typecheckServed],
 ]);
 
 const SIZINGS = new Map<string, Sizing>([
@@ -31,7 +32,7 @@ const SIZINGS = new Map<string, Sizing>([
     'eslint-lint',
     { perThousandFiles: 600, base: TYPED_TOOLS_MEGABYTES, program: 1750, programInChildren: true },
   ],
-  ['typescript-typecheck', { perThousandFiles: 1000, base: NODE_PROCESS_MEGABYTES, program: 1850 }],
+  [TYPECHECK, { perThousandFiles: 1000, base: NODE_PROCESS_MEGABYTES, program: 1850 }],
   ['structure', { perThousandFiles: 700, base: NODE_PROCESS_MEGABYTES, program: 2850 }],
   ['coding-standards', { perThousandFiles: 300, base: TYPED_TOOLS_MEGABYTES, program: 0 }],
   ['eslint-errors', { perThousandFiles: 512, base: TYPED_TOOLS_MEGABYTES }],

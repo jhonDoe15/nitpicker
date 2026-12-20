@@ -7,6 +7,7 @@ import {
   NO_ENGINE_REASON,
   noJdkReason,
 } from '../../../../shared/engine/notices/engine-notices.mts';
+import { engineSandbox } from '../test-support/engine-writing.mts';
 import type { EngineStart } from '../../../../shared/engine/engine-run.mts';
 import {
   SPRING_ARCH_ENGINE_LOG,
@@ -25,10 +26,7 @@ const SPRING_ARCH_NOTICE = {
 
 function setup({ jmods = true }: { jmods?: boolean } = {}) {
   const root = projectWith({});
-  const binary = path.join(root, 'nitpicker-engine');
-  writeFileSync(binary, '');
-  const javaHome = path.join(root, 'jdk');
-  mkdirSync(path.join(javaHome, jmods ? 'jmods' : 'bin'), { recursive: true });
+  const { javaHome, environment } = engineSandbox(root, { jmods });
   const output = path.join(root, 'report', 'spring-arch.json');
   mkdirSync(path.dirname(output), { recursive: true });
   writeFileSync(output, 'stale');
@@ -42,7 +40,7 @@ function setup({ jmods = true }: { jmods?: boolean } = {}) {
       roles: path.join(root, 'roles.txt'),
       javaHome,
     },
-    environment: { NITPICKER_ENGINE: binary },
+    environment,
     log: path.join(root, 'report', SPRING_ARCH_ENGINE_LOG),
   };
 }

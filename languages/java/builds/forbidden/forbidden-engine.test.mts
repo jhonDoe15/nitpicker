@@ -6,6 +6,7 @@ import {
   NO_ENGINE_REASON,
   noJdkReason,
 } from '../../../../shared/engine/notices/engine-notices.mts';
+import { engineSandbox } from '../test-support/engine-writing.mts';
 import type { EngineStart } from '../../../../shared/engine/engine-run.mts';
 import {
   FORBIDDEN_ENGINE_LOG,
@@ -17,10 +18,7 @@ const projectWith = useTempProjects('nitpicker-forbidden-engine-');
 
 function setup({ jmods = true }: { jmods?: boolean } = {}) {
   const root = projectWith({});
-  const binary = path.join(root, 'nitpicker-engine');
-  writeFileSync(binary, '');
-  const javaHome = path.join(root, 'jdk');
-  mkdirSync(path.join(javaHome, jmods ? 'jmods' : 'bin'), { recursive: true });
+  const { javaHome, environment } = engineSandbox(root, { jmods });
   const report = path.join(root, 'report', 'forbidden-apis.txt');
   mkdirSync(path.dirname(report), { recursive: true });
   writeFileSync(report, 'stale');
@@ -32,16 +30,15 @@ function setup({ jmods = true }: { jmods?: boolean } = {}) {
       signatures: path.join(root, 'forbidden-apis.txt'),
       javaHome,
     },
-    environment: { NITPICKER_ENGINE: binary },
+    environment,
     log: path.join(root, 'report', FORBIDDEN_ENGINE_LOG),
   };
 }
 
+const SCANNED = 'Scanned 1 class file(s) for forbidden API invocations, 0 error(s).\n';
+
 const writing: EngineStart = (argumentList) => {
-  writeFileSync(
-    String(argumentList[4]),
-    'Scanned 1 class file(s) for forbidden API invocations, 0 error(s).\n',
-  );
+  writeFileSync(String(argumentList[4]), SCANNED);
   return { status: 0, stdout: '', stderr: '' };
 };
 
@@ -74,7 +71,7 @@ describe('forbiddenApisOnEngine', () => {
     ]);
     expect(existsSync(listFile)).toBe(false);
     expect(readFileSync(log, 'utf8')).toBe('the engine wrote this report\n');
-    expect(readFileSync(plan.report, 'utf8')).toContain('Scanned 1 class file(s)');
+    expect(readFileSync(plan.report, 'utf8')).toBe(SCANNED);
   });
 
   it('leaves the check to forbiddenapis, with no report, when the engine is off', () => {

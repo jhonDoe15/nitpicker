@@ -24,7 +24,7 @@ export type ZipRead =
   | { readonly kind: 'zip'; readonly zip: Zip }
   | { readonly kind: 'unreadable'; readonly error: unknown };
 
-export function withHandle<T>(file: string, use: (handle: number) => T): T {
+function withHandle<T>(file: string, use: (handle: number) => T): T {
   const handle = openSync(file, 'r');
   try {
     return use(handle);
@@ -33,7 +33,7 @@ export function withHandle<T>(file: string, use: (handle: number) => T): T {
   }
 }
 
-export function entryText(handle: number, entry: ZipEntry): string {
+function entryText(handle: number, entry: ZipEntry): string {
   const header = bytesAt(handle, entry.localOffset, LOCAL_FIELDS.name);
   const length =
     LOCAL_FIELDS.name +

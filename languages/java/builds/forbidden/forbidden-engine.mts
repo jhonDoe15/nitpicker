@@ -77,7 +77,7 @@ function* engineCall(
   }
 }
 
-export function* forbiddenApisSteps(
+function* forbiddenApisSteps(
   plan: ForbiddenApisEnginePlan,
   environment: EngineEnvironment,
   log?: EngineLog,

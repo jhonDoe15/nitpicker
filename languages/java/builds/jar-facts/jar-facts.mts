@@ -5,7 +5,7 @@ import { centralDirectory } from '../../../../shared/archives/zip-entries.mts';
 import { jarKey, storeDigest, storedDigest, storeScan, storedScan } from './jar-store.mts';
 import { scanJar, type JarRead, type ZipOpener } from './jar-scan.mts';
 
-export { factOrThrow, scanOrThrow, type JarRead, type ProbedName } from './jar-scan.mts';
+export { factOrThrow, scanOrThrow, type ProbedName } from './jar-scan.mts';
 
 const DIGEST = 'sha256';
 

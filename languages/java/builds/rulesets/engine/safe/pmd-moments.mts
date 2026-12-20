@@ -1,3 +1,5 @@
+const NEVER = 'false()';
+
 const BEAN_INIT = `(@Arity = 0 and (
   let $owner := ancestor::ClassDeclaration[1]/@SimpleName, $method := @Name
   return exists(root(.)//MethodDeclaration[ClassType/@SimpleName = $owner]
@@ -67,8 +69,8 @@ function runsAt(test: string): string {
 function writtenOnlyAt(names: readonly string[], test: string): string {
   const setup = names.includes('setup') || names.includes('init');
   const construction = setup || names.includes('construction');
-  const initial = construction ? 'VariableDeclarator/*[2]' : 'false()';
-  const injected = setup ? INJECTED : 'false()';
+  const initial = construction ? 'VariableDeclarator/*[2]' : NEVER;
+  const injected = setup ? INJECTED : NEVER;
   return `exists(self::FieldDeclaration[pmd-java:modifiers() = 'private'][count(VariableDeclarator) = 1][
     let $n := VariableDeclarator/VariableId/@Name,
         $writes := ancestor::ClassDeclaration[last()]//(AssignmentExpression
@@ -86,10 +88,10 @@ export function pmdMoments(call: string): string {
   const names = [...call.matchAll(ARGUMENT)].map(([, name = '']) => name);
   const test = names.flatMap((name) => MOMENTS[name] ?? []).join(' or ');
   if (test === '') {
-    return 'false()';
+    return NEVER;
   }
   if (call.startsWith('nitpicker:writtenOnlyAt(')) {
     return writtenOnlyAt(names, test);
   }
-  return call.startsWith('nitpicker:runsAt(') ? runsAt(test) : 'false()';
+  return call.startsWith('nitpicker:runsAt(') ? runsAt(test) : NEVER;
 }

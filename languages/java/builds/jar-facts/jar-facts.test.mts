@@ -9,6 +9,8 @@ import { entryHolds } from '../spotbugs/processors/processor-entries.mts';
 import { CHECKER_SERVICE, IMMUTABLE_CLASS, PROCESSOR_SERVICE } from './jar-scan.mts';
 
 const projectWith = useTempProjects('nitpicker-jar-facts-');
+const REWRITTEN_AT = new Date('2030-01-01T00:00:00Z');
+const REWRITTEN_AGAIN_AT = new Date('2030-01-02T00:00:00Z');
 const MANIFEST = 'META-INF/MANIFEST.MF';
 
 function counting(directory: string | undefined) {
@@ -136,10 +138,18 @@ describe('reading a jar once per build', () => {
     const first = counting(shared);
     const second = counting(shared);
 
-    jars.forEach((jar) => first.facts.scanOf(jar));
-    jars.forEach((jar) => second.facts.scanOf(jar));
-    jars.forEach((jar) => second.facts.digestOf(jar));
-    jars.forEach((jar) => first.facts.digestOf(jar));
+    for (const jar of jars) {
+      first.facts.scanOf(jar);
+    }
+    for (const jar of jars) {
+      second.facts.scanOf(jar);
+    }
+    for (const jar of jars) {
+      second.facts.digestOf(jar);
+    }
+    for (const jar of jars) {
+      first.facts.digestOf(jar);
+    }
 
     expect(first.open).toHaveBeenCalledTimes(3);
     expect(second.open).not.toHaveBeenCalled();
@@ -171,12 +181,12 @@ describe('reading a jar once per build', () => {
     const before = facts.digestOf(jar);
 
     writeFileSync(jar, zipOf({ [IMMUTABLE_CLASS]: '', 'more/Added.class': '' }));
-    utimesSync(jar, new Date(), new Date(Date.now() + 5000));
+    utimesSync(jar, REWRITTEN_AT, REWRITTEN_AT);
 
     expect(scanOrThrow(facts.scanOf(jar)).holds).toEqual([IMMUTABLE_CLASS]);
     expect(facts.digestOf(jar)).not.toBe(before);
     writeFileSync(jar, zipOf({ [PROCESSOR_SERVICE]: 'demo.P\n' }));
-    utimesSync(jar, new Date(), new Date(Date.now() + 9000));
+    utimesSync(jar, REWRITTEN_AGAIN_AT, REWRITTEN_AGAIN_AT);
     expect(scanOrThrow(facts.scanOf(jar)).holds).toEqual([PROCESSOR_SERVICE]);
     expect(open).toHaveBeenCalledTimes(2);
   });
@@ -237,25 +247,23 @@ describe('reading a jar once per build', () => {
     expect(existsSync(shared)).toBe(false);
   });
 
-  it('rejects a stored scan with a missing or mistyped field', () => {
+  const FLAG = { value: false };
+
+  it.each([
+    { javaModule: FLAG },
+    { holds: 'x', javaModule: FLAG },
+    { holds: [], javaModule: FLAG, lombokVersion: { value: 1 } },
+  ])('rejects the stored scan %j with a missing or mistyped field', (text) => {
     const root = projectWith({});
     const shared = sharedIn(root);
     const jar = writeJar(root, 'partial.jar', { [IMMUTABLE_CLASS]: '' });
     counting(shared).facts.scanOf(jar);
     const folder = path.join(shared, 'jar-facts-1');
     const file = path.join(folder, readdirSync(folder)[0] ?? '');
-    const flag = { value: false };
-    const stored = [
-      { javaModule: flag },
-      { holds: 'x', javaModule: flag },
-      { holds: [], javaModule: flag, lombokVersion: { value: 1 } },
-    ];
+    writeFileSync(file, JSON.stringify(text));
+    const { facts, open } = counting(shared);
 
-    for (const text of stored) {
-      writeFileSync(file, JSON.stringify(text));
-      const { facts, open } = counting(shared);
-      expect(scanOrThrow(facts.scanOf(jar)).holds).toEqual([IMMUTABLE_CLASS]);
-      expect(open).toHaveBeenCalledTimes(1);
-    }
+    expect(scanOrThrow(facts.scanOf(jar)).holds).toEqual([IMMUTABLE_CLASS]);
+    expect(open).toHaveBeenCalledTimes(1);
   });
 });

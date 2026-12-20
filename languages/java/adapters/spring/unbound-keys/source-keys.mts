@@ -9,7 +9,6 @@ import { closingIndex, stringLiterals } from './classes/source-structure.mts';
 import { escapeRegExp } from '../typed/shared-views.mts';
 import type {
   EvaluatedKey,
-  KeyLists,
   ReferenceKeys,
   ReferencedInput,
   SourceText,
@@ -144,8 +143,11 @@ function argumentOf(text: string, match: RegExpMatchArray): string {
   return text.slice(start, start + argument.length);
 }
 
-function constantKeys(text: string, constants: ReadonlyMap<string, string>): ReferenceKeys {
-  const scan = blankedInPlace(text, STRING_LITERAL);
+function readKeys(
+  scan: string,
+  text: string,
+  constants: ReadonlyMap<string, string>,
+): ReferenceKeys {
   const presence: string[] = [];
   const exact: string[] = [];
   const open: string[] = [];
@@ -160,13 +162,20 @@ function constantKeys(text: string, constants: ReadonlyMap<string, string>): Ref
       open.push(value);
     }
   }
-  for (const match of scan.matchAll(IDENTIFIER_BIND)) {
-    const { value, complete } = evaluated(argumentOf(text, match), constants);
-    if (complete || value.includes('.')) {
-      open.push(value);
-    }
-  }
   return { exact, open, presence };
+}
+
+function boundKeys(scan: string, text: string, constants: ReadonlyMap<string, string>): string[] {
+  return [...scan.matchAll(IDENTIFIER_BIND)]
+    .map((match) => evaluated(argumentOf(text, match), constants))
+    .filter(({ value, complete }) => complete || value.includes('.'))
+    .map(({ value }) => value);
+}
+
+function constantKeys(text: string, constants: ReadonlyMap<string, string>): ReferenceKeys {
+  const scan = blankedInPlace(text, STRING_LITERAL);
+  const read = readKeys(scan, text, constants);
+  return { ...read, open: [...read.open, ...boundKeys(scan, text, constants)] };
 }
 
 function sourceKeys(

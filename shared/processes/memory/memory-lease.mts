@@ -1,4 +1,5 @@
 import { connect } from 'node:net';
+import { attempt } from '../../values/attempt/attempt.mts';
 import { fieldOf, parseJson } from '../../values/readers.mts';
 import { messageLines } from './message-lines.mts';
 
@@ -148,20 +149,33 @@ function requested(connection: Connection, weight: number, signal?: AbortSignal)
   });
 }
 
+function nowGrant(
+  connection: Connection,
+  { refused, id }: { readonly refused: boolean; readonly id: number },
+  onRevoke: () => void,
+): Release | undefined {
+  if (refused) {
+    return undefined;
+  }
+  if (connection.lost) {
+    return unlimited;
+  }
+  connection.revocations.set(id, onRevoke);
+  return releaseOnce(connection, id);
+}
+
 function requestedNow(
   connection: Connection,
   weight: number,
   onRevoke: () => void,
 ): Promise<Release | undefined> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     ask(connection, { acquire: weight, now: true }, (refused, id) => {
-      if (refused) {
-        resolve(undefined);
-      } else if (connection.lost) {
-        resolve(unlimited);
+      const granted = attempt(() => nowGrant(connection, { refused, id }, onRevoke));
+      if (granted.ok) {
+        resolve(granted.value);
       } else {
-        connection.revocations.set(id, onRevoke);
-        resolve(releaseOnce(connection, id));
+        reject(granted.error);
       }
     });
   });

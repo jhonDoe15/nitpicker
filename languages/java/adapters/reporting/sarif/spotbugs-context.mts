@@ -12,31 +12,44 @@ const BEANS = new Set([
 ]);
 const IMPORT = /\bimport\s+([\w.]+\*?)/gu;
 const DECLARATION = /@([\w.]+)(?:\s*\((?:[^()]|\([^()]*\))*\))?|\bclass\s+([\w$]+)|[;{}]/gu;
-const NESTING =
-  /(?<![@\w.])(?:class|record|enum|interface|object)\s+(?!(?:class|interface)\b)([A-Za-z_]\w*)|[;{}()]|\b(?:fun|val|var)\b/gu;
+const DECLARED_TYPE = String.raw`(?<![@\w.])(?:class|record|enum|interface|object)\s+(?!(?:class|interface)\b)([A-Za-z_]\w*)`;
+const NESTING_TOKEN = String.raw`[;{}()]|\b(?:fun|val|var)\b`;
+const NESTING = new RegExp(`${DECLARED_TYPE}|${NESTING_TOKEN}`, 'gu');
+
+type NestingState = {
+  readonly open: (string | undefined)[];
+  pending: string | undefined;
+  depth: number;
+};
+
+function moved(state: NestingState, token: string | undefined): void {
+  if (token === '(') {
+    state.depth += 1;
+  } else if (token === ')') {
+    state.depth -= 1;
+  } else if (token === '{') {
+    state.open.push(state.pending);
+    state.pending = undefined;
+  } else if (token === '}') {
+    state.open.pop();
+  } else if (state.depth === 0) {
+    state.pending = undefined;
+  }
+}
 
 function chainsByOffset(code: string): Map<number, string> {
   const chains = new Map<number, string>();
-  const open: (string | undefined)[] = [];
-  let pending: string | undefined;
-  let depth = 0;
+  const state: NestingState = { open: [], pending: undefined, depth: 0 };
   for (const match of code.matchAll(NESTING)) {
     const [token, name] = match;
-    if (name !== undefined) {
-      const outer = open.filter((entry) => entry !== undefined);
-      chains.set(match.index, [...outer, name].join('$'));
-      pending = name;
-    } else if (token === '(') {
-      depth += 1;
-    } else if (token === ')') {
-      depth -= 1;
-    } else if (token === '{') {
-      open.push(pending);
-      pending = undefined;
-    } else if (token === '}') {
-      open.pop();
-    } else if (depth === 0) {
-      pending = undefined;
+    if (name === undefined) {
+      moved(state, token);
+    } else {
+      chains.set(
+        match.index,
+        [...state.open.filter((entry) => entry !== undefined), name].join('$'),
+      );
+      state.pending = name;
     }
   }
   return chains;
@@ -81,6 +94,18 @@ const COLLECTION = /^(kotlin\.collections\.)?(List|Set|Map)\s*</u;
 const OTHER_IMPORT =
   /\bimport\s+(?!kotlin\.collections\.(?:List|Set|Map)\b)([\w.]+)(?:\s+as\s+(\w+))?/gu;
 
+function collectionNames(
+  members: readonly { readonly name: string; readonly type?: string | undefined }[],
+  shadowed: ReadonlySet<string | undefined>,
+): string[] {
+  return members
+    .filter((member) => {
+      const match = COLLECTION.exec(member.type ?? '');
+      return match !== null && (match[1] !== undefined || !shadowed.has(match[2]));
+    })
+    .map((member) => member.name);
+}
+
 function readOnlyProperties(source: string): Map<string, Set<string>> {
   const { code } = maskKotlinSource(source);
   const shadowed = new Set(
@@ -90,11 +115,9 @@ function readOnlyProperties(source: string): Map<string, Set<string>> {
   const properties = new Map<string, Set<string>>();
   for (const declaration of classesIn({ code, kotlin: true })) {
     const chain = chains.get(declaration.offset) ?? declaration.name;
-    for (const member of declaration.members) {
-      const match = COLLECTION.exec(member.type ?? '');
-      if (match !== null && (match[1] !== undefined || !shadowed.has(match[2]))) {
-        properties.set(chain, (properties.get(chain) ?? new Set<string>()).add(member.name));
-      }
+    const names = collectionNames(declaration.members, shadowed);
+    if (names.length > 0) {
+      properties.set(chain, new Set([...(properties.get(chain) ?? []), ...names]));
     }
   }
   return properties;

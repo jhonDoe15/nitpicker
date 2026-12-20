@@ -55,8 +55,6 @@ function defaultJdkOf(environment: EngineEnvironment): string | undefined {
   return home === '' ? undefined : home;
 }
 
-/** The settings with the JDK the engine would take from the environment made explicit, so the calls that name it
- * and the calls that leave it out are the families of one request. */
 function withJdk(settings: BuildWide, environment: EngineEnvironment): BuildWide {
   const jdk = defaultJdkOf(environment);
   return jdk === undefined || settings.some(([flag]) => flag === '--jdk')
@@ -204,12 +202,6 @@ function runAlone({ group, pool }: Together, ran: EngineRun): void {
   );
 }
 
-function handBackTo(group: readonly Held[], families: ReadonlyMap<string, EngineRun>): void {
-  for (const [at, held] of group.entries()) {
-    held.result = families.get(familyName(at)) ?? ANSWERED;
-  }
-}
-
 function answered(together: Together, ran: EngineRun): void {
   const { group, handBack } = together;
   const handedBack: HandedBack = ran.status === 0 ? handedBackOf(handBack) : { kind: 'unreadable' };
@@ -220,7 +212,9 @@ function answered(together: Together, ran: EngineRun): void {
   } else if (handedBack.kind === 'unreadable') {
     runAlone(together, ran);
   } else {
-    handBackTo(group, handedBack.families);
+    for (const [at, held] of group.entries()) {
+      held.result = handedBack.families.get(familyName(at)) ?? ANSWERED;
+    }
   }
 }
 

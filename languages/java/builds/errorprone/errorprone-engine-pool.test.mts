@@ -5,7 +5,11 @@ import { useTempProjects } from '../../../../shared/test-support/temp-projects.m
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import type { EngineLaunch } from '../../../../shared/engine/engine-run.mts';
 import { ENGINE_REPORT } from './engine-diagnostics.mts';
-import { errorProneOnEngine, type ErrorProneEnginePlan } from './errorprone-engine.mts';
+import {
+  errorProneOnEngine,
+  PLAN_RECORD,
+  type ErrorProneEnginePlan,
+} from './errorprone-engine.mts';
 import { poolWidth } from './engine-sets.mts';
 
 const projectWith = useTempProjects('nitpicker-errorprone-pool-');
@@ -83,7 +87,7 @@ function slowMainEngine({ root, source }: Sets): Record<string, string> {
 }
 
 function outputsOf({ reportDir }: ErrorProneEnginePlan): readonly string[] {
-  return [ENGINE_REPORT, 'errorprone-plan.json'].map((name) =>
+  return [ENGINE_REPORT, PLAN_RECORD].map((name) =>
     readFileSync(path.join(reportDir, name), 'utf8'),
   );
 }
@@ -95,7 +99,7 @@ function messagesOf({ reportDir }: ErrorProneEnginePlan): unknown[] {
 }
 
 function recordsOf({ reportDir }: ErrorProneEnginePlan): (readonly [unknown, unknown])[] {
-  const records = parseJson(readFileSync(path.join(reportDir, 'errorprone-plan.json'), 'utf8'));
+  const records = parseJson(readFileSync(path.join(reportDir, PLAN_RECORD), 'utf8'));
   return listOf(records).map(
     (record) => [fieldOf(record, 'set'), fieldOf(record, 'plan')] as const,
   );

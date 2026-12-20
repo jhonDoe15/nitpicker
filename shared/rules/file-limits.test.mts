@@ -247,7 +247,7 @@ describe('files per folder', () => {
       {
         rule: 'line-length-limit',
         path: 'shared/reference/build/Long.mts',
-        identity: expect.stringMatching(/^line:/u),
+        identity: 'line:8ca9bfd43d61bf0ab214f1b7:occurrence:1',
         line: 1,
       },
       {

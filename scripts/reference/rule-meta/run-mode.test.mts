@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generate, requireTypeStripping } from './run-mode.mjs';
+import { DATA_FLAG, generate, requireTypeStripping } from './run-mode.mjs';
 
 const REFERENCE = { name: 'reference' };
 
@@ -75,7 +75,7 @@ describe('the rule generator steps', () => {
   it('writes only the data files with --data, without the rule data', async () => {
     const { calls, steps } = recorded();
 
-    expect([await generate(['--data'], steps), calls]).toEqual([
+    expect([await generate([DATA_FLAG], steps), calls]).toEqual([
       0,
       ['registry', 'reference', 'refresh true', 'write data eslint.json true'],
     ]);
@@ -84,7 +84,7 @@ describe('the rule generator steps', () => {
   it('compares without the rule data with --check and --data', async () => {
     const { calls, steps } = recorded();
 
-    expect([await generate(['--check', '--data'], steps), calls]).toEqual([
+    expect([await generate(['--check', DATA_FLAG], steps), calls]).toEqual([
       1,
       ['registry', 'reference', 'refresh true', 'report stale eslint.json true'],
     ]);
