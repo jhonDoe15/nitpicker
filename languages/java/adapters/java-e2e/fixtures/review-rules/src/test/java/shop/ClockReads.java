@@ -49,7 +49,7 @@ class ClockReads {
     metadata.setCreationTimestamp(now);
     assertThat(metadata.created()).isEqualTo(now);
     assertThat(checker.valid(LocalDate.now().plusDays(1))).isFalse(); // violation: RealClockInTest
-    metadata.setSeen(Instant.now()); // violation: RealClockInTest
+    metadata.setSeen(Instant.now());
   }
 
   void drawsRandomValues() {
@@ -70,7 +70,7 @@ class ClockReads {
   void convertsTheStartTime(Metadata metadata) {
     long started = System.currentTimeMillis();
     assertThat(System.nanoTime() - java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(started)).isPositive();
-    long stamp = System.currentTimeMillis(); // violation: RealClockInTest
+    long stamp = System.currentTimeMillis();
     metadata.setSeenSeconds(java.util.concurrent.TimeUnit.MILLISECONDS.toSeconds(stamp));
   }
 

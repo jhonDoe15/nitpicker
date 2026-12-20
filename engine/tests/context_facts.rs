@@ -142,6 +142,13 @@ fn field_can_be_final_leaves_fields_tests_set_reflectively_alone() {
     assert_eq!(lines("field-test-writes", "FieldCanBeFinal"), ["Pricing.java:7", "Pricing.java:9"]);
 }
 
+/// A real clock read that only fills a fixture or is read back unchanged does not make a test depend on when it runs
+/// (#4277). Still reported: a read an assertion compares with what the subject computed, directly or through a variable.
+#[test]
+fn real_clock_in_test_reports_only_compared_reads() {
+    assert_eq!(lines("clock-fillers", "RealClockInTest"), ["ClockTest.java:26", "ClockTest.java:30", "ClockTest.java:36", "ClockTest.java:43"]);
+}
+
 /// A `volatile` bean field every write of which is a plain store is a visible concurrency choice and is not reported
 /// (#4132). Still reported: a `volatile` field updated with `++`, from its own value or check-then-set outside a lock, and a non-final
 /// atomic, which can be `final`.
