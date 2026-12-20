@@ -4,7 +4,8 @@
     <properties>
       <property name="xpath">
         <value><![CDATA[
-let $closers := ('close', 'shutdown', 'stop', 'disconnect', 'destroy', 'dispose', 'end', 'cleanup'),
+let $classes := //ClassDeclaration,
+    $closers := ('close', 'shutdown', 'stop', 'disconnect', 'destroy', 'dispose', 'end', 'cleanup'),
     $releasing := ('shutdown', 'shutdownNow', 'close', 'cancel', 'purge', 'awaitTermination')
 return //ClassDeclaration/ClassBody/FieldDeclaration[@Static = false()]
   [ClassType[pmd-java:typeIs('java.util.concurrent.ScheduledExecutorService') or pmd-java:typeIs('java.util.Timer')]]
@@ -13,7 +14,7 @@ return //ClassDeclaration/ClassBody/FieldDeclaration[@Static = false()]
   [let $name := VariableDeclarator/VariableId/@Name,
        $owner := ancestor::ClassDeclaration[1],
        $body := ancestor::ClassBody[1],
-       $parentMethods := //ClassDeclaration[@SimpleName = $owner/ExtendsList/ClassType/@SimpleName]/ClassBody/MethodDeclaration,
+       $parentMethods := $classes[@SimpleName = $owner/ExtendsList/ClassType/@SimpleName]/ClassBody/MethodDeclaration,
        $declared := $body/MethodDeclaration | $parentMethods,
        $closing := $body/MethodDeclaration[@Name = $closers],
        $reached1 := $closing | $declared[@Name = $closing//MethodCall/@MethodName],
