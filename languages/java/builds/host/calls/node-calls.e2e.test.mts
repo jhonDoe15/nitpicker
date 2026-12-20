@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
   analyzedRun,
   gradleModulesProject,
@@ -16,7 +17,10 @@ const MODULES = [
   ['effects-project', 'effects'],
   ['guards-project', 'guards-again'],
 ] as const;
-const SERVED_SCRIPTS = ['write-rules', 'tool-commands', 'gradle-guards', 'host-job'];
+const engineOn = findEngine(process.env) !== undefined;
+const SERVED_SCRIPTS = engineOn
+  ? ['write-rules', 'gradle-guards', 'host-job']
+  : ['write-rules', 'tool-commands', 'gradle-guards', 'host-job'];
 const SERVED = /^served (?<script>[\w-]+)\.m[jt]s \w+ on \d+$/u;
 const base = mkdtempSync(path.join(tmpdir(), 'nitpicker-node-calls-'));
 const trace = path.join(base, 'trace.log');
