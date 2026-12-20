@@ -35,6 +35,9 @@
         "scripts/gen-overlap-probe.mts",
         "scripts/knip-plugins/write-plugin-table.mts",
         "scripts/record-eslint-reports.mts",
+        "scripts/issues/score-labels-cli.mts",
+        "scripts/process-log/summarize-cli.mts",
+        "scripts/release/fixed-on-integration/cli.mts",
         "scripts/rule-cost/**",
         "scripts/rule-plugins/**",
         "scripts/shard-weights/**",
@@ -190,9 +193,18 @@
     {
       "file": "languages/typescript/adapters/oxlint/plan/configs/config-resolver.mts",
       "kind": "repo-files",
-      "calls": ["import(configModuleUrl(configPath, { [FRESH_MODULES_VARIABLE]: fresh }) )"],
+      "calls": [
+        "import(metadataConfigModuleUrl(configPath, { [FRESH_MODULES_VARIABLE]: fresh }) )"
+      ],
       "loads": ["languages/typescript/adapters/eslint-wrapper.config.m?s"],
       "reason": "Loads its config path argument: the ESLint wrapper config of this repository in production (oxlint-plan.mts), a test's own temporary config in tests."
+    },
+    {
+      "file": "languages/typescript/preset/eslint-config/registry/lazy-loading.mts",
+      "kind": "repo-files",
+      "calls": ["import(source.url)"],
+      "loads": ["languages/typescript/preset/eslint-plugin/**", "!**/*.test.*"],
+      "reason": "Preloads a lazy policy rule's module: an installed ESLint plugin package, or a nitpicker rule module."
     },
     {
       "file": "languages/typescript/adapters/oxlint/plan/rule-listing.test.mts",
@@ -223,6 +235,12 @@
       "kind": "package",
       "calls": ["import(pathToFileURL(requiredVariable(KNIP_JSON_REPORTER_VARIABLE)).href )"],
       "reason": "Loads knip's JSON reporter, resolved from the knip that runs (knip-run.mts)."
+    },
+    {
+      "file": "languages/typescript/adapters/quality-areas/knip/runs/knip-runs.mts",
+      "kind": "package",
+      "calls": ["import(pathToFileURL(path.join(dist, file)).href)"],
+      "reason": "Loads createOptions, run and runReporters from the installed knip's dist folder."
     },
     {
       "file": "languages/typescript/adapters/quality-areas/runners/tooling.mts",
@@ -593,9 +611,22 @@
     {
       "file": "scripts/reference/gen-rules.mjs",
       "kind": "repo-files",
-      "calls": ["import(pathToFileURL(opened).href)"],
-      "loads": ["core/reference/generate.m?s"],
-      "reason": "Loads core/reference/generate.mts, or its emitted .mjs."
+      "calls": [
+        "import(pathToFileURL(opened).href)",
+        "import(pathToFileURL(RULE_META_SOURCE).href)"
+      ],
+      "loads": ["core/reference/generate.m?s", "scripts/reference/rule-meta/rule-meta.mts"],
+      "reason": "Loads core/reference/generate.mts, or its emitted .mjs, and the lint policy rule data generator."
+    },
+    {
+      "file": "scripts/reference/rule-meta/rule-meta.mts",
+      "kind": "repo-files",
+      "calls": [
+        "import(pathToFileURL(path.join(repositoryRoot, PLUGIN_FOLDER, file)).href )",
+        "import(source.url)"
+      ],
+      "loads": ["languages/typescript/preset/eslint-plugin/**", "!**/*.test.*"],
+      "reason": "Reads the meta of the nitpicker rule modules and of the installed ESLint plugin and parser packages."
     },
     {
       "file": "shared/messages/troubleshooting.test.mts",
@@ -633,7 +664,28 @@
       "reason": "Loads modules of the installed dependency-cruiser package by their path inside it."
     },
     {
-      "file": "languages/typescript/adapters/dependency-graph/project-dependency-graph.test.mts",
+      "file": "languages/typescript/adapters/dependency-graph/graph-entry/graph-entry.mts",
+      "kind": "repo-files",
+      "calls": ["import(REGISTER_HOOKS)"],
+      "loads": ["languages/typescript/adapters/dependency-graph/cruiser-hooks/register.mts"],
+      "reason": "Registers the dependency-cruiser loader hooks once per host, by the URL cruiser-process.mts builds."
+    },
+    {
+      "file": "languages/java/builds/host/calls/node-calls.mts",
+      "kind": "repo-files",
+      "calls": ["import(request.url)"],
+      "loads": ["languages/java/**", "!**/*.test.*"],
+      "reason": "Call server of the Java Node helpers: loads the module URL each request names, sent by the Gradle init script and the Maven tool calls."
+    },
+    {
+      "file": "languages/java/builds/host/calls/node-calls.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(`${NODE_CALLS}?entry`)", "import(`${NODE_CALLS}?failing`)"],
+      "loads": ["languages/java/builds/host/calls/node-calls.mts"],
+      "reason": "Loads node-calls.mts afresh under a query string, so each test runs the call server entry in a module of its own."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/project-dependency-graph.integration.test.mts",
       "kind": "repo-files",
       "calls": ["import(workerData.module)"],
       "loads": ["languages/typescript/adapters/dependency-graph/project-dependency-graph.mts"],

@@ -40,6 +40,7 @@ tester.run('no-single-folder-config-lookup', rule, {
     "function pick(d) { try { return readFileSync(path.join(d, 'tsconfig.json'), 'utf8'); } finally { done(); } }",
     "function pick(d) { try { return readFileSync(path.join(d, 'tsconfig.json'), 'utf8'); } catch { log(d); } }",
     "function pick(d) { try { return readFileSync(path.join(d, 'tsconfig.json'), 'utf8'); } catch { } }",
+    "function pick(d) { return readFileSync(path.join(d, 'tsconfig.json'), 'utf8'); }",
     "function pick(d) { if (x) if (existsSync(path.join(d, 'tsconfig.json'))) return 'a'; }",
     "const config = existsSync(join(d, 'tsconfig.json')) ? 'a' : undefined;",
     "const found = list.map((d) => existsSync(join(d, 'tsconfig.json')) ? d : undefined);",

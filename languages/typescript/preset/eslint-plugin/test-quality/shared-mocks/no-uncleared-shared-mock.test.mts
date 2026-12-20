@@ -15,6 +15,7 @@ const shared = (name: string, tests: string, form: string, reset = `${name}.mock
 
 tester.run('no-uncleared-shared-mock', rule, {
   valid: [
+    lines(IMPORTS, 'if (flag) { const send = vi.fn(); }', ...SEND_TESTS),
     lines(
       IMPORTS,
       'const send = vi.fn();',
@@ -97,6 +98,10 @@ tester.run('no-uncleared-shared-mock', rule, {
     ),
   ],
   invalid: [
+    {
+      code: lines(IMPORTS, 'export const send = vi.fn();', ...SEND_TESTS),
+      errors: [shared('send', '2', 'toHaveBeenCalledTimes')],
+    },
     {
       code: lines(IMPORTS, 'const send = vi.fn();', ...SEND_TESTS),
       errors: [shared('send', '2', 'toHaveBeenCalledTimes')],

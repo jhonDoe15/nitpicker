@@ -91,8 +91,9 @@ describe.skipIf(!enabled)('Java preset on Maven builds', () => {
         writeFileSync(path.join(root, file), text);
       }
     }
-    const fromGradle = collectJavaFindings(gradleProject, { gradle, policy: {} });
-    const fromMaven = collectJavaFindings(mavenProject, { maven, policy: {} });
+    const environment = { ...process.env, NITPICKER_SPOTBUGS_JVM: '1' };
+    const fromGradle = collectJavaFindings(gradleProject, { gradle, policy: {}, environment });
+    const fromMaven = collectJavaFindings(mavenProject, { maven, policy: {}, environment });
     const tools = new Set(fromMaven.map((finding) => finding.tool));
 
     expect(comparable(fromMaven)).toEqual(comparable(fromGradle));
@@ -132,8 +133,9 @@ describe.skipIf(!enabled)('Java preset on Maven builds', () => {
         .replace('</properties>', `${MAVEN_ARG_LINE}</properties>`)
         .replace('</project>', `${MAVEN_SYSTEM_PROPERTIES}</project>`),
     );
-    const fromGradle = collectJavaFindings(gradleProject, { gradle, policy: {} });
-    const fromMaven = collectJavaFindings(mavenProject, { maven, policy: {} });
+    const environment = { ...process.env, NITPICKER_SPOTBUGS_JVM: '1' };
+    const fromGradle = collectJavaFindings(gradleProject, { gradle, policy: {}, environment });
+    const fromMaven = collectJavaFindings(mavenProject, { maven, policy: {}, environment });
     const errors = (findings: readonly JavaFinding[]) =>
       findings.filter((finding) => finding.classification === 'tool-error');
 

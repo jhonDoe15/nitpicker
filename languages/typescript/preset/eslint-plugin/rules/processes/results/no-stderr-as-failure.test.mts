@@ -12,6 +12,7 @@ function invalid(code: string) {
 
 tester.run('no-stderr-as-failure', rule, {
   valid: [
+    `${CP} const r = spawnSync('fmt', []); if (r.stderr) { return; }`,
     `${CP} const r = spawnSync('fmt', [], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr);`,
     `${CP} const r = spawnSync('fmt', [], { encoding: 'utf8' }); if (r.status !== 0 && r.stderr) throw new Error(r.stderr);`,
     `${CP} const r = spawnSync('fmt', [], { encoding: 'utf8' }); if (r.stderr.includes('fatal')) throw new Error(r.stderr);`,
@@ -28,6 +29,9 @@ tester.run('no-stderr-as-failure', rule, {
     `${CP} const r = spawnSync('fmt', []); if (r.stderr.length > 0) { try { x(); } catch { throw new Error('y'); } }`,
   ],
   invalid: [
+    invalid(
+      `${CP} const r = spawnSync('fmt', []); if (r.stderr) { return Promise.reject(new Error(r.stderr)); }`,
+    ),
     invalid(
       `${CP} const result = spawnSync('formatter', ['--check'], { encoding: 'utf8' }); if (result.stderr.length > 0) throw new Error(result.stderr);`,
     ),

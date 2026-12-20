@@ -77,61 +77,73 @@ pub(crate) fn project_outline(file: SourceFile, language: &dyn Language) -> Opti
     Some(SourceFile { path: file.path, text, tree, names, lone_returns: Vec::new() })
 }
 
+/// What one file gives a run: its findings, facts and line count, whether it is broken, and its path.
+pub type Checked = (Vec<Finding>, FileFacts, usize, bool, String);
+
+/// The rules of a run: the language's, narrowed to `only`.
+pub fn rules_of(language: &dyn Language, options: &Options, only: Option<&[String]>) -> Vec<Box<dyn super::FileRule>> {
+    language.rules(options).into_iter().filter(|rule| rule.selected(only)).collect()
+}
+
+/// A file's outline for the project pass, or `None` when it cannot be read, parsed or walked.
+pub fn outline_of(path: &PathBuf, language: &dyn Language, options: &Options) -> Option<SourceFile> {
+    let outlined = || project_outline(parse_in(path, language, options.encoding).filter(|file| super::guard::within_limit(&file.tree))?, language);
+    super::guard::file("outline", &path.to_string_lossy(), outlined).ok().flatten()
+}
+
 pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, min_tokens: usize, options: &Options) -> RunResult {
-    let rules: Vec<_> = language
-        .rules()
-        .into_iter()
-        .filter(|rule| rule.selected(only))
-        .collect();
+    let rules = rules_of(language, options, only);
     let started = std::time::Instant::now();
     let needed = rules.iter().any(|rule| rule.needs_project());
     // The project is built from outlines, which are dropped before the rules run: a file's full tree lives only while its rules run.
-    let outlines: Vec<SourceFile> = if needed {
-        files
-            .par_iter()
-            .filter_map(|path| {
-                let outlined = || project_outline(parse_in(path, language, options.encoding).filter(|file| super::guard::within_limit(&file.tree))?, language);
-                super::guard::file("outline", &path.to_string_lossy(), outlined).ok().flatten()
-            })
-            .collect()
-    } else {
-        Vec::new()
-    };
+    let outlines: Vec<SourceFile> = if needed { files.par_iter().filter_map(|path| outline_of(path, language, options)).collect() } else { Vec::new() };
     let parse_ms = started.elapsed().as_secs_f64() * 1e3;
     let project = language.project(&outlines, options, needed);
     drop(outlines);
     let project_ms = started.elapsed().as_secs_f64() * 1e3 - parse_ms;
-    let per_file: Vec<(Vec<Finding>, FileFacts, usize, bool, String)> = files
+    let per_file: Vec<Checked> = files
         .par_iter()
         .filter_map(|path| {
-            let checked = || {
-                let file = parse_in(path, language, options.encoding)?;
-                let lines = file.text.lines().count();
-                if !super::guard::within_limit(&file.tree) {
-                    eprintln!("nitpicker-engine: {} is {}; left to the caller", file.path, super::guard::TOO_DEEP);
-                    return Some((Vec::new(), FileFacts::default(), lines, true, file.path));
-                }
-                let mut findings = Vec::new();
-                let parents = super::source::ParentTable::of(file.tree.root_node());
-                for rule in &rules {
-                    rule.check_in(&file, project.as_ref(), &mut findings);
-                }
-                let mut facts = language.facts(&file);
-                if min_tokens == 0 {
-                    facts.tokens = Vec::new();
-                }
-                let broken = language.broken(&file);
-                drop(parents);
-                Some((findings, facts, lines, broken, file.path))
-            };
             let shown = path.to_string_lossy();
-            super::guard::file("rules", &shown, checked).unwrap_or_else(|_| Some((Vec::new(), FileFacts::default(), 0, true, shown.into_owned())))
+            let checked = || parse_in(path, language, options.encoding).map(|file| check(&file, language, &rules, project.as_ref(), min_tokens));
+            super::guard::file("rules", &shown, checked).unwrap_or_else(|_| Some(lost(&shown)))
         })
         .collect();
     eprintln!(
         "parse {parse_ms:.0} ms, project {project_ms:.0} ms, rules {:.0} ms",
         started.elapsed().as_secs_f64() * 1e3 - parse_ms - project_ms
     );
+    assemble(per_file, &rules, project.as_ref(), min_tokens)
+}
+
+/// What a file whose pass failed gives: nothing, and broken.
+pub fn lost(path: &str) -> Checked {
+    (Vec::new(), FileFacts::default(), 0, true, path.to_string())
+}
+
+/// Runs the rules on one parsed file.
+pub fn check(file: &SourceFile, language: &dyn Language, rules: &[Box<dyn super::FileRule>], project: &super::Project, min_tokens: usize) -> Checked {
+    let lines = file.text.lines().count();
+    if !super::guard::within_limit(&file.tree) {
+        eprintln!("nitpicker-engine: {} is {}; left to the caller", file.path, super::guard::TOO_DEEP);
+        return (Vec::new(), FileFacts::default(), lines, true, file.path.clone());
+    }
+    let mut findings = Vec::new();
+    let parents = super::source::ParentTable::of(file.tree.root_node());
+    for rule in rules {
+        rule.check_in(file, project, &mut findings);
+    }
+    let mut facts = language.facts(file);
+    if min_tokens == 0 {
+        facts.tokens = Vec::new();
+    }
+    let broken = language.broken(file);
+    drop(parents);
+    (findings, facts, lines, broken, file.path.clone())
+}
+
+/// The result of a run from what each file gave, in the order of the files, after each rule's `finish`.
+pub fn assemble(per_file: Vec<Checked>, rules: &[Box<dyn super::FileRule>], project: &super::Project, min_tokens: usize) -> RunResult {
     let mut result = RunResult {
         files: per_file.len(),
         lines: 0,
@@ -152,8 +164,8 @@ pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, 
         }
         token_files.push((path, facts.tokens));
     }
-    for rule in &rules {
-        rule.finish(project.as_ref(), &mut result.findings);
+    for rule in rules {
+        rule.finish(project, &mut result.findings);
     }
     result.findings.sort();
     if min_tokens > 0 {

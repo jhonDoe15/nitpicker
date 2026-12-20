@@ -3,8 +3,6 @@ import { fieldOf } from '../../../../shared/values/readers.mts';
 
 export const FORCE_KILL_DELAY_MS = 1_000;
 
-const SHUTDOWN_SIGNALS: readonly NodeJS.Signals[] = ['SIGINT', 'SIGTERM'];
-
 const activeChildren = new Set<ChildProcess>();
 
 export function trackChild(child: ChildProcess): void {
@@ -39,26 +37,16 @@ function signalActiveChildren(signal: NodeJS.Signals): void {
   }
 }
 
-export function installShutdownHandlers(
-  shutdownController: AbortController,
-  { forceKillDelayMs }: { readonly forceKillDelayMs: number },
-): void {
-  let isShuttingDown = false;
-  for (const signal of SHUTDOWN_SIGNALS) {
-    process.on(signal, () => {
-      if (isShuttingDown) {
-        return;
-      }
-      isShuttingDown = true;
-      process.exitCode = 2;
-      shutdownController.abort();
-      signalActiveChildren('SIGTERM');
-      const forceKillTimeout = setTimeout(() => {
-        signalActiveChildren('SIGKILL');
-      }, forceKillDelayMs);
-      forceKillTimeout.unref();
-    });
-  }
+export function stopActiveChildren({
+  forceKillDelayMs,
+}: {
+  readonly forceKillDelayMs: number;
+}): void {
+  signalActiveChildren('SIGTERM');
+  const forceKillTimeout = setTimeout(() => {
+    signalActiveChildren('SIGKILL');
+  }, forceKillDelayMs);
+  forceKillTimeout.unref();
 }
 
 function signalProcessGroup(pid: number, signal: NodeJS.Signals): boolean {

@@ -23,7 +23,7 @@ nitpicker-engine [java] <folder or file>... [flags]
   --files <list>              read the files listed one per line instead of walking folders
   --rules <name,...>          rules to run: rule or check names, groups (`list-rules`), custom/<id>
   --custom-rules <path>       custom rule file or folder (repeatable)
-  --classpath <file or list>  jars and class folders, one per line or `:`-separated
+  --classpath <file or list>  jars and class folders, one per line, or `:`-separated (`;` on Windows)
   --module-path <file or list>
   --spotbugs-classpath <file or list>
   --classes <file or list>    the build's class folders for the sources
@@ -92,6 +92,17 @@ nitpicker-engine cpd <folder>... --report <file> [--tokens <n>]"),
 nitpicker-engine java-structure --structure <out> --classes <out> --project <folder> <folder>..."),
     public("java-reuse", "near-duplicate units, definitions and imports per listed Java file, as JSON lines", "\
 nitpicker-engine java-reuse --files <list> [--out <file>]"),
+    public("java-module", "every rule family of one Java source set in one process", "\
+nitpicker-engine [settings] java-module [--session <inbox>] <request.json>
+  {handBack: <file>, families: [{name, command: java|cpd|java-structure|java-reuse|java-design-facts|spring-arch,
+  arguments: [...]}]}: each family writes what its own command writes; the hand-back file lists the families that
+  stopped, with the exit status of their own command. --debug module-view=separate runs them one by one.
+  --session hands the request to the session serving <inbox>, and serves it here when there is none"),
+    public("session", "one process serving the Java source sets of a whole build inside a memory budget", "\
+nitpicker-engine [settings] session --inbox <folder> [--memory-budget-mb <n>] [--idle-seconds <n>]
+  serves the java-module requests callers drop into <folder> (java-module --session <folder> does that) until a
+  file named finish appears there and every request is answered, or nothing arrives for --idle-seconds (600).
+  --memory-budget-mb defaults to half the machine's memory; --debug build-stats=<file> counts each unit"),
     public("effects", "what Java methods do, from class files", "\
 nitpicker-engine effects <request.json> | effects --input <input.txt> --output <effects.json> [--dump <file>]"),
     public("spring-arch", "Spring architecture rules on class files", "\
@@ -99,6 +110,11 @@ nitpicker-engine spring-arch <output.json> <main class folders> <unit test class
   --classpath <file or list>  --roles <file>"),
     internal("run-plugin", "run a WebAssembly rule plugin on files (spike)", "\
 nitpicker-engine run-plugin --plugin <file.wasm> --kind <kind,...> [--capture NAME] [--fresh] [--stats] <file>..."),
+    internal("java-requests", "several Java calls in one process, each class path entry read once", "\
+nitpicker-engine [settings] java-requests --requests <file|-> [--rules <a,b>] [--custom-rules <path>]...
+  each line of --requests: the JSON array of one java call's own arguments, --out included, with its own
+  request settings and --rules
+  stdout: one JSON line per request, {request, out, files, findings, ms, peakMb}"),
     internal("java-design-facts", "the modules and types of the Java design rules' facts", "\
 nitpicker-engine java-design-facts --out <file> --project <folder> --files <list>"),
     internal("typescript-estree", "the ESTree JSON of one file", "nitpicker-engine typescript-estree <file>"),

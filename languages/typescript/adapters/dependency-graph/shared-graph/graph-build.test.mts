@@ -1,5 +1,4 @@
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { TransientBuildError } from '../../../../../core/tooling/build-once/build-once.mts';
@@ -15,28 +14,17 @@ import {
 import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { resolveHeadPolicy } from '../typed/head-policy-views.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';
+import { realDirectoryMaker } from '../../test-support/temporary-roots.mts';
 import { type CruiseReport, loadDependencyGraph } from '../project-dependency-graph.mts';
 import { builtGraphText } from './graph-build.mts';
 import { hostedRun } from '../graph-entry/graph-entry.mts';
 import { seededTree } from '../../../../../shared/project-files/seeded/seeded-trees.mts';
 
-const roots: string[] = [];
+const temporaryDirectory = realDirectoryMaker(afterAll);
 
 afterEach(() => {
   vi.unstubAllEnvs();
 });
-
-afterAll(() => {
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-function temporaryDirectory(prefix: string): string {
-  const directory = realpathSync(mkdtempSync(path.join(tmpdir(), prefix)));
-  roots.push(directory);
-  return directory;
-}
 
 function project(): string {
   const root = temporaryDirectory('nitpicker-graph-build-');
@@ -192,5 +180,24 @@ describe('building a graph on the run hosts', () => {
 
     expect(await hostedRun([requestFile], { stdout: sink, stderr: sink })).toBe(1);
     expect(seededTree(folder)).toBeUndefined();
+  });
+
+  it('passes on the failure of a graph child that cannot start', async () => {
+    const missing = path.join(temporaryDirectory('nitpicker-graph-missing-'), 'no-such-package');
+
+    await expect(
+      builtGraphText({ ...GRAPH_REQUEST, projectRoot: missing }, answering(undefined)),
+    ).rejects.toThrow(/ENOENT/u);
+  });
+
+  it('gives a transient failure when the graph child is killed', async () => {
+    const root = project();
+    const killer = path.join(temporaryDirectory('nitpicker-graph-killer-'), 'kill.cjs');
+    writeFileSync(killer, "process.kill(process.pid, 'SIGKILL');\n");
+    vi.stubEnv('NODE_OPTIONS', `--require ${killer}`);
+
+    await expect(
+      builtGraphText({ ...GRAPH_REQUEST, projectRoot: root }, answering(undefined)),
+    ).rejects.toBeInstanceOf(TransientBuildError);
   });
 });

@@ -15,6 +15,7 @@ mod comparators;
 mod constructors;
 mod cookies;
 mod dead;
+mod declared;
 mod dumb;
 mod equality;
 mod expose;
@@ -27,7 +28,7 @@ mod inconsistent;
 mod floats;
 mod flow;
 mod folds;
-mod formats;
+pub(super) mod formats;
 mod known;
 mod locals;
 mod lombok;
@@ -92,6 +93,8 @@ pub struct Context<'a> {
     compiled: std::cell::OnceCell<crate::java::javac::Names<'a>>,
     /// The values the file stores into each field, `None` for a value no one can follow, worked out once.
     pub field_stores: std::cell::OnceCell<HashMap<(String, String), Vec<Option<Node<'a>>>>>,
+    /// The scopes of the file's local variables, built once.
+    pub scopes: std::cell::OnceCell<crate::java::javac::locals::Scopes<'a>>,
     /// SE_BAD_FIELD findings that wait for the classes the whole run knows.
     pub serial: RefCell<Vec<serial::Pending>>,
     /// SE_COMPARATOR_SHOULD_BE_SERIALIZABLE findings waiting for the classes the whole run knows.
@@ -135,6 +138,7 @@ impl<'a> Context<'a> {
             out: RefCell::new(Vec::new()),
             compiled: std::cell::OnceCell::new(),
             field_stores: std::cell::OnceCell::new(),
+            scopes: std::cell::OnceCell::new(),
             serial: RefCell::new(Vec::new()),
             comparators: RefCell::new(Vec::new()),
             useless: RefCell::new(Vec::new()),
@@ -282,6 +286,7 @@ const DETECTORS: &[Detector] = &[
     calendars::calendars as Detector,
     circuit::circuits as Detector,
     comparators::comparators as Detector,
+    declared::declared as Detector,
 ];
 
 pub fn patterns() -> impl Iterator<Item = &'static str> {
@@ -317,9 +322,9 @@ impl FileRule for SpotBugs {
         let scope = &FileScope::of(file);
         let resolver = &Resolver::new(&project.index, file, scope);
         let _parents = ParentTable::of(file.tree.root_node());
-        let selected = crate::java::selection::of("_SpotBugs");
+        let selected = crate::java::selection::of(&project.request, "_SpotBugs");
         let (context, declared) = Context::of(resolver, project, &self.elsewhere, selected);
-        if under_any(&file.path, &crate::engine::settings::paths("--spotbugs-context-roots")) {
+        if under_any(&file.path, &project.request.paths("--spotbugs-context-roots")) {
             self.effects.note(returns::summaries(&context, false));
             self.effects.note_quiet(returns::summaries(&context, true));
             if context.wants(&[locals::USELESS]) {
@@ -327,7 +332,7 @@ impl FileRule for SpotBugs {
             }
             return;
         }
-        let audited = crate::engine::settings::paths("--spotbugs-audit-classes");
+        let audited = project.request.paths("--spotbugs-audit-classes");
         if !audited.is_empty() {
             out.extend(crate::java::errorprone::processor_audit::rewritten_findings(file, scope, &audited, &project.index));
         }

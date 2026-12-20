@@ -30,8 +30,8 @@ describe.skipIf(!goE2eEnabled)('Go preset copies across packages end to end', ()
     removeWorkspace(workspace);
   });
 
-  it('fails a small function copied into another package', () => {
-    const result = gate(single, 'copied');
+  it('fails a small async function copied into another package', async () => {
+    const result = await gate(single, 'copied');
     expect(toolErrors(result)).toEqual([]);
     expect(newFindings(result)).toEqual([
       'facts/duplicate-definition internal/billing/total.go',
@@ -39,8 +39,8 @@ describe.skipIf(!goE2eEnabled)('Go preset copies across packages end to end', ()
     ]);
   });
 
-  it('fails a copy edited away from its unedited sibling', () => {
-    const result = gate(copied, 'drifted');
+  it('fails a copy edited away from its unedited sibling', async () => {
+    const result = await gate(copied, 'drifted');
     expect(toolErrors(result)).toEqual([]);
     expect(newFindings(result)).toEqual(['facts/sibling-copy-edit internal/billing/total.go']);
   });

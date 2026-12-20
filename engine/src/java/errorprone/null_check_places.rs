@@ -6,6 +6,7 @@
 //!   after an `if` without `else` whose body ends in `return`, `throw`, `break` or `continue`. Elsewhere the gate stays
 //!   unsure.
 //! - A declaration of another source file of the run: that file is read again and asked the same question.
+use crate::engine::request::cache::for_request;
 use super::null_check_annotations::element_bit;
 use super::null_check_gate::Gate;
 use crate::engine::source::{SourceFile, children, named_children, parent, walk};
@@ -19,11 +20,12 @@ use tree_sitter::Node;
 const KEPT: usize = 16;
 
 thread_local! {
-    static PARSED: RefCell<Vec<(String, Rc<(SourceFile, FileScope)>)>> = const { RefCell::new(Vec::new()) };
+    static PARSED: RefCell<crate::engine::request::cache::Kept<Vec<(String, Rc<(SourceFile, FileScope)>)>>> = const { RefCell::new(crate::engine::request::cache::Kept::new()) };
 }
 
-pub(super) fn parsed(path: &str) -> Option<Rc<(SourceFile, FileScope)>> {
-    let kept = PARSED.with(|kept| kept.borrow().iter().find(|(known, _)| known == path).map(|(_, parsed)| parsed.clone()));
+/// Another source file of the run numbered `run`, read once per thread and run.
+pub(super) fn parsed(run: u64, path: &str) -> Option<Rc<(SourceFile, FileScope)>> {
+    let kept = PARSED.with(|kept| for_request(kept, run).iter().find(|(known, _)| known == path).map(|(_, parsed)| parsed.clone()));
     if kept.is_some() {
         return kept;
     }
@@ -31,7 +33,7 @@ pub(super) fn parsed(path: &str) -> Option<Rc<(SourceFile, FileScope)>> {
     let scope = FileScope::of(&file);
     let parsed = Rc::new((file, scope));
     PARSED.with(|kept| {
-        let mut kept = kept.borrow_mut();
+        let mut kept = for_request(kept, run);
         if kept.len() >= KEPT {
             kept.remove(0);
         }
@@ -65,12 +67,12 @@ impl<'a> Gate<'a> {
         if *path == self.file_path() {
             return None;
         }
-        let Some(parsed) = parsed(path) else { return Some(self.guess()) };
+        let Some(parsed) = parsed(self.run(), path) else { return Some(self.guess()) };
         let (file, scope) = &*parsed;
-        if file.text.contains("\\u") || file.tree.root_node().has_error() {
+        if super::null_argument::has_lexical_escape(file) || file.tree.root_node().has_error() {
             return Some(self.guess());
         }
-        let other = Gate::new(file, self.index(), scope).with_sources(self.sources());
+        let other = Gate::new(file, self.index(), scope).with_sources(self.sources().map(|sources| (sources, self.run())));
         let answer = ask(&other);
         if other.was_unsure() {
             self.guess();

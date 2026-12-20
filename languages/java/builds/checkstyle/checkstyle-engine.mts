@@ -1,11 +1,12 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import {
-  runEngineSync,
   type EngineEnvironment,
   type EngineHooks,
-  type EngineStart,
+  type EngineLog,
 } from '../../../../shared/engine/engine-run.mts';
+import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 import { isFile } from '../../../../shared/filesystem.mts';
 import {
   fieldOf,
@@ -15,17 +16,18 @@ import {
   textOf,
   textsOf,
 } from '../../../../shared/values/readers.mts';
-import {
-  checkModules,
-  nitpickerCheckstyleConfig,
-  reportingCheckstyleConfig,
-  withCheckModules,
-  withGuardChecks,
-  type Formatting,
-} from './checkstyle-config.mts';
-import { unformattedCheckstyle } from '../../adapters/tool-config/checkstyle/unformatted-checks.mts';
+import { checkstyleShare, type CheckstyleShare } from './checkstyle-share.mts';
 import { checkstyleXml, fileElements, type CheckstyleRow } from './checkstyle-xml.mts';
 import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
+import {
+  clearEngineNotice,
+  engineReasonOf,
+  NO_ENGINE_REASON,
+  noticeFor,
+  writeEngineNotice,
+} from '../../../../shared/engine/notices/engine-notices.mts';
+
+export { checkstyleShare } from './checkstyle-share.mts';
 
 export type CheckstyleEnginePlan = {
   readonly config: string;
@@ -36,11 +38,6 @@ export type CheckstyleEnginePlan = {
   readonly left: string;
   readonly leftConfig: string;
   readonly version: string;
-};
-
-type CheckstyleShare = {
-  readonly engine: string;
-  readonly checkstyle: string | undefined;
 };
 
 const UNPARSED = 'CheckstyleUnparsed';
@@ -60,36 +57,6 @@ export function checkstyleEnginePlanOf(plan: unknown): CheckstyleEnginePlan {
     left: planText(plan, 'left'),
     leftConfig: planText(plan, 'leftConfig'),
     version: planText(plan, 'version'),
-  };
-}
-
-const UNFORMATTED_INDENTATIONS = [undefined, 'tab', '4'] as const;
-
-export function checkstyleShare(
-  config: string,
-  bundled: string,
-  guards: readonly string[],
-): CheckstyleShare | undefined {
-  const nitpicker = nitpickerCheckstyleConfig(bundled);
-  function written(text: string, formatting: Formatting): string {
-    return withGuardChecks(reportingCheckstyleConfig(text, formatting), guards);
-  }
-  function unformatted(indentation: string | undefined): string {
-    return written(unformattedCheckstyle(nitpicker, indentation), 'unformatted');
-  }
-  const formatted = written(nitpicker, 'formatted');
-  if (
-    config !== formatted &&
-    config !== written(nitpicker, 'spring') &&
-    !UNFORMATTED_INDENTATIONS.some((indentation) => config === unformatted(indentation))
-  ) {
-    return undefined;
-  }
-  const answered = new Set(checkModules(formatted));
-  const checkstyle = withCheckModules(config, (module) => !answered.has(module));
-  return {
-    engine: withCheckModules(config, (module) => answered.has(module)),
-    checkstyle: checkModules(checkstyle).length > 0 ? checkstyle : undefined,
   };
 }
 
@@ -121,7 +88,6 @@ function byPosition(left: CheckstyleRow, right: CheckstyleRow): number {
 type EngineCall = {
   readonly binary: string;
   readonly environment: EngineEnvironment;
-  readonly run: EngineStart;
 };
 
 const BYTE_ORDER_MARK = [0xef, 0xbb, 0xbf];
@@ -136,11 +102,12 @@ function isFileNameFilteredByCheckstyle(file: string): boolean {
   return file.endsWith('module-info.java');
 }
 
-function engineReport(list: string, out: string, call: EngineCall): unknown {
-  const { status, stderr } = call.run(['--rules', 'Checkstyle', '--files', list, '--out', out], {
+function* engineReport(list: string, out: string, call: EngineCall): EngineSteps<unknown> {
+  const { status, stderr } = yield {
+    argumentList: ['--rules', 'Checkstyle', '--files', list, '--out', out],
     binary: call.binary,
     environment: call.environment,
-  });
+  };
   if (status !== 0 || !existsSync(out)) {
     throw new Error(stderr.trim() || `exit status ${String(status)}`);
   }
@@ -185,15 +152,23 @@ function writeEngineReport(
 
 type EngineRun = { readonly files: readonly string[]; readonly unparsed: readonly string[] };
 
-function engineFindings(plan: CheckstyleEnginePlan, config: string, call: EngineCall): EngineRun {
-  const files = readFileSync(plan.files, 'utf8')
+function listedFiles(plan: CheckstyleEnginePlan): string[] {
+  return readFileSync(plan.files, 'utf8')
     .split(LINE_BREAK)
     .filter((file) => file !== '' && !isFileNameFilteredByCheckstyle(file));
+}
+
+function* engineFindings(
+  plan: CheckstyleEnginePlan,
+  config: string,
+  call: EngineCall,
+): EngineSteps<EngineRun> {
+  const files = listedFiles(plan);
   const unparsed = new Set<string>();
   const sent = files.filter((file) => !hasByteOrderMark(file));
   const list = `${plan.engineReport}.files.txt`;
   writeFileSync(list, sent.join('\n'));
-  const report = engineReport(list, `${plan.engineReport}.json`, call);
+  const report = yield* engineReport(list, `${plan.engineReport}.json`, call);
   const rows = listOf(fieldOf(report, 'findings')).map(rowOf);
   for (const file of engineUnparsed(report, rows, new Set(sent))) {
     unparsed.add(file);
@@ -209,12 +184,12 @@ function leftToCheckstyle(
   plan: CheckstyleEnginePlan,
   { checkstyle }: CheckstyleShare,
   { files, unparsed }: EngineRun,
-): readonly string[] {
+): readonly string[] | undefined {
   if (checkstyle === undefined) {
     return unparsed;
   }
   if (unparsed.length > 0) {
-    throw new Error(`the engine could not parse ${unparsed.join(', ')}`);
+    return undefined;
   }
   writeFileSync(plan.leftConfig, checkstyle);
   return files;
@@ -230,38 +205,83 @@ function removeOutputs(plan: CheckstyleEnginePlan): void {
   rmSync(plan.leftConfig, { force: true });
 }
 
-function runOnShare(
+const NOT_RUN =
+  'nitpicker: the engine did not run the Checkstyle checks, and Checkstyle does not run them';
+const CHECKSTYLE_STEP = {
+  step: 'checkstyle',
+  tool: 'checkstyle',
+  label: 'Checkstyle',
+  unchecked: "nitpicker's Checkstyle checks that run on the engine",
+};
+
+function notChecked(
   plan: CheckstyleEnginePlan,
-  { config, bundled, call }: { config: string; bundled: string; call: EngineCall },
-): string[] | undefined {
-  const share = checkstyleShare(config, bundled, plan.guards);
+  { checkstyle }: CheckstyleShare,
+  { reason, failed }: { readonly reason: string; readonly failed: boolean },
+): string[] {
+  removeOutputs(plan);
+  writeFileSync(plan.engineReport, checkstyleXml(plan.version, fileElements([], [])));
+  const left = checkstyle === undefined ? [] : listedFiles(plan);
+  if (checkstyle !== undefined) {
+    writeFileSync(plan.leftConfig, checkstyle);
+  }
+  writeFileSync(plan.left, left.join('\n'));
+  writeEngineNotice(path.dirname(plan.engineReport), noticeFor(CHECKSTYLE_STEP, reason, failed));
+  return left;
+}
+
+function* runOnShare(
+  plan: CheckstyleEnginePlan,
+  share: CheckstyleShare,
+  call: EngineCall,
+): EngineSteps<string[] | undefined> {
+  const left = leftToCheckstyle(plan, share, yield* engineFindings(plan, share.engine, call));
+  if (left === undefined) {
+    removeOutputs(plan);
+    return undefined;
+  }
+  writeFileSync(plan.left, left.join('\n'));
+  return [...left];
+}
+
+/**
+ * The engine's part of a Checkstyle report as steps (see `runSteps`): ends with the files left to Checkstyle
+ * (none when the engine answered every check), or undefined when Checkstyle runs on every file: the project's own
+ * configuration, or files the engine could not parse next to the project's own checks. With the engine off or
+ * failing, nitpicker's checks are not run, with a notice, and Checkstyle runs only the project's own checks.
+ */
+export function* checkstyleSteps(
+  plan: CheckstyleEnginePlan,
+  environment: EngineEnvironment,
+  log?: EngineLog,
+): EngineSteps<string[] | undefined> {
+  removeOutputs(plan);
+  clearEngineNotice(path.dirname(plan.engineReport), CHECKSTYLE_STEP.step);
+  const config = readable(plan.config);
+  const bundled = readable(plan.bundled);
+  const share =
+    config === undefined || bundled === undefined
+      ? undefined
+      : checkstyleShare(config, bundled, plan.guards);
   if (share === undefined) {
     return undefined;
   }
-  const left = leftToCheckstyle(plan, share, engineFindings(plan, share.engine, call));
-  writeFileSync(plan.left, left.join('\n'));
-  return [...left];
+  const binary = findEngine(environment);
+  if (binary === undefined) {
+    return notChecked(plan, share, { reason: NO_ENGINE_REASON, failed: false });
+  }
+  try {
+    return yield* runOnShare(plan, share, { binary, environment });
+  } catch (error) {
+    log?.write(`${NOT_RUN}: ${messageOf(error)}\n`);
+    return notChecked(plan, share, { reason: engineReasonOf(error), failed: true });
+  }
 }
 
 export function checkstyleOnEngine(
   plan: CheckstyleEnginePlan,
   environment: EngineEnvironment,
-  { run = runEngineSync, log }: EngineHooks = {},
+  { run, log }: EngineHooks = {},
 ): string[] | undefined {
-  removeOutputs(plan);
-  const binary = findEngine(environment);
-  const config = readable(plan.config);
-  const bundled = readable(plan.bundled);
-  if (binary === undefined || config === undefined || bundled === undefined) {
-    return undefined;
-  }
-  try {
-    return runOnShare(plan, { config, bundled, call: { binary, environment, run } });
-  } catch (error) {
-    removeOutputs(plan);
-    log?.write(
-      `nitpicker: the engine did not run the Checkstyle checks, Checkstyle does: ${messageOf(error)}\n`,
-    );
-    return undefined;
-  }
+  return runSteps(checkstyleSteps(plan, environment, log), run);
 }

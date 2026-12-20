@@ -19,8 +19,7 @@ use std::path::{Path, PathBuf};
 const LEAVE_TO_CPD: i32 = 3;
 
 fn leave(reason: &str) -> ! {
-    eprintln!("nitpicker-engine cpd: {reason}");
-    std::process::exit(LEAVE_TO_CPD)
+    crate::engine::stop::stop(LEAVE_TO_CPD, &format!("nitpicker-engine cpd: {reason}"))
 }
 
 /// The Java files under the roots as `CpdReport.sourceFiles` walks them (`Files.walkFileTree`, links followed): a

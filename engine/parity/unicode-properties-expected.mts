@@ -37,6 +37,9 @@ for (const name of ['Any', 'ASCII', 'Assigned']) {
   offer(name, name);
 }
 for (const [short, long, ...more] of rows(propertyAliases)) {
+  if (short === undefined || long === undefined) {
+    continue;
+  }
   for (const name of [short, long, ...more]) {
     offer(name, long);
   }
@@ -44,9 +47,12 @@ for (const [short, long, ...more] of rows(propertyAliases)) {
 const named: Record<string, [string[], (short: string, long: string) => string]> = {
   gc: [['General_Category', 'gc'], (short) => `gc=${short}`],
   sc: [['Script', 'sc'], (_, long) => `sc=${long}`],
+  scx: [['Script_Extensions', 'scx'], (_, long) => `scx=${long}`],
 };
-named.scx = [['Script_Extensions', 'scx'], (_, long) => `scx=${long}`];
 for (const [property, short, long, ...more] of rows(valueAliases)) {
+  if (property === undefined || short === undefined || long === undefined) {
+    continue;
+  }
   const scripts = property === 'sc' ? ['sc', 'scx'] : [property];
   for (const kind of scripts) {
     const entry = named[kind];

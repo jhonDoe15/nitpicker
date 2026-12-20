@@ -18,6 +18,12 @@ export function containedPath(
   return full;
 }
 
+export function insideFolder(root: string, relative: string, label: string): string {
+  return containedPath(path.resolve(root), relative, {
+    outside: (outside) => `${label} ${outside} is outside ${root}`,
+  });
+}
+
 export function isInsideDirectory(parent: string, directory: string): boolean {
   const relative = path.relative(parent, directory);
   return relative === '' || !(relative.startsWith('..') || path.isAbsolute(relative));

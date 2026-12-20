@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { applyRunProfile } from '../../quick/profile.mts';
 import { runQualitySnapshot } from '../../snapshot/run-snapshot.mts';
@@ -45,17 +45,17 @@ const copyTo: (projectRoot: string, target: string) => void = copyProject;
 const temporaryPrefix: string = TEMPORARY_WORKTREE_PREFIX;
 const temporaryDirectory: () => string = realTemporaryDirectory;
 
-function withProjectCopy<Result>(
+async function withProjectCopy<Result>(
   liveProjectRoot: string,
-  run: (copyRoot: string) => Result,
-): Result {
-  const temporaryRoot = mkdtempSync(path.join(temporaryDirectory(), `${temporaryPrefix}fix-`));
+  run: (copyRoot: string) => Promise<Result>,
+): Promise<Result> {
+  const temporaryRoot = await mkdtemp(path.join(temporaryDirectory(), `${temporaryPrefix}fix-`));
   try {
     const copyRoot = path.join(temporaryRoot, 'head');
     copyTo(liveProjectRoot, copyRoot);
-    return run(copyRoot);
+    return await run(copyRoot);
   } finally {
-    rmSync(temporaryRoot, { recursive: true, force: true });
+    await rm(temporaryRoot, { recursive: true, force: true });
   }
 }
 
@@ -84,10 +84,10 @@ function selectionFor(cli: VerifyCli, request: VerifyRequest) {
   return { analyzers: selectAll(quick, names), unmatched };
 }
 
-export function fixAnalysis(cli: VerifyCli): (request: VerifyRequest) => VerifyAnalysis {
-  return (request) => {
+export function fixAnalysis(cli: VerifyCli): (request: VerifyRequest) => Promise<VerifyAnalysis> {
+  return async (request) => {
     const { analyzers, unmatched } = selectionFor(cli, request);
-    const snapshot = withProjectCopy(cli.currentProjectRoot, (copyRoot) =>
+    const snapshot = await withProjectCopy(cli.currentProjectRoot, (copyRoot) =>
       runQualitySnapshot({
         analyzers,
         projectRoot: copyRoot,

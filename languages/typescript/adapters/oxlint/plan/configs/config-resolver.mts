@@ -5,7 +5,7 @@ import { nativeConfigFlags } from '../../../lint-engine/compatibility/native-con
 import { configKeyOf } from './config-key.mts';
 import {
   FRESH_MODULES_VARIABLE,
-  configModuleUrl,
+  metadataConfigModuleUrl,
 } from '../../../../../../shared/processes/run-hosts/fresh-modules.mts';
 
 type ConfigOf = (file: string) => Promise<unknown>;
@@ -32,7 +32,7 @@ export async function configResolver(
   fresh?: string,
 ): Promise<ConfigOf> {
   const loaded: unknown = await import(
-    configModuleUrl(configPath, { [FRESH_MODULES_VARIABLE]: fresh })
+    metadataConfigModuleUrl(configPath, { [FRESH_MODULES_VARIABLE]: fresh })
   );
   const entries = listOf(fieldOf(loaded, 'default'));
   const keyOf = configKeyOf(entries);

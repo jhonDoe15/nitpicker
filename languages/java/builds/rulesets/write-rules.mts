@@ -3,14 +3,16 @@ import path from 'node:path';
 import {
   formattingOf,
   nitpickerCheckstyleConfig,
-  planText,
-  readPlan,
   reportingCheckstyleConfig,
-  type RulesPlan,
   unformattedCheckstyle,
-  withGuardChecks,
   writeGuardRulesets,
 } from './rules-plan.mts';
+import {
+  planText,
+  readPlan,
+  type RulesPlan,
+  writeCheckstyleGuards,
+} from '../engine-families/plan-file.mts';
 import { enginePlanOf, pmdRulesetsWithEngine } from './engine/pmd-engine.mts';
 import { customRulesOnEngine } from '../custom-rules/custom-rules-engine.mts';
 import { errorProneOnEngine, errorPronePlanOf } from '../errorprone/errorprone-engine.mts';
@@ -18,14 +20,16 @@ import { cpdOnEngine, cpdPlanOf } from '../cpd/cpd-engine.mts';
 import { structureEnginePlanOf, structureOnEngine } from '../structure/structure-engine.mts';
 import {
   SPOTBUGS_ENGINE_ARGUMENTS,
-  SPOTBUGS_FALLBACK_ARGUMENTS,
+  SPOTBUGS_HAND_BACK_ARGUMENTS,
   spotbugsPlanOf,
+  type SpotbugsEngineStart,
   startSpotbugsOnEngine,
 } from '../spotbugs/spotbugs-engine.mts';
 import { writtenEmptySpotbugsReport } from '../spotbugs/detectors/spotbugs-plan.mts';
 import { checkstyleEnginePlanOf, checkstyleOnEngine } from '../checkstyle/checkstyle-engine.mts';
 import { springArchEnginePlanOf, springArchOnEngine } from '../spring-arch/spring-arch-engine.mts';
 import { mergeReports } from '../checkstyle/checkstyle-xml.mts';
+import { runGradleFamilies } from '../engine-families/gradle-families.mts';
 
 export const PMD_RULESETS_LIST = 'pmd-rulesets.txt';
 export const PMD_RUN_RULESETS_LIST = 'pmd-run-rulesets.txt';
@@ -44,23 +48,33 @@ function writePmdRulesets(plan: RulesPlan): void {
   }
 }
 
+function writeSpotbugsAlone(reportDir: string, started: SpotbugsEngineStart | undefined): void {
+  const covered = started?.finish() === true;
+  writeFileSync(
+    path.join(reportDir, SPOTBUGS_ENGINE_ARGUMENTS),
+    started !== undefined && !covered ? started.handBack.join('\n') : '',
+  );
+  if (covered) {
+    writtenEmptySpotbugsReport(reportDir);
+  }
+}
+
+function writeSpotbugsBeside(reportDir: string, started: SpotbugsEngineStart): void {
+  writeFileSync(path.join(reportDir, SPOTBUGS_ENGINE_ARGUMENTS), started.arguments.join('\n'));
+  writeSync(1, 'beside\n');
+  if (!started.finish()) {
+    writeFileSync(path.join(reportDir, SPOTBUGS_HAND_BACK_ARGUMENTS), started.handBack.join('\n'));
+  }
+}
+
 function writeSpotbugsEngine(plan: RulesPlan): void {
   const engine = spotbugsPlanOf(plan);
   const started = startSpotbugsOnEngine(engine, process.env, { log: process.stderr });
-  const argumentsFile = path.join(engine.reportDir, SPOTBUGS_ENGINE_ARGUMENTS);
-  const fallback = (started?.fallback ?? []).join('\n');
-  writeFileSync(path.join(engine.reportDir, SPOTBUGS_FALLBACK_ARGUMENTS), fallback);
   if (started === undefined || started.alone) {
-    const covered = started?.finish() === true;
-    writeFileSync(argumentsFile, covered ? '' : fallback);
-    if (covered) {
-      writtenEmptySpotbugsReport(engine.reportDir);
-    }
+    writeSpotbugsAlone(engine.reportDir, started);
     return;
   }
-  writeFileSync(argumentsFile, started.arguments.join('\n'));
-  writeSync(1, 'beside\n');
-  started.finish();
+  writeSpotbugsBeside(engine.reportDir, started);
 }
 
 function writeCheckstyleConfig(plan: RulesPlan): void {
@@ -72,13 +86,6 @@ function writeCheckstyleConfig(plan: RulesPlan): void {
       formatting === 'unformatted' ? unformattedCheckstyle(config, plan['indentation']) : config,
       formatting,
     ),
-  );
-}
-
-function writeCheckstyleGuards(plan: RulesPlan): void {
-  writeFileSync(
-    planText(plan, 'output'),
-    withGuardChecks(readFileSync(planText(plan, 'source'), 'utf8'), plan['files']),
   );
 }
 
@@ -115,6 +122,12 @@ const WRITERS = new Map<string, (plan: RulesPlan) => void>([
     'checkstyle-engine',
     (plan) => {
       checkstyleOnEngine(checkstyleEnginePlanOf(plan), process.env, { log: process.stderr });
+    },
+  ],
+  [
+    'engine-families',
+    (plan) => {
+      runGradleFamilies(plan, process.env, { log: process.stderr });
     },
   ],
   [

@@ -1,28 +1,72 @@
 import { noRelease } from '../../../shared/values/no-ops/no-ops.mts';
 import {
+  type ImmediateLease,
   type Release,
   type Semaphore,
   withdrawn,
 } from '../../../shared/processes/memory/memory-lease.mts';
 
-export type { Release, Semaphore };
+export type { ImmediateLease, Release, Semaphore };
 
 type Waiter = { readonly weight: number; readonly resolve: (release: Release) => void };
 
-type Pool = { available: number; readonly waiting: Waiter[] };
+type Revocable = { readonly weight: number; readonly revoke: () => void; revoked: boolean };
+
+type Pool = {
+  readonly capacity: number;
+  available: number;
+  readonly waiting: Waiter[];
+  readonly revocable: Set<Revocable>;
+};
+
+function weightOf(leases: readonly Revocable[]): number {
+  return leases.reduce((total, lease) => total + lease.weight, 0);
+}
+
+function revokeFor(pool: Pool, weight: number): void {
+  const live = [...pool.revocable].filter((lease) => !lease.revoked);
+  let kept = weightOf(live);
+  for (const lease of live) {
+    if (weight <= pool.capacity - kept) {
+      return;
+    }
+    lease.revoked = true;
+    kept -= lease.weight;
+    lease.revoke();
+  }
+}
+
+function grant(pool: Pool, weight: number): Release {
+  pool.available -= weight;
+  let held = true;
+  return () => {
+    if (held) {
+      held = false;
+      pool.available += weight;
+      drain(pool);
+    }
+  };
+}
 
 function drain(pool: Pool): void {
   for (const waiter of [...pool.waiting]) {
     if (waiter.weight > pool.available) {
+      revokeFor(pool, waiter.weight);
       return;
     }
     pool.waiting.shift();
-    pool.available -= waiter.weight;
-    waiter.resolve(() => {
-      pool.available += waiter.weight;
-      drain(pool);
-    });
+    waiter.resolve(grant(pool, waiter.weight));
   }
+}
+
+function grantRevocable(pool: Pool, weight: number, onRevoke: () => void): Release {
+  const release = grant(pool, weight);
+  const lease: Revocable = { weight, revoke: onRevoke, revoked: false };
+  pool.revocable.add(lease);
+  return () => {
+    pool.revocable.delete(lease);
+    release();
+  };
 }
 
 function withdraw(pool: Pool, waiter: Waiter): void {
@@ -49,9 +93,14 @@ function enqueue(pool: Pool, weight: number, signal: AbortSignal | undefined): P
   });
 }
 
-export function createWeightedSemaphore(capacity: number): Semaphore {
-  const pool: Pool = { available: capacity, waiting: [] };
+export function createWeightedSemaphore(capacity: number): Semaphore & ImmediateLease {
+  const pool: Pool = { capacity, available: capacity, waiting: [], revocable: new Set() };
   return {
+    tryAcquire(weight: number, onRevoke: () => void): Promise<Release | undefined> {
+      return Promise.resolve(
+        weight <= pool.available ? grantRevocable(pool, weight, onRevoke) : undefined,
+      );
+    },
     acquire(weight: number, signal?: AbortSignal): Promise<Release> {
       if (signal?.aborted === true) {
         return Promise.reject(withdrawn());

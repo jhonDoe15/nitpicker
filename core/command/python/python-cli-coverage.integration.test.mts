@@ -42,12 +42,12 @@ describe('changed-branch-coverage with "preset": "python"', () => {
       line: fieldAt(entry, 'location', 'line'),
       message: fieldOf(entry, 'message'),
     }));
-  it('fails an uncovered branch whose line the change touches', () => {
+  it('fails an uncovered branch whose line the change touches', async () => {
     const root = branchyRepository();
     writeFiles(root, { 'src/demo/a.py': BRANCHY.replace('if x:', 'if x:  # checked') });
     commit(root, 'touch the branch line');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(newBranchFindings(result)).toEqual([
@@ -65,7 +65,7 @@ describe('changed-branch-coverage with "preset": "python"', () => {
       },
     ]);
   });
-  it('fails a new branch that no test takes and passes once a test covers it', () => {
+  it('fails a new branch that no test takes and passes once a test covers it', async () => {
     const root = branchyRepository();
     writeFiles(root, {
       'src/demo/a.py': `${BRANCHY}\n\ndef sign(y):\n    if y < 0:\n        return -1\n    return 1\n`,
@@ -80,7 +80,7 @@ describe('changed-branch-coverage with "preset": "python"', () => {
     });
     commit(root, 'add an untested branch');
 
-    const failing = run(root);
+    const failing = await run(root);
 
     expect(failing.exitCode, failing.text).toBe(1);
     expect(newBranchFindings(failing).map((entry) => entry.line)).toEqual([11]);
@@ -97,6 +97,6 @@ describe('changed-branch-coverage with "preset": "python"', () => {
     });
     commit(root, 'test it');
 
-    expect(run(root).exitCode).toBe(0);
+    expect((await run(root)).exitCode).toBe(0);
   });
 });

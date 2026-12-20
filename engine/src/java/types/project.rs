@@ -37,6 +37,9 @@ pub struct JavaProject {
     pub binaries: HashMap<String, String>,
     /// `--audit-calls`: the class directories `_CallAudit` reads.
     pub audit_classes: Vec<PathBuf>,
+    /// The settings of the request the project was built for, and a number no other project of the process has.
+    pub request: crate::engine::request::Request,
+    pub run: u64,
     /// How the code uses the fields some Error Prone fixes change (see `field_uses`).
     pub field_uses: HashMap<(String, String), u8>,
 }
@@ -69,8 +72,8 @@ pub(crate) fn jdk_modules() -> Vec<PathBuf> {
     if modules.is_empty() && image.is_file() {
         if super::jimage::classes(&image).is_none() {
             // A run that cannot see the JDK's classes would report wrongly: the caller runs the tools instead.
-            eprintln!("nitpicker-engine: cannot read the class files of {} (compressed, or an unknown version)", image.display());
-            std::process::exit(2);
+            let line = format!("nitpicker-engine: cannot read the class files of {} (compressed, or an unknown version)", image.display());
+            crate::engine::stop::stop(2, &line);
         }
         return vec![image];
     }
@@ -119,7 +122,7 @@ fn stub(name: String) -> ClassInfo {
 
 /// The modules of a module path: a folder without `module-info.class` holds modules, as javac reads it, each a jar
 /// or a folder of its own.
-fn module_entries(path: &[PathBuf]) -> Vec<PathBuf> {
+pub(crate) fn module_entries(path: &[PathBuf]) -> Vec<PathBuf> {
     path.iter()
         .flat_map(|entry| {
             if !entry.is_dir() || entry.join("module-info.class").exists() {
@@ -142,6 +145,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     index.lombok_shares_annotations = options.lombok && options.lombok_version.as_deref().is_some_and(super::lombok::shares_annotations);
     index.android_compatible = options.android_compatible;
     index.test_only = options.test_only;
+    index.errorprone_checks = crate::java::selection::of(&options.request, "_ErrorProne");
     index.source_level = release.or(options.source).unwrap_or_else(jdk_major);
     let modules = module_entries(&options.module_path);
     let mut entries = [modules.as_slice(), classpath].concat();
@@ -272,7 +276,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     let mut packages: Vec<&String> = scopes.iter().map(|scope| &scope.package).filter(|package| !package.is_empty()).collect();
     packages.sort();
     packages.dedup();
-    index.checked_packages = crate::engine::settings::names("--checkreturnvalue-packages").unwrap_or_else(|| {
+    index.checked_packages = options.request.names("--checkreturnvalue-packages").unwrap_or_else(|| {
         packages.iter().filter(|name| !packages.iter().any(|other| name.starts_with(&format!("{other}.")))).map(|name| (*name).clone()).collect()
     });
     eprintln!(
@@ -308,6 +312,8 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
         binaries,
         field_uses,
         audit_classes: options.audit_calls.clone(),
+        request: options.request.clone(),
+        run: crate::engine::request::cache::next_number(),
         rewritten: Default::default(),
         writers: Default::default(),
         string_fields: Default::default(),

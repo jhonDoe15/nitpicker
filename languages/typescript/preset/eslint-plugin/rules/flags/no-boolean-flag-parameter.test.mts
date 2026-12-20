@@ -13,11 +13,14 @@ function flagged(name: string, owner: string) {
 
 tester.run('no-boolean-flag-parameter', rule, {
   valid: [
+    'register(function (urgent: boolean) { if (urgent) { run(); } });',
     'export class Mailer implements Sender { send(urgent: boolean) { if (urgent) { run(); } } }',
     'export class Mailer extends Base { send(urgent: boolean) { if (urgent) { run(); } } }',
     'export class Mailer { static create(urgent: boolean) { if (urgent) { run(); } } }',
     'export const api = { get urgent() { return 1; }, send(order: Order) { run(order); } };',
     'const api = { send(urgent: boolean) { if (urgent) { run(); } } };',
+    'export const send = wrap((urgent: boolean) => { if (urgent) { run(); } });',
+    'export const api = { send: [(urgent: boolean) => { if (urgent) { run(); } }] };',
     'export function send(urgent: boolean) { run() && urgent; }',
     'export function send(order: Order, options: { urgent: boolean }) { if (options.urgent) { run(); } }',
     'export function send(order: Order, urgent: boolean) { return queue(order, urgent); }',
@@ -52,6 +55,10 @@ tester.run('no-boolean-flag-parameter', rule, {
     },
     {
       code: 'export const api = { send: (urgent: boolean) => { if (urgent) { run(); } } };',
+      errors: [flagged('urgent', 'send')],
+    },
+    {
+      code: 'export default { send(urgent: boolean) { if (urgent) { run(); } } };',
       errors: [flagged('urgent', 'send')],
     },
     {

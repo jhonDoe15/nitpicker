@@ -6,7 +6,7 @@ import { gateRedBase } from './red-base-cases.mts';
 import { entriesOf } from '../../../../../shared/values/findings.mts';
 import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 
-type GateResult = ReturnType<typeof gateRedBase>;
+type GateResult = Awaited<ReturnType<typeof gateRedBase>>;
 
 const BROKEN_BRANCH = 'broken';
 const TOOL_ERRORS = 'tool-errors.json';
@@ -63,14 +63,14 @@ export function compileErrorCases({
     }
   });
 
-  function gate(branch: string, base: string): GateResult {
-    const result = gateRedBase({ root, branch, base, environment });
+  async function gate(branch: string, base: string): Promise<GateResult> {
+    const result = await gateRedBase({ root, branch, base, environment });
     outputs.push(result.reports);
     return result;
   }
 
-  it('reports a compile error in the change as a finding at its line, with exit 1', () => {
-    const result = gate(BROKEN_BRANCH, 'main');
+  it('reports a compile error in the change as a finding at its line, with exit 1', async () => {
+    const result = await gate(BROKEN_BRANCH, 'main');
 
     expect({
       exitCode: result.exitCode,
@@ -86,8 +86,8 @@ export function compileErrorCases({
     expect(fieldOf(listOf(result.json(TOOL_ERRORS))[0], 'tool')).toBe(preset);
   });
 
-  it('keeps a base that does not compile a tool error that names the cause', () => {
-    const result = gate('fixed', BROKEN_BRANCH);
+  it('keeps a base that does not compile a tool error that names the cause', async () => {
+    const result = await gate('fixed', BROKEN_BRANCH);
     const errors = listOf(result.json(TOOL_ERRORS));
 
     expect({

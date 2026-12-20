@@ -85,9 +85,8 @@ fn join(target: &mut Option<Store>, from: &Store) -> bool {
     changed
 }
 
-fn annotated_packages() -> &'static [String] {
-    static PACKAGES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
-    PACKAGES.get_or_init(|| crate::engine::settings::names("--nullaway-packages").unwrap_or_default())
+fn annotated_packages<'a>(context: &'a Context) -> &'a [String] {
+    &context.nullaway_packages
 }
 
 /// Whether a debug switch (`NP_DBG` for call resolution, `NP_TRACE` for step values) names the line of a node,
@@ -106,7 +105,7 @@ fn traced(context: &Context, node: Node, switch: &'static str) -> bool {
 }
 
 fn annotated(context: &Context, class: &str) -> bool {
-    let packages = annotated_packages();
+    let packages = annotated_packages(context);
     let listed = packages.is_empty() || packages.iter().any(|package| class.starts_with(package.as_str()) && class[package.len()..].starts_with('.'));
     context.resolver.index.null_checked(class, listed)
 }
@@ -1072,7 +1071,7 @@ fn unmarked(context: &Context, node: Node) -> bool {
         current = parent(at);
     }
     let package = context.resolver.scope.package.as_str();
-    let packages = annotated_packages();
+    let packages = annotated_packages(context);
     let listed = packages.is_empty() || packages.iter().any(|one| package.strip_prefix(one.as_str()).is_some_and(|rest| rest.is_empty() || rest.starts_with('.')));
     let on_package = context.resolver.index.get(&format!("{package}.package-info")).map_or(0, |info| info.flags);
     on_package & flag::NULL_UNMARKED != 0 || !listed && on_package & flag::NULL_MARKED == 0

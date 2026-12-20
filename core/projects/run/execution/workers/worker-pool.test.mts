@@ -142,6 +142,15 @@ function jobLine(name: string): string {
   })}\n`;
 }
 
+function currentFolderJobLine(name: string): string {
+  return `${JSON.stringify({
+    input: { arguments_: ['--no-such-option'], environment: {}, interactive: false },
+    options: {},
+    extraCli: {},
+    resultFile: path.join(root, `${name}.json`),
+  })}\n`;
+}
+
 async function workedOn(
   lines: readonly string[],
   streams: Pick<JobStreams, 'stdout' | 'stderr'>,
@@ -179,12 +188,30 @@ describe('project job loop', () => {
     expect([typeof fieldOf(result, 'error'), fieldOf(result, 'retire')]).toEqual(['string', false]);
   });
 
+  it('works in the current folder and retires a worker that holds too much memory', async () => {
+    const rss = vi.spyOn(process.memoryUsage, 'rss').mockReturnValue(2 * 1024 * 1024 * 1024);
+    try {
+      await workedOn([currentFolderJobLine('retiring')], {
+        stdout: new PassThrough(),
+        stderr: new PassThrough(),
+      });
+    } finally {
+      rss.mockRestore();
+    }
+
+    const result: unknown = JSON.parse(readFileSync(path.join(root, 'retiring.json'), 'utf8'));
+    expect(fieldOf(result, 'retire')).toBe(true);
+  });
+
   it('reads jobs from the worker input and reports progress on descriptor 3', () => {
     const stdin = new PassThrough();
     const stdout = new PassThrough();
     const stderr = new PassThrough();
 
-    expect(workerStreamsOf({ stdin, stdout, stderr })).toEqual({
+    const env = { PROBE: 'set' };
+
+    expect(workerStreamsOf({ env, stdin, stdout, stderr })).toEqual({
+      environment: env,
       input: stdin,
       stdout,
       stderr,

@@ -29,9 +29,9 @@ function probeTask(name: string) {
 }
 
 describe('runScheduler shared build directory', () => {
-  it('gives every analyzer of one run the same directory and removes it afterwards', () => {
+  it('gives every analyzer of one run the same directory and removes it afterwards', async () => {
     const reports = listOf(
-      fieldAt(runScheduler([probeTask('first'), probeTask('second')], undefined), 'reports'),
+      fieldAt(await runScheduler([probeTask('first'), probeTask('second')], undefined), 'reports'),
     );
 
     const directories = reports.map((report) =>
@@ -43,9 +43,9 @@ describe('runScheduler shared build directory', () => {
     expect(existsSync(textOf(directories[0]))).toBe(false);
   });
 
-  it('uses a fresh directory for every run', () => {
+  it('uses a fresh directory for every run', async () => {
     const first = fieldAt(
-      runScheduler([probeTask('first')], undefined),
+      await runScheduler([probeTask('first')], undefined),
       'reports',
       0,
       1,
@@ -53,7 +53,7 @@ describe('runScheduler shared build directory', () => {
       0,
     );
     const second = fieldAt(
-      runScheduler([probeTask('first')], undefined),
+      await runScheduler([probeTask('first')], undefined),
       'reports',
       0,
       1,

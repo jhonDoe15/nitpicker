@@ -128,3 +128,38 @@ fn redundant_null_check_leaves_the_null_checks_lombok_writes_alone() {
     // never reports (the README, "Error Prone on code Lombok rewrote").
     assert!(handed.is_empty(), "{handed:?}");
 }
+
+/// A unicode escape inside a string, text block, character literal or comment that cannot end it changes no token, so
+/// the engine answers those files as Error Prone 2.50.0 does; an escape that ends a literal or spells an operator still
+/// sends the file back.
+#[test]
+fn redundant_null_check_answers_files_whose_unicode_escapes_change_no_token() {
+    let classes = redundant_null_classes("escapes");
+    let source = redundant_null_fixture("errorprone-redundant-null").join("escapes");
+    let (rows, handed) = redundant_null_run(&source.join("p"), &classes, false);
+    let _ = std::fs::remove_dir_all(&classes);
+    assert_eq!(handed, ["EscapedOperator.java", "EscapedQuote.java"]);
+    let expected: Vec<(String, u64, u64)> = redundant_null_expected("errorprone-redundant-null-escapes.json")
+        .into_iter()
+        .map(|(file, line, column)| (file.trim_start_matches("p/").to_string(), line, column))
+        .filter(|row| !handed.contains(&row.0))
+        .collect();
+    assert_eq!(rows, expected);
+}
+
+/// A member of another source file is answered from that file when its escapes change no token, and the check that
+/// reads it goes back to Error Prone when they do.
+#[test]
+fn redundant_null_check_answers_members_of_files_whose_unicode_escapes_change_no_token() {
+    let classes = redundant_null_classes("escapes-elsewhere");
+    let source = redundant_null_fixture("errorprone-redundant-null").join("escapes").join("q");
+    let (rows, handed) = redundant_null_run(&source, &classes, false);
+    let _ = std::fs::remove_dir_all(&classes);
+    assert_eq!(handed, ["Quoted.java", "UsesQuoted.java"]);
+    let expected: Vec<(String, u64, u64)> = redundant_null_expected("errorprone-redundant-null-escapes-elsewhere.json")
+        .into_iter()
+        .map(|(file, line, column)| (file.trim_start_matches("q/").to_string(), line, column))
+        .filter(|row| !handed.contains(&row.0))
+        .collect();
+    assert_eq!(rows, expected);
+}

@@ -20,7 +20,7 @@ function topic(base: Readonly<Record<string, string>>, changes: Readonly<Record<
   return repository;
 }
 
-function fix(
+async function fix(
   repository: GitRepository,
   tools: ReturnType<typeof fakeGoFormat>,
   headPolicy: object = {},
@@ -49,7 +49,7 @@ function read(repository: GitRepository, name: string) {
 }
 
 describe('--fix for Go', () => {
-  it('formats the changed Go files and leaves a file unformatted on the base as it is', () => {
+  it('formats the changed Go files and leaves a file unformatted on the base as it is', async () => {
     const repository = topic(
       { 'a.go': 'package a\n', 'legacy.go': 'package  a\n', 'same.go': 'package  a\n' },
       {
@@ -60,7 +60,7 @@ describe('--fix for Go', () => {
     );
     const tools = fakeGoFormat();
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     expect(result).toEqual({
       fixedFiles: ['a.go', 'b/b.go'],
@@ -74,44 +74,48 @@ describe('--fix for Go', () => {
       ['a.go', 'b/b.go', 'legacy.go', 'same.go'].map((name) => read(repository, name)),
     ).toEqual(['package a\n', 'package b\n', 'package  a\n\nvar  x = 1\n', 'package  a\n']);
   });
-  it('runs the formatter from the project root through standard input, goimports with the file as its source', () => {
-    const repository = topic(
-      { 'go.mod': `${GO_MOD}\ntool golang.org/x/tools/cmd/goimports\n` },
-      { 'b/b.go': 'package  b\n' },
-    );
-    const tools = fakeGoFormat();
+  it(
+    'runs the formatter from the project root through standard input, ' +
+      'goimports with the file as its source',
+    async () => {
+      const repository = topic(
+        { 'go.mod': `${GO_MOD}\ntool golang.org/x/tools/cmd/goimports\n` },
+        { 'b/b.go': 'package  b\n' },
+      );
+      const tools = fakeGoFormat();
 
-    fix(repository, tools);
+      await fix(repository, tools);
 
-    expect(
-      tools
-        .formatterCalls()
-        .map(({ command, args, cwd, input }) => ({ command, args, cwd, input })),
-    ).toEqual([
-      {
-        command: 'go',
-        args: [
-          'tool',
-          'golang.org/x/tools/cmd/goimports',
-          '-srcdir',
-          path.join(repository.root, 'b/b.go'),
-        ],
-        cwd: repository.root,
-        input: 'package  b\n',
-      },
-    ]);
-  });
-  it('writes the formatter output with its own line endings, as the format check expects', () => {
+      expect(
+        tools
+          .formatterCalls()
+          .map(({ command, args, cwd, input }) => ({ command, args, cwd, input })),
+      ).toEqual([
+        {
+          command: 'go',
+          args: [
+            'tool',
+            'golang.org/x/tools/cmd/goimports',
+            '-srcdir',
+            path.join(repository.root, 'b/b.go'),
+          ],
+          cwd: repository.root,
+          input: 'package  b\n',
+        },
+      ]);
+    },
+  );
+  it('writes the formatter output with its own line endings, as the format check expects', async () => {
     const repository = topic({}, { 'a.go': 'package a\r\n' });
 
-    const result = fix(repository, fakeGoFormat());
+    const result = await fix(repository, fakeGoFormat());
 
     expect([result.fixedFiles, read(repository, 'a.go')]).toEqual([['a.go'], 'package a\n']);
   });
-  it('names a file the formatter cannot parse and leaves it as it is', () => {
+  it('names a file the formatter cannot parse and leaves it as it is', async () => {
     const repository = topic({}, { 'a.go': 'package  a\nBROKEN\n' });
 
-    const result = fix(repository, fakeGoFormat());
+    const result = await fix(repository, fakeGoFormat());
 
     expect(result).toEqual({
       fixedFiles: [],
@@ -119,13 +123,13 @@ describe('--fix for Go', () => {
       notes: ['gofmt could not parse a.go'],
     });
   });
-  it('reports a formatter that fails as a tool error and writes nothing', () => {
+  it('reports a formatter that fails as a tool error and writes nothing', async () => {
     const repository = topic({}, { 'a.go': 'package  a\n' });
     const tools = fakeGoFormat({
       formatterReply: { status: 1, stdout: '', stderr: 'gofmt broke' },
     });
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     expect([
       result.fixedFiles,
@@ -136,7 +140,7 @@ describe('--fix for Go', () => {
     );
     expect(read(repository, 'a.go')).toBe('package  a\n');
   });
-  it('leaves generated, excluded and non-Go files to themselves', () => {
+  it('leaves generated, excluded and non-Go files to themselves', async () => {
     const repository = topic(
       {},
       {
@@ -147,7 +151,7 @@ describe('--fix for Go', () => {
     );
     const tools = fakeGoFormat();
 
-    const result = fix(repository, tools, { exclude: ['vendor/**'] });
+    const result = await fix(repository, tools, { exclude: ['vendor/**'] });
 
     expect([result, tools.formatterCalls()]).toEqual([
       { fixedFiles: [], toolErrors: [], notes: [] },

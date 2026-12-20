@@ -5,6 +5,7 @@ import {
   errorProneOnEngine,
   javaHomeOf,
 } from '../../languages/java/builds/errorprone/errorprone-engine.mts';
+import { HAND_BACKS_SWITCH } from '../../languages/java/builds/errorprone/skip/hand-back-plan.mts';
 import { runEngineSync } from '../../shared/engine/engine-run.mts';
 import { TOOL_RUN_CEILING_MS } from '../../shared/processes/deadlines.mts';
 import {
@@ -65,14 +66,18 @@ function engineStep(javaHome: string, environment: Environment): SetSteps['engin
   return (folder, file) => {
     let log = '';
     const costs: Cost[] = [];
-    errorProneOnEngine({ reportDir: folder, argumentFiles: [file], javaHome }, environment, {
-      log: { write: (text: string) => (log += text) },
-      run: (args, { binary, environment: engineEnvironment }) => {
-        const run = timed(binary, args, engineEnvironment);
-        costs.push(run.cost);
-        return run;
+    errorProneOnEngine(
+      { reportDir: folder, argumentFiles: [file], javaHome },
+      { ...environment, [HAND_BACKS_SWITCH]: 'compile' },
+      {
+        log: { write: (text: string) => (log += text) },
+        run: (args, { binary, environment: engineEnvironment }) => {
+          const run = timed(binary, args, engineEnvironment);
+          costs.push(run.cost);
+          return run;
+        },
       },
-    });
+    );
     return { log, costs };
   };
 }

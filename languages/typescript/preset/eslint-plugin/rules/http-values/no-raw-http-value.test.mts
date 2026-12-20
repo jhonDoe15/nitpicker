@@ -28,6 +28,8 @@ tester.run('no-raw-http-value', rule, {
     "const type = headers.get('content-type'); if (type === null) { run(); }",
     "const type = headers.get('content-type'); if (type === other) { run(); }",
     "const [first] = headers.get('x-forwarded-for').split(',');",
+    "const parts = headers.get('accept').split();",
+    "let type; type = headers.get('content-type'); if (type === 'application/json') { run(); }",
     "const contentType = headers.get('content-type'); const mediaType = contentType?.split(';')[0].trim().toLowerCase();",
     "const mediaType = req.headers['content-type'].split(';')[0].trim().toLowerCase();",
     "const mediaType = headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();",
@@ -90,6 +92,10 @@ tester.run('no-raw-http-value', rule, {
       ],
       [
         "const type = headers.get('content-type'); if (/json/.test(type)) { run(); }",
+        valueCase('content-type'),
+      ],
+      [
+        "const type = headers.get('content-type'); if (type.match(/json/)) { run(); }",
         valueCase('content-type'),
       ],
       [

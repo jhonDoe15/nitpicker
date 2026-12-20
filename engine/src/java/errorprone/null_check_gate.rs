@@ -101,8 +101,8 @@ pub struct Gate<'a> {
     resolver: Resolver<'a>,
     /// Set when an answer was given without the engine modelling it.
     unsure: Cell<bool>,
-    /// The source file that declares each class of the run.
-    sources: Option<&'a HashMap<String, String>>,
+    /// The source file that declares each class of the run, and the run's number (`JavaProject::run`).
+    sources: Option<(&'a HashMap<String, String>, u64)>,
 }
 
 impl<'a> Gate<'a> {
@@ -111,12 +111,16 @@ impl<'a> Gate<'a> {
     }
 
     /// Lets the gate read the declarations of other source files of the run.
-    pub fn with_sources(self, sources: Option<&'a HashMap<String, String>>) -> Self {
+    pub fn with_sources(self, sources: Option<(&'a HashMap<String, String>, u64)>) -> Self {
         Gate { sources, ..self }
     }
 
     pub(super) fn sources(&self) -> Option<&'a HashMap<String, String>> {
-        self.sources
+        self.sources.map(|(sources, _)| sources)
+    }
+
+    pub(super) fn run(&self) -> u64 {
+        self.sources.map_or(u64::MAX, |(_, run)| run)
     }
 
     pub(super) fn file_path(&self) -> &'a str {

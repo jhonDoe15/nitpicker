@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_ERRORS_AS_WARNINGS, checkLevels, type CheckLevels } from './check-levels.mts';
-import { narrowedFlags } from './narrowed-flags.mts';
+import {
+  ALL_ERRORS_AS_WARNINGS,
+  checkLevels,
+  checksNamed,
+  type CheckLevels,
+} from './check-levels.mts';
+import { narrowedPlan, narrowedRun } from '../skip/narrowed-flags.mts';
 import { lombokOff, runnerLevels } from './runner-levels.mts';
 
 const SHOWN = [
@@ -124,11 +129,11 @@ describe('runnerLevels', () => {
   });
 });
 
-describe('narrowedFlags', () => {
+describe('narrowedRun level flags', () => {
   it('keeps the planned checks at their levels when a name turns off more than one check', () => {
     const wanted =
       runnerLevels([], { lombokUnsuppressed: false, immutableInReach: true }) ?? new Map();
-    const flags = narrowedFlags([], ['FloggerFormatString', 'ImmutableEnumChecker'], wanted);
+    const { flags } = narrowedRun([], ['FloggerFormatString', 'ImmutableEnumChecker'], wanted);
     const levels = runnerLevels([], { lombokUnsuppressed: false, immutableInReach: true }, flags);
 
     expect([...(levels ?? new Map())]).toStrictEqual([
@@ -137,12 +142,72 @@ describe('narrowedFlags', () => {
       ['UnicodeDirectionalityCharacters', 'ERROR'],
     ]);
   });
+});
 
-  it('refuses a plan Error Prone cannot run', () => {
-    const levels = new Map([['UnicodeDirectionalityCharacters', 'WARNING' as const]]);
+describe('narrowedRun', () => {
+  const head = ['--errorprone-flag=-Xep:MissingSummary:ERROR'];
+  const plain = { lombokUnsuppressed: false, immutableInReach: true };
+  const wanted = runnerLevels(head, plain) ?? new Map();
 
-    expect(() => narrowedFlags([], ['UnicodeDirectionalityCharacters'], levels)).toThrow(
-      'a narrowed Error Prone run cannot keep only the planned checks',
-    );
+  it('keeps the planned checks when the level flags settle on them', () => {
+    const run = narrowedRun(head, ['MissingSummary', 'SystemOut'], wanted);
+    const levels = runnerLevels(head, plain, run.flags);
+
+    expect(run.checks).toStrictEqual(['MissingSummary', 'SystemOut']);
+    expect([...(levels ?? new Map())]).toStrictEqual([
+      ['MissingSummary', 'ERROR'],
+      ['SystemOut', 'WARNING'],
+      ['UnicodeDirectionalityCharacters', 'ERROR'],
+    ]);
+  });
+
+  it('also keeps the checks that share a name with a planned check, at the whole run levels', () => {
+    const run = narrowedRun(head, ['CheckReturnValue'], wanted);
+    const levels = runnerLevels(head, plain, run.flags);
+
+    expect(run.checks).toStrictEqual(['CheckReturnValue', 'ReturnValueIgnored']);
+    expect([...(levels ?? new Map())]).toStrictEqual([
+      ['CheckReturnValue', wanted.get('CheckReturnValue')],
+      ['ReturnValueIgnored', wanted.get('ReturnValueIgnored')],
+      ['UnicodeDirectionalityCharacters', 'ERROR'],
+    ]);
+  });
+
+  it('runs every check of the whole run, with Immutable off as the whole run has it, when nothing settles', () => {
+    const levels = new Map([
+      ['UnicodeDirectionalityCharacters', 'WARNING' as const],
+      ['SystemOut', 'WARNING' as const],
+    ]);
+
+    expect(narrowedRun([], ['UnicodeDirectionalityCharacters'], levels)).toStrictEqual({
+      checks: ['SystemOut', 'UnicodeDirectionalityCharacters'],
+      flags: ['-Xep:Immutable:OFF'],
+    });
+    expect(
+      narrowedRun(
+        [],
+        ['UnicodeDirectionalityCharacters'],
+        new Map([...levels, ['Immutable', 'WARNING']]),
+      ).flags,
+    ).toStrictEqual([]);
+  });
+
+  it('grows a narrowed plan and leaves a plan with nothing to compile alone', () => {
+    const plan = { kind: 'narrowed', files: ['A.java'], checks: ['ReturnValueIgnored'] } as const;
+
+    expect(narrowedPlan(head, plan, wanted).plan).toStrictEqual({
+      ...plan,
+      checks: ['CheckReturnValue', 'ReturnValueIgnored'],
+    });
+    expect(narrowedPlan(head, { kind: 'none' }, wanted)).toStrictEqual({
+      plan: { kind: 'none' },
+      flags: [],
+    });
+  });
+});
+
+describe('checksNamed', () => {
+  it('is empty for a name no check carries', () => {
+    expect(checksNamed('NotACheckName')).toStrictEqual([]);
   });
 });

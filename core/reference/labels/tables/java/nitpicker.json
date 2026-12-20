@@ -50,6 +50,7 @@
   "javac/cast": ["simplification"],
   "javac/dep-ann": ["maintainability"],
   "javac/deprecation": ["maintainability"],
+  "javac/identity": ["bug"],
   "javac/rawtypes": ["maintainability"],
   "javac/removal": ["maintainability"],
   "javac/strictfp": ["simplification"],

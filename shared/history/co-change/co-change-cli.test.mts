@@ -95,9 +95,9 @@ function profiled(analyzers: readonly Publishing[]): ProfiledAnalyzer[] {
   }));
 }
 
-function runGate(root: string) {
+async function runGate(root: string) {
   const output = captureOutput();
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_: ['--base', BASE_REF, '--output', 'reports/quality/diff'],
     environment: {},
     currentProjectRoot: root,
@@ -133,10 +133,10 @@ function reportLines(root: string) {
 }
 
 describe('co-change in a base and head run', () => {
-  it('keeps the finding unchanged and tells the author which partner the change leaves alone', () => {
+  it('keeps the finding unchanged and tells the author which partner the change leaves alone', async () => {
     const root = repositories.alone;
 
-    expect({ ...runGate(root), report: reportLines(root) }).toEqual({
+    expect({ ...(await runGate(root)), report: reportLines(root) }).toEqual({
       exitCode: 0,
       stdout: summary(root, [PARTNER_NOTICE]),
       report: [
@@ -150,16 +150,16 @@ describe('co-change in a base and head run', () => {
     ['the change touches both modules', 'both'],
     ['the change deletes the partner', 'deleting'],
     ['the project has not opted in', 'notOptedIn'],
-  ] as const)('stays quiet when %s', (_, name) => {
+  ] as const)('stays quiet when %s', async (_, name) => {
     const root = repositories[name];
 
-    expect(runGate(root)).toEqual({ exitCode: 0, stdout: summary(root) });
+    expect(await runGate(root)).toEqual({ exitCode: 0, stdout: summary(root) });
   });
 });
 
 describe('co-change dependencies in a gate run', () => {
-  function dependencySentence(root: string, analyzers: readonly Publishing[]) {
-    const report = runQualityDiff({
+  async function dependencySentence(root: string, analyzers: readonly Publishing[]) {
+    const report = await runQualityDiff({
       repositoryRoot: root,
       projectRelativePath: '.',
       requestedBaseRef: BASE_REF,
@@ -171,16 +171,16 @@ describe('co-change dependencies in a gate run', () => {
     return found?.message.split(CO_CHANGE_ADVICE)[0]?.split('). ').at(-1)?.trim();
   }
 
-  it('names the import an analyzer published between the two modules', () => {
+  it('names the import an analyzer published between the two modules', async () => {
     const publisher = importsPublisher([{ from: 'src/billing/invoice.ts', to: 'src/invoicing' }]);
 
     expect(
-      dependencySentence(repositories.alone, [...createHistoryAnalyzers(ENTRY), publisher]),
+      await dependencySentence(repositories.alone, [...createHistoryAnalyzers(ENTRY), publisher]),
     ).toBe('src/billing imports src/invoicing in 1 file.');
   });
 
-  it('says the dependency is unknown when no analyzer published imports', () => {
-    expect(dependencySentence(repositories.alone, createHistoryAnalyzers(ENTRY))).toBe(
+  it('says the dependency is unknown when no analyzer published imports', async () => {
+    expect(await dependencySentence(repositories.alone, createHistoryAnalyzers(ENTRY))).toBe(
       'Imports between them are unknown: no analyzer reported any for this run.',
     );
   });

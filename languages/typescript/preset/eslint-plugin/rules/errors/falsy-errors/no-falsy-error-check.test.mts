@@ -70,6 +70,7 @@ tester.run('no-falsy-error-check typed', rule, {
 typescriptRuleTester().run('no-falsy-error-check', rule, {
   valid: [
     { code: 'try { run(); } catch (e) { if (e !== undefined) { log(e); } }' },
+    { code: 'if (error) { log(error); }' },
     { code: 'try { run(); } catch (e) { const m = e ? e.message : "x"; }' },
     { code: 'try { run(); } catch (e) { if (e) { log(e.message); } }' },
     { code: 'try { run(); } catch (e) { if (e instanceof Error) { log(e); } }' },

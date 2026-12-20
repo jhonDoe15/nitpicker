@@ -369,7 +369,9 @@ Part of the [Java preset guide](../java-preset.md).
 
 With nitpicker's engine binary for the platform (`engine/README.md`, "In a Java run"), the Error Prone step asks the
 engine first, per source set (one arguments file each), and starts Error Prone only where a check the engine does not
-run may still report. The engine runs:
+run may still report. The sets of a module that share the engine's build-wide settings are answered by one engine
+process (`java-module`), each set with its own settings, class path and findings, exactly as its own call would give
+them. The engine runs:
 
 - NullAway, on main sources only, with `AnnotatedPackages` set to the packages of the module's own classes, as the
   Error Prone run sets it.
@@ -395,14 +397,23 @@ file back for one of its own checks when it cannot answer for that file exactly.
 one of three plans:
 
 - **none**: Error Prone does not start for the source set. Its findings are the engine's. The reason is
-  `the engine ran every check that can report there`.
-- **narrowed**: Error Prone compiles only the files where a remaining or handed-back check may report, with only those
-  checks on, against the build's own classes. A file the engine cannot read (a syntax error its parser does not
-  accept, an engine pass that panics on it, nesting past its depth limit) is handed back with every check, and the
-  engine's findings in the other files are kept. If that compile reports an error, the runner compiles the whole source
+  `the engine ran every check that can report there`, or, when the engine handed files back and nothing else would
+  start Error Prone, `the engine cannot check these files exactly for the checks named, and Error Prone does not start
+  for them`, with the files and checks it handed back (see below).
+- **narrowed**: Error Prone compiles only the files where a remaining check may report (one the engine does not run,
+  or one the project turns on under a name Error Prone does not know), with only those checks on, and the handed-back
+  files and checks with them, against the build's own classes. A file the engine cannot read (a syntax error its
+  parser does not accept, an engine pass that panics on it, nesting past its depth limit) is handed back with every
+  check, and the engine's findings in the other files are kept. If that compile reports an error, the runner compiles the whole source
   set with the same checks. Every file is compiled when the processor path brings an Error Prone check plugin other
   than NullAway. A check the project turns on under a name Error Prone does not know (a plugin may own it) stays with
-  Error Prone and may report in every file.
+  Error Prone and may report in every file. Turning a check off by name also turns off the checks that carry that
+  name (`CheckReturnValue` and `ReturnValueIgnored` carry each other's), so when no level flags keep only the planned
+  checks, the narrowed compile also runs the checks of the whole run that share a name with them, at the whole run's
+  levels. If even that cannot settle, it runs every check of the whole run on the narrowed files (with Immutable off
+  when the whole run has it off, since a narrowed compile leaves it on). Either way the
+  engine's findings for those checks in the compiled files are dropped and Error Prone reports them, so the findings
+  stay those of a whole run.
 - **whole**: Error Prone compiles every file with every check, and the engine reports nothing for the source set.
   The reasons, as the step writes them:
   - `no engine`: no engine binary for the platform, or `NITPICKER_ENGINE=off`.
@@ -420,23 +431,40 @@ one of three plans:
   - Any error of the engine on the source set, with its text, for example the engine stopping on a source encoding
     it cannot decode as the JDK does.
 
+**Handed-back files do not start Error Prone (#4500).** A file the engine hands back (it cannot answer a check there
+exactly, cannot read the file, knows Error Prone crashes on it, cannot model a Lombok rewrite in it, or a `-Werror`
+recompile decides a suggestion) no longer starts a narrowed Error Prone compile on its own. The source set's plan is
+`none`, and the engine's rows of each handed-back check in each handed-back file are dropped, since the engine cannot
+answer them exactly: those findings are lost, not moved, so a file with a `_LombokRewrite` row gets no Error Prone
+findings at all. The record lists the files and checks under `handedBack`, and the run note names them (the first 10,
+then a count): `Error Prone did not start for main of module core. The engine cannot check 2 of its files exactly for
+the checks named, so those checks were not run there: core/src/main/java/A.java (MissingFail), ...`. A check that Error
+Prone crashes on keeps the engine's rows in every other file, as Error Prone's own rerun without the crashing file does.
+When a remaining check starts Error Prone for the source set anyway, the handed-back files and checks go to that compile
+as before. `NITPICKER_ERRORPRONE_HAND_BACKS=compile` brings back the narrowed compile for handed-back files; it is meant
+for parity work, and `scripts/errorprone-skip/skip-compare.mts` sets it. On the rc.5 Spring Boot run these compiles took
+67 of 1,129 files in 30 source sets, about 290 CPU-s.
+
 The plan of every source set is written to `errorprone-plan.json` beside `errorprone.json` in the module's report
-folder, as `{set, plan, reason, files, of, checks}`: `files` of `of` sources go to Error Prone, `checks` are the
-ones it runs (`*` for all), and for a narrowed plan `reason` lists those checks. The Java analyzer turns each record
-into one note of the run, listed under `Notes:` in `report.txt` and in `notes` of the `--json` output, on Gradle and
-Maven alike, for example `errorprone (head): Error Prone compiled 73 of 267 files of main of module core for 5 checks
-the engine does not run: ...`, `Error Prone did not start for test of the project: the engine ran every check that can
-report there.` or `Error Prone compiled all 40 files of main of module app: no engine.` Source sets with no files get
-no note, and notes never fail the run. The engine's findings go
-to `errorprone-engine.json`, in the shape of `errorprone.json`, and both are read together.
+folder, as `{set, plan, reason, files, of, checks}` (plus `handedBack: [{file, checks}]` for handed-back files that did
+not start Error Prone): `files` of `of` sources go to Error Prone, `checks` are the ones it runs (`*` for all), and for
+a narrowed plan `reason` lists those checks. A narrowed plan that runs more checks than the engine planned also has
+`planned`, the planned ones, and its note names them. The Java analyzer turns each record into one note of the run,
+listed under `Notes:` in `report.txt` and in `notes` of the `--json` output, on Gradle and Maven alike, for example
+`errorprone (head): Error Prone compiled 73 of 267 files of main of module core for 5 checks the engine does not run:
+...`, `Error Prone did not start for test of the project: the engine ran every check that can report there.` or `Error
+Prone compiled all 40 files of main of module app: no engine.` Source sets with no files get no note, and notes never
+fail the run. The engine's findings go to `errorprone-engine.json`, in the shape of `errorprone.json`, and both are read
+together.
 
 `languages/java/adapters/java-e2e/errorprone-start/` keeps this honest: a default run of the in-repo Spring fixture
 (Gradle) and of the legacy parser fixture (Maven) must plan `none` for every source set, leave `errorprone.json`
-empty, and report the same Error Prone rows as a run with `NITPICKER_ENGINE=off`. A new check or hand-back that
-brings Error Prone back on those fixtures fails it.
+empty, and report the same Error Prone rows as a run with `NITPICKER_ENGINE=off`. A new check or hand-back on those
+fixtures fails it: a hand-back no longer starts Error Prone, but it drops the engine's rows there.
 
-Measured on 2026-12-09 with `nitpicker --all --quick --analyzer java` on 4 cores, where the step runs beside the
-module's other Java tools (engine built from the same commit):
+Measured on 2026-12-09, before #4500 (the narrowed plans below were hand-backs and remaining checks), with
+`nitpicker --all --quick --analyzer java` on 4 cores, where the step runs beside the module's other Java tools (engine
+built from the same commit):
 
 | Project (Maven) | Plan with the engine                                                     | Error Prone step, engine off | Engine on: engine + Error Prone | Whole run, off / on |
 | --------------- | ------------------------------------------------------------------------ | ---------------------------- | ------------------------------- | ------------------- |
@@ -661,8 +689,11 @@ preset run over them with overlap resolution off (`findings`: tool, rule, path, 
 of a SpotBugs finding), sorted so a run is reproducible. Do not edit the findings by hand after a
 tool upgrade or a new pair: `npm run gen:overlap-probe` copies the sources into a throwaway Gradle
 project (`adapters/fixtures/gradle-project` with JUnit 4 and JSpecify added), runs the Java preset
-with the pinned tools on it (`collectJavaFindings` with `resolveOverlaps` set to the identity;
-this needs a JDK 21 and Gradle, and takes several minutes) and rewrites the file. `-- --build=maven`
+with the engine and `NITPICKER_SPOTBUGS_JVM=1` on it (`collectJavaFindings` with `resolveOverlaps` set to
+the identity; this needs a JDK 21, Gradle and the engine binary, and takes several minutes) and rewrites the
+file. The SpotBugs rows the engine does not report yet (#4420) are listed in
+`adapters/overlaps/test-support/engine-gaps.mts` and kept from the committed file; once the engine reports
+one, `--check` fails and names it, so it can leave that list. `-- --build=maven`
 runs the same sources as a Maven project (`maven/fixtures/single/pom.xml` with the same two
 dependencies) instead, and `--gradle=<command>` or `--maven=<command>` names another Gradle or Maven.
 The overlap table serves both builds, so both must report the same findings. To probe a new case,
@@ -855,6 +886,17 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
 whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tested in
 `engine/tests/errorprone_concurrency_false_positives.rs`.
 
+- `DefaultCharset` (#4202): `getBytes()` on a string literal or a compile-time constant whose value is 7-bit ASCII
+  is not reported, wherever the call sits, for example as the argument of `ByteString.copyFrom(...)` or
+  `new ByteArrayInputStream(...)`. A constant is a literal, a `final` field whose initializer is one (a `+`
+  concatenation of constants, or a conditional on a constant `boolean`, counts too), read by its simple or qualified
+  name, and a text block is a literal. `new String(...)` is skipped too when its first argument is such a
+  `getBytes()`, as in `new String("plain".getBytes())`. Still reported: `getBytes()` on a variable, on a non-final
+  field, on a non-constant expression, on a literal with a non-ASCII character (`"caf\u00e9"`, `"\377"`), and on a
+  `final` local initialized with a literal, which the engine does not fold. Also still reported: `new String(bytes)`
+  on bytes that come from elsewhere, and readers, writers and `Scanner` or `PrintWriter` wrappers, which are
+  unchanged. The skip assumes an ASCII-compatible default charset: under an EBCDIC default, such as IBM-1047 on z/OS,
+  the same literal encodes to other bytes, and the skip hides that difference.
 - `FutureReturnValueIgnored` (#4063): a dropped future is not reported when the call submits a task to an executor
   (`submit` or `schedule...` on an `ExecutorService` or `ScheduledExecutorService`) whose body
   (a lambda, or an anonymous class whose every method does the same) is one `try` without `finally`, with a catch of

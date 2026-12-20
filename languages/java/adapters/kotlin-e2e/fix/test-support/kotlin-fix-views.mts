@@ -27,11 +27,11 @@ export type FixResult = {
 
 export { fixReport };
 
-export function useFixProject(): { fix: (input: FixRequest) => FixResult } {
+export function useFixProject(): { fix: (input: FixRequest) => Promise<FixResult> } {
   const { fix } = useCoreFixProject();
   return {
-    fix(input) {
-      const result = fix(input);
+    async fix(input) {
+      const result = await fix(input);
       return {
         ...result,
         newFindings: () => findingsOf(result.newFindings()),

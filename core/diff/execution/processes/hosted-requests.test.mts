@@ -72,7 +72,11 @@ function outputOf(name: string): string {
   return readFileSync(path.join(directory, name), 'utf8');
 }
 
-async function serve(lines: readonly string[], retireResidentBytes?: number): Promise<Served> {
+async function serve(
+  lines: readonly string[],
+  retireResidentBytes?: number,
+  reportResident = false,
+): Promise<Served> {
   const statusFile = path.join(directory, 'status');
   const stderrFile = path.join(directory, 'host-stderr');
   const status = openSync(statusFile, 'w');
@@ -83,6 +87,7 @@ async function serve(lines: readonly string[], retireResidentBytes?: number): Pr
       statusDescriptor: status,
       stderrDescriptor: stderr,
       ...(retireResidentBytes === undefined ? {} : { retireResidentBytes }),
+      reportResident,
     });
   } finally {
     closeSync(status);
@@ -160,5 +165,15 @@ describe('analyzer host requests', () => {
 
     expect(served).toEqual({ statuses: '{"status":0,"retire":true}\n', hostStderr: '' });
     expect(outputOf('large.out')).toBe(`text bytes\nset dropped\n${directory}\n`);
+  });
+
+  it('adds its resident size to each status line when asked to', async () => {
+    const served = await serve(
+      [requestLine(echoRunner, ['0'], 'sized'), requestLine(echoRunner, ['0'], 'unserved')],
+      1,
+      true,
+    );
+
+    expect(served.statuses).toMatch(/^\{"status":0,"megabytes":[1-9]\d*,"retire":true\}\n$/u);
   });
 });

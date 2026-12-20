@@ -9,7 +9,7 @@ import { TOUCHED_BASE, TOUCHED_HEAD, touchedLineCases } from './touched-lines-ca
 
 type Touched = ReturnType<Parameters<typeof touchedLineCases>[0]>;
 
-function touchedOf(outcome: ReturnType<typeof runJavaDiff>): Touched {
+function touchedOf(outcome: Awaited<ReturnType<typeof runJavaDiff>>): Touched {
   return {
     newFindings: outcome.newFindings.map(({ rule, path: file, message, location }) => ({
       rule,
@@ -27,7 +27,7 @@ describe.skipIf(!enabled)(
   'Java changed-branch coverage on lines a change did not really edit',
   () => {
     let repository: string;
-    let result: ReturnType<typeof runJavaDiff>;
+    let result: Awaited<ReturnType<typeof runJavaDiff>>;
 
     beforeAll(() => {
       repository = mkdtempSync(path.join(tmpdir(), 'nitpicker-java-touched-'));

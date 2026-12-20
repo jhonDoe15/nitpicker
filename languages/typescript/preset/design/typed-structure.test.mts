@@ -1,9 +1,25 @@
+import { withJavascriptOracle } from '../../../../shared/engine/notices/javascript-oracle.mts';
+import { withEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
 import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { nativeCompilerPath } from '../../adapters/typed-engine/compiler-binary.mts';
-import { createProject, typedStructureOf } from './test-support/project.mts';
+import { createProject, findingsOf, typedStructureOf } from './test-support/project.mts';
+
+const race = vi.hoisted(() => ({ afterListing: (_directory: string): void => {} }));
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return {
+    ...actual,
+    readdirSync(...args: Parameters<typeof actual.readdirSync>) {
+      const entries = actual.readdirSync(...args);
+      race.afterListing(String(args[0]));
+      return entries;
+    },
+  };
+});
 
 const engine = findEngine(process.env);
 const hasEngine =
@@ -50,7 +66,7 @@ it.runIf(hasEngine)(
       NITPICKER_ENGINE: counted.binary,
       NITPICKER_TYPED_ENGINE: 'required',
     });
-    const viaNode = typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' });
+    const viaNode = withJavascriptOracle(() => typedStructureOf(root, {}));
 
     expect(counted.calls().map(checksOf)).toEqual(['unused-api,design']);
     expect(viaEngine).toEqual(viaNode);
@@ -89,7 +105,7 @@ it.runIf(hasEngine)(
     });
 
     expect(logged.calls().map(checksOf)).toEqual(['unused-api,design']);
-    expect(viaEngine).toEqual(typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' }));
+    expect(viaEngine).toEqual(withJavascriptOracle(() => typedStructureOf(root, {})));
   },
 );
 
@@ -105,19 +121,34 @@ it.runIf(hasEngine)(
     });
 
     expect(logged.calls().map(checksOf)).toEqual(['unused-api,design']);
-    expect(viaEngine).toEqual(typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' }));
+    expect(viaEngine).toEqual(withJavascriptOracle(() => typedStructureOf(root, {})));
   },
 );
 
 it('reports a failed plan for its own check and still runs the other one', () => {
   const root = createProject({ files: { 'tsconfig.json': '{' } });
   folders.push(root);
-  const outcome = typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' });
+  const outcome = withJavascriptOracle(() => typedStructureOf(root, {}));
   const failure = outcome['design-signals'];
   expect(outcome['unused-api']).toEqual([]);
   expect(
     typeof failure === 'object' && 'error' in failure ? failure.error.split(':')[0] : failure,
   ).toBe('The TypeScript config could not be read');
+});
+
+it('reports nothing for the checks that asked the engine and leaves one notice without it', async () => {
+  const root = scriptProject('/** @param {string} options */');
+  const { value, runNotes, failures } = await withEngineNotices(() =>
+    Promise.resolve(
+      typedStructureOf(root, { NITPICKER_ENGINE: 'off', NITPICKER_TYPED_ENGINE: undefined }),
+    ),
+  );
+
+  expect([value, runNotes.length, failures]).toEqual([
+    { 'unused-api': [], 'design-signals': [] },
+    1,
+    [],
+  ]);
 });
 
 it('reports a failed engine run for every check that asked it', () => {
@@ -189,7 +220,33 @@ it.runIf(process.platform !== 'win32')(
     const outcome = typedStructureOf(root, { NITPICKER_ENGINE: stub });
 
     expect(outcome['design-signals']).toEqual(
-      typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' })['design-signals'],
+      withJavascriptOracle(() => typedStructureOf(root, {}))['design-signals'],
     );
   },
 );
+
+it('finishes the design-signals scan when a folder vanishes after its parent listed it', () => {
+  const root = createProject({
+    manifest: { name: 'fixture', private: true, workspaces: ['packages/*'] },
+    files: {
+      'packages/app/package.json': { name: 'app', private: true },
+      'packages/app/src/index.ts': 'export const value = 1;\n',
+      'packages/lib/package.json': { name: 'lib', private: true },
+      'packages/lib/reports/quality/duplicates/renamed-race/report/jscpd-report.json': '{}\n',
+    },
+  });
+  folders.push(root);
+  const duplicates = path.join(root, 'packages/lib/reports/quality/duplicates');
+  const scratch = path.join(duplicates, 'renamed-race');
+  race.afterListing = (directory) => {
+    if (directory === duplicates) {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  };
+
+  try {
+    expect(() => findingsOf(root)).not.toThrow();
+  } finally {
+    race.afterListing = () => {};
+  }
+});

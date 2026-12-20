@@ -2,7 +2,8 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';
 import { compactGraphText } from '../shared-graph/compact-graph.mts';
@@ -144,5 +145,24 @@ describe('graph entry', () => {
 
     expect(cli.status).toBe(1);
     expect(entry).toEqual({ status: 1, stdout: '', stderr: cli.stderr });
+  });
+});
+
+describe('graph entry as the invoked script', () => {
+  const argv = process.argv;
+  const exitCode = process.exitCode;
+
+  afterEach(() => {
+    process.argv = argv;
+    process.exitCode = exitCode;
+  });
+
+  it('turns a request it cannot read into the exit code', async () => {
+    const entry = fileURLToPath(new URL('./graph-entry.mts', import.meta.url));
+    process.argv = [process.execPath, entry, path.join(root, 'no-such-request.json')];
+    vi.resetModules();
+    await import('./graph-entry.mts');
+
+    expect(process.exitCode).toBe(1);
   });
 });

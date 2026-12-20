@@ -49,6 +49,11 @@ export function f(lines: string[], out: Report[]) { for (const x of [1, 2]) { ou
 
 export function f(lines: string[], out: Report[]) { out.push({ lines: [...lines] }); }
 
+export function f(xs: Row[], out: Report[]) { for (const x of xs) { out.push({ x, list: make() }); } }
+
+export function f(xs: Row[], out: Report[], args: string[]) { for (const x of xs) {
+  out.push({ x, list: make(...args) }); } }
+
 export function f(xs: Row[], lines: string[]) { for (const x of xs) { send([...lines], x); } }
 declare function send(lines: string[], x: Row): void;
 

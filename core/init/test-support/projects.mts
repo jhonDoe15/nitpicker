@@ -45,12 +45,12 @@ export function useProjects(): (
   };
 }
 
-export function initWith(
+export async function initWith(
   options: CliInput & { readonly nodeVersion?: string },
   ...initArguments: string[]
-): InitResult {
+): Promise<InitResult> {
   const output = captureOutput();
-  const exitCode = runCli({
+  const exitCode = await runCli({
     ...options,
     arguments_: ['init', ...initArguments],
     stdout: output.stdout,
@@ -59,6 +59,6 @@ export function initWith(
   return { exitCode, stdoutText: output.stdoutText, stderrText: output.stderrText };
 }
 
-export function init(root: string, ...initArguments: string[]): InitResult {
+export function init(root: string, ...initArguments: string[]): Promise<InitResult> {
   return initWith({ currentProjectRoot: root }, ...initArguments);
 }

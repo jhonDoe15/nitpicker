@@ -7,11 +7,11 @@ export const PROCESS_LOG_VARIABLE = 'NITPICKER_PROCESS_LOG';
 export const PROCESS_PACKAGE_VARIABLE = 'NITPICKER_PROCESS_PACKAGE';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
-const PRELOAD_MODULE = new URL('./process-log-preload.mjs', import.meta.url);
+const PRELOAD_MODULE = checkoutModuleUrl(new URL('./process-log-preload.mjs', import.meta.url));
 const MICROSECONDS_PER_MS = 1000;
 const KILOBYTES_PER_MB = 1024;
 
-export type ProcessLogLine = {
+type ProcessLogLine = {
   readonly script: string;
   readonly pid: number;
   readonly parent: number;
@@ -41,7 +41,7 @@ export function scriptName(entry: string | undefined, packageRoot = PACKAGE_ROOT
 }
 
 export function withPreload(nodeOptions: string | undefined): string {
-  const preloadOption = `--import=${checkoutModuleUrl(PRELOAD_MODULE).href}`;
+  const preloadOption = `--import=${PRELOAD_MODULE.href}`;
   const options = nodeOptions?.trim() ?? '';
   if (options.split(/\s+/u).includes(preloadOption)) {
     return options;
@@ -74,7 +74,7 @@ export function enterProcessTask(
   }
 }
 
-export function processLogLine(host: LogHost, wallMs: number): ProcessLogLine {
+function processLogLine(host: LogHost, wallMs: number): ProcessLogLine {
   const usage = host.resourceUsage();
   return {
     script: scriptName(host.argv[1]),

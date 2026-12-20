@@ -4,7 +4,7 @@ import { init, readText, useProjects } from '../../test-support/projects.mts';
 const createProject = useProjects();
 
 describe('nitpicker init on a package with its code at the root', () => {
-  it('picks JavaScript and writes the project root for a package whose code sits there', () => {
+  it('picks JavaScript and writes the project root for a package whose code sits there', async () => {
     const root = createProject(
       {
         'package.json': JSON.stringify({ name: 'lib', main: 'index.js' }),
@@ -15,7 +15,7 @@ describe('nitpicker init on a package with its code at the root', () => {
       { repository: true },
     );
 
-    const result = init(root);
+    const result = await init(root);
 
     expect(result.exitCode).toBe(0);
     expect(result.stdoutText.split('\n').slice(0, 2)).toEqual([

@@ -29,6 +29,7 @@ tester.run('react-no-eager-initial-value', rule, {
     'const [value] = useState(props.initial);',
     'const [value] = useState(range.from);',
     'const [value] = useState(null);',
+    'const [value] = useState(range.from.toString());',
     'const [value] = useState(initial);',
     'const [times] = useState(getTimes(range, now));',
     'const [list] = useState(items.filter(isActive));',

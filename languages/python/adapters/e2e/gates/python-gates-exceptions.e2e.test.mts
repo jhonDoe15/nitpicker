@@ -39,8 +39,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset one-way rules and exceptions e
     });
   });
   afterAll(removeRepositories);
-  it('fails the one-way rules, each message naming the allowed form', () => {
-    const result = gate(project, 'one-way');
+  it('fails the one-way rules, each message naming the allowed form', async () => {
+    const result = await gate(project, 'one-way');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(withoutMutants(enforceable(result))).toEqual([
@@ -69,8 +69,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset one-way rules and exceptions e
       ],
     ]);
   });
-  it('passes the same code when exceptions lift its rules', () => {
-    const result = gate(project, 'excepted');
+  it('passes the same code when exceptions lift its rules', async () => {
+    const result = await gate(project, 'excepted');
 
     expect(result.exitCode, result.text).toBe(0);
     expect(withoutMutants(enforceable(result))).toEqual([]);

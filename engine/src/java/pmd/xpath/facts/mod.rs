@@ -10,6 +10,7 @@ use crate::java::types::model::Type;
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
+mod bean_inits;
 mod lock_sections;
 mod locks;
 mod polling;
@@ -147,7 +148,7 @@ impl<'a, 't> Machine<'a, 't> {
             .collect()
     }
 
-    fn own_unit(&self, id: u32, bound: &BTreeSet<String>) -> Unit {
+    fn own_unit(&self, id: u32, bound: &BTreeSet<(String, String)>) -> Unit {
         let is_static = self.flag_of(id, "Static");
         match self.name(id) {
             "ConstructorDeclaration" => Unit { moments: [Moment::Init, Moment::Construction].into(), per_instance: true, class_init: false },
@@ -165,7 +166,11 @@ impl<'a, 't> Machine<'a, 't> {
                 };
                 let declared = Declared { name: &name, parameters, is_static, annotations: &annotations, events: &events };
                 let mut moments: BTreeSet<Moment> = lifecycle::moments_of(&declared, &|kind| self.node_type_is(owner, kind, false)).into_iter().collect();
-                if bound.contains(&*name) || self.binds(owner, &name, parameters, is_static) {
+                let class = self.chain(owner);
+                if parameters == 0 && bound.contains(&(class.to_string(), name.to_string())) {
+                    moments.extend([Moment::Init, Moment::PostConstruct]);
+                }
+                if self.binds(owner, &name, parameters, is_static) {
                     moments.insert(Moment::Init);
                 }
                 Unit { moments, per_instance: false, class_init: false }
@@ -181,25 +186,6 @@ impl<'a, 't> Machine<'a, 't> {
             && name.len() > 3
             && name.starts_with("set")
             && self.annotations_on(owner).iter().any(|carried| carried.iter().any(|found| lifecycle::BOUND_PROPERTIES.contains(&found.as_str())))
-    }
-
-    /// The `initMethod` names of the file's `@Bean` methods.
-    fn init_methods(&self) -> BTreeSet<String> {
-        let mut names = BTreeSet::new();
-        for annotation in self.tree.named.get("Annotation").into_iter().flatten().copied() {
-            if self.class_name(self.node_type(annotation)).as_deref() != Some(lifecycle::BEAN) {
-                continue;
-            }
-            for pair in self.below(annotation).filter(|node| self.name(*node) == "MemberValuePair") {
-                if self.text_of(pair, "Name").as_deref() == Some("initMethod") {
-                    names.extend(self.below(pair).filter_map(|node| match self.tree.attribute(self.file, node, "ConstValue") {
-                        Some(Value::Text(text)) if self.name(node) == "StringLiteral" => Some(text.to_string()),
-                        _ => None,
-                    }));
-                }
-            }
-        }
-        names
     }
 
     /// The unit a node runs in: its nearest method, constructor, initializer or field initializer, through every lambda

@@ -74,8 +74,8 @@ describe.skipIf(!goE2eEnabled)('Go preset coverage and CRAP end to end', () => {
     removeWorkspace(workspace);
   });
 
-  it('fails a changed branch whose outcome no test takes, naming the outcome', () => {
-    const result = gate(project, 'half-tested');
+  it('fails a changed branch whose outcome no test takes, naming the outcome', async () => {
+    const result = await gate(project, 'half-tested');
     expect(toolErrors(result)).toEqual([]);
     expect(newFindings(result)).toEqual(['coverage/changed-branch-coverage shop/discount.go']);
     expect(newMessages(result)).toEqual([
@@ -84,19 +84,19 @@ describe.skipIf(!goE2eEnabled)('Go preset coverage and CRAP end to end', () => {
     expect(result.exitCode).toBe(1);
   });
 
-  it('passes fully tested code next to an untested legacy function', () => {
-    const result = gate(project, 'tested');
+  it('passes fully tested code next to an untested legacy async function', async () => {
+    const result = await gate(project, 'tested');
     expect(toolErrors(result)).toEqual([]);
     expect(newFindings(result)).toEqual([]);
     expect(result.exitCode).toBe(0);
   });
 
-  it('lifts a branch finding with a per-function exception', () => {
-    expect(newFindings(gate(project, 'excepted'))).toEqual([]);
+  it('lifts a branch finding with a per-async function exception', async () => {
+    expect(newFindings(await gate(project, 'excepted'))).toEqual([]);
   });
 
-  it('fails an untested branchy function on its CRAP score and on each branch', () => {
-    const result = gate(project, 'branchy');
+  it('fails an untested branchy async function on its CRAP score and on each branch', async () => {
+    const result = await gate(project, 'branchy');
     expect(newFindings(result)).toEqual([
       'coverage/changed-branch-coverage shop/size.go',
       'crap/crap-score-limit shop/size.go',
@@ -107,8 +107,8 @@ describe.skipIf(!goE2eEnabled)('Go preset coverage and CRAP end to end', () => {
     ]);
   });
 
-  it('fails a repeated branch that loses a test on an unchanged line, not the legacy one', () => {
-    const result = gate(project, 'twice');
+  it('fails a repeated branch that loses a test on an unchanged line, not the legacy one', async () => {
+    const result = await gate(project, 'twice');
     expect(newFindings(result)).toEqual(['coverage/changed-branch-coverage shop/twice.go']);
     expect(newMessages(result)).toEqual([
       'Branch coverage is 50.00%; minimum is 95%. Not taken: the if body (line 7). Test it, or remove it if it can\'t happen. If this is intended, add {"rule":"changed-branch-coverage","paths":["shop/twice.go"],"function":"Twice","reason":"..."} to "exceptions" in nitpicker.config.json.',
@@ -116,8 +116,8 @@ describe.skipIf(!goE2eEnabled)('Go preset coverage and CRAP end to end', () => {
     expect(result.exitCode).toBe(1);
   });
 
-  it('measures no coverage in a package whose test binary crashed, since it wrote no profile', () => {
-    const result = gate(project, 'panicking');
+  it('measures no coverage in a package whose test binary crashed, since it wrote no profile', async () => {
+    const result = await gate(project, 'panicking');
     expect(toolErrors(result)).toEqual(['tests/tests-failed .']);
     expect(newFindings(result)).toEqual([]);
   });

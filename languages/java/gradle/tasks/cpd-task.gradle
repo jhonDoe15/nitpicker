@@ -5,16 +5,38 @@ def writeRules = project.ext.nitpickerWriteRules
 def runHelper = project.ext.nitpickerRunHelper
 def toolHost = project.ext.nitpickerToolHost
 
+def writtenSourceSets = { sourceSets.findAll { !generatedSourceSet(it) } }
+def sourceDirectories = {
+    def declared = writtenSourceSets().collectMany { it.allJava.sourceDirectories.files }.unique()
+    project.ext.nitpickerHandWrittenDirs(declared).findAll { it.exists() }
+}
+def hasSources = { sourceDirectories().any { !project.fileTree(it) { include '**/*.java' }.isEmpty() } }
+def report = reportDir.map { it.file('cpd.xml') }
+def failure = reportDir.map { it.file('cpd-failed.txt') }
+def skipped = reportDir.map { it.file('cpd-skipped.txt') }
+// Clears the reports and writes the engine plan; null when there is nothing to look at.
+def cpdPlan = {
+    reportDir.get().asFile.mkdirs()
+    report.get().asFile.delete()
+    failure.get().asFile.delete()
+    skipped.get().asFile.delete()
+    def directories = sourceDirectories()
+    if (directories.isEmpty()) {
+        return null
+    }
+    def enginePlan = new File(tasks.named('nitpickerCpd').get().temporaryDir, 'cpd-engine-plan.json')
+    enginePlan.text = groovy.json.JsonOutput.toJson([
+        report     : report.get().asFile.absolutePath,
+        directories: directories*.absolutePath,
+    ])
+    [enginePlan: enginePlan, directories: directories]
+}
+def cpdFamily = project.ext.nitpickerEngineFamily('cpd', [task: 'nitpickerCpd', kind: 'cpd', ready: hasSources,
+    plan: cpdPlan, after: { project.ext.nitpickerAnalyzeGenerated ? writtenSourceSets()*.compileJavaTaskName : [] }])
+
 tasks.register('nitpickerCpd') { task ->
     group = 'nitpicker'
-    def report = reportDir.map { it.file('cpd.xml') }
-    def failure = reportDir.map { it.file('cpd-failed.txt') }
-    def skipped = reportDir.map { it.file('cpd-skipped.txt') }
-    def writtenSourceSets = { sourceSets.findAll { !generatedSourceSet(it) } }
-    def sourceDirectories = {
-        def declared = writtenSourceSets().collectMany { it.allJava.sourceDirectories.files }.unique()
-        project.ext.nitpickerHandWrittenDirs(declared).findAll { it.exists() }
-    }
+    dependsOn 'nitpickerEngineFamilies'
     dependsOn { project.ext.nitpickerAnalyzeGenerated ? writtenSourceSets()*.compileJavaTaskName : [] }
     inputs.files({ sourceDirectories().collect { project.fileTree(it) { include '**/*.java' } } })
         .withPropertyName('sources')
@@ -23,7 +45,7 @@ tasks.register('nitpickerCpd') { task ->
     inputs.files(project.ext.nitpickerToolCommandInputs).withPropertyName('toolCommands')
     outputs.file(report).withPropertyName('report')
     onlyIf {
-        if (sourceDirectories().any { !project.fileTree(it) { include '**/*.java' }.isEmpty() }) {
+        if (hasSources()) {
             return true
         }
         report.get().asFile.delete()
@@ -32,26 +54,24 @@ tasks.register('nitpickerCpd') { task ->
         false
     }
     doLast {
-        reportDir.get().asFile.mkdirs()
-        report.get().asFile.delete()
-        failure.get().asFile.delete()
-        skipped.get().asFile.delete()
-        def directories = sourceDirectories()
-        if (directories.isEmpty()) {
+        def answered = cpdFamily.answered.getAndSet(null)
+        if (answered != null && !report.get().asFile.exists()) {
+            answered = null
+        }
+        def planned = answered ?: cpdPlan()
+        if (planned == null) {
             return
         }
-        def enginePlan = new File(temporaryDir, 'cpd-engine-plan.json')
-        enginePlan.text = groovy.json.JsonOutput.toJson([
-            report     : report.get().asFile.absolutePath,
-            directories: directories*.absolutePath,
-        ])
+        def directories = planned.directories
         def java = new File(System.getProperty('java.home'), 'bin/java').absolutePath
         def pmdJars = configurations.nitpickerPmd.files.toList()
         def commandDir = temporaryDir
         def reportFile = report.get().asFile
         def failureFile = failure.get().asFile
         toolHost.inWorker(task) {
-            writeRules('cpd-engine', enginePlan)
+            if (answered == null) {
+                writeRules('cpd-engine', planned.enginePlan)
+            }
             if (reportFile.exists()) {
                 return
             }

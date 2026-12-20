@@ -32,23 +32,23 @@ function readReport(outputRoot: string, name: string): unknown {
   return parseJson(readFileSync(containedPath(outputRoot, name), 'utf8'));
 }
 
-export function useFixProject(): { readonly fix: (run: FixRun) => FixResult } {
+export function useFixProject(): { readonly fix: (run: FixRun) => Promise<FixResult> } {
   const { createRepository, makeOutputRoot, runCli } = useCliFixtures(nitpickerCli);
 
-  function fix({
+  async function fix({
     committed,
     changed,
     cliArguments = ['--fix', '--no-cache'],
     prepare,
     realAnalyzers,
     environment,
-  }: FixRun): FixResult {
+  }: FixRun): Promise<FixResult> {
     const repository = createRepository({ 'quality-policy.json': policy(), ...committed });
     prepare?.(repository.root);
     writeFiles(repository.root, changed);
     const output = captureOutput();
     const outputRoot = makeOutputRoot();
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: [...cliArguments, '--base', repository.baseRef, '--output', outputRoot],
       currentProjectRoot: repository.root,
       ...(realAnalyzers === true ? {} : { analyzers: [fakeAnalyzer()] }),

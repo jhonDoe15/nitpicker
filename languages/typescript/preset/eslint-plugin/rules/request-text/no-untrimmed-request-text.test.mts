@@ -8,8 +8,11 @@ import { rule } from './no-untrimmed-request-text.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-request-text-')));
 const trimmed = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-request-text-trimmed-')));
-for (const directory of [root, trimmed]) {
+const bare = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-request-text-bare-')));
+for (const directory of [root, trimmed, bare]) {
   mkdirSync(path.join(directory, 'src'), { recursive: true });
+}
+for (const directory of [root, trimmed]) {
   writeFileSync(path.join(directory, 'package.json'), '{}');
 }
 const TSCONFIG = JSON.stringify({
@@ -24,7 +27,7 @@ const TSCONFIG = JSON.stringify({
   },
   include: ['src'],
 });
-for (const directory of [root, trimmed]) {
+for (const directory of [root, trimmed, bare]) {
   writeFileSync(path.join(directory, 'tsconfig.json'), TSCONFIG);
 }
 writeFileSync(
@@ -46,6 +49,7 @@ writeFileSync(
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
   rmSync(trimmed, { recursive: true, force: true });
+  rmSync(bare, { recursive: true, force: true });
 });
 
 const tester = typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: root });
@@ -86,6 +90,8 @@ tester.run('no-untrimmed-request-text', rule, {
       'export function find(req, repo) { let q = req.query.q; q = q.trim(); return repo.findByName(q); }',
     ),
     valid('export function find(req, repo) { return repo.findById(req.query.id); }'),
+    valid("export function show(req, log) { const q = req.query['q']; log.info(q); }"),
+    valid("export function show(repo) { const q = 'fixed'; return repo.findByName(q); }"),
     valid(
       'export function find(req, repo) { const id = req.query.id; return repo.findByName(id); }',
     ),
@@ -146,5 +152,22 @@ typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: trimmed }).r
       ),
     ],
     invalid: [],
+  },
+);
+
+typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: bare }).run(
+  'no-untrimmed-request-text without a package manifest',
+  rule,
+  {
+    valid: [],
+    invalid: [
+      {
+        ...at(
+          bare,
+          'export function find(req, repo) { const q = req.query.q; return repo.findByNameStartingWith(q); }',
+        ),
+        errors: [{ messageId: 'untrimmed' }],
+      },
+    ],
   },
 );

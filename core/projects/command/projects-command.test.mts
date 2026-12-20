@@ -7,7 +7,7 @@ import {
   violation,
 } from '../run/test-support/monorepo-harness.mts';
 
-const { repository, runAsync } = useMonorepoFixtures();
+const { repository, run } = useMonorepoFixtures();
 const BASE = ['--base', 'comparison-base'];
 const WORKSPACE_PROJECT = { preset: 'typescript', origin: 'package.json workspaces' };
 
@@ -46,7 +46,7 @@ type ListingJson = {
 const parseListing: (text: string) => ListingJson = JSON.parse;
 
 async function listed(root: string, extra: readonly string[] = []): Promise<MonorepoRun> {
-  return await runAsync(root, [], { command: ['projects', ...BASE, ...extra] });
+  return await run(root, [], { command: ['projects', ...BASE, ...extra] });
 }
 
 async function listedJson(
@@ -78,7 +78,7 @@ describe('nitpicker projects', () => {
     writeFiles(root, { 'packages/ui/src/a.ts': violation('ui-finding') });
 
     const { listing } = await listedJson(root, []);
-    const ran = (await runAsync(root)).json('summary.json');
+    const ran = (await run(root)).json('summary.json');
 
     expect(listing.matrix).toEqual({
       include: [

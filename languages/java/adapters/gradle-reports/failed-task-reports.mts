@@ -1,5 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
+import { textOf } from '../../../../shared/values/readers.mts';
 
 type NotRunReports = {
   readonly blank?: Readonly<Record<string, string>>;
@@ -35,7 +37,7 @@ function notRunReportsOf(task: string): NotRunReports | undefined {
   if (engine === null) {
     return NOT_RUN_BY_TASK[task];
   }
-  const sourceSet = `${(engine[1] ?? '').toLowerCase()}${engine[2] ?? ''}`;
+  const sourceSet = `${textOf(engine[1]).toLowerCase()}${textOf(engine[2])}`;
   const report = sourceSet === 'main' ? 'checkstyle.xml' : `checkstyle-${sourceSet}.xml`;
   return { blank: { [report]: EMPTY_CHECKSTYLE } };
 }
@@ -49,10 +51,10 @@ export function markTasksNotRun(reportRoot: string, tasks: readonly string[]): v
     const { blank = {}, remove = [] } = notRunReportsOf(task) ?? {};
     mkdirSync(reportRoot, { recursive: true });
     for (const file of remove) {
-      rmSync(path.join(reportRoot, file), { force: true });
+      rmSync(insideFolder(reportRoot, file, 'The report'), { force: true });
     }
     for (const [file, content] of Object.entries(blank)) {
-      writeFileSync(path.join(reportRoot, file), content);
+      writeFileSync(insideFolder(reportRoot, file, 'The report'), content);
     }
   }
 }

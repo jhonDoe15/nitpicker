@@ -110,6 +110,7 @@ describe('errorProneOnEngine with several source sets', () => {
 
     errorProneOnEngine(sets.plan, environment, {
       cpus: 16,
+      oneProcess: 'off',
       log: { write: (text: string) => notes.push(text) },
     });
     const pooled = outputsOf(sets.plan);
@@ -121,6 +122,7 @@ describe('errorProneOnEngine with several source sets', () => {
     const serialNotes: string[] = [];
     errorProneOnEngine(sets.plan, environment, {
       cpus: 1,
+      oneProcess: 'off',
       log: { write: (text: string) => serialNotes.push(text) },
     });
 
@@ -209,6 +211,38 @@ describe('errorProneOnEngine with several source sets', () => {
     expect(notes.filter((note) => note.startsWith(fallback))).toStrictEqual([
       `${fallback}: boom\n`,
       `${fallback}: ENOENT: no such file or directory, open '${gone}'\n`,
+    ]);
+  });
+
+  it('sends every set to one java-module process, and a set the engine hands back goes to Error Prone whole', () => {
+    const sets = setsOf(SETS);
+    const requests: unknown[] = [];
+    const launch: EngineLaunch = (argumentList) => () => {
+      const file = argumentList[argumentList.indexOf('java-module') + 1] ?? '';
+      const request = parseJson(readFileSync(file, 'utf8'));
+      requests.push(request);
+      const families = listOf(fieldOf(request, 'families'));
+      for (const family of families) {
+        const out = listOf(fieldOf(family, 'arguments')).at(-1);
+        writeFileSync(String(out), reportOf(sets.source, setOf([String(out)])));
+      }
+      const stopped = { name: 'family-1', command: 'java', status: 3, reason: 'cannot answer' };
+      writeFileSync(String(fieldOf(request, 'handBack')), JSON.stringify({ families: [stopped] }));
+      return { status: 0, stdout: '', stderr: '' };
+    };
+
+    errorProneOnEngine(
+      sets.plan,
+      { NITPICKER_ENGINE: process.execPath },
+      { launch, oneProcess: 'on', cpus: 4 },
+    );
+
+    expect(requests).toHaveLength(1);
+    expect(messagesOf(sets.plan)).toStrictEqual(['[SystemOut] main', '[SystemOut] integration']);
+    expect(recordsOf(sets.plan)).toStrictEqual([
+      ['main', 'none'],
+      ['test', 'whole'],
+      ['integration', 'none'],
     ]);
   });
 });

@@ -11,7 +11,7 @@ mod code;
 mod resources;
 mod size;
 pub use size::store_gap;
-mod slots;
+pub(super) mod slots;
 mod switches;
 mod thrown;
 

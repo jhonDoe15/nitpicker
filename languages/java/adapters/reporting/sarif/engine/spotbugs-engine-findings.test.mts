@@ -63,6 +63,30 @@ describe('withSpotbugsEngineResults', () => {
     ).toBe(empty);
   });
 
+  it('adds nothing when the engine wrote no run or a run without results', () => {
+    const spotbugs = log(result('URF_UNREAD_FIELD', ['p.A.f']));
+    const withoutResults: SarifLog = {
+      version: '2.1.0',
+      runs: [{ tool: { driver: { name: 'SpotBugs' } } }],
+    };
+    const withoutRuns: SarifLog = { version: '2.1.0' };
+
+    expect(shown(withSpotbugsEngineResults(spotbugs, withoutRuns))).toStrictEqual([
+      ['URF_UNREAD_FIELD', 'p.A.f'],
+    ]);
+    expect(shown(withSpotbugsEngineResults(spotbugs, withoutResults))).toStrictEqual([
+      ['URF_UNREAD_FIELD', 'p.A.f'],
+    ]);
+  });
+
+  it('adds the engine findings to a SpotBugs run that has no results', () => {
+    const bare: SarifLog = { version: '2.1.0', runs: [{ tool: { driver: { name: 'SpotBugs' } } }] };
+
+    expect(
+      shown(withSpotbugsEngineResults(bare, log(result('EI_EXPOSE_REP', ['p.A.get()', 'A.d'])))),
+    ).toStrictEqual([['EI_EXPOSE_REP', 'p.A.get()', 'A.d']]);
+  });
+
   it('reads the report of SpotBugs with or without the one of the engine', () => {
     const root = projectWith({});
     writeFileSync(

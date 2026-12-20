@@ -35,13 +35,13 @@ function repositoryWithFinding() {
   return repository;
 }
 
-function run(
+async function run(
   repository: { readonly root: string; readonly baseRef: string },
   flags: readonly string[],
   outputRoot = makeOutputRoot(),
 ) {
   const output = captureOutput();
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_: ['--base', repository.baseRef, '--output', outputRoot, ...flags],
     environment: { NO_COLOR: '1' },
     currentProjectRoot: repository.root,
@@ -79,8 +79,8 @@ function toolNamesOf(summary: unknown): unknown[] {
 }
 
 describe('nitpicker --quick', () => {
-  it('runs only the fast analyzers and lists what it skipped in the console and summary.json', () => {
-    const { exitCode, output, outputRoot } = run(repositoryWithFinding(), ['--quick']);
+  it('runs only the fast analyzers and lists what it skipped in the console and summary.json', async () => {
+    const { exitCode, output, outputRoot } = await run(repositoryWithFinding(), ['--quick']);
 
     expect(exitCode).toBe(1);
     expect(output.stdoutText).toBe(consoleSummary(outputRoot, ADDED_FINDING));
@@ -94,26 +94,26 @@ describe('nitpicker --quick', () => {
     expect(readFileSync(path.join(outputRoot, 'report.txt'), 'utf8')).toContain(QUICK_LINE);
   });
 
-  it('keeps the meaning of the exit code for a clean quick run and still says it was quick', () => {
+  it('keeps the meaning of the exit code for a clean quick run and still says it was quick', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/clean.ts': 'export const clean = true;\n',
     });
     writeFiles(repository.root, { 'src/main/added.ts': 'export const added = true;\n' });
 
-    const { exitCode, output, outputRoot } = run(repository, ['--quick']);
+    const { exitCode, output, outputRoot } = await run(repository, ['--quick']);
 
     expect(exitCode).toBe(0);
     expect(output.stdoutText).toBe(consoleSummary(outputRoot, ['✓ No new enforceable violations']));
   });
 
-  it('reports nothing to check without running anything when nothing changed', () => {
+  it('reports nothing to check without running anything when nothing changed', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/clean.ts': 'export const clean = true;\n',
     });
 
-    const { exitCode, output, outputRoot } = run(repository, ['--quick']);
+    const { exitCode, output, outputRoot } = await run(repository, ['--quick']);
 
     expect(exitCode).toBe(0);
     expect(output.stdoutText).toBe(
@@ -122,8 +122,8 @@ describe('nitpicker --quick', () => {
     expect(fieldAt(readSummary(outputRoot), 'mode')).toBe('quick');
   });
 
-  it('does not mention quick mode or write a quick field on a full run', () => {
-    const { output, outputRoot } = run(repositoryWithFinding(), []);
+  it('does not mention quick mode or write a quick field on a full run', async () => {
+    const { output, outputRoot } = await run(repositoryWithFinding(), []);
 
     expect(output.stdoutText).not.toContain('Quick run');
     expect(fieldAt(readSummary(outputRoot), 'quick')).toBeUndefined();
@@ -131,8 +131,8 @@ describe('nitpicker --quick', () => {
     expect(toolNamesOf(readSummary(outputRoot))).toEqual(['structure', 'coverage', 'crap']);
   });
 
-  it('narrows to the analyzers that --analyzer names inside the quick set', () => {
-    const { exitCode, outputRoot } = run(repositoryWithFinding(), [
+  it('narrows to the analyzers that --analyzer names inside the quick set', async () => {
+    const { exitCode, outputRoot } = await run(repositoryWithFinding(), [
       '--quick',
       '--analyzer',
       'structure',
@@ -142,8 +142,8 @@ describe('nitpicker --quick', () => {
     expect(toolNamesOf(readSummary(outputRoot))).toEqual(['structure']);
   });
 
-  it('refuses an --analyzer that quick mode skips', () => {
-    const { exitCode, output } = run(repositoryWithFinding(), [
+  it('refuses an --analyzer that quick mode skips', async () => {
+    const { exitCode, output } = await run(repositoryWithFinding(), [
       '--quick',
       '--analyzer',
       'coverage',
@@ -155,8 +155,8 @@ describe('nitpicker --quick', () => {
     );
   });
 
-  it('refuses sharding before it runs anything', () => {
-    const { exitCode, output } = run(repositoryWithFinding(), [
+  it('refuses sharding before it runs anything', async () => {
+    const { exitCode, output } = await run(repositoryWithFinding(), [
       '--quick',
       '--shard-count',
       '2',
@@ -170,12 +170,12 @@ describe('nitpicker --quick', () => {
     );
   });
 
-  it('marks a --all snapshot as quick too', () => {
+  it('marks a --all snapshot as quick too', async () => {
     const repository = repositoryWithFinding();
     const outputRoot = makeOutputRoot();
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--all', '--quick', '--output', outputRoot],
       environment: { NO_COLOR: '1' },
       currentProjectRoot: repository.root,

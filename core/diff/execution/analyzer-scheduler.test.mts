@@ -1,33 +1,30 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type ScheduleInput, schedule } from './analyzer-scheduler.mts';
 import { runTaskGraph } from './graph/task-graph.mts';
+import { runScheduler } from './scheduler/run-scheduler.mts';
+import { HEAD_POLICY_ENV } from '../../../shared/head-policy.mts';
+import { fieldAt } from '../../../scripts/json/fields.mts';
 import { resolveMaxParallel } from '../../../shared/processes/machine-capacity.mts';
 import type { AnalyzerTask } from './tasks.mts';
 import { flushScheduling, task } from './test-support/analyzer-task.mts';
 
-const SYNTAX_FAILURE =
-  'Analyzer scheduler failed: Unexpected token \'o\', "not json" is not valid JSON\n';
-
-function input(text: string): ScheduleInput {
-  return { read: () => Promise.resolve(Buffer.from(text)), signal: new AbortController().signal };
-}
-
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
-  process.exitCode = undefined;
 });
 
-function written(stream: NodeJS.WriteStream): string[] {
-  const texts: string[] = [];
-  vi.spyOn(stream, 'write').mockImplementation((text: string | Uint8Array) => {
-    texts.push(String(text));
-    return true;
-  });
-  return texts;
-}
-
 const anyNumber: unknown = expect.any(Number);
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function release(releases: ReadonlyMap<string, () => void>, name: string): void {
   releases.get(name)?.();
@@ -171,6 +168,22 @@ describe('analyzer scheduler', () => {
       expect(started).toEqual([]);
     },
   );
+  it.each([{ key: 'k' }, { file: 'f' }, { key: '', file: 'f' }, 'k'])(
+    'rejects a checkpoint %j that names no key and file before starting analyzers',
+    async (checkpoint) => {
+      const started: string[] = [];
+
+      await expect(
+        runTaskGraph([task('valid'), { ...task('invalid'), checkpoint }], {
+          execute: ({ name }: AnalyzerTask) => {
+            started.push(name);
+            return Promise.resolve({ findings: [] });
+          },
+        }),
+      ).rejects.toThrow('invalid checkpoint must name a key and a file');
+      expect(started).toEqual([]);
+    },
+  );
   it('reserves weighted capacity for expensive analyzers', async () => {
     const started: string[] = [];
     let releaseCoverage: (() => void) | undefined;
@@ -244,43 +257,58 @@ describe('analyzer scheduler', () => {
     });
   });
 
-  it('applies the text settings it is handed and prints the task results', async () => {
-    vi.stubEnv('NITPICKER_SCHEDULER_PROBE', undefined);
-    const output = written(process.stdout);
+  it('gives each run its own head policy and leaves the process environment alone', async () => {
+    vi.stubEnv(HEAD_POLICY_ENV, undefined);
+    const probe = {
+      ...task('policy'),
+      timeoutMs: 20_000,
+      invocation: {
+        command: process.execPath,
+        args: [
+          '-e',
+          `process.stdout.write(JSON.stringify({ findings: [{ tool: 'policy', rule: 'probe', path: 'a.ts', identity: process.env.${HEAD_POLICY_ENV} ?? 'unset', message: 'policy', classification: 'enforceable' }] }))`,
+        ],
+        cwd: process.cwd(),
+      },
+    };
 
-    await schedule(
-      input(
-        JSON.stringify({
-          environment: { NITPICKER_SCHEDULER_PROBE: 'set', NITPICKER_SCHEDULER_COUNT: 3 },
-          tasks: [],
-        }),
-      ),
+    const first = await runScheduler([probe], '/first/policy.json');
+    const second = await runScheduler([probe], '/second/policy.json');
+
+    expect(fieldAt(first, 'reports', 0, 1, 'findings', 0, 'identity')).toBe('/first/policy.json');
+    expect(fieldAt(second, 'reports', 0, 1, 'findings', 0, 'identity')).toBe('/second/policy.json');
+    expect(process.env[HEAD_POLICY_ENV]).toBeUndefined();
+  });
+
+  it('keeps the host of one run alive and idle for the next run in the same process', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'scheduler-hosts-'));
+    const runner = path.join(root, 'runner.mjs');
+    writeFileSync(
+      runner,
+      'export async function hostedRun(args, output) { output.stdout.write(JSON.stringify({ findings: [' +
+        "{ tool: 'probe', rule: 'r', path: 'a', identity: 'i', message: String(process.pid), " +
+        "classification: 'enforceable' }] })); return 0; }",
     );
+    const probe = {
+      ...task('probe'),
+      timeoutMs: 20_000,
+      invocation: {
+        command: process.execPath,
+        args: [runner],
+        cwd: root,
+        launch: 'hosted' as const,
+      },
+    };
+    try {
+      const first = await runScheduler([probe], undefined);
+      const host = Number(fieldAt(first, 'reports', 0, 1, 'findings', 0, 'message'));
+      const aliveBetweenRuns = isRunning(host);
+      const second = await runScheduler([probe], undefined);
 
-    expect(process.env['NITPICKER_SCHEDULER_PROBE']).toBe('set');
-    expect(process.env['NITPICKER_SCHEDULER_COUNT']).toBeUndefined();
-    expect(JSON.parse(output.join(''))).toEqual({ reports: [], errors: [], timings: [] });
-    expect(process.exitCode).toBeUndefined();
-  });
-
-  it('reports input it cannot read and exits with status 2', async () => {
-    const errors = written(process.stderr);
-
-    await schedule(input('not json'));
-
-    expect(errors).toEqual([SYNTAX_FAILURE]);
-    expect(process.exitCode).toBe(2);
-  });
-
-  it('reports a thrown value that is not an error', async () => {
-    const errors = written(process.stderr);
-    const failure: unknown = 'broken input';
-
-    await schedule({
-      read: vi.fn<() => Promise<Buffer>>().mockRejectedValue(failure),
-      signal: new AbortController().signal,
-    });
-
-    expect(errors).toEqual(['Analyzer scheduler failed: broken input\n']);
+      expect([host === process.pid, aliveBetweenRuns]).toEqual([false, true]);
+      expect(fieldAt(second, 'reports', 0, 1, 'findings', 0, 'message')).toBe(String(host));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

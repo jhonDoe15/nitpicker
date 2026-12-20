@@ -2,8 +2,6 @@
 //! and custom rules with `language: rust`. Types stay with clippy.
 pub mod bindings;
 pub mod cli;
-/// Read by the rules for popular crates as they move off callee text; until the first one does, only its tests use it.
-#[cfg_attr(not(test), allow(dead_code))]
 pub mod crates;
 pub mod rules;
 pub mod structure;
@@ -44,7 +42,7 @@ impl Language for Rust {
     fn grammar(&self) -> tree_sitter::Language {
         tree_sitter_rust::LANGUAGE.into()
     }
-    fn rules(&self) -> Vec<Box<dyn FileRule>> {
+    fn rules(&self, _options: &crate::engine::Options) -> Vec<Box<dyn FileRule>> {
         let mut rules: Vec<Box<dyn FileRule>> = vec![Box::new(CustomRules)];
         rules.extend(rules::all());
         rules

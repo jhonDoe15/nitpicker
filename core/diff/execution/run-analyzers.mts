@@ -1,6 +1,7 @@
 import { analyzerName as nameOf } from '../reporting/report-model.mts';
 import { type PreparedTask, type TaskContext, prepareTask } from './preparation/prepare-task.mts';
 import { memoizedFileCounter } from './preparation/project-size.mts';
+import { withFrozenListings } from '../../../shared/project-files/listing-cache.mts';
 import {
   type CarryPlan,
   carriedNames,
@@ -58,7 +59,7 @@ function isRunTasks(value: unknown): value is RunTasks {
   return typeof value === 'function';
 }
 
-export function runAnalyzers({
+export async function runAnalyzers({
   analyzers,
   projectRoot,
   policyRoot,
@@ -72,13 +73,13 @@ export function runAnalyzers({
   logRoot,
   runTasks,
   checkpoints = new Map(),
-}: AnalyzerRequest): AnalyzerRun {
+}: AnalyzerRequest): Promise<AnalyzerRun> {
   if (typeof liveProjectRoot !== 'string' || liveProjectRoot.length === 0) {
     throw new TypeError('liveProjectRoot is required');
   }
 
   const plan = planCarried(analyzers);
-  const { tasks, toolErrors, metadata } = prepareTasks(
+  const { tasks, toolErrors, metadata } = prepareFrozen(
     { analyzers, plan },
     {
       projectRoot,
@@ -94,7 +95,7 @@ export function runAnalyzers({
     checkpoints,
   );
 
-  const scheduled = scheduleTasks(tasks, {
+  const scheduled = await scheduleTasks(tasks, {
     runTasks: isRunTasks(runTasks) ? runTasks : runScheduler,
     headPolicyFile,
     snapshot,
@@ -163,14 +164,14 @@ function recordScheduled(outcome: ScheduledRun, scheduled: unknown, snapshot: st
   }
 }
 
-function scheduleTasks(
+async function scheduleTasks(
   tasks: readonly PreparedTask[],
   {
     runTasks,
     headPolicyFile,
     snapshot,
   }: { readonly runTasks: RunTasks; readonly headPolicyFile: unknown; readonly snapshot: string },
-): ScheduledRun {
+): Promise<ScheduledRun> {
   const outcome: ScheduledRun = {
     reports: new Map(),
     timings: new Map(),
@@ -181,7 +182,7 @@ function scheduleTasks(
     return outcome;
   }
   try {
-    recordScheduled(outcome, runTasks(tasks, headPolicyFile, { snapshot }), snapshot);
+    recordScheduled(outcome, await runTasks(tasks, headPolicyFile, { snapshot }), snapshot);
   } catch (error) {
     outcome.toolErrors.push({
       tool: SCHEDULER_TOOL,
@@ -190,6 +191,14 @@ function scheduleTasks(
     });
   }
   return outcome;
+}
+
+function prepareFrozen(
+  request: { readonly analyzers: readonly unknown[]; readonly plan: CarryPlan },
+  context: TaskContext,
+  checkpoints: Checkpoints,
+): ReturnType<typeof prepareTasks> {
+  return withFrozenListings(() => prepareTasks(request, context, checkpoints));
 }
 
 function prepareTasks(

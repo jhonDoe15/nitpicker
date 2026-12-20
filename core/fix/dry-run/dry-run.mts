@@ -25,7 +25,7 @@ function repositoryName(repositoryRoot: string, file: string) {
 type DryRunRequest<Result> = {
   readonly repositoryRoot: string;
   readonly journal: Journal;
-  readonly run: () => Result;
+  readonly run: () => Promise<Result>;
 };
 
 function changesOf(journal: Journal, repositoryRoot: string): Change[] {
@@ -62,11 +62,11 @@ function restoreOnExit(journal: Journal) {
   };
 }
 
-export function dryRun<Result>({
+export async function dryRun<Result>({
   repositoryRoot,
   journal,
   run,
-}: DryRunRequest<Result>): DryRunResult<Result> {
+}: DryRunRequest<Result>): Promise<DryRunResult<Result>> {
   const recovered = recoverInterruptedRun(journal.projectRoot);
   const record = journalPath(journal.projectRoot);
   const { savers } = journal;
@@ -75,7 +75,7 @@ export function dryRun<Result>({
   });
   const stopTracking = trackCleanup(restoreOnExit(journal));
   try {
-    const result = run();
+    const result = await run();
     const changes = changesOf(journal, repositoryRoot);
     return {
       result,

@@ -39,8 +39,8 @@ describe.skipIf(!goE2eEnabled)('Go preset design rules end to end', () => {
     removeWorkspace(workspace);
   });
 
-  it.each(SCENARIOS)('$title', ({ branch, expected }) => {
-    const result = gate(repository, branch);
+  it.each(SCENARIOS)('$title', async ({ branch, expected }) => {
+    const result = await gate(repository, branch);
     expect(toolErrors(result)).toEqual([]);
     expect(designFindings(result)).toEqual(expected);
   });

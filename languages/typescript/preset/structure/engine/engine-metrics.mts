@@ -1,12 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { addToGroup } from '../../../../../shared/lists/lists.mts';
 import type { AnalysisClass, AnalysisFunction, SourceAnalysis } from '../typed/analysis-types.mts';
-import {
-  engineOutput,
-  isListable,
-  type Environment,
-  type ListedFile,
-} from '../../../../../shared/engine/engine-files.mts';
+import type { Environment, ListedFile } from '../../../../../shared/engine/engine-files.mts';
+import type { UNANSWERED } from '../../../../../shared/engine/notices/notice-scope.mts';
+import { structureOutput } from './structure-step.mts';
 
 type EngineAnalysis = {
   readonly summary: { readonly lines: number };
@@ -56,9 +53,8 @@ function metricsOf(analysis: EngineAnalysis, listed: readonly ListedFile[]): Eng
 export function engineMetrics(
   files: readonly ListedFile[],
   environment: Environment,
-): EngineMetrics | undefined {
-  const listed = files.filter((file) => isListable(file));
-  return engineOutput('typescript-structure', { files: listed, environment }, (out) =>
+): EngineMetrics | typeof UNANSWERED | undefined {
+  return structureOutput('typescript-structure', { files, environment }, (out, listed) =>
     metricsOf(parseAnalysis(readFileSync(out, 'utf8')), listed),
   );
 }

@@ -58,6 +58,19 @@ by field. Per snapshot:
    `$XDG_CACHE_HOME/nitpicker/spring-arch/<hash>` (else `~/.cache/nitpicker/spring-arch/<hash>`, private
    to the user; the hash is computed like Gradle's, but the cache is separate from Gradle's) and run in
    one extra JVM per module (`languages/java/maven/spring/maven-spring-arch.mts`).
+   With nitpicker's engine binary for the platform, the structure metrics, CPD, the Checkstyle reports and the
+   Spring architecture rules of a module run as one tool goal
+   (`languages/java/maven/parallel/families/engine-families.mts`). `shared/engine/module/engine-steps.mts` runs each
+   family up to its engine call, sends the calls of that round through `moduleLaunch`, then resumes each family with
+   its own result: the structure metrics, CPD and the main Checkstyle pass go to one `java-module` process, so the
+   Checkstyle pass and the structure metrics share one parse of each file. The test Checkstyle pass follows the main
+   one, as before (a failed main report still means no test report). The Spring architecture rules give `--jdk`,
+   which the others do not, so their call runs beside the process, as does a call with a timeout of its own. A family
+   the engine hands back runs as its own goal would: StructureMetrics, PMD CPD, Checkstyle or ArchUnit for what the
+   engine left. Without the engine each of them is its own goal again. Gradle sends the engine calls of a project's
+   structure, CPD and Checkstyle tasks to one `java-module` process from its `nitpickerEngineFamilies` task; the
+   Spring architecture rules stay in their own task there, because they need the compiled classes (see
+   [docs/internals.md](../internals.md)).
 
 - **Integration tests.** Failsafe runs in a module whose effective POM (`<build><plugins>`, so
   neither `<pluginManagement>` alone nor an inactive profile) binds maven-failsafe-plugin's

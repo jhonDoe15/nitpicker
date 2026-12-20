@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
+  type EngineFinding,
   parsedFiles,
   fallbackLines,
   readEngineFindings,
@@ -31,11 +32,21 @@ import { answeredOutside } from './outside-project/outside-project.mts';
 import { refusedByEveryParser, refusedLine } from './refused/refused-files.mts';
 import { type NodeReplay, writtenReplay } from './replay/node-replay.mts';
 import {
+  noteFailedEngine,
+  noteMissingEngine,
+} from '../../../../../shared/engine/notices/notice-scope.mts';
+import {
+  isTestingLibraryRule,
+  testingLibraryOnEngine,
+  UTILS_MODULE_SETTING,
+} from './testing-library/testing-library-scope.mts';
+import {
   type EngineRequests,
   engineRequests,
   importEngineRequests,
   thirdPartyRulesOnEngine,
 } from './requests/engine-requests.mts';
+import { filesOfRules, LINT_COMMAND, LINT_STEP } from './requests/lint-step.mts';
 
 type EnginePass = {
   readonly plan: OxlintPlan;
@@ -46,6 +57,7 @@ type EnginePass = {
   readonly directory: string;
   readonly requests: EngineRequests;
   readonly trace?: Trace | undefined;
+  readonly parityOracle?: 'javascript-rules' | undefined;
 };
 
 type EngineLint = {
@@ -55,9 +67,6 @@ type EngineLint = {
 };
 
 const NO_COVERAGE: TypedCoverage = { rules: new Set(), files: new Set() };
-
-const TESTING_LIBRARY_PREFIX = 'testing-library/';
-const UTILS_MODULE_SETTING = 'testing-library/utils-module';
 
 type EngineRules = {
   readonly ids: readonly string[];
@@ -69,10 +78,6 @@ type EngineRules = {
 const TYPED_SWITCH = 'NITPICKER_TYPED_LINT_ENGINE';
 
 type TypesSource = { readonly compiler: string; readonly project: string };
-
-function isTestingLibraryRule(ruleId: string): boolean {
-  return ruleId.startsWith(TESTING_LIBRARY_PREFIX);
-}
 
 function listedLine(
   { projectRoot, environment, requests }: EnginePass,
@@ -96,20 +101,6 @@ function listedLine(
     ...requests.formatjsSettings(group, chosen),
     ...requests.browserTestSettings(group, chosen),
   ].join('\t');
-}
-
-function hasEngineSettings(group: PlanGroup): boolean {
-  const settings = group.settings;
-  const others = Object.keys(settings ?? {}).filter(
-    (key) => key.startsWith(TESTING_LIBRARY_PREFIX) && key !== UTILS_MODULE_SETTING,
-  );
-  const value = fieldOf(group.settings, UTILS_MODULE_SETTING);
-  return others.length === 0 && (value === undefined || typeof value === 'string');
-}
-
-function testingLibraryOnEngine(groups: readonly PlanGroup[]): boolean {
-  const testGroups = groups.filter((group) => Object.keys(group.rules).some(isTestingLibraryRule));
-  return testGroups.length > 0 && testGroups.every(hasEngineSettings);
 }
 
 function pluginRulesOnEngine(
@@ -192,7 +183,7 @@ function engineArguments(
         ];
   return {
     argumentList: [
-      'typescript-lint',
+      LINT_COMMAND,
       '--files',
       list,
       '--rules',
@@ -237,22 +228,28 @@ function runEngine(pass: EnginePass, rules: EngineRules, binary: string) {
 }
 
 async function engineLint(pass: EnginePass): Promise<EngineLint> {
-  const unchanged = { environment: pass.environment, coverage: NO_COVERAGE };
   const rules = engineRulesOf(pass);
+  if (pass.parityOracle === 'javascript-rules' || rules.ids.length === 0) {
+    return { environment: pass.environment, coverage: NO_COVERAGE };
+  }
   const binary = findEngine(pass.environment);
-  if (binary === undefined || rules.ids.length === 0) {
-    return unchanged;
+  if (binary === undefined) {
+    noteMissingEngine(LINT_STEP);
+    return engineOutput(pass, rules, { files: filesOfRules(pass.plan, rules.ids), findings: [] });
   }
   const { files, out, run } = runEngine(pass, rules, binary);
-  return run.status === 0 ? engineOutput(pass, rules, { files, out }) : unchanged;
+  if (run.status !== 0) {
+    noteFailedEngine(LINT_STEP, LINT_COMMAND, run);
+  }
+  const findings = run.status === 0 ? readEngineFindings(out) : [];
+  return engineOutput(pass, rules, { files, findings });
 }
 
 async function engineOutput(
   pass: EnginePass,
   rules: EngineRules,
-  { files, out }: Pick<ReturnType<typeof runEngine>, 'files' | 'out'>,
+  { files, findings }: { readonly files: readonly string[]; readonly findings: EngineFinding[] },
 ): Promise<EngineLint> {
-  const findings = readEngineFindings(out);
   const outside = answeredOutside(pass, findings);
   const refused = await refusedByEveryParser(pass.projectRoot, findings);
   const handedBack = findings.filter(({ file }) => !refused.has(file));

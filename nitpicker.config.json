@@ -18,6 +18,9 @@
       "languages/java/builds/host/calls/node-calls.mts",
       "scripts/test-shards/repository-timeouts.mts",
       "scripts/test-coverage/coverage-provider.mts",
+      "scripts/issues/score-labels-cli.mts",
+      "scripts/process-log/summarize-cli.mts",
+      "scripts/release/fixed-on-integration/cli.mts",
       "core/fix/prettier-base-runner.mts",
       "languages/python/adapters/python-runner.mts",
       "languages/typescript/adapters/entry-points-runner.mts",
@@ -42,7 +45,6 @@
       "core/project-worker.mts",
       "core/cli.mts",
       "core/diff/sharding/aggregate-shards.mts",
-      "core/diff/execution/analyzer-scheduler.mts",
       "core/diff/execution/processes/analyzer-host.mts",
       "core/reference/generate.mts",
       "core/reference/engine/write-engine-descriptions.mts",
@@ -65,7 +67,10 @@
       "languages/typescript/preset/coding-standards/check.mts",
       "languages/typescript/preset/project-tools/config-loader.mts",
       "languages/java/adapters/gradle-wrapper/test-support/build-tree.mts",
-      "languages/typescript/adapters/dependency-graph/graph-entry/graph-entry.mts"
+      "languages/typescript/adapters/dependency-graph/graph-entry/graph-entry.mts",
+      "languages/java/builds/host/calls/test-support/call-targets.mts",
+      "languages/java/maven/parallel/test-support/marker-tools.mts",
+      "languages/typescript/adapters/quality-areas/knip/runs/knip-runs.mts"
     ]
   },
   "exclude": [
@@ -90,6 +95,33 @@
   ],
   "disable": ["mutation", "test-console"],
   "exceptions": [
+    {
+      "rule": "large-file",
+      "paths": ["languages/typescript/preset/eslint-config/registry/data/rule-meta.generated.json"],
+      "reason": "Generated rule meta of the lint policy's ESLint plugins, read at run time so the analyzer processes do not import every plugin (#3686); npm run gen:rules writes it and the stale check compares it."
+    },
+    {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": [
+        "languages/typescript/preset/eslint-config/registry/lazy-loading.mts",
+        "languages/typescript/preset/eslint-config/registry/policy-plugins.mts"
+      ],
+      "reason": "Deliberate per-process caches of the lint policy registry: ESLint refuses two plugin objects under one namespace, so each plugin, parser and rule module must be one object per process."
+    },
+    {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
+      "packages": [
+        "eslint-plugin-cypress",
+        "eslint-plugin-functional",
+        "eslint-plugin-playwright",
+        "eslint-plugin-react-dom",
+        "eslint-plugin-react-web-api",
+        "eslint-plugin-react-x",
+        "eslint-plugin-testing-library"
+      ],
+      "reason": "The lint policy loads these plugins by package name through its registry (registry/plugin-sources.mts), with import.meta.resolve and require when a rule is first created."
+    },
     {
       "rule": "nitpicker/no-silent-catch",
       "paths": [
@@ -215,6 +247,11 @@
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["core/diff/cache/findings-cache.mts"],
+      "reason": "The cache key says whether the engine is found the way the analyzers this process starts will find it: they inherit this process's environment, so it is the default parameter, and callers and tests can pass their own."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": ["languages/typescript/preset/test-environment/jest/read-jest-config.mts"],
       "reason": "Config loader: it spawns the project's own Jest to print its resolved config, and the child must inherit the caller's environment with the test script's variables added. The environment is a default parameter, so callers and tests can pass their own."
     },
@@ -240,8 +277,23 @@
     },
     {
       "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",
-      "paths": ["shared/logic/sync/decide-sync.mts"],
-      "reason": "Lint rules have no composition root: the solver worker is started once, lazily, when a rule first asks a question that needs it, and unref'd so it never keeps the process alive."
+      "paths": ["shared/processes/workers/signalled-worker.mts"],
+      "reason": "Lint rules and Maven's in-build tool calls have no composition root: their worker is started once, lazily, when a rule asks a question or a build makes its first tool call, and unref'd so it never keeps the process alive."
+    },
+    {
+      "rule": "nitpicker/no-unhandled-void-promise",
+      "paths": ["shared/engine/typed-server/typed-queue.mts"],
+      "reason": "The detached memory ask cannot reject: roomGranted catches a failed or aborted acquire, and the dispatch after a grant only writes a line to an engine whose errors arrive as events; a catch there would be dead code."
+    },
+    {
+      "rule": "nitpicker/no-node-process-per-test",
+      "paths": ["languages/typescript/adapters/eslint/hosting/hosted-lint.integration.test.mts"],
+      "reason": "The file checks that lint runs sent one after another to one analyzer host give the same findings as each run in a process of its own, so both the host process and the separate processes are the thing under test."
+    },
+    {
+      "rule": "nitpicker/no-production-console",
+      "paths": ["languages/typescript/adapters/dependency-graph/shared-graph/cruiser-process.mts"],
+      "reason": "Default output of the import graph build, which runs in its own child or in a shared analyzer host: the host captures each job's stderr through process.stderr, so the graph's warnings and skipped-file lines must go there and not to file descriptor 2."
     },
     {
       "rule": "nitpicker/no-node-process-per-test",
@@ -256,7 +308,7 @@
         "core/diff/sharding/aggregate-cli.test.mts",
         "languages/typescript/preset/head-policy/import-time-policy.test.mts"
       ],
-      "reason": "These files test the process boundary itself: the bin entry guard under a symlinked launch; the environment a spawned analyzer receives, the force-kill of an analyzer that ignores SIGTERM, and the analyzer scheduler's exit code and cancelled queue under SIGINT and SIGTERM; and that shard aggregation starts with a fresh module graph that loads no development dependency; that preset modules read no package policy while a fresh module graph imports them, and that one process switching between two policies matches a fresh process. None of that is observable in-process."
+      "reason": "These files test the process boundary itself: the bin entry guard under a symlinked launch; the environment a spawned analyzer receives, the force-kill of an analyzer that ignores SIGTERM, and the exit code and cancelled queue of a process whose analyzer scheduler run gets SIGINT or SIGTERM; and that shard aggregation starts with a fresh module graph that loads no development dependency; that preset modules read no package policy while a fresh module graph imports them, and that one process switching between two policies matches a fresh process. None of that is observable in-process."
     },
     {
       "rule": "nitpicker/no-unsafe-path-join",
@@ -298,9 +350,9 @@
     {
       "rule": "nitpicker/no-raised-test-timeout",
       "paths": [
-        "languages/javascript/preset/clean-project/js-clean.test.mts",
+        "languages/javascript/preset/clean-project/js-clean.integration.test.mts",
         "languages/typescript/preset/clean-projects/react-project.test.mts",
-        "languages/typescript/preset/clean-projects/strict-clean.test.mts"
+        "languages/typescript/preset/clean-projects/strict-clean.integration.test.mts"
       ],
       "reason": "The tests that keep a raised timeout run real nitpicker analyzers (ESLint, TypeScript, Prettier, coverage and Stryker mutation for the full runs) over a copy of a fixture project. Measured on a four-CPU machine while other test suites were running, they take 14 to 52 seconds each, and the full `--all` runs 36 to 79 seconds, so the 30-second default cannot hold them; the tests in these files that take under about ten seconds (a single analyzer or a single edited line) use the default."
     },
@@ -313,6 +365,7 @@
         "scripts/reference/kotlin-scan-registry.mjs",
         "scripts/reference/pmd-rulesets.mjs",
         "scripts/reference/registry-files.mjs",
+        "scripts/reference/rule-meta/run-mode.mjs",
         "shared/lists/items.mjs",
         "languages/typescript/adapters/test-runners/node-test/restore-mocks.cjs"
       ],
@@ -355,16 +408,20 @@
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
-      "paths": ["core/diff/execution/process.mts"],
-      "reason": "Process boundary of the analyzer scheduler: an analyzer task that names no environment of its own runs with the scheduler's, whether it is spawned or sent to a reused analyzer host, and the environment is read once per task where the task starts."
+      "paths": [
+        "core/diff/execution/process.mts",
+        "core/diff/execution/scheduler/run-scheduler.mts"
+      ],
+      "reason": "Process boundary of the analyzer scheduler: each scheduler run builds its environment once from the process environment plus that run's head policy and shared build, without changing the process environment, and an analyzer task that names no environment of its own runs with it, whether it is spawned or sent to a reused analyzer host."
     },
     {
       "rule": "nitpicker/no-module-level-mutable-state",
       "paths": [
         "core/diff/execution/processes/children.mts",
-        "core/diff/execution/processes/host-pool.mts"
+        "core/diff/execution/processes/host-pool.mts",
+        "core/diff/execution/processes/idle-hosts.mts"
       ],
-      "reason": "Deliberate per-process registries of the analyzer scheduler: the running child processes, which the SIGINT and SIGTERM handlers must reach to stop them, and the idle analyzer hosts, which tasks of the same command, folder and Node options reuse. Both live exactly as long as the scheduler process."
+      "reason": "Deliberate per-process registries of the analyzer scheduler: the running child processes, which a scheduler run stops when it gets SIGINT or SIGTERM, and the idle analyzer hosts, which tasks of the same command, folder and Node options reuse, also across the packages one nitpicker process or project worker runs in turn, with how a project worker keeps them between its jobs. They live as long as that process."
     },
     {
       "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",
@@ -387,6 +444,14 @@
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": [
+        "core/diff/reporting/run-stamp/run-digest.mts",
+        "core/diff/reporting/run-stamp/run-stamp.mts"
+      ],
+      "reason": "The working-tree digest of a monorepo run is shared through the environment: the driver sets the variable while the packages run, so the project workers inherit it, and each package's run stamp reads it, because the stamp is taken deep in the snapshot and comparison paths with no run settings to pass along."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": [
         "core/tooling/build-once/build-once-async.mts",
         "languages/typescript/adapters/dependency-graph/shared-graph/graph-build.mts"
       ],
@@ -394,8 +459,11 @@
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
-      "paths": ["languages/typescript/adapters/quality-areas/knip/knip-reporter.mts"],
-      "reason": "Entry point inside the knip process: knip passes a reporter no options of ours, so the report file and knip's JSON reporter path come from the environment the adapter sets."
+      "paths": [
+        "languages/typescript/adapters/quality-areas/knip/knip-reporter.mts",
+        "languages/typescript/adapters/quality-areas/knip/runs/knip-runs.mts"
+      ],
+      "reason": "Entry points inside the knip process: knip passes a reporter no options of ours, so the report file and knip's JSON reporter path come from the environment; the runs entry sets the report file before each knip run and sets argv for knip's CLI."
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
@@ -525,9 +593,9 @@
           "runner-js-acceptance": {
             "language": "javascript",
             "include": [
-              "languages/javascript/preset/clean-project/runner-projects.test.mts",
-              "languages/javascript/preset/clean-project/runner-switch.test.mts",
-              "languages/javascript/preset/clean-project/test-runners.test.mts"
+              "languages/javascript/preset/clean-project/runner-projects.integration.test.mts",
+              "languages/javascript/preset/clean-project/runner-switch.integration.test.mts",
+              "languages/javascript/preset/clean-project/test-runners.integration.test.mts"
             ],
             "testTimeoutMs": 180000,
             "hookTimeoutMs": 180000,
@@ -536,7 +604,9 @@
           },
           "runner-dom-acceptance": {
             "language": "typescript",
-            "include": ["languages/typescript/preset/clean-projects/jest-dom-project.test.mts"],
+            "include": [
+              "languages/typescript/preset/clean-projects/jest-dom-project.integration.test.mts"
+            ],
             "testTimeoutMs": 180000,
             "hookTimeoutMs": 180000,
             "testDeclarationCeilingMs": 180000,

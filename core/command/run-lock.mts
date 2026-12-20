@@ -24,22 +24,22 @@ export function describeRunInProgress(holder: number): string {
   return `nitpicker: ${message}\n`;
 }
 
-export function withRunLock<Result>(
+export async function withRunLock<Result>(
   {
     projectRoot,
     stderr,
     projectKey,
     lockPath = resolveRunLockPath(projectRoot, projectKey),
   }: LockedRun,
-  operation: () => Result,
-): Result | number {
+  operation: () => Result | Promise<Result>,
+): Promise<Result | number> {
   const lock = acquireFileLock(lockPath);
   if (!lock.acquired) {
     stderr.write(describeRunInProgress(lock.holder));
     return 2;
   }
   try {
-    return operation();
+    return await operation();
   } finally {
     lock.release();
   }

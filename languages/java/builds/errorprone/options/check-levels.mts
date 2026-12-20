@@ -55,6 +55,11 @@ export function knownName(name: string): boolean {
   return NAMES.has(name);
 }
 
+/** The checks a level flag with this name sets: the check of that name and the checks that carry it as another name. */
+export function checksNamed(name: string): readonly string[] {
+  return NAMES.get(name) ?? [];
+}
+
 export function levelFlag(
   flag: string,
 ): { readonly check: string; readonly level: Override } | undefined {

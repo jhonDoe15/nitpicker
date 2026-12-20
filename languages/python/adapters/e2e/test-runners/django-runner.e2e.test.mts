@@ -156,8 +156,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset on a Django project run with m
     withoutPlugin = djangoProject(['django', 'coverage', 'pytest', 'mutmut']);
     nested = nestedDjangoProject(['django', 'coverage', 'pytest', 'pytest-django', 'mutmut']);
   });
-  it('runs manage.py test under coverage and mutates the app, not its tests.py', () => {
-    const result = gate(project, 'tested');
+  it('runs manage.py test under coverage and mutates the app, not its tests.py', async () => {
+    const result = await gate(project, 'tested');
 
     expect(result.exitCode, result.text).toBe(0);
     expect(result.json('summary.json').tools[0].version).toMatch(
@@ -165,8 +165,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset on a Django project run with m
     );
     expect(killedMutants(result)).toEqual(['. status:Killed=6']);
   });
-  it('fails the survivors that the weaker tests leave', () => {
-    const result = gate(project, 'weak');
+  it('fails the survivors that the weaker tests leave', async () => {
+    const result = await gate(project, 'weak');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(enforceable(result)).toEqual([
@@ -174,14 +174,14 @@ describe.skipIf(!pythonE2eEnabled)('Python preset on a Django project run with m
       ...Array.from({ length: 4 }, () => 'mutmut mutant-survived grades.py'),
     ]);
   });
-  it('runs manage.py test from the directory below the root that holds it', () => {
-    const result = gate(nested, 'nested');
+  it('runs manage.py test from the directory below the root that holds it', async () => {
+    const result = await gate(nested, 'nested');
 
     expect(result.exitCode, result.text).toBe(0);
     expect(mutmutNotes(result)).toEqual(['mutation-skipped django-subdirectory']);
   });
-  it('skips mutation testing with a note when pytest-django is missing', () => {
-    const result = gate(withoutPlugin, 'tested');
+  it('skips mutation testing with a note when pytest-django is missing', async () => {
+    const result = await gate(withoutPlugin, 'tested');
 
     expect(result.exitCode, result.text).toBe(0);
     expect(mutmutNotes(result)).toEqual(['mutation-skipped pytest-django']);

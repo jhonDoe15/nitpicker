@@ -11,7 +11,6 @@ def pinned = [
     pitest          : '1.22.1',
     pitestJunit5    : '1.2.1',
     pitestTestng    : '1.0.0',
-    archunit        : '1.5.1',
     asm             : '9.9',
     detekt          : '1.23.8',
     detektKotlin    : '2.0.21',
@@ -398,6 +397,8 @@ gradle.projectsEvaluated {
 gradle.ext.nitpickerAffected = [argument: nitpickerArgument('nitpicker.changedFiles'), analysisRoot: analysisRoot,
     javaModules: javaModules, notAffected: [] as Set, reportBase: reportBase, relativeToRoot: relativeToRoot]
 apply from: new File(initScriptDir, 'affected/affected-projects.gradle')
+gradle.ext.nitpickerReviewPlan = [argument: nitpickerArgument('nitpicker.reviewPlan'), javaModules: javaModules]
+apply from: new File(initScriptDir, 'review/review-plan.gradle')
 
 gradle.projectsEvaluated {
     if (reportBase && gradle.parent == null) {
@@ -617,6 +618,17 @@ allprojects {
         project.ext.nitpickerToolHost = toolHost
         project.ext.nitpickerProcessFailure = processFailure
         project.ext.nitpickerWriteRules = writeRules
+        // The tasks whose engine calls the project's nitpickerEngineFamilies task sends to one engine process
+        // (tasks/engine/engine-families.gradle): task, kind, ready, plan, after, and answered, which holds what
+        // plan gave once the engine answered it there; the task then reads the reports instead of calling.
+        def engineFamilies = new java.util.concurrent.ConcurrentHashMap<String, Map>()
+        project.ext.nitpickerEngineFamilies = engineFamilies
+        def engineFamily = { String name, Map family ->
+            engineFamilies[name] = [after: { [] }] + family +
+                [answered: new java.util.concurrent.atomic.AtomicReference<Map>()]
+            engineFamilies[name]
+        }
+        project.ext.nitpickerEngineFamily = engineFamily
         def testsFailedModules = (nitpickerArgument('nitpicker.testsFailed') ?: '').toString().split(',').findAll { it }
         def testsFailed = nitpickerArgument('nitpicker.testsSkipped') == 'true' ||
             testsFailedModules.contains(relativeToRoot(project.projectDir) ?: '.')
@@ -634,7 +646,6 @@ allprojects {
             nitpickerSpotbugs { canBeConsumed = false }
             nitpickerSpotbugsPlugins { canBeConsumed = false; transitive = false }
             nitpickerFormat { canBeConsumed = false }
-            nitpickerSpringArch { canBeConsumed = false }
             nitpickerCheckstyle { canBeConsumed = false }
         }
         if (projectRepositories.allowed) {
@@ -651,8 +662,6 @@ allprojects {
                 nitpickerFormat "com.google.googlejavaformat:google-java-format:${javaFormatterVersion ?: pinned.googleJavaFormat}"
             }
             nitpickerCheckstyle "com.puppycrawl.tools:checkstyle:${pinned.checkstyle}"
-            nitpickerSpringArch "com.tngtech.archunit:archunit:${pinned.archunit}"
-            nitpickerSpringArch "org.ow2.asm:asm-analysis:${pinned.asm}"
         }
         jacoco { toolVersion = pinned.jacoco }
         def mainSources = sourceSets.main.allJava.sourceDirectories.filter { insideAnalysisRoot(it) }
@@ -775,15 +784,27 @@ allprojects {
             def name = sourceSet.getTaskName('checkstyle', null)
             def passes = new java.util.concurrent.atomic.AtomicReference<Map>()
             checkstyleEnginePasses[name] = passes
-            tasks.register("nitpicker${name.capitalize()}Engine") { engine ->
+            def checkstyleTask = { tasks.named(name, Checkstyle).get() }
+            def engineName = "nitpicker${name.capitalize()}Engine".toString()
+            def checkstyleDependencies = {
+                def own = checkstyleTask().ext.properties.nitpickerEngineDependency
+                checkstyleTask().dependsOn.findAll { !it.is(own) }
+            }
+            engineFamily(name, [task: engineName, kind: 'checkstyle',
+                ready: { checkstyleTask().enabled && !checkstyleTask().source.isEmpty() },
+                plan: { planCheckstyleEnginePass(checkstyleTask()) },
+                // Not after another Checkstyle task: that one waits for its engine step, so for this task too.
+                after: {
+                    !tasks.names.contains(name) ? [] : ([writeCheckstyleConfig] + checkstyleDependencies() +
+                        checkstyleTask().mustRunAfter.getDependencies(checkstyleTask()))
+                        .findAll { !(it instanceof Checkstyle) }
+                }])
+            tasks.register(engineName) { engine ->
                 group = 'nitpicker'
                 description = "Runs nitpicker's engine on the Checkstyle modules it has; ${name} runs the rest."
-                def checkstyleTask = { tasks.named(name, Checkstyle).get() }
+                dependsOn 'nitpickerEngineFamilies'
                 dependsOn writeCheckstyleConfig
-                dependsOn {
-                    def own = checkstyleTask().ext.properties.nitpickerEngineDependency
-                    checkstyleTask().dependsOn.findAll { !it.is(own) }
-                }
+                dependsOn checkstyleDependencies
                 inputs.files({ checkstyleTask().source }).withPropertyName('sources')
                 inputs.files({ checkstyleTask().ext.properties.nitpickerBaseConfig ?: [] }).withPropertyName('config')
                 inputs.files(writeCheckstyleConfig).withPropertyName('nitpickerConfig')
@@ -796,7 +817,11 @@ allprojects {
                 shouldRunAfter { checkstyleTask().shouldRunAfter.getDependencies(checkstyleTask()) }
                 onlyIf { checkstyleTask().enabled && !checkstyleTask().source.isEmpty() }
                 doLast {
-                    passes.set(null)
+                    def answered = engineFamilies[name].answered.getAndSet(null)
+                    if (answered != null && answered.output != null && answered.output.isFile()) {
+                        passes.set(answered)
+                        return
+                    }
                     try {
                         def pass = planCheckstyleEnginePass(checkstyleTask())
                         passes.set(pass)
@@ -1131,15 +1156,8 @@ allprojects {
                     jarsFailure = unresolved
                 }
                 def exclude = new File(initScriptDir, 'security/exclude.xml').absolutePath
-                // The JVM options JavaExec adds to every JVM it starts, for the SpotBugs JVM started below
-                // without it.
-                def locale = Locale.default
-                def javaExecDefaults = ["-Dfile.encoding=${java.nio.charset.Charset.defaultCharset().name()}",
-                    "-Duser.country=${locale.country}", "-Duser.language=${locale.language}",
-                    "-Duser.variant=${locale.variant}"]*.toString()
                 def spotbugsJava = launcher.executablePath.asFile.absolutePath
                 def projectDirectory = projectDir
-                def taskLogger = task.logger
                 // The engine, GeneratedClasses and SpotBugs run on a Gradle worker, so the project's other tool
                 // tasks run meanwhile.
                 toolHost.inWorker(task) { ExecOperations exec ->
@@ -1164,38 +1182,6 @@ allprojects {
                             spec.ignoreExitValue = true
                             spec.workingDir = projectDirectory
                         }
-                    }
-                    // The SpotBugs run beside the engine is started without exec, the way exec would start
-                    // it, so that it can be stopped: when the engine fails first, its report is replaced anyway.
-                    def first = null
-                    def startFirst = { List<String> arguments ->
-                        if (jarsFailure != null) {
-                            throw jarsFailure
-                        }
-                        def process = new ProcessBuilder([spotbugsJava] + javaExecDefaults +
-                            spotbugsProperties.collect { name, value -> "-D${name}=${value}".toString() } +
-                            ['-cp', classpath*.absolutePath.join(File.pathSeparator),
-                             'edu.umd.cs.findbugs.FindBugs2'] +
-                            arguments).directory(projectDirectory).start()
-                        process.outputStream.close()
-                        first = [process: process, output: [process.consumeProcessOutputStream(System.out),
-                            process.consumeProcessErrorStream(System.err)]]
-                    }
-                    // Waits for the first run to end, after stopping it when stop is true; it is gone on return. It
-                    // stays known until then, so a wait that throws still leaves it to the catch below to stop.
-                    def firstDone = { boolean stop ->
-                        if (first == null) {
-                            return
-                        }
-                        if (stop && first.process.isAlive()) {
-                            first.process.destroy()
-                            if (!first.process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
-                                first.process.destroyForcibly()
-                            }
-                        }
-                        first.process.waitFor()
-                        first.output*.join()
-                        first = null
                     }
                     def engineArguments = []
                     if (enginePlan != null) {
@@ -1237,37 +1223,13 @@ allprojects {
                                 (loaded.isEmpty() ? [] : ['-auxclasspathFromFile', auxiliaryFile.absolutePath]) +
                                 analyzed
                         }
-                        if (engine == null) {
-                            spotbugs(spotbugsArguments(engineArguments))
-                            return
-                        }
-                        // The engine writes its report before it ends, so an engine that ended without one failed.
-                        def engineFailed = { !engine.isAlive() && !engineSarif.exists() }
-                        // An engine that already failed leaves nothing for a first run: only the full run below.
-                        if (!engineFailed()) {
-                            startFirst(spotbugsArguments(engineArguments))
-                            java.util.concurrent.CompletableFuture.anyOf(first.process.onExit(), engine.onExit()).get()
-                            def stop = engineFailed()
-                            if (stop && first.process.isAlive()) {
-                                taskLogger.info('nitpicker stopped the first SpotBugs run: the engine failed, ' +
-                                    'so SpotBugs runs again with only the deliberate drops left out')
-                            }
-                            firstDone(stop)
-                        }
+                        spotbugs(spotbugsArguments(engineArguments))
                         engineFinished()
-                        if (!engineSarif.exists()) {
-                            // The engine failed while SpotBugs ran with its omitted detectors and exclude
-                            // filter (failing removes that filter, so the first run may even have failed to
-                            // start): SpotBugs runs again with only nitpicker's deliberate drops left out, the
-                            // arguments write-rules leaves in spotbugs-fallback-arguments.txt. A stopped first
-                            // run may have left part of a report, so none is kept for the full run to replace.
-                            sarif.delete()
-                            def fallback = new File(directory, 'spotbugs-fallback-arguments.txt')
-                            spotbugs(spotbugsArguments(fallback.exists()
-                                ? fallback.readLines().findAll { !it.isEmpty() } : []))
+                        def handBack = new File(directory, 'spotbugs-hand-back-arguments.txt')
+                        if (handBack.isFile()) {
+                            spotbugs(spotbugsArguments(handBack.readLines().findAll { !it.isEmpty() }))
                         }
                     } catch (Throwable stopped) {
-                        firstDone(true)
                         engineFinished()
                         throw stopped
                     }
@@ -1430,13 +1392,6 @@ allprojects {
                 reportDir.get().file('spring-arch-engine-log.txt').asFile.delete()
                 false
             }
-            def ruleSources = []
-            new File(initScriptDir, 'archunit').eachFileRecurse(groovy.io.FileType.FILES) {
-                if (it.name.endsWith('.java')) {
-                    ruleSources << it
-                }
-            }
-            ruleSources = ruleSources.sort { it.path }
             def springRoles = findProperty('nitpicker.spring.roles')
             doLast {
                 def directory = reportDir.get().dir('spring-arch').asFile
@@ -1448,12 +1403,10 @@ allprojects {
                 def testClasses = existing(testSourceSets().collectMany { it.output.classesDirs.files })
                 def unitTestClasses = existing(unitTestSet == null ? [] : unitTestSet.output.classesDirs.files)
                 def otherTestClasses = testClasses - unitTestClasses
-                def libraries = existing(configurations.nitpickerSpringArch.files)
                 def projectPath = existing(mainClasses + testClasses + sourceSets.main.compileClasspath.files
                     + testSourceSets().collectMany { it.compileClasspath.files })
                 def output = reportDir.get().file('spring-arch.json').asFile
-                // The engine runs the same rules on the class files when its binary is there; ArchRules on
-                // ArchUnit runs only when the engine is off or fails.
+                // The engine runs the rules on the class files; without it the report is empty, with a notice.
                 def enginePlan = new File(directory, 'spring-arch-engine-plan.json')
                 enginePlan.text = groovy.json.JsonOutput.toJson([
                     output    : output.absolutePath,
@@ -1464,64 +1417,12 @@ allprojects {
                     roles     : springRoles == null ? null : project.file(springRoles).absolutePath,
                     javaHome  : System.getProperty('java.home'),
                 ])
-                def engineLog = reportDir.get().file('spring-arch-engine-log.txt').asFile
-                def cacheRoot = new File(gradle.gradleUserHomeDir, 'caches/nitpicker/spring-arch')
-                def projectDirectory = projectDir
-                def warnings = logger
-                // The engine call and the ArchUnit fallback run on a Gradle worker, so the project's other tool
-                // tasks run meanwhile.
+                // The engine call runs on a Gradle worker, so the project's other tool tasks run meanwhile.
                 toolHost.inWorker(task) {
                     writeRules('spring-arch-engine', enginePlan)
-                    if (output.isFile()) {
-                        return
+                    if (!output.isFile()) {
+                        throw new GradleException('nitpicker: the Spring architecture step wrote no report')
                     }
-                    def fellBack = engineLog.isFile() ? engineLog.getText('UTF-8').trim() : ''
-                    if (fellBack.startsWith('ArchUnit runs: ')) {
-                        warnings.warn('nitpicker: the engine did not run the Spring architecture rules, ' +
-                            'ArchUnit runs them: ' + fellBack.substring('ArchUnit runs: '.length()))
-                    }
-                    def argumentFile = { String name, Collection<File> entries ->
-                        def file = new File(directory, name)
-                        def joined = entries.unique()*.absolutePath.join(File.pathSeparator).replace('\\', '\\\\')
-                        file.text = "-cp\n\"${joined}\"\n"
-                        "@${file.absolutePath}".toString()
-                    }
-                    def run = { List<String> command ->
-                        def process = new ProcessBuilder(command).directory(projectDirectory).redirectErrorStream(true)
-                            .start()
-                        def log = process.inputStream.getText('UTF-8')
-                        def exit = process.waitFor()
-                        if (exit != 0) {
-                            throw new GradleException(processFailure('Spring architecture rules', exit, log))
-                        }
-                    }
-                    def bin = { String name -> new File(System.getProperty('java.home'), "bin/${name}").absolutePath }
-                    def digest = java.security.MessageDigest.getInstance('SHA-256')
-                    ruleSources.each { digest.update(it.bytes) }
-                    def jdk = "${System.getProperty('java.vendor')}|${System.getProperty('java.version')}"
-                    digest.update("${pinned.archunit}|${pinned.asm}|${jdk}".getBytes('UTF-8'))
-                    def classes = new File(cacheRoot, digest.digest().encodeHex().toString())
-                    if (!classes.isDirectory()) {
-                        def staging = new File(cacheRoot, "${classes.name}.${UUID.randomUUID()}")
-                        staging.mkdirs()
-                        run([bin('javac'), '-proc:none', '-nowarn', '-d', staging.absolutePath,
-                             argumentFile('compile.args', libraries)] + ruleSources*.absolutePath)
-                        try {
-                            java.nio.file.Files.move(staging.toPath(), classes.toPath(),
-                                java.nio.file.StandardCopyOption.ATOMIC_MOVE)
-                        } catch (java.nio.file.FileSystemException raced) {
-                            staging.deleteDir()
-                            if (!classes.isDirectory()) {
-                                throw raced
-                            }
-                        }
-                    }
-                    output.delete()
-                    def roles = springRoles == null ? [] : ["-Dnitpicker.spring.roles=${springRoles}".toString()]
-                    run([bin('java'), argumentFile('run.args', [classes] + libraries + projectPath)] + roles +
-                        ['ArchRules', output.absolutePath, mainClasses*.absolutePath.join(File.pathSeparator),
-                         unitTestClasses*.absolutePath.join(File.pathSeparator),
-                         otherTestClasses*.absolutePath.join(File.pathSeparator)])
                 }
             }
         }
@@ -1715,31 +1616,44 @@ allprojects {
         // there; otherwise languages/java/gradle/StructureMetrics.java parses the main sources with the
         // JDK's own compiler tree API in single-file source mode, run by the newest JDK that runs Gradle
         // or compiles the sources: no extra dependency and no version to pin.
+        def structureReady = {
+            if (hasJavaFilesIn(lintedMainDirs())) {
+                return true
+            }
+            reportDir.get().asFile.mkdirs()
+            reportDir.get().file('structure.json').asFile.text = '[]'
+            reportDir.get().file('classes.json').asFile.text = '{"files":{},"classes":[]}'
+            false
+        }
+        def structurePlan = {
+            reportDir.get().asFile.mkdirs()
+            def roots = lintedMainDirs().findAll { it.exists() }.collect { relativeToRoot(it) }
+            def output = reportDir.get().file('structure.json').asFile
+            def classesOutput = reportDir.get().file('classes.json').asFile
+            def temporary = tasks.named('nitpickerStructure').get().temporaryDir
+            def enginePlan = new File(temporary, 'structure-engine-plan.json')
+            enginePlan.text = groovy.json.JsonOutput.toJson([
+                structure : output.absolutePath,
+                classes   : classesOutput.absolutePath,
+                projectDir: analysisRoot.absolutePath,
+                roots     : roots,
+            ])
+            [enginePlan: enginePlan, roots: roots, output: output, classesOutput: classesOutput]
+        }
+        engineFamily('structure', [task: 'nitpickerStructure', kind: 'structure',
+            ready: { hasJavaFilesIn(lintedMainDirs()) }, plan: structurePlan])
         tasks.register('nitpickerStructure') { task ->
             group = 'nitpicker'
             def metricsSource = new File(initScriptDir, 'StructureMetrics.java')
-            onlyIf {
-                if (hasJavaFilesIn(lintedMainDirs())) {
-                    return true
-                }
-                reportDir.get().asFile.mkdirs()
-                reportDir.get().file('structure.json').asFile.text = '[]'
-                reportDir.get().file('classes.json').asFile.text = '{"files":{},"classes":[]}'
-                false
-            }
+            dependsOn 'nitpickerEngineFamilies'
+            onlyIf { structureReady() }
             doLast {
-                reportDir.get().asFile.mkdirs()
-                def roots = lintedMainDirs().findAll { it.exists() }.collect { relativeToRoot(it) }
-                def output = reportDir.get().file('structure.json').asFile
-                def classesOutput = reportDir.get().file('classes.json').asFile
+                def answered = engineFamilies.structure.answered.getAndSet(null)
+                def planned = answered ?: structurePlan()
+                def roots = planned.roots
+                def output = planned.output
+                def classesOutput = planned.classesOutput
                 def skipped = reportDir.get().file('structure-skipped.txt').asFile
-                def enginePlan = new File(temporaryDir, 'structure-engine-plan.json')
-                enginePlan.text = groovy.json.JsonOutput.toJson([
-                    structure : output.absolutePath,
-                    classes   : classesOutput.absolutePath,
-                    projectDir: analysisRoot.absolutePath,
-                    roots     : roots,
-                ])
                 // The JDK StructureMetrics would run on, found here on the task's thread; a failure to find it
                 // counts only when the engine leaves the metrics to StructureMetrics.
                 def java = null
@@ -1752,7 +1666,9 @@ allprojects {
                 // The engine call and StructureMetrics run on a Gradle worker, so the project's other tool tasks
                 // run meanwhile.
                 toolHost.inWorker(task) {
-                    writeRules('structure-engine', enginePlan)
+                    if (answered == null) {
+                        writeRules('structure-engine', planned.enginePlan)
+                    }
                     if (output.isFile() && classesOutput.isFile()) {
                         return
                     }
@@ -1777,6 +1693,22 @@ allprojects {
         project.ext.nitpickerReportDir = reportDir
         project.apply from: new File(initScriptDir, 'errorprone/error-prone.gradle')
 
+        // The source roots the manifest lists and the review rules read (review/review-plan.gradle writes
+        // them before the tool tasks run, so the review rules can start during the build).
+        project.ext.nitpickerReviewRoots = {
+            def generatedRoot = layout.buildDirectory.get().asFile.toPath()
+            def kotlinRoots = !project.plugins.hasPlugin('org.jetbrains.kotlin.jvm') ? [] :
+                project.kotlin.sourceSets.main.kotlin.srcDirs.findAll {
+                    it.exists() && it.toPath().startsWith(projectDir.toPath()) && !it.toPath().startsWith(generatedRoot)
+                }.sort().collect { relativeToRoot(it) }
+            [
+                sourceRoots      : mainSources.files.collect { relativeToRoot(it) },
+                kotlinSourceRoots: kotlinRoots,
+                testSourceRoots  : testSourceDirectories().collect { relativeToRoot(it) },
+                resourceRoots    : sourceSets.main.resources.srcDirs.findAll { insideAnalysisRoot(it) }
+                    .collect { relativeToRoot(it) },
+            ]
+        }
         tasks.register('nitpickerJava') {
             group = 'nitpicker'
             description = 'Runs PMD, SpotBugs, Error Prone, the formatter check, JaCoCo, Checkstyle, ' +
@@ -1820,10 +1752,7 @@ allprojects {
                 if (!pmdReport.exists() || pmdReport.length() == 0) {
                     pmdReport.text = '{"version":"2.1.0","runs":[]}'
                 }
-                def roots = mainSources.files.collect { relativeToRoot(it) }
-                def testRoots = testSourceDirectories().collect { relativeToRoot(it) }
-                def resourceRoots = sourceSets.main.resources.srcDirs.findAll { insideAnalysisRoot(it) }
-                    .collect { relativeToRoot(it) }
+                def reviewRoots = project.ext.nitpickerReviewRoots()
                 def generatedRoot = layout.buildDirectory.get().asFile.toPath()
                 def sourceDirsOf = { set ->
                     def languages = set instanceof ExtensionAware
@@ -1838,19 +1767,13 @@ allprojects {
                 def unrunTestSourceSets = quickRun ? [] : testSourceSets()
                     .findAll { set -> !set.output.classesDirs.files.any { runTestClassDirs.contains(it) } }
                     .collect { set -> [name: set.name, roots: sourceDirsOf(set).collect { relativeToRoot(it) }] }
-                def kotlinRoots = []
-                if (project.plugins.hasPlugin('org.jetbrains.kotlin.jvm')) {
-                    kotlinRoots = project.kotlin.sourceSets.main.kotlin.srcDirs.findAll {
-                        it.exists() && it.toPath().startsWith(projectDir.toPath()) && !it.toPath().startsWith(generatedRoot)
-                    }.sort().collect { relativeToRoot(it) }
-                }
                 reportDir.get().file('manifest.json').asFile.text = groovy.json.JsonOutput.toJson([
                     versions       : pinned,
                     moduleKey      : moduleKey,
-                    sourceRoots    : roots,
-                    kotlinSourceRoots: kotlinRoots,
-                    testSourceRoots: testRoots,
-                    resourceRoots  : resourceRoots,
+                    sourceRoots    : reviewRoots.sourceRoots,
+                    kotlinSourceRoots: reviewRoots.kotlinSourceRoots,
+                    testSourceRoots: reviewRoots.testSourceRoots,
+                    resourceRoots  : reviewRoots.resourceRoots,
                     spring         : usesSpring(),
                     testsFailed    : testsFailed,
                     springArch     : runsArchRules(),
@@ -1996,7 +1919,7 @@ allprojects {
         }
         tasks.named('nitpickerJava') { dependsOn 'nitpickerJdeps' }
         ['lint-tasks.gradle', 'cpd-task.gradle', 'dependency-tasks.gradle', 'tool-jdk.gradle',
-         'analysis/effects-task.gradle'].each {
+         'analysis/effects-task.gradle', 'engine/engine-families.gradle'].each {
             project.apply from: new File(initScriptDir, 'tasks/' + it)
         }
         // --- end coupling ---
@@ -2146,6 +2069,15 @@ allprojects {
 
                 // Reports a skipped tool would have written, so the Nitpicker side reads the same files for
                 // every module; and the Kotlin entries of the manifest. The Java source roots stay Java-only.
+                project.ext.nitpickerKotlinReviewRoots = {
+                    [
+                        sourceRoots          : sourceSets.main.java.srcDirs.findAll { insideAnalysisRoot(it) }
+                            .collect { relative(it) },
+                        kotlinSourceRoots    : kotlinSourceDirs().collect { relative(it) },
+                        kotlinTestSourceRoots: kotlinSourceDirsOf('test').collect { relative(it) },
+                        kotlinExcludedFiles  : kotlinExcludedFiles().collect { relative(it) },
+                    ]
+                }
                 tasks.named('nitpickerJava') {
                     dependsOn 'nitpickerDetekt', 'nitpickerKtlint', 'nitpickerKtfmt', 'nitpickerKotlinPsi'
                     doLast {
@@ -2167,12 +2099,8 @@ allprojects {
                         }
                         def manifestFile = new File(directory, 'manifest.json')
                         def manifest = new groovy.json.JsonSlurper().parse(manifestFile)
-                        manifest.sourceRoots = sourceSets.main.java.srcDirs.findAll { insideAnalysisRoot(it) }
-                            .collect { relative(it) }
+                        manifest.putAll(project.ext.nitpickerKotlinReviewRoots())
                         manifest.kotlin = true
-                        manifest.kotlinSourceRoots = kotlinSourceDirs().collect { relative(it) }
-                        manifest.kotlinTestSourceRoots = kotlinSourceDirsOf('test').collect { relative(it) }
-                        manifest.kotlinExcludedFiles = kotlinExcludedFiles().collect { relative(it) }
                         manifest.kotlinFormatter = kotlinFormatter()
                         def buildFacts = kotlinCallerGaps(project.rootProject)
                         manifest.kotlinCallerGaps = buildFacts.gaps

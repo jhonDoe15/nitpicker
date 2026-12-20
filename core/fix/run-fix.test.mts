@@ -46,13 +46,13 @@ const TYPESCRIPT_REPLIES = {
   'prettier-fix': JSON.stringify({ results: [{ path: 'src/a.ts', ignored: true }] }),
 };
 
-function operationsFor(config: unknown, selectedRules: readonly string[] = []) {
+async function operationsFor(config: unknown, selectedRules: readonly string[] = []) {
   const created = repository();
   const python = fakePythonTools();
   const jvm = fakeJvmTools();
   const go = fakeGoFormat();
   const operations: string[] = [];
-  const result = fixWorkingTree({
+  const result = await fixWorkingTree({
     ...BASE_OPTIONS,
     environment: { XDG_CACHE_HOME: temporaryRoot('nitpicker-fix-cache-') },
     repositoryRoot: created.root,
@@ -83,44 +83,44 @@ function operationsFor(config: unknown, selectedRules: readonly string[] = []) {
 }
 
 describe('fixWorkingTree', () => {
-  beforeAll(() => {
-    operationsFor({ preset: 'typescript' });
+  beforeAll(async () => {
+    await operationsFor({ preset: 'typescript' });
   });
   it.each([undefined, { preset: 'typescript' }, { preset: 'javascript' }])(
     'keeps the TypeScript fixers for %j',
-    (config) => {
-      const { operations, result } = operationsFor(config);
+    async (config) => {
+      const { operations, result } = await operationsFor(config);
 
       expect(operations).toEqual(['knip-fix', 'eslint-fix', 'prettier-fix']);
       expect(result).toEqual({ fixedFiles: [], toolErrors: [], notes: [] });
     },
   );
-  it('names a --rule that no fixer has, with the closest rule that one has', () => {
-    const { result } = operationsFor({ preset: 'typescript' }, ['dead-code/exportz']);
+  it('names a --rule that no fixer has, with the closest rule that one has', async () => {
+    const { result } = await operationsFor({ preset: 'typescript' }, ['dead-code/exportz']);
 
     expect(result.notes).toEqual([
       '--fix --rule dead-code/exportz: nitpicker has no fixer named dead-code/exportz in the typescript preset. Did you mean `dead-code/exports`?',
     ]);
   });
-  it('says when a --rule with a fixer found nothing to fix', () => {
-    const { result } = operationsFor({ preset: 'typescript' }, ['dead-code/exports']);
+  it('says when a --rule with a fixer found nothing to fix', async () => {
+    const { result } = await operationsFor({ preset: 'typescript' }, ['dead-code/exports']);
 
     expect(result.notes).toEqual(['--fix --rule dead-code/exports: found nothing to fix']);
   });
-  it('runs only the Python fixers for the python preset', () => {
-    const { operations, result } = operationsFor({ preset: 'python' });
+  it('runs only the Python fixers for the python preset', async () => {
+    const { operations, result } = await operationsFor({ preset: 'python' });
 
     expect(operations).toEqual(['python-probe', 'python-fix-edits', 'ruff-fix', 'ruff-format-fix']);
     expect(result.fixedFiles).toEqual(['src/a.py']);
   });
-  it('runs only the Java fixers for the java preset', () => {
-    const { operations, result } = operationsFor({ preset: 'java' });
+  it('runs only the Java fixers for the java preset', async () => {
+    const { operations, result } = await operationsFor({ preset: 'java' });
 
     expect(operations).toEqual(['error-prone-patch', 'fix-tools', 'java-probe', 'java-format-fix']);
     expect(result.fixedFiles).toEqual(['src/main/java/A.java']);
   });
-  it('runs the Java and Kotlin fixers for the kotlin preset', () => {
-    const { operations, result } = operationsFor({ preset: 'kotlin' });
+  it('runs the Java and Kotlin fixers for the kotlin preset', async () => {
+    const { operations, result } = await operationsFor({ preset: 'kotlin' });
 
     expect(operations).toEqual([
       'error-prone-patch',
@@ -131,8 +131,8 @@ describe('fixWorkingTree', () => {
     ]);
     expect(result.fixedFiles).toEqual(['src/main/java/A.java', 'src/main/kotlin/A.kt']);
   });
-  it('runs only the Go formatter for the go preset', () => {
-    const { operations, result } = operationsFor({ preset: 'go' });
+  it('runs only the Go formatter for the go preset', async () => {
+    const { operations, result } = await operationsFor({ preset: 'go' });
 
     expect(operations).toEqual(['go-format-fix']);
     expect(result.fixedFiles).toEqual(['src/a.go']);

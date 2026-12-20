@@ -41,11 +41,11 @@ function statuses(result: MonorepoRun) {
 }
 
 describe('projects found without a "projects" setting', () => {
-  it('are detected from the workspaces and say so', () => {
+  it('are detected from the workspaces and say so', async () => {
     const root = workspaceRepository();
     writeFiles(root, { 'packages/docs/src/a.ts': violation('d') });
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.plan.split('\n')).toEqual([
       'Monorepo: 3 projects detected (package.json workspaces). ' +
@@ -58,14 +58,14 @@ describe('projects found without a "projects" setting', () => {
     expect(result.json('summary.json').source).toBe('detected');
   });
 
-  it('keep one project when the list is empty', () => {
+  it('keep one project when the list is empty', async () => {
     const root = workspaceRepository({
       'nitpicker.config.json': '{"projects":[]}',
       ...projectFiles('.', { 'src/index.ts': 'export const root = 1;\n' }),
     });
     writeFiles(root, { 'packages/docs/src/a.ts': 'export const changed = 1;\n' });
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.out).not.toContain('Monorepo');
     expect(result.exitCode).toBe(0);
@@ -73,11 +73,11 @@ describe('projects found without a "projects" setting', () => {
 });
 
 describe('projects that depend on a changed one', () => {
-  it('run after it changes, and the ones nothing depends on are skipped', () => {
+  it('run after it changes, and the ones nothing depends on are skipped', async () => {
     const root = workspaceRepository();
     writeFiles(root, { 'packages/core/src/a.ts': violation('c') });
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(statuses(result)).toEqual({
       'packages/core': 'failed',
@@ -91,11 +91,11 @@ describe('projects that depend on a changed one', () => {
     ]);
   });
 
-  it('do not pull in the project they depend on', () => {
+  it('do not pull in the project they depend on', async () => {
     const root = workspaceRepository();
     writeFiles(root, { 'packages/ui/src/a.ts': 'export const ui = 1;\n' });
 
-    expect(statuses(run(root))).toEqual({
+    expect(statuses(await run(root))).toEqual({
       'packages/core': 'skipped',
       'packages/docs': 'skipped',
       'packages/ui': 'passed',
@@ -104,11 +104,11 @@ describe('projects that depend on a changed one', () => {
 });
 
 describe('files outside every project', () => {
-  it('run the projects of a toolchain when its lockfile changes', () => {
+  it('run the projects of a toolchain when its lockfile changes', async () => {
     const root = workspaceRepository({ 'package-lock.json': '{}\n' });
     writeFiles(root, { 'package-lock.json': '{"lockfileVersion":3}\n', 'README.md': 'hi\n' });
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(Object.values(statuses(result))).toEqual(['passed', 'passed', 'passed']);
     expect(result.json('summary.json').outsideProjects).toEqual(['README.md']);
@@ -122,7 +122,7 @@ describe('files outside every project', () => {
 });
 
 describe('a project at the repository root', () => {
-  it('has its report folder apart from the combined files', () => {
+  it('has its report folder apart from the combined files', async () => {
     const root = repository({
       'nitpicker.config.json': JSON.stringify({ projects: ['.', 'api'] }),
       ...projectFiles('.', { 'package.json': manifest('root'), 'src/a.ts': 'export {};\n' }),
@@ -130,7 +130,7 @@ describe('a project at the repository root', () => {
     });
     writeFiles(root, { 'src/a.ts': violation('r') });
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(1);
     expect(statuses(result)).toEqual({ '.': 'failed', api: 'skipped' });
@@ -140,8 +140,8 @@ describe('a project at the repository root', () => {
 });
 
 describe('--project, --all and --defer-exit', () => {
-  it('--project runs the named projects even without changes', () => {
-    const result = run(workspaceRepository(), ['--project', './packages/docs/']);
+  it('--project runs the named projects even without changes', async () => {
+    const result = await run(workspaceRepository(), ['--project', './packages/docs/']);
 
     expect(statuses(result)).toEqual({
       'packages/core': 'skipped',
@@ -154,11 +154,11 @@ describe('--project, --all and --defer-exit', () => {
     ]);
   });
 
-  it('--all runs every project against the whole checkout', () => {
+  it('--all runs every project against the whole checkout', async () => {
     const root = workspaceRepository();
     writeFiles(root, { 'packages/ui/src/a.ts': violation('u') });
 
-    const result = run(root, ['--all'], { withoutBase: true });
+    const result = await run(root, ['--all'], { withoutBase: true });
 
     expect(result.exitCode).toBe(1);
     expect(statuses(result)).toEqual({
@@ -170,23 +170,23 @@ describe('--project, --all and --defer-exit', () => {
     expect(result.json('summary.json').newEnforceableFindings).toBe(1);
   });
 
-  it('--defer-exit reports failures but exits zero', () => {
+  it('--defer-exit reports failures but exits zero', async () => {
     const root = workspaceRepository();
     writeFiles(root, { 'packages/core/src/a.ts': violation('c') });
 
-    const result = run(root, ['--defer-exit']);
+    const result = await run(root, ['--defer-exit']);
 
     expect(result.exitCode).toBe(0);
     expect(result.json('summary.json').counts.failed).toBe(1);
   });
 
-  it('--project outside a monorepo says what to do', () => {
+  it('--project outside a monorepo says what to do', async () => {
     const root = repository({
       'package.json': manifest('solo'),
       ...projectFiles('.', { 'src/a.ts': 'export {};\n' }),
     });
 
-    const result = run(root, ['--project', 'web']);
+    const result = await run(root, ['--project', 'web']);
 
     expect(result.exitCode).toBe(2);
     expect(result.err).toBe(
@@ -197,15 +197,15 @@ describe('--project, --all and --defer-exit', () => {
 });
 
 describe('reports of an earlier run', () => {
-  it('are removed for a project that is skipped this time', () => {
+  it('are removed for a project that is skipped this time', async () => {
     const root = workspaceRepository();
     writeFiles(root, { 'packages/core/src/a.ts': violation('c') });
-    const first = run(root);
+    const first = await run(root);
     const staleSummary = path.join(first.reports, 'packages/ui/summary.json');
     expect(existsSync(staleSummary)).toBe(true);
     writeFiles(root, { 'packages/core/src/a.ts': 'export {};\n' });
 
-    const second = run(root, ['--output', first.reports]);
+    const second = await run(root, ['--output', first.reports]);
 
     expect(second.exitCode).toBe(0);
     expect(existsSync(staleSummary)).toBe(false);
@@ -213,11 +213,11 @@ describe('reports of an earlier run', () => {
 });
 
 describe('commands that work on one project', () => {
-  it('refuse to run at the top of a monorepo', () => {
+  it('refuse to run at the top of a monorepo', async () => {
     const root = workspaceRepository();
 
-    const cache = run(root, [], { command: ['cache', 'publish'] });
-    const aggregate = run(root, [], { command: ['aggregate'] });
+    const cache = await run(root, [], { command: ['cache', 'publish'] });
+    const aggregate = await run(root, [], { command: ['aggregate'] });
 
     const expected = (command: string): string =>
       `nitpicker: "${command}" works on one project, and <root> is a monorepo of 3 projects ` +

@@ -41,7 +41,11 @@ import type {
 type FileMatcher = (file: string) => boolean;
 
 export { withHeadCheckoutFacts } from './head-policy/head-checkout-facts.mts';
-export { headPolicyEnvironment, withHeadPolicyFile } from '../../../shared/head-policy.mts';
+export {
+  headPolicyEnvironment,
+  withHeadPolicyFile,
+  withHeadPolicyFileAsync,
+} from '../../../shared/head-policy.mts';
 
 export const defaultLayout = { sourceRoots, testRoots, excludedGlobs: builtInExcludedGlobs };
 

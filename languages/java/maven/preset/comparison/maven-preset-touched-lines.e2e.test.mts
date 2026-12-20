@@ -34,7 +34,7 @@ function createRepository() {
   return root;
 }
 
-function touchedResult(outcome: ReturnType<typeof runJavaDiff>) {
+function touchedResult(outcome: Awaited<ReturnType<typeof runJavaDiff>>) {
   return {
     newFindings: outcome.newFindings.map(({ rule, path: file, message, location }) => ({
       rule,
@@ -49,7 +49,7 @@ describe.skipIf(!enabled)(
   'Java changed-branch coverage on a Maven build, on lines a change did not really edit',
   () => {
     let repository: string;
-    let result: ReturnType<typeof runJavaDiff> | undefined;
+    let result: Awaited<ReturnType<typeof runJavaDiff>> | undefined;
 
     beforeAll(() => {
       repository = createRepository();

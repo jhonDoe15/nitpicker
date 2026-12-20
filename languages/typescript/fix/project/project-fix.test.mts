@@ -16,7 +16,7 @@ function topic(
   return topicRepository(createGitRepository, committed, changed);
 }
 
-function fix(
+async function fix(
   repository: { readonly root: string },
   selectedRules: readonly string[],
   extra: Partial<FixOptions> = {},
@@ -31,7 +31,7 @@ function fix(
 }
 
 describe('project recipes in fixWorkingTree', () => {
-  it('rename a changed test file and rewrite its importer when their rule is selected', () => {
+  it('rename a changed test file and rewrite its importer when their rule is selected', async () => {
     const repository = topic(
       { 'package.json': '{"type":"module"}', 'test/unit/support.ts': SUPPORT },
       {
@@ -39,7 +39,7 @@ describe('project recipes in fixWorkingTree', () => {
         'test/unit/support.ts': "import './checks.js';\n" + SUPPORT,
       },
     );
-    const result = fix(repository, ['eslint/nitpicker/no-uncollected-tests']);
+    const result = await fix(repository, ['eslint/nitpicker/no-uncollected-tests']);
     const file = (name: string) => path.join(repository.root, name);
     expect(existsSync(file('test/unit/checks.ts'))).toBe(false);
     expect(readFileSync(file('test/unit/checks.test.ts'), 'utf8')).toBe(TESTS);
@@ -51,21 +51,23 @@ describe('project recipes in fixWorkingTree', () => {
     ]);
   });
 
-  it('do not run without their rule', () => {
+  it('do not run without their rule', async () => {
     const repository = topic(
       { 'package.json': '{"type":"module"}' },
       { 'test/unit/checks.ts': TESTS },
     );
-    fix(repository, []);
+    await fix(repository, []);
     expect(existsSync(path.join(repository.root, 'test/unit/checks.ts'))).toBe(true);
   });
 
-  it('rename a file the branch did not change when the run covers every project file', () => {
+  it('rename a file the branch did not change when the run covers every project file', async () => {
     const repository = topic(
       { 'package.json': '{"type":"module"}', 'test/unit/checks.ts': TESTS },
       { 'README.md': 'x\n' },
     );
-    const result = fix(repository, ['eslint/nitpicker/no-uncollected-tests'], { allFiles: true });
+    const result = await fix(repository, ['eslint/nitpicker/no-uncollected-tests'], {
+      allFiles: true,
+    });
     const file = (name: string) => path.join(repository.root, name);
     expect([
       existsSync(file('test/unit/checks.ts')),
@@ -76,13 +78,13 @@ describe('project recipes in fixWorkingTree', () => {
     ]);
   });
 
-  it('roll back a recipe that adds a type error, and restore the old file and its importer', () => {
+  it('roll back a recipe that adds a type error, and restore the old file and its importer', async () => {
     const importer = "import './checks.js';\n" + SUPPORT;
     const repository = topic(
       { 'package.json': '{"type":"module"}', 'test/unit/support.ts': SUPPORT },
       { 'test/unit/checks.ts': TESTS, 'test/unit/support.ts': importer },
     );
-    const result = fix(repository, ['eslint/nitpicker/no-uncollected-tests'], {
+    const result = await fix(repository, ['eslint/nitpicker/no-uncollected-tests'], {
       analyzeFixes: () => ({
         findings: existsSync(path.join(repository.root, 'test/unit/checks.test.ts'))
           ? [
