@@ -151,6 +151,18 @@ describe('Spring layer packages', () => {
       SPRING_LAYER_PACKAGES.toSorted(),
     );
   });
+
+  it('names the same layer packages as the engine spring-layout rule', () => {
+    const layoutRule = readFileSync(
+      new URL('../../../../engine/src/java/spring_arch/layout.rs', import.meta.url),
+      'utf8',
+    );
+    const [, listed = ''] = /LAYER_PACKAGES: &\[&str\] = &\[([^\]]*)\]/u.exec(layoutRule) ?? [];
+
+    expect([...listed.matchAll(/"(\w+)"/gu)].map(([, name = '']) => name).toSorted(byText)).toEqual(
+      SPRING_LAYER_PACKAGES.toSorted(),
+    );
+  });
 });
 
 describe('springRootFolders', () => {

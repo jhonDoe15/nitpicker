@@ -10,6 +10,20 @@ import javax.tools.*;
 
 public final class StructureMetrics {
   private static final int MAX_REPORTED_ERRORS = 5;
+  private static final Map<String, Set<String>> BINDING_ANNOTATIONS =
+      Map.of(
+          "org.springframework.web.bind.annotation",
+          Set.of(
+              "RequestParam", "RequestPart", "PathVariable", "RequestBody", "RequestHeader",
+              "CookieValue", "MatrixVariable", "ModelAttribute"),
+          "org.springframework.graphql.data.method.annotation",
+          Set.of("Argument", "Arguments", "ContextValue", "LocalContextValue"),
+          "com.netflix.graphql.dgs",
+          Set.of("InputArgument"),
+          "jakarta.ws.rs",
+          Set.of("PathParam", "QueryParam", "HeaderParam", "FormParam", "CookieParam", "BeanParam"),
+          "javax.ws.rs",
+          Set.of("PathParam", "QueryParam", "HeaderParam", "FormParam", "CookieParam", "BeanParam"));
 
   private static String relative(Path projectDir, Path file) {
     return projectDir.relativize(file.toAbsolutePath().normalize()).toString().replace('\\', '/');
@@ -233,7 +247,8 @@ public final class StructureMetrics {
               "\"parameterTypes\":"
                   + parameterTypes(tree, typeVariables(tree))
                   + (isPrivateEmptyConstructor(tree) ? ",\"privateEmptyConstructor\":true" : "")
-                  + (isOverride(tree) ? ",\"override\":true" : "")));
+                  + (isOverride(tree) ? ",\"override\":true" : "")
+                  + (isBoundParameters(tree, unit) ? ",\"boundParameters\":true" : "")));
     }
 
     private void add(Tree node, Metrics metrics) {
@@ -430,6 +445,36 @@ public final class StructureMetrics {
     Map<String, TypeParameterTree> outer = new HashMap<>(variables);
     outer.remove(variable.getName().toString());
     return variable.getBounds().isEmpty() ? "Object" : erasedName(variable.getBounds().get(0), outer);
+  }
+
+  private static boolean isBoundParameters(MethodTree tree, CompilationUnitTree unit) {
+    List<String> imports =
+        unit.getImports().stream()
+            .map(declaration -> declaration.getQualifiedIdentifier().toString())
+            .collect(Collectors.toList());
+    return !tree.getParameters().isEmpty()
+        && tree.getParameters().stream()
+            .allMatch(
+                parameter ->
+                    parameter.getModifiers().getAnnotations().stream()
+                        .map(annotation -> annotation.getAnnotationType().toString())
+                        .anyMatch(name -> isBindingAnnotation(name, imports)));
+  }
+
+  private static boolean isBindingAnnotation(String written, List<String> imports) {
+    return BINDING_ANNOTATIONS.entrySet().stream()
+        .anyMatch(
+            entry ->
+                entry.getValue().stream()
+                    .anyMatch(
+                        name -> {
+                          String qualified = entry.getKey() + "." + name;
+                          return written.equals(qualified)
+                              || (!written.contains(".")
+                                  && written.equals(name)
+                                  && (imports.contains(qualified)
+                                      || imports.contains(entry.getKey() + ".*")));
+                        }));
   }
 
   private static boolean isOverride(MethodTree tree) {
