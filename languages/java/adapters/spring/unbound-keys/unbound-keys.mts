@@ -101,9 +101,19 @@ export function unboundPropertyProblems(
     ...documentKeys(readSpringDocuments(projectRoot, roots.resources)),
     ...overrideKeys(projectRoot, testSources),
   ];
+  const testWritten = new Set(
+    [
+      ...documentKeys(readSpringDocuments(projectRoot, testResources)),
+      ...overrideKeys(projectRoot, testSources),
+    ].map(({ key }) => judgedKey(key)),
+  );
   return uniqueByLine(written).flatMap(({ path: file, line, key }) => {
     const judged = judgedKey(key);
     const verdict = judged === '' ? undefined : unboundKey(index, judged);
+    const presenceOnly = index.presence.has(judged) && testWritten.has(judged);
+    if (verdict !== undefined && !verdict.removed && presenceOnly) {
+      return [];
+    }
     return verdict === undefined
       ? []
       : [{ path: file, line, key: judged, message: messageOf(key.trim(), verdict) }];
