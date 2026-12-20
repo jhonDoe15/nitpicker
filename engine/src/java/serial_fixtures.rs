@@ -22,9 +22,9 @@ const SERIALIZER_CALLS: [&str; 10] = [
     "deserialize",
 ];
 
-/// The 1-based inclusive line ranges of the types declared in a test source that a serializer call names, by type or
-/// by a variable of the type. A file outside a test source has none.
-pub fn line_ranges(file: &SourceFile) -> Vec<(usize, usize)> {
+/// The 1-based inclusive line range of every type declared in a test source, with whether a serializer call takes or
+/// returns that type. A file outside a test source has none.
+pub fn type_ranges(file: &SourceFile) -> Vec<(usize, usize, bool)> {
     if !is_test_source(&file.path) {
         return Vec::new();
     }
@@ -63,23 +63,31 @@ pub fn line_ranges(file: &SourceFile) -> Vec<(usize, usize)> {
     let mut used = HashSet::new();
     for args in arguments {
         walk(args, |node| {
-            if matches!(node.kind(), "identifier" | "type_identifier") {
+            let qualifier = node
+                .parent()
+                .is_some_and(|parent| matches!(parent.kind(), "method_invocation" | "field_access"));
+            if matches!(node.kind(), "identifier" | "type_identifier") && !qualifier {
                 used.insert(file.text_of(node).to_string());
             }
         });
     }
     types
         .into_iter()
-        .filter(|(name, _)| {
-            used.contains(name)
-                || variables.iter().any(|(variable, kind)| kind == name && used.contains(variable))
+        .map(|(name, node)| {
+            let fixture = used.contains(&name)
+                || variables.iter().any(|(variable, kind)| kind == &name && used.contains(variable));
+            (file.line(node), node.end_position().row + 1, fixture)
         })
-        .map(|(_, node)| (file.line(node), node.end_position().row + 1))
         .collect()
 }
 
-pub fn within(ranges: &[(usize, usize)], line: usize) -> bool {
-    ranges.iter().any(|&(first, last)| (first..=last).contains(&line))
+/// Whether the innermost type around a line is a fixture, so a production type nested in a fixture still reports.
+pub fn covered(ranges: &[(usize, usize, bool)], line: usize) -> bool {
+    ranges
+        .iter()
+        .filter(|(first, last, _)| (*first..=*last).contains(&line))
+        .min_by_key(|(first, last, _)| last - first)
+        .is_some_and(|(_, _, fixture)| *fixture)
 }
 
 fn is_test_source(path: &str) -> bool {

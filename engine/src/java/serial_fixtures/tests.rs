@@ -1,7 +1,7 @@
 use crate::engine::source::SourceFile;
 use crate::engine::{FileRule, finding::Finding};
 use crate::java::checkstyle::Checkstyle;
-use crate::java::serial_fixtures::line_ranges;
+use crate::java::serial_fixtures::{covered, type_ranges};
 
 const FIXTURE: &str = "import com.fasterxml.jackson.databind.ObjectMapper;
 class NamingFixtureTest {
@@ -35,6 +35,30 @@ const UNUSED: &str = "class Holder {
 }
 ";
 
+const QUALIFIER: &str = "class Holder {
+    static class NotSerial { private String cValue; }
+    void other(ObjectMapper m) throws Exception { m.writeValueAsString(Holder.helper()); }
+    static String helper() { return \"\"; }
+}
+";
+
+const NESTED: &str = "class Fixture {
+    static class Outer {
+        private String oValue;
+        static class Prod {
+            private String pValue;
+        }
+    }
+    void round(ObjectMapper m) throws Exception { m.writeValueAsString(new Outer()); }
+}
+";
+
+const RECORD: &str = "class Fixture {
+    record Wire(String sku, String yValue) {}
+    void round(ObjectMapper m) throws Exception { m.writeValueAsString(new Wire(\"s\", \"y\")); }
+}
+";
+
 fn file(path: &str, text: &str) -> SourceFile {
     let tree = crate::engine::runner::parse_text(text, &crate::java::Java).expect("parses");
     let names = crate::java::grammar::names::escaped(text, &tree);
@@ -53,25 +77,48 @@ fn naming_findings(path: &str, text: &str) -> Vec<Finding> {
 }
 
 #[test]
-fn serialized_test_type_is_a_range() {
-    let ranges = line_ranges(&file("src/test/java/NamingFixtureTest.java", FIXTURE));
-    assert_eq!(ranges, vec![(3, 7)]);
+fn serialized_test_type_is_covered_and_its_host_is_not() {
+    let ranges = type_ranges(&file("src/test/java/NamingFixtureTest.java", FIXTURE));
+    assert!(covered(&ranges, 4) && covered(&ranges, 6));
+    assert!(!covered(&ranges, 2) && !covered(&ranges, 9));
 }
 
 #[test]
 fn variable_of_the_type_counts() {
-    let ranges = line_ranges(&file("app/src/test/java/Holder.java", THROUGH_VARIABLE));
-    assert_eq!(ranges, vec![(2, 4)]);
+    let ranges = type_ranges(&file("app/src/test/java/Holder.java", THROUGH_VARIABLE));
+    assert!(covered(&ranges, 3));
+    assert!(!covered(&ranges, 1));
 }
 
 #[test]
-fn unserialized_type_has_no_range() {
-    assert!(line_ranges(&file("src/test/java/Holder.java", UNUSED)).is_empty());
+fn record_fixture_counts() {
+    let ranges = type_ranges(&file("src/test/java/Fixture.java", RECORD));
+    assert!(covered(&ranges, 2));
+    assert!(!covered(&ranges, 3));
 }
 
 #[test]
-fn production_source_has_no_range() {
-    assert!(line_ranges(&file("src/main/java/NamingFixtureTest.java", FIXTURE)).is_empty());
+fn unserialized_type_is_not_covered() {
+    assert!(!covered(&type_ranges(&file("src/test/java/Holder.java", UNUSED)), 3));
+}
+
+#[test]
+fn qualifier_of_a_serialized_call_does_not_cover_its_host() {
+    let ranges = type_ranges(&file("src/test/java/Holder.java", QUALIFIER));
+    assert!(!covered(&ranges, 2));
+}
+
+#[test]
+fn production_type_nested_in_a_fixture_still_reports() {
+    let ranges = type_ranges(&file("src/test/java/Fixture.java", NESTED));
+    assert!(covered(&ranges, 3));
+    assert!(!covered(&ranges, 6));
+}
+
+#[test]
+fn production_source_is_never_covered() {
+    let ranges = type_ranges(&file("src/main/java/NamingFixtureTest.java", FIXTURE));
+    assert!(ranges.is_empty());
 }
 
 #[test]
@@ -86,4 +133,11 @@ fn production_dto_names_are_still_reported() {
     assert!(found.iter().any(|f| f.rule == "ParameterName" && f.line == 6), "{found:?}");
     assert!(found.iter().any(|f| f.rule.contains("GoogleNonConstantFieldNameCheck")), "{found:?}");
     assert!(found.iter().any(|f| f.rule.contains("AbbreviationAsWordInNameCheck")), "{found:?}");
+}
+
+#[test]
+fn production_type_nested_in_a_fixture_keeps_its_names_reported() {
+    let found = naming_findings("src/test/java/Fixture.java", NESTED);
+    assert!(found.iter().any(|f| f.rule.contains("GoogleNonConstantFieldNameCheck") && f.line == 5), "{found:?}");
+    assert!(found.iter().all(|f| f.line != 3), "{found:?}");
 }

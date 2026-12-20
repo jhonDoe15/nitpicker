@@ -205,8 +205,8 @@ impl FileRule for NameRule {
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
         let mut names = Vec::new();
         walk(file.tree.root_node(), |node| (self.names)(file, node, &mut names));
-        let ranges = serial_fixtures::line_ranges(file);
-        names.retain(|name| !serial_fixtures::within(&ranges, file.line(*name)));
+        let ranges = serial_fixtures::type_ranges(file);
+        names.retain(|name| !serial_fixtures::covered(&ranges, file.line(*name)));
         for name in names {
             let text = file.text_of(name);
             if !self.format.is_match(text) {

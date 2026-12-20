@@ -33,9 +33,9 @@ impl FileRule for Checkstyle {
             report.findings.clear();
             report.push(1, 0, UNPARSED, String::new());
         }
-        let ranges = serial_fixtures::line_ranges(file);
+        let ranges = serial_fixtures::type_ranges(file);
         report.findings.retain(|finding| {
-            !(finding.rule.contains(".naming.") && serial_fixtures::within(&ranges, finding.line))
+            !(finding.rule.starts_with(naming::NAMING) && serial_fixtures::covered(&ranges, finding.line))
         });
         report.findings.sort();
         report.findings.dedup();

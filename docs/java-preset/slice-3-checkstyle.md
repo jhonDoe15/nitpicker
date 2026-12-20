@@ -98,6 +98,12 @@ differs from the original tool's:
 - **Fall-through relief comments in any case.** Checkstyle's FallThrough check excuses a fall-through only for a
   comment that matches its lowercase relief pattern. Nitpicker matches the pattern case-insensitively, so `// FALL THROUGH`
   and `// Fall through` also excuse it (#4241). A comment that names no fall-through still reports.
+- **Serialized test fixtures are not named.** A type declared in a test source (a path under `src/test/`) that a
+  serializer call takes or returns (`writeValueAsString`, `readValue`, `convertValue`, `toJson` and similar, by the
+  type, a `new` of it, a `.class` literal or a variable of it) is a fixture: its member names are the input the test
+  checks. The naming checks skip the innermost such type around a finding, so a production type nested in a fixture
+  still reports. The match is by name within one file: a serializer call in another file does not make a type a
+  fixture, and a `CheckstyleUnparsed` file still gets the Checkstyle run's findings (#4180).
 - **Identifier-shaped first words in SummaryJavadoc.** A summary whose first word looks like an identifier is
   not reported by `SummaryJavadoc`, where Checkstyle would flag it.
 - **Own-line braces in four-space code.** google_checks sets the `Indentation` check's `braceAdjustment` to 2 for
