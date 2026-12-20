@@ -16,7 +16,7 @@ import {
 import { pathInside as untypedPathInside } from '../java-sources.mts';
 import { isNamedElsewhere, readProjectTexts, type TextProject } from '../project-texts.mts';
 import { readDeclarations } from '../source-declarations.mts';
-import { mainUsages, type Resolve, type UsageProject } from './test-only-usage.mts';
+import { mainUsages, type Resolve, type UsageProject, type Usages } from './test-only-usage.mts';
 import { isScannedSubtype, scannedSubtypes } from './scanned-subtypes.mts';
 import { classpathAnnotations } from '../../../builds/jar-annotations/classpath-annotations.mts';
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
@@ -145,7 +145,7 @@ function finding({ file, className, line }: Candidate): TestOnlyFinding {
 function candidates(projectRoot: string, read: readonly ReadProject[]): Candidate[] {
   const resolve = resolver(ownersOf(read));
   const tested = testUsages(read, resolve);
-  const unused = (usages: ReturnType<typeof mainUsages>): string[] =>
+  const unused = (usages: Usages): string[] =>
     [...tested].filter((key) => !(usages.production.has(key) || usages.wired.has(key)));
   let usages = mainUsages(read, resolve);
   let keys = unused(usages);

@@ -11,6 +11,10 @@ const projects = scratchProjects();
 
 afterEach(projects.remove);
 
+function unbound(line: number, key: string, hint: string): string {
+  return `${PROPERTIES_FILE}:${String(line)} ${key} binds to no property, so Spring ignores it; did you mean ${hint}?`;
+}
+
 function queueJar(): Record<string, Record<string, Buffer>> {
   return {
     'queue.jar': {
@@ -52,8 +56,8 @@ describe('spring/unbound-property with keys that class path jars read', () => {
         { libraries: queueJar() },
       ),
     ).toEqual([
-      `${PROPERTIES_FILE}:1 spring.datasource.custom-flg binds to no property, so Spring ignores it; did you mean spring.datasource.custom-flag?`,
-      `${PROPERTIES_FILE}:2 spring.datasource.pool-hints binds to no property, so Spring ignores it; did you mean spring.datasource.pool-hint?`,
+      unbound(1, 'spring.datasource.custom-flg', 'spring.datasource.custom-flag'),
+      unbound(2, 'spring.datasource.pool-hints', 'spring.datasource.pool-hint'),
     ]);
   });
 });

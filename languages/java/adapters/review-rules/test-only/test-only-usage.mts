@@ -10,7 +10,7 @@ export type UsageProject = {
 
 export type Resolve = (target: string, qualifier: string) => string | undefined;
 
-type Usages = {
+export type Usages = {
   readonly production: Set<string>;
   readonly wired: Set<string>;
   readonly applications: Set<string>;

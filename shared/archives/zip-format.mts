@@ -195,7 +195,7 @@ export function zipDirectory(buffer: Buffer): ZipEntry[] {
   return entriesOf({ bytes: buffer.subarray(base), count, prefix, base });
 }
 
-export function zipEntryBytes(buffer: Buffer, entry: ZipEntry): Buffer {
+export function zipEntryBytes(buffer: Buffer, entry: ZipEntry, limit?: number): Buffer {
   if (buffer.readUInt32LE(entry.localOffset) !== LOCAL_HEADER) {
     throw new Error(`broken zip local header for ${entry.name}`);
   }
@@ -209,7 +209,7 @@ export function zipEntryBytes(buffer: Buffer, entry: ZipEntry): Buffer {
     return data;
   }
   if (entry.method === DEFLATED) {
-    return inflateRawSync(data);
+    return inflateRawSync(data, limit === undefined ? {} : { maxOutputLength: limit });
   }
   throw new Error(`${entry.name} uses zip compression method ${String(entry.method)}`);
 }

@@ -7,7 +7,7 @@ import { EMPTY_ANNOTATIONS, scanJarAnnotations, type JarAnnotations } from './ja
 
 const SUFFIX = '.annotations.json';
 
-export type ClasspathAnnotations = {
+type ClasspathAnnotations = {
   readonly metas: ReadonlyMap<string, readonly string[]>;
   readonly conditions: readonly (readonly [prefix: string, names: readonly string[]])[];
   readonly values: readonly string[];

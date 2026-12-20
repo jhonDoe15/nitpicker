@@ -85,6 +85,16 @@ describe('jar annotation facts', () => {
     expect([...found.metas.keys()]).toEqual(['com.lib.Stereotype']);
   });
 
+  it('reads annotation elements named like members of Object', () => {
+    const jar = jarWith({
+      'com/lib/Queue.class': annotatedClass({
+        name: 'com/lib/Queue',
+        onClass: [{ type: PROPERTIES, strings: { constructor: 'x', prefix: 'feature.pool' } }],
+      }),
+    });
+    expect(classpathAnnotations([jar]).prefixes).toEqual(['feature.pool']);
+  });
+
   it('reads a jar once per shared build folder and ignores damaged classes and unreadable jars', () => {
     const shared = scratch();
     const jar = jarWith({

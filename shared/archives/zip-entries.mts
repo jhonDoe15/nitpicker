@@ -10,6 +10,8 @@ import {
   zipEntryText,
 } from './zip-format.mts';
 
+const MAX_ENTRY_BYTES = 32 * 1024 * 1024;
+
 export type Zip = {
   readonly names: Set<string>;
   text(name: string): string | undefined;
@@ -118,7 +120,7 @@ export function readBinaryZip(file: string): BinaryZip {
         return undefined;
       }
       if (whole !== undefined) {
-        return zipEntryBytes(whole, entry);
+        return zipEntryBytes(whole, entry, MAX_ENTRY_BYTES);
       }
       return withHandle(file, (handle) => {
         const header = bytesAt(handle, entry.localOffset, LOCAL_FIELDS.name);
@@ -127,10 +129,11 @@ export function readBinaryZip(file: string): BinaryZip {
           header.readUInt16LE(LOCAL_FIELDS.nameLength) +
           header.readUInt16LE(LOCAL_FIELDS.extraLength) +
           entry.compressedSize;
-        return zipEntryBytes(bytesAt(handle, entry.localOffset, length), {
-          ...entry,
-          localOffset: 0,
-        });
+        return zipEntryBytes(
+          bytesAt(handle, entry.localOffset, length),
+          { ...entry, localOffset: 0 },
+          MAX_ENTRY_BYTES,
+        );
       });
     },
   };

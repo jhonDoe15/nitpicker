@@ -8,6 +8,7 @@ const PUBLISH_PLUGINS = [
   'maven-publish',
   'ivy-publish',
   'com.vanniktech.maven.publish',
+  'com.vanniktech.maven.publish.base',
   'com.gradleup.nmcp',
   'io.github.gradle-nexus.publish-plugin',
   'com.gradle.plugin-publish',

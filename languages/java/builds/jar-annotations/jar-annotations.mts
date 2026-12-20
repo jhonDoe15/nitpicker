@@ -2,10 +2,10 @@ import { readBinaryZip, type BinaryZip } from '../../../../shared/archives/zip-e
 import { attempt } from '../../../../shared/values/attempt/attempt.mts';
 import { classAnnotations, type ReadAnnotation } from './class-annotations.mts';
 
-export const CONDITIONAL_ON_PROPERTY =
+const CONDITIONAL_ON_PROPERTY =
   'org/springframework/boot/autoconfigure/condition/ConditionalOnProperty';
-export const VALUE = 'org/springframework/beans/factory/annotation/Value';
-export const CONFIGURATION_PROPERTIES =
+const VALUE = 'org/springframework/beans/factory/annotation/Value';
+const CONFIGURATION_PROPERTIES =
   'org/springframework/boot/context/properties/ConfigurationProperties';
 
 export type JarAnnotations = {
@@ -46,7 +46,7 @@ function conditionOf(annotation: ReadAnnotation): [string, readonly string[]] {
   return [annotation.strings['prefix']?.[0] ?? '', firstOf(annotation, 'name', 'value')];
 }
 
-export function annotationsOf(entries: Iterable<Buffer>, readsKeys = true): JarAnnotations {
+function annotationsOf(entries: Iterable<Buffer>, readsKeys = true): JarAnnotations {
   const metas: Record<string, string[]> = {};
   const conditions: [string, readonly string[]][] = [];
   const values: string[] = [];

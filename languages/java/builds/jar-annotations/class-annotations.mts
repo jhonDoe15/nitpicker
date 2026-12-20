@@ -56,12 +56,12 @@ function stringsOf(reader: ClassReader, pool: ConstantPool): string[] {
 
 function readAnnotation(reader: ClassReader, pool: ConstantPool): ReadAnnotation {
   const type = descriptorName(pool.utf.get(reader.u2()) ?? '');
-  const strings: Record<string, string[]> = {};
+  const strings: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
   for (let remaining = reader.u2(); remaining > 0; remaining -= 1) {
     const element = pool.utf.get(reader.u2()) ?? '';
     const found = stringsOf(reader, pool);
     if (found.length > 0) {
-      strings[element] = [...(strings[element] ?? []), ...found];
+      (strings[element] ??= []).push(...found);
     }
   }
   return { type, strings };
