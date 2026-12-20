@@ -8,7 +8,7 @@ import { unformattedCheckstyle as untypedUnformatted } from '../../adapters/tool
 import { writeGuardRulesets as untypedGuardRulesets } from './pmd-rulesets.mts';
 import { textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { compilerOf } from '../typed/lint-plan.mts';
-import type { RulesPlan } from '../engine-families/plan-file.mts';
+import type { RulesPlan } from './plan-file.mts';
 
 export const nitpickerCheckstyleConfig: (bundled: string) => string = untypedCheckstyleConfig;
 export const formattingOf: (javaStyle: unknown) => Formatting = untypedFormattingOf;

@@ -11,7 +11,7 @@ import {
   javaStyleVoted,
 } from '../../adapters/style/java-style.mts';
 import { readPinnedTools } from '../../catalog/java-build.mts';
-import { formatterJava } from '../../maven/errorprone/maven-jdk.mts';
+import { formatterJava } from '../../maven/jdk/maven-jdk.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, optionalText, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';

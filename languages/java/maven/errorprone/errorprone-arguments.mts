@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { isJavaModule } from '../../builds/lint/lint-arguments.mts';
 import type { CompilerSettings } from '../compile-sets/compiler-types.mts';
 import type { CompileSet } from '../compile-sets/compile-sets.mts';
@@ -38,8 +39,8 @@ export function writeArguments(work: string, set: ArgumentSet): string[] {
   if (sources.length === 0) {
     return [];
   }
-  const classes = path.join(work, 'classes', name);
-  const generated = path.join(work, 'generated', name);
+  const classes = insideFolder(work, `classes/${name}`, 'Error Prone output');
+  const generated = insideFolder(work, `generated/${name}`, 'Error Prone output');
   mkdirSync(classes, { recursive: true });
   mkdirSync(generated, { recursive: true });
   const lines = [
@@ -60,7 +61,7 @@ export function writeArguments(work: string, set: ArgumentSet): string[] {
     '--sources',
     ...sources,
   ];
-  const file = path.join(work, `${name}.args`);
+  const file = insideFolder(work, `${name}.args`, 'Error Prone argument file');
   writeFileSync(file, lines.map((line) => `${line}\n`).join(''), 'utf8');
   return [file];
 }

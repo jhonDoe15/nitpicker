@@ -299,7 +299,7 @@ Part of the [Java preset guide](../java-preset.md).
   `adapters/errorprone/checks/checks-policy.test.mts` (reviewed versions equal the pinned ones on
   Gradle and Maven, every list names reviewed checks, sorted, and every check turned off, kept on
   the exceptions route or spared in annotated classes is documented below),
-  `maven/errorprone/maven-compiler.test.mjs` and `maven-jdk.test.mjs` (Maven compiler settings,
+  `maven/errorprone/maven-compiler.test.mjs` and `maven/jdk/maven-jdk.test.mjs` (Maven compiler settings,
   processor-path errors, the JDK check), `suppressions/errorprone/errorprone-escapes.test.mts` and
   the inline suppression cases in `suppressions/java-suppressions.test.mts`, and, in
   `npm run test:java`: `adapters/errorprone/error-prone.e2e.test.mts` (an ignored `Future`, ignored results

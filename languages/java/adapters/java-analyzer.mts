@@ -84,7 +84,7 @@ const RESOURCE_FILES = [
   'languages/java/gradle/tasks/analysis/effects-task.gradle',
   'languages/java/gradle/tasks/engine/engine-families.gradle',
   'languages/java/gradle/review/review-plan.gradle',
-  'languages/java/builds/rulesets/write-rules.mjs',
+  'languages/java/builds/write-rules/write-rules.mjs',
   'languages/java/builds/tools/tool-commands.json',
   'languages/java/builds/rulesets/engine/marks/context-marks.json',
   'languages/java/builds/tools/tool-commands.mjs',

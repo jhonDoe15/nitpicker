@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { JAVA_FORMATTERS } from '../../adapters/style/jvm-formatters.mts';
-import { skipWithoutJdk, sourceLevel, toolJava } from '../errorprone/maven-jdk.mts';
+import { skipWithoutJdk, sourceLevel, toolJava } from '../jdk/maven-jdk.mts';
 import { FORMAT_SKIPPED } from '../../adapters/reporting/skips/skipped-tools.mts';
 import {
   FORMAT_ERRORS,

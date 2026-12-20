@@ -2,7 +2,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
-import { NO_ENGINE_REASON, noJdkReason } from '../../../../shared/engine/notices/engine-notices.mts';
+import {
+  NO_ENGINE_REASON,
+  noJdkReason,
+} from '../../../../shared/engine/notices/engine-notices.mts';
 import type { EngineStart } from '../../../../shared/engine/engine-run.mts';
 import {
   FORBIDDEN_ENGINE_LOG,
@@ -35,14 +38,18 @@ function setup({ jmods = true }: { jmods?: boolean } = {}) {
 }
 
 const writing: EngineStart = (argumentList) => {
-  writeFileSync(String(argumentList[4]), 'Scanned 1 class file(s) for forbidden API invocations, 0 error(s).\n');
+  writeFileSync(
+    String(argumentList[4]),
+    'Scanned 1 class file(s) for forbidden API invocations, 0 error(s).\n',
+  );
   return { status: 0, stdout: '', stderr: '' };
 };
 
 describe('forbiddenApisOnEngine', () => {
   it('runs forbidden-apis with the signatures, report, class path list, --jdk and every class folder', () => {
     const { plan, environment, log } = setup();
-    const calls: { argumentList: readonly string[]; jdk: string | undefined; listed: string }[] = [];
+    const calls: { argumentList: readonly string[]; jdk: string | undefined; listed: string }[] =
+      [];
     const run: EngineStart = (argumentList, options) => {
       const listed = readFileSync(String(argumentList[6]), 'utf8');
       calls.push({ argumentList, jdk: options.environment['NITPICKER_JDK'], listed });

@@ -55,7 +55,7 @@
       "languages/typescript/preset/head-policy/test-support/policy-fingerprint.mts",
       "languages/java/adapters/java-runner.mts",
       "languages/java/adapters/gradle-reports/gradle-guards.mts",
-      "languages/java/builds/rulesets/write-rules.mts",
+      "languages/java/builds/write-rules/write-rules.mts",
       "languages/typescript/adapters/eslint-runner.mts",
       "languages/typescript/adapters/quality-areas-runner.mts",
       "languages/typescript/fix/lint-worker/lint-worker.mts",
@@ -139,7 +139,7 @@
     },
     {
       "rule": "nitpicker/no-node-process-per-test",
-      "paths": ["languages/java/builds/rulesets/write-rules.test.mts"],
+      "paths": ["languages/java/builds/write-rules/write-rules.test.mts"],
       "reason": "The test checks the process boundary itself: the Gradle init script reads the first stdout line of write-rules.mts to learn that SpotBugs may start while the engine still runs."
     },
     {

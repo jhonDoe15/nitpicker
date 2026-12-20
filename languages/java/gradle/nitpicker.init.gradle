@@ -463,7 +463,7 @@ def testRulesOnTestSources = { File testRules, File rulesetDir, boolean spring, 
 
 def nodeCommand = nitpickerArgument('nitpicker.node') ?: 'node'
 def rulesWriter = ['write-rules.mts', 'write-rules.mjs']
-    .collect { new File(initScriptDir, "../builds/rulesets/${it}").canonicalFile }
+    .collect { new File(initScriptDir, "../builds/write-rules/${it}").canonicalFile }
     .find { it.exists() }
 // Runs main(arguments), the command-line entry, of a helper script on a Node call process (tasks/node-calls.gradle), or in a
 // Node process of its own when none can take it.

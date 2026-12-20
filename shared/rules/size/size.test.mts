@@ -99,9 +99,10 @@ describe('folder depth', () => {
       ]).map(({ path }) => path),
     ).toEqual(['root/build/hand/a/b/c']);
     expect(
-      depthFindings([source('root/xbuild/generated/a/b/c/d.ts'), source('mybuild/generated/a/b/c/d.ts')]).map(
-        ({ path }) => path,
-      ),
+      depthFindings([
+        source('root/xbuild/generated/a/b/c/d.ts'),
+        source('mybuild/generated/a/b/c/d.ts'),
+      ]).map(({ path }) => path),
     ).toEqual(['root/xbuild/generated/a/b/c', 'mybuild/generated/a/b/c']);
   });
 

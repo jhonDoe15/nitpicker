@@ -15,7 +15,7 @@ import {
   finishErrorProne,
   prepareErrorProne,
 } from './maven-errorprone.mts';
-import { isNoFittingJdk, skipWithoutJdk } from './maven-jdk.mts';
+import { isNoFittingJdk, skipWithoutJdk } from '../jdk/maven-jdk.mts';
 
 const NONE: ErrorProneFamilies = { families: [], finish: () => undefined };
 

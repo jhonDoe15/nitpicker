@@ -5,7 +5,7 @@ import { errorPronePlanOf } from '../errorprone/errorprone-engine.mts';
 import { errorProneFamilies } from '../errorprone/steps/error-prone-steps.mts';
 import { pmdSteps } from '../rulesets/engine/pmd-engine.mts';
 import { writePmdGuards, writeRunRulesets } from '../rulesets/pmd-guards.mts';
-import type { RulesPlan } from './plan-file.mts';
+import type { RulesPlan } from '../rulesets/plan-file.mts';
 
 /** The engine steps of one family of a Gradle project, and what to run once every family has run. */
 export type BuiltFamily = {

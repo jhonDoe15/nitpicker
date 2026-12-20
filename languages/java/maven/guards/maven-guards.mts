@@ -12,7 +12,10 @@ import { runCpd } from './maven-pmd.mts';
 import { guardCompiler } from '../errorprone/maven-compiler.mts';
 import { processorPath } from '../errorprone/maven-errorprone.mts';
 import { toolCommand } from '../../builds/tools/tool-commands.mts';
-import { FORBIDDEN_ENGINE_LOG, forbiddenApisOnEngine } from '../../builds/forbidden/forbidden-engine.mts';
+import {
+  FORBIDDEN_ENGINE_LOG,
+  forbiddenApisOnEngine,
+} from '../../builds/forbidden/forbidden-engine.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';

@@ -3,7 +3,7 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
 import type { Classpaths } from '../typed/maven-values.mts';
-import { minimumJava } from '../errorprone/maven-jdk.mts';
+import { minimumJava } from '../jdk/maven-jdk.mts';
 import { moduleEffectsOptions as untypedModuleEffectsOptions } from '../../adapters/effects/effects-options.mts';
 
 type EffectsModule = { readonly basedir: string; readonly outputDirectory: string };

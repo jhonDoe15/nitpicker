@@ -48,7 +48,7 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   sources. `rules/guards-ruleset.xml` runs on main sources only (nitpicker writes a wrapper
   ruleset that excludes the test directories, with the same code on Gradle and Maven: the init
   script hands the source directories and the compiler settings to
-  `languages/java/builds/rulesets/write-rules.mjs`), `rules/test-honesty-ruleset.xml` on test
+  `languages/java/builds/write-rules/write-rules.mjs`), `rules/test-honesty-ruleset.xml` on test
   sources only (its wrapper excludes every file, then includes the test directories back, since
   PMD lets an include pattern override an exclude pattern). A project's own `config/pmd/ruleset.xml`
   replaces all of them unless it opts in as before. `InstanceofThenCast` and `CollectorsToList` are

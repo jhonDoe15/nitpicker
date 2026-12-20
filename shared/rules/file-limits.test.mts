@@ -250,8 +250,16 @@ describe('files per folder', () => {
         identity: expect.stringMatching(/^line:/u),
         line: 1,
       },
-      { rule: 'folder-files-limit', path: 'app/build/tmp/notes', identity: 'folder-files:source:7' },
-      { rule: 'folder-files-limit', path: 'shared/reference/build', identity: 'folder-files:source:9' },
+      {
+        rule: 'folder-files-limit',
+        path: 'app/build/tmp/notes',
+        identity: 'folder-files:source:7',
+      },
+      {
+        rule: 'folder-files-limit',
+        path: 'shared/reference/build',
+        identity: 'folder-files:source:9',
+      },
     ]);
   });
 

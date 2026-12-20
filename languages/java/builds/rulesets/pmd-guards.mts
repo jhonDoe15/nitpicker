@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { planText, type RulesPlan } from '../engine-families/plan-file.mts';
+import { planText, type RulesPlan } from './plan-file.mts';
 import { enginePlanOf, type PmdEnginePlan } from './engine/pmd-engine.mts';
 import { writeGuardRulesets } from './rules-plan.mts';
 
