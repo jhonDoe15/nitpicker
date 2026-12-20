@@ -1,17 +1,11 @@
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import {
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { hostEnvironment } from '../../../builds/host/config/host-environment.config.mts';
 import { cacheDirectory } from '../../maven-tools.mts';
 import type { JavaSpawn } from '../../../adapters/typed/java-values.mts';
+import { storeJson } from '../../../../../shared/filesystem.mts';
 import { attempt, valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 
 const PROBE_CACHE = 'java-probes';
@@ -63,15 +57,6 @@ function readProbe(file: string): Output | undefined {
   return undefined;
 }
 
-function writeProbe(file: string, output: Output): void {
-  attempt(() => {
-    mkdirSync(path.dirname(file), { recursive: true });
-    const staging = `${file}.${String(process.pid)}`;
-    writeFileSync(staging, JSON.stringify(output));
-    renameSync(staging, file);
-  });
-}
-
 export function probeJava(
   java: string,
   args: readonly string[],
@@ -84,7 +69,7 @@ export function probeJava(
   }
   const result = spawn(java, [...args], { encoding: 'utf8' });
   if (file !== undefined && result.error === undefined && result.status === 0) {
-    writeProbe(file, { stdout: result.stdout, stderr: result.stderr });
+    storeJson(file, { stdout: result.stdout, stderr: result.stderr });
   }
   return result;
 }

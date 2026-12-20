@@ -1,15 +1,8 @@
 import { createHash } from 'node:crypto';
-import {
-  fstatSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  type Stats,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { fstatSync, readFileSync, type Stats, statSync } from 'node:fs';
 import path from 'node:path';
-import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../core/tooling/build-once/build-once.mts';
+import { storedJson, storeJson } from '../../../../shared/filesystem.mts';
+import { hostEnvironment } from '../host/config/host-environment.config.mts';
 import { entryText, withHandle } from '../../../../shared/archives/zip-entries.mts';
 import { zipEntryOf } from '../../../../shared/archives/zip-entry.mts';
 import {
@@ -56,27 +49,27 @@ type Archive = {
   readonly digest: string;
 };
 
-const remembered = new Map<string, JarFacts>();
-
 function isModuleInfo(name: string): boolean {
   return name === MODULE_INFO || VERSIONED_MODULE_INFO.test(name);
 }
 
-function factsOf({ entries, text, digest }: Archive): JarFacts {
-  const textOf = (name: string): string | undefined => {
-    const found = entries.find((entry) => entry.name === name);
-    return found === undefined ? undefined : text(found);
-  };
+function archiveText({ entries, text }: Archive, name: string): string | undefined {
+  const found = entries.find((entry) => entry.name === name);
+  return found === undefined ? undefined : text(found);
+}
+
+function factsOf(archive: Archive): JarFacts {
+  const { entries, digest } = archive;
   const names = new Set(entries.map((entry) => entry.name));
   return {
     holds: MARKERS.filter((name) => names.has(name)),
     services: Object.fromEntries(
       SERVICES.flatMap((name): [string, string][] => {
-        const service = textOf(name);
+        const service = archiveText(archive, name);
         return service === undefined ? [] : [[name, service]];
       }),
     ),
-    manifest: (textOf(MANIFEST) ?? '')
+    manifest: (archiveText(archive, MANIFEST) ?? '')
       .split(LINE_END)
       .filter((line) => MANIFEST_FACT.test(line))
       .join('\n'),
@@ -113,7 +106,7 @@ function readFacts(file: string): JarFacts {
 }
 
 function sharedDirectory(): string | undefined {
-  const directory = process.env[SHARED_BUILD_DIRECTORY_ENVIRONMENT];
+  const directory = hostEnvironment().sharedBuildDirectory;
   return directory === undefined || directory === '' ? undefined : directory;
 }
 
@@ -147,19 +140,6 @@ function factsFrom(value: unknown): JarFacts | undefined {
   return { holds, services: Object.fromEntries(texts), manifest, moduleInfo, digest };
 }
 
-function storedFacts(stored: string): JarFacts | undefined {
-  return factsFrom(valueOr((): unknown => JSON.parse(readFileSync(stored, 'utf8')), undefined));
-}
-
-function storeFacts(stored: string, facts: JarFacts): void {
-  attempt(() => {
-    mkdirSync(path.dirname(stored), { recursive: true });
-    const staging = `${stored}.${String(process.pid)}.tmp`;
-    writeFileSync(staging, JSON.stringify(facts));
-    renameSync(staging, stored);
-  });
-}
-
 /**
  * The facts of an archive file, kept for the whole build in the shared build directory, so every step and module of
  * every process reads a jar once. The key is the file's absolute path, size and modification time. Outside a build
@@ -173,23 +153,21 @@ export function jarFacts(file: string): JarFacts | undefined {
     return undefined;
   }
   const stored = factsFile(directory, file, stats);
-  const known = remembered.get(stored) ?? storedFacts(stored);
+  const known = factsFrom(storedJson(stored));
   if (known !== undefined) {
-    remembered.set(stored, known);
     return known;
   }
   const read = attempt(() => readFacts(file));
   if (!read.ok) {
     return undefined;
   }
-  storeFacts(stored, read.value);
-  remembered.set(stored, read.value);
+  storeJson(stored, read.value);
   return read.value;
 }
 
-/** Whether the archive holds `name`, or undefined when `name` is not one of the entries the facts record. */
-export function factHolds(facts: JarFacts, name: string): boolean | undefined {
-  return MARKERS.includes(name) ? facts.holds.includes(name) : undefined;
+/** Whether `name` is one of the entries the facts record in `holds`. */
+export function recordsEntry(name: string): boolean {
+  return MARKERS.includes(name);
 }
 
 /** The text of a service file the facts record, undefined when the archive has none. */
@@ -198,8 +176,11 @@ export function serviceText(facts: JarFacts, service: string): string | undefine
 }
 
 /** The text of a service file in an archive: from the build's facts, else read from the archive, which may throw. */
-export function archiveService(file: string, service: string): string | undefined {
-  const facts = SERVICES.includes(service) ? jarFacts(file) : undefined;
+export function archiveService(
+  file: string,
+  service: typeof PROCESSOR_SERVICE | typeof CHECKER_SERVICE,
+): string | undefined {
+  const facts = jarFacts(file);
   return facts === undefined ? zipEntryOf(file, service) : serviceText(facts, service);
 }
 

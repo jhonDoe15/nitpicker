@@ -1,3 +1,5 @@
+import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../../core/tooling/build-once/build-once.mts';
+
 export const HOSTS_VARIABLE = 'NITPICKER_TOOL_HOSTS';
 export const HOSTS_OFF_VARIABLE = 'NITPICKER_NO_TOOL_HOSTS';
 export const TRACE_VARIABLE = 'NITPICKER_TOOL_HOSTS_TRACE';
@@ -12,6 +14,7 @@ export type HostEnvironment = {
   readonly javaOptionVariables: readonly (string | undefined)[];
   readonly searchPath: string;
   readonly cacheHome: string | undefined;
+  readonly sharedBuildDirectory: string | undefined;
 };
 
 export function hostEnvironment(variables: NodeJS.ProcessEnv = process.env): HostEnvironment {
@@ -23,6 +26,7 @@ export function hostEnvironment(variables: NodeJS.ProcessEnv = process.env): Hos
     javaOptionVariables: JAVA_OPTION_VARIABLES.map((name) => variables[name]),
     searchPath: variables['PATH'] ?? '',
     cacheHome: variables['XDG_CACHE_HOME'],
+    sharedBuildDirectory: variables[SHARED_BUILD_DIRECTORY_ENVIRONMENT],
   };
 }
 

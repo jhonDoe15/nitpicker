@@ -2,15 +2,20 @@ import {
   closeSync,
   existsSync,
   lstatSync,
+  mkdirSync,
   openSync,
   readdirSync,
   readFileSync,
+  renameSync,
   statSync,
+  writeFileSync,
   writeSync,
 } from 'node:fs';
 import type { Dirent } from 'node:fs';
 import path from 'node:path';
 import { depthFirst } from './traversal.mts';
+import { attempt } from './values/attempt/attempt.mts';
+import { parseJson } from './values/readers.mts';
 
 const ABSENT_CODES: ReadonlySet<unknown> = new Set(['ENOENT', 'ENOTDIR']);
 
@@ -148,4 +153,21 @@ export function writeLines<T>(
   } finally {
     closeSync(descriptor);
   }
+}
+
+export function storedJson(file: string): unknown {
+  try {
+    return parseJson(readFileSync(file, 'utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
+export function storeJson(file: string, value: unknown): void {
+  attempt(() => {
+    mkdirSync(path.dirname(file), { recursive: true });
+    const staging = `${file}.${String(process.pid)}`;
+    writeFileSync(staging, JSON.stringify(value));
+    renameSync(staging, file);
+  });
 }

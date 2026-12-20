@@ -2,7 +2,7 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { type ZipRead, readZipOrFailure } from '../../../../../shared/archives/zip-entries.mts';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
-import { factHolds, jarFacts } from '../../jar-facts/jar-facts.mts';
+import { jarFacts, recordsEntry } from '../../jar-facts/jar-facts.mts';
 
 const PROCESSOR_SERVICE = 'META-INF/services/javax.annotation.processing.Processor';
 const ARCHIVE_NAME = /\.(?:jar|zip)$/iu;
@@ -29,11 +29,6 @@ export type EntryHolds = (entry: string, name: string) => boolean;
 /** Reads an archive file for `archiveLookup`; the default is the whole-directory zip read. */
 export type ArchiveRead = (file: string) => ZipRead;
 
-function buildHolds(entry: string, name: string): boolean | undefined {
-  const facts = jarFacts(entry);
-  return facts === undefined ? undefined : factHolds(facts, name);
-}
-
 /**
  * The check whether a path entry holds a named file, for one run over a project's source sets, which share most class
  * path jars. It keeps each jar's entry names, so a jar is read once for all names, and never checks whether a jar
@@ -43,6 +38,18 @@ function buildHolds(entry: string, name: string): boolean | undefined {
  */
 export function archiveLookup(read: ArchiveRead = readZipOrFailure): EntryHolds {
   const names = new Map<string, ReadonlySet<string>>();
+  function archiveHolds(entry: string, name: string): boolean {
+    const facts = read === readZipOrFailure && recordsEntry(name) ? jarFacts(entry) : undefined;
+    if (facts !== undefined) {
+      return facts.holds.includes(name);
+    }
+    const zip = read(entry);
+    if (zip.kind !== 'zip') {
+      return true;
+    }
+    names.set(path.resolve(entry), zip.zip.names);
+    return zip.zip.names.has(name);
+  }
   return (entry, name) => {
     const known = names.get(path.resolve(entry));
     if (known !== undefined) {
@@ -58,16 +65,7 @@ export function archiveLookup(read: ArchiveRead = readZipOrFailure): EntryHolds 
     if (javacSkips(entry)) {
       return false;
     }
-    const recorded = read === readZipOrFailure ? buildHolds(entry, name) : undefined;
-    if (recorded !== undefined) {
-      return recorded;
-    }
-    const zip = read(entry);
-    if (zip.kind !== 'zip') {
-      return true;
-    }
-    names.set(path.resolve(entry), zip.zip.names);
-    return zip.zip.names.has(name);
+    return archiveHolds(entry, name);
   };
 }
 

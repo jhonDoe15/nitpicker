@@ -15,18 +15,21 @@ import { centralDirectory } from '../../../../shared/archives/zip-entries.mts';
 import { zipOf } from '../../../../shared/test-support/archives/zip-writer.mts';
 import { temporaryRootMaker } from '../../__tests__/temporary-roots.mts';
 import { lombokVersions, runsProcessors } from '../errorprone/engine-arguments.mts';
-import { hasCheckPlugins, immutableInReach } from '../errorprone/skip/runner-checks.mts';
+import { hasCheckPlugins, IMMUTABLE, immutableInReach } from '../errorprone/skip/runner-checks.mts';
 import { isJavaModule } from '../lint/lint-arguments.mts';
+import { lintFingerprint } from '../lint/lint-baseline.mts';
+import { javaPlan } from '../lint/test-support/lint-project.mts';
 import { archiveLookup } from '../spotbugs/processors/processor-entries.mts';
 import { processorKind } from '../spotbugs/spotbugs-lombok.mts';
 import { lombokVersionOf } from '../spotbugs/spotbugs-lombok-version.mts';
 import {
+  archiveService,
   CHECKER_SERVICE,
-  factHolds,
   factsJavaModule,
   type JarFacts,
   jarFacts,
   PROCESSOR_SERVICE,
+  recordsEntry,
   serviceText,
 } from './jar-facts.mts';
 
@@ -61,7 +64,7 @@ function pluginEntries(version: JarVersion): Record<string, string> {
   return {
     'pad/a': '',
     [CHECKER_SERVICE]: first ? 'com.example.Check\n' : '#com.example.Chec\n',
-    [`com/google/errorprone/annotations/${first ? 'Immutable' : 'Immutablf'}.class`]: '',
+    [`com/google/errorprone/annotations/${first ? IMMUTABLE : 'Immutablf'}.class`]: '',
     [first ? 'module-info.class' : 'module-info.clasz']: '',
   };
 }
@@ -118,6 +121,12 @@ function storedKinds(shared: string, names: readonly string[]): string[] {
 
 function sha256(...parts: readonly (string | Buffer)[]): string {
   return parts.reduce((hash, part) => hash.update(part), createHash('sha256')).digest('hex');
+}
+
+function lintDigest(file: string): string {
+  const directory = centralDirectory(file);
+  const bytes = directory.kind === 'directory' ? directory.bytes : Buffer.alloc(0);
+  return sha256(`zip ${String(statSync(file).size)}\0`, bytes);
 }
 
 function factsOf(file: string): JarFacts {
@@ -177,8 +186,9 @@ describe('jarFacts', () => {
     const names = storedNames(shared);
     const other = inBuild();
     mkdirSync(path.join(other, 'jar-facts'));
+    const malformed = JSON.stringify({ services: { [PROCESSOR_SERVICE]: 1 } });
     for (const [index, name] of names.entries()) {
-      writeFileSync(path.join(other, 'jar-facts', name), index === 0 ? 'not json' : '{}');
+      writeFileSync(path.join(other, 'jar-facts', name), index === 0 ? 'not json' : malformed);
     }
     writeJars(root, 'rewritten');
 
@@ -191,10 +201,11 @@ describe('jarFacts', () => {
     const root = temporary();
     const jar = path.join(root, 'plugin.jar');
     writeJar(jar, pluginEntries('first'));
-    writeFileSync(path.join(root, 'broken.jar'), 'not a zip archive');
+    const broken = path.join(root, 'broken.jar');
+    writeFileSync(broken, 'not a zip archive');
     const outside = jarFacts(jar);
     const shared = inBuild();
-    const paths = [root, path.join(root, 'absent.jar'), path.join(root, 'broken.jar')];
+    const paths = [root, path.join(root, 'absent.jar'), broken];
 
     expect([outside, ...paths.map((file) => jarFacts(file))]).toEqual([
       undefined,
@@ -202,6 +213,7 @@ describe('jarFacts', () => {
       undefined,
       undefined,
     ]);
+    expect(lombokVersions(['-processorpath', broken])).toEqual([]);
     expect(readdirSync(shared)).toEqual([]);
   });
 
@@ -216,33 +228,53 @@ describe('jarFacts', () => {
     });
     const wide = path.join(root, 'wide.jar');
     writeFileSync(wide, zipOf({ 'a.txt': '' }, { zip64: true }));
-    const directory = centralDirectory(jar);
-    const bytes = directory.kind === 'directory' ? directory.bytes : Buffer.alloc(0);
     const facts = factsOf(jar);
 
     expect([
-      factHolds(facts, CHECKER_SERVICE),
-      factHolds(facts, PROCESSOR_SERVICE),
-      factHolds(facts, 'com/google/errorprone/annotations/Immutable.class'),
-      factHolds(facts, 'pad/a'),
+      facts.holds,
+      recordsEntry(PROCESSOR_SERVICE),
+      recordsEntry('pad/a'),
       serviceText(facts, CHECKER_SERVICE),
       serviceText(facts, PROCESSOR_SERVICE),
+      archiveService(jar, CHECKER_SERVICE),
       factsJavaModule(facts),
       facts.digest,
     ]).toEqual([
+      [CHECKER_SERVICE, `com/google/errorprone/annotations/${IMMUTABLE}.class`],
       true,
       false,
-      true,
-      undefined,
       'com.example.Check\n',
       undefined,
+      'com.example.Check\n',
       true,
-      sha256(`zip ${String(statSync(jar).size)}\0`, bytes),
+      lintDigest(jar),
     ]);
-    expect([automatic, wide].map((file) => factsOf(file))).toMatchObject([
-      { manifest: 'Automatic-Module-Name: demo.auto', moduleInfo: false },
-      { digest: sha256(readFileSync(wide)), holds: [] },
+    expect([automatic, wide].map((file) => factsOf(file))).toEqual([
+      {
+        holds: [],
+        services: {},
+        manifest: 'Automatic-Module-Name: demo.auto',
+        moduleInfo: false,
+        digest: lintDigest(automatic),
+      },
+      {
+        holds: [],
+        services: {},
+        manifest: '',
+        moduleInfo: false,
+        digest: sha256(readFileSync(wide)),
+      },
     ]);
     expect(isJavaModule(automatic)).toBe(true);
+  });
+
+  it('gives the lint fingerprint the same jar digest inside a build as outside one', () => {
+    const root = temporary();
+    const plan = javaPlan(root, { classpath: [writeJars(root, 'first').plugin] });
+    const outside = lintFingerprint(plan);
+    const shared = inBuild();
+
+    expect([lintFingerprint(plan), lintFingerprint(plan)]).toEqual([outside, outside]);
+    expect(storedNames(shared)).toHaveLength(1);
   });
 });
