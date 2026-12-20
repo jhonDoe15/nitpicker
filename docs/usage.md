@@ -4576,7 +4576,9 @@ TypeScript 7 (`tsgo`) instead:
 ```
 
 Without a `compiler` setting, nitpicker uses tsgo when no tsrs binary is installed for the
-platform (tsrs publishes Windows, macOS and Linux builds for x64 and arm64, glibc and musl). Set
+platform or none starts (tsrs publishes Windows, macOS and Linux builds for x64 and arm64, glibc and
+musl; the glibc build needs glibc 2.34, and on an older glibc nitpicker uses the static musl build when
+it is installed, then tsgo, and prints one line saying so). Set
 `TSRS_BINARY` to a tsrs executable to use that file instead (nitpicker then uses only that file,
 and uses tsgo when it does not exist). A tsrs that pins another TypeScript version is refused by the engine. A comparison of a change
 checks its base with the compiler the head names, and cached results are keyed on the tsrs build.

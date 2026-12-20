@@ -59,6 +59,24 @@ The preset guides list what a project must provide: [TypeScript](typescript-stri
   Gradle and Maven run through `gradlew.bat`, `mvnw.cmd` or the `gradle.bat` and `mvn.cmd` on the
   `PATH`, and a timed-out build is stopped with `taskkill /T /F`.
 
+## Older Linux and Alpine
+
+nitpicker's engine is a static musl binary, so it runs on any glibc or musl Linux. The native tools
+nitpicker installs are not all static: npm picks each tool's `-gnu` or `-musl` build by libc family
+only, never by glibc version. Before it uses a native tool, nitpicker starts it once with
+`--version`. When the glibc build cannot load (the tsrs and jscpd glibc builds need glibc 2.34),
+it uses the next working option and prints one line naming the tool, the loader error and what runs
+instead:
+
+- **tsrs**: the static musl build when it is installed, otherwise `tsgo`.
+- **jscpd**: the static musl build. On a system with neither a working glibc build nor the musl
+  build (for example Linux arm64 with an old glibc), the duplicates analyzer reports a tool error
+  that names the loader error.
+
+The `old-libc` job of the `platforms` workflow runs the native tools and the TypeScript sample in
+Ubuntu 20.04 (glibc 2.31) and Alpine (musl), and fails when a tool cannot start without a
+replacement.
+
 ## Runtimes
 
 nitpicker is a Node.js tool. It needs Node.js 22.14 or newer, and CI uses Node.js 24. The analyzers
