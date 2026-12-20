@@ -1,4 +1,7 @@
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { jscpdBinary } from '../../../../../../core/tooling/native-binary/jscpd-binary.mts';
+import { describeProcessEnd } from '../../../../../../shared/processes/process-failure.mts';
 import { readFileSync, writeFileSync, realpathSync, unlinkSync } from 'node:fs';
 import type { Finding } from '../../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
@@ -7,7 +10,7 @@ import { existingRoots } from '../../../typed/static-checks.mts';
 import { readLayout } from '../../../typed/head-policy.mts';
 import { trackTemporaryPath } from '../../../typed/tooling.mts';
 import { jscpdConfigOf } from '../../../../preset/typed/tool-config/tool-config-guards.mts';
-import { parseReportJson, runNodeTool } from '../../typed/tooling.mts';
+import { parseReportJson } from '../../typed/tooling.mts';
 import {
   type JscpdConfig,
   type JscpdRun,
@@ -18,6 +21,9 @@ import {
   renamedDuplicatesReport,
   rootsPattern,
 } from '../../typed/repository.mts';
+
+const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
+const JSCPD_TIMEOUT_MS = 10 * 60 * 1000;
 
 function duplicatesJscpdConfig(options: QualityAreaOptions): JscpdConfig {
   const config = layoutJscpdConfig(
@@ -37,13 +43,19 @@ function duplicatesJscpdConfig(options: QualityAreaOptions): JscpdConfig {
 
 function jscpdRunner(options: QualityAreaOptions): JscpdRun {
   return function runJscpd({ configPath, cwd = options.projectRoot }): unknown {
-    return runNodeTool({
-      options,
-      relativeToolPath: 'jscpd/run-jscpd.js',
-      arguments_: ['--config', configPath],
+    const result = spawnSync(jscpdBinary(), ['--config', configPath], {
       cwd,
-      acceptedStatuses: [0],
+      encoding: 'utf8',
+      maxBuffer: MAX_OUTPUT_BYTES,
+      timeout: JSCPD_TIMEOUT_MS,
     });
+    if (result.error !== undefined) {
+      throw result.error;
+    }
+    if (result.status !== 0) {
+      throw new Error(describeProcessEnd(options.kind, result));
+    }
+    return result;
   };
 }
 
