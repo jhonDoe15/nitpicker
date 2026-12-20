@@ -6,12 +6,17 @@ import {
   LOCAL_FIELDS,
   type ZipEntry,
   zipDirectory,
+  zipEntryBytes,
   zipEntryText,
 } from './zip-format.mts';
 
 export type Zip = {
   readonly names: Set<string>;
   text(name: string): string | undefined;
+};
+export type BinaryZip = {
+  readonly names: ReadonlySet<string>;
+  bytes(name: string): Buffer | undefined;
 };
 export type ZipRead =
   | { readonly kind: 'zip'; readonly zip: Zip }
@@ -91,4 +96,42 @@ export function readZipOrFailure(file: string): ZipRead {
   } catch (error) {
     return { kind: 'unreadable', error };
   }
+}
+
+/**
+ * Reads the entry names of an archive from its central directory; `bytes` inflates one entry's data when asked.
+ * A zip64 archive is read whole.
+ */
+export function readBinaryZip(file: string): BinaryZip {
+  const directory = withHandle(file, (handle) => fileDirectory(handle, fstatSync(handle).size));
+  const whole = directory === 'zip64' ? readFileSync(file) : undefined;
+  const entries =
+    whole === undefined
+      ? entriesOf(directory as Exclude<typeof directory, 'zip64'>)
+      : zipDirectory(whole);
+  const byName = new Map(entries.map((entry) => [entry.name, entry]));
+  return {
+    names: new Set(byName.keys()),
+    bytes(name) {
+      const entry = byName.get(name);
+      if (entry === undefined) {
+        return undefined;
+      }
+      if (whole !== undefined) {
+        return zipEntryBytes(whole, entry);
+      }
+      return withHandle(file, (handle) => {
+        const header = bytesAt(handle, entry.localOffset, LOCAL_FIELDS.name);
+        const length =
+          LOCAL_FIELDS.name +
+          header.readUInt16LE(LOCAL_FIELDS.nameLength) +
+          header.readUInt16LE(LOCAL_FIELDS.extraLength) +
+          entry.compressedSize;
+        return zipEntryBytes(bytesAt(handle, entry.localOffset, length), {
+          ...entry,
+          localOffset: 0,
+        });
+      });
+    },
+  };
 }

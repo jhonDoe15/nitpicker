@@ -195,7 +195,7 @@ export function zipDirectory(buffer: Buffer): ZipEntry[] {
   return entriesOf({ bytes: buffer.subarray(base), count, prefix, base });
 }
 
-export function zipEntryText(buffer: Buffer, entry: ZipEntry): string {
+export function zipEntryBytes(buffer: Buffer, entry: ZipEntry): Buffer {
   if (buffer.readUInt32LE(entry.localOffset) !== LOCAL_HEADER) {
     throw new Error(`broken zip local header for ${entry.name}`);
   }
@@ -206,12 +206,16 @@ export function zipEntryText(buffer: Buffer, entry: ZipEntry): string {
     buffer.readUInt16LE(entry.localOffset + LOCAL_FIELDS.extraLength);
   const data = buffer.subarray(dataStart, dataStart + entry.compressedSize);
   if (entry.method === STORED) {
-    return data.toString('utf8');
+    return data;
   }
   if (entry.method === DEFLATED) {
-    return inflateRawSync(data).toString('utf8');
+    return inflateRawSync(data);
   }
   throw new Error(`${entry.name} uses zip compression method ${String(entry.method)}`);
+}
+
+export function zipEntryText(buffer: Buffer, entry: ZipEntry): string {
+  return zipEntryBytes(buffer, entry).toString('utf8');
 }
 
 export function bytesAt(handle: number, start: number, length: number): Buffer {

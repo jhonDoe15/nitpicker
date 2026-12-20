@@ -108,3 +108,13 @@ export function storeDigest(directory: string, key: string, digest: string): voi
     written(directory, fileOf(directory, key, DIGEST_SUFFIX), digest);
   });
 }
+
+export function storedText(directory: string, key: string, suffix: string): string | undefined {
+  return valueOr(() => readFileSync(fileOf(directory, key, suffix), 'utf8'), undefined);
+}
+
+export function storeText(directory: string, key: string, suffix: string, text: string): void {
+  attempt(() => {
+    written(directory, fileOf(directory, key, suffix), text);
+  });
+}
