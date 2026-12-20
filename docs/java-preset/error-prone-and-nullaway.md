@@ -990,6 +990,10 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   constructor reference or class literal in the file, which the file creates exactly once, in a static final field
   of the class itself or of a private static class nested in it (a lazy holder). Everything else keeps the finding
   (`engine/tests/errorprone_thread_local_usage.rs`).
+- `MockitoDoSetup` (#4162): `doReturn(...).when(spy).m()` is not reported when the stubbed variable is a Spring spy,
+  declared with `@SpyBean` or `@MockitoSpyBean`, as it already is for `@Spy` and `Mockito.spy(...)`: `when(spy.m())`
+  runs the real method first, which is why `doReturn` exists. Still reported: `doReturn(...).when(mock).m()` on
+  `@Mock`, `@MockBean` and `@MockitoBean` variables.
 
 ## Checks spared in annotated classes
 

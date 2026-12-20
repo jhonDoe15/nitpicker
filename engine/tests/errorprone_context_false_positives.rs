@@ -1,0 +1,37 @@
+//! Error Prone checks hardened against the context false positives of #4283: each fixture pairs the shapes no longer
+//! reported with the nearest real defects, which still are. These depart from Error Prone on purpose (see the known
+//! differences in docs/java-preset/error-prone-and-nullaway.md).
+use std::path::Path;
+use std::process::Command;
+
+/// The sorted lines the engine reports for one check on a fixture folder under `fixtures/errorprone-fp`. A run that
+/// fails or writes no report yields no lines, which no test expects.
+fn lines(check: &str, fixture: &str, flags: &[&str]) -> Vec<u64> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone-fp").join(fixture);
+    let out = std::env::temp_dir().join(format!("nitpicker-ep-context-fp-{}-{fixture}-{check}.json", std::process::id()));
+    let ran = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&root)
+        .args(["--rules", "_ErrorProne", "--out"])
+        .arg(&out)
+        .args(["--errorprone-only", check])
+        .args(flags)
+        .status()
+        .is_ok_and(|status| status.success());
+    let text = if ran { std::fs::read_to_string(&out).unwrap_or_default() } else { String::new() };
+    let _ = std::fs::remove_file(&out);
+    let report: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+    let mut found: Vec<u64> = report["findings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|finding| finding["rule"] == check)
+        .filter_map(|finding| finding["line"].as_u64())
+        .collect();
+    found.sort_unstable();
+    found
+}
+
+#[test]
+fn mockito_do_setup_skips_spring_spies() {
+    assert_eq!(lines("MockitoDoSetup", "spring-spies", &[]), vec![27, 28, 29]);
+}

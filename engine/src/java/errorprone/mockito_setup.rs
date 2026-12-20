@@ -111,7 +111,13 @@ fn same_spy(context: &Context, spies: &[Node], mock: Node) -> bool {
     })
 }
 
-/// The variable the name stands for is declared with `@Spy`.
+const SPY_ANNOTATIONS: [&str; 3] = [
+    "org.mockito.Spy",
+    "org.springframework.boot.test.mock.mockito.SpyBean",
+    "org.springframework.test.context.bean.override.mockito.MockitoSpyBean",
+];
+
+/// The variable the name stands for is declared with `@Spy`, or with Spring's `@SpyBean` or `@MockitoSpyBean`.
 fn annotated_spy(context: &Context, mock: Node) -> bool {
     let Some(wanted) = reference_key(context, mock) else { return false };
     let mut found = false;
@@ -122,7 +128,7 @@ fn annotated_spy(context: &Context, mock: Node) -> bool {
             _ => None,
         };
         if let Some(holder) = holder.filter(|_| !found) {
-            let spy = annotations_of(holder).into_iter().any(|annotation| annotation_class(context, annotation).is_some_and(|class| class == "org.mockito.Spy"));
+            let spy = annotations_of(holder).into_iter().any(|annotation| annotation_class(context, annotation).is_some_and(|class| SPY_ANNOTATIONS.contains(&class.as_str())));
             found = spy && declared_key(context, part).is_some_and(|declared| declared == wanted);
         }
     });
