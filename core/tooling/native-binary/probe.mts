@@ -2,8 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { statSync } from 'node:fs';
 
 export type BinaryProbe =
-  | { readonly usable: true }
-  | { readonly usable: false; readonly reason: string };
+  { readonly usable: true } | { readonly usable: false; readonly reason: string };
 
 const PROBE_TIMEOUT_MS = 30_000;
 const probes = new Map<string, BinaryProbe>();

@@ -68,10 +68,14 @@ only, never by glibc version. Before it uses a native tool, nitpicker starts it 
 it uses the next working option and prints one line naming the tool, the loader error and what runs
 instead:
 
-- **tsrs**: the static musl build when it is installed, otherwise `tsgo`.
-- **jscpd**: the static musl build. On a system with neither a working glibc build nor the musl
-  build (for example Linux arm64 with an old glibc), the duplicates analyzer reports a tool error
-  that names the loader error.
+- **tsrs**: the static musl build, then `tsgo`.
+- **jscpd**: the static musl build. With no working build the duplicates analyzer reports a tool
+  error that names the loader error.
+
+npm installs the musl builds only on musl systems, so on a glibc system nitpicker downloads the
+static build with `npm pack` into `~/.cache/nitpicker/native` (`NITPICKER_NATIVE_CACHE` changes the
+folder) the first time the glibc build cannot start. Without network access, tsrs falls back to
+`tsgo`.
 
 The `old-libc` job of the `platforms` workflow runs the native tools and the TypeScript sample in
 Ubuntu 20.04 (glibc 2.31) and Alpine (musl), and fails when a tool cannot start without a

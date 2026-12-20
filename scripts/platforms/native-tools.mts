@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { jscpdBinary } from '../../core/tooling/jscpd/jscpd-binary.mts';
+import { jscpdBinary } from '../../core/tooling/native-binary/jscpd-binary.mts';
 import { probeBinary } from '../../core/tooling/native-binary/probe.mts';
 import { PACKAGE_ROOT, resolveTool } from '../../core/tooling/tool-resolution.mts';
 import {

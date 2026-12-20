@@ -1,7 +1,8 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { probeBinary } from '../native-binary/probe.mts';
-import { noteReplacedTool } from '../native-binary/replaced-tool-notice.mts';
+import { fetchedBuild } from './static-build.mts';
+import { probeBinary } from './probe.mts';
+import { noteReplacedTool } from './replaced-tool-notice.mts';
 import { resolveTool } from '../tool-resolution.mts';
 import { isFile } from '../../../shared/filesystem.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
@@ -60,9 +61,14 @@ export function usableJscpdBinary(
 }
 
 export function jscpdBinary(): string {
-  const { root } = resolveTool(TOOL);
+  const { root, version } = resolveTool(TOOL);
   const packages = jscpdPackages(process.platform, process.arch, hasGlibc());
-  const { file, failures } = usableJscpdBinary(packages, (name) => installedBinary(root, name));
+  const { file, failures } = usableJscpdBinary(
+    packages,
+    (name) =>
+      installedBinary(root, name) ??
+      (name.endsWith('-musl') ? fetchedBuild(name, version, `bin/${EXECUTABLE}`) : undefined),
+  );
   for (const { name, reason } of failures) {
     noteReplacedTool(`jscpd (${name})`, reason, 'the static musl build');
   }

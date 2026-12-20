@@ -33,7 +33,10 @@ describe.skipIf(process.platform === 'win32')('probeBinary', () => {
   });
 
   it('reports the exit status when the binary says nothing', () => {
-    expect(probeBinary(script('exit 3'))).toEqual({ usable: false, reason: 'exited with status 3' });
+    expect(probeBinary(script('exit 3'))).toEqual({
+      usable: false,
+      reason: 'exited with status 3',
+    });
   });
 
   it('reports a missing file', () => {

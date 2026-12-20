@@ -14,7 +14,7 @@ function warnedLines(): Set<string> {
   return created;
 }
 
-export function replacedToolMessage(tool: string, reason: string, instead: string): string {
+function replacedToolMessage(tool: string, reason: string, instead: string): string {
   return `${tool} cannot start (${reason}); using ${instead} instead.`;
 }
 

@@ -199,7 +199,8 @@ jobs:
   # The native tools the TypeScript run installs, on systems older or different from the runner: Ubuntu 20.04
   # (glibc 2.31) and Alpine (musl). npm installs a tool's build by libc family, so a registry install on these
   # systems has no musl tsrs on glibc and no gnu tsrs on musl; package-lock.json does not record libc, so `npm ci`
-  # installs both, and the step in the container removes the builds a real install would not have. The step
+  # installs both, and the step in the container removes the builds a real install would not have; nitpicker
+  # then fetches the static musl build of tsrs and jscpd from npm into its cache. The step
   # fails if a native tool cannot start without a replacement, or if the sample reports a tool that cannot start.
   old-libc:
     name: old libc ${{ matrix.name }}
@@ -214,7 +215,7 @@ jobs:
           - name: ubuntu-20.04
             image: ubuntu:20.04
             prepare: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates
-            remove: node_modules/@tsrs/linux-x64-musl
+            remove: node_modules/@tsrs/linux-x64-musl node_modules/jscpd-linux-x64-musl
           - name: alpine
             image: node:24-alpine
             prepare: apk add --no-cache git

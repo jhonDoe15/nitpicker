@@ -14,7 +14,7 @@ import { headJscpdSettings, layeredJscpdConfig, renamedJscpdSettings } from './c
 import type { JscpdSettings } from './config.mts';
 import { trackTemporaryPath, untrackTemporaryPath } from '../temporary-files.mts';
 import { resolveTool } from '../tool-resolution.mts';
-import { jscpdBinary } from './jscpd-binary.mts';
+import { jscpdBinary } from '../native-binary/jscpd-binary.mts';
 import { rootsPattern } from './skipped-folders.mts';
 import { describeProcessEnd as untypedDescribeProcessEnd } from '../../../shared/processes/process-failure.mts';
 

@@ -11,6 +11,7 @@ import { isFile } from '../../../../shared/filesystem.mts';
 import { readHeadPolicyFile } from '../../../../shared/head-policy.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { fetchedBuild } from '../../../../core/tooling/native-binary/static-build.mts';
 import { noteTsrsReplacedByTsgo, resolveTsrs, tsrsPackages } from './tsrs/tsrs-build.mts';
 import type { TsrsResolution } from './tsrs/tsrs-build.mts';
 
@@ -92,7 +93,11 @@ function tsrsResolution(searchFrom: string, environment: Environment): TsrsResol
   const packageRoot = path.dirname(realpathSync(manifest));
   return resolveTsrs(
     tsrsPackages(process.platform, process.arch, hasGlibc()),
-    (name) => installedIn(packageRoot, name, TSRS_EXECUTABLE),
+    (name) =>
+      installedIn(packageRoot, name, TSRS_EXECUTABLE) ??
+      (name.endsWith('-musl')
+        ? fetchedBuild(name, TSRS_VERSION, TSRS_EXECUTABLE, environment)
+        : undefined),
   );
 }
 
