@@ -4,6 +4,7 @@ import { neutralGit } from './git-command.mts';
 import { hasRepositoryMarker, inheritedRule, posixRelative } from './tree-walk.mts';
 import { byText } from '../text-order/by-text.mts';
 import type { GitResult, ListedEntry, TreeListing } from './project-files-types.mts';
+import { isRunFile } from './folders/entry-digests.mts';
 
 const SUBMODULES_FILE = '.gitmodules';
 const LIST_FILES = 'ls-files';
@@ -112,7 +113,7 @@ function presentEntries(
       const kind = staged === CHECKED ? kindOf(path.join(top, ...file.split('/'))) : staged;
       return { file, kind };
     })
-    .filter(({ kind }) => LISTED_KINDS.has(kind));
+    .filter(({ file, kind }) => LISTED_KINDS.has(kind) && !isRunFile(file));
 }
 
 function withoutListedContent(entries: readonly string[]): string[] {

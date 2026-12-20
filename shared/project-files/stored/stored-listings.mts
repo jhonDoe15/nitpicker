@@ -8,11 +8,12 @@ export const STORED_LISTINGS_VARIABLE = 'NITPICKER_PROJECT_LISTINGS';
 
 export const STORED_LISTINGS_OFF = 'off';
 
-const FORMAT = 1;
+const FORMAT = 2;
 
 export type StampedListing = {
   readonly tree: TreeListing;
   readonly folders: string[];
+  readonly digests: string[];
   readonly paths: string[];
   readonly times: number[];
   readonly stampedAt: number;
@@ -49,7 +50,7 @@ function itemsIn<Item>(
   return Array.isArray(value) && items.every(accepts) ? items.filter(accepts) : undefined;
 }
 
-const TEXT_LISTS = ['files', 'links', 'submodules', 'gitPaths', 'folders'];
+const TEXT_LISTS = ['files', 'links', 'submodules', 'gitPaths', 'folders', 'digests'];
 const IGNORE_FILE = '.gitignore';
 
 function isStoredFor(record: unknown, top: string): boolean {
@@ -69,13 +70,19 @@ function listingOf(record: unknown, top: string): StampedListing | undefined {
   if (lists === undefined || times === undefined || typeof stampedAt !== 'number') {
     return undefined;
   }
-  const [files = [], links = [], submodules = [], gitPaths = [], folders = []] = lists;
+  const [files = [], links = [], submodules = [], gitPaths = [], folders = [], digests = []] =
+    lists;
   const tree = { files, links: new Set(links), submodules: new Set(submodules), gitPaths };
   const paths = stampedPaths(top, tree, folders);
-  return times.length === paths.length ? { tree, folders, paths, times, stampedAt } : undefined;
+  return times.length === paths.length && digests.length === folders.length
+    ? { tree, folders, digests, paths, times, stampedAt }
+    : undefined;
 }
 
-function recordOf(top: string, { tree, folders, times, stampedAt }: StampedListing): object {
+function recordOf(
+  top: string,
+  { tree, folders, digests, times, stampedAt }: StampedListing,
+): object {
   return {
     format: FORMAT,
     top,
@@ -84,6 +91,7 @@ function recordOf(top: string, { tree, folders, times, stampedAt }: StampedListi
     submodules: [...tree.submodules],
     gitPaths: tree.gitPaths,
     folders,
+    digests,
     times,
     stampedAt,
   };

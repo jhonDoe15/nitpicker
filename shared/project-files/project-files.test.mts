@@ -38,6 +38,16 @@ describe('projectFilePaths in a Git checkout', () => {
     expect(projectFilePaths(root)).toEqual(['README.md', 'src/a.mjs', 'src/deep/b.mjs']);
   });
 
+  it("leaves the run's own temporary files out of the listing", () => {
+    const root = gitProject({
+      ...SOURCES,
+      'src/.nitpicker-diff-typecheck.json': '{}',
+      '.nitpicker-diff-knip/config.json': '{}',
+    });
+
+    expect(projectFilePaths(root)).toEqual(['README.md', 'src/a.mjs', 'src/deep/b.mjs']);
+  });
+
   it('trusts an empty listing when every file of the repository is ignored', () => {
     const root = gitProject({ 'a.log': '', 'sub/b.log': '' }, { ignored: ['*.log'] });
 
@@ -249,6 +259,7 @@ describe('the cached listing of a tree', () => {
     const load = vi.fn(() => listing(submodules));
     const relist = vi.fn(() => relisted);
     cachedTree(top, { load, relist });
+    writeFileSync(path.join(top, 'a', 'new.txt'), '');
     utimesSync(path.join(top, 'a'), CHANGED_TIME, CHANGED_TIME);
     const tree = cachedTree(top, { load, relist });
     return { tree, loads: load.mock.calls.length, relists: relist.mock.calls };
