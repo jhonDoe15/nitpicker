@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../test-support/temp-projects.mts';
@@ -15,8 +15,10 @@ const SESSION_ENGINE = [
   "fs.appendFileSync(log, args.join(' ') + '\\n');",
   "if (args.includes('session')) {",
   "  const inbox = args[args.indexOf('--inbox') + 1];",
-  "  fs.writeFileSync(path.join(inbox, 'session.json'), '{}');",
+  "  fs.writeFileSync(path.join(inbox, 'alive'), String(Date.now()));",
+  "  fs.writeFileSync(path.join(inbox, 'session.json'), JSON.stringify({ pid: process.pid }));",
   '  const wait = setInterval(() => {',
+  "    fs.writeFileSync(path.join(inbox, 'alive'), String(Date.now()));",
   "    if (fs.existsSync(path.join(inbox, 'finish'))) {",
   "      fs.rmSync(path.join(inbox, 'session.json'));",
   '      clearInterval(wait);',
@@ -128,6 +130,21 @@ describe('build sessions', () => {
 
     expect(existsSync(sessions?.directory ?? '')).toBe(false);
     expect(variables[SESSIONS_VARIABLE]).toBeUndefined();
+  });
+
+  it('does not wait for, or hand requests to, a session that died', () => {
+    const sessions = openBuildSessions({});
+    const directory = sessions?.directory ?? '';
+    const dead = path.join(directory, 'dead');
+    mkdirSync(dead);
+    writeFileSync(path.join(dead, 'session.json'), JSON.stringify({ pid: 2 ** 22 + 1 }));
+    writeFileSync(path.join(dead, 'alive'), String(Date.now()));
+    const started = Date.now();
+
+    sessions?.stop();
+
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(existsSync(directory)).toBe(false);
   });
 
   it('does not open a second folder inside one, or when switched off', () => {

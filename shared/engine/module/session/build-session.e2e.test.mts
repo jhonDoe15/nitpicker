@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../test-support/temp-projects.mts';
 import { findEngine } from '../../engine-binary.mts';
 import { engineLaunch } from '../../engine-run.mts';
@@ -56,8 +56,11 @@ function sessionPid(directory: string): number {
 }
 
 describe.skipIf(!enabled)('the build session of the engine', () => {
-  const sessions = openBuildSessions();
-  afterEach(() => {
+  let sessions: ReturnType<typeof openBuildSessions>;
+  beforeAll(() => {
+    sessions = openBuildSessions();
+  });
+  afterAll(() => {
     sessions?.stop();
   });
 
@@ -79,6 +82,5 @@ describe.skipIf(!enabled)('the build session of the engine', () => {
 
     expect(existsSync(reports.cpd)).toBe(true);
     expect(readFileSync(reports.structure, 'utf8')).toBe(first);
-    writeFileSync(path.join(root, 'done'), '');
   });
 });

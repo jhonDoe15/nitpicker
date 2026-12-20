@@ -6,8 +6,8 @@
 // starts another one. A call whose process dies fails alone, and the next call gets a new process.
 // Without the server script, with -Pnitpicker.nodeCalls=false or NITPICKER_NODE_CALLS_OFF=1, or when no
 // process starts, run gives null and the caller starts a process of its own, as before. With
-// -Pnitpicker.engineSessions=<folder> gives each call NITPICKER_ENGINE_SESSIONS (the build's engine sessions).
 // NITPICKER_NODE_CALLS_TRACE set to a file, each started process and each served call adds a line to it.
+// -Pnitpicker.engineSessions=<folder> gives each call NITPICKER_ENGINE_SESSIONS (the build's engine sessions).
 import org.gradle.api.services.BuildServiceParameters
 
 def gradleDirectory = buildscript.sourceFile.parentFile.parentFile
