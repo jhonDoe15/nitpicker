@@ -285,14 +285,14 @@ jobs:
           npx prettier --write nitpicker.config.json
           checkout_date="$(git show --no-patch --format=%cI HEAD)"
           GIT_AUTHOR_DATE="$checkout_date" GIT_COMMITTER_DATE="$checkout_date" git -c user.name=nitpicker -c user.email=nitpicker@users.noreply.github.com commit --quiet --no-verify -m 'CI time budgets' -- nitpicker.config.json
-      # Check each pull request against the base commit of its event, and each push to integration
+      # Check each pull request against the tip of its target branch, and each push to integration
       # against the tip it replaced, so a push run gates what that push changed. Pushes to main and
       # manual runs compare against origin/main. Each shard writes its reports before returning.
       - name: nitpicker on itself, one shard
         env:
           SHARD: ${{ matrix.shard }}
           SHARD_COUNT: ${{ strategy.job-total }}
-          SELF_GATE_BASE: ${{ github.event.pull_request.base.sha || (github.ref_name == 'integration' && github.event.before) || 'origin/main' }}
+          SELF_GATE_BASE: ${{ (github.event_name == 'pull_request' && format('origin/{0}', github.base_ref)) || (github.ref_name == 'integration' && github.event.before) || 'origin/main' }}
           NITPICKER_ENGINE: ${{ github.workspace }}/engine/target/release/nitpicker-engine
         run: |
           node core/cli.mts --base "$SELF_GATE_BASE" --shard-count "$SHARD_COUNT" --shard-index "$((SHARD - 1))" \
@@ -352,7 +352,7 @@ jobs:
         if: needs.changes.outputs.files == ''
         env:
           GH_TOKEN: ${{ github.token }}
-          SELF_GATE_BASE: ${{ github.event.pull_request.base.sha || (github.ref_name == 'integration' && github.event.before) || 'origin/main' }}
+          SELF_GATE_BASE: ${{ (github.event_name == 'pull_request' && format('origin/{0}', github.base_ref)) || (github.ref_name == 'integration' && github.event.before) || 'origin/main' }}
         run: |
           base=$(git merge-base "$SELF_GATE_BASE" HEAD || true)
           [ -n "$base" ] || exit 0
@@ -383,7 +383,7 @@ jobs:
         env:
           NITPICKER_TEST_RESULTS: reports/test-results
           NITPICKER_BASE_TEST_RESULTS: ${{ steps.base-run.outputs.run != '' && 'reports/base-test-results' || '' }}
-          SELF_GATE_BASE: ${{ github.event.pull_request.base.sha || (github.ref_name == 'integration' && github.event.before) || 'origin/main' }}
+          SELF_GATE_BASE: ${{ (github.event_name == 'pull_request' && format('origin/{0}', github.base_ref)) || (github.ref_name == 'integration' && github.event.before) || 'origin/main' }}
         run: >-
           node core/cli.mts --base "$SELF_GATE_BASE" --analyzer coverage --analyzer crap
           --output reports/self-gate-tests
