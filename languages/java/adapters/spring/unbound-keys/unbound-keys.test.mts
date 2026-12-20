@@ -210,6 +210,42 @@ describe('known keys from the project', () => {
     ]);
   });
 
+  it('reads a constant only from code, across lines, and ignores a dynamic presence check', () => {
+    expect(
+      problemsIn({
+        'src/main/java/shop/Store.java': [
+          'class Store {',
+          '  static final String PREFIX = "server.";',
+          '  String read(Environment environment) {',
+          '    return environment.getProperty(PREFIX',
+          '        + "prot");',
+          '  }',
+          '  Settings bound(Binder binder) { return binder.bind(PREFIX, Settings.class).get(); }',
+          '}',
+        ].join('\n'),
+        [PROPERTIES]: 'server.prot=8080\n',
+      }),
+    ).toEqual([]);
+    expect(
+      problemsIn({
+        'src/main/java/shop/Store.java': [
+          'class Store {',
+          '  static final String PREFIX = "server.";',
+          '  String note = "getProperty(PREFIX)";',
+          '  String dynamic(Environment environment, String name) {',
+          '    return environment.containsProperty(PREFIX + name) ? "" : "";',
+          '  }',
+          '  static final String BAD = "server." + "prot";',
+          '  String unresolved(Environment environment) { return environment.getProperty(BAD); }',
+          '}',
+        ].join('\n'),
+        [PROPERTIES]: 'server.prot=8080\n',
+      }),
+    ).toEqual([
+      `${PROPERTIES}:1 server.prot binds to no property, so Spring ignores it; did you mean server.port?`,
+    ]);
+  });
+
   it('judges keys under a project properties class only for near misses of its members', () => {
     expect(
       problemsIn({

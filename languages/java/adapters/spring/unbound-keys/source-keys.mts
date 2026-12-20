@@ -23,11 +23,15 @@ const LOGGING_SOURCE = /\bsource\s*=\s*"([^"]+)"/gu;
 const READ_CALL =
   /\b(?:getProperty|getRequiredProperty|containsProperty)(?:<[^>]*>)?\s*\(\s*"([^"]+)"\s*([,)+])/gu;
 const BIND_CALL = /\.\s*bind(?:<[^>]*>)?\s*\(\s*"([^"]+)"/gu;
-const CONSTANT_DECLARATION =
-  /\b(?:static\s+final\s+String|const\s+val)\s+([A-Z][A-Z\d_]*)\s*(?::\s*String\s*)?=\s*"([^"\\$\n]*)"/gu;
+const CONSTANT_DECLARATION = new RegExp(
+  String.raw`\b(?:static\s+final\s+String|const\s+val)\s+([A-Z][A-Z\d_]*)\s*` +
+    String.raw`(?::\s*String\s*)?=\s*"([^"\\$\n]*)"` +
+    String.raw`(?=[ \t]*(?:[;})]|\r?\n|\r|$))`,
+  'gu',
+);
 const IDENTIFIER_READ =
-  /\b(getProperty|getRequiredProperty|containsProperty)(?:<[^>]*>)?\s*\(\s*([A-Za-z_][^,()\n]*)/gu;
-const IDENTIFIER_BIND = /\.\s*bind(?:<[^>]*>)?\s*\(\s*([A-Za-z_][^,()\n]*)/gu;
+  /\b(getProperty|getRequiredProperty|containsProperty)(?:<[^>]*>)?\s*\(\s*([A-Za-z_][^,()]*)[,)]/gu;
+const IDENTIFIER_BIND = /\.\s*bind(?:<[^>]*>)?\s*\(\s*([A-Za-z_][^,()]*)[,)]/gu;
 const CONDITION = /@(?:[\w.]*\.)?ConditionalOn\w*Property\s*\(/gu;
 const ENDPOINT =
   /@(?:[\w.]*\.)?(?:\w*Endpoint|ConditionalOnEnabled\w+)\s*\(\s*(?:id\s*=\s*|value\s*=\s*)?"([^"]+)"/gu;
@@ -124,25 +128,33 @@ function evaluated(expression: string, constants: ReadonlyMap<string, string>): 
   return { value, complete: true };
 }
 
+function argumentOf(text: string, match: RegExpMatchArray): string {
+  const argument = match.at(-1) ?? '';
+  const start = (match.index ?? 0) + match[0].length - 1 - argument.length;
+  return text.slice(start, start + argument.length);
+}
+
 function constantKeys(
   text: string,
   constants: ReadonlyMap<string, string>,
 ): ReferenceKeys {
+  const scan = blankLiterals(text);
   const presence: string[] = [];
   const exact: string[] = [];
   const open: string[] = [];
-  for (const [, method = '', expression = ''] of text.matchAll(IDENTIFIER_READ)) {
-    const { value, complete } = evaluated(expression, constants);
-    if (complete && method === 'containsProperty') {
+  for (const match of scan.matchAll(IDENTIFIER_READ)) {
+    const { value, complete } = evaluated(argumentOf(text, match), constants);
+    const presenceCheck = match[1] === 'containsProperty';
+    if (complete && presenceCheck) {
       presence.push(value);
     } else if (complete) {
       exact.push(value);
-    } else if (value.includes('.')) {
+    } else if (!presenceCheck && value.includes('.')) {
       open.push(value);
     }
   }
-  for (const [, expression = ''] of text.matchAll(IDENTIFIER_BIND)) {
-    const { value, complete } = evaluated(expression, constants);
+  for (const match of scan.matchAll(IDENTIFIER_BIND)) {
+    const { value, complete } = evaluated(argumentOf(text, match), constants);
     if (complete || value.includes('.')) {
       open.push(value);
     }

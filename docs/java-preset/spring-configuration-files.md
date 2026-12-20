@@ -79,14 +79,18 @@ decides what counts as a literal secret, and `java-spring.mjs` applies the rules
   `getRequiredProperty`, `containsProperty`, `@ConditionalOn...Property`, `springProperty source`
   in logging XML, and `Binder.bind("prefix")`, `getProperty("prefix." + name)` or a key with a
   `$name` template or `%s` part, which accept any key below the fixed part. A reader can also pass a
-  constant: a Java `static final String` or a Kotlin `const val` with an upper-case name and a literal
-  value. The constant resolves alone, qualified (`Keys.PORT`), or concatenated with literals and other
-  constants (`OLD_PREFIX + "uri"`); a declaration in the same file wins, and a name declared with two
-  different values across the project resolves nowhere. `getProperty`, `getRequiredProperty` and
-  `Binder.bind` bind the key or prefix. `containsProperty` is a presence check, so a constant presence read
-  binds a key only when a test source or test resource also writes that key; a production key that only a
-  presence check names still reports; that is a deliberate false-positive hardening of this rule (#4251),
-  not a difference from another tool. Keys compare in relaxed
+  constant: a Java `static final String` or a Kotlin `const val` whose name is upper-case and whose value
+  is one literal with no `$` or backslash. The constant resolves alone, qualified (`Keys.PORT`, by its last
+  segment), or concatenated with literals and other constants (`OLD_PREFIX + "uri"`). A declaration in the
+  same file with one value wins over the project-wide one; a name declared with two different values across
+  the project resolves nowhere. `getProperty`, `getRequiredProperty` and `Binder.bind` bind the key or prefix
+  that resolves. `containsProperty` is a presence check: a constant presence read that resolves fully binds
+  its key only when a test source or test resource also writes that key, and a presence check whose argument
+  does not resolve binds nothing. A production key that only a presence check names still reports. Literal
+  presence checks still bind as before. Not resolved, so their keys can still report: a constant in an
+  interface, a declaration built from several literals, a ternary or a call as the argument, and a parameter
+  that shadows a project-wide constant. This rule is nitpicker's own, so no other tool's parity is at stake;
+  the presence-check choice is a deliberate false-positive hardening (#4251). Keys compare in relaxed
   form; a map or collection property and the keys Spring derives from endpoint and health indicator ids
   (`management.endpoint.<id>.access`, `management.health.<id>.enabled`) accept any suffix. A key is
   judged in full only when the deepest known prefix above it is a metadata `groups` entry, or a prefix

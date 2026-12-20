@@ -109,10 +109,11 @@ export function unboundPropertyProblems(
   );
   return uniqueByLine(written).flatMap(({ path: file, line, key }) => {
     const judged = judgedKey(key);
-    if (index.presence.has(judged) && testWritten.has(judged)) {
+    const verdict = judged === '' ? undefined : unboundKey(index, judged);
+    const presenceOnly = index.presence.has(judged) && testWritten.has(judged);
+    if (verdict !== undefined && !verdict.removed && presenceOnly) {
       return [];
     }
-    const verdict = judged === '' ? undefined : unboundKey(index, judged);
     return verdict === undefined
       ? []
       : [{ path: file, line, key: judged, message: messageOf(key.trim(), verdict) }];
