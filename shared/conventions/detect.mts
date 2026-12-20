@@ -1,5 +1,6 @@
 import { globMatcher } from '../paths/glob.mts';
 import { byText } from '../text-order/by-text.mts';
+import { occurrenceCounts } from '../values/counting/occurrence-counts.mts';
 import { textsOf } from '../values/readers.mts';
 import type { Convention, ConventionSource, Counts, DetectedEntry } from './convention-types.mts';
 
@@ -100,9 +101,8 @@ function sampleFor(
 
 type Tally = {
   readonly definition: Convention;
-  readonly sample: readonly string[];
+  readonly occurrences: ReadonlyMap<string, number>;
   readonly counts: Counts;
-  next: number;
 };
 
 function startingCounts(definition: Convention): Counts {
@@ -111,31 +111,35 @@ function startingCounts(definition: Convention): Counts {
     : Object.fromEntries((definition.options ?? []).map((option): [string, number] => [option, 0]));
 }
 
-function countOption({ definition, counts }: Tally, file: string, text: string | undefined): void {
+type Counted = { readonly file: string; readonly text: string | undefined; readonly times: number };
+
+function countOption({ definition, counts }: Tally, { file, text, times }: Counted): void {
   const option =
     text === undefined && definition.nameOnly !== true
       ? undefined
       : definition.measure?.(text, file);
   if (typeof option === 'string' && option in counts) {
-    counts[option] = (counts[option] ?? 0) + 1;
+    counts[option] = (counts[option] ?? 0) + times;
   }
 }
 
-function countNames({ definition, counts }: Tally, file: string, text: string | undefined): void {
+function countNames({ definition, counts }: Tally, { file, text, times }: Counted): void {
   const names = text === undefined ? [] : textsOf(definition.measure?.(text, file));
   for (const name of new Set(names)) {
-    counts[name] = (counts[name] ?? 0) + 1;
+    counts[name] = (counts[name] ?? 0) + times;
   }
 }
 
 function countFile(tally: Tally, file: string, texts: Texts): void {
-  while (tally.sample[tally.next] === file) {
-    tally.next += 1;
-    if (tally.definition.kind === 'names') {
-      countNames(tally, file, texts.get(file));
-    } else {
-      countOption(tally, file, texts.get(file));
-    }
+  const times = tally.occurrences.get(file) ?? 0;
+  if (times === 0) {
+    return;
+  }
+  const counted = { file, text: texts.get(file), times };
+  if (tally.definition.kind === 'names') {
+    countNames(tally, counted);
+  } else {
+    countOption(tally, counted);
   }
 }
 
@@ -146,11 +150,12 @@ function countedConventions(
 ): Map<string, Counts> {
   const tallies = measured.map((definition): Tally => ({
     definition,
-    sample: samples.get(definition.id) ?? [],
+    occurrences: occurrenceCounts(samples.get(definition.id) ?? []),
     counts: startingCounts(definition),
-    next: 0,
   }));
-  const files = [...new Set(tallies.flatMap(({ sample }) => sample))].toSorted(byText);
+  const files = [
+    ...new Set(tallies.flatMap(({ occurrences }) => [...occurrences.keys()])),
+  ].toSorted(byText);
   for (const file of files) {
     for (const tally of tallies) {
       countFile(tally, file, texts);
