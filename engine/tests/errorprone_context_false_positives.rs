@@ -66,3 +66,8 @@ fn check_return_value_skips_the_fluent_methods_lombok_writes() {
     let flags = ["--lombok", "--checkreturnvalue-packages", "fp", "--classes", classes.to_str().expect("path")];
     assert_eq!(lines("CheckReturnValue", "lombok-builders", &flags), vec![7, 9, 10, 11]);
 }
+
+#[test]
+fn identifier_name_skips_names_that_are_the_serialized_form() {
+    assert_eq!(lines("IdentifierName", "serialized-names", &[]), vec![6, 6, 15, 19, 24, 35]);
+}

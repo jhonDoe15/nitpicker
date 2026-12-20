@@ -17,6 +17,10 @@ pub struct JavaProject {
     pub sources: std::collections::HashMap<String, String>,
     /// Classes whose `Class` object the code names: a class literal, or an `assert`, which reads the top class's.
     pub literals: HashSet<String>,
+    /// Classes whose member names are the form they are written in elsewhere (see `serialized`).
+    pub serialized: std::sync::OnceLock<HashSet<String>>,
+    /// The encoding the run reads its sources in, `None` for the default.
+    pub encoding: Option<crate::engine::encoding::Charset>,
     /// The project's `volatile` fields, as the class that declares them and their name.
     pub volatiles: HashSet<(String, String)>,
     /// The project's final fields initialized to `null`.
@@ -304,6 +308,8 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
         index,
         sources,
         literals,
+        serialized: Default::default(),
+        encoding: options.encoding,
         volatiles,
         null_finals,
         numbers,

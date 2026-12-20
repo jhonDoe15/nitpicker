@@ -1023,6 +1023,17 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   `@lombok.Generated` marker Lombok adds by default from 1.18.34 (earlier, `lombok.addLombokGeneratedAnnotation =
   true`). A method whose name is `with` followed by an upper-case letter or `_` is taken for a `@With` method, which
   hands back a copy, and stays reported, as do `build()`, `toBuilder()` and every other method (`engine/tests/fixtures/errorprone-fp/lombok-builders`).
+- `IdentifierName` (#4129): a name that is the written form of a value is not reported, as a rename changes that
+  form. The constants of an enum are spared when the run turns the enum to or from text: `Shade.valueOf(...)`
+  (also `Enum.valueOf(Shade.class, text)` and `Shade::valueOf`) or `name()` on one of its values. The public
+  instance fields of a class are spared when a Gson or Jackson mapper binds the class (it, or a class holding it in
+  a field, is passed to `fromJson`, `toJson`, `readValue`, `writeValue`, `writeValueAsString`, `convertValue` and the
+  like, as an argument, a class literal or a `TypeToken` or `TypeReference`), or when the class or one of its fields
+  carries a `com.fasterxml.jackson.annotation` or `com.google.gson.annotations` annotation, unless the field names
+  its written form itself with `@SerializedName`, `@JsonProperty` or `@JsonAlias`. The files of the run are read
+  again, one after the other, the first time a name asks.
+  Still reported: locals, parameters, private fields and methods, static fields, enum constants and public fields
+  with no such use or annotation (`engine/tests/fixtures/errorprone-fp/serialized-names`).
 
 ## Checks spared in annotated classes
 
