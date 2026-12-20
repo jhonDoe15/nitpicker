@@ -7,6 +7,7 @@ mod fields;
 mod functional;
 pub(super) mod locations;
 mod locations_fix;
+mod map_fills;
 pub(super) mod marking;
 mod models;
 mod sites;
@@ -579,6 +580,13 @@ impl<'a, 't> Flow<'a, 't> {
                 write(store, path, NONNULL);
             }
         }
+        if let (Some((class, field)), [argument]) = (map_fills::helper_fills(self.context, node, &call), arguments.as_slice()) {
+            if let Some(key) = self.key(*argument) {
+                let base = if field.flags & flag::STATIC != 0 { format!("{class}.{}", field.name) } else { format!("this.{}", field.name) };
+                let path = self.path(format!("{base}.get[{key}]"));
+                write(store, path, NONNULL);
+            }
+        }
         if map_method(resolver, &call, "remove", 1) && arguments.len() == 1 {
             let known = self.map_path(node, arguments[0]).map(|path| read(store, path)).filter(|value| *value != ABSENT);
             if let Some(path) = self.map_path(node, arguments[0]) {
@@ -593,6 +601,9 @@ impl<'a, 't> Flow<'a, 't> {
         }
         let loose = !annotated(self.context, &call.declaring);
         if has_model(resolver, models::NONNULL_RETURNS, &call, loose) {
+            return NONNULL;
+        }
+        if map_method(resolver, &call, "get", 1) && map_fills::filled_for_every_key(self.context, node) {
             return NONNULL;
         }
         let context = self.context;

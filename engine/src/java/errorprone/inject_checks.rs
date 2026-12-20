@@ -1,5 +1,6 @@
 //! Checks on `@Inject`, scope and qualifier annotations: misplaced scopes, repeated qualifiers, missing runtime retention.
 use super::fixes::Fix;
+use super::gradle_managed::in_gradle_managed_type;
 use super::shape::{class_keyword, suppressed_any};
 use super::Context;
 use crate::engine::source::{children, named_children, parent};
@@ -61,7 +62,7 @@ fn is_abstract_or_default(node: Node) -> bool {
 }
 
 pub fn javax_inject_on_abstract_method(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" || !is_abstract_or_default(node) {
+    if node.kind() != "method_declaration" || !is_abstract_or_default(node) || in_gradle_managed_type(context, node) {
         return;
     }
     let found = annotations_of(node).into_iter().find(|annotation| is_one_of(context, *annotation, &["javax.inject.Inject", "jakarta.inject.Inject"]));

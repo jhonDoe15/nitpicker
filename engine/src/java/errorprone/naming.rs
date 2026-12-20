@@ -257,6 +257,9 @@ fn variable_name(context: &Context, matched: Node, name_node: Node, kind: Variab
     if all_of(name, true) || lower_camel(name) || name == "serialVersionUID" {
         return;
     }
+    if matches!(kind, Variable::Field | Variable::Static) && super::naming_external::is_serialized_name(context, matched) {
+        return;
+    }
     let plain = renamed(name, is_static);
     let suggested = fix_initialisms(&plain);
     let fixable = suggested != name && (private || kind == Variable::Local);

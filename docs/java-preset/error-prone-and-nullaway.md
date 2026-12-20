@@ -990,6 +990,64 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   constructor reference or class literal in the file, which the file creates exactly once, in a static final field
   of the class itself or of a private static class nested in it (a lazy holder). Everything else keeps the finding
   (`engine/tests/errorprone_thread_local_usage.rs`).
+- `MockitoDoSetup` (#4162): `doReturn(...).when(spy).m()` is not reported when the stubbed variable is a Spring spy,
+  declared with `@SpyBean` or `@MockitoSpyBean`, as it already is for `@Spy` and `Mockito.spy(...)`: `when(spy.m())`
+  runs the real method first, which is why `doReturn` exists. Still reported: `doReturn(...).when(mock).m()` on
+  `@Mock`, `@MockBean` and `@MockitoBean` variables.
+- `RecordComponentAccessorAnnotationConflict` (#4204): the constructor check looks at the canonical constructor only,
+  the one whose parameters repeat the record components in name and type (types are the same by text or by the
+  type they resolve to). A secondary constructor, which delegates
+  to the canonical one, never drops the component annotations, and a compact constructor was never reported. Still
+  reported: an explicit canonical constructor in the non-compact form whose parameters lack the annotation.
+- `UnnecessarilyVisible`, `JavaxInjectOnAbstractMethod` and `InjectOnConstructorOfAbstractClass` (#4242): not
+  reported in a class that extends or implements any type of the Gradle API (`org.gradle.*`, for example
+  `DefaultTask`, `Plugin` or a `WorkAction`; a class that itself lives in `org.gradle.*` is not one). Gradle generates a subclass of these classes and injects services
+  through `@Inject` abstract getters and constructors. The skip keys on the class's supertypes, not on the
+  annotation: the three checks still report on Guice, Dagger and JSR-330 classes that are no Gradle types, including
+  a class nested in a Gradle type that is no Gradle type itself. The package-private variant of these members is
+  skipped too, as the maintainers did not verify which visibility Gradle accepts.
+- `UnrecognisedJavadocTag` (#4253): a `{@code}`, `{@link}` or `{@linkplain}` in the doc comment of a field Lombok
+  writes accessors from is no longer reported when the comment parser recognised it. Lombok copies the comment to the
+  generated accessors with every position at the start of the field, so Error Prone cannot match a recognised tag to
+  its place and reports each one. A tag the parser cannot read (a missing closing brace) is still reported, once at
+  the field, and so is one in a field that has no accessors written from it
+  (`engine/tests/fixtures/errorprone-fp/lombok-javadoc`, with the class files javac and Lombok 1.18.36 wrote in
+  `lombok-javadoc-classes`).
+- `UnusedNestedClass` (#4254): a nested class carrying `@Conditional`, or an annotation meta-annotated with
+  `@Conditional` (every `@ConditionalOn...` of Spring Boot), is not reported, as Spring reads the member classes of
+  a nested condition (`AnyNestedCondition`, `AllNestedConditions`, `NoneNestedConditions`) by reflection. An
+  unannotated nested class stays reported, also inside a nested condition: such a helper is no condition.
+- `CheckReturnValue` (#4275): a one-argument method that Lombok wrote and that returns its own class is a fluent
+  method and may be dropped: the setters of a Lombok `@Builder` or `@SuperBuilder` builder class and the setters of
+  `@Accessors(chain = true)`. Both are read from the class files of the build (`--classes`) and need the
+  `@lombok.Generated` marker Lombok adds by default from 1.18.34 (earlier, `lombok.addLombokGeneratedAnnotation =
+  true`). A method whose name is `with` followed by an upper-case letter or `_` is taken for a `@With` method, which
+  hands back a copy, and stays reported, as do `build()`, `toBuilder()` and every other method (`engine/tests/fixtures/errorprone-fp/lombok-builders`).
+- `IdentifierName` (#4129): a name that is the written form of a value is not reported, as a rename changes that
+  form. The constants of an enum are spared when the run turns the enum to or from text: `Shade.valueOf(...)`
+  (also `Enum.valueOf(Shade.class, text)` and `Shade::valueOf`) or `name()` on one of its values. The public
+  instance fields of a class are spared when a Gson or Jackson mapper binds the class (it, or a class holding it in
+  a field, is passed to `fromJson`, `toJson`, `readValue`, `writeValue`, `writeValueAsString`, `convertValue` and the
+  like, as an argument, a class literal or a `TypeToken` or `TypeReference`), or when the class or one of its fields
+  carries a `com.fasterxml.jackson.annotation` or `com.google.gson.annotations` annotation, unless the field names
+  its written form itself with `@SerializedName`, `@JsonProperty` or `@JsonAlias`. The files of the run are read
+  again, one after the other, the first time a name asks.
+  Still reported: locals, parameters, private fields and methods, static fields, enum constants and public fields
+  with no such use or annotation (`engine/tests/fixtures/errorprone-fp/serialized-names`).
+- `NullAway` (#4174): a `get(key)` on a map is not taken as `@Nullable` in two closed cases. The map is a private
+  final instance field of enum keys, every constructor of the class either calls `this(...)` or fills it, at the top
+  level of its body and before any `return`, with `for (K key : K.values()) field.put(key, <not null>)` (a `new`
+  expression, an array creation, a string literal, a lambda or a call of a factory of `List`, `Set`, `Map`,
+  `Collections`, `EnumSet` or `Arrays`), no `return` comes before the loop, neither the class nor the field carries a
+  Lombok annotation, the key read is of type `K`, and every other use of
+  the field in the file is `get`, `put`, `putIfAbsent`, `computeIfAbsent`, `containsKey`, `getOrDefault`, `size` or
+  `isEmpty` (no `remove`, `clear`, view, assignment outside a constructor, return or argument). Or the call just before
+  the read is to a private, final or static method of the same class, picked by the type of its parameter, whose one statement is `field.computeIfAbsent(key,
+  ...)`, `field.put(key, <not null>)` or `field.putIfAbsent(key, <not null>)`, possibly behind `if
+  (!field.containsKey(key))` or `if (field.get(key) == null)`, with the key as its parameter (any map field of the class, static ones too): that call settles the
+  entry for the key it is given, as an inline `put` does in NullAway. Every other `get` on a map stays `@Nullable`,
+  among them maps filled from outside the constructor, by a loop that skips a constant, or in a class with a
+  constructor that does not fill them (`engine/tests/fixtures/errorprone-fp/map-fills`).
 
 ## Checks spared in annotated classes
 

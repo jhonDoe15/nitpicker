@@ -12,6 +12,7 @@ use tree_sitter::Node;
 
 const NAME: &str = "CheckReturnValue";
 const VOID: Type = Type::Primitive("void");
+const LOMBOK_GENERATED: &str = "lombok.Generated";
 const PROTO_OWNERS: [&str; 2] = ["com.google.protobuf.MessageLite.Builder", "com.google.protobuf.MutableMessageLite"];
 const PROTO_MUTATORS: [&str; 7] = ["add", "clear", "insert", "merge", "remove", "set", "put"];
 
@@ -22,6 +23,14 @@ fn proto_rule(index: &TypeIndex, declaring: &ClassInfo, method: &Method) -> bool
         index.is_subtype(&declaring.name, owner)
             && (PROTO_MUTATORS.iter().any(|start| name.starts_with(start)) || (accessor && index.is_subtype(&method.returns.name(), owner)))
     })
+}
+
+/// A one-argument method Lombok wrote that hands back its own class: a builder's setter or an `@Accessors(chain = true)`
+/// setter. A `@With` method hands back a copy, whose result matters.
+fn lombok_fluent(declaring: &ClassInfo, method: &Method) -> bool {
+    let wither = method.name.strip_prefix("with").and_then(|rest| rest.chars().next()).is_some_and(|first| !first.is_lowercase());
+    let written = declaring.class_annotations.iter().any(|name| name == LOMBOK_GENERATED) || (method.detail.generated && !wither);
+    method.parameters.len() == 1 && !method.is_static && method.returns.name() == declaring.name && written
 }
 
 /// What the method itself says: `Some(true)` when its result must be used, `Some(false)` when it may be dropped.
@@ -40,6 +49,9 @@ fn method_rules(index: &TypeIndex, declaring: &ClassInfo, method: &Method) -> Op
     }
     if let Some((class, each)) = generated(flag::AUTO_BUILDER) {
         return Some(!(each.parameters.len() == 1 && each.returns.name() == class.name));
+    }
+    if lombok_fluent(declaring, method) {
+        return Some(false);
     }
     let fluent = method.parameters.len() == 1 && method.is_abstract && method.returns.name() == declaring.name;
     (fluent && declaring.flags & flag::DAGGER_BUILDER != 0).then_some(false)

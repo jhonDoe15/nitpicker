@@ -14,6 +14,7 @@ mod manifest;
 pub mod model;
 pub mod project;
 pub mod scope;
+pub mod serialized;
 pub mod super_wildcards;
 pub mod wildcard_names;
 pub mod lombok;

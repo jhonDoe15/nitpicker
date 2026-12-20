@@ -213,6 +213,11 @@ impl Comment {
         Comment { offsets: vec![at; text.len()], text, end: at, limit: at, fixed: true }
     }
 
+    /// Whether this is Lombok's replacement comment, whose positions all fall at the start of the field.
+    pub fn is_rewritten(&self) -> bool {
+        self.fixed
+    }
+
     /// The file offset of a position in the text. The position after the last character is where the text ends.
     /// javac counts one past it for text that ends in a lone `{`, and gives an inline tag left open the place where
     /// the comment's closing delimiter starts: that is the position two past the end here.

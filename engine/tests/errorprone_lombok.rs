@@ -28,7 +28,9 @@
 //! not model: the engine lists those places as `_LombokRewrite` rows, so a run leaves the file to Error Prone.
 //! `fixtures/errorprone-lombok-crashes` holds the code Lombok writes that Error Prone 2.50.0 crashes on with Lombok
 //! 1.18.46 (checked one file at a time): `_Crash` rows name the check per file, so a run leaves it to Error Prone.
-//! The other tests leave `_Crash` rows out.
+//! The other tests leave `_Crash` rows out. The expected rows leave out the places where the engine departs from Error
+//! Prone on purpose (docs/java-preset/error-prone-and-nullaway.md, "Known differences from Error Prone"):
+//! `CheckReturnValue` on the setters Lombok writes into a builder (#4275).
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
