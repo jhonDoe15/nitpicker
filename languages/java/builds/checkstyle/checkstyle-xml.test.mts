@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
@@ -8,6 +8,7 @@ import {
   escaped,
   fileElements,
   mergeReports,
+  readReportWithEngine,
   reportBody,
 } from './checkstyle-xml.mts';
 
@@ -100,5 +101,44 @@ describe('mergeReports', () => {
 
   it('refuses a report without a checkstyle element', () => {
     expect(() => reportBody('<pmd/>')).toThrow('no <checkstyle> element');
+  });
+});
+
+describe('readReportWithEngine', () => {
+  const own =
+    '<?xml version="1.0"?>\n<checkstyle version="13.5.0">\n<file name="/p/C.java">\n</file>\n</checkstyle>\n';
+
+  function reportsWith(plan: boolean) {
+    const root = projectWith({});
+    const task = path.join(root, 'checkstyle-guards', 'checkstyleMain');
+    mkdirSync(task, { recursive: true });
+    writeFileSync(path.join(root, 'checkstyle.xml'), own);
+    const engine = path.join(task, 'checkstyle-engine.xml');
+    writeFileSync(engine, checkstyleXml('13.5.0', fileElements(['/p/A.java'], [ROW])));
+    if (plan) {
+      const report = path.join(root, 'checkstyle.xml');
+      writeFileSync(
+        path.join(task, 'merge-plan.json'),
+        JSON.stringify({ report, engineReport: engine }),
+      );
+    }
+    return root;
+  }
+
+  it('adds the engine files when the task left a merge plan, without touching the file', () => {
+    const root = reportsWith(true);
+    const merged = readReportWithEngine(root, 'checkstyle.xml');
+    expect(ingestCheckstyle(merged, { root: '/' }).findings.map((finding) => finding.path)).toEqual(
+      ['p/A.java'],
+    );
+    expect(readFileSync(path.join(root, 'checkstyle.xml'), 'utf8')).toBe(own);
+    expect(readReportWithEngine(root, 'checkstyle.xml')).toBe(merged);
+  });
+
+  it('reads a report as it is without a merge plan or for another report', () => {
+    expect(readReportWithEngine(reportsWith(false), 'checkstyle.xml')).toBe(own);
+    const root = reportsWith(true);
+    writeFileSync(path.join(root, 'checkstyle-test.xml'), own);
+    expect(readReportWithEngine(root, 'checkstyle-test.xml')).toBe(own);
   });
 });
