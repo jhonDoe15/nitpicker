@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { cachedValue } from '../../../../../shared/values/caching/cached-value.mts';
+import { latestOnly } from '../../../../../shared/values/caching/latest-only.mts';
 import { fieldOf, isPlainObject } from '../../../../../shared/values/readers.mts';
 import { childrenOf } from '../../../preset/eslint-plugin/rules/loops/loop-shapes.mts';
 import { isNode, type VisitorKeys } from '../../../preset/eslint-plugin/rules/typed/node-views.mts';
@@ -48,18 +49,15 @@ function isProgram(value: unknown): value is TSESTree.Program {
   return isNode(value) && value.type === AST_NODE_TYPES.Program;
 }
 
-type LastParse = { readonly file: string; readonly text: string; readonly result: ProgramResult };
+type ParseInput = { readonly text: string; readonly file: string };
 
-const last: { parse: LastParse | undefined } = { parse: undefined };
+const latestProgram = latestOnly(
+  ({ text, file }: ParseInput) => parsedProgram(text, file),
+  (left, right) => left.file === right.file && left.text === right.text,
+);
 
 export function parseProgram(text: string, file: string): ProgramResult {
-  const known = last.parse;
-  if (known?.file === file && known.text === text) {
-    return known.result;
-  }
-  const result = parsedProgram(text, file);
-  last.parse = { file, text, result };
-  return result;
+  return latestProgram({ text, file });
 }
 
 function parsedProgram(text: string, file: string): ProgramResult {
