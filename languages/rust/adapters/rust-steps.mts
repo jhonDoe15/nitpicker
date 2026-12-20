@@ -11,6 +11,10 @@ import { lintFindings } from './lint/lint-findings.mts';
 import { formatFindings, unformattedFiles } from './format/rustfmt-check.mts';
 import { readRustSources } from './structure/rust-sources.mts';
 import { rustStructureFindings } from './structure/rust-structure.mts';
+import {
+  rustFunctionFindings,
+  rustNearDuplicateFindings,
+} from './structure/engine/engine-findings.mts';
 import { rustRuleFindings } from './rules/engine-rules.mts';
 import { buildSkipped } from './source-only/build-skipped.mts';
 import { textOf, fieldOf } from '../../../shared/values/readers.mts';
@@ -126,6 +130,8 @@ function cargoFindings(
 function sourceFindings(context: RustContext, { sources, policy, failures }: Steps): FindingRow[] {
   return [
     ...rustStructureFindings(sources, policy),
+    ...rustFunctionFindings(context, sources),
+    ...rustNearDuplicateFindings(context, sources, policy),
     ...(attempt(() => rustRuleFindings(context, sources), failures) ?? []),
   ];
 }
