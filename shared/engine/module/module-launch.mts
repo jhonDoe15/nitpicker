@@ -16,6 +16,7 @@ import {
   MODULE_COMMANDS,
   type BuildWide,
 } from './module-settings.mts';
+import { sessionLaunch } from './session/session-launch.mts';
 
 type Held = {
   readonly argumentList: readonly string[];
@@ -268,7 +269,7 @@ export function moduleLaunch(
   launch: EngineLaunch,
   { log, width = Number.POSITIVE_INFINITY }: ModuleLaunchOptions = {},
 ): EngineLaunch {
-  const pool: Pool = { launch, width, log };
+  const pool: Pool = { launch: sessionLaunch(launch), width, log };
   let pending: Held[] = [];
   function flush(): void {
     const taken = pending;

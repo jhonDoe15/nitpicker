@@ -57,6 +57,7 @@ import type {
   PrepareRequest,
 } from './typed/maven-build-types.mts';
 import { runnerEnvironment } from './parallel/calls/call-environment.config.mts';
+import { withBuildSessions } from '../../../shared/engine/module/session/build-sessions.mts';
 
 const REPORT_CLOCK_SKEW_MS = 2000;
 
@@ -280,7 +281,7 @@ export function runMavenPreset(projectRoot: string, options: MavenPresetOptions)
   requireMavenPreset(options.policy?.preset);
   const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-maven-'));
   try {
-    return presetInWork(projectRoot, options, work);
+    return withBuildSessions(() => presetInWork(projectRoot, options, work));
   } finally {
     removeQuietly(work, options.warn);
   }

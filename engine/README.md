@@ -214,7 +214,14 @@ the listings and decoded classes of earlier ones. A jar is kept under its canoni
 folder under the bytes, the count and the latest time of the files under it, so a folder that the build recompiles
 between two units is listed again. The scheduler and the inbox (`src/engine/session/`) know no language: a kind of
 unit (`session::Units`, here `src/java/module/unit.rs`) says how to estimate, serve and keep what its units share.
-#4444 makes the Gradle and the Maven runners use the session the same way.
+The Gradle and Maven runners use it (#4444): `openBuildSessions` (`shared/engine/module/session/`) makes one folder per
+run and exports it as `NITPICKER_ENGINE_SESSIONS` (to Gradle's Node calls as `-Pnitpicker.engineSessions`). The first
+`java-module` request of a settings group (the build-wide settings, the working folder and `JAVA_HOME`, which are the
+session's fingerprint) starts `session --inbox <folder>/<group>` and waits up to 5 s for `session.json`; every request
+of that group then goes out as `java-module --session`. The run's end writes `finish` in every group folder, waits for
+`session.json` to go, and removes the folder. A group that is one call (not a `java-module` request) and a session that
+does not come up run as before; `NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off. Modules whose settings differ
+(`--synthetic-parameter-names`, #4478) get their own session until that setting is per request.
 
 **Budget.** `--memory-budget-mb` defaults to half the machine's memory (4 GB where it is unknown). A unit's footprint
 is estimated as 48 MB plus 40 times the bytes of its source files (each counted once: `--files` lists and source

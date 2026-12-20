@@ -1,0 +1,154 @@
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import type { EngineEnvironment, EngineLaunch } from '../../engine-run.mts';
+
+export const SESSIONS_VARIABLE = 'NITPICKER_ENGINE_SESSIONS';
+export const READY_FILE = 'session.json';
+export const FAILED_FILE = 'failed';
+const ALIVE_FILE = 'alive';
+const STALE_MS = 10_000;
+const READY_WAIT_MS = 5000;
+const POLL_MS = 25;
+const known = new Map<string, string | undefined>();
+const MODULE_COMMAND = 'java-module';
+
+type SessionOptions = { readonly binary: string; readonly environment: EngineEnvironment };
+
+export function pause(milliseconds: number): void {
+  Atomics.wait(
+    new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)),
+    0,
+    0,
+    milliseconds,
+  );
+}
+
+function folderOf(
+  root: string,
+  settings: readonly string[],
+  environment: EngineEnvironment,
+): string {
+  const key = createHash('sha256')
+    .update(JSON.stringify([settings, process.cwd(), environment['JAVA_HOME']]))
+    .digest('hex')
+    .slice(0, 16);
+  return path.join(root, key);
+}
+
+function markFailed(folder: string): void {
+  try {
+    writeFileSync(path.join(folder, FAILED_FILE), '');
+  } catch {
+    return;
+  }
+}
+
+function start(folder: string, settings: readonly string[], options: SessionOptions): void {
+  const child = spawn(options.binary, [...settings, 'session', '--inbox', folder], {
+    env: Object.fromEntries(
+      Object.entries(options.environment).filter(
+        (entry): entry is [string, string] => entry[1] !== undefined,
+      ),
+    ),
+    stdio: 'ignore',
+    detached: true,
+    windowsHide: true,
+  });
+  child.on('error', () => {
+    markFailed(folder);
+  });
+  child.unref();
+  if (child.pid === undefined) {
+    markFailed(folder);
+  }
+}
+
+function pidOf(folder: string): number | undefined {
+  try {
+    const value: unknown = JSON.parse(readFileSync(path.join(folder, READY_FILE), 'utf8'));
+    const pid = (value as { pid?: unknown }).pid;
+    return typeof pid === 'number' ? pid : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function serving(folder: string): boolean {
+  const pid = pidOf(folder);
+  if (pid === undefined) {
+    return false;
+  }
+  try {
+    process.kill(pid, 0);
+    const beat = Number(readFileSync(path.join(folder, ALIVE_FILE), 'utf8'));
+    return Date.now() - beat < STALE_MS;
+  } catch {
+    return false;
+  }
+}
+
+function ready(folder: string): boolean {
+  const deadline = Date.now() + READY_WAIT_MS;
+  while (!existsSync(path.join(folder, READY_FILE))) {
+    if (existsSync(path.join(folder, FAILED_FILE))) {
+      return false;
+    }
+    if (Date.now() >= deadline) {
+      markFailed(folder);
+      return false;
+    }
+    pause(POLL_MS);
+  }
+  return serving(folder);
+}
+
+function created(folder: string): boolean {
+  try {
+    mkdirSync(folder);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function sessionFolder(
+  root: string,
+  settings: readonly string[],
+  options: SessionOptions,
+): string | undefined {
+  const folder = folderOf(root, settings, options.environment);
+  if (created(folder)) {
+    start(folder, settings, options);
+  }
+  return ready(folder) ? folder : undefined;
+}
+
+export function sessionLaunch(
+  launch: EngineLaunch,
+  variables: NodeJS.ProcessEnv = process.env,
+): EngineLaunch {
+  const root = variables[SESSIONS_VARIABLE];
+  if (root === undefined || root === '') {
+    return launch;
+  }
+  return (argumentList, options) => {
+    const at = argumentList.indexOf(MODULE_COMMAND);
+    if (at < 0 || at !== argumentList.length - 2) {
+      return launch(argumentList, options);
+    }
+    const settings = argumentList.slice(0, at);
+    const key = folderOf(root, settings, options.environment);
+    if (!known.has(key)) {
+      known.set(key, sessionFolder(root, settings, options));
+    }
+    const folder = known.get(key);
+    return folder === undefined
+      ? launch(argumentList, options)
+      : launch(
+          [...settings, MODULE_COMMAND, '--session', folder, argumentList[at + 1] ?? ''],
+          options,
+        );
+  };
+}
