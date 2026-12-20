@@ -132,7 +132,7 @@ function stubEngine(): string {
       'const value = (flag) => args[args.indexOf(flag) + 1];',
       "const checks = value('--checks').split(',');",
       `const calls = ${JSON.stringify(path.join(stubFolder, 'calls.txt'))};`,
-      "appendFileSync(calls, readFileSync(value('--project'), 'utf8') + ' ' + checks + '\\n');",
+      "appendFileSync(calls, JSON.stringify(readFileSync(value('--project'), 'utf8')) + ' ' + checks + '\\n');",
       "const answers = Object.fromEntries(checks.map((check) => [check, 'answered ' + check]));",
       "writeFileSync(value('--out'), JSON.stringify({ checks: answers }));",
     ].join('\n'),
@@ -142,7 +142,7 @@ function stubEngine(): string {
 }
 
 it.runIf(process.platform !== 'win32' && nativeCompilerPath() !== undefined)(
-  'runs the parts of one project in one engine call and answers each part',
+  'runs the parts of one project in one engine call, its tsconfig one entry per line',
   () => {
     const parts = [
       { check: 'public-contracts', input: {}, project: { files: ['a.ts'] } },
@@ -157,8 +157,8 @@ it.runIf(process.platform !== 'win32' && nativeCompilerPath() !== undefined)(
       'answered unused-api',
     ]);
     expect(readFileSync(path.join(stubFolder, 'calls.txt'), 'utf8').trim().split('\n')).toEqual([
-      '{"files":["a.ts"]} public-contracts,unused-api',
-      '{"files":["b.ts"]} unused-api',
+      `${JSON.stringify('{\n  "files": [\n    "a.ts"\n  ]\n}\n')} public-contracts,unused-api`,
+      `${JSON.stringify('{\n  "files": [\n    "b.ts"\n  ]\n}\n')} unused-api`,
     ]);
   },
 );
