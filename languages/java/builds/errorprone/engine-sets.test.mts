@@ -9,7 +9,7 @@ import {
   runStepsTogether,
   type EngineSteps,
 } from '../../../../shared/engine/module/engine-steps.mts';
-import { gatheredSets, type SetOutcome } from './engine-sets.mts';
+import { gatheredSets, runSets, type SetOutcome } from './engine-sets.mts';
 import {
   argumentFilesToCompile,
   errorProneOnEngine,
@@ -135,6 +135,21 @@ describe('Error Prone source sets as engine steps', () => {
       ['test', 'whole'],
     ]);
     expect(messagesOf(plan)).toStrictEqual(['[SystemOut] main']);
+  });
+
+  it('runs each later call of a set to its end before the set reports', () => {
+    function* twice(): EngineSteps<(number | undefined)[]> {
+      const first = yield { argumentList: ['a'], binary: '/engine', environment: {} };
+      const second = yield { argumentList: ['bb'], binary: '/engine', environment: {} };
+      return [first.status, second.status];
+    }
+    const launch: EngineLaunch = (argumentList) => () => ({
+      status: argumentList.join('').length,
+      stdout: '',
+      stderr: '',
+    });
+
+    expect(runSets([twice()], { launch, width: 1 })).toStrictEqual([[1, 2]]);
   });
 
   it('gives no sets one family that only hands on, with no engine call', () => {

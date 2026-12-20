@@ -4,6 +4,7 @@ import type { CompilerSettings } from '../compile-sets/compiler-types.mts';
 import type { ToolClasspaths } from '../typed/kotlin-types.mts';
 
 const OWN_JARS = /^(?:error_prone_|nullaway-)/u;
+const NAME_HASH_LENGTH = 16;
 
 export function processorTool(
   compiler: Pick<CompilerSettings, 'processorPaths' | 'processorRepositories'>,
@@ -22,7 +23,7 @@ export function processorTool(
     .update([...compiler.processorPaths, ...repositories].join('\n'))
     .digest('hex');
   return {
-    name: `processors-${key.slice(0, 16)}`,
+    name: `processors-${key.slice(0, NAME_HASH_LENGTH)}`,
     coordinates: compiler.processorPaths,
     ...(repositories.length === 0 ? {} : { repositories }),
   };

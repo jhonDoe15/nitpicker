@@ -250,11 +250,11 @@ function runReport(
   });
 }
 
-export function modularOf(context: ErrorProneContext): Modular {
+export function modularOf(context: ErrorProneContext): boolean {
   return isModular(javaFiles(context.module.sourceRoots));
 }
 
-function guarded(context: ErrorProneContext, modular: Modular, action: () => void): void {
+function guarded(context: ErrorProneContext, modular: boolean, action: () => void): void {
   skipWithoutJdk(
     {
       reportDir: context.reportDir,
@@ -282,7 +282,7 @@ export function runErrorProne(context: ErrorProneContext): void {
 }
 
 /** Compiles what the engine left of a prepared module, skipped or run again whole as `runErrorProne` would. */
-export function compileLeftOf(context: ErrorProneContext, modular: Modular, ready: Prepared): void {
+export function compileLeftOf(context: ErrorProneContext, modular: boolean, ready: Prepared): void {
   guarded(context, modular, () => {
     compileLeft(context, ready);
   });

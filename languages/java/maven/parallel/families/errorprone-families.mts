@@ -4,7 +4,6 @@ import {
   errorProneSetSteps,
   writeSetOutcomes,
 } from '../../../builds/errorprone/errorprone-engine.mts';
-import type { Modular } from '../../compile-sets/compile-sets.mts';
 import {
   compileLeftOf,
   modularOf,
@@ -14,21 +13,27 @@ import {
   type Prepared,
 } from '../../errorprone/maven-errorprone.mts';
 
-type Started = {
-  readonly modular: Modular;
-  readonly ready: Prepared;
-  readonly sets: EngineSteps<SetOutcome>[] | undefined;
-};
+type Started =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'whole' }
+  | {
+      readonly kind: 'sets';
+      readonly modular: boolean;
+      readonly ready: Prepared;
+      readonly sets: EngineSteps<SetOutcome>[];
+    };
 
-function startedOrFailed(context: ErrorProneContext): Started | 'none' | 'failed' {
+function startedOf(context: ErrorProneContext): Started {
   try {
     const modular = modularOf(context);
     const ready = prepared(context, modular);
-    return ready === undefined
-      ? 'none'
-      : { modular, ready, sets: errorProneSetSteps(ready.plan, context.environment) };
+    if (ready === undefined) {
+      return { kind: 'none' };
+    }
+    const sets = errorProneSetSteps(ready.plan, context.environment);
+    return sets === undefined ? { kind: 'whole' } : { kind: 'sets', modular, ready, sets };
   } catch {
-    return 'failed';
+    return { kind: 'whole' };
   }
 }
 
@@ -36,24 +41,23 @@ function startedOrFailed(context: ErrorProneContext): Started | 'none' | 'failed
  * Error Prone of one module as engine families, to run beside the module's other families (see
  * `runEngineFamilies`): one per source set, each its set's engine step (see `errorProneSetSteps`). The set that
  * ends last writes the engine's rows and plans and compiles what the engine left, in one Error Prone run for the
- * handed-back sets only, as `runErrorProne` does. When the arguments files or the JDK cannot be prepared, one family
- * that runs `runErrorProne` whole, which skips or retries the module as it would on its own.
+ * handed-back sets only, as `runErrorProne` does. When the arguments files or the JDK cannot be prepared, or the
+ * engine cannot read the JDK, one family that runs `runErrorProne` whole, which skips, retries or compiles the
+ * module as it would on its own.
  */
 export function errorProneFamilies(context: ErrorProneContext): EngineSteps<void>[] {
-  const started = startedOrFailed(context);
-  if (started === 'none') {
+  const started = startedOf(context);
+  if (started.kind === 'none') {
     return [];
   }
-  if (started === 'failed') {
+  if (started.kind === 'whole') {
     return gatheredSets([], () => {
       runErrorProne(context);
     });
   }
   const { modular, ready, sets } = started;
-  return gatheredSets(sets ?? [], (outcomes) => {
-    if (sets !== undefined) {
-      writeSetOutcomes(ready.plan, outcomes);
-    }
+  return gatheredSets(sets, (outcomes) => {
+    writeSetOutcomes(ready.plan, outcomes);
     compileLeftOf(context, modular, ready);
   });
 }

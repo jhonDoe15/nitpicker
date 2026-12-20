@@ -26,7 +26,11 @@ function blocking(argumentList: readonly string[], options: Parameters<EngineSta
   return runEngineSync(argumentList, options);
 }
 
-function resumed<T>(steps: EngineSteps<T>, ran: () => EngineRun): IteratorResult<EngineStep, T> {
+/** Resumes a family with how its pending call ended, or throws the call's failure inside it. */
+export function resumed<T>(
+  steps: EngineSteps<T>,
+  ran: () => EngineRun,
+): IteratorResult<EngineStep, T> {
   let result: EngineRun;
   try {
     result = ran();
@@ -36,12 +40,13 @@ function resumed<T>(steps: EngineSteps<T>, ran: () => EngineRun): IteratorResult
   return steps.next(result);
 }
 
-/**
- * Runs one family on its own: each call it yields runs to its end before the family goes on. A call that throws
- * throws inside the family, where it was yielded.
- */
-export function runSteps<T>(steps: EngineSteps<T>, run: EngineStart = blocking): T {
-  let step = steps.next();
+/** `runSteps` of a family that already reached `from`: each call it yields from there runs to its end in turn. */
+export function finishedSteps<T>(
+  steps: EngineSteps<T>,
+  from: IteratorResult<EngineStep, T>,
+  run: EngineStart,
+): T {
+  let step = from;
   for (const { argumentList, ...options } of drawnItems(() =>
     step.done === true ? undefined : step.value,
   )) {
@@ -51,6 +56,14 @@ export function runSteps<T>(steps: EngineSteps<T>, run: EngineStart = blocking):
     throw new Error('The engine steps stopped before they finished');
   }
   return step.value;
+}
+
+/**
+ * Runs one family on its own: each call it yields runs to its end before the family goes on. A call that throws
+ * throws inside the family, where it was yielded.
+ */
+export function runSteps<T>(steps: EngineSteps<T>, run: EngineStart = blocking): T {
+  return finishedSteps(steps, steps.next(), run);
 }
 
 type TimedStep = EngineStep & { readonly timeoutMs: number };

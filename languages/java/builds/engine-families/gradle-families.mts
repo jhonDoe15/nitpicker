@@ -71,19 +71,27 @@ function errorProneFamily(
   });
 }
 
-function stepsOf(
+type Planned =
+  | { readonly kind: 'steps'; readonly steps: EngineSteps<unknown>[] }
+  | { readonly kind: 'own-call' };
+
+function plannedOf(
   family: Family,
   environment: EngineEnvironment,
   log: EngineLog | undefined,
-): EngineSteps<unknown>[] | undefined {
+): Planned {
   if (family.kind !== 'errorprone') {
-    return [familySteps(family, environment, log)];
+    return { kind: 'steps', steps: [familySteps(family, environment, log)] };
   }
   try {
-    return errorProneFamily(family, environment, log);
+    return { kind: 'steps', steps: errorProneFamily(family, environment, log) };
   } catch {
-    return undefined;
+    return { kind: 'own-call' };
   }
+}
+
+function stepsIn(planned: Planned): EngineSteps<unknown>[] {
+  return planned.kind === 'steps' ? planned.steps : [];
 }
 
 function familyOf(value: unknown): Family {
@@ -97,15 +105,15 @@ function familyOf(value: unknown): Family {
 }
 
 function endedWell(
-  planned: readonly (readonly EngineSteps<unknown>[] | undefined)[],
+  planned: readonly Planned[],
   outcomes: readonly StepsOutcome[],
 ): boolean[] {
-  const counts = planned.map((steps) => steps?.length ?? 0);
-  return planned.map((steps, at) => {
+  const counts = planned.map((entry) => stepsIn(entry).length);
+  return planned.map((entry, at) => {
     const start = counts.slice(0, at).reduce((sum, count) => sum + count, 0);
     return (
-      steps !== undefined &&
-      outcomes.slice(start, start + steps.length).every((outcome) => outcome.ok)
+      entry.kind === 'steps' &&
+      outcomes.slice(start, start + entry.steps.length).every((outcome) => outcome.ok)
     );
   });
 }
@@ -127,10 +135,9 @@ export function runGradleFamilies(
   { log }: GradleFamiliesOptions = {},
 ): void {
   const families = listOf(plan['families']).map(familyOf);
-  const planned = families.map((family) => stepsOf(family, environment, log));
-  const outcomes = runStepsTogether(planned.flatMap((steps) => steps ?? []), {
-    launch: moduleLaunch(engineLaunch({}, 'detached'), { log }),
-  });
+  const planned = families.map((family) => plannedOf(family, environment, log));
+  const launch = moduleLaunch(engineLaunch({}, 'detached'), { log });
+  const outcomes = runStepsTogether(planned.flatMap(stepsIn), { launch });
   const ended = endedWell(planned, outcomes);
   const answered = families.filter((_, at) => ended[at] === true).map(({ name }) => name);
   writeFileSync(planText(plan, 'outcome'), `${JSON.stringify({ answered })}\n`);

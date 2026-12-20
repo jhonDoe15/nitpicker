@@ -6,11 +6,15 @@ import {
   type EngineHandle,
   type EngineHooks,
   type EngineLaunch,
-  type EngineRun,
+  type EngineStart,
 } from '../../../../shared/engine/engine-run.mts';
 import { moduleLaunch } from '../../../../shared/engine/module/module-launch.mts';
-import type { EngineStep, EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
-import { drawnItems } from '../../../../shared/traversal.mts';
+import {
+  finishedSteps,
+  resumed,
+  type EngineStep,
+  type EngineSteps,
+} from '../../../../shared/engine/module/engine-steps.mts';
 import { toolSlots } from '../../maven/parallel/slots/tool-slots.mts';
 import { messageOf } from '../../../../shared/values/readers.mts';
 import type { EngineDiagnostic } from './engine-diagnostics.mts';
@@ -103,11 +107,8 @@ export function gatheredSets(
       ended.set(at, yield* set);
     }
     if (ended.size === sets.length) {
-      const outcomes = sets.flatMap((_, index) => {
-        const outcome = ended.get(index);
-        return outcome === undefined ? [] : [outcome];
-      });
-      done(outcomes);
+      const inOrder = [...ended].toSorted(([left], [right]) => left - right);
+      done(inOrder.map(([, outcome]) => outcome));
     }
   }
   return sets.length === 0 ? [gathered(undefined, 0)] : sets.map((set, at) => gathered(set, at));
@@ -123,36 +124,12 @@ function launchedStep(step: EngineStep, launch: EngineLaunch): EngineHandle {
   }
 }
 
-function resumedWith<T>(
-  steps: EngineSteps<T>,
-  handle: EngineHandle,
-): IteratorResult<EngineStep, T> {
-  let result: EngineRun;
-  try {
-    result = handle();
-  } catch (error) {
-    return steps.throw(error);
-  }
-  return steps.next(result);
-}
-
-/**
- * Runs steps to their first engine call and starts it; the returned wait resumes them with its result, and runs any
- * later call to its end before going on. A call that cannot start or end is thrown inside the steps.
- */
 function startedSteps<T>(steps: EngineSteps<T>, launch: EngineLaunch): () => T {
   const first = steps.next();
   const handle = first.done === true ? undefined : launchedStep(first.value, launch);
-  return () => {
-    let step = handle === undefined ? first : resumedWith(steps, handle);
-    for (const next of drawnItems(() => (step.done === true ? undefined : step.value))) {
-      step = resumedWith(steps, launchedStep(next, launch));
-    }
-    if (step.done !== true) {
-      throw new Error('The Error Prone steps stopped before they finished');
-    }
-    return step.value;
-  };
+  const run: EngineStart = (argumentList, options) =>
+    launchedStep({ argumentList, ...options }, launch)();
+  return () => finishedSteps(steps, handle === undefined ? first : resumed(steps, handle), run);
 }
 
 function waitedInStartOrder<T>(starts: readonly (() => () => T)[], width: number): T[] {
@@ -203,7 +180,10 @@ export function runSets<T>(
     width?: number | undefined;
   },
 ): T[] {
-  return waitedInStartOrder(sets.map((set) => () => startedSteps(set, launch)), width);
+  return waitedInStartOrder(
+    sets.map((set) => () => startedSteps(set, launch)),
+    width,
+  );
 }
 
 /**
