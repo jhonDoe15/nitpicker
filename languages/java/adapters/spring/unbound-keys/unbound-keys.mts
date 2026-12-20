@@ -3,6 +3,7 @@ import { readSpringDocuments } from '../spring-config-files.mts';
 import { relaxKey } from '../spring-config-parser.mts';
 import { testResourceRoots } from '../spring-profiles.mts';
 import { propertyClassKeys } from './classes/property-classes.mts';
+import { jarReferenceKeys, withJarKeys } from './jars/jar-keys.mts';
 import { knownKeys, unboundKey } from './known-keys.mts';
 import { readClasspathMetadata } from './metadata/classpath-metadata.mts';
 import { referencedKeys, sourcesUnder } from './source-keys.mts';
@@ -56,21 +57,20 @@ function overrideKeys(projectRoot: string, sources: readonly UnboundSource[]): W
   );
 }
 
-function knownIndex({
-  projectRoot,
-  classpath,
-  roots,
-  sources,
-}: KnownIndexInput): KnownIndex | undefined {
+function knownIndex(
+  { projectRoot, classpath, roots, sources }: KnownIndexInput,
+  readsJars: boolean,
+): KnownIndex | undefined {
   const metadata = readClasspathMetadata(
     classpath,
     roots.resources.map((root) => path.join(projectRoot, root)),
   );
+  const source = referencedKeys({ projectRoot, sources, resourceRoots: roots.resources });
   return metadata.boot
     ? knownKeys({
         metadata,
         classes: propertyClassKeys(sources),
-        references: referencedKeys({ projectRoot, sources, resourceRoots: roots.resources }),
+        references: readsJars ? withJarKeys(source, jarReferenceKeys(classpath)) : source,
       })
     : undefined;
 }
@@ -85,15 +85,16 @@ function uniqueByLine(keys: readonly WrittenKey[]): WrittenKey[] {
   });
 }
 
-export function unboundPropertyProblems(
+function problemsOf(
   projectRoot: string,
   { classpath = [], sourceRoots, testSourceRoots, resourceRoots }: UnboundOptions,
+  readsJars: boolean,
 ): SpringProblem[] {
   const testResources = testResourceRoots(testSourceRoots);
   const roots = { resources: [...resourceRoots, ...testResources] };
   const testSources = sourcesUnder(projectRoot, testSourceRoots);
   const sources = [...sourcesUnder(projectRoot, sourceRoots), ...testSources];
-  const index = knownIndex({ projectRoot, classpath, roots, sources });
+  const index = knownIndex({ projectRoot, classpath, roots, sources }, readsJars);
   if (index === undefined) {
     return [];
   }
@@ -118,4 +119,12 @@ export function unboundPropertyProblems(
       ? []
       : [{ path: file, line, key: judged, message: messageOf(key.trim(), verdict) }];
   });
+}
+
+export function unboundPropertyProblems(
+  projectRoot: string,
+  options: UnboundOptions,
+): SpringProblem[] {
+  const found = problemsOf(projectRoot, options, false);
+  return found.length === 0 ? found : problemsOf(projectRoot, options, true);
 }

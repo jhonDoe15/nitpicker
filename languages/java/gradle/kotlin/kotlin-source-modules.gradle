@@ -63,7 +63,12 @@ afterEvaluate {
         }
     }
 
-    def published = { project.extensions.findByName('publishing')?.publications?.isEmpty() == false }
+    def publishPlugins = ['maven-publish', 'ivy-publish', 'com.vanniktech.maven.publish', 'com.vanniktech.maven.publish.base',
+        'com.gradleup.nmcp', 'io.github.gradle-nexus.publish-plugin', 'com.gradle.plugin-publish', 'java-gradle-plugin']
+    def published = {
+        project.extensions.findByName('publishing')?.publications?.isEmpty() == false ||
+            publishPlugins.any { project.pluginManager.hasPlugin(it) }
+    }
 
     def lintedDirs = { (sourcesOf(false).dirs + sourcesOf(true).dirs).unique().sort() }
     def lintedFiles = { (sourcesOf(false).files + sourcesOf(true).files).unique().sort() }

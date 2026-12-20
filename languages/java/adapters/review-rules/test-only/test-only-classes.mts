@@ -16,9 +16,10 @@ import {
 import { pathInside as untypedPathInside } from '../java-sources.mts';
 import { isNamedElsewhere, readProjectTexts, type TextProject } from '../project-texts.mts';
 import { readDeclarations } from '../source-declarations.mts';
-import { mainUsages, type Resolve, type UsageProject } from './test-only-usage.mts';
+import { mainUsages, type Resolve, type UsageProject, type Usages } from './test-only-usage.mts';
 import { isScannedSubtype, scannedSubtypes } from './scanned-subtypes.mts';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { classpathAnnotations } from '../../../builds/jar-annotations/classpath-annotations.mts';
+import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
 import { completeProjects } from '../../typed/complete-projects.mts';
 
@@ -34,6 +35,7 @@ type ReadProject = ReportProject &
   TextProject &
   UsageProject & {
     readonly publishes: boolean;
+    readonly classpath: readonly string[];
     readonly testEdges: readonly CouplingEdge[];
   };
 
@@ -75,6 +77,7 @@ function readProject(project: ReportProject): ReadProject {
     kotlinSourceRoots: project.kotlinSourceRoots ?? [],
     resourceRoots: project.resourceRoots ?? [],
     publishes: fieldOf(manifest, 'published') === true,
+    classpath: textsOf(fieldOf(manifest, 'springClasspath')),
     classes: report('jdeps-classes.txt').split(/\r?\n/u).filter(Boolean),
     mainEdges: parseJdeps(report('jdeps.txt')),
     testEdges: parseJdeps(report('jdeps-test.txt')),
@@ -141,10 +144,19 @@ function finding({ file, className, line }: Candidate): TestOnlyFinding {
 
 function candidates(projectRoot: string, read: readonly ReadProject[]): Candidate[] {
   const resolve = resolver(ownersOf(read));
-  const { production, wired, applications } = mainUsages(read, resolve);
-  const keys = [...testUsages(read, resolve)].filter(
-    (key) => !(production.has(key) || wired.has(key)),
-  );
+  const tested = testUsages(read, resolve);
+  const unused = (usages: Usages): string[] =>
+    [...tested].filter((key) => !(usages.production.has(key) || usages.wired.has(key)));
+  let usages = mainUsages(read, resolve);
+  let keys = unused(usages);
+  if (keys.length > 0) {
+    const { metas } = classpathAnnotations(read.flatMap(({ classpath }) => classpath));
+    if (metas.size > 0) {
+      usages = mainUsages(read, resolve, metas);
+      keys = unused(usages);
+    }
+  }
+  const { applications } = usages;
   const involved = new Set(keys.map((key) => key.split('\0')[0]));
   const byQualifier = new Map(
     read
