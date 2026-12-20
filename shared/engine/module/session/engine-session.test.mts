@@ -22,19 +22,33 @@ const CALL: SessionCall = {
   settings: [['--jdk', '/jdk']],
 };
 const POLL_MS = 10;
-const POLL_LIMIT_MS = 10_000;
+const POLL_LIMIT = 1000;
 
 afterEach(() => {
   vi.unstubAllEnvs();
 });
 
 function pollUntil(isDone: () => boolean): void {
-  const deadline = Date.now() + POLL_LIMIT_MS;
-  for (const pause of drawnItems(() =>
-    isDone() || Date.now() > deadline ? undefined : POLL_MS,
-  )) {
+  let polls = 0;
+  function nextPause(): number | undefined {
+    polls += 1;
+    return isDone() || polls > POLL_LIMIT ? undefined : POLL_MS;
+  }
+  for (const pause of drawnItems(nextPause)) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)), 0, 0, pause);
   }
+}
+
+function saidBySession(root: string, statsDirectory: string | undefined, inbox: string): string {
+  const said = path.join(root, 'said.txt');
+  const binary = path.join(root, 'engine.sh');
+  const script = `#!/bin/sh\necho "$@" > "${said}.part" && mv "${said}.part" "${said}"\n`;
+  writeFileSync(binary, script);
+  chmodSync(binary, 0o755);
+  const environment = { PATH: process.env['PATH'] };
+  sessionProcess(statsDirectory)(inbox, { ...CALL, binary, environment });
+  pollUntil(() => existsSync(said));
+  return readFileSync(said, 'utf8').trim();
 }
 
 describe('sessionFor', () => {
@@ -80,7 +94,7 @@ describe('sessionFor', () => {
       throw new Error('cannot start');
     });
 
-    expect(inbox).toBeDefined();
+    expect(path.dirname(inbox ?? '')).toBe(root);
     expect(existsSync(inbox ?? '')).toBe(true);
   });
 });
@@ -114,21 +128,19 @@ describe('sessionsOf', () => {
 describe.skipIf(process.platform === 'win32')('sessionProcess', () => {
   it('starts the session with the shared settings, its inbox and its counters file', () => {
     const root = projectWith({ 'stats/.keep': '' });
-    const said = path.join(root, 'said.txt');
-    const binary = path.join(root, 'engine.sh');
-    const script = `#!/bin/sh\necho "$@" > "${said}.part" && mv "${said}.part" "${said}"\n`;
-    writeFileSync(binary, script);
-    chmodSync(binary, 0o755);
     const inbox = path.join(root, 'inbox');
 
-    const environment = { PATH: process.env['PATH'] };
-    sessionProcess(path.join(root, 'stats'))(inbox, { ...CALL, binary, environment });
-    pollUntil(() => existsSync(said));
+    const said = saidBySession(root, path.join(root, 'stats'), inbox);
 
     const stats = path.join(root, 'stats', 'inbox.jsonl');
-    expect(readFileSync(said, 'utf8').trim()).toBe(
-      `--jdk /jdk --debug build-stats=${stats} session --inbox ${inbox}`,
-    );
+    expect(said).toBe(`--jdk /jdk --debug build-stats=${stats} session --inbox ${inbox}`);
+  });
+
+  it.each([undefined, ''])('starts without counters when the stats folder is %j', (stats) => {
+    const root = projectWith({});
+    const inbox = path.join(root, 'inbox');
+
+    expect(saidBySession(root, stats, inbox)).toBe(`--jdk /jdk session --inbox ${inbox}`);
   });
 });
 

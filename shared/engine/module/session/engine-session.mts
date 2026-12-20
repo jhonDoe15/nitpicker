@@ -1,24 +1,16 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { engineEnvironment } from '../../engine-environment.config.mts';
-import type { EngineEnvironment } from '../../engine-run.mts';
+import { sleep, type EngineEnvironment } from '../../engine-run.mts';
+import { definedEntries } from '../../../processes/environment.mts';
+import { exportVariable } from '../../../processes/exported-variable.config.mts';
 import { drawnItems } from '../../../traversal.mts';
 import { attempt, valueOr } from '../../../values/attempt/attempt.mts';
+import { fieldOf } from '../../../values/readers.mts';
 import { buildWideArguments, type BuildWide } from '../module-settings.mts';
-import {
-  exportSessionsRoot,
-  SESSION_STATS_VARIABLE,
-  SESSIONS_VARIABLE,
-} from './sessions-root.config.mts';
+import { SESSION_STATS_VARIABLE, SESSIONS_VARIABLE } from './sessions-root.config.mts';
 
 const SESSIONS_OFF = 'off';
 const SESSION_FILE = 'session.json';
@@ -35,23 +27,6 @@ export type SessionCall = {
 };
 type SessionStart = (inbox: string, call: SessionCall) => void;
 export type EngineSessions = { readonly root: string; readonly start: SessionStart };
-
-function sleep(milliseconds: number): void {
-  Atomics.wait(
-    new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)),
-    0,
-    0,
-    milliseconds,
-  );
-}
-
-function definedEntries(environment: EngineEnvironment): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(environment).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined,
-    ),
-  );
-}
 
 function statsArguments(inbox: string, statsDirectory: string | undefined): string[] {
   if (statsDirectory === undefined || statsDirectory === '') {
@@ -94,10 +69,6 @@ export function sessionsOf(
   return root === undefined || root === '' || root === SESSIONS_OFF ? undefined : { root, start };
 }
 
-function codeOf(error: unknown): unknown {
-  return typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
-}
-
 /**
  * The inbox of the session for `key` under `root`. The caller that creates the inbox folder starts the session
  * (creating a folder is atomic, so one caller wins); the others use the folder as it is, and `java-module
@@ -113,7 +84,7 @@ export function sessionFor(
   try {
     mkdirSync(inbox);
   } catch (error) {
-    return codeOf(error) === 'EEXIST' ? inbox : undefined;
+    return fieldOf(error, 'code') === 'EEXIST' ? inbox : undefined;
   }
   attempt(() => {
     start(inbox);
@@ -156,11 +127,11 @@ export function finishSessions(
     });
   }
   const deadline = Date.now() + waitMs;
-  const running = (): boolean =>
-    inboxes.some((inbox) => existsSync(path.join(inbox, SESSION_FILE)));
-  for (const wait of drawnItems(() =>
-    running() && Date.now() < deadline ? POLL_MS : undefined,
-  )) {
+  function nextPause(): number | undefined {
+    const running = inboxes.some((inbox) => existsSync(path.join(inbox, SESSION_FILE)));
+    return running && Date.now() < deadline ? POLL_MS : undefined;
+  }
+  for (const wait of drawnItems(nextPause)) {
     pause(wait);
   }
 }
@@ -175,7 +146,7 @@ export function withEngineSessions<T>(parent: string, body: (root: string | unde
     return body(undefined);
   }
   const root = mkdtempSync(path.join(parent, 'nitpicker-engine-sessions-'));
-  const restore = exportSessionsRoot(root);
+  const restore = exportVariable(SESSIONS_VARIABLE, root);
   try {
     return body(root);
   } finally {
@@ -186,6 +157,14 @@ export function withEngineSessions<T>(parent: string, body: (root: string | unde
 }
 
 /** `environment` with the sessions folder added, for a build tool that gets its own environment. */
+export function withSessionRoot<E extends EngineEnvironment>(
+  environment: E,
+  root: string | undefined,
+): E;
+export function withSessionRoot<E extends EngineEnvironment>(
+  environment: E | undefined,
+  root: string | undefined,
+): E | undefined;
 export function withSessionRoot<E extends EngineEnvironment>(
   environment: E | undefined,
   root: string | undefined,

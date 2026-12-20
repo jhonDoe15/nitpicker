@@ -60,6 +60,20 @@ type PresetRun = JavaRunOptions & {
 
 const CLOCK_SLACK_MS = 2000;
 
+type StagesRun = Omit<Parameters<typeof runGradleStage>[0], 'args'> & {
+  readonly stages: readonly (() => string[])[];
+};
+
+/** Runs the Gradle stages with the engine sessions of the build named in Gradle's environment. */
+function runStagesInSessions({ stages, environment, ...run }: StagesRun): void {
+  withEngineSessions(tmpdir(), (sessions) => {
+    const toolEnvironment = withSessionRoot(environment, sessions);
+    for (const stage of stages) {
+      runGradleStage({ ...run, args: stage(), environment: toolEnvironment });
+    }
+  });
+}
+
 function runJavaPreset(
   projectRoot: string,
   {
@@ -95,20 +109,8 @@ function runJavaPreset(
         budget,
       });
       const checkTests = testsFailedModules.length === 0 && !testsSkipped;
-      withEngineSessions(tmpdir(), (sessions) => {
-        const toolEnvironment = withSessionRoot(environment, sessions);
-        const run = { gradle, budget, reportBase, policy, spawn, failedTools };
-        for (const stage of stages) {
-          runGradleStage({
-            args: stage(),
-            checkTests,
-            projectRoot,
-            since,
-            environment: toolEnvironment,
-            ...run,
-          });
-        }
-      });
+      const run = { gradle, budget, reportBase, policy, spawn, environment, failedTools };
+      runStagesInSessions({ stages, checkTests, projectRoot, since, ...run });
     });
   });
 }

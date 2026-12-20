@@ -1,3 +1,5 @@
+import { exportVariable } from '../../../../../shared/processes/exported-variable.config.mts';
+
 export const HOSTS_VARIABLE = 'NITPICKER_TOOL_HOSTS';
 export const HOSTS_OFF_VARIABLE = 'NITPICKER_NO_TOOL_HOSTS';
 export const TRACE_VARIABLE = 'NITPICKER_TOOL_HOSTS_TRACE';
@@ -27,13 +29,5 @@ export function hostEnvironment(variables: NodeJS.ProcessEnv = process.env): Hos
 }
 
 export function exportHostsDirectory(directory: string): () => void {
-  const previous = process.env[HOSTS_VARIABLE];
-  process.env[HOSTS_VARIABLE] = directory;
-  return () => {
-    if (previous === undefined) {
-      Reflect.deleteProperty(process.env, HOSTS_VARIABLE);
-    } else {
-      process.env[HOSTS_VARIABLE] = previous;
-    }
-  };
+  return exportVariable(HOSTS_VARIABLE, directory);
 }

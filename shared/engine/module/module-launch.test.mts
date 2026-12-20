@@ -247,11 +247,12 @@ describe('moduleLaunch', () => {
     launch([...TEST, '--synthetic-parameter-names'], OPTIONS);
 
     expect(main()).toStrictEqual(DONE);
-    const inboxes = engine.calls.map(({ argumentList }) => {
+    const commands = engine.calls.map(({ argumentList }) => {
       const at = argumentList.indexOf('--session');
-      expect(argumentList.slice(at - 1, at)).toStrictEqual(['java-module']);
-      return argumentList[at + 1];
+      return { command: argumentList[at - 1], inbox: argumentList[at + 1] };
     });
+    const inboxes = commands.map(({ inbox }) => inbox);
+    expect(commands.map(({ command }) => command)).toStrictEqual(['java-module', 'java-module']);
     expect(new Set(inboxes).size).toBe(2);
     expect(inboxes.every((inbox) => path.dirname(inbox ?? '') === root)).toBe(true);
     expect(started.map(([inbox]) => inbox)).toStrictEqual(inboxes);

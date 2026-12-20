@@ -232,6 +232,17 @@ function mavenRunOf(
   };
 }
 
+/** Runs `analyze` on `engine` with the engine sessions of the module checks named in its environment. */
+function withSessionEngine<Engine extends { readonly environment: JavaEnvironment }, Result>(
+  engine: Engine,
+  work: string,
+  analyze: (sessionEngine: Engine) => Result,
+): Result {
+  return withEngineSessions(work, (sessions) =>
+    analyze({ ...engine, environment: withSessionRoot(engine.environment, sessions) }),
+  );
+}
+
 function presetInWork(
   projectRoot: string,
   options: MavenPresetOptions,
@@ -254,15 +265,9 @@ function presetInWork(
     pinned: run.pinned,
     warn: options.warn ?? { write: () => undefined },
   });
-  const testsFailures = withEngineSessions(work, (sessions) => {
-    const toolEnvironment = withSessionRoot(environment, sessions) ?? environment;
-    const engine = {
-      ...run,
-      ...prepared,
-      environment: toolEnvironment,
-      effectsOptions: effectsOptions(projectRoot),
-    };
-    return withMavenEffects(
+  const toolRun = { ...run, ...prepared, environment, effectsOptions: effectsOptions(projectRoot) };
+  const testsFailures = withSessionEngine(toolRun, work, (engine) =>
+    withMavenEffects(
       engine,
       () =>
         analyzeAll({
@@ -276,8 +281,8 @@ function presetInWork(
           project: guardProject(projectRoot, policy, built),
         }),
       hosts,
-    );
-  });
+    ),
+  );
   return {
     moduleDirs: modules.map((module) => module.basedir),
     testsFailures: [...testsFailures, ...timedOut],

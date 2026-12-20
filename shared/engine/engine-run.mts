@@ -93,7 +93,7 @@ const HELPER_GRACE_MS = 2000;
 
 const NO_STATUS = 'null';
 
-function sleep(milliseconds: number): void {
+export function sleep(milliseconds: number): void {
   Atomics.wait(
     new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)),
     0,
