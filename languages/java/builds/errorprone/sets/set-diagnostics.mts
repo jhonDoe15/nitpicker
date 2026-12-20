@@ -38,7 +38,6 @@ import {
   sourceSetPlan,
   type SourceSetPlan,
 } from '../skip/source-set-plan.mts';
-import type { EntryHolds } from '../../spotbugs/processors/processor-entries.mts';
 
 export type Selected = EngineChecks &
   ArgumentSet & {
@@ -72,15 +71,11 @@ export type EngineSet = {
   readonly levels: CheckLevels;
 };
 
-export function engineSetOf(
-  file: string,
-  setting: Setting,
-  holds: EntryHolds,
-): EngineSet | undefined {
+export function engineSetOf(file: string, setting: Setting): EngineSet | undefined {
   const text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file));
   const set = argumentSetOf(text);
   const name = path.basename(file, '.args');
-  const levels = sourceSetLevels(set, holds);
+  const levels = sourceSetLevels(set);
   const whole = wholeReason(set, levels);
   if (whole !== undefined) {
     setting.log.write(`nitpicker: Error Prone compiles ${name} whole: ${whole}\n`);
