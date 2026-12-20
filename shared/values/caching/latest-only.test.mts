@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { latestOnly } from './latest-only.mts';
 
-function counted(): { readonly calls: string[]; readonly upper: (key: string) => { readonly text: string } } {
+function counted(): {
+  readonly calls: string[];
+  readonly upper: (key: string) => { readonly text: string };
+} {
   const calls: string[] = [];
   const upper = latestOnly(
     (key: string) => {
