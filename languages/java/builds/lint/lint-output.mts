@@ -124,14 +124,18 @@ export function lintedWarnings(log: string, context: Relocation): string {
 
 export function capturedWarnings(
   log: string,
-  { sources, categories }: { sources: ReadonlySet<string>; categories: ReadonlySet<string> },
+  { sources, categories }: { sources: readonly string[]; categories: ReadonlySet<string> },
 ): string {
+  const order = new Map(sources.map((file, index) => [file, index]));
   const kept = keptWarnings(log, (file, block) => {
     const category = CATEGORY.exec(block[0] ?? '')?.[1];
-    return sources.has(file) && category !== undefined && categories.has(category);
+    return order.has(file) && category !== undefined && categories.has(category);
   });
+  const fileOf = (block: readonly string[]): number =>
+    order.get(posixPath(WARNING.exec(block[0] ?? '')?.[1] ?? '')) ?? 0;
   return blocks(kept)
     .filter((block) => WARNING.test(block[0] ?? ''))
+    .sort((left, right) => fileOf(left) - fileOf(right))
     .flat()
     .join('');
 }

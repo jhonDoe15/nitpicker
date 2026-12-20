@@ -125,8 +125,9 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   compile, which names the category so).
   On Gradle, when the engine does not answer a source set (a javac other than 17, 21 and 25, Lombok, an
   option it does not model) or hands files back, the lint is read from the project's own compile instead
-  of a second javac. While `nitpickerLint` is in the build, each analysed `JavaCompile` task drops
-  `-Werror`, `-nowarn` and the project's `-Xlint` flags, adds the lint categories, compiles in full (not
+  of a second javac. While `nitpickerLint` is in the build, each analysed `JavaCompile` task (one whose
+  arguments have no `-Werror`, which keeps its own policy and the separate javac) drops
+  `-nowarn` and the project's `-Xlint` flags, adds the lint categories, compiles in full (not
   incrementally) and writes what it prints to `build/nitpicker-lint/capture/<task>.log`, then a
   `<task>.executed` file holding the build's stamp; the task's inputs, cache key and options after it are
   unchanged. The runner reads the log only when every stamp matches this build, so a compile that was

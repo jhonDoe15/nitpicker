@@ -9,13 +9,21 @@ import { capturedLint } from './capture-lint.mts';
 
 const temporaries = createTemporaries();
 const STAMP = 'stamp-of-this-build';
-const PLAIN = 'package demo;\nimport java.util.List;\nclass Plain {\n  List names;\n}\n';
-const SUPPRESSED =
-  'package demo;\nimport java.util.List;\n@SuppressWarnings("rawtypes")\nclass Quiet {\n  List names;\n}\n';
-const NAMED =
-  'package demo;\nimport java.util.List;\nclass Named {\n  static final String K = "rawtypes";\n  @SuppressWarnings(K) List names;\n}\n';
-const UNRELATED =
-  'package demo;\nimport java.util.List;\n@SuppressWarnings({"serial", "value = x"})\nclass Other {\n  List names;\n}\n';
+function sourceOf(name: string, ...body: string[]): string {
+  const lines = ['package demo;', 'import java.util.List;', ...body, `class ${name} {`];
+  return [...lines, '  List names;', '}', ''].join('\n');
+}
+
+const PLAIN = sourceOf('Plain');
+const SUPPRESSED = sourceOf('Quiet', '@SuppressWarnings("rawtypes")');
+const NAMED = sourceOf(
+  'Named',
+  'interface K { String RAW = "rawtypes"; }',
+  '@SuppressWarnings(K.RAW)',
+);
+const JOINED = sourceOf('Joined', '@SuppressWarnings("raw" + "types")');
+const ESCAPED = sourceOf('Escaped', '@SuppressWarnings("\\u0072awtypes")');
+const UNRELATED = sourceOf('Other', '@SuppressWarnings({"serial", "value = x"})');
 
 afterEach(() => {
   temporaries.remove();
@@ -75,12 +83,19 @@ describe('capturedLint', () => {
   });
 
   it('hands back files that suppress a lint category, whatever the suppression names', () => {
-    const files = { Plain: PLAIN, Quiet: SUPPRESSED, Named: NAMED, Other: UNRELATED };
+    const files = {
+      Plain: PLAIN,
+      Quiet: SUPPRESSED,
+      Named: NAMED,
+      Other: UNRELATED,
+      Joined: JOINED,
+      Escaped: ESCAPED,
+    };
     const { plan, root } = captured(files);
     const result = capturedLint(plan, plan.sources);
     const at = (name: string): string => path.join(root, `src/main/java/demo/${name}.java`);
 
-    expect(result?.handed).toEqual([at('Named'), at('Quiet')]);
+    expect(result?.handed).toEqual(['Escaped', 'Joined', 'Named', 'Quiet'].map(at));
     expect(headers(result?.warnings ?? '').map((line) => line.split(':')[0])).toEqual([
       'src/main/java/demo/Other.java',
       'src/main/java/demo/Plain.java',

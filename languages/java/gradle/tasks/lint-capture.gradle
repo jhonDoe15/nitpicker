@@ -1,6 +1,6 @@
 def captureDirectory = layout.buildDirectory.dir('nitpicker-lint/capture')
 def categories = '-Xlint:rawtypes,unchecked,deprecation,removal,cast'
-def dropped = { String arg -> arg == '-Werror' || arg == '-nowarn' || arg.startsWith('-Xlint') }
+def dropped = { String arg -> arg == '-nowarn' || arg.startsWith('-Xlint') }
 def lintedCompileNames = {
     (['compileJava'] + project.ext.nitpickerTestSourceSets().collect { it.compileJavaTaskName }) as Set
 }
@@ -19,7 +19,9 @@ tasks.withType(JavaCompile).configureEach { compile ->
     def original = null
     def listener = { String text -> writer?.write(text) } as StandardOutputListener
     compile.doFirst('nitpickerLintCapture') {
-        if (!gradle.taskGraph.hasTask(tasks.named('nitpickerLint').get()) || !lintedCompileNames().contains(name)) {
+        def lint = tasks.findByName('nitpickerLint')
+        if (lint == null || !gradle.taskGraph.hasTask(lint) || !lintedCompileNames().contains(name) ||
+            compile.options.compilerArgs.any { it.toString() == '-Werror' }) {
             return
         }
         def files = captureFiles(name)

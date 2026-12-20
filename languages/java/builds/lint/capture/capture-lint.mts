@@ -46,7 +46,7 @@ export function capturedLint(plan: LintPlan, sources: readonly string[]): Captur
   }
   const categories = lintedCategories(plan, javacMajor(home) ?? 0);
   const handed = sources.filter((file) => suppressesLint(file, categories));
-  const kept = new Set(sources.filter((file) => !handed.includes(file)).map((file) => posix(file)));
+  const kept = sources.filter((file) => !handed.includes(file)).map((file) => posix(file));
   const warnings = capturedWarnings(log, { sources: kept, categories });
   return {
     warnings: relocated(warnings, {
