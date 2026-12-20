@@ -45,6 +45,7 @@ describe('the java custom rules in the lint step', () => {
 
     expect(calls).toEqual([
       [
+        'java',
         '/project/src/main/java',
         '--custom-rules',
         '/project/.nitpicker/rules',

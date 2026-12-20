@@ -93,6 +93,7 @@ describe('pmdRulesetsWithEngine', () => {
     expect(existsSync(path.join(plan.reportDir, 'pmd-load-check.txt'))).toBe(false);
     expect(existsSync(path.join(plan.reportDir, 'pmd-load-check-files.txt'))).toBe(false);
     expect(started[0]?.argumentList).toEqual([
+      'java',
       ...plan.sources,
       '--rules',
       '_XPath',
@@ -165,7 +166,7 @@ describe('pmdRulesetsWithEngine', () => {
     });
 
     const argumentList = started[0]?.argumentList ?? [];
-    expect(argumentList.slice(plan.sources.length, plan.sources.length + 4)).toEqual([
+    expect(argumentList.slice(plan.sources.length + 1, plan.sources.length + 5)).toEqual([
       ...['--rules', `_XPath,${THREAD_LOCAL_RULE}`],
       ...['--main-roots', mainSources.join(path.delimiter)],
     ]);
