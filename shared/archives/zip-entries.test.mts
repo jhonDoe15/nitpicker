@@ -241,7 +241,7 @@ describe('readBinaryZip', () => {
   const BINARY = Buffer.from([0xca, 0xfe, 0xba, 0xbe, 0x80, 0xff, 0x00, 0xc3]);
 
   it('returns the bytes of an entry unchanged, whether the archive stores or compresses it', () => {
-    for (const options of [{}, { zip64: true }]) {
+    for (const options of [{}, { zip64: true } as const]) {
       const zip = readBinaryZip(written(zipOf({ 'a.class': BINARY, 'b.txt': 'hi' }, options)));
       expect([...zip.names]).toEqual(['a.class', 'b.txt']);
       expect(zip.bytes('a.class')).toEqual(BINARY);
