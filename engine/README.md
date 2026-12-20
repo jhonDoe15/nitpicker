@@ -723,6 +723,12 @@ method.
   does not run it as a test class of its own. It is abstract, carries `@Configuration`, `@TestConfiguration`,
   `@SpringBootConfiguration` or `@AutoConfiguration` (or an annotation that carries one), or a class of the
   run's sources names it as its superclass.
+- `nitpicker:reflectedInTests()` on a field: a test source sets the field by name with a reflective write
+  (`ReflectionTestUtils.setField` with the name as its second or, in the four-argument form, third argument,
+  `FieldUtils.writeField`, `Whitebox.setInternalState`). A test source is a file whose path has `src` directly
+  followed by `test`. The name is matched across the run's sources, not by class, so a same-named field elsewhere
+  counts too. Known limits: other source sets (`src/integrationTest`) and a checkout whose own path holds `src/test`
+  count as test code too. The PMD path, which has no such fact, reads it as false.
 - `nitpicker:polling()` on a loop: it is a worker's polling loop, which runs for the life of the worker. The
   loop is in `run()` or in a lambda handed to `submit`, `execute`, `runAsync`, a thread start or a `Thread`
   constructor, and its test is `true` (or missing, `for (;;)`), a boolean field the loop does not assign, an

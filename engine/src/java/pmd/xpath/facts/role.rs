@@ -47,6 +47,10 @@ impl<'a, 't> Machine<'a, 't> {
         constructors == 1 && carries(&self.annotations_on(owner), role::STEREOTYPES)
     }
 
+    pub fn reflected_in_tests(&self, node: u32) -> bool {
+        self.field_of(node).is_some_and(|(_, name)| self.resolver.index.reflective_writes.contains(&*name))
+    }
+
     /// `nitpicker:supportClass()`: the class exists to be extended or to configure a container, so a test runner
     /// does not run it as a test class of its own: it is abstract, carries `@Configuration`, `@TestConfiguration`,
     /// `@SpringBootConfiguration` or `@AutoConfiguration` (or an annotation that carries one), or a class of the run's

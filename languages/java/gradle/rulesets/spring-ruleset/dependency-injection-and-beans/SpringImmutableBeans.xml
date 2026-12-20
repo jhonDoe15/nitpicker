@@ -14,6 +14,7 @@
   [not(ModifierList/Annotation[(pmd-java:typeIs('jakarta.persistence.PersistenceContext') or pmd-java:typeIs('javax.persistence.PersistenceContext'))
     or (pmd-java:typeIs('jakarta.persistence.PersistenceUnit') or pmd-java:typeIs('javax.persistence.PersistenceUnit'))])]
   [not(nitpicker:writtenOnlyAt('setup') and (nitpicker:injected() or not(nitpicker:writtenOnlyAt('construction'))))]
+  [not(nitpicker:reflectedInTests() and nitpicker:writtenOnlyAt('setup'))]
   [not(pmd-java:modifiers() = 'volatile' and (
     let $name := VariableDeclarator/VariableId/@Name,
         $locked := function($node) {
