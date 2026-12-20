@@ -1,15 +1,9 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { attempt, valueOr } from '../../../../shared/values/attempt/attempt.mts';
-import {
-  fieldOf,
-  isText,
-  listOf,
-  optionalText,
-  parseJson,
-} from '../../../../shared/values/readers.mts';
-import { PROBED_NAMES, type JarScan, type ProbedName } from './jar-scan.mts';
+import { fieldOf, isText, objectOf, parseJson } from '../../../../shared/values/readers.mts';
+import { PROBED_NAMES, type Fact, type JarScan, type ProbedName } from './jar-scan.mts';
 
 const FOLDER = 'jar-facts-1';
 const KEY_ALGORITHM = 'sha256';
@@ -36,27 +30,59 @@ function isProbed(value: unknown): value is ProbedName {
   return PROBED_NAMES.some((name) => name === value);
 }
 
-function scanFrom(value: unknown): JarScan | undefined {
-  const manifest = fieldOf(value, 'manifest');
-  const javaModule = fieldOf(value, 'javaModule');
-  const holds = listOf(fieldOf(value, 'holds'));
-  if (!isText(manifest) || typeof javaModule !== 'boolean' || !holds.every(isProbed)) {
-    return undefined;
+function factFrom<Value>(
+  value: unknown,
+  accepts: (candidate: unknown) => candidate is Value,
+): Fact<Value> | undefined {
+  const failed = fieldOf(value, 'failed');
+  if (isText(failed)) {
+    return { failed };
   }
-  return {
-    holds,
-    javaModule,
-    manifest,
-    processors: optionalText(fieldOf(value, 'processors')),
-    checkers: optionalText(fieldOf(value, 'checkers')),
-  };
+  const held = fieldOf(value, 'value');
+  return objectOf(value) !== undefined && accepts(held) ? { value: held } : undefined;
 }
 
-function written(file: string, text: string): void {
+function isFlag(value: unknown): value is boolean {
+  return typeof value === 'boolean';
+}
+
+function isOptionalText(value: unknown): value is string | undefined {
+  return value === undefined || isText(value);
+}
+
+function scanFrom(value: unknown): JarScan | undefined {
+  const holds = fieldOf(value, 'holds');
+  const javaModule = factFrom(fieldOf(value, 'javaModule'), isFlag);
+  const lombokVersion = factFrom(fieldOf(value, 'lombokVersion'), isOptionalText);
+  const lombokVersionExact = factFrom(fieldOf(value, 'lombokVersionExact'), isOptionalText);
+  const processors = factFrom(fieldOf(value, 'processors'), isOptionalText);
+  const checkers = factFrom(fieldOf(value, 'checkers'), isOptionalText);
+  if (
+    !Array.isArray(holds) ||
+    !holds.every(isProbed) ||
+    javaModule === undefined ||
+    lombokVersion === undefined ||
+    lombokVersionExact === undefined ||
+    processors === undefined ||
+    checkers === undefined
+  ) {
+    return undefined;
+  }
+  return { holds, javaModule, lombokVersion, lombokVersionExact, processors, checkers };
+}
+
+function written(directory: string, file: string, text: string): void {
+  if (!statSync(directory).isDirectory()) {
+    return;
+  }
   const staged = `${file}.${String(process.pid)}.${Math.random().toString(36).slice(2)}.tmp`;
   mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(staged, text);
-  renameSync(staged, file);
+  try {
+    writeFileSync(staged, text);
+    renameSync(staged, file);
+  } finally {
+    rmSync(staged, { force: true });
+  }
 }
 
 export function storedScan(directory: string, key: string): JarScan | undefined {
@@ -68,7 +94,7 @@ export function storedScan(directory: string, key: string): JarScan | undefined 
 
 export function storeScan(directory: string, key: string, scan: JarScan): void {
   attempt(() => {
-    written(fileOf(directory, key, SCAN_SUFFIX), JSON.stringify(scan));
+    written(directory, fileOf(directory, key, SCAN_SUFFIX), JSON.stringify(scan));
   });
 }
 
@@ -79,6 +105,6 @@ export function storedDigest(directory: string, key: string): string | undefined
 
 export function storeDigest(directory: string, key: string, digest: string): void {
   attempt(() => {
-    written(fileOf(directory, key, DIGEST_SUFFIX), digest);
+    written(directory, fileOf(directory, key, DIGEST_SUFFIX), digest);
   });
 }

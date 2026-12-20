@@ -22,9 +22,6 @@ export function javacSkips(entry: string, facts: JarFacts = jarFacts): boolean {
   );
 }
 
-/** Whether a path entry holds a named file: a file under a directory, or an entry of an archive. */
-export type EntryHolds = (entry: string, name: ProbedName) => boolean;
-
 /**
  * Whether a path entry holds a named file. A jar is read once for the whole build, whatever asks; a jar it could not
  * read counts as holding the name and is read again next time, so a passing error such as too many open files costs

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { ancestorDirectories } from '../../../../shared/filesystem.mts';
-import { jarFacts, scanOrThrow } from '../jar-facts/jar-facts.mts';
+import { factOrThrow, jarFacts, scanOrThrow } from '../jar-facts/jar-facts.mts';
 import { PROCESSOR_SERVICE } from '../jar-facts/jar-scan.mts';
 import { javacSkips } from './processors/processor-entries.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
@@ -86,7 +86,7 @@ function readProcessors(entry: string): string[] {
     const service = path.join(entry, PROCESSOR_SERVICE);
     return existsSync(service) ? meaningfulLines(readFileSync(service, 'utf8')) : [];
   }
-  const { processors } = scanOrThrow(jarFacts.scanOf(entry));
+  const processors = factOrThrow(scanOrThrow(jarFacts.scanOf(entry)).processors);
   return processors === undefined ? [] : meaningfulLines(processors);
 }
 

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import CHECKS from '../../../gradle/errorprone/checks.json' with { type: 'json' };
-import { jarFacts, scanOrThrow } from '../../jar-facts/jar-facts.mts';
+import { factOrThrow, jarFacts, scanOrThrow } from '../../jar-facts/jar-facts.mts';
 import { CHECKER_SERVICE, IMMUTABLE_CLASS } from '../../jar-facts/jar-scan.mts';
 import { entryHolds, javacSkips } from '../../spotbugs/processors/processor-entries.mts';
 import {
@@ -72,7 +72,7 @@ function checkersIn(entry: string): string[] {
   }
   const text = statSync(entry).isDirectory()
     ? readTextIfExists(path.join(entry, CHECKER_SERVICE))
-    : (scanOrThrow(jarFacts.scanOf(entry)).checkers ?? '');
+    : (factOrThrow(scanOrThrow(jarFacts.scanOf(entry)).checkers) ?? '');
   return text
     .split('\n')
     .map((line) => line.replace(/#.*/u, '').trim())

@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { jarFacts } from '../jar-facts/jar-facts.mts';
+import { factOrThrow, jarFacts } from '../jar-facts/jar-facts.mts';
 import type { LintPlan } from '../typed/lint-plan.mts';
 import { optionalText } from '../../../../shared/values/readers.mts';
 import { languageLevel, lintCompatible, lintCompiler } from './javac-options.mts';
@@ -24,7 +24,7 @@ export function isJavaModule(file: string): boolean {
     return false;
   }
   const read = jarFacts.scanOf(file);
-  return read.kind === 'scan' && read.scan.javaModule;
+  return read.kind === 'scan' && factOrThrow(read.scan.javaModule);
 }
 
 function lookupPath({

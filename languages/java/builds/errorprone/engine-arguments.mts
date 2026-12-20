@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { jarFacts } from '../jar-facts/jar-facts.mts';
+import { factOrThrow, jarFacts } from '../jar-facts/jar-facts.mts';
 import { entriesRunProcessors } from '../spotbugs/processors/processor-entries.mts';
 
 const OUTPUT_ARGUMENTS = 2;
@@ -17,7 +17,6 @@ const OWN_CLASSES = '--own-classes=';
 const GENERATED_ROOT = '--generated-root=';
 const RELEASE = '--release=';
 const SOURCE = '--source=';
-const LOMBOK_VERSION = /^Lombok-Version:\s*(\S+)\s*$/mu;
 const JDK_MODULE = /^--(?:add-exports|patch-module)=(?:java|jdk)\./u;
 const PAIRED = ['--add-exports', '--patch-module'];
 
@@ -123,7 +122,7 @@ function lombokVersionIn(entry: string): string | undefined {
     return undefined;
   }
   const read = jarFacts.scanOf(entry);
-  return read.kind === 'scan' ? LOMBOK_VERSION.exec(read.scan.manifest)?.[1] : undefined;
+  return read.kind === 'scan' ? factOrThrow(read.scan.lombokVersionExact) : undefined;
 }
 
 export function lombokVersions(head: readonly string[]): string[] {
