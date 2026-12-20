@@ -61,7 +61,13 @@ export const FACT_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = {
     python: true,
   },
   'sibling-copy-edit': { ...TYPESCRIPT_AND_JAVASCRIPT, ...JVM, python: true, go: true },
-  'near-duplicate': { ...TYPESCRIPT_AND_JAVASCRIPT, ...JVM, python: true, go: true },
+  'near-duplicate': {
+    ...TYPESCRIPT_AND_JAVASCRIPT,
+    ...JVM,
+    python: true,
+    go: true,
+    rust: true,
+  },
   'decided-condition': {
     ...TYPESCRIPT_AND_JAVASCRIPT,
     typescript: OWN_TOOL,
