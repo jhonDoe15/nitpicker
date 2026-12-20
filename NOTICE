@@ -14,6 +14,17 @@ Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apa
   Documentation Comment Specification for the Standard Doclet. Most case folders in
   engine/tests/fixtures/errorprone-immutable/cases/ hold the sources of Error Prone's ImmutableCheckerTest.
 
+forbiddenapis (https://github.com/policeman-tools/forbidden-apis)
+(C) Copyright Uwe Schindler (Generics Policeman) and others.
+Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apache-2.0.txt.
+
+  The forbidden-apis command in engine/src/java/forbidden_apis/ gives the findings of the forbiddenapis 3.10 command
+  line check on class files: the signature file syntax, the checks of a class's annotations, fields, methods and
+  instructions, the walk over supertypes, deprecation, @SuppressForbidden and the report format. It was rewritten in
+  Rust for the engine's class file reader; the reader of record components and type annotations in
+  engine/src/java/bytecode/extras.rs serves it. Most classes in engine/tests/fixtures/forbidden-apis/ are inputs
+  written for the engine, and the expected reports are the tool's own output.
+
 PMD (https://pmd.github.io)
 Copyright (c) 2003-2009, InfoEther, LLC. All rights reserved.
 Licensed under PMD's BSD-style license (a copy is in engine/licenses/PMD-BSD.txt); PMD's license file also carries

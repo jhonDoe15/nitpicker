@@ -95,7 +95,7 @@ Exit statuses, for every command:
 | 0 | Done. Findings do not change the status. |
 | 1 | `test-rules`: an example failed. `tree`: the file does not parse. |
 | 2 | Usage or input error: unknown flag, command or rule, missing value, unreadable or unwritable file, bad rule file. |
-| 3 | The work is handed back to the tool the engine replaces (`cpd`, `java-structure`), or the compiler's types are not available (`typescript-typed`). |
+| 3 | The work is handed back to the tool the engine replaces (`cpd`, `java-structure`, `forbidden-apis`), or the compiler's types are not available (`typescript-typed`). |
 | 101 | Never: a crash is a bug. A panic on one file is caught and that file handed back (`src/engine/guard.rs`). |
 
 `nitpicker-engine list-rules [--language java|typescript] [--json]` lists every name `--rules` takes: the id, the
@@ -415,7 +415,8 @@ engine is found.
 | typed lint (tsgolint) | typed rules on the engine, through TypeScript 7's compiler | for the rules and files the engine does not cover, and with no native `tsc` or `NITPICKER_TYPED_LINT_ENGINE=off`; the typed rules the engine would run do not start there when it is off, missing or fails | rules left to port |
 | coding-standards (ESLint) | the whole policy | `tools.eslint.engine = "eslint"`, a policy rule the engine lacks, or a file the engine cannot parse but the parser accepts (only those files); oxlint no longer runs it | none left |
 | effects (Java bytecode: scopes, locks, retries, async, jobs, data rules) | every rule of the tool, read from the class files | never: with the engine off, no binary for the platform or no JDK it can read, each module gets one `effects/effects-unavailable` notice and nothing else runs; an engine that crashes or writes no report is a tool error | none left |
-| jdeps, forbiddenapis, the formatter, detekt, Kotlin PSI | nothing | always | not moved |
+| forbiddenapis | the whole check of the signature file (`forbidden-apis.txt`), read from the class files | the engine is off, has no binary or no JDK it can read, hands the module back (exit status 3: a glob class pattern, `@includeBundled`, or a signature class or member it cannot find) or fails; the reason is written to `forbidden-apis-engine-log.txt` | none left |
+| jdeps, the formatter, detekt, Kotlin PSI | nothing | always | not moved |
 
 ## In a Java run
 
@@ -586,6 +587,32 @@ stays inside the group its first window falls in, so the order PMD visits them i
 Every token of every Java file of Apache Kafka (6,321 files), Keycloak (8,730) and mall (524) is the same as
 PMD's, and CPD over each whole repository gives the same report (15,089, 8,805 and 5,240 duplications): 2.0 s
 instead of 13.4 s on Kafka, 2.8 s instead of 10.3 s on Keycloak, 1.3 s instead of 22.6 s on mall.
+
+## Forbidden APIs (`src/java/forbidden_apis/`)
+
+`nitpicker-engine forbidden-apis --signatures <file> --out <report> [--classpath <file|list>]... [--jdk <home>]
+<class folder>...` gives the report of the forbiddenapis 3.10 command line tool for nitpicker's
+`rules/forbidden-apis.txt`, read from the class files. It reads the signature syntax (`@defaultMessage`,
+`@ignoreUnresolvable`, `@ignoreMissingClasses`, `Class`, `Class#field`, `Class#method(types)` and `Class#method(**)`,
+and ` @ message` overrides) and checks class, field and method declarations, annotations and type annotations,
+record components, supertypes, method and field uses, array creation, class and method handle constants, lambdas
+and `invokedynamic`, deprecation and `@SuppressForbidden`, in the tool's order, with its lookup of a member through
+the supertypes. Classes come from the JDK (`--jdk`, the `jrt` image), then the class path in order, then the
+folders. Exit status 3 leaves the check to the tool: a glob class pattern, `@includeBundled` or any other `@` line,
+a signature class, method or field that cannot be found while `@ignoreUnresolvable` has not been seen, a class file
+that cannot be read, or no class files.
+
+Known differences: every folder is scanned (the tool reads only the first `-d`); classes are reported in name order
+(the tool's order is that of a hash map); type annotations inside method bodies (casts, locals, `new`, `catch`,
+`instanceof`) are not read, which matters only for a signature that bans an annotation type, and none of nitpicker's
+does; a multi-release jar is read at its base version, and the `Class-Path` of a jar manifest is not followed; a class in
+several folders is reported once, from the first; a line number of 0 in a `LineNumberTable` is not a line (the tool
+reports `File.java:0`), which javac never writes.
+`tests/forbidden_apis.rs` compares reports with the ones the tool wrote for the classes in
+`tests/fixtures/forbidden-apis/` (`tests/expected/forbidden-apis-*.txt`); `parity/forbidden-apis/refresh.sh`
+recompiles the fixtures and writes the expected reports again with the tool's jar. The compiled classes are
+checked in; the test needs a JDK 21 (`NITPICKER_JDK_21` or `JAVA_HOME`) for the JDK classes the fixtures extend, is
+skipped without one, and fails on CI without one.
 
 ## Same findings as PMD
 

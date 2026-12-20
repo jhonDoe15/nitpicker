@@ -23,6 +23,7 @@ pub mod class;
 pub mod code;
 pub mod descriptor;
 pub mod dump;
+pub mod extras;
 pub mod pool;
 #[cfg(test)]
 mod tests;
