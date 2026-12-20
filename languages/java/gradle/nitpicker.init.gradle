@@ -960,7 +960,12 @@ allprojects {
             sourceSets.main.compileClasspath.files.any { it.name ==~ /jmolecules-ddd-.*\.jar/ }
         }
         def runsArchRules = { usesSpring() || usesJmolecules() || featureFoldersDeclared }
-        def publishesLibrary = { project.extensions.findByName('publishing')?.publications?.isEmpty() == false }
+        def publishPlugins = ['maven-publish', 'ivy-publish', 'com.vanniktech.maven.publish', 'com.vanniktech.maven.publish.base',
+            'com.gradleup.nmcp', 'io.github.gradle-nexus.publish-plugin', 'com.gradle.plugin-publish', 'java-gradle-plugin']
+        def publishesLibrary = {
+            project.extensions.findByName('publishing')?.publications?.isEmpty() == false ||
+                publishPlugins.any { project.pluginManager.hasPlugin(it) }
+        }
         def springClasspath = {
             try {
                 def test = sourceSets.findByName('test') ?: sourceSets.main
