@@ -73,7 +73,7 @@ function endRecord(count: number, size: number, offset: number, comment: Buffer)
 
 export function writeJar(
   file: string,
-  files: Readonly<Record<string, string>>,
+  files: Readonly<Record<string, string | Buffer>>,
   { stored, comment = '' }: { readonly stored?: true; readonly comment?: string } = {},
 ): void {
   const locals: Buffer[] = [];
@@ -81,7 +81,7 @@ export function writeJar(
   let offset = 0;
   for (const [entryName, text] of Object.entries(files)) {
     const name = Buffer.from(entryName);
-    const content = Buffer.from(text);
+    const content = typeof text === 'string' ? Buffer.from(text) : text;
     const entry: JarEntry = {
       method: stored === true ? STORED : DEFLATED,
       crc: crc32(content),

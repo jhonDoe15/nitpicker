@@ -1,5 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { blankComments, blankLiterals, sourceFilesUnder } from '../../review-rules/java-sources.mts';
+import {
+  blankComments,
+  blankLiterals,
+  sourceFilesUnder,
+} from '../../review-rules/java-sources.mts';
 import { valueOr } from '../spring-config-files.mts';
 import { closingIndex, stringLiterals } from './classes/source-structure.mts';
 import { escapeRegExp } from '../typed/shared-views.mts';
@@ -140,10 +144,7 @@ function argumentOf(text: string, match: RegExpMatchArray): string {
   return text.slice(start, start + argument.length);
 }
 
-function constantKeys(
-  text: string,
-  constants: ReadonlyMap<string, string>,
-): ReferenceKeys {
+function constantKeys(text: string, constants: ReadonlyMap<string, string>): ReferenceKeys {
   const scan = blankedInPlace(text, STRING_LITERAL);
   const presence: string[] = [];
   const exact: string[] = [];
@@ -201,7 +202,7 @@ function resourceKeys(file: string): string[] {
   );
 }
 
-function relaxedKeys(keys: readonly string[]): string[] {
+export function relaxedKeys(keys: readonly string[]): string[] {
   return keys
     .map((key) => key.trim())
     .filter((key) => /^[\w.[\]-]+$/u.test(key))
