@@ -28,6 +28,7 @@ import {
 import { writtenEmptySpotbugsReport } from '../spotbugs/detectors/spotbugs-plan.mts';
 import { checkstyleEnginePlanOf, checkstyleOnEngine } from '../checkstyle/checkstyle-engine.mts';
 import { springArchEnginePlanOf, springArchOnEngine } from '../spring-arch/spring-arch-engine.mts';
+import { forbiddenApisOnEngine, forbiddenApisPlanOf } from '../forbidden/forbidden-engine.mts';
 import { mergeReports } from '../checkstyle/checkstyle-xml.mts';
 import { runGradleFamilies } from '../engine-families/gradle-families.mts';
 
@@ -114,6 +115,12 @@ const WRITERS = new Map<string, (plan: RulesPlan) => void>([
     'spring-arch-engine',
     (plan) => {
       springArchOnEngine(springArchEnginePlanOf(plan), process.env, { log: process.stderr });
+    },
+  ],
+  [
+    'forbidden-apis-engine',
+    (plan) => {
+      forbiddenApisOnEngine(forbiddenApisPlanOf(plan), process.env, { log: process.stderr });
     },
   ],
   ['checkstyle-config', writeCheckstyleConfig],

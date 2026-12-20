@@ -111,7 +111,7 @@ impl Common {
 }
 
 /// Calls `visit(name, body offset, length)` for each attribute of the table at `at`; returns the offset after it.
-fn attributes(pool: &Pool, at: usize, mut visit: impl FnMut(&str, usize, usize) -> Read<()>) -> Read<usize> {
+pub(super) fn attributes(pool: &Pool, at: usize, mut visit: impl FnMut(&str, usize, usize) -> Read<()>) -> Read<usize> {
     let mut at_now = at + 2;
     for _ in 0..pool.u2(at)? {
         let name = pool.text(at_now)?;
@@ -123,7 +123,7 @@ fn attributes(pool: &Pool, at: usize, mut visit: impl FnMut(&str, usize, usize) 
 }
 
 /// Skips a field or method table and returns the offset after it.
-fn skip_members(pool: &Pool, at: usize) -> Read<usize> {
+pub(super) fn skip_members(pool: &Pool, at: usize) -> Read<usize> {
     let mut at_now = at + 2;
     for _ in 0..pool.u2(at)? {
         at_now = attributes(pool, at_now + 6, |_, _, _| Ok(()))?;

@@ -171,7 +171,10 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
 - **forbiddenapis.** [forbiddenapis](https://github.com/policeman-tools/forbidden-apis) 3.10
   (Apache-2.0, one jar from Maven Central, pinned in the init script) reads the main bytecode
   against `rules/forbidden-apis.txt`. Each signature group has a tag that becomes the rule name
-  (`thread-sleep`); the report is `forbidden-apis.txt`. Source locations come
+  (`thread-sleep`); the report is `forbidden-apis.txt`. The engine's `forbidden-apis` command writes it
+  when it can read the signature file and find every class it names, and the jar runs otherwise (same
+  findings; the engine scans every class folder where the jar reads only the first, and does not read
+  annotations inside method bodies). Source locations come
   from the class's debug line numbers; a field, parameter, return type, record component or
   supertype of a banned type is placed on its declaration in the source (comments and strings
   do not count); one forbiddenapis cannot tie to a line goes on its class's line, and generated

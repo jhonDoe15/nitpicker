@@ -108,6 +108,10 @@ nitpicker-engine effects <request.json> | effects --input <input.txt> --output <
     public("spring-arch", "Spring architecture rules on class files", "\
 nitpicker-engine spring-arch <output.json> <main class folders> <unit test class folders> [<other test class folders>]
   --classpath <file or list>  --roles <file>"),
+    public("forbidden-apis", "forbiddenapis' check of class files against a signatures file", "\
+nitpicker-engine forbidden-apis --signatures <file> --out <report> [--classpath <file or list>]... <class folder>...
+  the report is the tool's: `ERROR: Forbidden ...` lines, each followed by its `  in <class> (<where>)` line;
+  exit status 3 leaves the check to the tool (a signature or class file the engine does not read)"),
     internal("run-plugin", "run a WebAssembly rule plugin on files (spike)", "\
 nitpicker-engine run-plugin --plugin <file.wasm> --kind <kind,...> [--capture NAME] [--fresh] [--stats] <file>..."),
     internal("java-requests", "several Java calls in one process, each class path entry read once", "\
