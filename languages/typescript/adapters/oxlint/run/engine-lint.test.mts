@@ -10,6 +10,7 @@ import { withEngineNotices } from '../../../../../shared/engine/notices/notice-s
 import { type TypedCoverage, withTypedCoverage } from '../plan/typed-groups.mts';
 import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import { residualResults } from './residual-run.mts';
+import { isRunFile } from '../../../../../shared/project-files/folders/entry-digests.mts';
 
 const TYPED_RULE = 'nitpicker/no-mutating-method-in-domain';
 const PLAIN_RULE = 'nitpicker/no-silent-catch';
@@ -157,10 +158,8 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
 
     expect(path.dirname(project)).toBe(legacy);
     expect(project).not.toBe(config);
-    expect(path.basename(project).startsWith('.nitpicker-typescript7-')).toBe(true);
-    expect(readdirSync(legacy).some((name) => name.startsWith('.nitpicker-typescript7-'))).toBe(
-      false,
-    );
+    expect(isRunFile(path.basename(project))).toBe(true);
+    expect(readdirSync(legacy).some((name) => isRunFile(name))).toBe(false);
     expect(coverage.rules.has(TYPED_RULE)).toBe(true);
   });
 

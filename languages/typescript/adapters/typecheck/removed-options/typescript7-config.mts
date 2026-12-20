@@ -9,6 +9,7 @@ import {
 } from '../../../typescript-api/typescript7-options.mts';
 import { fieldsOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
+import { RUN_FILE_PREFIX } from '../../../../../shared/project-files/folders/entry-digests.mts';
 
 const NO_INPUT_CODES = new Set([18002, 18003]);
 export type { Typescript7Overrides };
@@ -88,7 +89,7 @@ export function withTypescript7Config<T>(configPath: string, run: (project: stri
   }
   const translated = path.join(
     path.dirname(configPath),
-    `.nitpicker-typescript7-${String(process.pid)}.tsconfig.json`,
+    `${RUN_FILE_PREFIX}typescript7-${String(process.pid)}.tsconfig.json`,
   );
   const written = writeTranslated(
     translated,
