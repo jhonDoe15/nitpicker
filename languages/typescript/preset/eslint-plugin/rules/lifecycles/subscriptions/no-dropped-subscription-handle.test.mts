@@ -1,4 +1,5 @@
 import { namedErrorProject } from '../../../test-support/projects/typed-ts-project.mts';
+import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { rule } from './no-dropped-subscription-handle.mts';
 
 const { tester, typed } = namedErrorProject('nitpicker-dropped-handle-', 'dropped');
@@ -84,4 +85,9 @@ tester.run('no-dropped-subscription-handle', rule, {
       'stream.subscribe',
     ),
   ],
+});
+
+typescriptRuleTester().run('no-dropped-subscription-handle without types', rule, {
+  valid: ['input.onDidFocus(() => {});'],
+  invalid: [],
 });

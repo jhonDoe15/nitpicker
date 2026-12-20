@@ -5,6 +5,7 @@ import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { ENGINE_FINDINGS_FILE } from '../../../../shared/engine/engine-findings-file.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { engineReplay } from '../../adapters/oxlint/run/engine-pass.mts';
+import { withEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
 import { fixesOnEngine } from '../../preset/eslint-plugin/engine/engine-requests.mts';
 import { type FixOffer, fixPlanner } from './fix-plan.mts';
 import { selectedRulesOf } from './fix-selection.mts';
@@ -57,14 +58,17 @@ export function fixReplay(
     inJavaScript: fixesInJavaScript(selectedRulesOf(environment)),
   });
   return async (files, directory) => {
-    const engine = await replay({
-      plan: await plan(files.map((file) => path.posix.normalize(file))),
-      projectRoot,
-      projectConfigPath: environment[PROJECT_CONFIG],
-      environment: { ...environment, [TYPED_SWITCH]: environment[TYPED_SWITCH] ?? ALWAYS },
-      timeoutMs: undefined,
-      directory,
-    });
-    return engine.environment[ENGINE_FINDINGS_FILE];
+    const planned = await plan(files.map((file) => path.posix.normalize(file)));
+    const { value: engine, failures } = await withEngineNotices(() =>
+      replay({
+        plan: planned,
+        projectRoot,
+        projectConfigPath: environment[PROJECT_CONFIG],
+        environment: { ...environment, [TYPED_SWITCH]: environment[TYPED_SWITCH] ?? ALWAYS },
+        timeoutMs: undefined,
+        directory,
+      }),
+    );
+    return failures.length > 0 ? undefined : engine.environment[ENGINE_FINDINGS_FILE];
   };
 }

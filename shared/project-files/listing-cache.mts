@@ -5,6 +5,8 @@ import { byText } from '../text-order/by-text.mts';
 import type { TreeListing, TreeSources } from './project-files-types.mts';
 import { seededTree } from './seeded/seeded-trees.mts';
 import { foldersUnder } from './folders/walked-folders.mts';
+import { rootAddsOnlyIgnored } from './folders/root-entries.mts';
+import { withinRelistLimit } from './folders/relist-limit.mts';
 import {
   type ListingStore,
   listingStoreIn,
@@ -17,7 +19,6 @@ import { hasRepositoryMarker } from './tree-walk.mts';
 const COARSE_RACY_WINDOW_MS = 1000;
 const FINE_RACY_WINDOW_MS = 50;
 const WHOLE_SECOND_MS = 1000;
-const MAX_RELISTED_FOLDERS = 64;
 const ROOT_DIRECTORY = '.';
 
 type Stamped = StampedListing;
@@ -49,9 +50,12 @@ function timeOf(file: string): number {
   return statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? -1;
 }
 
+function racyWindowOf(time: number): number {
+  return time % WHOLE_SECOND_MS === 0 ? COARSE_RACY_WINDOW_MS : FINE_RACY_WINDOW_MS;
+}
+
 function isRacy(time: number, stampedAt: number): boolean {
-  const window = time % WHOLE_SECOND_MS === 0 ? COARSE_RACY_WINDOW_MS : FINE_RACY_WINDOW_MS;
-  return time >= stampedAt - window;
+  return time >= stampedAt - racyWindowOf(time);
 }
 
 function isWithin(folder: string, folders: readonly string[]): boolean {
@@ -95,13 +99,6 @@ function stamped(
 function changedIndexes(entry: Stamped, now: readonly number[]): number[] {
   return now.flatMap((time, index) =>
     time === entry.times[index] && !isRacy(time, entry.stampedAt) ? [] : [index],
-  );
-}
-
-function outermost(folders: readonly string[]): string[] {
-  const sorted = [...new Set(folders)].toSorted(byText);
-  return sorted.filter(
-    (folder) => !sorted.some((other) => other !== folder && folder.startsWith(`${other}/`)),
   );
 }
 
@@ -184,12 +181,13 @@ function refreshed({ top, entry, sources }: Relisting): Stamped | undefined {
   if (changed.some((index) => index >= entry.folders.length)) {
     return undefined;
   }
-  const folders = outermost(entry.folders.filter((_, index) => changed.includes(index)));
-  if (
-    folders.includes(ROOT_DIRECTORY) ||
-    folders.length > MAX_RELISTED_FOLDERS ||
-    touchesSubmodule(top, entry.tree, folders)
-  ) {
+  const touched = entry.folders.filter((_, index) => changed.includes(index));
+  const settled =
+    touched.includes(ROOT_DIRECTORY) && rootAddsOnlyIgnored(top, entry, sources.ignored);
+  const folders = withinRelistLimit(
+    settled ? touched.filter((folder) => folder !== ROOT_DIRECTORY) : touched,
+  );
+  if (folders.includes(ROOT_DIRECTORY) || touchesSubmodule(top, entry.tree, folders)) {
     return undefined;
   }
   return relisted({ top, entry, sources }, folders, observed);
@@ -233,6 +231,20 @@ function remembered(top: string, current: Stamped | undefined): TreeListing | un
   }
   trees.set(top, current);
   return current.tree;
+}
+
+export function storeFreshListing(top: string, sources: TreeSources): TreeListing | undefined {
+  Atomics.wait(
+    new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)),
+    0,
+    0,
+    racyWindowOf(timeOf(top)) + 1,
+  );
+  const current = loaded(top, sources);
+  if (current !== undefined) {
+    listingStoreIn(process.env[STORED_LISTINGS_VARIABLE]).write(top, current);
+  }
+  return remembered(top, current);
 }
 
 const checkedWhileFrozen: { tops: Set<string> | undefined } = { tops: undefined };

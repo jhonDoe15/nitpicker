@@ -89,11 +89,11 @@ describe('GitHub Actions output of the command line', () => {
     );
   });
 
-  it('writes nothing extra outside GitHub Actions', () => {
+  it('writes nothing extra outside GitHub Actions', async () => {
     const repository = repositoryWithNewFinding();
     const output = captureOutput();
 
-    void runCli({
+    await runCli({
       arguments_: ['--base', repository.baseRef, '--output', makeOutputRoot()],
       environment: {},
       currentProjectRoot: repository.root,
@@ -105,12 +105,12 @@ describe('GitHub Actions output of the command line', () => {
     expect(annotationsOf(output)).toEqual([]);
   });
 
-  it('leaves a shard worker silent, since its report is partial', () => {
+  it('leaves a shard worker silent, since its report is partial', async () => {
     const repository = repositoryWithNewFinding();
     const { summaryPath, environment } = githubEnvironment();
     const output = captureOutput();
 
-    void runCli({
+    await runCli({
       arguments_: [
         '--base',
         repository.baseRef,

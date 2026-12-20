@@ -12,6 +12,7 @@ export type PlanRecord = {
   readonly of: number;
   readonly checks: readonly string[];
   readonly planned?: readonly string[];
+  readonly handedBack?: readonly { readonly file: string; readonly checks: readonly string[] }[];
 };
 
 const NO_CHECK_NEEDED = 'the engine ran every check that can report there';
@@ -28,8 +29,7 @@ export function wholeRecord(set: string, sources: number, reason: string): PlanR
 export function planRecord(
   name: string,
   set: ArgumentSet,
-  plan: SourceSetPlan,
-  asked: SourceSetPlan = plan,
+  { plan, asked = plan }: { readonly plan: SourceSetPlan; readonly asked?: SourceSetPlan },
 ): PlanRecord {
   const of = set.sources.length;
   if (plan.kind === 'none') {

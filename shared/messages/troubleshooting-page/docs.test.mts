@@ -20,6 +20,7 @@ const EVERY_PRESET = [
 ];
 const SECTION_LINK = /\]\(\.\.\/troubleshooting\.md#([a-z0-9-]+)\)/gu;
 const PROJECT_TOOL_CONFIG = 'a-project-tool-config-is-missing-or-broken';
+const ENGINE_NOTICE = 'a-step-did-not-run-because-the-engine-is-off-missing-or-failed';
 const WINDOWS = 'windows-and-wsl';
 type PresetGuide = {
   readonly guide: string;
@@ -36,7 +37,12 @@ const PRESET_GUIDES: readonly PresetGuide[] = [
   {
     guide: 'docs/kotlin-preset.md',
     sections: ['Java and Kotlin'],
-    without: ['the-maven-build-fails', 'error-prone-cannot-find-a-jdk'],
+    without: [
+      'the-maven-build-fails',
+      'error-prone-cannot-find-a-jdk',
+      'a-step-did-not-run-because-the-engine-is-off-missing-or-failed',
+      'design-facts-cannot-find-a-jdk-21',
+    ],
     others: [PROJECT_TOOL_CONFIG],
   },
   { guide: 'docs/python-preset.md', sections: ['Python'], others: [PROJECT_TOOL_CONFIG, WINDOWS] },
@@ -44,7 +50,7 @@ const PRESET_GUIDES: readonly PresetGuide[] = [
   {
     guide: 'docs/typescript-strict-preset.md',
     sections: ['TypeScript and JavaScript', 'Tests'],
-    others: [PROJECT_TOOL_CONFIG, WINDOWS],
+    others: [PROJECT_TOOL_CONFIG, WINDOWS, ENGINE_NOTICE],
   },
 ];
 const entries = pageEntries();

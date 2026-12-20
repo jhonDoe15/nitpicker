@@ -22,6 +22,7 @@ tester.run('no-status-only-spawn-check', rule, {
     `${CP} const { status, error } = spawnSync('tool', []); process.exit(status);`,
     "import { execa } from 'execa'; const r = await execa('tool', [], { reject: false }); if (r.failed) throw r; process.exit(r.exitCode);",
     "import { execa } from 'execa'; const r = await execa('tool', []); process.exit(r.exitCode);",
+    "import { exec } from 'node:child_process'; exec('tool');",
     "import { spawnSync } from 'other'; process.exit(spawnSync('tool', []).status);",
   ],
   invalid: [

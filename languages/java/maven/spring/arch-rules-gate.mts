@@ -30,14 +30,6 @@ export function withFeatureFolders(manifest: Manifest, featureFolders: unknown):
   return { ...manifest, springArch: manifest['springArch'] === true || featureFolders === true };
 }
 
-export function buildRunsArchRules(policy: unknown, analyzed: readonly unknown[]): boolean {
-  return (
-    fieldOf(policy, 'spring') === true ||
-    fieldOf(policy, 'featureFolders') === true ||
-    analyzed.some((module) => runsArchRules(fieldOf(module, 'classpaths')))
-  );
-}
-
 export function springFacts(classpaths: unknown): { spring: boolean; springArch: boolean } {
   return { spring: usesSpring(classpaths), springArch: runsArchRules(classpaths) };
 }

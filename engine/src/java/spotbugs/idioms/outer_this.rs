@@ -50,6 +50,21 @@ pub fn keeps_outer(context: &Context, own: &str, class: Node) -> bool {
     false
 }
 
+/// Whether any code of the class, its constructors' own code included, uses the outer instance.
+pub fn uses_outer_anywhere(context: &Context, own: &str, class: Node) -> bool {
+    let Some(body) = super::body_of(class) else { return false };
+    let nest = outers(context, own, class);
+    let outside = |name: &str| nest.iter().any(|outer| outer == name);
+    let mut stack = named_children(body);
+    while let Some(node) = stack.pop() {
+        if uses_outer(context, own, node, &outside) {
+            return true;
+        }
+        stack.extend(named_children(node));
+    }
+    false
+}
+
 /// A constructor's own code reaches the outer instance through the parameter javac adds: only lambdas and classes
 /// written inside it go through the field.
 fn constructor_parts<'a>(node: Node<'a>, out: &mut Vec<Node<'a>>) {

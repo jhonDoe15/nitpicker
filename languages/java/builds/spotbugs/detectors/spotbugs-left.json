@@ -53,7 +53,6 @@
   "HugeSharedStringConstants",
   "InconsistentAnnotations",
   "RepeatedConditionals",
-  "DateFormatStringChecker",
   "DroppedException",
   "NumberConstructor",
   "FindSqlInjection",
@@ -62,7 +61,6 @@
   "FindSpinLoop",
   "FindUnconditionalWait",
   "InitializationChain",
-  "PreferZeroLengthArrays",
   "SynchronizingOnContentsOfFieldToProtectField",
   "MutableLock",
   "Naming",
@@ -76,7 +74,6 @@
   "SuperfluousInstanceOf",
   "InstantiateStaticClass",
   "UnnecessaryMath",
-  "RedundantInterfaces",
   "MultithreadedInstanceAccess",
   "BadUseOfReturnValue",
   "MethodReturnCheck",
@@ -90,7 +87,6 @@
   "FindUnrelatedTypesInGenericContainer",
   "CrossSiteScripting",
   "FindInstanceLockOnSharedStaticData",
-  "ThrowingExceptions",
   "FindAssertionsWithSideEffects",
   "FindArgumentAssertions"
 ]

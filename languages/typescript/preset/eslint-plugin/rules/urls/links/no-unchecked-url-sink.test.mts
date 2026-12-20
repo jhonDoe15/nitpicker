@@ -35,6 +35,7 @@ tester.run('no-unchecked-url-sink', rule, {
     'window.open("https://example.test");',
     'window.open(buildUrl(model));',
     'location.assign("/login");',
+    'function go(item) { item.count = 1; location.href += "/x"; }',
     `location.href = \`/items/\${id}\`;`,
     'other.open(model.url);',
     'const a = <img src={model.imageUrl} />;',
@@ -66,5 +67,6 @@ tester.run('no-unchecked-url-sink', rule, {
     flagged('function go(item) { location.href = item.url; }'),
     flagged('function go(item) { window.location.href = item.returnTo; }'),
     flagged('function go(item) { location.replace(item.url); }'),
+    flagged('function go(item) { location = item.url; }'),
   ],
 });

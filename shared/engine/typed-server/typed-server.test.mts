@@ -99,6 +99,50 @@ function callInPieces(address: string, padding: number): Promise<Answer> {
   });
 }
 
+type Pending = {
+  readonly weights: number[];
+  readonly signals: AbortSignal[];
+  readonly grants: (() => void)[];
+  readonly released: string[];
+};
+
+const ROOM_MEGABYTES = 1280;
+
+function pendingMemory(refuse = false): Semaphore & Pending {
+  const pending: Pending = { weights: [], signals: [], grants: [], released: [] };
+  return {
+    ...pending,
+    acquire: (weight, signal) => {
+      if (weight !== ROOM_MEGABYTES) {
+        return new Promise(() => undefined);
+      }
+      pending.weights.push(weight);
+      if (signal !== undefined) {
+        pending.signals.push(signal);
+      }
+      if (refuse) {
+        return Promise.reject(new Error('refused'));
+      }
+      return new Promise((resolve) => {
+        pending.grants.push(() => {
+          resolve(() => pending.released.push('release'));
+        });
+      });
+    },
+  };
+}
+
+function abortable(): Semaphore {
+  return {
+    acquire: (_weight, signal) =>
+      new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => {
+          reject(new Error('aborted'));
+        });
+      }),
+  };
+}
+
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 100));
 }
@@ -176,6 +220,60 @@ describe('typed server', () => {
     expect(signals.map(({ aborted }) => aborted)).toEqual([false, true]);
   });
 
+  it('queues the calls beyond the calls it may take until one ends', async () => {
+    const address = await started({ calls: 2 });
+    const answers = await Promise.all([
+      call(address, 'slow'),
+      call(address, 'b'),
+      call(address, 'c'),
+    ]);
+    expect(answers.map(({ status }) => status)).toEqual([0, 0, 0]);
+    expect(new Set(answers.map(pidOf)).size).toBe(1);
+  });
+
+  it('asks for room once for all waiting calls and again once it is granted', async () => {
+    const memory = pendingMemory();
+    const address = await started({ memoryMegabytes: 2560, memory, calls: 4 });
+    const answers = Promise.all([call(address, 'slow'), call(address, 'b'), call(address, 'c')]);
+    await settle();
+    expect(memory.weights).toHaveLength(1);
+    memory.grants.at(0)?.();
+    await vi.waitFor(() => {
+      expect(memory.weights).toHaveLength(2);
+    });
+    memory.grants.at(1)?.();
+    expect((await answers).map(({ status }) => status)).toEqual([0, 0, 0]);
+    expect(memory.released).toEqual(['release', 'release']);
+  });
+
+  it('runs a call on its own when its ask for room is refused', async () => {
+    const memory = pendingMemory(true);
+    const address = await started({ memoryMegabytes: 2560, memory, calls: 4 });
+    const answers = await Promise.all([call(address, 'slow'), call(address, 'b')]);
+    expect(answers.map(({ status, stderr }) => [status, stderr.includes('overlapping')])).toEqual([
+      [0, false],
+      [0, false],
+    ]);
+    expect(memory.weights).toHaveLength(1);
+  });
+
+  it('forgets an ask for room that is aborted once nothing waits for it', async () => {
+    const address = await started({ memory: abortable(), calls: 4 });
+    const answers = await Promise.all([call(address, 'slow'), call(address, 'b')]);
+    expect(answers.map(({ status }) => status)).toEqual([0, 0]);
+  });
+
+  it('gives back room that is granted after nothing waits for it any more', async () => {
+    const memory = pendingMemory();
+    const address = await started({ memoryMegabytes: 2560, memory, calls: 4 });
+    await Promise.all([call(address, 'slow'), call(address, 'b')]);
+    expect(memory.signals.map(({ aborted }) => aborted)).toEqual([true]);
+    memory.grants.at(0)?.();
+    await vi.waitFor(() => {
+      expect(memory.released).toEqual(['release']);
+    });
+  });
+
   it('keeps the engine for the other calls when one caller goes away', async () => {
     const address = await started({ calls: 2 });
     const slow = call(address, 'slow');
@@ -235,6 +333,21 @@ describe('typed server', () => {
     await vi.waitFor(() => {
       expect(memory.events).toEqual(['lease 3072', 'lease 512', 'release', 'release']);
     });
+  });
+
+  it('leases the engine without measuring it when the platform cannot measure', async () => {
+    const memory = ledger();
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    try {
+      const address = await started({ memoryMegabytes: 2560, memory, calls: 1 });
+      expect((await call(address, 'quit')).stderr).toBe('bye');
+      await vi.waitFor(() => {
+        expect(memory.events).toEqual(['lease 3072', 'release']);
+      });
+    } finally {
+      Object.defineProperty(process, 'platform', platform ?? { value: 'linux' });
+    }
   });
 
   it('answers typed calls while its lease still waits for memory', async () => {

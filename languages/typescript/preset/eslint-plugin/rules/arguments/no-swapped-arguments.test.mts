@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { typedTsProject } from '../../test-support/projects/typed-ts-project.mts';
-import { ruleModule } from '../../test-support/rule-tester.mts';
+import { ruleModule, typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { rule } from './no-swapped-arguments.mts';
 
 const { root, tester, write } = typedTsProject('nitpicker-swapped-arguments-', {
@@ -136,3 +136,10 @@ tester.run('no-swapped-arguments', ruleModule(rule), {
 });
 
 export { root };
+
+typescriptRuleTester().run('no-swapped-arguments without types', ruleModule(rule), {
+  valid: [
+    'function copy(source: string, target: string) { return [source, target]; }\nexport function run(source: string, target: string) { return copy(target, source); }',
+  ],
+  invalid: [],
+});

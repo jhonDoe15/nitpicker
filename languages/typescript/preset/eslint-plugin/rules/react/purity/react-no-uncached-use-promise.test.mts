@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { useTemporaryProjects } from '../../../../test-support/temporary-projects.mts';
-import { createReactRuleTester } from '../test-support/tester.mts';
+import { createReactRuleTester, filename as unpackagedFile } from '../test-support/tester.mts';
 import { rule } from './react-no-uncached-use-promise.mts';
 
 const projects = useTemporaryProjects('nitpicker-use-promise-', { keepForFile: true });
@@ -88,6 +88,7 @@ export function Profile({ id }) { const user = use(loadLocal(id)); return <h1>{u
       },
     ]),
   invalid: [
+    invalid('const user = use(loadLocal(id));', asyncSource('loadLocal'), unpackagedFile),
     invalid('const user = use(loadLocal(id));', asyncSource('loadLocal')),
     invalid('const user = use(loadArrow(id));', asyncSource('loadArrow')),
     invalid('const user = use(loadUser(id));', asyncSource('loadUser')),

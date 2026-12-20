@@ -18,6 +18,8 @@ tester.run('no-orm-query-logging', rule, {
     `${TYPEORM} export const db = new DataSource({ type: "postgres", logging: false, maxQueryExecutionTime: 500 });`,
     `${TYPEORM} export const db = new DataSource({ type: "postgres", logging: ["error", "warn", "migration"] });`,
     'export const options = { logging: true };',
+    'export const { logging } = options;',
+    'export const level = config.database.connect(1);',
     `${SEQUELIZE} export const db = new Sequelize(process.env.DATABASE_URL, { logging: false });`,
     `${SEQUELIZE} export const db = new Sequelize(url, { benchmark: true, logging: (sql, ms) => { if (ms > 500) logger.warn({ ms }, "slow query"); } });`,
     `${SEQUELIZE} export const db = new Sequelize(config);`,

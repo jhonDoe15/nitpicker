@@ -1,3 +1,9 @@
+import {
+  isUnanswered,
+  UNANSWERED,
+  withEngineNotices,
+} from '../../../../../shared/engine/notices/notice-scope.mts';
+import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,8 +17,12 @@ import { engineMetrics } from './engine-metrics.mts';
 import { writeProjectFiles } from '../../test-support/temporary-projects.mts';
 import { engineReuseFacts, resolvedUnits } from './engine-reuse.mts';
 
+function answered<Value>(value: Value | typeof UNANSWERED | undefined): Value | undefined {
+  return isUnanswered(value) ? undefined : value;
+}
+
 const ENGINE = { ...process.env, NITPICKER_STRUCTURE_ENGINE: 'required' };
-const NODE = { ...process.env, NITPICKER_STRUCTURE_ENGINE: 'off' };
+const OFF = { ...process.env, NITPICKER_STRUCTURE_ENGINE: 'off' };
 const hasEngine = findEngine(process.env) !== undefined;
 
 const SOURCES: Readonly<Record<string, string>> = {
@@ -97,7 +107,9 @@ describe.runIf(hasEngine)('structure facts from the engine', () => {
     const fromEngine = analyzeProductionFiles(path.join(root, 'src'), 'src', {
       environment: ENGINE,
     });
-    const fromNode = analyzeProductionFiles(path.join(root, 'src'), 'src', { environment: NODE });
+    const fromNode = withJavascriptOracle(() =>
+      analyzeProductionFiles(path.join(root, 'src'), 'src', { environment: process.env }),
+    );
 
     expect(fromEngine).toEqual(fromNode);
     expect(fromEngine.unparsed.map(({ file }) => file)).toEqual([
@@ -111,7 +123,9 @@ describe.runIf(hasEngine)('structure facts from the engine', () => {
   it('gives the reuse facts the Node analyzer gives, with imported names resolved by the caller', () => {
     const fromEngine = facts(ENGINE);
 
-    expect(comparable(fromEngine)).toEqual(comparable(facts(NODE)));
+    expect(comparable(fromEngine)).toEqual(
+      comparable(withJavascriptOracle(() => facts(process.env))),
+    );
     expect(resolvedNames(fromEngine)).toEqual([
       'src/a.ts->./b#default',
       'src/a.ts->./b#helper',
@@ -126,10 +140,12 @@ describe.runIf(hasEngine)('structure facts from the engine', () => {
       wide,
       `import { h } from './b';\nexport function wide() {\n  return [${elements}];\n}\n`,
     );
-    const fact = engineReuseFacts([{ path: wide, display: 'wide.ts' }], ENGINE)?.get('wide.ts');
+    const fact = engineReuseFacts([{ path: wide, display: 'wide.ts' }], ENGINE);
+
+    const wideFact = answered(fact)?.get('wide.ts');
 
     expect(
-      fact === undefined ? 0 : resolvedUnits(fact, (specifier) => `x${specifier}`).length,
+      wideFact === undefined ? 0 : resolvedUnits(wideFact, (specifier) => `x${specifier}`).length,
     ).toBe(1);
   });
 
@@ -139,21 +155,67 @@ describe.runIf(hasEngine)('structure facts from the engine', () => {
       display: file,
     }));
 
-    expect([...(engineReuseFacts(listed, ENGINE)?.keys() ?? [])]).toEqual(['src/a.ts']);
-    expect(engineMetrics(listed, ENGINE)?.analysisOf('src/legacy.js')).toBeUndefined();
-    expect(engineMetrics(listed, ENGINE)?.analysisOf('src/gone.ts')).toBeUndefined();
+    const reused = engineReuseFacts(listed, ENGINE);
+
+    expect([...(answered(reused)?.keys() ?? [])]).toEqual(['src/a.ts']);
+    expect(answered(engineMetrics(listed, ENGINE))?.analysisOf('src/legacy.js')).toBeUndefined();
+    expect(answered(engineMetrics(listed, ENGINE))?.analysisOf('src/gone.ts')).toBeUndefined();
   });
 });
 
 describe('structure facts without the engine', () => {
   const listed = [{ path: '/nowhere/a.ts', display: 'a.ts' }];
 
-  it('answers nothing when switched off', () => {
-    expect(engineMetrics(listed, NODE)).toBeUndefined();
+  it('reads no file and leaves a notice when switched off', async () => {
+    const { value, runNotes } = await withEngineNotices(() =>
+      Promise.resolve(engineMetrics(listed, OFF)),
+    );
+
+    expect([value, runNotes.length]).toEqual([UNANSWERED, 1]);
   });
 
-  it('answers nothing without a binary, and fails when the engine is required', () => {
-    expect(engineReuseFacts(listed, { NITPICKER_ENGINE: 'off' })).toBeUndefined();
+  it('reports no function or class of a project without the engine', async () => {
+    const { value } = await withEngineNotices(() =>
+      Promise.resolve(
+        analyzeProductionFiles(path.join(root, 'src'), 'src', {
+          environment: { NITPICKER_ENGINE: 'off' },
+        }),
+      ),
+    );
+
+    expect([value.functions, value.classes, value.unparsed]).toEqual([[], [], []]);
+  });
+
+  it('reads no file without the engine, even one whose path it could not list', async () => {
+    const tabbed = [{ path: path.join(root, 'src/tab\tname.ts'), display: 'src/tab\tname.ts' }];
+    const { value } = await withEngineNotices(() =>
+      Promise.resolve(engineMetrics(tabbed, { NITPICKER_ENGINE: 'off' })),
+    );
+
+    expect(value).toBe(UNANSWERED);
+  });
+
+  it('leaves every file to the Node analyzer for the JavaScript oracle', () => {
+    expect(withJavascriptOracle(() => engineMetrics(listed, process.env))).toBeUndefined();
+    expect(withJavascriptOracle(() => engineReuseFacts(listed, process.env))).toBeUndefined();
+  });
+
+  it('reports no reuse facts without a binary, and fails when the engine is required', async () => {
+    const { value, runNotes } = await withEngineNotices(() =>
+      Promise.resolve(
+        productionFacts(root, {
+          layout: readLayout({}),
+          moduleOf: (specifier) => specifier,
+          environment: { NITPICKER_ENGINE: 'off' },
+        }),
+      ),
+    );
+
+    expect([value, runNotes.map(({ message }) => message.split(':')[0])]).toEqual([
+      [],
+      ['The structure metrics and the reuse checks did not run'],
+    ]);
+    expect(engineReuseFacts(listed, { NITPICKER_ENGINE: 'off' })).toBe(UNANSWERED);
     expect(() =>
       engineReuseFacts(listed, { NITPICKER_ENGINE: 'off', NITPICKER_STRUCTURE_ENGINE: 'required' }),
     ).toThrow('NITPICKER_STRUCTURE_ENGINE=required, but there is no engine binary');

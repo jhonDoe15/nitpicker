@@ -1,3 +1,5 @@
+import { withJavascriptOracle } from '../engine/notices/javascript-oracle.mts';
+import { withEngineNotices } from '../engine/notices/notice-scope.mts';
 import { describe, expect, it } from 'vitest';
 import { findNearDuplicates } from './engine.mts';
 import type { ProveLogic, SkippedPair } from './engine.mts';
@@ -29,6 +31,40 @@ describe('a pair of functions that cannot be compared', () => {
     ]);
     expect(failed).toEqual([
       { units: ['copies.js#alignBottom', UNREADABLE], reason: 'cannot read this unit' },
+    ]);
+  });
+});
+
+describe('the engine search without a usable engine run', () => {
+  const environment = { NITPICKER_ENGINE: process.execPath };
+
+  it('keeps the JavaScript search when two functions share one identity', () => {
+    const units = javascriptUnits(COPIES, { file: 'copies.js' });
+    const repeated = [...units, ...units.slice(0, 1)];
+
+    expect(findNearDuplicates(repeated, { environment })).toEqual(
+      withJavascriptOracle(() => findNearDuplicates(repeated)),
+    );
+  });
+
+  it('turns an input that cannot be written into a failure notice', async () => {
+    const units = javascriptUnits(COPIES, { file: 'copies.js' }).map((unit) => ({
+      ...unit,
+      tree: Object.assign({}, unit.tree, {
+        toJSON(): never {
+          throw new TypeError('no json');
+        },
+      }),
+    }));
+    const { value, failures } = await withEngineNotices(() =>
+      Promise.resolve(findNearDuplicates(units, { environment, withoutEngine: 'notice' })),
+    );
+
+    expect([value, failures.map(({ message }) => message.split('. ')[0])]).toEqual([
+      [],
+      [
+        'The near-duplicate check did not run: the engine failed: its input could not be written: TypeError: no json',
+      ],
     ]);
   });
 });

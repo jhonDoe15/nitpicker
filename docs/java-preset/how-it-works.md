@@ -166,12 +166,19 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   CPUs, `--max-workers` drops to the slot count (or to the build's own lower
   `org.gradle.workers.max`). When the daemon or a JVM runs out of memory, the tool error names
   the machine's memory and the number of tool JVMs.
-- **SpotBugs beside the engine.** SpotBugs starts while nitpicker's engine still checks the
-  patterns it has rebuilt, with those patterns left out. When the engine fails, the task stops that
-  SpotBugs JVM at once, drops any report it began, and runs SpotBugs again with only the detectors
-  and patterns nitpicker drops on purpose left out, so a failed engine reports what a working one
-  does; the two JVMs never run at the same time. An engine that failed before SpotBugs starts
-  leaves only that run. When the engine succeeds, nothing changes.
+- **SpotBugs off by default.** When nitpicker's engine covers a module, no SpotBugs JVM starts:
+  the engine's rebuilt patterns are the SpotBugs findings, and the patterns of the detectors not
+  rebuilt yet are not reported (#4499). Set `NITPICKER_SPOTBUGS_JVM=1` to keep SpotBugs running
+  beside the engine for them. A module the engine does not cover (Kotlin, annotation processors
+  other than Lombok, project SpotBugs settings) still runs SpotBugs, and so does a module the engine
+  hands back. An engine that is off, missing or fails leaves its notice and starts no SpotBugs.
+- **SpotBugs beside the engine.** With `NITPICKER_SPOTBUGS_JVM` set, SpotBugs starts while
+  nitpicker's engine still checks the patterns it has rebuilt, with those patterns left out. When
+  the engine is off, missing, cannot read the JDK or fails, SpotBugs still runs only with those
+  patterns left out: the engine's report stays empty and the run carries one notice for it, so no
+  second SpotBugs JVM starts. Only when the engine hands the module back (a class file it cannot
+  read, or one that does not match its source) does SpotBugs run again, with only nitpicker's
+  deliberate drops left out.
 - **Isolated Projects.** When the build's `gradle.properties` or the one in the Gradle user home
   turns Isolated Projects on (`org.gradle.isolated-projects`, or its earlier name
   `org.gradle.unsafe.isolated-projects`), nitpicker turns it off for its own run with the same

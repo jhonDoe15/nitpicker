@@ -1,14 +1,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
-import { containedPath } from './paths/contained-path.mts';
+import { insideFolder } from './paths/contained-path.mts';
 import { fieldOf, isPlainObject, listOf } from './values/readers.mts';
 
-function insideRoot(root: string, relative: string): string {
-  return containedPath(path.resolve(root), relative, {
-    outside: (outside) => `Legacy inventory ${outside} is outside ${root}`,
-  });
-}
+const LEGACY_INVENTORY = 'Legacy inventory';
 
 export const DEFAULT_LEGACY_INVENTORY = 'nitpicker.legacy.json';
 
@@ -60,7 +55,7 @@ export function readOptionalInventory(
   root: string,
   relativePath: string,
 ): { readonly sites: InventorySite[] } {
-  const inventoryPath = insideRoot(root, relativePath);
+  const inventoryPath = insideFolder(root, relativePath, LEGACY_INVENTORY);
   if (!existsSync(inventoryPath)) {
     return { sites: [] };
   }
@@ -114,7 +109,7 @@ export function withLegacyInventory<Analyzer extends LegacyAnalyzer>(
       return { ...invocation, args: [...invocation.args, '--legacy-inventory', legacyInventory] };
     },
     resolveConfigurationHash: (projectRoot: string) => {
-      const inventory = insideRoot(projectRoot, legacyInventory);
+      const inventory = insideFolder(projectRoot, legacyInventory, LEGACY_INVENTORY);
       const configurationHash = resolvePackageHash?.(projectRoot) ?? packageHash;
       return existsSync(inventory)
         ? createHash('sha256')

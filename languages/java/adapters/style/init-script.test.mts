@@ -38,6 +38,13 @@ describe('the Gradle init script node runner', () => {
   it('reports a node that cannot start as clearly as a node that exits non-zero', () => {
     expect(blockStartingWith(RUN_NODE)).toEqual([
       RUN_NODE,
+      "def served = nodeCalls.run(script, 'main', [arguments], environment)",
+      'if (served != null) {',
+      'if (served.status != 0) {',
+      `throw new GradleException("\${failure}: \${processFailure(nodeCommand, served.status, served.log)}")`,
+      '}',
+      'return',
+      '}',
       'def process',
       'try {',
       'def builder = new ProcessBuilder([nodeCommand, script.absolutePath] + arguments).redirectErrorStream(true)',

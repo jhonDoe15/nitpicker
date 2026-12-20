@@ -66,7 +66,7 @@ describe('nitpickerSpringArch in the init script', () => {
   it('skips when neither main nor test output has compiled classes and writes an empty spring-arch.json', () => {
     const body = taskBody('nitpickerSpringArch');
     const secondOnlyIf = body.indexOf('onlyIf {', body.indexOf('onlyIf {') + 1);
-    const guard = body.slice(secondOnlyIf, body.indexOf('def ruleSources', secondOnlyIf));
+    const guard = body.slice(secondOnlyIf, body.indexOf('def springRoles', secondOnlyIf));
 
     expect(secondOnlyIf).toBeGreaterThan(-1);
     expect(
@@ -87,11 +87,9 @@ describe('nitpickerSpringArch in the init script', () => {
     );
   });
 
-  it('resolves the pinned ArchUnit version', () => {
-    expect(captured(/archunit\s*: '([^']+)'/, script, 1)).toBe('1.5.1');
-    expect(captured(/nitpickerSpringArch "([^"]+)"/, script, 1)).toBe(
-      `com.tngtech.archunit:archunit:$\{pinned.archunit}`,
-    );
+  it('resolves no ArchUnit for the rules, which run on the engine only', () => {
+    expect(script).not.toMatch(/nitpickerSpringArch "/u);
+    expect(taskBody('nitpickerSpringArch')).not.toContain("'ArchRules'");
   });
 });
 
@@ -111,7 +109,10 @@ describe('empty-project onlyIf skips across Gradle analysis tasks', () => {
       'onlyIf { exportedCheckstyleConfig != null || (!mergedCheckstyleConfig && !javaFiles().isEmpty()) }',
     ]);
 
-    const structure = taskBody('nitpickerStructure');
+    const structure = script.slice(
+      script.indexOf('def structureReady = {'),
+      script.indexOf("tasks.register('nitpickerStructure'"),
+    );
     expect(
       linesWith(
         structure,
@@ -125,6 +126,10 @@ describe('empty-project onlyIf skips across Gradle analysis tasks', () => {
       'reportDir.get().file(\'classes.json\').asFile.text = \'{"files":{},"classes":[]}\'',
       "def output = reportDir.get().file('structure.json').asFile",
       "def classesOutput = reportDir.get().file('classes.json').asFile",
+      'ready: { hasJavaFilesIn(lintedMainDirs()) }, plan: structurePlan])',
+    ]);
+    expect(linesWith(taskBody('nitpickerStructure'), 'onlyIf')).toEqual([
+      'onlyIf { structureReady() }',
     ]);
 
     const jdeps = taskBody('nitpickerJdeps');
@@ -148,16 +153,25 @@ describe('empty-project onlyIf skips across Gradle analysis tasks', () => {
       "it.exists() && !project.fileTree(it) { include '**/*.class' }.isEmpty()",
     ]);
 
-    const cpd = taskBody('nitpickerCpd', gradleScript('tasks/cpd-task.gradle'));
+    const cpd = gradleScript('tasks/cpd-task.gradle');
     expect(
-      linesWith(cpd, 'onlyIf', "include '**/*.java'", '.delete()', 'reportFile.exists()'),
+      linesWith(
+        cpd,
+        'onlyIf',
+        "include '**/*.java'",
+        'hasSources',
+        '.delete()',
+        'reportFile.exists()',
+      ),
     ).toEqual([
-      "inputs.files({ sourceDirectories().collect { project.fileTree(it) { include '**/*.java' } } })",
-      'onlyIf {',
-      "if (sourceDirectories().any { !project.fileTree(it) { include '**/*.java' }.isEmpty() }) {",
+      "def hasSources = { sourceDirectories().any { !project.fileTree(it) { include '**/*.java' }.isEmpty() } }",
       'report.get().asFile.delete()',
       'failure.get().asFile.delete()',
       'skipped.get().asFile.delete()',
+      "def cpdFamily = project.ext.nitpickerEngineFamily('cpd', [task: 'nitpickerCpd', kind: 'cpd', ready: hasSources,",
+      "inputs.files({ sourceDirectories().collect { project.fileTree(it) { include '**/*.java' } } })",
+      'onlyIf {',
+      'if (hasSources()) {',
       'report.get().asFile.delete()',
       'failure.get().asFile.delete()',
       'skipped.get().asFile.delete()',

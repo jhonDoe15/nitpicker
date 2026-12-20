@@ -7,6 +7,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import * as parser from '@typescript-eslint/parser';
 import { Linter } from 'eslint';
+import { linterConfigs } from '../../languages/typescript/preset/eslint-config/typed/config-types.mts';
 import { i18nPlugin } from '../../languages/typescript/preset/eslint-config/i18n/i18n-plugin.mts';
 import { i18nRules } from '../../languages/typescript/preset/eslint-config/i18n/i18n-rules.mts';
 
@@ -25,7 +26,7 @@ const settings = Object.entries(i18nRules).map(
 function verify(name: string, text: string, rules: readonly (readonly [string, unknown])[]) {
   return linter.verify(
     text,
-    [
+    linterConfigs([
       {
         files: ['**/*.ts', '**/*.tsx'],
         languageOptions: { parser, sourceType: 'module' },
@@ -34,7 +35,7 @@ function verify(name: string, text: string, rules: readonly (readonly [string, u
         settings: SETTINGS,
         rules: Object.fromEntries(rules),
       },
-    ],
+    ]),
     { filename: name },
   );
 }

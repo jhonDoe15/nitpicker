@@ -1,5 +1,4 @@
 import type { Rule } from 'eslint';
-import functional from 'eslint-plugin-functional';
 import { ENGINE_FUNCTIONAL_RULES } from './functional-engine.mts';
 import { replayedByEngine } from '../replay/engine-replay.mts';
 import {
@@ -7,18 +6,35 @@ import {
   startIdentityScope,
   type ProgramLike,
 } from './recursion-identity.mts';
+import { policyPlugin, policyRule } from '../../eslint-config/registry/policy-plugins.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 
-const preferImmutableTypes = functional.rules['prefer-immutable-types'];
+const functional = policyPlugin('eslint-plugin-functional');
+
+const preferImmutableTypes = policyRule('eslint-plugin-functional', 'prefer-immutable-types');
 
 type ImmutableContext = Parameters<typeof preferImmutableTypes.create>[0];
 function inOwnIdentityScope(
   program: ProgramLike | undefined,
-  listener: (node: never) => void,
+  listener: (...nodes: never[]) => void,
 ): (...nodes: unknown[]) => void {
   return (...nodes) => {
     startIdentityScope(program);
     Reflect.apply(listener, undefined, nodes);
   };
+}
+
+function isProgramLike(value: unknown): value is ProgramLike {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof Reflect.get(value, 'getTypeChecker') === 'function'
+  );
+}
+
+function programOf(context: ImmutableContext): ProgramLike | undefined {
+  const program = fieldOf(Reflect.get(context.sourceCode, 'parserServices'), 'program');
+  return isProgramLike(program) ? program : undefined;
 }
 
 function isImmutableContext(context: unknown): context is ImmutableContext {
@@ -57,7 +73,7 @@ export const functionalPlugin = {
         if (!isImmutableContext(context)) {
           return {};
         }
-        const program = context.sourceCode.parserServices?.program ?? undefined;
+        const program = programOf(context);
         giveEachInstantiationItsOwnIdentity(program);
         const listeners = preferImmutableTypes.create(context);
         return Object.fromEntries(

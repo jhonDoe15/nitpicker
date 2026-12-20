@@ -1,4 +1,5 @@
 import { afterAll } from 'vitest';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedCases } from '../../test-support/typed-cases.mts';
 import { rule } from './no-shadowed-spread-key.mts';
 
@@ -78,4 +79,11 @@ tester.run('no-shadowed-spread-key', rule, {
       found('disabled'),
     ),
   ],
+});
+
+typescriptRuleTester().run('no-shadowed-spread-key without types', rule, {
+  valid: [
+    { code: 'export function f(id: string, data: { id?: string }) { return { id, ...data }; }' },
+  ],
+  invalid: [],
 });

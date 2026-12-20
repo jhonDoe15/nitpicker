@@ -2,6 +2,7 @@ import path from 'node:path';
 import { commitOf } from '../../../diff/git/repository/base-ref.mts';
 import { captureWorkingTree } from '../../../diff/git/repository/git.mts';
 import { addTemporaryWorktree } from '../../../diff/git/repository/worktree.mts';
+import { listCheckoutForRun } from '../../../../shared/project-files/project-files.mts';
 import {
   type HeadCommit,
   gradleHeadCone,
@@ -48,7 +49,7 @@ function releasedAfter(rows: Rows, release: () => void): Rows {
 
 export function sharedCheckout(
   { repositoryRoot, ...request }: Checkout,
-  context: RunContext,
+  context: { readonly cli: Pick<MonorepoCli, 'stderr'> },
   run: (added: Added) => Rows,
 ): Rows {
   const added = addWorktree(repositoryRoot, request);
@@ -59,6 +60,7 @@ export function sharedCheckout(
     }
   }
   try {
+    listCheckoutForRun(added.worktreeRoot);
     return releasedAfter(run(added), release);
   } catch (error) {
     release();

@@ -86,7 +86,6 @@ function runDuplicatesReport(
       projectRoot: options.projectRoot,
       config,
       runJscpd,
-      scratchRoot: outputDirectory,
     });
     return { report, renamed };
   } finally {

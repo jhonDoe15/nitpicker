@@ -22,6 +22,7 @@ tester.run('no-unguarded-option-list', rule, {
     `${CP} export function lint(all) { const dirs = all.filter(exists); spawnSync('linter', [\`--dir=\${dirs.join(',')}\`]); }`,
     'export function config(globs) { const files = globs.filter(Boolean); if (files.length > 0) blocks.push({ files, rules: {} }); }',
     'export function config(globs) { blocks.push({ files: globs, rules: {} }); }',
+    'export function config(globs, key) { const files = globs.filter(Boolean); blocks.push({ [key]: 1, files }); }',
     `${CP} export function f(all) { const dirs = all.filter(Boolean); if (dirs.join(',') === '') return; spawnSync('x', ['--dir', dirs.join(',')]); }`,
     `${CP} export function f(all) { const dirs = all.filter(Boolean); const [first] = dirs; if (!first) return; spawnSync('x', ['--dir', dirs.join(',')]); }`,
     `${CP} export function f(all) { const dirs = all.filter(Boolean); for (const d of dirs) { spawnSync('x', ['--dir', dirs.join(',')]); } }`,

@@ -94,6 +94,23 @@ describe('pmdRulesetsWithEngine with a project ruleset', () => {
     expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(true);
   });
 
+  it('leaves every rule to PMD without a notice when the engine is off and the project ruleset keeps them there', () => {
+    const { plan } = projectSetup('');
+    const [project = ''] = plan.project;
+    writeFileSync(project, `${HEAD}<rule ref="custom/rules.xml"/></ruleset>`);
+    const { lines, log } = logged();
+
+    const rulesets = pmdRulesetsWithEngine(
+      plan,
+      { NITPICKER_ENGINE: 'off' },
+      { run: engineWriting(NO_FINDINGS, []), loadCheck: loadsFine, log },
+    );
+
+    expect(rulesets).toEqual(plan.rulesets);
+    expect(lines).toEqual([]);
+    expect(existsSync(path.join(plan.reportDir, 'engine-notice-pmd.json'))).toBe(false);
+  });
+
   it.each(['unresolvable', 'format', 'double', 'java', 'several'])(
     'leaves every rule to PMD and says why when the project ruleset is %s',
     (variant) => {

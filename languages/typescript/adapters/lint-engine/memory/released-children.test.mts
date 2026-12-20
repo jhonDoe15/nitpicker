@@ -78,4 +78,12 @@ describe('parsers without a typed program', () => {
     expect(released.parseForESLint('a', {})).toBe(parsed);
     expect(released.parseForESLint('b', {})).toBe(parsed);
   });
+
+  it('parses every file as it is when the compiler cannot release child lists', () => {
+    const parsed = { ast: undefined, services: {} };
+    const released = releasingChildren({ parseForESLint: () => parsed }, () => ({}));
+
+    expect(released.parseForESLint('a', {})).toBe(parsed);
+    expect(released.parseForESLint('b', {})).toBe(parsed);
+  });
 });

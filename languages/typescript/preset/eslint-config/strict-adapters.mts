@@ -1,7 +1,5 @@
 import path from 'node:path';
 import { linterConfigs } from './typed/config-types.mts';
-import tseslint from 'typescript-eslint';
-import { nitpickerRules } from '../eslint-plugin/index.mts';
 import { errorWrappingPolicy } from './policies/error-wrapping-policy.mts';
 import {
   controlFlowRules,
@@ -9,6 +7,7 @@ import {
   controlFlowTypedRules,
 } from './strict/strict-control-flow.mts';
 import { codeExtensions, builtInExcludedGlobs } from '../layout.mts';
+import { tseslint, nitpickerRules } from './registry/policy-plugins.mts';
 
 export function adapterGlobsFor(sourceRoots: readonly string[]): string[] {
   return sourceRoots.map((root: string) =>

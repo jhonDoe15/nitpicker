@@ -153,11 +153,7 @@ function requestedNow(
   weight: number,
   onRevoke: () => void,
 ): Promise<Release | undefined> {
-  return new Promise((resolve, reject) => {
-    if (connection.socket === undefined) {
-      reject(new Error('The memory broker connection is not open'));
-      return;
-    }
+  return new Promise((resolve) => {
     ask(connection, { acquire: weight, now: true }, (refused, id) => {
       if (refused) {
         resolve(undefined);

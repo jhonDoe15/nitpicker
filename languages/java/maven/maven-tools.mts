@@ -87,23 +87,6 @@ export function formatTool(
     : [{ name: formatter.classpath, coordinates: [formatter.coordinates(versions, version)] }];
 }
 
-export function archunitTool(
-  pinned: unknown,
-  { runsRules }: { readonly runsRules: boolean },
-): ToolEntry[] {
-  return runsRules
-    ? [
-        {
-          name: 'archunit',
-          coordinates: [
-            `com.tngtech.archunit:archunit:${pin(pinned, 'archunit')}`,
-            `org.ow2.asm:asm-analysis:${pin(pinned, 'asm')}`,
-          ],
-        },
-      ]
-    : [];
-}
-
 /** ASM for the shared tool JVM, whose `ExitRewriter` rewrites `System.exit` in the tools it hosts. */
 export function hostAsmTool(pinned: unknown): ToolEntry[] {
   return [{ name: 'asm', coordinates: [`org.ow2.asm:asm:${pin(pinned, 'asm')}`] }];

@@ -1,8 +1,13 @@
-import { statSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { ancestorDirectories } from '../filesystem.mts';
-import type { ListingOptions, Repository, SkipDirectory } from './project-files-types.mts';
-import { cachedTree } from './listing-cache.mts';
+import type {
+  ListingOptions,
+  Repository,
+  SkipDirectory,
+  TreeSources,
+} from './project-files-types.mts';
+import { cachedTree, storeFreshListing } from './listing-cache.mts';
 import { ignoredFolders, listFolder, loadTree } from './repository-listing.mts';
 import { writeTreeSeed } from './seeded/seeded-trees.mts';
 import { hasRepositoryMarker, inheritedRule, posixRelative, walkedPaths } from './tree-walk.mts';
@@ -15,8 +20,10 @@ function repositoryTop(directory: string): string | undefined {
 
 type RepositoryLookup = (directory: string) => Repository | undefined;
 
+const GIT_SOURCES: TreeSources = { load: loadTree, relist: listFolder, ignored: ignoredFolders };
+
 function repositoryAt(top: string): Repository | undefined {
-  const tree = cachedTree(top, { load: loadTree, relist: listFolder, ignored: ignoredFolders });
+  const tree = cachedTree(top, GIT_SOURCES);
   return tree === undefined ? undefined : { top, tree };
 }
 
@@ -63,6 +70,10 @@ function listedPaths(
     }),
   );
   return inside.filter((file) => keepFile(file) && !isSkipped(path.posix.dirname(file)));
+}
+
+export function listCheckoutForRun(top: string): void {
+  storeFreshListing(top, GIT_SOURCES);
 }
 
 export function seedRepositoryTree(directory: string, file: string): Record<string, string> {
@@ -120,4 +131,36 @@ export function projectFilesUnderEach(
     const directory = path.resolve(root);
     return absoluteFilesIn(directory, filePathsIn(directory, options, lookup));
   });
+}
+
+function realDirectory(directory: string): string {
+  return existsSync(directory) ? realpathSync(directory) : directory;
+}
+
+function isUnder(file: string, folder: string): boolean {
+  return folder === ROOT_DIRECTORY || file.startsWith(`${folder}/`);
+}
+
+function countUnder(
+  { top, tree }: Repository,
+  directory: string,
+  matches: (name: string) => boolean,
+): number {
+  const folder = posixRelative(top, directory);
+  const submodules = [...tree.submodules].map((submodule) => posixRelative(top, submodule));
+  return tree.files.filter(
+    (file) =>
+      isUnder(file, folder) &&
+      !submodules.some((submodule) => isUnder(file, submodule)) &&
+      matches(path.posix.basename(file)),
+  ).length;
+}
+
+export function countListedFiles(
+  root: string,
+  matches: (name: string) => boolean,
+): number | undefined {
+  const directory = realDirectory(path.resolve(root));
+  const repository = repositoryOf(directory);
+  return repository === undefined ? undefined : countUnder(repository, directory, matches);
 }

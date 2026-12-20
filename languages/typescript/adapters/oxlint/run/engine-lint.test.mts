@@ -6,6 +6,7 @@ import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
 import { createProject } from '../test-support/oxlint-project.mts';
 import { removedAfterAll, writeStubEngine } from '../test-support/engine-stub.mts';
 import { withEngineLint } from './engine-pass.mts';
+import { withEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
 import { type TypedCoverage, withTypedCoverage } from '../plan/typed-groups.mts';
 import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import { residualResults } from './residual-run.mts';
@@ -163,20 +164,65 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
     expect(coverage.rules.has(TYPED_RULE)).toBe(true);
   });
 
-  it('keeps the environment as it was when the engine fails', async () => {
+  it('notes a failure and leaves the engine rules unrun when the engine fails', async () => {
     const failing = path.join(root, 'failing-engine.sh');
-    writeFileSync(failing, '#!/bin/sh\nexit 1\n');
+    writeFileSync(failing, '#!/bin/sh\necho broken >&2\nexit 1\n');
     chmodSync(failing, 0o755);
     const environment = { ...process.env, NITPICKER_ENGINE: failing };
     const pass = { ...enginePass(path.join(root, 'tsconfig.json')), environment };
 
-    const engine = await withEngineLint(pass, (lint) => Promise.resolve(lint));
+    const { value: replay, failures } = await withEngineNotices(() =>
+      withEngineLint(pass, ({ environment: replayed, coverage }) =>
+        Promise.resolve({
+          coverage,
+          replay: readFileSync(String(replayed[ENGINE_FINDINGS_FILE]), 'utf8'),
+        }),
+      ),
+    );
 
-    expect([engine.environment, engine.coverage.rules.size, engine.coverage.files.size]).toEqual([
-      environment,
-      0,
-      0,
+    expect(replay.coverage).toEqual({
+      rules: new Set([TYPED_RULE]),
+      files: new Set(['src/a.ts', 'src/b.ts']),
+    });
+    expect(replay.replay).not.toContain('finding');
+    expect(failures.map(({ tool, rule, message }) => [tool, rule, message])).toEqual([
+      [
+        'eslint',
+        'engine-unavailable',
+        'The lint rules that run on the engine did not run: ' +
+          'the engine failed: typescript-lint ended with status 1: broken. nitpicker does not start ESLint ' +
+          'or the oxlint JavaScript plugin host in their place; install or fix the engine to check them.',
+      ],
     ]);
+  });
+
+  it('notes the missing engine and leaves the engine rules unrun', async () => {
+    const pass = enginePass(path.join(root, 'tsconfig.json'));
+    const environment = { ...pass.environment, NITPICKER_ENGINE: 'off' };
+
+    const {
+      value: coverage,
+      runNotes,
+      failures,
+    } = await withEngineNotices(() =>
+      withEngineLint({ ...pass, environment }, (engine) => Promise.resolve(engine.coverage)),
+    );
+
+    expect([coverage.rules, failures]).toEqual([new Set([TYPED_RULE]), []]);
+    expect(runNotes.map(({ tool }) => tool)).toEqual(['eslint']);
+  });
+
+  it('leaves every rule to JavaScript when the caller asks for the rules there', async () => {
+    const pass = {
+      ...enginePass(path.join(root, 'tsconfig.json')),
+      parityOracle: 'javascript-rules' as const,
+    };
+
+    const { value: coverage, runNotes } = await withEngineNotices(() =>
+      withEngineLint(pass, (engine) => Promise.resolve(engine.coverage)),
+    );
+
+    expect([coverage.rules.size, runNotes]).toEqual([0, []]);
   });
 
   it('keeps typed plugin rules off the engine when the project has no types to give', async () => {

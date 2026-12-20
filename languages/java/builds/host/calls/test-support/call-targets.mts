@@ -1,6 +1,11 @@
+import { Console } from 'node:console';
 import { tmpdir } from 'node:os';
 import { writeSync } from 'node:fs';
 import { CALL_DONE } from '../call-protocol.mts';
+
+const CRASH_EXIT_CODE = 3;
+const LATER_DELAY_MS = 5;
+const BIG_VALUE = 1n;
 
 export function environmentValue(name: string): string {
   return process.env[name] ?? '(unset)';
@@ -8,7 +13,7 @@ export function environmentValue(name: string): string {
 
 export function logged(text: string): void {
   process.stderr.write(text);
-  console.error('console line');
+  new Console(process.stderr).error('console line');
 }
 
 export function beside(): string {
@@ -26,11 +31,11 @@ export function exitCode(code: number): void {
 }
 
 export function crashing(): void {
-  process.exit(3);
+  process.exit(CRASH_EXIT_CODE);
 }
 
 export async function later(value: number): Promise<number> {
-  await new Promise((resolve) => setTimeout(resolve, 5));
+  await new Promise((resolve) => setTimeout(resolve, LATER_DELAY_MS));
   return value * 2;
 }
 
@@ -44,7 +49,7 @@ export function forged(): string {
 }
 
 export function bigValue(): bigint {
-  return 1n;
+  return BIG_VALUE;
 }
 
 export function leaking(): void {
@@ -54,5 +59,21 @@ export function leaking(): void {
 }
 
 export function state(): { readonly leak: string; readonly cwd: string } {
-  return { leak: process.env['NITPICKER_CALL_LEAK'] ?? '(unset)', cwd: process.cwd() };
+  return { leak: process.env['NITPICKER_CALL_LEAK'] || '(unset)', cwd: process.cwd() };
+}
+
+export function crashingLoudly(): void {
+  writeSync(2, 'boom');
+  process.exit(CRASH_EXIT_CODE);
+}
+
+export function rejecting(): void {
+  const value: unknown = 'plain text';
+  throw value;
+}
+
+export function stackless(): void {
+  const error = new Error('no stack');
+  Reflect.deleteProperty(error, 'stack');
+  throw error;
 }
