@@ -48,7 +48,7 @@ export function knownKeys({ metadata, classes, references }: KnownInput): KnownI
   const index: KnownIndex = {
     exact: new Set(),
     open: new Set(),
-    presence: new Set((references.presence ?? []).map((name) => relaxKey(name))),
+    presence: new Set(references.presence.map((name) => relaxKey(name))),
     owned: new Set(),
     claimed: new Set(),
     removed: new Map(),

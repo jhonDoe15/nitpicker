@@ -188,6 +188,28 @@ describe('known keys from the project', () => {
     ).toEqual([]);
   });
 
+  it('resolves a qualified Kotlin const val, and ignores a lowercase local that holds a key', () => {
+    expect(
+      problemsIn({
+        'src/main/kotlin/shop/Store.kt': [
+          'class Store(private val environment: Environment) {',
+          '  fun drift() = environment.getProperty(Keys.PORT)',
+          '}',
+          'object Keys { const val PORT = "server.prot" }',
+        ].join('\n'),
+        'src/main/java/shop/Reader.java': [
+          'class Reader {',
+          '  String read(Environment environment, String key) { return environment.getProperty(key); }',
+          '  void other() { final String key = "server.adress"; }',
+          '}',
+        ].join('\n'),
+        [PROPERTIES]: 'server.prot=8080\nserver.adress=::1\n',
+      }),
+    ).toEqual([
+      `${PROPERTIES}:2 server.adress binds to no property, so Spring ignores it; did you mean server.address?`,
+    ]);
+  });
+
   it('judges keys under a project properties class only for near misses of its members', () => {
     expect(
       problemsIn({

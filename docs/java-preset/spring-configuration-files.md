@@ -78,11 +78,15 @@ decides what counts as a literal secret, and `java-spring.mjs` applies the rules
   key below it); and from keys the code or resources name: `${...}` placeholders, `getProperty`,
   `getRequiredProperty`, `containsProperty`, `@ConditionalOn...Property`, `springProperty source`
   in logging XML, and `Binder.bind("prefix")`, `getProperty("prefix." + name)` or a key with a
-  `$name` template or `%s` part, which accept any key below the fixed part. A `static final String` or
-  Kotlin `const val` with a literal value resolves when a reader passes it, alone or concatenated with
-  a literal (`getProperty(OLD_PREFIX + "uri")`). A `containsProperty` read of such a key counts only
-  when a test also writes that key; a production key that only a presence check names still reports.
-  Keys compare in relaxed
+  `$name` template or `%s` part, which accept any key below the fixed part. A reader can also pass a
+  constant: a Java `static final String` or a Kotlin `const val` with an upper-case name and a literal
+  value. The constant resolves alone, qualified (`Keys.PORT`), or concatenated with literals and other
+  constants (`OLD_PREFIX + "uri"`); a declaration in the same file wins, and a name declared with two
+  different values across the project resolves nowhere. `getProperty`, `getRequiredProperty` and
+  `Binder.bind` bind the key or prefix. `containsProperty` is a presence check, so a constant presence read
+  binds a key only when a test source or test resource also writes that key; a production key that only a
+  presence check names still reports; that is a deliberate false-positive hardening of this rule (#4251),
+  not a difference from another tool. Keys compare in relaxed
   form; a map or collection property and the keys Spring derives from endpoint and health indicator ids
   (`management.endpoint.<id>.access`, `management.health.<id>.enabled`) accept any suffix. A key is
   judged in full only when the deepest known prefix above it is a metadata `groups` entry, or a prefix

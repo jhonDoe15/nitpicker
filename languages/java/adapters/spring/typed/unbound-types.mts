@@ -44,11 +44,11 @@ export type ClasspathMetadata = {
   readonly groups: string[];
 };
 
-export type KeyLists = {
-  readonly exact: string[];
-  readonly open: string[];
-  readonly presence?: string[];
-};
+export type KeyLists = { readonly exact: string[]; readonly open: string[] };
+
+export type ReferenceKeys = KeyLists & { readonly presence: string[] };
+
+export type EvaluatedKey = { readonly value: string; readonly complete: boolean };
 
 export type ClassKeys = KeyLists & { readonly owned: string[] };
 
@@ -66,7 +66,7 @@ export type KnownIndex = {
 export type KnownInput = {
   readonly metadata: ClasspathMetadata;
   readonly classes: ClassKeys;
-  readonly references: KeyLists;
+  readonly references: ReferenceKeys;
 };
 
 export type Verdict = {

@@ -8,7 +8,9 @@ import { valueOr } from '../spring-config-files.mts';
 import { closingIndex, stringLiterals } from './classes/source-structure.mts';
 import { escapeRegExp } from '../typed/shared-views.mts';
 import type {
+  EvaluatedKey,
   KeyLists,
+  ReferenceKeys,
   ReferencedInput,
   SourceText,
   UnboundSource,
@@ -22,7 +24,7 @@ const READ_CALL =
   /\b(?:getProperty|getRequiredProperty|containsProperty)(?:<[^>]*>)?\s*\(\s*"([^"]+)"\s*([,)+])/gu;
 const BIND_CALL = /\.\s*bind(?:<[^>]*>)?\s*\(\s*"([^"]+)"/gu;
 const CONSTANT_DECLARATION =
-  /\b(?:static\s+final\s+String|final\s+String|const\s+val|val)\s+(\w+)\s*(?::\s*String\s*)?=\s*"([^"\\$\n]*)"/gu;
+  /\b(?:static\s+final\s+String|const\s+val)\s+([A-Z][A-Z\d_]*)\s*(?::\s*String\s*)?=\s*"([^"\\$\n]*)"/gu;
 const IDENTIFIER_READ =
   /\b(getProperty|getRequiredProperty|containsProperty)(?:<[^>]*>)?\s*\(\s*([A-Za-z_][^,()\n]*)/gu;
 const IDENTIFIER_BIND = /\.\s*bind(?:<[^>]*>)?\s*\(\s*([A-Za-z_][^,()\n]*)/gu;
@@ -92,9 +94,9 @@ function staticPart(key: string): string {
   return dynamic < 0 ? key : key.slice(0, key.lastIndexOf('.', dynamic) + 1);
 }
 
-function constantsOf(sources: readonly SourceText[]): Map<string, string> {
+function declaredIn(texts: readonly string[]): Map<string, string> {
   const values = new Map<string, Set<string>>();
-  for (const { text } of sources) {
+  for (const text of texts) {
     for (const [, name = '', value = ''] of text.matchAll(CONSTANT_DECLARATION)) {
       values.set(name, (values.get(name) ?? new Set<string>()).add(value));
     }
@@ -109,10 +111,11 @@ function constantsOf(sources: readonly SourceText[]): Map<string, string> {
   return new Map(unique);
 }
 
-function evaluated(expression: string, constants: ReadonlyMap<string, string>): Evaluated {
+function evaluated(expression: string, constants: ReadonlyMap<string, string>): EvaluatedKey {
   let value = '';
   for (const token of expression.split('+').map((part) => part.trim())) {
-    const resolved = /^"([^"]*)"$/u.exec(token)?.[1] ?? constants.get(token);
+    const resolved =
+      /^"([^"]*)"$/u.exec(token)?.[1] ?? constants.get(token.split('.').at(-1) ?? '');
     if (resolved === undefined) {
       return { value, complete: false };
     }
@@ -124,7 +127,7 @@ function evaluated(expression: string, constants: ReadonlyMap<string, string>): 
 function constantKeys(
   text: string,
   constants: ReadonlyMap<string, string>,
-): Required<KeyLists> {
+): ReferenceKeys {
   const presence: string[] = [];
   const exact: string[] = [];
   const open: string[] = [];
@@ -147,9 +150,12 @@ function constantKeys(
   return { exact, open, presence };
 }
 
-function sourceKeys({ text, code }: SourceText, constants: ReadonlyMap<string, string>): KeyLists {
+function sourceKeys(
+  { text, code }: SourceText,
+  shared: ReadonlyMap<string, string>,
+): ReferenceKeys {
   const reads = [...text.matchAll(READ_CALL)];
-  const named = constantKeys(text, constants);
+  const named = constantKeys(text, new Map([...shared, ...declaredIn([text])]));
   return {
     presence: named.presence,
     exact: [
@@ -184,11 +190,13 @@ function relaxedKeys(keys: readonly string[]): string[] {
     .map((key) => key.replace(/\.+$/u, ''));
 }
 
-type Evaluated = { readonly value: string; readonly complete: boolean };
-
-export function referencedKeys({ projectRoot, sources, resourceRoots }: ReferencedInput): KeyLists {
-  const constants = constantsOf(sources);
-  const found = sources.map((source) => sourceKeys(source, constants));
+export function referencedKeys({
+  projectRoot,
+  sources,
+  resourceRoots,
+}: ReferencedInput): ReferenceKeys {
+  const shared = declaredIn(sources.map(({ text }) => text));
+  const found = sources.map((source) => sourceKeys(source, shared));
   const resources = resourceRoots.flatMap((root) =>
     sourceFilesUnder(`${projectRoot}/${root}`, RESOURCE_EXTENSIONS),
   );
@@ -198,6 +206,6 @@ export function referencedKeys({ projectRoot, sources, resourceRoots }: Referenc
       ...[...new Set(resources)].flatMap(resourceKeys),
     ]),
     open: relaxedKeys(found.flatMap(({ open }) => open)),
-    presence: relaxedKeys(found.flatMap(({ presence = [] }) => presence)),
+    presence: relaxedKeys(found.flatMap(({ presence }) => presence)),
   };
 }
