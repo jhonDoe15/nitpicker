@@ -6,6 +6,8 @@ const NOTE = 'note';
 const SHOWN = 'shown';
 
 export const VALUE_DETECTORS: Readonly<Record<string, readonly string[]>> = {
+  AppendingToAnObjectOutputStream: ['IO_APPENDING_TO_OBJECT_OUTPUT_STREAM'],
+  BadResultSetAccess: ['SQL_BAD_PREPARED_STATEMENT_ACCESS', 'SQL_BAD_RESULTSET_ACCESS'],
   SynchronizeOnClassLiteralNotGetClass: ['WL_USING_GETCLASS_RATHER_THAN_CLASS_LITERAL'],
   VarArgsProblems: ['VA_PRIMITIVE_ARRAY_PASSED_TO_OBJECT_VARARG'],
   OptionalReturnNull: ['NP_OPTIONAL_RETURN_NULL'],
@@ -16,6 +18,18 @@ export const VALUE_DETECTORS: Readonly<Record<string, readonly string[]>> = {
 };
 
 export const VALUES_PLACED: Readonly<Record<string, Placed>> = {
+  IO_APPENDING_TO_OBJECT_OUTPUT_STREAM: {
+    text: 'Doomed attempt to append to an object output stream',
+    levels: { 1: ERROR },
+  },
+  SQL_BAD_PREPARED_STATEMENT_ACCESS: {
+    text: 'Method attempts to access a prepared statement parameter with index 0',
+    levels: { 1: ERROR, 2: ERROR },
+  },
+  SQL_BAD_RESULTSET_ACCESS: {
+    text: 'Method attempts to access a result set field with index 0',
+    levels: { 1: ERROR, 2: ERROR },
+  },
   SR_NOT_CHECKED: {
     text: 'Method ignores results of InputStream.skip()',
     levels: { 1: WARNING, 2: NOTE },

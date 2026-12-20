@@ -4,6 +4,7 @@ mod booleans;
 mod casts;
 mod doubles;
 mod enums;
+mod io;
 mod locks;
 mod loops;
 mod overridable;
@@ -18,6 +19,9 @@ use crate::java::types::scope::TYPE_DECLARATIONS;
 use tree_sitter::Node;
 
 pub const PATTERNS: &[&str] = &[
+    io::APPEND,
+    io::jdbc::PARAMETER,
+    io::jdbc::RESULT,
     casts::DIVISION,
     casts::CEIL,
     casts::ROUND,
@@ -47,6 +51,7 @@ pub fn tail<'a>(context: &Context<'a>, class: Node<'a>) {
     let declared = TYPE_DECLARATIONS.contains(&class.kind()) || matches!(class.kind(), "object_creation_expression" | "enum_constant");
     let Some(own) = context.resolver.scope.names.get(&class.id()).cloned().filter(|_| declared) else { return };
     let methods = compiled(context, &own, class);
+    io::check(context, &methods);
     casts::check(context, &methods);
     locks::check(context, &own, &methods);
     varargs::check(context, &methods);
