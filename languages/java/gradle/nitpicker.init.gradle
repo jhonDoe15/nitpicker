@@ -517,6 +517,7 @@ def rulesDone = { Map running, String kind, File log ->
 def writeRules = { String kind, File plan ->
     runNode(rulesWriter, [kind, plan.absolutePath], "nitpicker could not write the ${kind} configuration")
 }
+def checkstyleConfigs = new java.util.concurrent.ConcurrentHashMap<String, File>()
 def toolCommandsFile = new File(initScriptDir, '../builds/tools/tool-commands.json').canonicalFile
 def toolCommandsScript = ['tool-commands.mts', 'tool-commands.mjs']
     .collect { new File(initScriptDir, "../builds/tools/${it}").canonicalFile }
@@ -716,16 +717,31 @@ allprojects {
             doLast {
                 def target = nitpickerCheckstyleConfig.get().asFile
                 target.parentFile.mkdirs()
-                def bundled = new File(target.parentFile, 'google_checks.xml')
-                bundled.text = bundledCheckstyleConfig.asString()
-                def plan = new File(target.parentFile, 'plan.json')
-                plan.text = groovy.json.JsonOutput.toJson([
-                    source: bundled.absolutePath,
-                    output: target.absolutePath,
-                    javaStyle: javaStyle,
-                    indentation: javaIndentation,
-                ])
-                writeRules('checkstyle-config', plan)
+                def writeIn = { File directory ->
+                    directory.mkdirs()
+                    def bundled = new File(directory, 'google_checks.xml')
+                    bundled.text = bundledCheckstyleConfig.asString()
+                    def plan = new File(directory, 'plan.json')
+                    plan.text = groovy.json.JsonOutput.toJson([
+                        source: bundled.absolutePath,
+                        output: new File(directory, 'checkstyle.xml').absolutePath,
+                        javaStyle: javaStyle,
+                        indentation: javaIndentation,
+                    ])
+                    writeRules('checkstyle-config', plan)
+                    directory
+                }
+                if (reportBase) {
+                    def once = checkstyleConfigs.computeIfAbsent([pinned.checkstyle, javaStyle, javaIndentation].join('|')) {
+                        writeIn(new File(reportBase.toString(), 'checkstyle-config'))
+                    }
+                    ['google_checks.xml', 'checkstyle.xml'].each { name ->
+                        java.nio.file.Files.copy(new File(once, name).toPath(), new File(target.parentFile, name).toPath(),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    }
+                } else {
+                    writeIn(target.parentFile)
+                }
                 def text = target.text
                 if (exportedCheckstyleConfig) {
                     // Node lays the project's modules over this file (languages/java/adapters/tool-config/checkstyle)
@@ -742,6 +758,7 @@ allprojects {
         def planCheckstyleEnginePass = { Checkstyle task ->
             def directory = new File(reportDir.get().asFile, 'checkstyle-guards/' + task.name)
             directory.mkdirs()
+            new File(directory, 'merge-plan.json').delete()
             def output = new File(directory, 'checkstyle.xml')
             def plan = new File(directory, 'plan.json')
             def guards = ['checkstyle-all.xml'] + (task.name == 'checkstyleMain' ? ['checkstyle-main.xml'] : [])
@@ -863,7 +880,6 @@ allprojects {
                         spring: 'checkstyle-suppressions-spring.xml'][javaStyle] ?: 'checkstyle-suppressions.xml').absolutePath]
                 task.ext.nitpickerBaseConfig = configFile
                 def onEngine = [] as Set
-                def engineReport = null
                 exclude { element -> onEngine.contains(element.file) }
                 inputs.dir(new File(initScriptDir, 'rules'))
                 def engineName = "nitpicker${task.name.capitalize()}Engine".toString()
@@ -880,9 +896,9 @@ allprojects {
                     }
                     configFile = pass.output
                     onEngine.clear()
-                    engineReport = pass.engineReport
+                    def engineReport = pass.engineReport
+                    def mergePlan = new File(engineReport.parentFile, 'merge-plan.json')
                     if (!engineReport.isFile() || !pass.left.isFile()) {
-                        engineReport = null
                         return
                     }
                     if (pass.leftConfig.isFile()) {
@@ -890,22 +906,17 @@ allprojects {
                     }
                     def leftFiles = pass.left.readLines('UTF-8').findAll { it }.collect { new File(it) } as Set
                     onEngine.addAll(pass.sources.findAll { !leftFiles.contains(it) })
-                    if (leftFiles.isEmpty()) {
-                        def report = task.reports.xml.outputLocation.get().asFile
-                        report.parentFile.mkdirs()
-                        java.nio.file.Files.copy(engineReport.toPath(), report.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-                        throw new StopExecutionException()
-                    }
-                }
-                doLast {
-                    if (engineReport != null) {
-                        def plan = new File(engineReport.parentFile, 'merge-plan.json')
-                        plan.text = groovy.json.JsonOutput.toJson([
+                    if (!leftFiles.isEmpty()) {
+                        mergePlan.text = groovy.json.JsonOutput.toJson([
                             report: task.reports.xml.outputLocation.get().asFile.absolutePath,
                             engineReport: engineReport.absolutePath,
                         ])
-                        writeRules('checkstyle-merge', plan)
+                        return
                     }
+                    def report = task.reports.xml.outputLocation.get().asFile
+                    report.parentFile.mkdirs()
+                    java.nio.file.Files.copy(engineReport.toPath(), report.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    throw new StopExecutionException()
                 }
             }
         }

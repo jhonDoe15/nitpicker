@@ -541,7 +541,10 @@ and every field of a class annotated `@Entity`,
 constructor annotations. A field that a constructor or an instance initializer of its class reads
 (a static field: a static initializer), also inside a lambda or an anonymous class there, is left
 alone, because `final` would need the write to come first; only the plain assignment target is not a
-read. A write in a lambda, a loop, a branch, a `try`, a nested
+read. A field a test source sets by name with `ReflectionTestUtils.setField`,
+`FieldUtils.writeField` or `Whitebox.setInternalState` is left alone too, since `final` would break that test
+(engine only; the name is matched across the run's sources, so a same-named field of another class is left
+alone too). A write in a lambda, a loop, a branch, a `try`, a nested
 class or through another reference leaves the field alone, and a field written by an inner class of the
 same name is matched by name, not by symbol. `--fix` selects the Error Prone fix of
 `FieldCanBeFinal` for it, so `pmd/FieldCanBeFinal` is the rule to select, and a baseline or exception

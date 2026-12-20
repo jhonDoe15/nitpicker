@@ -1,4 +1,6 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 
 export type CheckstyleRow = {
   readonly file: string;
@@ -15,6 +17,8 @@ const SPECIAL: Readonly<Record<string, string>> = {
   '"': '&quot;',
   "'": '&apos;',
 };
+const GUARDS_FOLDER = 'checkstyle-guards';
+const MERGE_PLAN = 'merge-plan.json';
 const REPORT_END = '</checkstyle>';
 const REPORT_START = /<checkstyle\b[^>]*>/u;
 const FIRST_PRINTABLE = 0x20;
@@ -103,15 +107,50 @@ export function reportBody(xml: string): string {
   return xml.slice(start.index + start[0].length, end).trim();
 }
 
+function mergedReportText(own: string, engineReport: string): string {
+  const body = reportBody(readFileSync(engineReport, 'utf8'));
+  const end = own.lastIndexOf(REPORT_END);
+  if (body === '' || !REPORT_START.test(own) || end < 0) {
+    return own;
+  }
+  return `${own.slice(0, end)}${body}\n${own.slice(end)}`;
+}
+
 export function mergeReports(report: string, engineReport: string): void {
   if (!existsSync(report)) {
     return;
   }
   const own = UTF8.decode(readFileSync(report));
-  const body = reportBody(readFileSync(engineReport, 'utf8'));
-  const end = own.lastIndexOf(REPORT_END);
-  if (body === '' || !REPORT_START.test(own) || end < 0) {
-    return;
+  const merged = mergedReportText(own, engineReport);
+  if (merged !== own) {
+    writeFileSync(report, merged);
   }
-  writeFileSync(report, `${own.slice(0, end)}${body}\n${own.slice(end)}`);
+}
+
+function enginePlansOf(reportRoot: string): readonly { report: string; engineReport: string }[] {
+  const guards = path.join(reportRoot, GUARDS_FOLDER);
+  if (!existsSync(guards)) {
+    return [];
+  }
+  return readdirSync(guards).flatMap((task) => {
+    const file = path.join(guards, task, MERGE_PLAN);
+    if (!existsSync(file)) {
+      return [];
+    }
+    const plan: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    return [
+      {
+        report: textOf(fieldOf(plan, 'report')),
+        engineReport: textOf(fieldOf(plan, 'engineReport')),
+      },
+    ];
+  });
+}
+
+export function readReportWithEngine(reportRoot: string, name: string): string {
+  const own = readFileSync(path.join(reportRoot, name), 'utf8');
+  const plan = enginePlansOf(reportRoot).find((entry) => path.basename(entry.report) === name);
+  return plan !== undefined && existsSync(plan.engineReport)
+    ? mergedReportText(own, plan.engineReport)
+    : own;
 }
