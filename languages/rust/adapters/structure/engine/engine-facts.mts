@@ -35,13 +35,14 @@ export type RustFunction = {
   readonly statements: number;
   readonly maxControlNesting: number;
   readonly complexity: number;
+  readonly test: boolean;
 };
 
 function listedFiles(context: RustContext, sources: readonly RustSource[]): ListedFile[] {
   return sources
     .filter((source) => !source.test)
     .map((source) => ({ path: path.join(context.projectRoot, source.path), display: source.path }))
-    .filter((file) => isListable(file));
+    .filter((file) => isListable(file) && !file.display.includes('\\'));
 }
 
 function functionOf(entry: unknown): RustFunction {
@@ -55,12 +56,13 @@ function functionOf(entry: unknown): RustFunction {
     statements: numberOr(fieldOf(entry, 'statements'), 0),
     maxControlNesting: numberOr(fieldOf(entry, 'maxControlNesting'), 0),
     complexity: numberOr(fieldOf(entry, 'cyclomatic'), 0),
+    test: fieldOf(entry, 'test') === true,
   };
 }
 
 /**
  * The functions of the production sources as the engine's `rust-structure` command measures
- * them, outside `#[cfg(test)]` code. Undefined when the engine did not answer; a notice then
+ * them, test functions included (`test`). Undefined when the engine did not answer; a notice then
  * says which check did not run.
  */
 export function engineFunctions(
@@ -76,7 +78,17 @@ export function engineFunctions(
   if (answered === undefined || isUnanswered(answered)) {
     return undefined;
   }
-  return answered.filter((entry) => fieldOf(entry, 'test') !== true).map(functionOf);
+  return answered.map(functionOf);
+}
+
+function inTestFunction(
+  functions: readonly RustFunction[],
+  file: string,
+  { start, end }: FactUnit,
+): boolean {
+  return functions.some(
+    (found) => found.test && found.file === file && found.start <= start && end <= found.end,
+  );
 }
 
 type ReuseLine = {
@@ -88,11 +100,12 @@ const parseLine: (text: string) => ReuseLine = JSON.parse;
 
 /**
  * The near-duplicate units of the production functions, from the engine's `rust-reuse` command:
- * units that start inside test code are left out.
+ * units inside test code, by the engine's test flag of the functions, are left out.
  */
 export function engineUnits(
   context: RustContext,
   sources: readonly RustSource[],
+  functions: readonly RustFunction[],
 ): FactUnit[] | undefined {
   const files = listedFiles(context, sources);
   const bySource = new Map(sources.map((source) => [source.path, source]));
@@ -108,6 +121,8 @@ export function engineUnits(
     const source = bySource.get(file);
     return source === undefined
       ? []
-      : nearDuplicateUnits.filter((unit) => !isTestLine(source, unit.start));
+      : nearDuplicateUnits.filter(
+          (unit) => !isTestLine(source, unit.start) && !inTestFunction(functions, file, unit),
+        );
   });
 }

@@ -205,7 +205,7 @@ The shared limits, with Rust's test layout:
 The engine reads each function of the production sources (free functions, methods of `impl` and
 `trait` blocks, nested functions; code under `#[cfg(test)]` and `#[test]` functions are left out)
 and the preset applies the limits of the other presets: more than 50 lines, 15 statements, control
-nesting deeper than 2, more than 3 parameters (`self` counts) and cyclomatic complexity above 15
+nesting deeper than 2, more than 3 parameters (`self` counts, unlike the Java and Go receiver) and cyclomatic complexity above 15 (every branch, loop, `&&`, `||`, match arm past the first and guard)
 (`structure/function-lines-limit`, `function-statements-limit`, `function-control-nesting-limit`,
 `function-parameters-limit`, `function-complexity-limit`), with the same exceptions. Near-duplicate
 functions are found with the shared proofs (`structure/near-duplicate`). Both need the engine: with

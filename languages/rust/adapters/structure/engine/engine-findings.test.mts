@@ -4,7 +4,11 @@ import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
 import { readRustSources } from '../rust-sources.mts';
 import type { RustContext } from '../../rust-types.mts';
-import { rustFunctionFindings, rustNearDuplicateFindings } from './engine-findings.mts';
+import {
+  engineFunctions,
+  rustFunctionFindings,
+  rustNearDuplicateFindings,
+} from './engine-findings.mts';
 
 const tree = scratchTrees('nitpicker-rust-engine-structure-');
 const hasEngine = findEngine({}) !== undefined;
@@ -64,9 +68,10 @@ describe.skipIf(!hasEngine)('Rust function limits and near-duplicates from the e
   const sources = readRustSources(root);
 
   it('reports function limits with the shared rule ids', () => {
-    const rules = rustFunctionFindings(context(root, engine), sources).map(
-      ({ rule, symbol }) => `${rule} ${String(symbol)}`,
-    );
+    const rules = rustFunctionFindings(
+      context(root, engine),
+      engineFunctions(context(root, engine), sources),
+    ).map(({ rule, symbol }) => `${rule} ${String(symbol)}`);
 
     expect(rules).toEqual(
       expect.arrayContaining([
@@ -78,11 +83,32 @@ describe.skipIf(!hasEngine)('Rust function limits and near-duplicates from the e
   });
 
   it('reports a pair of near-duplicate functions once, as near-duplicate', () => {
-    const found = rustNearDuplicateFindings(context(root, engine), sources, {});
+    const found = rustNearDuplicateFindings(context(root, engine), sources, {
+      policy: {},
+      functions: engineFunctions(context(root, engine), sources) ?? [],
+    });
 
     expect(found.map(({ rule, path: file }) => `${rule} ${file}`)).toEqual([
       'near-duplicate src/lib.rs',
     ]);
+  });
+});
+
+describe.skipIf(!hasEngine)('test code and odd file names', () => {
+  const engine = findEngine({}) ?? '';
+  const first = longFunction('tfirst', '*');
+  const second = longFunction('tsecond', '+');
+  const root = tree({
+    'src/lib.rs': `#[cfg(test)]\nmod tests {\n${first}${second}}\n`,
+    'src/back\\slash.rs': `${first}${second}`,
+  });
+
+  it('leaves out units in test modules that are not indented, and files with a backslash', () => {
+    const sources = readRustSources(root);
+    const given = context(root, engine);
+    const functions = engineFunctions(given, sources) ?? [];
+
+    expect(rustNearDuplicateFindings(given, sources, { policy: {}, functions })).toEqual([]);
   });
 });
 
@@ -91,7 +117,11 @@ describe('without the engine', () => {
     const root = tree({ 'src/lib.rs': nested('deep') });
     const sources = readRustSources(root);
 
-    expect(rustFunctionFindings(context(root, 'off'), sources)).toEqual([]);
-    expect(rustNearDuplicateFindings(context(root, 'off'), sources, {})).toEqual([]);
+    expect(
+      rustFunctionFindings(context(root, 'off'), engineFunctions(context(root, 'off'), sources)),
+    ).toEqual([]);
+    expect(
+      rustNearDuplicateFindings(context(root, 'off'), sources, { policy: {}, functions: [] }),
+    ).toEqual([]);
   });
 });

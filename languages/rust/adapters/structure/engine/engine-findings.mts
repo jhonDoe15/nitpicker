@@ -2,7 +2,7 @@ import { structureFindings } from '../../../../../shared/ingest/structure-report
 import { sharedFactFindings as untypedSharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
 import { RULE_IDS } from '../../../../../shared/policy.mts';
 import type { FindingRow, RustContext, RustPolicy, RustSource } from '../../rust-types.mts';
-import { engineFunctions, engineUnits } from './engine-facts.mts';
+import { engineFunctions, engineUnits, type RustFunction } from './engine-facts.mts';
 
 const STRUCTURE_TOOL = 'structure';
 const LANGUAGE = 'rust';
@@ -25,13 +25,18 @@ const sharedFactFindings: (
  */
 export function rustFunctionFindings(
   context: RustContext,
-  sources: readonly RustSource[],
+  functions: readonly RustFunction[] | undefined,
 ): FindingRow[] {
-  const functions = engineFunctions(context, sources);
   return functions === undefined
     ? []
-    : structureFindings(functions, context.projectRoot, { hints: STRUCTURE_HINTS });
+    : structureFindings(
+        functions.filter(({ test }) => !test),
+        context.projectRoot,
+        { hints: STRUCTURE_HINTS },
+      );
 }
+
+export { engineFunctions };
 
 /**
  * `near-duplicate` for the Rust production sources, from the engine's `rust-reuse` command and
@@ -40,9 +45,9 @@ export function rustFunctionFindings(
 export function rustNearDuplicateFindings(
   context: RustContext,
   sources: readonly RustSource[],
-  policy: RustPolicy,
+  { policy, functions }: { policy: RustPolicy; functions: readonly RustFunction[] },
 ): FindingRow[] {
-  const units = engineUnits(context, sources);
+  const units = engineUnits(context, sources, functions);
   if (units === undefined || units.length === 0) {
     return [];
   }

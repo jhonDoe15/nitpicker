@@ -12,6 +12,7 @@ import { formatFindings, unformattedFiles } from './format/rustfmt-check.mts';
 import { readRustSources } from './structure/rust-sources.mts';
 import { rustStructureFindings } from './structure/rust-structure.mts';
 import {
+  engineFunctions,
   rustFunctionFindings,
   rustNearDuplicateFindings,
 } from './structure/engine/engine-findings.mts';
@@ -127,11 +128,24 @@ function cargoFindings(
   ];
 }
 
+function engineFindings(
+  context: RustContext,
+  sources: readonly RustSource[],
+  policy: RustPolicy,
+): FindingRow[] {
+  const functions = engineFunctions(context, sources);
+  return [
+    ...rustFunctionFindings(context, functions),
+    ...(functions === undefined
+      ? []
+      : rustNearDuplicateFindings(context, sources, { policy, functions })),
+  ];
+}
+
 function sourceFindings(context: RustContext, { sources, policy, failures }: Steps): FindingRow[] {
   return [
     ...rustStructureFindings(sources, policy),
-    ...rustFunctionFindings(context, sources),
-    ...rustNearDuplicateFindings(context, sources, policy),
+    ...(attempt(() => engineFindings(context, sources, policy), failures) ?? []),
     ...(attempt(() => rustRuleFindings(context, sources), failures) ?? []),
   ];
 }
