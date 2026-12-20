@@ -71,3 +71,9 @@ fn check_return_value_skips_the_fluent_methods_lombok_writes() {
 fn identifier_name_skips_names_that_are_the_serialized_form() {
     assert_eq!(lines("IdentifierName", "serialized-names", &[]), vec![6, 6, 15, 19, 24, 35]);
 }
+
+#[test]
+fn null_away_skips_map_reads_of_entries_the_class_always_puts_in() {
+    let flags = ["--nullaway-packages", "p"];
+    assert_eq!(lines("NullAway", "map-fills", &flags), vec![30, 31, 32, 33, 33, 38, 53, 57, 75, 94, 94, 109]);
+}

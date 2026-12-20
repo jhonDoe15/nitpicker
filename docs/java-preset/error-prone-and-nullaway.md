@@ -1034,6 +1034,20 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   again, one after the other, the first time a name asks.
   Still reported: locals, parameters, private fields and methods, static fields, enum constants and public fields
   with no such use or annotation (`engine/tests/fixtures/errorprone-fp/serialized-names`).
+- `NullAway` (#4174): a `get(key)` on a map is not taken as `@Nullable` in two closed cases. The map is a private
+  final instance field of enum keys, every constructor of the class either calls `this(...)` or fills it, at the top
+  level of its body and before any `return`, with `for (K key : K.values()) field.put(key, <not null>)` (a `new`
+  expression, an array creation, a string literal, a lambda or a call of a factory of `List`, `Set`, `Map`,
+  `Collections`, `EnumSet` or `Arrays`), no `return` comes before the loop, neither the class nor the field carries a
+  Lombok annotation, the key read is of type `K`, and every other use of
+  the field in the file is `get`, `put`, `putIfAbsent`, `computeIfAbsent`, `containsKey`, `getOrDefault`, `size` or
+  `isEmpty` (no `remove`, `clear`, view, assignment outside a constructor, return or argument). Or the call just before
+  the read is to a private, final or static method of the same class, picked by the type of its parameter, whose one statement is `field.computeIfAbsent(key,
+  ...)`, `field.put(key, <not null>)` or `field.putIfAbsent(key, <not null>)`, possibly behind `if
+  (!field.containsKey(key))` or `if (field.get(key) == null)`, with the key as its parameter (any map field of the class, static ones too): that call settles the
+  entry for the key it is given, as an inline `put` does in NullAway. Every other `get` on a map stays `@Nullable`,
+  among them maps filled from outside the constructor, by a loop that skips a constant, or in a class with a
+  constructor that does not fill them (`engine/tests/fixtures/errorprone-fp/map-fills`).
 
 ## Checks spared in annotated classes
 
