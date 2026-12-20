@@ -78,7 +78,11 @@ decides what counts as a literal secret, and `java-spring.mjs` applies the rules
   key below it); and from keys the code or resources name: `${...}` placeholders, `getProperty`,
   `getRequiredProperty`, `containsProperty`, `@ConditionalOn...Property`, `springProperty source`
   in logging XML, and `Binder.bind("prefix")`, `getProperty("prefix." + name)` or a key with a
-  `$name` template or `%s` part, which accept any key below the fixed part. Keys compare in relaxed
+  `$name` template or `%s` part, which accept any key below the fixed part. A `static final String` or
+  Kotlin `const val` with a literal value resolves when a reader passes it, alone or concatenated with
+  a literal (`getProperty(OLD_PREFIX + "uri")`). A `containsProperty` read of such a key counts only
+  when a test also writes that key; a production key that only a presence check names still reports.
+  Keys compare in relaxed
   form; a map or collection property and the keys Spring derives from endpoint and health indicator ids
   (`management.endpoint.<id>.access`, `management.health.<id>.enabled`) accept any suffix. A key is
   judged in full only when the deepest known prefix above it is a metadata `groups` entry, or a prefix

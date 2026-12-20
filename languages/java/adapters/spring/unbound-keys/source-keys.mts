@@ -21,6 +21,11 @@ const LOGGING_SOURCE = /\bsource\s*=\s*"([^"]+)"/gu;
 const READ_CALL =
   /\b(?:getProperty|getRequiredProperty|containsProperty)(?:<[^>]*>)?\s*\(\s*"([^"]+)"\s*([,)+])/gu;
 const BIND_CALL = /\.\s*bind(?:<[^>]*>)?\s*\(\s*"([^"]+)"/gu;
+const CONSTANT_DECLARATION =
+  /\b(?:static\s+final\s+String|final\s+String|const\s+val|val)\s+(\w+)\s*(?::\s*String\s*)?=\s*"([^"\\$\n]*)"/gu;
+const IDENTIFIER_READ =
+  /\b(getProperty|getRequiredProperty|containsProperty)(?:<[^>]*>)?\s*\(\s*([A-Za-z_][^,()\n]*)/gu;
+const IDENTIFIER_BIND = /\.\s*bind(?:<[^>]*>)?\s*\(\s*([A-Za-z_][^,()\n]*)/gu;
 const CONDITION = /@(?:[\w.]*\.)?ConditionalOn\w*Property\s*\(/gu;
 const ENDPOINT =
   /@(?:[\w.]*\.)?(?:\w*Endpoint|ConditionalOnEnabled\w+)\s*\(\s*(?:id\s*=\s*|value\s*=\s*)?"([^"]+)"/gu;
@@ -87,10 +92,68 @@ function staticPart(key: string): string {
   return dynamic < 0 ? key : key.slice(0, key.lastIndexOf('.', dynamic) + 1);
 }
 
-function sourceKeys({ text, code }: SourceText): KeyLists {
+function constantsOf(sources: readonly SourceText[]): Map<string, string> {
+  const values = new Map<string, Set<string>>();
+  for (const { text } of sources) {
+    for (const [, name = '', value = ''] of text.matchAll(CONSTANT_DECLARATION)) {
+      values.set(name, (values.get(name) ?? new Set<string>()).add(value));
+    }
+  }
+  const unique: [string, string][] = [];
+  for (const [name, found] of values) {
+    const [only, ...rest] = found;
+    if (only !== undefined && rest.length === 0) {
+      unique.push([name, only]);
+    }
+  }
+  return new Map(unique);
+}
+
+function evaluated(expression: string, constants: ReadonlyMap<string, string>): Evaluated {
+  let value = '';
+  for (const token of expression.split('+').map((part) => part.trim())) {
+    const resolved = /^"([^"]*)"$/u.exec(token)?.[1] ?? constants.get(token);
+    if (resolved === undefined) {
+      return { value, complete: false };
+    }
+    value += resolved;
+  }
+  return { value, complete: true };
+}
+
+function constantKeys(
+  text: string,
+  constants: ReadonlyMap<string, string>,
+): Required<KeyLists> {
+  const presence: string[] = [];
+  const exact: string[] = [];
+  const open: string[] = [];
+  for (const [, method = '', expression = ''] of text.matchAll(IDENTIFIER_READ)) {
+    const { value, complete } = evaluated(expression, constants);
+    if (complete && method === 'containsProperty') {
+      presence.push(value);
+    } else if (complete) {
+      exact.push(value);
+    } else if (value.includes('.')) {
+      open.push(value);
+    }
+  }
+  for (const [, expression = ''] of text.matchAll(IDENTIFIER_BIND)) {
+    const { value, complete } = evaluated(expression, constants);
+    if (complete || value.includes('.')) {
+      open.push(value);
+    }
+  }
+  return { exact, open, presence };
+}
+
+function sourceKeys({ text, code }: SourceText, constants: ReadonlyMap<string, string>): KeyLists {
   const reads = [...text.matchAll(READ_CALL)];
+  const named = constantKeys(text, constants);
   return {
+    presence: named.presence,
     exact: [
+      ...named.exact,
       ...[...text.matchAll(PLACEHOLDER)].map(([, key = '']) => key),
       ...reads.filter((read) => !isDynamic(read)).map(([, key = '']) => key),
       ...conditionKeys(text, code),
@@ -100,6 +163,7 @@ function sourceKeys({ text, code }: SourceText): KeyLists {
         .filter(isDynamic)
         .map(([, key = '']) => staticPart(key))
         .filter((key) => key.includes('.')),
+      ...named.open,
       ...[...text.matchAll(BIND_CALL)].map(([, key = '']) => key),
       ...endpointKeys(text),
     ],
@@ -120,8 +184,11 @@ function relaxedKeys(keys: readonly string[]): string[] {
     .map((key) => key.replace(/\.+$/u, ''));
 }
 
+type Evaluated = { readonly value: string; readonly complete: boolean };
+
 export function referencedKeys({ projectRoot, sources, resourceRoots }: ReferencedInput): KeyLists {
-  const found = sources.map(sourceKeys);
+  const constants = constantsOf(sources);
+  const found = sources.map((source) => sourceKeys(source, constants));
   const resources = resourceRoots.flatMap((root) =>
     sourceFilesUnder(`${projectRoot}/${root}`, RESOURCE_EXTENSIONS),
   );
@@ -131,5 +198,6 @@ export function referencedKeys({ projectRoot, sources, resourceRoots }: Referenc
       ...[...new Set(resources)].flatMap(resourceKeys),
     ]),
     open: relaxedKeys(found.flatMap(({ open }) => open)),
+    presence: relaxedKeys(found.flatMap(({ presence = [] }) => presence)),
   };
 }

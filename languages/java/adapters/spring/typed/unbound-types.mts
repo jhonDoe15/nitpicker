@@ -44,13 +44,18 @@ export type ClasspathMetadata = {
   readonly groups: string[];
 };
 
-export type KeyLists = { readonly exact: string[]; readonly open: string[] };
+export type KeyLists = {
+  readonly exact: string[];
+  readonly open: string[];
+  readonly presence?: string[];
+};
 
 export type ClassKeys = KeyLists & { readonly owned: string[] };
 
 export type KnownIndex = {
   readonly exact: Set<string>;
   readonly open: Set<string>;
+  readonly presence: Set<string>;
   readonly owned: Set<string>;
   readonly claimed: Set<string>;
   readonly removed: Map<string, string | undefined>;

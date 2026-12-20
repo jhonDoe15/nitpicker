@@ -151,6 +151,43 @@ describe('known keys from the project', () => {
     ]);
   });
 
+  it('reads keys passed as constants, and presence checks only for keys a test sets', () => {
+    const store = [
+      'class Store {',
+      '  static final String OLD_PREFIX = "legacy.store.";',
+      '  static final String PORT_KEY = "server.prot";',
+      '  String drift(Environment environment) { return environment.getProperty(PORT_KEY); }',
+      '  boolean migrated(Environment environment) {',
+      '    return environment.containsProperty(OLD_PREFIX + "endpont");',
+      '  }',
+      '}',
+    ].join('\n');
+    const properties = [
+      '@ConfigurationProperties("legacy.store")',
+      'class StoreProperties { private String endpoint; }',
+    ].join('\n');
+    expect(
+      problemsIn({
+        'src/main/java/shop/Store.java': store,
+        'src/main/java/shop/StoreProperties.java': properties,
+        [PROPERTIES]: ['server.prot=8080', 'legacy.store.endpont=x'].join('\n'),
+      }),
+    ).toEqual([
+      `${PROPERTIES}:2 legacy.store.endpont binds to no property, so Spring ignores it; did you mean legacy.store.endpoint?`,
+    ]);
+    expect(
+      problemsIn({
+        'src/main/java/shop/Store.java': store,
+        'src/main/java/shop/StoreProperties.java': properties,
+        'src/test/java/shop/StoreTest.java': [
+          '@SpringBootTest(properties = "legacy.store.endpont=old")',
+          'class StoreTest {}',
+        ].join('\n'),
+        [PROPERTIES]: 'server.prot=8080\n',
+      }),
+    ).toEqual([]);
+  });
+
   it('judges keys under a project properties class only for near misses of its members', () => {
     expect(
       problemsIn({
