@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { fstatSync, readFileSync, type Stats, statSync } from 'node:fs';
 import path from 'node:path';
-import { storedJson, storeJson } from '../../../../shared/filesystem.mts';
+import { storedJson, storeJson } from '../../../../shared/values/caching/stored-json.mts';
 import { hostEnvironment } from '../host/config/host-environment.config.mts';
 import { entryText, withHandle } from '../../../../shared/archives/zip-entries.mts';
 import { zipEntryOf } from '../../../../shared/archives/zip-entry.mts';

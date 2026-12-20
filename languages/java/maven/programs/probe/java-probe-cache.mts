@@ -5,7 +5,7 @@ import path from 'node:path';
 import { hostEnvironment } from '../../../builds/host/config/host-environment.config.mts';
 import { cacheDirectory } from '../../maven-tools.mts';
 import type { JavaSpawn } from '../../../adapters/typed/java-values.mts';
-import { storeJson } from '../../../../../shared/filesystem.mts';
+import { storeJson } from '../../../../../shared/values/caching/stored-json.mts';
 import { attempt, valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 
 const PROBE_CACHE = 'java-probes';
