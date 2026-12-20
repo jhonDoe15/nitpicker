@@ -1,0 +1,57 @@
+def captureDirectory = layout.buildDirectory.dir('nitpicker-lint/capture')
+def categories = '-Xlint:rawtypes,unchecked,deprecation,removal,cast'
+def dropped = { String arg -> arg == '-nowarn' || arg.startsWith('-Xlint') }
+def lintedCompileNames = {
+    (['compileJava'] + project.ext.nitpickerTestSourceSets().collect { it.compileJavaTaskName }) as Set
+}
+def captureFiles = { String name ->
+    def directory = captureDirectory.get().asFile
+    [log: new File(directory, "${name}.log"), marker: new File(directory, "${name}.executed")]
+}
+def stamp = gradle.ext.nitpickerBuildStamp
+project.ext.nitpickerLintCapture = { String name ->
+    def files = captureFiles(name)
+    [log: files.log.absolutePath, marker: files.marker.absolutePath]
+}
+
+tasks.withType(JavaCompile).configureEach { compile ->
+    def writer = null
+    def original = null
+    def listener = { String text -> writer?.write(text) } as StandardOutputListener
+    compile.doFirst('nitpickerLintCapture') {
+        def lint = tasks.findByName('nitpickerLint')
+        if (lint == null || !gradle.taskGraph.hasTask(lint) || !lintedCompileNames().contains(name) ||
+            compile.options.compilerArgs.any { it.toString() == '-Werror' }) {
+            return
+        }
+        def files = captureFiles(name)
+        files.log.parentFile.mkdirs()
+        files.marker.delete()
+        writer = files.log.newWriter('UTF-8')
+        original = [
+            args: compile.options.compilerArgs, warnings: compile.options.warnings,
+            verbose: compile.options.verbose, incremental: compile.options.incremental,
+        ]
+        compile.options.compilerArgs = compile.options.compilerArgs.findAll { !dropped(it.toString()) } +
+            [categories, '-Xmaxwarns', '100000']
+        compile.options.warnings = true
+        compile.options.verbose = false
+        compile.options.incremental = false
+        compile.logging.addStandardOutputListener(listener)
+        compile.logging.addStandardErrorListener(listener)
+    }
+    compile.doLast('nitpickerLintCapture') {
+        if (writer == null) {
+            return
+        }
+        compile.logging.removeStandardOutputListener(listener)
+        compile.logging.removeStandardErrorListener(listener)
+        writer.close()
+        writer = null
+        compile.options.compilerArgs = original.args
+        compile.options.warnings = original.warnings
+        compile.options.verbose = original.verbose
+        compile.options.incremental = original.incremental
+        captureFiles(name).marker.text = stamp
+    }
+}
