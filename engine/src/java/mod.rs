@@ -13,6 +13,7 @@ pub(crate) mod spotbugs;
 pub(crate) mod selection;
 mod facts;
 mod annotations_run;
+mod bound_parameters;
 pub(crate) mod grammar;
 pub(crate) mod fields;
 mod flow;
