@@ -994,6 +994,11 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   declared with `@SpyBean` or `@MockitoSpyBean`, as it already is for `@Spy` and `Mockito.spy(...)`: `when(spy.m())`
   runs the real method first, which is why `doReturn` exists. Still reported: `doReturn(...).when(mock).m()` on
   `@Mock`, `@MockBean` and `@MockitoBean` variables.
+- `RecordComponentAccessorAnnotationConflict` (#4204): the constructor check looks at the canonical constructor only,
+  the one whose parameters repeat the record components in name and type (types are the same by text or by the
+  type they resolve to). A secondary constructor, which delegates
+  to the canonical one, never drops the component annotations, and a compact constructor was never reported. Still
+  reported: an explicit canonical constructor in the non-compact form whose parameters lack the annotation.
 
 ## Checks spared in annotated classes
 

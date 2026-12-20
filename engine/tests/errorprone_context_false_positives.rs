@@ -35,3 +35,8 @@ fn lines(check: &str, fixture: &str, flags: &[&str]) -> Vec<u64> {
 fn mockito_do_setup_skips_spring_spies() {
     assert_eq!(lines("MockitoDoSetup", "spring-spies", &[]), vec![27, 28, 29]);
 }
+
+#[test]
+fn record_component_accessor_annotation_conflict_checks_only_the_canonical_constructor() {
+    assert_eq!(lines("RecordComponentAccessorAnnotationConflict", "record-constructors", &[]), vec![20, 39, 39, 50]);
+}
