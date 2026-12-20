@@ -253,6 +253,7 @@ mod zone_ids;
 mod time_constants;
 mod visitor_state;
 mod framework_methods;
+mod gradle_managed;
 mod big_decimal;
 mod duration_calls;
 mod outline_none;

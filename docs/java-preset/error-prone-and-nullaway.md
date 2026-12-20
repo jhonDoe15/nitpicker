@@ -999,6 +999,13 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   type they resolve to). A secondary constructor, which delegates
   to the canonical one, never drops the component annotations, and a compact constructor was never reported. Still
   reported: an explicit canonical constructor in the non-compact form whose parameters lack the annotation.
+- `UnnecessarilyVisible`, `JavaxInjectOnAbstractMethod` and `InjectOnConstructorOfAbstractClass` (#4242): not
+  reported in a class that extends or implements any type of the Gradle API (`org.gradle.*`, for example
+  `DefaultTask`, `Plugin` or a `WorkAction`; a class that itself lives in `org.gradle.*` is not one). Gradle generates a subclass of these classes and injects services
+  through `@Inject` abstract getters and constructors. The skip keys on the class's supertypes, not on the
+  annotation: the three checks still report on Guice, Dagger and JSR-330 classes that are no Gradle types, including
+  a class nested in a Gradle type that is no Gradle type itself. The package-private variant of these members is
+  skipped too, as the maintainers did not verify which visibility Gradle accepts.
 
 ## Checks spared in annotated classes
 

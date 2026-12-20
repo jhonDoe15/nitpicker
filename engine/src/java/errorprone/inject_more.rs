@@ -1,6 +1,7 @@
 //! More checks on `@Inject` and scope annotations: JavaxInjectOnFinalField, InjectOnConstructorOfAbstractClass,
 //! InjectedConstructorAnnotations, InjectScopeAnnotationOnInterfaceOrAbstractClass and InjectInvalidTargetingOnScopingAnnotation.
 use super::fixes::Fix;
+use super::gradle_managed::in_gradle_managed_type;
 use super::inject_checks::{annotation_class, annotations_of};
 use super::nodes::name_position;
 use super::shape::is_class;
@@ -54,7 +55,7 @@ pub fn inject_on_constructor_of_abstract_class(context: &Context, method: Node) 
         return;
     }
     let Some(class) = parent(method).and_then(parent).filter(|class| is_class(*class)) else { return };
-    if !has_modifier(class, "abstract") {
+    if !has_modifier(class, "abstract") || in_gradle_managed_type(context, method) {
         return;
     }
     let Some(annotation) = annotations_of(method).into_iter().find(|annotation| is_one_of(context, *annotation, &INJECT)) else { return };

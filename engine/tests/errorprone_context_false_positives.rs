@@ -40,3 +40,10 @@ fn mockito_do_setup_skips_spring_spies() {
 fn record_component_accessor_annotation_conflict_checks_only_the_canonical_constructor() {
     assert_eq!(lines("RecordComponentAccessorAnnotationConflict", "record-constructors", &[]), vec![20, 39, 39, 50]);
 }
+
+#[test]
+fn inject_checks_skip_gradle_managed_types() {
+    assert_eq!(lines("JavaxInjectOnAbstractMethod", "gradle-managed", &[]), vec![6, 42, 56]);
+    assert_eq!(lines("InjectOnConstructorOfAbstractClass", "gradle-managed", &[]), vec![39]);
+    assert_eq!(lines("UnnecessarilyVisible", "gradle-managed", &[]), vec![7, 40, 43, 46, 57]);
+}

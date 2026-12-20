@@ -2,6 +2,7 @@
 use super::consts::{constant, Const};
 use super::fix_helpers::remove_modifiers;
 use super::fixes::Fix;
+use super::gradle_managed::in_gradle_managed_type;
 use super::hierarchy::{declared_method, has_annotation, overrides};
 use super::lookup::field_of;
 use super::nodes::name_position;
@@ -32,6 +33,9 @@ pub fn unnecessarily_visible(context: &Context, method: Node) {
         return;
     }
     if !has_modifier(method, "public") && !has_modifier(method, "protected") {
+        return;
+    }
+    if in_gradle_managed_type(context, method) {
         return;
     }
     let present = context.resolver.annotation_names(method);
