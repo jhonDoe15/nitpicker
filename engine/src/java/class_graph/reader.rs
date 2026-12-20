@@ -22,6 +22,25 @@ impl Bytes<'_> {
     }
 }
 
+pub(super) fn modified_utf8(raw: &[u8]) -> String {
+    let mut units: Vec<u16> = Vec::with_capacity(raw.len());
+    let mut at = 0;
+    while at < raw.len() {
+        let first = raw[at];
+        let (value, size) = match first {
+            0x00..=0x7F => (u16::from(first), 1),
+            0xC0..=0xDF if at + 1 < raw.len() => ((u16::from(first & 0x1F) << 6) | u16::from(raw[at + 1] & 0x3F), 2),
+            0xE0..=0xEF if at + 2 < raw.len() => {
+                ((u16::from(first & 0x0F) << 12) | (u16::from(raw[at + 1] & 0x3F) << 6) | u16::from(raw[at + 2] & 0x3F), 3)
+            }
+            _ => (0xFFFD, 1),
+        };
+        units.push(value);
+        at += size;
+    }
+    String::from_utf16_lossy(&units)
+}
+
 struct Pool<'a> {
     bytes: Bytes<'a>,
     offsets: Vec<usize>,
@@ -60,7 +79,7 @@ impl<'a> Pool<'a> {
         }
         let length = self.bytes.u2(at + 1)?;
         let raw = self.bytes.0.get(at + 3..at + 3 + length).ok_or(Unreadable)?;
-        Ok(String::from_utf8_lossy(raw).into_owned())
+        Ok(modified_utf8(raw))
     }
 
     fn class_name(&self, index: usize) -> Read<String> {

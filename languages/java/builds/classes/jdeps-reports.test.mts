@@ -108,4 +108,38 @@ describe('writeJdepsReports', () => {
       'jdeps.txt',
     ]);
   });
+  it('splits the edges the engine wrote and never starts jdeps', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-jdeps-'));
+    roots.push(root);
+    for (const name of ['main/shop/Cart.class', 'test/shop/CartTest.class']) {
+      mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+      writeFileSync(path.join(root, name), '');
+    }
+    const engine = path.join(root, 'engine');
+    writeFileSync(
+      engine,
+      '#!/bin/sh\nprintf "   shop.Cart -> java.lang.Object   classes\\n   shop.CartTest -> shop.Cart   classes\\n" > "$3"\n',
+    );
+    chmodSync(engine, 0o755);
+    const reportDir = path.join(root, 'reports');
+    mkdirSync(reportDir);
+
+    writeJdepsReports({
+      command: path.join(root, 'no-jdeps'),
+      cwd: root,
+      mainDirectory: path.join(root, 'main'),
+      testDirectory: path.join(root, 'test'),
+      reportDir,
+      environment: { NITPICKER_ENGINE: engine },
+    });
+
+    const report = (name: string): string => readFileSync(path.join(reportDir, name), 'utf8');
+    expect(report('jdeps.txt')).toBe('   shop.Cart -> java.lang.Object   classes\n');
+    expect(report('jdeps-test.txt')).toBe('   shop.CartTest -> shop.Cart   classes\n');
+    expect(readdirSync(reportDir).toSorted()).toEqual([
+      'jdeps-classes.txt',
+      'jdeps-test.txt',
+      'jdeps.txt',
+    ]);
+  });
 });

@@ -115,8 +115,8 @@ nitpicker-engine forbidden-apis --signatures <file> --out <report> [--classpath 
   exit status 3 leaves the check to the tool (a signature or class file the engine does not read)"),
     public("java-class-edges", "the class dependency graph of class files, in the lines jdeps prints", "\
 nitpicker-engine java-class-edges --out <file> <class folder>...
-  one `   <from> -> <to>   <folder>` line per class reference, as `jdeps -verbose:class -filter:none` prints them;
-  exit status 3 leaves the graph to jdeps (a class file the engine cannot read)"),
+  one `   <from> -> <to>   classes` line per class reference, as `jdeps -verbose:class -filter:none` prints them;
+  exit status 3 leaves the graph to jdeps (a class file the engine cannot read, a folder that does not exist)"),
     internal("run-plugin", "run a WebAssembly rule plugin on files (spike)", "\
 nitpicker-engine run-plugin --plugin <file.wasm> --kind <kind,...> [--capture NAME] [--fresh] [--stats] <file>..."),
     internal("java-requests", "several Java calls in one process, each class path entry read once", "\

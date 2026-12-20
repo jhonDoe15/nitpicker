@@ -1,11 +1,13 @@
 //! `java-class-edges --out <file> <class folder>...`: the class dependency graph of the class files in the folders,
-//! written as the lines `jdeps -verbose:class -filter:none` prints for them (`   <from> -> <to>   <folder>`), without
+//! written as the lines `jdeps -verbose:class -filter:none` prints for them (`   <from> -> <to>   classes`), without
 //! a JVM. Exit status 3 leaves the graph to jdeps (a class file the engine cannot read).
 mod reader;
 mod signature;
+#[cfg(test)]
+mod tests;
 
 use rayon::prelude::*;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const SKIPPED: [&str; 1] = ["module-info.class"];
 
@@ -13,8 +15,9 @@ fn hand_back(why: &str) -> ! {
     crate::engine::stop::stop(crate::cli::args::HANDED_BACK, &format!("nitpicker-engine: java-class-edges: {why}"))
 }
 
-fn class_files(folder: &PathBuf) -> Vec<PathBuf> {
+fn class_files(folder: &Path) -> Vec<PathBuf> {
     walkdir::WalkDir::new(folder)
+        .follow_links(true)
         .into_iter()
         .filter_map(Result::ok)
         .filter(|entry| entry.file_type().is_file())
@@ -35,6 +38,9 @@ pub fn run(args: &[String]) {
     let out = arguments.required(out, "--out");
     let mut text = String::new();
     for folder in &folders {
+        if !folder.is_dir() {
+            hand_back(&format!("{} is not a folder", folder.display()));
+        }
         let files = class_files(folder);
         let read: Result<Vec<_>, String> = files
             .par_iter()

@@ -1879,6 +1879,7 @@ allprojects {
         def edgesFromEngine = { Collection<File> classDirs, File staged, Closure onLine ->
             def edges = new File(staged.parentFile, 'nitpicker-class-edges.txt')
             def plan = new File(staged.parentFile, 'nitpicker-class-edges-plan.json')
+            edges.delete()
             plan.text = groovy.json.JsonOutput.toJson([out: edges.absolutePath, directories: classDirs*.absolutePath])
             writeRules('class-edges-engine', plan)
             plan.delete()

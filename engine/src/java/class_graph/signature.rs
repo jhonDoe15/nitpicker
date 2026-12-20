@@ -13,11 +13,12 @@ impl Signature<'_> {
     }
 
     fn identifier(&mut self) -> String {
-        let start = self.at;
+        let start = self.at.min(self.text.len());
         while !matches!(self.peek(), 0 | b':' | b';' | b'<' | b'.' | b'>' | b'/') {
             self.at += 1;
         }
-        String::from_utf8_lossy(&self.text[start..self.at]).into_owned()
+        let end = self.at.min(self.text.len());
+        String::from_utf8_lossy(&self.text[start..end]).into_owned()
     }
 
     fn parameters(&mut self, found: &mut Found) {
@@ -26,6 +27,7 @@ impl Signature<'_> {
         }
         self.at += 1;
         while !matches!(self.peek(), 0 | b'>') {
+            let before = self.at;
             self.identifier();
             while self.peek() == b':' {
                 self.at += 1;
@@ -33,6 +35,9 @@ impl Signature<'_> {
                     let mut ignored = Found::default();
                     self.kind(if self.bounds { found } else { &mut ignored });
                 }
+            }
+            if self.at == before {
+                self.at = self.text.len();
             }
         }
         self.at += 1;
@@ -85,7 +90,6 @@ impl Signature<'_> {
                 self.at += 1;
                 self.kind(found);
             }
-            0 => {}
             _ => self.at += 1,
         }
     }

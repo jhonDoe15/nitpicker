@@ -69,3 +69,50 @@ fn module_info_is_not_a_class_of_the_graph() {
     std::fs::remove_dir_all(&folder).ok();
     assert_eq!((status, text.as_str()), (0, ""));
 }
+
+fn patched(from: &[u8], to: &[u8], name: &str) -> PathBuf {
+    let source = root().join("fixtures/class-edges/classes/fx/Nested$Base.class");
+    let mut bytes = std::fs::read(source).expect("class file");
+    let at = bytes.windows(from.len()).position(|window| window == from).expect("signature text");
+    bytes[at..at + to.len()].copy_from_slice(to);
+    let folder = temp(name);
+    std::fs::create_dir_all(&folder).expect("folder");
+    std::fs::write(folder.join("Patched.class"), bytes).expect("class file");
+    folder
+}
+
+#[test]
+fn a_garbled_signature_ends_the_run_with_the_graph_or_a_hand_back() {
+    for (index, to) in [b"<T;Ljava".as_slice(), b"<T:Ljava".as_slice(), b"<TLjava".as_slice()].iter().enumerate() {
+        let folder = patched(b"<T:Ljava", to, &format!("garbled{index}"));
+        let (status, _, stderr) = edges_of(&format!("garbled-out{index}"), &[folder.clone()]);
+        std::fs::remove_dir_all(&folder).ok();
+        assert!(status == 0 || status == 3, "{status}: {stderr}");
+    }
+}
+
+#[test]
+fn a_folder_that_does_not_exist_is_left_to_jdeps() {
+    let (status, text, stderr) = edges_of("missing-out", &[temp("missing")]);
+    assert_eq!((status, text.as_str()), (3, ""));
+    assert!(stderr.contains("is not a folder"), "{stderr}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_linked_class_file_is_read() {
+    let folder = temp("linked");
+    std::fs::create_dir_all(&folder).expect("folder");
+    let class = root().join("fixtures/class-edges/classes/fx/Mark.class");
+    std::os::unix::fs::symlink(class, folder.join("Mark.class")).expect("link");
+    let (status, text, stderr) = edges_of("linked-out", &[folder.clone()]);
+    std::fs::remove_dir_all(&folder).ok();
+    assert_eq!(status, 0, "{stderr}");
+    assert!(text.contains("   fx.Mark -> java.lang.annotation.Retention   classes\n"), "{text}");
+}
+
+#[test]
+fn a_line_is_the_class_the_target_and_classes() {
+    let (_, text, _) = edges_of("format", &[root().join("fixtures/class-edges/classes")]);
+    assert_eq!(text.lines().next(), Some("   fx.Mark -> java.lang.Class   classes"));
+}

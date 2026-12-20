@@ -20,7 +20,10 @@ function setup() {
 }
 
 const writing: EngineStart = (argumentList) => {
-  writeFileSync(String(argumentList[2]), '   a.A -> b.B   classes\n');
+  writeFileSync(
+    String(argumentList[argumentList.indexOf('--out') + 1]),
+    '   a.A -> b.B   classes\n',
+  );
   return { status: 0, stdout: '', stderr: '' };
 };
 

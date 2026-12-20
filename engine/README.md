@@ -96,7 +96,7 @@ Exit statuses, for every command:
 | 0 | Done. Findings do not change the status. |
 | 1 | `test-rules`: an example failed. `tree`: the file does not parse. |
 | 2 | Usage or input error: unknown flag, command or rule, missing value, unreadable or unwritable file, bad rule file. |
-| 3 | The work is handed back to the tool the engine replaces (`cpd`, `java-structure`, `forbidden-apis`, `java-class-edges`), or the compiler's types are not available (`typescript-typed`). |
+| 3 | The work is handed back to the tool the engine replaces (`cpd`, `java-structure`, `forbidden-apis`, `java-class-edges`; the last also for a missing folder), or the compiler's types are not available (`typescript-typed`). |
 | 101 | Never: a crash is a bug. A panic on one file is caught and that file handed back (`src/engine/guard.rs`). |
 
 `nitpicker-engine list-rules [--language java|typescript] [--json]` lists every name `--rules` takes: the id, the
@@ -425,7 +425,7 @@ engine is found.
 | coding-standards (ESLint) | the whole policy | `tools.eslint.engine = "eslint"`, a policy rule the engine lacks, or a file the engine cannot parse but the parser accepts (only those files); oxlint no longer runs it | none left |
 | effects (Java bytecode: scopes, locks, retries, async, jobs, data rules) | every rule of the tool, read from the class files | never: with the engine off, no binary for the platform or no JDK it can read, each module gets one `effects/effects-unavailable` notice and nothing else runs; an engine that crashes or writes no report is a tool error | none left |
 | forbiddenapis | the whole check of the signature file (`forbidden-apis.txt`), read from the class files | the engine is off, has no binary or no JDK it can read, hands the module back (exit status 3: a glob class pattern, `@includeBundled`, or a signature class or member it cannot find) or fails; the reason is written to `forbidden-apis-engine-log.txt` | none left |
-| jdeps (class dependency graph) | `java-class-edges`: the edges of `jdeps -verbose:class -filter:none`, read from the class files | the engine is off, has no binary or hands a class file back (exit status 3); the reason goes to stderr | none left |
+| jdeps (class dependency graph) | `java-class-edges`: the edges of `jdeps -verbose:class -filter:none`, read from the class files | the engine is off, has no binary, hands a class file or a missing folder back (exit status 3) or fails; the reason goes to stderr | none left |
 | the formatter, detekt, Kotlin PSI | nothing | always | not moved |
 
 ## In a Java run
@@ -611,7 +611,7 @@ parameters are not read, those of a method's are), `Exceptions`, and the types o
 parameter annotations. Not read: class values and nested types inside annotations, runtime-invisible annotations,
 `MethodType` constants, type annotations. `module-info.class` is skipped.
 
-Known differences: a later JDK reads class files through the ClassFile API, and its jdeps may print other edges for
+The third column is always `classes` (jdeps prints the archive); the parity claim covers `<from> -> <to>`. Known differences: the engine reads class files of any major version, where JDK 21's jdeps rejects newer ones; a later JDK reads class files through the ClassFile API, and its jdeps may print other edges for
 descriptor-only and annotation references; the command matches JDK 21, so a run on a later JDK may report a
 different edge set than before the engine. `tests/class_edges.rs` compares the output with what JDK 21's jdeps
 printed for `tests/fixtures/class-edges/` (`tests/expected/class-edges.txt`); `parity/class-edges/refresh.sh`
