@@ -2,6 +2,7 @@
 use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use super::helpers::{declarators, has_modifier, in_interface_or_annotation, report};
+use super::serial_fixtures;
 use crate::engine::source::{SourceFile, children, walk};
 use crate::engine::{FileRule, finding::Finding};
 use regex::Regex;
@@ -204,6 +205,8 @@ impl FileRule for NameRule {
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
         let mut names = Vec::new();
         walk(file.tree.root_node(), |node| (self.names)(file, node, &mut names));
+        let ranges = serial_fixtures::type_ranges(file);
+        names.retain(|name| !serial_fixtures::covered(&ranges, file.line(*name)));
         for name in names {
             let text = file.text_of(name);
             if !self.format.is_match(text) {
