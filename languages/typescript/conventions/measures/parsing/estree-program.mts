@@ -48,7 +48,21 @@ function isProgram(value: unknown): value is TSESTree.Program {
   return isNode(value) && value.type === AST_NODE_TYPES.Program;
 }
 
+type LastParse = { readonly file: string; readonly text: string; readonly result: ProgramResult };
+
+const last: { parse: LastParse | undefined } = { parse: undefined };
+
 export function parseProgram(text: string, file: string): ProgramResult {
+  const known = last.parse;
+  if (known?.file === file && known.text === text) {
+    return known.result;
+  }
+  const result = parsedProgram(text, file);
+  last.parse = { file, text, result };
+  return result;
+}
+
+function parsedProgram(text: string, file: string): ProgramResult {
   try {
     const estree = cachedValue(loaded, 'estree', loadedEstree);
     const ast = estree.parser.parse(text, {
