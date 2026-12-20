@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
 import { text } from 'node:stream/consumers';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { removeQuietly } from '../../cleanup/remove-quietly.mts';
 import { HOST_MAIN_CLASS } from '../config/host-config.mts';
 import { decode, encode } from './wire/host-wire.mts';
@@ -34,6 +35,7 @@ type Job = {
   readonly launch: Launch;
   readonly request: readonly string[];
   readonly timeoutMs: number;
+  readonly turnMs: number;
 };
 type Outcome =
   | {
@@ -243,13 +245,23 @@ async function converse(job: Job): Promise<Outcome> {
     : { kind: 'unavailable', reason: 'the host did not start' };
 }
 
+async function inTurn(job: Job, deadline: number): Promise<Outcome> {
+  const outcome = await converse(job);
+  if (outcome.kind !== 'unavailable' || outcome.reason !== 'busy' || Date.now() >= deadline) {
+    return outcome;
+  }
+  await sleep(POLL_MS);
+  await until(() => !existsSync(hostFile(job.dir, job.key, BUSY)), deadline - Date.now());
+  return inTurn(job, deadline);
+}
+
 async function exchange(job: Job): Promise<Outcome> {
-  const first = await converse(job);
+  const first = await inTurn(job, Date.now() + job.turnMs);
   if (first.kind !== 'stale') {
     return first;
   }
   stopHost(job.dir, job.key);
-  const second = await converse(job);
+  const second = await inTurn(job, Date.now() + job.turnMs);
   if (second.kind !== 'stale') {
     return second;
   }
@@ -272,6 +284,7 @@ function jobOf(input: string): Job {
     },
     request: textsOf(fieldOf(value, 'request')),
     timeoutMs: numberOr(fieldOf(value, 'timeoutMs'), START_TIMEOUT_MS),
+    turnMs: numberOr(fieldOf(value, 'turnMs'), 0),
   };
 }
 

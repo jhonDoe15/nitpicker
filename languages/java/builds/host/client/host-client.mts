@@ -138,14 +138,14 @@ type Exchange = { readonly dir: string; readonly key: string; readonly input: st
 
 function exchange(
   { dir, key, input }: Exchange,
-  timeoutMs: number,
+  limitMs: number,
   command: string,
 ): SpawnSyncReturns<string> | undefined {
   const result = spawnSync(process.execPath, [CONNECT_SCRIPT], {
     input,
     encoding: 'utf8',
     maxBuffer: MAX_REPLY_BYTES,
-    timeout: timeoutMs + CONNECT_GRACE_MS,
+    timeout: limitMs + CONNECT_GRACE_MS,
   });
   if (result.error !== undefined) {
     stopHost(dir, key);
@@ -163,6 +163,9 @@ export type Dispatch = {
   readonly request: readonly string[];
   readonly checked: readonly string[] | undefined;
   readonly timeout: number | undefined;
+  // How long the job waits for a host that is running another job before it is left to a plain
+  // spawn: 0 for a host only this caller uses, more for one every project of a build shares.
+  readonly turnMs: number;
   readonly label: string;
 };
 
@@ -208,8 +211,9 @@ export function dispatchToHost(job: Dispatch): SpawnSyncReturns<string> | undefi
     owner: config.owner,
     maxHosts: config.maxHosts,
   };
-  const input = JSON.stringify({ dir, key, launch, request: job.request, timeoutMs });
-  const reply = exchange({ dir, key, input }, timeoutMs, job.java);
+  const { request, turnMs } = job;
+  const input = JSON.stringify({ dir, key, launch, request, timeoutMs, turnMs });
+  const reply = exchange({ dir, key, input }, timeoutMs + turnMs, job.java);
   traceHosting(reply === undefined ? 'fallback' : 'hosted', job.label);
   return reply;
 }
@@ -239,6 +243,7 @@ export function hostedRun(
     ],
     checked: tool.paths === 'resolved' ? undefined : run.args,
     timeout,
+    turnMs: 0,
     label: run.mainClass,
   });
 }

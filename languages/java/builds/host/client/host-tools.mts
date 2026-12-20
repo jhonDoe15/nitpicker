@@ -11,6 +11,9 @@ type ToolOptions = Parameters<JavaSpawn>[2] & { readonly stdoutFile?: string };
 
 const HOSTED_PROVIDERS = new Set(['javac', 'jdeps']);
 const WINDOWS_SUFFIX = /\.exe$/u;
+// One javac or jdeps host serves every project of a build, and a host runs one job at a time, so a
+// call that finds it busy waits this long for its turn before it starts a JVM of its own.
+const TOOL_TURN_MS = 60_000;
 
 const ESCAPES: Readonly<Record<string, string>> = { n: '\n', r: '\r', t: '\t', f: '\f' };
 const WHITESPACE = /\s/u;
@@ -124,6 +127,7 @@ function hostedProvider(
     request: ['tool', 'warm', name, options.cwd, options.stdoutFile ?? '', ...args],
     checked: [...args, ...fileTokens],
     timeout: options.timeout,
+    turnMs: TOOL_TURN_MS,
     label: name,
   });
 }
