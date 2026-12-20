@@ -5387,10 +5387,17 @@ return //ClassDeclaration/ClassBody/FieldDeclaration[@Static = false()]
   [empty(ancestor::ClassDeclaration[1]/ModifierList/Annotation[@SimpleName = ('Component', 'Service', 'Repository',
                                                                'Configuration', 'Controller', 'RestController')])]
   [let $name := VariableDeclarator/VariableId/@Name,
+       $owner := ancestor::ClassDeclaration[1],
        $body := ancestor::ClassBody[1],
+       $super := //ClassDeclaration[@SimpleName = $owner/ExtendsList/ClassType/@SimpleName]/ClassBody/MethodDeclaration,
+       $declared := $body/MethodDeclaration | $super,
        $closing := $body/MethodDeclaration[@Name = $closers],
-       $called := $closing//MethodCall/@MethodName,
-       $reachable := $closing | $body/MethodDeclaration[@Name = $called],
+       $reached1 := $closing | $declared[@Name = $closing//MethodCall/@MethodName],
+       $reached2 := $reached1 | $declared[@Name = $reached1//MethodCall/@MethodName],
+       $reached3 := $reached2 | $declared[@Name = $reached2//MethodCall/@MethodName],
+       $inherited := exists($reached3//MethodCall[not(@MethodName = $declared/@Name)]
+                                                 [*[1][self::ArgumentList or self::SuperExpression]]),
+       $reachable := $reached3 | $body/MethodDeclaration[ModifierList/Annotation/@SimpleName = 'Override'][$inherited],
        $created := exists(VariableDeclarator[ConstructorCall or MethodCall])
          or exists($body//AssignmentExpression[*[1][(self::VariableAccess or self::FieldAccess) and @Name = $name]]
                                                [*[2][self::ConstructorCall or self::MethodCall]])

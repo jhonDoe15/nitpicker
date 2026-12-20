@@ -359,3 +359,14 @@ fn weak_assertion_judges_whole_chains_and_skips_guarded_checks() {
         ]
     );
 }
+
+/// A close that calls an inherited stop method reaches the overridden hook that shuts the executor down, in the same
+/// file or through an unseen superclass (whose overridden hooks the closer may reach). A close that calls `super.close()`
+/// on a superclass that never reaches the hook, a close that calls nothing, and a hook no close reaches still report.
+#[test]
+fn a_close_that_reaches_an_overridden_stop_hook_is_not_reported() {
+    assert_eq!(
+        locations_of("TimerNotStoppedOnClose", "timer-stop-hooks"),
+        ["ExternalWorker.java:13", "Workers.java:26", "Workers.java:32"]
+    );
+}
