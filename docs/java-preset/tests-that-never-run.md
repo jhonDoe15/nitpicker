@@ -52,7 +52,10 @@ directly or through test helpers and base classes, reference a main class of any
   `@QuarkusIntegrationTest`, `@MicronautTest` or ArchUnit's `@AnalyzeClasses` (or one that imports
   classes with `ClassFileImporter`), or one whose helper or base class carries one, runs production
   code through the framework and is not reported. So does a test that drives a build with Gradle's
-  `GradleRunner`.
+  `GradleRunner`. A test that loads auto-configurations (`AutoConfigurations.of(...)` for an
+  `ApplicationContextRunner`, or `@ImportAutoConfiguration`)
+  also runs the production auto-configurations of the class path and is not reported; a context runner built
+  only from test configuration classes still is.
 - **Code outside the analysed modules.** jdeps runs without the build's classpath, so a class of a
   project the analysed modules depend on but nitpicker does not analyse (an included sibling Gradle
   project, say) is not in `jdeps-classes.txt`. A referenced class that no analysed module holds still

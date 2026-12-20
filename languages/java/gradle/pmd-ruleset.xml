@@ -993,6 +993,7 @@ let $fieldWrites := //FieldAccess[@AccessType != 'READ'][not(ThisExpression)]
 return //FieldDeclaration[@Visibility = 'private']
   [not(pmd-java:modifiers() = ('final', 'volatile'))]
   [not(ModifierList/Annotation[not(@SimpleName = ('Deprecated', 'SuppressWarnings'))])]
+  [not(nitpicker:reflectedInTests())]
   [not(ancestor::*[self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration]/ModifierList/Annotation
       [@SimpleName = ('Entity', 'Embeddable', 'MappedSuperclass', 'Data', 'Setter', 'Builder', 'SuperBuilder',
                       'NoArgsConstructor', 'AllArgsConstructor', 'RequiredArgsConstructor')])]

@@ -42,6 +42,8 @@ const BRIDGE_CLASSES = new Set([
   'com.tngtech.archunit.junit.AnalyzeClasses',
   'com.tngtech.archunit.core.importer.ClassFileImporter',
   'org.gradle.testkit.runner.GradleRunner',
+  'org.springframework.boot.autoconfigure.AutoConfigurations',
+  'org.springframework.boot.autoconfigure.ImportAutoConfiguration',
 ]);
 const BRIDGE_PATTERNS = [
   /^org\.springframework\.boot\.(?:[a-z][a-z0-9]*\.)*test\.autoconfigure\.(?:[a-z][a-z0-9]*\.)*\w+Test$/u,
