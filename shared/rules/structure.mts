@@ -243,7 +243,11 @@ type LimitViolations = {
   readonly messageOptions: MessageOptions;
 };
 
-const OVERRIDE_FIXED = 'parameters';
+const FIXED_BY_API = 'parameters';
+
+function signatureFixedByApi(entry: Entry): boolean {
+  return entry['override'] === true || entry['boundParameters'] === true;
+}
 
 function addLimitViolations(
   findings: Finding[],
@@ -257,7 +261,7 @@ function addLimitViolations(
     if (
       typeof metricValue !== 'number' ||
       metricValue <= limit ||
-      (metricName === OVERRIDE_FIXED && entry['override'] === true)
+      (metricName === FIXED_BY_API && signatureFixedByApi(entry))
     ) {
       continue;
     }

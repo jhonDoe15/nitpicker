@@ -31,7 +31,13 @@ Part of the [Java preset guide](../java-preset.md).
   `maxControlNesting`: deepest nesting of `if`, `for`, enhanced `for`, `while`, `do`, `switch`
   (statement or expression) and `catch`; an `else if` stays on the level of the `if` it continues,
   as in the Python and Kotlin presets. `parameters`:
-  declared parameters (the parameters of the lambda). Anonymous, local and member class bodies,
+  declared parameters (the parameters of the lambda). A method whose parameters all carry a framework
+  binding annotation (Spring MVC, Spring GraphQL, DGS and JAX-RS annotations such as `@RequestParam`,
+  `@Argument`, `@InputArgument` or `@QueryParam`) is not checked against the parameter limit, because the
+  framework fixes its argument list. An annotation counts when it is written with its framework package
+  or its simple name is imported from that package (by name or by a wildcard import); a same-named
+  annotation of another package does not. A method with one unannotated parameter is still checked.
+  Anonymous, local and member class bodies,
   lambdas and initializer blocks are separate units and do not count towards the method that
   contains them: the statements, control nesting and complexity of a lambda are its own, as in
   TypeScript (`lines` is the physical span, so the lines of a nested unit still count towards the one
