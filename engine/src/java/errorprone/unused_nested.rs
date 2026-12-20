@@ -18,18 +18,15 @@ const CONDITIONAL_ON: &str = "org.springframework.boot.autoconfigure.condition.C
 /// Spring reads a class carrying a `@Conditional` annotation by reflection: the member classes of a nested condition
 /// (`AnyNestedCondition`, `AllNestedConditions`, `NoneNestedConditions`) are written that way.
 fn read_by_spring(context: &Context, class: Node) -> bool {
-    let conditional = |name: &String| {
-        name == CONDITIONAL
-            || name.starts_with(CONDITIONAL_ON)
-            || context.resolver.index.get(name).is_some_and(|info| info.class_annotations.iter().any(|meta| meta == CONDITIONAL))
-    };
-    context.resolver.annotation_names(class).iter().any(conditional)
+    let mut annotations = Vec::new();
+    context.add_annotations(context.resolver.annotation_names(class), &mut annotations);
+    annotations.iter().any(|name| name == CONDITIONAL || name.starts_with(CONDITIONAL_ON))
 }
 
 fn ignored(context: &Context, class: Node) -> bool {
     let name = class.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
     let suppressed = context.suppress_strings(class).iter().any(|word| matches!(word.as_str(), "UnusedNestedClass" | "unused" | "all"));
-    suppressed || should_keep(context, class, CLASSES) || read_by_spring(context, class) || name.to_lowercase().starts_with("unused")
+    suppressed || should_keep(context, class, CLASSES) || name.to_lowercase().starts_with("unused")
 }
 
 fn candidates<'t>(context: &Context, node: Node<'t>, found: &mut Vec<Node<'t>>) {
@@ -38,7 +35,7 @@ fn candidates<'t>(context: &Context, node: Node<'t>, found: &mut Vec<Node<'t>>) 
             if ignored(context, part) {
                 continue;
             }
-            if effectively_private(part) {
+            if effectively_private(part) && !read_by_spring(context, part) {
                 found.push(part);
             }
         }

@@ -57,7 +57,7 @@ fn unrecognised_javadoc_tag_skips_the_copies_lombok_puts_on_generated_accessors(
 
 #[test]
 fn unused_nested_class_skips_member_classes_of_spring_conditions() {
-    assert_eq!(lines("UnusedNestedClass", "spring-conditions", &[]), vec![13, 14, 33, 35]);
+    assert_eq!(lines("UnusedNestedClass", "spring-conditions", &[]), vec![13, 14, 33, 35, 46]);
 }
 
 #[test]

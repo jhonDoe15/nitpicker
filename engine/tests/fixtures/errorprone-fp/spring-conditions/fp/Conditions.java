@@ -34,4 +34,15 @@ class Conditions {
 
     private static class Dead {}
   }
+
+  @OnFlag
+  @interface OnFeature {}
+
+  @OnFeature
+  private static class Feature {}
+
+  @Conditional
+  private static class Composite {
+    private static class HelperInside {}
+  }
 }

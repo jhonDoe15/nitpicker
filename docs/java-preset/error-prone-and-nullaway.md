@@ -1016,10 +1016,10 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   the field, and so is one in a field that has no accessors written from it
   (`engine/tests/fixtures/errorprone-fp/lombok-javadoc`, with the class files javac and Lombok 1.18.36 wrote in
   `lombok-javadoc-classes`).
-- `UnusedNestedClass` (#4254): a nested class carrying `@Conditional`, or an annotation meta-annotated with
-  `@Conditional` (every `@ConditionalOn...` of Spring Boot), is not reported, as Spring reads the member classes of
+- `UnusedNestedClass` (#4254): a nested class carrying `@Conditional`, directly or through one or more composed
+  annotations (including Spring Boot `@ConditionalOn...`), is kept because Spring reads the member classes of
   a nested condition (`AnyNestedCondition`, `AllNestedConditions`, `NoneNestedConditions`) by reflection. An
-  unannotated nested class stays reported, also inside a nested condition: such a helper is no condition.
+  unused helper inside a condition class still reports unless it carries its own condition.
 - `CheckReturnValue` (#4275): a one-argument method that Lombok wrote and that returns its own class is a fluent
   method and may be dropped: the setters of a Lombok `@Builder` or `@SuperBuilder` builder class and the setters of
   `@Accessors(chain = true)`. Both are read from the class files of the build (`--classes`) and need the
