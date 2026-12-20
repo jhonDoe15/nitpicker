@@ -3,6 +3,7 @@ import { RULE_IDS } from '../../policy.mts';
 import { escapeGlob, exceptionEntryText } from '../../messages/exception-sentence.mts';
 import { exceptionMatcher } from '../exceptions.mts';
 import { TEST_DATA_FOLDER, messagesFor, ratchetedFinding } from '../file-limits.mts';
+import { isGeneratedOutput } from '../output/generated.mts';
 import type { Finding } from '../../values/findings.mts';
 
 type DepthFile = { readonly path: string; readonly kind?: string | undefined };
@@ -48,6 +49,7 @@ function depthOfChecked<File extends DepthFile>(
   const folder = path.posix.dirname(file.path);
   const skipped =
     (file.kind === 'test' && TEST_DATA_FOLDER.test(file.path)) ||
+    isGeneratedOutput(file.path) ||
     isExcepted(RULE_IDS.folderDepth, file.path, folder);
   return skipped ? undefined : depthOf(file);
 }

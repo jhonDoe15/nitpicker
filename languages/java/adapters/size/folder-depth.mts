@@ -1,4 +1,5 @@
 import { FOLDER_DEPTH_DEFAULTS } from '../../../../shared/project-rules/size-rules.mts';
+import { isGeneratedOutput } from '../../../../shared/rules/output/generated.mts';
 import { folderDepthFindings } from '../../../../shared/rules/size/folder-depth.mts';
 import { callUntyped, findingsOf, type JavaFinding } from '../typed/java-values.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
@@ -57,11 +58,13 @@ export function javaFolderDepthFindings(
   entries: readonly PackageEntry[],
   { analyzerName, thresholds = {}, exceptions, rootEntries = entries }: FolderDepthOptions,
 ): JavaFinding[] {
-  if (entries.length === 0) {
+  const hand = entries.filter(({ path: file }) => !isGeneratedOutput(file));
+  if (hand.length === 0) {
     return [];
   }
-  const root = dominantPrefix(rootEntries.length === 0 ? entries : rootEntries);
-  const findings: unknown = callUntyped(folderDepthFindings, entries, {
+  const baseline = rootEntries.filter(({ path: file }) => !isGeneratedOutput(file));
+  const root = dominantPrefix(baseline.length === 0 ? hand : baseline);
+  const findings: unknown = callUntyped(folderDepthFindings, hand, {
     analyzerName,
     limit: fieldOf(thresholds, 'folderDepth') ?? FOLDER_DEPTH_DEFAULTS.java,
     exceptions,
