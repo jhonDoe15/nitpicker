@@ -237,6 +237,30 @@ describe('moduleLaunch', () => {
     expect(engine.events).toStrictEqual(['start 1', 'start 2', 'wait', 'wait']);
   });
 
+  it('groups a call that leaves the JDK out with calls that name the JDK the environment gives', () => {
+    const handBack = writingHandBack([]);
+    const engine = engineOf((argumentList) =>
+      argumentList.includes('java-module') ? handBack(argumentList) : DONE,
+    );
+    const launch = moduleLaunch(engine.launch);
+    const environment = { JAVA_HOME: '/jdk' };
+    const named = launch(['--files', 'a.txt', '--jdk', '/jdk', '--out', 'a.json'], {
+      ...OPTIONS,
+      environment,
+    });
+    const left = launch(['--files', 'b.txt', '--out', 'b.json'], { ...OPTIONS, environment });
+    const other = launch(['--files', 'c.txt', '--jdk', '/other', '--out', 'c.json'], {
+      ...OPTIONS,
+      environment,
+    });
+
+    expect([named(), left(), other()]).toStrictEqual([DONE, DONE, DONE]);
+    expect(engine.calls.map(({ argumentList }) => argumentList.slice(0, 3))).toStrictEqual([
+      ['--jdk', '/jdk', 'java-module'],
+      ['--files', 'c.txt', '--jdk'],
+    ]);
+  });
+
   it('starts at once, alone, a call that cannot be a family', () => {
     const root = projectWith({
       'wide.json': JSON.stringify({ jdk: '/jdk' }),

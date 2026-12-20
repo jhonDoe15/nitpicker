@@ -42,14 +42,27 @@ function moduleProject(files: Readonly<Record<string, string>> = {}) {
   return { basedir, module, jar, reportDir: path.join(basedir, 'report') };
 }
 
+function quietOptions(base: { readonly module: object; readonly tools: object }) {
+  return {
+    ...base,
+    tools: { ...base.tools, errorprone: [], pmd: [] },
+    module: { ...base.module, sourceRoots: [], testSourceRoots: [] },
+    classpaths: { mainCompile: [], testCompile: [] },
+    spring: false,
+  };
+}
+
 describe('runEngineFamilies', () => {
   it('sends the engine calls of structure, CPD and Checkstyle to one java-module process', () => {
     const { basedir, module, jar, reportDir } = moduleProject();
     const { binary, log } = fakeEngine(basedir);
     const environment = { NITPICKER_ENGINE: binary, PATH: process.env['PATH'] };
     const base = { module, reportDir, tools: { checkstyle: [jar] }, configs: {}, environment };
+    const quiet = quietOptions(base);
 
     runEngineFamilies({
+      errorProne: quiet,
+      pmd: quiet,
       structure: base,
       checkstyle: { ...base, pinned: { checkstyle: VERSION }, style: {} },
       checks: { ...base, coverageModule: module },
@@ -72,10 +85,13 @@ describe('runEngineFamilies', () => {
     const { binary } = fakeEngine(basedir);
     const environment = { NITPICKER_ENGINE: binary, PATH: process.env['PATH'] };
     const base = { module, reportDir, tools: { checkstyle: [jar] }, configs: {}, environment };
+    const quiet = quietOptions(base);
     const spawn = vi.fn();
 
     runEngineFamilies({
       spawn,
+      errorProne: quiet,
+      pmd: quiet,
       structure: base,
       checkstyle: { ...base, pinned: { checkstyle: VERSION }, style: {} },
       checks: { ...base, coverageModule: module },
@@ -85,7 +101,7 @@ describe('runEngineFamilies', () => {
     expect(spawn).toHaveBeenCalledTimes(0);
   });
 
-  it('runs the test Checkstyle pass after the main one, and the Spring rules beside the process', () => {
+  it('runs the test Checkstyle pass after the main one, and the Spring rules in the process', () => {
     const { basedir, module, jar, reportDir } = moduleProject({
       'src/test/java/T.java': 'class T {}\n',
     });
@@ -97,8 +113,11 @@ describe('runEngineFamilies', () => {
       JAVA_HOME: javaHome,
     };
     const base = { module, reportDir, tools: { checkstyle: [jar] }, configs: {}, environment };
+    const quiet = quietOptions(base);
 
     runEngineFamilies({
+      errorProne: quiet,
+      pmd: quiet,
       structure: base,
       checkstyle: { ...base, pinned: { checkstyle: VERSION }, style: {} },
       checks: { ...base, coverageModule: module, springArch: true },
@@ -108,7 +127,7 @@ describe('runEngineFamilies', () => {
       engineFamilyCalls(log)
         .map((families) => families.join(','))
         .toSorted(),
-    ).toStrictEqual(['--rules', 'java-structure,cpd,java', 'spring-arch']);
+    ).toStrictEqual(['--rules', 'java-structure,cpd,java,spring-arch']);
     expect(readFileSync(path.join(reportDir, 'spring-arch.json'), 'utf8')).toBe('[]\n');
     expect(readFileSync(path.join(reportDir, 'checkstyle-test.xml'), 'utf8')).toContain(
       path.join(basedir, 'src/test/java/T.java'),
@@ -120,9 +139,12 @@ describe('runEngineFamilies', () => {
     const { binary } = fakeEngine(basedir);
     const environment = { NITPICKER_ENGINE: binary, PATH: process.env['PATH'] };
     const base = { module, reportDir, tools: {}, configs: {}, environment };
+    const quiet = quietOptions(base);
 
     expect(() => {
       runEngineFamilies({
+        errorProne: quiet,
+        pmd: quiet,
         structure: base,
         checkstyle: { ...base, pinned: { checkstyle: VERSION }, style: {} },
         checks: { ...base, coverageModule: module },
@@ -130,5 +152,52 @@ describe('runEngineFamilies', () => {
     }).toThrow('could not read google_checks.xml');
     expect(readFileSync(path.join(reportDir, 'structure.json'), 'utf8')).toBe('[]\n');
     expect(readFileSync(path.join(reportDir, 'cpd.xml'), 'utf8')).toBe('<pmd-cpd/>\n');
+  });
+});
+
+describe('runEngineFamilies with Error Prone, PMD and custom rules', () => {
+  it('sends the custom rules to the process of the other families and Error Prone sets to one of their own', () => {
+    const { basedir, module, jar, reportDir } = moduleProject();
+    const { binary, log } = fakeEngine(basedir);
+    const javaHome = path.dirname(path.dirname(realpathSync(javaCommand('java'))));
+    const rules = path.join(basedir, 'custom-rules.json');
+    writeFileSync(
+      rules,
+      JSON.stringify({ root: basedir, sources: [], rules: [{ id: 'one', languages: ['java'] }] }),
+    );
+    const environment = {
+      NITPICKER_ENGINE: binary,
+      PATH: process.env['PATH'],
+      JAVA_HOME: javaHome,
+      NITPICKER_JAVA_CUSTOM_RULES: rules,
+    };
+    const base = {
+      module,
+      reportDir,
+      tools: { checkstyle: [jar], errorprone: [], pmd: [] },
+      configs: {},
+      environment,
+      classpaths: { mainCompile: [], testCompile: [] },
+    };
+    const pmd = { ...base, spring: false, tools: { ...base.tools, pmd: ['missing-pmd.jar'] } };
+
+    expect(() => {
+      runEngineFamilies({
+        structure: base,
+        checkstyle: { ...base, pinned: { checkstyle: VERSION }, style: {} },
+        checks: { ...base, coverageModule: module },
+        errorProne: base,
+        pmd,
+      });
+    }).toThrow('PmdCli');
+
+    expect(
+      engineFamilyCalls(log)
+        .map((families) => families.join(','))
+        .toSorted(),
+    ).toStrictEqual(['--files', 'java-structure,cpd,java,java']);
+    expect(existsSync(path.join(reportDir, 'custom-rules-run.json'))).toBe(true);
+    expect(existsSync(path.join(reportDir, 'errorprone-engine.json'))).toBe(true);
+    expect(existsSync(path.join(reportDir, 'errorprone-plan.json'))).toBe(true);
   });
 });

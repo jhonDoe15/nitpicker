@@ -1,13 +1,17 @@
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { engineReadsJdk, findEngine } from '../../../../shared/engine/engine-binary.mts';
-import type { EngineEnvironment as Environment } from '../../../../shared/engine/engine-run.mts';
+import type {
+  EngineEnvironment as Environment,
+  EngineRun,
+} from '../../../../shared/engine/engine-run.mts';
 import { engineArguments, writeInputs } from './engine-inputs.mts';
 import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import {
   runSets,
   setsLaunch,
   type ErrorProneHooks,
+  type SetRecorder,
   type SetSetting as Setting,
 } from './engine-sets.mts';
 import {
@@ -23,7 +27,12 @@ import { engineChecksFor, NULL_AWAY } from './engine-checks.mts';
 import { ENGINE_REPORT, type EngineDiagnostic } from './engine-diagnostics.mts';
 import { quietInGeneratedCode } from './options/project-options.mts';
 import { auditArguments } from './processors/processor-sources.mts';
-import { diagnosticsFrom, engineSetOf, type Selected } from './sets/set-diagnostics.mts';
+import {
+  diagnosticsFrom,
+  engineSetOf,
+  type EngineSet,
+  type Selected,
+} from './sets/set-diagnostics.mts';
 import { wholeRecordOfFile } from './skip/plan-record.mts';
 import { remainingChecks } from './skip/source-set-plan.mts';
 import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
@@ -33,7 +42,7 @@ export type ErrorProneEnginePlan = {
   readonly argumentFiles: readonly string[];
   readonly javaHome: string;
 };
-const PLAN_RECORD = 'errorprone-plan.json';
+export const PLAN_RECORD = 'errorprone-plan.json';
 
 export function errorPronePlanOf(plan: unknown): ErrorProneEnginePlan {
   return {
@@ -49,10 +58,16 @@ export function javaHomeOf(java: string): string {
     : '';
 }
 
-function startReport(
+export type ReportCall = {
+  readonly argumentList: readonly string[];
+  readonly read: (run: EngineRun) => unknown;
+};
+
+/** The engine arguments of one source set's Error Prone call, and how its run becomes the Java report. */
+export function reportCall(
   { file, head, sources, checks, packages, remaining, levels }: Selected,
-  { binary, javaHome, environment, launch }: Setting,
-): () => unknown {
+  { javaHome }: Pick<Setting, 'javaHome'>,
+): ReportCall {
   const inputs = writeInputs(file, head, sources);
   const report = `${file}.engine-report.json`;
   rmSync(report, { force: true });
@@ -73,30 +88,51 @@ function startReport(
     ...['--jdk', javaHome],
   ];
   const listed = engineArguments({ head, lombokVersion }, { ...inputs, classes }, report);
-  const wait = launch(withSettings(listed, settings), { binary, environment });
-  return () => {
-    const { status, stderr } = wait();
-    if (status !== 0) {
-      throw new Error(stderr.trim());
-    }
-    return javaReport(parseJson(readFileSync(report, 'utf8')));
+  return {
+    argumentList: withSettings(listed, settings),
+    read: ({ status, stderr }) => {
+      if (status !== 0) {
+        throw new Error(stderr.trim());
+      }
+      return javaReport(parseJson(readFileSync(report, 'utf8')));
+    },
   };
 }
 
-function startDiagnostics(file: string, setting: Setting): () => EngineDiagnostic[] {
+function startReport(selected: Selected, setting: Setting): () => unknown {
+  const { argumentList, read } = reportCall(selected, setting);
+  const wait = setting.launch(argumentList, {
+    binary: setting.binary,
+    environment: setting.environment,
+  });
+  return () => read(wait());
+}
+
+/** The checks one source set's engine call selected: nothing when the set is compiled whole instead. */
+export function selectionOf(
+  file: string,
+  setting: SetRecorder,
+): { readonly engineSet: EngineSet; readonly selected: Selected } | undefined {
   const engineSet = engineSetOf(file, setting);
   if (engineSet === undefined) {
-    return () => [];
+    return undefined;
   }
   const { set, levels } = engineSet;
   const checks = engineChecksFor(set, levels);
   const remaining = remainingChecks(set, checks.checks, levels);
-  const selected = { file, ...set, ...checks, remaining, levels };
-  const collect = startReport(selected, setting);
-  return () => diagnosticsFrom(collect(), { engineSet, selected }, setting);
+  return { engineSet, selected: { file, ...set, ...checks, remaining, levels } };
 }
 
-function recordedWhole(
+function startDiagnostics(file: string, setting: Setting): () => EngineDiagnostic[] {
+  const chosen = selectionOf(file, setting);
+  if (chosen === undefined) {
+    return () => [];
+  }
+  const collect = startReport(chosen.selected, setting);
+  return () => diagnosticsFrom(collect(), chosen, setting);
+}
+
+export function recordedWhole(
   plan: ErrorProneEnginePlan,
   { reason, planFile }: { reason: string; planFile: string },
   log: ErrorProneHooks['log'],

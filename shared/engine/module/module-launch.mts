@@ -41,7 +41,22 @@ function familyOf(
 }
 
 function groupKey(held: Held): string {
-  return JSON.stringify([held.options.binary, held.options.environment, held.settings]);
+  const settings = held.settings.toSorted(([left], [right]) => left.localeCompare(right));
+  return JSON.stringify([held.options.binary, held.options.environment, settings]);
+}
+
+function defaultJdkOf(environment: EngineEnvironment): string | undefined {
+  const named = [environment['NITPICKER_JDK'], environment['JAVA_HOME']];
+  return named.find((value) => value !== undefined && value !== '');
+}
+
+/** The settings with the JDK the engine would take from the environment made explicit, so the calls that name it
+ * and the calls that leave it out are the families of one request. */
+function withJdk(settings: BuildWide, environment: EngineEnvironment): BuildWide {
+  const jdk = defaultJdkOf(environment);
+  return jdk === undefined || settings.some(([flag]) => flag === '--jdk')
+    ? settings
+    : [...settings, ['--jdk', jdk]];
 }
 
 type Group = [Held, ...Held[]];
@@ -267,7 +282,13 @@ export function moduleLaunch(
     if (family === undefined || settings === undefined) {
       return launch(argumentList, options);
     }
-    const held: Held = { argumentList, options, ...family, settings, result: PENDING };
+    const held: Held = {
+      argumentList,
+      options,
+      ...family,
+      settings: withJdk(settings, options.environment),
+      result: PENDING,
+    };
     pending.push(held);
     return () => {
       if (held.result === PENDING) {

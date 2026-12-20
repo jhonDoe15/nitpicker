@@ -126,7 +126,13 @@ describe('moduleManifest', () => {
 });
 
 describe('familyTasks', () => {
-  const request = { structure: { id: 'structure' }, checkstyle: { id: 'style' }, checks: {} };
+  const request = {
+    structure: { id: 'structure' },
+    checkstyle: { id: 'style' },
+    checks: {},
+    errorProne: { id: 'errorprone' },
+    pmd: { id: 'pmd' },
+  };
 
   it('runs the families as one engine task when the engine is there', () => {
     expect(familyTasks({ together: true, ...request }).map(({ name }) => name)).toEqual([
@@ -134,10 +140,12 @@ describe('familyTasks', () => {
     ]);
   });
 
-  it('runs Checkstyle and the structure metrics as tasks of their own otherwise', () => {
+  it('runs Error Prone, PMD, Checkstyle and the structure metrics as tasks of their own otherwise', () => {
     const tasks = familyTasks({ together: false, ...request });
 
     expect(tasks.map(({ name, options }) => [name, options])).toEqual([
+      ['runErrorProne', request.errorProne],
+      ['runPmd', request.pmd],
       ['runCheckstyle', request.checkstyle],
       ['runStructure', request.structure],
     ]);
