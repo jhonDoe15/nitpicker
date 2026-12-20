@@ -127,8 +127,12 @@ function launchedStep(step: EngineStep, launch: EngineLaunch): EngineHandle {
 function startedSteps<T>(steps: EngineSteps<T>, launch: EngineLaunch): () => T {
   const first = steps.next();
   const handle = first.done === true ? undefined : launchedStep(first.value, launch);
-  const run: EngineStart = (argumentList, options) =>
-    launchedStep({ argumentList, ...options }, launch)();
+  function run(
+    argumentList: readonly string[],
+    options: Parameters<EngineStart>[1],
+  ): ReturnType<EngineStart> {
+    return launchedStep({ argumentList, ...options }, launch)();
+  }
   return () => finishedSteps(steps, handle === undefined ? first : resumed(steps, handle), run);
 }
 

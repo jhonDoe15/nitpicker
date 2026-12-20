@@ -104,10 +104,7 @@ function familyOf(value: unknown): Family {
   };
 }
 
-function endedWell(
-  planned: readonly Planned[],
-  outcomes: readonly StepsOutcome[],
-): boolean[] {
+function endedWell(planned: readonly Planned[], outcomes: readonly StepsOutcome[]): boolean[] {
   const counts = planned.map((entry) => stepsIn(entry).length);
   return planned.map((entry, at) => {
     const start = counts.slice(0, at).reduce((sum, count) => sum + count, 0);
