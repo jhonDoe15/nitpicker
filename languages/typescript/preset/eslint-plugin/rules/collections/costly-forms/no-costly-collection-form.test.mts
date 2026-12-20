@@ -35,6 +35,7 @@ tester.run('no-costly-collection-form', rule, {
     'const rows = load(); node.addEventListener("x", (e) => rows.find((r) => r.id === e.id));',
     'const rows = load(); bus.prependListener("x", (e) => rows.some((r) => r.id === e.id));',
     'const known = load(); emitter.on("message", (m) => { if (known.some((k) => k.id === m.id)) handle(m); });',
+    'const rows = load(); queue.enqueue((e) => rows.find((r) => r.id === e.id));',
     'class Bus { private handlers = load(); listen(source) { source.subscribe((event) => this.handlers.find((h) => h.message === event)); } }',
     'const rows = load(); const alias = rows; for (const e of events) { rows.find((r) => r.id === e.id); alias.push(e); }',
     'const rows = load(); register(rows); for (const e of events) { rows.find((r) => r.id === e.id); }',

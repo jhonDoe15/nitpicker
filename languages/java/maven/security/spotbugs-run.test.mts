@@ -337,11 +337,25 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
       expect(reportOf(run)).toBe(EMPTY_SARIF);
     });
 
+    it('writes the empty report when an engine that ran alone hands back nothing to analyze', () => {
+      const run = analyzed({
+        generated: true,
+        engine: { fails: false, alone: true, handsBack: true },
+      });
+
+      expect(run.engineRan).toBe(true);
+      expect(run.spotbugsRuns).toEqual([]);
+      expect(reportOf(run)).toBe(EMPTY_SARIF);
+    });
+
     it('writes an empty SpotBugs report for an engine that already failed alone', () => {
       const run = analyzed({ generated: true, engine: { fails: true, alone: true } });
 
       expect(run.spotbugsRuns).toEqual([]);
-      expect(parseJson(reportOf(run))).toMatchObject({ runs: [{ results: [] }] });
+      expect(parseJson(reportOf(run))).toEqual({
+        version: '2.1.0',
+        runs: [{ tool: { driver: { name: 'SpotBugs', rules: [] } }, results: [] }],
+      });
     });
   });
 });

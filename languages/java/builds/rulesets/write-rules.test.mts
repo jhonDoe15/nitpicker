@@ -23,8 +23,12 @@ import {
   ON_ENGINE,
   SPOTBUGS_ENGINE_ARGUMENTS,
   SPOTBUGS_ENGINE_SARIF,
+  SPOTBUGS_HAND_BACK_ARGUMENTS,
 } from '../spotbugs/spotbugs-engine.mts';
-import { spotbugsArgumentsFor } from '../spotbugs/detectors/spotbugs-detectors.mts';
+import {
+  spotbugsArgumentsFor,
+  spotbugsDroppedArguments,
+} from '../spotbugs/detectors/spotbugs-detectors.mts';
 import { STRUCTURE_ENGINE_LOG } from '../structure/structure-engine.mts';
 import { main, PMD_RULESETS_LIST, PMD_RUN_RULESETS_LIST, writeRules } from './write-rules.mts';
 
@@ -176,6 +180,9 @@ describe('write-rules', () => {
 const WRITING_ENGINE =
   '#!/bin/sh\nfor last; do :; done\nprintf \'{"findings":[],"syntaxErrorFiles":[]}\' > "$last"\n';
 
+const HANDING_BACK_ENGINE =
+  '#!/bin/sh\nfor last; do :; done\nprintf \'{"findings":[],"syntaxErrorFiles":["/src/A.java"]}\' > "$last"\n';
+
 function spotbugsEngineRun(
   detectors: string | undefined,
   engine: { script: string } | { off: true } = { script: WRITING_ENGINE },
@@ -294,5 +301,27 @@ describe('write-rules spotbugs-engine', () => {
       spotbugsArgumentsFor(reportDir, ON_ENGINE).join('\n'),
     );
     expect(existsSync(path.join(reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(true);
+  });
+
+  it('hands the deliberate drops back to SpotBugs when the engine hands a lone module back', () => {
+    const { reportDir } = spotbugsEngineRun(
+      'ConstructorThrow',
+      { script: HANDING_BACK_ENGINE },
+      true,
+    );
+
+    expect(readFileSync(path.join(reportDir, SPOTBUGS_ENGINE_ARGUMENTS), 'utf8')).toBe(
+      spotbugsDroppedArguments(reportDir).join('\n'),
+    );
+    expect(existsSync(path.join(reportDir, 'spotbugs.sarif'))).toBe(false);
+  });
+
+  it('hands the deliberate drops back to SpotBugs when the engine hands a module back beside it', () => {
+    const { reportDir } = spotbugsEngineRun(undefined, { script: HANDING_BACK_ENGINE }, true);
+
+    expect(readFileSync(path.join(reportDir, SPOTBUGS_HAND_BACK_ARGUMENTS), 'utf8')).toBe(
+      spotbugsDroppedArguments(reportDir).join('\n'),
+    );
+    expect(existsSync(path.join(reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
   });
 });

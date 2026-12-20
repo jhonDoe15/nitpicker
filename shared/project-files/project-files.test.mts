@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fixtureGit } from '../../core/diff/git/test-support/git-repository.mts';
 import { cachedTree } from './listing-cache.mts';
 import type { ListedEntry, TreeListing } from './project-files-types.mts';
-import { projectFilePaths, projectFilesUnder } from './project-files.mts';
+import { projectFilePaths, projectFilesUnder, projectFilesUnderEach } from './project-files.mts';
 import {
   relativeTo,
   useProjectFixtures,
@@ -167,6 +167,22 @@ describe('projectFilePaths with ignored files kept', () => {
         skipDirectory: (_, entry) => entry.name === 'node_modules',
       }),
     ).toEqual(['README.md', 'src/a.mjs', 'src/deep/b.mjs', 'src/generated/g.mjs']);
+  });
+});
+
+describe('projectFilesUnderEach', () => {
+  it('lists each root in turn, in one repository or not', () => {
+    const root = gitProject(SOURCES);
+    const outside = outsideGit({ 'x.mjs': '' });
+
+    expect(
+      projectFilesUnderEach([path.join(root, 'src'), path.join(root, 'src/deep'), outside]),
+    ).toEqual([
+      path.join(root, 'src/a.mjs'),
+      path.join(root, 'src/deep/b.mjs'),
+      path.join(root, 'src/deep/b.mjs'),
+      path.join(outside, 'x.mjs'),
+    ]);
   });
 });
 

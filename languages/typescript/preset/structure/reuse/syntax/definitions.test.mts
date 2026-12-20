@@ -38,6 +38,13 @@ describe('definition text', () => {
     expect(keyOf('const total = (a: number) => { return a + 1; };')).not.toBe(declaration);
   });
 
+  it('count the type annotation of an arrow function constant in its text', () => {
+    const [annotated] = definitionsOf('const total: Calc = (a: number) => a + 1;');
+
+    expect(annotated?.tokens.slice(0, 3)).toEqual(['Calc', 'a', ':']);
+    expect(annotated?.text).not.toBe(keyOf('const total = (a: number) => a + 1;'));
+  });
+
   it('compare type aliases by their type', () => {
     expect(keyOf('export type Id = { value: string };')).toBe(
       keyOf('type Id = {\n  value: string;\n}'),

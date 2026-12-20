@@ -5,6 +5,7 @@ mod doubles;
 mod enums;
 mod locks;
 mod overridable;
+mod repeated;
 mod starts;
 mod varargs;
 mod waits;
@@ -20,6 +21,8 @@ pub const PATTERNS: &[&str] = &[
     casts::ROUND,
     locks::RULE,
     varargs::RULE,
+    repeated::PATTERN,
+    waits::UNCONDITIONAL,
     waits::WAIT,
     waits::AWAIT,
     waits::NOTIFY,
@@ -43,6 +46,7 @@ pub fn tail<'a>(context: &Context<'a>, class: Node<'a>) {
     casts::check(context, &methods);
     locks::check(context, &own, &methods);
     varargs::check(context, &methods);
+    repeated::check(context, &methods);
     waits::check(context, &methods);
     starts::check(context, &own, class, &methods);
     enums::check(context, &own, class);

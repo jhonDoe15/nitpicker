@@ -42,23 +42,59 @@ export const MODULE_COMMANDS: ReadonlySet<string> = new Set([
 
 export type BuildWide = readonly (readonly [string, string | undefined])[];
 
-function runFileKeys(file: string | undefined): readonly string[] | undefined {
+type RunFile =
+  { readonly kind: 'keys'; readonly keys: readonly string[] } | { readonly kind: 'unusable' };
+
+function runFileOf(file: string | undefined): RunFile {
   if (file === undefined) {
-    return undefined;
+    return { kind: 'unusable' };
   }
   try {
     const value = parseJson(readFileSync(file, 'utf8'));
     return typeof value === 'object' && value !== null && !Array.isArray(value)
-      ? Object.keys(value)
-      : undefined;
+      ? { kind: 'keys', keys: Object.keys(value) }
+      : { kind: 'unusable' };
   } catch {
-    return undefined;
+    return { kind: 'unusable' };
   }
 }
 
 function runFileIsPerRequest(file: string | undefined): boolean {
-  const keys = runFileKeys(file);
-  return keys !== undefined && keys.every((key) => PER_REQUEST_SETTINGS.has(`--${key}`));
+  const runFile = runFileOf(file);
+  return (
+    runFile.kind === 'keys' && runFile.keys.every((key) => PER_REQUEST_SETTINGS.has(`--${key}`))
+  );
+}
+
+type Taken =
+  | { readonly kind: 'rejected' }
+  | {
+      readonly kind: 'taken';
+      readonly setting: readonly [string, string | undefined] | undefined;
+      readonly skip: number;
+    };
+
+function cannotBeFamily(argument: string, next: string | undefined): boolean {
+  return argument === '--debug' || (argument === '--run' && !runFileIsPerRequest(next));
+}
+
+function takenFrom(argument: string, next: string | undefined): Taken {
+  if (cannotBeFamily(argument, next)) {
+    return { kind: 'rejected' };
+  }
+  const takesValue = BUILD_WIDE_SETTINGS.get(argument);
+  if (takesValue !== undefined) {
+    return {
+      kind: 'taken',
+      setting: [argument, takesValue ? next : undefined],
+      skip: takesValue ? 1 : 0,
+    };
+  }
+  return {
+    kind: 'taken',
+    setting: undefined,
+    skip: argument === '--run' || PER_REQUEST_SETTINGS.has(argument) ? 1 : 0,
+  };
 }
 
 /**
@@ -67,21 +103,20 @@ function runFileIsPerRequest(file: string | undefined): boolean {
  */
 export function buildWideOf(argumentList: readonly string[]): BuildWide | undefined {
   const found: [string, string | undefined][] = [];
-  for (let at = 0; at < argumentList.length; at += 1) {
-    const argument = argumentList[at] ?? '';
-    if (
-      argument === '--debug' ||
-      (argument === '--run' && !runFileIsPerRequest(argumentList[at + 1]))
-    ) {
+  let skipped = 0;
+  for (const [at, argument] of argumentList.entries()) {
+    if (skipped > 0) {
+      skipped -= 1;
+      continue;
+    }
+    const taken = takenFrom(argument, argumentList[at + 1]);
+    if (taken.kind === 'rejected') {
       return undefined;
     }
-    const takesValue = BUILD_WIDE_SETTINGS.get(argument);
-    if (takesValue !== undefined) {
-      found.push([argument, takesValue ? argumentList[at + 1] : undefined]);
-      at += takesValue ? 1 : 0;
-    } else if (argument === '--run' || PER_REQUEST_SETTINGS.has(argument)) {
-      at += 1;
+    if (taken.setting !== undefined) {
+      found.push([...taken.setting]);
     }
+    skipped = taken.skip;
   }
   return found;
 }

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -34,7 +34,6 @@ describe('the normalized copy of a project', () => {
         projectRoot: root,
         files: Object.keys(files),
         syntaxOf: () => 'python',
-        scratchRoot: path.join(root, 'reports'),
         temporaryPaths,
       },
       ({ tree }) => {
@@ -57,7 +56,6 @@ describe('the normalized copy of a project', () => {
         projectRoot: root,
         files: ['src/gone.py', 'src/a.py', '../outside.py'],
         syntaxOf: () => 'python',
-        scratchRoot: path.join(root, 'reports'),
         temporaryPaths,
       },
       (directories) => {
@@ -79,7 +77,6 @@ describe('the normalized copy of a project', () => {
           projectRoot: root,
           files: [],
           syntaxOf: () => 'python',
-          scratchRoot: root,
           temporaryPaths,
         },
         (directories) => {
@@ -91,9 +88,8 @@ describe('the normalized copy of a project', () => {
     expect(existsSync(present(scratch))).toBe(false);
   });
 
-  it('keeps the copy under the report folder, where an interrupted run still removes it', () => {
+  it('removes the copy when an interrupted run is cleaned up', () => {
     const root = project(files);
-    const scratchRoot = path.join(root, 'reports/quality/duplicates');
     let seen;
 
     withNormalizedTree(
@@ -101,17 +97,39 @@ describe('the normalized copy of a project', () => {
         projectRoot: root,
         files: ['src/a.py'],
         syntaxOf: () => 'python',
-        scratchRoot,
         temporaryPaths,
       },
       ({ scratch }) => {
-        const inside = path.dirname(scratch) === scratchRoot;
         removeTrackedTemporaryPaths();
-        seen = { inside, removedOnInterrupt: !existsSync(scratch) };
+        seen = { removedOnInterrupt: !existsSync(scratch) };
       },
     );
 
-    expect(seen).toEqual({ inside: true, removedOnInterrupt: true });
+    expect(seen).toEqual({ removedOnInterrupt: true });
+  });
+
+  it('writes the copy to a folder outside the project and removes it once the run is over', () => {
+    const root = project(files);
+    let outside: boolean | undefined;
+    let scratch: string | undefined;
+
+    withNormalizedTree(
+      {
+        projectRoot: root,
+        files: ['src/a.py'],
+        syntaxOf: () => 'python',
+        temporaryPaths,
+      },
+      (directories) => {
+        scratch = directories.scratch;
+        outside = path
+          .relative(realpathSync(root), realpathSync(directories.scratch))
+          .startsWith('..');
+      },
+    );
+
+    expect(outside).toBe(true);
+    expect(existsSync(present(scratch))).toBe(false);
   });
 });
 

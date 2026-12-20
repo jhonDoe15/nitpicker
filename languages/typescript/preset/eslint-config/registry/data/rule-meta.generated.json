@@ -10818,7 +10818,7 @@
           },
           "fields": {
             "defaultOptions": [{ "fn": "test", "withinDescribe": "it" }],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/consistent-test-it.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/consistent-test-it.js"
           }
         },
         "expect-expect": {
@@ -10844,7 +10844,7 @@
             "defaultOptions": [
               { "assertFunctionNames": ["expect"], "additionalTestBlockFunctions": [] }
             ],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/expect-expect.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/expect-expect.js"
           }
         },
         "max-expects": {
@@ -10867,7 +10867,7 @@
           },
           "fields": {
             "defaultOptions": [{ "max": 5 }],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/max-expects.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/max-expects.js"
           }
         },
         "max-nested-describe": {
@@ -10890,7 +10890,7 @@
           },
           "fields": {
             "defaultOptions": [{ "max": 5 }],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/max-nested-describe.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/max-nested-describe.js"
           }
         },
         "no-alias-methods": {
@@ -10908,7 +10908,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-alias-methods.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-alias-methods.js"
           }
         },
         "no-commented-out-tests": {
@@ -10923,7 +10923,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-commented-out-tests.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-commented-out-tests.js"
           }
         },
         "no-conditional-expect": {
@@ -10938,7 +10938,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-conditional-expect.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-conditional-expect.js"
           }
         },
         "no-conditional-in-test": {
@@ -10959,7 +10959,7 @@
           },
           "fields": {
             "defaultOptions": [{ "allowOptionalChaining": true }],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-conditional-in-test.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-conditional-in-test.js"
           }
         },
         "no-confusing-set-timeout": {
@@ -10978,7 +10978,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-confusing-set-timeout.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-confusing-set-timeout.js"
           }
         },
         "no-deprecated-functions": {
@@ -10996,7 +10996,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-deprecated-functions.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-deprecated-functions.js"
           }
         },
         "no-disabled-tests": {
@@ -11014,7 +11014,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-disabled-tests.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-disabled-tests.js"
           }
         },
         "no-done-callback": {
@@ -11034,7 +11034,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-done-callback.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-done-callback.js"
           }
         },
         "no-duplicate-hooks": {
@@ -11049,7 +11049,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-duplicate-hooks.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-duplicate-hooks.js"
           }
         },
         "no-error-equal": {
@@ -11065,7 +11065,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-error-equal.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-error-equal.js"
           }
         },
         "no-export": {
@@ -11080,7 +11080,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-export.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-export.js"
           }
         },
         "no-focused-tests": {
@@ -11099,7 +11099,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-focused-tests.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-focused-tests.js"
           }
         },
         "no-hooks": {
@@ -11125,7 +11125,7 @@
           },
           "fields": {
             "defaultOptions": [{ "allow": [] }],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-hooks.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-hooks.js"
           }
         },
         "no-identical-title": {
@@ -11143,7 +11143,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-identical-title.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-identical-title.js"
           }
         },
         "no-interpolation-in-snapshots": {
@@ -11160,7 +11160,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-interpolation-in-snapshots.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-interpolation-in-snapshots.js"
           }
         },
         "no-jasmine-globals": {
@@ -11182,7 +11182,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-jasmine-globals.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-jasmine-globals.js"
           }
         },
         "no-large-snapshots": {
@@ -11213,7 +11213,7 @@
           },
           "fields": {
             "defaultOptions": [{}],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-large-snapshots.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-large-snapshots.js"
           }
         },
         "no-mocks-import": {
@@ -11230,7 +11230,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-mocks-import.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-mocks-import.js"
           }
         },
         "no-restricted-jest-methods": {
@@ -11250,7 +11250,7 @@
           },
           "fields": {
             "defaultOptions": [{}],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-restricted-jest-methods.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-restricted-jest-methods.js"
           }
         },
         "no-restricted-matchers": {
@@ -11270,7 +11270,7 @@
           },
           "fields": {
             "defaultOptions": [{}],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-restricted-matchers.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-restricted-matchers.js"
           }
         },
         "no-standalone-expect": {
@@ -11293,7 +11293,7 @@
           },
           "fields": {
             "defaultOptions": [{ "additionalTestBlockFunctions": [] }],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-standalone-expect.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-standalone-expect.js"
           }
         },
         "no-test-prefixes": {
@@ -11309,7 +11309,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-test-prefixes.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-test-prefixes.js"
           }
         },
         "no-test-return-statement": {
@@ -11324,7 +11324,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-test-return-statement.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-test-return-statement.js"
           }
         },
         "no-unnecessary-assertion": {
@@ -11343,7 +11343,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-unnecessary-assertion.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-unnecessary-assertion.js"
           }
         },
         "no-unneeded-async-expect-function": {
@@ -11361,7 +11361,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-unneeded-async-expect-function.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-unneeded-async-expect-function.js"
           }
         },
         "no-untyped-mock-factory": {
@@ -11379,7 +11379,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/no-untyped-mock-factory.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/no-untyped-mock-factory.js"
           }
         },
         "padding-around-after-all-blocks": {
@@ -11396,7 +11396,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/padding-around-after-all-blocks.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/padding-around-after-all-blocks.js"
           }
         },
         "padding-around-after-each-blocks": {
@@ -11413,7 +11413,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/padding-around-after-each-blocks.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/padding-around-after-each-blocks.js"
           }
         },
         "padding-around-all": {
@@ -11430,7 +11430,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/padding-around-all.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/padding-around-all.js"
           }
         },
         "padding-around-before-all-blocks": {
@@ -11447,7 +11447,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/padding-around-before-all-blocks.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/padding-around-before-all-blocks.js"
           }
         },
         "padding-around-before-each-blocks": {
@@ -11464,7 +11464,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/padding-around-before-each-blocks.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/padding-around-before-each-blocks.js"
           }
         },
         "padding-around-describe-blocks": {
@@ -11481,7 +11481,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/padding-around-describe-blocks.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/padding-around-describe-blocks.js"
           }
         },
         "padding-around-expect-groups": {
@@ -11498,7 +11498,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/padding-around-expect-groups.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/padding-around-expect-groups.js"
           }
         },
         "padding-around-test-blocks": {
@@ -11515,7 +11515,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/padding-around-test-blocks.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/padding-around-test-blocks.js"
           }
         },
         "prefer-called-with": {
@@ -11530,7 +11530,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-called-with.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-called-with.js"
           }
         },
         "prefer-comparison-matcher": {
@@ -11546,7 +11546,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-comparison-matcher.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-comparison-matcher.js"
           }
         },
         "prefer-each": {
@@ -11561,7 +11561,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-each.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-each.js"
           }
         },
         "prefer-ending-with-an-expect": {
@@ -11587,7 +11587,7 @@
             "defaultOptions": [
               { "assertFunctionNames": ["expect"], "additionalTestBlockFunctions": [] }
             ],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-ending-with-an-expect.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-ending-with-an-expect.js"
           }
         },
         "prefer-equality-matcher": {
@@ -11606,7 +11606,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-equality-matcher.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-equality-matcher.js"
           }
         },
         "prefer-expect-assertions": {
@@ -11646,7 +11646,7 @@
                 "onlyFunctionsWithExpectInCallback": false
               }
             ],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-expect-assertions.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-expect-assertions.js"
           }
         },
         "prefer-expect-resolves": {
@@ -11662,7 +11662,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-expect-resolves.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-expect-resolves.js"
           }
         },
         "prefer-hooks-in-order": {
@@ -11679,7 +11679,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-hooks-in-order.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-hooks-in-order.js"
           }
         },
         "prefer-hooks-on-top": {
@@ -11694,7 +11694,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-hooks-on-top.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-hooks-on-top.js"
           }
         },
         "prefer-importing-jest-globals": {
@@ -11728,7 +11728,7 @@
             "defaultOptions": [
               { "types": ["hook", "describe", "test", "expect", "jest", "unknown"] }
             ],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-importing-jest-globals.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-importing-jest-globals.js"
           }
         },
         "prefer-jest-mocked": {
@@ -11744,7 +11744,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-jest-mocked.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-jest-mocked.js"
           }
         },
         "prefer-lowercase-title": {
@@ -11786,7 +11786,7 @@
                 "ignoreTodos": false
               }
             ],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-lowercase-title.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-lowercase-title.js"
           }
         },
         "prefer-mock-promise-shorthand": {
@@ -11802,7 +11802,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-mock-promise-shorthand.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-mock-promise-shorthand.js"
           }
         },
         "prefer-mock-return-shorthand": {
@@ -11818,7 +11818,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-mock-return-shorthand.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-mock-return-shorthand.js"
           }
         },
         "prefer-snapshot-hint": {
@@ -11833,7 +11833,7 @@
           },
           "fields": {
             "defaultOptions": ["multi"],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-snapshot-hint.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-snapshot-hint.js"
           }
         },
         "prefer-spy-on": {
@@ -11849,7 +11849,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-spy-on.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-spy-on.js"
           }
         },
         "prefer-strict-equal": {
@@ -11868,7 +11868,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-strict-equal.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-strict-equal.js"
           }
         },
         "prefer-to-be": {
@@ -11890,7 +11890,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-to-be.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-to-be.js"
           }
         },
         "prefer-to-contain": {
@@ -11906,7 +11906,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-to-contain.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-to-contain.js"
           }
         },
         "prefer-to-have-been-called": {
@@ -11922,7 +11922,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-to-have-been-called.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-to-have-been-called.js"
           }
         },
         "prefer-to-have-been-called-times": {
@@ -11938,7 +11938,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-to-have-been-called-times.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-to-have-been-called-times.js"
           }
         },
         "prefer-to-have-length": {
@@ -11954,7 +11954,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-to-have-length.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-to-have-length.js"
           }
         },
         "prefer-todo": {
@@ -11973,7 +11973,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/prefer-todo.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/prefer-todo.js"
           }
         },
         "require-hook": {
@@ -11996,7 +11996,7 @@
           },
           "fields": {
             "defaultOptions": [{ "allowedFunctionCalls": [] }],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/require-hook.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/require-hook.js"
           }
         },
         "require-to-throw-message": {
@@ -12011,7 +12011,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/require-to-throw-message.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/require-to-throw-message.js"
           }
         },
         "require-top-level-describe": {
@@ -12038,7 +12038,7 @@
           },
           "fields": {
             "defaultOptions": [{}],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/require-top-level-describe.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/require-top-level-describe.js"
           }
         },
         "unbound-method": {
@@ -12069,7 +12069,7 @@
           },
           "fields": {
             "defaultOptions": [{ "ignoreStatic": false }],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/unbound-method.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/unbound-method.js"
           }
         },
         "valid-describe-callback": {
@@ -12090,7 +12090,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/valid-describe-callback.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/valid-describe-callback.js"
           }
         },
         "valid-expect": {
@@ -12132,7 +12132,7 @@
                 "maxArgs": 1
               }
             ],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/valid-expect.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/valid-expect.js"
           }
         },
         "valid-expect-in-promise": {
@@ -12149,7 +12149,7 @@
           },
           "fields": {
             "defaultOptions": [],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/valid-expect-in-promise.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/valid-expect-in-promise.js"
           }
         },
         "valid-expect-with-promise": {
@@ -12174,7 +12174,7 @@
           },
           "fields": {
             "defaultOptions": [{ "checkThenables": false }],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/valid-expect-with-promise.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/valid-expect-with-promise.js"
           }
         },
         "valid-mock-module-path": {
@@ -12203,7 +12203,7 @@
           },
           "fields": {
             "defaultOptions": [{ "moduleFileExtensions": [".js", ".ts", ".tsx", ".jsx", ".json"] }],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/valid-mock-module-path.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/valid-mock-module-path.js"
           }
         },
         "valid-title": {
@@ -12278,7 +12278,7 @@
                 "disallowedWords": []
               }
             ],
-            "name": "/home/user/nitpicker/node_modules/eslint-plugin-jest/lib/rules/valid-title.js"
+            "name": "node_modules/eslint-plugin-jest/lib/rules/valid-title.js"
           }
         }
       }

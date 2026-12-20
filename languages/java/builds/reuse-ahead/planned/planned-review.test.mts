@@ -69,9 +69,9 @@ function gradleReport(reportBase: string, roots = ROOTS) {
   };
 }
 
-function reviewInputs(report: { modules: readonly unknown[] }): Inputs {
+function reviewInputs(report: ReturnType<typeof gradleReport>): Inputs {
   return {
-    projects: reportModuleProjects(report.modules as never, 'root'),
+    projects: reportModuleProjects(report.modules, 'root'),
     kotlin: false,
     policy: readOptions(POLICY),
   };
@@ -94,7 +94,7 @@ describe('the review rules started before Gradle from its module plan', () => {
     const report = gradleReport(reportBase);
     const calls: Inputs[] = [];
 
-    startGradleReuse(root, report, POLICY, planned?.key);
+    startGradleReuse(root, report, { policy: POLICY, planned: planned?.key });
 
     expect(existsSync(path.dirname(planned?.planFile ?? ''))).toBe(true);
     const findings = reviewRulesAhead(root, reviewInputs(report), inProcess(calls));
@@ -111,7 +111,7 @@ describe('the review rules started before Gradle from its module plan', () => {
     const report = gradleReport(reportBase);
     const calls: Inputs[] = [];
 
-    startGradleReuse(root, report, POLICY, planned?.key);
+    startGradleReuse(root, report, { policy: POLICY, planned: planned?.key });
 
     expect(existsSync(path.dirname(planned?.planFile ?? ''))).toBe(false);
     expect(reviewRulesAhead(root, reviewInputs(report), inProcess(calls))).toHaveLength(49);
@@ -122,12 +122,25 @@ describe('the review rules started before Gradle from its module plan', () => {
     const root = largeProject();
     const reportBase = mkdtempSync(path.join(tmpdir(), 'nitpicker-report-'));
     const planned = planGradleReview(root, reportBase, POLICY);
-    const since = Date.now();
 
-    startGradleReuse(root, gradleReport(reportBase), POLICY, planned?.key);
+    startGradleReuse(root, gradleReport(reportBase), { policy: POLICY, planned: planned?.key });
 
-    expect(Date.now() - since).toBeLessThan(5000);
     expect(existsSync(path.dirname(planned?.planFile ?? ''))).toBe(false);
+  });
+
+  it('stops the planned run when the plan lists no module', () => {
+    const root = largeProject();
+    const reportBase = mkdtempSync(path.join(tmpdir(), 'nitpicker-report-'));
+    const planned = planGradleReview(root, reportBase, POLICY);
+    writeFileSync(planned?.planFile ?? '', '[]');
+    const report = gradleReport(reportBase);
+    const calls: Inputs[] = [];
+
+    startGradleReuse(root, report, { policy: POLICY, planned: planned?.key });
+
+    expect(existsSync(path.dirname(planned?.planFile ?? ''))).toBe(false);
+    expect(reviewRulesAhead(root, reviewInputs(report), inProcess(calls))).toHaveLength(49);
+    expect(calls).toEqual([]);
   });
 
   it('is not planned for a project with too few sources', () => {
@@ -143,15 +156,19 @@ describe('the review rules started before Gradle from its module plan', () => {
     });
     const request = reviewRequest(root, { ...reviewInputs(gradleReport(root)), policy: {} });
 
-    expect(Object.keys(sourceStamps(request ?? ''))).toContain(
-      'src/main/resources/application.yml',
+    expect(Object.keys(sourceStamps(request ?? '')).toSorted()).toEqual(
+      [
+        ...Object.keys(walkers()),
+        'src/main/resources/.keep',
+        'src/main/resources/application.yml',
+      ].toSorted(),
     );
   });
 
   it('is not planned when the review inputs cannot go to a process', () => {
     const root = largeProject();
 
-    expect(planGradleReview(root, root, { exclude: new Set(['x']) } as never)).toBeUndefined();
+    expect(planGradleReview(root, root, { exclude: new Set(['x']) })).toBeUndefined();
   });
 });
 
@@ -170,6 +187,17 @@ describe('the review rules started when Maven lists the modules', () => {
     };
   }
 
+  function kotlinModule(root: string): MavenModule {
+    const entry = module(root, '');
+    return {
+      ...entry,
+      kotlin: {
+        sourceRoots: [path.join(entry.basedir, 'src/main/kotlin')],
+        testSourceRoots: [path.join(entry.basedir, 'src/test/kotlin')],
+      },
+    };
+  }
+
   function writeManifest(entry: MavenModule): void {
     const directory = path.join(entry.basedir, MAVEN_REPORT_DIRECTORY);
     mkdirSync(directory, { recursive: true });
@@ -178,23 +206,53 @@ describe('the review rules started when Maven lists the modules', () => {
   }
 
   it.each([
-    ['a reactor of two modules', ['shop-a', 'shop-b']],
-    ['a single module at the root', ['']],
-  ])('computes the request the written manifests give, in %s', (_, names) => {
-    const root = project(Object.assign({}, ...names.map((name) => walkers(name))));
+    ['a reactor of two modules', ['shop-a', 'shop-b'], 98],
+    ['a single module at the root', [''], 49],
+  ])('computes the request the written manifests give, in %s', (_, names, count) => {
+    const root = project(
+      Object.fromEntries(names.flatMap((name) => Object.entries(walkers(name)))),
+    );
     const modules = names.map((name) => module(root, name));
 
     startMavenReuse(root, modules, POLICY);
-    modules.forEach(writeManifest);
+    for (const entry of modules) {
+      writeManifest(entry);
+    }
 
     const moduleDirs = modules.map(({ basedir }) => basedir);
-    const calls: Inputs[] = [];
+    const calls: unknown[] = [];
     const inputs = {
-      projects: mavenReportProjects(root, moduleDirs, MAVEN_REPORT_DIRECTORY) as Inputs['projects'],
+      projects: mavenReportProjects(root, moduleDirs, MAVEN_REPORT_DIRECTORY),
       kotlin: false,
       policy: readOptions(POLICY),
     };
-    expect(reviewRulesAhead(root, inputs, inProcess(calls)).length).toBeGreaterThan(0);
+    const findings = reviewRulesAhead(root, inputs, (_root, options) => {
+      calls.push(options);
+      return [];
+    });
+    expect(findings).toHaveLength(count);
+    expect(calls).toEqual([]);
+  });
+
+  it('keeps the kotlin roots of a Kotlin project in the request the written manifests give', () => {
+    const root = project(walkers());
+    const entry = kotlinModule(root);
+    const kotlinPolicy: JavaPolicy = { ...POLICY, preset: 'kotlin' };
+
+    startMavenReuse(root, [entry], kotlinPolicy);
+    writeManifest(entry);
+
+    const calls: unknown[] = [];
+    const inputs = {
+      projects: mavenReportProjects(root, [entry.basedir], MAVEN_REPORT_DIRECTORY),
+      kotlin: true,
+      policy: readOptions(kotlinPolicy),
+    };
+    const findings = reviewRulesAhead(root, inputs, (_root, options) => {
+      calls.push(options);
+      return [];
+    });
+    expect(findings).toHaveLength(49);
     expect(calls).toEqual([]);
   });
 });

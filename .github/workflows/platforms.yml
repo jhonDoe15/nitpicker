@@ -19,6 +19,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - '.github/python-e2e-constraints.txt'
+      - '.github/maven-retries.txt'
       - 'scripts/ci/**'
       - '.github/workflows/platforms.yml'
   pull_request:
@@ -124,6 +125,10 @@ jobs:
       # The PMD ruleset load check starts `<JAVA_HOME>/bin/java` without an extension; on Windows the system must
       # find java.exe for it.
       - run: npx vitest run --config vitest.config.mts languages/java/builds/rulesets/engine/pmd-load-check.test.mts
+      # Maven retries 429 responses as the Java and Kotlin suites do: the options come from
+      # .github/maven-retries.txt, which vitest.config.mts reads too.
+      - name: Maven retry options
+        run: echo "MAVEN_OPTS=$(cat .github/maven-retries.txt)" >> "$GITHUB_ENV"
       # Each sample's reports folder (report.txt, findings.json, tool-errors.json, and the coverage report each
       # TypeScript run read, under coverage-evidence/) goes into the artifact too.
       - name: Sample projects

@@ -19,20 +19,19 @@ function isPlainObject(value: object): boolean {
   return Array.isArray(value) || prototype === Object.prototype || prototype === null;
 }
 
-function encodedEntry(
-  references: ReadonlyMap<object, Reference>,
+function encodedNumber(value: number): unknown {
+  return Number.isFinite(value) ? value : { [NUMBER]: String(value) };
+}
+
+function cannotBeHeld(value: unknown): boolean {
+  return typeof value === 'function' || typeof value === 'symbol' || typeof value === 'bigint';
+}
+
+function encodedObject(
+  references: ReadonlyMap<unknown, Reference>,
   key: string,
-  value: unknown,
+  value: object,
 ): unknown {
-  if (typeof value === 'number') {
-    return Number.isFinite(value) ? value : { [NUMBER]: String(value) };
-  }
-  if (typeof value === 'function' || typeof value === 'symbol' || typeof value === 'bigint') {
-    throw refused(key, `is a ${typeof value}`);
-  }
-  if (typeof value !== 'object' || value === null) {
-    return value;
-  }
   const reference = references.get(value);
   if (reference !== undefined) {
     return reference;
@@ -43,12 +42,28 @@ function encodedEntry(
   return value;
 }
 
+function encodedEntry(
+  references: ReadonlyMap<unknown, Reference>,
+  key: string,
+  value: unknown,
+): unknown {
+  if (typeof value === 'number') {
+    return encodedNumber(value);
+  }
+  if (cannotBeHeld(value)) {
+    throw refused(key, `is a ${typeof value}`);
+  }
+  return typeof value === 'object' && value !== null
+    ? encodedObject(references, key, value)
+    : value;
+}
+
 /**
  * The value as JSON text: numbers JSON cannot hold become `{ "$number": "NaN" }`, the objects `references` names
  * become their reference, and undefined fields are left out. A function, symbol or class instance is an error, so
  * the data never silently drops what a rule's `meta` holds.
  */
-export function encodedText(value: unknown, references: ReadonlyMap<object, Reference>): string {
+export function encodedText(value: unknown, references: ReadonlyMap<unknown, Reference>): string {
   return JSON.stringify(value, (key: string, entry: unknown) =>
     encodedEntry(references, key, entry),
   );

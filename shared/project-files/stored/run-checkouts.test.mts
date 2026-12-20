@@ -1,4 +1,4 @@
-import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -37,6 +37,15 @@ afterEach(() => {
 });
 
 describe('a checkout the run made and listed once', () => {
+  it('stores nothing for a folder that is not a repository', () => {
+    const directory = temporaryRoot();
+    vi.stubEnv(STORED_LISTINGS_VARIABLE, directory);
+
+    listCheckoutForRun(temporaryRoot());
+
+    expect(readdirSync(directory)).toEqual([]);
+  });
+
   it('is read by every later process of the run without listing the whole tree', () => {
     const top = gitProject({ 'src/a.ts': '' });
     ageTree(top);

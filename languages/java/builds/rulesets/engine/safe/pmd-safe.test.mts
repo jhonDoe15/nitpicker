@@ -6,13 +6,13 @@ import { pmdSafeRulesets } from './pmd-safe.mts';
 
 const HEAD = '<ruleset name="demo" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">';
 const FACTS = `${HEAD}<rule name="Asks"><properties><property name="xpath"><value><![CDATA[
-//FieldDeclaration[not(nitpicker:writtenOnlyAt('setup', 'shutdown') and nitpicker:injected())]
+//FieldDeclaration[not(nitpicker:changedOnlyAt('setup', 'shutdown') and nitpicker:runsAt('health'))]
 ]]></value></property></properties></rule></ruleset>`;
 
 describe('pmdSafeRulesets', () => {
   const projectWith = useTempProjects('nitpicker-pmd-safe-');
 
-  it('reads every fact call as false() in a copy, and points the rulesets that use the rule to it', () => {
+  it('reads an unsupported fact call as false() in a copy, and points the rulesets that use the rule to it', () => {
     const root = projectWith({
       'rules/facts.xml': FACTS,
       'rules/plain.xml': `${HEAD}<rule ref="category/java/bestpractices.xml/MissingOverride"/></ruleset>`,
@@ -23,12 +23,17 @@ describe('pmdSafeRulesets', () => {
     const plain = path.join(root, 'rules/plain.xml');
     const [wrapper, kept] = pmdSafeRulesets([path.join(root, 'wrapper.xml'), plain], report);
     expect(kept).toBe(plain);
-    expect(path.dirname(wrapper ?? '')).toBe(report);
-    const text = readFileSync(wrapper ?? '', 'utf8');
-    const facts = /ref="([^"]+facts\.xml)\/Asks"/u.exec(text)?.[1] ?? '';
-    expect(path.dirname(facts)).toBe(report);
-    expect(text).toContain(`ref="${plain}"`);
-    expect(readFileSync(facts, 'utf8')).toContain('//FieldDeclaration[not(false() and false())]');
+    const facts = path.join(report, 'pmd-safe-facts.xml');
+    expect(wrapper).toBe(path.join(report, 'pmd-safe-wrapper.xml'));
+    expect(readFileSync(wrapper ?? '', 'utf8')).toBe(
+      `${HEAD}<rule ref="${facts}/Asks"/><rule ref="${plain}"/></ruleset>`,
+    );
+    expect(readFileSync(facts, 'utf8')).toBe(
+      FACTS.replace(
+        "nitpicker:changedOnlyAt('setup', 'shutdown') and nitpicker:runsAt('health')",
+        'false() and false()',
+      ),
+    );
   });
 
   it('reads the set-up moments from the declaring method, constructor or initializer', () => {
@@ -38,13 +43,12 @@ describe('pmdSafeRulesets', () => {
 ]]></value></property></properties></rule></ruleset>`,
     });
     const [copy] = pmdSafeRulesets([path.join(root, 'facts.xml')], root);
-    const text = readFileSync(copy ?? '', 'utf8');
-    expect(text).toContain("pmd-java:hasAnnotation('jakarta.annotation.PostConstruct')");
-    expect(text).toContain(
-      '//FieldAccess[exists(ancestor-or-self::*[self::MethodDeclaration or self::ConstructorDeclaration or ' +
-        'self::Initializer][1][self::ConstructorDeclaration or self::Initializer[not(@Static = true())]])]',
-    );
-    expect(text).not.toContain('nitpicker:');
+    const rewritten = readFileSync(copy ?? '', 'utf8');
+    expect(rewritten).not.toContain('nitpicker:');
+    expect(rewritten).toContain("pmd-java:hasAnnotation('jakarta.annotation.PostConstruct')");
+    expect(rewritten).toContain("MemberValuePair[@Name = 'initMethod']");
+    expect(rewritten).toContain('MethodReference[ThisExpression]');
+    expect(rewritten).toContain('self::Initializer[not(@Static = true())]');
   });
 
   it('hands back a ruleset with no fact call, and a name it cannot find, as they are', () => {

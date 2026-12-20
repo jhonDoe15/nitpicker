@@ -396,8 +396,9 @@ gives no `!types` row.
 With `NITPICKER_ENGINE=off`, or with no engine binary for the platform, nitpicker does not start the original Java
 tools in the engine's place (#4501): PMD runs only the rules the engine never covers, CPD, the Spring architecture
 rules and the structure metrics write empty reports, Checkstyle runs only the project's own checks, and SpotBugs keeps
-the engine's detectors omitted. Each skipped step leaves one notice for the run (see "Engine notices" in
-[docs/internals.md](../docs/internals.md)). The same holds when the engine fails, and then the run reports a tool
+the engine's detectors omitted. On TypeScript, the lint rules the engine would run are handed neither to the
+oxlint JavaScript plugin host nor to the residual ESLint run, and the coding-standards rules do not run at all.
+Each skipped step leaves one notice for the run (see "Engine notices" in [docs/internals.md](../docs/internals.md)). The same holds when the engine fails, and then the run reports a tool
 error. The PMD, SpotBugs and Spring architecture steps also need a JDK with a `jmods` folder or a readable
 `lib/modules`; without one they give the same notice. Error Prone is not covered yet. Each row below assumes the
 engine is found.
@@ -410,9 +411,10 @@ engine is found.
 | StructureMetrics | `structure.json` and `classes.json` | the engine declines the module | none left |
 | Error Prone and NullAway | the checks in `languages/java/gradle/errorprone/engine-checks.json`, NullAway on main sources | a source set still has a check that may report in one of its files: a check the engine lacks or hands back, a check plugin other than NullAway; or the whole source set when an option, a processor setup or Lombok version is outside what the engine follows | no compile starts when no remaining check may report |
 | SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | with `NITPICKER_SPOTBUGS_JVM` set, for the detectors not yet ported (#4499); always, without the omissions, for a module outside the engine's plan (Kotlin, processors, project SpotBugs settings) or one the engine hands back | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
-| oxlint and ESLint (JS-plugin rules) | the rules of `ENGINE_PLUGIN_RULES` and, with simple settings, the testing-library rules; their findings are replayed | always: the native oxlint rules and the rules not ported run there | rules left to port |
-| typed lint (tsgolint) | typed rules on the engine, through TypeScript 7's compiler | for the rules and files the engine does not cover, and with no native `tsc` or `NITPICKER_TYPED_LINT_ENGINE=off` | rules left to port |
-| effects (Java bytecode: scopes, locks, retries, async, jobs, data rules) | every rule of the tool, read from the class files | never: with the engine off or no binary for the platform, it writes one `effects/effects-unavailable` notice and runs nothing else | none left |
+| oxlint and ESLint (JS-plugin rules) | the rules of `ENGINE_PLUGIN_RULES` and, with simple settings, the testing-library rules; their findings are replayed | always: the native oxlint rules and the rules not ported run there, and an engine rule runs there for a file the engine hands back; not for the engine's rules when it is off, missing or fails | rules left to port |
+| typed lint (tsgolint) | typed rules on the engine, through TypeScript 7's compiler | for the rules and files the engine does not cover, and with no native `tsc` or `NITPICKER_TYPED_LINT_ENGINE=off`; the typed rules the engine would run do not start there when it is off, missing or fails | rules left to port |
+| coding-standards (ESLint) | the whole policy | `tools.eslint.engine = "eslint"`, a policy rule the engine lacks, or a file the engine cannot parse but the parser accepts (only those files); oxlint no longer runs it | none left |
+| effects (Java bytecode: scopes, locks, retries, async, jobs, data rules) | every rule of the tool, read from the class files | never: with the engine off, no binary for the platform or no JDK it can read, each module gets one `effects/effects-unavailable` notice and nothing else runs; an engine that crashes or writes no report is a tool error | none left |
 | jdeps, forbiddenapis, the formatter, detekt, Kotlin PSI | nothing | always | not moved |
 
 ## In a Java run
@@ -541,10 +543,14 @@ the way javac prints them.
   `null`, a `?:`, switch expression, cast, parenthesised or assigned form of it, `Optional.orNull()`,
   `Strings.emptyToNull`, or a value of type `Void`, passed to a primitive parameter, to `Optional.of` or
   `ArgumentCaptor.forClass`, or to a parameter in `@NullMarked` code of `com.google.common` (the check's default
-  `Nullness:Conservative` trusts no other package). A file goes back to Error Prone (a `_HandBack` row) when a call that
-  passes such an argument cannot be resolved or typed, for an anonymous class, a union in a `catch`, a nullable annotation
-  on an array parameter, a type variable with a bound, a unicode escape that changes how javac reads the file, or a
-  syntax error.
+  `Nullness:Conservative` trusts no other package, so a reference parameter elsewhere is never reported, whatever its
+  annotations or type). A file goes back to Error Prone (a `_HandBack` row) when a call that passes such an argument
+  cannot be resolved or the class it calls is not known, and for a unicode escape that changes how javac reads the file
+  or a syntax error. For a parameter that may be non-null, it also goes back for an anonymous class, a union in a
+  `catch`, or an argument or catch type the engine cannot type. Inside `com.google.common` it goes back too for a
+  parameter with both a nullable and a non-null annotation, for a nullable annotation on an array parameter whose class
+  is not known or a nullable mark written inside the array's type, for a type variable with a bound, and for an
+  enclosing class it does not know.
 - `RefactorSwitch` decides which arrow-case switch statements Error Prone would rewrite as a `return switch` or an
   assignment switch (`src/java/errorprone/refactor_switch.rs`), and hands the file back (a `_HandBack` row) for each one,
   since Error Prone prints the fixes; a switch it rejects is silent, as on Error Prone. The decision follows Error Prone's
@@ -921,8 +927,10 @@ The TypeScript structure analyzer asks the engine for the function and class met
 for the definitions, imports, exports and near-duplicate units the reuse rules read (`typescript-reuse`). Imported
 names in the units keep their module specifier; nitpicker resolves them to modules afterwards. A file the engine
 cannot read the way the TypeScript compiler does is handed back, and nitpicker reads that file, and any file
-whose path holds a tab or a line break, with the JavaScript analyzer. `NITPICKER_STRUCTURE_ENGINE=off` reads every
-file that way; `NITPICKER_STRUCTURE_ENGINE=required` fails instead when the engine is missing or stops.
+whose path holds a tab or a line break, with the JavaScript analyzer. When the engine is off (`NITPICKER_ENGINE=off` or
+`NITPICKER_STRUCTURE_ENGINE=off`), missing or fails, the structure analyzer reads no file and reports an engine notice
+instead (docs/internals.md, Engine notices); `NITPICKER_STRUCTURE_ENGINE=required` fails instead when the engine is
+missing or stops.
 
 `java-reuse` writes the near-duplicate units of each listed Java file (`nearDuplicateUnits`: methods, constructors and
 lambda fields as language-neutral trees, in the shape the Java analyzer builds with web-tree-sitter), and its reuse
@@ -1022,8 +1030,10 @@ A compiler of a call's own, outside the server, still uses the MessagePack pipe.
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option
 TypeScript 7 removed such as `baseUrl` or `moduleResolution: node10`): nitpicker then runs the check with the
-JavaScript compiler in its own process. `NITPICKER_TYPED_ENGINE=off` always does that; `NITPICKER_TYPED_ENGINE=required` fails
-instead when the engine or the compiler is missing or the engine stops in any other way.
+JavaScript compiler in its own process. When the engine is off (`NITPICKER_ENGINE=off` or `NITPICKER_TYPED_ENGINE=off`),
+missing or stops in any other way, the checks report nothing and an engine notice instead (docs/internals.md, Engine
+notices); `NITPICKER_TYPED_ENGINE=required` fails instead when the engine or the compiler is missing or the engine stops
+in any other way.
 
 `typescript-type-replay` asks the compiler the questions `parity/typescript-type-questions.mts` recorded from
 the plugin rules and counts matching answers; `--kinds` is the compiler's `SyntaxKind` table as JSON.
@@ -3857,8 +3867,10 @@ runs first gave it one (a field initializer or initializer block before the use,
 
 ### Division casts, waits, thread starts, mutable enums, double-checked locking and overridable calls
 
-Six small detectors of the long tail (#2535, `src/java/spotbugs/tail/`), labs in `tests/fixtures/spotbugs/tail_*`.
-SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, StartInConstructor, MutableEnum, FindDoubleCheck and FindOverridableMethodCall.
+Small detectors of the long tail (#2535, `src/java/spotbugs/tail/`), with examples in
+`tests/fixtures/spotbugs/tail_*` and `tests/fixtures/spotbugs-guards/`.
+SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, FindUnconditionalWait, RepeatedConditionals,
+StartInConstructor, MutableEnum, FindDoubleCheck and FindOverridableMethodCall when the engine covers them.
 - ICAST_IDIV_CAST_TO_DOUBLE: an `int` or `long` division (not one javac folds) whose result javac converts to
   `float` or `double` right away: a cast, an assignment, an argument, a return, the other operand of arithmetic or
   a comparison, a branch of a `double` conditional or switch. SpotBugs looks at the instruction just before the
@@ -3867,6 +3879,19 @@ SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, StartInConstructor, 
   `ceil(double)` or `round(float)` given an `int` or `long` value (an unboxed one too), converted on the way or by a
   cast; not when the last instruction of the value pushes a constant (`c ? x : 1`). Priority 1 and 2. A division
   handed to them is reported only as these. Each of the three once per method, at its first place.
+- RpC_REPEATED_CONDITIONAL_TEST (#2964, RepeatedConditionals) checks adjacent tests in a short-circuit
+  chain and consecutive nested guards. A repeated group with internal branches or a change of
+  bytecode line between tests has priority 2. The engine ignores redundant parentheses and skips
+  calls known to change state. A prefix increment or decrement of a local before the first test
+  leaves the updated value for both tests. A test is reported only where the operand stack is empty when
+  it starts: not as a later argument or the argument of an instance call, nor after another operand. `if`,
+  `while` and `for` headers are reported unless the first statement of the body is a return, a `break`, a
+  call to a static method without arguments, or an increment, decrement or small `+=` or `-=` of an `int` local
+  (the update of a `for` stands in for an empty body). The test of a `do` loop ignores its last term.
+- UW_UNCOND_WAIT (#3017, FindUnconditionalWait) checks the first wait reached before a conditional
+  jump inside an explicit `synchronized` block. A synchronized method has no monitor entry instruction.
+  An untimed wait has priority 2. A timed wait has priority 3 and is hidden. This check runs independently
+  of WaitInLoop.
 - WA_NOT_IN_LOOP and WA_AWAIT_NOT_IN_LOOP: only the first `wait(…)` or `await()`/`awaitUninterruptibly()` call of a
   method counts (`await` written against `Condition` itself; the timed `await` forms are not counted). Reported
   when no loop around it jumps back over it: a loop body, condition or `for` update holds it, the `for` setup

@@ -72,4 +72,45 @@ describe('no-mutating-method-in-domain', () => {
       'domain/ code does not mutate values, and Map.delete',
     ]);
   });
+  it('leaves array mutators the syntax check reports and reports the other forms', async () => {
+    mkdirSync(path.join(root, domain), { recursive: true });
+    const file = path.join(root, domain, 'calls.cjs');
+    const code = [
+      'const xs = [1, 2];',
+      'const when = new Date(0);',
+      'const bytes = new Uint8Array(2);',
+      "const key = process.argv[2] ?? 'a';",
+      'xs.push(3);',
+      'xs.push.call(xs, 4);',
+      'xs.push.apply(xs, [5]);',
+      "xs.push['call'](xs, 6);",
+      'xs.push.call;',
+      'xs.push.name;',
+      'xs[key](7);',
+      "xs['push'](8);",
+      'const read = xs.push;',
+      'console.log(xs.push);',
+      'when.setFullYear(2020);',
+      'bytes.set([1]);',
+      'module.exports = { xs, read };',
+      '',
+    ].join('\n');
+    writeFileSync(file, code);
+
+    const [result] = await typed.lintFiles([file]);
+
+    const found = result?.messages.map(({ line, message }) => {
+      return `${String(line)} ${String(message.split(' changes')[0]?.split(' and ')[1])}`;
+    });
+    expect(found).toEqual([
+      '8 Array.push',
+      '9 Array.push',
+      '10 Array.push',
+      '12 Array.push',
+      '13 Array.push',
+      '14 Array.push',
+      '15 Date.setFullYear',
+      '16 Uint8Array.set',
+    ]);
+  });
 });

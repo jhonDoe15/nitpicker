@@ -51,7 +51,7 @@ export function readTextIfExists(file: string): string {
   try {
     return readFileSync(file, 'utf8');
   } catch (error) {
-    if (error instanceof Error && 'code' in error && ABSENT_CODES.has(error.code)) {
+    if (isAbsent(error)) {
       return '';
     }
     throw error;
@@ -100,6 +100,21 @@ function skipNoDirectory(_absolute: string, _entry: Dirent): boolean {
   return false;
 }
 
+function isAbsent(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && ABSENT_CODES.has(error.code);
+}
+
+function entriesOf(frame: Frame): Dirent[] {
+  try {
+    return readdirSync(frame.absolute, { withFileTypes: true });
+  } catch (error) {
+    if (frame.entry !== undefined && isAbsent(error)) {
+      return [];
+    }
+    throw error;
+  }
+}
+
 export function* filesUnder(
   root: string,
   { skipDirectory = skipNoDirectory, includeLinks }: FilesUnderOptions = {},
@@ -108,7 +123,7 @@ export function* filesUnder(
     if (frame.entry && (!frame.entry.isDirectory() || skipDirectory(frame.absolute, frame.entry))) {
       return [];
     }
-    return readdirSync(frame.absolute, { withFileTypes: true }).map((entry) => ({
+    return entriesOf(frame).map((entry) => ({
       absolute: path.join(frame.absolute, entry.name),
       entry,
     }));

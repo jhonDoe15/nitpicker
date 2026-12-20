@@ -1,38 +1,28 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { PlanRecord } from './plan-record.mts';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
+import { NULL_AWAY } from '../engine-checks.mts';
 import { ENGINE_REPORT } from '../engine-diagnostics.mts';
 import { argumentFilesToCompile, errorProneOnEngine } from '../errorprone-engine.mts';
 import { engineWriting } from '../../test-support/engine-writing.mts';
-import { HAND_BACKS_SWITCH, HANDED_BACK_REASON } from './hand-back-plan.mts';
+import { errorProneLayout, writeDemoSources } from '../../test-support/errorprone-layout.mts';
+import { announceHandBacks, HAND_BACKS_SWITCH, HANDED_BACK_REASON } from './hand-back-plan.mts';
+import { ENABLED_CHECKS, IMMUTABLE } from './runner-checks.mts';
 
 const projectWith = useTempProjects('nitpicker-errorprone-hand-back-');
+const IMMUTABLE_NAMED = [IMMUTABLE, 'ImmutableAnnotationChecker', 'ImmutableEnumChecker'];
 
 function setup(...lines: readonly string[]) {
   const root = projectWith({});
-  const reportDir = path.join(root, 'report');
-  const javaHome = path.join(root, 'jdk');
-  const own = path.join(root, 'classes');
+  const { reportDir, javaHome, header } = errorProneLayout(root);
   const first = path.join(root, 'src/demo/A.java');
   const second = path.join(root, 'src/demo/B.java');
-  for (const directory of [reportDir, path.join(javaHome, 'jmods'), path.join(own, 'demo')]) {
-    mkdirSync(directory, { recursive: true });
-  }
-  writeFileSync(path.join(own, 'demo/A.class'), '');
-  mkdirSync(path.dirname(first), { recursive: true });
-  for (const file of [first, second]) {
-    writeFileSync(file, 'package demo;\nclass A {\n\tvoid run() { System.out.println(); }\n}\n');
-  }
+  writeDemoSources([first, second]);
   const argumentFile = path.join(reportDir, 'main.args');
-  writeFileSync(
-    argumentFile,
-    [
-      ...['-classpath', '/lib.jar', '-processorpath', '', `--own-classes=${own}`, '--release=17'],
-      ...[...lines, '--sources', first, second, ''],
-    ].join('\n'),
-  );
+  writeFileSync(argumentFile, [...header, ...lines, '--sources', first, second, ''].join('\n'));
   return {
     plan: { reportDir, argumentFiles: [argumentFile], javaHome },
     environment: { NITPICKER_ENGINE: process.execPath },
@@ -132,7 +122,9 @@ describe('Error Prone and the files the engine hands back', () => {
     const [record] = listOf(records(plan.reportDir));
     const [entry] = listOf(fieldOf(record, 'handedBack'));
     expect(fieldOf(entry, 'file')).toBe(first);
-    expect(listOf(fieldOf(entry, 'checks'))).toContain('SystemOut');
+    expect(listOf(fieldOf(entry, 'checks'))).toStrictEqual(
+      [...ENABLED_CHECKS.filter((check) => !IMMUTABLE_NAMED.includes(check)), NULL_AWAY].toSorted(),
+    );
   });
 
   it('still compiles them when a check the project turns on starts Error Prone anyway', () => {
@@ -168,5 +160,41 @@ describe('Error Prone and the files the engine hands back', () => {
 
     expect(argumentFilesToCompile(plan.argumentFiles)).toStrictEqual([argumentFile]);
     expect(fieldOf(listOf(records(plan.reportDir))[0], 'plan')).toBe('narrowed');
+  });
+});
+
+describe('the line for the files the engine handed back', () => {
+  it('counts several files and checks', () => {
+    const file = path.join(projectWith({}), 'main.args');
+    const lines: string[] = [];
+    const records: PlanRecord[] = [];
+    const back = new Map([
+      ['A.java', ['One', 'Two']],
+      ['B.java', ['Two']],
+    ]);
+    announceHandBacks(
+      file,
+      { set: { head: [], sources: ['A.java', 'B.java'] }, name: 'main', back },
+      {
+        binary: 'engine',
+        environment: {},
+        launch: () => {
+          throw new Error('not called');
+        },
+        javaHome: 'home',
+        record: (record) => records.push(record),
+        log: { write: (text) => lines.push(text) },
+      },
+    );
+    expect(lines).toStrictEqual([
+      'nitpicker: Error Prone does not compile main: the engine handed back 2 files for 2 checks, ' +
+        'which are not checked there\n',
+    ]);
+    expect(records.map((record) => record.handedBack)).toStrictEqual([
+      [
+        { file: 'A.java', checks: ['One', 'Two'] },
+        { file: 'B.java', checks: ['Two'] },
+      ],
+    ]);
   });
 });

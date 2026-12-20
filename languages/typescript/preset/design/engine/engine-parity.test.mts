@@ -1,10 +1,11 @@
+import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { nativeCompilerPath } from '../../../adapters/typed-engine/compiler-binary.mts';
-import { createProject, factsOf, removeProject } from '../test-support/project.mts';
+import { createProject, factsOf, factsViaEngine, removeProject } from '../test-support/project.mts';
 
 const SWITCH = 'NITPICKER_TYPED_ENGINE';
 const engine = findEngine(process.env);
@@ -84,7 +85,7 @@ function statusLoggingEngine(): string {
 function factsWith(root: string, setting: string): unknown {
   vi.stubEnv(SWITCH, setting);
   try {
-    return factsOf(root);
+    return factsViaEngine(root);
   } finally {
     vi.unstubAllEnvs();
   }
@@ -100,6 +101,6 @@ it.runIf(hasEngine)(
     const viaEngine = factsWith(root, 'required');
 
     expect(readFileSync(log, 'utf8')).toBe('typescript-typed 0\n');
-    expect(viaEngine).toEqual(factsWith(root, 'off'));
+    expect(viaEngine).toEqual(withJavascriptOracle(() => factsOf(root)));
   },
 );

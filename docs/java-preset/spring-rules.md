@@ -58,6 +58,18 @@ a `?:`, the subject or a label of a `switch`, a comparison or logical operator (
 `ALLOWED.getOrDefault(next, "/home")` reads only `ALLOWED`, and `ok ? "/a" : "/b"` reads nothing, while
 `ok ? next : "/"` and the fallback of `getOrDefault` still read `next`.
 
+**When PMD runs without the engine.** PMD recognizes injection and checks assignments and
+increments in the field's class. For calls in a private helper, PMD follows one level of
+unqualified calls, `this` calls and `this::method` references in that class. Every use must
+run during the relevant lifecycle phase, wherever in the declaring top-level class they sit, so a call from an
+inner or anonymous class counts and lifts the exemption. Calls on another instance (`other.helper()`) are not
+counted. A field-write exemption applies only to a private field with a single declarator, and counts only writes
+inside the same top-level class. PMD matches a literal `@Bean(initMethod = "...")`
+in the same file by method name and the factory's declared return type. A deeper chain of
+helpers, setup in another class or a listener registered elsewhere can still produce an
+extra client or collection warning. PMD can miss startup I/O when the factory is in another
+file or returns an interface instead of the implementing class.
+
 **Kotlin.** PMD reads Java sources only, so every rule in this table checks the Java files of a
 project, on Gradle and Maven alike. In a kotlin-preset project every rule of the table except
 `SpringQueryConcatenation` (covered there by `kotlin-source/SqlStringBuilding`) also runs on the main
@@ -358,7 +370,8 @@ findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all
 - `SpringAnnotationBeforeProxy` reports `@Transactional` (Spring, jakarta or javax), `@Async`,
   `@Cacheable`, `@CachePut`, `@CacheEvict`, `@Retryable` or `@PreAuthorize` on a `@PostConstruct`
   method, on `afterPropertiesSet()` of an `InitializingBean`, or on a no-argument method that a
-  `@Bean(initMethod = ...)` of the same file names, in the class that `@Bean` method returns. Spring
+  `@Bean(initMethod = ...)` of the same file names, in the class that `@Bean` method returns (or a `new` it returns, not a class it only passes to
+  that constructor). Spring
   calls these on the raw bean before it wraps it in its proxy, so the annotation does nothing there:
   the start-up work runs without a transaction, blocks start-up, or skips the cache. Do the work in an
   `@EventListener(ApplicationReadyEvent.class)` method or an `ApplicationRunner`.

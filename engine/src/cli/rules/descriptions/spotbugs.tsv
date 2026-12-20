@@ -284,6 +284,8 @@ VA_FORMAT_STRING_USES_NEWLINE	spotbugs/VA_FORMAT_STRING_USES_NEWLINE	Format stri
 VA_PRIMITIVE_ARRAY_PASSED_TO_OBJECT_VARARG	spotbugs/VA_PRIMITIVE_ARRAY_PASSED_TO_OBJECT_VARARG	Primitive array passed to function expecting a variable number of object arguments
 VO_VOLATILE_INCREMENT	spotbugs/VO_VOLATILE_INCREMENT	An increment to a volatile field isn't atomic
 VO_VOLATILE_REFERENCE_TO_ARRAY	spotbugs/VO_VOLATILE_REFERENCE_TO_ARRAY	A volatile reference to an array doesn't treat the array elements as volatile
+UW_UNCOND_WAIT	spotbugs/UW_UNCOND_WAIT	Unconditional wait
+RpC_REPEATED_CONDITIONAL_TEST	spotbugs/RpC_REPEATED_CONDITIONAL_TEST	Repeated conditional tests
 WA_AWAIT_NOT_IN_LOOP	spotbugs/WA_AWAIT_NOT_IN_LOOP	Condition await not in loop
 WA_NOT_IN_LOOP	spotbugs/WA_NOT_IN_LOOP	Wait not in loop
 WEAK_HOSTNAME_VERIFIER	own	A HostnameVerifier that accepts every host name.

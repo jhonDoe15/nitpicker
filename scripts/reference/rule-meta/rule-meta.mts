@@ -41,11 +41,8 @@ function plainFields(value: unknown, omitted: ReadonlySet<string> = new Set()): 
 function ruleEntry(rule: unknown, file: string | undefined): Fields {
   const fields = plainFields(rule, RULE_FIELDS_LEFT_OUT);
   const meta = fieldOf(rule, 'meta');
-  return {
-    ...(file === undefined ? {} : { file }),
-    ...(meta === undefined ? {} : { meta }),
-    ...(Object.keys(fields).length === 0 ? {} : { fields }),
-  };
+  const entry = { file, meta, fields: Object.keys(fields).length === 0 ? undefined : fields };
+  return Object.fromEntries(Object.entries(entry).filter(([, value]) => value !== undefined));
 }
 
 function sortedRules(rules: unknown, fileOf: (name: string) => string | undefined): Fields {
@@ -81,7 +78,7 @@ async function nitpickerPlugin(repositoryRoot: string): Promise<Fields> {
 }
 
 type Collected = {
-  readonly references: Map<object, Reference>;
+  readonly references: Map<unknown, Reference>;
   readonly modules: Map<string, unknown>;
 };
 
@@ -90,9 +87,7 @@ async function packagePlugin(key: string, collected: Collected): Promise<Fields>
   const module: unknown = await import(source.url);
   const plugin = source.pick(module);
   collected.modules.set(key, module);
-  if (typeof plugin === 'object' && plugin !== null) {
-    collected.references.set(plugin, { $plugin: key });
-  }
+  collected.references.set(plugin, { $plugin: key });
   const meta = fieldOf(plugin, 'meta');
   return {
     ...(meta === undefined ? {} : { meta }),
@@ -103,9 +98,7 @@ async function packagePlugin(key: string, collected: Collected): Promise<Fields>
 async function packageParser(key: string, collected: Collected): Promise<Fields> {
   const source = parserSource(key);
   const parser = source.pick(await import(source.url));
-  if (typeof parser === 'object' && parser !== null) {
-    collected.references.set(parser, { $parser: key });
-  }
+  collected.references.set(parser, { $parser: key });
   const methods = Object.entries(fieldsOf(parser))
     .filter(([, value]) => typeof value === 'function')
     .map(([name]) => name);
@@ -142,13 +135,17 @@ async function ruleMetaText(repositoryRoot: string): Promise<string> {
   );
   const plugins = { [NITPICKER]: await nitpickerPlugin(repositoryRoot), ...packages };
   const configs = sharedConfigs(collected.modules);
-  return encodedText({ plugins, parsers, configs }, collected.references);
+  const checkoutPrefix = JSON.stringify(`${repositoryRoot}${path.sep}`).slice(1, -1);
+  return encodedText({ plugins, parsers, configs }, collected.references).replaceAll(
+    checkoutPrefix,
+    '',
+  );
 }
 
 /** The text of the committed registry data, as Prettier formats it. */
 export async function ruleMetaSource(repositoryRoot: string): Promise<string> {
   const target = path.join(repositoryRoot, RULE_META_FILE);
-  const options = (await prettier.resolveConfig(target)) ?? {};
+  const options = await prettier.resolveConfig(target);
   return prettier.format(await ruleMetaText(repositoryRoot), {
     ...options,
     filepath: target,

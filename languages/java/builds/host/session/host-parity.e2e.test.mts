@@ -157,7 +157,13 @@ function parity(modules: Modules, preset: string, name = preset): Parity {
   };
 }
 
-const HAND_BACK_TOOLS = ['com.puppycrawl.tools.checkstyle.Main', 'CpdReport', 'StructureMetrics'];
+const NOT_STARTED_WITH_ENGINE_OFF = [
+  'com.puppycrawl.tools.checkstyle.Main',
+  'CpdReport',
+  'StructureMetrics',
+  'net.sourceforge.pmd.cli.PmdCli',
+  'GeneratedClasses',
+];
 
 describe.skipIf(!enabled)('the shared tool JVMs', () => {
   it.each([
@@ -167,7 +173,7 @@ describe.skipIf(!enabled)('the shared tool JVMs', () => {
     'write the reports of fresh JVMs for %s run back to back, and host the tools',
     (_label, modules, name) => {
       const javaTools = Object.keys(HOSTED_TOOLS).filter(
-        (tool) => !KOTLIN_TOOLS.includes(tool) && !HAND_BACK_TOOLS.includes(tool),
+        (tool) => !(KOTLIN_TOOLS.includes(tool) || NOT_STARTED_WITH_ENGINE_OFF.includes(tool)),
       );
       const tools = [...javaTools, 'javac', 'jdeps'];
       const run = parity(modules, 'java', name);

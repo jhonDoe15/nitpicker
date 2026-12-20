@@ -51,7 +51,10 @@ export function withoutContextMarks(
   return rows.filter(({ rule }) => !guards.has(rule));
 }
 
-/** Whether the module's engine run marked the line of the absolute `file` as cleared for `rule`. */
+function markKey(rule: string, file: string, line: unknown): string {
+  return JSON.stringify([rule, file, String(line)]);
+}
+
 export function readContextMarks(
   reportDir: string,
 ): (rule: string, file: string, line: number | undefined) => boolean {
@@ -61,13 +64,12 @@ export function readContextMarks(
   }
   const marked = new Set(
     listOf(parseJson(readFileSync(report, 'utf8'))).map((mark) =>
-      [
+      markKey(
         textOf(fieldOf(mark, 'guards')),
         textOf(fieldOf(mark, 'file')),
-        String(fieldOf(mark, 'line')),
-      ].join('\0'),
+        fieldOf(mark, 'line'),
+      ),
     ),
   );
-  return (rule, file, line) =>
-    line !== undefined && marked.has([rule, file, String(line)].join('\0'));
+  return (rule, file, line) => line !== undefined && marked.has(markKey(rule, file, line));
 }

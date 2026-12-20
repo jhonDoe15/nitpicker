@@ -3,6 +3,8 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { createProject } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
+import { withEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
+import { readHeadPolicy } from '../../../adapters/typed/head-policy.mts';
 import { lintPolicy } from './policy-lint.mts';
 
 const policyRoot = path.resolve(import.meta.dirname, '../../../../..');
@@ -40,13 +42,21 @@ function project(sources: Readonly<Record<string, string>>): Project {
 
 type Project = { readonly root: string; readonly files: readonly string[] };
 
-async function reported({ root, files }: Project, nativeFrom: number, engine = 'off') {
+const ESLINT_ROUTE = {
+  engine: () => Promise.resolve(undefined),
+  headPolicy: () => {
+    const policy = readHeadPolicy();
+    return { ...policy, tools: { ...policy.tools, eslint: { engine: 'eslint' } } };
+  },
+};
+
+async function reported({ root, files }: Project, engine?: string) {
   const results = await lintPolicy({
     root,
     policyRoot,
     files,
-    nativeFrom,
-    environment: { ...process.env, NITPICKER_ENGINE: engine },
+    environment: { ...process.env, NITPICKER_ENGINE: engine ?? 'off' },
+    ...(engine === undefined ? { routes: ESLINT_ROUTE } : {}),
   });
   return results
     .filter((result) => result.messages.length > 0)
@@ -68,15 +78,10 @@ async function reported({ root, files }: Project, nativeFrom: number, engine = '
 }
 
 describe('coding-standards policy lint', () => {
-  it('reports the same messages through oxlint as through ESLint', async () => {
-    const sample = project(SOURCES);
-    const [native, eslint] = await Promise.all([
-      reported(sample, 0),
-      reported(sample, Number.POSITIVE_INFINITY),
-    ]);
-    expect(native).toEqual(eslint);
+  it('reports the expected rules through ESLint', async () => {
+    const eslint = await reported(project(SOURCES));
     expect(
-      native.map(({ file, messages }) => [
+      eslint.map(({ file, messages }) => [
         file,
         messages
           .map(({ ruleId }) => ruleId ?? 'unparsed')
@@ -93,11 +98,20 @@ describe('coding-standards policy lint', () => {
     ]);
   });
 
-  it('lints with ESLint when oxlint reports a TypeScript error it has no rule for', async () => {
-    const sample = project(REJECTED_BY_TYPESCRIPT);
-    const native = await reported(sample, 0);
-    expect(native).toEqual(await reported(sample, Number.POSITIVE_INFINITY));
-    expect(native.map(({ file }) => file)).toEqual(['src/main/parse.ts', 'src/main/shape.ts']);
+  it('lints nothing and notes it when the engine is off', async () => {
+    const { value, runNotes, failures } = await withEngineNotices(() =>
+      reported(project(SOURCES), 'off'),
+    );
+
+    expect([value, failures]).toEqual([[], []]);
+    expect(runNotes.map(({ tool, message }) => [tool, message])).toEqual([
+      [
+        'coding-standards',
+        'The coding-standards rules did not run: the engine is off (NITPICKER_ENGINE=off) or has no binary ' +
+          'for this platform. nitpicker does not start ESLint or oxlint in their place; install or fix the ' +
+          'engine to check them.',
+      ],
+    ]);
   });
 
   it.skipIf(findEngine(process.env) === undefined).each([
@@ -108,8 +122,8 @@ describe('coding-standards policy lint', () => {
     async (_, sources) => {
       const sample = project(sources);
       const [engine, eslint] = await Promise.all([
-        reported(sample, Number.POSITIVE_INFINITY, String(findEngine(process.env))),
-        reported(sample, Number.POSITIVE_INFINITY),
+        reported(sample, String(findEngine(process.env))),
+        reported(sample),
       ]);
 
       expect(engine).toEqual(eslint);

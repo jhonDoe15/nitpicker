@@ -49,7 +49,7 @@ function releasedAfter(rows: Rows, release: () => void): Rows {
 
 export function sharedCheckout(
   { repositoryRoot, ...request }: Checkout,
-  context: RunContext,
+  context: { readonly cli: Pick<MonorepoCli, 'stderr'> },
   run: (added: Added) => Rows,
 ): Rows {
   const added = addWorktree(repositoryRoot, request);

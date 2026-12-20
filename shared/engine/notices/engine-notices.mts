@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Finding } from '../../values/findings.mts';
+import type { Finding, RunNote } from '../../values/findings.mts';
 import { fieldOf, messageOf, optionalText, parseJson, textOf } from '../../values/readers.mts';
 
-type EngineNotice = {
+export type EngineNotice = {
   readonly step: string;
   readonly tool: string;
   readonly label: string;
@@ -11,7 +11,6 @@ type EngineNotice = {
   readonly reason: string;
   readonly failed: boolean;
 };
-type RunNote = { readonly tool: string; readonly message: string };
 
 const ENGINE_UNAVAILABLE_RULE = 'engine-unavailable';
 export const NO_ENGINE_REASON =
@@ -41,29 +40,40 @@ export function noJdkReason(javaHome: string): string {
   return `the engine cannot read the JDK's own classes (no jmods or lib/modules under ${javaHome})`;
 }
 
-type NoticeStep = Pick<EngineNotice, 'step' | 'tool' | 'label' | 'unchecked'>;
+export type NoticeStep = Pick<EngineNotice, 'step' | 'tool' | 'label' | 'unchecked'>;
 
 export function noticeFor(step: NoticeStep, reason: string, failed = false): EngineNotice {
   return { ...step, reason, failed };
 }
 
-function noticeOf(file: string): EngineNotice | undefined {
+type NoticeRead =
+  { readonly kind: 'read'; readonly value: unknown } | { readonly kind: 'unreadable' };
+
+function readNoticeFile(file: string): NoticeRead {
   try {
-    const value = parseJson(readFileSync(file, 'utf8'));
-    const step = optionalText(fieldOf(value, 'step')) ?? '';
-    return step === ''
-      ? undefined
-      : {
-          step,
-          tool: textOf(fieldOf(value, 'tool')),
-          label: textOf(fieldOf(value, 'label')),
-          unchecked: textOf(fieldOf(value, 'unchecked')),
-          reason: textOf(fieldOf(value, 'reason')),
-          failed: fieldOf(value, 'failed') === true,
-        };
+    return { kind: 'read', value: parseJson(readFileSync(file, 'utf8')) };
   } catch {
+    return { kind: 'unreadable' };
+  }
+}
+
+function noticeOf(file: string): EngineNotice | undefined {
+  const read = readNoticeFile(file);
+  if (read.kind === 'unreadable') {
     return undefined;
   }
+  const { value } = read;
+  const step = optionalText(fieldOf(value, 'step')) ?? '';
+  return step === ''
+    ? undefined
+    : {
+        step,
+        tool: textOf(fieldOf(value, 'tool')),
+        label: textOf(fieldOf(value, 'label')),
+        unchecked: textOf(fieldOf(value, 'unchecked')),
+        reason: textOf(fieldOf(value, 'reason')),
+        failed: fieldOf(value, 'failed') === true,
+      };
 }
 
 function noticeFilesUnder(root: string): string[] {
@@ -91,7 +101,7 @@ export function engineNoticesUnder(roots: readonly string[]): EngineNotice[] {
   return [...byStep.values()].toSorted((left, right) => left.step.localeCompare(right.step));
 }
 
-function engineNoticeMessage({ unchecked, reason, label }: EngineNotice): string {
+export function engineNoticeMessage({ unchecked, reason, label }: EngineNotice): string {
   const why = reason.replace(/\.$/u, '');
   const instead = `nitpicker does not start ${label} in their place`;
   return `${unchecked} did not run: ${why}. ${instead}; install or fix the engine to check them.`;

@@ -1,19 +1,23 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { testResourceRoots } from '../../../adapters/spring/spring-profiles.mts';
+import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
 
 const MAIN_RESOURCES = 'src/main/resources';
 const CONFIG_FOLDER = 'config';
 
 function filesIn(projectRoot: string, folder: string): string[] {
-  try {
-    return readdirSync(path.join(projectRoot, folder), { withFileTypes: true })
-      .filter((entry) => entry.isFile())
-      .map((entry) => path.posix.join(folder, entry.name));
-  } catch {
+  const directory = resolveInside(projectRoot, folder);
+  if (
+    directory === undefined ||
+    statSync(directory, { throwIfNoEntry: false })?.isDirectory() !== true
+  ) {
     return [];
   }
+  return readdirSync(directory, { withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.posix.join(folder, entry.name));
 }
 
 function resourceFolders(project: unknown): string[] {

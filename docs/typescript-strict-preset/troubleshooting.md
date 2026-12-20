@@ -24,4 +24,6 @@ finding. The ones the TypeScript, JavaScript and React presets meet:
 - [A project tool config is missing or broken](../troubleshooting.md#a-project-tool-config-is-missing-or-broken)
   for Prettier.
 - [Windows and WSL](../troubleshooting.md#windows-and-wsl): the base install needs WSL.
+- [A step did not run because the engine is off, missing or failed](../troubleshooting.md#a-step-did-not-run-because-the-engine-is-off-missing-or-failed): the lint
+  rules on the engine, coding-standards, the typed fact checks, structure or near-duplicates.
 - Every preset: [Exit code 2 and tool errors](../troubleshooting.md#exit-code-2-and-tool-errors), [no merge base](../troubleshooting.md#no-merge-base) (a shallow clone), [tests fail](../troubleshooting.md#tests-fail), [on the base](../troubleshooting.md#tests-fail-on-the-base) and [another run is in progress](../troubleshooting.md#another-run-is-in-progress).

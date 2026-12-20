@@ -6,6 +6,9 @@ import { engineEnvironment } from '../engine/engine-environment.config.mts';
 import { readEngineLinesSync } from '../engine/engine-rows.mts';
 import { runEngineSync } from '../engine/engine-run.mts';
 import { requiredSwitchCheck, type Environment } from '../processes/environment.mts';
+import { javascriptOracle } from '../engine/notices/javascript-oracle.mts';
+import { NO_ENGINE_REASON } from '../engine/notices/engine-notices.mts';
+import { noteEngineFailure, noteMissingEngine } from '../engine/notices/notice-scope.mts';
 import { canonicalTree } from './canonical/canonical.mts';
 import { logicPairs } from './proof/candidates.mts';
 import { inlinedTrees } from './proof/inline.mts';
@@ -33,6 +36,26 @@ export type SearchedSets = {
   readonly variants: Map<string, PreparedUnit>;
   readonly originalPairs: Pair[];
   readonly mixedPairs: Pair[];
+};
+
+const NEAR_DUPLICATE_STEP = {
+  step: 'near-duplicate-search',
+  tool: 'structure',
+  label: 'the JavaScript near-duplicate search',
+  unchecked: 'The near-duplicate check',
+};
+
+const UNANSWERED_SETS: SearchedSets = {
+  originals: [],
+  mixed: [],
+  variants: new Map(),
+  originalPairs: [],
+  mixedPairs: [],
+};
+
+type Search = {
+  readonly environment: Environment;
+  readonly withoutEngine: 'notice' | 'javascript';
 };
 
 const SWITCH = 'NITPICKER_NEAR_DUPLICATE_ENGINE';
@@ -92,20 +115,33 @@ function writeLines(file: string, values: readonly unknown[]): void {
   }
 }
 
+function writeInput(
+  file: string,
+  values: readonly unknown[],
+  environment: Environment,
+): string | undefined {
+  try {
+    writeLines(file, values);
+    return undefined;
+  } catch (error) {
+    const reason = `its input could not be written: ${String(error)}`;
+    checkOptional(environment, reason, error);
+    return reason;
+  }
+}
+
 function runSearch(
   units: readonly NearUnit[],
   header: unknown,
   { binary, environment }: { readonly binary: string; readonly environment: Environment },
-): OutputLine[] | undefined {
+): OutputLine[] | string {
   const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-near-'));
   try {
     const input = path.join(folder, 'units.jsonl');
     const out = path.join(folder, 'out.jsonl');
-    try {
-      writeLines(input, [header, ...units.map(({ tree }) => tree)]);
-    } catch (error) {
-      checkOptional(environment, `its input could not be written: ${String(error)}`, error);
-      return undefined;
+    const unwritten = writeInput(input, [header, ...units.map(({ tree }) => tree)], environment);
+    if (unwritten !== undefined) {
+      return unwritten;
     }
     const { status, stderr } = runEngineSync(
       ['near-duplicate-search', '--in', input, '--out', out],
@@ -115,13 +151,13 @@ function runSearch(
       },
     );
     if (status !== 0) {
-      const reason = `near-duplicate-search ended with ${String(status)}: ${stderr}`;
+      const reason = `near-duplicate-search ended with status ${String(status)}: ${stderr.trim()}`;
       checkTreesOptional(
         environment,
         reason,
         units.map(({ tree }) => tree),
       );
-      return undefined;
+      return reason;
     }
     return [...readEngineLinesSync(out, parseLine)];
   } finally {
@@ -129,16 +165,36 @@ function runSearch(
   }
 }
 
-function engineFor(sorted: readonly NearUnit[], environment: Environment): string | undefined {
+type EngineChoice =
+  | { readonly binary: string; readonly missing?: undefined }
+  | { readonly binary?: undefined; readonly missing?: string };
+
+function engineFor(sorted: readonly NearUnit[], environment: Environment): EngineChoice {
   if (environment[SWITCH] === 'off') {
-    return undefined;
+    return { missing: `the near-duplicate engine is off (${SWITCH}=off)` };
   }
   const binary = findEngine(environment);
   if (binary === undefined || new Set(sorted.map(({ id }) => id)).size !== sorted.length) {
     checkOptional(environment, 'it cannot run');
+    return binary === undefined ? { missing: NO_ENGINE_REASON } : {};
+  }
+  return { binary };
+}
+
+function unanswered(
+  { withoutEngine }: Search,
+  reason: string,
+  failed: boolean,
+): SearchedSets | undefined {
+  if (withoutEngine === 'javascript') {
     return undefined;
   }
-  return binary;
+  if (failed) {
+    noteEngineFailure(NEAR_DUPLICATE_STEP, `the engine failed: ${reason}`);
+  } else {
+    noteMissingEngine(NEAR_DUPLICATE_STEP, reason);
+  }
+  return UNANSWERED_SETS;
 }
 
 function searchHeader(sorted: readonly NearUnit[], varied: readonly NearUnit[]): unknown {
@@ -182,11 +238,18 @@ function setsOf(
 
 export function searchedSets(
   units: readonly NearUnit[],
-  environment: Environment = engineEnvironment(),
+  { environment = engineEnvironment(), withoutEngine = 'javascript' }: Partial<Search> = {},
 ): SearchedSets | undefined {
+  if (javascriptOracle() || units.length === 0) {
+    return undefined;
+  }
+  const search = { environment, withoutEngine };
   const sorted = sortedUnits(units);
   const trees = inlinedTrees(units);
-  const binary = engineFor(sorted, environment);
+  const { binary, missing } = engineFor(sorted, environment);
+  if (missing !== undefined) {
+    return unanswered(search, missing, false);
+  }
   if (binary === undefined) {
     return undefined;
   }
@@ -198,7 +261,9 @@ export function searchedSets(
     binary,
     environment,
   });
-  return lines === undefined ? undefined : setsOf(sorted, varied, lines);
+  return typeof lines === 'string'
+    ? unanswered(search, lines, true)
+    : setsOf(sorted, varied, lines);
 }
 
 export function sortedUnits(units: readonly NearUnit[]): NearUnit[] {

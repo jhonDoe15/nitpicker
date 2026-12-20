@@ -42,6 +42,7 @@ tester.run('no-hand-quoted-generated-code', rule, {
     },
   ],
   invalid: [
+    flagged(`report(\`import { x } from "\${specifier}";\`);`),
     flagged(`export const a = \`const \${local} = \${mod}["\${importedName}"]\`;`),
     flagged(`export const a = \`.default("\${attr.defaultValue}")\`;`),
     flagged(`export const a = \`import { x } from "\${specifier}";\`;`),

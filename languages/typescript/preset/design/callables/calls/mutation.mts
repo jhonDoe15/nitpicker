@@ -47,7 +47,9 @@ function assignmentMutation(outer: TypeScript.Node): string | undefined {
   const accessed = chainOf(outer, (current) =>
     isAccess(current.parent) && current.parent.expression === current ? current.parent : undefined,
   );
-  return accessed.length > 1 && isWrite(accessed.at(-1) ?? outer) ? 'assign' : undefined;
+  return accessed.length > 1 && accessed.slice(-1).some((last) => isWrite(last))
+    ? 'assign'
+    : undefined;
 }
 
 function mutationOfValue(node: TypeScript.Node): string | undefined {
