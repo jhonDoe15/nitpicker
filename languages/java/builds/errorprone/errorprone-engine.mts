@@ -27,7 +27,6 @@ import { diagnosticsFrom, engineSetOf, type Selected } from './sets/set-diagnost
 import { wholeRecordOfFile } from './skip/plan-record.mts';
 import { remainingChecks } from './skip/source-set-plan.mts';
 import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
-import { archiveLookup, type EntryHolds } from '../spotbugs/processors/processor-entries.mts';
 
 export type ErrorProneEnginePlan = {
   readonly reportDir: string;
@@ -84,19 +83,17 @@ function startReport(
   };
 }
 
-function startDiagnostics(holds: EntryHolds) {
-  return (file: string, setting: Setting): (() => EngineDiagnostic[]) => {
-    const engineSet = engineSetOf(file, setting, holds);
-    if (engineSet === undefined) {
-      return () => [];
-    }
-    const { set, levels } = engineSet;
-    const checks = engineChecksFor(set, levels);
-    const remaining = remainingChecks(set, checks.checks, levels);
-    const selected = { file, ...set, ...checks, remaining, levels };
-    const collect = startReport(selected, setting);
-    return () => diagnosticsFrom(collect(), { engineSet, selected }, setting);
-  };
+function startDiagnostics(file: string, setting: Setting): () => EngineDiagnostic[] {
+  const engineSet = engineSetOf(file, setting);
+  if (engineSet === undefined) {
+    return () => [];
+  }
+  const { set, levels } = engineSet;
+  const checks = engineChecksFor(set, levels);
+  const remaining = remainingChecks(set, checks.checks, levels);
+  const selected = { file, ...set, ...checks, remaining, levels };
+  const collect = startReport(selected, setting);
+  return () => diagnosticsFrom(collect(), { engineSet, selected }, setting);
 }
 
 function recordedWhole(
@@ -114,8 +111,8 @@ function recordedWhole(
  * the plan of every arguments file with its reason to `errorprone-plan.json` beside it, so the reason Error Prone
  * starts can be read after the run. The Java report turns the plan file into one run note per source set.
  * The source sets start as `setsLaunch` says: one `java-module` process for the sets that share build-wide
- * settings, or one call per set; the files keep arguments-file order. The sets share one `archiveLookup`, so a
- * class path jar they have in common is read once for the run and never after it.
+ * settings, or one call per set; the files keep arguments-file order. The sets read a class path jar they have in
+ * common once for the whole build, through the jar facts.
  */
 export function errorProneOnEngine(
   plan: ErrorProneEnginePlan,
@@ -133,8 +130,7 @@ export function errorProneOnEngine(
   }
   const { launch, width } = setsLaunch(plan.argumentFiles.length, hooks);
   const shared = { binary, javaHome: plan.javaHome, environment, launch };
-  const start = startDiagnostics(archiveLookup());
-  const sets = runSets(plan.argumentFiles, shared, { ...hooks, start, width });
+  const sets = runSets(plan.argumentFiles, shared, { ...hooks, start: startDiagnostics, width });
   writeFileSync(reportFile, JSON.stringify(sets.flatMap((set) => set.diagnostics)));
   writeFileSync(planFile, JSON.stringify(sets.flatMap((set) => set.records)));
 }
