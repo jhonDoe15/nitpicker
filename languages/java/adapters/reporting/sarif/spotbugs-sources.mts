@@ -38,7 +38,11 @@ function lastSourceLine(file: string, counts: Map<string, number>): number {
   return count;
 }
 
-function generatedBytecode(result: SarifResult, file: string, counts: Map<string, number>): boolean {
+function generatedBytecode(
+  result: SarifResult,
+  file: string,
+  counts: Map<string, number>,
+): boolean {
   if (file.endsWith('.groovy')) {
     return generatedGroovyMember(result);
   }
