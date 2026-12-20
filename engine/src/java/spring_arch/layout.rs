@@ -15,7 +15,7 @@ const LAYER_PACKAGES: &[&str] = &[
     "controller", "controllers", "service", "services", "repository", "repositories", "entity", "entities", "model", "models", "dto",
     "dtos", "dao", "daos", "util", "utils", "common", "web", "api", "rest", "resource", "resources", "persistence", "domain", "mapper",
     "mappers", "exception", "exceptions", "adapter", "adapters", "application", "infrastructure", "infra", "port", "ports", "usecase",
-    "usecases", "helper", "helpers",
+    "usecases", "helper", "helpers", "db", "database",
 ];
 
 /// The longest package prefix the `@SpringBootApplication` classes share; none when there is no such class or

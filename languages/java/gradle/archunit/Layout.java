@@ -21,7 +21,7 @@ final class Layout {
           "entity", "entities", "model", "models", "dto", "dtos", "dao", "daos", "util", "utils", "common",
           "web", "api", "rest", "resource", "resources", "persistence", "domain", "mapper", "mappers",
           "exception", "exceptions", "adapter", "adapters", "application", "infrastructure", "infra",
-          "port", "ports", "usecase", "usecases", "helper", "helpers");
+          "port", "ports", "usecase", "usecases", "helper", "helpers", "db", "database");
 
   private Layout() {}
 
