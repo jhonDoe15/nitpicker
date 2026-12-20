@@ -21,6 +21,7 @@ pub mod javac;
 mod magic_number;
 mod naming;
 mod pmd_sample;
+mod serial_fixtures;
 mod statements;
 pub(crate) mod pmd;
 mod thread_local_setters;
