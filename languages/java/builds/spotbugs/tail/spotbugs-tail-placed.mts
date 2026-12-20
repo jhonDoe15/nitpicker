@@ -73,7 +73,10 @@ export const TAIL_PLACED: Readonly<Record<string, Placed>> = {
     levels: { 2: ERROR },
   },
   UW_UNCOND_WAIT: { text: 'Unconditional wait', levels: { 2: WARNING } },
-  RpC_REPEATED_CONDITIONAL_TEST: { text: 'Repeated conditional tests', levels: { 1: ERROR, 2: ERROR } },
+  RpC_REPEATED_CONDITIONAL_TEST: {
+    text: 'Repeated conditional tests',
+    levels: { 1: ERROR, 2: ERROR },
+  },
   WA_NOT_IN_LOOP: { text: 'Wait not in loop', levels: { 2: WARNING } },
   WA_AWAIT_NOT_IN_LOOP: { text: 'Condition.await() not in loop', levels: { 2: WARNING } },
   SC_START_IN_CTOR: {

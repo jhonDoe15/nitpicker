@@ -24,7 +24,8 @@ const INJECTION = [
   "pmd-java:hasAnnotation('org.springframework.context.annotation.Bean')",
   ...FIELD_INJECTION,
 ];
-const VALUE_INJECTION = "pmd-java:hasAnnotation('org.springframework.beans.factory.annotation.Value')";
+const VALUE_INJECTION =
+  "pmd-java:hasAnnotation('org.springframework.beans.factory.annotation.Value')";
 const INJECTED = `self::FieldDeclaration[${[...FIELD_INJECTION, VALUE_INJECTION].join(' or ')}]`;
 
 const STARTUP = [

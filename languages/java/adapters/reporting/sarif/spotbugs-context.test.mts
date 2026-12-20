@@ -13,7 +13,12 @@ function reported(uri: string, source: string, sites: readonly Site[]): string[]
     ruleId,
     message: { text: second, arguments: [first, second] },
     locations: [
-      { physicalLocation: { artifactLocation: { uri }, region: { startLine: index + 1 } } },
+      {
+        physicalLocation: {
+          artifactLocation: { uri },
+          region: { startLine: Math.min(index + 1, source.split('\n').length) },
+        },
+      },
     ],
   }));
   const run = { tool: { driver: { name: 'SpotBugs', rules: [] } }, results };

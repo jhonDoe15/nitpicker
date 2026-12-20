@@ -83,7 +83,9 @@ describe('withoutClassesWithoutSource', () => {
 
   it('drops unlined Groovy bytecode and generated members but keeps handwritten methods', () => {
     const uri = 'Coord.groovy';
-    const root = projectWith({ [uri]: 'class Coord {\n  String key\n  boolean matches() { true }\n}' });
+    const root = projectWith({
+      [uri]: 'class Coord {\n  String key\n  boolean matches() { true }\n}',
+    });
     const cast = 'BC_VACUOUS_INSTANCEOF';
     const lazy = 'LI_LAZY_INIT_STATIC';
     const unlined = { physicalLocation: { artifactLocation: { uri } } };
@@ -129,7 +131,9 @@ describe('withoutClassesWithoutSource', () => {
     const root = projectWith({ 'Dir.kt/inner.txt': 'x' });
     const finding = {
       ruleId: 'BC_BAD_CAST_TO_ABSTRACT_COLLECTION',
-      locations: [{ physicalLocation: { artifactLocation: { uri: 'Dir.kt' }, region: { startLine: 95 } } }],
+      locations: [
+        { physicalLocation: { artifactLocation: { uri: 'Dir.kt' }, region: { startLine: 95 } } },
+      ],
     };
 
     const { log: kept, unplaced } = withoutClassesWithoutSource(log(finding), root);
