@@ -414,7 +414,7 @@ engine is found.
 | oxlint and ESLint (JS-plugin rules) | the rules of `ENGINE_PLUGIN_RULES` and, with simple settings, the testing-library rules; their findings are replayed | always: the native oxlint rules and the rules not ported run there, and an engine rule runs there for a file the engine hands back; not for the engine's rules when it is off, missing or fails | rules left to port |
 | typed lint (tsgolint) | typed rules on the engine, through TypeScript 7's compiler | for the rules and files the engine does not cover, and with no native `tsc` or `NITPICKER_TYPED_LINT_ENGINE=off`; the typed rules the engine would run do not start there when it is off, missing or fails | rules left to port |
 | coding-standards (ESLint) | the whole policy | `tools.eslint.engine = "eslint"`, a policy rule the engine lacks, or a file the engine cannot parse but the parser accepts (only those files); oxlint no longer runs it | none left |
-| effects (Java bytecode: scopes, locks, retries, async, jobs, data rules) | every rule of the tool, read from the class files | never: with the engine off or no binary for the platform, it writes one `effects/effects-unavailable` notice and runs nothing else | none left |
+| effects (Java bytecode: scopes, locks, retries, async, jobs, data rules) | every rule of the tool, read from the class files | never: with the engine off, no binary for the platform or no JDK it can read, each module gets one `effects/effects-unavailable` notice and nothing else runs; an engine that crashes or writes no report is a tool error | none left |
 | jdeps, forbiddenapis, the formatter, detekt, Kotlin PSI | nothing | always | not moved |
 
 ## In a Java run

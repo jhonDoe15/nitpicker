@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { pathInside as untypedPathInside } from '../../../../../shared/filesystem.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { keepResults } from '../../jpa/jpa-source-filters.mts';
@@ -16,13 +16,48 @@ function uriOf(result: SarifResult): unknown {
   return result.locations?.[0]?.physicalLocation?.artifactLocation?.uri;
 }
 
-function hasProjectSource(result: SarifResult, projectRoot: string): boolean {
-  const uri = uriOf(result);
-  if (typeof uri !== 'string') {
+function countLines(file: string): number {
+  try {
+    if (!statSync(file).isFile()) {
+      return Infinity;
+    }
+    const lines = readFileSync(file, 'utf8').split(/\r\n?|\n/u);
+    return lines.at(-1) === '' ? lines.length - 1 : lines.length;
+  } catch {
+    return Infinity;
+  }
+}
+
+function lastSourceLine(file: string, counts: Map<string, number>): number {
+  const cached = counts.get(file);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const count = countLines(file);
+  counts.set(file, count);
+  return count;
+}
+
+function generatedBytecode(result: SarifResult, file: string, counts: Map<string, number>): boolean {
+  if (file.endsWith('.groovy')) {
+    return generatedGroovyMember(result);
+  }
+  if (!file.endsWith('.kt') && !file.endsWith('.kts')) {
+    return false;
+  }
+  const line = fieldOf(result.locations?.[0]?.physicalLocation?.region, 'startLine');
+  return typeof line === 'number' && (line < 1 || line > lastSourceLine(file, counts));
+}
+
+function generatedGroovyMember(result: SarifResult): boolean {
+  const location = result.locations?.[0];
+  const line = fieldOf(location?.physicalLocation?.region, 'startLine');
+  if (typeof line !== 'number' || line < 1) {
     return true;
   }
-  const full = pathInside(projectRoot, uri);
-  return full !== undefined && existsSync(full);
+  const qualified = location?.logicalLocations?.[0]?.fullyQualifiedName ?? '';
+  const [signature = ''] = qualified.split('(', 1);
+  return signature.slice(signature.lastIndexOf('.') + 1).startsWith('$');
 }
 
 function fromEngine(result: SarifResult): boolean {
@@ -56,13 +91,21 @@ export function withoutClassesWithoutSource(
   log: SarifLog,
   projectRoot: string,
 ): { readonly log: SarifLog; readonly unplaced: readonly JavaFinding[] } {
+  const counts = new Map<string, number>();
   const dropped: SarifResult[] = [];
   const kept = keepResults(log, (result) => {
-    const found = hasProjectSource(result, projectRoot);
-    if (!found && fromEngine(result)) {
+    const uri = uriOf(result);
+    if (typeof uri !== 'string') {
+      return true;
+    }
+    const file = pathInside(projectRoot, uri);
+    if (file !== undefined && existsSync(file)) {
+      return fromEngine(result) || !generatedBytecode(result, file, counts);
+    }
+    if (fromEngine(result)) {
       dropped.push(result);
     }
-    return found;
+    return false;
   });
   return { log: kept, unplaced: dropped.length === 0 ? [] : [unplacedFinding(dropped)] };
 }

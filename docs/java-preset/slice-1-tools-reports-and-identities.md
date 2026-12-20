@@ -59,6 +59,20 @@ file Y, continuing with next rule` and checks the file with the other rules. Bot
   annotated `@ManyToOne` or `@OneToOne`: an entity hands out its associated entity on purpose.
   Collections and other mutable values still fail, and the message names the copy (`List.copyOf`,
   `Map.copyOf`) or a record, and the exception.
+- **SpotBugs constructor throws on Spring beans (#4168).** Known difference from SpotBugs.
+  `CT_CONSTRUCTOR_THROW` is dropped for a class annotated with a Spring stereotype
+  (`@Component`, `@Service`, `@Repository`, `@Controller`, `@RestController`), a configuration
+  annotation (`@Configuration`) or `@ConfigurationProperties`, imported from Spring or written
+  fully qualified: the container creates it, so a throwing
+  constructor cannot leave a half-built object for a finalizer attack. A nested class is matched by
+  its full chain (`Outer$Inner`), so an annotated `A.Cfg` does not hide `B$Cfg`. A custom
+  meta-annotation that carries a Spring stereotype is not followed and still reports.
+- **SpotBugs Kotlin read-only collections (#4231).** Known difference from SpotBugs. For a `.kt`
+  file, `EI_EXPOSE_REP` on a getter and `EI_EXPOSE_REP2` on a setter are dropped when the property
+  is declared as a Kotlin `List`, `Set` or `Map`, which the compiler exposes read-only, matched by the
+  nested class chain. A `MutableList`, an array, or a `List` that the file imports from elsewhere
+  (`java.util.List`) still reports. A read-only property backed by a mutable list the caller passes
+  in is no longer reported, because the declared type is all nitpicker reads.
 - **SpotBugs initialization cycles.** SpotBugs reports a static initialization cycle
   (`IC_INIT_CIRCULARITY`) once per pair of classes in it, all with the same advice. The pairs that
   connect are joined into one finding per cycle, whose message names every class in it
