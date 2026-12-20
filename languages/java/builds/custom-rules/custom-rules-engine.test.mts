@@ -161,12 +161,10 @@ function* pmdFamily(
 describe('the java custom rules beside the PMD pass', () => {
   it('sends both engine calls to one java-module request with two families', () => {
     const seen: Seen[] = [];
-    const rulesets = pmdWithCustomRules(
-      planOf(reportDir()),
-      ENVIRONMENT,
-      pmdFamily(ENVIRONMENT),
-      recordingLaunch(seen),
-    );
+    const rulesets = pmdWithCustomRules(planOf(reportDir()), ENVIRONMENT, {
+      steps: pmdFamily(ENVIRONMENT),
+      launch: recordingLaunch(seen),
+    });
 
     expect(rulesets).toEqual(['/project/pmd.xml']);
     expect(seen.map(({ argumentList, families }) => [argumentList.at(-2), families])).toEqual([
@@ -177,12 +175,10 @@ describe('the java custom rules beside the PMD pass', () => {
   it('runs the PMD call alone, as before, when there are no custom rules', () => {
     const seen: Seen[] = [];
     const environment = { NITPICKER_ENGINE: process.execPath };
-    pmdWithCustomRules(
-      planOf(reportDir()),
-      environment,
-      pmdFamily(environment),
-      recordingLaunch(seen),
-    );
+    pmdWithCustomRules(planOf(reportDir()), environment, {
+      steps: pmdFamily(environment),
+      launch: recordingLaunch(seen),
+    });
 
     expect(seen).toEqual([{ argumentList: [...PMD_ARGUMENTS, '--jdk', '/jdk'], families: 0 }]);
   });
@@ -190,12 +186,10 @@ describe('the java custom rules beside the PMD pass', () => {
   it('runs the custom rules call alone when PMD makes no engine call', () => {
     const seen: Seen[] = [];
     const directory = reportDir();
-    pmdWithCustomRules(
-      planOf(directory),
-      ENVIRONMENT,
-      pmdFamily(ENVIRONMENT, { onEngine: false }),
-      recordingLaunch(seen),
-    );
+    pmdWithCustomRules(planOf(directory), ENVIRONMENT, {
+      steps: pmdFamily(ENVIRONMENT, { onEngine: false }),
+      launch: recordingLaunch(seen),
+    });
 
     expect(seen.map(({ argumentList }) => argumentList.at(-1))).toEqual([
       path.join(directory, CUSTOM_RULES_REPORT),
@@ -206,12 +200,10 @@ describe('the java custom rules beside the PMD pass', () => {
   it('keeps the custom rules run when the PMD family fails, and then throws its error', () => {
     const directory = reportDir();
     expect(() =>
-      pmdWithCustomRules(
-        planOf(directory),
-        ENVIRONMENT,
-        pmdFamily(ENVIRONMENT, { fails: true }),
-        recordingLaunch([]),
-      ),
+      pmdWithCustomRules(planOf(directory), ENVIRONMENT, {
+        steps: pmdFamily(ENVIRONMENT, { fails: true }),
+        launch: recordingLaunch([]),
+      }),
     ).toThrow('the PMD family failed');
     expect(existsSync(path.join(directory, CUSTOM_RULES_RUN))).toBe(true);
   });

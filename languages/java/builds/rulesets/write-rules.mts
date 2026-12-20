@@ -43,12 +43,10 @@ function writePmdRulesets(plan: RulesPlan): void {
   const engine = enginePlanOf(plan['engine'], reportDir, guards);
   if (engine !== undefined) {
     const log = process.stderr;
-    const rulesets = pmdWithCustomRules(
-      engine,
-      process.env,
-      pmdSteps(engine, process.env, { log }),
-      moduleLaunch(engineLaunch({}, 'detached'), { log }),
-    );
+    const rulesets = pmdWithCustomRules(engine, process.env, {
+      steps: pmdSteps(engine, process.env, { log }),
+      launch: moduleLaunch(engineLaunch({}, 'detached'), { log }),
+    });
     writeFileSync(path.join(reportDir, PMD_RUN_RULESETS_LIST), rulesets.join(','));
   }
 }

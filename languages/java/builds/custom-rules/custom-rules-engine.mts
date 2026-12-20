@@ -3,14 +3,12 @@ import path from 'node:path';
 import { CUSTOM_PREFIX } from '../../../../shared/custom-rules/findings.mts';
 import { ruleHeaderOf, type RuleHeader } from '../../../../shared/custom-rules/rule-headers.mts';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
-import {
-  engineLaunch,
-  type EngineEnvironment,
-  type EngineLaunch,
-  type EngineRun,
-  type EngineStart,
+import type {
+  EngineEnvironment,
+  EngineLaunch,
+  EngineRun,
+  EngineStart,
 } from '../../../../shared/engine/engine-run.mts';
-import { moduleLaunch } from '../../../../shared/engine/module/module-launch.mts';
 import {
   runSteps,
   runStepsTogether,
@@ -86,7 +84,7 @@ function failureOf({ status, stderr }: EngineRun): { readonly failure?: string }
  * Runs the project's `java` custom rules on the module's sources with the module's classpath, so `type` and
  * `subtypeOf` see library types; writes what ran next to the engine's report for the Java analyzer to read.
  */
-export function* customRulesSteps(
+function* customRulesSteps(
   plan: CustomRulesPlan,
   environment: EngineEnvironment,
 ): EngineSteps<void> {
@@ -127,13 +125,12 @@ function thrownBy(outcome: StepsOutcome | undefined): void {
 export function pmdWithCustomRules(
   plan: CustomRulesPlan,
   environment: EngineEnvironment,
-  pmd: EngineSteps<readonly string[]>,
-  launch: EngineLaunch = moduleLaunch(engineLaunch({}, 'detached')),
+  pmd: { readonly steps: EngineSteps<readonly string[]>; readonly launch: EngineLaunch },
 ): string[] {
-  const [custom, rulesets] = runStepsTogether([customRulesSteps(plan, environment), pmd], {
-    launch,
+  const [custom, rulesets] = runStepsTogether([customRulesSteps(plan, environment), pmd.steps], {
+    launch: pmd.launch,
   });
   thrownBy(rulesets);
   thrownBy(custom);
-  return rulesets?.ok === true ? textsOf(rulesets.value) : [];
+  return textsOf(fieldOf(rulesets, 'value'));
 }

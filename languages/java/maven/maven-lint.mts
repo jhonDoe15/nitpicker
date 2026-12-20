@@ -18,6 +18,8 @@ import { pmdSteps, withoutEngineReports } from '../builds/rulesets/engine/pmd-en
 import { pmdSafeRulesets } from '../builds/rulesets/engine/safe/pmd-safe.mts';
 import { jdkHome } from './programs/jdk-home.mts';
 import { pmdWithCustomRules } from '../builds/custom-rules/custom-rules-engine.mts';
+import { engineLaunch } from '../../../shared/engine/engine-run.mts';
+import { moduleLaunch } from '../../../shared/engine/module/module-launch.mts';
 
 export { javaFiles } from './lint/java-files.mts';
 export { runSpotbugs } from './security/spotbugs-run.mts';
@@ -117,7 +119,10 @@ function rulesetsToRun(options: PmdOptions, files: { aux: string; dirs: string[]
     },
     environment,
   );
-  return pmdWithCustomRules(plan, environment, pmdPass);
+  return pmdWithCustomRules(plan, environment, {
+    steps: pmdPass,
+    launch: moduleLaunch(engineLaunch({}, 'detached')),
+  });
 }
 
 function pmdArguments(files: { report: string; rulesets: string[]; aux: string; dirs: string[] }) {

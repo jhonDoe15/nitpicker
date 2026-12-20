@@ -24,7 +24,7 @@ function matchesWhole(pattern: string, file: string): boolean {
   return new RegExp(`^(?:${portable.source})$`).test(file);
 }
 
-export function covers({ include, exclude }: RulesetScope, file: string): boolean {
+function covers({ include, exclude }: RulesetScope, file: string): boolean {
   return (
     !exclude.some((pattern) => matchesWhole(pattern, file)) ||
     include.some((pattern) => matchesWhole(pattern, file))
