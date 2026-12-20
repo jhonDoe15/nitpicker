@@ -33,7 +33,7 @@ pub(super) fn describes(desc: &str) -> String {
     let element = desc.trim_start_matches('[');
     let dimensions = desc.len() - element.len();
     let name = match element.as_bytes().first() {
-        Some(b'L') => binary(&element[1..element.len() - 1]),
+        Some(b'L') => binary(element[1..].trim_end_matches(';')),
         Some(code) => primitive(*code).to_string(),
         None => String::new(),
     };
@@ -78,7 +78,7 @@ impl<'a> Scan<'a> {
             if deprecated && desc == DEPRECATED {
                 continue;
             }
-            self.class_suppressed |= self.matches_suppress(&desc[1..desc.len() - 1]);
+            self.class_suppressed |= self.matches_suppress(desc.get(1..).unwrap_or_default().trim_end_matches(';'));
             let found = self.checker.annotation(&desc);
             self.report(found, "annotation on class declaration".into(), -1, None);
         }

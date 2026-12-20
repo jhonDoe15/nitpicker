@@ -153,3 +153,38 @@ fn a_signature_after_ignore_unresolvable_that_does_not_resolve_is_skipped() {
     assert!(written.contains("Forbidden class/interface use: java.util.Date"));
     assert!(!written.contains("does.not.Exist"));
 }
+
+fn zipped(folder: &Path, target: &Path) {
+    let mut writer = zip::ZipWriter::new(std::fs::File::create(target).expect("archive"));
+    let options = zip::write::SimpleFileOptions::default();
+    let mut pending = vec![folder.to_path_buf()];
+    while let Some(next) = pending.pop() {
+        for entry in std::fs::read_dir(&next).expect("folder").map(|entry| entry.expect("entry").path()) {
+            if entry.is_dir() {
+                pending.push(entry);
+                continue;
+            }
+            let name = entry.strip_prefix(folder).expect("inside").to_string_lossy().replace('\\', "/");
+            writer.start_file(name, options).expect("entry");
+            std::io::Write::write_all(&mut writer, &std::fs::read(&entry).expect("class")).expect("bytes");
+        }
+    }
+    writer.finish().expect("archive");
+}
+
+#[test]
+fn a_class_path_file_is_read_as_an_archive_whatever_its_name() {
+    let Some(jdk) = jdk() else { return };
+    let archive = temp("library.bak");
+    zipped(&fixtures().join("shipped/library"), &archive);
+    let out = temp("archived");
+    let classes = fixtures().join("shipped/classes");
+    let output = run(&jdk, &shipped_signatures(), &archive, &[&classes], &out);
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let written = std::fs::read_to_string(&out).expect("report");
+    let _ = std::fs::remove_file(&out);
+    let _ = std::fs::remove_file(&archive);
+    let wanted = std::fs::read_to_string(root().join("expected/forbidden-apis-shipped.txt")).expect("expected");
+    let (found, _) = written.trim_end().rsplit_once('\n').expect("a summary line");
+    assert_eq!(found.lines().collect::<Vec<_>>(), wanted.trim_end().lines().collect::<Vec<_>>());
+}

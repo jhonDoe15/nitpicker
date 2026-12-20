@@ -3,7 +3,7 @@
 use crate::java::bytecode::class::{ClassFile, Options};
 use crate::java::effects::classes::store::{Entry, Jar, Store};
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 pub const POLYMORPHIC_DESC: &str = "([Ljava/lang/Object;)Ljava/lang/Object;";
@@ -88,7 +88,7 @@ impl Classes {
         let source = |entry: &String| match store.entry(entry) {
             Entry::Folder(folder) => Some(Source::Folder(folder)),
             Entry::Archive(jar) => Some(Source::Archive(jar)),
-            Entry::Neither => None,
+            Entry::Neither => Path::new(entry).is_file().then(|| store.jar(Path::new(entry))).flatten().map(Source::Archive),
         };
         let path = entries.iter().filter_map(source).collect();
         Classes { store, path, known: Mutex::default() }

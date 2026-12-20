@@ -46,8 +46,6 @@ tasks.register('nitpickerForbiddenApis') { task ->
             signatures      : new File(rulesDir, 'forbidden-apis.txt').absolutePath,
             javaHome        : launcher.metadata.installationPath.asFile.absolutePath,
         ])
-        // The engine checks first and leaves the report; the command line is built and forbiddenapis runs only
-        // when it did not. Both run on a Gradle worker, so the project's other tool tasks run meanwhile.
         toolHost.inWorker(task) { ExecOperations exec ->
             writeRules('forbidden-apis-engine', enginePlan)
             if (reportFile.exists()) {

@@ -9,9 +9,11 @@
 //! read, or no class files at all.
 //!
 //! Known differences from the tool: every folder is scanned, where the tool reads the first `-d` it is given;
-//! classes come out in name order, not in the order of Java's hash map; type annotations inside method bodies are
+//! classes come out in name order, not in the order of Java's hash map, and a class in several folders is
+//! reported once, from the first folder; type annotations inside method bodies are
 //! not read (none of nitpicker's signatures bans an annotation type); a multi-release jar is read at its base
-//! version and the `Class-Path` of a jar manifest is not followed.
+//! version and the `Class-Path` of a jar manifest is not followed; a line number of 0 in a `LineNumberTable` is
+//! not a line (the tool reports `File.java:0`), which javac never writes.
 mod lookup;
 mod report;
 mod scan;
@@ -22,7 +24,7 @@ use crate::java::bytecode::extras;
 use lookup::Classes;
 use rayon::prelude::*;
 use scan::{Checker, Scan};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const SUPPRESS_ANNOTATIONS: [&str; 1] = ["de.thetaphi.forbiddenapis.SuppressForbidden"];
 
@@ -45,7 +47,7 @@ struct Checked {
     violations: Vec<report::Violation>,
 }
 
-fn check(path: &PathBuf, classes: &Classes, signatures: &signatures::Signatures, suppress: &[String]) -> Result<Checked, String> {
+fn check(path: &Path, classes: &Classes, signatures: &signatures::Signatures, suppress: &[String]) -> Result<Checked, String> {
     let bytes = std::fs::read(path).map_err(|problem| format!("cannot read {}: {problem}", path.display()))?;
     let options = Options { skip_frames: true, ..Options::default() };
     let broken = |why: crate::java::bytecode::pool::Malformed| format!("cannot read the class file {}: {}", path.display(), why.0);
@@ -84,7 +86,7 @@ pub fn run(args: &[String]) {
     let checked: Result<Vec<Checked>, String> = files.par_iter().map(|path| check(path, &classes, &signatures, &suppress)).collect();
     let mut checked = checked.unwrap_or_else(|why| hand_back(&why));
     checked.sort_by(|first, second| first.name.cmp(&second.name));
-    checked.dedup_by(|later, earlier| later.name == earlier.name && std::mem::swap(earlier, later) == ());
+    checked.dedup_by(|later, earlier| later.name == earlier.name);
     let errors: usize = checked.iter().map(|class| class.violations.len()).sum();
     let mut text = String::new();
     for class in &checked {
