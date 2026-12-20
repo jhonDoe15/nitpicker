@@ -54,6 +54,9 @@ ruleTester.run('no-null-branch-fall-through', rule, {
     'function f(x) { if (x == null) { log("none"); fail("no x"); } return x.name; }',
     'function f(x) { if (x == null) { log("none"); this.die(); } return x.name; }',
     'function stop() { throw new Error("stop"); } function f(x) { if (x == null) { log("none"); stop(); } return x.name; }',
+    'export function stop() { throw new Error("stop"); } function f(x) { if (x == null) { log("none"); stop(); } return x.name; }',
+    'export const stop = () => { throw new Error("stop"); }; function f(x) { if (x == null) { log("none"); stop(); } return x.name; }',
+    'export { f }; function f(x) { if (x === null) { throw new Error("none"); } return x.name; }',
   ]),
   invalid: [
     example,

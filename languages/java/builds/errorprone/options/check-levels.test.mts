@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_ERRORS_AS_WARNINGS, checkLevels, type CheckLevels } from './check-levels.mts';
-import { narrowedPlan, narrowedRun } from './narrowed-flags.mts';
+import {
+  ALL_ERRORS_AS_WARNINGS,
+  checkLevels,
+  checksNamed,
+  type CheckLevels,
+} from './check-levels.mts';
+import { narrowedPlan, narrowedRun } from '../skip/narrowed-flags.mts';
 import { lombokOff, runnerLevels } from './runner-levels.mts';
 
 const SHOWN = [
@@ -198,5 +203,11 @@ describe('narrowedRun', () => {
       plan: { kind: 'none' },
       flags: [],
     });
+  });
+});
+
+describe('checksNamed', () => {
+  it('is empty for a name no check carries', () => {
+    expect(checksNamed('NotACheckName')).toStrictEqual([]);
   });
 });

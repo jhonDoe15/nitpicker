@@ -2,6 +2,12 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
+  clearEngineNotice,
+  engineReasonOf,
+  noticeFor,
+  writeEngineNotice,
+} from '../../../../../shared/engine/notices/engine-notices.mts';
+import {
   runEngineSync,
   writtenFile,
   type EngineCall,
@@ -29,8 +35,9 @@ import {
   ENGINE_FALLBACK,
   fellBack,
   handBackReason,
-  logFallback,
+  projectStop,
   spawnedLoadCheck,
+  unavailableReason,
   stopBeforeEngine,
   type LoadCheck,
 } from './pmd-fallback.mts';
@@ -133,18 +140,35 @@ function pmdRulesets(
   });
 }
 
+const PMD_STEP = {
+  step: 'pmd',
+  tool: 'pmd',
+  label: 'PMD',
+  unchecked: "nitpicker's PMD rules that run on the engine",
+};
+
 function engineRun(
   plan: PmdEnginePlan,
   rules: readonly EngineRule[],
-  { start, log }: { readonly start: () => EngineRun; readonly log: EngineLog | undefined },
+  start: () => EngineRun,
 ): unknown {
   writeFileSync(path.join(plan.reportDir, ENGINE_RULES), JSON.stringify(rules));
   const { status, stderr } = start();
   if (status !== 0) {
-    logFallback(plan.reportDir, log, [stderr]);
-    return undefined;
+    throw new Error(stderr.trim() === '' ? `exit status ${String(status)}` : stderr.trim());
   }
   return javaReport(parseJson(readFileSync(path.join(plan.reportDir, ENGINE_REPORT), 'utf8')));
+}
+
+function notChecked(
+  plan: PmdEnginePlan,
+  splits: ReadonlyMap<string, Split>,
+  { reason, failed }: { readonly reason: string; readonly failed: boolean },
+): string[] {
+  withoutEngineReports(plan.reportDir);
+  writeEngineNotice(plan.reportDir, noticeFor(PMD_STEP, reason, failed));
+  const ours = new Map([...splits].filter(([file]) => !plan.project.includes(file)));
+  return pmdRulesets(plan, ours, []);
 }
 
 function engineStart(plan: PmdEnginePlan, { binary, environment, run }: EngineCall): EngineRun {
@@ -185,6 +209,7 @@ export function withoutEngineReports(reportDir: string): void {
   for (const name of [ENGINE_SARIF, ENGINE_LOG, ENGINE_REPORT, ENGINE_FALLBACK, CONTEXT_MARKS]) {
     rmSync(path.join(reportDir, name), { force: true });
   }
+  clearEngineNotice(reportDir, PMD_STEP.step);
 }
 
 type EngineReport = {
@@ -224,27 +249,30 @@ function rulesetsAfterEngine(
   hooks: Hooks,
 ): string[] {
   const { run, log, loadCheck } = hooks;
-  const binary = findEngine(environment);
-  if (binary === undefined) {
-    return [...plan.rulesets];
-  }
   const found = engineSplits(plan);
   const rules = [...found.splits.values()].flatMap((split) =>
     split.onEngine.map((rule) => engineRule(rule, split, split.vouched.has(rule.name))),
   );
+  const binary = findEngine(environment);
+  const unavailable = rules.length === 0 ? undefined : unavailableReason(plan, binary);
+  if (unavailable !== undefined) {
+    return projectStop(plan, found) === undefined
+      ? notChecked(plan, found.splits, { reason: unavailable, failed: false })
+      : fellBack(plan, log, []);
+  }
   const stop = stopBeforeEngine({ plan, found, rules, loadCheck });
   if (stop !== undefined) {
     return fellBack(plan, log, stop);
   }
-  const report = engineRun(plan, [...rules, ...contextMarkRules()], {
-    start() {
-      return engineStart(plan, { binary, environment, run });
-    },
-    log,
-  });
-  return report === undefined
-    ? [...plan.rulesets]
-    : withEngineReport({ plan, splits: found.splits, report, log });
+  let report: unknown;
+  try {
+    report = engineRun(plan, [...rules, ...contextMarkRules()], () =>
+      engineStart(plan, { binary: textOf(binary), environment, run }),
+    );
+  } catch (error) {
+    return notChecked(plan, found.splits, { reason: engineReasonOf(error), failed: true });
+  }
+  return withEngineReport({ plan, splits: found.splits, report, log });
 }
 
 export function pmdRulesetsWithEngine(

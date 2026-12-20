@@ -6,6 +6,7 @@ const tester = typescriptRuleTester();
 
 tester.run('require-test-process-timeout', withoutFixes(ruleModule(rule)), {
   valid: [
+    "import { execSync } from 'node:child_process'; getShell().execSync('tool');",
     "import { spawnSync } from 'node:child_process'; spawnSync('tool', [], { timeout: 1 });",
     "import { execSync } from 'child_process'; const SECOND = 1000; const OPTIONS = { timeout: SECOND * 90 }; execSync('tool', OPTIONS);",
     "import * as cp from 'node:child_process'; cp.execFileSync('tool', { timeout: 1000 } as const);",

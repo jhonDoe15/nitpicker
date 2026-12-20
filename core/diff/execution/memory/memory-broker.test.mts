@@ -265,6 +265,18 @@ describe('broker semaphore', () => {
       '{"id":1,"release":true}\n',
     ]);
   });
+
+  it('grants an immediate lease at once when the connection is lost before the answer', async () => {
+    const socket = new FakeBrokerSocket();
+    const asked = brokerSemaphore('/broker', () => socket).tryAcquire(10, () => undefined);
+    socket.emit('close');
+    const release = await asked;
+
+    release?.();
+
+    expect(release).toBeTypeOf('function');
+    expect(socket.sent).toEqual(['encoding', 'ref', '{"id":1,"acquire":10,"now":true}\n']);
+  });
 });
 
 describe('resident leases', () => {
@@ -417,6 +429,7 @@ function fakeLeaseSocket(): LeaseSocket & { sent: string[]; destroyed: boolean }
 
 class FakeBrokerSocket extends EventEmitter implements BrokerSocket {
   readonly sent: string[] = [];
+  private closed = false;
 
   setEncoding(): void {
     this.sent.push('encoding');
@@ -436,6 +449,9 @@ class FakeBrokerSocket extends EventEmitter implements BrokerSocket {
   }
 
   destroy(): void {
-    this.emit('close');
+    if (!this.closed) {
+      this.closed = true;
+      this.emit('close');
+    }
   }
 }

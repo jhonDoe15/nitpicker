@@ -1,20 +1,13 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { temporaryTrees } from '../../../../test-support/temporary-trees.mts';
 import { contextMarkRules, readContextMarks, withoutContextMarks } from './context-marks.mts';
 
-const folders: string[] = [];
-afterEach(() => {
-  for (const folder of folders.splice(0)) {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+const trees = temporaryTrees('nitpicker-marks-');
+afterEach(trees.cleanup);
 
 function reportDir(): string {
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-marks-'));
-  folders.push(folder);
-  return folder;
+  return trees.tree();
 }
 
 const row = (rule: string, file: string, line: number) => ({

@@ -9,7 +9,8 @@
 // Each line of the list is the path to read, a tab, and the path to report.
 import { readFileSync, writeFileSync } from 'node:fs';
 import * as parser from '@typescript-eslint/parser';
-import { Linter } from 'eslint';
+import { type ESLint, Linter, type Rule } from 'eslint';
+import { isRuleModule } from '../../shared/values/readers.mts';
 import globals from 'globals';
 import testingLibrary from 'eslint-plugin-testing-library';
 
@@ -47,12 +48,19 @@ const directoryRules: Record<string, unknown> =
     : await (
         await import('../../languages/typescript/preset/eslint-plugin/plugin-rules.mts')
       ).ruleModulesNamed(ownNames);
-const plugins =
+function ownRule(name: string): Rule.RuleModule {
+  const rule = directoryRules[name];
+  if (!isRuleModule(rule)) {
+    throw new TypeError(`${name} is not an ESLint rule module`);
+  }
+  return rule;
+}
+const plugins: Record<string, ESLint.Plugin> =
   own === undefined
     ? { 'testing-library': testingLibrary }
     : {
         nitpicker: {
-          rules: Object.fromEntries(ownNames.map((name) => [name, directoryRules[name]])),
+          rules: Object.fromEntries(ownNames.map((name) => [name, ownRule(name)])),
         },
       };
 const enabled =

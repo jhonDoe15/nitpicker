@@ -1,7 +1,6 @@
 import type { Linter } from 'eslint';
-import tseslint from 'typescript-eslint';
-import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { type ParserOptions, linterConfigs } from '../typed/config-types.mts';
+import { tseslint, nitpickerRules } from '../registry/policy-plugins.mts';
 
 const SYNTAX_RULES = {
   'array-callback-return': ['error', { allowImplicit: false, checkForEach: false }],

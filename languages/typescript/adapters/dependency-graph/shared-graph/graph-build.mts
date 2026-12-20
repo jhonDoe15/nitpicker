@@ -1,6 +1,6 @@
 import type { SpawnSyncReturns } from 'node:child_process';
 import { TransientBuildError } from '../../../../../core/tooling/build-once/build-once.mts';
-import { spawnSyncWithOutputFile } from '../../typed/tooling.mts';
+import { spawnSyncWithOutputFile } from '../../../../../core/tooling/output-file/output-file.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../../shared/processes/deadlines.mts';
 import {
   type ProcessResult,

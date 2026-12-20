@@ -53,12 +53,22 @@ describe('runSteps', () => {
       }
     }
 
-    expect(() =>
+    expect(() => {
       runSteps(withCleanup(), () => {
         throw new Error('spawn failed');
-      }),
-    ).toThrow('spawn failed');
+      });
+    }).toThrow('spawn failed');
     expect(cleaned).toStrictEqual(['a']);
+  });
+
+  it('throws when a family yields no call before it ends', () => {
+    const broken = Object.assign(family(['a'], []), {
+      next: () => ({ done: false, value: undefined }),
+    });
+
+    expect(() => runSteps(broken, () => DONE)).toThrow(
+      'The engine steps stopped before they finished',
+    );
   });
 });
 
@@ -98,8 +108,24 @@ describe('runStepsTogether', () => {
       launch: recording([]),
     });
 
-    expect(outcomes[0]).toMatchObject({ ok: false, error: new Error('bad report') });
+    expect(outcomes[0]).toStrictEqual({ ok: false, error: new Error('bad report') });
     expect(outcomes[1]).toStrictEqual({ ok: true, value: 'a:1' });
+  });
+
+  it('runs a call with a deadline of its own as its own engine process by default', () => {
+    function* timed(): EngineSteps<number | undefined> {
+      const ran = yield {
+        argumentList: ['-e', 'process.exit(3)'],
+        binary: process.execPath,
+        environment: { ...process.env },
+        timeoutMs: 60_000,
+      };
+      return ran.status;
+    }
+
+    const outcomes = runStepsTogether([timed()], { launch: recording([]) });
+
+    expect(outcomes).toStrictEqual([{ ok: true, value: 3 }]);
   });
 
   it('starts a call with a deadline of its own beside the shared launch', () => {
@@ -165,7 +191,7 @@ describe('runStepsTogether', () => {
 
     const outcomes = runStepsTogether([withCleanup(), family(['a'], [])], { launch });
 
-    expect(outcomes[0]).toMatchObject({ ok: false, error: new Error('no temporary folder') });
+    expect(outcomes[0]).toStrictEqual({ ok: false, error: new Error('no temporary folder') });
     expect(outcomes[1]).toStrictEqual({ ok: true, value: 'a:0' });
     expect(cleaned).toStrictEqual(['x']);
   });

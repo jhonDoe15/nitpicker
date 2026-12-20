@@ -2,6 +2,7 @@ import { configError } from '../../../../shared/config.mts';
 import { GitCommandError, listRemotes, runGit } from './command.mts';
 
 type BaseChoice = { readonly baseRef: string; readonly source: string };
+type Distance = { readonly ahead: number; readonly behind: number };
 
 type BaseRequest = {
   readonly repositoryRoot: string;
@@ -29,6 +30,13 @@ const BRANCH_REF_PREFIX = 'refs/heads/';
 const HEAD_SYNTAX = /^(?:HEAD|@)(?:$|[~^@{])|@\{/u;
 
 const LOCAL_DEFAULT_BRANCHES = ['main', 'master'];
+const INTEGRATION_BRANCH = 'integration';
+const UPSTREAM_REMOTE = 'upstream';
+const ORIGIN_REMOTE = 'origin';
+const UNRESOLVED_DISTANCE: Distance = {
+  ahead: Number.MAX_SAFE_INTEGER,
+  behind: Number.MAX_SAFE_INTEGER,
+};
 
 const NO_BASE_OPTIONS = [
   'Pass --base <ref>, set "base" in nitpicker.config.json,',
@@ -89,9 +97,7 @@ function inferredBase(repositoryRoot: string, staged: boolean): BaseChoice {
   const branch = currentBranch(repositoryRoot);
   const onDefault = defaultBranchAtHead(repositoryRoot, branch);
   const found =
-    remoteBase(repositoryRoot, remotes) ??
-    upstreamBase(repositoryRoot, branch) ??
-    localBranchBase(repositoryRoot, onDefault);
+    nearestBase(repositoryRoot, remotes, branch) ?? localBranchBase(repositoryRoot, onDefault);
   if (found === undefined && staged) {
     return { baseRef: 'HEAD', source: 'staged, no remote base' };
   }
@@ -102,7 +108,7 @@ function inferredBase(repositoryRoot: string, staged: boolean): BaseChoice {
 }
 
 function remoteBase(repositoryRoot: string, remotes: readonly string[]): BaseChoice | undefined {
-  const remote = remotes.includes('upstream') ? 'upstream' : 'origin';
+  const remote = remoteNameOf(remotes);
   const remoteHead = gitOrUndefined(repositoryRoot, [
     'symbolic-ref',
     '--quiet',
@@ -137,6 +143,51 @@ function upstreamBase(repositoryRoot: string, branch: string | undefined): BaseC
     `${branch}@{upstream}`,
   ])?.trim();
   return isNonEmpty(upstream) ? { baseRef: upstream, source: 'upstream' } : undefined;
+}
+
+function nearestBase(
+  repositoryRoot: string,
+  remotes: readonly string[],
+  branch: string | undefined,
+): BaseChoice | undefined {
+  const integration = `${remoteNameOf(remotes)}/${INTEGRATION_BRANCH}`;
+  const choices = [
+    remoteBase(repositoryRoot, remotes),
+    commitOf(repositoryRoot, `refs/remotes/${integration}`) === undefined
+      ? undefined
+      : { baseRef: integration, source: 'integration' },
+    upstreamBase(repositoryRoot, branch),
+  ].filter((choice): choice is BaseChoice => choice !== undefined);
+  const [nearest] = choices.length > 1 ? closestFirst(repositoryRoot, choices) : choices;
+  return nearest;
+}
+
+function closestFirst(repositoryRoot: string, choices: readonly BaseChoice[]): BaseChoice[] {
+  return choices
+    .map((choice, index) => ({ choice, index, ...distanceOf(repositoryRoot, choice.baseRef) }))
+    .sort(
+      (left, right) =>
+        left.ahead - right.ahead || left.behind - right.behind || left.index - right.index,
+    )
+    .map(({ choice }) => choice);
+}
+
+function distanceOf(repositoryRoot: string, baseRef: string): Distance {
+  const counts = gitOrUndefined(repositoryRoot, [
+    'rev-list',
+    '--left-right',
+    '--count',
+    `HEAD...${baseRef}`,
+  ]);
+  const match = /^(\d+)\s+(\d+)$/u.exec(counts?.trim() ?? '');
+  if (match === null) {
+    return UNRESOLVED_DISTANCE;
+  }
+  return { ahead: Number(match[1]), behind: Number(match[2]) };
+}
+
+function remoteNameOf(remotes: readonly string[]): string {
+  return remotes.includes(UPSTREAM_REMOTE) ? UPSTREAM_REMOTE : ORIGIN_REMOTE;
 }
 
 function defaultBranchAtHead(
@@ -178,10 +229,10 @@ function remoteGap(remotes: readonly string[]): string {
   if (remotes.length === 0) {
     return 'no remote';
   }
-  if (!remotes.includes('origin') && !remotes.includes('upstream')) {
+  if (!remotes.includes(ORIGIN_REMOTE) && !remotes.includes(UPSTREAM_REMOTE)) {
     return `no origin or upstream remote (remotes: ${remotes.join(', ')})`;
   }
-  const remote = remotes.includes('upstream') ? 'upstream' : 'origin';
+  const remote = remoteNameOf(remotes);
   return `no ${remote}/HEAD, origin/main or origin/master`;
 }
 

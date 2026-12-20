@@ -1,8 +1,9 @@
 import { requiredString } from '../schema/values.mts';
 import { parseEntryList } from './entry-list.mts';
 
-/** A line an analyzer reports about how its run went, such as which tool steps it skipped and why. */
-export type RunNote = { readonly tool: string; readonly message: string };
+import type { RunNote } from '../../../../shared/values/findings.mts';
+
+export type { RunNote };
 type RunNoteEntry = RunNote & {
   readonly snapshot: string;
   readonly rule: string;

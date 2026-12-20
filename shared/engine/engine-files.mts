@@ -4,11 +4,14 @@ import path from 'node:path';
 import { findEngine } from './engine-binary.mts';
 import { runEngineSync } from './engine-run.mts';
 import { requiredSwitchCheck, type Environment } from '../processes/environment.mts';
+import { NO_ENGINE_REASON, type NoticeStep } from './notices/engine-notices.mts';
+import { noteEngineFailure, noteMissingEngine, UNANSWERED } from './notices/notice-scope.mts';
 
 export type ListedFile = { readonly path: string; readonly display: string };
 
 export type { Environment } from '../processes/environment.mts';
 type Run = { readonly files: readonly ListedFile[]; readonly environment: Environment };
+type Ran<Result> = { readonly result: Result } | { readonly failure: string };
 
 const TIME_LIMIT_MS = 30 * 60 * 1000;
 const SWITCH = 'NITPICKER_STRUCTURE_ENGINE';
@@ -20,16 +23,51 @@ export function isListable({ path: file, display }: ListedFile): boolean {
 
 const checkNotRequired = requiredSwitchCheck(SWITCH);
 
+function failedRun<Result>(
+  environment: Environment,
+  failure: string,
+  cause?: unknown,
+): Ran<Result> {
+  checkNotRequired(environment, failure, cause);
+  return { failure };
+}
+
 function readOutput<Result>(
   out: string,
   read: (out: string) => Result,
   environment: Environment,
-): Result | undefined {
+): Ran<Result> {
   try {
-    return read(out);
+    return { result: read(out) };
   } catch (error) {
-    checkNotRequired(environment, `its output could not be read: ${String(error)}`, error);
-    return undefined;
+    return failedRun(environment, `its output could not be read: ${String(error)}`, error);
+  }
+}
+
+type Located = { readonly binary: string } | { readonly missing: string };
+
+function located(environment: Environment): Located {
+  if (environment[SWITCH] === 'off') {
+    return { missing: `the structure engine is off (${SWITCH}=off)` };
+  }
+  const binary = findEngine(environment);
+  if (binary === undefined) {
+    checkNotRequired(environment, 'there is no engine binary');
+    return { missing: NO_ENGINE_REASON };
+  }
+  return { binary };
+}
+
+function ranEngine<Result>(
+  command: string,
+  run: Run & { readonly binary: string },
+  read: (out: string) => Result,
+): Ran<Result> {
+  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-structure-'));
+  try {
+    return outputIn(folder, { command, ...run }, read);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
   }
 }
 
@@ -38,20 +76,36 @@ export function engineOutput<Result>(
   { files, environment }: Run,
   read: (out: string) => Result,
 ): Result | undefined {
-  if (environment[SWITCH] === 'off' || files.length === 0) {
+  if (files.length === 0) {
     return undefined;
   }
-  const binary = findEngine(environment);
-  if (binary === undefined) {
-    checkNotRequired(environment, 'there is no engine binary');
+  const engine = located(environment);
+  if ('missing' in engine) {
     return undefined;
   }
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-structure-'));
-  try {
-    return outputIn(folder, { command, files, environment, binary }, read);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
+  const ran = ranEngine(command, { files, environment, binary: engine.binary }, read);
+  return 'result' in ran ? ran.result : undefined;
+}
+
+export function engineStepOutput<Result>(
+  command: string,
+  { files, environment, step }: Run & { readonly step: NoticeStep },
+  read: (out: string) => Result,
+): Result | typeof UNANSWERED | undefined {
+  const engine = located(environment);
+  if ('missing' in engine) {
+    noteMissingEngine(step, engine.missing);
+    return UNANSWERED;
   }
+  if (files.length === 0) {
+    return undefined;
+  }
+  const ran = ranEngine(command, { files, environment, binary: engine.binary }, read);
+  if ('result' in ran) {
+    return ran.result;
+  }
+  noteEngineFailure(step, `the engine failed: ${ran.failure}`);
+  return UNANSWERED;
 }
 
 function outputIn<Result>(
@@ -63,7 +117,7 @@ function outputIn<Result>(
     binary,
   }: Run & { readonly command: string; readonly binary: string },
   read: (out: string) => Result,
-): Result | undefined {
+): Ran<Result> {
   const list = path.join(folder, 'files.tsv');
   const out = path.join(folder, 'out');
   writeFileSync(list, files.map((file) => `${file.path}\t${file.display}\n`).join(''));
@@ -72,11 +126,10 @@ function outputIn<Result>(
     timeoutMs: TIME_LIMIT_MS,
   });
   if (status !== 0) {
-    checkNotRequired(
+    return failedRun(
       environment,
       `${command} ended with status ${String(status)}: ${stderr.trim()}`,
     );
-    return undefined;
   }
   return readOutput(out, read, environment);
 }

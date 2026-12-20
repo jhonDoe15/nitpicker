@@ -5,7 +5,7 @@ import { resolveLayoutFor } from '../../layout.mts';
 import { codeFilesUnder } from '../program.mts';
 import { createProject, removeProject } from '../test-support/project.mts';
 import { loadPackages } from '../workspace/packages.mts';
-import { reexportedTestOnlyEntries } from './reexported-exports.mts';
+import { reexportScan, reexportedTestOnlyEntries } from './reexported-exports.mts';
 
 const APP = { name: 'app', private: true };
 let root: string;
@@ -60,15 +60,16 @@ function reexportedItems({
   }
   const layout = { ...resolveLayoutFor({ layout: { sourceRoots } }), entryPoints };
   const projectRoot = project === '.' ? root : `${root}/${project}`;
-  return reexportedTestOnlyEntries({
-    production: report(unused),
-    entryExportsRun: () => report(listed),
+  const scan = reexportScan({
     packagesInfo: loadPackages(projectRoot, layout),
     layout,
     projectRoot,
     entryPatterns,
     walk,
   });
+  return scan === undefined
+    ? []
+    : reexportedTestOnlyEntries(scan, { production: report(unused), entryExports: report(listed) });
 }
 
 function reexported(options: Scenario) {

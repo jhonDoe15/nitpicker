@@ -1,4 +1,4 @@
-import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
+import { configuredRuleTester, typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { rule } from './no-uncoerced-request-input.mts';
 import { expectedError } from './test-support/expected-error.mts';
 
@@ -115,3 +115,15 @@ tester.run('no-uncoerced-request-input on request schemas', rule, {
     ),
   ],
 });
+
+configuredRuleTester({ languageOptions: { ecmaVersion: 'latest', sourceType: 'module' } }).run(
+  'no-uncoerced-request-input without the TypeScript parser',
+  rule,
+  {
+    valid: ['page.js', 'page.mjs', 'page.ts'].map((filename) => ({
+      filename,
+      code: 'export const limit = 20;',
+    })),
+    invalid: [],
+  },
+);

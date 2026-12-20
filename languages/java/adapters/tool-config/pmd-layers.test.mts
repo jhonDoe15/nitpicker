@@ -191,6 +191,15 @@ describe('layering the project ruleset over nitpicker', () => {
 `);
   });
 
+  it('replaces a rule nitpicker runs through its category when the project names the rule', () => {
+    const projectText = `<ruleset name="project" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
+  <description>p</description>
+  <rule ref="category/java/errorprone.xml/CloseResource"/>
+</ruleset>`;
+
+    expect(layer({ projectText }).replaced).toEqual(['CloseResource']);
+  });
+
   it('does not enable a category rule nitpicker left out when the project excludes it too', () => {
     const projectText = `<ruleset name="project" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
   <description>p</description>

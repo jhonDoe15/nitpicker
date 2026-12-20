@@ -4,8 +4,8 @@ import {
   type BuildFiles,
   POLL_ATTEMPTS,
   SHARED_BUILD_DIRECTORY_ENVIRONMENT,
-  acquireLock,
   pollInterval,
+  pollOnce,
   readSettled,
   recordBuilt,
   recordFailure,
@@ -34,14 +34,12 @@ async function buildOrWait(
   { build, pause }: { build: AsyncBuild; pause: AsyncPause },
 ): Promise<string> {
   for (const attempt of POLL_ATTEMPTS) {
-    const settled = readSettled(files);
-    if (settled !== undefined) {
-      return unwrap(settled);
+    const poll = pollOnce(files);
+    if (poll.kind === 'waiting') {
+      await pause(pollInterval(attempt));
+      continue;
     }
-    if (acquireLock(files.lock)) {
-      return buildLocked(files, build);
-    }
-    await pause(pollInterval(attempt));
+    return poll.kind === 'locked' ? buildLocked(files, build) : poll.text;
   }
   throw new Error(`Timed out waiting for the shared build ${files.result}`);
 }

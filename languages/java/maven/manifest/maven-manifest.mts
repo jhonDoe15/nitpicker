@@ -61,6 +61,14 @@ export function moduleSourceRoots(module: MavenModule): Readonly<Record<string, 
   };
 }
 
+/** The roots of a module that its manifest lists and the source-only review rules read. */
+export function moduleReviewRoots(module: MavenModule): Readonly<Record<string, unknown>> {
+  return {
+    ...moduleSourceRoots(module),
+    resourceRoots: relative(module, rootsOf(module, 'resourceRoots')),
+  };
+}
+
 export function moduleManifest({
   module,
   classpaths,
@@ -69,8 +77,7 @@ export function moduleManifest({
   return {
     versions: pinned,
     build: 'maven',
-    ...moduleSourceRoots(module),
-    resourceRoots: relative(module, rootsOf(module, 'resourceRoots')),
+    ...moduleReviewRoots(module),
     ...outsideRootsOf(module),
     ...fieldsOf(springFacts(classpaths)),
     springClasspath: springClasspath(classpaths),

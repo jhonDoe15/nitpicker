@@ -9,6 +9,8 @@ function invalid(code: string, resource: string, method: string) {
 
 tester.run('no-release-outside-finally', rule, {
   valid: [
+    'async function run(pool) { const { client } = await pool.connect(); client.release(); }',
+    'async function run(pool) { let client; client = await pool.connect(); client.release(); }',
     'async function run(dataSource) { const runner = dataSource.createQueryRunner(); await runner.connect(); try { await runner.query(sql); } finally { await runner.release(); } }',
     'async function run(pool) { const client = await pool.connect(); try { await client.query(sql); } finally { client.release(); } }',
     'async function run(pool) { await using client = await pool.connect(); await client.query(sql); client.release(); }',

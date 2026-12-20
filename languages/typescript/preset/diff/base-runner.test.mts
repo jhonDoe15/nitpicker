@@ -1,32 +1,14 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createBaseSetupResolver } from '../../../../core/command/policy-review/base-setup.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
+import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { defaultTestFiles } from '../test-runner/test-files/test-file-patterns.mts';
 import { withBaseTestRunner } from './base-runner.mts';
 import type { BaseContext, BaseSetup } from './typed/analyzer-types.mts';
 
-const roots: string[] = [];
-
-afterEach(() => {
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-function projectWith(files: Record<string, string>): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-base-runner-'));
-  roots.push(root);
-  for (const [name, text] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
-    writeFileSync(path.join(root, name), text);
-  }
-  return root;
-}
+const projectWith = useTempProjects('nitpicker-base-runner-');
 
 const JEST_BASE = { 'package.json': '{"scripts":{"test":"jest --ci"}}' };
 const VITEST_HEAD = { tools: { tests: { detectedRunner: 'vitest' } } };

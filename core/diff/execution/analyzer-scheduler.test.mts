@@ -168,6 +168,22 @@ describe('analyzer scheduler', () => {
       expect(started).toEqual([]);
     },
   );
+  it.each([{ key: 'k' }, { file: 'f' }, { key: '', file: 'f' }, 'k'])(
+    'rejects a checkpoint %j that names no key and file before starting analyzers',
+    async (checkpoint) => {
+      const started: string[] = [];
+
+      await expect(
+        runTaskGraph([task('valid'), { ...task('invalid'), checkpoint }], {
+          execute: ({ name }: AnalyzerTask) => {
+            started.push(name);
+            return Promise.resolve({ findings: [] });
+          },
+        }),
+      ).rejects.toThrow('invalid checkpoint must name a key and a file');
+      expect(started).toEqual([]);
+    },
+  );
   it('reserves weighted capacity for expensive analyzers', async () => {
     const started: string[] = [];
     let releaseCoverage: (() => void) | undefined;

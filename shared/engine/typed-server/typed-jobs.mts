@@ -11,10 +11,17 @@ export function takeLiveJob(state: Queued): Job | undefined {
   return job;
 }
 
+export function withLiveJob(state: Queued, use: (job: Job) => void): void {
+  const job = takeLiveJob(state);
+  if (job !== undefined) {
+    use(job);
+  }
+}
+
 /** The job's JSON object with its number as the first field, so the engine's answer names the job it answers. */
 export function numbered(line: string, id: number): string | undefined {
   const body = line.trim();
-  if (!body.startsWith('{') || !body.endsWith('}')) {
+  if (!(body.startsWith('{') && body.endsWith('}'))) {
     return undefined;
   }
   const rest = body.slice(1).trimStart();

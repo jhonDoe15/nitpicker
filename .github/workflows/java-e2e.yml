@@ -15,6 +15,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'vitest.config.mts'
+      - '.github/maven-retries.txt'
       - 'nitpicker.config.json'
       - 'scripts/test-shards/**'
       - 'languages/typescript/adapters/test-runners/vitest/test-timeouts-setup.mts'

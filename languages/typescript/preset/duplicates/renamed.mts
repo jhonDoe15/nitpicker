@@ -18,12 +18,10 @@ export function renamedDuplicatesReport({
   projectRoot,
   config,
   runJscpd,
-  scratchRoot,
 }: {
   readonly projectRoot: string;
   readonly config: { readonly path: string[]; readonly [key: string]: unknown };
   readonly runJscpd: (run: { readonly configPath: string; readonly cwd: string }) => unknown;
-  readonly scratchRoot: string;
 }): { readonly report: unknown; readonly root: string } | undefined {
   const files = sourceFilesUnder(projectRoot, config.path, EXTENSIONS);
   return withNormalizedTree(
@@ -32,7 +30,6 @@ export function renamedDuplicatesReport({
       files,
       syntaxOf: () => 'typescript',
       typescript: typescriptApi(),
-      scratchRoot,
       temporaryPaths: { track: trackTemporaryPath, untrack: untrackTemporaryPath },
     },
     ({ tree, scratch }) => {

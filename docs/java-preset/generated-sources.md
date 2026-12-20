@@ -54,6 +54,14 @@ own root keeps its sources. Annotation processor output
   directory with spaces or non-ASCII letters is matched literally. Hand-written code annotated
   `@Generated` is still checked, so the fix-only checks can remove such annotations.
 
+## Spring feature boundaries
+
+`spring-feature-boundary` ignores a target class that resolves to a generated source path, including a file under
+`src/generated/(java|kotlin|groovy)/` besides the build-output folders above, so a feature that uses generated code of
+another feature is not reported. The target needs a resolved source path: the check reads no marker header, so a
+generated class without a resolved path is still reported. Classes of a top-level `@Configuration` wiring class in
+the `config` or `configuration` package, with its nested and anonymous classes, are skipped too.
+
 ## Floods that look generated
 
 When one rule reports at least 100 findings per file across at least 5 files of one module, the
@@ -77,3 +85,14 @@ options.
 SpotBugs reports a class by its package path. A SpotBugs finding whose class has no source file
 under a project source root, such as a class compiled from `target/generated-sources/annotations`
 (the Hibernate JPA metamodel `*_` classes), is dropped, never shown with a package-relative path.
+
+Known difference from SpotBugs for Groovy (#4205). nitpicker drops findings without a positive
+source line and findings on members whose names start with `$`, such as the compiler's
+`$staticClassInfo`. A `$` in the enclosing class name alone does not exclude a nested class. A Groovy
+finding with no positive line is always dropped, and any member name starting with `$` is treated as
+compiler-generated, including one a developer wrote. Results from the nitpicker engine are exempt
+from these filters.
+
+For Kotlin files and scripts (#4153), nitpicker drops SpotBugs bytecode findings with line numbers
+outside the source file. Kotlin can map inlined library code past the last line of a caller.
+Findings on real source lines stay visible. These filters apply to JVM reports in Gradle and Maven.

@@ -3,7 +3,8 @@
 //! `workspace = true`, versions from `Cargo.lock`), the module tree from `mod` declarations (`#[path]` and inline
 //! modules included), and the names each scope brings in with `use` and `extern crate`.
 //!
-//! A rule makes one `Model` per file and asks it what a path means:
+//! The built-in rules ask it through `rules::crates`, which keeps one file's lookups for every rule that checks the
+//! file. Other code makes a `Model` of a file and asks what a path means:
 //!
 //! ```ignore
 //! let model = crate::rust::crates::Model::of(file);
@@ -23,6 +24,7 @@ mod tests;
 
 pub use manifest::{Dependency, Package};
 pub use resolve::Model;
+pub(in crate::rust) use resolve::Cache;
 
 use std::path::{Component, Path, PathBuf};
 

@@ -42,6 +42,7 @@ import {
   WRONG_MAP_ITERATOR,
 } from '../spotbugs-patterns.mts';
 import { VALUE_DETECTORS } from '../values/spotbugs-values-placed.mts';
+import { DECLARED_DETECTORS } from '../declared/spotbugs-declared-placed.mts';
 import {
   DROPPED_DETECTORS,
   DROPPED_PATTERNS,
@@ -50,7 +51,7 @@ import {
 } from './spotbugs-dropped.mts';
 
 export const EXCLUDE_FILE = 'spotbugs-engine-exclude.xml';
-export const DROPPED_EXCLUDE_FILE = 'spotbugs-dropped-exclude.xml';
+const DROPPED_EXCLUDE_FILE = 'spotbugs-dropped-exclude.xml';
 const HARD_CODE_PASSWORD = 'HARD_CODE_PASSWORD';
 export const FILTERED_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   CookieReadDetector: ['COOKIE_USAGE'],
@@ -113,6 +114,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'DMI_COLLECTION_OF_URLS',
   ],
   ...TAIL_DETECTORS,
+  ...DECLARED_DETECTORS,
   ...COMPARATOR_DETECTORS,
   DontCatchNullPointerException: ['DCN_NULLPOINTER_EXCEPTION'],
   WrongMapIterator: [WRONG_MAP_ITERATOR],
@@ -260,12 +262,6 @@ export function spotbugsArgumentsFor(reportDir: string, patterns: readonly strin
   return argumentsWith(path.join(reportDir, EXCLUDE_FILE), patterns);
 }
 
-/**
- * The arguments of a SpotBugs run that replaces a failed engine: the deliberate drops of
- * spotbugs-dropped.mts and nothing the engine owns, so the project reports the same findings
- * whether the engine ran or not. Its exclude filter has a file of its own, which a failing engine
- * does not remove.
- */
 export function spotbugsDroppedArguments(reportDir: string): string[] {
   return argumentsWith(path.join(reportDir, DROPPED_EXCLUDE_FILE), []);
 }

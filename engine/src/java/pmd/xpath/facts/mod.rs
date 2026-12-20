@@ -10,6 +10,7 @@ use crate::java::types::model::Type;
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
+mod bean_inits;
 mod lock_sections;
 mod locks;
 mod polling;
@@ -165,7 +166,7 @@ impl<'a, 't> Machine<'a, 't> {
                 };
                 let declared = Declared { name: &name, parameters, is_static, annotations: &annotations, events: &events };
                 let mut moments: BTreeSet<Moment> = lifecycle::moments_of(&declared, &|kind| self.node_type_is(owner, kind, false)).into_iter().collect();
-                let class = self.text_of(owner, "SimpleName").unwrap_or_default();
+                let class = self.chain(owner);
                 if parameters == 0 && bound.contains(&(class.to_string(), name.to_string())) {
                     moments.extend([Moment::Init, Moment::PostConstruct]);
                 }
@@ -185,40 +186,6 @@ impl<'a, 't> Machine<'a, 't> {
             && name.len() > 3
             && name.starts_with("set")
             && self.annotations_on(owner).iter().any(|carried| carried.iter().any(|found| lifecycle::BOUND_PROPERTIES.contains(&found.as_str())))
-    }
-
-    /// The `initMethod` names of the file's `@Bean` methods, each with the simple names of the classes the bean may
-    /// be: the method's return type and every class it creates with `new`.
-    fn init_methods(&self) -> BTreeSet<(String, String)> {
-        let mut names = BTreeSet::new();
-        for annotation in self.tree.named.get("Annotation").into_iter().flatten().copied() {
-            if self.class_name(self.node_type(annotation)).as_deref() != Some(lifecycle::BEAN) {
-                continue;
-            }
-            let list = self.parent(annotation);
-            let method = if list == ROOT { ROOT } else { self.parent(list) };
-            if method == ROOT || self.name(method) != "MethodDeclaration" {
-                continue;
-            }
-            let returned = self.kids_named(method, "ClassType").into_iter().filter_map(|kind| self.text_of(kind, "SimpleName"));
-            let created = self
-                .below(method)
-                .filter(|node| self.name(*node) == "ConstructorCall")
-                .flat_map(|call| self.kids_named(call, "ClassType"))
-                .filter_map(|kind| self.text_of(kind, "SimpleName"));
-            let classes: Vec<String> = returned.chain(created).map(|name| name.to_string()).collect();
-            for pair in self.below(annotation).filter(|node| self.name(*node) == "MemberValuePair") {
-                if self.text_of(pair, "Name").as_deref() != Some("initMethod") {
-                    continue;
-                }
-                for node in self.below(pair) {
-                    if let (Some(Value::Text(text)), "StringLiteral") = (self.tree.attribute(self.file, node, "ConstValue"), self.name(node)) {
-                        names.extend(classes.iter().map(|class| (class.clone(), text.to_string())));
-                    }
-                }
-            }
-        }
-        names
     }
 
     /// The unit a node runs in: its nearest method, constructor, initializer or field initializer, through every lambda

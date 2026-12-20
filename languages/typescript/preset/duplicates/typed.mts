@@ -43,7 +43,6 @@ type NormalizedTree = {
   readonly files: string[];
   readonly syntaxOf: () => string;
   readonly typescript: typeof TypeScript;
-  readonly scratchRoot: string;
   readonly temporaryPaths: {
     readonly track: (filePath: string) => string;
     readonly untrack: (filePath: string) => void;

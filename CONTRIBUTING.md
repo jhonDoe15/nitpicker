@@ -25,8 +25,8 @@ One npm package (`nitpicker`) serves every language; the package root is the rep
   (`metrics/`); it reuses the generic ingesters in `shared/ingest/`.
 - `languages/go/`: the Go analyzer (`adapters/`) and the `go/ast` metrics program (`inspect/`, a Go
   module on the standard library only).
-- `engine/`: a prototype of nitpicker's own analysis engine, a Rust program with its own
-  [README](engine/README.md) and its own conventions. Nothing calls it yet. Not shipped.
+- `engine/`: nitpicker's own analysis engine, a Rust program with its own
+  [README](engine/README.md) and its own conventions. The npm package ships one binary per platform.
 - `spec/`, `docs/`, `evals/` and `scripts/`: the language-neutral contract, documentation,
   agent evaluations and maintenance scripts. Not shipped.
 
@@ -74,7 +74,7 @@ requests start fewer CI runs, and every change still passes the same checks.
   the square root of two (`0.4+`, `0.28+`, `0.2+`, `0.14+`, `0.1+`, `0.07+`, `0.05+`, `0.035+`,
   `0.025+`, `0.0175+` and `under 0.0175`, each a lower bound), so no bucket mixes scores more than
   about 1.4 times apart. An issue's own score is impact x confidence /
-  effective size, with impact high 1, medium 0.4, small 0.1; confidence measured 1, estimated 0.7,
+  effective size, with impact high 1, medium 0.4, small 0.1, negligible 0.025; confidence measured 1, estimated 0.7,
   guess 0.4; size XS 1, S 2, M 4, L 8, XL 16. Effective size is size x (1 + log2(1 + open
   blockers)), so an issue that waits on others sinks until they close. Each open issue then hands
   half of its value (impact x confidence / size before that penalty, plus what it received) to its
@@ -131,9 +131,16 @@ before it is merged:
 
 ```sh
 npm ci
+(cd engine && CARGO_PROFILE_RELEASE_LTO=false cargo build --release)
 git fetch origin main
 npm run check
 ```
+
+The tests and the self-gate need the engine binary in `engine/target/release/` (or `NITPICKER_ENGINE` set to its
+path), built with the Rust toolchain that `engine/rust-toolchain.toml` names (turning off link-time optimisation, as
+above, builds it several times faster than the shipped binaries): without it, the steps that run on the engine report
+an engine notice instead of their findings, and the tests that expect those findings fail or skip. The `typescript`
+workflow builds it once per run in its `engine` job.
 
 `npm run check` runs the full test suite with coverage, recording its results in
 `reports/test-results`, and then the self-gate (nitpicker checks your change against the remote's
@@ -160,9 +167,13 @@ passes; when the files cannot be listed, all jobs run. Changing a shared path su
 The `typescript` workflow (the required `test` and `self-gate` checks) always runs in full, because
 its tests read the whole repository, documentation included. Keep a workflow's `paths` complete:
 on pull requests they now decide what runs, not only which pushes to `main` start a run.
-The Java and Kotlin suites add Maven resolver retry options to `MAVEN_OPTS`, so a Maven Central
-HTTP 429 (rate limit) is retried up to six times, ten seconds apart, instead of failing the build
-under test. CI keeps `~/.m2` and `~/.gradle` between runs; locally they are your own caches.
+The Java and Kotlin end-to-end suites (`vitest.config.mts`), the container smoke
+(`.github/container-smoke/run.sh`) and the sample projects of the `platforms` workflow add the Maven
+resolver retry options of `.github/maven-retries.txt` to `MAVEN_OPTS`, so a Maven Central HTTP 429 (rate
+limit) is retried up to six times, waiting 10 s, 20 s, and so on up to 60 s (a `Retry-After` header from
+the server takes precedence), instead of failing the build. The Java, Kotlin and `platforms` workflows keep
+`~/.m2` and `~/.gradle` between runs. The container smoke starts each case from a fresh home, because no
+workflow sets `SMOKE_HOME`. Locally the caches are your own.
 The TypeScript red-base test (`npm run test:typescript`, which runs real vitest through the CLI) is
 not in CI: run it after changing `core/diff/comparison/base-red/`, a test runner's failure report or how
 the Stryker report is read.

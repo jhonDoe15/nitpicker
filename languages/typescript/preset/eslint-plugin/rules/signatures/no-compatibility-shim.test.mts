@@ -21,6 +21,7 @@ tester.run('no-compatibility-shim', rule, {
     'export type User = { id: string };\nexport type Entity = Array<User>;',
     'type Raw = { id: string };\nexport type User = Raw;',
     'export const limit = 3;\nexport const retries = 3;',
+    'export interface User { id: string }\nexport { load } from "./load";',
     {
       code: '/** @deprecated use load */\nexport function fetchUser() { return 1; }',
       options: [{ jsdoc: true }],

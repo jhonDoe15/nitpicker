@@ -39,6 +39,7 @@ import { CHECKED_RETURNS, FORMAT_NEWLINE } from './returns/spotbugs-returns-plac
 import { VALUE_DETECTORS } from './values/spotbugs-values-placed.mts';
 import { XML_PATTERNS } from './xml/spotbugs-xml-placed.mts';
 import { UNTRUSTED_INPUT_PATTERNS } from './untrusted/spotbugs-untrusted-placed.mts';
+import { DECLARED_PATTERNS } from './declared/spotbugs-declared-placed.mts';
 
 export const WRONG_MAP_ITERATOR = 'WMI_WRONG_MAP_ITERATOR';
 export const LOCK_MONITORENTER = 'JLM_JSR166_LOCK_MONITORENTER';
@@ -201,6 +202,8 @@ export const ON_ENGINE: readonly string[] = [
   ...INVOCATION_PATTERNS,
   ...CAST_PATTERNS,
   ...DIVISION_PATTERNS,
+  'UW_UNCOND_WAIT',
+  'RpC_REPEATED_CONDITIONAL_TEST',
   ...WAIT_PATTERNS,
   ...START_PATTERNS,
   ...ENUM_PATTERNS,
@@ -222,6 +225,7 @@ export const ON_ENGINE: readonly string[] = [
   ...COMPARATOR_PATTERNS,
   ...HASHCODE_PATTERNS,
   STRING_CONCATENATION,
+  ...DECLARED_PATTERNS,
 ];
 
 export const LOMBOK_WITHOUT_CLASSES: readonly string[] = [
