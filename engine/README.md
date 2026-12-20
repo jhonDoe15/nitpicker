@@ -3932,6 +3932,15 @@ StartInConstructor, MutableEnum, FindDoubleCheck and FindOverridableMethodCall w
   class called on `this` call, on the line of that call. Known gap: SpotBugs also follows lambda bodies there.
   MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR is always priority 3 in the labs, so `-medium` hides it: the engine does
   not compute it, SpotBugs just no longer runs the detector. The `tail_overridable*` rows come from SpotBugs 4.9.8.
+- WL_USING_GETCLASS_RATHER_THAN_CLASS_LITERAL (`tail/locks.rs`, SynchronizeOnClassLiteralNotGetClass):
+  `synchronized (getClass())` or on `this.getClass()`, also through parentheses and casts of `this`, in a class that
+  is not final, not a record and not an enum without constant bodies (implicitly final). Priority 3 (hidden)
+  raised one step by a class of the run extending it (an enum constant body counts) and one by a static field of the
+  class, not an inlined constant, used under the lock. One finding per line.
+- VA_PRIMITIVE_ARRAY_PASSED_TO_OBJECT_VARARG (`tail/varargs.rs`, VarArgsProblems): javac packs a single primitive
+  array into a one-element `T[]` for generic varargs; handing it to a plain `Object...` makes an `Object[]`, which
+  does not report. The same load in local slots 0, 1, 2 and 4 reports; slot 3 is silent. SpotBugs no longer runs
+  SynchronizeOnClassLiteralNotGetClass and VarArgsProblems.
 
 On the comparison code bases, SARIF results: guava 2 / 0 / 0 (WA_AWAIT_NOT_IN_LOOP), Nacos 1 / 0 / 0
 (ME_ENUM_FIELD_SETTER), commons-lang, jackson-databind, javaparser-core and mybatis-3 0 / 0 / 0. The saved

@@ -3,9 +3,11 @@
 mod casts;
 mod doubles;
 mod enums;
+mod locks;
 mod overridable;
 mod repeated;
 mod starts;
+mod varargs;
 mod waits;
 
 use super::Context;
@@ -17,6 +19,8 @@ pub const PATTERNS: &[&str] = &[
     casts::DIVISION,
     casts::CEIL,
     casts::ROUND,
+    locks::RULE,
+    varargs::RULE,
     repeated::PATTERN,
     waits::UNCONDITIONAL,
     waits::WAIT,
@@ -40,6 +44,8 @@ pub fn tail<'a>(context: &Context<'a>, class: Node<'a>) {
     let Some(own) = context.resolver.scope.names.get(&class.id()).cloned().filter(|_| declared) else { return };
     let methods = compiled(context, &own, class);
     casts::check(context, &methods);
+    locks::check(context, &own, &methods);
+    varargs::check(context, &methods);
     repeated::check(context, &methods);
     waits::check(context, &methods);
     starts::check(context, &own, class, &methods);
