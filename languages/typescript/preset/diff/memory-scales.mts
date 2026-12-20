@@ -1,6 +1,7 @@
 import { codeExtensionNames } from '../layout.mts';
 import { typecheckProgramRoots } from '../modules/program-reach/program-roots.mts';
 import { holdsProgram, programReachRoots } from '../modules/program-reach/workspace-reach.mts';
+import { typecheckServed } from '../modules/program-reach/served-typecheck.mts';
 import { sharedTypedServer } from '../../../../shared/engine/typed-server/typed-server.mts';
 
 type ProgramRoots = (projectRoot: string) => readonly string[];
@@ -18,7 +19,12 @@ type Sizing = {
 const NODE_PROCESS_MEGABYTES = 300;
 const TYPED_TOOLS_MEGABYTES = 400;
 
-const SERVED_PROGRAM_CHECKS = new Set(['structure']);
+type Served = (projectRoot: string) => boolean;
+const ALWAYS_SERVED: Served = () => true;
+const SERVED_PROGRAM_CHECKS = new Map<string, Served>([
+  ['structure', ALWAYS_SERVED],
+  ['typescript-typecheck', typecheckServed],
+]);
 
 const SIZINGS = new Map<string, Sizing>([
   [
@@ -70,11 +76,12 @@ export function withSizeScales<
 type Environment = Readonly<Record<string, string | undefined>>;
 
 function ownProgramCheck(
-  servedProgram: boolean,
+  served: Served | undefined,
   environment: Environment,
 ): (projectRoot: string) => boolean {
+  const shared = sharedTypedServer(environment) !== undefined;
   return (projectRoot) =>
-    !(servedProgram && sharedTypedServer(environment) !== undefined) && holdsProgram(projectRoot);
+    holdsProgram(projectRoot) && !(shared && served !== undefined && served(projectRoot));
 }
 
 function programScale(
@@ -88,7 +95,7 @@ function programScale(
         roots: programReachRoots,
         programMegabytes: sizing.program,
         ...(sizing.programInChildren === undefined ? {} : { programInChildren: true }),
-        holdsProgram: ownProgramCheck(SERVED_PROGRAM_CHECKS.has(analyzerName), environment),
+        holdsProgram: ownProgramCheck(SERVED_PROGRAM_CHECKS.get(analyzerName), environment),
       };
 }
 
