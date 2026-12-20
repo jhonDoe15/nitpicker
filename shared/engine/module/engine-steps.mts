@@ -16,6 +16,12 @@ export type EngineStep = {
   readonly timeoutMs?: number | undefined;
 };
 
+/** A family that only throws `error`, for work that failed before it could start. */
+export function* failedSteps(error: unknown): EngineSteps<never> {
+  yield* [];
+  throw error;
+}
+
 /** A family's work around its engine calls: it yields each call and is resumed with how that call ended. */
 export type EngineSteps<T> = Generator<EngineStep, T, EngineRun>;
 

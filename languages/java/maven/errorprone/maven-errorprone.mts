@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
-import { isJavaModule } from '../../builds/lint/lint-arguments.mts';
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { javaFiles } from '../maven-lint.mts';
 import { runJava } from '../programs/java-command.mts';
@@ -15,12 +14,8 @@ import {
   type SourceModule,
   compilerOf,
 } from '../compile-sets/compiler-types.mts';
-import {
-  type CompileSet,
-  type Modular,
-  compileSets,
-  isModular,
-} from '../compile-sets/compile-sets.mts';
+import { type Modular, compileSets, isModular } from '../compile-sets/compile-sets.mts';
+import { writeArguments } from './errorprone-arguments.mts';
 import { ERROR_PRONE_SKIPPED } from '../../adapters/reporting/skips/skipped-tools.mts';
 import { errorProneJava, isNoFittingJdk, skipWithoutJdk } from './maven-jdk.mts';
 import { toolHeapFlags, toolSlots } from '../parallel/slots/tool-slots.mts';
@@ -33,7 +28,7 @@ import {
 } from '../../builds/errorprone/errorprone-engine.mts';
 import { ENGINE_REPORT } from '../../builds/errorprone/engine-diagnostics.mts';
 
-type ErrorProneContext = {
+export type ErrorProneContext = {
   readonly module: SourceModule;
   readonly reportDir: string;
   readonly tools: ToolClasspaths;
@@ -42,12 +37,6 @@ type ErrorProneContext = {
   readonly spawn?: JavaSpawn | undefined;
   readonly timeoutMs?: number | undefined;
   readonly environment: JavaEnvironment;
-};
-type ArgumentSet = CompileSet & {
-  readonly processors: readonly string[];
-  readonly flags: readonly string[];
-  readonly skipRoots: readonly string[] | undefined;
-  readonly processorOutput: string;
 };
 
 const ERROR_PRONE = 'errorprone';
@@ -113,60 +102,6 @@ export function processorPath(
   return found.filter((entry) => !OWN_JARS.test(path.basename(entry)));
 }
 
-function levelLines(compiler: CompilerSettings): string[] {
-  if (compiler.release !== undefined) {
-    return [`--release=${compiler.release}`];
-  }
-  return [
-    ...(compiler.source === undefined ? [] : [`--source=${compiler.source}`]),
-    ...(compiler.target === undefined ? [] : [`--target=${compiler.target}`]),
-  ];
-}
-
-function lookupLines({ classpath: sourcePath, compiled = [], own, modular }: CompileSet): string[] {
-  const classpath = [...sourcePath, ...compiled];
-  const libraries = classpath.filter((entry) => !own.includes(entry) && existsSync(entry));
-  const modules =
-    modular === false ? [] : libraries.filter((entry) => modular === 'all' || isJavaModule(entry));
-  const plain = classpath.filter((entry) => !modules.includes(entry));
-  return [
-    ...(modules.length === 0 ? [] : ['--module-path', modules.join(path.delimiter)]),
-    ...['-classpath', plain.join(path.delimiter)],
-  ];
-}
-
-function writeArguments(work: string, set: ArgumentSet): string[] {
-  const { name, sources, own, processors, compiler, test, flags, skipRoots, processorOutput } = set;
-  if (sources.length === 0) {
-    return [];
-  }
-  const classes = path.join(work, 'classes', name);
-  const generated = path.join(work, 'generated', name);
-  mkdirSync(classes, { recursive: true });
-  mkdirSync(generated, { recursive: true });
-  const lines = [
-    ...['-d', classes, '-s', generated, ...lookupLines(set)],
-    ...['-processorpath', processors.join(path.delimiter)],
-    ...['-XDcompilePolicy=simple', '-XDaddTypeAnnotationsToSymbol=true'],
-    ...['--should-stop=ifError=FLOW', '-Xmaxwarns', '1000000', '-Xmaxerrs', '1000000'],
-    `--own-classes=${own.join(path.delimiter)}`,
-    ...compiler.compilerArgs.map((argument) => `--project-arg=${argument}`),
-    ...levelLines(compiler),
-    ...(compiler.encoding === undefined ? [] : ['-encoding', compiler.encoding]),
-    ...flags.map((flag) => `--errorprone-flag=${flag}`),
-    ...(skipRoots === undefined
-      ? []
-      : ['--skip-generated', ...skipRoots.map((root) => `--generated-root=${root}`)]),
-    `--processor-output=${processorOutput}`,
-    ...(test ? ['--test-only'] : []),
-    '--sources',
-    ...sources,
-  ];
-  const file = path.join(work, `${name}.args`);
-  writeFileSync(file, lines.map((line) => `${line}\n`).join(''), 'utf8');
-  return [file];
-}
-
 function usesPreview(compiler: CompilerSettings): boolean {
   return [compiler, compiler.test ?? compiler].some((settings) =>
     settings.compilerArgs.includes('--enable-preview'),
@@ -224,24 +159,49 @@ function argumentFilesOf(
   );
 }
 
-function analyze(context: ErrorProneContext, modular: Modular): void {
-  const { module, reportDir, spawn, timeoutMs, environment } = context;
+export type Prepared = {
+  readonly report: string;
+  readonly argumentFiles: string[];
+  readonly java: string;
+};
+
+/** Writes the arguments file of every source set of the module and picks the JDK Error Prone runs on. */
+export function prepareErrorProne(context: ErrorProneContext, modular: Modular): Prepared {
+  const { module, reportDir, spawn, environment } = context;
   const report = path.join(reportDir, 'errorprone.json');
   const compiler = compilerOf(module.compiler);
   const argumentFiles = argumentFilesOf(context, compiler, modular);
   rmSync(path.join(reportDir, ENGINE_REPORT), { force: true });
-  if (argumentFiles.length === 0) {
-    writeFileSync(report, '[]\n');
-    return;
-  }
-  const java = errorProneJava({ preview: usesPreview(compiler), spawn, environment });
-  errorProneOnEngine({ reportDir, argumentFiles, javaHome: javaHomeOf(java) }, environment);
+  const java =
+    argumentFiles.length === 0
+      ? ''
+      : errorProneJava({ preview: usesPreview(compiler), spawn, environment });
+  return { report, argumentFiles, java };
+}
+
+/** What Error Prone's own compile reports for the sets the engine handed back, after the engine step. */
+export function finishErrorProne(
+  { module, spawn, timeoutMs }: ErrorProneContext,
+  { report, argumentFiles, java }: Prepared,
+): void {
   const compiled = argumentFilesToCompile(argumentFiles);
   if (compiled.length === 0) {
     writeFileSync(report, '[]\n');
     return;
   }
   runReport({ module, spawn, timeoutMs }, java, { report, argumentFiles: compiled });
+}
+
+function analyze(context: ErrorProneContext, modular: Modular): void {
+  const { reportDir, environment } = context;
+  const prepared = prepareErrorProne(context, modular);
+  if (prepared.argumentFiles.length === 0) {
+    writeFileSync(prepared.report, '[]\n');
+    return;
+  }
+  const { argumentFiles, java } = prepared;
+  errorProneOnEngine({ reportDir, argumentFiles, javaHome: javaHomeOf(java) }, environment);
+  finishErrorProne(context, prepared);
 }
 
 function runReport(

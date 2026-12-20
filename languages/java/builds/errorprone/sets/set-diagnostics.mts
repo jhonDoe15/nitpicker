@@ -6,7 +6,7 @@ import {
   diagnosticsOf as engineDiagnostics,
   type EngineDiagnostic,
 } from '../engine-diagnostics.mts';
-import type { SetSetting as Setting } from '../engine-sets.mts';
+import type { SetRecorder as Setting } from '../engine-sets.mts';
 import type { CheckLevels } from '../options/check-levels.mts';
 import { excludedFile } from '../options/project-options.mts';
 import { lombokOff } from '../options/runner-levels.mts';

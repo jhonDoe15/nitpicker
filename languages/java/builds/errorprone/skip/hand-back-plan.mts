@@ -1,7 +1,7 @@
 import type { EngineEnvironment } from '../../../../../shared/engine/engine-run.mts';
 import { writeFileSync } from 'node:fs';
 import type { ArgumentSet } from '../engine-arguments.mts';
-import type { SetSetting } from '../engine-sets.mts';
+import type { SetRecorder as SetSetting } from '../engine-sets.mts';
 import type { PlanRecord } from './plan-record.mts';
 import { plannedArguments } from './source-set-plan.mts';
 

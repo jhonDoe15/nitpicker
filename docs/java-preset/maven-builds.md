@@ -58,19 +58,24 @@ by field. Per snapshot:
    `$XDG_CACHE_HOME/nitpicker/spring-arch/<hash>` (else `~/.cache/nitpicker/spring-arch/<hash>`, private
    to the user; the hash is computed like Gradle's, but the cache is separate from Gradle's) and run in
    one extra JVM per module (`languages/java/maven/spring/maven-spring-arch.mts`).
-   With nitpicker's engine binary for the platform, the structure metrics, CPD, the Checkstyle reports and the
-   Spring architecture rules of a module run as one tool goal
+   With nitpicker's engine binary for the platform, the structure metrics, CPD, the Checkstyle reports, the
+   Spring architecture rules, Error Prone, the project's Java custom rules and PMD of a module run as one tool goal
    (`languages/java/maven/parallel/families/engine-families.mts`). `shared/engine/module/engine-steps.mts` runs each
    family up to its engine call, sends the calls of that round through `moduleLaunch`, then resumes each family with
    its own result: the structure metrics, CPD and the main Checkstyle pass go to one `java-module` process, so the
    Checkstyle pass and the structure metrics share one parse of each file. The test Checkstyle pass follows the main
-   one, as before (a failed main report still means no test report). The Spring architecture rules give `--jdk`,
-   which the others do not, so their call runs beside the process, as does a call with a timeout of its own. A family
-   the engine hands back runs as its own goal would: StructureMetrics, PMD CPD, Checkstyle or ArchUnit for what the
-   engine left. Without the engine each of them is its own goal again. Gradle sends the engine calls of a project's
-   structure, CPD and Checkstyle tasks to one `java-module` process from its `nitpickerEngineFamilies` task; the
-   Spring architecture rules stay in their own task there, because they need the compiled classes (see
-   [docs/internals.md](../internals.md)).
+   one, as before (a failed main report still means no test report). Each source set of Error Prone is a family of its
+   own (`languages/java/maven/errorprone/errorprone-families.mts`), and the custom rules and PMD are two
+   (`languages/java/maven/pmd/maven-pmd-families.mts`). A call that leaves `--jdk` out is grouped with the calls that
+   give the JDK the environment names (`NITPICKER_JDK`, else `JAVA_HOME`), so structure, CPD, Checkstyle, the Spring
+   architecture rules, the custom rules and PMD share one process; an Error Prone set gives the Error Prone JDK and, when it runs no annotation processor,
+   `--synthetic-parameter-names`, both build-wide settings, so the sets group by them and usually form a process of
+   their own, as does a call with a timeout of its own. A family the engine hands back runs as its own goal would: StructureMetrics, PMD CPD,
+   Checkstyle, ArchUnit, PMD or Error Prone's compile for what the engine left (that compile runs after the round, for
+   all handed-back source sets at once). Without the engine each of them is its own goal again. Gradle sends the
+   engine calls of a project's structure, CPD, Checkstyle, Error Prone and PMD tasks to the same processes from its
+   `nitpickerEngineFamilies` task; the Spring architecture rules stay in their own task there, because they need the
+   compiled classes (see [docs/internals.md](../internals.md)).
 
 - **Integration tests.** Failsafe runs in a module whose effective POM (`<build><plugins>`, so
   neither `<pluginManagement>` alone nor an inactive profile) binds maven-failsafe-plugin's

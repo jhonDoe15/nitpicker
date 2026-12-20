@@ -5,7 +5,6 @@ import {
   nitpickerCheckstyleConfig,
   reportingCheckstyleConfig,
   unformattedCheckstyle,
-  writeGuardRulesets,
 } from './rules-plan.mts';
 import {
   planText,
@@ -13,7 +12,7 @@ import {
   type RulesPlan,
   writeCheckstyleGuards,
 } from '../engine-families/plan-file.mts';
-import { enginePlanOf } from './engine/pmd-engine.mts';
+import { writePmdGuards, writeRunRulesets } from './pmd-guards.mts';
 import { pmdAndCustomRulesOnEngine } from '../custom-rules/pmd-and-custom-rules.mts';
 import { errorProneOnEngine, errorPronePlanOf } from '../errorprone/errorprone-engine.mts';
 import { cpdOnEngine, cpdPlanOf } from '../cpd/cpd-engine.mts';
@@ -32,20 +31,14 @@ import { forbiddenApisOnEngine, forbiddenApisPlanOf } from '../forbidden/forbidd
 import { mergeReports } from '../checkstyle/checkstyle-xml.mts';
 import { runGradleFamilies } from '../engine-families/gradle-families.mts';
 
-export const PMD_RULESETS_LIST = 'pmd-rulesets.txt';
-export const PMD_RUN_RULESETS_LIST = 'pmd-run-rulesets.txt';
-
 function writePmdRulesets(plan: RulesPlan): void {
-  const reportDir = planText(plan, 'reportDir');
-  const guards = writeGuardRulesets(plan);
-  writeFileSync(path.join(reportDir, PMD_RULESETS_LIST), guards.join(','));
-  const engine = enginePlanOf(plan['engine'], reportDir, guards);
+  const { reportDir, engine } = writePmdGuards(plan);
   if (engine !== undefined) {
-    writeFileSync(
-      path.join(reportDir, PMD_RUN_RULESETS_LIST),
+    writeRunRulesets(
+      reportDir,
       pmdAndCustomRulesOnEngine({ pmd: engine, custom: engine }, process.env, {
         log: process.stderr,
-      }).join(','),
+      }),
     );
   }
 }

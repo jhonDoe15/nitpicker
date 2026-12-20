@@ -30,14 +30,15 @@ const ENGINE_CALL_PEAK_BYTES = 384 * MIB;
 const TOOL_SLOTS_MEMORY_SHARE = 0.75;
 
 /** What one source set's engine step reads and writes: its own plan records and log lines. */
-export type SetSetting = {
+export type SetRecorder = {
   readonly binary: string;
   readonly environment: EngineEnvironment;
-  readonly launch: EngineLaunch;
   readonly javaHome: string;
   readonly record: (record: PlanRecord) => void;
   readonly log: { write(text: string): unknown };
 };
+
+export type SetSetting = SetRecorder & { readonly launch: EngineLaunch };
 
 /** Starts the engine on one arguments file; the returned function waits and returns its rows. */
 export type SetStart = (file: string, setting: SetSetting) => () => EngineDiagnostic[];
@@ -48,7 +49,7 @@ export type SetOutcome = {
   readonly lines: readonly string[];
 };
 
-function wholeAfter(file: string, error: unknown, setting: SetSetting): EngineDiagnostic[] {
+export function wholeAfter(file: string, error: unknown, setting: SetRecorder): EngineDiagnostic[] {
   const reason = messageOf(error);
   setting.log.write(
     `nitpicker: the engine did not run its Error Prone checks, Error Prone runs them: ${reason}\n`,
