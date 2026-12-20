@@ -23,6 +23,7 @@ nitpicker-engine [java] <folder or file>... [flags]
   --files <list>              read the files listed one per line instead of walking folders
   --rules <name,...>          rules to run: rule or check names, groups (`list-rules`), custom/<id>
   --custom-rules <path>       custom rule file or folder (repeatable)
+  --custom-rules-root <folder>  match the rules' `files` globs on paths relative to it (default: the working folder)
   --classpath <file or list>  jars and class folders, one per line, or `:`-separated (`;` on Windows)
   --module-path <file or list>
   --spotbugs-classpath <file or list>

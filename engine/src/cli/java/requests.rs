@@ -77,7 +77,7 @@ fn read_calls(path: &str, rules: Option<&Vec<String>>, custom_paths: &[PathBuf])
     let base = Request::from_settings();
     let calls = lines.map(|(at, line)| call_of(at + 1, line, base.clone()));
     let selecting = |(mut call, line_rules): (Call, Option<Vec<String>>)| {
-        let only = selected(line_rules.or_else(|| rules.cloned()), custom_paths, &mut call.options.request);
+        let only = selected(line_rules.or_else(|| rules.cloned()), custom_paths, call.custom_root.as_deref(), &mut call.options.request);
         (call, only)
     };
     calls.map(selecting).collect()

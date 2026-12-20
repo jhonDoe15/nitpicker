@@ -94,6 +94,8 @@ pub struct XPathRules {
     /// Whether `--rules` named `_XPath`; the request's custom Java rules (`custom`) run on the same tree either way.
     named: std::sync::OnceLock<bool>,
     custom: Option<std::sync::Arc<crate::custom::java::Active>>,
+    /// The comment that suppresses the findings on its line.
+    marker: String,
     /// Tells the compiled copies of two requests' rules apart.
     id: u64,
 }
@@ -102,23 +104,23 @@ thread_local! {
     static COMPILED: RefCell<crate::engine::request::cache::Kept<Option<Rc<Vec<Compiled>>>>> = const { RefCell::new(crate::engine::request::cache::Kept::new()) };
 }
 
-/// The rules of the `--xpath-rules` file, none without one.
-fn written() -> Option<(&'static str, Vec<Written>)> {
-    let path = crate::engine::settings::text("--xpath-rules")?;
-    let text = std::fs::read_to_string(path).unwrap_or_else(|problem| refuse(&format!("cannot read {path}: {problem}")));
-    Some((path, serde_json::from_str(&text).unwrap_or_else(|problem| refuse(&format!("{path} is no rule list: {problem}")))))
+/// The rules of the request's `--xpath-rules` file, none without one.
+fn written(request: &crate::engine::request::Request) -> Option<(&str, std::sync::Arc<Vec<Written>>)> {
+    let path = request.text("--xpath-rules")?;
+    Some((path, super::rule_file::read(path).unwrap_or_else(|problem| refuse(&problem))))
 }
 
-/// The name and message of each rule of the `--xpath-rules` file.
-pub fn listed() -> Vec<(String, String)> {
-    written().map(|(_, written)| written.into_iter().map(|rule| (rule.name, rule.message)).collect()).unwrap_or_default()
+/// The name and message of each rule of the request's `--xpath-rules` file.
+pub fn listed(request: &crate::engine::request::Request) -> Vec<(String, String)> {
+    written(request).map(|(_, written)| written.iter().map(|rule| (rule.name.clone(), rule.message.clone())).collect()).unwrap_or_default()
 }
 
 impl XPathRules {
     /// The rules of `--xpath-rules` (a JSON list of name, xpath and message), narrowed by `--xpath-only` and the
     /// rule names `--rules` gives.
     pub fn from_env(request: &crate::engine::request::Request) -> Option<XPathRules> {
-        let (path, mut written) = written()?;
+        let (path, parsed) = written(request)?;
+        let mut written = parsed.to_vec();
         if let Some(only) = crate::java::selection::of(request, "_XPath") {
             if let Some(unknown) = only.iter().find(|name| !written.iter().any(|rule| rule.name == **name)) {
                 refuse(&format!("--xpath-only names {unknown}, which {path} does not list"));
@@ -180,7 +182,7 @@ impl XPathRules {
 
     fn made((written, scopes, held): (Vec<Written>, Vec<Scope>, Vec<Option<String>>), recording: Option<(String, Mutex<Facts>)>, request: &crate::engine::request::Request) -> XPathRules {
         let (totals, custom, id) = (Mutex::new(BTreeMap::new()), request.custom_java.clone(), crate::engine::request::cache::next_number());
-        XPathRules { written, scopes, held, recording, totals, named: Default::default(), custom, id }
+        XPathRules { written, scopes, held, recording, totals, named: Default::default(), custom, marker: super::suppress::marker_of(request), id }
     }
 
     fn compiled(&self) -> Rc<Vec<Compiled>> {
@@ -266,7 +268,7 @@ impl FileRule for XPathRules {
         if tree.nodes.is_empty() {
             return;
         }
-        let quiet = super::suppress::Suppressions::of(file);
+        let quiet = super::suppress::Suppressions::of(file, &self.marker);
         let machine = Machine::new(&tree, file, &resolver);
         let root = Item::Node(0);
         let mut local: Vec<(usize, u128, usize, Option<String>)> = Vec::new();

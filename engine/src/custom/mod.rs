@@ -49,8 +49,14 @@ pub(crate) fn glob(pattern: &str) -> regex::Regex {
 
 /// The path a `files` glob is matched against: forward slashes, relative to the working folder when inside it.
 pub(crate) fn shown(path: &str) -> String {
+    shown_in(path, &[])
+}
+
+/// As `shown`, relative to the first of `roots` that holds the path in place of the working folder; none: as `shown`.
+pub(crate) fn shown_in(path: &str, roots: &[PathBuf]) -> String {
     static HERE: std::sync::LazyLock<Option<PathBuf>> = std::sync::LazyLock::new(|| std::env::current_dir().ok());
-    let relative = HERE.as_ref().and_then(|here| Path::new(path).strip_prefix(here).ok().map(|inside| inside.display().to_string()));
+    let here: Vec<&Path> = if roots.is_empty() { HERE.as_deref().into_iter().collect() } else { roots.iter().map(PathBuf::as_path).collect() };
+    let relative = here.iter().find_map(|base| Path::new(path).strip_prefix(base).ok().map(|inside| inside.display().to_string()));
     relative.unwrap_or_else(|| path.to_string()).replace('\\', "/").trim_start_matches("./").to_string()
 }
 

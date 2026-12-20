@@ -35,22 +35,21 @@ function planOf(directory: string, sources: readonly string[] = ['/project/src/m
 const ENVIRONMENT = { NITPICKER_ENGINE: process.execPath, [JAVA_CUSTOM_RULES_VARIABLE]: rulesFile };
 
 describe('the java custom rules in the lint step', () => {
-  it('runs the engine from the project root on the module sources with its classpath and the rule files', () => {
+  it('runs the engine on the module sources with its classpath and the rule files', () => {
     const directory = reportDir();
     const calls: (readonly string[])[] = [];
-    const folders: (string | undefined)[] = [];
-    customRulesOnEngine(planOf(directory), ENVIRONMENT, (argumentList, { cwd }) => {
+    customRulesOnEngine(planOf(directory), ENVIRONMENT, (argumentList) => {
       calls.push(argumentList);
-      folders.push(cwd);
       return { status: 0, stdout: '', stderr: '' };
     });
 
-    expect(folders).toEqual(['/project']);
     expect(calls).toEqual([
       [
         '/project/src/main/java',
         '--custom-rules',
         '/project/.nitpicker/rules',
+        '--custom-rules-root',
+        '/project',
         '--rules',
         'custom/no-a',
         '--classpath',

@@ -19,7 +19,7 @@ export const CUSTOM_RULES_RUN = 'custom-rules-run.json';
 export const CUSTOM_RULES_REPORT = 'custom-rules-report.json';
 
 export type JavaCustomRules = {
-  /** The project root: the engine matches the rules' `files` globs on paths from it. */
+  /** The project root: the engine matches the rules' `files` globs on paths relative to it. */
   readonly root: string;
   /** The rule files and folders, as absolute paths. */
   readonly sources: readonly string[];
@@ -48,6 +48,7 @@ function engineArguments(plan: CustomRulesPlan, custom: JavaCustomRules): string
   return [
     ...plan.sources,
     ...custom.sources.flatMap((source) => ['--custom-rules', source]),
+    ...['--custom-rules-root', custom.root],
     ...['--rules', custom.rules.map(({ id }) => `${CUSTOM_PREFIX}${id}`).join(',')],
     ...['--classpath', plan.auxClasspath, '--jdk', plan.javaHome],
     ...['--out', path.join(plan.reportDir, CUSTOM_RULES_REPORT)],
@@ -90,7 +91,7 @@ export function customRulesOnEngine(
     return;
   }
   const { binary, custom } = inputs;
-  const result = run(engineArguments(plan, custom), { binary, environment, cwd: custom.root });
+  const result = run(engineArguments(plan, custom), { binary, environment });
   writeFileSync(
     path.join(plan.reportDir, CUSTOM_RULES_RUN),
     JSON.stringify({ rules: custom.rules, ...failureOf(result) }),
