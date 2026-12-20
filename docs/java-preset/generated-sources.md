@@ -54,6 +54,14 @@ own root keeps its sources. Annotation processor output
   directory with spaces or non-ASCII letters is matched literally. Hand-written code annotated
   `@Generated` is still checked, so the fix-only checks can remove such annotations.
 
+## Spring feature boundaries
+
+`spring-feature-boundary` ignores a target class that resolves to a generated source path, including a file under
+`src/generated/(java|kotlin|groovy)/` besides the build-output folders above, so a feature that uses generated code of
+another feature is not reported. The target needs a resolved source path: the check reads no marker header, so a
+generated class without a resolved path is still reported. Classes of a top-level `@Configuration` wiring class in
+the `config` or `configuration` package, with its nested and anonymous classes, are skipped too.
+
 ## Floods that look generated
 
 When one rule reports at least 100 findings per file across at least 5 files of one module, the

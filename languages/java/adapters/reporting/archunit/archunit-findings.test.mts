@@ -2,7 +2,7 @@ import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
-import { archunitFindings, isDemoModule } from './archunit-findings.mts';
+import { archunitFindings, isDemoModule, springArchFindings } from './archunit-findings.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 
 const { temporaryRoot } = useGitFixtures();
@@ -67,5 +67,44 @@ describe('archunitFindings', () => {
     symlinkSync(outside, path.join(reportRoot, 'archunit', 'linked.xml'));
 
     expect(() => archunitFindings(options)).toThrow(/is outside/u);
+  });
+});
+
+describe('springArchFindings', () => {
+  it('keeps hand-written and unresolved targets beside a generated schema type', () => {
+    const { reportRoot, options } = project();
+    const generated = 'build/generated/graphql';
+    const written = 'src/main/java';
+    const sourceSet = 'src/generated/java';
+    const targets = [
+      [generated, 'Schema'],
+      [sourceSet, 'Model'],
+      [written, 'Manual'],
+    ] as const;
+    for (const [folder, name] of targets) {
+      const directory = path.join(options.projectRoot, folder, 'demo/catalog/api/types');
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(path.join(directory, name + '.java'), 'package demo.catalog.api.types;');
+    }
+    const violations = ['Schema', 'Model', 'Manual', 'Missing'].map((name) => ({
+      rule: 'spring-feature-boundary',
+      className: 'demo.A',
+      fileName: 'A.java',
+      detail: 'demo.catalog.api.types.' + name,
+    }));
+    writeFileSync(
+      path.join(reportRoot, 'spring-arch.json'),
+      JSON.stringify({ root: 'demo', violations }),
+    );
+    const findings = springArchFindings({
+      ...options,
+      sourceRoots: [...options.sourceRoots, generated, sourceSet, written],
+      manifest: { springArch: true, spring: true },
+      featureLayout: { layout: {}, modulePath: '' },
+    });
+    expect(findings).toEqual([
+      expect.objectContaining({ identity: 'A|Manual' }),
+      expect.objectContaining({ identity: 'A|Missing' }),
+    ]);
   });
 });

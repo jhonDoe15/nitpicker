@@ -183,7 +183,10 @@ function keepsRule(violation: ArchViolation, filePath: string, options: ArchKept
     (options.spring !== false || !rule.startsWith(SPRING_RULE_PREFIX)) &&
     !(options.demoModule && DEMO_SKIPPED.has(rule)) &&
     !(rule === PLACEMENT && isIntegrationTest({ className, unitSource: isUnitSource(filePath) })) &&
-    !(rule === BOUNDARY && options.shown.has(dependencyKey(violation)))
+    !(
+      rule === BOUNDARY &&
+      (options.shown.has(dependencyKey(violation)) || options.isGeneratedTarget?.(violation.detail))
+    )
   );
 }
 
