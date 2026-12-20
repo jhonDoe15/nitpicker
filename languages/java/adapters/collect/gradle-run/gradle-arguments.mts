@@ -1,3 +1,4 @@
+import { withBuildSessions } from '../../../../../shared/engine/module/session/build-sessions.mts';
 import { openGradleHosts } from '../../../builds/host/gradle/gradle-hosts.mts';
 import { gradleWorkerArguments } from '../../gradle-wrapper/memory/gradle-memory.mts';
 import { type JavaPolicy, callUntyped } from '../../typed/java-values.mts';
@@ -11,6 +12,7 @@ type CommonRun = {
   readonly reviewPlan?: string | undefined;
 };
 
+const SESSIONS_PROPERTY = 'nitpicker.engineSessions';
 const GRADLE_FLAGS = ['--console=plain', '--quiet', '--no-configuration-cache', '--continue'];
 
 export function lintBaselineProperties({ snapshot, baselineRoot }: JavaPolicy = {}): string[] {
@@ -34,7 +36,12 @@ export function withGradleHosts(
 ): void {
   const hosts = openGradleHosts(request);
   try {
-    run(hosts.arguments);
+    withBuildSessions((sessions) => {
+      run([
+        ...hosts.arguments,
+        ...(sessions === undefined ? [] : [`-P${SESSIONS_PROPERTY}=${sessions.directory}`]),
+      ]);
+    });
   } finally {
     hosts.stop();
   }

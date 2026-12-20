@@ -6,6 +6,7 @@
 // starts another one. A call whose process dies fails alone, and the next call gets a new process.
 // Without the server script, with -Pnitpicker.nodeCalls=false or NITPICKER_NODE_CALLS_OFF=1, or when no
 // process starts, run gives null and the caller starts a process of its own, as before. With
+// -Pnitpicker.engineSessions=<folder> gives each call NITPICKER_ENGINE_SESSIONS (the build's engine sessions).
 // NITPICKER_NODE_CALLS_TRACE set to a file, each started process and each served call adds a line to it.
 import org.gradle.api.services.BuildServiceParameters
 
@@ -17,6 +18,7 @@ def serverScript = ['node-calls.mts', 'node-calls.mjs']
 def callsOff = gradle.startParameter.projectProperties['nitpicker.nodeCalls']?.toString() == 'false' ||
     System.getenv('NITPICKER_NODE_CALLS_OFF') == '1'
 def traceFile = System.getenv('NITPICKER_NODE_CALLS_TRACE')
+def sessionsDirectory = gradle.startParameter.projectProperties['nitpicker.engineSessions']?.toString()
 def trace = { String line ->
     if (traceFile) {
         synchronized (gradleDirectory) {
@@ -173,6 +175,9 @@ gradle.ext.nitpickerNodeCalls = [
         }
         def id = UUID.randomUUID().toString()
         def variables = new HashMap<String, String>(System.getenv())
+        if (sessionsDirectory) {
+            variables['NITPICKER_ENGINE_SESSIONS'] = sessionsDirectory
+        }
         environment.each { key, value -> variables[key.toString()] = value?.toString() }
         def request = [id: id, url: script.toPath().toUri().toString(), name: name, arguments: arguments,
             environment: variables, replaceEnvironment: true] +
