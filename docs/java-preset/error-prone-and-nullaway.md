@@ -1017,6 +1017,12 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   `@Conditional` (every `@ConditionalOn...` of Spring Boot), is not reported, as Spring reads the member classes of
   a nested condition (`AnyNestedCondition`, `AllNestedConditions`, `NoneNestedConditions`) by reflection. An
   unannotated nested class stays reported, also inside a nested condition: such a helper is no condition.
+- `CheckReturnValue` (#4275): a one-argument method that Lombok wrote and that returns its own class is a fluent
+  method and may be dropped: the setters of a Lombok `@Builder` or `@SuperBuilder` builder class and the setters of
+  `@Accessors(chain = true)`. Both are read from the class files of the build (`--classes`) and need the
+  `@lombok.Generated` marker Lombok adds by default from 1.18.34 (earlier, `lombok.addLombokGeneratedAnnotation =
+  true`). A method whose name is `with` followed by an upper-case letter or `_` is taken for a `@With` method, which
+  hands back a copy, and stays reported, as do `build()`, `toBuilder()` and every other method (`engine/tests/fixtures/errorprone-fp/lombok-builders`).
 
 ## Checks spared in annotated classes
 
