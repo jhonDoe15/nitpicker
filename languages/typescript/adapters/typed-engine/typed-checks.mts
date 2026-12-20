@@ -223,11 +223,11 @@ export function runTypedCheckParts(
   environment: Environment,
 ): unknown[] {
   const results: unknown[] = parts.map(() => undefined);
-  for (const [project, grouped] of projectGroups(parts)) {
+  for (const grouped of projectGroups(parts).values()) {
     const outcome = runTypedChecks({
       project(folder) {
         const configPath = path.join(folder, 'tsconfig.json');
-        writeFileSync(configPath, project);
+        writeFileSync(configPath, `${JSON.stringify(grouped[0]?.part.project, null, 2)}\n`);
         return configPath;
       },
       checks: grouped.map(({ part }) => part.check),

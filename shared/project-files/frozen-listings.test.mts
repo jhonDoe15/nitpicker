@@ -1,4 +1,4 @@
-import { mkdirSync, utimesSync } from 'node:fs';
+import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { useProjectFixtures } from '../../core/diff/git/test-support/projects/project-fixtures.mts';
@@ -23,6 +23,7 @@ function agedTop(): string {
 }
 
 function changeFolder(top: string, time: number): void {
+  writeFileSync(path.join(top, FOLDER, `${String(time)}.txt`), '');
   utimesSync(path.join(top, FOLDER), time, time);
 }
 
