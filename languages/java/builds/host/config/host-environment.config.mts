@@ -1,4 +1,6 @@
-import { exportVariable } from '../../../../../shared/processes/exported-variable.config.mts';
+import {
+  exportVariable,
+} from '../../../../../shared/engine/module/session/exported-variable.config.mts';
 
 export const HOSTS_VARIABLE = 'NITPICKER_TOOL_HOSTS';
 export const HOSTS_OFF_VARIABLE = 'NITPICKER_NO_TOOL_HOSTS';

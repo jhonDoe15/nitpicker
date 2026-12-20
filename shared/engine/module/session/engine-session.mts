@@ -5,11 +5,11 @@ import path from 'node:path';
 import { engineEnvironment } from '../../engine-environment.config.mts';
 import { sleep, type EngineEnvironment } from '../../engine-run.mts';
 import { definedEntries } from '../../../processes/environment.mts';
-import { exportVariable } from '../../../processes/exported-variable.config.mts';
 import { drawnItems } from '../../../traversal.mts';
 import { attempt, valueOr } from '../../../values/attempt/attempt.mts';
 import { fieldOf } from '../../../values/readers.mts';
 import { buildWideArguments, type BuildWide } from '../module-settings.mts';
+import { exportVariable } from './exported-variable.config.mts';
 import { SESSION_STATS_VARIABLE, SESSIONS_VARIABLE } from './sessions-root.config.mts';
 
 const SESSIONS_OFF = 'off';
@@ -172,4 +172,15 @@ export function withSessionRoot<E extends EngineEnvironment>(
   return environment === undefined || root === undefined
     ? environment
     : { ...environment, [SESSIONS_VARIABLE]: root };
+}
+
+/** Runs `body` on `holder` with fresh engine sessions under `parent` added to the environment it carries. */
+export function withSessionEnvironment<H extends { readonly environment: EngineEnvironment }, T>(
+  holder: H,
+  parent: string,
+  body: (sessionHolder: H) => T,
+): T {
+  return withEngineSessions(parent, (root) =>
+    body({ ...holder, environment: withSessionRoot(holder.environment, root) }),
+  );
 }

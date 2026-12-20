@@ -64,7 +64,6 @@ type StagesRun = Omit<Parameters<typeof runGradleStage>[0], 'args'> & {
   readonly stages: readonly (() => string[])[];
 };
 
-/** Runs the Gradle stages with the engine sessions of the build named in Gradle's environment. */
 function runStagesInSessions({ stages, environment, ...run }: StagesRun): void {
   withEngineSessions(tmpdir(), (sessions) => {
     const toolEnvironment = withSessionRoot(environment, sessions);

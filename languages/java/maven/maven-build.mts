@@ -57,10 +57,7 @@ import type {
   PrepareRequest,
 } from './typed/maven-build-types.mts';
 import { runnerEnvironment } from './parallel/calls/call-environment.config.mts';
-import {
-  withEngineSessions,
-  withSessionRoot,
-} from '../../../shared/engine/module/session/engine-session.mts';
+import { withSessionEnvironment } from '../../../shared/engine/module/session/engine-session.mts';
 
 const REPORT_CLOCK_SKEW_MS = 2000;
 
@@ -232,17 +229,6 @@ function mavenRunOf(
   };
 }
 
-/** Runs `analyze` on `engine` with the engine sessions of the module checks named in its environment. */
-function withSessionEngine<Engine extends { readonly environment: JavaEnvironment }, Result>(
-  engine: Engine,
-  work: string,
-  analyze: (sessionEngine: Engine) => Result,
-): Result {
-  return withEngineSessions(work, (sessions) =>
-    analyze({ ...engine, environment: withSessionRoot(engine.environment, sessions) }),
-  );
-}
-
 function presetInWork(
   projectRoot: string,
   options: MavenPresetOptions,
@@ -266,7 +252,7 @@ function presetInWork(
     warn: options.warn ?? { write: () => undefined },
   });
   const toolRun = { ...run, ...prepared, environment, effectsOptions: effectsOptions(projectRoot) };
-  const testsFailures = withSessionEngine(toolRun, work, (engine) =>
+  const testsFailures = withSessionEnvironment(toolRun, work, (engine) =>
     withMavenEffects(
       engine,
       () =>

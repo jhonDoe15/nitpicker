@@ -10,6 +10,7 @@ import {
   sessionProcess,
   sessionsOf,
   withEngineSessions,
+  withSessionEnvironment,
   withSessionRoot,
   type SessionCall,
 } from './engine-session.mts';
@@ -206,5 +207,24 @@ describe('withSessionRoot', () => {
     });
     expect(withSessionRoot({ A: '1' }, undefined)).toStrictEqual({ A: '1' });
     expect(withSessionRoot(undefined, '/sessions')).toBeUndefined();
+  });
+});
+
+describe('withSessionEnvironment', () => {
+  it('hands the body its holder with the sessions folder added to the environment', () => {
+    vi.stubEnv(SESSIONS_VARIABLE, undefined);
+    const holder = { tool: 'mvn', environment: { A: '1' } };
+    const parent = projectWith({});
+    let named: string | undefined;
+
+    const given = withSessionEnvironment(holder, parent, (sessionHolder) => {
+      named = process.env[SESSIONS_VARIABLE];
+      return sessionHolder;
+    });
+
+    expect(given).toStrictEqual({
+      tool: 'mvn',
+      environment: { A: '1', [SESSIONS_VARIABLE]: named },
+    });
   });
 });
