@@ -3,7 +3,7 @@ import { type Dirent, lstatSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { byText } from '../../text-order/by-text.mts';
 
-const RUN_FILE_PREFIX = '.nitpicker-diff-';
+export const RUN_FILE_PREFIX = '.nitpicker-diff-';
 const UNKNOWN_DIGEST = '';
 
 const DIGEST_LENGTH = 22;

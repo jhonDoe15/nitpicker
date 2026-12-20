@@ -14,6 +14,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { nativeCompilerPath } from '../../../adapters/typed-engine/compiler-binary.mts';
 import { listOf } from '../../../../../shared/values/readers.mts';
+import { RUN_FILE_PREFIX } from '../../../../../shared/project-files/folders/entry-digests.mts';
 import { analyzePublicContractUsage } from '../public-contract-usage.mts';
 import { engineUnusedMethods } from './contract-engine.mts';
 import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
@@ -216,7 +217,7 @@ describe.skipIf(process.platform === 'win32' || nativeCompilerPath() === undefin
       mkdirSync(
         path.join(
           path.dirname(config),
-          `.nitpicker-typescript7-${String(process.pid)}.tsconfig.json`,
+          `${RUN_FILE_PREFIX}typescript7-${String(process.pid)}.tsconfig.json`,
         ),
       );
       engineUnusedMethods(config, STUB);
