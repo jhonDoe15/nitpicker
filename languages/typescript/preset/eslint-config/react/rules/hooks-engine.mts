@@ -1,5 +1,4 @@
 import type { Rule } from 'eslint';
-import hooks from 'eslint-plugin-react-hooks';
 import { isReactXRuleOnEngine } from './react-x/react-x-engine.mts';
 import { replayedByEngine } from '../../../eslint-plugin/replay/engine-replay.mts';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
@@ -9,6 +8,9 @@ import {
   type ReplayGiven,
   withReplayDecoration,
 } from '../../../eslint-plugin/replay/decorations/replay-decoration.mts';
+import { policyPlugin } from '../../registry/policy-plugins.mts';
+
+const hooks = policyPlugin('eslint-plugin-react-hooks');
 
 const SETTINGS_KEY = 'react-hooks';
 

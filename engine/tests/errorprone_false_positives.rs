@@ -353,3 +353,51 @@ class T {
 fn reference_equality_skips_types_whose_whole_hierarchy_compares_identities() {
     assert_eq!(lines("ReferenceEquality", &[("e/T.java", EQUALITY)], &["--lombok"]), vec![16, 17, 18, 22, 26]);
 }
+
+const CHARSET: &str = r#"package e;
+
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+
+class T {
+  static final String GREETING = "hello";
+  static final String JOINED = "a" + "b";
+  static final String ACCENT = "caf\u00e9";
+  static final String DYNAMIC = System.getProperty("key");
+  String field = "plain";
+
+  byte[] literal() { return "plain payload".getBytes(); }
+  byte[] constant() { return GREETING.getBytes(); }
+  byte[] joined() { return JOINED.getBytes(); }
+  byte[] block() {
+    return """
+        text
+        """.getBytes();
+  }
+  byte[] accent() { return ACCENT.getBytes(); }
+  byte[] accentLiteral() { return "caf\u00e9".getBytes(); }
+  byte[] variable(String s) { return s.getBytes(); }
+  byte[] nonFinal() { return field.getBytes(); }
+  byte[] dynamic() { return DYNAMIC.getBytes(); }
+  byte[] concat(String s) { return ("a" + s).getBytes(); }
+  String wrapped() { return new String("plain".getBytes()); }
+  String sliced() { return new String("plain".getBytes(), 0, 3); }
+  String external(byte[] bytes) { return new String(bytes); }
+  String wrappedAccent() { return new String("caf\u00e9".getBytes()); }
+  InputStream stream() { return new ByteArrayInputStream("plain".getBytes()); }
+  static final boolean FLAG = true;
+  final String instance = "abc";
+  byte[] instanceBytes() { return instance.getBytes(); }
+  byte[] ternary() { return (FLAG ? "a" : "b").getBytes(); }
+  byte[] ternaryParam(boolean q) { return (q ? "a" : "b").getBytes(); }
+  byte[] octal() { return "\377".getBytes(); }
+  byte[] local() { final String local = "x"; return local.getBytes(); }
+  com.google.protobuf.ByteString protobufLiteral() { return com.google.protobuf.ByteString.copyFrom("x".getBytes()); }
+  com.google.protobuf.ByteString protobufVariable(String s) { return com.google.protobuf.ByteString.copyFrom(s.getBytes()); }
+}
+"#;
+
+#[test]
+fn default_charset_skips_ascii_constant_bytes_and_the_strings_built_from_them() {
+    assert_eq!(lines("DefaultCharset", &[("e/T.java", CHARSET)], &[]), vec![21, 22, 23, 24, 25, 26, 29, 30, 30, 36, 37, 38, 40]);
+}

@@ -23,6 +23,7 @@ const sharedInertParts = [
 tester.run('no-sql-string-building', noSqlStringBuilding, {
   valid: [
     sharedInertParts,
+    'export const f = (box, n) => { box.sql += "x"; n -= 1; return n; };',
     'export const find = (id) => pool.query("SELECT * FROM users WHERE id = $1", [id]);',
     'export const find = (id) => pool.query("SELECT * FROM users WHERE id = ?", [id]);',
     'export const find = (id) => db.execute(`SELECT * FROM users WHERE id = :id`, { id });',

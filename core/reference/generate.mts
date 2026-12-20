@@ -77,8 +77,7 @@ export function referenceFiles(
   return new Map([...dataFiles(entries), ...renderReference(entries)]);
 }
 
-function committedText(target: string, file: string): string {
-  const text = readFileSync(target, 'utf8');
+function comparedText(file: string, text: string): string {
   return JSON_FILE.test(file) ? JSON.stringify(parseJson(text)) : text;
 }
 
@@ -89,7 +88,10 @@ export function staleReferenceFiles(
   return [...generated]
     .filter(([file, text]) => {
       const target = insideRepository(repositoryRoot, file);
-      return !existsSync(target) || committedText(target, file) !== text;
+      return (
+        !existsSync(target) ||
+        comparedText(file, readFileSync(target, 'utf8')) !== comparedText(file, text)
+      );
     })
     .map(([file]) => file);
 }

@@ -1,0 +1,13 @@
+version = 4
+
+[[package]]
+name = "axum"
+version = "0.8.4"
+
+[[package]]
+name = "crate-model-app"
+version = "0.1.0"
+
+[[package]]
+name = "tokio"
+version = "1.40.0"

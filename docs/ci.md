@@ -309,7 +309,9 @@ nitpicker:
   the merge request's Code Quality widget and on its line in the diff. Keep `report.sarif` in the
   artifacts for tools that read SARIF.
 - A pipeline that is not a merge request pipeline (a branch pipeline) falls back to the `base` of
-  `nitpicker.config.json`, then `origin/HEAD`, then `origin/main`.
+  `nitpicker.config.json`, then the nearest of `origin/HEAD` (or `origin/main`), the remote's
+  `integration` branch when it exists, and the branch's upstream (see the base ref order in
+  [usage](usage.md)).
 
 Publish the default branch's findings to a remote cache, so merge requests find their base ready:
 
@@ -375,7 +377,8 @@ pipeline {
   Cacher plugin), outside `node_modules`, which `npm ci` deletes, and outside the checkout unless
   it is ignored there.
 - A build of a plain branch (no `CHANGE_TARGET`) uses the `base` of `nitpicker.config.json`, then
-  `origin/HEAD`, then `origin/main`.
+  the nearest of `origin/HEAD` (or `origin/main`), the remote's `integration` branch when
+  it exists, and the branch's upstream (see the base ref order in [usage](usage.md)).
 
 ## Other CI systems
 

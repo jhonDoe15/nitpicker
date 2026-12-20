@@ -7,6 +7,7 @@ import { DUMB_PLACED } from './spotbugs-dumb-placed.mts';
 import { RESOURCE_PLACED } from './resources/spotbugs-resources-placed.mts';
 import { RETURNS_PLACED } from './returns/spotbugs-returns-placed.mts';
 import { TAIL_PLACED } from './tail/spotbugs-tail-placed.mts';
+import { DECLARED_PLACED } from './declared/spotbugs-declared-placed.mts';
 import { TAINT_PLACED } from './taint/spotbugs-taint-placed.mts';
 import { THREADS_PLACED } from './threads/spotbugs-threads-placed.mts';
 import { TLS_PLACED } from './tls/spotbugs-tls-placed.mts';
@@ -284,6 +285,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   ...RESOURCE_PLACED,
   ...CAST_PLACED,
   ...TAIL_PLACED,
+  ...DECLARED_PLACED,
   ...VALUES_PLACED,
   ...RETURNS_PLACED,
   ...CRYPTO_PLACED,

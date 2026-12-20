@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
 import { findNearDuplicates } from '../../../../../../shared/near-duplicates/engine.mts';
 import type { TreeNode } from '../../../../../../shared/near-duplicates/tree/tree-types.mts';
-import { fieldOf } from '../../../../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
 import { COPIES } from '../../../../../../shared/near-duplicates/test-support/copies.mts';
 import { javascriptUnits } from '../../../../../../shared/near-duplicates/test-support/javascript.mts';
 import { nearDuplicateUnitNodes, nearDuplicateUnits } from './units.mts';
@@ -50,6 +50,17 @@ function withoutLines(tree: unknown): unknown {
     ),
   );
   return stripped;
+}
+
+function outline(tree: unknown): string[] {
+  const kind = String(fieldOf(tree, 'kind'));
+  const value = fieldOf(tree, 'value');
+  const own = value === undefined ? kind : `${kind}:${textOf(value)}`;
+  return [own, ...listOf(fieldOf(tree, 'children')).flatMap(outline)];
+}
+
+function outlineOf(text: string): string[] {
+  return outline(unitsOf(text, 'forms.tsx')[0]?.tree);
 }
 
 function findingFor(findings: readonly NearFinding[], name: string): NearFinding {
@@ -188,5 +199,83 @@ export function hasOverdueSome(loans: Loan[], today: Date): boolean {
       ts.isFunctionDeclaration(node) ? node.name?.text : undefined,
     );
     expect(names).toEqual(nearDuplicateUnits(sourceFile, 'pair.ts').map(({ name }) => name));
+  });
+
+  it('reads a statement body without braces as a block, and keeps else and switch arms', () => {
+    const text =
+      'function f(a) { if (a) x(); else y(); switch (a) { case 1: z(); default: w(); } }';
+
+    expect(outlineOf(text)).toEqual([
+      'function',
+      'none',
+      'parameters',
+      'parameter',
+      'none',
+      'name:a',
+      'block',
+      'if',
+      'name:a',
+      'block',
+      'evaluate',
+      'call',
+      'name:x',
+      'block',
+      'evaluate',
+      'call',
+      'name:y',
+      'statement:switch',
+      'name:a',
+      'statement:case',
+      'literal:1',
+      'block',
+      'evaluate',
+      'call',
+      'name:z',
+      'statement:case',
+      'none',
+      'block',
+      'evaluate',
+      'call',
+      'name:w',
+    ]);
+  });
+
+  it('keeps a statement or expression with no tree form as its text', () => {
+    const text = 'function f() { debugger; type T = number; return class {}; }';
+
+    expect(outlineOf(text).slice(3)).toEqual([
+      'block',
+      'statement:LastStatement:debugger;',
+      'statement:TypeAliasDeclaration:type T = number;',
+      'return',
+      'expression:ClassExpression:class {}',
+    ]);
+  });
+
+  it('keeps a spread attribute of a JSX element apart from the named ones', () => {
+    const text = 'function f(props) { return <A {...props} b={1} />; }';
+
+    expect(outlineOf(text).slice(7)).toEqual([
+      'return',
+      'expression:jsx:A',
+      'expression:spread',
+      'name:props',
+      'expression:attribute:b',
+      'literal:1',
+    ]);
+  });
+
+  it('names the function a call holds after the call, with its first argument when it is text', () => {
+    const text = [
+      'app.use((request) => request.a);',
+      "getRouter().get('/users', (request) => request.b);",
+      'register(handler, (request) => request.c);',
+    ].join('\n');
+
+    expect(unitsOf(text, 'calls.ts').map(({ id }) => id)).toEqual([
+      'calls.ts#app.use()',
+      'calls.ts#call("/users")',
+      'calls.ts#register()',
+    ]);
   });
 });

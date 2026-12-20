@@ -17,7 +17,7 @@ import {
   useGradleFixtures,
   useMavenFixtures,
 } from './test-support/java-cli-harness.mts';
-import { errorProneRunNotes, junitRunNotes, sarifRunNotes } from './test-support/run-notes.mts';
+import { withHeadRunNotes, junitRunNotes, sarifRunNotes } from './test-support/run-notes.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import {
   labelsOf,
@@ -341,16 +341,17 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
 
       expect(result.exitCode, result.text).toBe(0);
       expect(result.json('tool-errors.json')).toEqual([]);
-      expect(result.json('notes.json')).toEqual([
-        ...errorProneRunNotes(runNotes, 1),
-        {
-          tool: 'java',
-          snapshot: 'base',
-          rule: 'tests-failed',
-          path: '.',
-          message: `Tests fail on the base:\n  demo.ATest.works: expected: 1\n${linkSentence('baseTestsFail')}`,
-        },
-      ]);
+      expect(result.json('notes.json')).toEqual(
+        withHeadRunNotes(runNotes, 1, [
+          {
+            tool: 'java',
+            snapshot: 'base',
+            rule: 'tests-failed',
+            path: '.',
+            message: `Tests fail on the base:\n  demo.ATest.works: expected: 1\n${linkSentence('baseTestsFail')}`,
+          },
+        ]),
+      );
       expect(result.output.out.split('\n').filter((line) => line.startsWith('Note:'))).toEqual([
         "Note: the project's tests fail on the base (java).",
       ]);
@@ -388,8 +389,7 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
       }).toEqual({
         exitCode: 1,
         errors: ['head tests-failed'],
-        notes: [
-          ...errorProneRunNotes(runNotes, 2),
+        notes: withHeadRunNotes(runNotes, 2, [
           {
             tool: 'java',
             snapshot: 'base',
@@ -397,7 +397,7 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
             path: '.',
             message: `Tests fail on the base:\n  demo.ATest.works: expected: 1\n${linkSentence('baseTestsFail')}`,
           },
-        ],
+        ]),
       });
     });
 

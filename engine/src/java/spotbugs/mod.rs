@@ -15,6 +15,7 @@ mod comparators;
 mod constructors;
 mod cookies;
 mod dead;
+mod declared;
 mod dumb;
 mod equality;
 mod expose;
@@ -27,7 +28,7 @@ mod inconsistent;
 mod floats;
 mod flow;
 mod folds;
-mod formats;
+pub(super) mod formats;
 mod known;
 mod locals;
 mod lombok;
@@ -92,6 +93,8 @@ pub struct Context<'a> {
     compiled: std::cell::OnceCell<crate::java::javac::Names<'a>>,
     /// The values the file stores into each field, `None` for a value no one can follow, worked out once.
     pub field_stores: std::cell::OnceCell<HashMap<(String, String), Vec<Option<Node<'a>>>>>,
+    /// The scopes of the file's local variables, built once.
+    pub scopes: std::cell::OnceCell<crate::java::javac::locals::Scopes<'a>>,
     /// SE_BAD_FIELD findings that wait for the classes the whole run knows.
     pub serial: RefCell<Vec<serial::Pending>>,
     /// SE_COMPARATOR_SHOULD_BE_SERIALIZABLE findings waiting for the classes the whole run knows.
@@ -135,6 +138,7 @@ impl<'a> Context<'a> {
             out: RefCell::new(Vec::new()),
             compiled: std::cell::OnceCell::new(),
             field_stores: std::cell::OnceCell::new(),
+            scopes: std::cell::OnceCell::new(),
             serial: RefCell::new(Vec::new()),
             comparators: RefCell::new(Vec::new()),
             useless: RefCell::new(Vec::new()),
@@ -282,6 +286,7 @@ const DETECTORS: &[Detector] = &[
     calendars::calendars as Detector,
     circuit::circuits as Detector,
     comparators::comparators as Detector,
+    declared::declared as Detector,
 ];
 
 pub fn patterns() -> impl Iterator<Item = &'static str> {

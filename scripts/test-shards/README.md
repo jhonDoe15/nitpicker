@@ -153,7 +153,9 @@ project-first detekt precedence gets the enforced layer last. The Kotlin review 
 [run 39777693542](https://github.com/jhonDoe15/nitpicker/actions/runs/39777693542) took 291 seconds
 together with a file of about 120. Each language workflow runs the verifier in its own shard-plan
 job; it lists tests without starting a JVM build or a Python project, and the aggregate check
-requires it.
+requires it. The listing sets `NITPICKER_MAVEN` to a path that does not exist: collecting a test
+file must not resolve Maven tools, so one that does fails at once instead of downloading from Maven
+Central, where a rate limit (HTTP 429) once failed the shard-plan job.
 
 The verifier lists tests with `--no-isolate` and runs the four listings at once, which keeps the
 shard-plan job at about half a minute instead of about two. Sharing one module graph between

@@ -1,9 +1,18 @@
-import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { lazyTypeScriptApi } from '../../../typescript-api/lazy-typescript-api.mts';
-import { ancestorDirectories } from '../../../../../shared/filesystem.mts';
-import { fieldsOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
+import { ancestorDirectories, isFile } from '../../../../../shared/filesystem.mts';
+import { parsedJsonc } from '../../../../../shared/jsonc/jsonc.mts';
+import { depthFirst } from '../../../../../shared/traversal.mts';
+import {
+  fieldOf,
+  fieldsOf,
+  isText,
+  optionalText,
+  parseJson,
+  textOf,
+} from '../../../../../shared/values/readers.mts';
 
 type Paths = Readonly<Record<string, readonly string[]>>;
 
@@ -12,22 +21,15 @@ const ENTRY_FIELDS = ['types', 'typings', 'main'] as const;
 
 function packageManifest(projectDirectory: string): Record<string, unknown> | undefined {
   const file = path.join(projectDirectory, 'package.json');
-  if (!existsSync(file)) {
+  if (!isFile(file)) {
     return undefined;
   }
-  try {
-    return fieldsOf(parseJson(readFileSync(file, 'utf8')));
-  } catch {
-    return undefined;
-  }
+  const parsed = parsedJsonc(readFileSync(file, 'utf8'));
+  return parsed.kind === 'json' ? fieldsOf(parsed.value) : undefined;
 }
 
 function isSymbolicLink(file: string): boolean {
-  try {
-    return lstatSync(file).isSymbolicLink();
-  } catch {
-    return false;
-  }
+  return lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() === true;
 }
 
 function isLinkedWorkspacePackage(projectDirectory: string, name: string): boolean {
@@ -36,20 +38,19 @@ function isLinkedWorkspacePackage(projectDirectory: string, name: string): boole
   );
 }
 
-function exportTarget(value: unknown): string | undefined {
-  if (typeof value === 'string') {
+function conditionChildren(value: unknown): unknown[] {
+  if (Array.isArray(value)) {
     return value;
   }
-  if (Array.isArray(value)) {
-    return value.map(exportTarget).find((target) => target !== undefined);
-  }
   if (typeof value !== 'object' || value === null) {
-    return undefined;
+    return [];
   }
   const fields = fieldsOf(value);
-  return CONDITIONS.map((condition) => exportTarget(fields[condition])).find(
-    (target) => target !== undefined,
-  );
+  return CONDITIONS.map((condition) => fields[condition]);
+}
+
+function exportTarget(value: unknown): string | undefined {
+  return [...depthFirst(value, conditionChildren)].find(isText);
 }
 
 function relativeTarget(target: string): string {
@@ -79,7 +80,7 @@ function entryPaths(name: string, manifest: Record<string, unknown>): Record<str
 
 export function selfPackagePaths(projectDirectory: string): Paths | undefined {
   const manifest = packageManifest(projectDirectory);
-  const name = textOf(manifest?.['name']);
+  const name = optionalText(manifest?.['name']);
   if (
     manifest === undefined ||
     name === undefined ||
@@ -102,11 +103,11 @@ function inheritedPaths(
     { ...typescript.sys, readDirectory: () => [] },
     projectDirectory,
   );
-  const { paths, pathsBasePath, baseUrl } = parsed.options;
+  const { paths, pathsBasePath } = parsed.options;
   if (paths === undefined) {
     return {};
   }
-  const base = baseUrl ?? textOf(pathsBasePath) ?? projectDirectory;
+  const base = optionalText(fieldOf(parsed.options, 'baseUrl')) ?? textOf(pathsBasePath);
   return Object.fromEntries(
     Object.entries(paths).map(([key, targets]) => [
       key,

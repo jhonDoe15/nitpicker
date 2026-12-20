@@ -254,11 +254,7 @@ function chainPath(expression: TSESTree.Node): string[] | undefined {
 }
 
 function allReadFrom(values: readonly TSESTree.Node[] | undefined, key: string): boolean {
-  return (
-    values !== undefined &&
-    values.length > 0 &&
-    values.every((value) => chainPath(value)?.join('\0') === key)
-  );
+  return values?.every((value) => chainPath(value)?.join('\0') === key) === true;
 }
 
 function restoresSavedValue(

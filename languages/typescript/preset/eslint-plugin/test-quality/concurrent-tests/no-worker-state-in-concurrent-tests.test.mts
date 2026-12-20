@@ -12,6 +12,13 @@ tester.run('no-worker-state-in-concurrent-tests', rule, {
   valid: [
     lines(
       IMPORTS,
+      "describe.concurrent('billing', () => {",
+      "  it('a', async () => { let total = 0; total = await run(); delete cache.total; });",
+      OTHER,
+      '});',
+    ),
+    lines(
+      IMPORTS,
       "describe('billing', () => {",
       "  it('a', () => { vi.useFakeTimers(); });",
       OTHER,

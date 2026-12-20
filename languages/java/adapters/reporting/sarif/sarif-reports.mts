@@ -33,7 +33,7 @@ import { withInverseOneToOneAdvice } from '../../jpa/inverse-one-to-one.mts';
 import { withoutMysqlSequenceIds } from '../../jpa/sequence-ids.mts';
 import { withoutSpringCoveredReads } from '../../spring/configuration/covered-reads.mts';
 import { withPmdLevels } from './pmd-levels.mts';
-import { withGenericPackagesOnce } from './generic-packages.mts';
+import { withGenericPackagesOnce } from './grouped-findings/generic-packages.mts';
 import { withRenderedPlaceholders } from '../../../messages/pmd-placeholders/pmd-placeholders.mts';
 import { withoutRuntimeCryptoKeys } from './crypto-keys/crypto-key-filter.mts';
 import { cutOffSarifReport } from './processing/cut-off-report.mts';
@@ -44,7 +44,7 @@ import { readSpotbugsReport } from './engine/spotbugs-engine-findings.mts';
 import { withoutLineReferences } from '../../../../../shared/ingest/line-references.mts';
 import { withoutClassesWithoutSource } from './spotbugs-sources.mts';
 import { withTracedLogForging } from '../../security/log-forging/log-forging.mts';
-import { withInitCyclesGrouped } from './init-cycles.mts';
+import { withInitCyclesGrouped } from './grouped-findings/init-cycles.mts';
 import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
 import { callUntyped, findingsOf, type JavaFinding } from '../../typed/java-values.mts';
 import {

@@ -13,6 +13,7 @@ const ruleTester = configuredRuleTester({
 
 ruleTester.run('no-comments', withoutFixes(ruleModule(noComments)), {
   valid: [
+    { code: '#!/usr/bin/env node\nexport const port = 80;' },
     { code: '/** Parses a date. */\nexport function parse(text: string) { return text; }' },
     { code: '/** The default port. */\nexport const port = 80;' },
     { code: '/** Reads the config. */\nexport default function read() { return 1; }' },

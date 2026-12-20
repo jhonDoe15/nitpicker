@@ -110,6 +110,21 @@ function spotbugsEngineInput(
   };
 }
 
+export function familyTasks(request: {
+  readonly together: boolean;
+  readonly structure: ModuleOptions;
+  readonly checkstyle: ModuleOptions;
+  readonly checks: ModuleOptions;
+}): SourceTask[] {
+  const { together, structure, checkstyle, checks } = request;
+  return together
+    ? [sourceTask(runEngineFamilies, FAMILIES_URL, { structure, checkstyle, checks })]
+    : [
+        sourceTask(runCheckstyle, LINT_URL, checkstyle),
+        sourceTask(runStructure, METRICS_URL, structure),
+      ];
+}
+
 function runSourceTools(options: ModuleOptions): void {
   const { module, reportDir, tools, classpaths, configs, pinned, kotlin, style } = options;
   const base = {
@@ -124,12 +139,7 @@ function runSourceTools(options: ModuleOptions): void {
   const checks = withoutFunctions({ ...options, coverageModule });
   const checkstyle = { ...base, pinned, style };
   const together = engineFamiliesOn(options['environment']);
-  const families = together
-    ? [sourceTask(runEngineFamilies, FAMILIES_URL, { structure: base, checkstyle, checks })]
-    : [
-        sourceTask(runCheckstyle, LINT_URL, checkstyle),
-        sourceTask(runStructure, METRICS_URL, base),
-      ];
+  const families = familyTasks({ together, structure: base, checkstyle, checks });
   const tasks = [
     ...coverageTasks(options, coverageModule),
     sourceTask(runErrorProne, ERRORPRONE_URL, { ...base, classpaths }),

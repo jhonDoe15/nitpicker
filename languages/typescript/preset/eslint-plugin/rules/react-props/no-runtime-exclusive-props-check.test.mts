@@ -43,6 +43,8 @@ tester.run('no-runtime-exclusive-props-check', rule, {
     component('[a, b]', 'if (a && b) { throw new Error("x"); }'),
     component('', 'if (a && b) { throw new Error("x"); }'),
     component('{ [key]: a, b }', 'if (a && b) { throw new Error("x"); }'),
+    'const Panel = ({ a, b }) => (a ? <span /> : <div />);',
+    'const Panel = ({ a, b }) => a && b && <span />;',
     'function check({ a, b }) { if (a && b) { throw new Error("x"); } return 1; }',
     'function panel({ a, b }) { if (a && b) { throw new Error("x"); } return <div />; }',
     'function Panel({ a, b }) { if (a && b) { throw new Error("x"); } return null; }',

@@ -11,13 +11,13 @@ import { oxlintOptions } from '../test-support/oxlint-runs.mts';
 const presetRoot = path.join(import.meta.dirname, '../../../preset');
 const moduleUrl = (relativePath: string) =>
   JSON.stringify(checkoutModulePath(path.join(presetRoot, relativePath)));
-const POLICY = `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};
-import vitest from ${JSON.stringify(import.meta.resolve('@vitest/eslint-plugin'))};
+const POLICY = `import { policyPlugin, tseslint } from ${moduleUrl('eslint-config/registry/policy-plugins.mjs')};
 import { resolveLayout } from ${moduleUrl('layout.mjs')};
 import { strictTestConfigFor } from ${moduleUrl('eslint-config/strict-tests.mjs')};
 import { testHonestyConfigFor } from ${moduleUrl('eslint-config/test-honesty/index.mjs')};
 
 const layout = resolveLayout();
+const vitest = policyPlugin('@vitest/eslint-plugin');
 export default [
   { languageOptions: { parser: tseslint.parser } },
   { files: ['**/*.test.ts'], plugins: { vitest }, rules: { 'vitest/no-disabled-tests': 'error' } },

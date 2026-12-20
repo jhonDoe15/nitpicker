@@ -63,6 +63,7 @@ const mark = 'await prisma.order.update({ where: { id: row.id }, data: {} });';
 
 tester.run('no-dual-write with types', rule, {
   valid: [
+    typed('export async function run(id: string) { return id; }'),
     run('await saveAndPublish(id);'),
     run(`await prisma.order.findMany({ where: { id } }); ${send}`),
     run(

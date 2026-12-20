@@ -55,6 +55,9 @@ tasks.register('nitpickerCpd') { task ->
     }
     doLast {
         def answered = cpdFamily.answered.getAndSet(null)
+        if (answered != null && !report.get().asFile.exists()) {
+            answered = null
+        }
         def planned = answered ?: cpdPlan()
         if (planned == null) {
             return

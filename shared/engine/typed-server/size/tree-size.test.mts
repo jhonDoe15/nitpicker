@@ -36,6 +36,16 @@ describe('tree resident size', () => {
     ]);
   });
 
+  it('skips a thread that ended before its children could be read', () => {
+    const proc = files({
+      '/proc/10/status': 'VmRSS:\t2048 kB\n',
+      '/proc/10/task/10/children': '20',
+      '/proc/10/task/11/stat': 'gone',
+      '/proc/20/status': 'VmRSS:\t1024 kB\n',
+    });
+    expect(treeResidentMegabytes(10, proc)).toBe(3);
+  });
+
   it('reads its own process on this machine where /proc exists', () => {
     const size = treeResidentMegabytes(process.pid);
     expect(process.platform !== 'linux' || (size ?? 0) > 0).toBe(true);

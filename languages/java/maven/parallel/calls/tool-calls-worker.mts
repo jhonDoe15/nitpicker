@@ -1,4 +1,4 @@
-import { type MessagePort, parentPort, workerData } from 'node:worker_threads';
+import { MessagePort, parentPort, workerData } from 'node:worker_threads';
 import { TOOL_RUN_CEILING_MS } from '../../../../../shared/processes/deadlines.mts';
 import {
   fieldOf,
@@ -43,7 +43,7 @@ export async function runBatch(batch: ToolCallBatch): Promise<ToolCallOutcome[]>
   }));
   const outcomes: ToolCallOutcome[] = tasks.map(() => ({}));
   const entries = tasks.entries();
-  const lane = async (): Promise<void> => {
+  async function lane(): Promise<void> {
     for (const [index, task] of entries) {
       const reply = await pool.run(
         {
@@ -51,23 +51,47 @@ export async function runBatch(batch: ToolCallBatch): Promise<ToolCallOutcome[]>
           name: task.name,
           arguments: [task.options],
           environment,
+          unset: [],
           replaceEnvironment: true,
         },
         TOOL_RUN_CEILING_MS,
       );
       outcomes[index] = outcomeOf(reply);
     }
-  };
+  }
   await Promise.all(Array.from({ length: Math.min(batch.limit, tasks.length) }, lane));
   return outcomes;
 }
 
-function serve(parent: MessagePort, port: MessagePort, signal: Int32Array): void {
-  const died = (): void => {
-    pool.stop();
-    Atomics.store(signal, 0, WORKER_DIED);
+function markDied(signal: Int32Array): void {
+  pool.stop();
+  Atomics.store(signal, 0, WORKER_DIED);
+  Atomics.notify(signal, 0);
+}
+
+async function outcomesOf(batch: ToolCallBatch): Promise<ToolCallOutcome[]> {
+  try {
+    return await runBatch(batch);
+  } catch (error) {
+    return [{ error: { message: messageOf(error) } }];
+  }
+}
+
+async function answer(batch: ToolCallBatch, port: MessagePort, signal: Int32Array): Promise<void> {
+  try {
+    port.postMessage({ id: batch.id, outcomes: await outcomesOf(batch) });
+    Atomics.store(signal, 0, batch.id);
     Atomics.notify(signal, 0);
-  };
+  } catch (error) {
+    process.stderr.write(`the tool calls cannot be answered: ${messageOf(error)}\n`);
+    markDied(signal);
+  }
+}
+
+function serve(parent: MessagePort, port: MessagePort, signal: Int32Array): void {
+  function died(): void {
+    markDied(signal);
+  }
   process.on('uncaughtException', died);
   process.on('unhandledRejection', died);
   parent.on('message', (message: ToolCallBatch | { readonly stop: true }) => {
@@ -77,19 +101,13 @@ function serve(parent: MessagePort, port: MessagePort, signal: Int32Array): void
       port.close();
       return;
     }
-    void runBatch(message)
-      .catch((error: unknown) => [{ error: { message: messageOf(error) } }])
-      .then((outcomes) => {
-        port.postMessage({ id: message.id, outcomes });
-        Atomics.store(signal, 0, message.id);
-        Atomics.notify(signal, 0);
-      });
+    void answer(message, port, signal);
   });
 }
 
 const signal: unknown = fieldOf(workerData, 'signal');
 const replies: unknown = fieldOf(workerData, 'replies');
 
-if (parentPort !== null && signal instanceof Int32Array && replies !== undefined) {
-  serve(parentPort as unknown as MessagePort, replies as MessagePort, signal);
+if (parentPort !== null && signal instanceof Int32Array && replies instanceof MessagePort) {
+  serve(parentPort, replies, signal);
 }

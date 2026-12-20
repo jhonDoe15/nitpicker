@@ -136,6 +136,8 @@ tester.run('no-process-access-outside-composition-root', noProcessAccess, {
     { filename: adapter, code: 'export function f(env) { return env.PORT; }' },
     { filename: adapter, code: 'if (import.meta.main) { process.exit(main()); }' },
     { filename: adapter, code: 'export const args = process.argv;' },
+    { filename: adapter, code: 'import { join } from "node:path"; export const f = join;' },
+    { filename: adapter, code: 'export const first = process[0];' },
     { filename: '/repo/src/other/src/main/composition-root/wire.ts', code: 'process.env.A;' },
     {
       filename: adapter,

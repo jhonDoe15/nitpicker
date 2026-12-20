@@ -156,11 +156,12 @@ fn spring_http_client_per_call_leaves_set_up_builds_alone() {
 
 /// Building a client in `@PostConstruct` opens no connection and is not reported (#4167). Still reported: a request
 /// through the client just built, a query in a private helper only `@PostConstruct` calls, and one in the method a
-/// `@Bean(initMethod)` names. Work handed to an executor does not run in the callback, and runtime methods are not
-/// the callback.
+/// `@Bean(initMethod)` names, on the bean it returns (also when returned through a variable), and not on a class that
+/// only the bean's constructor takes or that has the same simple name under another outer class (#4463). Work handed
+/// to an executor does not run in the callback, and runtime methods are not the callback.
 #[test]
 fn spring_no_post_construct_io_leaves_client_builds_alone() {
-    let expected = ["Loader.java:15", "Startup.java:26", "Startup.java:32"];
+    let expected = ["Loader.java:15", "Loader.java:89", "Loader.java:103", "Loader.java:129", "Startup.java:26", "Startup.java:32"];
     assert_eq!(lines("post-construct-io", "SpringNoPostConstructIo"), expected);
 }
 

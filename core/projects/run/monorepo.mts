@@ -30,6 +30,7 @@ import { clearReports, extrasOf, type RunContext } from './execution/project-row
 import { runRowsWithSharedBase } from './execution/shared-base.mts';
 import type { ExitCode } from '../../cli-context.mts';
 import { withLanguages } from '../../languages/language-table.mts';
+import { withRunWorkingTree } from '../../diff/reporting/run-stamp/run-digest.mts';
 import type {
   Inspection,
   MonorepoCli,
@@ -125,7 +126,11 @@ function executeLoaded(planned: Planned, cli: MonorepoCli, runProject: RunProjec
   cli.stdout.write(renderPlan({ plan, rows, outside, details: cli.options.details }));
   const finish = finisher(planned, prepared, { cli, notices, startedAt });
   const context = { cli, runProject, outputRoot, comparison, analyzers };
-  const results = runRowsWithSharedBase(rows, context, plan.repositoryRoot);
+  const results = withRunWorkingTree(
+    { root: plan.root, outputRoot },
+    plan.projects.map(({ absolute }) => absolute),
+    () => runRowsWithSharedBase(rows, context, plan.repositoryRoot),
+  );
   if (results instanceof Promise) {
     return finishedLater(results, finish, cli);
   }

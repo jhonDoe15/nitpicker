@@ -23,6 +23,7 @@ const LINT_SUMMARIES = {
   'dep-ann': 'A declaration with a `@deprecated` Javadoc tag but no `@Deprecated` annotation.',
   strictfp: 'A redundant `strictfp` modifier on Java 17 or later.',
   synchronization: 'Synchronization on an instance of a value-based class.',
+  identity: 'Synchronization on an instance of a value-based class, as javac 25 and later name it.',
   rawtypes: 'A generic type used without its type arguments.',
   unchecked: 'An operation javac cannot check at compile time, such as an unchecked cast.',
   deprecation: 'A call of an API marked `@Deprecated`.',

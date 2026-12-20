@@ -1,9 +1,8 @@
 import { linterConfigs } from '../typed/config-types.mts';
-import tseslint from 'typescript-eslint';
 import { scriptTolerantParser } from '../../syntax/diagnostics/script-parser.mts';
-import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { errorWrappingPolicy } from './error-wrapping-policy.mts';
 import { applyMatchingRuleExceptions, readHeadPolicy, readLayout } from '../typed/policy-views.mts';
+import { tseslint, nitpickerRules } from '../registry/policy-plugins.mts';
 
 const { sourceGlobs, testGlobs, lintIgnoredGlobs, unitTestGlobs } = readLayout();
 

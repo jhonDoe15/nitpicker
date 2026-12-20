@@ -1,4 +1,5 @@
 import { afterAll } from 'vitest';
+import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { typedCases } from '../../../test-support/typed-cases.mts';
 import { rule } from './no-lookup-as-presence.mts';
 
@@ -106,4 +107,11 @@ tester.run('no-lookup-as-presence', rule, {
       INDEX,
     ),
   ],
+});
+
+typescriptRuleTester().run('no-lookup-as-presence without types', rule, {
+  valid: [
+    { code: 'export function f(cache, key) { if (cache.get(key)) { return 1; } return 2; }' },
+  ],
+  invalid: [],
 });

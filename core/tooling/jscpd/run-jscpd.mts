@@ -41,7 +41,6 @@ const withNormalizedTree: (
     readonly files: readonly string[];
     readonly syntaxOf: () => string;
     readonly typescript: undefined;
-    readonly scratchRoot: string;
     readonly temporaryPaths: {
       readonly track: (path: string) => string;
       readonly untrack: (path: string) => void;
@@ -185,7 +184,6 @@ function runRenamedJscpd({
       files,
       syntaxOf: () => renamed.syntax,
       typescript: undefined,
-      scratchRoot: reportRoot,
       temporaryPaths: { track: trackTemporaryPath, untrack: untrackTemporaryPath },
     },
     ({ tree }) =>

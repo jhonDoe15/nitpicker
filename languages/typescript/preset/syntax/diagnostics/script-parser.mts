@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
-import tseslint from 'typescript-eslint';
 import { isScriptSource, isSloppyModeMessage } from './legacy-scripts.mts';
+import { tseslint } from '../../eslint-config/registry/policy-plugins.mts';
 
 type ParseOptions = Readonly<Record<string, unknown>>;
 type ParseResult = { readonly ast: unknown; readonly scopeManager?: unknown };

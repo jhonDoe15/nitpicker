@@ -28,7 +28,7 @@ const config = [
     files: ['**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}'],
     languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: reactPlugins,
-    rules: Object.fromEntries(rules.split(',').map((rule) => [rule, 'error'])),
+    rules: Object.fromEntries(rules.split(',').map((rule) => [rule, 'error' as const])),
   },
 ];
 const rows: unknown[][] = [];

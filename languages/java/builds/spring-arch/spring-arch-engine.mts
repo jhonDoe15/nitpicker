@@ -10,6 +10,13 @@ import {
   type EngineLog,
   type EngineRun,
 } from '../../../../shared/engine/engine-run.mts';
+import {
+  clearEngineNotice,
+  NO_ENGINE_REASON,
+  noJdkReason,
+  noticeFor,
+  writeEngineNotice,
+} from '../../../../shared/engine/notices/engine-notices.mts';
 
 export type SpringArchEnginePlan = {
   readonly output: string;
@@ -38,48 +45,38 @@ export function springArchEnginePlanOf(plan: unknown): SpringArchEnginePlan {
   };
 }
 
-function leftToArchUnit(
+const SPRING_ARCH_STEP = {
+  step: 'spring-arch',
+  tool: 'archunit',
+  label: 'ArchUnit',
+  unchecked: 'The Spring architecture rules',
+};
+const EMPTY_REPORT = '{"root":"","violations":[]}\n';
+
+function notChecked(
   plan: SpringArchEnginePlan,
-  reason: string,
+  { reason, failed }: { readonly reason: string; readonly failed: boolean },
   log: EngineLog | undefined,
-): boolean {
-  rmSync(plan.output, { force: true });
-  writeFileSync(
-    path.join(path.dirname(plan.output), SPRING_ARCH_ENGINE_LOG),
-    `ArchUnit runs: ${reason}\n`,
-  );
+): true {
+  const directory = path.dirname(plan.output);
+  writeFileSync(plan.output, EMPTY_REPORT);
+  writeFileSync(path.join(directory, SPRING_ARCH_ENGINE_LOG), `not checked: ${reason}\n`);
+  writeEngineNotice(directory, noticeFor(SPRING_ARCH_STEP, reason, failed));
   log?.write(
-    `nitpicker: the engine did not run the Spring architecture rules, ArchUnit runs them: ${reason}\n`,
+    `nitpicker: the engine did not run the Spring architecture rules, and ArchUnit does not run them: ${reason}\n`,
   );
-  return false;
+  return true;
 }
 
-/**
- * The engine's part of the Spring architecture rules as steps (see `runSteps`): ends true once the engine wrote
- * spring-arch.json for a module, as ArchRules would, false, with no report left behind, when the engine is off,
- * cannot read the JDK, or fails, so the caller runs ArchRules on ArchUnit instead.
- */
-export function* springArchSteps(
+function* engineCall(
   plan: SpringArchEnginePlan,
-  environment: EngineEnvironment,
-  log?: EngineLog,
-): EngineSteps<boolean> {
-  const directory = path.dirname(plan.output);
-  rmSync(plan.output, { force: true });
-  rmSync(path.join(directory, SPRING_ARCH_ENGINE_LOG), { force: true });
-  const binary = findEngine(environment);
-  if (binary === undefined) {
-    return false;
-  }
-  if (!engineReadsJdk(plan.javaHome)) {
-    return leftToArchUnit(plan, `no jmods or lib/modules under ${plan.javaHome}`, log);
-  }
+  { binary, environment }: { binary: string; environment: EngineEnvironment },
+): EngineSteps<EngineRun> {
   const scratch = mkdtempSync(path.join(tmpdir(), 'nitpicker-spring-arch-'));
   const classpath = path.join(scratch, 'classpath.txt');
   writeFileSync(classpath, plan.classpath.map((entry) => `${entry}\n`).join(''));
-  let ran: EngineRun;
   try {
-    ran = yield {
+    return yield {
       argumentList: [
         'spring-arch',
         plan.output,
@@ -98,9 +95,37 @@ export function* springArchSteps(
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
-  const { status, stderr } = ran;
-  if (status !== 0 || !existsSync(plan.output)) {
-    return leftToArchUnit(plan, stderr.trim() || `exit status ${String(status)}`, log);
+}
+
+function engineFailure({ status, stderr }: Pick<EngineRun, 'status' | 'stderr'>): string {
+  const why = stderr.trim() === '' ? `exit status ${String(status)}` : stderr.trim();
+  return `the engine failed: ${why}`;
+}
+
+/**
+ * The engine's part of the Spring architecture rules as steps (see `runSteps`): ends true once spring-arch.json is
+ * written for a module, by the engine as ArchRules would, or empty with a notice when the engine is off, cannot
+ * read the JDK, or fails. ArchRules on ArchUnit no longer runs in its place.
+ */
+export function* springArchSteps(
+  plan: SpringArchEnginePlan,
+  environment: EngineEnvironment,
+  log?: EngineLog,
+): EngineSteps<boolean> {
+  const directory = path.dirname(plan.output);
+  rmSync(plan.output, { force: true });
+  rmSync(path.join(directory, SPRING_ARCH_ENGINE_LOG), { force: true });
+  clearEngineNotice(directory, SPRING_ARCH_STEP.step);
+  const binary = findEngine(environment);
+  if (binary === undefined) {
+    return notChecked(plan, { reason: NO_ENGINE_REASON, failed: false }, log);
+  }
+  if (!engineReadsJdk(plan.javaHome)) {
+    return notChecked(plan, { reason: noJdkReason(plan.javaHome), failed: false }, log);
+  }
+  const ran = yield* engineCall(plan, { binary, environment });
+  if (ran.status !== 0 || !existsSync(plan.output)) {
+    return notChecked(plan, { reason: engineFailure(ran), failed: true }, log);
   }
   writeFileSync(path.join(directory, SPRING_ARCH_ENGINE_LOG), ENGINE_USED);
   return true;

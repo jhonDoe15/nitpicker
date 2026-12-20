@@ -19,6 +19,7 @@ tester.run('no-dropped-delegate-result', rule, {
     'class A { update(x) { this.delegate.save(x); } }',
     'class A { update(x) { this.delegate.update(x); this.touched = true; } }',
     'class A { update(x) { if (x) { this.delegate.update(x); } } }',
+    'class A { update(x) { if (x) this.delegate.update(x); } }',
     'class A { update(x) { this.update(x - 1); } }',
     'function update(x) { update(x - 1); }',
     'function update(x) { update.call(null, x); }',

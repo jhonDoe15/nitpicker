@@ -2,6 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ENGINE_FINDINGS_FILE } from '../../../../shared/engine/engine-findings-file.mts';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
+import { noteEngineFailure } from '../../../../shared/engine/notices/notice-scope.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { fixesInJavaScript, fixReplay, type ReplayTools } from './fix-replay.mts';
 import { SELECTED_RULES_VARIABLE, selectedRulesOf, selectedRulesValue } from './fix-selection.mts';
@@ -65,6 +66,34 @@ describe('fixReplay', () => {
       [[[['src/a.ts'], ['no-debugger']]], 'project.json', 'always', '/pass'],
       [[[['src/a.ts'], ['no-debugger']]], undefined, 'off', '/pass'],
     ]);
+  });
+});
+
+describe('fixReplay when the engine fails', () => {
+  it('replays nothing for the pass', async () => {
+    const projectRoot = scratchTree({
+      'eslint.config.mjs': CONFIG,
+      'src/a.ts': 'export const a = 1;\n',
+    });
+    const step = { step: 'lint', tool: 'eslint', label: 'ESLint', unchecked: 'The lint rules' };
+    const tools: ReplayTools = {
+      configPath: path.join(projectRoot, 'eslint.config.mjs'),
+      replay: (pass) => {
+        noteEngineFailure(step, 'the engine ended with status 1');
+        return Promise.resolve({
+          environment: { [ENGINE_FINDINGS_FILE]: path.join(pass.directory, 'replay.jsonl') },
+          coverage: { rules: new Set(), files: new Set() },
+        });
+      },
+    };
+
+    expect(
+      await fixReplay(
+        projectRoot,
+        { NITPICKER_ENGINE: process.execPath },
+        tools,
+      )(['src/a.ts'], '/pass'),
+    ).toBeUndefined();
   });
 });
 

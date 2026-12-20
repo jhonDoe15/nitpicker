@@ -50,6 +50,10 @@ tester.run('hover-test-needs-keyboard', rule, {
     { code: spec('await userEvent.hover(a);'), errors: [error] },
     { code: spec('const user = userEvent.setup(); await user.hover(a);'), errors: [error] },
     { code: spec('fireEvent.mouseEnter(a);'), errors: [error] },
+    {
+      code: spec('await user.hover(a);', 'await screen.getByRole("button").click();'),
+      errors: [error],
+    },
     { code: spec('fireEvent.mouseOver(a);'), errors: [error] },
     { code: spec('await user.pointer({ target: a });'), errors: [error] },
     { code: spec('await user.pointer([{ target: a }]);'), errors: [error] },
