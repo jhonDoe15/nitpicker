@@ -80,10 +80,6 @@ function failureOf({ status, stderr }: EngineRun): { readonly failure?: string }
   return status === 0 ? {} : { failure: stderr.trim() || `exit status ${String(status)}` };
 }
 
-/**
- * Runs the project's `java` custom rules on the module's sources with the module's classpath, so `type` and
- * `subtypeOf` see library types; writes what ran next to the engine's report for the Java analyzer to read.
- */
 function* customRulesSteps(
   plan: CustomRulesPlan,
   environment: EngineEnvironment,
@@ -103,6 +99,10 @@ function* customRulesSteps(
   );
 }
 
+/**
+ * Runs the project's `java` custom rules on the module's sources with the module's classpath, so `type` and
+ * `subtypeOf` see library types; writes what ran next to the engine's report for the Java analyzer to read.
+ */
 export function customRulesOnEngine(
   plan: CustomRulesPlan,
   environment: EngineEnvironment,
