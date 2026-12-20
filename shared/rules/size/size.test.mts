@@ -91,6 +91,20 @@ describe('folder depth', () => {
     ).toEqual([]);
   });
 
+  it('skips generated output under build/generated, not a hand-written build folder', () => {
+    expect(
+      depthFindings([
+        source('root/build/generated/a/b/c/d.ts'),
+        source('root/build/hand/a/b/c/d.ts'),
+      ]).map(({ path }) => path),
+    ).toEqual(['root/build/hand/a/b/c']);
+    expect(
+      depthFindings([source('root/xbuild/generated/a/b/c/d.ts'), source('mybuild/generated/a/b/c/d.ts')]).map(
+        ({ path }) => path,
+      ),
+    ).toEqual(['root/xbuild/generated/a/b/c', 'mybuild/generated/a/b/c']);
+  });
+
   describe('against the base', () => {
     function compare(
       baseFiles: readonly DepthFile[],

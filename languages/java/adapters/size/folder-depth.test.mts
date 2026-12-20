@@ -32,6 +32,18 @@ describe('Java folder depth', () => {
     );
   });
 
+  it('keeps generated sources out of the root package and the depth of hand-written packages', () => {
+    const shop = 'com/acme/app';
+    const hand = Array.from({ length: 7 }, (_, index) => source(`${shop}/x/y/z/w${String(index)}`));
+    const generated = Array.from({ length: 3 }, (_, index) => ({
+      path: `app/build/generated/sources/annotationProcessor/java/main/org/gen/proto${String(index)}/A.java`,
+      packagePath: `org/gen/proto${String(index)}`,
+      kind: 'source',
+    }));
+    expect(findings([...hand, ...generated])).toEqual(findings(hand));
+    expect(findings(hand)).toEqual([]);
+  });
+
   it('takes the root from the listed files when the list of root files is empty', () => {
     expect(findings([source('com/example/shop/orders/a/b/c/d/e')], { rootEntries: [] })).toEqual(
       [],
