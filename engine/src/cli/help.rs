@@ -133,7 +133,7 @@ nitpicker-engine typescript-gather-sources --request <file> --out <file>"),
 nitpicker-engine typescript-knip-plugins --dir <workspace> [--config <file>] [--production]"),
     internal("typescript-knip-unused-files", "knip's unused files of a workspace", "\
 nitpicker-engine typescript-knip-unused-files --dir <workspace> [--config <file>] [--production]"),
-    internal("typescript-knip-unused-exports", "knip's unused exports, types and duplicates of a workspace", "\
+    internal("typescript-knip-unused-exports", "knip's unused exports, types, enum members and duplicates of a workspace", "\
 nitpicker-engine typescript-knip-unused-exports --dir <workspace> [--config <file>]"),
     internal("typescript-knip-script-inputs", "knip's inputs of manifest scripts, one request per stdin line", "\
 nitpicker-engine typescript-knip-script-inputs < requests"),
