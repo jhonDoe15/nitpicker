@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { removeQuietly } from '../cleanup/remove-quietly.mts';
 import { hostedToolSpawn } from '../host/client/host-tools.mts';
+import { capturedLint } from './capture/capture-lint.mts';
 import { engineLint, type EngineLintHooks } from './engine/engine-lint.mts';
 import { argumentFileToken } from './javac-options.mts';
 import { TEST_CATEGORIES, lintArguments } from './lint-arguments.mts';
@@ -204,20 +205,37 @@ function reuseOf(
   return { sources, kept };
 }
 
+type Answered = { readonly warnings: string; readonly handed: readonly string[] };
+
+function answeredLint(
+  plan: LintPlan,
+  sources: readonly string[],
+  hooks: EngineLintHooks,
+): Answered | undefined {
+  const engine = engineLint(plan, sources, hooks);
+  if (engine === undefined) {
+    return capturedLint(plan, sources);
+  }
+  const captured = engine.handed.length === 0 ? undefined : capturedLint(plan, engine.handed);
+  return captured === undefined
+    ? engine
+    : { warnings: engine.warnings + captured.warnings, handed: captured.handed };
+}
+
 function lintChanged(
   reports: Reports,
   { sources, kept, modular, failure, engine: hooks }: Changed,
 ): void {
   const { plan } = reports;
-  const engine = modular ? undefined : engineLint(plan, sources, hooks);
-  if (engine !== undefined) {
-    if (engine.handed.length === 0) {
-      writeReports(reports, kept + engine.warnings);
+  const answered = modular ? undefined : answeredLint(plan, sources, hooks);
+  if (answered !== undefined) {
+    if (answered.handed.length === 0) {
+      writeReports(reports, kept + answered.warnings);
       return;
     }
-    const narrowed = lintSources(plan, { sources: engine.handed, modular });
+    const narrowed = lintSources(plan, { sources: answered.handed, modular });
     if (narrowed.code === 0) {
-      writeReports(reports, kept + engine.warnings + narrowed.log);
+      writeReports(reports, kept + answered.warnings + narrowed.log);
       return;
     }
   }

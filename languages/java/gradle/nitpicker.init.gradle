@@ -35,6 +35,7 @@ def initScriptDir = buildscript.sourceFile.parentFile
 // END SH5 structure metrics
 apply from: new File(initScriptDir, 'tasks/node-calls.gradle')
 def nodeCalls = gradle.ext.nitpickerNodeCalls
+gradle.ext.nitpickerBuildStamp = UUID.randomUUID().toString()
 apply from: new File(initScriptDir, 'tasks/tool-host.gradle')
 def toolHost = gradle.ext.nitpickerToolHost
 
@@ -1953,7 +1954,7 @@ allprojects {
             }
         }
         tasks.named('nitpickerJava') { dependsOn 'nitpickerJdeps' }
-        ['lint-tasks.gradle', 'cpd-task.gradle', 'dependency-tasks.gradle', 'tool-jdk.gradle',
+        ['lint-capture.gradle', 'lint-tasks.gradle', 'cpd-task.gradle', 'dependency-tasks.gradle', 'tool-jdk.gradle',
          'analysis/effects-task.gradle', 'engine/engine-families.gradle'].each {
             project.apply from: new File(initScriptDir, 'tasks/' + it)
         }
