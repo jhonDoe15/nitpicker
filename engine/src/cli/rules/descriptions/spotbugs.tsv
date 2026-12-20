@@ -184,6 +184,8 @@ PA_PUBLIC_PRIMITIVE_ATTRIBUTE	spotbugs/PA_PUBLIC_PRIMITIVE_ATTRIBUTE	Primitive f
 PREDICTABLE_RANDOM	own	java.util.Random or Math.random where the value may need to be unguessable.
 PREDICTABLE_RANDOM_SCALA	own	scala.util.Random where the value may need to be unguessable.
 PZLA_PREFER_ZERO_LENGTH_ARRAYS	spotbugs/PZLA_PREFER_ZERO_LENGTH_ARRAYS	Consider returning a zero length array rather than null
+QBA_QUESTIONABLE_BOOLEAN_ASSIGNMENT	spotbugs/QBA_QUESTIONABLE_BOOLEAN_ASSIGNMENT	Method assigns boolean literal in boolean expression
+QF_QUESTIONABLE_FOR_LOOP	spotbugs/QF_QUESTIONABLE_FOR_LOOP	Complicated subtle or wrong increment in for loop
 RANGE_ARRAY_INDEX	spotbugs/RANGE_ARRAY_INDEX	Array index is out of bounds
 RANGE_ARRAY_LENGTH	spotbugs/RANGE_ARRAY_LENGTH	Array length is out of bounds
 RANGE_ARRAY_OFFSET	spotbugs/RANGE_ARRAY_OFFSET	Array offset is out of bounds
