@@ -31,7 +31,7 @@ function agedTop(): string {
 }
 
 function changeFolder(folder: string): void {
-  writeFileSync(path.join(folder, `new-${String(Date.now())}.txt`), '');
+  writeFileSync(path.join(folder, 'new.txt'), '');
   utimesSync(folder, CHANGED_TIME, CHANGED_TIME);
 }
 
