@@ -14,6 +14,7 @@ import { checkstyleEnginePlanOf, checkstyleSteps } from '../checkstyle/checkstyl
 import { cpdPlanOf, cpdSteps } from '../cpd/cpd-engine.mts';
 import { planText, readPlan, writeCheckstyleGuards, type RulesPlan } from './plan-file.mts';
 import { structureEnginePlanOf, structureSteps } from '../structure/structure-engine.mts';
+import { errorProneBuilt, pmdBuilt, type BuiltFamily } from './rule-families.mts';
 
 type Family = {
   readonly name: string;
@@ -33,20 +34,58 @@ function* checkstyleFamily(
   return yield* checkstyleSteps(checkstyleEnginePlanOf(readPlan(family.plan)), environment, log);
 }
 
-function* familySteps(
+function* alone(steps: EngineSteps<unknown>): EngineSteps<unknown> {
+  return yield* steps;
+}
+
+function builtOf(
   family: Family,
   environment: EngineEnvironment,
   log: EngineLog | undefined,
-): EngineSteps<unknown> {
+): BuiltFamily {
   switch (family.kind) {
     case 'structure':
-      return yield* structureSteps(structureEnginePlanOf(readPlan(family.plan)), environment, log);
+      return {
+        steps: [
+          alone(structureSteps(structureEnginePlanOf(readPlan(family.plan)), environment, log)),
+        ],
+      };
     case 'cpd':
-      return yield* cpdSteps(cpdPlanOf(readPlan(family.plan)), environment, log);
+      return { steps: [alone(cpdSteps(cpdPlanOf(readPlan(family.plan)), environment, log))] };
     case 'checkstyle':
-      return yield* checkstyleFamily(family, environment, log);
+      return { steps: [checkstyleFamily(family, environment, log)] };
+    case 'errorprone':
+      return errorProneBuilt(readPlan(family.plan), environment, log);
+    case 'pmd':
+      return pmdBuilt(readPlan(family.plan), environment, log);
     default:
       throw new Error(`unknown engine family: ${family.kind}`);
+  }
+}
+
+function* failed(error: unknown): EngineSteps<unknown> {
+  yield* [];
+  throw error;
+}
+
+function familySteps(
+  family: Family,
+  environment: EngineEnvironment,
+  log: EngineLog | undefined,
+): BuiltFamily {
+  try {
+    return builtOf(family, environment, log);
+  } catch (error) {
+    return { steps: [failed(error)] };
+  }
+}
+
+function finished(built: BuiltFamily): boolean {
+  try {
+    built.finish?.();
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -76,10 +115,18 @@ export function runGradleFamilies(
   { log }: GradleFamiliesOptions = {},
 ): void {
   const families = listOf(plan['families']).map(familyOf);
+  const built = families.map((family) => familySteps(family, environment, log));
+  const owners = built.flatMap(({ steps }, at) => steps.map(() => at));
   const outcomes = runStepsTogether(
-    families.map((family) => familySteps(family, environment, log)),
+    built.flatMap(({ steps }) => steps),
     { launch: moduleLaunch(engineLaunch({}, 'detached'), { log }) },
   );
-  const answered = families.filter((_, at) => outcomes[at]?.ok === true).map(({ name }) => name);
+  const answered = families
+    .filter(
+      (_, at) =>
+        outcomes.every((outcome, step) => owners[step] !== at || outcome.ok) &&
+        finished(built[at] ?? { steps: [] }),
+    )
+    .map(({ name }) => name);
   writeFileSync(planText(plan, 'outcome'), `${JSON.stringify({ answered })}\n`);
 }

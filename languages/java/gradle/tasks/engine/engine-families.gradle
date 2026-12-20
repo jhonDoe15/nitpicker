@@ -1,4 +1,5 @@
-// Sends the engine calls of the project's structure, CPD and Checkstyle tasks (project.ext.nitpickerEngineFamilies)
+// Sends the engine calls of the project's structure, CPD, Checkstyle, Error Prone and PMD tasks
+// (project.ext.nitpickerEngineFamilies)
 // to one engine process, so the engine parses the sources once for all of them. It runs before those tasks and
 // after what they run after; each task whose work the engine answered here reads the reports from disk, and the
 // others, and every task when this one fails or does not run, make their own engine call as before.
@@ -9,7 +10,7 @@ def engineOff = providers.environmentVariable('NITPICKER_ENGINE').map { it == 'o
 
 tasks.register('nitpickerEngineFamilies') { task ->
     group = 'nitpicker'
-    description = "Runs the engine part of the project's structure, CPD and Checkstyle tasks in one engine process."
+    description = "Runs the engine part of the project's structure, CPD, Checkstyle, Error Prone and PMD tasks in one engine process."
     mustRunAfter { families.values().collectMany { it.after() } }
     onlyIf { !engineOff.get() }
     doLast {

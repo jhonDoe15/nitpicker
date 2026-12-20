@@ -981,9 +981,76 @@ allprojects {
             project.extensions.getByType(JavaToolchainService)
                 .launcherFor(project.extensions.getByType(JavaPluginExtension).toolchain).get()
         }
+        // languages/java/adapters/tool-config writes a layered copy of nitpicker's ruleset when the
+        // project lists its own ruleset or the tests use assertion helpers of their own, and the
+        // project's ruleset without the rules nitpicker already has.
+        def pmdNitpickerRuleset = nitpickerArgument('nitpicker.pmd.nitpickerRuleset') ?: new File(initScriptDir, 'pmd-ruleset.xml').absolutePath
+        def pmdProjectRuleset = nitpickerArgument('nitpicker.pmd.projectConfig')
+        def pmdTestRules = new File(nitpickerArgument('nitpicker.pmd.testRules') ?: new File(initScriptDir, 'pmd-test-ruleset.xml').absolutePath)
+        def pmdMainRules = new File(nitpickerArgument('nitpicker.pmd.mainRules')
+            ?: new File(initScriptDir, 'pmd-main-ruleset.xml').absolutePath)
+        // Writes the rulesets PMD runs and the plan of the engine's PMD pass (kind pmd-guards); returns what the
+        // task needs to run PMD on what the engine leaves, with the plan file as enginePlan.
+        def pmdPlan = {
+            reportDir.get().asFile.mkdirs()
+            def launcher = toolchainLauncher()
+            // Type resolution: the main and test compile classpaths (compileOnly libraries are on the
+            // main one only) and the main and test classes, so rules can match annotation and
+            // supertype names exactly.
+            def auxClasspath = reportDir.get().file('pmd-aux-classpath.txt').asFile
+            auxClasspath.text = (([sourceSets.main] + testSourceSets())
+                .collectMany { it.compileClasspath.files + it.output.classesDirs.files })
+                .findAll { it.exists() }.unique().collect { it.absolutePath }.join('\n')
+            def mainRuleset = reportDir.get().file('pmd-main.xml').asFile
+            mainRuleset.text = mainRulesOnMainSources(
+                pmdMainRules, initScriptDir, usesSpring(), usesSpring() && usesSpringData(), usesReactor(),
+                lintedTestDirs())
+            def testRuleset = reportDir.get().file('pmd-tests.xml').asFile
+            testRuleset.text = testRulesOnTestSources(pmdTestRules, initScriptDir, usesSpring(), lintedMainDirs())
+            def nitpickerExtras = [testRuleset, mainRuleset]
+            def guardsPlan = reportDir.get().file('pmd-guards-plan.json').asFile
+            guardsPlan.text = groovy.json.JsonOutput.toJson([
+                reportDir: reportDir.get().asFile.absolutePath,
+                mainDirectories: lintedMainDirs()*.absolutePath,
+                testDirectories: lintedTestDirs()*.absolutePath,
+                compiler: compilerOf(tasks.named('compileJava').get()),
+                // The XPath rules run on nitpicker's engine when it is there; PMD then gets the rules it
+                // implements in Java, and the list of rulesets to run comes back in pmd-run-rulesets.txt.
+                engine: [
+                    rulesets: [pmdNitpickerRuleset] + (pmdProjectRuleset ? [pmdProjectRuleset] : []) + nitpickerExtras*.absolutePath,
+                    project: pmdProjectRuleset ? [pmdProjectRuleset] : [],
+                    overlaid: (nitpickerArgument('nitpicker.pmd.overlaidRules') ?: '').tokenize(','),
+                    pmdClasspath: configurations.nitpickerPmd.files*.absolutePath,
+                    sources: lintedSources().collect { it.toString() },
+                    // ThreadLocalNeverRemoved reads the main sources only, all of them in one run.
+                    mainSources: lintedMainDirs().findAll { it.exists() }.collect { it.toString() },
+                    auxClasspath: auxClasspath.absolutePath,
+                    pmdJar: configurations.nitpickerPmd.files.find { it.name.startsWith('pmd-java-') }?.absolutePath,
+                    javaHome: launcher.metadata.installationPath.asFile.absolutePath,
+                    suppressMarker: 'NITPICKER-NO-INLINE-SUPPRESSION',
+                ],
+            ])
+            def runRulesets = reportDir.get().file('pmd-run-rulesets.txt').asFile
+            runRulesets.delete()
+            [enginePlan: guardsPlan, auxClasspath: auxClasspath, runRulesets: runRulesets,
+             job: [
+                 java     : launcher.executablePath.asFile.absolutePath,
+                 classpath: configurations.nitpickerPmd.files*.absolutePath,
+                 mainClass: 'net.sourceforge.pmd.cli.PmdCli',
+                 cwd      : projectDir.absolutePath,
+             ],
+             sourceList: lintedSources().join(',')]
+        }
+        def classesBuilt = {
+            lintedClassesTasks().collect { it.get().state }.every { it.executed && it.failure == null }
+        }
+        engineFamily('pmd', [task: 'nitpickerPmd', kind: 'pmd', ready: { !javaFiles().isEmpty() && classesBuilt() },
+            plan: pmdPlan,
+            after: { lintedClassesTasks() }])
         tasks.register('nitpickerPmd') { task ->
             group = 'nitpicker'
             dependsOn lintedClassesTasks
+            dependsOn 'nitpickerEngineFamilies'
             onlyIf {
                 if (!javaFiles().isEmpty()) {
                     return true
@@ -992,64 +1059,21 @@ allprojects {
                 reportDir.get().file('pmd.sarif').asFile.text = '{"version":"2.1.0","runs":[]}'
                 false
             }
-            // languages/java/adapters/tool-config writes a layered copy of nitpicker's ruleset when the
-            // project lists its own ruleset or the tests use assertion helpers of their own, and the
-            // project's ruleset without the rules nitpicker already has.
-            def nitpickerRuleset = nitpickerArgument('nitpicker.pmd.nitpickerRuleset') ?: new File(initScriptDir, 'pmd-ruleset.xml').absolutePath
-            def projectRuleset = nitpickerArgument('nitpicker.pmd.projectConfig')
-            def testRules = new File(nitpickerArgument('nitpicker.pmd.testRules') ?: new File(initScriptDir, 'pmd-test-ruleset.xml').absolutePath)
-            def mainRules = new File(nitpickerArgument('nitpicker.pmd.mainRules')
-                ?: new File(initScriptDir, 'pmd-main-ruleset.xml').absolutePath)
             doLast {
-                reportDir.get().asFile.mkdirs()
-                def launcher = toolchainLauncher()
-                // Type resolution: the main and test compile classpaths (compileOnly libraries are on the
-                // main one only) and the main and test classes, so rules can match annotation and
-                // supertype names exactly.
-                def auxClasspath = reportDir.get().file('pmd-aux-classpath.txt').asFile
-                auxClasspath.text = (([sourceSets.main] + testSourceSets())
-                    .collectMany { it.compileClasspath.files + it.output.classesDirs.files })
-                    .findAll { it.exists() }.unique().collect { it.absolutePath }.join('\n')
-                def mainRuleset = reportDir.get().file('pmd-main.xml').asFile
-                mainRuleset.text = mainRulesOnMainSources(
-                    mainRules, initScriptDir, usesSpring(), usesSpring() && usesSpringData(), usesReactor(),
-                    lintedTestDirs())
-                def testRuleset = reportDir.get().file('pmd-tests.xml').asFile
-                testRuleset.text = testRulesOnTestSources(testRules, initScriptDir, usesSpring(), lintedMainDirs())
-                def nitpickerExtras = [testRuleset, mainRuleset]
-                def guardsPlan = reportDir.get().file('pmd-guards-plan.json').asFile
-                guardsPlan.text = groovy.json.JsonOutput.toJson([
-                    reportDir: reportDir.get().asFile.absolutePath,
-                    mainDirectories: lintedMainDirs()*.absolutePath,
-                    testDirectories: lintedTestDirs()*.absolutePath,
-                    compiler: compilerOf(tasks.named('compileJava').get()),
-                    // The XPath rules run on nitpicker's engine when it is there; PMD then gets the rules it
-                    // implements in Java, and the list of rulesets to run comes back in pmd-run-rulesets.txt.
-                    engine: [
-                        rulesets: [nitpickerRuleset] + (projectRuleset ? [projectRuleset] : []) + nitpickerExtras*.absolutePath,
-                        project: projectRuleset ? [projectRuleset] : [],
-                        overlaid: (nitpickerArgument('nitpicker.pmd.overlaidRules') ?: '').tokenize(','),
-                        pmdClasspath: configurations.nitpickerPmd.files*.absolutePath,
-                        sources: lintedSources().collect { it.toString() },
-                        // ThreadLocalNeverRemoved reads the main sources only, all of them in one run.
-                        mainSources: lintedMainDirs().findAll { it.exists() }.collect { it.toString() },
-                        auxClasspath: auxClasspath.absolutePath,
-                        pmdJar: configurations.nitpickerPmd.files.find { it.name.startsWith('pmd-java-') }?.absolutePath,
-                        javaHome: launcher.metadata.installationPath.asFile.absolutePath,
-                        suppressMarker: 'NITPICKER-NO-INLINE-SUPPRESSION',
-                    ],
-                ])
-                def job = [
-                    java     : launcher.executablePath.asFile.absolutePath,
-                    classpath: configurations.nitpickerPmd.files*.absolutePath,
-                    mainClass: 'net.sourceforge.pmd.cli.PmdCli',
-                    cwd      : projectDir.absolutePath,
-                ]
-                def sourceList = lintedSources().join(',')
+                def answered = engineFamilies.pmd.answered.getAndSet(null)
+                if (answered != null && !answered.runRulesets.isFile()) {
+                    answered = null
+                }
+                def planned = answered ?: pmdPlan()
+                def auxClasspath = planned.auxClasspath
+                def job = planned.job
+                def sourceList = planned.sourceList
                 // The engine call and PMD run on a Gradle worker, so the project's other tool tasks run meanwhile.
                 toolHost.inWorker(task) { ExecOperations exec ->
-                    writeRules('pmd-guards', guardsPlan)
-                    def rulesets = reportDir.get().file('pmd-run-rulesets.txt').asFile.text
+                    if (answered == null) {
+                        writeRules('pmd-guards', planned.enginePlan)
+                    }
+                    def rulesets = planned.runRulesets.text
                     def log = reportDir.get().file('pmd-log.txt').asFile
                     if (rulesets.isEmpty()) {
                         // Every rule ran on the engine: PMD has nothing left to run.

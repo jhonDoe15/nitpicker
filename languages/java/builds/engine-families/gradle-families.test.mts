@@ -3,6 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { engineFamilyCalls, fakeEngine } from '../test-support/fake-module-engine.mts';
+import { errorProneLayout, writeDemoSources } from '../test-support/errorprone-layout.mts';
+import { PMD_RUN_RULESETS_LIST } from '../rulesets/pmd-guards.mts';
 import { runGradleFamilies } from './gradle-families.mts';
 
 const projectWith = useTempProjects('nitpicker-gradle-families-');
@@ -140,5 +142,61 @@ describe('runGradleFamilies', () => {
     );
     expect(existsSync(path.join(root, 'engine.xml'))).toBe(false);
     expect(JSON.parse(readFileSync(outcome, 'utf8'))).toEqual({ answered: ['checkstyleMain'] });
+  });
+
+  it('answers an Error Prone family once every source set of it ran, and writes its rows', () => {
+    const { root, cpd, outcome } = projectFamilies();
+    const { binary, log } = fakeEngine(root);
+    const { reportDir, javaHome, header } = errorProneLayout(root);
+    const argumentFiles = ['main', 'test'].map((name) => {
+      const source = path.join(root, `src/${name}/A.java`);
+      writeDemoSources([source]);
+      const file = path.join(reportDir, `${name}.args`);
+      writeFileSync(file, [...header, '--sources', source, ''].join('\n'));
+      return file;
+    });
+    const plan = written(path.join(root, 'errorprone-plan.json'), {
+      reportDir,
+      argumentFiles,
+      javaHome,
+    });
+
+    runGradleFamilies(
+      {
+        outcome,
+        families: [
+          { name: 'cpd', kind: 'cpd', plan: cpd },
+          { name: 'errorprone', kind: 'errorprone', plan },
+        ],
+      },
+      { NITPICKER_ENGINE: binary, PATH: process.env['PATH'] },
+    );
+
+    expect(JSON.parse(readFileSync(outcome, 'utf8'))).toEqual({ answered: ['cpd', 'errorprone'] });
+    expect(readFileSync(path.join(reportDir, 'errorprone-engine.json'), 'utf8')).toBe('[]');
+    expect(
+      JSON.parse(readFileSync(path.join(reportDir, 'errorprone-plan.json'), 'utf8')),
+    ).toHaveLength(2);
+    expect(engineFamilyCalls(log).flat()).toStrictEqual(['cpd', 'java', 'java']);
+  });
+
+  it('answers a PMD family with the rulesets PMD still runs, written for the PMD task', () => {
+    const { root, report, outcome } = projectFamilies();
+    const plan = written(path.join(root, 'pmd-plan.json'), {
+      reportDir: report,
+      testDirectories: [],
+      compiler: { release: null, source: '11', target: '11', encoding: null, args: [] },
+      engine: { rulesets: ['/project/pmd.xml'], sources: [path.join(root, 'src/main/java')] },
+    });
+
+    runGradleFamilies(
+      { outcome, families: [{ name: 'pmd', kind: 'pmd', plan }] },
+      { NITPICKER_ENGINE: 'off', NITPICKER_JAVA_CUSTOM_RULES: '' },
+    );
+
+    expect(JSON.parse(readFileSync(outcome, 'utf8'))).toEqual({ answered: ['pmd'] });
+    expect(readFileSync(path.join(report, PMD_RUN_RULESETS_LIST), 'utf8').split(',')[0]).toBe(
+      '/project/pmd.xml',
+    );
   });
 });
