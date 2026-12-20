@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
+import { defined } from '../../builds/test-support/defined.mts';
 import { processorOutput, runErrorProne, runnerFlags } from './maven-errorprone.mts';
+import { processorPath, processorTool } from './processor-path.mts';
 
 const NOW = 1_000_000;
 const LEVEL = { release: undefined, source: undefined, target: undefined };
@@ -41,6 +43,7 @@ const MODULAR = {
   'src/main/java/demo/A.java': 'package demo; class A {}',
 };
 const UNREADABLE = 'no version here';
+const NO_SOURCES = { 'src/main/java/README.txt': '', 'target/nitpicker/keep': '' };
 
 describe('runErrorProne', () => {
   afterEach(() => {
@@ -62,6 +65,15 @@ describe('runErrorProne', () => {
     }).toThrow(/could not read the version/u);
     expect(plain.probes).toHaveLength(1);
     expect(modular.probes).toHaveLength(2 * plain.probes.length);
+  });
+
+  it('writes an empty report for a module without Java sources, and looks for no JDK', () => {
+    const { context, probes } = contextFor(NO_SOURCES, UNREADABLE);
+
+    runErrorProne(context);
+
+    expect(probes).toEqual([]);
+    expect(readFileSync(path.join(context.reportDir, 'errorprone.json'), 'utf8')).toBe('[]\n');
   });
 
   it('skips a modular project without trying again when no JDK fits', () => {
@@ -130,5 +142,29 @@ describe('processorOutput', () => {
     expect(processorOutput(module, { test: undefined }, 'test')).toBe(
       path.join(basedir, 'target', 'generated-test-sources', 'test-annotations'),
     );
+  });
+});
+
+describe('processorPath', () => {
+  const classpath = ['/m2/lombok.jar', '/m2/error_prone_core.jar', '/m2/nullaway-0.12.jar'];
+  const lombok = { proc: undefined, processorPaths: ['org.projectlombok:lombok:1.18.30'] };
+
+  it('takes the class path, less Error Prone and NullAway, when the pom names no processors', () => {
+    const compiler = { proc: undefined, processorPaths: undefined };
+
+    expect(processorPath(classpath, compiler, {})).toEqual(['/m2/lombok.jar']);
+    expect(processorPath(classpath, { ...compiler, proc: 'none' }, {})).toEqual([]);
+  });
+
+  it('takes the processors the pom names once they are resolved, and none before', () => {
+    const { name } = defined(processorTool(lombok));
+    const resolved = ['/m2/lombok-1.18.30.jar'];
+
+    expect(processorPath(classpath, lombok, { [name]: resolved })).toEqual(resolved);
+    expect(processorPath(classpath, lombok, {})).toEqual([]);
+  });
+
+  it('takes no processor when the pom names an empty list', () => {
+    expect(processorPath(classpath, { ...lombok, processorPaths: [] }, {})).toEqual([]);
   });
 });

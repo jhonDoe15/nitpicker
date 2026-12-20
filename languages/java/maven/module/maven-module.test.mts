@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { temporaryTrees } from '../../test-support/temporary-trees.mts';
 import { moduleManifest } from '../manifest/maven-manifest.mts';
-import { familyTasks } from './maven-module.mts';
+import { errorProneTasks, familyTasks } from './maven-module.mts';
 import { buildAndTest } from '../quick/maven-test-phase.mts';
 import { type ModuleDescription, reactorModules } from '../typed/module-description.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
@@ -148,6 +148,19 @@ describe('familyTasks', () => {
       ['runCheckstyle', request.checkstyle],
       ['runStructure', request.structure],
     ]);
+  });
+});
+
+describe('errorProneTasks', () => {
+  const errorProne = { id: 'errorprone' };
+
+  it('runs Error Prone as a task of its own only without the engine families', () => {
+    const alone = errorProneTasks(false, errorProne);
+
+    expect(alone.map(({ name, options }) => [name, options])).toEqual([
+      ['runErrorProne', errorProne],
+    ]);
+    expect(errorProneTasks(true, errorProne)).toEqual([]);
   });
 });
 

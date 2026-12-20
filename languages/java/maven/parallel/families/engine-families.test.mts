@@ -67,6 +67,25 @@ describe('runEngineFamilies', () => {
     expect(existsSync(path.join(reportDir, 'checkstyle-test.xml'))).toBe(false);
   });
 
+  it('runs Error Prone among the families: an empty report without Java sources', () => {
+    const { basedir, module, jar, reportDir } = moduleProject();
+    const { binary, log } = fakeEngine(basedir);
+    const environment = { NITPICKER_ENGINE: binary, PATH: process.env['PATH'] };
+    const base = { module, reportDir, tools: { checkstyle: [jar] }, configs: {}, environment };
+    const classpaths = { mainCompile: [], mainRuntime: [], testCompile: [], testRuntime: [] };
+    const sourceless = { ...module, sourceRoots: [path.join(basedir, 'report')] };
+
+    runEngineFamilies({
+      structure: base,
+      checkstyle: { ...base, pinned: { checkstyle: VERSION }, style: {} },
+      checks: { ...base, coverageModule: module },
+      errorProne: { ...base, module: sourceless, tools: { errorprone: [] }, classpaths },
+    });
+
+    expect(engineFamilyCalls(log)).toStrictEqual([['java-structure', 'cpd', 'java']]);
+    expect(readFileSync(path.join(reportDir, 'errorprone.json'), 'utf8')).toBe('[]\n');
+  });
+
   it('hands an injected spawn to every family', () => {
     const { basedir, module, jar, reportDir } = moduleProject();
     const { binary } = fakeEngine(basedir);
