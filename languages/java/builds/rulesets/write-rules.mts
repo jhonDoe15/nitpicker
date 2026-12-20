@@ -13,8 +13,6 @@ import {
   writeCheckstyleGuards,
 } from '../engine-families/plan-file.mts';
 import { writePmdGuards, writeRunRulesets } from './pmd-guards.mts';
-
-export { PMD_RULESETS_LIST, PMD_RUN_RULESETS_LIST } from './pmd-guards.mts';
 import { pmdAndCustomRulesOnEngine } from '../custom-rules/pmd-and-custom-rules.mts';
 import { errorProneOnEngine, errorPronePlanOf } from '../errorprone/errorprone-engine.mts';
 import { cpdOnEngine, cpdPlanOf } from '../cpd/cpd-engine.mts';

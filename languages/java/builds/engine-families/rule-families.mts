@@ -1,12 +1,10 @@
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 import type { EngineEnvironment, EngineLog } from '../../../../shared/engine/engine-run.mts';
 import type { EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 import { customRulesSteps } from '../custom-rules/custom-rules-engine.mts';
 import { errorPronePlanOf } from '../errorprone/errorprone-engine.mts';
 import { errorProneFamilies } from '../errorprone/steps/error-prone-steps.mts';
 import { pmdSteps } from '../rulesets/engine/pmd-engine.mts';
-import { PMD_RUN_RULESETS_LIST, writePmdGuards } from '../rulesets/pmd-guards.mts';
+import { writePmdGuards, writeRunRulesets } from '../rulesets/pmd-guards.mts';
 import type { RulesPlan } from './plan-file.mts';
 
 /** The engine steps of one family of a Gradle project, and what to run once every family has run. */
@@ -31,7 +29,7 @@ export function errorProneBuilt(
 
 function* writtenPmd(steps: EngineSteps<string[]>, reportDir: string): EngineSteps<void> {
   const rulesets = yield* steps;
-  writeFileSync(path.join(reportDir, PMD_RUN_RULESETS_LIST), rulesets.join(','));
+  writeRunRulesets(reportDir, rulesets);
 }
 
 /**

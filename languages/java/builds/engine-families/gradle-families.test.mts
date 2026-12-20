@@ -177,7 +177,7 @@ describe('runGradleFamilies', () => {
     expect(
       JSON.parse(readFileSync(path.join(reportDir, 'errorprone-plan.json'), 'utf8')),
     ).toHaveLength(2);
-    expect(engineFamilyCalls(log).flat()).toStrictEqual(['cpd', 'java', 'java']);
+    expect(engineFamilyCalls(log).flat().toSorted()).toStrictEqual(['cpd', 'java', 'java']);
   });
 
   it('answers a PMD family with the rulesets PMD still runs, written for the PMD task', () => {

@@ -2,6 +2,7 @@ import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { engineLaunch } from '../../../../../shared/engine/engine-run.mts';
 import { moduleLaunch } from '../../../../../shared/engine/module/module-launch.mts';
 import {
+  failedSteps,
   runStepsTogether,
   type EngineSteps,
   type TogetherOptions,
@@ -63,16 +64,11 @@ function familiesOf(options: EngineFamiliesOptions): Families {
   };
 }
 
-function* failed(error: unknown): EngineSteps<void> {
-  yield* [];
-  throw error;
-}
-
 function safely(make: () => unknown): { families: EngineSteps<unknown>[]; finish: () => void } {
   try {
     return familiesFrom(make());
   } catch (error) {
-    return { families: [failed(error)], finish: () => undefined };
+    return { families: [failedSteps(error)], finish: () => undefined };
   }
 }
 

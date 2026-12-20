@@ -46,8 +46,12 @@ function groupKey(held: Held): string {
 }
 
 function defaultJdkOf(environment: EngineEnvironment): string | undefined {
-  const named = [environment['NITPICKER_JDK'], environment['JAVA_HOME']];
-  return named.find((value) => value !== undefined && value !== '');
+  const named = environment['NITPICKER_JDK'];
+  if (named !== undefined) {
+    return named === '' ? undefined : named;
+  }
+  const home = environment['JAVA_HOME'];
+  return home === '' ? undefined : home;
 }
 
 /** The settings with the JDK the engine would take from the environment made explicit, so the calls that name it

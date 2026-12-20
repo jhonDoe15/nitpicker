@@ -6,10 +6,11 @@ import {
 } from '../../../../shared/engine/engine-run.mts';
 import { moduleLaunch } from '../../../../shared/engine/module/module-launch.mts';
 import {
+  failedSteps,
   runStepsTogether,
   type EngineSteps,
 } from '../../../../shared/engine/module/engine-steps.mts';
-import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, messageOf, textOf } from '../../../../shared/values/readers.mts';
 import { checkstyleEnginePlanOf, checkstyleSteps } from '../checkstyle/checkstyle-engine.mts';
 import { cpdPlanOf, cpdSteps } from '../cpd/cpd-engine.mts';
 import { planText, readPlan, writeCheckstyleGuards, type RulesPlan } from './plan-file.mts';
@@ -63,11 +64,6 @@ function builtOf(
   }
 }
 
-function* failed(error: unknown): EngineSteps<unknown> {
-  yield* [];
-  throw error;
-}
-
 function familySteps(
   family: Family,
   environment: EngineEnvironment,
@@ -76,15 +72,18 @@ function familySteps(
   try {
     return builtOf(family, environment, log);
   } catch (error) {
-    return { steps: [failed(error)] };
+    return { steps: [failedSteps(error)] };
   }
 }
 
-function finished(built: BuiltFamily): boolean {
+function finished(built: BuiltFamily, log: EngineLog | undefined): boolean {
   try {
     built.finish?.();
     return true;
-  } catch {
+  } catch (error) {
+    log?.write(
+      `nitpicker: a family's engine reports could not be written, its task runs alone: ${messageOf(error)}\n`,
+    );
     return false;
   }
 }
@@ -125,7 +124,7 @@ export function runGradleFamilies(
     .filter(
       (_, at) =>
         outcomes.every((outcome, step) => owners[step] !== at || outcome.ok) &&
-        finished(built[at] ?? { steps: [] }),
+        finished(built[at] ?? { steps: [] }, log),
     )
     .map(({ name }) => name);
   writeFileSync(planText(plan, 'outcome'), `${JSON.stringify({ answered })}\n`);

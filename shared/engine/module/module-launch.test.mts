@@ -261,6 +261,33 @@ describe('moduleLaunch', () => {
     ]);
   });
 
+  it('takes NITPICKER_JDK before JAVA_HOME and leaves an empty one alone, as the engine does', () => {
+    const handBack = writingHandBack([]);
+    const engine = engineOf((argumentList) =>
+      argumentList.includes('java-module') ? handBack(argumentList) : DONE,
+    );
+    const launch = moduleLaunch(engine.launch);
+    const calls = [
+      launch(['--files', 'a.txt', '--jdk', '/own', '--out', 'a.json'], {
+        ...OPTIONS,
+        environment: { NITPICKER_JDK: '/own', JAVA_HOME: '/home' },
+      }),
+      launch(['--files', 'b.txt', '--out', 'b.json'], {
+        ...OPTIONS,
+        environment: { NITPICKER_JDK: '/own', JAVA_HOME: '/home' },
+      }),
+      launch(['--files', 'c.txt', '--out', 'c.json'], {
+        ...OPTIONS,
+        environment: { NITPICKER_JDK: '', JAVA_HOME: '/home' },
+      }),
+    ];
+
+    expect(calls.map((wait) => wait())).toStrictEqual([DONE, DONE, DONE]);
+    expect(
+      engine.calls.map(({ argumentList }) => argumentList.includes('java-module')),
+    ).toStrictEqual([true, false]);
+  });
+
   it('starts at once, alone, a call that cannot be a family', () => {
     const root = projectWith({
       'wide.json': JSON.stringify({ jdk: '/jdk' }),
