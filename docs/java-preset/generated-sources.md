@@ -77,3 +77,14 @@ options.
 SpotBugs reports a class by its package path. A SpotBugs finding whose class has no source file
 under a project source root, such as a class compiled from `target/generated-sources/annotations`
 (the Hibernate JPA metamodel `*_` classes), is dropped, never shown with a package-relative path.
+
+Known difference from SpotBugs for Groovy (#4205). nitpicker drops findings without a positive
+source line and findings on members whose names start with `$`, such as the compiler's
+`$staticClassInfo`. A `$` in the enclosing class name alone does not exclude a nested class. A Groovy
+finding with no positive line is always dropped, and any member name starting with `$` is treated as
+compiler-generated, including one a developer wrote. Results from the nitpicker engine are exempt
+from these filters.
+
+For Kotlin files and scripts (#4153), nitpicker drops SpotBugs bytecode findings with line numbers
+outside the source file. Kotlin can map inlined library code past the last line of a caller.
+Findings on real source lines stay visible. These filters apply to JVM reports in Gradle and Maven.
