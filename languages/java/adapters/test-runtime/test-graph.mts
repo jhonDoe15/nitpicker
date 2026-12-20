@@ -18,6 +18,7 @@ export type TestProject = {
   readonly qualifier: string;
   readonly testSourceRoots?: readonly string[] | undefined;
   readonly kotlinTestSourceRoots?: readonly string[] | undefined;
+  readonly resourceRoots?: readonly string[] | undefined;
 };
 type ReadProject = TestProject & {
   readonly classes: string[];

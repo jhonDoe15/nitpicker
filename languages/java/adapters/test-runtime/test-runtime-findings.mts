@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
+import { testResourceRoots } from '../spring/spring-profiles.mts';
 import { hash as untypedHash } from '../../../../shared/rules/finding-parts.mts';
 import {
   FRAMEWORK_BRIDGE,
@@ -13,7 +14,12 @@ import {
 import { pathInside as untypedPathInside } from '../review-rules/java-sources.mts';
 import { readDeclarations } from '../review-rules/source-declarations.mts';
 import { readTestGraph, type TestProject } from './test-graph.mts';
-import { isAbstract as untypedIsAbstract, namesProductionCode } from './test-sources.mts';
+import {
+  isAbstract as untypedIsAbstract,
+  namesMainResource,
+  namesProductionCode,
+  type ResourceRoots,
+} from './test-sources.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { callUntyped, findingsOf, type JavaFinding } from '../typed/java-values.mts';
 import { completeProjects } from '../typed/complete-projects.mts';
@@ -23,6 +29,7 @@ type Judged = {
   readonly file: string;
   readonly sourceHash: string;
   readonly namesProduction: boolean;
+  readonly namesMainResource: boolean;
 };
 
 const hash: (text: string) => string = untypedHash;
@@ -35,6 +42,22 @@ const REPORTS = ['jdeps-classes.txt', 'jdeps-test.txt'];
 
 function testRoots(project: TestProject): string[] {
   return [...(project.testSourceRoots ?? []), ...(project.kotlinTestSourceRoots ?? [])];
+}
+
+function resourceRootsOf(projectRoot: string, project: TestProject): ResourceRoots {
+  return {
+    main: project.resourceRoots ?? [],
+    test: testResourceRoots(testRoots(project)),
+    isFile: (file) => isRegularFile(projectRoot, file),
+  };
+}
+
+function isRegularFile(projectRoot: string, file: string): boolean {
+  try {
+    return statSync(pathInside(projectRoot, file), { throwIfNoEntry: false })?.isFile() === true;
+  } catch {
+    return false;
+  }
 }
 
 function declaredTests(
@@ -50,6 +73,7 @@ function declaredTests(
     if (nodes.length === 0) {
       return [];
     }
+    const resources = resourceRootsOf(projectRoot, project);
     const declarations = readDeclarations(projectRoot, testRoots(project));
     return nodes.flatMap((node) => {
       const className = node.slice(project.qualifier.length + 1);
@@ -67,14 +91,15 @@ function declaredTests(
               file: declared.file,
               sourceHash: hash(text),
               namesProduction: namesProductionCode(text, productionNames),
+              namesMainResource: namesMainResource(text, resources),
             },
           ];
     });
   });
 }
 
-function isJudged({ file, namesProduction }: Judged): boolean {
-  return !(isEndToEnd(file) || namesProduction);
+function isJudged({ file, namesProduction, namesMainResource }: Judged): boolean {
+  return !(isEndToEnd(file) || namesProduction || namesMainResource);
 }
 
 function findingsByFile(

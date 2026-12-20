@@ -17,3 +17,29 @@ const NAME_LITERAL = /"([\w$]+(?:\.[\w$]+)*)"/gu;
 export function namesProductionCode(text: string, names: ReadonlySet<string>): boolean {
   return [...text.matchAll(NAME_LITERAL)].some((match) => names.has(match[1] ?? ''));
 }
+
+const RESOURCE_LITERAL = /"(?:classpath\*?:)?\/*([\w.\-+@/]*[\w.\-+@])"/gu;
+const LINE_COMMENT = /^\s*\/\/.*$/gmu;
+const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//gu;
+
+export type ResourceRoots = {
+  readonly main: readonly string[];
+  readonly test: readonly string[];
+  readonly isFile: (file: string) => boolean;
+};
+
+function isMainResource(relative: string, { main, test, isFile }: ResourceRoots): boolean {
+  const plain = relative.includes('/') || relative.includes('.');
+  if (!plain || relative.split('/').includes('..')) {
+    return false;
+  }
+  const inside = (root: string): boolean => isFile(`${root.replace(/\/+$/u, '')}/${relative}`);
+  return main.some(inside) && !test.some(inside);
+}
+
+export function namesMainResource(text: string, roots: ResourceRoots): boolean {
+  const code = text.replaceAll(BLOCK_COMMENT, '').replaceAll(LINE_COMMENT, '');
+  return [...code.matchAll(RESOURCE_LITERAL)].some((match) =>
+    isMainResource(match[1] ?? '', roots),
+  );
+}
