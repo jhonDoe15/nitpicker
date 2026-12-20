@@ -517,6 +517,7 @@ def rulesDone = { Map running, String kind, File log ->
 def writeRules = { String kind, File plan ->
     runNode(rulesWriter, [kind, plan.absolutePath], "nitpicker could not write the ${kind} configuration")
 }
+def checkstyleConfigs = new java.util.concurrent.ConcurrentHashMap<String, File>()
 def toolCommandsFile = new File(initScriptDir, '../builds/tools/tool-commands.json').canonicalFile
 def toolCommandsScript = ['tool-commands.mts', 'tool-commands.mjs']
     .collect { new File(initScriptDir, "../builds/tools/${it}").canonicalFile }
@@ -716,16 +717,31 @@ allprojects {
             doLast {
                 def target = nitpickerCheckstyleConfig.get().asFile
                 target.parentFile.mkdirs()
-                def bundled = new File(target.parentFile, 'google_checks.xml')
-                bundled.text = bundledCheckstyleConfig.asString()
-                def plan = new File(target.parentFile, 'plan.json')
-                plan.text = groovy.json.JsonOutput.toJson([
-                    source: bundled.absolutePath,
-                    output: target.absolutePath,
-                    javaStyle: javaStyle,
-                    indentation: javaIndentation,
-                ])
-                writeRules('checkstyle-config', plan)
+                def writeIn = { File directory ->
+                    directory.mkdirs()
+                    def bundled = new File(directory, 'google_checks.xml')
+                    bundled.text = bundledCheckstyleConfig.asString()
+                    def plan = new File(directory, 'plan.json')
+                    plan.text = groovy.json.JsonOutput.toJson([
+                        source: bundled.absolutePath,
+                        output: new File(directory, 'checkstyle.xml').absolutePath,
+                        javaStyle: javaStyle,
+                        indentation: javaIndentation,
+                    ])
+                    writeRules('checkstyle-config', plan)
+                    directory
+                }
+                if (reportBase) {
+                    def once = checkstyleConfigs.computeIfAbsent([pinned.checkstyle, javaStyle, javaIndentation].join('|')) {
+                        writeIn(new File(reportBase.toString(), 'checkstyle-config'))
+                    }
+                    ['google_checks.xml', 'checkstyle.xml'].each { name ->
+                        java.nio.file.Files.copy(new File(once, name).toPath(), new File(target.parentFile, name).toPath(),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    }
+                } else {
+                    writeIn(target.parentFile)
+                }
                 def text = target.text
                 if (exportedCheckstyleConfig) {
                     // Node lays the project's modules over this file (languages/java/adapters/tool-config/checkstyle)
