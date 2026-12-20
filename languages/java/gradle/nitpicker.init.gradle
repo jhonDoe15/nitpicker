@@ -758,6 +758,7 @@ allprojects {
         def planCheckstyleEnginePass = { Checkstyle task ->
             def directory = new File(reportDir.get().asFile, 'checkstyle-guards/' + task.name)
             directory.mkdirs()
+            new File(directory, 'merge-plan.json').delete()
             def output = new File(directory, 'checkstyle.xml')
             def plan = new File(directory, 'plan.json')
             def guards = ['checkstyle-all.xml'] + (task.name == 'checkstyleMain' ? ['checkstyle-main.xml'] : [])
@@ -897,7 +898,6 @@ allprojects {
                     onEngine.clear()
                     def engineReport = pass.engineReport
                     def mergePlan = new File(engineReport.parentFile, 'merge-plan.json')
-                    mergePlan.delete()
                     if (!engineReport.isFile() || !pass.left.isFile()) {
                         return
                     }
