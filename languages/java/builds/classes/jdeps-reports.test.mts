@@ -95,6 +95,7 @@ describe('writeJdepsReports', () => {
       mainDirectory: path.join(root, 'main'),
       testDirectory: path.join(root, 'test'),
       reportDir,
+      environment: { NITPICKER_ENGINE: 'off' },
     });
 
     const report = (name: string): string => readFileSync(path.join(reportDir, name), 'utf8');

@@ -4,6 +4,7 @@ pub mod errorprone;
 pub mod checkstyle;
 pub mod cpd;
 pub mod effects;
+pub mod class_graph;
 pub mod forbidden_apis;
 pub mod spring_arch;
 pub mod reuse;

@@ -13,6 +13,8 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
+import { classEdgesOnEngine } from './class-edges-engine.mts';
+import type { EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
 import { removeQuietly } from '../cleanup/remove-quietly.mts';
 import { hostedToolSpawn } from '../host/client/host-tools.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
@@ -27,7 +29,10 @@ type JdepsRun = {
   readonly spawn: unknown;
 };
 type JdepsCommand = JdepsRun & { readonly outputFile: string };
-type JdepsWrite = JdepsRun & { readonly reportDir: string };
+type JdepsWrite = JdepsRun & {
+  readonly reportDir: string;
+  readonly environment: EngineEnvironment;
+};
 type Targets = { readonly main: number; readonly test: number };
 type JdepsReports = {
   readonly command: string;
@@ -36,6 +41,7 @@ type JdepsReports = {
   readonly testDirectory: unknown;
   readonly reportDir: string;
   readonly spawn?: unknown;
+  readonly environment?: EngineEnvironment;
 };
 
 const CHUNK_BYTES = 1024 * 1024;
@@ -154,7 +160,7 @@ function splitFile(file: string, classes: Classes, targets: Targets): void {
 }
 
 function writeEdges(
-  { command, cwd, directories, reportDir, spawn }: JdepsWrite,
+  { command, cwd, directories, reportDir, spawn, environment }: JdepsWrite,
   classes: Classes,
 ): void {
   const targets = {
@@ -164,7 +170,11 @@ function writeEdges(
   const outputFile = path.join(reportDir, JDEPS_OUTPUT);
   try {
     if (directories.length > 0) {
-      runJdeps({ command, cwd, directories, outputFile, spawn });
+      if (
+        !classEdgesOnEngine({ directories, out: outputFile }, environment, { log: process.stderr })
+      ) {
+        runJdeps({ command, cwd, directories, outputFile, spawn });
+      }
       splitFile(outputFile, classes, targets);
     }
   } finally {
@@ -181,6 +191,7 @@ export function writeJdepsReports({
   testDirectory,
   reportDir,
   spawn = hostedToolSpawn,
+  environment = process.env,
 }: JdepsReports): void {
   const mainClasses = classNamesIn(mainDirectory);
   const testClasses = classNamesIn(testDirectory);
@@ -188,7 +199,10 @@ export function writeJdepsReports({
     ...(mainClasses.length > 0 ? [textOf(mainDirectory)] : []),
     ...(testClasses.length > 0 ? [textOf(testDirectory)] : []),
   ];
-  writeEdges({ command, cwd, directories, reportDir, spawn }, { mainClasses, testClasses });
+  writeEdges(
+    { command, cwd, directories, reportDir, spawn, environment },
+    { mainClasses, testClasses },
+  );
   writeFileSync(
     path.join(reportDir, 'jdeps-classes.txt'),
     mainClasses.map((name) => `${name}\n`).join(''),
