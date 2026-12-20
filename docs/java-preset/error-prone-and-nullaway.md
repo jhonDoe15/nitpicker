@@ -1006,6 +1006,13 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   annotation: the three checks still report on Guice, Dagger and JSR-330 classes that are no Gradle types, including
   a class nested in a Gradle type that is no Gradle type itself. The package-private variant of these members is
   skipped too, as the maintainers did not verify which visibility Gradle accepts.
+- `UnrecognisedJavadocTag` (#4253): a `{@code}`, `{@link}` or `{@linkplain}` in the doc comment of a field Lombok
+  writes accessors from is no longer reported when the comment parser recognised it. Lombok copies the comment to the
+  generated accessors with every position at the start of the field, so Error Prone cannot match a recognised tag to
+  its place and reports each one. A tag the parser cannot read (a missing closing brace) is still reported, once at
+  the field, and so is one in a field that has no accessors written from it
+  (`engine/tests/fixtures/errorprone-fp/lombok-javadoc`, with the class files javac and Lombok 1.18.36 wrote in
+  `lombok-javadoc-classes`).
 
 ## Checks spared in annotated classes
 

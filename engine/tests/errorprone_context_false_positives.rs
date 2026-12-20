@@ -47,3 +47,10 @@ fn inject_checks_skip_gradle_managed_types() {
     assert_eq!(lines("InjectOnConstructorOfAbstractClass", "gradle-managed", &[]), vec![39]);
     assert_eq!(lines("UnnecessarilyVisible", "gradle-managed", &[]), vec![7, 40, 43, 46, 57]);
 }
+
+#[test]
+fn unrecognised_javadoc_tag_skips_the_copies_lombok_puts_on_generated_accessors() {
+    let classes = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/errorprone-fp/lombok-javadoc-classes");
+    let flags = ["--lombok", "--classes", classes.to_str().expect("path")];
+    assert_eq!(lines("UnrecognisedJavadocTag", "lombok-javadoc", &flags), vec![17, 27]);
+}
