@@ -155,12 +155,12 @@ describe('errorProneTasks', () => {
   const errorProne = { id: 'errorprone' };
 
   it('runs Error Prone as a task of its own only without the engine families', () => {
-    const alone = errorProneTasks(false, errorProne);
+    const alone = errorProneTasks({ together: false, errorProne });
 
     expect(alone.map(({ name, options }) => [name, options])).toEqual([
       ['runErrorProne', errorProne],
     ]);
-    expect(errorProneTasks(true, errorProne)).toEqual([]);
+    expect(errorProneTasks({ together: true, errorProne })).toEqual([]);
   });
 });
 

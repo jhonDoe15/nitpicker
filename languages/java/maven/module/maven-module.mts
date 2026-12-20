@@ -126,7 +126,11 @@ export function familyTasks(request: {
       ];
 }
 
-export function errorProneTasks(together: boolean, errorProne: ModuleOptions): SourceTask[] {
+export function errorProneTasks(request: {
+  readonly together: boolean;
+  readonly errorProne: ModuleOptions;
+}): SourceTask[] {
+  const { together, errorProne } = request;
   return together ? [] : [sourceTask(runErrorProne, ERRORPRONE_URL, errorProne)];
 }
 
@@ -148,7 +152,7 @@ function runSourceTools(options: ModuleOptions): void {
   const families = familyTasks({ together, structure: base, checkstyle, checks, errorProne });
   const tasks = [
     ...coverageTasks(options, coverageModule),
-    ...errorProneTasks(together, errorProne),
+    ...errorProneTasks({ together, errorProne }),
     sourceTask(runPmd, LINT_URL, {
       ...base,
       classpaths,

@@ -66,7 +66,11 @@ describe('errorProneFamilies', () => {
     const families = errorProneFamilies(contextFor(SOURCES, 'no version here'));
 
     expect(families).toHaveLength(1);
-    expect(() => families.map((family) => runSteps(family))).toThrow(UNREADABLE_VERSION);
+    expect(() => {
+      for (const family of families) {
+        runSteps(family);
+      }
+    }).toThrow(UNREADABLE_VERSION);
   });
 
   it('gives no family for a module without Java sources', () => {
