@@ -999,8 +999,8 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   `@Mock`, `@MockBean` and `@MockitoBean` variables.
 - `RecordComponentAccessorAnnotationConflict` (#4204): the constructor check looks at the canonical constructor only,
   the one whose parameters repeat the record components in name and type (types are the same by text or by the
-  type they resolve to). A secondary constructor, which delegates
-  to the canonical one, never drops the component annotations, and a compact constructor was never reported. Still
+  type they resolve to, including the element type of a varargs parameter). A secondary constructor delegates
+  to the canonical one and keeps its annotations. A compact constructor also keeps them. Still
   reported: an explicit canonical constructor in the non-compact form whose parameters lack the annotation.
 - `UnnecessarilyVisible`, `JavaxInjectOnAbstractMethod` and `InjectOnConstructorOfAbstractClass` (#4242): not
   reported in a class that extends or implements any type of the Gradle API (`org.gradle.*`, for example

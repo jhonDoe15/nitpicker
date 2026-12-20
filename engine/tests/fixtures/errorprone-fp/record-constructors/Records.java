@@ -51,3 +51,13 @@ record Spelled(@Bound Integer size) {
     this.size = size;
   }
 }
+
+record QualifiedVarargs(@Bound String... names) {
+  QualifiedVarargs(java.lang.String... names) {
+    this.names = names;
+  }
+
+  QualifiedVarargs(Integer... names) {
+    this(new String[names.length]);
+  }
+}

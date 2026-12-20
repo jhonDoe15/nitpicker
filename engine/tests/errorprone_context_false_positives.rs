@@ -38,7 +38,7 @@ fn mockito_do_setup_skips_spring_spies() {
 
 #[test]
 fn record_component_accessor_annotation_conflict_checks_only_the_canonical_constructor() {
-    assert_eq!(lines("RecordComponentAccessorAnnotationConflict", "record-constructors", &[]), vec![20, 39, 39, 50]);
+    assert_eq!(lines("RecordComponentAccessorAnnotationConflict", "record-constructors", &[]), vec![20, 39, 39, 50, 56]);
 }
 
 #[test]

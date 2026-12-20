@@ -31,8 +31,21 @@ fn parameter_type(context: &Context, parameter: Node) -> String {
 }
 
 fn same_type(context: &Context, parameter: Node, component: Node) -> bool {
-    let resolved = |node: Node| context.resolver.declared_type(node, None).map(|kind| kind.erased().name());
-    parameter_type(context, parameter) == parameter_type(context, component) || resolved(parameter).is_some_and(|kind| Some(kind) == resolved(component))
+    if parameter_type(context, parameter) == parameter_type(context, component) {
+        return true;
+    }
+    if parameter.kind() != component.kind() {
+        return false;
+    }
+    let resolved = |node: Node| {
+        let kind = if node.kind() == "spread_parameter" {
+            children(node).into_iter().find_map(|part| context.resolver.type_node(part))
+        } else {
+            context.resolver.declared_type(node, None)
+        };
+        kind.map(|kind| kind.erased())
+    };
+    resolved(parameter).is_some_and(|kind| Some(kind) == resolved(component))
 }
 
 fn is_canonical(context: &Context, constructor: Node, components: &[Node]) -> bool {
