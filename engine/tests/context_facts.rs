@@ -130,6 +130,11 @@ fn spring_immutable_beans_leaves_bound_properties_alone() {
     assert_eq!(lines("bean-properties", "SpringImmutableBeans"), ["Properties.java:10"]);
 }
 
+#[test]
+fn spring_immutable_beans_leaves_fields_tests_set_reflectively_alone() {
+    assert_eq!(lines("bean-test-writes", "SpringImmutableBeans"), ["Sender.java:9", "Sender.java:10"]);
+}
+
 /// A `volatile` bean field every write of which is a plain store is a visible concurrency choice and is not reported
 /// (#4132). Still reported: a `volatile` field updated with `++`, from its own value or check-then-set outside a lock, and a non-final
 /// atomic, which can be `final`.

@@ -83,6 +83,7 @@ pub struct TypeIndex {
     pub android_compatible: bool,
     /// The sources are test code only: see `Options::test_only`.
     pub test_only: bool,
+    pub reflective_writes: HashSet<String>,
     /// The packages of the modules on the module path whose `module-info` carries an annotation named `NullMarked`.
     null_marked_packages: HashSet<String>,
     /// The `NullMarked` and `NullUnmarked` bits of the `module-info.java` among the sources.

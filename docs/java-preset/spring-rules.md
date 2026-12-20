@@ -454,7 +454,10 @@ findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all
   (`@Value`, `@Autowired`, `@Inject`, `@Resource`) that no code of the class writes is not reported. Nor is a private field
   that only set-up code writes, when some of it runs after construction (`@PostConstruct`,
   `afterPropertiesSet`, a `@Bean(initMethod)` target, an injection method or a private helper only they call);
-  a field only constructors write can be `final` and is still reported. The setters of a
+  a field only constructors write can be `final` and is still reported. A private field that a test source
+  sets by name with `ReflectionTestUtils.setField`, `FieldUtils.writeField` or `Whitebox.setInternalState` is not
+  reported when only set-up code writes it, since making it `final` would break that test; a field that main code
+  also writes is still reported (engine only; the PMD path keeps the finding). The setters of a
   `@ConfigurationProperties` class count as set-up, since Spring binds them once at start-up; a call to one
   from another file is not seen (known difference). A `volatile` field is a visible concurrency choice and is
   not reported while every write outside a lock is a plain store; `++`, `+=`, a store computed from its own value
