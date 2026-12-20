@@ -14,6 +14,7 @@ import { headJscpdSettings, layeredJscpdConfig, renamedJscpdSettings } from './c
 import type { JscpdSettings } from './config.mts';
 import { trackTemporaryPath, untrackTemporaryPath } from '../temporary-files.mts';
 import { resolveTool } from '../tool-resolution.mts';
+import { jscpdBinary } from './jscpd-binary.mts';
 import { rootsPattern } from './skipped-folders.mts';
 import { describeProcessEnd as untypedDescribeProcessEnd } from '../../../shared/processes/process-failure.mts';
 
@@ -72,7 +73,6 @@ export function jscpdVersion(): string {
 }
 
 function jscpdArguments({
-  jscpd,
   paths,
   config,
   format,
@@ -80,14 +80,12 @@ function jscpdArguments({
   together,
   mode,
 }: ToolOptions & {
-  readonly jscpd: string;
   readonly paths: readonly string[];
   readonly config: string;
   readonly output: string;
   readonly mode: string;
 }): string[] {
   return [
-    jscpd,
     ...(together ? ['.', '--pattern', rootsPattern(paths)] : paths),
     '--config',
     config,
@@ -104,17 +102,19 @@ function jscpdArguments({
 }
 
 function runJscpdOnce({
+  binary,
   cwd,
   output,
   args,
 }: {
+  readonly binary: string;
   readonly cwd: string;
   readonly output: string;
   readonly args: readonly string[];
 }): unknown {
   rmSync(output, { recursive: true, force: true });
   mkdirSync(output, { recursive: true });
-  const result = spawnSync(process.execPath, args, {
+  const result = spawnSync(binary, [...args], {
     cwd,
     encoding: 'utf8',
     maxBuffer: MAX_OUTPUT_BYTES,
@@ -139,7 +139,7 @@ function runGroups({
   reportRoot,
   ...tool
 }: GroupOptions): Run[] {
-  const jscpd = resolveTool(TOOL, { bin: 'run-jscpd.js' }).binPath;
+  const binary = jscpdBinary();
   const config = insideReportRoot(reportRoot, names.config);
   const { mode = DUPLICATES_MODE, ...written } = settings;
   writeFileSync(config, JSON.stringify({ ...written, ...(ignore.length > 0 ? { ignore } : {}) }));
@@ -148,8 +148,8 @@ function runGroups({
     : roots.map((root) => [root]);
   return groups.map((paths, index) => {
     const output = insideReportRoot(reportRoot, names.output, String(index));
-    const args = jscpdArguments({ jscpd, paths, config, output, together, mode, ...tool });
-    const report = runJscpdOnce({ cwd, output, args });
+    const args = jscpdArguments({ paths, config, output, together, mode, ...tool });
+    const report = runJscpdOnce({ binary, cwd, output, args });
     return together ? { root: '.', report } : { root: paths[0], report };
   });
 }
