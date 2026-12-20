@@ -54,3 +54,8 @@ fn unrecognised_javadoc_tag_skips_the_copies_lombok_puts_on_generated_accessors(
     let flags = ["--lombok", "--classes", classes.to_str().expect("path")];
     assert_eq!(lines("UnrecognisedJavadocTag", "lombok-javadoc", &flags), vec![17, 27]);
 }
+
+#[test]
+fn unused_nested_class_skips_member_classes_of_spring_conditions() {
+    assert_eq!(lines("UnusedNestedClass", "spring-conditions", &[]), vec![13, 14, 33, 35]);
+}
