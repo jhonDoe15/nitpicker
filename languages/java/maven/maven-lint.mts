@@ -14,13 +14,10 @@ import { javaFiles } from './lint/java-files.mts';
 import { PMD_LOG } from '../adapters/reporting/sarif/processing/pmd-rule-crashes.mts';
 import { handWrittenRoots } from './generated/generated-roots.mts';
 import { EMPTY_SARIF } from './kotlin/tools/kotlin-files.mts';
-import {
-  pmdRulesetsWithEngine,
-  withoutEngineReports,
-} from '../builds/rulesets/engine/pmd-engine.mts';
+import { withoutEngineReports } from '../builds/rulesets/engine/pmd-engine.mts';
 import { pmdSafeRulesets } from '../builds/rulesets/engine/safe/pmd-safe.mts';
 import { jdkHome } from './programs/jdk-home.mts';
-import { customRulesOnEngine } from '../builds/custom-rules/custom-rules-engine.mts';
+import { pmdAndCustomRulesOnEngine } from '../builds/custom-rules/pmd-and-custom-rules.mts';
 
 export { javaFiles } from './lint/java-files.mts';
 export { runSpotbugs } from './security/spotbugs-run.mts';
@@ -105,19 +102,23 @@ function rulesetsToRun(options: PmdOptions, files: { aux: string; dirs: string[]
   }
   const main = handWrittenRoots(module, module.sourceRoots, configs);
   const pmd = tools['pmd'] ?? [];
-  return pmdRulesetsWithEngine(
+  const javaHome = jdkHome(environment);
+  return pmdAndCustomRulesOnEngine(
     {
-      reportDir,
-      rulesets,
-      project,
-      overlaid,
-      pmdClasspath: pmd,
-      sources: files.dirs,
-      auxClasspath: files.aux,
-      pmdJar: pmd.find((entry) => PMD_JAVA_JAR.test(entry)) ?? '',
-      javaHome: jdkHome(environment),
-      suppressMarker: SUPPRESS_MARKER,
-      mainSources: main.filter((root) => existsSync(root)),
+      pmd: {
+        reportDir,
+        rulesets,
+        project,
+        overlaid,
+        pmdClasspath: pmd,
+        sources: files.dirs,
+        auxClasspath: files.aux,
+        pmdJar: pmd.find((entry) => PMD_JAVA_JAR.test(entry)) ?? '',
+        javaHome,
+        suppressMarker: SUPPRESS_MARKER,
+        mainSources: main.filter((root) => existsSync(root)),
+      },
+      custom: { reportDir, sources: files.dirs, auxClasspath: files.aux, javaHome },
     },
     environment,
   );
@@ -143,20 +144,6 @@ function pmdArguments(files: { report: string; rulesets: string[]; aux: string; 
   ];
 }
 
-function runCustomRules(options: PmdOptions, linted: readonly string[], aux: string): void {
-  if (options.environment !== undefined) {
-    customRulesOnEngine(
-      {
-        reportDir: options.reportDir,
-        sources: linted,
-        auxClasspath: aux,
-        javaHome: jdkHome(options.environment),
-      },
-      options.environment,
-    );
-  }
-}
-
 function writeNothingFound(reportDir: string, report: string): void {
   writeFileSync(report, EMPTY_SARIF);
   writeFileSync(path.join(reportDir, PMD_LOG), '');
@@ -176,7 +163,6 @@ export function runPmd(options: PmdOptions): void {
     return;
   }
   const aux = writeAuxClasspath({ module, reportDir, classpaths });
-  runCustomRules(options, linted, aux);
   const rulesets = rulesetsToRun(options, { aux, dirs: linted });
   if (rulesets.length === 0) {
     writeNothingFound(reportDir, report);

@@ -71,7 +71,7 @@ fn java_entries() -> Vec<Entry> {
         entries.push(entry(main, "java", "_ErrorProne", vec!["classpath"], (!description.is_empty()).then_some(description)));
     }
     entries.extend(java::spotbugs::patterns().map(|pattern| entry(pattern, "java", "_SpotBugs", vec!["classpath"], Table::SpotBugs.of(pattern).map(String::from))));
-    entries.extend(java::pmd::rules::listed().into_iter().map(|(name, message)| entry(name, "java", "_XPath", Vec::new(), Some(message))));
+    entries.extend(java::pmd::rules::listed(&crate::engine::request::Request::from_settings()).into_iter().map(|(name, message)| entry(name, "java", "_XPath", Vec::new(), Some(message))));
     entries
 }
 

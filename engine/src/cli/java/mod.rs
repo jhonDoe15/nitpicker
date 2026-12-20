@@ -3,7 +3,7 @@ use super::args::{self, Args};
 use crate::engine::report::{self, Reason};
 use crate::engine::{self, Language};
 use crate::{custom, java};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 pub mod requests;
@@ -13,6 +13,8 @@ pub mod requests;
 pub struct Call {
     pub roots: Vec<PathBuf>,
     pub file_list: Option<String>,
+    /// `--custom-rules-root`: the folder the custom rules' `files` globs are matched from.
+    pub custom_root: Option<PathBuf>,
     pub out: Option<String>,
     pub min_tokens: usize,
     pub options: engine::Options,
@@ -23,6 +25,7 @@ pub fn call_argument(arguments: &mut Args, argument: &str, call: &mut Call) -> b
     let options = &mut call.options;
     match argument {
         "--out" => call.out = Some(arguments.value("--out")),
+        "--custom-rules-root" => call.custom_root = Some(PathBuf::from(arguments.value("--custom-rules-root"))),
         "--duplicates" => call.min_tokens = arguments.number("--duplicates"),
         "--files" => call.file_list = Some(arguments.value("--files")),
         "--classpath" => options.classpath.extend(arguments.paths("--classpath")),
@@ -75,7 +78,7 @@ pub fn prepare(rest: &[String], request: engine::request::Request) -> Option<(Ca
     if !custom_paths.is_empty() && !call.options.audit_calls.is_empty() {
         args::fail("--custom-rules does not go with --audit-calls");
     }
-    let only = selected(only, &custom_paths, &mut call.options.request);
+    let only = selected(only, &custom_paths, call.custom_root.as_deref(), &mut call.options.request);
     let language = java::Java;
     if dump {
         let Some(path) = call.roots.first() else { args::fail("--dump needs a file") };
@@ -91,15 +94,15 @@ pub fn prepare(rest: &[String], request: engine::request::Request) -> Option<(Ca
 
 /// Activates the custom rules and resolves the names of `--rules` to the rule ids the runner selects; both go into the
 /// request.
-pub fn selected(only: Option<Vec<String>>, custom_paths: &[PathBuf], request: &mut engine::request::Request) -> Option<Vec<String>> {
+pub fn selected(only: Option<Vec<String>>, custom_paths: &[PathBuf], root: Option<&Path>, request: &mut engine::request::Request) -> Option<Vec<String>> {
     let mut only = only;
     if !custom_paths.is_empty() || only.iter().flatten().any(|name| name.starts_with("custom/")) {
-        request.custom_java = Some(custom::java::activate(custom_rules(custom_paths, only.as_deref(), |language| language == custom::language::Language::Java)));
+        request.custom_java = Some(custom::java::activate(custom_rules(custom_paths, only.as_deref(), |language| language == custom::language::Language::Java), root.map(Path::to_path_buf)));
         only = only.map(|ids| ids.into_iter().filter(|id| !id.starts_with("custom/")).collect());
     }
     let names = only?;
     let ids: Vec<&'static str> = java::Java::built_in().iter().map(|rule| rule.id()).chain([java::XPATH_RULES]).collect();
-    let (ids, named) = java::selection::resolve(&names, &ids).unwrap_or_else(|unknown| args::fail(&format!("unknown rules: {}", unknown.join(", "))));
+    let (ids, named) = java::selection::resolve(&names, &ids, request).unwrap_or_else(|unknown| args::fail(&format!("unknown rules: {}", unknown.join(", "))));
     request.named = named;
     Some(ids)
 }

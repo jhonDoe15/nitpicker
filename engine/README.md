@@ -60,9 +60,10 @@ adds to the list. Debug and tracing switches go under one flag, `--debug <name>[
 The settings that differ between the source sets of one build are values of the request, not of the process
 (`src/engine/request/`, `PER_REQUEST`): `--errorprone-only`, `--errorprone-may-report`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-only`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`,
-`--xpath-only`, `--main-roots`, `--checkreturnvalue-packages`, `--nullaway-packages` and
-`--errorprone-quiet-generated`, with the group members `--rules` names and the
-custom Java rules. The command line fills them from the same flags; they travel in `Options::request` and the
+`--xpath-only`, `--main-roots`, `--checkreturnvalue-packages`, `--nullaway-packages`,
+`--errorprone-quiet-generated`, `--xpath-rules` and `--suppress-marker` (parsed rule files are kept by path, and read
+again when their length or modification time changes), with the group members `--rules` names and the
+custom Java rules (`--custom-rules-root` is an argument of the call, not a setting). The command line fills them from the same flags; they travel in `Options::request` and the
 project keeps them, so one process can answer several Java requests, each with its own values. `settings` refuses
 to answer for them, and a test fails on any source that reads one from it. Caches kept across files on a thread are
 keyed by the request (`JavaProject::run`, the id of the compiled XPath and custom rules). The rest stays build-wide.
@@ -154,7 +155,7 @@ sets of one module) in one process (`src/java/module/`, #4441). The request is
 `java-reuse`, `java-design-facts` or `spring-arch`, and `arguments` are what that command takes on its own, `--run`
 files included. The flags that differ between source sets (`--errorprone-only`, `--xpath-only`, `--main-roots` and
 the rest of `engine::request::PER_REQUEST`) go in the family's arguments and become its own `Request`; on the command
-line they are refused. A build-wide setting (`--xpath-rules`, `--jdk`, ...) goes on the command line, once for every
+line they are refused. A build-wide setting (`--jdk`, ...) goes on the command line, once for every
 family, and a family that repeats one must give the same value. Each family writes the files its own command writes,
 in the same format, so nothing that reads them changes.
 
@@ -291,7 +292,8 @@ without `--xpath-rules` the tree is built for the custom rules alone. Each rule 
 its outer matcher can match (`tree.named`), or the nodes its `xpath` selects; each query runs once per file. `--rules`
 works as for `typescript-lint`; `--rules custom/<id>` alone runs no built-in rule. Rows are the usual findings,
 placed where PMD places a finding on the node, rule `custom/<id>`. `files` globs are matched against the path
-as given, made relative to the working folder when it is inside it, so run the engine from the project root.
+as given, made relative to the working folder when it is inside it, or to the folder `--custom-rules-root <folder>` gives
+(a setting of the call, so calls of one process can have different roots).
 `--custom-rules` does not go with `--audit-calls`. `--debug custom-stats=<file>` writes time and findings per rule.
 
 A Java pattern is tried as an expression, a statement (with or without its `;`), a class member and a compilation

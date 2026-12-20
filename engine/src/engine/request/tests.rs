@@ -12,7 +12,7 @@ fn a_request_keeps_its_own_values() {
 #[test]
 #[should_panic(expected = "no setting of a request")]
 fn a_build_wide_setting_is_not_a_request_value() {
-    let _ = Request::default().with("--xpath-rules", "rules.json");
+    let _ = Request::default().with("--jdk", "jdk");
 }
 
 #[test]
@@ -41,9 +41,7 @@ const BUILD_WIDE: &[&str] = &[
     "--slow-files",
     "--spotbugs-exact",
     "--spotbugs-low-priority",
-    "--suppress-marker",
     "--synthetic-parameter-names",
-    "--xpath-rules",
 ];
 
 #[test]

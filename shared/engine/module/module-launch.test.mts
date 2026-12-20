@@ -81,6 +81,34 @@ describe('moduleLaunch', () => {
     ]);
   });
 
+  it('groups a PMD call and a custom rules call that give their own XPath file, marker and rules root', () => {
+    const engine = engineOf(writingHandBack([]));
+    const launch = moduleLaunch(engine.launch);
+    const pmd = [
+      ...['java', '/src', '--rules', '_XPath', '--xpath-rules', 'a.json'],
+      ...['--suppress-marker', 'NO-MARKER', '--jdk', '/jdk', '--out', 'pmd.json'],
+    ];
+    const custom = [
+      ...['java', '/src', '--custom-rules', '/rules', '--custom-rules-root', '/project'],
+      ...['--rules', 'custom/a', '--jdk', '/jdk', '--out', 'custom.json'],
+    ];
+    const other = [...pmd.slice(0, 5), 'b.json', ...pmd.slice(6)];
+    const calls = [launch(pmd, OPTIONS), launch(custom, OPTIONS), launch(other, OPTIONS)];
+
+    expect(calls.map((wait) => wait())).toStrictEqual([DONE, DONE, DONE]);
+    expect(engine.calls).toHaveLength(1);
+    expect(engine.calls[0]?.argumentList.slice(0, 3)).toStrictEqual([
+      '--jdk',
+      '/jdk',
+      'java-module',
+    ]);
+    expect(fieldOf(engine.calls[0]?.request, 'families')).toStrictEqual([
+      { name: 'family-0', command: 'java', arguments: pmd.slice(1) },
+      { name: 'family-1', command: 'java', arguments: custom.slice(1) },
+      { name: 'family-2', command: 'java', arguments: other.slice(1) },
+    ]);
+  });
+
   it('gives a handed back family the status and reason its own call would end with', () => {
     const stopped = { name: 'family-1', command: 'java', status: 3, reason: 'cannot read X' };
     const launch = moduleLaunch(engineOf(writingHandBack([stopped])).launch);
