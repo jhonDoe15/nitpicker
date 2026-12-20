@@ -163,8 +163,6 @@ export type Dispatch = {
   readonly request: readonly string[];
   readonly checked: readonly string[] | undefined;
   readonly timeout: number | undefined;
-  // How long the job waits for a host that is running another job before it is left to a plain
-  // spawn: 0 for a host only this caller uses, more for one every project of a build shares.
   readonly turnMs: number;
   readonly label: string;
 };

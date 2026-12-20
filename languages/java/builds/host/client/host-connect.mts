@@ -49,6 +49,7 @@ type Outcome =
 
 const START_TIMEOUT_MS = 60_000;
 const POLL_MS = 25;
+const TURN_ATTEMPTS = 240;
 const STALE_LOCK_MS = 120_000;
 const LOCK = '.lock';
 const HOST_FLAGS = ['-XX:+UseG1GC', '-XX:MaxHeapFreeRatio=30', '-XX:MinHeapFreeRatio=10'];
@@ -246,13 +247,15 @@ async function converse(job: Job): Promise<Outcome> {
 }
 
 async function inTurn(job: Job, deadline: number): Promise<Outcome> {
-  const outcome = await converse(job);
-  if (outcome.kind !== 'unavailable' || outcome.reason !== 'busy' || Date.now() >= deadline) {
-    return outcome;
+  for (const _attempt of Array.from({ length: TURN_ATTEMPTS })) {
+    const outcome = await converse(job);
+    if (outcome.kind !== 'unavailable' || outcome.reason !== 'busy' || Date.now() >= deadline) {
+      return outcome;
+    }
+    await sleep(POLL_MS);
+    await until(() => !existsSync(hostFile(job.dir, job.key, BUSY)), deadline - Date.now());
   }
-  await sleep(POLL_MS);
-  await until(() => !existsSync(hostFile(job.dir, job.key, BUSY)), deadline - Date.now());
-  return inTurn(job, deadline);
+  return { kind: 'unavailable', reason: 'busy' };
 }
 
 async function exchange(job: Job): Promise<Outcome> {
