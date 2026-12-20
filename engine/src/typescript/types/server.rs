@@ -337,4 +337,6 @@ impl Drop for Server {
 
 #[path = "server_files.rs"]
 mod files;
+#[path = "server_idle.rs"]
+mod idle;
 use files::Stamp;

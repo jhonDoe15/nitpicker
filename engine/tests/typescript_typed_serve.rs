@@ -110,3 +110,55 @@ fn served_calls_match_separate_calls_and_see_changed_files() {
     assert!(server.wait().expect("server ends").success());
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+#[test]
+fn a_server_that_let_go_of_its_project_between_calls_reports_what_it_reported_before() {
+    let Some(compiler) = compiler() else {
+        eprintln!("no TypeScript 7 compiler installed; the typed server is not checked");
+        return;
+    };
+    let folder = std::env::temp_dir().join(format!("nitpicker-engine-serve-idle-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/typescript-typed");
+    copy_folder(&fixtures.join("contracts"), &folder.join("contracts"));
+    copy_folder(&fixtures.join("workspace"), &folder.join("workspace"));
+    let contracts = folder.join("contracts/tsconfig.json");
+    let workspace = folder.join("workspace/tsconfig.json");
+
+    let mut server = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(["typescript-typed-serve", "--debug", "trace,typed-idle-release=100"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("server");
+    let (lines, released) = std::sync::mpsc::channel();
+    let trace = BufReader::new(server.stderr.take().expect("stderr"));
+    std::thread::spawn(move || trace.lines().map_while(Result::ok).filter(|line| line.contains("let go of the last project")).for_each(|line| drop(lines.send(line))));
+    let wait_for_release = || assert!(released.recv_timeout(std::time::Duration::from_secs(60)).is_ok_and(|line| line.ends_with("Ok(())")));
+    let mut input = server.stdin.take().expect("stdin");
+    let mut output = BufReader::new(server.stdout.take().expect("stdout"));
+    let mut ask = |project: &Path, name: &str| -> Vec<String> {
+        let out = folder.join(name);
+        writeln!(input, "{}", job(&compiler, project, &out)).expect("write");
+        input.flush().expect("flush");
+        let mut line = String::new();
+        output.read_line(&mut line).expect("answer");
+        let answer: Value = serde_json::from_str(&line).expect("answer json");
+        assert_eq!(answer["status"], 0, "{line}");
+        methods(&out)
+    };
+
+    let first = ask(&contracts, "first.json");
+    wait_for_release();
+    assert_eq!(ask(&contracts, "second.json"), first);
+    wait_for_release();
+    let other = ask(&workspace, "workspace.json");
+    assert_eq!(other, alone(&compiler, &workspace, &folder.join("alone-workspace.json")));
+    assert_eq!(ask(&contracts, "third.json"), first);
+
+    drop(ask);
+    drop(input);
+    assert!(server.wait().expect("server ends").success());
+    let _ = std::fs::remove_dir_all(&folder);
+}

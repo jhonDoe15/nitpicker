@@ -74,6 +74,7 @@ pub const DEBUG: &[Debug] = &[
     debug("estree-view", "", "=json|compare: build the ESTree view from oxc's JSON text as before, or both and name differences"),
     debug("effects-view", "", "=consumer: effects analyses each module of a build on its own, as the removed Java pass did"),
     debug("module-view", "", "=separate: java-module runs each family as its own call would, one after another, for comparing"),
+    debug("typed-idle-release", "", "=<ms>: the typed server lets go of its last project after this long without a call (default 2000, 0: never)"),
     debug("build-stats", "", "=<file>: session writes one JSON line per unit: memory, families' times, units in flight, store totals"),
 ];
 

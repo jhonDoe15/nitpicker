@@ -1052,7 +1052,12 @@ works on others; each call has its own channel to it and waits only for its own 
 compiler, and later calls wait only for the start; a call that leaves the compiler unfit (a type check that failed
 part way) retires it, and the next call starts another. A call's first snapshot is built from the latest one any
 call made (`src/typescript/types/shared/`), so the files both programs hold are parsed once, and a snapshot is
-released once no call uses it and a newer one is the latest. Each snapshot records how many entries of the run's log
+released once no call uses it and a newer one is the latest. When no call has run or waited for 2 s, the server
+asks the compiler to close the project the latest snapshot holds and replaces that snapshot with one that holds none,
+so the compiler frees the last package's program and types between packages and while the run goes on after its last
+call; the next call opens its project from nothing and parses its files again. A call that joins the snapshot while
+it is being closed keeps it. `--debug typed-idle-release=<ms>` changes the wait (a value that is no number leaves 2
+s), and 0 never closes the project. Each snapshot records how many entries of the run's log
 of changed files it holds, so a call that builds on an older snapshot still tells the compiler about every file that
 changed since, even when another call saw the change first. The run's server (`shared/engine/typed-server/`) sends a
 job whenever none runs, and each further one only while fewer than the machine's cores run and the run's memory
