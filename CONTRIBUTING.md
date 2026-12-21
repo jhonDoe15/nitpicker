@@ -25,6 +25,13 @@ One npm package (`nitpicker`) serves every language; the package root is the rep
   (`metrics/`); it reuses the generic ingesters in `shared/ingest/`.
 - `languages/go/`: the Go analyzer (`adapters/`) and the `go/ast` metrics program (`inspect/`, a Go
   module on the standard library only).
+- `languages/rust/`: the Rust preset, whose checks run on the engine, and its lint catalogs.
+- `core/languages/`: the only way `core/` and `shared/` reach `languages/`. Each language exports a
+  cheap `descriptor.mts` (validation, conventions, labels and the settings core reads), a lazy
+  `entry.mts` (analyzers, fixer, notices, recipes) that `language-table.mts` loads with `import()`
+  only when a project of its presets runs, and a `reference-source.mts` for the reference
+  generator. `core/languages/typescript-runtime.mts` holds the TypeScript services core still
+  calls for every preset. `core/languages/language-imports.test.mts` enforces the boundary.
 - `engine/`: nitpicker's own analysis engine, a Rust program with its own
   [README](engine/README.md) and its own conventions. The npm package ships one binary per platform.
 - `spec/`, `docs/`, `evals/` and `scripts/`: the language-neutral contract, documentation,

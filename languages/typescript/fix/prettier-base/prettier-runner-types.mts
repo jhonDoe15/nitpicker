@@ -1,11 +1,17 @@
 import { readFileSync } from 'node:fs';
 import type * as prettier from 'prettier';
-import { prettierPrecedence as untypedPrecedence } from '../../languages/typescript/preset/head-policy.mts';
+import { prettierPrecedence as untypedPrecedence } from '../../preset/head-policy.mts';
 import {
   isIgnoredByLayers as untypedIsIgnoredByLayers,
   layeredPrettierOptions as untypedLayeredOptions,
-} from '../../languages/typescript/adapters/prettier/prettier-layers.mts';
-import { fieldOf, fieldsOf, listOf, parseJson, textOf } from '../../shared/values/readers.mts';
+} from '../../adapters/prettier/prettier-layers.mts';
+import {
+  fieldOf,
+  fieldsOf,
+  listOf,
+  parseJson,
+  textOf,
+} from '../../../../shared/values/readers.mts';
 
 export type PolicyOptions = Readonly<Record<string, unknown>>;
 

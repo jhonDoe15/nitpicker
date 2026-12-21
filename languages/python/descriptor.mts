@@ -1,3 +1,4 @@
+import type { ConventionDefinition } from '../../core/conventions/typed/convention-types.mts';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { TYPESCRIPT_ONLY_KEYS } from '../../shared/config.mts';
@@ -39,7 +40,7 @@ function layoutRoots({ headProjectRoot }: { readonly headProjectRoot: string }):
 
 export const descriptor = {
   validate,
-  conventions: () => PYTHON_CONVENTIONS,
+  conventions: (): readonly ConventionDefinition[] => PYTHON_CONVENTIONS,
   fixers: selectedFixers,
   layoutRoots,
   settings: {

@@ -7,12 +7,6 @@ import {
   ignoredChoiceNote as untypedIgnoredChoiceNote,
   isValidChoice as untypedIsValidChoice,
 } from '../../../shared/conventions/settings.mts';
-import { isJavascriptPolicy as untypedIsJavascriptPolicy } from '../../../languages/javascript/preset/javascript-preset.mts';
-import {
-  builtInExcludedGlobs as untypedBuiltInExcludedGlobs,
-  prettierPatterns as untypedPrettierPatterns,
-  resolveLayout as untypedResolveLayout,
-} from '../../../languages/typescript/preset/layout.mts';
 import { globMatcher as untypedGlobMatcher } from '../../../shared/paths/glob.mts';
 import { textsOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
@@ -23,6 +17,8 @@ import type {
   GlobMatcher,
   ResolvedLayout,
 } from './convention-types.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
 
 type LayoutResolver = (
   layout: object | undefined,
@@ -83,12 +79,14 @@ export const isValidChoice: (
   choice: unknown,
 ) => boolean = untypedIsValidChoice;
 
-export const isJavascriptPolicy: (policy: NitpickerConfig) => boolean = untypedIsJavascriptPolicy;
+export const isJavascriptPolicy: (policy: NitpickerConfig) => boolean =
+  DESCRIPTORS.typescript.settings.isJavascriptPolicy;
 
-export const builtInExcludedGlobs: readonly string[] = untypedBuiltInExcludedGlobs;
+export const builtInExcludedGlobs: readonly string[] = typescriptRuntime.builtInExcludedGlobs;
 
-export const prettierPatterns: (layout: ResolvedLayout) => string[] = untypedPrettierPatterns;
+export const prettierPatterns: (layout: ResolvedLayout) => string[] =
+  typescriptRuntime.prettierPatterns;
 
-export const resolveLayout: LayoutResolver = untypedResolveLayout;
+export const resolveLayout: LayoutResolver = typescriptRuntime.resolveLayout;
 
 export const globMatcher: (glob: string) => GlobMatcher = untypedGlobMatcher;

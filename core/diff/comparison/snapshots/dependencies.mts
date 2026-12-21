@@ -1,10 +1,7 @@
-import {
-  prepareSnapshotDependencies,
-  removeSnapshotDependencies,
-} from '../../../../languages/typescript/adapters/static-checks/dependencies.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { withWaitedLock } from '../../../tooling/file-lock.mts';
 import type { SharedWorktree } from './run-types.mts';
+import { typescriptRuntime } from '../../../languages/typescript-runtime.mts';
 
 type PreparedRoots = {
   readonly baseProjectRoot: string;
@@ -22,7 +19,7 @@ type Preparation = {
 };
 
 const prepare: (options: Preparation & { readonly reuseExisting?: true }) => unknown =
-  prepareSnapshotDependencies;
+  typescriptRuntime.prepareSnapshotDependencies;
 
 const SHARED_PREPARATION_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -40,7 +37,7 @@ export function prepareShared(
   );
   return undefined;
 }
-const remove: (dependencies: unknown) => unknown = removeSnapshotDependencies;
+const remove: (dependencies: unknown) => unknown = typescriptRuntime.removeSnapshotDependencies;
 
 function requiresPreparedDependencies(analyzers: readonly unknown[]): boolean {
   return analyzers.some((analyzer) => fieldOf(analyzer, 'requiresDependencies') === true);

@@ -1,8 +1,4 @@
 import path from 'node:path';
-import {
-  isStrictRule,
-  mustMeetOnEditedLines,
-} from '../../../../languages/typescript/preset/strict-rules.mts';
 import { readRepositoryChanges } from '../../git/patches/changes.mts';
 import {
   resolveBaseProjectPath,
@@ -20,6 +16,7 @@ import type { ScopedMoves } from '../../git/patches/renames.mts';
 import type { TouchedCode } from '../model/finding-types.mts';
 import type { DeclaredMoves } from '../moved-names/declared/move-types.mts';
 import type { SharedWorktree, SnapshotRoots } from './run-types.mts';
+import { typescriptRuntime } from '../../../languages/typescript-runtime.mts';
 
 export type Comparison = {
   readonly mergeBaseSha: string;
@@ -65,8 +62,8 @@ export function readSnapshotLayout(
     touchedPaths: readTouchedPaths({ ...projectRange, changes }),
     touchedCode: {
       changedLines: readChangedLines({ ...projectRange, inferredMoves: moves.inferred }),
-      isStrictRule,
-      mustMeetOnEditedLines,
+      isStrictRule: typescriptRuntime.isStrictRule,
+      mustMeetOnEditedLines: typescriptRuntime.mustMeetOnEditedLines,
       testsRemoved,
       removedTestTargets:
         removedTestTargets &&

@@ -10,7 +10,14 @@ export type Route = { entry: unknown; key: string | undefined };
 
 const PYTHON_KEY = 'python.exceptions';
 
-export function routable(finding: OpenFinding) {
+type RoutableFinding = OpenFinding & {
+  readonly tool: string;
+  readonly rule: string;
+  readonly path: string;
+  readonly identity: string;
+};
+
+export function routable(finding: OpenFinding): RoutableFinding {
   return {
     ...finding,
     tool: textOf(finding['tool']),

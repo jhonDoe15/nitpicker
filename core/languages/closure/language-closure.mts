@@ -4,7 +4,7 @@ import path from 'node:path';
 const STATEMENT_END = /;|\n(?=(?:import|export)\s)/u;
 const RUNTIME_STATEMENT = /^(?:import|export)\s(?!type\s)/u;
 const RELATIVE_MODULE = /['"](\.[^'"]+\.m?ts)['"]$/u;
-const LAZY_LANGUAGE = /^languages\/(?:java|python|go)\/(?!catalog\/|descriptor\.mts$)/u;
+const LAZY_LANGUAGE = /^languages\/(?:java|python|go|rust)\/(?!catalog\/|descriptor\.mts$)/u;
 
 function runtimeImportsOf(file: string): string[] {
   return readFileSync(file, 'utf8')
@@ -16,8 +16,8 @@ function runtimeImportsOf(file: string): string[] {
 }
 
 /**
- * The Java, Python and Go files outside their catalogs and descriptors that a module loads through static runtime
- * imports, as paths relative to the package root. The language table loads the rest through
+ * The Java, Python, Go and Rust files outside their catalogs and descriptors that a module loads
+ * through static runtime imports, as paths relative to the package root. The language table loads the rest through
  * import(), which this does not follow, so a command that runs no such preset loads none of them.
  */
 export function eagerLanguageFiles(packageRoot: string, start: string): string[] {

@@ -2,7 +2,6 @@ import path from 'node:path';
 import { configError, DRIVE_LETTER, GLOB_CHARACTER, PARENT_SEGMENT } from '../../shared/config.mts';
 import { isPlainObject } from './views/config-views.mts';
 import { textOf, textsOf } from '../../shared/values/readers.mts';
-import { TEST_RUNNERS } from '../../languages/typescript/preset/test-runner/runners.mts';
 import { validateTestTimeouts } from '../../shared/test-timeouts/resolve.mts';
 import { suggestionOrAllowed } from '../../shared/messages/closest-match.mts';
 import { DESCRIPTORS } from '../languages/descriptors.mts';
@@ -56,7 +55,7 @@ const ENGINES = new Map<string, EngineSetting>([
     'tests',
     {
       key: 'runner',
-      values: TEST_RUNNERS,
+      values: DESCRIPTORS.typescript.settings.testRunners,
       meaning:
         "It names the runner that runs the project's tests; without it nitpicker follows the project's test scripts, runner config files, test-file imports and runner dependencies, and stops when they name several runners",
     },

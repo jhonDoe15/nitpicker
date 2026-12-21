@@ -1,11 +1,11 @@
 import type { Analyzer } from '../../shared/values/analyzers.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
+import type { Environment } from '../../shared/processes/environment.mts';
 import type { Convention } from '../../shared/conventions/convention-types.mts';
-import type { StyleFactory } from '../conventions/typed/convention-types.mts';
+import type { ConventionDefinition, StyleFactory } from '../conventions/typed/convention-types.mts';
 import type { CheckCli } from '../cli-context.mts';
 import type { InitProject } from '../init/init-types.mts';
 import type { FixOutcome, FixSettings, PresetRule } from '../fix/typed/fix-types.mts';
-import type { ConventionDefinition } from '../conventions/typed/convention-types.mts';
 
 /** Notices about a change that a language adds to the report. */
 export type ChangeNotices = (changedFiles: readonly string[]) => readonly string[];
@@ -17,7 +17,7 @@ type LanguageConventions = {
 
 /** What core asks of a language whose code loads only when a project of its presets runs. */
 export type LanguageEntry = {
-  readonly analyzers: (config: NitpickerConfig) => readonly Analyzer[];
+  readonly analyzers: (config: NitpickerConfig, environment: Environment) => readonly Analyzer[];
   readonly configureAnalyzer: (analyzer: Analyzer, config: NitpickerConfig) => Analyzer;
   readonly fix: (settings: FixSettings) => FixOutcome;
   readonly notices?: (

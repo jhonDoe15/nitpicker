@@ -3,7 +3,6 @@ import { partialRunField as partialRunOf } from '../reporting/partial-run/partia
 import { runStamp } from '../reporting/run-stamp/run-stamp.mts';
 import path from 'node:path';
 import { resolveComparison, captureWorkingTree, hasSameTree } from '../git/repository/git.mts';
-import { withHeadPolicyFileAsync } from '../../../languages/typescript/preset/head-policy.mts';
 import { withMovesFile } from '../git/patches/moves-file.mts';
 import { withComparisonKeys } from '../cache/keys/comparison-keys.mts';
 import { finishResume, resumeDirectory } from '../cache/resume/resume-cache.mts';
@@ -37,6 +36,7 @@ import type {
 } from './snapshots/diff-types.mts';
 import { fieldsOf, listOf, textOf } from '../../../shared/values/readers.mts';
 import { entriesOf } from '../../../shared/values/findings.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
 export type { DiffOptions } from './snapshots/diff-types.mts';
 
@@ -46,7 +46,7 @@ type ReportPlace = { readonly projectPath: string; readonly repositoryRoot: stri
 const writeReports: (outputRoot: string, report: DiffReport, location: ReportPlace) => unknown =
   writeDiffReports;
 const withPolicyFile: <T>(policy: unknown, operation: (file: unknown) => Promise<T>) => Promise<T> =
-  withHeadPolicyFileAsync;
+  typescriptRuntime.withHeadPolicyFileAsync;
 const stampOf: (request: {
   readonly projectRoot: string;
   readonly outputRoot: string;

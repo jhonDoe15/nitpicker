@@ -12,7 +12,6 @@ import {
   NAME_EXCEPTION_RULES,
 } from '../../../shared/policy.mts';
 import { PACKAGE_EXCEPTION_RULES } from '../../../shared/project-rules/hygiene-rules.mts';
-import { i18nRuleIds } from '../../../languages/typescript/preset/eslint-config/i18n/i18n-rules.mts';
 import { NITPICKER_RULES, RENAMED_TYPESCRIPT_RULES } from '../validate.mts';
 import {
   ABSOLUTE_PATH,
@@ -197,7 +196,7 @@ export const typescriptRestrictions: readonly JsonSchema[] = [
   ruleIs({ not: { enum: RENAMED_TYPESCRIPT_RULES } }),
   {
     if: { required: ['rule'], properties: { rule: { pattern: '^formatjs/' } } },
-    then: ruleIs({ enum: i18nRuleIds }),
+    then: ruleIs({ enum: DESCRIPTORS.typescript.settings.i18nRuleIds }),
   },
   {
     if: { required: ['rule'], properties: { rule: ref('nitpickerRule') } },

@@ -6,7 +6,7 @@ import { fieldOf } from '../../shared/values/readers.mts';
 import { applyRunProfile } from './profile.mts';
 import { loadLanguages } from '../languages/language-table.mts';
 
-await loadLanguages(['java', 'python', 'go']);
+await loadLanguages(['typescript', 'java', 'python', 'go']);
 
 function isProfiled(value: Analyzer | ProfiledAnalyzer): value is ProfiledAnalyzer {
   return typeof value['createInvocation'] === 'function';

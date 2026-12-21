@@ -3,6 +3,9 @@ import { conventionDefinitions } from './definitions.mts';
 import { followedPolicy } from '../diff/git/test-support/followed-policy.mts';
 import { fieldOf } from '../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
+import { loadLanguages } from '../languages/language-table.mts';
+
+await loadLanguages(['typescript']);
 
 const BIG_COMMENT = `// ${'x'.repeat(600 * 1024)}\n`;
 

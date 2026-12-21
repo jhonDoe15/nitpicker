@@ -1,5 +1,8 @@
 import { conventionStyle } from '../definitions.mts';
 import type { StyleParts } from '../typed/convention-types.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['typescript']);
 
 export function projectStyle(
   preset: string | undefined,

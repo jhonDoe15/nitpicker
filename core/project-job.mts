@@ -3,7 +3,6 @@ import { writeFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { runProjectOf } from './cli.mts';
 import { withCliDefaults } from './cli-defaults.mts';
-import { redirectToBundledTypeScriptApi } from '../languages/typescript/typescript-api/api-selection.mts';
 import { PROGRESS_DESCRIPTOR, type ProjectJob } from './projects/run/execution/launch.mts';
 import { JOB_END_MARKER, JOB_START_MARKER } from './projects/run/execution/workers/job-streams.mts';
 import type { CliInput } from './cli-context.mts';
@@ -20,6 +19,7 @@ import {
   endJob as endHostsJob,
   startJob as startHostsJob,
 } from './diff/execution/processes/idle-hosts.mts';
+import { typescriptRuntime } from './languages/typescript-runtime.mts';
 
 function scopeOf(value: unknown): Scope | undefined {
   return value === undefined ? undefined : { paths: textsOf(fieldOf(value, 'paths')) };
@@ -54,7 +54,10 @@ async function settle(
       scope: scopeOf(job.scope),
       options: job.options,
     };
-    Object.assign(cli.environment, redirectToBundledTypeScriptApi(cli.environment));
+    Object.assign(
+      cli.environment,
+      typescriptRuntime.redirectToBundledTypeScriptApi(cli.environment),
+    );
     const exitCode = await runProjectOf(cli)(job.options, job.extraCli);
     return { exitCode };
   } catch (error) {

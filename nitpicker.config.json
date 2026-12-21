@@ -22,7 +22,7 @@
       "scripts/platforms/native-tools.mts",
       "scripts/process-log/summarize-cli.mts",
       "scripts/release/fixed-on-integration/cli.mts",
-      "core/fix/prettier-base-runner.mts",
+      "languages/typescript/fix/prettier-base/prettier-base-runner.mts",
       "languages/python/adapters/python-runner.mts",
       "languages/typescript/adapters/entry-points-runner.mts",
       "languages/typescript/adapters/eslint-wrapper.config.mts",
@@ -247,7 +247,7 @@
     {
       "rule": "stability-direction",
       "paths": ["core/configuration", "core/conventions"],
-      "reason": "core/languages is the table of lazy language entries: its outgoing edges are the import() calls that load the Java, Python and Go code only when a project of their presets runs. Those edges make it look unstable to the folders that ask it for a preset's entry, though its own surface is one small table."
+      "reason": "core/languages is the one way core reaches languages/: the cheap language descriptors, the table of lazy language entries whose import() calls load each language's code only when a project of its presets runs, the reference generator sources and the TypeScript run-time services. Those outgoing edges make it look unstable to the folders that ask it for a preset's entry, though its own surface is a few small tables."
     },
     {
       "rule": "stability-direction",

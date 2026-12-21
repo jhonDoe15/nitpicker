@@ -1,3 +1,4 @@
+import type { ConventionDefinition } from '../../core/conventions/typed/convention-types.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
 import {
   BUILD_DECLARED_TOOLS,
@@ -60,7 +61,7 @@ function validate(config: NitpickerConfig): void {
 
 export const descriptor = {
   validate,
-  conventions: (preset: string) =>
+  conventions: (preset: string): readonly ConventionDefinition[] =>
     preset === KOTLIN ? [...JAVA_CONVENTIONS, ...KOTLIN_CONVENTIONS] : JAVA_CONVENTIONS,
   settings: {
     presets: GRADLE_PRESETS,

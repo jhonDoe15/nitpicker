@@ -6,14 +6,7 @@ import {
 import type { Environment } from '../../../shared/processes/environment.mts';
 import { callUntyped } from '../../../shared/values/boundaries/untyped-call.mts';
 import { applyAnalyzerTimeouts as untypedApplyAnalyzerTimeouts } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
-import {
-  applyLayout as untypedApplyLayout,
-  applyLegacyInventory as untypedApplyLegacyInventory,
-  applyTestRunner as untypedApplyTestRunner,
-  applyThresholds as untypedApplyThresholds,
-} from '../../../languages/typescript/preset/diff/configured-analyzers.mts';
-import { applyCustomRules as untypedApplyCustomRules } from '../../../languages/typescript/preset/diff/custom-rules.mts';
-import { applyCompilerVersion as untypedApplyCompilerVersion } from '../../../languages/typescript/preset/diff/compiler/compiler-version.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
 export const applyAnalyzerTimeouts: (
   analyzers: readonly ProfiledAnalyzer[],
@@ -26,14 +19,16 @@ export function applyLayout(
   headPolicy: object | undefined,
   environment: Environment,
 ): Analyzer[] {
-  return analyzersOf(callUntyped(untypedApplyLayout, analyzers, headPolicy, environment));
+  return analyzersOf(
+    callUntyped(typescriptRuntime.applyLayout, analyzers, headPolicy, environment),
+  );
 }
 
 export function applyTestRunner(
   analyzers: readonly Analyzer[],
   headPolicy: object | undefined,
 ): Analyzer[] {
-  return analyzersOf(callUntyped(untypedApplyTestRunner, analyzers, headPolicy));
+  return analyzersOf(callUntyped(typescriptRuntime.applyTestRunner, analyzers, headPolicy));
 }
 
 export function applyCompilerVersion(
@@ -41,14 +36,16 @@ export function applyCompilerVersion(
   headPolicy: object | undefined,
   environment: Environment,
 ): Analyzer[] {
-  return analyzersOf(callUntyped(untypedApplyCompilerVersion, analyzers, headPolicy, environment));
+  return analyzersOf(
+    callUntyped(typescriptRuntime.applyCompilerVersion, analyzers, headPolicy, environment),
+  );
 }
 
 export function applyCustomRules(
   analyzers: readonly Analyzer[],
   headPolicy: object | undefined,
 ): Analyzer[] {
-  return analyzersOf(callUntyped(untypedApplyCustomRules, analyzers, headPolicy));
+  return analyzersOf(callUntyped(typescriptRuntime.applyCustomRules, analyzers, headPolicy));
 }
 
 export function applyThresholds(
@@ -56,7 +53,9 @@ export function applyThresholds(
   request: { readonly thresholds: object | undefined; readonly headPolicy: object | undefined },
   environment: Environment,
 ): Analyzer[] {
-  return analyzersOf(callUntyped(untypedApplyThresholds, analyzers, request, environment));
+  return analyzersOf(
+    callUntyped(typescriptRuntime.applyThresholds, analyzers, request, environment),
+  );
 }
 
 function isProfiled(value: unknown): value is ProfiledAnalyzer {
@@ -69,6 +68,6 @@ export function applyLegacyInventory(
   analyzers: readonly Analyzer[],
   legacyInventory: string | undefined,
 ): ProfiledAnalyzer[] {
-  const result = callUntyped(untypedApplyLegacyInventory, analyzers, legacyInventory);
+  const result = callUntyped(typescriptRuntime.applyLegacyInventory, analyzers, legacyInventory);
   return Array.isArray(result) ? result.filter(isProfiled) : [];
 }

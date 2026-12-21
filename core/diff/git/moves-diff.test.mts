@@ -16,6 +16,9 @@ import {
   probeAnalyzer,
   write,
 } from './test-support/moves/move-repositories.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['typescript']);
 
 const createRepository = createMoveRepositories();
 
