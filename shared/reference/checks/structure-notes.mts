@@ -232,4 +232,9 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Decisions over the state of a class made outside it spread its rules across the code base.',
     'Give the class a method that answers the question, and call that.',
   ],
+  'shallow-module': [
+    'A package whose exported interface (4 or more members, a cost of 12 or more counting one per member and one per parameter, overloads once) has under 2 statements of implementation behind each unit of cost, with 4 or more method and constructor bodies of which half are one statement or less and 3 in 10 pass their parameters on unchanged. Overrides, accessors, value factories, constants, data types, framework entry points (request mappings, listeners, `@Bean` methods) and abstract members that the package does not implement are left out; an override counts where it implements an interface of another package that nobody implements there.',
+    'A module is worth its interface when it hides more than it asks callers to learn. A layer that repeats the interface below it makes every reader learn two interfaces for one piece of work.',
+    'Merge the layer into the one it forwards to, or move the work its callers do around these calls behind it.',
+  ],
 };

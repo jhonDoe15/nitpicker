@@ -641,10 +641,71 @@ defect, and their thresholds are explicit here.
 | `data-clump`               | `modules`, `types`, `callables` | 3 or more typed parameters (same names and types) appear together in 3 or more exported callables in 2 or more modules                                                                            |
 | `repeated-policy-decision` | `modules`, `types`, `callables` | two decisions in different modules over the same subject group its constants the same way, with at least one arm covering 2 or more constants                                                     |
 | `foreign-state-decision`   | `modules`, `types`, `callables` | 2 or more callables outside a `class` (one with behaviour) branch on the same 2 or more of its fields                                                                                             |
+| `shallow-module`           | `modules`, `depth`              | Java only: the engine's `depth` row of the package says `shallow` ([engine code model](#engine-code-model-enginesrccontext))                                                                      |
 
 **Protocol contracts.** `protocols` in `nitpicker.config.json` lists the lifecycles a project wants enforced: `[{ "type": "Session", "open": ["begin"], "close": ["commit", "rollback"], "steps": ["write"] }]`. `type` is a `types[].name` (or id); `open` and `close` are required member names, `steps` optional. Calls are grouped by receiver alone, and a contract governs a receiver when its `type` is the owner of one of the receiver's call targets or a transitive `supertypes` entry of that owner, so a lifecycle split across a class hierarchy (an inherited `open`, an overriding `close`, a contract on an interface the class implements) is one lifecycle. A callable that calls an `open` member on a receiver must call a `close` member on the same receiver with `cleanup: true` (in `finally`, `with`, `use`, try-with-resources or a `using` disposal), and must not call a `steps` member on that receiver before its first `open`. Violations are enforceable `protocol-contract` findings at the `open` (or the early step); the sequences `caller-protocol` discovers stay report-only, so the catalog marks each rule with one flag. A contract is a reviewed decision, so the rule never infers a mandatory lifecycle from names. An open is not reported unclosed when the receiver is a field of the caller's owner (`this.<field>`, `self.<field>`: the object owns the lifecycle across its methods) or when the caller returns the contract type or a subtype of it (it hands the opened resource over), so `returns` must be the project type id like a parameter type. Each `type` appears once in `protocols` (config validation).
 
 **Finding locations.** A finding that spans several modules is placed on its subject, so adding a caller in another file never moves an existing note: `caller-protocol` on the called class, `repeated-policy-decision` on the enum or the field's owner, `foreign-state-decision` on the class whose fields are read. `data-clump` has no subject and stays on the first site by path; its identity is the parameter set.
+
+## Engine code model (`engine/src/context/`)
+
+One model of the code that every language fills from its own parse, so rules that judge a design ask one place.
+`nitpicker-engine context --language java --out <file> --project <folder> --files <list>` reads the listed
+project-relative files (one per line) and writes the header every engine output starts with, then:
+
+- `handBacks`: `{ file, reason: "unparsed", detail }` for a file it cannot read, that the grammar rejects, that
+  nests too deeply or whose path is absolute or leaves the project. Such a file is in no unit, and the package its
+  `package` line names gets no `depth` row, so a package is never judged from part of its files.
+- `language`: the `--language` value (only `java` for now; #4771 lists the next providers).
+- `units`: one entry per file, `{ file, package, types }`. A type is `{ name, kind, line, visibility, data,
+supertypes, members }`: `kind` is `class`, `interface`, `enum`, `record` or `annotation`; `data` is true for
+  records, enums, annotations and classes that extend a type named `*Exception`, `*Error` or `*Throwable`;
+  `supertypes` holds the simple names of the `extends` and `implements` clauses, without type arguments. Nested
+  member types are types of their own, after their owner; local and anonymous classes, lambdas and the bodies of
+  enum constants belong to the member or enum that holds them (an enum constant's methods are members of its
+  enum). A member is `{ name, kind, line, visibility, parameters, statements, abstract, overrides, entry, shape }`:
+  `kind` is `method`, `constructor`, `field` or `initializer`; `parameters` counts a compact record constructor's
+  record components; `statements` counts the statements of its body (lambdas and anonymous classes inside it
+  included; blocks, empty and labeled statements not), and for a field 1 plus those of its initializer when it has
+  one; `overrides` means `@Override`; `entry` means a framework calls it: an annotation whose simple name ends in
+  `Mapping` (Spring MVC and GraphQL), or `Scheduled`, `EventListener`, `KafkaListener`, `RabbitListener`,
+  `JmsListener`, `SqsListener`, `ExceptionHandler`, `Bean`, or JAX-RS `Path`, `GET`, `POST`, `PUT`, `DELETE`,
+  `PATCH`.
+- `visibility`: `exported` when code outside the package can use it: a `public` top-level type; a nested type or a
+  member of an exported type that is `public` or `protected`, or sits in an interface or annotation and is not
+  `private`. `hidden` when `private` or inside a hidden type, `module` otherwise.
+- `shape`, where a field means `this.<name>`, or a bare name that a field of the same type declares and no
+  parameter shadows:
+  - `accessor`: a method with no parameters that returns a field; a method with one parameter that assigns it,
+    unchanged, to a field, alone or followed by `return this`; a constructor whose statements only call
+    `super(...)`/`this(...)` or assign a field a parameter, a literal, or `new X(...)` of parameters and literals;
+    a compact record constructor with no statements.
+  - `factory`: one `return new ...`.
+  - `pass-through`: one call, on no receiver, `this`, `super` or a field, whose arguments are exactly the member's
+    parameters in order, returned or not. A call on a class name or a parameter is a `body`.
+  - `constant`: a `static final` field or an interface field.
+  - `body`: everything else.
+- `depth`: one row per package, `{ package, file, line, files, interfaceMembers, interface, implementation, bodies,
+thinBodies, passThroughs, depth, shallow }`.
+  - Interface members: members of exported, non-`data` types that are exported, not initializers, not `entry`, of
+    shape `body` or `pass-through`, and declared here: an abstract member only when some non-interface type of the
+    same package lists its type in `supertypes`; an `@Override` member only when its type lists an interface of
+    another package that declares a method of that name and that no type of its own package implements (the
+    `service` / `service.impl` split, judged where the code is). Overloads (same type and name) are one member.
+    `interface` sums 1 per member plus its widest overload's parameters (fields cost 1).
+  - `implementation`: the statements of every member of the package, data types included. `bodies`: methods and
+    constructors with a body, of shape `body` or `pass-through`, in non-`data` types; `thinBodies` those of 1
+    statement or less; `passThroughs` those of shape `pass-through`.
+  - `depth` = `implementation` / `interface`, rounded to 2 places (0 with no interface).
+  - `shallow`: 4 or more interface members, `interface` 12 or more, 4 or more bodies, the unrounded depth under 2,
+    half the bodies thin and 3 in 10 pass-throughs.
+  - `file` is the file of the package with the most interface members (the first by path on a tie), `line` its
+    first type with one (1 when none).
+
+The Java design facts bundle (`produceDesignFacts`) carries the rows as `depth`, from one `context` call over the
+same main files as the design program (paths normalized as the program writes them), for Gradle and Maven alike.
+With the engine off or missing, or when the call fails, the list is empty, so `shallow-module` makes no finding and
+the other design rules run as before (#4778 adds a notice).
 
 ## TypeScript preset (`languages/typescript/`)
 

@@ -39,6 +39,10 @@ function isTree(value: unknown): boolean {
   return typeof value === 'object' && value !== null && isNonEmpty(fieldOf(value, 'kind'));
 }
 
+function isDepth(value: unknown): boolean {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
 function isNames(value: unknown): boolean {
   return Array.isArray(value) && value.every(isName);
 }
@@ -107,6 +111,19 @@ const SHAPES: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
     tokens: isCount,
     tree: isTree,
   },
+  depth: {
+    package: isString,
+    file: isProjectPath,
+    line: isLine,
+    interfaceMembers: isCount,
+    interface: isCount,
+    implementation: isCount,
+    bodies: isCount,
+    thinBodies: isCount,
+    passThroughs: isCount,
+    depth: isDepth,
+    shallow: isBoolean,
+  },
 };
 
 const DESIGN_LISTS: Readonly<Record<string, unknown>> = DESIGN_SHAPES;
@@ -133,6 +150,7 @@ const MODULE_REFERENCES: readonly (readonly [string, string, KnownCheck])[] = [
   ['definitions', 'file', isModule],
   ['docComments', 'file', isModule],
   ['nearDuplicateUnits', 'file', isModule],
+  ['depth', 'file', isModule],
   ['console', 'file', isModuleOrFolder],
 ];
 
@@ -140,6 +158,7 @@ const REFERENCE_NOUNS: Readonly<Record<string, string>> = {
   docComments: 'doc comment',
   console: 'console entry',
   nearDuplicateUnits: 'near-duplicate unit',
+  depth: 'depth row',
 };
 
 function itemProblem(list: string, item: unknown, index: number): string | undefined {
