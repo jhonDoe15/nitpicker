@@ -261,63 +261,40 @@ function attempted(
   }
 }
 
-function provingOf(options: SearchOptions): Proving {
-  return {
-    cachedKey: createKeyCache(),
-    refuted: options.refuted ?? [],
-    proveLogic: options.proveLogic ?? proveSameLogic,
-  };
-}
-
-function provedPair(
-  pair: Pair,
-  variants: ReadonlyMap<string, PreparedUnit>,
-  proof: Proving,
-): NearFinding | undefined {
-  const inlined = inlinedPair(pair, variants);
-  return (
-    proveUnits(pair, proof) ?? (inlined === undefined ? undefined : provedInlined(inlined, proof))
-  );
-}
-
-type Extra = {
-  readonly mixedPairs: readonly Pair[];
-  readonly seen: ReadonlySet<string>;
-  readonly variants: ReadonlyMap<string, PreparedUnit>;
-};
-
-function extraFindings(
-  { mixedPairs, seen, variants }: Extra,
-  failed: SkippedPair[],
-  proof: Proving,
-): (NearFinding | undefined)[] {
-  return mixedPairs
-    .filter((pair) => !seen.has(idsOf(pair)) && pair.some(({ unit }) => variants.has(unit.id)))
-    .map((pair) => attempted(pair, failed, () => provedInlined(pair, proof)));
-}
-
-type Candidates = Extra & { readonly pairs: readonly Pair[] };
-
-function candidatesOf(units: readonly NearUnit[], options: SearchOptions): Candidates {
-  const changed = options.changed === undefined ? undefined : new Set(options.changed);
-  const searched = changed === undefined ? searchedSets(units, options) : undefined;
-  const { originals, mixed, variants } = searched ?? preparedSets(units, createVocabulary());
-  const pairs = searched?.originalPairs ?? pairsIn(originals, changed);
-  const mixedPairs = variants.size === 0 ? [] : (searched?.mixedPairs ?? pairsIn(mixed, changed));
-  return { pairs, mixedPairs, seen: new Set(pairs.map(idsOf)), variants };
-}
-
 export function findNearDuplicates(
   units: readonly NearUnit[],
   options: SearchOptions = {},
 ): NearFinding[] {
-  const proof = provingOf(options);
-  const candidates = candidatesOf(units, options);
+  const tokensOf = createVocabulary();
+  const proof: Proving = {
+    cachedKey: createKeyCache(),
+    refuted: options.refuted ?? [],
+    proveLogic: options.proveLogic ?? proveSameLogic,
+  };
+  const changed = options.changed === undefined ? undefined : new Set(options.changed);
+  const searched = changed === undefined ? searchedSets(units, options) : undefined;
+  const { originals, mixed, variants } = searched ?? preparedSets(units, tokensOf);
+  const pairs = searched?.originalPairs ?? pairsIn(originals, changed);
+  const seen = new Set(pairs.map(idsOf));
   const failed = options.failed ?? [];
-  const found = candidates.pairs.map((pair) =>
-    attempted(pair, failed, () => provedPair(pair, candidates.variants, proof)),
+  const found = pairs.map((pair) =>
+    attempted(pair, failed, () => {
+      const inlined = inlinedPair(pair, variants);
+      return (
+        proveUnits(pair, proof) ??
+        (inlined === undefined ? undefined : provedInlined(inlined, proof))
+      );
+    }),
   );
-  return [...found, ...extraFindings(candidates, failed, proof)]
+  const extra =
+    variants.size === 0
+      ? []
+      : (searched?.mixedPairs ?? pairsIn(mixed, changed))
+          .filter(
+            (pair) => !seen.has(idsOf(pair)) && pair.some(({ unit }) => variants.has(unit.id)),
+          )
+          .map((pair) => attempted(pair, failed, () => provedInlined(pair, proof)));
+  return [...found, ...extra]
     .filter((finding) => finding !== undefined)
     .sort((left, right) => compareText(left.identity, right.identity));
 }

@@ -1,5 +1,5 @@
-import { connect } from 'node:net';
 import { afterEach, expect, it } from 'vitest';
+import { exchange, NO_ANSWER } from './test-support/exchange.mts';
 import { TYPED_SERVER_VARIABLE, type TypedServer, startTypedServer } from './typed-server.mts';
 
 const servers: TypedServer[] = [];
@@ -21,22 +21,6 @@ afterEach(async () => {
   }
 });
 
-function answerTo(address: string): Promise<string> {
-  return new Promise((resolve) => {
-    const socket = connect(address);
-    let text = '';
-    socket.setEncoding('utf8');
-    socket.on('data', (chunk: string) => {
-      text += chunk;
-    });
-    socket.on('close', () => {
-      resolve(text);
-    });
-    socket.on('error', () => undefined);
-    socket.write(`${JSON.stringify({ args: ['noise'] })}\n`);
-  });
-}
-
 it('ignores what an engine writes after it was stopped for a line that is not an answer', async () => {
   const server = await startTypedServer(
     {},
@@ -45,5 +29,9 @@ it('ignores what an engine writes after it was stopped for a line that is not an
   servers.push(server);
   const address = server.environment[TYPED_SERVER_VARIABLE] ?? '';
 
-  expect(await answerTo(address)).toBe('');
+  const answer = await exchange(address, (socket) => {
+    socket.write(`${JSON.stringify({ args: ['noise'] })}\n`);
+  });
+
+  expect(answer).toEqual(NO_ANSWER);
 });
