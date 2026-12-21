@@ -1,6 +1,6 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { spacingSites } from './spacing-sites.mts';
-import type { Boundary } from './statement-kinds.mts';
+import type { Boundary } from '../../../../../../shared/conventions/spacing-boundary.mts';
 
 type Docs = { readonly requiresTypeChecking: boolean };
 type Context = Readonly<TSESLint.RuleContext<Boundary, []>>;

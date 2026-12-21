@@ -92,7 +92,7 @@ function tsrsResolution(searchFrom: string, environment: Environment): TsrsResol
     (name) =>
       installedIn(packageRoot, name, TSRS_EXECUTABLE) ??
       (name.endsWith('-musl')
-        ? fetchedBuild(name, TSRS_VERSION, TSRS_EXECUTABLE, environment)
+        ? fetchedBuild({ name, version: TSRS_VERSION, executable: TSRS_EXECUTABLE }, environment)
         : undefined),
   );
 }

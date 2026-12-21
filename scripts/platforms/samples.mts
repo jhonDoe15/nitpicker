@@ -171,7 +171,8 @@ export function createSampleRepository(name: string): SampleRepository {
   const sample = sampleNamed(name);
   const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), `nitpicker-platform-${name}-`)));
   copySample(root, sample);
-  runGit(['init', '-q', '-b', 'main'], root);
+  runGit(['init', '-q'], root);
+  runGit(['symbolic-ref', 'HEAD', 'refs/heads/main'], root);
   commitAll(root, 'sample');
   if (sample.pythonEnvironment !== undefined) {
     installPythonEnvironment(root, sample.pythonEnvironment);

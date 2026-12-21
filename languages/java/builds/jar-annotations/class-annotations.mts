@@ -66,7 +66,7 @@ function readAnnotation(reader: ClassReader, pool: ConstantPool): ReadAnnotation
   const strings = new Map<string, string[]>();
   for (const [element, found] of pairs) {
     if (found.length > 0) {
-      strings.set(element, [...(strings.get(element) ?? []), ...found]);
+      strings.set(element, (strings.get(element) ?? []).concat(found));
     }
   }
   return { type, strings: Object.fromEntries(strings) };

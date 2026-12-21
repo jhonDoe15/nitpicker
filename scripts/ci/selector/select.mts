@@ -7,7 +7,7 @@ import {
 } from '../graph/import-graph.mts';
 import { matchesPaths } from '../graph/paths.mts';
 import { type Language, type Options, type Rule, byLanguage } from './areas.mts';
-import { type Model, ancestors, createModel, isScanned } from './model.mts';
+import { type Model, ancestors, createModel, scannedFiles } from './model.mts';
 
 export type Selection = {
   readonly mode: 'all' | 'selected';
@@ -52,13 +52,11 @@ function chain(model: Model, link: Link): string {
 }
 
 function literalReaders(model: Model, deleted: string): string[] {
-  return model.repoFiles
-    .filter(isScanned)
-    .filter((file) =>
-      pathLiterals(model.read(file)).some((literal) =>
-        literalCandidates(file, literal).includes(deleted),
-      ),
-    );
+  return scannedFiles(model.repoFiles).filter((file) =>
+    pathLiterals(model.read(file)).some((literal) =>
+      literalCandidates(file, literal).includes(deleted),
+    ),
+  );
 }
 
 function namedNodes(model: Model, changed: string): string[] {

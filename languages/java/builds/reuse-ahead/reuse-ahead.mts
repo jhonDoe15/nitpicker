@@ -20,10 +20,10 @@ import {
   STATUS_FILE,
   HEARTBEAT_FILE,
   SILENCE_LIMIT_MS,
-  pause,
   pollsWhile,
   reusePartOf,
 } from './reuse-files.mts';
+import { pause } from '../../../../shared/engine/module/session/session-launch.mts';
 import { removeQuietly } from '../cleanup/remove-quietly.mts';
 import {
   partOf,

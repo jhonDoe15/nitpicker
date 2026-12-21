@@ -1,8 +1,7 @@
 import { statSync } from 'node:fs';
-import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../core/tooling/build-once/build-once.mts';
 import { valueOr } from '../../../../shared/values/attempt/attempt.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
-import { jarKey, storedText, storeText } from '../jar-facts/jar-store.mts';
+import { jarKey, sharedDirectory, storedText, storeText } from '../jar-facts/jar-store.mts';
 import { EMPTY_ANNOTATIONS, scanJarAnnotations, type JarAnnotations } from './jar-annotations.mts';
 
 const SUFFIX = '.annotations.json';
@@ -41,11 +40,6 @@ function fromStored(text: string): JarAnnotations | undefined {
     : undefined;
 }
 
-function sharedDirectory(): string | undefined {
-  const directory = process.env[SHARED_BUILD_DIRECTORY_ENVIRONMENT];
-  return directory === undefined || directory.length === 0 ? undefined : directory;
-}
-
 /**
  * The annotation facts of one class path jar, read once per build: the shared build folder keeps them for the other
  * processes of the run, keyed like the other jar facts. A jar that cannot be read has no facts.
@@ -66,7 +60,7 @@ export function jarAnnotationsOf(
     return EMPTY_ANNOTATIONS;
   }
   if (key !== undefined && directory !== undefined) {
-    storeText(directory, key, SUFFIX, JSON.stringify(scanned));
+    storeText({ directory, key, suffix: SUFFIX }, JSON.stringify(scanned));
   }
   return scanned;
 }

@@ -1,3 +1,4 @@
+import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../core/tooling/build-once/build-once.mts';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -113,8 +114,17 @@ export function storedText(directory: string, key: string, suffix: string): stri
   return valueOr(() => readFileSync(fileOf(directory, key, suffix), 'utf8'), undefined);
 }
 
-export function storeText(directory: string, key: string, suffix: string, text: string): void {
+export function storeText(
+  location: { readonly directory: string; readonly key: string; readonly suffix: string },
+  text: string,
+): void {
   attempt(() => {
+    const { directory, key, suffix } = location;
     written(directory, fileOf(directory, key, suffix), text);
   });
+}
+
+export function sharedDirectory(): string | undefined {
+  const directory = process.env[SHARED_BUILD_DIRECTORY_ENVIRONMENT];
+  return directory === undefined || directory.length === 0 ? undefined : directory;
 }

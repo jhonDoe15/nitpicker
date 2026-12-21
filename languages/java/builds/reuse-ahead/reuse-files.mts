@@ -11,15 +11,6 @@ export const GRADLE_PLAN_FILE = 'gradle-plan.json';
 export const HEARTBEAT_MS = 1000;
 export const SILENCE_LIMIT_MS = 30 * HEARTBEAT_MS;
 
-export function pause(milliseconds: number): void {
-  Atomics.wait(
-    new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)),
-    0,
-    0,
-    milliseconds,
-  );
-}
-
 export function pollsWhile(isWaiting: () => boolean, milliseconds: number): Iterable<number> {
   return {
     [Symbol.iterator]: () => ({
