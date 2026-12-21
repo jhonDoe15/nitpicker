@@ -1,7 +1,7 @@
 import { engineLaunch, type EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
 import { moduleLaunch } from '../../../../shared/engine/module/module-launch.mts';
 import { runStepsTogether } from '../../../../shared/engine/module/engine-steps.mts';
-import { textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
 import {
   pmdSteps,
   type PmdEngineHooks,
@@ -34,5 +34,5 @@ export function pmdAndCustomRulesOnEngine(
       throw outcome.error;
     }
   }
-  return textsOf(pmdOutcome?.ok === true ? pmdOutcome.value : []);
+  return textsOf(fieldOf(pmdOutcome, 'value'));
 }

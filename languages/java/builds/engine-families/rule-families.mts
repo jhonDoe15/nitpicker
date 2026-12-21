@@ -17,13 +17,9 @@ export type BuiltFamily = {
 export function errorProneBuilt(
   plan: RulesPlan,
   environment: EngineEnvironment,
-  log: EngineLog | undefined,
+  hooks: { readonly log?: EngineLog },
 ): BuiltFamily {
-  const { families, finish } = errorProneFamilies(
-    errorPronePlanOf(plan),
-    environment,
-    log === undefined ? {} : { log },
-  );
+  const { families, finish } = errorProneFamilies(errorPronePlanOf(plan), environment, hooks);
   return { steps: families, finish };
 }
 
@@ -40,7 +36,7 @@ function* writtenPmd(steps: EngineSteps<string[]>, reportDir: string): EngineSte
 export function pmdBuilt(
   plan: RulesPlan,
   environment: EngineEnvironment,
-  log: EngineLog | undefined,
+  hooks: { readonly log?: EngineLog },
 ): BuiltFamily {
   const { reportDir, engine } = writePmdGuards(plan);
   return engine === undefined
@@ -48,7 +44,7 @@ export function pmdBuilt(
     : {
         steps: [
           customRulesSteps(engine, environment),
-          writtenPmd(pmdSteps(engine, environment, log === undefined ? {} : { log }), reportDir),
+          writtenPmd(pmdSteps(engine, environment, hooks), reportDir),
         ],
       };
 }

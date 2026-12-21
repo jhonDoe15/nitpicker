@@ -146,4 +146,17 @@ describe('pmdAndCustomRulesOnEngine', () => {
 
     expect(engine.started).toEqual([['java', ...customArguments(setup)]]);
   });
+
+  it('throws the failure of the custom rules, after the PMD pass has run', () => {
+    const { plan, environment, root } = inputs();
+    const engine = engineWriting();
+
+    expect(() =>
+      pmdAndCustomRulesOnEngine(
+        { pmd: plan, custom: plan },
+        { ...environment, [JAVA_CUSTOM_RULES_VARIABLE]: path.join(root, 'missing-rules.json') },
+        { launch: engine.launch, loadCheck: () => loadsFine() },
+      ),
+    ).toThrow(/ENOENT/u);
+  });
 });

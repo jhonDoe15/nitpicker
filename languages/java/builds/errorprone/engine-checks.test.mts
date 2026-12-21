@@ -265,6 +265,8 @@ describe('engineChecksFor', () => {
 
       expect(lombokVersions(older)).toStrictEqual(['1.18.28']);
       expect(lombokVersions(['-processorpath', root])).toStrictEqual([]);
+      writeFileSync(path.join(root, 'broken.jar'), 'not a zip');
+      expect(lombokVersions(['-processorpath', path.join(root, 'broken.jar')])).toStrictEqual([]);
       expect(wholeReason({ head: older, sources: [] })).toBe(
         'it runs Lombok 1.18.28, outside the versions compared with Error Prone (1.18.30 to 1.18.48)',
       );

@@ -52,7 +52,13 @@ type Written = {
 type Prepared = {
   readonly files: Files;
   readonly written: Written;
-  readonly engine: { readonly pmd: PmdEnginePlan; readonly custom: CustomRulesPlan } | undefined;
+  readonly engine:
+    | {
+        readonly pmd: PmdEnginePlan;
+        readonly custom: CustomRulesPlan;
+        readonly environment: Readonly<Record<string, string | undefined>>;
+      }
+    | undefined;
 };
 
 /** The two families of a module's PMD run: the project's Java custom rules, and PMD with its engine pass. */
@@ -138,6 +144,7 @@ function enginePlans(options: PmdOptions, written: Written, files: Files) {
       mainSources: main.filter((root) => existsSync(root)),
     },
     custom: { reportDir, sources: files.dirs, auxClasspath: files.aux, javaHome },
+    environment,
   };
 }
 
@@ -179,17 +186,17 @@ function prepared(options: PmdOptions): Prepared | undefined {
   return { files, written, engine: enginePlans(options, written, files) };
 }
 
-function* customFamily(options: PmdOptions, setup: () => Prepared | undefined): EngineSteps<void> {
+function* customFamily(setup: () => Prepared | undefined): EngineSteps<void> {
   const engine = setup()?.engine;
   if (engine !== undefined) {
-    yield* customRulesSteps(engine.custom, options.environment ?? {});
+    yield* customRulesSteps(engine.custom, engine.environment);
   }
 }
 
 function* rulesetsToRun(options: PmdOptions, ready: Prepared): EngineSteps<readonly string[]> {
   const { engine, written } = ready;
   if (engine !== undefined) {
-    return yield* pmdSteps(engine.pmd, options.environment ?? {});
+    return yield* pmdSteps(engine.pmd, engine.environment);
   }
   withoutEngineReports(options.reportDir);
   return pmdSafeRulesets(written.rulesets, options.reportDir);
@@ -248,7 +255,7 @@ function once<T>(make: () => T): () => T {
  */
 export function pmdFamilies(options: PmdOptions): PmdFamilies {
   const setup = once(() => prepared(options));
-  return [customFamily(options, setup), pmdFamily(options, setup)];
+  return [customFamily(setup), pmdFamily(options, setup)];
 }
 
 export function runPmd(options: PmdOptions): void {
