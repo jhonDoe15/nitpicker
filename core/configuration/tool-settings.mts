@@ -1,16 +1,18 @@
 import path from 'node:path';
-import {
-  BUILD_DECLARED_TOOLS,
-  GRADLE_PRESETS,
-  PROJECT_TOOL_CONFIGS,
-  styleToolsOf,
-} from '../../languages/java/catalog/gradle-presets.mts';
 import { configError, DRIVE_LETTER, GLOB_CHARACTER, PARENT_SEGMENT } from '../../shared/config.mts';
 import { isPlainObject } from './views/config-views.mts';
 import { textOf, textsOf } from '../../shared/values/readers.mts';
 import { TEST_RUNNERS } from '../../languages/typescript/preset/test-runner/runners.mts';
 import { validateTestTimeouts } from '../../shared/test-timeouts/resolve.mts';
 import { suggestionOrAllowed } from '../../shared/messages/closest-match.mts';
+import { DESCRIPTORS } from '../languages/descriptors.mts';
+
+const {
+  buildDeclaredTools,
+  presets: GRADLE_PRESETS,
+  projectToolConfigs,
+  styleToolsOf,
+} = DESCRIPTORS.java.settings;
 
 type EngineSetting = {
   readonly key: string;
@@ -100,7 +102,7 @@ export function toolSettingKeysOf(preset: string | undefined): ToolSettingKeys {
   const isGradle = preset !== undefined && GRADLE_PRESETS.includes(preset);
   if (isGradle || preset === 'python' || preset === 'go') {
     const names = [
-      ...(isGradle ? [...PROJECT_TOOL_CONFIGS.keys(), ...BUILD_DECLARED_TOOLS] : []),
+      ...(isGradle ? [...projectToolConfigs.keys(), ...buildDeclaredTools] : []),
       ...styleToolsOf(preset),
     ];
     return new Map([...names, 'jscpd'].map((tool) => [tool, PRECEDENCE_KEYS]));

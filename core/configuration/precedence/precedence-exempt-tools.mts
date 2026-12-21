@@ -1,4 +1,6 @@
-import { GO_LINT_TOOLS } from '../../../languages/go/catalog/go-config.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
+
+const GO_LINT_TOOLS = DESCRIPTORS.go.settings.lintTools;
 
 type Exemption = { readonly presets: readonly string[]; readonly reason: string };
 

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { readReferenceEntries } from '../../../shared/reference/store.mts';
 import { flatText, splitFirstSentence } from '../../../shared/reference/build/text.mts';
-import { readToolText } from '../../../languages/java/reference/tool-text/tool-text.mts';
+import { REFERENCE_SOURCES } from '../../languages/reference-sources.mts';
 import { fieldOf, fieldsOf, isText, textOf } from '../../../shared/values/readers.mts';
 
 export const ENGINE_DESCRIPTION_TABLES = ['java', 'errorprone', 'spotbugs', 'typescript'] as const;
@@ -35,7 +35,7 @@ export type SourceTexts = {
 export function readDescriptionSources(): DescriptionSources {
   return descriptionSourcesOf({
     entries: readReferenceEntries(),
-    spotbugs: readToolText('spotbugs'),
+    spotbugs: REFERENCE_SOURCES.java.toolText.read('spotbugs'),
     own: JSON.parse(readFileSync(OWN_FILE, 'utf8')),
   });
 }

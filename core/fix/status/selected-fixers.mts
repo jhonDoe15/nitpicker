@@ -1,8 +1,7 @@
 import { REVIEW, SAFE } from '../engine/safety.mts';
 import { codeFixes } from '../../../languages/typescript/fix/code-fixes/code-fix-rules.mts';
 import { OWN_SUGGESTION_RULES } from '../../../languages/typescript/fix/suggestions/own-suggestion-rules.mts';
-import { RUFF_PROMOTED_FIXES } from '../../../languages/python/catalog/rules/python-rule-ids.mts';
-import { REVIEW_CODES } from '../../../languages/python/catalog/rules/review-rules.mts';
+import { languageFixers } from '../../languages/descriptors.mts';
 import { suggestionRules } from '../../../languages/typescript/fix/suggestions/suggestion-rules.mts';
 
 import type { PresetRule } from '../typed/fix-types.mts';
@@ -39,12 +38,5 @@ export const SELECTED_FIXER_RULES = Object.freeze([
     ),
   ),
   ...listed('dead-code', Object.entries(DEAD_CODE_RULES)),
-  ...listed(
-    'ruff',
-    [
-      ...RUFF_PROMOTED_FIXES.map((code): [string, string] => [code, SAFE]),
-      ...REVIEW_CODES.map((code): [string, string] => [code, REVIEW]),
-    ],
-    ['python'],
-  ),
+  ...languageFixers(),
 ]);

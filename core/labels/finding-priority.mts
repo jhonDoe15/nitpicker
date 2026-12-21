@@ -1,5 +1,5 @@
 import { perRule, referenceEntryOf } from './finding-labels.mts';
-import { isBroadGoRule } from './go-labels.mts';
+import { isBroadRule } from '../languages/descriptors.mts';
 import { isKind } from './taxonomy.mts';
 
 type Located = { readonly tool?: unknown; readonly rule?: unknown };
@@ -30,7 +30,7 @@ export type BroadRuleCheck = (finding: Located) => boolean;
 export function broadRuleCheck(): BroadRuleCheck {
   return perRule(
     (toolName, ruleName) =>
-      isBroadGoRule(toolName, ruleName) || referenceEntryOf(toolName, ruleName)?.tier === 'broad',
+      isBroadRule(toolName, ruleName) || referenceEntryOf(toolName, ruleName)?.tier === 'broad',
   );
 }
 

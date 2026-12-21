@@ -6,10 +6,9 @@ import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import { sourceRoots as defaultSourceRoots } from '../../../languages/typescript/preset/layout.mts';
 import { firstJsxFile } from './project-config.mts';
 import { PROJECT_MARKERS, markerFilesIn } from './project-markers.mts';
-import {
-  BUILD_LOGIC_FOLDERS,
-  gradleAppliesKotlin,
-} from '../../../languages/java/catalog/discovery/kotlin-plugin.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
+
+const { buildLogicFolders: BUILD_LOGIC_FOLDERS, gradleAppliesKotlin } = DESCRIPTORS.java.discovery;
 
 const configError: (message: string) => Error = untypedConfigError;
 const projectFilesUnder: (

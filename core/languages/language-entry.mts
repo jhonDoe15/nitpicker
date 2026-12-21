@@ -4,7 +4,8 @@ import type { Convention } from '../../shared/conventions/convention-types.mts';
 import type { StyleFactory } from '../conventions/typed/convention-types.mts';
 import type { CheckCli } from '../cli-context.mts';
 import type { InitProject } from '../init/init-types.mts';
-import type { FixOutcome, FixSettings } from '../fix/typed/fix-types.mts';
+import type { FixOutcome, FixSettings, PresetRule } from '../fix/typed/fix-types.mts';
+import type { ConventionDefinition } from '../conventions/typed/convention-types.mts';
 
 /** Notices about a change that a language adds to the report. */
 export type ChangeNotices = (changedFiles: readonly string[]) => readonly string[];
@@ -33,3 +34,31 @@ export type LanguageEntry = {
 
 /** A loaded entry module: each languages/<language>/entry.mts exports one. */
 export type LanguageModule = { readonly entry: LanguageEntry };
+
+type Labels = readonly string[];
+
+/**
+ * What core reads of a language without loading its entry: static data and cheap functions from
+ * the language's catalog. Each languages/<language>/descriptor.mts exports one.
+ */
+export type LanguageDescriptor = {
+  readonly validate?: (config: NitpickerConfig) => void;
+  readonly conventions?: (preset: string) => readonly ConventionDefinition[];
+  readonly labels?: (tool: string, rule: string) => Labels | undefined;
+  readonly isBroadRule?: (tool: string, rule: string) => boolean;
+  readonly lintTools?: readonly string[];
+  readonly fixers?: readonly PresetRule[];
+  readonly layoutRoots?: (head: {
+    readonly headPolicy: unknown;
+    readonly headProjectRoot: string;
+  }) => readonly string[];
+};
+
+/**
+ * What the reference generator reads of a language: its rule entries and fix recipes. Each
+ * languages/<language>/reference-source.mts exports one; only the generator and its tests load them.
+ */
+export type ReferenceSource = {
+  readonly ruleEntries?: () => readonly Readonly<Record<string, unknown>>[];
+  readonly recipes?: readonly unknown[];
+};

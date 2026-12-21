@@ -1,5 +1,4 @@
-import { readToolText } from '../../../languages/java/reference/tool-text/tool-text.mts';
-import { readRuffSnapshot } from '../../../languages/python/reference/ruff-entries.mts';
+import { REFERENCE_SOURCES } from '../../languages/reference-sources.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
 
 const RULES = 'rules';
@@ -9,8 +8,8 @@ type Labels = readonly string[];
 type CategoryLabels = Readonly<Record<string, Labels>>;
 type Entry = Readonly<Record<string, unknown>>;
 
-const toolText: (tool: string) => unknown = readToolText;
-const ruffSnapshot: () => unknown = readRuffSnapshot;
+const toolText: (tool: string) => unknown = REFERENCE_SOURCES.java.toolText.read;
+const ruffSnapshot: () => unknown = REFERENCE_SOURCES.python.ruff.readSnapshot;
 
 const BUG: Labels = ['bug'];
 const STYLE: Labels = ['style'];

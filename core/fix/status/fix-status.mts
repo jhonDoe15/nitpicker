@@ -1,9 +1,6 @@
 import { defineRecipes } from '../engine/recipes.mts';
 import { SHARED_RECIPES } from '../recipes/shared-recipes.mts';
-import { JVM_RECIPES } from '../../../languages/java/fix/recipes/jvm-recipes.mts';
-import { errorProneRecipes } from '../../../languages/java/fix/errorprone/recipes/error-prone-recipes.mts';
-import { PYTHON_RECIPES } from '../../../languages/python/fix/recipes/python-recipes.mts';
-import { TYPESCRIPT_RECIPES } from '../../../languages/typescript/fix/recipes/typescript-recipes.mts';
+import { languageRecipes } from '../../languages/reference-sources.mts';
 import { concatenated } from '../typed/fix-types.mts';
 import { FORMATTER_RULES } from './tool-fixers.mts';
 import { SELECTED_FIXER_RULES } from './selected-fixers.mts';
@@ -19,15 +16,7 @@ import type {
   RuleRef,
 } from '../typed/fix-types.mts';
 
-export const EVERY_RECIPE = defineRecipes(
-  concatenated(
-    JVM_RECIPES,
-    errorProneRecipes(new Map()),
-    PYTHON_RECIPES,
-    TYPESCRIPT_RECIPES,
-    SHARED_RECIPES,
-  ),
-);
+export const EVERY_RECIPE = defineRecipes(concatenated(languageRecipes(), SHARED_RECIPES));
 
 export const DEFAULT_FIX_SOURCES: FixStatusSources = {
   recipes: recipeListings(EVERY_RECIPE),

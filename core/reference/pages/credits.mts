@@ -1,8 +1,9 @@
 import { textOf } from '../../../shared/values/readers.mts';
-import { pinnedToolTextVersion } from '../../../languages/java/reference/tool-text/tool-text.mts';
-import { readRuffSnapshot } from '../../../languages/python/reference/ruff-entries.mts';
+import { REFERENCE_SOURCES } from '../../languages/reference-sources.mts';
 
-const ruffSnapshot: () => { readonly version: unknown } = readRuffSnapshot;
+const ruffSnapshot: () => { readonly version: unknown } =
+  REFERENCE_SOURCES.python.ruff.readSnapshot;
+const pinnedToolTextVersion = REFERENCE_SOURCES.java.toolText.pinnedVersion;
 
 function lgplNote(tool: string): string {
   return `${tool} is under the LGPL-2.1, so this page names each rule and its category only; the description is in the documentation each entry links to.`;

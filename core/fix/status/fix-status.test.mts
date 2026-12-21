@@ -90,7 +90,8 @@ describe('fixStatusFor', () => {
 
 describe('the registered fixers', () => {
   it('gives every recipe rule an automatic or review status in the reference', () => {
-    const rule = recipeListings(EVERY_RECIPE)[0]?.rules[0];
+    const rule = recipeListings(EVERY_RECIPE).find(({ presets }) => presets.includes('java'))
+      ?.rules[0];
     const found = withFixStatus(entry(textOf(rule?.tool), textOf(rule?.rule)), DEFAULT_FIX_SOURCES);
 
     expect(fieldOf(found, 'fix')).toEqual({ java: 'automatic', kotlin: 'none' });

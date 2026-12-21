@@ -1,6 +1,3 @@
-import { JAVA_CONVENTIONS } from '../../languages/java/catalog/conventions/java-conventions.mts';
-import { KOTLIN_CONVENTIONS } from '../../languages/java/catalog/conventions/kotlin-conventions.mts';
-import { PYTHON_CONVENTIONS } from '../../languages/python/catalog/python-conventions.mts';
 import {
   JAVASCRIPT_CONVENTIONS,
   TYPESCRIPT_CONVENTIONS,
@@ -23,6 +20,7 @@ import type {
 } from './typed/convention-types.mts';
 import type { Convention } from '../../shared/conventions/convention-types.mts';
 import { languageEntry } from '../languages/language-table.mts';
+import { descriptorOf } from '../languages/descriptors.mts';
 
 const TYPESCRIPT = 'typescript';
 const JAVASCRIPT = 'javascript';
@@ -30,13 +28,10 @@ const JAVASCRIPT = 'javascript';
 const BY_PRESET = new Map<string, readonly ConventionDefinition[]>([
   [TYPESCRIPT, TYPESCRIPT_CONVENTIONS],
   [JAVASCRIPT, JAVASCRIPT_CONVENTIONS],
-  ['java', JAVA_CONVENTIONS],
-  ['kotlin', [...JAVA_CONVENTIONS, ...KOTLIN_CONVENTIONS]],
-  ['python', PYTHON_CONVENTIONS],
 ]);
 
 export function conventionDefinitions(preset = TYPESCRIPT): readonly ConventionDefinition[] {
-  return BY_PRESET.get(preset) ?? [];
+  return BY_PRESET.get(preset) ?? descriptorOf(preset)?.conventions?.(preset) ?? [];
 }
 
 const SCRIPT_CONVENTIONS = new Map<string, readonly Convention[]>([

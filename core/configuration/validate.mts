@@ -1,24 +1,13 @@
-import { GRADLE_PRESETS } from '../../languages/java/catalog/gradle-presets.mts';
 import {
   configError,
   SCHEMA_KEY,
   validateStringArray,
   validateThresholds,
   validateDuplicates,
-  TYPESCRIPT_ONLY_KEYS,
   validateProjectRelativePath,
   validateFactRuleSettings,
 } from '../../shared/config.mts';
-import { validateJavaConfig } from '../../languages/java/catalog/java-config.mts';
-import { validateKotlinOptions } from '../../languages/java/catalog/kotlin/kotlin-exceptions.mts';
-import { validateJavaBuildSetting } from '../../languages/java/catalog/settings/build-tool-setting.mts';
-import { validateSpringOptions } from '../../languages/java/catalog/settings/spring-roles.mts';
-import {
-  PYTHON_TOP_LEVEL_EXCEPTION_RULES,
-  validatePythonConfig,
-} from '../../languages/python/catalog/python-config.mts';
-import { validateGoConfig } from '../../languages/go/catalog/go-config.mts';
-import { validateRustConfig } from '../../languages/rust/catalog/rust-config.mts';
+import { LANGUAGE_PRESETS, validateLanguageSettings } from '../languages/descriptors.mts';
 import { validateAnalyzerTimeouts } from '../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { validateTools } from './tool-settings.mts';
 import { fieldOf, textOf, textsOf } from '../../shared/values/readers.mts';
@@ -36,7 +25,6 @@ import {
   didYouMean,
   i18nRuleIds,
   isNonEmptyString,
-  liftsOnlyRules,
   RULES,
   stylingApproaches,
   suggestionOrAllowed,
@@ -64,8 +52,7 @@ const OPTIONAL_VALIDATORS: readonly (readonly [string, OptionalValidator])[] = [
   ['extends', validateExtends],
   ['projects', (projects: unknown) => validateProjects(projects, SUPPORTED_PRESETS)],
 ];
-const NATIVE_PRESETS = ['python', 'go', 'rust'];
-export const SUPPORTED_PRESETS = ['typescript', 'javascript', ...GRADLE_PRESETS, ...NATIVE_PRESETS];
+export const SUPPORTED_PRESETS: readonly string[] = LANGUAGE_PRESETS;
 
 export const KEYS = [
   'base',
@@ -148,21 +135,8 @@ function validateScalars(config: NitpickerConfig): void {
   if (config.preset !== undefined && !SUPPORTED_PRESETS.includes(config.preset)) {
     throw configError(`"preset" must be one of: ${SUPPORTED_PRESETS.join(', ')}`);
   }
-  if (config.preset !== undefined && GRADLE_PRESETS.includes(config.preset)) {
-    validateJavaConfig(config);
-  }
   validateJavascriptConfig(config);
-  validateKotlinOptions(config);
-  validateGoConfig(config);
-  validateRustConfig(config);
-  validateJavaBuildSetting(config);
-  validateSpringOptions(config);
-  validatePythonConfig(
-    config,
-    liftsOnlyRules(config.exceptions, PYTHON_TOP_LEVEL_EXCEPTION_RULES)
-      ? TYPESCRIPT_ONLY_KEYS.filter((key) => !['exceptions', 'tools'].includes(key))
-      : TYPESCRIPT_ONLY_KEYS.filter((key) => key !== 'tools'),
-  );
+  validateLanguageSettings(config);
 }
 
 const JAVASCRIPT_UNSUPPORTED_KEYS: readonly (readonly [string, string])[] = [

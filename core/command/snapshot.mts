@@ -7,7 +7,6 @@ import {
 } from '../snapshot/reporters.mts';
 import { analyzerRunOptions, selectAnalyzers } from '../diff/execution/run-analyzers.mts';
 import { headReport } from './all-snapshot/head-checkout.mts';
-import type { HeadBuild } from '../../languages/java/catalog/discovery/head-cone.mts';
 import { removeSnapshotDependencies } from '../../languages/typescript/adapters/static-checks/dependencies.mts';
 import { prepareShared } from '../diff/comparison/snapshots/dependencies.mts';
 import type { SharedWorktree } from '../diff/comparison/snapshots/run-types.mts';
@@ -36,6 +35,7 @@ import { projectHeader } from './comparison/outcome.mts';
 import { finishSnapshotResume, snapshotResume } from '../diff/cache/resume/snapshot-resume.mts';
 import type { Scope } from '../scope/scope-findings.mts';
 import type { LabelFilter } from '../labels/taxonomy.mts';
+import { type HeadBuild } from '../languages/descriptors.mts';
 
 const displayPath: (absolutePath: string) => string = untypedDisplayPath;
 const colorEnabled: (stream: unknown, environment: NodeJS.ProcessEnv) => boolean =

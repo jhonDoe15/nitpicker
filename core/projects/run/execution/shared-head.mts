@@ -3,13 +3,12 @@ import { commitOf } from '../../../diff/git/repository/base-ref.mts';
 import { captureWorkingTree } from '../../../diff/git/repository/git.mts';
 import { addTemporaryWorktree } from '../../../diff/git/repository/worktree.mts';
 import { listCheckoutForRun } from '../../../../shared/project-files/project-files.mts';
-import {
-  type HeadCommit,
-  gradleHeadCone,
-} from '../../../../languages/java/catalog/discovery/head-cone.mts';
 import type { CliOptions } from '../../../cli-context.mts';
 import type { MonorepoCli, PlanProject, ProjectRow } from '../../project-types.mts';
 import type { RunContext, SharedBase } from './project-rows.mts';
+import { DESCRIPTORS, type HeadCommit } from '../../../languages/descriptors.mts';
+
+const { gradleHeadCone } = DESCRIPTORS.java.discovery;
 
 type Rows = readonly ProjectRow[] | Promise<readonly ProjectRow[]>;
 type Added = {
