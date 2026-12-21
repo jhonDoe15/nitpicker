@@ -2,7 +2,7 @@
 //! class bodies and array creations keep the opaque shapes the TypeScript trees give them.
 use super::context::Context;
 use super::nodes::{at, annotated_rest, code_children, field, literal, maybe_valued, number_text, operator_of, present, required, valued};
-use crate::typescript::structure::reuse::trees::{TreeNode, flat, none};
+use crate::near::units::{TreeNode, flat, none};
 use tree_sitter::Node;
 
 fn rest_of(name: TreeNode, node: Node) -> TreeNode {
