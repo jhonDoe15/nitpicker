@@ -36,7 +36,7 @@ pub(super) struct Package {
     pub line: usize,
     pub col: usize,
     pub type_only: bool,
-    pub resolved: Option<String>,
+    pub resolved: bool,
     pub phase: Phase,
 }
 
@@ -50,7 +50,7 @@ pub(super) fn to_json(packages: &[Package]) -> Vec<serde_json::Value> {
         .map(|item| {
             serde_json::json!({
                 "specifier": item.specifier, "identifier": item.identifier, "pos": item.pos, "line": item.line,
-                "col": item.col, "isTypeOnly": item.type_only, "resolved": item.resolved.is_some(),
+                "col": item.col, "isTypeOnly": item.type_only, "resolved": item.resolved,
             })
         })
         .collect()

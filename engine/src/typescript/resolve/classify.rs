@@ -41,15 +41,40 @@ impl Modules {
         let Some(project) = containing.parent().and_then(|directory| self.usable(directory)) else {
             return Resolution::Unsure;
         };
+        if specifier.starts_with(['-', '!']) {
+            return Resolution::Unsure;
+        }
         let local = specifier.starts_with('.') || Path::new(specifier).is_absolute();
         if !local && !is_package_specifier(specifier) {
             return Resolution::Unsure;
         }
         match project.resolved(specifier, containing) {
+            None if local && has_sibling(specifier, containing) => Resolution::Unsure,
             None => Resolution::Missing,
+            Some((file, _)) if !local && only_types(&file, specifier) => Resolution::Missing,
+            Some((file, _)) if local && swapped_extension(&file, specifier) => Resolution::Unsure,
             Some((file, external)) if external || is_installed(&file) => Resolution::Package(file),
             Some((file, _)) if is_declaration(&file) && !local => Resolution::Package(file),
             Some(_) => Resolution::Unsure,
         }
     }
+}
+
+const SOURCE_EXTENSIONS: [&str; 8] = [".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx"];
+
+fn only_types(file: &Path, specifier: &str) -> bool {
+    let name = file.to_string_lossy().replace('\\', "/");
+    name.contains("/node_modules/@types/") && !specifier.starts_with("@types/")
+}
+
+fn has_sibling(specifier: &str, containing: &Path) -> bool {
+    let Some(directory) = containing.parent() else { return false };
+    let base = SOURCE_EXTENSIONS.iter().find_map(|ending| specifier.strip_suffix(ending)).unwrap_or(specifier);
+    SOURCE_EXTENSIONS.iter().chain([&".d.ts"]).any(|ending| directory.join(format!("{base}{ending}")).is_file())
+}
+
+fn swapped_extension(file: &Path, specifier: &str) -> bool {
+    let typed = [".ts", ".mts", ".cts", ".tsx"].iter().any(|ending| specifier.ends_with(ending));
+    let name = file.to_string_lossy();
+    typed && [".js", ".mjs", ".cjs", ".jsx"].iter().any(|ending| name.ends_with(ending))
 }

@@ -74,3 +74,34 @@ fn names_the_resolver_does_not_settle_are_listed_apart() {
     std::fs::remove_dir_all(&dir).expect("clean");
     assert_eq!(found["files"][0]["unclassified"], json!(["#internal"]));
 }
+
+fn unclassified_of(name: &str, source: &str) -> Value {
+    let mut files = INSTALLED.to_vec();
+    files.push(("src/index.ts", source));
+    let dir = workspace(name, &files);
+    let found = packages(&dir, &json!({}));
+    std::fs::remove_dir_all(&dir).expect("clean");
+    found["files"][0]["unclassified"].clone()
+}
+
+// knip adds one more entry for each export of an imported package name, and reads require(`x`); both go back.
+#[test]
+fn exports_of_imported_names_and_template_requires_go_back() {
+    let exported = unclassified_of("exported", "import { a } from 'lodash';\nexport { a };\n");
+    assert_eq!(exported, json!(["an export of an imported package binding"]));
+    let template = unclassified_of("template", "const x = require(`lodash`);\n");
+    assert_eq!(template, json!(["a template literal in require()"]));
+    assert_eq!(unclassified_of("dash", "import '-lodash';\n"), json!(["-lodash"]));
+}
+
+#[test]
+fn a_package_with_only_its_types_installed_is_missing() {
+    let mut files = INSTALLED.to_vec();
+    files.push(("node_modules/@types/only/package.json", r#"{"name":"@types/only","types":"index.d.ts"}"#));
+    files.push(("node_modules/@types/only/index.d.ts", "export const a: number;\n"));
+    files.push(("src/index.ts", "import { a } from 'only';\n"));
+    let dir = workspace("only-types", &files);
+    let found = packages(&dir, &json!({}));
+    std::fs::remove_dir_all(&dir).expect("clean");
+    assert_eq!(found["files"][0]["imports"][0]["resolved"], json!(false));
+}

@@ -297,6 +297,7 @@ struct Collector<'s> {
     uses: HashMap<String, usize>,
     consumed: HashMap<String, usize>,
     bindings: HashMap<String, usize>,
+    package_locals: HashSet<String>,
     member_refs: HashSet<(String, String)>,
     trouble: Option<String>,
 }
@@ -330,6 +331,7 @@ impl<'s> Collector<'s> {
             uses: HashMap::new(),
             consumed: HashMap::new(),
             bindings: HashMap::new(),
+            package_locals: HashSet::new(),
             member_refs: HashSet::new(),
             trouble: None,
         }
@@ -338,6 +340,12 @@ impl<'s> Collector<'s> {
     fn unsure(&mut self, reason: &str) {
         if self.trouble.is_none() {
             self.trouble = Some(format!("{reason} in {}", self.file.display()));
+        }
+    }
+
+    fn hand_back(&mut self, reason: &str) {
+        if !self.facts.unclassified.iter().any(|name| name == reason) {
+            self.facts.unclassified.push(reason.to_string());
         }
     }
 
@@ -364,9 +372,10 @@ impl<'s> Collector<'s> {
             Resolution::Builtin => return,
             Resolution::Project(target) => target,
             Resolution::Package(found) => {
-                return self.package(specifier, identifier, site, Some(found.to_string_lossy().to_string()));
+                let _ = found;
+                return self.package(specifier, identifier, site, true);
             }
-            Resolution::Missing => return self.package(specifier, identifier, site, None),
+            Resolution::Missing => return self.package(specifier, identifier, site, false),
             Resolution::Unsure => return self.facts.unclassified.push(specifier.to_string()),
         };
         let identifier = identifier.unwrap_or(match how {
@@ -393,8 +402,8 @@ impl<'s> Collector<'s> {
         }
     }
 
-    fn package(&mut self, specifier: &str, identifier: Option<&str>, site: Site, resolved: Option<String>) {
-        if resolved.is_none() && specifier.starts_with("virtual:") {
+    fn package(&mut self, specifier: &str, identifier: Option<&str>, site: Site, resolved: bool) {
+        if !resolved && specifier.starts_with("virtual:") {
             return;
         }
         let spot = self.lines.spot(self.text, "", site.at);
@@ -465,6 +474,8 @@ impl<'s> Collector<'s> {
             return self.add_import(specifier, None, None, None, How::Plain, site);
         };
         let target = self.target(specifier);
+        let of_package =
+            matches!(self.modules.classify(specifier, self.file), Resolution::Package(_) | Resolution::Missing);
         for entry in specifiers {
             let (imported, local) = match entry {
                 ImportDeclarationSpecifier::ImportNamespaceSpecifier(it) => (STAR.to_string(), it.local.name),
@@ -478,6 +489,9 @@ impl<'s> Collector<'s> {
                 || matches!(entry, ImportDeclarationSpecifier::ImportSpecifier(it) if it.import_kind.is_type());
             let site = Site::new(import.source.span.start, type_only, Phase::Import);
             self.add_import(specifier, Some(&imported), alias, None, How::Plain, site);
+            if of_package {
+                self.package_locals.insert(local.clone());
+            }
             if let Some(target) = &target {
                 let namespace = imported == STAR;
                 self.locals.insert(local.clone(), Local { imported, target: target.clone(), namespace });
@@ -675,6 +689,9 @@ impl<'s> Collector<'s> {
             let local = identifier_name(&specifier.local);
             let Some(exported) = identifier_name(&specifier.exported).or_else(|| local.clone()) else { continue };
             let type_only = export.export_kind.is_type() || specifier.export_kind.is_type();
+            if local.as_ref().is_some_and(|local| self.package_locals.contains(local)) {
+                self.facts.unclassified.push("an export of an imported package binding".to_string());
+            }
             let re_export = local.as_ref().is_some_and(|local| self.re_export_local(local, &exported));
             let kind = if type_only { Kind::Type } else { Kind::Unknown };
             self.add_export(&exported, kind, specifier.exported.span().start, re_export, tags.clone(), Vec::new());
@@ -875,6 +892,13 @@ impl<'s> Collector<'s> {
     fn call(&mut self, call: &oxc_ast::ast::CallExpression) {
         if let Expression::Identifier(callee) = &call.callee
             && callee.name == "require"
+            && let [Argument::TemplateLiteral(_)] = call.arguments.as_slice()
+        {
+            self.hand_back("a template literal in require()");
+            return;
+        }
+        if let Expression::Identifier(callee) = &call.callee
+            && callee.name == "require"
             && let [Argument::StringLiteral(literal)] = call.arguments.as_slice()
         {
             if let Some(specifier) = literal.value.as_str() {
@@ -1006,6 +1030,10 @@ impl<'s> Collector<'s> {
         let (required, argument_at) = match (&call.callee, call.arguments.as_slice()) {
             (Expression::Identifier(callee), [Argument::StringLiteral(literal)]) if callee.name == "require" => {
                 (literal.value.as_str(), literal.span.start)
+            }
+            (Expression::Identifier(callee), [Argument::TemplateLiteral(_)]) if callee.name == "require" => {
+                self.hand_back("a template literal in require()");
+                return;
             }
             _ => return self.destructure(declarator, init),
         };
