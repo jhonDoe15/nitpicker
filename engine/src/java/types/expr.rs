@@ -1578,15 +1578,7 @@ impl<'a> Resolver<'a> {
         self.busy.borrow_mut().remove(&creation.id());
         let Some(wanted @ Type::Class(..)) = wanted else { return None };
         // PMD leaves the type arguments open when the place asks for a wildcard.
-        fn wild(kind: &Type) -> bool {
-            match kind {
-                Type::Wildcard | Type::Bounded(..) => true,
-                Type::Class(_, parts) => parts.iter().any(wild),
-                Type::Array(element) => wild(element),
-                _ => false,
-            }
-        }
-        if wildcards.target(creation, true).is_none_or(|written| wild(&written)) {
+        if wildcards.target(creation, true).is_none_or(|written| written.has_wildcard()) {
             return None;
         }
         let to = wanted.name();

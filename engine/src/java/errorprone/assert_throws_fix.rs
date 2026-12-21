@@ -30,10 +30,6 @@ impl Namer {
     }
 }
 
-pub fn statements(block: Node) -> Vec<Node> {
-    named_children(block).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
-
 pub fn catches(tree: Node) -> Vec<Node> {
     named_children(tree).into_iter().filter(|part| part.kind() == "catch_clause").collect()
 }

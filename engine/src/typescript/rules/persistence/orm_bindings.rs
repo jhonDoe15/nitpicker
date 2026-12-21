@@ -1,10 +1,10 @@
 //! `orm-bindings.mts`: which ORM a name was imported from, and the objects and properties a mapping is written with.
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::string_literal;
 use crate::typescript::rules::time_zones::bindings::{Binding, library_binding};
 use crate::typescript::rules::writes::syntax::constant_initializer;
+use crate::typescript::rules::support::nodes::unwrap;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Orm {

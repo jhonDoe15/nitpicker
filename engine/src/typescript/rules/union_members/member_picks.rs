@@ -3,11 +3,12 @@ use super::unique_members::picks_at_most_one;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use crate::engine::nodes::highest;
+use crate::typescript::rules::support::nodes::NULLISH_WRAPPERS;
 
 const PASS_THROUGH: [&str; 4] = ["filter", "map", "flatMap", "slice"];
 const PICKS: [&str; 2] = ["find", "findLast"];
 const FUNCTION_SCOPES: [&str; 4] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "Program"];
-const WRAPPERS: [&str; 3] = ["ChainExpression", "TSNonNullExpression", "TSAsExpression"];
 const EQUALITY: [&str; 4] = ["===", "!==", "==", "!="];
 
 pub struct Pick<'v> {
@@ -16,13 +17,8 @@ pub struct Pick<'v> {
 }
 
 pub fn outermost(node: Node) -> Node {
-    let mut current = node;
-    while let Some(parent) = current.parent().filter(|parent| WRAPPERS.contains(&parent.kind())) {
-        current = parent;
-    }
-    current
+    highest(node, Node::parent, |parent, _| NULLISH_WRAPPERS.contains(&parent.kind()))
 }
-
 fn is_nullish(side: Node) -> bool {
     (side.is("Identifier") && side.name().as_deref() == Some("undefined")) || (side.is("Literal") && side.text("raw").as_deref() == Some("null"))
 }

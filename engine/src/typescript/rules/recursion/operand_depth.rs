@@ -1,6 +1,6 @@
 //! `no-operand-depth-recursion`: a function that calls itself on both operands of its input with no depth limit, so
 //! the call stack grows with the length of an operand chain.
-use super::file_calls::{called_key, descendants, functions_of, is_callable, FileFunction};
+use super::file_calls::{called_key, functions_of, is_callable, FileFunction};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::Context;
 
@@ -35,7 +35,7 @@ fn shadowed(call: Node, function: &FileFunction) -> Vec<String> {
 fn operand_calls<'v>(function: &FileFunction<'v>) -> Vec<((String, String), Node<'v>)> {
     let mut found: Vec<((String, String), Node)> = Vec::new();
     let Some(body) = function.node.node("body") else { return found };
-    let calls = descendants(body).into_iter().filter(|node| node.is("CallExpression") && called_key(*node, &function.owner).as_deref() == Some(&function.key));
+    let calls = body.descendants().into_iter().filter(|node| node.is("CallExpression") && called_key(*node, &function.owner).as_deref() == Some(&function.key));
     for call in calls {
         let hidden = shadowed(call, function);
         let params: Vec<&String> = function.params.iter().filter(|name| !hidden.contains(name)).collect();
@@ -50,7 +50,7 @@ fn operand_calls<'v>(function: &FileFunction<'v>) -> Vec<((String, String), Node
 
 fn compares_param(function: &FileFunction) -> bool {
     let Some(body) = function.node.node("body") else { return false };
-    descendants(body).into_iter().any(|node| {
+    body.descendants().into_iter().any(|node| {
         node.is("BinaryExpression")
             && matches!(node.text("operator").as_deref(), Some("<" | "<=" | ">" | ">="))
             && [node.node("left"), node.node("right")].into_iter().flatten().any(|side| side.name().is_some_and(|name| function.params.iter().any(|param| *param == name)))

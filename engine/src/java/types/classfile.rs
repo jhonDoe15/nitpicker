@@ -1314,14 +1314,8 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
 }
 
 fn kind_has_bounded(kind: &Type) -> bool {
-    match kind {
-        Type::Bounded(..) => true,
-        Type::Class(_, given) => given.iter().any(kind_has_bounded),
-        Type::Array(element) => kind_has_bounded(element),
-        _ => false,
-    }
+    kind.contains(&|part| matches!(part, Type::Bounded(..)))
 }
-
 /// The erased type a field descriptor stands for.
 pub fn descriptor_type(descriptor: &str) -> Option<Type> {
     Signature { text: descriptor.as_bytes(), at: 0, written_bounds: Vec::new(), bounded: false }.kind()

@@ -1,8 +1,8 @@
 //! `rules/react/state/state-collections.mts`: which in-place methods a state value or a reducer's state parameter
 //! has, from its type annotation or its initial value.
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::{unparenthesized_type, unwrap};
 
 const ASSERTIONS: [&str; 3] = ["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion"];
 const ARRAY: &[&str] = &["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin"];
@@ -24,27 +24,19 @@ fn built_in(scopes: &Scopes, name: Node) -> Option<Mutators> {
     }
 }
 
-/// The type under its parentheses, which typescript-estree does not keep as a node.
-fn bare(mut node: Node) -> Node {
-    while let Some(inner) = node.node("typeAnnotation").filter(|_| node.is("TSParenthesizedType")) {
-        node = inner;
-    }
-    node
-}
-
 fn single_member(node: Node) -> Option<Node> {
     if !node.is("TSUnionType") {
         return None;
     }
     let members: Vec<Node> =
-        node.nodes("types").into_iter().map(bare).filter(|member| !matches!(member.kind(), "TSNullKeyword" | "TSUndefinedKeyword")).collect();
+        node.nodes("types").into_iter().map(unparenthesized_type).filter(|member| !matches!(member.kind(), "TSNullKeyword" | "TSUndefinedKeyword")).collect();
     (members.len() == 1).then(|| members[0])
 }
 
 fn kind_of_type<'s>(scopes: &Scopes<'_, 's>, annotation: Option<Node<'s>>) -> Option<Mutators> {
-    let mut target = bare(annotation?);
+    let mut target = unparenthesized_type(annotation?);
     while let Some(next) = single_member(target) {
-        target = bare(next);
+        target = unparenthesized_type(next);
     }
     match target.kind() {
         "TSArrayType" | "TSTupleType" => Some(ARRAY),

@@ -3,13 +3,13 @@
 use super::{PATH_CALLS, PATH_OBJECTS};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::resolve_constant;
-use crate::typescript::rules::signatures::{ASSERTION_FORMS, unwrap};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::{quasi_text, source, string_value};
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 const RULE: &str = "no-dynamic-import-of-path";
 const MESSAGE: &str = "Import a filesystem path as a file URL: `await import(pathToFileURL(file).href)`. On Windows a drive letter reads as a URL scheme and the import fails with ERR_UNSUPPORTED_ESM_URL_SCHEME.";

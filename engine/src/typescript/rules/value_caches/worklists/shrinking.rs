@@ -1,7 +1,7 @@
 //! `no-shrinking-worklist-join`: a worklist pass that joins into a stored state while the transfer can take facts
 //! back. Ported from `no-shrinking-worklist-join.mts`.
 use super::file_calls::{called_key, enclosing_owner, file_functions};
-use super::loops::{descendants, is_loop, method_call, name_of, worklist_of, Worklist};
+use super::loops::{is_loop, method_call, name_of, worklist_of, Worklist};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::Context;
 use std::collections::HashSet;
@@ -80,7 +80,7 @@ fn joins<'v>(worklist: &Worklist<'v>) -> Vec<Join<'v>> {
         .filter_map(|push| {
             let key = name_of(push.list("arguments").first().copied().flatten())?;
             let branch = guarding_if(*push, worklist.loop_node)?;
-            descendants(branch.node("test")?).into_iter().find_map(|node| join_at(node, &key))
+            branch.node("test")?.descendants().into_iter().find_map(|node| join_at(node, &key))
         })
         .collect()
 }
@@ -94,7 +94,7 @@ fn copies(scope: &Scope, body: &[Node]) -> HashSet<String> {
         .filter(|node| node.is("VariableDeclarator"))
         .filter_map(|node| {
             let init = node.node("init")?;
-            if mentions(&descendants(init), &scope.sources) { name_of(node.node("id")) } else { None }
+            if mentions(&init.descendants(), &scope.sources) { name_of(node.node("id")) } else { None }
         })
         .collect()
 }
@@ -102,17 +102,17 @@ fn copies(scope: &Scope, body: &[Node]) -> HashSet<String> {
 fn bound_iterable<'v>(argument: Node<'v>, body: &[Node<'v>]) -> Option<Node<'v>> {
     let name = name_of(Some(argument))?;
     body.iter()
-        .find(|node| node.is("ForOfStatement") && node.node("left").is_some_and(|left| descendants(left).into_iter().any(|part| name_of(Some(part)).as_deref() == Some(name.as_str()))))
+        .find(|node| node.is("ForOfStatement") && node.node("left").is_some_and(|left| left.descendants().into_iter().any(|part| name_of(Some(part)).as_deref() == Some(name.as_str()))))
         .and_then(|node| node.node("right"))
 }
 
 fn depends_on_facts(argument: Option<Node>, body: &[Node], facts: &HashSet<String>) -> bool {
     let Some(argument) = argument else { return true };
-    mentions(&descendants(argument), facts) || bound_iterable(argument, body).is_some_and(|iterable| mentions(&descendants(iterable), facts))
+    mentions(&argument.descendants(), facts) || bound_iterable(argument, body).is_some_and(|iterable| mentions(&iterable.descendants(), facts))
 }
 
 fn removes_facts(scope: &Scope) -> bool {
-    let body = descendants(scope.body);
+    let body = scope.body.descendants();
     let copied = copies(scope, &body);
     let facts: HashSet<String> = copied.iter().chain(scope.sources.iter()).cloned().collect();
     body.iter().any(|node| {
@@ -139,7 +139,7 @@ fn state_params(call: Node, function: Node, state: &str) -> HashSet<String> {
         let argument = arguments.get(index).copied().flatten();
         let name = name_of(Some(param));
         if let (Some(argument), Some(name)) = (argument, name)
-            && mentions(&descendants(argument), &names)
+            && mentions(&argument.descendants(), &names)
         {
             names.insert(name);
         }
@@ -151,7 +151,7 @@ fn transfer_removes(worklist: &Worklist, state: &str, functions: &std::collectio
     let Some(body) = worklist.loop_node.node("body") else { return false };
     let owner = enclosing_owner(worklist.loop_node);
     let mut scopes = vec![Scope { body, sources: HashSet::from([state.to_string()]) }];
-    for node in descendants(body) {
+    for node in body.descendants() {
         let function = (node.is("CallExpression")).then(|| called_key(node, owner)).flatten().and_then(|key| functions.get(&key));
         if let Some(function) = function {
             scopes.push(Scope { body: *function, sources: state_params(node, *function, state) });

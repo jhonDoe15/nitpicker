@@ -1,9 +1,9 @@
 //! `env-reads` of the preset: which expression is an environment object and which variable a read names.
 use super::{first_argument, name, string_value};
 use crate::typescript::rules::security_values::variable_of;
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const WRAPPERS: [&str; 4] = ["TSNonNullExpression", "TSAsExpression", "TSSatisfiesExpression", "ChainExpression"];
 const GLOBAL_OBJECTS: [&str; 4] = ["globalThis", "global", "window", "self"];

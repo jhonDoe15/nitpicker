@@ -1,7 +1,8 @@
 //! The expressions the binder understands, read from a tree or from the string of an annotation.
-use crate::engine::source::{children, named_children};
+use crate::engine::source::children;
 use crate::java::errorprone::Context;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 pub enum Ast<'t> {
     Ident(String, Option<Node<'t>>),
@@ -13,31 +14,27 @@ pub enum Ast<'t> {
     Other,
 }
 
-fn parts(node: Node) -> Vec<Node> {
-    named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
-
 /// The tree as the binder reads it.
 pub fn from_node<'t>(context: &Context, node: Node<'t>) -> Ast<'t> {
     match node.kind() {
         "identifier" | "this" | "super" | "type_identifier" | "scoped_type_identifier" | "scoped_identifier" => Ast::Ident(context.text(node).split_whitespace().collect(), Some(node)),
-        "parenthesized_expression" => parts(node).first().map_or(Ast::Other, |inner| Ast::Paren(Box::new(from_node(context, *inner)))),
+        "parenthesized_expression" => code_children(node).first().map_or(Ast::Other, |inner| Ast::Paren(Box::new(from_node(context, *inner)))),
         "field_access" => {
             let (Some(object), Some(field)) = (node.child_by_field_name("object"), node.child_by_field_name("field")) else { return Ast::Other };
             Ast::Select(Box::new(from_node(context, object)), context.text(field).to_string(), Some(node))
         }
-        "class_literal" => match parts(node).first() {
+        "class_literal" => match code_children(node).first() {
             Some(inner) if matches!(inner.kind(), "type_identifier" | "scoped_type_identifier") => Ast::Select(Box::new(from_node(context, *inner)), "class".to_string(), Some(node)),
             _ => Ast::Other,
         },
         "method_invocation" => {
             let Some(name) = node.child_by_field_name("name") else { return Ast::Other };
-            let nullary = node.child_by_field_name("arguments").is_some_and(|list| parts(list).is_empty()) && !children(node).iter().any(|part| part.kind() == "type_arguments");
+            let nullary = node.child_by_field_name("arguments").is_some_and(|list| code_children(list).is_empty()) && !children(node).iter().any(|part| part.kind() == "type_arguments");
             let object = node.child_by_field_name("object").map(|object| Box::new(from_node(context, object)));
             Ast::Call { object, name: context.text(name).to_string(), nullary, node: Some(node) }
         }
         "method_reference" => {
-            let kids = parts(node);
+            let kids = code_children(node);
             match (kids.first(), kids.get(1)) {
                 (Some(qualifier), Some(name)) if kids.len() == 2 && name.kind() == "identifier" => Ast::MemberRef(Box::new(from_node(context, *qualifier)), context.text(*name).to_string(), Some(node)),
                 _ => Ast::Other,

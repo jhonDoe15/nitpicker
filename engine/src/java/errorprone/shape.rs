@@ -1,7 +1,8 @@
 //! Small helpers the checks of several files share: javac positions of declarations and suppression by other names.
 use super::Context;
-use crate::engine::source::{children, named_children};
+use crate::engine::source::children;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 /// Where javac puts a class declaration: its keyword (after the `@` of an annotation type).
 pub fn class_keyword(node: Node) -> usize {
@@ -13,12 +14,6 @@ pub fn class_keyword(node: Node) -> usize {
 pub fn suppressed_any(context: &Context, names: &[&str], node: Node) -> bool {
     names.iter().any(|name| context.suppressed(name, node))
 }
-
-/// The named children that are not comments.
-pub fn parts(node: Node) -> Vec<Node> {
-    named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
-
 
 pub fn is_class(node: Node) -> bool {
     matches!(node.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration")
@@ -47,14 +42,14 @@ pub fn preferred(node: Node) -> usize {
 
 /// The arguments of a call or a creation, without comments.
 pub fn arguments(node: Node) -> Vec<Node> {
-    node.child_by_field_name("arguments").map(parts).unwrap_or_default()
+    node.child_by_field_name("arguments").map(code_children).unwrap_or_default()
 }
 
 /// The expression inside any parentheses.
 pub fn stripped(node: Node) -> Node {
     let mut current = node;
     while current.kind() == "parenthesized_expression" {
-        match parts(current).into_iter().next() {
+        match code_children(current).into_iter().next() {
             Some(inner) => current = inner,
             None => break,
         }

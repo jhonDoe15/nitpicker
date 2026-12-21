@@ -9,6 +9,7 @@ use crate::typescript::rules::test_quality::runner_words::runner_word;
 use crate::typescript::rules::test_runtime::runner_apis::{Apis, sets_fake_clock, spied_pair};
 use crate::typescript::rules::testing_library::nodes::string_literal;
 use std::collections::HashMap;
+use crate::typescript::rules::support::nodes::is_identifier;
 
 const RULE: &str = "no-real-time-random-or-network";
 const NETWORK: &str = "A unit test must not reach the network. Inject the client and fake it.";
@@ -24,10 +25,6 @@ fn network_methods(source: &str) -> Option<&'static [&'static str]> {
         "net" => Some(&["connect", "createConnection"]),
         _ => None,
     }
-}
-
-fn is_identifier(node: Option<Node>, name: &str) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && node.name().as_deref() == Some(name))
 }
 
 fn is_member_call(node: Node, object: &str, property: &str) -> bool {

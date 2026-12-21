@@ -7,8 +7,8 @@ use super::missing_fail_parts::{any_argument, called, contains, field_or_variabl
 use super::guice::has_annotation;
 use super::junit_init::{TEST, annotated_on_overridden, members, runner_annotation};
 use super::shape::is_class;
-use crate::engine::source::{named_children, parent, walk};
-use crate::java::helpers::has_modifier;
+use crate::engine::source::{ancestor, named_children, parent, walk};
+use crate::java::helpers::{enclosing_method, has_modifier};
 use std::cell::Cell;
 use tree_sitter::Node;
 
@@ -34,17 +34,6 @@ fn in_test_class(context: &Context, tree: Node) -> bool {
     false
 }
 
-fn ancestor_of<'t>(tree: Node<'t>, kinds: &[&str]) -> Option<Node<'t>> {
-    let mut current = parent(tree);
-    while let Some(at) = current {
-        if kinds.contains(&at.kind()) {
-            return Some(at);
-        }
-        current = parent(at);
-    }
-    None
-}
-
 fn set_up_or_tear_down(context: &Context, method: Node, name: &str) -> bool {
     let visible = has_modifier(method, "public") || has_modifier(method, "protected");
     called(context, method) == name
@@ -56,7 +45,7 @@ fn set_up_or_tear_down(context: &Context, method: Node, name: &str) -> bool {
 }
 
 fn inapplicable_method(context: &Context, tree: Node) -> bool {
-    let Some(method) = ancestor_of(tree, &["method_declaration", "constructor_declaration", "compact_constructor_declaration"]) else { return true };
+    let Some(method) = enclosing_method(tree) else { return true };
     let name = called(context, method);
     set_up_or_tear_down(context, method, "setUp")
         || set_up_or_tear_down(context, method, "tearDown")
@@ -93,7 +82,7 @@ fn matches_try(context: &Context, tree: Node, block: Node) -> bool {
         let [one] = named_children(kind)[..] else { return false };
         context.resolver.type_node(one).is_some_and(|found| INAPPLICABLE.contains(&found.name().as_str()))
     });
-    let in_loop = ancestor_of(tree, &["for_statement", "enhanced_for_statement", "while_statement", "do_statement"]).is_some();
+    let in_loop = ancestor(tree, &["for_statement", "enhanced_for_statement", "while_statement", "do_statement"]).is_some();
     let while_true = contains(tree, &mut |node| node.kind() == "while_statement" && node.child_by_field_name("condition").is_some_and(|condition| strip(condition).kind() == "true"));
     if contains(tree, &mut |node| throw_or_fail(context, node))
         || inapplicable_method(context, tree)

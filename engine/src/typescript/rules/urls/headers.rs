@@ -4,11 +4,11 @@ use super::relative::NULLISH_WRAPPERS;
 use super::values::{last_name_of, string_value};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::resolve_constant;
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const RULE: &str = "no-case-mixed-header-merge";
 const MESSAGE: &str = "Object keys are case-sensitive but header names are not: a caller header spread next to a literal header name in another case is sent twice and the override does not happen. Merge with `new Headers(headers)` and `merged.set(name, value)`, or lowercase every key first.";

@@ -8,6 +8,8 @@ use super::symbol_key::same_declared_symbol;
 use crate::engine::source::{ancestor, children, named_children, parent, walk};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::outermost_ancestor;
+use super::nodes::unparenthesized;
 
 const WAKELOCK: &str = "android.os.PowerManager.WakeLock";
 const RUNTIME_EXCEPTION: &str = "java.lang.RuntimeException";
@@ -42,17 +44,8 @@ fn same_symbol(context: &Context, first: Node, second: Node) -> bool {
 }
 
 fn top_level_class(node: Node) -> Option<Node> {
-    let mut found = None;
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if at.kind() == "class_declaration" {
-            found = Some(at);
-        }
-        current = parent(at);
-    }
-    found
+    outermost_ancestor(node, |at| at.kind() == "class_declaration")
 }
-
 fn may_throw(context: &Context, class: Node, wakelock: Node) -> bool {
     let mut timeout = false;
     let mut counted_off = false;
@@ -75,16 +68,6 @@ fn may_throw(context: &Context, class: Node, wakelock: Node) -> bool {
     timeout && !counted_off
 }
 
-fn strip_parentheses(mut node: Node) -> Node {
-    while node.kind() == "parenthesized_expression" {
-        match node.named_child(0) {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
 fn fix_for(context: &Context, call: Node, release: Node, wakelock: Node) -> Fix {
     let mut before = "\ntry {\n".to_string();
     let mut after = "\n} catch (RuntimeException unused) {\n// Ignore: already released by timeout.\n// TODO: Log this exception.\n}\n".to_string();
@@ -95,7 +78,7 @@ fn fix_for(context: &Context, call: Node, release: Node, wakelock: Node) -> Fix 
         after = format!(";{after}}}");
     }
     if let Some(enclosing) = ancestor(call, &["if_statement"]) {
-        let condition = enclosing.child_by_field_name("condition").map(|condition| strip_parentheses(condition));
+        let condition = enclosing.child_by_field_name("condition").map(unparenthesized);
         let held = condition.filter(|condition| {
             enclosing.child_by_field_name("alternative").is_none()
                 && instance_on_exact_class(context, *condition, WAKELOCK, &["isHeld"])

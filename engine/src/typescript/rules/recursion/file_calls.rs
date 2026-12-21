@@ -14,17 +14,6 @@ pub struct FileFunction<'v> {
     pub params: Vec<String>,
 }
 
-/// The node and everything under it, parents before children, as `depthFirst` over `nodeChildren` walks them.
-pub fn descendants<'v>(root: Node<'v>) -> Vec<Node<'v>> {
-    let mut found = Vec::new();
-    let mut pending = vec![root];
-    while let Some(node) = pending.pop() {
-        found.push(node);
-        pending.extend(node.children().into_iter().rev());
-    }
-    found
-}
-
 pub fn is_callable(node: Option<Node>) -> bool {
     node.is_some_and(|node| CALLABLES.contains(&node.kind()))
 }
@@ -79,7 +68,7 @@ fn module_entry(node: Node) -> Option<FileFunction> {
 pub fn functions_of<'v>(program: Node<'v>) -> Vec<FileFunction<'v>> {
     let mut functions: Vec<FileFunction> = Vec::new();
     let mut places: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-    for node in descendants(program) {
+    for node in program.descendants() {
         let found: Vec<FileFunction> = if node.is("ClassBody") {
             let owner = class_name(node);
             node.nodes("body").into_iter().filter_map(|member| member_entry(member, &owner)).collect()
@@ -113,7 +102,7 @@ pub fn called_key(call: Node, owner: &str) -> Option<String> {
 pub fn calls_of(function: &FileFunction, keys: &HashSet<String>) -> HashSet<String> {
     let Some(body) = function.node.node("body") else { return HashSet::new() };
     let mut found = HashSet::new();
-    for node in descendants(body).into_iter().filter(|node| node.is("CallExpression")) {
+    for node in body.descendants().into_iter().filter(|node| node.is("CallExpression")) {
         let passed = node.nodes("arguments").into_iter().filter(|argument| argument.is("Identifier")).filter_map(|argument| argument.name().map(|name| format!("{MODULE}#{name}")));
         for key in called_key(node, &function.owner).into_iter().chain(passed) {
             if keys.contains(&key) {

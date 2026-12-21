@@ -1,8 +1,9 @@
 //! Modifiers and annotations, and the annotations javac drops from what it copies from a record component.
-use super::{Build, parts, token};
+use super::{Build, token};
 use crate::engine::source::children;
 use crate::java::types::model::target;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 impl<'c, 't> Build<'c, 't> {
     /// `MODIFIERS`, with the annotations among the modifiers and any written elsewhere on the declaration.
@@ -10,7 +11,7 @@ impl<'c, 't> Build<'c, 't> {
         let modifiers = children(holder).into_iter().find(|part| part.kind() == "modifiers");
         let pos = modifiers.map(|found| found.start_byte()).or(fallback);
         self.push(level, "MODIFIERS", pos, modifiers);
-        let mut annotations: Vec<Node<'t>> = modifiers.map(parts).unwrap_or_default();
+        let mut annotations: Vec<Node<'t>> = modifiers.map(code_children).unwrap_or_default();
         annotations.extend(more.iter().copied());
         for annotation in annotations.into_iter().filter(|part| matches!(part.kind(), "annotation" | "marker_annotation")) {
             if self.applies(annotation) {
@@ -41,7 +42,7 @@ impl<'c, 't> Build<'c, 't> {
             self.name(name, level + 1);
         }
         let Some(list) = annotation.child_by_field_name("arguments") else { return };
-        let values = parts(list);
+        let values = code_children(list);
         for value in &values {
             if value.kind() == "element_value_pair" {
                 let equals = token(*value, "=");
@@ -66,7 +67,7 @@ impl<'c, 't> Build<'c, 't> {
             "element_value_array_initializer" => {
                 self.push(level, "NEW_ARRAY", Some(value.start_byte()), Some(value));
                 self.null(level + 1);
-                for item in parts(value) {
+                for item in code_children(value) {
                     self.element_value(item, level + 1);
                 }
             }
@@ -80,7 +81,7 @@ impl<'c, 't> Build<'c, 't> {
             "element_value_array_initializer" => {
                 self.push(level, "NEW_ARRAY", Some(value.start_byte()), Some(value));
                 self.null(level + 1);
-                for item in parts(value) {
+                for item in code_children(value) {
                     self.annotation_value(item, level + 1);
                 }
             }

@@ -10,6 +10,7 @@ use super::typevars::{rename, valid_name};
 use crate::engine::source::{children, parent};
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
+use super::junit_init::enclosing_class;
 
 /// The class files of `java.lang` in `java.base` of JDK 21, by their names after the package.
 const JAVA_LANG: &str = include_str!("java_lang_21.txt");
@@ -118,17 +119,6 @@ fn is_member(class: Node) -> bool {
     let holder = parent(class);
     let holder = holder.filter(|at| at.kind() == "enum_body_declarations").and_then(parent).or(holder);
     holder.is_some_and(|at| matches!(at.kind(), "class_body" | "interface_body" | "enum_body" | "annotation_type_body" | "program"))
-}
-
-fn enclosing_class(node: Node) -> Option<Node> {
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if CLASS_LIKE.contains(&at.kind()) || (at.kind() == "object_creation_expression" && children(at).iter().any(|part| part.kind() == "class_body")) {
-            return Some(at);
-        }
-        current = parent(at);
-    }
-    None
 }
 
 pub fn type_name_shadowing(context: &Context, node: Node) {

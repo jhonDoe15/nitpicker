@@ -1,11 +1,11 @@
 //! ModifyingCollectionWithItself: `addAll`, `removeAll`, `containsAll` or `retainAll` of a collection with itself.
 use super::fixes::Fix;
 use super::symbol_key::same_symbol as same_variable;
-use super::parts::{arguments, enclosing_method};
+use super::parts::arguments;
 use super::shape::preferred;
 use super::Context;
 use crate::engine::source::{children, named_children, parent};
-use crate::java::helpers::declarators;
+use crate::java::helpers::{declarators, enclosing_method};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
 use tree_sitter::Node;

@@ -1,7 +1,7 @@
 //! Checks that ask what a call, a class or a field is, and answer from the class hierarchy.
 use super::fixes::Fix;
 use super::hierarchy::{declared_method, super_methods};
-use super::shape::{arguments, class_keyword, parts, preferred, suppressed_any};
+use super::shape::{arguments, class_keyword, preferred, suppressed_any};
 use super::Context;
 use crate::engine::source::{children, parent, walk};
 use crate::java::types::model::{Type, flag};

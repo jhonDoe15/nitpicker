@@ -2,24 +2,20 @@ use super::super::catches::slots::Slots;
 use super::super::idioms::{Compiled, called};
 use super::super::taint::lines;
 use super::super::{Context, place};
-use crate::engine::source::named_children;
 use crate::java::javac::locals::{Found, Scopes, declaration};
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 pub const RULE: &str = "VA_PRIMITIVE_ARRAY_PASSED_TO_OBJECT_VARARG";
 
-fn elements(node: Node) -> Vec<Node> {
-    named_children(node).into_iter().filter(|n| !n.kind().ends_with("comment")).collect()
-}
-
 fn candidate<'a>(context: &Context, call: Node<'a>) -> Option<(Node<'a>, String, String, u8)> {
-    let args = elements(call.child_by_field_name("arguments")?);
+    let args = code_children(call.child_by_field_name("arguments")?);
     let last = unwrap(*args.last()?);
     let explicit = last.kind() == "array_creation_expression";
     let local = if explicit {
-        let values = elements(last.child_by_field_name("value")?);
+        let values = code_children(last.child_by_field_name("value")?);
         let [value] = values.as_slice() else { return None };
         unwrap(*value)
     } else {

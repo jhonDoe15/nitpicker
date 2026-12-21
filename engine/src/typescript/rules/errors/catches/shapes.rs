@@ -1,6 +1,7 @@
 use super::super::caught_variables::declared;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::{self, is_identifier};
 
 const LOG_METHODS: [&str; 7] = ["trace", "debug", "info", "warn", "error", "fatal", "log"];
 const BOUNDARIES: [&str; 5] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "ClassDeclaration", "ClassExpression"];
@@ -19,23 +20,11 @@ pub fn in_catch_scope(node: Node, handler: Node) -> bool {
 }
 
 pub fn unwrap(node: Node) -> Node {
-    let mut current = node;
-    while TYPE_WRAPPERS.contains(&current.kind()) {
-        match current.node("expression") {
-            Some(inner) => current = inner,
-            None => break,
-        }
-    }
-    current
+    nodes::unwrap(node, &TYPE_WRAPPERS)
 }
-
 pub fn property_name(callee: Node) -> Option<String> {
     let property = callee.node("property").filter(|property| property.is("Identifier"))?;
     (!callee.flag("computed")).then(|| property.name().map(|name| name.to_string())).flatten()
-}
-
-fn is_named(node: Option<Node>, name: &str) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && node.name().as_deref() == Some(name))
 }
 
 pub fn last_name(node: Node) -> Option<String> {
@@ -65,7 +54,7 @@ fn formatter_result(parent: Option<Node>, child: Node) -> bool {
     let Some(parent) = parent else { return false };
     match parent.kind() {
         "TemplateLiteral" => true,
-        "CallExpression" => is_named(parent.node("callee"), "String") && parent.nodes("arguments").contains(&child),
+        "CallExpression" => is_identifier(parent.node("callee"), "String") && parent.nodes("arguments").contains(&child),
         _ => false,
     }
 }

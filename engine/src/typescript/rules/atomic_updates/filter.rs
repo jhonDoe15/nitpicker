@@ -7,6 +7,7 @@ use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::syntax::js_number;
 use oxc_semantic::SymbolId;
 use std::collections::{HashMap, HashSet};
+use crate::typescript::rules::support::nodes::unwrap;
 
 pub(super) const ANY_KEY: &str = "*";
 const MAX_KEYS: usize = 16;
@@ -24,16 +25,9 @@ struct Source<'v> {
     keys: Vec<String>,
 }
 
-pub(super) fn unwrapped(mut node: Node) -> Node {
-    while TRANSPARENT.contains(&node.kind()) {
-        match node.node("expression") {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
+pub(super) fn unwrapped(node: Node) -> Node {
+    unwrap(node, &TRANSPARENT)
 }
-
 /// `String(literal.value)`.
 fn literal_text(literal: Node) -> String {
     match literal.get("value") {

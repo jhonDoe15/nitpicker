@@ -13,6 +13,7 @@ use super::view::{Node, Value};
 use analyzer::Event;
 pub use state::Ends;
 use segments::{Graph, SegmentId};
+use crate::typescript::rules::support::nodes::unparenthesized_type;
 
 /// The events of a walk, in the order ESLint fires them. A segment event says whether the segment is reachable:
 /// `onCodePathSegmentStart` when it is, `onUnreachableCodePathSegmentStart` when not.
@@ -52,15 +53,7 @@ pub fn walked_children<'v>(node: Node<'v>) -> Vec<Node<'v>> {
         }
     }
     found.retain(|child| !child.kind().is_empty());
-    found.into_iter().map(unparenthesized).collect()
-}
-
-/// The type inside parentheses: typescript-estree has no node for them, the view keeps oxc's.
-fn unparenthesized(mut node: Node) -> Node {
-    while node.is("TSParenthesizedType") && let Some(inner) = node.node("typeAnnotation") {
-        node = inner;
-    }
-    node
+    found.into_iter().map(unparenthesized_type).collect()
 }
 
 enum Step {

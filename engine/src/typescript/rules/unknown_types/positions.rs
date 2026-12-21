@@ -1,6 +1,7 @@
 //! Where a type may not be `unknown`: the type of a parameter, a property or an index signature, and not a caught
 //! error named `cause` or `error`.
 use crate::typescript::rules::support::view::Node;
+use crate::engine::nodes::highest;
 
 const CAUGHT_ERROR_NAMES: [&str; 2] = ["cause", "error"];
 const PARAMETER_WRAPPERS: [&str; 3] = ["AssignmentPattern", "RestElement", "TSParameterProperty"];
@@ -28,13 +29,8 @@ fn member_name(owner: Node) -> Option<String> {
 }
 
 fn through_parens(node: Node) -> Node {
-    let mut top = node;
-    while let Some(parent) = top.parent().filter(|parent| parent.is("TSParenthesizedType")) {
-        top = parent;
-    }
-    top
+    highest(node, Node::parent, |parent, _| parent.is("TSParenthesizedType"))
 }
-
 pub fn is_caught_error_slot(node: Node, annotation: Node) -> bool {
     through_parens(node).parent() == Some(annotation) && annotation.parent().and_then(member_name).is_some_and(|name| CAUGHT_ERROR_NAMES.contains(&name.as_str()))
 }

@@ -3,6 +3,7 @@ use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{children, named_children, parent};
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::{ancestor_until, code_children};
 
 const MESSAGE: &str = "Streams that encapsulate a closeable resource should be closed using try-with-resources";
 const CALLS: &[&str] = &["lines", "newDirectoryStream", "list", "walk", "find"];
@@ -50,20 +51,8 @@ fn matching(context: &Context, call: Node) -> bool {
     CALLS.contains(&name) && context.resolver.matches_sig(call, &format!("java.nio.file.Files#{name}(_*)"))
 }
 
-fn enclosing_method(node: Node) -> Option<Node> {
-    let mut at = parent(node);
-    while let Some(up) = at {
-        match up.kind() {
-            "lambda_expression" | "object_creation_expression" => return None,
-            "method_declaration" | "constructor_declaration" => return Some(up),
-            _ => at = parent(up),
-        }
-    }
-    None
-}
-
 fn check_closed(context: &Context, call: Node) -> Outcome {
-    let method = enclosing_method(call);
+    let method = ancestor_until(call, &["method_declaration", "constructor_declaration"], &["lambda_expression", "object_creation_expression"]);
     let mut prev = call;
     let mut path = parent(call);
     while let Some(up) = path {
@@ -127,7 +116,7 @@ pub(super) fn closed_in_finally(context: &Context, declaration: Node, declarator
         return method == "close" && kind.is_some_and(|kind| context.resolver.index.is_subtype(&kind.erased().name(), "java.lang.AutoCloseable"));
     }
     let Some(block) = parent(declaration).filter(|holder| holder.kind() == "block") else { return false };
-    let statements = statements(block);
+    let statements = code_children(block);
     let Some(index) = statements.iter().position(|statement| *statement == declaration) else { return false };
     let Some(next) = statements.get(index + 1).filter(|next| next.kind() == "try_statement") else { return false };
     let Some(finally) = children(*next).into_iter().find(|part| part.kind() == "finally_clause") else { return false };
@@ -162,10 +151,6 @@ fn is_final(context: &Context, declaration: Node, name: &str) -> bool {
         }
     });
     !assigned
-}
-
-fn statements(block: Node) -> Vec<Node> {
-    named_children(block).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
 }
 
 fn stream_type(context: &Context, call: Node) -> &'static str {
@@ -224,7 +209,7 @@ fn variable_fix(context: &Context, call: Node, declarator: Node) -> Fix {
     let Some(value) = named_children(declaration).into_iter().find(|part| part.kind() == "variable_declarator").and_then(|part| part.child_by_field_name("value")) else { return Fix::new() };
     let _ = call;
     let name = named_children(declaration).into_iter().find(|part| part.kind() == "variable_declarator").and_then(|part| part.child_by_field_name("name")).map(|part| context.text(part)).unwrap_or("");
-    let list = statements(block);
+    let list = code_children(block);
     let Some(index) = list.iter().position(|statement| *statement == declaration) else { return Fix::new() };
     let mut last = index;
     for (offset, statement) in list.iter().enumerate().skip(index + 1) {

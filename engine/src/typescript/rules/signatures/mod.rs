@@ -31,20 +31,7 @@ impl<'v> Scope<'_, '_, 'v> {
     }
 }
 
-pub const ASSERTIONS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion", "TSNonNullExpression"];
-pub const ASSERTION_FORMS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression"];
 const FUNCTIONS: &[&str] = &["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
-
-pub fn wrapped<'v>(node: Node<'v>, kinds: &[&str]) -> Option<Node<'v>> {
-    kinds.contains(&node.kind()).then(|| node.node("expression")).flatten()
-}
-
-pub fn unwrap<'v>(mut node: Node<'v>, kinds: &[&str]) -> Node<'v> {
-    while let Some(inner) = wrapped(node, kinds) {
-        node = inner;
-    }
-    node
-}
 
 pub fn is_function(node: Node) -> bool {
     FUNCTIONS.contains(&node.kind())

@@ -7,6 +7,7 @@ use super::Context;
 use crate::engine::source::{ancestor, children, named_children, parent};
 use crate::java::helpers::has_modifier;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::ancestors;
 
 const COMPATIBLE_WITH: &str = "com.google.errorprone.annotations.CompatibleWith";
 
@@ -15,16 +16,8 @@ fn class_like(node: Node) -> bool {
 }
 
 fn enclosing_class(node: Node) -> Option<Node> {
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if class_like(at) {
-            return Some(at);
-        }
-        current = parent(at);
-    }
-    None
+    ancestors(node).find(|at| class_like(*at))
 }
-
 /// Whether the class around is an instance of an enclosing class: javac's `isInner`.
 fn is_inner(class: Node) -> bool {
     if CLASS_LIKE.contains(&class.kind()) && parent(class).is_some_and(|up| matches!(up.kind(), "class_body" | "interface_body" | "enum_body" | "annotation_type_body")) {

@@ -223,15 +223,6 @@ fn warm(resolver: &crate::java::types::scope::Resolver, node: Node) {
     }
 }
 
-fn wildcard(kind: &Type) -> bool {
-    match kind {
-        Type::Wildcard | Type::Bounded(..) => true,
-        Type::Class(_, arguments) => arguments.iter().any(wildcard),
-        Type::Array(element) => wildcard(element),
-        _ => false,
-    }
-}
-
 /// The chain's links have the types the engine reads for them when wildcards are kept, and none comes from a generic
 /// method's inference.
 fn plainly_typed(context: &Context, links: &[Node]) -> bool {
@@ -241,7 +232,7 @@ fn plainly_typed(context: &Context, links: &[Node]) -> bool {
             && link.child_by_field_name("type_arguments").is_none()
             && context.resolver.resolve_call(*link).is_none_or(|call| !call.method.type_parameters.is_empty());
         let same = kept.type_of(*link).is_some_and(|with| Some(&with) == context.resolver.type_of(*link).as_ref());
-        let wild = link.kind() == "method_invocation" && context.resolver.resolve_call(*link).is_none_or(|call| wildcard(&call.method.generic_returns));
+        let wild = link.kind() == "method_invocation" && context.resolver.resolve_call(*link).is_none_or(|call| call.method.generic_returns.has_wildcard());
         let field = link.kind() == "field_access" || link.kind() == "identifier";
         let generic_field = field && matches!(context.resolver.type_of(*link), Some(Type::Class(_, ref arguments)) if !arguments.is_empty());
         same && !wild && !(field && *link != links[0]) && !generic_field && (!generic || *link == links[0])

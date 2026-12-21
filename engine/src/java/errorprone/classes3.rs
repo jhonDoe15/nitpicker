@@ -7,11 +7,12 @@ use super::qualify::qualify;
 use super::Context;
 use super::symbol_key::same_symbol as same_variable;
 use crate::engine::source::{ancestor, children, named_children, parent, walk};
-use crate::java::helpers::has_modifier;
+use crate::java::helpers::{has_modifier, is_anonymous_body};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::type_parameter;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::ancestors;
 
 fn type_parameter_name<'t>(context: &Context, object: Node<'t>) -> Option<Type> {
     if !matches!(object.kind(), "identifier" | "type_identifier") {
@@ -213,17 +214,8 @@ fn member_of_enclosing(context: &Context, own: &str, inner: &str) -> bool {
 
 /// The class a `this` belongs to: the nearest class declaration, or the body of an anonymous class or enum constant.
 fn holder(node: Node) -> Option<Node> {
-    let mut at = parent(node);
-    while let Some(up) = at {
-        let body = up.kind() == "class_body" && parent(up).is_some_and(|holder| matches!(holder.kind(), "object_creation_expression" | "enum_constant"));
-        if body || matches!(up.kind(), "class_declaration" | "enum_declaration" | "record_declaration" | "interface_declaration") {
-            return Some(up);
-        }
-        at = parent(up);
-    }
-    None
+    ancestors(node).find(|up| is_anonymous_body(*up) || matches!(up.kind(), "class_declaration" | "enum_declaration" | "record_declaration" | "interface_declaration"))
 }
-
 pub(super) fn references_outer(context: &Context, class: Node, own: &str) -> bool {
     let index = context.resolver.index;
     let owned = |declaring: &str| declaring == own || index.is_subtype(own, declaring);

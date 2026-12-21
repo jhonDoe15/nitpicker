@@ -6,12 +6,12 @@ mod opened;
 use super::argument;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::react::{defs_of, is_effect_callback, name_of, runs_once};
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::SPACE;
 use regex::Regex;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const RULE: &str = "react-no-leaked-effect-resource";
 const TYPE_WRAPPERS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];

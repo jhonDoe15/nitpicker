@@ -17,6 +17,19 @@ pub enum Type {
 }
 
 impl Type {
+    /// Whether `test` holds for the type or for a part of it: a type argument, an array element or a wildcard bound.
+    pub fn contains(&self, test: &dyn Fn(&Type) -> bool) -> bool {
+        test(self)
+            || match self {
+                Type::Class(_, arguments) => arguments.iter().any(|argument| argument.contains(test)),
+                Type::Array(inner) | Type::Bounded(_, inner) => inner.contains(test),
+                _ => false,
+            }
+    }
+    /// Whether a wildcard, bounded or not, stands anywhere in the type.
+    pub fn has_wildcard(&self) -> bool {
+        self.contains(&|part| matches!(part, Type::Wildcard | Type::Bounded(..)))
+    }
     pub fn class(name: &str) -> Type {
         Type::Class(name.to_string(), Vec::new())
     }

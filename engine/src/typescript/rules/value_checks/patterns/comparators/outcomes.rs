@@ -1,6 +1,6 @@
 //! `comparator-outcomes.mts`: the values a sort comparator returns and the branches it chooses between.
-use crate::typescript::rules::signatures::{ASSERTION_FORMS, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 pub struct Comparator<'v> {
     pub function: Node<'v>,

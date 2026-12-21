@@ -1,9 +1,9 @@
 //! Component and hook names, as `support/component-names.mts` reads them off a function.
 use super::{is_function, name_of};
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const COMPONENT_WRAPPERS: [&str; 3] = ["memo", "forwardRef", "observer"];
 const NULLISH_WRAPPERS: [&str; 3] = ["ChainExpression", "TSNonNullExpression", "TSAsExpression"];

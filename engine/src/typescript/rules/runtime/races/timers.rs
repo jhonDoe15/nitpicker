@@ -8,6 +8,7 @@ use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::timeouts::config::{constant_of, resolve_function};
 use std::collections::HashSet;
+use crate::typescript::rules::support::nodes::is_identifier;
 
 const TIMER_MODULES: &[&str] = &["timers/promises", "node:timers/promises"];
 const EVENT_MODULES: &[&str] = &["events", "node:events"];
@@ -37,9 +38,8 @@ struct Timer {
 }
 
 fn named_in(root: Node, name: &str) -> bool {
-    nodes_in(Some(root)).into_iter().any(|node| node.is("Identifier") && node.name().as_deref() == Some(name))
+    nodes_in(Some(root)).into_iter().any(|node| is_identifier(Some(node), name))
 }
-
 fn timer_executor<'s>(scope: &TimerScope<'_, '_, 's>, node: Node<'s>) -> Option<Timer> {
     if !(node.is("NewExpression") && is_promise_construction(scope.env, Some(node))) {
         return None;

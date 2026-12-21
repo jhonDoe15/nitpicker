@@ -5,6 +5,7 @@ use super::fix_helpers::{add_modifiers, qualify_type, remove_modifiers};
 use crate::engine::source::{children, named_children};
 use std::collections::HashMap;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::ancestors;
 
 pub const BODIES: &[&str] = &["class_body", "interface_body", "enum_body", "annotation_type_body"];
 
@@ -122,18 +123,11 @@ fn grouping_fix(context: &Context, list: &[Node], indices: &[usize]) -> Fix {
 }
 
 fn in_generated_class(context: &Context, node: Node) -> bool {
-    let mut current = crate::engine::source::parent(node);
-    while let Some(at) = current {
-        if matches!(at.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration")
+    ancestors(node).any(|at| {
+        matches!(at.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration")
             && super::hierarchy::has_annotation(context, at, "Generated")
-        {
-            return true;
-        }
-        current = crate::engine::source::parent(at);
-    }
-    false
+    })
 }
-
 pub fn missing_override(context: &Context, node: Node) {
     use super::hierarchy::{declared_method, formals, has_annotation, simple_name, super_method};
     use crate::java::types::model::flag;
