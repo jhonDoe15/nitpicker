@@ -5,7 +5,7 @@ import {
   featureJdks,
   featureVersion,
   installedJdks,
-} from '../../../maven/errorprone/jdk-probe.mts';
+} from '../../../maven/jdk/jdk-probe.mts';
 import { javaCommand } from '../../../maven/programs/java-command.mts';
 import { probeJava } from '../../../maven/programs/probe/java-probe-cache.mts';
 import type { JavaEnvironment, JavaSpawn } from '../../typed/java-values.mts';

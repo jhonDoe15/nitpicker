@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { fieldsOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { compiledMetrics, runMetrics } from './test-support/compiled-metrics.mts';
 
 type Entry = Readonly<Record<string, unknown>>;
@@ -76,7 +77,9 @@ beforeAll(() => {
   if (result.status !== 0) {
     throw new Error(result.stderr);
   }
-  entries = JSON.parse(readFileSync(path.join(root, 'structure.json'), 'utf8')) as Entry[];
+  entries = listOf(parseJson(readFileSync(path.join(root, 'structure.json'), 'utf8'))).map(
+    fieldsOf,
+  );
 });
 
 afterAll(() => {

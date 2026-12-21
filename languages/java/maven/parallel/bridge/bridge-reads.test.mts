@@ -1,5 +1,5 @@
 import { MessageChannel } from 'node:worker_threads';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { messagesOn, remainingMs } from '../calls/bridge-reads.mts';
 
 describe('messagesOn', () => {
@@ -17,13 +17,24 @@ describe('messagesOn', () => {
 });
 
 describe('remainingMs', () => {
-  it('yields the time left while the deadline is ahead', () => {
-    const [first] = remainingMs(Date.now() + 60_000);
+  const NOW = new Date('2030-01-01T00:00:00Z');
 
-    expect(first).toBeGreaterThanOrEqual(59_000);
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('yields the time left while the deadline is ahead', () => {
+    const [first] = remainingMs(NOW.getTime() + 60_000);
+
+    expect(first).toBe(60_000);
   });
 
   it('yields nothing once the deadline has passed', () => {
-    expect(Array.from(remainingMs(Date.now() - 1))).toEqual([]);
+    expect(Array.from(remainingMs(NOW.getTime() - 1))).toEqual([]);
   });
 });

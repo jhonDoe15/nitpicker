@@ -1,7 +1,7 @@
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { archunitFindings, isDemoModule, springArchFindings } from './archunit-findings.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 
@@ -102,9 +102,9 @@ describe('springArchFindings', () => {
       manifest: { springArch: true, spring: true },
       featureLayout: { layout: {}, modulePath: '' },
     });
-    expect(findings).toEqual([
-      expect.objectContaining({ identity: 'A|Manual' }),
-      expect.objectContaining({ identity: 'A|Missing' }),
+    expect(listOf(findings).map((finding) => fieldOf(finding, 'identity'))).toEqual([
+      'A|Manual',
+      'A|Missing',
     ]);
   });
 });

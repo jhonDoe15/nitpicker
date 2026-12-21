@@ -142,7 +142,7 @@ function zip64Values(buffer: Buffer, range: { offset: number; end: number }): nu
       );
 }
 
-export function readEntry(
+function readEntry(
   buffer: Buffer,
   { offset, prefix, base = 0 }: { offset: number; prefix: number; base?: number },
 ): { entry: ZipEntry; next: number } {

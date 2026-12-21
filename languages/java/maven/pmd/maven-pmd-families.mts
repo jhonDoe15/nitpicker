@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { engineLaunch } from '../../../../shared/engine/engine-run.mts';
 import { moduleLaunch } from '../../../../shared/engine/module/module-launch.mts';
@@ -74,7 +74,14 @@ function writeAuxClasspath({
     module.outputDirectory,
     module.testOutputDirectory,
   ]);
-  writeFileSync(file, [...entries].filter((entry) => existsSync(entry)).join('\n'));
+  writeFileSync(file, '');
+  let separator = '';
+  for (const entry of entries) {
+    if (existsSync(entry)) {
+      appendFileSync(file, `${separator}${entry}`);
+      separator = '\n';
+    }
+  }
   return file;
 }
 
@@ -179,20 +186,21 @@ function* customFamily(options: PmdOptions, setup: () => Prepared | undefined): 
   }
 }
 
-function* pmdFamily(options: PmdOptions, setup: () => Prepared | undefined): EngineSteps<void> {
+function* rulesetsToRun(options: PmdOptions, ready: Prepared): EngineSteps<readonly string[]> {
+  const { engine, written } = ready;
+  if (engine !== undefined) {
+    return yield* pmdSteps(engine.pmd, options.environment ?? {});
+  }
+  withoutEngineReports(options.reportDir);
+  return pmdSafeRulesets(written.rulesets, options.reportDir);
+}
+
+function runPmdJava(
+  options: PmdOptions,
+  files: Prepared['files'],
+  rulesets: readonly string[],
+): void {
   const { reportDir, module, tools, spawn, timeoutMs } = options;
-  const ready = setup();
-  if (ready === undefined) {
-    return;
-  }
-  const { files, written, engine } = ready;
-  let rulesets: readonly string[];
-  if (engine === undefined) {
-    withoutEngineReports(reportDir);
-    rulesets = pmdSafeRulesets(written.rulesets, reportDir);
-  } else {
-    rulesets = yield* pmdSteps(engine.pmd, options.environment ?? {});
-  }
   if (rulesets.length === 0) {
     writeFileSync(files.report, EMPTY_SARIF);
     writeFileSync(path.join(reportDir, PMD_LOG), '');
@@ -209,6 +217,13 @@ function* pmdFamily(options: PmdOptions, setup: () => Prepared | undefined): Eng
     timeoutMs,
   });
   writeFileSync(path.join(reportDir, PMD_LOG), textOf(fieldOf(result, 'stderr')));
+}
+
+function* pmdFamily(options: PmdOptions, setup: () => Prepared | undefined): EngineSteps<void> {
+  const ready = setup();
+  if (ready !== undefined) {
+    runPmdJava(options, ready.files, yield* rulesetsToRun(options, ready));
+  }
 }
 
 function once<T>(make: () => T): () => T {

@@ -17,8 +17,8 @@ import {
   reportingCheckstyleConfig,
   withGuardChecks,
 } from '../checkstyle/checkstyle-config.mts';
-import { unformattedCheckstyle } from './rules-plan.mts';
-import { scopedRuleset } from './pmd-rulesets.mts';
+import { unformattedCheckstyle } from '../rulesets/rules-plan.mts';
+import { scopedRuleset } from '../rulesets/pmd-rulesets.mts';
 import {
   ON_ENGINE,
   SPOTBUGS_ENGINE_ARGUMENTS,
@@ -30,7 +30,7 @@ import {
   spotbugsDroppedArguments,
 } from '../spotbugs/detectors/spotbugs-detectors.mts';
 import { STRUCTURE_ENGINE_LOG } from '../structure/structure-engine.mts';
-import { PMD_RULESETS_LIST, PMD_RUN_RULESETS_LIST } from './pmd-guards.mts';
+import { PMD_RULESETS_LIST, PMD_RUN_RULESETS_LIST } from '../rulesets/pmd-guards.mts';
 import { main, writeRules } from './write-rules.mts';
 
 const roots: string[] = [];

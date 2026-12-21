@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../../shared/test-support/temp-projects.mts';
+import { pmdMoments } from './pmd-moments.mts';
 import { pmdSafeRulesets } from './pmd-safe.mts';
 
 const HEAD = '<ruleset name="demo" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">';
@@ -37,18 +38,17 @@ describe('pmdSafeRulesets', () => {
   });
 
   it('reads the set-up moments from the declaring method, constructor or initializer', () => {
+    const post = "nitpicker:runsAt('post-construct')";
+    const request = "nitpicker:runsAt('request', 'construction')";
+    const rule = (xpath: string): string =>
+      `${HEAD}<rule name="Asks"><properties><property name="xpath"><value><![CDATA[\n${xpath}\n]]></value></property></properties></rule></ruleset>`;
     const root = projectWith({
-      'facts.xml': `${HEAD}<rule name="Asks"><properties><property name="xpath"><value><![CDATA[
-//MethodCall[nitpicker:runsAt('post-construct')] | //FieldAccess[nitpicker:runsAt('request', 'construction')]
-]]></value></property></properties></rule></ruleset>`,
+      'facts.xml': rule(`//MethodCall[${post}] | //FieldAccess[${request}]`),
     });
     const [copy] = pmdSafeRulesets([path.join(root, 'facts.xml')], root);
-    const rewritten = readFileSync(copy ?? '', 'utf8');
-    expect(rewritten).not.toContain('nitpicker:');
-    expect(rewritten).toContain("pmd-java:hasAnnotation('jakarta.annotation.PostConstruct')");
-    expect(rewritten).toContain("MemberValuePair[@Name = 'initMethod']");
-    expect(rewritten).toContain('MethodReference[ThisExpression]');
-    expect(rewritten).toContain('self::Initializer[not(@Static = true())]');
+    expect(readFileSync(copy ?? '', 'utf8')).toBe(
+      rule(`//MethodCall[${pmdMoments(post)}] | //FieldAccess[${pmdMoments(request)}]`),
+    );
   });
 
   it('hands back a ruleset with no fact call, and a name it cannot find, as they are', () => {

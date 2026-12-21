@@ -6,7 +6,7 @@ import { useTempProjects } from '../../../../../shared/test-support/temp-project
 import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { NULL_AWAY } from '../engine-checks.mts';
 import { ENGINE_REPORT } from '../engine-diagnostics.mts';
-import { argumentFilesToCompile, errorProneOnEngine } from '../errorprone-engine.mts';
+import { argumentFilesToCompile, errorProneOnEngine, PLAN_RECORD } from '../errorprone-engine.mts';
 import { engineWriting } from '../../test-support/engine-writing.mts';
 import { errorProneLayout, writeDemoSources } from '../../test-support/errorprone-layout.mts';
 import { announceHandBacks, HAND_BACKS_SWITCH, HANDED_BACK_REASON } from './hand-back-plan.mts';
@@ -49,7 +49,7 @@ function reported(reportDir: string): string[] {
 }
 
 function records(reportDir: string): unknown {
-  return parseJson(readFileSync(path.join(reportDir, 'errorprone-plan.json'), 'utf8'));
+  return parseJson(readFileSync(path.join(reportDir, PLAN_RECORD), 'utf8'));
 }
 
 describe('Error Prone and the files the engine hands back', () => {

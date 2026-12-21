@@ -83,5 +83,5 @@ describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')('Spring rules on PMD'
     expect(
       [...report.matchAll(/Sample\.java:(\d+):\s+SpringHttpClientPerCall:/gu)].map((row) => row[1]),
     ).toEqual(['23', '24', '32']);
-  }, 200_000);
+  }, 180_000);
 });

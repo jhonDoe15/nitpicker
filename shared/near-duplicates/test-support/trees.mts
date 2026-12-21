@@ -26,6 +26,17 @@ export function outline(node: TreeNode | undefined): string {
   if (node === undefined) {
     return 'missing';
   }
-  const label = node.value === undefined ? node.kind : `${node.kind}:${node.value}`;
-  return node.children.length === 0 ? label : `${label}(${node.children.map(outline).join(',')})`;
+  const order = [node];
+  for (const current of order) {
+    for (const child of current.children) {
+      order.push(child);
+    }
+  }
+  const texts = new Map<TreeNode, string>();
+  for (const current of order.toReversed()) {
+    const label = current.value === undefined ? current.kind : `${current.kind}:${current.value}`;
+    const inner = current.children.map((child) => texts.get(child) ?? '').join(',');
+    texts.set(current, current.children.length === 0 ? label : `${label}(${inner})`);
+  }
+  return texts.get(node) ?? 'missing';
 }

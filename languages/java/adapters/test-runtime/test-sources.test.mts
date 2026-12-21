@@ -69,7 +69,10 @@ describe('namesMainResource', () => {
 
   it('ignores a literal that only a comment names, and a trailing slash', () => {
     expect([
-      namesMainResource(`// new SchemaRunner("classpath:db/changelog/root.xml");`, roots([CHANGELOG])),
+      namesMainResource(
+        `// new SchemaRunner("classpath:db/changelog/root.xml");`,
+        roots([CHANGELOG]),
+      ),
       namesMainResource(`/* load("classpath:db/changelog/root.xml") */`, roots([CHANGELOG])),
       namesMainResource('load("classpath:db/changelog/root.xml/")', roots([CHANGELOG])),
     ]).toEqual([false, false, false]);
@@ -77,7 +80,10 @@ describe('namesMainResource', () => {
 
   it('accepts plus and at signs in a resource name', () => {
     expect(
-      namesMainResource('load("templates/mail+html@v1.ftl")', roots(['src/main/resources/templates/mail+html@v1.ftl'])),
+      namesMainResource(
+        'load("templates/mail+html@v1.ftl")',
+        roots(['src/main/resources/templates/mail+html@v1.ftl']),
+      ),
     ).toBe(true);
   });
 });

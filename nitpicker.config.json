@@ -55,7 +55,7 @@
       "languages/typescript/preset/head-policy/test-support/policy-fingerprint.mts",
       "languages/java/adapters/java-runner.mts",
       "languages/java/adapters/gradle-reports/gradle-guards.mts",
-      "languages/java/builds/rulesets/write-rules.mts",
+      "languages/java/builds/write-rules/write-rules.mts",
       "languages/typescript/adapters/eslint-runner.mts",
       "languages/typescript/adapters/quality-areas-runner.mts",
       "languages/typescript/fix/lint-worker/lint-worker.mts",
@@ -138,8 +138,13 @@
       "reason": "Each catch reads a file of the analysed project (a manifest, a lockfile, a source file or a tool config) that may be absent or malformed, and a file that cannot be read is the same as no file: the read returns its empty default and the tool that owns the file reports the real problem."
     },
     {
+      "rule": "no-production-runtime",
+      "paths": ["languages/java/adapters/structure-metrics/bound-parameters.test.mts"],
+      "reason": "The code under test is the Java structure helper (languages/java/gradle/StructureMetrics.java), compiled and run by the test's support module; no TypeScript production module takes part."
+    },
+    {
       "rule": "nitpicker/no-node-process-per-test",
-      "paths": ["languages/java/builds/rulesets/write-rules.test.mts"],
+      "paths": ["languages/java/builds/write-rules/write-rules.test.mts"],
       "reason": "The test checks the process boundary itself: the Gradle init script reads the first stdout line of write-rules.mts to learn that SpotBugs may start while the engine still runs."
     },
     {
@@ -249,6 +254,11 @@
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": ["core/diff/cache/findings-cache.mts"],
       "reason": "The cache key says whether the engine is found the way the analyzers this process starts will find it: they inherit this process's environment, so it is the default parameter, and callers and tests can pass their own."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/java/builds/jar-facts/jar-facts.mts"],
+      "reason": "The Java steps of one build run in several processes that share the build's folder through the environment variable the first process sets (build-once.mts); the shared jar facts read it where they are created, and tests pass their own directory."
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",

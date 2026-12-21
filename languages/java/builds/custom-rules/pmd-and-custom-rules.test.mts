@@ -64,9 +64,33 @@ function inputs() {
   return { plan, root, environment: { ...environment, [JAVA_CUSTOM_RULES_VARIABLE]: rules } };
 }
 
+type Setup = ReturnType<typeof inputs>;
+
+function customArguments({ plan, root }: Setup): string[] {
+  return [
+    path.join(root, 'src', 'main'),
+    path.join(root, 'src', 'test'),
+    ...['--custom-rules', path.join(root, 'rules'), '--custom-rules-root', root],
+    ...['--rules', 'custom/no-a', '--classpath', path.join(plan.reportDir, 'aux.txt')],
+    ...['--jdk', plan.javaHome, '--out', path.join(plan.reportDir, CUSTOM_RULES_REPORT)],
+  ];
+}
+
+function pmdArguments({ plan, root }: Setup): string[] {
+  return [
+    path.join(root, 'src', 'main'),
+    path.join(root, 'src', 'test'),
+    ...['--rules', '_XPath', '--classpath', path.join(plan.reportDir, 'aux.txt')],
+    ...['--xpath-rules', path.join(plan.reportDir, 'pmd-engine-rules.json')],
+    ...['--suppress-marker', 'NO-MARKER', '--jdk', plan.javaHome],
+    ...['--out', path.join(plan.reportDir, 'pmd-engine-report.json')],
+  ];
+}
+
 describe('pmdAndCustomRulesOnEngine', () => {
   it('sends the PMD pass and the custom rules to one java-module process', () => {
-    const { plan, root, environment } = inputs();
+    const setup = inputs();
+    const { plan, environment } = setup;
     const engine = engineWriting();
 
     pmdAndCustomRulesOnEngine({ pmd: plan, custom: plan }, environment, {
@@ -74,15 +98,10 @@ describe('pmdAndCustomRulesOnEngine', () => {
       loadCheck: () => loadsFine(),
     });
 
-    expect(engine.started).toHaveLength(1);
-    expect(engine.started[0]?.slice(0, 3)).toStrictEqual(['--jdk', plan.javaHome, 'java-module']);
-    const [custom = [], pmd = []] = engine.families;
-    expect(engine.families).toHaveLength(2);
-    expect(custom[custom.indexOf('--custom-rules-root') + 1]).toBe(root);
-    expect(custom).not.toContain('--xpath-rules');
-    expect(pmd).toContain('--xpath-rules');
-    expect(pmd[pmd.indexOf('--suppress-marker') + 1]).toBe('NO-MARKER');
-    expect(pmd).not.toContain('--custom-rules');
+    expect(
+      engine.started.map((given) => given.filter((item) => !item.endsWith('request.json'))),
+    ).toEqual([['--jdk', plan.javaHome, 'java-module']]);
+    expect(engine.families).toEqual([customArguments(setup), pmdArguments(setup)]);
     expect(parseJson(readFileSync(path.join(plan.reportDir, CUSTOM_RULES_RUN), 'utf8'))).toEqual({
       rules: [{ ...RULE, types: false }],
     });
@@ -108,7 +127,7 @@ describe('pmdAndCustomRulesOnEngine', () => {
       loadCheck: () => loadsFine(),
     });
 
-    expect(rulesets.length).toBeGreaterThan(0);
+    expect(rulesets).toEqual([path.join(plan.reportDir, 'pmd-0-coded.xml')]);
     expect(parseJson(readFileSync(path.join(plan.reportDir, CUSTOM_RULES_RUN), 'utf8'))).toEqual({
       rules: [{ ...RULE, types: false }],
       failure: 'bad rule',
@@ -116,7 +135,8 @@ describe('pmdAndCustomRulesOnEngine', () => {
   });
 
   it('runs the custom rules without a second process when the engine has no PMD rules to run', () => {
-    const { plan, environment } = inputs();
+    const setup = inputs();
+    const { plan, environment } = setup;
     const engine = engineWriting();
 
     pmdAndCustomRulesOnEngine({ pmd: { ...plan, rulesets: [] }, custom: plan }, environment, {
@@ -124,8 +144,6 @@ describe('pmdAndCustomRulesOnEngine', () => {
       loadCheck: () => loadsFine(),
     });
 
-    expect(engine.started).toHaveLength(1);
-    expect(engine.started[0]).toContain('--custom-rules');
-    expect(engine.started[0]).not.toContain('java-module');
+    expect(engine.started).toEqual([['java', ...customArguments(setup)]]);
   });
 });

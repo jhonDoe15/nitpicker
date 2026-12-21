@@ -4,7 +4,7 @@ import { skipWithoutEngine } from './engine-required.mts';
 import {
   type StartRun,
   byErrorProne,
-  ENGINE_OFF,
+  engineOffNotice,
   errorProneRun,
   planKinds,
   removeFolders,
@@ -15,6 +15,17 @@ const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] || 'gradle';
 const FIXTURE = path.resolve(import.meta.dirname, '../../fixtures/spring-project');
 const runs: StartRun[] = [];
+const GRADLE_ENGINE_NOTICES = [
+  engineOffNotice("nitpicker's Checkstyle checks that run on the engine", 'Checkstyle'),
+  engineOffNotice('The copy-paste search', 'PMD CPD'),
+  engineOffNotice("nitpicker's PMD rules that run on the engine", 'PMD'),
+  engineOffNotice('The SpotBugs patterns that run on the engine', 'SpotBugs'),
+  engineOffNotice('The Spring architecture rules', 'ArchUnit'),
+  engineOffNotice(
+    'The structure metrics (method size, nesting, complexity and the CRAP check)',
+    'StructureMetrics',
+  ),
+];
 
 describe.skipIf(!enabled)('a default Gradle run of the Spring fixture', () => {
   afterAll(() => {
@@ -33,8 +44,7 @@ describe.skipIf(!enabled)('a default Gradle run of the Spring fixture', () => {
       'Error Prone did not start for main of the project: the engine ran every check that can report there.',
     ]);
     const [errorProneNotes, engineNotices] = byErrorProne(off.notes);
-    expect(engineNotices.length).toBeGreaterThan(0);
-    expect(engineNotices.filter((note) => !note.includes(ENGINE_OFF))).toEqual([]);
+    expect(engineNotices.toSorted()).toEqual(GRADLE_ENGINE_NOTICES.toSorted());
     expect(errorProneNotes).toEqual([
       expect.stringMatching(
         /^Error Prone compiled all \d+ files of main of the project: no engine\.$/u,

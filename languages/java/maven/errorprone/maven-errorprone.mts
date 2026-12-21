@@ -17,7 +17,7 @@ import {
 import { type Modular, compileSets, isModular } from '../compile-sets/compile-sets.mts';
 import { writeArguments } from './errorprone-arguments.mts';
 import { ERROR_PRONE_SKIPPED } from '../../adapters/reporting/skips/skipped-tools.mts';
-import { errorProneJava, isNoFittingJdk, skipWithoutJdk } from './maven-jdk.mts';
+import { errorProneJava, isNoFittingJdk, skipWithoutJdk } from '../jdk/maven-jdk.mts';
 import { toolHeapFlags, toolSlots } from '../parallel/slots/tool-slots.mts';
 import { analyzesGenerated, generatedRoots } from '../generated/generated-roots.mts';
 import { mavenBudget } from '../../adapters/gradle-wrapper/gradle-budget.mts';

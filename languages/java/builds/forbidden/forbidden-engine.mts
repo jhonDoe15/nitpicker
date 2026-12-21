@@ -10,7 +10,10 @@ import {
   type EngineLog,
   type EngineRun,
 } from '../../../../shared/engine/engine-run.mts';
-import { NO_ENGINE_REASON, noJdkReason } from '../../../../shared/engine/notices/engine-notices.mts';
+import {
+  NO_ENGINE_REASON,
+  noJdkReason,
+} from '../../../../shared/engine/notices/engine-notices.mts';
 
 export type ForbiddenApisEnginePlan = {
   readonly report: string;
@@ -34,9 +37,16 @@ export function forbiddenApisPlanOf(plan: unknown): ForbiddenApisEnginePlan {
   };
 }
 
-function leftToTool(plan: ForbiddenApisEnginePlan, reason: string, log: EngineLog | undefined): false {
+function leftToTool(
+  plan: ForbiddenApisEnginePlan,
+  reason: string,
+  log: EngineLog | undefined,
+): false {
   rmSync(plan.report, { force: true });
-  writeFileSync(path.join(path.dirname(plan.report), FORBIDDEN_ENGINE_LOG), `forbiddenapis runs: ${reason}\n`);
+  writeFileSync(
+    path.join(path.dirname(plan.report), FORBIDDEN_ENGINE_LOG),
+    `forbiddenapis runs: ${reason}\n`,
+  );
   log?.write(`nitpicker: the engine did not check forbidden APIs, forbiddenapis does: ${reason}\n`);
   return false;
 }
@@ -67,7 +77,7 @@ function* engineCall(
   }
 }
 
-export function* forbiddenApisSteps(
+function* forbiddenApisSteps(
   plan: ForbiddenApisEnginePlan,
   environment: EngineEnvironment,
   log?: EngineLog,

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { attempt, valueOr } from '../../../../shared/values/attempt/attempt.mts';
@@ -75,7 +75,7 @@ function written(directory: string, file: string, text: string): void {
   if (!statSync(directory).isDirectory()) {
     return;
   }
-  const staged = `${file}.${String(process.pid)}.${Math.random().toString(36).slice(2)}.tmp`;
+  const staged = `${file}.${String(process.pid)}.${randomUUID()}.tmp`;
   mkdirSync(path.dirname(file), { recursive: true });
   try {
     writeFileSync(staged, text);

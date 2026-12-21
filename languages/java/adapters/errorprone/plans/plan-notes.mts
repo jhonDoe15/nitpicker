@@ -59,7 +59,9 @@ function handBackMessage(record: unknown, set: string, root: string): string | u
   );
 }
 
-function planMessageOf(record: unknown, set: string, of: number, root: string): string | undefined {
+type PlannedSet = { readonly set: string; readonly of: number; readonly root: string };
+
+function planMessageOf(record: unknown, { set, of, root }: PlannedSet): string | undefined {
   const reason = textOf(fieldOf(record, 'reason') ?? '').replace(/\.$/u, '');
   switch (fieldOf(record, 'plan')) {
     case 'none': {
@@ -85,7 +87,7 @@ function planMessage(record: unknown, where: string, root: string): string | und
   if (typeof name !== 'string' || name === '' || of === 0) {
     return undefined;
   }
-  return planMessageOf(record, `${name} of ${where}`, of, root);
+  return planMessageOf(record, { set: `${name} of ${where}`, of, root });
 }
 
 type PlanFile = { readonly records: readonly unknown[] } | { readonly unreadable: string };

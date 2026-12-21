@@ -17,11 +17,9 @@ describe('readPlan', () => {
     expect(readPlan(planFile('{"output":"out.xml","gone":null}'))).toEqual({ output: 'out.xml' });
   });
 
-  it('rejects a plan that is not an object', () => {
-    for (const content of ['[1]', 'null', '"text"']) {
-      const file = planFile(content);
-      expect(() => readPlan(file)).toThrow(`${file} must hold a rule configuration plan object`);
-    }
+  it.each(['[1]', 'null', '"text"'])('rejects the plan %s that is not an object', (content) => {
+    const file = planFile(content);
+    expect(() => readPlan(file)).toThrow(`${file} must hold a rule configuration plan object`);
   });
 
   it('rejects a plan that is not JSON', () => {

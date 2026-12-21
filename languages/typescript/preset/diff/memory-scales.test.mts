@@ -44,7 +44,10 @@ describe('memory scales', () => {
     });
     expect(
       memoryEstimate(
-        { name: 'typescript-typecheck', memoryScale: memoryScaleOf('typescript-typecheck', SERVED) },
+        {
+          name: 'typescript-typecheck',
+          memoryScale: memoryScaleOf('typescript-typecheck', SERVED),
+        },
         `${root}/app`,
         () => 0,
       ).total,

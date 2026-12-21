@@ -3,7 +3,7 @@ import path from 'node:path';
 import { javaCommand } from '../maven-command.mts';
 import { runJava } from '../programs/java-command.mts';
 import { compiledProgram } from '../programs/helper-programs.mts';
-import { skipWithoutJdk, sourceLevel, structureJava } from '../errorprone/maven-jdk.mts';
+import { skipWithoutJdk, sourceLevel, structureJava } from '../jdk/maven-jdk.mts';
 import { STRUCTURE_SKIPPED } from '../../adapters/reporting/skips/skipped-tools.mts';
 import { relativeTo } from '../module/module-paths.mts';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';

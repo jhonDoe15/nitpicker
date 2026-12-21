@@ -9,6 +9,7 @@ import {
   errorPronePlanOf,
   errorProneOnEngine,
   javaHomeOf,
+  PLAN_RECORD,
   type ErrorProneEnginePlan,
 } from './errorprone-engine.mts';
 import { zipOf } from '../../../../shared/test-support/archives/zip-writer.mts';
@@ -70,7 +71,7 @@ function setup(...lines: readonly string[]): Setup {
 }
 
 function planRecordsOf(plan: ErrorProneEnginePlan): unknown {
-  return parseJson(readFileSync(path.join(plan.reportDir, 'errorprone-plan.json'), 'utf8'));
+  return parseJson(readFileSync(path.join(plan.reportDir, PLAN_RECORD), 'utf8'));
 }
 
 function rowIn(file: string, rule: string) {

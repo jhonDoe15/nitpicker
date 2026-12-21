@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { pathInside as untypedPathInside } from '../../../../../shared/filesystem.mts';
+import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { keepResults } from '../../jpa/jpa-source-filters.mts';
 import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
@@ -16,16 +17,16 @@ function uriOf(result: SarifResult): unknown {
   return result.locations?.[0]?.physicalLocation?.artifactLocation?.uri;
 }
 
-function countLines(file: string): number {
-  try {
-    if (!statSync(file).isFile()) {
-      return Infinity;
-    }
-    const lines = readFileSync(file, 'utf8').split(/\r\n?|\n/u);
-    return lines.at(-1) === '' ? lines.length - 1 : lines.length;
-  } catch {
+function readLineCount(file: string): number {
+  if (!statSync(file).isFile()) {
     return Infinity;
   }
+  const lines = readFileSync(file, 'utf8').split(/\r\n?|\n/u);
+  return lines.at(-1) === '' ? lines.length - 1 : lines.length;
+}
+
+function countLines(file: string): number {
+  return valueOr(() => readLineCount(file), Infinity);
 }
 
 function lastSourceLine(file: string, counts: Map<string, number>): number {
@@ -46,7 +47,7 @@ function generatedBytecode(
   if (file.endsWith('.groovy')) {
     return generatedGroovyMember(result);
   }
-  if (!file.endsWith('.kt') && !file.endsWith('.kts')) {
+  if (!(file.endsWith('.kt') || file.endsWith('.kts'))) {
     return false;
   }
   const line = fieldOf(result.locations?.[0]?.physicalLocation?.region, 'startLine');

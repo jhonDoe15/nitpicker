@@ -6,7 +6,7 @@ import { withDeclaredSpring, withFeatureFolders } from '../spring/arch-rules-gat
 import { moduleManifest, usesReactor, writeManifest } from '../manifest/maven-manifest.mts';
 import { ownSourceRoots } from '../../adapters/red-base/tests-failed.mts';
 import { runErrorProne } from '../errorprone/maven-errorprone.mts';
-import { parserJava, sourceLevel } from '../errorprone/maven-jdk.mts';
+import { parserJava, sourceLevel } from '../jdk/maven-jdk.mts';
 import { analyzeKotlinModule } from '../kotlin/kotlin-module.mts';
 import { runToolsConcurrently } from '../parallel/concurrent-tools.mts';
 import { runJdeps, runStructure } from '../parallel/module-metrics.mts';

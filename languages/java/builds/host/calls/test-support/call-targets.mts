@@ -67,9 +67,12 @@ export function crashingLoudly(): void {
   process.exit(CRASH_EXIT_CODE);
 }
 
-export function rejecting(): void {
-  const value: unknown = 'plain text';
+function thrown(value: unknown): never {
   throw value;
+}
+
+export function rejecting(): void {
+  thrown('plain text');
 }
 
 export function stackless(): void {

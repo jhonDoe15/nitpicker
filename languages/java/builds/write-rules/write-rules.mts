@@ -5,14 +5,14 @@ import {
   nitpickerCheckstyleConfig,
   reportingCheckstyleConfig,
   unformattedCheckstyle,
-} from './rules-plan.mts';
+} from '../rulesets/rules-plan.mts';
 import {
   planText,
   readPlan,
   type RulesPlan,
   writeCheckstyleGuards,
-} from '../engine-families/plan-file.mts';
-import { writePmdGuards, writeRunRulesets } from './pmd-guards.mts';
+} from '../rulesets/plan-file.mts';
+import { writePmdGuards, writeRunRulesets } from '../rulesets/pmd-guards.mts';
 import { pmdAndCustomRulesOnEngine } from '../custom-rules/pmd-and-custom-rules.mts';
 import { errorProneOnEngine, errorPronePlanOf } from '../errorprone/errorprone-engine.mts';
 import { cpdOnEngine, cpdPlanOf } from '../cpd/cpd-engine.mts';

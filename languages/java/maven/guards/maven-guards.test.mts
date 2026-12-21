@@ -170,7 +170,10 @@ describe.skipIf(process.platform === 'win32')('runGuards forbiddenapis', () => {
     );
     chmodSync(engine, 0o755);
     const { module, reportDir } = moduleOf(root, ['demo/App.class']);
-    writeFileSync(path.join(reportDir, 'forbidden-apis-engine-log.txt'), 'forbiddenapis runs: old\n');
+    writeFileSync(
+      path.join(reportDir, 'forbidden-apis-engine-log.txt'),
+      'forbiddenapis runs: old\n',
+    );
 
     runGuards(
       {
@@ -183,7 +186,9 @@ describe.skipIf(process.platform === 'win32')('runGuards forbiddenapis', () => {
       { projectRoot: root, baselineRoot: undefined, reactor: [] },
     );
 
-    expect(readFileSync(path.join(reportDir, 'forbidden-apis.txt'), 'utf8')).toBe('from the engine\n');
+    expect(readFileSync(path.join(reportDir, 'forbidden-apis.txt'), 'utf8')).toBe(
+      'from the engine\n',
+    );
     expect(readFileSync(path.join(reportDir, 'forbidden-apis-engine-log.txt'), 'utf8')).toBe(
       'the engine wrote this report\n',
     );

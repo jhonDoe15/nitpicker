@@ -142,6 +142,30 @@ export function recordedWhole(
   writeFileSync(planFile, JSON.stringify(unrun));
 }
 
+export type EngineRunFiles = {
+  readonly reportFile: string;
+  readonly planFile: string;
+  readonly binary: string;
+};
+
+/** What a run of the engine needs, or `undefined` once every source set is recorded as compiled whole. */
+export function engineRunFilesOf(
+  plan: ErrorProneEnginePlan,
+  environment: Environment,
+  log: ErrorProneHooks['log'],
+): EngineRunFiles | undefined {
+  const reportFile = path.join(plan.reportDir, ENGINE_REPORT);
+  const planFile = path.join(plan.reportDir, PLAN_RECORD);
+  rmSync(reportFile, { force: true });
+  const binary = findEngine(environment);
+  if (binary === undefined || !engineReadsJdk(plan.javaHome)) {
+    const reason = binary === undefined ? 'no engine' : 'no jmods or lib/modules';
+    recordedWhole(plan, { reason, planFile }, log);
+    return undefined;
+  }
+  return { reportFile, planFile, binary };
+}
+
 /**
  * Runs the engine's Error Prone checks per arguments file and writes its rows to `errorprone-engine.json`, and
  * the plan of every arguments file with its reason to `errorprone-plan.json` beside it, so the reason Error Prone
@@ -155,15 +179,11 @@ export function errorProneOnEngine(
   environment: Environment,
   hooks: ErrorProneHooks = {},
 ): void {
-  const reportFile = path.join(plan.reportDir, ENGINE_REPORT);
-  const planFile = path.join(plan.reportDir, PLAN_RECORD);
-  rmSync(reportFile, { force: true });
-  const binary = findEngine(environment);
-  if (binary === undefined || !engineReadsJdk(plan.javaHome)) {
-    const reason = binary === undefined ? 'no engine' : 'no jmods or lib/modules';
-    recordedWhole(plan, { reason, planFile }, hooks.log);
+  const files = engineRunFilesOf(plan, environment, hooks.log);
+  if (files === undefined) {
     return;
   }
+  const { reportFile, planFile, binary } = files;
   const { launch, width } = setsLaunch(plan.argumentFiles.length, hooks);
   const shared = { binary, javaHome: plan.javaHome, environment, launch };
   const sets = runSets(plan.argumentFiles, shared, { ...hooks, start: startDiagnostics, width });

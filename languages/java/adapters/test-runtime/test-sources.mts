@@ -18,7 +18,8 @@ export function namesProductionCode(text: string, names: ReadonlySet<string>): b
   return [...text.matchAll(NAME_LITERAL)].some((match) => names.has(match[1] ?? ''));
 }
 
-const RESOURCE_LITERAL = /"(?:classpath\*?:)?\/*([\w.\-+@/]*[\w.\-+@])"/gu;
+const RESOURCE_LITERAL = /"(?:classpath\*?:)?([\w.\-+@/]*[\w.\-+@])"/gu;
+const LEADING_SLASHES = /^\/+/u;
 const LINE_COMMENT = /^\s*\/\/.*$/gmu;
 const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//gu;
 
@@ -33,13 +34,15 @@ function isMainResource(relative: string, { main, test, isFile }: ResourceRoots)
   if (!plain || relative.split('/').includes('..')) {
     return false;
   }
-  const inside = (root: string): boolean => isFile(`${root.replace(/\/+$/u, '')}/${relative}`);
+  function inside(root: string): boolean {
+    return isFile(`${root.replace(/\/+$/u, '')}/${relative}`);
+  }
   return main.some(inside) && !test.some(inside);
 }
 
 export function namesMainResource(text: string, roots: ResourceRoots): boolean {
   const code = text.replaceAll(BLOCK_COMMENT, '').replaceAll(LINE_COMMENT, '');
   return [...code.matchAll(RESOURCE_LITERAL)].some((match) =>
-    isMainResource(match[1] ?? '', roots),
+    isMainResource((match[1] ?? '').replace(LEADING_SLASHES, ''), roots),
   );
 }
