@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fetchedBuild } from './static-build.mts';
-import { probeBinary } from './probe.mts';
+import { firstUsableBinary, type ProbeFailure } from './probe.mts';
 import { type Libc, runningLibc } from './libc.mts';
 import { noteReplacedTool } from './replaced-tool-notice.mts';
 import { resolveTool } from '../tool-resolution.mts';
@@ -32,23 +32,13 @@ export function installedBinary(root: string, name: string): string | undefined 
   }
 }
 
-type Failure = { readonly name: string; readonly reason: string };
-
 export function usableJscpdBinary(
   packages: readonly string[],
   locate: (name: string) => string | undefined,
-): { readonly file: string; readonly failures: readonly Failure[] } {
-  const failures: Failure[] = [];
-  for (const name of packages) {
-    const file = locate(name);
-    if (file === undefined) {
-      continue;
-    }
-    const probe = probeBinary(file);
-    if (probe.usable) {
-      return { file, failures };
-    }
-    failures.push({ name, reason: probe.reason });
+): { readonly file: string; readonly failures: readonly ProbeFailure[] } {
+  const { file, failures } = firstUsableBinary(packages, locate);
+  if (file !== undefined) {
+    return { file, failures };
   }
   const named =
     failures.length === 0

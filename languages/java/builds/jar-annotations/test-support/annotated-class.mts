@@ -1,13 +1,13 @@
 type Name = string | { readonly index: number } | { readonly raw: string };
 
-export type ValueSpec =
+type ValueSpec =
   | { readonly kind: 'string'; readonly text: Name }
   | { readonly kind: 'enum' }
   | { readonly kind: 'int' }
   | { readonly kind: 'annotation'; readonly annotation: AnnotationSpec }
   | { readonly kind: 'array'; readonly items: readonly ValueSpec[] };
 
-export type AnnotationSpec = {
+type AnnotationSpec = {
   readonly type: Name;
   readonly strings?: Readonly<Record<string, string | readonly string[]>>;
   readonly elements?: readonly { readonly name: Name; readonly value: ValueSpec }[];
@@ -146,8 +146,10 @@ function parameterAttribute(
   ]);
 }
 
+const SKIPPED_BYTES = Buffer.from([1, 2, 3]);
+
 function skippedAttribute(constants: Constants, name: Name): Buffer {
-  return Buffer.concat([u2(indexOf(constants, name)), u4(3), Buffer.from([1, 2, 3])]);
+  return Buffer.concat([u2(indexOf(constants, name)), u4(SKIPPED_BYTES.length), SKIPPED_BYTES]);
 }
 
 function attribute(constants: ReturnType<typeof pool>, specs: readonly AnnotationSpec[]): Buffer {

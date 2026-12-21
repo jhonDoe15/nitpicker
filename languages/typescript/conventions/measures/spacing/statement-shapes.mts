@@ -1,6 +1,6 @@
 import type TypeScript from 'typescript';
 import { cachedValue } from '../../../../../shared/values/caching/cached-value.mts';
-import { type Boundary } from '../../../../../shared/conventions/spacing-boundary.mts';
+import { type Boundary } from '../../../../../shared/conventions/spacing/spacing-boundary.mts';
 
 const SHAPE = {
   block: 'block',

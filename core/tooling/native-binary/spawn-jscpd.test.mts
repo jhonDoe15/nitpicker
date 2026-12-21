@@ -1,4 +1,4 @@
-import { chmodSync, writeFileSync } from 'node:fs';
+import { chmodSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../shared/test-support/temp-projects.mts';
@@ -22,13 +22,17 @@ describe.skipIf(process.platform === 'win32')('running jscpd', () => {
     const root = projectWith({ 'ok.sh': '#!/bin/sh\nexit 0\n' });
     chmodSync(path.join(root, 'ok.sh'), EXECUTABLE_MODE);
 
-    expect(spawnJscpd(request(path.join(root, 'ok.sh'), root))).toBeUndefined();
+    expect(() => {
+      spawnJscpd(request(path.join(root, 'ok.sh'), root));
+    }).not.toThrow();
   });
 
   it('throws the start error of a binary that cannot start', () => {
     const root = projectWith({ keep: '' });
 
-    expect(() => spawnJscpd(request(path.join(root, 'missing'), root))).toThrow('ENOENT');
+    expect(() => {
+      spawnJscpd(request(path.join(root, 'missing'), root));
+    }).toThrow('ENOENT');
   });
 
   it('names the failure, and where it happened when that is given', () => {
@@ -36,9 +40,11 @@ describe.skipIf(process.platform === 'win32')('running jscpd', () => {
     chmodSync(path.join(root, 'bad.sh'), EXECUTABLE_MODE);
     const bad = path.join(root, 'bad.sh');
 
-    expect(() => spawnJscpd(request(bad, root))).toThrow('jscpd exited with 2: clones');
-    expect(() => spawnJscpd(request(bad, root, 'src'))).toThrow(
-      'jscpd exited with 2 in src: clones',
-    );
+    expect(() => {
+      spawnJscpd(request(bad, root));
+    }).toThrow('jscpd exited with 2: clones');
+    expect(() => {
+      spawnJscpd(request(bad, root, 'src'));
+    }).toThrow('jscpd exited with 2 in src: clones');
   });
 });

@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isImport } from '../typed/node-views.mts';
-import { type Boundary } from '../../../../../../shared/conventions/spacing-boundary.mts';
+import { type Boundary } from '../../../../../../shared/conventions/spacing/spacing-boundary.mts';
 
 const DECLARATIONS = new Set<string>([
   AST_NODE_TYPES.ClassDeclaration,

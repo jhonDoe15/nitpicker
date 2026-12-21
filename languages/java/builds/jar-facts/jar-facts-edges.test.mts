@@ -21,9 +21,9 @@ describe('shared build folder of the run', () => {
     expect(sharedDirectory()).toBe('/shared/run');
     vi.stubEnv(SHARED_BUILD_DIRECTORY_ENVIRONMENT, '');
     expect(sharedDirectory()).toBeUndefined();
-    vi.unstubAllEnvs();
-    delete process.env[SHARED_BUILD_DIRECTORY_ENVIRONMENT];
+    vi.stubEnv(SHARED_BUILD_DIRECTORY_ENVIRONMENT, undefined);
     expect(sharedDirectory()).toBeUndefined();
+    vi.unstubAllEnvs();
   });
 
   it('is used by the default facts of the process', () => {
@@ -46,7 +46,7 @@ describe('digests and facts that failed', () => {
     const facts = createJarFacts({ directory: () => undefined });
 
     expect(facts.digestOf(jar)).toBe(facts.digestOf(jar));
-    expect(() => facts.digestOf(path.join(root, 'gone.jar'))).toThrow();
+    expect(() => facts.digestOf(path.join(root, 'gone.jar'))).toThrow('ENOENT');
     expect(jarKey(path.join(root, 'gone.jar'))).toBeUndefined();
   });
 

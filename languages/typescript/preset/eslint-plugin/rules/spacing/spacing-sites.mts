@@ -3,7 +3,7 @@ import { boundaryBetween } from './statement-kinds.mts';
 import {
   hasBlankLine,
   type Boundary,
-} from '../../../../../../shared/conventions/spacing-boundary.mts';
+} from '../../../../../../shared/conventions/spacing/spacing-boundary.mts';
 
 export type SpacingSite = {
   readonly next: TSESTree.Node;

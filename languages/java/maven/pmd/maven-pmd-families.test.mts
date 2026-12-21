@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { runPmd } from './maven-pmd-families.mts';
 
@@ -32,7 +33,11 @@ describe('runPmd', () => {
 
     runPmd(optionsFor(basedir, reportDir));
 
-    expect(readFileSync(path.join(reportDir, 'pmd.sarif'), 'utf8')).toContain('"runs"');
+    expect(
+      Array.isArray(
+        fieldOf(parseJson(readFileSync(path.join(reportDir, 'pmd.sarif'), 'utf8')), 'runs'),
+      ),
+    ).toBe(true);
   });
 
   it('throws the failure of the shared setup that both families hit', () => {

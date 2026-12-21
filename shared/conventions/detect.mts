@@ -13,6 +13,21 @@ function isPinned(pinned: Readonly<Record<string, unknown>>, id: string): boolea
   return Object.hasOwn(pinned, id) && pinned[id] !== undefined;
 }
 
+function candidatesOf(
+  measured: readonly Convention[],
+  source: ConventionSource | undefined,
+  excluded: readonly { test(file: string): boolean }[],
+  options: { readonly unreadable?: true },
+): string[] {
+  if (measured.length === 0) {
+    return [];
+  }
+  if (source === undefined) {
+    throw new TypeError('detectConventions needs a source to measure conventions');
+  }
+  return source.paths(options).filter((file) => !excluded.some((glob) => glob.test(file)));
+}
+
 export function detectConventions({
   definitions,
   source,
@@ -28,18 +43,9 @@ export function detectConventions({
 }): Record<string, DetectedEntry> {
   const measured = definitions.filter((definition) => !isPinned(pinned, definition.id));
   const excluded = exclude.map((glob) => globMatcher(glob));
-  function candidatesOf(options: { readonly unreadable?: true }): string[] {
-    if (measured.length === 0) {
-      return [];
-    }
-    if (source === undefined) {
-      throw new TypeError('detectConventions needs a source to measure conventions');
-    }
-    return source.paths(options).filter((file) => !excluded.some((glob) => glob.test(file)));
-  }
-  const readable = candidatesOf({});
+  const readable = candidatesOf(measured, source, excluded, {});
   const named = measured.some(({ nameOnly }) => nameOnly === true)
-    ? candidatesOf({ unreadable: true })
+    ? candidatesOf(measured, source, excluded, { unreadable: true })
     : [];
   const samples = new Map(
     measured.map((definition): [string, string[]] => [

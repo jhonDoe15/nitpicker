@@ -42,3 +42,23 @@ function runProbe(file: string, args: readonly string[]): BinaryProbe {
 export function probeBinary(file: string, args: readonly string[] = ['--version']): BinaryProbe {
   return cachedValue(probes, identityOf(file, args), () => runProbe(file, args));
 }
+
+export type ProbeFailure = { readonly name: string; readonly reason: string };
+
+export function firstUsableBinary(
+  packages: readonly string[],
+  locate: (name: string) => string | undefined,
+): { readonly file: string | undefined; readonly failures: readonly ProbeFailure[] } {
+  const failures: ProbeFailure[] = [];
+  for (const name of packages) {
+    const file = locate(name);
+    const probe = file === undefined ? undefined : probeBinary(file);
+    if (file !== undefined && probe?.usable === true) {
+      return { file, failures };
+    }
+    if (probe !== undefined && !probe.usable) {
+      failures.push({ name, reason: probe.reason });
+    }
+  }
+  return { file: undefined, failures };
+}

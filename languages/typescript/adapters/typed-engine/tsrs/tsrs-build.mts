@@ -1,5 +1,5 @@
 import { type Libc } from '../../../../../core/tooling/native-binary/libc.mts';
-import { probeBinary } from '../../../../../core/tooling/native-binary/probe.mts';
+import { firstUsableBinary } from '../../../../../core/tooling/native-binary/probe.mts';
 import { noteReplacedTool } from '../../../../../core/tooling/native-binary/replaced-tool-notice.mts';
 
 type Failure = { readonly tool: string; readonly reason: string };
@@ -23,31 +23,21 @@ export function tsrsPackages(
   return libc === 'glibc' ? [`@tsrs/linux-${arch}-gnu`, musl] : [musl];
 }
 
-function noteReplaced(failures: readonly Failure[], name: string): void {
-  for (const failure of failures) {
-    noteReplacedTool(failure.tool, failure.reason, name);
-  }
-}
-
 export function resolveTsrs(
   packages: readonly string[],
   locate: TsrsLocator,
   tool = 'tsrs',
 ): TsrsResolution {
-  const failures: Failure[] = [];
-  for (const name of packages) {
-    const file = locate(name);
-    if (file === undefined) {
-      continue;
-    }
-    const probe = probeBinary(file);
-    if (probe.usable) {
-      noteReplaced(failures, name);
-      return { file, failure: undefined };
-    }
-    failures.push({ tool: `${tool} (${name})`, reason: probe.reason });
+  const { file, failures } = firstUsableBinary(packages, locate);
+  const named = failures.map(({ name, reason }) => ({ tool: `${tool} (${name})`, reason }));
+  if (file === undefined) {
+    return { file, failure: named[0] };
   }
-  return { file: undefined, failure: failures[0] };
+  const chosen = packages.find((name) => locate(name) === file) ?? '';
+  for (const failure of named) {
+    noteReplacedTool(failure.tool, failure.reason, chosen);
+  }
+  return { file, failure: undefined };
 }
 
 export function noteTsrsReplacedByTsgo(resolution: TsrsResolution): void {

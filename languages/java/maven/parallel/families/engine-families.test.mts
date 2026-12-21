@@ -204,7 +204,7 @@ describe('runEngineFamilies with Error Prone, PMD and custom rules', () => {
 
 describe('familiesFrom', () => {
   function* steps(): Generator<never, void, never> {
-    return undefined;
+    yield* [];
   }
 
   it('takes a list of engine steps whole, and a list with a finisher as it is', () => {
