@@ -1,7 +1,7 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { CONFIG_FILE_NAME, configError } from '../../../shared/config.mts';
-import { PRESETS, PRESET_TITLES } from '../../../shared/reference/entry.mts';
+import { PRESETS, presetTitle } from '../../../shared/reference/entry.mts';
 import {
   entryFacts,
   entryLinks,
@@ -264,7 +264,7 @@ function rulesText(
   const filter = labelFilter(labels);
   const labeled = filter === undefined ? '' : ` labeled ${filterText(filter)}`;
   return (
-    `${PRESET_TITLES[preset] ?? preset} preset: ${String(listed.length)} ${fixable ? 'fixable ' : ''}rules${labeled}. ` +
+    `${presetTitle(preset)} preset: ${String(listed.length)} ${fixable ? 'fixable ' : ''}rules${labeled}. ` +
     'nitpicker explain <tool/rule> describes one.\n' +
     listed.map((entry) => `${ruleLine(entry, preset, fixable)}\n`).join('')
   );

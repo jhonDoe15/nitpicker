@@ -1,3 +1,5 @@
+import type { PresetId } from '../../languages/presets.mts';
+
 const NUMBER = String.raw`\.?\d(?:\w|(?<=[eE])[+-]|\.(?!\.))*`;
 const NAME = String.raw`[\p{L}_][\p{L}\p{N}_]*`;
 const PYTHON_STRING =
@@ -31,7 +33,7 @@ function tokenizer({
   );
 }
 
-export type ScannedSyntax = 'python' | 'kotlin' | 'java' | 'go';
+export type ScannedSyntax = Extract<PresetId, 'python' | 'kotlin' | 'java' | 'go'>;
 
 export type Token = {
   readonly kind: string;

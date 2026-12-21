@@ -1,28 +1,31 @@
+import {
+  PRESET_DESCRIPTORS,
+  isPresetId,
+  type LanguageId,
+} from '../../shared/languages/presets.mts';
 import type { LanguageEntry, LanguageModule } from './language-entry.mts';
 
 type Loader = () => Promise<LanguageModule>;
 
-const LOADERS: Readonly<Record<string, Loader>> = {
+const LOADERS: Readonly<Partial<Record<LanguageId, Loader>>> = {
   java: () => import('../../languages/java/entry.mts'),
   python: () => import('../../languages/python/entry.mts'),
   go: () => import('../../languages/go/entry.mts'),
   rust: () => import('../../languages/rust/entry.mts'),
 };
 
-const LANGUAGE_OF_PRESET: Readonly<Record<string, string>> = {
-  java: 'java',
-  kotlin: 'java',
-  python: 'python',
-  go: 'go',
-  rust: 'rust',
-};
+function hasLoader(language: string): language is LanguageId {
+  return Object.hasOwn(LOADERS, language);
+}
 
 const loaded = new Map<string, LanguageEntry>();
 
 function languageOfPreset(preset: string | undefined): string | undefined {
-  return preset !== undefined && Object.hasOwn(LANGUAGE_OF_PRESET, preset)
-    ? LANGUAGE_OF_PRESET[preset]
-    : undefined;
+  if (!isPresetId(preset)) {
+    return undefined;
+  }
+  const { language } = PRESET_DESCRIPTORS[preset];
+  return hasLoader(language) ? language : undefined;
 }
 
 function missingLanguages(presets: readonly (string | undefined)[]): string[] {

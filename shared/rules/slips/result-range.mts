@@ -1,9 +1,10 @@
+import type { PresetId } from '../../languages/presets.mts';
 import { declaredTypes, isCollectionKind, kindOfType } from '../decided/models/types.mts';
 import { nodesOf } from '../../near-duplicates/tree/nodes.mts';
 import { chainOf } from '../../traversal.mts';
 import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 
-type Language = 'kotlin' | 'java' | 'go' | 'python' | 'typescript';
+type Language = Extract<PresetId, 'kotlin' | 'java' | 'go' | 'python' | 'typescript'>;
 type Types = ReadonlyMap<string, string>;
 type Relation = { node: TreeNode; call: TreeNode; operator: string; number: number };
 export type ResultRangeSlip = { node: TreeNode; subject: string; fix: string };
@@ -19,7 +20,7 @@ const FLIPPED = new Map([
   ['>', '<'],
   ['>=', '<='],
 ]);
-const SIGN_ONLY: Readonly<Record<string, ReadonlySet<string>>> = {
+const SIGN_ONLY: Readonly<Partial<Record<Language, ReadonlySet<string>>>> = {
   kotlin: new Set(['compareTo', COMPARE, 'compareValues']),
   typescript: new Set(['localeCompare', COMPARE]),
 };

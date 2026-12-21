@@ -1,3 +1,4 @@
+import type { PresetId } from '../languages/presets.mts';
 import { DEAD_CODE_RULES, FUNCTION_STRUCTURE_LIMITS, RULE_IDS } from '../policy.mts';
 import {
   CHANGE_HISTORY_TOOL,
@@ -142,7 +143,7 @@ const JVM_ANALYZER_TOOLS = [
   FACTS_TOOL,
 ];
 
-export const PRESET_TOOLS: Readonly<Record<string, readonly string[]>> = {
+export const PRESET_TOOLS: Readonly<Record<PresetId, readonly string[]>> = {
   typescript: TYPESCRIPT_TOOLS,
   javascript: TYPESCRIPT_TOOLS,
   java: JVM_ANALYZER_TOOLS,

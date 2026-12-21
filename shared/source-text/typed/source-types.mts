@@ -1,3 +1,4 @@
+import type { PresetId } from '../../languages/presets.mts';
 type TokenKind =
   'word' | 'op' | 'string' | 'piece' | 'number' | 'regex' | 'comment' | 'continuation' | 'layout';
 
@@ -25,7 +26,7 @@ export type StringKind = {
   readonly template?: true;
 };
 
-export type LanguageName = 'python' | 'javascript' | 'java' | 'kotlin' | 'go';
+export type LanguageName = Extract<PresetId, 'python' | 'javascript' | 'java' | 'kotlin' | 'go'>;
 
 export type SourceLanguage = {
   readonly name: LanguageName;
