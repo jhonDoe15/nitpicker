@@ -39,6 +39,19 @@ function lastSourceLine(file: string, counts: Map<string, number>): number {
   return count;
 }
 
+function lineOf(result: SarifResult): unknown {
+  return fieldOf(result.locations?.[0]?.physicalLocation?.region, 'startLine');
+}
+
+function outsideKotlinSource(
+  result: SarifResult,
+  file: string,
+  counts: Map<string, number>,
+): boolean {
+  const line = lineOf(result);
+  return typeof line === 'number' && (line < 1 || line > lastSourceLine(file, counts));
+}
+
 function generatedBytecode(
   result: SarifResult,
   file: string,
@@ -47,22 +60,20 @@ function generatedBytecode(
   if (file.endsWith('.groovy')) {
     return generatedGroovyMember(result);
   }
-  if (!(file.endsWith('.kt') || file.endsWith('.kts'))) {
-    return false;
-  }
-  const line = fieldOf(result.locations?.[0]?.physicalLocation?.region, 'startLine');
-  return typeof line === 'number' && (line < 1 || line > lastSourceLine(file, counts));
+  return (
+    (file.endsWith('.kt') || file.endsWith('.kts')) && outsideKotlinSource(result, file, counts)
+  );
+}
+
+function dollarMember(result: SarifResult): boolean {
+  const qualified = result.locations?.[0]?.logicalLocations?.[0]?.fullyQualifiedName ?? '';
+  const [signature = ''] = qualified.split('(', 1);
+  return signature.slice(signature.lastIndexOf('.') + 1).startsWith('$');
 }
 
 function generatedGroovyMember(result: SarifResult): boolean {
-  const location = result.locations?.[0];
-  const line = fieldOf(location?.physicalLocation?.region, 'startLine');
-  if (typeof line !== 'number' || line < 1) {
-    return true;
-  }
-  const qualified = location?.logicalLocations?.[0]?.fullyQualifiedName ?? '';
-  const [signature = ''] = qualified.split('(', 1);
-  return signature.slice(signature.lastIndexOf('.') + 1).startsWith('$');
+  const line = lineOf(result);
+  return typeof line !== 'number' || line < 1 || dollarMember(result);
 }
 
 function fromEngine(result: SarifResult): boolean {
