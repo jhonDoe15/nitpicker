@@ -131,6 +131,8 @@ nitpicker-engine java-design-facts --out <file> --project <folder> --files <list
 nitpicker-engine typescript-gather-sources --request <file> --out <file>"),
     internal("typescript-knip-plugins", "knip's plugin inputs of a workspace", "\
 nitpicker-engine typescript-knip-plugins --dir <workspace> [--config <file>] [--production]"),
+    internal("typescript-knip-installed", "knip's host dependencies, installed binaries and bundled types of a workspace", "\
+nitpicker-engine typescript-knip-installed --dir <workspace> [--production]"),
     internal("typescript-knip-unused-files", "knip's unused files of a workspace", "\
 nitpicker-engine typescript-knip-unused-files --dir <workspace> [--config <file>] [--production]"),
     internal("typescript-knip-unused-exports", "knip's unused exports, types, enum members and duplicates of a workspace", "\

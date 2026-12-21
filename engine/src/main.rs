@@ -80,6 +80,7 @@ fn run(command: &str, rest: &[String]) {
         "typescript-estree" => cli::typescript::estree(rest),
         "typescript-gather-sources" => typescript::imports::gather::run(rest),
         "typescript-knip-plugins" => typescript::knip::run(rest),
+        "typescript-knip-installed" => typescript::knip::installed::run(rest),
         "typescript-knip-unused-files" => typescript::knip::unused_files::run(rest),
         "typescript-knip-unused-exports" => typescript::knip::unused_exports::run(rest),
         "typescript-knip-script-inputs" => typescript::knip::scripts::run_lines(),
