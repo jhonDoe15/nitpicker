@@ -1668,7 +1668,8 @@
                     "data-clump",
                     "repeated-policy-decision",
                     "foreign-state-decision",
-                    "parallel-modules"
+                    "parallel-modules",
+                    "repeated-key-table"
                   ]
                 }
               }
@@ -1923,7 +1924,8 @@
                     "data-clump",
                     "repeated-policy-decision",
                     "foreign-state-decision",
-                    "parallel-modules"
+                    "parallel-modules",
+                    "repeated-key-table"
                   ]
                 }
               }
@@ -3732,7 +3734,10 @@
         "foreign-state-decision",
         "parallel-modules",
         "structure/parallel-modules",
-        "facts/parallel-modules"
+        "facts/parallel-modules",
+        "repeated-key-table",
+        "structure/repeated-key-table",
+        "facts/repeated-key-table"
       ]
     }
   }

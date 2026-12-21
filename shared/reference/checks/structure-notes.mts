@@ -232,6 +232,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'One module written again for each case, with reordered statements or renamed helpers, drifts copy by copy, and the near-duplicate check, which compares one pair of functions at a time, does not see the family.',
     'Keep one module with the shared parts, and pass it the parts that differ.',
   ],
+  'repeated-key-table': [
+    'A top-level constant object literal, or an object literal directly inside one, whose values are all of one kind and whose keys are all but one or two of a key set that the tables of four or more other modules spell out in full.',
+    'A closed set of names kept by hand as the keys of many tables means every new name has to be added to each table, and a missed one fails without an error.',
+    'Keep the names in one registry and derive the tables from it, or type the table as `Record<Name, ...>` over a union of the names so that the compiler finds a missing key.',
+  ],
   'foreign-state-decision': [
     'Two or more functions outside a class with behaviour that branch on the same 2 or more of its fields.',
     'Decisions over the state of a class made outside it spread its rules across the code base.',

@@ -92,6 +92,7 @@ const RULE_TOOLS = new Map<string, string[]>([
   [RULE_IDS.shorterCondition, [STRUCTURE_TOOL, FACTS_TOOL]],
   [RULE_IDS.exportedNameCollision, [STRUCTURE_TOOL, FACTS_TOOL]],
   [RULE_IDS.parallelModules, [STRUCTURE_TOOL, FACTS_TOOL]],
+  [RULE_IDS.repeatedKeyTable, [STRUCTURE_TOOL, FACTS_TOOL]],
   [RULE_IDS.redefinedLibraryComponent, [STRUCTURE_TOOL]],
   [RULE_IDS.newIconAsset, [STRUCTURE_TOOL]],
   [RULE_IDS.componentStoryMissing, [STRUCTURE_TOOL]],

@@ -5,11 +5,13 @@ import type { ReuseModule } from '../facts/typed/reuse-module-types.mts';
 import type { EvaluatorInput, FactEvaluator } from '../facts/typed/evaluate-types.mts';
 import type { FamilyFinding } from './typed/family-types.mts';
 import { parallelModuleFindings } from './parallel/parallel-modules.mts';
+import { repeatedKeyTableFindings } from './tables/repeated-key-tables.mts';
 
 type FamilyRule = (modules: readonly ReuseModule[], finding: FamilyFinding) => Finding[];
 
 const RULES: Readonly<Record<string, FamilyRule>> = {
   [FAMILY_RULE_IDS.parallelModules]: parallelModuleFindings,
+  [FAMILY_RULE_IDS.repeatedKeyTable]: repeatedKeyTableFindings,
 };
 
 export const FAMILY_EVALUATORS: Readonly<Record<string, FactEvaluator>> = Object.fromEntries(

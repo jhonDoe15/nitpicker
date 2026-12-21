@@ -45,6 +45,17 @@ for a file takes that file out of the rule, so a pair of copies that must both s
   `runtime`, `metadata` and the like) do not count, and a name that more than 64 modules define is skipped. Each module is
   reported once, for the largest family it belongs to, and the message names the other modules and
   the shared parts: keep one module with them and pass it the parts that differ.
+- `repeated-key-table` (report-only): a hand-kept table that misses one or two of the names that
+  the tables of four or more other modules spell out in full, such as a `Record<string, string>` of
+  language titles with no `rust` while four other modules list it. A table is a top-level `const`
+  object literal, or an object literal directly inside one, with three or more name keys (string,
+  shorthand, method and accessor keys count; a key that starts with a digit or holds punctuation
+  other than `_`, `$` and `-` does not) and no spread or computed key. A reported table holds
+  values of one kind (all strings, numbers, booleans, objects, arrays, functions or names), so a
+  record of different fields with an optional one is left out; any such table counts as spelling a
+  set out. A table typed or checked (`satisfies`) as a mapped type, or as `Record<K, ...>` with `K`
+  narrower than `string`, `number` and `symbol` and not wrapped in `Partial`, is not reported, since the compiler finds its
+  missing key. The fix is one registry of the names that the tables derive from.
 - `sibling-copy-edit`: a change edits a function or class so that it drifts from a copy with the
   same name and kind in another module of the package, and leaves that copy unedited. The two must
   be at least 80% the same tokens (twice the longest common token sequence over the tokens of both)

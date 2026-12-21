@@ -4,7 +4,7 @@ import type { ProjectFiles } from './reuse-project.mts';
 
 const FIXTURES = path.join(import.meta.dirname, '../../fixtures/reuse-families');
 
-export function familyFixture(name: 'parallel' | 'parallel-clean'): ProjectFiles {
+export function familyFixture(name: 'parallel' | 'parallel-clean' | 'key-tables'): ProjectFiles {
   const root = path.resolve(FIXTURES, name);
   if (!root.startsWith(`${FIXTURES}${path.sep}`)) {
     throw new Error(`${name} is not a fixture folder`);

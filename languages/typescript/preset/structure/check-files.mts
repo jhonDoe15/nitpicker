@@ -74,5 +74,7 @@ export const STRUCTURE_CHECK_FILES = [
   'shared/rules/families/family-findings.mjs',
   'shared/rules/families/parallel/member-keys.mjs',
   'shared/rules/families/parallel/parallel-modules.mjs',
+  'shared/rules/families/tables/key-tables.mjs',
+  'shared/rules/families/tables/repeated-key-tables.mjs',
   'shared/paths/glob.mjs',
 ];

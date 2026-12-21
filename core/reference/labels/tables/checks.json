@@ -78,6 +78,7 @@
   "structure/parallel-modules": ["maintainability"],
   "structure/protocol-contract": ["reliability"],
   "structure/redefined-library-component": ["maintainability"],
+  "structure/repeated-key-table": ["maintainability", "bug"],
   "structure/repeated-policy-decision": ["maintainability"],
   "structure/result-slip": ["bug"],
   "structure/shorter-condition": ["simplification"],
