@@ -7,7 +7,9 @@ module to the engine and leaves PMD the rules it implements in Java (see "In a J
 
 ## Layout
 
-- `src/engine/`: language-neutral part (file walk, parallel run, findings, token duplicates).
+- `src/engine/`: language-neutral part (file walk, parallel run, findings, token duplicates). `engine::Options`
+  holds what every language reads (encoding, test-only, the request); a language's own settings sit in
+  `Options::language`, parsed and read back by that language (Java's in `src/java/settings.rs`).
 - `src/near/`: the near-duplicate search, and the units every language hands it (`src/near/units/`, see
   "Near-duplicate units").
 - `src/java/`: Java checks on the syntax tree (a set of Checkstyle checks, facts, metrics).

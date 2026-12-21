@@ -142,7 +142,7 @@ fn same_marks(scanned: &Marked, alone: &Marked) {
 }
 
 fn project(classpath: Vec<PathBuf>) -> super::super::project::JavaProject {
-    let options = crate::engine::Options { classpath, ..crate::engine::Options::default() };
+    let options = crate::java::settings::Settings { classpath, ..Default::default() }.options();
     let tree = crate::engine::runner::parse_text(SOURCE, &crate::java::Java).expect("parses");
     let names = crate::java::grammar::names::escaped(SOURCE, &tree);
     let file = SourceFile { path: "p/Use.java".to_string(), text: SOURCE.to_string(), tree, names, lone_returns: Vec::new() };

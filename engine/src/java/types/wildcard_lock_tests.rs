@@ -60,7 +60,7 @@ fn spin(at: usize) {
 #[test]
 fn the_class_file_read_ends_while_other_files_wait_for_it() {
     let dir = std::env::temp_dir().join(format!("nitpicker-engine-wildcard-lock-{}", std::process::id()));
-    let options = crate::engine::Options { classpath: jars(&dir), ..crate::engine::Options::default() };
+    let options = crate::java::settings::Settings { classpath: jars(&dir), ..Default::default() }.options();
     let tree = crate::engine::runner::parse_text(SOURCE, &crate::java::Java).expect("parses");
     let names = crate::java::grammar::names::escaped(SOURCE, &tree);
     let file = SourceFile { path: "p/Box.java".to_string(), text: SOURCE.to_string(), tree, names, lone_returns: Vec::new() };

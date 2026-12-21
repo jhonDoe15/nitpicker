@@ -107,7 +107,7 @@ fn call_of(number: usize, line: &str, request: Request) -> (Call, Option<Vec<Str
         }
         call.roots.push(PathBuf::from(arguments.positional(argument)));
     }
-    if !call.options.audit_calls.is_empty() {
+    if !crate::java::settings::Settings::of(&call.options).audit_calls.is_empty() {
         args::fail(&format!("{COMMAND}: line {number}: --audit-calls runs as a java call of its own"));
     }
     if call.out.is_none() {
@@ -131,7 +131,7 @@ fn once(argument: &str) -> bool {
 
 /// The class path and module path entries a call names, as the entry store keeps them.
 fn named_entries(call: &Call) -> HashSet<PathBuf> {
-    let options = &call.options;
+    let options = crate::java::settings::Settings::of(&call.options);
     let modules = project::module_entries(&options.module_path);
     modules.iter().chain(&options.classpath).map(|entry| entries::canonical(entry)).collect()
 }
