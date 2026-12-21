@@ -36,10 +36,6 @@ function descriptorName(descriptor: string): string {
     : descriptor;
 }
 
-function utfAt(pool: ConstantPool, index: number): string {
-  return pool.utf.get(index) ?? '';
-}
-
 function times<T>(count: number, read: () => T): T[] {
   return Array.from({ length: count }, read);
 }
@@ -58,13 +54,13 @@ function skipValue(reader: ClassReader, pool: ConstantPool, tag: number): string
 
 function stringsOf(reader: ClassReader, pool: ConstantPool): string[] {
   const tag = reader.u1();
-  return tag === STRING_TAG ? [utfAt(pool, reader.u2())] : skipValue(reader, pool, tag);
+  return tag === STRING_TAG ? [pool.utf.get(reader.u2()) ?? ''] : skipValue(reader, pool, tag);
 }
 
 function readAnnotation(reader: ClassReader, pool: ConstantPool): ReadAnnotation {
-  const type = descriptorName(utfAt(pool, reader.u2()));
+  const type = descriptorName(pool.utf.get(reader.u2()) ?? '');
   const pairs = times(reader.u2(), (): [string, string[]] => [
-    utfAt(pool, reader.u2()),
+    pool.utf.get(reader.u2()) ?? '',
     stringsOf(reader, pool),
   ]);
   const strings = new Map<string, string[]>();
@@ -85,7 +81,7 @@ function readParameterAnnotations(reader: ClassReader, pool: ConstantPool): Read
 }
 
 function readAttribute(reader: ClassReader, pool: ConstantPool): ReadAnnotation[] {
-  const name = utfAt(pool, reader.u2());
+  const name = pool.utf.get(reader.u2()) ?? '';
   const length = reader.u4();
   if (name === VISIBLE) {
     return readAnnotations(reader, pool);

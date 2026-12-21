@@ -1,80 +1,78 @@
 import { describe, expect, it } from 'vitest';
 import { classAnnotations } from './class-annotations.mts';
-import { annotatedClass, u2 } from './test-support/annotated-class.mts';
+import { annotatedClass } from './test-support/annotated-class.mts';
 
-const MISSING_INDEX = 4000;
+const TYPE = 'com/lib/Marker';
 
-function tagged(element: string, tag: string, ...parts: Buffer[]) {
-  return (constants: { utf(text: string): number }): Buffer =>
-    Buffer.concat([u2(constants.utf(element)), Buffer.from(tag), ...parts]);
-}
-
-describe('class annotation reading', () => {
-  it('skips enum, constant, nested and array values and keeps the strings around them', () => {
-    const bytes = annotatedClass({
-      name: 'com/lib/Mixed',
-      onClass: [
-        {
-          type: 'com/lib/Mixed$Marker',
-          strings: { name: 'kept' },
-          pairs: [
-            tagged('kind', 'e', u2(1), u2(1)),
-            tagged('count', 'I', u2(1)),
-            tagged('inner', '@', u2(1), u2(0)),
-            tagged('list', '[', u2(2), Buffer.from('I'), u2(1), Buffer.from('s'), u2(1)),
-          ],
-        },
-      ],
-    });
-    const read = classAnnotations(bytes);
-    expect(read.onClass).toEqual([
-      { type: 'com/lib/Mixed$Marker', strings: { name: ['kept'], list: ['com/lib/Mixed'] } },
-    ]);
-  });
-
-  it('keeps a type that is not an object descriptor as it is', () => {
+describe('class annotations', () => {
+  it('keeps a type descriptor that is not an object type as it is', () => {
     const read = classAnnotations(
-      annotatedClass({ name: 'com/lib/Odd', onClass: [{ type: 'ignored', descriptor: 'Z' }] }),
+      annotatedClass({ name: 'com/lib/A', onClass: [{ type: { index: 0 } }] }),
     );
-    expect(read.onClass).toEqual([{ type: 'Z', strings: {} }]);
+    expect(read.onClass.map(({ type }) => type)).toEqual(['']);
+    const primitive = classAnnotations(
+      annotatedClass({ name: 'com/lib/A', onClass: [{ type: { raw: 'I' } }] }),
+    );
+    expect(primitive.onClass.map(({ type }) => type)).toEqual(['I']);
   });
 
-  it('reads annotations on members and on their parameters and skips other attributes', () => {
+  it('skips enum, number, nested annotation and mixed array values and keeps the strings around them', () => {
     const read = classAnnotations(
       annotatedClass({
-        name: 'com/lib/Holder',
-        onField: [{ type: 'com/lib/Field', strings: { value: 'a' } }],
-        onParameters: [[{ type: 'com/lib/Param', strings: { value: 'b' } }], []],
-        otherAttribute: true,
-      }),
-    );
-    expect(read.onMembers).toEqual([
-      { type: 'com/lib/Field', strings: { value: ['a'] } },
-      { type: 'com/lib/Param', strings: { value: ['b'] } },
-    ]);
-  });
-
-  it('reads an unknown constant index as empty text', () => {
-    const read = classAnnotations(
-      annotatedClass({
-        name: 'com/lib/Dangling',
+        name: 'com/lib/A',
         onClass: [
           {
-            type: 'com/lib/Dangling$Marker',
-            pairs: [
-              () =>
-                Buffer.concat([
-                  u2(MISSING_INDEX),
-                  Buffer.from('['),
-                  u2(1),
-                  Buffer.from('s'),
-                  u2(MISSING_INDEX),
-                ]),
+            type: TYPE,
+            strings: { first: 'a' },
+            elements: [
+              { name: 'mode', value: { kind: 'enum' } },
+              { name: 'count', value: { kind: 'int' } },
+              {
+                name: 'nested',
+                value: {
+                  kind: 'annotation',
+                  annotation: { type: 'com/lib/Inner', strings: { ignored: 'x' } },
+                },
+              },
+              {
+                name: 'mixed',
+                value: {
+                  kind: 'array',
+                  items: [
+                    { kind: 'string', text: 'one' },
+                    { kind: 'enum' },
+                    { kind: 'string', text: { index: 0 } },
+                  ],
+                },
+              },
+              { name: 'first', value: { kind: 'string', text: 'b' } },
+              { name: { index: 0 }, value: { kind: 'string', text: 'unnamed' } },
             ],
           },
         ],
       }),
     );
-    expect(read.onClass).toEqual([{ type: 'com/lib/Dangling$Marker', strings: { '': [''] } }]);
+    expect(read.onClass).toEqual([
+      {
+        type: TYPE,
+        strings: { first: ['a', 'b'], mixed: ['one', ''], '': ['unnamed'] },
+      },
+    ]);
+  });
+
+  it('reads parameter annotations of methods and skips attributes it does not know', () => {
+    const read = classAnnotations(
+      annotatedClass({
+        name: 'com/lib/A',
+        onField: [{ type: TYPE, strings: { value: 'field' } }],
+        onMethodParameters: [[{ type: TYPE, strings: { value: 'p1' } }], []],
+        skippedAttributes: ['SourceFile', { index: 0 }],
+      }),
+    );
+    expect(read.onMembers.map(({ strings }) => strings)).toEqual([
+      { value: ['field'] },
+      { value: ['p1'] },
+    ]);
+    expect(read.onClass).toEqual([]);
   });
 });

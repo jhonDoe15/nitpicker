@@ -1,11 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../core/tooling/build-once/build-once.mts';
 import { writeJar } from '../../adapters/spring/unbound-keys/test-support/metadata-jar.mts';
 import { classpathAnnotations, jarAnnotationsOf } from './classpath-annotations.mts';
-import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../core/tooling/build-once/build-once.mts';
-import { jarKey } from '../jar-facts/jar-store.mts';
+import { EMPTY_ANNOTATIONS } from './jar-annotations.mts';
 import { annotatedClass } from './test-support/annotated-class.mts';
 
 const COMPONENT = 'org/springframework/stereotype/Component';
@@ -13,6 +13,7 @@ const CONDITION = 'org/springframework/boot/autoconfigure/condition/ConditionalO
 const VALUE = 'org/springframework/beans/factory/annotation/Value';
 const PROPERTIES = 'org/springframework/boot/context/properties/ConfigurationProperties';
 
+const SUFFIX = '.annotations.json';
 const roots: string[] = [];
 
 function scratch(): string {
@@ -115,83 +116,87 @@ describe('jar annotation facts', () => {
     expect(Object.keys(first.metas)).toEqual(['com/lib/Stereotype']);
     expect(classpathAnnotations([path.join(shared, 'missing.jar'), jar]).metas.size).toBe(1);
   });
+});
 
-  it('keeps a condition without a prefix and skips classes that carry no runtime annotations', () => {
-    const jar = jarWith({
-      'com/lib/Queue.class': annotatedClass({
-        name: 'com/lib/Queue',
-        onClass: [{ type: CONDITION, strings: { value: 'feature.queue.enabled' } }],
-      }),
-      'com/lib/Plain.class': Buffer.from('plain bytes'),
-    });
-    expect(classpathAnnotations([jar]).conditions).toEqual([['', ['feature.queue.enabled']]]);
+function conditionalJar(): string {
+  const file = path.join(scratch(), 'library.jar');
+  writeJar(file, {
+    'com/lib/Queue.class': annotatedClass({
+      name: 'com/lib/Queue',
+      onClass: [{ type: CONDITION, strings: { value: 'feature.queue.enabled' } }],
+    }),
+    'com/lib/Plain.class': annotatedClass({ name: 'com/lib/Plain' }),
+  });
+  return file;
+}
+
+function storedFile(shared: string): string {
+  const folder = path.join(shared, 'jar-facts-1');
+  return path.join(folder, readdirSync(folder).find((name) => name.endsWith(SUFFIX)) ?? '');
+}
+
+describe('stored jar annotation facts', () => {
+  it('reads a condition without a prefix and a class without annotations', () => {
+    expect(jarAnnotationsOf(conditionalJar(), undefined).conditions).toEqual([
+      ['', ['feature.queue.enabled']],
+    ]);
   });
 
-  it('reads the shared build folder named by the environment', () => {
+  it('uses the shared build folder of the run when none is given', () => {
     const shared = scratch();
+    const jar = conditionalJar();
     vi.stubEnv(SHARED_BUILD_DIRECTORY_ENVIRONMENT, shared);
-    const jar = jarWith({
-      'com/lib/Queue.class': annotatedClass({
-        name: 'com/lib/Queue',
-        onClass: [{ type: PROPERTIES, strings: { prefix: 'feature.pool' } }],
-      }),
-    });
-    expect(jarAnnotationsOf(jar).prefixes).toEqual(['feature.pool']);
+    const first = jarAnnotationsOf(jar);
     expect(readdirSync(path.join(shared, 'jar-facts-1'))).toHaveLength(1);
+    vi.stubEnv(SHARED_BUILD_DIRECTORY_ENVIRONMENT, '');
+    expect(jarAnnotationsOf(jar)).toEqual(first);
   });
 
-  it('has no facts for a jar that cannot be read, and keeps nothing of it', () => {
-    const shared = scratch();
-    const file = path.join(scratch(), 'broken.jar');
-    writeFileSync(file, 'not a zip');
-    expect(jarAnnotationsOf(file, shared)).toEqual({
-      metas: {},
-      conditions: [],
-      values: [],
-      prefixes: [],
-    });
-    expect(existsSync(path.join(shared, 'jar-facts-1'))).toBe(false);
+  it('has no facts for a jar that is missing or not an archive', () => {
+    const root = scratch();
+    writeFileSync(path.join(root, 'broken.jar'), 'not a zip');
+    expect(jarAnnotationsOf(path.join(root, 'missing.jar'), root)).toEqual(EMPTY_ANNOTATIONS);
+    expect(jarAnnotationsOf(path.join(root, 'broken.jar'), root)).toEqual(EMPTY_ANNOTATIONS);
   });
-
-  const VALID = { metas: {}, conditions: [], values: [], prefixes: [] };
 
   it.each([
-    { ...VALID, metas: { 'com/lib/A': [1] } },
-    { ...VALID, conditions: 'x' },
-    { ...VALID, conditions: [['feature']] },
-    { ...VALID, conditions: [['feature', [1]]] },
-    { ...VALID, conditions: [[1, ['a']]] },
-    { ...VALID, conditions: [{}] },
-    { ...VALID, values: [1] },
-    { ...VALID, prefixes: 'x' },
-    { ...VALID, metas: 'x' },
-  ])('reads the jar again when the stored facts %j do not fit', (stored) => {
+    ['text that is not JSON', 'not json'],
+    [
+      'a table that is not text lists',
+      '{"metas":{"a":[1]},"conditions":[],"values":[],"prefixes":[]}',
+    ],
+    ['a condition that is not a pair', '{"metas":{},"conditions":[1],"values":[],"prefixes":[]}'],
+    [
+      'a condition with a prefix that is not text',
+      '{"metas":{},"conditions":[[1,[]]],"values":[],"prefixes":[]}',
+    ],
+    [
+      'a condition with names that are not text',
+      '{"metas":{},"conditions":[["p",[1]]],"values":[],"prefixes":[]}',
+    ],
+    ['values that are not text', '{"metas":{},"conditions":[],"values":[1],"prefixes":[]}'],
+    ['prefixes that are not text', '{"metas":{},"conditions":[],"values":[],"prefixes":[1]}'],
+    [
+      'a metas field that is not an object',
+      '{"metas":null,"conditions":[],"values":[],"prefixes":[]}',
+    ],
+  ])('reads the jar again when the stored file holds %s', (_name, text) => {
     const shared = scratch();
-    const jar = jarWith({
-      'com/lib/Queue.class': annotatedClass({
-        name: 'com/lib/Queue',
-        onClass: [{ type: PROPERTIES, strings: { prefix: 'feature.pool' } }],
-      }),
-    });
-    jarAnnotationsOf(jar, shared);
-    const folder = path.join(shared, 'jar-facts-1');
-    writeFileSync(path.join(folder, readdirSync(folder)[0] ?? ''), JSON.stringify(stored));
-    expect(jarAnnotationsOf(jar, shared).prefixes).toEqual(['feature.pool']);
+    mkdirSync(shared, { recursive: true });
+    const jar = conditionalJar();
+    const first = jarAnnotationsOf(jar, shared);
+    writeFileSync(storedFile(shared), text);
+    expect(jarAnnotationsOf(jar, shared)).toEqual(first);
   });
 
-  it('uses the stored facts of a jar that fit', () => {
+  it('takes the stored facts of a jar without reading it again', () => {
     const shared = scratch();
-    const jar = jarWith({});
-    const key = jarKey(jar) ?? '';
-    const folder = path.join(shared, 'jar-facts-1');
-    mkdirSync(folder, { recursive: true });
-    const stored = {
-      metas: { 'com/lib/A': ['com/lib/B'] },
-      conditions: [['feature', ['enabled']]],
-      values: ['${x}'],
-      prefixes: ['p'],
-    };
-    writeFileSync(path.join(folder, `${key}.annotations.json`), JSON.stringify(stored));
-    expect(jarAnnotationsOf(jar, shared)).toEqual(stored);
+    const jar = conditionalJar();
+    jarAnnotationsOf(jar, shared);
+    writeFileSync(
+      storedFile(shared),
+      JSON.stringify({ metas: {}, conditions: [['p', ['n']]], values: [], prefixes: [] }),
+    );
+    expect(jarAnnotationsOf(jar, shared).conditions).toEqual([['p', ['n']]]);
   });
 });

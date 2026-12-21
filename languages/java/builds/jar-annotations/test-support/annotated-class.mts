@@ -1,10 +1,16 @@
-type Constants = ReturnType<typeof pool>;
+type Name = string | { readonly index: number } | { readonly raw: string };
 
-type AnnotationSpec = {
-  readonly type: string;
-  readonly descriptor?: string;
+export type ValueSpec =
+  | { readonly kind: 'string'; readonly text: Name }
+  | { readonly kind: 'enum' }
+  | { readonly kind: 'int' }
+  | { readonly kind: 'annotation'; readonly annotation: AnnotationSpec }
+  | { readonly kind: 'array'; readonly items: readonly ValueSpec[] };
+
+export type AnnotationSpec = {
+  readonly type: Name;
   readonly strings?: Readonly<Record<string, string | readonly string[]>>;
-  readonly pairs?: readonly ((constants: Constants) => Buffer)[];
+  readonly elements?: readonly { readonly name: Name; readonly value: ValueSpec }[];
 };
 
 export type ClassSpec = {
@@ -12,8 +18,8 @@ export type ClassSpec = {
   readonly annotationType?: true;
   readonly onClass?: readonly AnnotationSpec[];
   readonly onField?: readonly AnnotationSpec[];
-  readonly onParameters?: readonly (readonly AnnotationSpec[])[];
-  readonly otherAttribute?: true;
+  readonly onMethodParameters?: readonly (readonly AnnotationSpec[])[];
+  readonly skippedAttributes?: readonly Name[];
 };
 
 const ACC_ANNOTATION = 0x20_00;
@@ -25,7 +31,7 @@ const UTF8_TAG = 1;
 const CLASS_TAG = 7;
 const HEADER = Buffer.from('cafebabe00000041', 'hex');
 
-export function u2(value: number): Buffer {
+function u2(value: number): Buffer {
   const bytes = Buffer.alloc(U2_BYTES);
   bytes.writeUInt16BE(value);
   return bytes;
@@ -37,7 +43,7 @@ function u4(value: number): Buffer {
   return bytes;
 }
 
-export function pool(): {
+function pool(): {
   utf(text: string): number;
   classOf(name: string): number;
   bytes(): Buffer;
@@ -69,24 +75,79 @@ export function pool(): {
   };
 }
 
-function annotationBytes(constants: ReturnType<typeof pool>, spec: AnnotationSpec): Buffer {
-  const pairs = Object.entries(spec.strings ?? {}).map(([element, value]) => {
-    const values = typeof value === 'string' ? [value] : value;
-    return Buffer.concat([
-      u2(constants.utf(element)),
-      Buffer.from('['),
-      u2(values.length),
-      ...values.flatMap((text) => [Buffer.from('s'), u2(constants.utf(text))]),
-    ]);
-  });
-  const extra = (spec.pairs ?? []).map((pair) => pair(constants));
-  const descriptor = spec.descriptor ?? `L${spec.type};`;
+type Constants = ReturnType<typeof pool>;
+
+function indexOf(
+  constants: Constants,
+  name: Name,
+  wrap: (text: string) => string = String,
+): number {
+  if (typeof name === 'string') {
+    return constants.utf(wrap(name));
+  }
+  return 'raw' in name ? constants.utf(name.raw) : name.index;
+}
+
+function valueBytes(constants: Constants, value: ValueSpec): Buffer {
+  switch (value.kind) {
+    case 'string':
+      return Buffer.concat([Buffer.from('s'), u2(indexOf(constants, value.text))]);
+    case 'enum':
+      return Buffer.concat([Buffer.from('e'), u4(0)]);
+    case 'int':
+      return Buffer.concat([Buffer.from('I'), u2(0)]);
+    case 'annotation':
+      return Buffer.concat([Buffer.from('@'), annotationBytes(constants, value.annotation)]);
+    case 'array':
+      return Buffer.concat([
+        Buffer.from('['),
+        u2(value.items.length),
+        ...value.items.map((item) => valueBytes(constants, item)),
+      ]);
+  }
+}
+
+function annotationBytes(constants: Constants, spec: AnnotationSpec): Buffer {
+  const strings = Object.entries(spec.strings ?? {}).map(([element, value]) => ({
+    name: element,
+    value: {
+      kind: 'array' as const,
+      items: (typeof value === 'string' ? [value] : value).map((text) => ({
+        kind: 'string' as const,
+        text,
+      })),
+    },
+  }));
+  const pairs = [...strings, ...(spec.elements ?? [])].map(({ name, value }) =>
+    Buffer.concat([u2(indexOf(constants, name)), valueBytes(constants, value)]),
+  );
   return Buffer.concat([
-    u2(constants.utf(descriptor)),
-    u2(pairs.length + extra.length),
+    u2(indexOf(constants, spec.type, (text) => `L${text};`)),
+    u2(pairs.length),
     ...pairs,
-    ...extra,
   ]);
+}
+
+function parameterAttribute(
+  constants: Constants,
+  parameters: readonly (readonly AnnotationSpec[])[],
+): Buffer {
+  const body = Buffer.concat([
+    Buffer.from([parameters.length]),
+    ...parameters.flatMap((specs) => [
+      u2(specs.length),
+      ...specs.map((spec) => annotationBytes(constants, spec)),
+    ]),
+  ]);
+  return Buffer.concat([
+    u2(constants.utf('RuntimeVisibleParameterAnnotations')),
+    u4(body.length),
+    body,
+  ]);
+}
+
+function skippedAttribute(constants: Constants, name: Name): Buffer {
+  return Buffer.concat([u2(indexOf(constants, name)), u4(3), Buffer.from([1, 2, 3])]);
 }
 
 function attribute(constants: ReturnType<typeof pool>, specs: readonly AnnotationSpec[]): Buffer {
@@ -97,53 +158,40 @@ function attribute(constants: ReturnType<typeof pool>, specs: readonly Annotatio
   return Buffer.concat([u2(constants.utf('RuntimeVisibleAnnotations')), u4(body.length), body]);
 }
 
-function parameterAttribute(
-  constants: ReturnType<typeof pool>,
-  parameters: readonly (readonly AnnotationSpec[])[],
-): Buffer {
-  const body = Buffer.concat([
-    Buffer.from([parameters.length]),
-    ...parameters.map((specs) =>
-      Buffer.concat([u2(specs.length), ...specs.map((spec) => annotationBytes(constants, spec))]),
-    ),
-  ]);
-  return Buffer.concat([
-    u2(constants.utf('RuntimeVisibleParameterAnnotations')),
-    u4(body.length),
-    body,
-  ]);
-}
-
-function otherAttributeBytes(constants: ReturnType<typeof pool>): Buffer {
-  return Buffer.concat([u2(constants.utf('SourceFile')), u4(2), u2(0)]);
-}
-
 export function annotatedClass({
   name,
   annotationType,
   onClass = [],
   onField = [],
-  onParameters = [],
-  otherAttribute,
+  onMethodParameters = [],
+  skippedAttributes = [],
 }: ClassSpec): Buffer {
   const constants = pool();
   const thisClass = constants.classOf(name);
-  const memberAttributes = [
-    ...(onField.length === 0 ? [] : [attribute(constants, onField)]),
-    ...(onParameters.length === 0 ? [] : [parameterAttribute(constants, onParameters)]),
-    ...(otherAttribute === true ? [otherAttributeBytes(constants)] : []),
-  ];
   const field =
-    memberAttributes.length === 0
+    onField.length === 0
       ? []
       : [
           u2(ACC_PUBLIC),
           u2(constants.utf('field')),
           u2(constants.utf('I')),
-          u2(memberAttributes.length),
-          ...memberAttributes,
+          u2(1),
+          attribute(constants, onField),
         ];
-  const classAttributes = onClass.length === 0 ? [u2(0)] : [u2(1), attribute(constants, onClass)];
+  const method =
+    onMethodParameters.length === 0
+      ? []
+      : [
+          u2(ACC_PUBLIC),
+          u2(constants.utf('method')),
+          u2(constants.utf('()V')),
+          u2(1),
+          parameterAttribute(constants, onMethodParameters),
+        ];
+  const classAttributes = [
+    ...(onClass.length === 0 ? [] : [attribute(constants, onClass)]),
+    ...skippedAttributes.map((name) => skippedAttribute(constants, name)),
+  ];
   const flags = annotationType === true ? ACC_PUBLIC | ACC_INTERFACE | ACC_ANNOTATION : ACC_PUBLIC;
   const body = Buffer.concat([
     u2(flags),
@@ -152,7 +200,9 @@ export function annotatedClass({
     u2(0),
     u2(field.length === 0 ? 0 : 1),
     ...field,
-    u2(0),
+    u2(method.length === 0 ? 0 : 1),
+    ...method,
+    u2(classAttributes.length),
     ...classAttributes,
   ]);
   return Buffer.concat([HEADER, constants.bytes(), body]);
