@@ -125,6 +125,7 @@ function hostedProvider(
     checked: [...args, ...fileTokens],
     timeout: options.timeout,
     label: name,
+    waitWhenBusy: true,
   });
 }
 
