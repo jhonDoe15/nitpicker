@@ -47,6 +47,12 @@
       "reason": "Maintainer scripts and tool configuration that run by hand or outside the test suite; no test imports or reads them."
     },
     {
+      "id": "platforms-native-tools",
+      "paths": ["scripts/platforms/native-tools.mts"],
+      "workflow": "platforms",
+      "reason": "The old-glibc and musl jobs of the platforms workflow run this probe; no unit test imports it."
+    },
+    {
       "id": "python-constraints",
       "paths": [".github/python-e2e-constraints.txt"],
       "suite": "python",
