@@ -4,8 +4,9 @@
 //! what it imports from each project file in knip's import maps. A construct whose handling is not ported here, such as
 //! a TypeScript namespace, CommonJS exports or a namespace import used as a plain value, hands the workspace back
 //! to knip.
+use super::imports::{Package, Phase, Site, identifier_of};
 use super::refs::{Finder, Pending, RefCollector};
-use crate::typescript::resolve::{Modules, with_side_parsed};
+use crate::typescript::resolve::{Modules, Resolution, with_side_parsed};
 use oxc_ast::ast::{
     Argument, ArrayExpressionElement, BindingPattern, Class, ClassType, ComputedMemberExpression, Declaration,
     ExportAllDeclaration, ExportDeclaration, ExportDefaultDeclaration, ExportDefaultDeclarationKind,
@@ -138,6 +139,8 @@ pub(super) struct Facts {
     pub exports: Vec<Export>,
     pub duplicates: Vec<Vec<Spot>>,
     pub internal: BTreeMap<PathBuf, Maps>,
+    pub packages: Vec<Package>,
+    pub unclassified: Vec<String>,
 }
 
 impl Facts {
@@ -273,6 +276,7 @@ struct Collector<'s> {
     file: &'s Path,
     text: &'s str,
     js: bool,
+    dts: bool,
     modules: &'s Modules,
     skip_exports: bool,
     lines: Lines,
@@ -305,6 +309,7 @@ impl<'s> Collector<'s> {
             file,
             text,
             js,
+            dts: [".d.ts", ".d.cts", ".d.mts"].iter().any(|ending| name.ends_with(ending)),
             modules,
             skip_exports,
             lines: Lines::new(text),
@@ -341,7 +346,8 @@ impl<'s> Collector<'s> {
     }
 
     /// `addImport` and `addInternalImport` for an import of a project file: the name lands in the import maps of the
-    /// file it names. Imports of packages and unresolved names play no part in the export checks.
+    /// file it names. Packages and names that resolve to nothing are listed as they are written, for the dependency
+    /// checks.
     fn add_import(
         &mut self,
         specifier: &str,
@@ -349,8 +355,20 @@ impl<'s> Collector<'s> {
         alias: Option<&str>,
         namespace: Option<&str>,
         how: How,
+        site: Site,
     ) {
-        let Some(target) = self.target(specifier) else { return };
+        if specifier.is_empty() {
+            return;
+        }
+        let target = match self.modules.classify(specifier, self.file) {
+            Resolution::Builtin => return,
+            Resolution::Project(target) => target,
+            Resolution::Package(found) => {
+                return self.package(specifier, identifier, site, Some(found.to_string_lossy().to_string()));
+            }
+            Resolution::Missing => return self.package(specifier, identifier, site, None),
+            Resolution::Unsure => return self.facts.unclassified.push(specifier.to_string()),
+        };
         let identifier = identifier.unwrap_or(match how {
             How::Opaque => OPAQUE,
             How::Loader => LOADER,
@@ -373,6 +391,23 @@ impl<'s> Collector<'s> {
             None if !star => add(&mut maps.import, identifier, file),
             None => {}
         }
+    }
+
+    fn package(&mut self, specifier: &str, identifier: Option<&str>, site: Site, resolved: Option<String>) {
+        if resolved.is_none() && specifier.starts_with("virtual:") {
+            return;
+        }
+        let spot = self.lines.spot(self.text, "", site.at);
+        self.facts.packages.push(Package {
+            specifier: specifier.to_string(),
+            identifier: identifier_of(identifier),
+            pos: spot.pos,
+            line: spot.line,
+            col: spot.col,
+            type_only: self.dts || site.type_only,
+            resolved,
+            phase: site.phase,
+        });
     }
 
     fn maps_of_local(&mut self, name: &str) -> Option<&mut Maps> {
@@ -426,7 +461,8 @@ impl<'s> Collector<'s> {
         let Some(specifier) = import.source.value.as_str() else { return self.unsure("a module name") };
         let specifiers = import.specifiers.as_ref().filter(|list| !list.is_empty());
         let Some(specifiers) = specifiers else {
-            return self.add_import(specifier, None, None, None, How::Plain);
+            let site = Site::new(import.source.span.start, false, Phase::Import);
+            return self.add_import(specifier, None, None, None, How::Plain, site);
         };
         let target = self.target(specifier);
         for entry in specifiers {
@@ -438,7 +474,10 @@ impl<'s> Collector<'s> {
             let local = local.to_string();
             *self.bindings.entry(local.clone()).or_default() += 1;
             let alias = (local != imported).then_some(local.as_str());
-            self.add_import(specifier, Some(&imported), alias, None, How::Plain);
+            let type_only = import.import_kind.is_type()
+                || matches!(entry, ImportDeclarationSpecifier::ImportSpecifier(it) if it.import_kind.is_type());
+            let site = Site::new(import.source.span.start, type_only, Phase::Import);
+            self.add_import(specifier, Some(&imported), alias, None, How::Plain, site);
             if let Some(target) = &target {
                 let namespace = imported == STAR;
                 self.locals.insert(local.clone(), Local { imported, target: target.clone(), namespace });
@@ -650,7 +689,12 @@ impl<'s> Collector<'s> {
             let imported = export_name(&item.local);
             let exported = export_name(&item.exported);
             let alias = (exported != imported).then_some(exported.as_str());
-            self.add_import(specifier, Some(&imported), alias, None, How::ReExport);
+            let site = Site::new(
+                export.source.span.start,
+                export.export_kind.is_type() || item.export_kind.is_type(),
+                Phase::Export,
+            );
+            self.add_import(specifier, Some(&imported), alias, None, How::ReExport, site);
         }
         if self.skip_exports {
             return;
@@ -757,6 +801,7 @@ impl<'s> Collector<'s> {
             item.referenced_in = self.referenced_in.get(&item.spot.name).cloned().unwrap_or_default();
             item.refs_in_file = self.bare.contains(&item.spot.name);
         }
+        self.facts.packages.sort_by_key(|item| item.phase);
         self.facts.duplicates = self.aliased.into_iter().map(|(_, spots)| spots).collect();
         Ok(self.facts)
     }
@@ -833,7 +878,8 @@ impl<'s> Collector<'s> {
             && let [Argument::StringLiteral(literal)] = call.arguments.as_slice()
         {
             if let Some(specifier) = literal.value.as_str() {
-                self.add_import(specifier, Some(DEFAULT), None, None, How::Plain);
+                let site = Site::new(literal.span.start, false, Phase::Walk);
+                self.add_import(specifier, Some(DEFAULT), None, None, How::Plain, site);
             }
             return;
         }
@@ -891,7 +937,8 @@ impl<'s> Collector<'s> {
             && let Some(specifier) = string_value(&import.source)
         {
             self.handled_imports.insert(import.span.start);
-            self.add_import(&specifier, None, None, None, How::Loader);
+            let site = Site::new(import.source.span().start, false, Phase::Walk);
+            self.add_import(&specifier, None, None, None, How::Loader, site);
         }
     }
 
@@ -956,16 +1003,17 @@ impl<'s> Collector<'s> {
             return self.unsure("a binding of import()");
         }
         let Expression::CallExpression(call) = init else { return self.destructure(declarator, init) };
-        let required = match (&call.callee, call.arguments.as_slice()) {
+        let (required, argument_at) = match (&call.callee, call.arguments.as_slice()) {
             (Expression::Identifier(callee), [Argument::StringLiteral(literal)]) if callee.name == "require" => {
-                literal.value.as_str()
+                (literal.value.as_str(), literal.span.start)
             }
             _ => return self.destructure(declarator, init),
         };
         let Some(specifier) = required else { return };
+        let site = Site::new(argument_at, false, Phase::Walk);
         match &declarator.id {
             BindingPattern::BindingIdentifier(id) => {
-                self.add_import(specifier, Some(DEFAULT), Some(id.name.as_str()), None, How::Plain);
+                self.add_import(specifier, Some(DEFAULT), Some(id.name.as_str()), None, How::Plain, site);
             }
             BindingPattern::ObjectPattern(pattern) => {
                 if pattern.rest.is_some() {
@@ -982,10 +1030,11 @@ impl<'s> Collector<'s> {
                         _ => imported.clone(),
                     };
                     let alias = local.filter(|local| Some(local) != imported.as_ref());
-                    self.add_import(specifier, imported.as_deref(), alias.as_deref(), None, How::Plain);
+                    let site = Site::new(property.key.span().start, false, Phase::Walk);
+                    self.add_import(specifier, imported.as_deref(), alias.as_deref(), None, How::Plain, site);
                 }
             }
-            _ => self.add_import(specifier, None, None, None, How::Plain),
+            _ => self.add_import(specifier, None, None, None, How::Plain, site),
         }
     }
 }
@@ -1014,7 +1063,8 @@ impl<'a> Visit<'a> for Collector<'_> {
     fn visit_export_all_declaration(&mut self, it: &ExportAllDeclaration<'a>) {
         let Some(specifier) = it.source.value.as_str() else { return self.unsure("a module name") };
         let namespace = it.exported.as_ref().map(export_name);
-        self.add_import(specifier, Some(STAR), None, namespace.as_deref(), How::ReExport);
+        let site = Site::new(it.source.span.start, it.export_kind.is_type(), Phase::Export);
+        self.add_import(specifier, Some(STAR), None, namespace.as_deref(), How::ReExport, site);
     }
 
     fn visit_export_default_declaration(&mut self, it: &ExportDefaultDeclaration<'a>) {
@@ -1124,7 +1174,8 @@ impl<'a> Visit<'a> for Collector<'_> {
         if !self.handled_imports.contains(&it.span.start)
             && let Some(specifier) = string_value(&it.source)
         {
-            self.add_import(&specifier, None, None, None, How::Opaque);
+            let site = Site::new(it.source.span().start, false, Phase::Walk);
+            self.add_import(&specifier, None, None, None, How::Opaque, site);
         }
         walk::walk_import_expression(self, it);
     }
@@ -1213,7 +1264,8 @@ impl<'a> Visit<'a> for Collector<'_> {
 
     fn visit_ts_import_type(&mut self, it: &TSImportType<'a>) {
         if let Some(specifier) = it.source.value.as_str() {
-            self.add_import(specifier, None, None, None, How::Plain);
+            let site = Site::new(it.source.span.start, true, Phase::Walk);
+            self.add_import(specifier, None, None, None, How::Plain, site);
         }
         walk::walk_ts_import_type(self, it);
     }
