@@ -73,12 +73,12 @@ describe.skipIf(!hasEngine)('Rust function limits and near-duplicates from the e
       engineFunctions(context(root, engine), sources),
     ).map(({ rule, symbol }) => `${rule} ${String(symbol)}`);
 
-    expect(rules).toEqual(
-      expect.arrayContaining([
-        'function-control-nesting-limit deep',
-        'function-parameters-limit deep',
-      ]),
-    );
+    expect(rules).toEqual([
+      'function-control-nesting-limit deep',
+      'function-parameters-limit deep',
+      'function-statements-limit first',
+      'function-statements-limit second',
+    ]);
     expect(rules.join('\n')).not.toContain('deep_in_tests');
   });
 

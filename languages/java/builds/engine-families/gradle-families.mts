@@ -13,7 +13,12 @@ import {
 import { fieldOf, listOf, messageOf, textOf } from '../../../../shared/values/readers.mts';
 import { checkstyleEnginePlanOf, checkstyleSteps } from '../checkstyle/checkstyle-engine.mts';
 import { cpdPlanOf, cpdSteps } from '../cpd/cpd-engine.mts';
-import { planText, readPlan, writeCheckstyleGuards, type RulesPlan } from '../rulesets/plan-file.mts';
+import {
+  planText,
+  readPlan,
+  writeCheckstyleGuards,
+  type RulesPlan,
+} from '../rulesets/plan-file.mts';
 import { structureEnginePlanOf, structureSteps } from '../structure/structure-engine.mts';
 import { errorProneBuilt, pmdBuilt, type BuiltFamily } from './rule-families.mts';
 

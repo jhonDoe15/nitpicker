@@ -119,8 +119,6 @@ export function withoutEngineDepartures(rows: readonly string[]): string[] {
   return rows.filter((row) => !ENGINE_DEPARTURES.some((departure) => departure.test(row)));
 }
 
-const ENGINE_OFF = `did not run: ${NO_ENGINE_REASON}`;
-
 export function engineOffNotice(unchecked: string, label: string): string {
   return engineNoticeMessage({
     step: '',

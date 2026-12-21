@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { fieldOf, parseJson } from '../../../values/readers.mts';
 import { useTempProjects } from '../../../test-support/temp-projects.mts';
 import { findEngine } from '../../engine-binary.mts';
 import { engineLaunch } from '../../engine-run.mts';
@@ -9,7 +10,7 @@ import { openBuildSessions } from './build-sessions.mts';
 import { SESSIONS_VARIABLE } from './session-launch.mts';
 
 const binary = findEngine(process.env);
-const enabled = process.env['NITPICKER_JAVA_E2E'] === '1' && binary !== undefined;
+const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const projectWith = useTempProjects('nitpicker-build-session-');
 const SOURCE = 'class A { void f() { int unused = 1; } }\n';
 
@@ -42,17 +43,15 @@ function runFamilies(root: string): void {
     ),
     launch(['cpd', '--report', reports.cpd, sources], options),
   ];
-  for (const wait of waits) {
-    expect(wait().status).toBe(0);
-  }
+  expect(waits.map((wait) => wait().status)).toEqual([0, 0]);
 }
 
 function sessionPid(directory: string): number {
   const [folder] = readdirSync(directory);
-  const session: unknown = JSON.parse(
+  const session = parseJson(
     readFileSync(path.join(directory, folder ?? '', 'session.json'), 'utf8'),
   );
-  return (session as { pid: number }).pid;
+  return Number(fieldOf(session, 'pid'));
 }
 
 describe.skipIf(!enabled)('the build session of the engine', () => {
@@ -65,6 +64,7 @@ describe.skipIf(!enabled)('the build session of the engine', () => {
   });
 
   it('serves the families of a module, and a killed session leaves the next module to its caller', async () => {
+    expect(typeof binary).toBe('string');
     const root = projectWith({ 'src/main/java/A.java': SOURCE });
     mkdirSync(path.join(root, 'out'));
     const directory = process.env[SESSIONS_VARIABLE] ?? '';
@@ -74,8 +74,11 @@ describe.skipIf(!enabled)('the build session of the engine', () => {
     const first = readFileSync(reports.structure, 'utf8');
     expect(readdirSync(directory)).toHaveLength(1);
 
-    process.kill(sessionPid(directory), 'SIGKILL');
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    const pid = sessionPid(directory);
+    process.kill(pid, 'SIGKILL');
+    await vi.waitFor(() => {
+      expect(() => process.kill(pid, 0)).toThrow('ESRCH');
+    });
     rmSync(path.join(root, 'out'), { recursive: true });
     mkdirSync(path.join(root, 'out'));
     runFamilies(root);

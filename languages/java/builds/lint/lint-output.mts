@@ -131,8 +131,9 @@ export function capturedWarnings(
     const category = CATEGORY.exec(block[0] ?? '')?.[1];
     return order.has(file) && category !== undefined && categories.has(category);
   });
-  const fileOf = (block: readonly string[]): number =>
-    order.get(posixPath(WARNING.exec(block[0] ?? '')?.[1] ?? '')) ?? 0;
+  function fileOf(block: readonly string[]): number {
+    return order.get(posixPath(WARNING.exec(block[0] ?? '')?.[1] ?? '')) ?? 0;
+  }
   return blocks(kept)
     .filter((block) => WARNING.test(block[0] ?? ''))
     .sort((left, right) => fileOf(left) - fileOf(right))

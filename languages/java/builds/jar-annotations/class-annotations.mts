@@ -4,7 +4,7 @@ import {
   readConstantPool,
   type ClassReader,
   type ConstantPool,
-} from '../classes/class-file.mts';
+} from '../class-file/class-file.mts';
 
 export type ReadAnnotation = {
   readonly type: string;
@@ -25,6 +25,10 @@ const STRING_TAG = 's'.charCodeAt(0);
 const ARRAY_TAG = '['.charCodeAt(0);
 const ANNOTATION_TAG = '@'.charCodeAt(0);
 const ENUM_TAG = 'e'.charCodeAt(0);
+const ENUM_VALUE_BYTES = 4;
+const CONSTANT_VALUE_BYTES = 2;
+const MEMBER_HEADER_BYTES = 6;
+const U2_BYTES = 2;
 
 function descriptorName(descriptor: string): string {
   return descriptor.startsWith('L') && descriptor.endsWith(';')
@@ -32,80 +36,72 @@ function descriptorName(descriptor: string): string {
     : descriptor;
 }
 
-function stringsOf(reader: ClassReader, pool: ConstantPool): string[] {
-  const tag = reader.u1();
-  if (tag === STRING_TAG) {
-    return [pool.utf.get(reader.u2()) ?? ''];
-  }
+function times<T>(count: number, read: () => T): T[] {
+  return Array.from({ length: count }, read);
+}
+
+function skipValue(reader: ClassReader, pool: ConstantPool, tag: number): string[] {
   if (tag === ARRAY_TAG) {
-    const found: string[] = [];
-    for (let remaining = reader.u2(); remaining > 0; remaining -= 1) {
-      found.push(...stringsOf(reader, pool));
-    }
-    return found;
+    return times(reader.u2(), () => stringsOf(reader, pool)).flat();
   }
   if (tag === ANNOTATION_TAG) {
     readAnnotation(reader, pool);
-  } else if (tag === ENUM_TAG) {
-    reader.skip(4);
   } else {
-    reader.skip(2);
+    reader.skip(tag === ENUM_TAG ? ENUM_VALUE_BYTES : CONSTANT_VALUE_BYTES);
   }
   return [];
 }
 
+function stringsOf(reader: ClassReader, pool: ConstantPool): string[] {
+  const tag = reader.u1();
+  return tag === STRING_TAG ? [pool.utf.get(reader.u2()) ?? ''] : skipValue(reader, pool, tag);
+}
+
 function readAnnotation(reader: ClassReader, pool: ConstantPool): ReadAnnotation {
   const type = descriptorName(pool.utf.get(reader.u2()) ?? '');
-  const strings: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
-  for (let remaining = reader.u2(); remaining > 0; remaining -= 1) {
-    const element = pool.utf.get(reader.u2()) ?? '';
-    const found = stringsOf(reader, pool);
+  const pairs = times(reader.u2(), (): [string, string[]] => [
+    pool.utf.get(reader.u2()) ?? '',
+    stringsOf(reader, pool),
+  ]);
+  const strings = new Map<string, string[]>();
+  for (const [element, found] of pairs) {
     if (found.length > 0) {
-      (strings[element] ??= []).push(...found);
+      strings.set(element, [...(strings.get(element) ?? []), ...found]);
     }
   }
-  return { type, strings };
+  return { type, strings: Object.fromEntries(strings) };
 }
 
 function readAnnotations(reader: ClassReader, pool: ConstantPool): ReadAnnotation[] {
-  const found: ReadAnnotation[] = [];
-  for (let remaining = reader.u2(); remaining > 0; remaining -= 1) {
-    found.push(readAnnotation(reader, pool));
-  }
-  return found;
+  return times(reader.u2(), () => readAnnotation(reader, pool));
 }
 
 function readParameterAnnotations(reader: ClassReader, pool: ConstantPool): ReadAnnotation[] {
-  const found: ReadAnnotation[] = [];
-  for (let parameters = reader.u1(); parameters > 0; parameters -= 1) {
-    found.push(...readAnnotations(reader, pool));
+  return times(reader.u1(), () => readAnnotations(reader, pool)).flat();
+}
+
+function readAttribute(reader: ClassReader, pool: ConstantPool): ReadAnnotation[] {
+  const name = pool.utf.get(reader.u2()) ?? '';
+  const length = reader.u4();
+  if (name === VISIBLE) {
+    return readAnnotations(reader, pool);
   }
-  return found;
+  if (name === VISIBLE_PARAMETERS) {
+    return readParameterAnnotations(reader, pool);
+  }
+  reader.skip(length);
+  return [];
 }
 
 function readAttributes(reader: ClassReader, pool: ConstantPool): ReadAnnotation[] {
-  const found: ReadAnnotation[] = [];
-  for (let remaining = reader.u2(); remaining > 0; remaining -= 1) {
-    const name = pool.utf.get(reader.u2()) ?? '';
-    const length = reader.u4();
-    if (name === VISIBLE) {
-      found.push(...readAnnotations(reader, pool));
-    } else if (name === VISIBLE_PARAMETERS) {
-      found.push(...readParameterAnnotations(reader, pool));
-    } else {
-      reader.skip(length);
-    }
-  }
-  return found;
+  return times(reader.u2(), () => readAttribute(reader, pool)).flat();
 }
 
 function readMembers(reader: ClassReader, pool: ConstantPool): ReadAnnotation[] {
-  const found: ReadAnnotation[] = [];
-  for (let remaining = reader.u2(); remaining > 0; remaining -= 1) {
-    reader.skip(6);
-    found.push(...readAttributes(reader, pool));
-  }
-  return found;
+  return times(reader.u2(), () => {
+    reader.skip(MEMBER_HEADER_BYTES);
+    return readAttributes(reader, pool);
+  }).flat();
 }
 
 export function classAnnotations(bytes: Buffer): ClassAnnotations {
@@ -114,8 +110,8 @@ export function classAnnotations(bytes: Buffer): ClassAnnotations {
   const pool = readConstantPool(reader);
   const flags = reader.u2();
   const name = pool.className(reader.u2());
-  reader.skip(2);
-  reader.skip(reader.u2() * 2);
+  reader.skip(U2_BYTES);
+  reader.skip(reader.u2() * U2_BYTES);
   const onMembers = [...readMembers(reader, pool), ...readMembers(reader, pool)];
   return {
     name,

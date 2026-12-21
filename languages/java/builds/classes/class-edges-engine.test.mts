@@ -69,7 +69,9 @@ describe('classEdgesOnEngine', () => {
       classEdgesOnEngine(plan, environment, { run, log: { write: (text) => written.push(text) } }),
     ).toBe(false);
     expect(existsSync(plan.out)).toBe(false);
-    expect(written.join('')).toContain('cannot read the class file A.class');
+    expect(written).toEqual([
+      'nitpicker: the engine did not build the class graph, jdeps does: cannot read the class file A.class\n',
+    ]);
   });
 });
 

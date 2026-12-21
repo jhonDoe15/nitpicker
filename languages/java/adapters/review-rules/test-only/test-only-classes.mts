@@ -145,8 +145,9 @@ function finding({ file, className, line }: Candidate): TestOnlyFinding {
 function candidates(projectRoot: string, read: readonly ReadProject[]): Candidate[] {
   const resolve = resolver(ownersOf(read));
   const tested = testUsages(read, resolve);
-  const unused = (usages: Usages): string[] =>
-    [...tested].filter((key) => !(usages.production.has(key) || usages.wired.has(key)));
+  function unused(usages: Usages): string[] {
+    return [...tested].filter((key) => !(usages.production.has(key) || usages.wired.has(key)));
+  }
   let usages = mainUsages(read, resolve);
   let keys = unused(usages);
   if (keys.length > 0) {

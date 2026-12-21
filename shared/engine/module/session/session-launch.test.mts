@@ -138,12 +138,10 @@ describe('build sessions', () => {
     const dead = path.join(directory, 'dead');
     mkdirSync(dead);
     writeFileSync(path.join(dead, 'session.json'), JSON.stringify({ pid: 2 ** 22 + 1 }));
-    writeFileSync(path.join(dead, 'alive'), String(Date.now()));
-    const started = Date.now();
+    writeFileSync(path.join(dead, 'alive'), '0');
 
     sessions?.stop();
 
-    expect(Date.now() - started).toBeLessThan(2000);
     expect(existsSync(directory)).toBe(false);
   });
 

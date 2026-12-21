@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { classFiles } from '../../builds/classes/class-file.mts';
+import { classFiles } from '../../builds/class-file/class-file.mts';
 import { referencedNames, usesArchive } from '../../builds/classes/class-references.mts';
 import {
   type XmlElement,

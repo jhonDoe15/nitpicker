@@ -7,6 +7,9 @@ import { estreeSites } from '../test-support/estree-blank-line-votes.mts';
 import { parsedSource } from '../typescript-syntax.mts';
 import { spacingVotes } from './syntax-votes.mts';
 
+const HERMETIC_GIT = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+const GIT_TIMEOUT_MS = 30_000;
+
 function sorted(sites: readonly object[]): string[] {
   return sites.map((site) => JSON.stringify(site)).toSorted();
 }
@@ -49,9 +52,11 @@ describe('spacing votes read from the TypeScript tree', () => {
       cwd: PACKAGE_ROOT,
       encoding: 'utf8',
       maxBuffer: 1 << 28,
+      env: HERMETIC_GIT,
+      timeout: GIT_TIMEOUT_MS,
     })
       .split('\n')
-      .filter((file) => file !== '' && !file.endsWith('.d.ts'))
+      .filter((file) => file !== '' && !file.endsWith('.d.ts') && !file.includes('/fixtures/'))
       .filter((_file, index) => index % 7 === 0);
     const mismatches = files.filter((file) => {
       const text = readFileSync(path.join(PACKAGE_ROOT, file), 'utf8');

@@ -11,6 +11,7 @@ type ParityAnalysis = { readonly gradle: string; readonly preset: string };
 const FIXTURES = path.resolve(import.meta.dirname, '../../../../adapters/fixtures');
 const DUPLICATE_REPORTS =
   /(?:^|\/)(?:jscpd(?:-renamed)?\/|(?:renamed-)?(?:kotlin-)?duplicates\.json$)/u;
+const UP_TO_DATE_REPORTS = /(?:^|\/)checkstyle-config\//u;
 
 function within(base: string, name: string): string {
   return containedPath(path.resolve(base), name, {
@@ -47,7 +48,7 @@ export function analyzedRun(root: string, { gradle, preset }: ParityAnalysis): P
     });
     const reports = Object.fromEntries(
       Object.entries(reportsUnder(reportDirectory, root)).filter(
-        ([name]) => !DUPLICATE_REPORTS.test(name),
+        ([name]) => !(DUPLICATE_REPORTS.test(name) || UP_TO_DATE_REPORTS.test(name)),
       ),
     );
     return { reports, findings };

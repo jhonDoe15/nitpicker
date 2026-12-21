@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { statSync } from 'node:fs';
+import { cachedValue } from '../../../shared/values/caching/cached-value.mts';
 
 export type BinaryProbe =
   { readonly usable: true } | { readonly usable: false; readonly reason: string };
@@ -39,12 +40,5 @@ function runProbe(file: string, args: readonly string[]): BinaryProbe {
 }
 
 export function probeBinary(file: string, args: readonly string[] = ['--version']): BinaryProbe {
-  const key = identityOf(file, args);
-  const known = probes.get(key);
-  if (known !== undefined) {
-    return known;
-  }
-  const probe = runProbe(file, args);
-  probes.set(key, probe);
-  return probe;
+  return cachedValue(probes, identityOf(file, args), () => runProbe(file, args));
 }

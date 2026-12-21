@@ -19,6 +19,7 @@
       "scripts/test-shards/repository-timeouts.mts",
       "scripts/test-coverage/coverage-provider.mts",
       "scripts/issues/score-labels-cli.mts",
+      "scripts/platforms/native-tools.mts",
       "scripts/process-log/summarize-cli.mts",
       "scripts/release/fixed-on-integration/cli.mts",
       "core/fix/prettier-base-runner.mts",
@@ -136,6 +137,59 @@
         "languages/typescript/preset/unused-api/workspace/packages.mts"
       ],
       "reason": "Each catch reads a file of the analysed project (a manifest, a lockfile, a source file or a tool config) that may be absent or malformed, and a file that cannot be read is the same as no file: the read returns its empty default and the tool that owns the file reports the real problem."
+    },
+    {
+      "rule": "package-cycle",
+      "paths": [
+        "languages/java/maven/kotlin/tools/kotlin-dependencies.mts",
+        "languages/java/maven/parallel/families/engine-families.mts",
+        "languages/java/maven/pmd/maven-pmd-families.mts"
+      ],
+      "reason": "These three folders joined the Maven module dependency cycle (maven/module, maven/parallel, maven/kotlin, maven/manifest); breaking the cycle moves leaf helpers out of those folders and is tracked in the issue 'Break the Maven module package cycle that the families folders joined'."
+    },
+    {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": [
+        "core/tooling/native-binary/jscpd-binary.mts",
+        "core/tooling/native-binary/static-build.mts",
+        "shared/engine/module/session/session-launch.mts"
+      ],
+      "reason": "Each of these looks for a native tool build or an engine session: a missing package, a failed download or a session that never came up is the expected answer, and the caller falls back to the next build or to the run without a session; the failure is reported as a notice where it matters."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": [
+        "shared/engine/module/session/build-sessions.mts",
+        "shared/engine/module/session/session-launch.mts",
+        "languages/java/builds/jar-annotations/classpath-annotations.mts",
+        "languages/java/builds/classes/jdeps-reports.mts"
+      ],
+      "reason": "The Java steps of one build run in several processes that share the build's sessions folder and facts folder through environment variables the first process sets; each reads them where it is created, and callers and tests pass their own environment."
+    },
+    {
+      "rule": "nitpicker/no-production-console",
+      "paths": ["languages/java/builds/classes/jdeps-reports.mts"],
+      "reason": "The jdeps step hands the engine run the standard error stream as its log so the fallback notice reaches the user; callers and tests pass their own log."
+    },
+    {
+      "rule": "nitpicker/no-parameter-mutation",
+      "paths": ["shared/engine/module/session/build-sessions.mts"],
+      "reason": "Opening the build's sessions sets the sessions variable in the environment the caller passed so the child processes of the build find the folder, and stopping removes it again."
+    },
+    {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": ["languages/java/builds/jar-annotations/class-annotations.mts"],
+      "reason": "A class file's element values nest annotations and arrays; the reader follows the file's own structure, so the depth is bounded by the file."
+    },
+    {
+      "rule": "no-production-runtime",
+      "paths": ["languages/java/builds/gradle-scripts/publish-plugins.test.mts"],
+      "reason": "The code under test is the Gradle scripts, read as text; no TypeScript production module takes part."
+    },
+    {
+      "rule": "@typescript-eslint/no-unsafe-assignment",
+      "paths": ["languages/typescript/typescript-api/typescript-api.mts"],
+      "reason": "The lazy TypeScript API is a proxy whose target is an empty object that is never read: every access goes through the handler to the loaded module, so the target has no members to type."
     },
     {
       "rule": "no-production-runtime",

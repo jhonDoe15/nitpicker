@@ -18,6 +18,10 @@ function isTexts(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
+function isTextTable(value: unknown): value is Record<string, string[]> {
+  return typeof value === 'object' && value !== null && Object.values(value).every(isTexts);
+}
+
 function isCondition(value: unknown): value is [string, string[]] {
   return Array.isArray(value) && typeof value[0] === 'string' && isTexts(value[1]);
 }
@@ -28,16 +32,12 @@ function fromStored(text: string): JarAnnotations | undefined {
   const conditions = fieldOf(document, 'conditions');
   const values = fieldOf(document, 'values');
   const prefixes = fieldOf(document, 'prefixes');
-  const valid =
-    typeof metas === 'object' &&
-    metas !== null &&
-    Object.values(metas).every(isTexts) &&
+  return isTextTable(metas) &&
     Array.isArray(conditions) &&
     conditions.every(isCondition) &&
     isTexts(values) &&
-    isTexts(prefixes);
-  return valid
-    ? { metas: metas as Record<string, string[]>, conditions, values, prefixes }
+    isTexts(prefixes)
+    ? { metas, conditions, values, prefixes }
     : undefined;
 }
 

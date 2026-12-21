@@ -25,12 +25,12 @@ export function engineWriting(
 
 export function engineSandbox(
   root: string,
-  { jmods = true }: { readonly jmods?: boolean } = {},
+  { withoutJmods }: { readonly withoutJmods?: true } = {},
 ): { readonly javaHome: string; readonly environment: { readonly NITPICKER_ENGINE: string } } {
   const binary = path.join(root, 'nitpicker-engine');
   writeFileSync(binary, '');
   const javaHome = path.join(root, 'jdk');
-  mkdirSync(path.join(javaHome, jmods ? 'jmods' : 'bin'), { recursive: true });
+  mkdirSync(path.join(javaHome, withoutJmods === true ? 'bin' : 'jmods'), { recursive: true });
   return { javaHome, environment: { NITPICKER_ENGINE: binary } };
 }
 
@@ -56,4 +56,11 @@ export function spotbugsPlanIn(root: string): SpotbugsEnginePlan {
     analyzeGenerated: false,
     javaHome,
   };
+}
+
+export function staleReport(root: string, name: string): string {
+  const report = path.join(root, 'report', name);
+  mkdirSync(path.dirname(report), { recursive: true });
+  writeFileSync(report, 'stale');
+  return report;
 }
