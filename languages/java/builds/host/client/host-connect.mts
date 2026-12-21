@@ -2,7 +2,6 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
 import { text } from 'node:stream/consumers';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { removeQuietly } from '../../cleanup/remove-quietly.mts';
 import { HOST_MAIN_CLASS } from '../config/host-config.mts';
 import { decode, encode } from './wire/host-wire.mts';
@@ -49,7 +48,6 @@ type Outcome =
 
 const START_TIMEOUT_MS = 60_000;
 const POLL_MS = 25;
-const TURN_ATTEMPTS = 240;
 const STALE_LOCK_MS = 120_000;
 const LOCK = '.lock';
 const HOST_FLAGS = ['-XX:+UseG1GC', '-XX:MaxHeapFreeRatio=30', '-XX:MinHeapFreeRatio=10'];
@@ -213,7 +211,7 @@ function sendRequest(job: Job, conversation: Conversation): void {
   conversation.timer = setTimeout(() => {
     stopHost(job.dir, job.key);
     finish(conversation, { kind: 'timeout' });
-  }, job.timeoutMs);
+  }, job.timeoutMs + job.turnMs);
 }
 
 function talk(job: Job): Promise<Outcome> {
@@ -246,25 +244,13 @@ async function converse(job: Job): Promise<Outcome> {
     : { kind: 'unavailable', reason: 'the host did not start' };
 }
 
-async function inTurn(job: Job, deadline: number): Promise<Outcome> {
-  for (const _attempt of Array.from({ length: TURN_ATTEMPTS })) {
-    const outcome = await converse(job);
-    if (outcome.kind !== 'unavailable' || outcome.reason !== 'busy' || Date.now() >= deadline) {
-      return outcome;
-    }
-    await sleep(POLL_MS);
-    await until(() => !existsSync(hostFile(job.dir, job.key, BUSY)), deadline - Date.now());
-  }
-  return { kind: 'unavailable', reason: 'busy' };
-}
-
 async function exchange(job: Job): Promise<Outcome> {
-  const first = await inTurn(job, Date.now() + job.turnMs);
+  const first = await converse(job);
   if (first.kind !== 'stale') {
     return first;
   }
   stopHost(job.dir, job.key);
-  const second = await inTurn(job, Date.now() + job.turnMs);
+  const second = await converse(job);
   if (second.kind !== 'stale') {
     return second;
   }

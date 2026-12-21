@@ -15,6 +15,8 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import nitpicker.host.io.JobStreams;
@@ -22,12 +24,13 @@ import nitpicker.host.io.ToolThreads;
 
 public final class ToolHost {
   private static final long WATCH_MILLIS = 1000;
+  private static final long TOOL_TURN_MILLIS = 60_000;
 
   private final Path directory;
   private final String key;
   private final long owner;
   private final JobRunner runner = new JobRunner();
-  private final AtomicBoolean busy = new AtomicBoolean();
+  private final Semaphore turn = new Semaphore(1, true);
 
   private ToolHost(Path directory, String key, long owner) {
     this.directory = directory;
@@ -103,13 +106,27 @@ public final class ToolHost {
       String operation = request.get(0);
       if (operation.equals("ping")) {
         Wire.writeStrings(out, "pong");
-      } else if (!busy.compareAndSet(false, true)) {
+      } else if (!takeTurn(operation)) {
         Wire.writeStrings(out, "busy");
       } else {
         runJob(request, out);
       }
     } catch (IOException | RuntimeException failed) {
       return;
+    }
+  }
+
+  /**
+   * Every project of a build shares the one host of a JDK tool, so a tool job waits for the job
+   * before it; any other job is answered busy at once and its caller starts a JVM of its own.
+   */
+  private boolean takeTurn(String operation) {
+    try {
+      return turn.tryAcquire(
+          operation.equals("tool") ? TOOL_TURN_MILLIS : 0, TimeUnit.MILLISECONDS);
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      return false;
     }
   }
 
@@ -140,7 +157,7 @@ public final class ToolHost {
           1, new byte[0], String.valueOf(failure).getBytes(StandardCharsets.UTF_8));
     } finally {
       Files.deleteIfExists(file(".busy"));
-      busy.set(false);
+      turn.release();
     }
     reply.accept(result);
     touch();
