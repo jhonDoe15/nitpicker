@@ -275,6 +275,7 @@ describe('the hygiene configuration hash', () => {
       'hygiene/schema/statements/sql-tokens.mts',
       'hygiene/tracked-files.mts',
       'jsonc/jsonc.mts',
+      'languages/presets.mts',
       'lists/items.mjs',
       'lists/lists.mts',
       'lists/match-pairs.mts',

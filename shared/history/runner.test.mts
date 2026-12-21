@@ -81,6 +81,7 @@ describe('the history configuration hash', () => {
       'hygiene/cli.mts',
       'hygiene/rules.mts',
       'hygiene/tracked-files.mts',
+      'languages/presets.mts',
       'lists/items.mjs',
       'lists/lists.mts',
       'logic/typed/term-types.mts',
