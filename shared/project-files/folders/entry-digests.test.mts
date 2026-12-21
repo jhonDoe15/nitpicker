@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { statSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createServer } from 'node:net';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../test-support/temp-projects.mts';
 import { hasStampedEntries, stampedDigest } from './entry-digests.mts';
 
@@ -27,24 +28,30 @@ describe('the digest of a folder stamped at a time', () => {
     expect(stampedDigest({ folder, time: time - 1, isSettled: true })).toBe('');
     expect(stampedDigest({ folder, time, isSettled: false })).toBe('');
   });
+});
 
-  it.skipIf(process.platform === 'win32')(
-    'marks an entry that is not a file, folder or link',
-    async () => {
-      const folder = projectWith({ 'a.txt': '' });
-      const server = createServer();
-      await new Promise<void>((resolve) => {
-        server.listen(path.join(folder, 'socket'), resolve);
-      });
-      const time = statSync(folder).mtimeMs;
+describe.skipIf(process.platform === 'win32')('a folder with a socket', () => {
+  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-entry-socket-'));
+  const server = createServer();
 
-      const digest = stampedDigest({ folder, time, isSettled: true });
-      await new Promise((resolve) => {
-        server.close(resolve);
-      });
+  beforeAll(async () => {
+    writeFileSync(path.join(folder, 'a.txt'), '');
+    await new Promise<void>((resolve) => {
+      server.listen(path.join(folder, 'socket'), resolve);
+    });
+  });
 
-      expect(digest).toBe(digestOf(['fa.txt', 'osocket']));
-      expect(hasStampedEntries(folder, digest)).toBe(false);
-    },
-  );
+  afterAll(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it('marks an entry that is not a file, folder or link', async () => {
+    const digest = stampedDigest({ folder, time: statSync(folder).mtimeMs, isSettled: true });
+    await new Promise((resolve) => {
+      server.close(resolve);
+    });
+
+    expect(digest).toBe(digestOf(['fa.txt', 'osocket']));
+    expect(hasStampedEntries(folder, digest)).toBe(false);
+  });
 });

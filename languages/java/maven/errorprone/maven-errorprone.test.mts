@@ -282,8 +282,8 @@ describe('writeArguments', () => {
     );
     const at = lines.indexOf('--module-path');
 
-    expect(lines[at + 1]).toMatch(/lib-module$/u);
-    expect(lines[lines.indexOf('-classpath') + 1]).toMatch(/lib-plain.*own.*absent/u);
+    expect(lines[at + 1]).toMatch(/^.*lib-module$/u);
+    expect(lines[lines.indexOf('-classpath') + 1]).toMatch(/^.*lib-plain.*own.*absent.*$/u);
   });
 
   it('puts every existing library on the module path when the set is lookup-all, none when it is not modular', () => {
@@ -297,7 +297,7 @@ describe('writeArguments', () => {
       classpath: [path.join(root, 'lib-plain')],
     }));
 
-    expect(all).toContain('--module-path');
-    expect(none).not.toContain('--module-path');
+    expect(all.filter((line) => line === '--module-path')).toEqual(['--module-path']);
+    expect(none.filter((line) => line === '--module-path')).toEqual([]);
   });
 });

@@ -182,6 +182,19 @@
       "reason": "A class file's element values nest annotations and arrays; the reader follows the file's own structure, so the depth is bounded by the file."
     },
     {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": ["languages/java/builds/jar-annotations/test-support/annotated-class.mts"],
+      "reason": "The test class file writer nests annotations and arrays the way a class file does; the depth is bounded by the specs the tests write."
+    },
+    {
+      "rule": "nitpicker/require-promise-reject",
+      "paths": [
+        "shared/engine/typed-server/test-support/exchange.mts",
+        "shared/processes/memory/memory-lease.mts"
+      ],
+      "reason": "The promise settles from the connection's close or the broker's answer; a lost connection is an answer (no answer, or an unlimited lease), never a failure of the caller."
+    },
+    {
       "rule": "nitpicker/test-must-use-production-runtime",
       "paths": ["languages/java/builds/gradle-scripts/publish-plugins.test.mts"],
       "reason": "The code under test is the Gradle scripts, read as text; no TypeScript production module takes part."
@@ -311,7 +324,7 @@
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
-      "paths": ["languages/java/builds/jar-facts/jar-facts.mts"],
+      "paths": ["languages/java/builds/jar-facts/jar-store.mts"],
       "reason": "The Java steps of one build run in several processes that share the build's folder through the environment variable the first process sets (build-once.mts); the shared jar facts read it where they are created, and tests pass their own directory."
     },
     {
@@ -617,6 +630,8 @@
     }
   ],
   "analyzerTimeoutMinutes": {
+    "coverage": 15,
+    "crap": 15,
     "coding-standards": 5,
     "structure": 5
   },

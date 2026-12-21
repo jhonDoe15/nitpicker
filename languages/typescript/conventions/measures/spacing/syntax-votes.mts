@@ -3,7 +3,7 @@ import { boundaryBetween, shapeOf, type Statement } from './statement-shapes.mts
 import {
   hasBlankLine,
   type Boundary,
-} from '../../../../../shared/conventions/spacing-boundary.mts';
+} from '../../../../../shared/conventions/spacing/spacing-boundary.mts';
 
 type Source = TypeScript.SourceFile;
 

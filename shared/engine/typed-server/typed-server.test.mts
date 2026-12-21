@@ -3,7 +3,7 @@ import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fieldOf, parseJson, textOf } from '../../values/readers.mts';
+import { parseJson, textOf } from '../../values/readers.mts';
 import { sharedCompilerLimitMegabytes } from '../../processes/memory/node-heap.mts';
 import { TYPED_SERVER_VARIABLE, type TypedServer, startTypedServer } from './typed-server.mts';
 import type { Semaphore } from '../../processes/memory/memory-lease.mts';

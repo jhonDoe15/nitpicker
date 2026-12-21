@@ -11,11 +11,11 @@ const fetches = new Map<string, { readonly file: string | undefined }>();
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
-export interface NativeBuild {
+export type NativeBuild = {
   readonly name: string;
   readonly version: string;
   readonly executable: string;
-}
+};
 
 function cacheRoot(environment: Environment): string {
   const named = environment['NITPICKER_NATIVE_CACHE'];
