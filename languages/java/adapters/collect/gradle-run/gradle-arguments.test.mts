@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { commonArguments } from './gradle-arguments.mts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { commonArguments, withGradleHosts } from './gradle-arguments.mts';
 
 const REPORT_BASE = '/tmp/reports';
 
@@ -28,5 +28,34 @@ describe('commonArguments', () => {
       '-Phost=1',
       '-Pkotlin=1',
     ]);
+  });
+});
+
+describe('withGradleHosts', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function hostArgumentsOf(): string[] {
+    const seen: string[][] = [];
+    withGradleHosts({ timeoutMs: 0, warn: { write: () => undefined } }, (hostArguments) => {
+      seen.push([...hostArguments]);
+    });
+    return seen.flat();
+  }
+
+  it('hands the engine sessions folder to Gradle when sessions are on', () => {
+    vi.stubEnv('NITPICKER_NO_ENGINE_SESSIONS', undefined);
+    vi.stubEnv('NITPICKER_ENGINE_SESSIONS', undefined);
+
+    expect(
+      hostArgumentsOf().filter((argument) => argument.startsWith('-Pnitpicker.engineSessions=')),
+    ).toHaveLength(1);
+  });
+
+  it('leaves the sessions out when they are turned off', () => {
+    vi.stubEnv('NITPICKER_NO_ENGINE_SESSIONS', '1');
+
+    expect(hostArgumentsOf().filter((argument) => argument.includes('engineSessions'))).toEqual([]);
   });
 });

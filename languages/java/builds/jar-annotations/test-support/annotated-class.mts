@@ -1,6 +1,10 @@
+type Constants = ReturnType<typeof pool>;
+
 type AnnotationSpec = {
   readonly type: string;
+  readonly descriptor?: string;
   readonly strings?: Readonly<Record<string, string | readonly string[]>>;
+  readonly pairs?: readonly ((constants: Constants) => Buffer)[];
 };
 
 export type ClassSpec = {
@@ -8,6 +12,8 @@ export type ClassSpec = {
   readonly annotationType?: true;
   readonly onClass?: readonly AnnotationSpec[];
   readonly onField?: readonly AnnotationSpec[];
+  readonly onParameters?: readonly (readonly AnnotationSpec[])[];
+  readonly otherAttribute?: true;
 };
 
 const ACC_ANNOTATION = 0x20_00;
@@ -19,7 +25,7 @@ const UTF8_TAG = 1;
 const CLASS_TAG = 7;
 const HEADER = Buffer.from('cafebabe00000041', 'hex');
 
-function u2(value: number): Buffer {
+export function u2(value: number): Buffer {
   const bytes = Buffer.alloc(U2_BYTES);
   bytes.writeUInt16BE(value);
   return bytes;
@@ -31,7 +37,7 @@ function u4(value: number): Buffer {
   return bytes;
 }
 
-function pool(): {
+export function pool(): {
   utf(text: string): number;
   classOf(name: string): number;
   bytes(): Buffer;
@@ -73,7 +79,14 @@ function annotationBytes(constants: ReturnType<typeof pool>, spec: AnnotationSpe
       ...values.flatMap((text) => [Buffer.from('s'), u2(constants.utf(text))]),
     ]);
   });
-  return Buffer.concat([u2(constants.utf(`L${spec.type};`)), u2(pairs.length), ...pairs]);
+  const extra = (spec.pairs ?? []).map((pair) => pair(constants));
+  const descriptor = spec.descriptor ?? `L${spec.type};`;
+  return Buffer.concat([
+    u2(constants.utf(descriptor)),
+    u2(pairs.length + extra.length),
+    ...pairs,
+    ...extra,
+  ]);
 }
 
 function attribute(constants: ReturnType<typeof pool>, specs: readonly AnnotationSpec[]): Buffer {
@@ -84,23 +97,51 @@ function attribute(constants: ReturnType<typeof pool>, specs: readonly Annotatio
   return Buffer.concat([u2(constants.utf('RuntimeVisibleAnnotations')), u4(body.length), body]);
 }
 
+function parameterAttribute(
+  constants: ReturnType<typeof pool>,
+  parameters: readonly (readonly AnnotationSpec[])[],
+): Buffer {
+  const body = Buffer.concat([
+    Buffer.from([parameters.length]),
+    ...parameters.map((specs) =>
+      Buffer.concat([u2(specs.length), ...specs.map((spec) => annotationBytes(constants, spec))]),
+    ),
+  ]);
+  return Buffer.concat([
+    u2(constants.utf('RuntimeVisibleParameterAnnotations')),
+    u4(body.length),
+    body,
+  ]);
+}
+
+function otherAttributeBytes(constants: ReturnType<typeof pool>): Buffer {
+  return Buffer.concat([u2(constants.utf('SourceFile')), u4(2), u2(0)]);
+}
+
 export function annotatedClass({
   name,
   annotationType,
   onClass = [],
   onField = [],
+  onParameters = [],
+  otherAttribute,
 }: ClassSpec): Buffer {
   const constants = pool();
   const thisClass = constants.classOf(name);
+  const memberAttributes = [
+    ...(onField.length === 0 ? [] : [attribute(constants, onField)]),
+    ...(onParameters.length === 0 ? [] : [parameterAttribute(constants, onParameters)]),
+    ...(otherAttribute === true ? [otherAttributeBytes(constants)] : []),
+  ];
   const field =
-    onField.length === 0
+    memberAttributes.length === 0
       ? []
       : [
           u2(ACC_PUBLIC),
           u2(constants.utf('field')),
           u2(constants.utf('I')),
-          u2(1),
-          attribute(constants, onField),
+          u2(memberAttributes.length),
+          ...memberAttributes,
         ];
   const classAttributes = onClass.length === 0 ? [u2(0)] : [u2(1), attribute(constants, onClass)];
   const flags = annotationType === true ? ACC_PUBLIC | ACC_INTERFACE | ACC_ANNOTATION : ACC_PUBLIC;

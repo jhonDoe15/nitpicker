@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { LintPlan } from '../../typed/lint-plan.mts';
 import { runJavacLint } from '../javac-lint-runner.mts';
 import { JAVAC, createTemporaries, javaPlan, writeFiles } from '../test-support/lint-project.mts';
-import { capturedLint } from './capture-lint.mts';
+import { answeredWith, capturedLint } from './capture-lint.mts';
 
 const temporaries = createTemporaries();
 const STAMP = 'stamp-of-this-build';
@@ -191,5 +191,43 @@ describe('the lint run with a capture', () => {
     );
 
     expect(headers(readFileSync(path.join(reportDir, 'javac-lint.txt'), 'utf8'))).toHaveLength(1);
+  });
+});
+
+describe('answeredWith', () => {
+  const asked: string[][] = [];
+  function capturedAs(files: readonly string[]) {
+    asked.push([...files]);
+    return { warnings: 'captured\n', handed: ['Left.java'] };
+  }
+
+  it('asks the capture for every source when the engine answered nothing', () => {
+    asked.length = 0;
+    expect(answeredWith(undefined, ['A.java', 'B.java'], capturedAs)).toEqual({
+      warnings: 'captured\n',
+      handed: ['Left.java'],
+    });
+    expect(asked).toEqual([['A.java', 'B.java']]);
+  });
+
+  it('keeps the engine answer when it handed nothing back or the capture cannot answer', () => {
+    asked.length = 0;
+    const whole = { warnings: 'engine\n', handed: [] };
+    const partial = { warnings: 'engine\n', handed: ['A.java'] };
+
+    expect(answeredWith(whole, ['A.java'], capturedAs)).toBe(whole);
+    expect(answeredWith(partial, ['A.java'], () => undefined)).toBe(partial);
+    expect(asked).toEqual([]);
+  });
+
+  it('adds the capture warnings for the files the engine handed back', () => {
+    asked.length = 0;
+    const partial = { warnings: 'engine\n', handed: ['A.java'] };
+
+    expect(answeredWith(partial, ['A.java', 'B.java'], capturedAs)).toEqual({
+      warnings: 'engine\ncaptured\n',
+      handed: ['Left.java'],
+    });
+    expect(asked).toEqual([['A.java']]);
   });
 });

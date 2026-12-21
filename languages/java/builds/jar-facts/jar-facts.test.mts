@@ -1,10 +1,13 @@
 import { existsSync, mkdirSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readZipOrFailure } from '../../../../shared/archives/zip-entries.mts';
 import { zipOf } from '../../../../shared/test-support/archives/zip-writer.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
-import { createJarFacts, scanOrThrow } from './jar-facts.mts';
+import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../core/tooling/build-once/build-once.mts';
+import { createJarFacts } from './jar-facts.mts';
+import { factOrThrow, scanOrThrow } from './jar-scan.mts';
+import { sharedDirectory } from './jar-store.mts';
 import { entryHolds } from '../spotbugs/processors/processor-entries.mts';
 import { CHECKER_SERVICE, IMMUTABLE_CLASS, PROCESSOR_SERVICE } from './jar-scan.mts';
 
@@ -247,6 +250,32 @@ describe('reading a jar once per build', () => {
     expect(existsSync(shared)).toBe(false);
   });
 
+  it('keeps a stored failure as the answer for the facts it covers', () => {
+    const root = projectWith({});
+    const shared = sharedIn(root);
+    const jar = writeJar(root, 'failed.jar', { [IMMUTABLE_CLASS]: '' });
+    counting(shared).facts.scanOf(jar);
+    const folder = path.join(shared, 'jar-facts-1');
+    const file = path.join(folder, readdirSync(folder)[0] ?? '');
+    const failed = { failed: 'unreadable entry' };
+    writeFileSync(
+      file,
+      JSON.stringify({
+        holds: [],
+        javaModule: failed,
+        lombokVersion: failed,
+        lombokVersionExact: failed,
+        processors: failed,
+        checkers: failed,
+      }),
+    );
+    const { facts, open } = counting(shared);
+    const scan = scanOrThrow(facts.scanOf(jar));
+
+    expect(() => factOrThrow(scan.javaModule)).toThrow('unreadable entry');
+    expect(open).not.toHaveBeenCalled();
+  });
+
   const FLAG = { value: false };
 
   it.each([
@@ -265,5 +294,37 @@ describe('reading a jar once per build', () => {
 
     expect(scanOrThrow(facts.scanOf(jar)).holds).toEqual([IMMUTABLE_CLASS]);
     expect(open).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('jar fact readers', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('answers a fact that holds a value and rethrows a failed read', () => {
+    expect(factOrThrow({ value: 'ok' })).toBe('ok');
+    expect(() => factOrThrow({ failed: 'no manifest' })).toThrow('no manifest');
+  });
+
+  it('throws the reason a jar could not be read, whatever its type', () => {
+    const reason = new Error('EMFILE');
+    expect(() => scanOrThrow({ kind: 'unreadable', error: reason })).toThrow(reason);
+    expect(() => scanOrThrow({ kind: 'unreadable', error: 'closed' })).toThrow('closed');
+  });
+
+  it('computes the digest of a jar that has no stored key', () => {
+    const root = projectWith({});
+    const absent = path.join(root, 'absent.jar');
+    const { facts } = counting(undefined);
+
+    expect(() => facts.digestOf(absent)).toThrow();
+  });
+
+  it('uses the shared build folder only when the environment names one', () => {
+    vi.stubEnv(SHARED_BUILD_DIRECTORY_ENVIRONMENT, '');
+    expect(sharedDirectory()).toBeUndefined();
+    vi.stubEnv(SHARED_BUILD_DIRECTORY_ENVIRONMENT, '/tmp/shared');
+    expect(sharedDirectory()).toBe('/tmp/shared');
   });
 });
