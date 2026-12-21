@@ -1,7 +1,9 @@
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { untrackTemporaryPath } from '../../../core/tooling/temporary-files.mts';
+import { realpathSync } from 'node:fs';
+import {
+  splitRunnerOptions,
+  toolErrorRow,
+  withReportRoot,
+} from '../../../core/tooling/runner-language/runner/runner-parts.mts';
 import { MUTATION_ANALYZER_NAME, PYTHON_ANALYZER_NAME } from './python-analyzer.mts';
 import { applyPythonExceptions, pythonRouteRule } from './configuration/python-exceptions.mts';
 import { readPythonFindings } from './python-reports.mts';
@@ -31,7 +33,6 @@ import {
   mutationFindings,
   parseSharedArguments,
   runPythonTools,
-  trackTemporaryPath,
   withTroubleshooting,
 } from './typed/runner/runner-views.mts';
 import { readHeadPolicyFile } from '../../../shared/head-policy.mts';
@@ -44,18 +45,8 @@ const UNEXPECTED_FAILURE_RULES: Readonly<Record<string, string>> = {
 };
 const PYTHON_OPTIONS = ['--live-root', '--python-settings', '--part', '--baseline-moves-file'];
 
-function toolError(
-  { rule, message }: ToolFailure,
-  part: string = PYTHON_ANALYZER_NAME,
-): IngestedFinding {
-  return {
-    tool: part,
-    rule,
-    path: '.',
-    identity: rule,
-    message,
-    classification: 'tool-error',
-  };
+function toolError(failure: ToolFailure, part: string = PYTHON_ANALYZER_NAME): IngestedFinding {
+  return toolErrorRow(failure, part);
 }
 
 const TEST_RULES = new Set([TESTS_FAILED_RULE, TESTS_FAILED_SKIPPED_RULE, TESTS_NOT_RUN_RULE]);
@@ -112,19 +103,8 @@ function toolContext(
   });
 }
 
-function withReportRoot<Result>(step: (reportRoot: string) => Result): Result {
-  const reportRoot = mkdtempSync(path.join(tmpdir(), 'nitpicker-python-'));
-  trackTemporaryPath(reportRoot);
-  try {
-    return step(reportRoot);
-  } finally {
-    rmSync(reportRoot, { recursive: true, force: true });
-    untrackTemporaryPath(reportRoot);
-  }
-}
-
 function collectMutationFindings(options: RunnerOptions): IngestedFinding[] {
-  return withReportRoot((reportRoot: string) =>
+  return withReportRoot(PYTHON_ANALYZER_NAME, (reportRoot: string) =>
     applyFindingPolicy(
       applyPythonExceptions(
         applyRuleHints(mutationFindings(toolContext(options, reportRoot))),
@@ -146,7 +126,7 @@ function collectPythonFindings({
   policy,
   spawn,
 }: RunnerOptions): RunnerReport {
-  return withReportRoot((reportRoot: string) => {
+  return withReportRoot(PYTHON_ANALYZER_NAME, (reportRoot: string) => {
     const failures = runPythonTools(
       toolContext({ projectRoot, liveRoot, settings, policy, spawn }, reportRoot),
     );
@@ -205,17 +185,7 @@ export function analyzePythonSnapshot({
 }
 
 export function parsePythonArguments(argumentList: readonly string[]): ParsedArguments {
-  const own = new Map<string, string | undefined>();
-  const shared: string[] = [];
-  const remaining = argumentList.values();
-  for (const argument of remaining) {
-    if (PYTHON_OPTIONS.includes(argument)) {
-      const next = remaining.next();
-      own.set(argument, next.done === true ? undefined : next.value);
-    } else {
-      shared.push(argument);
-    }
-  }
+  const { own, shared } = splitRunnerOptions(argumentList, PYTHON_OPTIONS);
   const { projectRoot, policy } = parseSharedArguments(shared);
   const part = own.get('--part') ?? PYTHON_ANALYZER_NAME;
   if (!(part in UNEXPECTED_FAILURE_RULES)) {

@@ -1,11 +1,17 @@
-import { spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
 import path from 'node:path';
-import { hashConfigurationFiles } from '../../../shared/input-sets/configuration-hash.mts';
 import { EXECUTION_INPUTS } from '../../../shared/input-sets/inputs.mts';
-import { PROBE_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
 import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
-import { importClosure } from '../../../shared/import-closure.mts';
+import {
+  configurationHash,
+  PACKAGE_CLI,
+  probeVersion,
+} from '../../../core/tooling/runner-language/analyzers/language-files.mts';
+import {
+  ANALYZER_TIMEOUT_MS,
+  mutationRun,
+  UNRESOLVED_VERSION,
+  type RunnerLanguageAnalyzer,
+} from '../../../core/tooling/runner-language/analyzers/runner-analyzer.mts';
 import {
   RUST_ANALYZER_COMMAND,
   RUST_ANALYZER_NAME,
@@ -18,58 +24,18 @@ import {
   RUST_TEST_TOOLS,
 } from '../catalog/rust-config.mts';
 
-type Invocation = { projectRoot: string; toolRoot: string };
+export type RustAnalyzer = RunnerLanguageAnalyzer & { readonly switchableParts: readonly string[] };
 
-export type RustAnalyzer = {
-  readonly name: string;
-  readonly inputs: { readonly scope: string };
-  readonly version: string;
-  readonly resolveVersion: (liveProjectRoot: string) => string;
-  readonly configurationHash: string;
-  readonly exclusions: string[];
-  readonly reportedTools: readonly string[];
-  readonly switchableParts: readonly string[];
-  readonly dependencies?: readonly string[];
-  readonly toleratedDependencyErrors?: readonly string[];
-  readonly shardWeight?: number;
-  readonly timeoutMs: number;
-  readonly createInvocation: (context: Invocation) => {
-    command: string;
-    args: string[];
-    cwd: string;
-  };
+const RUST_FILES = {
+  language: 'rust',
+  runnerPath: checkoutModulePath(path.join(import.meta.dirname, 'rust-runner.mjs')),
 };
 
-const ANALYZER_TIMEOUT_MS = 30 * 60 * 1000;
-const MUTATION_TIMEOUT_MS = 70 * 60 * 1000;
-const MUTATION_SHARD_WEIGHT = 90;
-const packageRoot = path.resolve(import.meta.dirname, '../../..');
-const rustRoot = path.join(packageRoot, 'languages/rust');
-const cliPath = checkoutModulePath(path.join(packageRoot, 'core/cli.mjs'));
-const runnerPath = checkoutModulePath(path.join(import.meta.dirname, 'rust-runner.mjs'));
-const TEST_FILE = /\.test\.m[jt]s$/u;
-const TEST_ONLY_FOLDERS = new Set(['fixtures', 'test-support']);
-
-function rustResourceFiles(): string[] {
-  return readdirSync(rustRoot, { recursive: true, encoding: 'utf8' })
-    .filter((file) => path.extname(file) !== '' && !TEST_FILE.test(file))
-    .filter((file) => !file.split(path.sep).some((folder) => TEST_ONLY_FOLDERS.has(folder)))
-    .map((file) => path.relative(packageRoot, path.join(rustRoot, file)));
-}
-
-function configurationFiles(): string[] {
-  const entry = path.relative(packageRoot, runnerPath);
-  const imported: readonly string[] = [...importClosure([entry], packageRoot).keys()];
-  return [...new Set([...rustResourceFiles(), ...imported])].toSorted();
-}
-
 function probe(liveProjectRoot: string, tool: readonly string[]): string {
-  const result = spawnSync('cargo', [...tool, '--version'], {
-    cwd: liveProjectRoot,
-    encoding: 'utf8',
-    timeout: PROBE_TIMEOUT_MS,
-  });
-  return result.status === 0 ? result.stdout.trim() : ['cargo', ...tool, 'missing'].join(' ');
+  return (
+    probeVersion('cargo', [...tool, '--version'], liveProjectRoot) ??
+    ['cargo', ...tool, 'missing'].join(' ')
+  );
 }
 
 function resolveVersion(partTools: readonly string[]) {
@@ -80,26 +46,22 @@ function resolveVersion(partTools: readonly string[]) {
 
 function rustAnalyzer(
   name: string,
-  {
-    reportedTools,
-    partTools,
-    timeoutMs = ANALYZER_TIMEOUT_MS,
-  }: { reportedTools: readonly string[]; partTools: readonly string[]; timeoutMs?: number },
+  { reportedTools, partTools }: { reportedTools: readonly string[]; partTools: readonly string[] },
 ): RustAnalyzer {
   return {
     name,
     inputs: EXECUTION_INPUTS,
-    version: 'unresolved',
+    version: UNRESOLVED_VERSION,
     resolveVersion: resolveVersion(partTools),
-    configurationHash: hashConfigurationFiles(packageRoot, { part: name }, configurationFiles()),
+    configurationHash: configurationHash(RUST_FILES, { part: name }),
     exclusions: [],
     reportedTools,
     switchableParts: [RUST_BUILD_PART],
-    timeoutMs,
+    timeoutMs: ANALYZER_TIMEOUT_MS,
     createInvocation: ({ projectRoot, toolRoot }) => ({
       command: process.execPath,
       args: [
-        cliPath,
+        PACKAGE_CLI,
         RUST_ANALYZER_COMMAND,
         '--project-root',
         projectRoot,
@@ -127,11 +89,8 @@ export function createRustAnalyzers(): RustAnalyzer[] {
       ...rustAnalyzer(RUST_MUTATION_ANALYZER_NAME, {
         reportedTools: [RUST_MUTATION_ANALYZER_NAME],
         partTools: ['mutants', 'nextest'],
-        timeoutMs: MUTATION_TIMEOUT_MS,
       }),
-      dependencies: [RUST_TESTS_ANALYZER_NAME],
-      toleratedDependencyErrors: ['tests', 'test-runtime'],
-      shardWeight: MUTATION_SHARD_WEIGHT,
+      ...mutationRun(RUST_TESTS_ANALYZER_NAME, ['tests', 'test-runtime']),
     },
     rustAnalyzer(RUST_DEPENDENCIES_ANALYZER_NAME, {
       reportedTools: RUST_DEPENDENCY_TOOLS,

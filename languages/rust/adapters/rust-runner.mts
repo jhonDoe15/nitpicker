@@ -5,6 +5,7 @@ import { applyFindingPolicy } from '../../../shared/findings/finding-policy.mts'
 import { sharedRouteRule } from '../../../shared/exceptions/routes.mts';
 import { describeError } from '../../../shared/messages/error-chain.mts';
 import { textOf } from '../../../shared/values/readers.mts';
+import { toolErrorRow } from '../../../core/tooling/runner-language/runner/runner-parts.mts';
 import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
 import {
   CARGO_DENY_TOOL,
@@ -15,7 +16,7 @@ import {
 } from '../catalog/rust-config.mts';
 import { createRustContext, runRustSteps } from './rust-steps.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
-import type { FindingRow, RustPolicy, Spawn, ToolFailure } from './rust-types.mts';
+import type { FindingRow, RustPolicy, Spawn } from './rust-types.mts';
 
 type Output = { write(text: string): unknown };
 
@@ -26,17 +27,6 @@ function rustRouteRule(finding: { tool: string; rule: string }): string | undefi
   return OWN_ROUTE_TOOLS.includes(finding.tool)
     ? `${finding.tool}/${finding.rule}`
     : sharedRouteRule(finding);
-}
-
-function toolError({ rule, message }: ToolFailure, part: string): FindingRow {
-  return {
-    tool: part,
-    rule,
-    path: '.',
-    identity: rule,
-    message,
-    classification: 'tool-error',
-  };
 }
 
 /**
@@ -72,7 +62,7 @@ export function analyzeRustSnapshot({
   return {
     findings: [
       ...kept.map((finding) => ({ ...finding })),
-      ...failures.map((failure) => toolError(failure, part)),
+      ...failures.map((failure) => toolErrorRow(failure, part)),
     ],
   };
 }

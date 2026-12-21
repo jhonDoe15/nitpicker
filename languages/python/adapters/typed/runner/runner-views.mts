@@ -1,6 +1,5 @@
 import { analyzerDeadlineMs as untypedDeadline } from '../../../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { applyFindingPolicy as untypedApplyPolicy } from '../../../../../shared/findings/finding-policy.mts';
-import { trackTemporaryPath as untypedTrack } from '../../../../../core/tooling/temporary-files.mts';
 import { withTroubleshooting as untypedTroubleshooting } from '../../../../../shared/messages/troubleshooting.mts';
 import { applyRuleHints as untypedHints } from '../../../rules/rule-hints.mts';
 import { parseRunnerArguments as untypedParse } from '../../../../../core/tooling/runner-arguments.mts';
@@ -67,10 +66,6 @@ export function runPythonTools(context: unknown): ToolFailure[] {
 
 export function mutationFindings(context: unknown): IngestedFinding[] {
   return listOf(call(untypedMutation, context)).filter(isFinding);
-}
-
-export function trackTemporaryPath(filePath: string): string {
-  return textOf(call(untypedTrack, filePath));
 }
 
 export function withTroubleshooting(message: string, anchor: unknown): string {
