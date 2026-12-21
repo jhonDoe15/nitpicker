@@ -194,12 +194,14 @@ describe.skipIf(!enabled)('the shared tool JVMs of a run', () => {
       const worker = new Worker(new URL('./test-support/javac-worker.mts', import.meta.url), {
         workerData: { javac: javaCommand('javac'), cwd: host().work, sources, output, calls },
       });
-      return new Promise<unknown>((resolve) => {
+      return new Promise<unknown>((resolve, reject) => {
         worker.once('message', resolve);
+        worker.once('error', reject);
       });
     });
-    const statuses = await Promise.all(runs);
-    delete process.env[TRACE_VARIABLE];
+    const statuses = await Promise.all(runs).finally(() => {
+      delete process.env[TRACE_VARIABLE];
+    });
 
     expect(statuses).toEqual([Array(calls).fill(0), Array(calls).fill(0)]);
     expect(readFileSync(trace, 'utf8').split('\n').filter(Boolean)).toEqual(
