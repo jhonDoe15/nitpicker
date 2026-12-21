@@ -1,7 +1,7 @@
 import { chmodSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { temporaryRootMaker, writeFiles } from '../../java/__tests__/temporary-roots.mts';
+import { temporaryRootMaker, writeFiles } from '../../../core/test-support/temporary-roots.mts';
 import { createRustAnalyzers } from './rust-analyzer.mts';
 
 const temporaryRoot = temporaryRootMaker('rust-analyzer-');

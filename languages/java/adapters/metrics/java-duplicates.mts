@@ -1,26 +1,19 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import {
-  evaluateDuplicates,
   existingRoot,
-  renamedClones,
-  renamedFindings,
-  withoutRenamedCopies,
   sourceFilesUnder,
   withoutImportOnlyClones,
-  jscpdClones,
-  insideReportRoot,
-  renamedReportFile,
   skippedFolderGlobs,
-  type Clone,
 } from './duplicate-views.mts';
 import {
-  DUPLICATES_REPORT,
-  DUPLICATES_TOOL,
-  runJscpd,
-} from '../../../../core/tooling/jscpd/run-jscpd.mts';
+  duplicateFindings,
+  readRuns,
+  type DuplicateRead,
+} from '../../../../core/tooling/jscpd/findings/duplicate-findings.mts';
+import { DUPLICATES_REPORT, runJscpd } from '../../../../core/tooling/jscpd/run-jscpd.mts';
 import { JVM_SKIPPED_FOLDERS } from '../../../../core/tooling/jscpd/skipped-folders.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
-import { fieldOf, listOf, parseJson, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
 import { generatedDirectoryGlobs, isGeneratedJvm } from '../generated/generated-sources.mts';
 
 type DuplicatesRun = {
@@ -33,14 +26,6 @@ type DuplicatesRun = {
   renamedExtensions?: string[];
   analyzeGeneratedSources: boolean;
   environment?: Readonly<Record<string, string | undefined>> | undefined;
-};
-
-type DuplicateRead = {
-  reportRoot: string;
-  reportFile: string;
-  projectRoot?: string | undefined;
-  syntax: string;
-  skip?: ((clone: Clone) => boolean) | undefined;
 };
 
 const GLOB_SYNTAX = /[*?[\]{}()!@+]/gu;
@@ -91,31 +76,6 @@ export function runJavaDuplicates(
       files: renamedFiles,
     },
   });
-}
-
-function readRuns(reportRoot: string, reportFile: string): Clone[] {
-  const runs = listOf(
-    fieldOf(parseJson(readFileSync(insideReportRoot(reportRoot, reportFile), 'utf8')), 'runs'),
-  );
-  return runs.flatMap((run) => jscpdClones(fieldOf(run, 'report'), [textOf(fieldOf(run, 'root'))]));
-}
-
-export function duplicateFindings(
-  plain: Clone[],
-  { reportRoot, reportFile, projectRoot, syntax, skip = () => false }: DuplicateRead,
-): Finding[] {
-  const renamedFile = renamedReportFile(reportFile);
-  const renamed =
-    projectRoot !== undefined && existsSync(insideReportRoot(reportRoot, renamedFile))
-      ? renamedClones(readRuns(reportRoot, renamedFile), { projectRoot, syntax })
-      : [];
-  function kept(clones: Clone[]): Clone[] {
-    return clones.filter((clone) => !skip(clone));
-  }
-  return [
-    ...evaluateDuplicates(kept(withoutRenamedCopies(plain, renamed)), DUPLICATES_TOOL),
-    ...renamedFindings(kept(renamed), DUPLICATES_TOOL),
-  ];
 }
 
 export function readDuplicateFindings(

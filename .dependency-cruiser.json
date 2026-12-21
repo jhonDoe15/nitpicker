@@ -1,0 +1,33 @@
+{
+  "forbidden": [
+    {
+      "name": "no-cross-language-imports",
+      "comment": "A language folder imports only its own folder, shared/ and core/: move code two languages use to shared/ or core/tooling/.",
+      "severity": "error",
+      "from": {
+        "path": "^languages/([^/]+)/",
+        "pathNot": ["\\.test\\.m[jt]s$", "^languages/(typescript|javascript)/"]
+      },
+      "to": {
+        "path": "^languages/",
+        "pathNot": ["^languages/$1/"]
+      }
+    },
+    {
+      "name": "no-cross-language-imports-from-dialects",
+      "comment": "The JavaScript preset is a dialect of the TypeScript one, so the two folders import each other and no other language folder.",
+      "severity": "error",
+      "from": {
+        "path": "^languages/(typescript|javascript)/",
+        "pathNot": ["\\.test\\.m[jt]s$"]
+      },
+      "to": {
+        "path": "^languages/",
+        "pathNot": ["^languages/(typescript|javascript)/"]
+      }
+    }
+  ],
+  "options": {
+    "tsPreCompilationDeps": true
+  }
+}

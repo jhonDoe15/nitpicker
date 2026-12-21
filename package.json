@@ -66,6 +66,7 @@
   "files": [
     "core/**/*.mjs",
     "shared/**/*.mjs",
+    "core/tooling/tree-sitter/grammar/*",
     "shared/reference/rules/*.json",
     "languages/**",
     "engine/bin/**",

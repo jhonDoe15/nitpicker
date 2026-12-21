@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { normalizeEslintResults } from '../../../../languages/typescript/adapters/eslint/normalize.mts';
 import { strictSyntaxConfig } from '../../../../languages/typescript/preset/eslint-config/strict.mts';
 import { lintFixture as lintFixtureJs } from '../../../../languages/typescript/preset/failure-messages/test-support/harness.mts';
-import { isStrictRule } from '../../../../languages/typescript/preset/strict-rules.mts';
+import { isStrictRule } from '../../comparison/snapshots/strict-rules.mts';
 import { compareFindings } from '../../comparison/test-support/typed-compare.mts';
 import { writeFiles } from '../../git/test-support/fixture-files.mts';
 import {

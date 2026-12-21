@@ -11,9 +11,9 @@ import {
   linkSentence,
   useGitFixtures,
   writeFiles,
-} from './test-support/git-fixtures.mts';
+} from '../../../core/fix/test-support/git-fixtures.mts';
 import type { FakePythonTools } from './test-support/fake-python-fix.mts';
-import type { GitRepository } from './test-support/git-fixtures.mts';
+import type { GitRepository } from '../../../core/fix/test-support/git-fixtures.mts';
 import { loadLanguages } from '../../../core/languages/language-table.mts';
 
 await loadLanguages(['python']);

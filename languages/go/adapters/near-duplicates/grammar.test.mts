@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Parser } from 'web-tree-sitter';
-import { loadGrammar } from '../../../java/adapters/near-duplicates/grammar/load-grammar.mts';
+import { loadGrammar } from '../../../../core/tooling/tree-sitter/grammar/load-grammar.mts';
 import { goUnitFacts } from './go-unit-facts.mts';
 import { readGoUnits } from './go-trees.mts';
 

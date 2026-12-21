@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fixReport, useFixProject } from '../test-support/git-fixtures.mts';
-import type { FixProjectResult } from '../test-support/git-fixtures.mts';
+import { fixReport, useFixProject } from '../../../../core/fix/test-support/git-fixtures.mts';
+import type { FixProjectResult } from '../../../../core/fix/test-support/git-fixtures.mts';
 import { installPackages } from '../../adapters/e2e/test-support/python-e2e-support.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
 

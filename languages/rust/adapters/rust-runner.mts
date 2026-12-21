@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs';
 import { parseRunnerArguments } from '../../../core/tooling/runner-arguments.mts';
-import { precedenceToolNames } from '../../java/catalog/gradle-presets.mts';
+import { precedenceToolNames } from '../../../core/tooling/runner-language/precedence-tools.mts';
 import { applyFindingPolicy } from '../../../shared/findings/finding-policy.mts';
 import { sharedRouteRule } from '../../../shared/exceptions/routes.mts';
 import { describeError } from '../../../shared/messages/error-chain.mts';

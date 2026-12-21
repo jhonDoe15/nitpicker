@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { POLICY_FILES } from '../../checks/policy-files.mts';
 import { resolveLayout as untypedResolveLayout } from '../../layout.mts';
 import { strictEslintRuleIds } from '../policy/strict-rule-ids.mts';
-import { isStrictRule } from '../../strict-rules.mts';
+import { isTypescriptStrictRule } from '../../strict-rules.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import type { ResolvedLayout } from '../typed/config-types.mts';
 import { resolveHeadPolicy } from '../typed/policy-views.mts';
@@ -135,9 +135,9 @@ describe('the rule decisions', () => {
   it('holds every enabled rule to the strict gate without listing it among the always-on rules', () => {
     expect(i18nRuleIds).not.toHaveLength(0);
     expect(i18nOffRules).not.toHaveLength(0);
-    expect(i18nRuleIds.filter((id) => !isStrictRule(id))).toEqual([]);
+    expect(i18nRuleIds.filter((id) => !isTypescriptStrictRule(id))).toEqual([]);
     expect(i18nRuleIds.filter((id) => strictEslintRuleIds.includes(id))).toEqual([]);
-    expect(i18nOffRules.filter((name) => isStrictRule(`formatjs/${name}`))).toEqual([]);
+    expect(i18nOffRules.filter((name) => isTypescriptStrictRule(`formatjs/${name}`))).toEqual([]);
   });
 
   it('runs every rule as an error', () => {

@@ -14,7 +14,7 @@ import { javaArgumentFile, runPit } from './pit/maven-pit.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 import { readPitMutators as untypedPitMutators } from '../catalog/java-build.mts';
 import { pitTargets } from './module/pit-scope.mts';
-import { temporaryProjectMaker } from '../__tests__/temporary-roots.mts';
+import { temporaryProjectMaker } from '../../../core/test-support/temporary-roots.mts';
 
 const readPitMutators: () => string[] = untypedPitMutators;
 

@@ -2,7 +2,7 @@ import { Parser } from 'web-tree-sitter';
 import type { Attempt, Edit, Span } from '../extract-types.mts';
 import { partialExtraction } from '../extract/partial/partial-extract.mts';
 import { METHOD, descendants, pairOf, present, required } from '../extract/syntax.mts';
-import { loadGrammar } from '../grammar/load-grammar.mts';
+import { loadGrammar } from '../../../../../core/tooling/tree-sitter/grammar/load-grammar.mts';
 
 async function javaParser(): Promise<Parser> {
   await Parser.init();

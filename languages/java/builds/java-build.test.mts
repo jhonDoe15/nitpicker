@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { detectJavaBuild, readPinnedTools, readPitMutators } from '../catalog/java-build.mts';
-import { temporaryProjectMaker } from '../__tests__/temporary-roots.mts';
+import { temporaryProjectMaker } from '../../../core/test-support/temporary-roots.mts';
 
 const project = temporaryProjectMaker('nitpicker-java-build-');
 

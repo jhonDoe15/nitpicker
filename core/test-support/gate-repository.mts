@@ -3,15 +3,9 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { runCli } from '../../../../../core/cli.mts';
-import { pathInside } from '../../../../../shared/filesystem.mts';
-import {
-  fieldOf,
-  listOf,
-  numberOr,
-  parseJson,
-  textOf,
-} from '../../../../../shared/values/readers.mts';
+import { runCli } from '../cli.mts';
+import { pathInside } from '../../shared/filesystem.mts';
+import { fieldOf, listOf, numberOr, parseJson, textOf } from '../../shared/values/readers.mts';
 
 type ReportedFinding = {
   tool: string;
@@ -64,7 +58,7 @@ function write(root: string, files: Readonly<Record<string, string>>) {
 }
 
 export function createWorkspace(): string {
-  return realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-go-e2e-')));
+  return realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-e2e-')));
 }
 
 export function removeWorkspace(workspace: string): void {
@@ -75,7 +69,10 @@ export function temporaryDirectory(workspace: string, prefix: string): string {
   return mkdtempSync(path.join(workspace, prefix));
 }
 
-export function goRepository(workspace: string, files: Readonly<Record<string, string>>): string {
+export function committedRepository(
+  workspace: string,
+  files: Readonly<Record<string, string>>,
+): string {
   const root = temporaryDirectory(workspace, 'repository-');
   write(root, files);
   git(root, 'init', '-q', '-b', 'main');

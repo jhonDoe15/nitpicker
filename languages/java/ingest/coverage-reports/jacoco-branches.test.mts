@@ -7,7 +7,7 @@ import { fieldOf } from '../../../../shared/values/readers.mts';
 import { callUntyped, findingsOf } from '../../adapters/typed/java-values.mts';
 import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 import { comparison } from '../test-support/finding-comparison.mts';
-import { isStrictRule } from '../../../typescript/preset/strict-rules.mts';
+import { isStrictRule } from '../../../../core/diff/comparison/snapshots/strict-rules.mts';
 import { javaDeclarationUnits } from '../declarations/java-declaration-units.mts';
 import { ingestJacocoBranches } from './jacoco-branches.mts';
 

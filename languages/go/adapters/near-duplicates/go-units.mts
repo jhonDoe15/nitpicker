@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Node } from 'web-tree-sitter';
-import type { Converted } from '../../../java/adapters/near-duplicates/jvm-types.mts';
+import type { Converted } from '../../../../shared/near-duplicates/tree-sitter/shape-types.mts';
 import { EXPRESSIONS } from './tree/expressions.mts';
 import {
   at,
@@ -29,7 +29,7 @@ import {
   depthFirst,
   uniqueNames,
   withSnippet,
-} from '../../../java/adapters/near-duplicates/jvm-views.mts';
+} from '../../../../shared/near-duplicates/tree-sitter/shape-views.mts';
 import { importsOf } from './file-scope.mts';
 
 const NAME = 'name';

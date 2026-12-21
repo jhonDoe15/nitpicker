@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { Parser } from 'web-tree-sitter';
 import { pathInside } from '../../../../shared/filesystem.mts';
 import { fileRequest as untypedFileRequest } from '../../../../shared/near-duplicates/trees-request.mts';
-import { loadGrammar } from '../../../java/adapters/near-duplicates/grammar/load-grammar.mts';
+import { loadGrammar } from '../../../../core/tooling/tree-sitter/grammar/load-grammar.mts';
 import { goProjectUnits } from './project-units.mts';
 
 const fileRequest: (value: unknown) => { root: string; files: string[] } = untypedFileRequest;

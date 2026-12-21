@@ -1,6 +1,4 @@
 import { textsOf } from '../../../shared/values/readers.mts';
-import { isJavaTouchedRule } from '../../java/catalog/touched-rules.mts';
-import { isPythonTouchedRule } from '../../python/catalog/rules/touched-rules.mts';
 import { STRICT_BOUNDARY_RULE_NAMES } from './architecture/strict-boundary-rules.mts';
 import { i18nRuleIds } from './eslint-config/i18n/i18n-rules.mts';
 import { strictEslintRuleIds } from './eslint-config/policy/strict-rule-ids.mts';
@@ -26,14 +24,8 @@ const strictRuleIds = new Set([
   ...STRICT_BOUNDARY_RULE_NAMES,
 ]);
 
-export function isStrictRule(rule: string, finding?: FindingFacts): boolean {
-  return (
-    strictRuleIds.has(rule) ||
-    rule === PRETTIER_RULE ||
-    isUnusedParameter(rule, finding) ||
-    isJavaTouchedRule(rule, finding) ||
-    isPythonTouchedRule(rule, finding)
-  );
+export function isTypescriptStrictRule(rule: string, finding?: FindingFacts): boolean {
+  return strictRuleIds.has(rule) || rule === PRETTIER_RULE || isUnusedParameter(rule, finding);
 }
 
 export function mustMeetOnEditedLines(rule: string, finding?: FindingFacts): boolean {

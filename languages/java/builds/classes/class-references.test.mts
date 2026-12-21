@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { referencedNames, usesArchive } from './class-references.mts';
 import { classWithStrings, descriptorOfLength } from './test-support/class-bytes.mts';
-import { registerTemporaryRoots } from '../../__tests__/temporary-roots.mts';
+import { registerTemporaryRoots } from '../../../../core/test-support/temporary-roots.mts';
 
 const roots = registerTemporaryRoots();
 

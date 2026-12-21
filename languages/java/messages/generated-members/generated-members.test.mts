@@ -9,7 +9,7 @@ import {
   SKIPPED_SUPER_RULE,
   withGeneratedMembers,
 } from './generated-members.mts';
-import { temporaryProjectMaker } from '../../__tests__/temporary-roots.mts';
+import { temporaryProjectMaker } from '../../../../core/test-support/temporary-roots.mts';
 
 type Candidate = {
   tool: string;

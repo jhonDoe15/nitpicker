@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 import { testTimeouts } from '../../adapters/test-runners/test-run.mts';
 import { resolveLayout } from '../layout.mts';
 import { defaultTestFiles } from '../test-runner/test-files/test-file-patterns.mts';
-import { isStrictRule } from '../strict-rules.mts';
+import { isTypescriptStrictRule } from '../strict-rules.mts';
 import { strictPresetConfig } from './strict.mts';
 import {
   strictTestConfigFor,
@@ -141,7 +141,7 @@ describe('strict test rules', () => {
     const testRules = Object.keys({ ...strictTestRules, ...strictTestHelperRules });
     expect(testRules).not.toHaveLength(0);
     expect(testRules.filter((rule) => !presetRules.includes(rule))).toEqual([]);
-    expect(testRules.filter((rule) => !isStrictRule(rule))).toEqual([]);
+    expect(testRules.filter((rule) => !isTypescriptStrictRule(rule))).toEqual([]);
   });
 
   it('keeps declaration ceilings separate from resolved runtime deadlines', () => {

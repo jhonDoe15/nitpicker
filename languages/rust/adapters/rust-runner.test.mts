@@ -1,7 +1,7 @@
 import { chmodSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { temporaryRootMaker, writeFiles } from '../../java/__tests__/temporary-roots.mts';
+import { temporaryRootMaker, writeFiles } from '../../../core/test-support/temporary-roots.mts';
 import { analyzeRustSnapshot, runRustCli } from './rust-runner.mts';
 import { compilerMessage, metadataJson } from './test-support/cargo-messages.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
