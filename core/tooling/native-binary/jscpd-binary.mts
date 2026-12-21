@@ -8,8 +8,11 @@ import { resolveTool } from '../tool-resolution.mts';
 import { isFile } from '../../../shared/filesystem.mts';
 
 const TOOL = 'jscpd';
-const WINDOWS = process.platform === 'win32';
-const EXECUTABLE = WINDOWS ? 'jscpd.exe' : 'jscpd';
+const EXECUTABLE = executableOf(process.platform);
+
+export function executableOf(platform: string): string {
+  return platform === 'win32' ? 'jscpd.exe' : 'jscpd';
+}
 
 export function jscpdPackages(platform: string, arch: string, libc: Libc): readonly string[] {
   if (platform === 'linux') {
@@ -19,7 +22,7 @@ export function jscpdPackages(platform: string, arch: string, libc: Libc): reado
   return [platform === 'win32' ? `jscpd-windows-${arch}-msvc` : `jscpd-${platform}-${arch}`];
 }
 
-function installedBinary(root: string, name: string): string | undefined {
+export function installedBinary(root: string, name: string): string | undefined {
   try {
     const manifest = createRequire(path.join(root, 'package.json')).resolve(`${name}/package.json`);
     const file = path.join(path.dirname(manifest), 'bin', EXECUTABLE);
@@ -54,17 +57,21 @@ export function usableJscpdBinary(
   throw new Error(`jscpd cannot start (${named})`);
 }
 
+export function locatedJscpd(
+  { root, version }: { readonly root: string; readonly version: string },
+  fetch: typeof fetchedBuild = fetchedBuild,
+): (name: string) => string | undefined {
+  return (name) =>
+    installedBinary(root, name) ??
+    (name.endsWith('-musl')
+      ? fetch({ name, version, executable: `bin/${EXECUTABLE}` })
+      : undefined);
+}
+
 export function jscpdBinary(): string {
   const { root, version } = resolveTool(TOOL);
   const packages = jscpdPackages(process.platform, process.arch, runningLibc());
-  const { file, failures } = usableJscpdBinary(
-    packages,
-    (name) =>
-      installedBinary(root, name) ??
-      (name.endsWith('-musl')
-        ? fetchedBuild({ name, version, executable: `bin/${EXECUTABLE}` })
-        : undefined),
-  );
+  const { file, failures } = usableJscpdBinary(packages, locatedJscpd({ root, version }));
   for (const { name, reason } of failures) {
     noteReplacedTool(`jscpd (${name})`, reason, 'the static musl build');
   }

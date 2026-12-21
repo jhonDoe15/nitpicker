@@ -1,8 +1,15 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { jscpdBinary, jscpdPackages, usableJscpdBinary } from './jscpd-binary.mts';
+import {
+  executableOf,
+  installedBinary,
+  jscpdBinary,
+  jscpdPackages,
+  locatedJscpd,
+  usableJscpdBinary,
+} from './jscpd-binary.mts';
 
 const LOADER = 'jscpd: /lib/x86_64-linux-gnu/libc.so.6: version GLIBC_2.33 not found';
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-jscpd-binary-'));
@@ -23,6 +30,10 @@ const files = new Map([
 
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
+});
+
+it('names the executable of a platform', () => {
+  expect([executableOf('win32'), executableOf('linux')]).toEqual(['jscpd.exe', 'jscpd']);
 });
 
 describe('the jscpd packages to try', () => {
@@ -63,5 +74,39 @@ describe.skipIf(process.platform === 'win32')('the jscpd binary that starts', ()
 
   it('finds an installed build that starts', () => {
     expect(path.basename(jscpdBinary())).toBe('jscpd');
+  });
+});
+
+describe('the jscpd build an installed package gives', () => {
+  const holder = mkdtempSync(path.join(root, 'holder-'));
+  const library = path.join(holder, 'node_modules', 'jscpd-linux-x64-musl');
+  mkdirSync(path.join(library, 'bin'), { recursive: true });
+  writeFileSync(path.join(library, 'package.json'), '{}');
+  const bare = path.join(holder, 'node_modules', 'jscpd-linux-x64-gnu');
+  mkdirSync(bare, { recursive: true });
+  writeFileSync(path.join(bare, 'package.json'), '{}');
+  const fetched = (build: { readonly name: string }) => `/fetched/${build.name}`;
+
+  it.skipIf(process.platform === 'win32')(
+    'is the executable inside the package, when there is one',
+    () => {
+      writeFileSync(path.join(library, 'bin', 'jscpd'), '');
+
+      expect(installedBinary(holder, 'jscpd-linux-x64-musl')).toBe(
+        path.join(library, 'bin', 'jscpd'),
+      );
+    },
+  );
+
+  it('is nothing for a package without the executable or one that is not installed', () => {
+    expect(installedBinary(holder, 'jscpd-linux-x64-gnu')).toBeUndefined();
+    expect(installedBinary(holder, 'jscpd-linux-arm64-gnu')).toBeUndefined();
+  });
+
+  it('is fetched only for a static musl build that is not installed', () => {
+    const locate = locatedJscpd({ root: holder, version: '1.0.0' }, fetched);
+
+    expect(locate('jscpd-linux-arm64-musl')).toBe('/fetched/jscpd-linux-arm64-musl');
+    expect(locate('jscpd-linux-arm64-gnu')).toBeUndefined();
   });
 });
