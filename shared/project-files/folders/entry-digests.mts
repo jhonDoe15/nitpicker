@@ -20,11 +20,7 @@ type Listed = { readonly entries: string[] } | { readonly kind: 'unreadable' };
 
 function kindOf(base: string, entry: Dirent): string {
   if (entry.isDirectory()) {
-    const full = path.resolve(base, entry.name);
-    if (!full.startsWith(base + path.sep)) {
-      return 'o';
-    }
-    return `d${String(lstatSync(full, { bigint: true }).ino)}:`;
+    return `d${String(lstatSync(path.join(base, entry.name), { bigint: true }).ino)}:`;
   }
   if (entry.isSymbolicLink()) {
     return 'l';

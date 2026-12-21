@@ -1,5 +1,4 @@
 import { connect } from 'node:net';
-import { attempt } from '../../values/attempt/attempt.mts';
 import { fieldOf, parseJson } from '../../values/readers.mts';
 import { messageLines } from './message-lines.mts';
 
@@ -169,14 +168,9 @@ function requestedNow(
   weight: number,
   onRevoke: () => void,
 ): Promise<Release | undefined> {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     ask(connection, { acquire: weight, now: true }, (refused, id) => {
-      const granted = attempt(() => nowGrant(connection, { refused, id }, onRevoke));
-      if (granted.ok) {
-        resolve(granted.value);
-      } else {
-        reject(granted.error);
-      }
+      resolve(nowGrant(connection, { refused, id }, onRevoke));
     });
   });
 }

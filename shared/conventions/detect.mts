@@ -59,7 +59,11 @@ export function detectConventions({
       definition.id,
       isPinned(pinned, definition.id)
         ? { choice: pinned[definition.id], source: 'pinned', counts: {} }
-        : detectedEntry(definition, samples.get(definition.id) ?? [], counted.get(definition.id)),
+        : detectedEntry(
+            definition,
+            textsOf(samples.get(definition.id)),
+            counted.get(definition.id),
+          ),
     ]),
   );
 }
@@ -119,14 +123,18 @@ function countOption({ definition, counts }: Tally, { file, text, times }: Count
       ? undefined
       : definition.measure?.(text, file);
   if (typeof option === 'string' && option in counts) {
-    counts[option] = (counts[option] ?? 0) + times;
+    addTimes(counts, option, times);
   }
+}
+
+function addTimes(counts: Counts, name: string, times: number): void {
+  counts[name] = (counts[name] ?? 0) + times;
 }
 
 function countNames({ definition, counts }: Tally, { file, text, times }: Counted): void {
   const names = text === undefined ? [] : textsOf(definition.measure?.(text, file));
   for (const name of new Set(names)) {
-    counts[name] = (counts[name] ?? 0) + times;
+    addTimes(counts, name, times);
   }
 }
 
@@ -150,7 +158,7 @@ function countedConventions(
 ): Map<string, Counts> {
   const tallies = measured.map((definition): Tally => ({
     definition,
-    occurrences: occurrenceCounts(samples.get(definition.id) ?? []),
+    occurrences: occurrenceCounts(textsOf(samples.get(definition.id))),
     counts: startingCounts(definition),
   }));
   const files = [

@@ -1,10 +1,18 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../test-support/temp-projects.mts';
 import type { EngineLaunch } from '../../engine-run.mts';
 import { openBuildSessions, stopSessions } from './build-sessions.mts';
-import { SESSIONS_VARIABLE, sessionLaunch } from './session-launch.mts';
+import { SESSIONS_VARIABLE, serving, sessionLaunch, waitUntil } from './session-launch.mts';
 
 const projectWith = useTempProjects('nitpicker-session-launch-');
 const EXECUTABLE_MODE = 0o755;
@@ -112,6 +120,69 @@ describe('sessionLaunch', () => {
 
     expect(calls).toEqual([['java-module', 'request.json']]);
   });
+
+  it('marks a session that wrote nothing as failed and runs the call as it came', () => {
+    const root = projectWith({ keep: '' });
+    const binary = path.join(root, 'silent');
+    writeFileSync(binary, '#!/bin/sh\nexit 0\n');
+    chmodSync(binary, EXECUTABLE_MODE);
+    const sessions = openBuildSessions({});
+    const directory = sessions?.directory ?? '';
+    opened.push(directory);
+    const { launch, calls } = recording();
+
+    sessionLaunch(
+      launch,
+      { [SESSIONS_VARIABLE]: directory },
+      1,
+    )(['java-module', 'request.json'], {
+      binary,
+      environment: {},
+    })();
+
+    expect(calls).toEqual([['java-module', 'request.json']]);
+    expect(
+      readdirSync(directory).map((name) => existsSync(path.join(directory, name, 'failed'))),
+    ).toEqual([true]);
+  });
+
+  it('does not start a session in a folder that already exists', () => {
+    const root = projectWith({ keep: '' });
+    const { binary, log } = engineIn(root);
+    const sessions = openBuildSessions({});
+    const directory = sessions?.directory ?? '';
+    opened.push(directory);
+    const key = createHash('sha256')
+      .update(JSON.stringify([[], process.cwd(), undefined]))
+      .digest('hex')
+      .slice(0, 16);
+    mkdirSync(path.join(directory, key));
+    writeFileSync(path.join(directory, key, 'failed'), '');
+    const { launch, calls } = recording();
+
+    sessionLaunch(launch, { [SESSIONS_VARIABLE]: directory })(['java-module', 'request.json'], {
+      binary,
+      environment: {},
+    })();
+
+    expect(calls).toEqual([['java-module', 'request.json']]);
+    expect(lines(log)).toEqual([]);
+  });
+});
+
+describe('serving and waiting', () => {
+  it('does not serve a session whose file names no process number', () => {
+    const folder = projectWith({ 'session.json': JSON.stringify({ pid: 'none' }) });
+
+    expect(serving(folder)).toBe(false);
+  });
+
+  it('gives the final answer of the check when it never holds within the time', () => {
+    const answers = [false];
+
+    expect(waitUntil(() => answers.shift() ?? true, 1)).toBe(true);
+    expect(waitUntil(() => false, 1)).toBe(false);
+  });
 });
 
 describe('build sessions', () => {
@@ -143,6 +214,14 @@ describe('build sessions', () => {
     sessions?.stop();
 
     expect(existsSync(directory)).toBe(false);
+  });
+
+  it('stops nothing in a folder that does not exist', () => {
+    const missing = path.join(projectWith({ keep: '' }), 'never-made');
+
+    stopSessions(missing);
+
+    expect(existsSync(missing)).toBe(false);
   });
 
   it('does not open a second folder inside one, or when switched off', () => {

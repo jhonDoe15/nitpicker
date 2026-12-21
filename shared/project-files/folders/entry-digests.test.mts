@@ -1,0 +1,50 @@
+import { createHash } from 'node:crypto';
+import { statSync } from 'node:fs';
+import { createServer } from 'node:net';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { useTempProjects } from '../../test-support/temp-projects.mts';
+import { hasStampedEntries, stampedDigest } from './entry-digests.mts';
+
+const projectWith = useTempProjects('nitpicker-entry-digests-');
+
+function digestOf(entries: readonly string[]): string {
+  return createHash('sha256').update(entries.join('\0')).digest('base64url').slice(0, 22);
+}
+
+describe('the digest of a folder stamped at a time', () => {
+  it('is the digest of its entries while the stamp still holds', () => {
+    const folder = projectWith({ 'a.txt': '', 'b.txt': '' });
+    const time = statSync(folder).mtimeMs;
+
+    expect(stampedDigest({ folder, time, isSettled: true })).toBe(digestOf(['fa.txt', 'fb.txt']));
+  });
+
+  it('is unknown when the folder changed after the stamp or was not settled', () => {
+    const folder = projectWith({ 'a.txt': '' });
+    const time = statSync(folder).mtimeMs;
+
+    expect(stampedDigest({ folder, time: time - 1, isSettled: true })).toBe('');
+    expect(stampedDigest({ folder, time, isSettled: false })).toBe('');
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'marks an entry that is not a file, folder or link',
+    async () => {
+      const folder = projectWith({ 'a.txt': '' });
+      const server = createServer();
+      await new Promise<void>((resolve) => {
+        server.listen(path.join(folder, 'socket'), resolve);
+      });
+      const time = statSync(folder).mtimeMs;
+
+      const digest = stampedDigest({ folder, time, isSettled: true });
+      await new Promise((resolve) => {
+        server.close(resolve);
+      });
+
+      expect(digest).toBe(digestOf(['fa.txt', 'osocket']));
+      expect(hasStampedEntries(folder, digest)).toBe(false);
+    },
+  );
+});
