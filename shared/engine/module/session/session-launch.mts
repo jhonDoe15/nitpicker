@@ -19,7 +19,7 @@ const MODULE_COMMAND = 'java-module';
 
 type SessionOptions = { readonly binary: string; readonly environment: EngineEnvironment };
 
-function pause(milliseconds: number): void {
+export function pause(milliseconds: number): void {
   Atomics.wait(
     new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)),
     0,

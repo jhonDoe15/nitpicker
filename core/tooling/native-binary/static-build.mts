@@ -7,10 +7,15 @@ import { insideFolder } from '../../../shared/paths/contained-path.mts';
 
 const FETCH_TIMEOUT_MS = 5 * 60 * 1000;
 const EXECUTABLE_MODE = 0o755;
-const WINDOWS = process.platform === 'win32';
 const fetches = new Map<string, { readonly file: string | undefined }>();
 
 type Environment = Readonly<Record<string, string | undefined>>;
+
+export interface NativeBuild {
+  readonly name: string;
+  readonly version: string;
+  readonly executable: string;
+}
 
 function cacheRoot(environment: Environment): string {
   const named = environment['NITPICKER_NATIVE_CACHE'];
@@ -27,59 +32,61 @@ function unpacked(pack: string, folder: string): boolean {
   return extract.status === 0;
 }
 
-function npmPack(name: string, version: string, work: string): string | undefined {
+function npmPack(build: NativeBuild, work: string, npm: string): string | undefined {
   const pack = spawnSync(
-    'npm',
-    ['pack', `${name}@${version}`, '--pack-destination', work, '--silent', '--ignore-scripts'],
-    { encoding: 'utf8', timeout: FETCH_TIMEOUT_MS, shell: WINDOWS },
+    npm,
+    [
+      'pack',
+      `${build.name}@${build.version}`,
+      '--pack-destination',
+      work,
+      '--silent',
+      '--ignore-scripts',
+    ],
+    { encoding: 'utf8', timeout: FETCH_TIMEOUT_MS },
   );
   return pack.status === 0 ? pack.stdout.trim().split('\n').pop() : undefined;
 }
 
-function fetchInto(
-  target: string,
-  file: string,
-  { name, version, executable }: { name: string; version: string; executable: string },
-): string | undefined {
+function unpackedBuild(build: NativeBuild, work: string, npm: string): string | undefined {
+  const tarball = npmPack(build, work, npm);
+  const folder = insideFolder(work, 'unpacked', 'unpack folder');
+  mkdirSync(folder);
+  if (tarball === undefined || !unpacked(insideFolder(work, tarball, 'tarball'), folder)) {
+    return undefined;
+  }
+  chmodSync(insideFolder(folder, build.executable, 'executable'), EXECUTABLE_MODE);
+  return folder;
+}
+
+function fetchInto(target: string, build: NativeBuild, npm: string): string | undefined {
   mkdirSync(path.dirname(target), { recursive: true });
   const work = mkdtempSync(`${target}.tmp-`);
   try {
-    const tarball = npmPack(name, version, work);
-    const folder = insideFolder(work, 'unpacked', 'unpack folder');
-    mkdirSync(folder);
-    if (tarball === undefined || !unpacked(insideFolder(work, tarball, 'tarball'), folder)) {
+    const folder = unpackedBuild(build, work, npm);
+    if (folder === undefined) {
       return undefined;
     }
-    chmodSync(insideFolder(folder, executable, 'executable'), EXECUTABLE_MODE);
     renameSync(folder, target);
-    return file;
-  } catch (error: unknown) {
-    if (existsSync(file)) {
-      return file;
-    }
-    process.emitWarning(`fetching ${name}@${version} failed: ${String(error)}`);
-    return undefined;
+    return insideFolder(target, build.executable, 'native executable');
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
 }
 
 export function fetchedBuild(
-  name: string,
-  version: string,
-  executable: string,
+  build: NativeBuild,
   environment: Environment = {},
 ): string | undefined {
   const target = insideFolder(
     cacheRoot(environment),
-    `${name.replaceAll('/', '+')}@${version}`,
+    `${build.name.replaceAll('/', '+')}@${build.version}`,
     'native build',
   );
-  const file = insideFolder(target, executable, 'native executable');
+  const file = insideFolder(target, build.executable, 'native executable');
   if (existsSync(file)) {
     return file;
   }
-  return cachedValue(fetches, file, () => ({
-    file: fetchInto(target, file, { name, version, executable }),
-  })).file;
+  const npm = environment['NITPICKER_NPM'] ?? 'npm';
+  return cachedValue(fetches, file, () => ({ file: fetchInto(target, build, npm) })).file;
 }

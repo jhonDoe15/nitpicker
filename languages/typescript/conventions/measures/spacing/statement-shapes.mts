@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
 import { cachedValue } from '../../../../../shared/values/caching/cached-value.mts';
+import { type Boundary } from '../../../../../shared/conventions/spacing-boundary.mts';
 
 const SHAPE = {
   block: 'block',
@@ -18,9 +19,6 @@ const SHAPE = {
 } as const;
 
 export type Shape = (typeof SHAPE)[keyof typeof SHAPE];
-
-export type Boundary =
-  'afterBlock' | 'afterImports' | 'controlFlow' | 'declaration' | 'multilineBinding';
 
 export type Statement = {
   readonly shape: Shape;

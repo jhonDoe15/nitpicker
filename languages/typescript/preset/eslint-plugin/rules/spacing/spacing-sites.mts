@@ -1,5 +1,9 @@
 import type { TSESTree } from '@typescript-eslint/utils';
-import { boundaryBetween, type Boundary } from './statement-kinds.mts';
+import { boundaryBetween } from './statement-kinds.mts';
+import {
+  hasBlankLine,
+  type Boundary,
+} from '../../../../../../shared/conventions/spacing-boundary.mts';
 
 export type SpacingSite = {
   readonly next: TSESTree.Node;
@@ -12,10 +16,6 @@ export type SpacingSource = {
   readonly lines: readonly string[];
   readonly comments: readonly TSESTree.Comment[];
 };
-
-function hasBlankLine(lines: readonly string[], from: number, to: number): boolean {
-  return lines.slice(from, to - 1).some((line) => line.trim() === '');
-}
 
 function firstOwnLine(
   { comments }: SpacingSource,

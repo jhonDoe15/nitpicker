@@ -93,6 +93,18 @@ describe('select on a small repository', () => {
     );
   });
 
+  it('follows the imports of a test inside a fixture project to the sources of that project', () => {
+    const files = {
+      ...FIXTURE,
+      'core/fixtures/app/test/wiring.test.mjs': "import { main } from '../src/main.mjs';",
+      'core/fixtures/app/src/main.mjs': "import './pad.cjs';",
+      'core/fixtures/app/src/pad.cjs': '',
+    };
+    expect(selectFrom(['core/fixtures/app/src/pad.cjs'], files).unit).toEqual([
+      'core/fixtures/app/test/wiring.test.mjs',
+    ]);
+  });
+
   it('selects a changed test by itself', () => {
     expect(selectFrom(['core/other.test.mts']).unit).toEqual(['core/other.test.mts']);
   });

@@ -9,6 +9,7 @@ import { withPmdLevels } from '../../../reporting/sarif/pmd-levels.mts';
 import { applyRuleMessages } from '../../../../messages/rule-messages.mts';
 import { INIT_SCRIPT as INIT_SCRIPT_UNTYPED } from '../../../../catalog/java-build.mts';
 import { writeRulesets as writeRulesetsUntyped } from '../../../tool-config/pmd-wrappers.mts';
+import { pmdSafeRulesets } from '../../../../builds/rulesets/engine/safe/pmd-safe.mts';
 import { appendSentence, exceptionRoute } from '../views/java-e2e-views.mts';
 import { parseJson, textOf } from '../../../../../../shared/values/readers.mts';
 
@@ -40,7 +41,7 @@ function scopedRulesets(root: string): string {
     springData: false,
     springRules: undefined,
   });
-  return [ruleset, mainRuleset, testsRuleset].join(',');
+  return pmdSafeRulesets([ruleset, mainRuleset, testsRuleset], root).join(',');
 }
 
 export function preparePmdProbe(name: string): string {

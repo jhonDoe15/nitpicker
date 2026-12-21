@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import type { SpotbugsEnginePlan } from '../spotbugs/spotbugs-engine.mts';
 import type { EngineRun } from '../../../../shared/engine/engine-run.mts';
 
@@ -59,7 +60,7 @@ export function spotbugsPlanIn(root: string): SpotbugsEnginePlan {
 }
 
 export function staleReport(root: string, name: string): string {
-  const report = path.join(root, 'report', name);
+  const report = insideFolder(path.join(root, 'report'), name, 'report');
   mkdirSync(path.dirname(report), { recursive: true });
   writeFileSync(report, 'stale');
   return report;

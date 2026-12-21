@@ -61,7 +61,9 @@ export function jscpdBinary(): string {
     packages,
     (name) =>
       installedBinary(root, name) ??
-      (name.endsWith('-musl') ? fetchedBuild(name, version, `bin/${EXECUTABLE}`) : undefined),
+      (name.endsWith('-musl')
+        ? fetchedBuild({ name, version, executable: `bin/${EXECUTABLE}` })
+        : undefined),
   );
   for (const { name, reason } of failures) {
     noteReplacedTool(`jscpd (${name})`, reason, 'the static musl build');

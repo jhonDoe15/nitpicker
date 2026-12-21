@@ -35,6 +35,7 @@ const ENGINE_TOOLS = [
   'de.thetaphi.forbiddenapis.cli.CliMain',
   'CpdReport',
   'StructureMetrics',
+  'jdeps',
 ];
 const engineOn = findEngine(process.env) !== undefined;
 const JAVA_STARTED = engineOn

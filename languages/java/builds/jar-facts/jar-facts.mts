@@ -1,8 +1,14 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
-import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../core/tooling/build-once/build-once.mts';
 import { centralDirectory } from '../../../../shared/archives/zip-entries.mts';
-import { jarKey, storeDigest, storedDigest, storeScan, storedScan } from './jar-store.mts';
+import {
+  jarKey,
+  sharedDirectory,
+  storeDigest,
+  storedDigest,
+  storeScan,
+  storedScan,
+} from './jar-store.mts';
 import { scanJar, type JarRead, type ZipOpener } from './jar-scan.mts';
 
 export { factOrThrow, scanOrThrow, type ProbedName } from './jar-scan.mts';
@@ -18,11 +24,6 @@ export type JarFacts = {
   scanOf(file: string): JarRead;
   digestOf(file: string): string;
 };
-
-function sharedDirectory(): string | undefined {
-  const directory = process.env[SHARED_BUILD_DIRECTORY_ENVIRONMENT];
-  return directory === undefined || directory.length === 0 ? undefined : directory;
-}
 
 function computedDigest(file: string): string {
   const directory = centralDirectory(file);
