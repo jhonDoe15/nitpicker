@@ -29,15 +29,15 @@ afterAll(() => {
 
 describe('the tsrs packages to try', () => {
   it('lists the glibc build, then the static musl build, on glibc Linux', () => {
-    expect(tsrsPackages('linux', 'x64', true)).toEqual([
+    expect(tsrsPackages('linux', 'x64', 'glibc')).toEqual([
       '@tsrs/linux-x64-gnu',
       '@tsrs/linux-x64-musl',
     ]);
   });
 
   it('lists only the musl build on musl Linux, and one build elsewhere', () => {
-    expect(tsrsPackages('linux', 'arm64', false)).toEqual(['@tsrs/linux-arm64-musl']);
-    expect(tsrsPackages('darwin', 'arm64', false)).toEqual(['@tsrs/darwin-arm64']);
+    expect(tsrsPackages('linux', 'arm64', 'other')).toEqual(['@tsrs/linux-arm64-musl']);
+    expect(tsrsPackages('darwin', 'arm64', 'other')).toEqual(['@tsrs/darwin-arm64']);
   });
 });
 

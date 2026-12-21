@@ -2,27 +2,21 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fetchedBuild } from './static-build.mts';
 import { probeBinary } from './probe.mts';
+import { type Libc, runningLibc } from './libc.mts';
 import { noteReplacedTool } from './replaced-tool-notice.mts';
 import { resolveTool } from '../tool-resolution.mts';
 import { isFile } from '../../../shared/filesystem.mts';
-import { fieldOf } from '../../../shared/values/readers.mts';
 
 const TOOL = 'jscpd';
 const WINDOWS = process.platform === 'win32';
 const EXECUTABLE = WINDOWS ? 'jscpd.exe' : 'jscpd';
 
-export function jscpdPackages(platform: string, arch: string, glibc: boolean): readonly string[] {
+export function jscpdPackages(platform: string, arch: string, libc: Libc): readonly string[] {
   if (platform === 'linux') {
     const musl = `jscpd-linux-${arch}-musl`;
-    return glibc ? [`jscpd-linux-${arch}-gnu`, musl] : [musl];
+    return libc === 'glibc' ? [`jscpd-linux-${arch}-gnu`, musl] : [musl];
   }
   return [platform === 'win32' ? `jscpd-windows-${arch}-msvc` : `jscpd-${platform}-${arch}`];
-}
-
-function hasGlibc(): boolean {
-  const report: unknown = process.report.getReport();
-  const header = fieldOf(report, 'header');
-  return fieldOf(header, 'glibcVersionRuntime') !== undefined;
 }
 
 function installedBinary(root: string, name: string): string | undefined {
@@ -62,7 +56,7 @@ export function usableJscpdBinary(
 
 export function jscpdBinary(): string {
   const { root, version } = resolveTool(TOOL);
-  const packages = jscpdPackages(process.platform, process.arch, hasGlibc());
+  const packages = jscpdPackages(process.platform, process.arch, runningLibc());
   const { file, failures } = usableJscpdBinary(
     packages,
     (name) =>

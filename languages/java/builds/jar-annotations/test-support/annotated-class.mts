@@ -1,4 +1,4 @@
-export type AnnotationSpec = {
+type AnnotationSpec = {
   readonly type: string;
   readonly strings?: Readonly<Record<string, string | readonly string[]>>;
 };
@@ -13,15 +13,20 @@ export type ClassSpec = {
 const ACC_ANNOTATION = 0x20_00;
 const ACC_PUBLIC = 0x00_01;
 const ACC_INTERFACE = 0x02_00;
+const U2_BYTES = 2;
+const U4_BYTES = 4;
+const UTF8_TAG = 1;
+const CLASS_TAG = 7;
+const HEADER = Buffer.from('cafebabe00000041', 'hex');
 
 function u2(value: number): Buffer {
-  const bytes = Buffer.alloc(2);
+  const bytes = Buffer.alloc(U2_BYTES);
   bytes.writeUInt16BE(value);
   return bytes;
 }
 
 function u4(value: number): Buffer {
-  const bytes = Buffer.alloc(4);
+  const bytes = Buffer.alloc(U4_BYTES);
   bytes.writeUInt32BE(value);
   return bytes;
 }
@@ -45,14 +50,14 @@ function pool(): {
   function utf(text: string): number {
     return add(`u:${text}`, () => {
       const data = Buffer.from(text, 'utf8');
-      return Buffer.concat([Buffer.from([1]), u2(data.length), data]);
+      return Buffer.concat([Buffer.from([UTF8_TAG]), u2(data.length), data]);
     });
   }
   return {
     utf,
     classOf: (name) => {
       const nameIndex = utf(name);
-      return add(`c:${name}`, () => Buffer.concat([Buffer.from([7]), u2(nameIndex)]));
+      return add(`c:${name}`, () => Buffer.concat([Buffer.from([CLASS_TAG]), u2(nameIndex)]));
     },
     bytes: () => Buffer.concat([u2(entries.length + 1), ...entries]),
   };
@@ -109,9 +114,5 @@ export function annotatedClass({
     u2(0),
     ...classAttributes,
   ]);
-  return Buffer.concat([
-    Buffer.from([0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 0x41]),
-    constants.bytes(),
-    body,
-  ]);
+  return Buffer.concat([HEADER, constants.bytes(), body]);
 }

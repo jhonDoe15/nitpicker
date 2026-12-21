@@ -1,3 +1,4 @@
+import { type Libc } from '../../../../../core/tooling/native-binary/libc.mts';
 import { probeBinary } from '../../../../../core/tooling/native-binary/probe.mts';
 import { noteReplacedTool } from '../../../../../core/tooling/native-binary/replaced-tool-notice.mts';
 
@@ -11,13 +12,13 @@ export type TsrsLocator = (name: string) => string | undefined;
 export function tsrsPackages(
   platform: string,
   arch: string,
-  glibc: boolean,
+  libc: Libc,
 ): readonly [string, ...string[]] {
   if (platform !== 'linux') {
     return [`@tsrs/${platform}-${arch}`];
   }
   const musl = `@tsrs/linux-${arch}-musl`;
-  return glibc ? [`@tsrs/linux-${arch}-gnu`, musl] : [musl];
+  return libc === 'glibc' ? [`@tsrs/linux-${arch}-gnu`, musl] : [musl];
 }
 
 export function resolveTsrs(

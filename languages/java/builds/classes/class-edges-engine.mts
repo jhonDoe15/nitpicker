@@ -22,18 +22,18 @@ export function classEdgesPlanOf(plan: unknown): ClassEdgesPlan {
   };
 }
 
-export function* classEdgesSteps(
+function* classEdgesSteps(
   plan: ClassEdgesPlan,
   environment: EngineEnvironment,
   log?: EngineHooks['log'],
 ): EngineSteps<boolean> {
   rmSync(plan.out, { force: true });
   const binary = findEngine(environment);
-  const leftToJdeps = (reason: string): false => {
+  function leftToJdeps(reason: string): false {
     rmSync(plan.out, { force: true });
     log?.write(`nitpicker: the engine did not build the class graph, jdeps does: ${reason}\n`);
     return false;
-  };
+  }
   if (binary === undefined) {
     return leftToJdeps(NO_ENGINE_REASON);
   }

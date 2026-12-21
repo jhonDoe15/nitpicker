@@ -1,6 +1,10 @@
 import { readBinaryZip, type BinaryZip } from '../../../../shared/archives/zip-entries.mts';
 import { attempt } from '../../../../shared/values/attempt/attempt.mts';
-import { classAnnotations, type ReadAnnotation } from './class-annotations.mts';
+import {
+  classAnnotations,
+  type ClassAnnotations,
+  type ReadAnnotation,
+} from './class-annotations.mts';
 
 const CONDITIONAL_ON_PROPERTY =
   'org/springframework/boot/autoconfigure/condition/ConditionalOnProperty';
@@ -15,6 +19,9 @@ export type JarAnnotations = {
   readonly prefixes: readonly string[];
 };
 
+const PREFIX = 'prefix';
+const NAME = 'name';
+const VALUE_ELEMENT = 'value';
 const BOOT_METADATA = 'META-INF/spring-configuration-metadata.json';
 const CLASS_ENTRY = /\.class$/u;
 const SKIPPED_ENTRY = /(?:^|\/)(?:module-info|package-info)\.class$|^META-INF\/versions\//u;
@@ -43,40 +50,55 @@ function firstOf(annotation: ReadAnnotation, ...elements: string[]): readonly st
 }
 
 function conditionOf(annotation: ReadAnnotation): [string, readonly string[]] {
-  return [annotation.strings['prefix']?.[0] ?? '', firstOf(annotation, 'name', 'value')];
+  return [annotation.strings[PREFIX]?.[0] ?? '', firstOf(annotation, NAME, VALUE_ELEMENT)];
+}
+
+function readOne(bytes: Buffer): ClassAnnotations | undefined {
+  const read = mentionsAnnotations(bytes) ? attempt(() => classAnnotations(bytes)) : undefined;
+  return read?.ok === true ? read.value : undefined;
+}
+
+function keysOf(annotations: readonly ReadAnnotation[]): Omit<JarAnnotations, 'metas'> {
+  return {
+    conditions: annotations.filter(({ type }) => type === CONDITIONAL_ON_PROPERTY).map(conditionOf),
+    values: annotations
+      .filter(({ type }) => type === VALUE)
+      .flatMap((annotation) => firstOf(annotation, VALUE_ELEMENT)),
+    prefixes: annotations
+      .filter(({ type }) => type === CONFIGURATION_PROPERTIES)
+      .flatMap((annotation) => firstOf(annotation, PREFIX, VALUE_ELEMENT)),
+  };
+}
+
+type EntryFacts = {
+  readonly metas: readonly (readonly [string, string[]])[];
+  readonly keys: Omit<JarAnnotations, 'metas'>;
+};
+
+const NO_KEYS: EntryFacts['keys'] = { conditions: [], values: [], prefixes: [] };
+
+function factsOf(bytes: Buffer, readsKeys: boolean): EntryFacts[] {
+  const read = readOne(bytes);
+  if (read === undefined) {
+    return [];
+  }
+  const metas: EntryFacts['metas'] =
+    read.isAnnotation && read.onClass.length > 0
+      ? [[read.name, read.onClass.map(({ type }) => type)]]
+      : [];
+  const keys =
+    readsKeys && mentionsRelevant(bytes) ? keysOf([...read.onClass, ...read.onMembers]) : NO_KEYS;
+  return [{ metas, keys }];
 }
 
 function annotationsOf(entries: Iterable<Buffer>, readsKeys = true): JarAnnotations {
-  const metas: Record<string, string[]> = {};
-  const conditions: [string, readonly string[]][] = [];
-  const values: string[] = [];
-  const prefixes: string[] = [];
-  for (const bytes of entries) {
-    if (!mentionsAnnotations(bytes)) {
-      continue;
-    }
-    const read = attempt(() => classAnnotations(bytes));
-    if (!read.ok) {
-      continue;
-    }
-    const { name, isAnnotation, onClass, onMembers } = read.value;
-    if (isAnnotation && onClass.length > 0) {
-      metas[name] = onClass.map(({ type }) => type);
-    }
-    if (!readsKeys || !mentionsRelevant(bytes)) {
-      continue;
-    }
-    for (const annotation of [...onClass, ...onMembers]) {
-      if (annotation.type === CONDITIONAL_ON_PROPERTY) {
-        conditions.push(conditionOf(annotation));
-      } else if (annotation.type === VALUE) {
-        values.push(...firstOf(annotation, 'value'));
-      } else if (annotation.type === CONFIGURATION_PROPERTIES) {
-        prefixes.push(...firstOf(annotation, 'prefix', 'value'));
-      }
-    }
-  }
-  return { metas, conditions, values, prefixes };
+  const facts = Array.from(entries, (bytes) => factsOf(bytes, readsKeys)).flat();
+  return {
+    metas: Object.fromEntries(facts.flatMap(({ metas }) => metas)),
+    conditions: facts.flatMap(({ keys }) => keys.conditions),
+    values: facts.flatMap(({ keys }) => keys.values),
+    prefixes: facts.flatMap(({ keys }) => keys.prefixes),
+  };
 }
 
 function* classBytes(zip: BinaryZip): Generator<Buffer> {

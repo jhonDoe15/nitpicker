@@ -10,6 +10,7 @@ import {
 } from '../../languages/typescript/adapters/typed-engine/compiler-binary.mts';
 
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
+const PROBE_TIMEOUT_MS = 30_000;
 const EXE = process.platform === 'win32' ? '.exe' : '';
 
 type Check = { readonly name: string; readonly run: () => string };
@@ -29,6 +30,7 @@ function nodeTool(name: string): string {
   const script = resolveTool(name, { bin: 'bin/oxlint' }).binPath;
   const result = spawnSync(process.execPath, [script, '--version'], {
     encoding: 'utf8',
+    timeout: PROBE_TIMEOUT_MS,
   });
   if (result.status !== 0) {
     throw new Error(`${name} cannot start: ${result.stderr.trim().split('\n')[0] ?? ''}`);
@@ -57,16 +59,20 @@ const CHECKS: readonly Check[] = [
   },
 ];
 
-let failed = false;
-process.on('warning', (warning) => {
-  console.log(`notice: ${warning.message}`);
-});
-for (const { name, run } of CHECKS) {
+function report(check: Check): boolean {
   try {
-    console.log(`${name}: ${run()}`);
+    process.stdout.write(`${check.name}: ${check.run()}\n`);
+    return true;
   } catch (error) {
-    failed = true;
-    console.log(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+    process.stdout.write(
+      `${check.name}: ${error instanceof Error ? error.message : String(error)}\n`,
+    );
+    return false;
   }
 }
-process.exitCode = failed ? 1 : 0;
+
+process.on('warning', (warning) => {
+  process.stdout.write(`notice: ${warning.message}\n`);
+});
+const results = CHECKS.map(report);
+process.exitCode = results.every(Boolean) ? 0 : 1;

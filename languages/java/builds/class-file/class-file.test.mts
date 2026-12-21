@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { classFiles, constantPoolStrings } from './class-file.mts';
-import { classWithStrings } from './test-support/class-bytes.mts';
+import { classWithStrings } from '../classes/test-support/class-bytes.mts';
 
 const roots: string[] = [];
 afterEach(() => {

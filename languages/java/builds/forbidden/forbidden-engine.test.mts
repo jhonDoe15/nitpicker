@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
@@ -6,7 +6,7 @@ import {
   NO_ENGINE_REASON,
   noJdkReason,
 } from '../../../../shared/engine/notices/engine-notices.mts';
-import { engineSandbox } from '../test-support/engine-writing.mts';
+import { engineSandbox, staleReport } from '../test-support/engine-writing.mts';
 import type { EngineStart } from '../../../../shared/engine/engine-run.mts';
 import {
   FORBIDDEN_ENGINE_LOG,
@@ -16,12 +16,10 @@ import {
 
 const projectWith = useTempProjects('nitpicker-forbidden-engine-');
 
-function setup({ jmods = true }: { jmods?: boolean } = {}) {
+function setup(options: { withoutJmods?: true } = {}) {
   const root = projectWith({});
-  const { javaHome, environment } = engineSandbox(root, { jmods });
-  const report = path.join(root, 'report', 'forbidden-apis.txt');
-  mkdirSync(path.dirname(report), { recursive: true });
-  writeFileSync(report, 'stale');
+  const { javaHome, environment } = engineSandbox(root, options);
+  const report = staleReport(root, 'forbidden-apis.txt');
   return {
     plan: {
       report,
@@ -89,7 +87,7 @@ describe('forbiddenApisOnEngine', () => {
   });
 
   it('leaves the check to forbiddenapis when the JDK has no class files the engine reads', () => {
-    const { plan, environment } = setup({ jmods: false });
+    const { plan, environment } = setup({ withoutJmods: true });
     const written: string[] = [];
 
     const covered = forbiddenApisOnEngine(plan, environment, {

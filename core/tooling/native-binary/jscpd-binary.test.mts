@@ -27,16 +27,16 @@ afterAll(() => {
 
 describe('the jscpd packages to try', () => {
   it('lists the glibc build, then the static musl build, on glibc Linux', () => {
-    expect(jscpdPackages('linux', 'x64', true)).toEqual([
+    expect(jscpdPackages('linux', 'x64', 'glibc')).toEqual([
       'jscpd-linux-x64-gnu',
       'jscpd-linux-x64-musl',
     ]);
   });
 
   it('lists the musl build on musl Linux and one build elsewhere', () => {
-    expect(jscpdPackages('linux', 'x64', false)).toEqual(['jscpd-linux-x64-musl']);
-    expect(jscpdPackages('darwin', 'arm64', false)).toEqual(['jscpd-darwin-arm64']);
-    expect(jscpdPackages('win32', 'x64', false)).toEqual(['jscpd-windows-x64-msvc']);
+    expect(jscpdPackages('linux', 'x64', 'other')).toEqual(['jscpd-linux-x64-musl']);
+    expect(jscpdPackages('darwin', 'arm64', 'other')).toEqual(['jscpd-darwin-arm64']);
+    expect(jscpdPackages('win32', 'x64', 'other')).toEqual(['jscpd-windows-x64-msvc']);
   });
 });
 

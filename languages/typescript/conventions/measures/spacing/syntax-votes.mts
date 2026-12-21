@@ -50,6 +50,33 @@ function hasBlankLine(lines: readonly string[], from: number, to: number): boole
 
 export type Vote = { readonly boundary: Boundary; readonly blank: boolean };
 
+type VoteContext = {
+  readonly ts: typeof TypeScript;
+  readonly source: Source;
+  readonly lines: readonly string[];
+  readonly topLevel: boolean;
+};
+
+function voteBetween(
+  { ts, source, lines, topLevel }: VoteContext,
+  previous: TypeScript.Statement,
+  next: TypeScript.Statement,
+): Vote | undefined {
+  const previousEnd = lineOf(source, previous.end);
+  const nextStart = lineOf(source, next.getStart(source));
+  if (nextStart === previousEnd) {
+    return undefined;
+  }
+  const boundary = boundaryBetween(
+    statementView(ts, source, previous),
+    statementView(ts, source, next),
+    { topLevel, commented: hasOwnLineComment(ts, source, previous, next) },
+  );
+  return boundary === undefined
+    ? undefined
+    : { boundary, blank: hasBlankLine(lines, previousEnd, nextStart) };
+}
+
 export function spacingVotes(
   ts: typeof TypeScript,
   source: Source,
@@ -61,28 +88,12 @@ export function spacingVotes(
     ts.forEachChild(node, (child) => {
       nodes.push(child);
     });
-    const statements = statementsOf(ts, node);
-    for (let index = 1; index < statements.length; index += 1) {
-      const previous = statements[index - 1];
-      const next = statements[index];
-      if (previous === undefined || next === undefined) {
-        continue;
-      }
-      const previousEnd = lineOf(source, previous.end);
-      const nextStart = lineOf(source, next.getStart(source));
-      if (nextStart === previousEnd) {
-        continue;
-      }
-      const boundary = boundaryBetween(
-        statementView(ts, source, previous),
-        statementView(ts, source, next),
-        {
-          topLevel: ts.isSourceFile(node),
-          commented: hasOwnLineComment(ts, source, previous, next),
-        },
-      );
-      if (boundary !== undefined) {
-        votes.push({ boundary, blank: hasBlankLine(lines, previousEnd, nextStart) });
+    const context = { ts, source, lines, topLevel: ts.isSourceFile(node) };
+    for (const [index, next] of statementsOf(ts, node).entries()) {
+      const previous = statementsOf(ts, node)[index - 1];
+      const vote = previous === undefined ? undefined : voteBetween(context, previous, next);
+      if (vote !== undefined) {
+        votes.push(vote);
       }
     }
   }

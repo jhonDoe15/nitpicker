@@ -60,7 +60,8 @@ describe('jar annotation facts', () => {
         onField: [{ type: VALUE, strings: { value: '${feature.queue.batch:50}' } }],
       }),
     });
-    expect(classpathAnnotations([jar])).toMatchObject({
+    expect(classpathAnnotations([jar])).toEqual({
+      metas: new Map(),
       conditions: [['feature.queue', ['enabled']]],
       values: ['${feature.queue.batch:50}'],
       prefixes: ['feature.pool'],

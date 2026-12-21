@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
 import { globMatcher } from '../../../shared/paths/glob.mts';
 import { runJava } from './maven-command.mts';
-import { classEntries } from '../builds/classes/class-file.mts';
+import { classEntries } from '../builds/class-file/class-file.mts';
 import { failedCaseEntries, freshReports } from '../builds/test-failures.mts';
 import { callUntyped, type JavaSpawn } from '../adapters/typed/java-values.mts';
 import type { ToolClasspaths } from './typed/kotlin-types.mts';
