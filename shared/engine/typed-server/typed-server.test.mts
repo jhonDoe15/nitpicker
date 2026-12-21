@@ -1,5 +1,5 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { connect, type Socket } from 'node:net';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +8,7 @@ import { sharedCompilerLimitMegabytes } from '../../processes/memory/node-heap.m
 import { TYPED_SERVER_VARIABLE, type TypedServer, startTypedServer } from './typed-server.mts';
 import type { Semaphore } from '../../processes/memory/memory-lease.mts';
 import { recordingLedger } from './size/recording-ledger.mts';
+import { type Answer, answerOf, exchange, NO_ANSWER } from './test-support/exchange.mts';
 
 const servers: TypedServer[] = [];
 
@@ -59,30 +60,6 @@ async function started({ environment = {}, ...options }: Started = {}): Promise<
     throw new Error('no typed server');
   }
   return address;
-}
-
-type Answer = { readonly status: number; readonly stderr: string };
-
-const NO_ANSWER: Answer = { status: -1, stderr: 'no answer' };
-
-function answerOf(value: unknown): Answer {
-  return { status: Number(fieldOf(value, 'status')), stderr: textOf(fieldOf(value, 'stderr')) };
-}
-
-function exchange(address: string, send: (socket: Socket) => void): Promise<Answer> {
-  return new Promise((resolve) => {
-    const socket = connect(address);
-    let text = '';
-    socket.setEncoding('utf8');
-    socket.on('data', (chunk: string) => {
-      text += chunk;
-    });
-    socket.on('close', () => {
-      resolve(text === '' ? NO_ANSWER : answerOf(parseJson(text)));
-    });
-    socket.on('error', () => undefined);
-    send(socket);
-  });
 }
 
 function call(address: string, first: string): Promise<Answer> {

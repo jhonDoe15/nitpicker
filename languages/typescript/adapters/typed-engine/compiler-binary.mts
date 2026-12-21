@@ -89,12 +89,20 @@ function tsrsResolution(searchFrom: string, environment: Environment): TsrsResol
   const packageRoot = path.dirname(realpathSync(manifest));
   return resolveTsrs(
     tsrsPackages(process.platform, process.arch, runningLibc()),
-    (name) =>
-      installedIn(packageRoot, name, TSRS_EXECUTABLE) ??
-      (name.endsWith('-musl')
-        ? fetchedBuild({ name, version: TSRS_VERSION, executable: TSRS_EXECUTABLE }, environment)
-        : undefined),
+    locatedTsrs(packageRoot, environment),
   );
+}
+
+export function locatedTsrs(
+  packageRoot: string,
+  environment: Environment,
+  fetch: typeof fetchedBuild = fetchedBuild,
+): (name: string) => string | undefined {
+  return (name) =>
+    installedIn(packageRoot, name, TSRS_EXECUTABLE) ??
+    (name.endsWith('-musl')
+      ? fetch({ name, version: TSRS_VERSION, executable: TSRS_EXECUTABLE }, environment)
+      : undefined);
 }
 
 function tsrsCompilerPath(searchFrom: string, environment: Environment): string | undefined {

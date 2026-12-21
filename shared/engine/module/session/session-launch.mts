@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { cachedValue } from '../../../values/caching/cached-value.mts';
-import { fieldOf, parseJson } from '../../../values/readers.mts';
+import { fieldOf, parseJson, textOf } from '../../../values/readers.mts';
 import type { EngineEnvironment, EngineLaunch } from '../../engine-run.mts';
 
 export const SESSIONS_VARIABLE = 'NITPICKER_ENGINE_SESSIONS';
@@ -18,6 +18,7 @@ const KEY_LENGTH = 16;
 const MODULE_COMMAND = 'java-module';
 
 type SessionOptions = { readonly binary: string; readonly environment: EngineEnvironment };
+type WaitingOptions = SessionOptions & { readonly readyWaitMs: number };
 
 export function pause(milliseconds: number): void {
   Atomics.wait(
@@ -104,10 +105,10 @@ export function waitUntil(done: () => boolean, timeoutMs: number): boolean {
   );
 }
 
-function ready(folder: string): boolean {
+function ready(folder: string, readyWaitMs: number): boolean {
   const readyFile = path.join(folder, READY_FILE);
   const failedFile = path.join(folder, FAILED_FILE);
-  waitUntil(() => existsSync(readyFile) || existsSync(failedFile), READY_WAIT_MS);
+  waitUntil(() => existsSync(readyFile) || existsSync(failedFile), readyWaitMs);
   if (!existsSync(readyFile)) {
     if (!existsSync(failedFile)) {
       markFailed(folder);
@@ -129,18 +130,19 @@ function created(folder: string): boolean {
 function sessionFolder(
   root: string,
   settings: readonly string[],
-  options: SessionOptions,
+  options: WaitingOptions,
 ): string | undefined {
   const folder = folderOf(root, settings, options.environment);
   if (created(folder)) {
     start(folder, settings, options);
   }
-  return ready(folder) ? folder : undefined;
+  return ready(folder, options.readyWaitMs) ? folder : undefined;
 }
 
 export function sessionLaunch(
   launch: EngineLaunch,
   variables: NodeJS.ProcessEnv = process.env,
+  readyWaitMs: number = READY_WAIT_MS,
 ): EngineLaunch {
   const root = variables[SESSIONS_VARIABLE];
   if (root === undefined || root === '') {
@@ -154,12 +156,12 @@ export function sessionLaunch(
     const settings = argumentList.slice(0, at);
     const key = folderOf(root, settings, options.environment);
     const { folder } = cachedValue(known, key, () => ({
-      folder: sessionFolder(root, settings, options),
+      folder: sessionFolder(root, settings, { ...options, readyWaitMs }),
     }));
     return folder === undefined
       ? launch(argumentList, options)
       : launch(
-          [...settings, MODULE_COMMAND, '--session', folder, argumentList[at + 1] ?? ''],
+          [...settings, MODULE_COMMAND, '--session', folder, textOf(argumentList[at + 1])],
           options,
         );
   };
