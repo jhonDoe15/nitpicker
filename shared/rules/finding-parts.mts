@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { Finding } from '../values/findings.mts';
 import { fieldOf, optionalText } from '../values/readers.mts';
+import { exceptionHint } from './exceptions.mts';
+import type { RuleContext } from './facts/typed/fact-types.mts';
 
 export const TESTS_FAILED_RULE = 'tests-failed';
 export const TESTS_NOT_RUN_RULE = 'tests-not-run';
@@ -78,6 +80,42 @@ export function occurrenceCounter(): OccurrenceCounter {
     const occurrence = (occurrences.get(key) ?? 0) + 1;
     occurrences.set(key, occurrence);
     return occurrence;
+  };
+}
+
+type RuleFindingInput = {
+  readonly rule: string;
+  readonly path: string;
+  readonly identity: string;
+  readonly symbol?: string | undefined;
+  readonly line?: number | undefined;
+  readonly message: string;
+};
+
+export type RuleFinding = (input: RuleFindingInput) => Finding[];
+
+export function ruleFindingFactory(
+  context: RuleContext,
+  isReportOnly: (rule: string) => boolean,
+): RuleFinding {
+  const nextOccurrence = occurrenceCounter();
+  return ({ rule, path, identity, symbol, line, message }) => {
+    if (context.isExcepted(rule, path)) {
+      return [];
+    }
+    const occurrence = nextOccurrence(`${rule}\0${path}\0${identity}`);
+    return [
+      {
+        tool: context.analyzerName,
+        rule,
+        path,
+        identity: occurrence === 1 ? identity : `${identity}#${String(occurrence)}`,
+        message: `${message} ${exceptionHint(rule, path)}`,
+        classification: isReportOnly(rule) ? 'descriptive' : 'enforceable',
+        ...(symbol === undefined ? {} : { symbol }),
+        ...(line === undefined ? {} : { location: { line } }),
+      },
+    ];
   };
 }
 

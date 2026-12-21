@@ -75,6 +75,7 @@
   "structure/mutable-state-escape": ["maintainability"],
   "structure/near-duplicate": ["maintainability"],
   "structure/new-icon-asset": ["maintainability"],
+  "structure/parallel-modules": ["maintainability"],
   "structure/protocol-contract": ["reliability"],
   "structure/redefined-library-component": ["maintainability"],
   "structure/repeated-policy-decision": ["maintainability"],

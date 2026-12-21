@@ -227,6 +227,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Input that passes validation then fails at the database as a 500 instead of a 400, or the published contract accepts values the server rejects. Fields are matched by entity or table name and field name; enum fields and columns with no source declaration are skipped; a column wider than its validation is never reported.',
     'Give the field a validation bound equal to the column width (`@Size(max = 30)`, `.max(30)`, `Field(max_length=30)`, `validate:"max=30"`) and make the spec state the same bounds; only fields whose limits changed are reported on a change.',
   ],
+  'parallel-modules': [
+    'Three or more production modules in different folders that share four or more top-level parts, two of them functions or classes: types and constants with the same tokens and functions of one name with at least 65% of the same tokens in any order, once the words of each module path are left out of the names (`goProbe` in `go/`, `pythonProbe` in `python/`).',
+    'One module written again for each case, with reordered statements or renamed helpers, drifts copy by copy, and the near-duplicate check, which compares one pair of functions at a time, does not see the family.',
+    'Keep one module with the shared parts, and pass it the parts that differ.',
+  ],
   'foreign-state-decision': [
     'Two or more functions outside a class with behaviour that branch on the same 2 or more of its fields.',
     'Decisions over the state of a class made outside it spread its rules across the code base.',

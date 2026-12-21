@@ -1667,7 +1667,8 @@
                     "disjoint-consumer-groups",
                     "data-clump",
                     "repeated-policy-decision",
-                    "foreign-state-decision"
+                    "foreign-state-decision",
+                    "parallel-modules"
                   ]
                 }
               }
@@ -1921,7 +1922,8 @@
                     "disjoint-consumer-groups",
                     "data-clump",
                     "repeated-policy-decision",
-                    "foreign-state-decision"
+                    "foreign-state-decision",
+                    "parallel-modules"
                   ]
                 }
               }
@@ -3727,7 +3729,10 @@
         "disjoint-consumer-groups",
         "data-clump",
         "repeated-policy-decision",
-        "foreign-state-decision"
+        "foreign-state-decision",
+        "parallel-modules",
+        "structure/parallel-modules",
+        "facts/parallel-modules"
       ]
     }
   }
