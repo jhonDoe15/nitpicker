@@ -195,6 +195,11 @@
       "reason": "The promise settles from the connection's close or the broker's answer; a lost connection is an answer (no answer, or an unlimited lease), never a failure of the caller."
     },
     {
+      "rule": "no-production-runtime",
+      "paths": ["languages/java/builds/gradle-scripts/publish-plugins.test.mts"],
+      "reason": "The code under test is the Gradle scripts, read as text; no TypeScript production module takes part."
+    },
+    {
       "rule": "nitpicker/test-must-use-production-runtime",
       "paths": ["languages/java/builds/gradle-scripts/publish-plugins.test.mts"],
       "reason": "The code under test is the Gradle scripts, read as text; no TypeScript production module takes part."

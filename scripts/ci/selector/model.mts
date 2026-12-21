@@ -45,7 +45,7 @@ const SCANNED_DIRECTORY = /^(?:core|shared|languages|scripts|evals)\//u;
 const FIXTURE_DIRECTORY = /(?:^|\/)fixtures\//u;
 const TEST_CONFIGURATION = 'vitest.config.mts';
 
-const FIXTURE_PROJECT = /^.*?(?:^|\/)fixtures\/[^/]+\//u;
+const FIXTURE_PROJECT = /^.*?(?:^|\/)fixtures\/[^/]+\//gu;
 
 function isScanned(file: string): boolean {
   return (
@@ -62,7 +62,7 @@ export function scannedFiles(repoFiles: readonly string[]): string[] {
   const testedProjects = new Set(
     repoFiles
       .filter((file) => TEST_FILE.test(file) && FIXTURE_DIRECTORY.test(file))
-      .flatMap((file) => FIXTURE_PROJECT.exec(file)?.slice(0, 1) ?? []),
+      .flatMap((file) => [...file.matchAll(FIXTURE_PROJECT)].map(([project]) => project)),
   );
   return repoFiles.filter(
     (file) =>

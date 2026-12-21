@@ -13,10 +13,14 @@ function isPinned(pinned: Readonly<Record<string, unknown>>, id: string): boolea
   return Object.hasOwn(pinned, id) && pinned[id] !== undefined;
 }
 
+type Candidates = {
+  readonly measured: readonly Convention[];
+  readonly source: ConventionSource | undefined;
+  readonly excluded: readonly { test(file: string): boolean }[];
+};
+
 function candidatesOf(
-  measured: readonly Convention[],
-  source: ConventionSource | undefined,
-  excluded: readonly { test(file: string): boolean }[],
+  { measured, source, excluded }: Candidates,
   options: { readonly unreadable?: true },
 ): string[] {
   if (measured.length === 0) {
@@ -43,9 +47,10 @@ export function detectConventions({
 }): Record<string, DetectedEntry> {
   const measured = definitions.filter((definition) => !isPinned(pinned, definition.id));
   const excluded = exclude.map((glob) => globMatcher(glob));
-  const readable = candidatesOf(measured, source, excluded, {});
+  const pool = { measured, source, excluded };
+  const readable = candidatesOf(pool, {});
   const named = measured.some(({ nameOnly }) => nameOnly === true)
-    ? candidatesOf(measured, source, excluded, { unreadable: true })
+    ? candidatesOf(pool, { unreadable: true })
     : [];
   const samples = new Map(
     measured.map((definition): [string, string[]] => [

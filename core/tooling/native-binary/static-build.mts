@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { isText, textOf } from '../../../shared/values/readers.mts';
 import { cachedValue } from '../../../shared/values/caching/cached-value.mts';
 import { insideFolder } from '../../../shared/paths/contained-path.mts';
 
@@ -18,10 +19,11 @@ export type NativeBuild = {
 };
 
 function cacheRoot(environment: Environment): string {
-  const named = environment['NITPICKER_NATIVE_CACHE'];
-  return named === undefined || named === ''
-    ? path.join(homedir(), '.cache', 'nitpicker', 'native')
-    : named;
+  const roots = [
+    environment['NITPICKER_NATIVE_CACHE'],
+    path.join(homedir(), '.cache', 'nitpicker', 'native'),
+  ];
+  return textOf(roots.find((root) => isText(root) && root !== ''));
 }
 
 function unpacked(pack: string, folder: string): boolean {
@@ -87,6 +89,6 @@ export function fetchedBuild(
   if (existsSync(file)) {
     return file;
   }
-  const npm = environment['NITPICKER_NPM'] ?? 'npm';
+  const npm = textOf([environment['NITPICKER_NPM'], 'npm'].find(isText));
   return cachedValue(fetches, file, () => ({ file: fetchInto(target, build, npm) })).file;
 }

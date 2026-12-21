@@ -37,6 +37,7 @@ const CASES: Record<string, string> = {
   exports:
     "export * from 'a';\nexport { b };\nexport = c;\nimport d = require('d');\nexport import e = f.g;\n@dec\nclass H {\n}\nexport default 1;\n",
   tsx: 'const a = <div>\n  {b}\n</div>;\nif (a) {\n  run();\n}\n',
+  sameLine: 'const a = 1; const b = 2;\nrun();\n',
   crlf: 'const a = 1;\r\nif (a) {\r\n  run();\r\n}\r\n\r\nrun();\r\n',
 };
 

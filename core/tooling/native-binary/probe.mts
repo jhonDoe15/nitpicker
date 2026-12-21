@@ -48,17 +48,21 @@ export type ProbeFailure = { readonly name: string; readonly reason: string };
 export function firstUsableBinary(
   packages: readonly string[],
   locate: (name: string) => string | undefined,
-): { readonly file: string | undefined; readonly failures: readonly ProbeFailure[] } {
+): {
+  readonly file: string | undefined;
+  readonly name: string;
+  readonly failures: readonly ProbeFailure[];
+} {
   const failures: ProbeFailure[] = [];
   for (const name of packages) {
     const file = locate(name);
     const probe = file === undefined ? undefined : probeBinary(file);
     if (file !== undefined && probe?.usable === true) {
-      return { file, failures };
+      return { file, name, failures };
     }
     if (probe !== undefined && !probe.usable) {
       failures.push({ name, reason: probe.reason });
     }
   }
-  return { file: undefined, failures };
+  return { file: undefined, name: '', failures };
 }
