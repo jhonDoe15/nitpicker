@@ -9,6 +9,7 @@ const LANGUAGE_TITLES: Readonly<Record<string, string>> = {
   python: 'Python',
   kotlin: 'Kotlin',
   go: 'Go',
+  rust: 'Rust',
 };
 
 const ENFORCEMENT_TEXT: Readonly<Record<string, string>> = {
