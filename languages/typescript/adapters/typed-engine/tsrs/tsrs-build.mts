@@ -28,14 +28,13 @@ export function resolveTsrs(
   locate: TsrsLocator,
   tool = 'tsrs',
 ): TsrsResolution {
-  const { file, failures } = firstUsableBinary(packages, locate);
+  const { file, name, failures } = firstUsableBinary(packages, locate);
   const named = failures.map(({ name, reason }) => ({ tool: `${tool} (${name})`, reason }));
   if (file === undefined) {
     return { file, failure: named[0] };
   }
-  const chosen = packages.find((name) => locate(name) === file) ?? '';
   for (const failure of named) {
-    noteReplacedTool(failure.tool, failure.reason, chosen);
+    noteReplacedTool(failure.tool, failure.reason, name);
   }
   return { file, failure: undefined };
 }
