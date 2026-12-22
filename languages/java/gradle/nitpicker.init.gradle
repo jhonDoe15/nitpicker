@@ -1,3 +1,9 @@
+// Checkstyle tasks take a Java launcher, which nitpicker sets, only from Gradle 7.5.
+if (org.gradle.util.GradleVersion.current() < org.gradle.util.GradleVersion.version('7.5')) {
+    throw new GradleException("nitpicker needs Gradle 7.5 or newer, and this build runs Gradle ${gradle.gradleVersion}. " +
+        'Upgrade the Gradle wrapper (gradle/wrapper/gradle-wrapper.properties) or set NITPICKER_GRADLE to a newer Gradle.')
+}
+
 def pinned = [
     pmd             : '7.16.0',
     forbiddenapis   : '3.10',
@@ -995,8 +1001,7 @@ allprojects {
 
         // The JVM a tool that used to be a JavaExec task runs on: the project's toolchain, or the one running Gradle.
         def toolchainLauncher = {
-            project.extensions.getByType(JavaToolchainService)
-                .launcherFor(project.extensions.getByType(JavaPluginExtension).toolchain).get()
+            gradle.ext.nitpickerProjectLauncher.call(project).get()
         }
         // languages/java/adapters/tool-config writes a layered copy of nitpicker's ruleset when the
         // project lists its own ruleset or the tests use assertion helpers of their own, and the

@@ -30,8 +30,7 @@ tasks.register('nitpickerForbiddenApis') { task ->
         def reportFile = report.get().asFile
         def commandDirectory = temporaryDir
         def toolHost = gradle.ext.nitpickerToolHost
-        def launcher = project.extensions.getByType(JavaToolchainService)
-            .launcherFor(project.extensions.getByType(JavaPluginExtension).toolchain).get()
+        def launcher = gradle.ext.nitpickerProjectLauncher.call(project).get()
         def job = [
             java     : launcher.executablePath.asFile.absolutePath,
             classpath: configurations.nitpickerForbiddenApis.files*.absolutePath,

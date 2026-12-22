@@ -148,6 +148,15 @@ abstract class NitpickerToolWorkKeys implements BuildService<BuildServiceParamet
 
 def workKeys = gradle.sharedServices.registerIfAbsent('nitpickerToolWorkKeys', NitpickerToolWorkKeys) {}
 
+// Gradle 7 gives a toolchain that the project left unset no launcher; Gradle 8 gives it the running JVM's.
+gradle.ext.nitpickerProjectLauncher = { project ->
+    def toolchains = project.extensions.getByType(JavaToolchainService)
+    def running = toolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(JavaVersion.current().majorVersion as int)
+    }
+    toolchains.launcherFor(project.extensions.getByType(JavaPluginExtension).toolchain).orElse(running)
+}
+
 gradle.ext.nitpickerToolHost = [
     // Runs body on a Gradle worker thread after the calling action returns; the task ends, and fails,
     // with it, and --continue keeps the project's other tasks going. Call it from the task's last
