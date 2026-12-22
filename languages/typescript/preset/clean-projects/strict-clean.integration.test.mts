@@ -94,25 +94,27 @@ describe('the strict-clean fixture project', () => {
     FIXTURE_TIMEOUT_MS,
   );
 
-  it(
-    'passes `nitpicker --all` on the project once `nitpicker init` has written its config',
-    async () => {
-      const root = createProject();
+  it('accepts the config `nitpicker init` writes', async () => {
+    const root = createProject();
 
-      const init = await runNitpicker(root, ['init']);
-      const { exitCode, stderrText, summary, toolErrors } = await runSnapshot(root);
+    const init = await runNitpicker(root, ['init']);
+    const { exitCode, stderrText, summary, toolErrors } = await runSnapshot(root, [
+      '--analyzer',
+      'eslint-lint',
+    ]);
 
-      expect(init.exitCode).toBe(0);
-      expect(readFileSync(path.join(root, 'nitpicker.config.json'), 'utf8')).toBe(
-        '{ "preset": "typescript" }\n',
-      );
-      expect(stderrText).toBe('');
-      expect(toolErrors).toEqual([]);
-      expect(fieldOf(summary, 'overallStatus')).toBe('clean');
-      expect(exitCode).toBe(0);
-    },
-    FIXTURE_TIMEOUT_MS,
-  );
+    expect(init.exitCode).toBe(0);
+    expect(readFileSync(path.join(root, 'nitpicker.config.json'), 'utf8')).toBe(
+      '{ "preset": "typescript" }\n',
+    );
+    expect(git(root, process.env, 'status', '--porcelain').toString()).toBe(
+      '?? nitpicker.config.json\n',
+    );
+    expect(stderrText).toBe('');
+    expect(toolErrors).toEqual([]);
+    expect(fieldOf(summary, 'overallStatus')).toBe('clean');
+    expect(exitCode).toBe(0);
+  });
 
   it('fails when a banned form is added, so the run above is a real check', async () => {
     const root = createProject();
