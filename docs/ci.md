@@ -16,7 +16,7 @@ system:
    so a script can fetch it first.
 3. **The project's dependencies installed**, the way you install them for the build. nitpicker
    runs from the project's own `node_modules` (`npm install --save-dev nitpicker`), so the
-   version in CI is the one in your lockfile. A Java, Kotlin or Python project needs the toolchain
+   version in CI is the one in your lockfile. A Java, Kotlin, Python or Go project needs the toolchain
    of its [preset](#toolchains-by-preset) as well.
 4. **The exit code.** 0 passed, 1 new enforceable findings, 2 a tool error or a failure to decide.
    See [Exit codes](usage.md#exit-codes).
@@ -81,7 +81,7 @@ Inputs:
   run `npx nitpicker --all` in a step of its own for a full run.
 - `package` (empty by default): A package to run with `npx` instead of the project's own nitpicker,
   for example `nitpicker@<version>`, the URL of a release tarball or the path of one. A project
-  without a `package.json` (Java, Kotlin or Python) needs it. Empty runs the project's
+  without a `package.json` (Java, Kotlin, Python or Go) needs it. Empty runs the project's
   devDependency, so the version is the one in its lockfile.
 - `node-version` (default `24`): The Node.js version to set up (22.14 or newer). Empty keeps the
   Node.js of the runner.
@@ -403,13 +403,16 @@ The runner needs Node.js 22.14 or newer for every preset, plus what the preset r
 - `python`: Python 3.10 or newer and the project's environment created before the run, with its
   development dependencies: `uv sync` with `astral-sh/setup-uv@v7.6.0`, or `poetry install`,
   `pipenv install --dev`, or `pip install -r requirements.txt` in a virtual environment.
+- `go`: the Go version that `go.mod` asks for (`actions/setup-go@v7.1.0` with
+  `go-version-file: go.mod`) and `GOTOOLCHAIN=auto` in the environment, so that Go can fetch the
+  toolchain the bundled tools need. See [Go preset](go-preset.md).
 - `rust`: the project's Rust toolchain with the `clippy`, `rustfmt` and `llvm-tools-preview`
   components, and cargo-llvm-cov, cargo-mutants, cargo-deny and cargo-machete (cargo-nextest too,
   for test times) on the `PATH`: `taiki-e/install-action@v2.77.0` with
   `tool: cargo-llvm-cov,cargo-nextest,cargo-mutants,cargo-deny,cargo-machete` installs prebuilt
   binaries. See [Rust preset](rust-preset.md).
 
-A Java, Kotlin or Python project has no `package.json`, so run nitpicker with the action's
+A Java, Kotlin, Python or Go project has no `package.json`, so run nitpicker with the action's
 `package` input (or `npx nitpicker@<version>`; a version that is not on npm takes the URL of the
 [release tarball](usage.md#from-a-github-release)). The action still sets up Node.js. On GitHub
 Actions the steps before the action are, for Gradle:
