@@ -38,6 +38,14 @@ impl Java<'_, '_, '_, '_> {
         self.0.is(node, "MethodCall").then(|| self.0.method_name(node))
     }
 
+    fn assigns(&self, unit: u32, name: &str) -> bool {
+        let ctx = self.0;
+        ctx.below(unit).any(|id| {
+            ctx.is(id, "AssignmentExpression")
+                && ctx.nth(id, 0).is_some_and(|target| self.variable(target).as_deref() == Some(name))
+        })
+    }
+
     fn names(&self, node: u32) -> String {
         let ctx = self.0;
         let names: Vec<String> = std::iter::once(node)
@@ -66,6 +74,10 @@ impl Syntax for Java<'_, '_, '_, '_> {
         self.0.is(node, "VariableAccess").then(|| self.0.text(node, "Name"))
     }
 
+    fn getter(&self, node: u32) -> Option<String> {
+        self.method(node).filter(|_| self.0.arguments(node).is_empty())
+    }
+
     fn member(&self, node: u32) -> Option<(Option<u32>, String)> {
         self.0.is(node, "FieldAccess").then(|| (self.0.qualifier(node), self.0.text(node, "Name")))
     }
@@ -82,29 +94,19 @@ impl Syntax for Java<'_, '_, '_, '_> {
         Some(node)
     }
 
-    /// The initializers of the locals of that name in the method, when the method never assigns the name.
+    /// The initializers of the locals of that name anywhere in the method, each dropped when the method or lambda
+    /// that declares it also assigns the name.
     fn bindings(&self, node: u32) -> Vec<u32> {
         let ctx = self.0;
         let Some(name) = self.variable(node) else { return Vec::new() };
-        let mut found = Vec::new();
-        for unit in ctx.ancestors(node).filter(|id| UNITS.contains(&ctx.name(*id))).take(1) {
-            let assigned = ctx.below(unit).any(|id| {
-                ctx.is(id, "AssignmentExpression")
-                    && ctx.nth(id, 0).is_some_and(|target| self.variable(target).as_deref() == Some(name.as_str()))
-            });
-            if assigned {
-                break;
-            }
-            let declarators = ctx
-                .below(unit)
-                .filter(|id| ctx.is(*id, "LocalVariableDeclaration"))
-                .flat_map(|declaration| ctx.kids_named(declaration, "VariableDeclarator"));
-            let named = declarators.filter(|declarator| {
-                ctx.kid(*declarator, "VariableId").is_some_and(|id| ctx.text(id, "Name") == name)
-            });
-            found.extend(named.filter_map(|declarator| ctx.nth(declarator, 1)));
-        }
-        found
+        let Some(unit) = self.unit(node) else { return Vec::new() };
+        ctx.below(unit)
+            .filter(|id| ctx.is(*id, "LocalVariableDeclaration"))
+            .flat_map(|declaration| ctx.kids_named(declaration, "VariableDeclarator"))
+            .filter(|declarator| ctx.kid(*declarator, "VariableId").is_some_and(|id| ctx.text(id, "Name") == name))
+            .filter(|declarator| !self.unit(*declarator).is_some_and(|owner| self.assigns(owner, &name)))
+            .filter_map(|declarator| ctx.nth(declarator, 1))
+            .collect()
     }
 
     fn literal(&self, node: u32) -> Option<String> {

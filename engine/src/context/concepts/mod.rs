@@ -17,6 +17,8 @@ pub trait Syntax {
     fn calls(&self) -> Vec<Call<Self::Node>>;
     fn call(&self, node: Self::Node) -> Option<Call<Self::Node>>;
     fn variable(&self, node: Self::Node) -> Option<String>;
+    /// The method of a call without arguments, written with or without a receiver.
+    fn getter(&self, node: Self::Node) -> Option<String>;
     /// The name a member read reads, computed with a constant included.
     fn member(&self, node: Self::Node) -> Option<(Option<Self::Node>, String)>;
     /// The owner and name of a member read written with a dot.

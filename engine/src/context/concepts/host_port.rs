@@ -35,7 +35,7 @@ fn is_host<S: Syntax>(syntax: &S, table: &Table, node: S::Node) -> bool {
         return HOST_NAME.is_match(&name);
     }
     let named = syntax.member(value).is_some_and(|(_, name)| HOST_NAME.is_match(&name));
-    let getter = syntax.call(value).is_some_and(|call| call.arguments.is_empty() && table.authority_getters.contains(&call.method.as_str()));
+    let getter = syntax.getter(value).is_some_and(|method| table.authority_getters.contains(&method.as_str()));
     named || getter || is_header_read(syntax, table, value)
 }
 

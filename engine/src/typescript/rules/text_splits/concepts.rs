@@ -77,6 +77,10 @@ impl<'v> Syntax for TypeScript<'_, '_, '_, '_, 'v> {
         node.is("Identifier").then(|| node.name().unwrap_or_default().into_owned())
     }
 
+    fn getter(&self, node: Node<'v>) -> Option<String> {
+        self.call(node).filter(|call| call.arguments.is_empty()).map(|call| call.method)
+    }
+
     fn member(&self, node: Node<'v>) -> Option<(Option<Node<'v>>, String)> {
         node.is("MemberExpression").then(|| (node.node("object"), member_name(node).unwrap_or_default()))
     }

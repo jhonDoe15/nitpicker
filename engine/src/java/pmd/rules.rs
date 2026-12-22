@@ -132,6 +132,9 @@ impl XPathRules {
                 refuse(&format!("rule {} names {}, which has no port", rule.name, rule.port));
             }
         }
+        for rule in &written {
+            shared_concept(rule);
+        }
         let mut held = Vec::new();
         let mut recorded = Facts::default();
         let mut scopes = Vec::new();
@@ -405,8 +408,8 @@ impl FileRule for XPathRules {
     }
 }
 
-/// The shared concept that answers a rule of nitpicker's own in place of its query. A rule of the project's own
-/// rulesets keeps its query: only a query can be vouched for.
+/// The shared concept that answers a rule of nitpicker's own in place of its query. A vouched rule, one of the
+/// project's own rulesets or one the project overrides, keeps its query: only a query can be vouched for.
 fn shared_concept(rule: &Written) -> Option<super::coded::Port> {
     let named = rule.properties.get(crate::java::context::concepts::PROPERTY).filter(|_| !rule.vouch)?;
     crate::java::context::concepts::port(&named.value).or_else(|| refuse(&format!("rule {} names the unknown concept {}", rule.name, named.value)))
