@@ -5,7 +5,7 @@ import {
   admissionMemoryMegabytes,
   sharedCompilerLimitMegabytes,
 } from '../../processes/memory/node-heap.mts';
-import type { Semaphore } from '../../processes/memory/memory-lease.mts';
+import type { LastingLease, Semaphore } from '../../processes/memory/memory-lease.mts';
 import {
   boundSocket,
   closeServer,
@@ -43,7 +43,7 @@ export type TypedServerOptions = {
   readonly arguments?: readonly string[];
   readonly limitMs?: number;
   readonly memoryMegabytes?: number;
-  readonly memory?: Semaphore | undefined;
+  readonly memory?: (Semaphore & Partial<LastingLease>) | undefined;
   readonly calls?: number;
   readonly measure?: Measure | undefined;
   readonly sampleMs?: number;
@@ -105,14 +105,19 @@ function compilerEnvironment(environment: Environment, megabytes: number): Envir
     : environment;
 }
 
-function reservation(memory: Semaphore | undefined, compilerMegabytes: number): Served['reserve'] {
-  return memory === undefined
-    ? undefined
-    : () =>
-        sizedReservation(memory, {
-          floor: compilerMegabytes + SERVER_PROCESS_MEGABYTES,
-          cap: Math.floor(admissionMemoryMegabytes() / MOST_OF_ADMISSION),
-        });
+function reservation(
+  memory: TypedServerOptions['memory'],
+  compilerMegabytes: number,
+): Served['reserve'] {
+  if (memory === undefined) {
+    return undefined;
+  }
+  const lasting = { acquire: memory.acquireLasting ?? memory.acquire };
+  return () =>
+    sizedReservation(lasting, {
+      floor: compilerMegabytes + SERVER_PROCESS_MEGABYTES,
+      cap: Math.floor(admissionMemoryMegabytes() / MOST_OF_ADMISSION),
+    });
 }
 
 function measuring(options: TypedServerOptions): Measure | undefined {
