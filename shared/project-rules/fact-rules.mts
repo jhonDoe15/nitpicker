@@ -3,7 +3,6 @@ import {
   DESIGN_RULE_LANGUAGES,
   DESIGN_RULE_LISTS,
   DESIGN_RULE_SETTINGS,
-  DESIGN_RULES,
 } from './design/design-rules.mts';
 import { FAMILY_RULE_LANGUAGES, FAMILY_RULE_LISTS } from './families/family-rules.mts';
 import type { ColumnedRule, Enforcement, LanguageColumns, RuleEntry } from './typed/rule-types.mts';
@@ -136,7 +135,9 @@ export const FACT_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = {
     python: true,
     go: true,
   },
-  ...Object.fromEntries(DESIGN_RULES.map((rule) => [rule, { ...DESIGN_RULE_LANGUAGES[rule] }])),
+  ...Object.fromEntries(
+    Object.entries(DESIGN_RULE_LANGUAGES).map(([rule, languages]) => [rule, { ...languages }]),
+  ),
   ...FAMILY_RULE_LANGUAGES,
 };
 

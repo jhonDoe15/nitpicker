@@ -454,6 +454,7 @@
                         "data-clump",
                         "repeated-policy-decision",
                         "foreign-state-decision",
+                        "shallow-module",
                         "folder-depth-limit",
                         "structure/folder-depth-limit",
                         "class-methods-limit",
@@ -1668,6 +1669,7 @@
                     "data-clump",
                     "repeated-policy-decision",
                     "foreign-state-decision",
+                    "shallow-module",
                     "parallel-modules",
                     "repeated-key-table"
                   ]
@@ -1924,6 +1926,7 @@
                     "data-clump",
                     "repeated-policy-decision",
                     "foreign-state-decision",
+                    "shallow-module",
                     "parallel-modules",
                     "repeated-key-table"
                   ]
@@ -2157,6 +2160,7 @@
                             "data-clump",
                             "repeated-policy-decision",
                             "foreign-state-decision",
+                            "shallow-module",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2455,6 +2459,7 @@
                             "data-clump",
                             "repeated-policy-decision",
                             "foreign-state-decision",
+                            "shallow-module",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2917,6 +2922,7 @@
                         "data-clump",
                         "repeated-policy-decision",
                         "foreign-state-decision",
+                        "shallow-module",
                         "folder-depth-limit",
                         "structure/folder-depth-limit",
                         "class-methods-limit",
@@ -3123,6 +3129,7 @@
                             "data-clump",
                             "repeated-policy-decision",
                             "foreign-state-decision",
+                            "shallow-module",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3364,6 +3371,7 @@
                             "data-clump",
                             "repeated-policy-decision",
                             "foreign-state-decision",
+                            "shallow-module",
                             "unused-dependency",
                             "dead-code/unused-dependency"
                           ]
@@ -3732,6 +3740,7 @@
         "data-clump",
         "repeated-policy-decision",
         "foreign-state-decision",
+        "shallow-module",
         "parallel-modules",
         "structure/parallel-modules",
         "facts/parallel-modules",
