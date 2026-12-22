@@ -30,6 +30,7 @@ export const PLUGIN_RULE_FILES = [
   `${PLUGIN}/rules/concurrency/origins/origin-types.mjs`,
   `${PLUGIN}/rules/request-inputs/bindings/import-bindings.mjs`,
   `${PLUGIN}/rules/request-inputs/fields/schema-libraries.mjs`,
+  'languages/typescript/typescript-api/syntax/base-identifier.mjs',
   `${PLUGIN}/rules/request-inputs/fields/schema-shapes.mjs`,
   `${PLUGIN}/rules/request-inputs/problem-types.mjs`,
   `${PLUGIN}/rules/security/hash/hash-calls.mjs`,

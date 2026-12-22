@@ -1,8 +1,8 @@
-import { ENFORCED_MUTATION_STATUSES, mutantRuleId } from '../policy.mts';
-import { exceptionHint } from './exceptions.mts';
-import type { Finding } from '../values/findings.mts';
-import { fieldsOf, textOf } from '../values/readers.mts';
-import { locationFrom, positiveInteger } from './finding-parts.mts';
+import { ENFORCED_MUTATION_STATUSES, mutantRuleId } from '../../policy.mts';
+import { exceptionHint } from '../exceptions.mts';
+import type { Finding } from '../../values/findings.mts';
+import { fieldsOf, textOf } from '../../values/readers.mts';
+import { locationFrom, positiveInteger } from '../finding-parts.mts';
 
 const REPLACEMENT_LIMIT = 80;
 const HIDDEN_BY_COMMENT_PROBLEM = 'an ignore comment hides this code from mutation testing.';

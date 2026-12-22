@@ -13,7 +13,7 @@ import { featureLayout } from '../architecture/strict-layout.mts';
 import { perLayout } from '../head-policy.mts';
 import { stabilityUnits } from './feature-layout.mts';
 import { globMatcher } from '../../../../shared/paths/glob.mts';
-import { computeCoupling } from '../../../../shared/rules/coupling.mts';
+import { computeCoupling } from '../../../../shared/rules/coupling/coupling.mts';
 import {
   featureRoles,
   PUBLIC_FACES,

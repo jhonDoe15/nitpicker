@@ -14,7 +14,7 @@ import {
   DEFAULT_LEGACY_INVENTORY,
   compareSignals as untypedCompareSignals,
   readOptionalInventory as untypedReadOptionalInventory,
-} from '../../../../shared/legacy-inventory.mts';
+} from '../../../../shared/inventory/legacy-inventory.mts';
 
 const compareSignals: (actual: readonly Signal[], allowed: readonly Allowance[]) => Allowance[] =
   untypedCompareSignals;

@@ -14,6 +14,7 @@ import {
   marksFrom,
   nextSignificant,
   remembered,
+  rememberedMatches,
   skipSpace,
 } from './text-scan.mts';
 
@@ -113,8 +114,8 @@ function functionAt(scanned: TestScanned, match: RegExpExecArray): FunctionInfo[
 }
 
 export function functionsOf(scanned: TestScanned): FunctionInfo[] {
-  return remembered(scanned, 'functions', () =>
-    [...scanned.code.matchAll(FUNCTION_KEYWORD)].flatMap((match) => functionAt(scanned, match)),
+  return rememberedMatches(scanned, { key: 'functions', keyword: FUNCTION_KEYWORD }, (match) =>
+    functionAt(scanned, match),
   );
 }
 

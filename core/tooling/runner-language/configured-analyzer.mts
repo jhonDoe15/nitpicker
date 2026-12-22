@@ -1,4 +1,4 @@
-import { DEFAULT_LEGACY_INVENTORY } from '../../../shared/legacy-inventory.mts';
+import { DEFAULT_LEGACY_INVENTORY } from '../../../shared/inventory/legacy-inventory.mts';
 import type { Analyzer } from '../../../shared/values/analyzers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import { callUntyped } from '../../../shared/values/boundaries/untyped-call.mts';

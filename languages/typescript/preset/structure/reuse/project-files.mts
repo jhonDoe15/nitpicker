@@ -1,6 +1,7 @@
 import { isProjectRoot, rootOf } from '../../layout/source-root/root-paths.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { containedPath } from '../../../../../shared/paths/contained-path.mts';
 import { ts } from '../../../typescript-api/typescript-api.mts';
 import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
 import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
@@ -65,12 +66,9 @@ function usedLocally(
 }
 
 function insideRoot(root: string, file: string): string {
-  const base = path.resolve(root);
-  const full = path.resolve(base, file);
-  if (!full.startsWith(`${base}${path.sep}`)) {
-    throw new Error(`${file} is outside ${root}`);
-  }
-  return full;
+  return containedPath(path.resolve(root), file, {
+    outside: (outside) => `${outside} is outside ${root}`,
+  });
 }
 
 function parsedFile(projectRoot: string, file: string): TypeScript.SourceFile {

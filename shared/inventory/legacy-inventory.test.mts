@@ -10,7 +10,7 @@ import {
   readOptionalInventory,
   withLegacyInventory,
 } from './legacy-inventory.mts';
-import { evaluateBaselineExpansions } from './rules/baseline-expansion.mts';
+import { evaluateBaselineExpansions } from '../rules/baseline-expansion.mts';
 
 const site = (count: number, source = 's') => ({ file: 'a.java', rule: 'r', source, count });
 const finding = (identity: string, classification = 'enforceable') => ({

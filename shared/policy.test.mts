@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { staleFiles } from '../scripts/gen-checks.mts';
 import { enforcementOf } from './project-rules/fact-rules.mts';
-import { applyGeneratedBlock, renderCustomRulesTable } from './checks-catalog.mts';
+import { applyGeneratedBlock, renderCustomRulesTable } from './reference/build/checks-catalog.mts';
 import {
   DEFAULT_CRAP_SCORE_LIMIT,
   DUPLICATES_MODE,

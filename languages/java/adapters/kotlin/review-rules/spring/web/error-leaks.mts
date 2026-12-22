@@ -1,5 +1,5 @@
 import { isLoggerName } from '../../../../../source/loggers.mts';
-import { annotationIn, typeName } from '../spring-names.mts';
+import { annotationIn, resolvesAmong } from '../spring-names.mts';
 import { entriesOf } from '../spring-scopes.mts';
 import { EXCEPTION_HANDLER, PERSISTENCE_EXCEPTIONS } from '../spring-types.mts';
 import type { ExceptionUse, FunctionFact, Reported, SpringView } from '../typed/spring-shapes.mts';
@@ -24,12 +24,6 @@ const TEXT = new Set<string | undefined>(['message', 'localizedMessage', 'toStri
 const CAUSES = new Set<string | undefined>(['cause', 'rootCause', 'mostSpecificCause']);
 const FORMATTERS = new Set<string | undefined>(['valueOf', 'toString', 'format', 'formatted']);
 const RECEIVER_ROOT = /^[\w$]+/u;
-
-function generic(view: SpringView, type: string | undefined): boolean {
-  return view
-    .resolve(typeName(type))
-    .some((name) => GENERIC.has(name) || LIBRARY.some((pattern) => pattern.test(name)));
-}
 
 function logged(use: ExceptionUse): boolean {
   return use.calls.some(({ receiver }) => {
@@ -63,7 +57,10 @@ function localUses(uses: ExceptionUse[], local: string): ExceptionUse[] {
 
 function handlerLeaks(view: SpringView, fn: FunctionFact, uses: ExceptionUse[]): Reported[] {
   const types = new Map(
-    fn.parameters.map(({ name, type }): [string, boolean] => [name, generic(view, type)]),
+    fn.parameters.map(({ name, type }): [string, boolean] => [
+      name,
+      resolvesAmong(view.resolve, type, { names: GENERIC, patterns: LIBRARY }),
+    ]),
   );
   return uses
     .filter((use) => use.parameter && leakForm(use, types.get(use.name) === true) && !logged(use))

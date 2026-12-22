@@ -1,7 +1,7 @@
-import { DUPLICATES_MODE, LANGUAGES, RULES } from './policy.mts';
-import { presetTitle, type PresetId } from './languages/presets.mts';
-import { largest } from './lists/lists.mts';
-import type { ColumnedRule } from './project-rules/typed/rule-types.mts';
+import { DUPLICATES_MODE, LANGUAGES, RULES } from '../../policy.mts';
+import { presetTitle, type PresetId } from '../../languages/presets.mts';
+import { largest } from '../../lists/lists.mts';
+import type { ColumnedRule } from '../../project-rules/typed/rule-types.mts';
 
 const ENFORCEMENT_TEXT: Readonly<Record<string, string>> = {
   true: 'enforced',

@@ -1,4 +1,4 @@
-import { mutantFindings } from '../../../shared/rules/mutation.mts';
+import { mutantFindings } from '../../../shared/rules/test-quality/mutation.mts';
 import { decodeEntities } from '../../../shared/ingest/report-records.mts';
 import { hash } from '../../../shared/rules/finding-parts.mts';
 import { escapeRegExp as escapedText } from '../../../shared/paths/glob.mts';

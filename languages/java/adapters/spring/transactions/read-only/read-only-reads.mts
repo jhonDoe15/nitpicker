@@ -6,10 +6,9 @@ import {
 } from '../../../kotlin/review-rules/spring/transactions/writes.mts';
 import {
   blankLiterals,
+  filesByName,
   offsetOf,
-  pathInside,
   readJavaSource,
-  sourceFilesUnder,
 } from '../../../review-rules/java-sources.mts';
 import { pmdFindingsKept } from '../../typed/pmd-filter.mts';
 import type { JavaFinding } from '../../../typed/java-values.mts';
@@ -106,17 +105,6 @@ function plainClass(index: ReadonlyMap<string, string[]>, type: string): boolean
   return headers.length > 0 && headers.every(({ prefix }) => !ENTITY.test(prefix));
 }
 
-function sourceIndex(projectRoot: string, roots: readonly string[]): Map<string, string[]> {
-  const index = new Map<string, string[]>();
-  for (const root of new Set(roots)) {
-    for (const file of sourceFilesUnder(pathInside(projectRoot, root), EXTENSIONS)) {
-      const name = path.basename(file, path.extname(file));
-      index.set(name, [...(index.get(name) ?? []), file]);
-    }
-  }
-  return index;
-}
-
 function notAWrite(site: ReadSite, type: string, index: ReadonlyMap<string, string[]>): boolean {
   if (site.field || SETTER.test(site.name)) {
     return plainClass(index, type);
@@ -130,7 +118,7 @@ export function withoutReadOnlyReads<T extends JavaFinding>(
 ): T[] {
   return pmdFindingsKept(findings, {
     rules: (rule) => rule === RULE,
-    build: () => sourceIndex(projectRoot, roots),
+    build: () => filesByName(projectRoot, roots, EXTENSIONS),
     keep: (finding, index) => {
       const text = blankLiterals(readJavaSource(path.join(projectRoot, finding.path)) ?? '');
       const site = siteAt(text, finding.location);

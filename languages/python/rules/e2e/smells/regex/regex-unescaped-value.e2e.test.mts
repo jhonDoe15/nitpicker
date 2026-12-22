@@ -1,4 +1,4 @@
-import { useScripts } from '../../test-support/python-rule-scripts.mts';
+import { useScripts } from '../../../test-support/python-rule-scripts.mts';
 
 const { itOutcomes, describeRules } = useScripts({
   enabled: process.env['NITPICKER_PYTHON_E2E'] === '1',
