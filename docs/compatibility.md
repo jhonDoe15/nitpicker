@@ -83,15 +83,15 @@ replacement.
 
 ## Java build tools
 
-The Java preset needs Gradle 7.5 or newer and Maven 3.6.3 or newer. CI builds with the versions in
+The Java and Kotlin presets need Gradle 7.5 or newer and Maven 3.6.3 or newer. CI builds with the versions in
 the table. Gradle 7.5, 7.6, 8.0, 8.5 and 9.2, and Maven 3.6.3 and 3.8, were run by hand on the
-small sample projects. A `gradlew` or `mvnw` without the executable bit is run through `sh`; one with
-Windows line endings cannot start, and nitpicker says so.
+small Java sample projects when this floor was set (#4899). A `gradlew` or `mvnw` without the executable bit is run through `sh`; on Linux and macOS
+one with Windows line endings cannot start, and nitpicker says so.
 
 ## Package managers
 
 npm, pnpm, Yarn (with `nodeLinker: node-modules`; Plug'n'Play is refused) and Bun can install
-nitpicker. Yarn older than 4.18 needs the step in
+nitpicker. Yarn 2 to 4.17 need the step in
 [unsupported Yarn setup](troubleshooting.md#unsupported-yarn-setup).
 
 ## Runtimes

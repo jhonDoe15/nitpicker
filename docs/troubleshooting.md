@@ -590,10 +590,11 @@ refused too, because Yarn would run the repository's own code during the install
 them from the base, or make the base's `package.json` and lockfile equal to the head's so that no
 install is needed.
 
-With Yarn older than 4.18, `yarn add -D nitpicker` can fail with
+With Yarn 2 to 4.17, `yarn add -D nitpicker` can fail with
 `ENOENT ... lstat '/node_modules/typescript/lib/_tsc.js'`: that Yarn cannot apply its built-in patch
 to TypeScript 7.1, which one of nitpicker's dependencies accepts. Upgrade Yarn to 4.18 or newer, or
-add `"resolutions": { "typescript": "6.0.3" }` to `package.json`.
+add `"resolutions": { "typescript": "6.0.3" }` to `package.json`, which also sets your own project's
+TypeScript to 6.0.3.
 
 ### The lint or type-check engine cannot run
 
