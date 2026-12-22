@@ -1,4 +1,5 @@
 //! DefaultPackage, EmptyTopLevelDeclaration, DeprecatedVariable, ClosingStandardOutputStreams and the two AssistedInject checks.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::auto_value::generated;
 use super::fixes::Fix;
@@ -71,7 +72,7 @@ fn annotated_binding(context: &Context, holder: Node, kind: Node, name: Node) {
 }
 
 pub fn deprecated_variable(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "local_variable_declaration" => {
             let names: Vec<Node> = declarators(node).into_iter().filter_map(|declarator| declarator.child_by_field_name("name")).collect();
             variable_deprecated(context, node, &names);
@@ -127,7 +128,7 @@ fn scan_resources(context: &Context, node: Node) {
 }
 
 pub fn closing_standard_output_streams(context: &Context, node: Node) {
-    if node.kind() == "try_with_resources_statement" {
+    if node.tag() == "try_with_resources_statement" {
         if let Some(resources) = node.child_by_field_name("resources") {
             for part in children(resources) {
                 scan_resources(context, part);
@@ -148,7 +149,7 @@ fn has_annotation_among(context: &Context, declaration: Node, names: &[&str]) ->
 }
 
 pub fn assisted_inject_and_inject_on_constructors(context: &Context, class: Node) {
-    if !matches!(class.kind(), "class_declaration" | "enum_declaration" | "record_declaration") {
+    if !matches!(class.tag(), "class_declaration" | "enum_declaration" | "record_declaration") {
         return;
     }
     let all = constructors(class);
@@ -159,7 +160,7 @@ pub fn assisted_inject_and_inject_on_constructors(context: &Context, class: Node
 }
 
 pub fn assisted_inject_and_inject_on_same_constructor(context: &Context, annotation: Node) {
-    if !matches!(annotation.kind(), "annotation" | "marker_annotation") {
+    if !matches!(annotation.tag(), "annotation" | "marker_annotation") {
         return;
     }
     if !is_one_of(context, annotation, &INJECT) && !is_one_of(context, annotation, &[ASSISTED_INJECT]) {

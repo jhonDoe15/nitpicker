@@ -1,4 +1,5 @@
 //! Checks that ask what type the place of an expression wants.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::values::value_name;
@@ -68,7 +69,7 @@ pub fn target_type(context: &Context, expression: Node) -> Option<Type> {
 
 /// `Boolean.TRUE` where `true` says the same.
 pub fn boolean_literal(context: &Context, node: Node) {
-    let (name, at) = match node.kind() {
+    let (name, at) = match node.tag() {
         "field_access" => {
             let Some(object) = node.child_by_field_name("object") else { return };
             let Some(field) = node.child_by_field_name("field") else { return };

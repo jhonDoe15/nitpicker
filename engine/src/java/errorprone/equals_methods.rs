@@ -1,4 +1,5 @@
 //! EqualsHashCode, EqualsUsingHashCode, ThrowableEqualsHashCode and NonOverridingEquals.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::nodes::{is_variable_use, name_position, position, token};
 use super::Context;
@@ -36,7 +37,7 @@ fn takes_exactly_object(context: &Context, parameter: Node) -> bool {
 
 /// Error Prone's `Matchers.equalsMethodDeclaration`.
 pub fn equals_declaration(context: &Context, method: Node) -> bool {
-    if method.kind() != "method_declaration" || name_of(context, method) != "equals" || !is_public(method) {
+    if method.tag() != "method_declaration" || name_of(context, method) != "equals" || !is_public(method) {
         return false;
     }
     let parameters = formals(method);
@@ -75,7 +76,7 @@ fn members<'t>(class: Node<'t>) -> Vec<Node<'t>> {
 }
 
 pub fn equals_hash_code(context: &Context, node: Node) {
-    if !matches!(node.kind(), "class_declaration" | "object_creation_expression") {
+    if !matches!(node.tag(), "class_declaration" | "object_creation_expression") {
         return;
     }
     if node.kind() == "object_creation_expression" && token(node, "class_body").is_none() {
@@ -103,7 +104,7 @@ fn reaches(expression: Node, target: Node) -> bool {
 const EQUALS_USING_HASH_CODE: &str = "Implementing #equals by just comparing hashCodes is fragile. Hashes collide frequently, and this will lead to false positives in #equals.";
 
 pub fn equals_using_hash_code(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "hashCode") {
+    if node.tag() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "hashCode") {
         return;
     }
     let Some(method) = ancestor(node, &["method_declaration", "constructor_declaration", "compact_constructor_declaration"]) else { return };
@@ -117,7 +118,7 @@ pub fn equals_using_hash_code(context: &Context, node: Node) {
 }
 
 pub fn throwable_equals_hash_code(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" || !(equals_declaration(context, node) || hash_code_declaration(context, node)) {
+    if node.tag() != "method_declaration" || !(equals_declaration(context, node) || hash_code_declaration(context, node)) {
         return;
     }
     let Some(class) = enclosing_type(context.file, context.resolver.scope, node) else { return };
@@ -173,7 +174,7 @@ fn covariant_fix(context: &Context, method: Node, parameter: Node) -> Fix {
 }
 
 pub fn non_overriding_equals(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" || name_of(context, node) != "equals" || !returns_boolean(context, node, true) {
+    if node.tag() != "method_declaration" || name_of(context, node) != "equals" || !returns_boolean(context, node, true) {
         return;
     }
     let parameters = formals(node);

@@ -1,4 +1,5 @@
 //! Checks on array declarations.
+use crate::engine::nodes::java_kinds::Tag;
 use super::consts::{Const, constant};
 use super::fixes::Fix;
 use super::parts::enclosing_class;
@@ -40,7 +41,7 @@ fn check_dimensions(context: &Context, tree: Node, written: Node, dimensions: Op
 }
 
 pub fn mixed_array_dimensions(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_declaration" => {
             let (Some(written), Some(name)) = (node.child_by_field_name("type"), node.child_by_field_name("name")) else { return };
             check_dimensions(context, node, written, node.child_by_field_name("dimensions"), name);
@@ -78,7 +79,7 @@ fn nonempty_array(context: &Context, initializer: Node) -> bool {
 }
 
 pub fn mutable_public_array(context: &Context, node: Node) {
-    if !matches!(node.kind(), "field_declaration" | "constant_declaration") {
+    if !matches!(node.tag(), "field_declaration" | "constant_declaration") {
         return;
     }
     let interface = parent(node).is_some_and(|body| matches!(body.kind(), "interface_body" | "annotation_type_body"));

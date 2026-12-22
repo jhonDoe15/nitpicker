@@ -1,4 +1,5 @@
 //! TimeUnitMismatch.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::nodes::position;
 use super::Context;
@@ -424,7 +425,7 @@ fn returned(context: &Context, node: Node) {
 }
 
 pub fn time_unit_mismatch(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "assignment_expression" => {
             if node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=") {
                 if let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) {

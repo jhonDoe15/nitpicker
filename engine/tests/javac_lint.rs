@@ -41,6 +41,8 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("release8/b/User.java", "removal"),
     ("release8/b/User2.java", "deprecation"),
     ("release8/b/User2.java", "removal"),
+    ("unchecked/r/BoundCasts.java", "cast"),
+    ("unchecked/r/BoundCasts.java", "unchecked"),
     ("unchecked/r/Handed.java", "cast"),
     ("unchecked/r/Handed.java", "unchecked"),
     ("unchecked/u/Handed.java", "cast"),

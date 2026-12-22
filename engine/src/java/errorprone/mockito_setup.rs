@@ -1,4 +1,5 @@
 //! MockIllegalThrows and MockitoDoSetup.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::static_on_class;
 use super::fixes::Fix;
 use super::inject_checks::{annotation_class, annotations_of};
@@ -23,7 +24,7 @@ fn simple(kind: &Type) -> String {
 }
 
 pub fn mock_illegal_throws(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || name_text(context, node) != "thenThrow" {
+    if node.tag() != "method_invocation" || name_text(context, node) != "thenThrow" {
         return;
     }
     if receiver_name(context, node, false).is_none_or(|owner| !is_descendant(context, &owner, &["org.mockito.stubbing.OngoingStubbing"])) {
@@ -136,7 +137,7 @@ fn annotated_spy(context: &Context, mock: Node) -> bool {
 }
 
 pub fn mockito_do_setup(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let Some(name) = DO_NAMES.iter().find(|(name, _)| *name == name_text(context, node)).map(|(_, then)| *then) else { return };

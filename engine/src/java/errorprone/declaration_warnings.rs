@@ -1,4 +1,5 @@
 //! TraditionalSwitchExpression, TransientMisuse, RecordComponentOverride, ToStringReturnsNull, SwigMemoryLeak and SystemConsoleNull.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::static_on_class;
 use super::fix_helpers::remove_modifiers;
 use super::fixes::Fix;
@@ -12,7 +13,7 @@ use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 pub fn traditional_switch_expression(context: &Context, node: Node) {
-    if node.kind() != "switch_block_statement_group" {
+    if node.tag() != "switch_block_statement_group" {
         return;
     }
     let Some(switch) = parent(node).and_then(parent).filter(|switch| switch.kind() == "switch_expression" && !super::switches::is_statement(*switch)) else { return };
@@ -22,7 +23,7 @@ pub fn traditional_switch_expression(context: &Context, node: Node) {
 }
 
 pub fn transient_misuse(context: &Context, node: Node) {
-    if node.kind() != "field_declaration" || !has_modifier(node, "static") || !has_modifier(node, "transient") {
+    if node.tag() != "field_declaration" || !has_modifier(node, "static") || !has_modifier(node, "transient") {
         return;
     }
     for declarator in declarators(node) {
@@ -32,7 +33,7 @@ pub fn transient_misuse(context: &Context, node: Node) {
 }
 
 pub fn record_component_override(context: &Context, node: Node) {
-    if node.kind() != "record_declaration" {
+    if node.tag() != "record_declaration" {
         return;
     }
     let Some(components) = node.child_by_field_name("parameters") else { return };
@@ -74,7 +75,7 @@ fn returns_null(node: Node) -> bool {
 }
 
 pub fn to_string_returns_null(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "toString") {
+    if node.tag() != "method_declaration" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "toString") {
         return;
     }
     let (Some(body), Some(kind), Some(parameters)) = (node.child_by_field_name("body"), node.child_by_field_name("type"), node.child_by_field_name("parameters")) else { return };
@@ -85,7 +86,7 @@ pub fn to_string_returns_null(context: &Context, node: Node) {
 }
 
 pub fn swig_memory_leak(context: &Context, node: Node) {
-    if node.kind() != "string_literal" || literal_text(context.file, node).as_deref() != Some("C++ destructor does not have public access") {
+    if node.tag() != "string_literal" || literal_text(context.file, node).as_deref() != Some("C++ destructor does not have public access") {
         return;
     }
     let Some(method) = ancestor(node, &["method_declaration", "constructor_declaration", "compact_constructor_declaration"]) else { return };
@@ -116,7 +117,7 @@ fn is_null_check(context: &Context, node: Node) -> Option<usize> {
 }
 
 pub fn system_console_null(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !static_on_class(context, node, "java.lang.System", &["console"]) || context.suppressed("SystemConsoleNull", node) {
+    if node.tag() != "method_invocation" || !static_on_class(context, node, "java.lang.System", &["console"]) || context.suppressed("SystemConsoleNull", node) {
         return;
     }
     let Some(above) = parent(node) else { return };

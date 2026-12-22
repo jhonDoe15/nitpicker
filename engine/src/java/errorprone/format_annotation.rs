@@ -1,4 +1,5 @@
 //! FormatStringAnnotation, with `StrictFormatStringValidation`: what may be passed as the `@FormatString` argument.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::consts::{Const, constant};
@@ -332,7 +333,7 @@ fn preferred_name(node: Node) -> usize {
 }
 
 pub fn format_string_annotation(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => {
             if let Some(resolved) = context.resolver.resolve_call(node) {
                 invocation(context, node, &resolved.method);

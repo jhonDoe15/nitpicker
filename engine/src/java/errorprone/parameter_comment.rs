@@ -1,4 +1,5 @@
 //! ParameterComment: a comment that names a parameter but not in the `/* name= */` form.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::comments::{find_comments, text_of_comment};
 use super::fixes::Fix;
@@ -12,7 +13,7 @@ static TRAILING_EQUALS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s*=\s*$
 const MESSAGE: &str = "Non-standard parameter comment; prefer `/* paramName= */ arg`";
 
 pub fn parameter_comment(context: &Context, node: Node) {
-    let (arguments, start) = match node.kind() {
+    let (arguments, start) = match node.tag() {
         "method_invocation" => {
             let Some(name) = node.child_by_field_name("name") else { return };
             (node.child_by_field_name("arguments"), name.end_byte())

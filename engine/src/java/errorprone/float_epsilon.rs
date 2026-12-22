@@ -1,4 +1,5 @@
 //! FloatingPointAssertionWithinEpsilon: a tolerance below the gap to the next float or double.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::consts::{Const, constant};
@@ -154,7 +155,7 @@ fn truth(context: &Context, call: Node, kind: Kind) -> bool {
 }
 
 pub fn floating_point_assertion_within_epsilon(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     for kind in [Kind::Float, Kind::Double] {

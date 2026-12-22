@@ -1,4 +1,5 @@
 //! ModifyCollectionInEnhancedForLoop: a collection changed inside the loop that iterates over it.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::symbol_key::same_symbol as same_variable;
 use crate::engine::source::{named_children, parent};
@@ -73,7 +74,7 @@ fn enclosing_loop(context: &Context, call: Node, collection: Node) -> bool {
 }
 
 pub fn modify_collection_in_enhanced_for_loop(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let name = node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();

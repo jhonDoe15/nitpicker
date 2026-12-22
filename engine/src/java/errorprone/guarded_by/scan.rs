@@ -1,4 +1,5 @@
 //! `HeldLockAnalyzer`: walks a method body with the set of locks held and checks accesses to guarded members.
+use crate::engine::nodes::java_kinds::Tag;
 use super::bind::ast::{Ast, from_node, parse};
 use super::bind::text_env::{MethodInfo, TextEnv};
 use super::bind::tree_env::TreeEnv;
@@ -30,7 +31,7 @@ fn dot_position(call: Node) -> usize {
 
 impl<'c, 't> Scanner<'c, 't> {
     pub fn scan(&self, node: Node<'t>, locks: &Held) {
-        let kind = node.kind();
+        let kind = node.tag();
         if METHODS.contains(&kind) {
             return self.method(node, locks);
         }

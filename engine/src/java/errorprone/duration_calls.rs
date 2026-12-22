@@ -1,4 +1,5 @@
 //! CanonicalDuration and JodaWithDurationAddedLong.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::instance_on_exact_class;
 use super::consts::{constant, Const};
 use super::constant_exprs::is_negated_literal;
@@ -97,7 +98,7 @@ fn report_all(context: &Context, matched: Node, calls: &[Node], message: &str, f
 }
 
 pub fn canonical_duration(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let joda = match static_owner(context, call).as_deref() {
@@ -176,7 +177,7 @@ pub fn canonical_duration(context: &Context, call: Node) {
 const WITH_DURATION_ADDED: [&str; 3] = ["org.joda.time.DateTime", "org.joda.time.Duration", "org.joda.time.Instant"];
 
 pub fn joda_with_duration_added_long(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| context.text(name) != "withDurationAdded") {
+    if call.tag() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| context.text(name) != "withDurationAdded") {
         return;
     }
     if !WITH_DURATION_ADDED.iter().any(|class| instance_on_exact_class(context, call, class, &["withDurationAdded"])) {

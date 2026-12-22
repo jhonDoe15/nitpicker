@@ -1,4 +1,5 @@
 //! ModifyingCollectionWithItself: `addAll`, `removeAll`, `containsAll` or `retainAll` of a collection with itself.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::symbol_key::same_symbol as same_variable;
 use super::parts::arguments;
@@ -87,7 +88,7 @@ fn literal_fix(context: &Context, call: Node, receiver: Node) -> Vec<Fix> {
 }
 
 pub fn modifying_collection_with_itself(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else { return };

@@ -1,4 +1,5 @@
 //! DoNotCall.
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::request::cache::for_request;
 use super::fix_helpers::add_modifiers;
 use super::fixes::Fix;
@@ -61,7 +62,7 @@ fn inherits_annotated(context: &Context, class: &str) -> bool {
 }
 
 pub fn do_not_call_method(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" {
+    if node.tag() != "method_declaration" {
         return;
     }
     let Some(owner) = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, node) else { return };
@@ -314,11 +315,11 @@ fn reference_call(context: &Context, node: Node) -> Option<Call> {
 }
 
 pub fn do_not_call_use(context: &Context, node: Node) {
-    if node.kind() == "variable_declarator" {
+    if node.tag() == "variable_declarator" {
         through_declaration(context, node);
         return;
     }
-    let call = match node.kind() {
+    let call = match node.tag() {
         "method_invocation" => context.resolver.resolve_call(node),
         "method_reference" => reference_call(context, node),
         _ => None,

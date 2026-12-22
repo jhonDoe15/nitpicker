@@ -1,4 +1,5 @@
 //! UnnecessaryQualifier: a qualifier annotation where nothing injects or binds the declaration.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::annotation_args::annotation_value;
 use super::fixes::Fix;
@@ -219,7 +220,7 @@ fn method_parameter(context: &Context, node: Node, method: Node, found: Vec<Node
 }
 
 fn variable(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "field_declaration" | "constant_declaration" => {
             for _ in children(node).into_iter().filter(|part| part.kind() == "variable_declarator") {
                 field_like(context, node, None);
@@ -241,7 +242,7 @@ fn variable(context: &Context, node: Node) {
 }
 
 pub fn unnecessary_qualifier(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => method_declaration(context, node),
         _ => variable(context, node),
     }

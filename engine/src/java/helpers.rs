@@ -1,3 +1,4 @@
+use crate::engine::nodes::java_kinds::Tag;
 use crate::java::fields::Fields;
 use crate::engine::finding::Finding;
 use crate::engine::source::{SourceFile, children};
@@ -145,7 +146,7 @@ pub fn is_anonymous_body(node: Node) -> bool {
 
 /// The name a method call calls, or nothing for a node that is not a call.
 pub fn call_name<'f>(file: &'f SourceFile, call: Node) -> &'f str {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return "";
     }
     call.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default()
@@ -153,5 +154,5 @@ pub fn call_name<'f>(file: &'f SourceFile, call: Node) -> &'f str {
 
 /// Whether the node is a method call of one of these names.
 pub fn is_call_named(file: &SourceFile, call: Node, names: &[&str]) -> bool {
-    call.kind() == "method_invocation" && names.contains(&call_name(file, call))
+    call.tag() == "method_invocation" && names.contains(&call_name(file, call))
 }

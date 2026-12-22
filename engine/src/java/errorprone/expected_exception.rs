@@ -1,4 +1,5 @@
 //! ExpectedExceptionChecker: `ExpectedException` rules should be replaced by `assertThrows`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::assert_throws::javac_statements;
 use super::call_match::{instance_on_exact_class, static_on_class};
@@ -165,12 +166,12 @@ fn scan_block(context: &Context, method: Node, block: Node) {
 }
 
 pub fn expected_exception_checker(context: &Context, method: Node) {
-    if !matches!(method.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") {
+    if !matches!(method.tag(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") {
         return;
     }
     let Some(body) = method.child_by_field_name("body") else { return };
     walk(body, |node| {
-        if matches!(node.kind(), "block" | "constructor_body") {
+        if matches!(node.tag(), "block" | "constructor_body") {
             scan_block(context, method, node);
         }
     });

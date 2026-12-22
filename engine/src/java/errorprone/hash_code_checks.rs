@@ -1,4 +1,5 @@
 //! InconsistentHashCode: `hashCode` reads fields that `equals` does not.
+use crate::engine::nodes::java_kinds::Tag;
 use super::equals_methods::{equals_declaration, hash_code_declaration};
 use super::junit_init::members;
 use super::lookup::field_of;
@@ -91,7 +92,7 @@ fn scan(context: &Context, class: &str, method: Node, known: &[Known], acceptabl
 }
 
 pub fn inconsistent_hash_code(context: &Context, class: Node) {
-    if !matches!(class.kind(), "class_declaration" | "enum_declaration" | "record_declaration") {
+    if !matches!(class.tag(), "class_declaration" | "enum_declaration" | "record_declaration") {
         return;
     }
     let Some(name) = context.resolver.scope.names.get(&class.id()).cloned() else { return };

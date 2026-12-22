@@ -1,4 +1,5 @@
 //! ChainingConstructorIgnoresParameter and CheckNotNullMultipleTimes.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::fixes::Fix;
@@ -53,7 +54,7 @@ fn callee<'t>(context: &Context, call: Node<'t>) -> Option<Node<'t>> {
 }
 
 pub fn chaining_constructor_ignores_parameter(context: &Context, call: Node) {
-    if call.kind() != "explicit_constructor_invocation" || call.child_by_field_name("constructor").is_none_or(|constructor| constructor.kind() != "this") {
+    if call.tag() != "explicit_constructor_invocation" || call.child_by_field_name("constructor").is_none_or(|constructor| constructor.tag() != "this") {
         return;
     }
     let Some(caller) = ancestor(call, &["constructor_declaration"]) else { return };
@@ -189,16 +190,16 @@ struct Checks<'t> {
 }
 
 fn scan<'t>(context: &Context, node: Node<'t>, found: &mut Checks<'t>, root: bool) {
-    if !root && SKIPPED.contains(&node.kind()) {
+    if !root && SKIPPED.contains(&node.tag()) {
         return;
     }
-    if matches!(node.kind(), "try_statement" | "try_with_resources_statement") {
+    if matches!(node.tag(), "try_statement" | "try_with_resources_statement") {
         if let Some(body) = node.child_by_field_name("body") {
             scan(context, body, found, false);
         }
         return;
     }
-    if node.kind() == "method_invocation" {
+    if node.tag() == "method_invocation" {
         record(context, node, found);
     }
     for child in children(node) {
@@ -231,7 +232,7 @@ fn record<'t>(context: &Context, call: Node<'t>, found: &mut Checks<'t>) {
 }
 
 pub fn check_not_null_multiple_times(context: &Context, method: Node) {
-    if !matches!(method.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") {
+    if !matches!(method.tag(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") {
         return;
     }
     let mut found = Checks { counts: Vec::new() };

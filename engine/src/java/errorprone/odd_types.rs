@@ -1,4 +1,5 @@
 //! IsInstanceIncompatibleType, Incomparable and IterablePathParameter: checks on the types around a call or a parameter.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::compat::castable;
 use super::fixes::Fix;
@@ -34,7 +35,7 @@ fn report_instance(context: &Context, node: Node, offset: usize, argument: &Type
 }
 
 pub fn is_instance_incompatible_type(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => {
             if node.child_by_field_name("name").is_none_or(|name| context.text(name) != "isInstance") {
                 return;
@@ -88,7 +89,7 @@ fn sorted_constructor(context: &Context, creation: Node) -> bool {
 }
 
 pub fn incomparable(context: &Context, creation: Node) {
-    if creation.kind() != "object_creation_expression" || !creation.child_by_field_name("type").is_some_and(|written| context.text(written).contains("Tree") || context.text(written).contains("SkipList")) {
+    if creation.tag() != "object_creation_expression" || !creation.child_by_field_name("type").is_some_and(|written| context.text(written).contains("Tree") || context.text(written).contains("SkipList")) {
         return;
     }
     if !sorted_constructor(context, creation) {
@@ -125,7 +126,7 @@ fn report_parameter(context: &Context, node: Node, name: Node, fix: Option<Fix>)
 }
 
 pub fn iterable_path_parameter(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "formal_parameter" => {
             let Some(name) = node.child_by_field_name("name") else { return };
             let Some(kind) = context.resolver.declared_type(node, None) else { return };

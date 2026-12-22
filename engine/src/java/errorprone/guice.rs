@@ -1,5 +1,6 @@
 //! Guice and JSR 330 checks: GuiceAssistedInjectScoping, GuiceAssistedParameters, GuiceInjectOnFinalField,
 //! InjectMoreThanOneScopeAnnotationOnClass, InjectOnMemberAndConstructor, IncompatibleModifiers and RequiredModifiers.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fix_helpers::{add_modifiers, remove_modifiers};
 use super::fixes::Fix;
@@ -96,7 +97,7 @@ fn parameter_type(context: &Context, parameter: Node) -> Option<Type> {
 }
 
 pub fn assisted_parameters(context: &Context, constructor: Node) {
-    if constructor.kind() != "constructor_declaration" || !has_annotation(context, constructor, &[INJECT[0], INJECT[1], INJECT[2], ASSISTED_INJECT]) {
+    if constructor.tag() != "constructor_declaration" || !has_annotation(context, constructor, &[INJECT[0], INJECT[1], INJECT[2], ASSISTED_INJECT]) {
         return;
     }
     let assisted: Vec<Node> = parameters(constructor).into_iter().filter(|parameter| has_annotation(context, *parameter, &[ASSISTED])).collect();
@@ -137,7 +138,7 @@ pub fn assisted_parameters(context: &Context, constructor: Node) {
 }
 
 pub fn inject_on_final_field(context: &Context, field: Node) {
-    if field.kind() != "field_declaration" || !has_modifier(field, "final") || !has_annotation(context, field, &[INJECT[0]]) {
+    if field.tag() != "field_declaration" || !has_modifier(field, "final") || !has_annotation(context, field, &[INJECT[0]]) {
         return;
     }
     let message = "Although Guice allows injecting final fields, doing so is disallowed because the injected value may not be visible to other threads.";
@@ -225,7 +226,7 @@ pub fn inject_on_member_and_constructor(context: &Context, class: Node) {
 }
 
 pub fn incompatible_modifiers(context: &Context, annotation: Node) {
-    if !matches!(annotation.kind(), "marker_annotation" | "annotation") {
+    if !matches!(annotation.tag(), "marker_annotation" | "annotation") {
         return;
     }
     let Some(holder) = parent(annotation).filter(|up| up.kind() == "modifiers") else { return };
@@ -263,7 +264,7 @@ fn present_modifiers(holder: Node, declaration: Node) -> Vec<String> {
 }
 
 pub fn required_modifiers(context: &Context, annotation: Node) {
-    if !matches!(annotation.kind(), "marker_annotation" | "annotation") {
+    if !matches!(annotation.tag(), "marker_annotation" | "annotation") {
         return;
     }
     let Some(holder) = parent(annotation).filter(|up| up.kind() == "modifiers") else { return };

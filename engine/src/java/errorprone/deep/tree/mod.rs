@@ -5,6 +5,7 @@ mod constructors;
 mod members;
 mod statements;
 
+use crate::engine::nodes::java_kinds::Tag;
 use super::super::Context;
 use super::{CHECK, Slot};
 use crate::engine::source::children;
@@ -88,7 +89,7 @@ impl<'c, 't> Build<'c, 't> {
         }
         let mut found = false;
         crate::engine::source::walk(root, |node| {
-            let literal = matches!(node.kind(), "string_fragment" | "escape_sequence" | "multiline_string_fragment" | "character_literal") || node.kind().ends_with("comment");
+            let literal = matches!(node.tag(), "string_fragment" | "escape_sequence" | "multiline_string_fragment" | "character_literal") || node.tag().ends_with("comment");
             if node.child_count() == 0 && !literal && text[node.byte_range()].contains("\\u") {
                 found = true;
             }

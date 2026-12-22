@@ -1,6 +1,10 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+  engineNoticeMessage,
+  engineNoticesUnder,
+} from '../../../../shared/engine/notices/engine-notices.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { compilerOf } from '../compile-sets/compiler-types.mts';
 import { classFile } from '../test-support/class-constants.mts';
@@ -162,6 +166,44 @@ describe('spotbugsEnginePlan', () => {
         compiler: compilerOf({ proc: 'none', processorPaths: ['org.example:processor:1'] }),
       })?.processorPath,
     ).toStrictEqual([]);
+  });
+
+  it('says why it leaves a module to SpotBugs', () => {
+    const said: string[] = [];
+    const options = {
+      compileClasspath: [],
+      auxiliary: [],
+      javaHome: '/jdk',
+      analyzeGenerated: false,
+      log: { write: (line: string) => said.push(line) },
+    };
+    const skipped = moduleIn('p/A');
+    const compiled = moduleIn('p/A', 'p/B');
+    const reports = (root: string) => path.join(root, 'target/nitpicker');
+
+    spotbugsEnginePlan({
+      ...options,
+      reportDir: reports(skipped.root),
+      module: skipped.module,
+      compiler: compilerOf({}),
+    });
+    spotbugsEnginePlan({
+      ...options,
+      reportDir: reports(compiled.root),
+      module: compiled.module,
+      compiler: compilerOf({ compilerArgs: ['-processorpath', '/lib/processor.jar'] }),
+    });
+
+    const start = 'nitpicker: the engine does not run its SpotBugs patterns, SpotBugs runs them:';
+    const missing = path.join(skipped.root, 'src/main/java/p/B.java');
+    expect(said).toStrictEqual([
+      `${start} it found no class file for ${missing}\n`,
+      `${start} the compiler arguments name annotation processors (-processorpath)\n`,
+    ]);
+    const why = `in module ${path.basename(skipped.root)}, it found no class file for ${missing}`;
+    expect(engineNoticesUnder([reports(skipped.root)]).map(engineNoticeMessage)).toStrictEqual([
+      `The SpotBugs patterns that run on the engine ran in SpotBugs instead: ${why}.`,
+    ]);
   });
 
   it('counts a source compiled when only classes of other names came from it', () => {

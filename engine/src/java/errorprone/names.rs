@@ -1,4 +1,5 @@
 //! Checks on how things are named and imported.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::{Context, namefixes, typevars};
 use crate::engine::source::children;
@@ -28,7 +29,7 @@ pub fn lowercase_terms(name: &str) -> Vec<String> {
 }
 
 pub fn type_parameter_naming(context: &Context, node: Node) {
-    if node.kind() != "type_parameter" {
+    if node.tag() != "type_parameter" {
         return;
     }
     let Some(name_node) = children(node).into_iter().find(|part| matches!(part.kind(), "type_identifier" | "identifier")) else { return };
@@ -51,7 +52,7 @@ pub fn type_parameter_naming(context: &Context, node: Node) {
 }
 
 pub fn wildcard_import(context: &Context, node: Node) {
-    if node.kind() != "program" {
+    if node.tag() != "program" {
         return;
     }
     let first = children(node)
@@ -65,7 +66,7 @@ pub fn wildcard_import(context: &Context, node: Node) {
 const UNEXPLAINED: &str = "Use of @SuppressWarnings should be accompanied by a comment describing why the warning is safe to ignore.";
 
 pub fn suppress_warnings_without_explanation(context: &Context, node: Node) {
-    if node.kind() != "annotation" {
+    if node.tag() != "annotation" {
         return;
     }
     let name = node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
@@ -117,7 +118,7 @@ fn mentions(context: &Context, kind: Node, wanted: &str, own: &[(String, Node)],
 }
 
 pub fn type_parameter_unused_in_formals(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" {
+    if node.tag() != "method_declaration" {
         return;
     }
     let (Some(list), Some(returns), Some(name)) =
@@ -240,7 +241,7 @@ struct Span {
 }
 
 pub fn unnecessarily_fully_qualified(context: &Context, node: Node) {
-    if node.kind() != "program" || context.file.path.ends_with("package-info.java") {
+    if node.tag() != "program" || context.file.path.ends_with("package-info.java") {
         return;
     }
     let mut order: Vec<String> = Vec::new();
@@ -248,7 +249,7 @@ pub fn unnecessarily_fully_qualified(context: &Context, node: Node) {
     let mut seen: Vec<(Node, bool)> = Vec::new();
     crate::engine::source::walk(node, |part| {
         let holder = crate::engine::source::parent(part);
-        if part.kind() == "spread_parameter" {
+        if part.tag() == "spread_parameter" {
             // The annotations before `...` are masked in the parsed text, so they are read from the file's text.
             for mark in super::nullness_placement::spread_marks(context, part) {
                 let name: String = context.file.text[mark.name.0..mark.name.1].chars().filter(|letter| !letter.is_whitespace()).collect();
@@ -268,14 +269,14 @@ pub fn unnecessarily_fully_qualified(context: &Context, node: Node) {
             }
             return;
         }
-        if matches!(part.kind(), "identifier" | "type_identifier") {
+        if matches!(part.tag(), "identifier" | "type_identifier") {
             let inside = holder.is_some_and(|holder| CHAINS.contains(&holder.kind()) && holder.named_child(0) != Some(part));
             if !inside {
                 seen.push((part, holder.is_some_and(|holder| holder.kind() == "method_invocation" && holder.child_by_field_name("name") == Some(part))));
             }
             return;
         }
-        if !CHAINS.contains(&part.kind()) || crate::engine::source::ancestor(part, &["import_declaration", "package_declaration"]).is_some() {
+        if !CHAINS.contains(&part.tag()) || crate::engine::source::ancestor(part, &["import_declaration", "package_declaration"]).is_some() {
             return;
         }
         let ignored = holder.is_some_and(|holder| holder.named_child(0) == Some(part) && chain_class(context, holder).is_some());
@@ -482,14 +483,14 @@ fn outer_body<'t>(context: &Context, body: Node<'t>) -> Option<Node<'t>> {
 }
 
 pub fn same_name_but_different(context: &Context, node: Node) {
-    if node.kind() != "program" {
+    if node.tag() != "program" {
         return;
     }
     let mut order: Vec<String> = Vec::new();
     let mut table: std::collections::HashMap<String, Vec<(String, Vec<Node>)>> = std::collections::HashMap::new();
     crate::engine::source::walk(node, |part| {
-        let chain = CHAINS.contains(&part.kind());
-        if !chain && !matches!(part.kind(), "identifier" | "type_identifier") {
+        let chain = CHAINS.contains(&part.tag());
+        if !chain && !matches!(part.tag(), "identifier" | "type_identifier") {
             return;
         }
         if crate::engine::source::ancestor(part, &["import_declaration", "package_declaration"]).is_some() {
@@ -500,7 +501,7 @@ pub fn same_name_but_different(context: &Context, node: Node) {
             return;
         }
         let referenced = holder.kind() == "method_reference" && holder.named_child(0) == Some(part);
-        if part.kind() == "identifier" && !referenced && !super::values::value_name(part) && !matches!(holder.kind(), "annotation" | "marker_annotation") {
+        if part.tag() == "identifier" && !referenced && !super::values::value_name(part) && !matches!(holder.tag(), "annotation" | "marker_annotation") {
             return;
         }
         if !chain && context.text(part) == "Builder" {
@@ -580,15 +581,15 @@ fn anonymous_type(part: Node) -> bool {
 const DIFFERENT_NAME: &str = "This type is referred to in different ways within this file, which may be confusing.";
 
 pub fn different_name_but_same(context: &Context, node: Node) {
-    if node.kind() != "program" {
+    if node.tag() != "program" {
         return;
     }
     let index = context.resolver.index;
     let mut order: Vec<String> = Vec::new();
     let mut table: std::collections::HashMap<String, Vec<(String, Vec<Node>)>> = std::collections::HashMap::new();
     crate::engine::source::walk(node, |part| {
-        let chain = CHAINS.contains(&part.kind());
-        if !chain && !matches!(part.kind(), "identifier" | "type_identifier") {
+        let chain = CHAINS.contains(&part.tag());
+        if !chain && !matches!(part.tag(), "identifier" | "type_identifier") {
             return;
         }
         let outside = ["import_declaration", "package_declaration", "switch_block_statement_group", "switch_rule"];
@@ -600,7 +601,7 @@ pub fn different_name_but_same(context: &Context, node: Node) {
             return;
         }
         let referenced = holder.kind() == "method_reference" && holder.named_child(0) == Some(part);
-        if part.kind() == "identifier" && !referenced && !super::values::value_name(part) && !matches!(holder.kind(), "annotation" | "marker_annotation") {
+        if part.tag() == "identifier" && !referenced && !super::values::value_name(part) && !matches!(holder.tag(), "annotation" | "marker_annotation") {
             return;
         }
         let inner_creation = holder.kind() == "object_creation_expression"

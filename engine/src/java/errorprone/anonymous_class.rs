@@ -1,4 +1,5 @@
 //! UnnecessaryAnonymousClass: a private final field set to an anonymous class that only implements a functional interface.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::boxed::effectively_private;
 use super::fix_helpers::remove_modifiers;
@@ -67,7 +68,7 @@ fn use_edit(context: &Context, node: Node, new_name: &str, is_static: bool, owne
 }
 
 pub fn unnecessary_anonymous_class(context: &Context, declaration: Node) {
-    if declaration.kind() != "field_declaration" {
+    if declaration.tag() != "field_declaration" {
         return;
     }
     let list = declarators(declaration);

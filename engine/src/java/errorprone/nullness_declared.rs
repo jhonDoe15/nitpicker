@@ -1,5 +1,6 @@
 //! MultipleNullnessAnnotations, NullablePrimitive, NullablePrimitiveArray and NullableVoid on the declarations javac
 //! makes a `VariableTree` or `MethodTree` for.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::nodes::name_position;
 use super::nullness_placement::{
@@ -29,7 +30,7 @@ fn declared<'t>(context: &Context, node: Node<'t>) -> Vec<Declared<'t>> {
     let annotations = modifiers(node).map(|found| annotations_in(context, found)).unwrap_or_default();
     let kind = node.child_by_field_name("type");
     let mut entries: Vec<(usize, Node, Option<Node>, &'static str)> = Vec::new();
-    match node.kind() {
+    match node.tag() {
         "field_declaration" | "constant_declaration" | "local_variable_declaration" => {
             let element_kind = if node.kind() == "local_variable_declaration" { "LOCAL_VARIABLE" } else { "FIELD" };
             for declarator in declarators(node) {

@@ -1,4 +1,5 @@
 //! Checks on the value given to a variable or returned from a method.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{children, parent};
@@ -22,7 +23,7 @@ const BOXES: &[(&str, &str)] = &[
 
 /// The expression a return statement, a plain assignment or a declarator hands on.
 fn handed<'t>(context: &Context, node: Node<'t>) -> Option<Node<'t>> {
-    match node.kind() {
+    match node.tag() {
         "return_statement" => code_children(node).into_iter().next(),
         "assignment_expression" => node
             .child_by_field_name("operator")
@@ -297,7 +298,7 @@ fn inline_fix(context: &Context, declaration: Node, declarator: Node, assignment
 }
 
 pub fn initialize_inline(context: &Context, node: Node) {
-    if node.kind() != "local_variable_declaration" {
+    if node.tag() != "local_variable_declaration" {
         return;
     }
     let Some(holder) = parent(node).filter(|holder| BLOCKS.contains(&holder.kind())) else {
