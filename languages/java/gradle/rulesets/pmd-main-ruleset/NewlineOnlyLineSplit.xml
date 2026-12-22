@@ -2,6 +2,8 @@
         message="This splits text read from a file on &quot;\n&quot; only, so every line of a CRLF file keeps a trailing carriage return, comparisons and regular expressions are off, and text that uses a lone carriage return is not split at all. Split on every line terminator with split(&quot;\\R&quot;) or lines(), or read it line by line with a BufferedReader. Text the program generated itself is fine.">
     <priority>3</priority>
     <properties>
+      <property name="sharedConcept" type="String" value="newline-only-split"
+        description="The concept on the engine that answers this rule; the query runs where PMD does."/>
       <property name="xpath">
         <value><![CDATA[
 let $read := function($e) {

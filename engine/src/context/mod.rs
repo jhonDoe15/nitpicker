@@ -1,4 +1,5 @@
 pub mod command;
+pub mod concepts;
 pub mod depth;
 
 use serde::Serialize;
