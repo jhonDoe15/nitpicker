@@ -190,12 +190,25 @@ finish.` Exit code 2. Or `Could not take the lock <path>`.
 and share temporary state. The first run writes its process id to
 `.git/nitpicker-run-<hash>.lock`, or `.git/worktrees/<name>/nitpicker-run-<hash>.lock` in a linked
 worktree (the path `git rev-parse --git-path` reports, so each worktree has its own lock). A second run that finds the lock held by a live process exits at once. A lock whose
-process is gone is taken over automatically, so a crashed run does not block the next one.
+process is gone is taken over automatically, so a crashed run does not block the next one. Linux also
+records when the process started, so a process that reuses the id does not hold the lock.
 
 **Fix.** Wait for the other run to finish, then run again. If no nitpicker run exists, the process id in
-the lock now belongs to an unrelated process (this happens in containers, where process ids restart),
-so delete the lock file (`nitpicker-run-*.lock` in that folder) and run again.
+the lock now belongs to an unrelated process (possible where there is no `/proc`, as on macOS and
+Windows), so delete the lock file (`nitpicker-run-*.lock` in that folder) and run again.
 Separate checkouts and separate worktrees do not block each other.
+
+### The disk is full or read-only
+
+**Symptom.** `nitpicker failed: ENOSPC ...`, `EROFS ...` or `EACCES ...`, followed by one line that
+names the file.
+
+**Cause.** A run writes into the repository (its `.git` folder, the reports and the findings cache) and
+into `TMPDIR`, where it checks out both sides of the comparison.
+
+**Fix.** Free space on the disk the line names, or point `TMPDIR` and `NITPICKER_CACHE_DIR` at one with
+room. Run on a writable checkout. For a permission error, give the files back to the user who runs the
+gate (a run as `root` in a container leaves files of `root`).
 
 ### An analyzer times out
 
@@ -266,7 +279,7 @@ a crash such as a `RangeError` (Maximum call stack size exceeded) followed by `a
 **Cause.** The analyzer scheduler runs inside the nitpicker process (in a monorepo, inside the project
 worker), and each analyzer is its own child process. Each analyzer that finishes writes its report to
 the cache folder at once, so when the run crashes, runs out of memory, passes its deadline or is stopped
-with Ctrl-C, the run still reports the findings of the analyzers that finished and lists the scheduler failure as a
+with Ctrl-C (or its terminal closes), the run still reports the findings of the analyzers that finished and lists the scheduler failure as a
 tool error (exit code 2). The head side of a full comparison and an `--all` run keep these reports in
 `resume/` inside the cache folder until a run finishes, so the next run on the same working tree only
 runs the analyzers that did not finish. A crash with `at` lines is a defect in nitpicker itself, not in
@@ -295,7 +308,10 @@ the dependencies the project installed are not part of it. A cache directory sha
 with different dependencies, or a remote cache written by a job with another toolchain, can therefore
 hand back a result that the current environment would not produce. Only clean reports are stored, so a failed analysis is never cached. A remote cache that
 errors, times out (5 seconds per request by default) or returns a bad entry is treated as a miss, and
-is not contacted again in that run, so it cannot change the result of the gate, only its speed.
+is not contacted again in that run, so it cannot change the result of the gate, only its speed. It
+prints one warning, `the remote findings cache at <host> could not be used`. Requests go through
+`HTTPS_PROXY` or `HTTP_PROXY` (and respect `NO_PROXY`) on Node 22.21 or later and on Node 24; older
+versions connect directly.
 
 **Fix.**
 

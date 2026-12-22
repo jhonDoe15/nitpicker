@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readlinkSync } from 'node:fs';
 import { attempt } from '../../../shared/values/attempt/attempt.mts';
 
 const BOOT_ID = '/proc/sys/kernel/random/boot_id';
@@ -21,4 +21,12 @@ export function processIdentity(
     return undefined;
   }
   return `${found.value.boot}:${found.value.started}`;
+}
+
+/** Where process ids are counted: an id means nothing to a process of another namespace. */
+export function processNamespace(
+  read: (link: string) => string = (link) => readlinkSync(link),
+): string | undefined {
+  const found = attempt(() => read('/proc/self/ns/pid'));
+  return found.ok ? found.value : undefined;
 }

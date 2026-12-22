@@ -89,10 +89,10 @@ function createLockFile(lockPath: string, { pid, identityOf }: Required<LockOwne
   }
 }
 
-/** A live process that reuses the id of an ended holder does not hold its lock. */
-function isHolder(
+/** A live process that reuses the id of an ended holder is not that holder. */
+export function isSameLiveProcess(
   { pid, identity }: Holder,
-  { isAlive, identityOf }: Required<LockOwner>,
+  { isAlive, identityOf }: Pick<Required<LockOwner>, 'isAlive' | 'identityOf'>,
 ): boolean {
   const current = identity === undefined || identity === '' ? undefined : identityOf(pid);
   return isAlive(pid) && (current === undefined || current === identity);
@@ -101,7 +101,7 @@ function isHolder(
 function readLiveHolder(lockPath: string, owner: Required<LockOwner>): number | undefined {
   try {
     const holder = readHolder(lockPath);
-    const held = holder !== undefined && holder.pid !== owner.pid && isHolder(holder, owner);
+    const held = holder !== undefined && holder.pid !== owner.pid && isSameLiveProcess(holder, owner);
     return held ? holder.pid : undefined;
   } catch (error) {
     if (fieldOf(error, 'code') === 'ENOENT') {

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../test-support/git-repository.mts';
@@ -57,6 +57,31 @@ describe('removeStaleWorktrees', () => {
       true,
     ]);
     expect(runGit(root, ['worktree', 'list'])).not.toContain(path.basename(path.dirname(abandoned)));
+  });
+
+  it('removes a worktree git still holds locked from an unfinished checkout', () => {
+    const root = repository();
+    const abandoned = worktreeOf(root, endedProcess());
+    runGit(root, ['worktree', 'lock', '--reason', 'initializing', abandoned]);
+
+    removeStaleWorktrees(root, PREFIX);
+
+    expect(existsSync(abandoned)).toBe(false);
+  });
+
+  it.each([
+    ['ran among other process ids', `${String(2 ** 30)}\n\npid:[1]`, true],
+    ['had an id that another process has now', 'reused', false],
+  ])('judges an owner that %s', (_case, record, stays) => {
+    const root = repository();
+    const worktreeRoot = worktreeOf(root, process.pid);
+    const file = path.join(path.dirname(worktreeRoot), 'owner');
+    const [pid, , namespace] = readFileSync(file, 'utf8').split('\n');
+    writeFileSync(file, record === 'reused' ? `${String(pid)}\nboot:0\n${String(namespace)}` : record);
+
+    removeStaleWorktrees(root, PREFIX);
+
+    expect(existsSync(worktreeRoot)).toBe(stays || !existsSync('/proc/self/stat'));
   });
 
   it('does nothing outside a repository', () => {

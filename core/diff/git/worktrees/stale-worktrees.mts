@@ -1,7 +1,11 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runGit } from '../repository/command.mts';
-import { isProcessAlive } from '../../../tooling/file-lock.mts';
+import { isProcessAlive, isSameLiveProcess } from '../../../tooling/file-lock.mts';
+import {
+  processIdentity,
+  processNamespace,
+} from '../../../tooling/lock-owner/process-identity.mts';
 import { attempt } from '../../../../shared/values/attempt/attempt.mts';
 
 const OWNER_FILE = 'owner';
@@ -10,23 +14,29 @@ const LISTED = 'worktree ';
 const swept = new Set<string>();
 
 export function recordOwner(temporaryRoot: string, pid: number = process.pid): void {
-  writeFileSync(path.join(temporaryRoot, OWNER_FILE), String(pid));
+  const lines = [String(pid), processIdentity(pid) ?? '', processNamespace() ?? ''];
+  writeFileSync(path.join(temporaryRoot, OWNER_FILE), lines.join('\n'));
 }
 
-function ownerOf(temporaryRoot: string): number | undefined {
+/** True only when the owner is recorded, ran among these process ids and has ended. */
+function isAbandoned(temporaryRoot: string): boolean {
   const read = attempt(() => readFileSync(path.join(temporaryRoot, OWNER_FILE), 'utf8'));
-  const pid = read.ok ? Number(read.value) : Number.NaN;
-  return Number.isInteger(pid) && pid > 0 ? pid : undefined;
+  const [first, identity, namespace] = read.ok ? read.value.split('\n') : [];
+  const pid = Number(first);
+  if (!Number.isInteger(pid) || pid < 1 || namespace !== (processNamespace() ?? '')) {
+    return false;
+  }
+  const probes = { isAlive: isProcessAlive, identityOf: processIdentity };
+  return !isSameLiveProcess({ pid, identity }, probes);
 }
 
 function removeIfAbandoned(repositoryRoot: string, worktreeRoot: string): void {
   const temporaryRoot = path.dirname(worktreeRoot);
-  const owner = ownerOf(temporaryRoot);
-  if (owner === undefined || isProcessAlive(owner)) {
+  if (!isAbandoned(temporaryRoot)) {
     return;
   }
   attempt(() => {
-    runGit(repositoryRoot, ['worktree', 'remove', '--force', worktreeRoot]);
+    runGit(repositoryRoot, ['worktree', 'remove', '--force', '--force', worktreeRoot]);
     rmSync(temporaryRoot, { recursive: true, force: true });
   });
 }

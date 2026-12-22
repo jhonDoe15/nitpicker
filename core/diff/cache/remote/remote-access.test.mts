@@ -33,8 +33,8 @@ describe('warnUnreachable', () => {
     warnUnreachable('not a url');
 
     expect(warned.mock.calls.map(([message]) => message)).toEqual([
-      'the remote findings cache at cache.example.com did not answer, so this run goes on without it',
-      'the remote findings cache at the configured address did not answer, so this run goes on without it',
+      'the remote findings cache at cache.example.com could not be used, so this run goes on without it',
+      'the remote findings cache at the configured address could not be used, so this run goes on without it',
     ]);
   });
 });
