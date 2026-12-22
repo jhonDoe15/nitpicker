@@ -21,10 +21,10 @@ function row(file: string, name: string, shallow: boolean) {
   };
 }
 
-function run(depth: readonly object[], policy: object = {}) {
+function run(depth: readonly object[], policy: object = {}, extra: readonly string[] = []) {
   return sharedFactFindings(
     {
-      modules: [SERVICE, STORE].map((file) => ({ file, role: 'production' })),
+      modules: [SERVICE, STORE, ...extra].map((file) => ({ file, role: 'production' })),
       types: [],
       callables: [],
       depth,
@@ -66,6 +66,26 @@ describe('shallow-module', () => {
       finding?.symbol,
       finding?.message.split(' is a shallow')[0],
     ]).toEqual(['shallow-module:', undefined, 'The default package']);
+  });
+
+  it('names a folder and counts function bodies for a TypeScript surface', () => {
+    const file = 'src/index.ts';
+    const [finding] = run([row(file, 'src/api/', true)], {}, [file]);
+
+    expect([
+      finding?.message.split(' is a shallow module')[0],
+      finding?.message.match(/\d+ of its \d+ \w+ bodies/u)?.[0],
+    ]).toEqual(['Folder `src/api`', '6 of its 6 function bodies']);
+  });
+
+  it('names a Rust module and counts method bodies', () => {
+    const file = 'src/lib.rs';
+    const [finding] = run([row(file, 'crate::api', true)], {}, [file]);
+
+    expect([
+      finding?.message.split(' is a shallow module')[0],
+      finding?.message.match(/\d+ of its \d+ \w+ bodies/u)?.[0],
+    ]).toEqual(['Module `crate::api`', '6 of its 6 method bodies']);
   });
 
   it('leaves out a package the project lists as an exception', () => {

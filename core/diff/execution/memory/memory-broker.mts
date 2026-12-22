@@ -83,6 +83,16 @@ async function admit(
   return { kind: 'granted' };
 }
 
+async function acquireNow(
+  ledger: Ledger,
+  weight: number,
+  revoke: () => void,
+): Promise<Release | undefined> {
+  return weight <= admissible(ledger)
+    ? await ledger.semaphore.tryAcquire?.(weight, revoke)
+    : undefined;
+}
+
 async function admitNow(
   { socket, id, lease }: Request,
   ledger: Ledger,
@@ -95,8 +105,7 @@ async function admitNow(
       socket.write(`${JSON.stringify({ id, revoke: true })}\n`);
     }
   }
-  const release =
-    weight <= admissible(ledger) ? await ledger.semaphore.tryAcquire?.(weight, revoke) : undefined;
+  const release = await acquireNow(ledger, weight, revoke);
   if (release !== undefined && (lease.cancelled || socket.destroyed)) {
     release();
     return { kind: 'cancelled' };

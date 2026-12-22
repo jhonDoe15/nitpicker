@@ -91,7 +91,10 @@ describe('eslint-lint carrying the production policy analyzers', () => {
         },
       });
 
-      const { findings, toolErrors, summary } = await runSnapshot(root, ['--no-cache']);
+      const { findings, toolErrors, summary } = await runSnapshot(
+        root,
+        analyzerArguments(['eslint-lint', ...CARRIED.filter((name) => name !== 'eslint-logging')]),
+      );
 
       expect(toolErrors).toEqual([]);
       expect(carriedFindings(findings, ['eslint-logging'])).toEqual([]);
