@@ -13,7 +13,10 @@ type FakeJdkRun = {
   readonly cwd: string;
 };
 
-type ToolContext = { readonly after: (name: string) => string; readonly cwd: string };
+type ToolContext = {
+  readonly after: (name: string, offset?: number) => string;
+  readonly cwd: string;
+};
 
 const FIRST_FINDING_LINE = 3;
 export const GOOGLE_CHECKS = [
@@ -93,9 +96,15 @@ const HANDLERS: Readonly<Record<string, (context: ToolContext) => void>> = {
   'com.google.googlejavaformat.java.Main'() {},
   'de.thetaphi.forbiddenapis.cli.CliMain'() {},
   'nitpicker.designfacts.DesignFacts'({ after }) {
+    const modules = existsSync(after('nitpicker.designfacts.DesignFacts', 3))
+      ? readFileSync(after('nitpicker.designfacts.DesignFacts', 3), 'utf8')
+          .split('\n')
+          .filter(Boolean)
+          .map((file) => ({ file, role: 'production' }))
+      : [];
     put(
       after('nitpicker.designfacts.DesignFacts'),
-      JSON.stringify({ modules: [], types: [], callables: [] }),
+      JSON.stringify({ modules, types: [], callables: [] }),
     );
   },
 };

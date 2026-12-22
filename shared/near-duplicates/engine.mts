@@ -52,7 +52,7 @@ export type ProofOptions = {
 export type SearchOptions = {
   readonly refuted?: Refutation[];
   readonly changed?: Iterable<string>;
-  readonly failed?: SkippedPair[];
+  readonly onSkipped?: (skipped: SkippedPair) => void;
   readonly proveLogic?: ProveLogic | undefined;
   readonly environment?: Environment;
   readonly withoutEngine?: 'notice' | 'javascript';
@@ -214,13 +214,22 @@ function preparedSets(
   };
 }
 
+type SearchContext = {
+  readonly variants: ReadonlyMap<string, PreparedUnit>;
+  readonly proof: Proving;
+  readonly onSkipped: (skipped: SkippedPair) => void;
+};
+
+function ignored(): undefined {
+  return undefined;
+}
+
 function directFindings(
   pairs: readonly Pair[],
-  variants: ReadonlyMap<string, PreparedUnit>,
-  { proof, failed }: { readonly proof: Proving; readonly failed: SkippedPair[] },
+  { variants, proof, onSkipped }: SearchContext,
 ): (NearFinding | undefined)[] {
   return pairs.map((pair) =>
-    attempted(pair, failed, () => {
+    attempted(pair, onSkipped, () => {
       const inlined = inlinedPair(pair, variants);
       return (
         proveUnits(pair, proof) ??
@@ -232,12 +241,11 @@ function directFindings(
 
 function variantFindings(
   pairs: readonly Pair[],
-  variants: ReadonlyMap<string, PreparedUnit>,
-  { proof, failed }: { readonly proof: Proving; readonly failed: SkippedPair[] },
+  { variants, proof, onSkipped }: SearchContext,
 ): (NearFinding | undefined)[] {
   return pairs
     .filter((pair) => pair.some(({ unit }) => variants.has(unit.id)))
-    .map((pair) => attempted(pair, failed, () => provedInlined(pair, proof)));
+    .map((pair) => attempted(pair, onSkipped, () => provedInlined(pair, proof)));
 }
 
 export function findNearDuplicates(
@@ -255,13 +263,12 @@ export function findNearDuplicates(
   const { originals, mixed, variants } = searched ?? preparedSets(units, tokensOf);
   const pairs = searched?.originalPairs ?? pairsIn(originals, changed);
   const seen = new Set(pairs.map(idsOf));
-  const context = { proof, failed: options.failed ?? [] };
+  const context = { variants, proof, onSkipped: options.onSkipped ?? ignored };
   const mixedPairs = variants.size === 0 ? [] : (searched?.mixedPairs ?? pairsIn(mixed, changed));
   return [
-    ...directFindings(pairs, variants, context),
+    ...directFindings(pairs, context),
     ...variantFindings(
       mixedPairs.filter((pair) => !seen.has(idsOf(pair))),
-      variants,
       context,
     ),
   ]

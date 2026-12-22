@@ -9,7 +9,7 @@ import {
   violation,
   type MonorepoRun,
 } from '../test-support/monorepo-harness.mts';
-import { loadLanguages } from '../../../languages/language-table.mts';
+import { loadLanguages, DEFAULT_PRESET } from '../../../languages/language-table.mts';
 
 await loadLanguages(['java', 'python', 'go']);
 
@@ -76,7 +76,7 @@ describe('a run at the top of a monorepo', () => {
       projects: [
         {
           path: 'web',
-          preset: 'typescript',
+          preset: DEFAULT_PRESET,
           status: 'failed',
           reason: '1 changed file',
           overallStatus: 'completed',

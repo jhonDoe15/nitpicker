@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { fixWorkingTree } from '../../../../core/fix/run-fix.mts';
 import type { FixOptions } from '../../../../core/fix/run-fix.mts';
 import { fixOptions, topicRepository, useGitFixtures } from '../test-support/fix-test-support.mts';
+import { DEFAULT_PRESET, loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages([DEFAULT_PRESET]);
 
 const { createGitRepository } = useGitFixtures();
 const TESTS = "import { it } from 'vitest';\nit('works', () => {});\n";

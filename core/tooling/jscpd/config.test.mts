@@ -22,7 +22,7 @@ import {
   resolveJscpdPolicy as untypedResolveJscpdPolicy,
 } from './config.mts';
 import { DUPLICATES_REPORT, DUPLICATES_TOOL, runJscpd as untypedRunJscpd } from './run-jscpd.mts';
-import { loadAllLanguages } from '../../languages/language-table.mts';
+import { loadAllLanguages, DEFAULT_PRESET } from '../../languages/language-table.mts';
 
 await loadAllLanguages();
 
@@ -97,7 +97,7 @@ describe('jscpd project config', () => {
     },
   );
 
-  it.each(['typescript', 'javascript', 'java', 'kotlin', 'python'])(
+  it.each([DEFAULT_PRESET, 'javascript', 'java', 'kotlin', 'python'])(
     'accepts all four orderings for %s',
     (preset) => {
       const accepted = ORDERINGS.map(([precedence]) =>
@@ -110,7 +110,7 @@ describe('jscpd project config', () => {
   );
 
   it.each(
-    ['typescript', 'javascript', 'java', 'kotlin', 'python'].flatMap((preset) =>
+    [DEFAULT_PRESET, 'javascript', 'java', 'kotlin', 'python'].flatMap((preset) =>
       [[], ['project', 'project'], ['unknown'], 'project'].map((precedence) => [
         preset,
         precedence,
@@ -171,7 +171,7 @@ describe('jscpd project config', () => {
     expect(() => resolveJscpdPolicy({ precedence: ['project'] }, root)).toThrow(message);
   });
 
-  it.each([undefined, 'typescript', 'javascript', 'java', 'kotlin', 'python'])(
+  it.each([undefined, DEFAULT_PRESET, 'javascript', 'java', 'kotlin', 'python'])(
     'tells a %s project without the opt-in that its .jscpd.json is ignored',
     (preset) => {
       const root = temporaryRoot();

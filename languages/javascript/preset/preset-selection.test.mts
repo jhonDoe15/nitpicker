@@ -27,9 +27,9 @@ import { createQualityChecks as untypedCreateQualityChecks } from '../../typescr
 import { isJavascriptPolicy } from './javascript-preset.mts';
 import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../shared/paths/checkout-module.mts';
-import { loadLanguages } from '../../../core/languages/language-table.mts';
+import { loadLanguages, DEFAULT_PRESET } from '../../../core/languages/language-table.mts';
 
-await loadLanguages(['typescript', 'java', 'python', 'go']);
+await loadLanguages([DEFAULT_PRESET, 'java', 'python', 'go']);
 
 type Layout = ProjectLayout & {
   readonly unitTestGlobs: readonly string[];
@@ -100,7 +100,9 @@ describe('preset selection', () => {
       ...analyzersOf(createHygieneAnalyzers(entryPath)),
     ]);
 
-    expect(fingerprint(presetAnalyzers({ preset: 'typescript' }, undefined, {}))).toEqual(expected);
+    expect(fingerprint(presetAnalyzers({ preset: DEFAULT_PRESET }, undefined, {}))).toEqual(
+      expected,
+    );
     expect(fingerprint(presetAnalyzers({}, undefined, {}))).toEqual(expected);
   });
 
@@ -117,7 +119,7 @@ describe('preset selection', () => {
   });
 
   it('adds the repository hygiene checks to every preset', () => {
-    const presets = ['typescript', 'javascript', 'java', 'kotlin', 'python'];
+    const presets = [DEFAULT_PRESET, 'javascript', 'java', 'kotlin', 'python'];
     expect(
       presets.map((preset) => analyzerNames(presetAnalyzers({ preset }, undefined, {})).at(-1)),
     ).toEqual(presets.map(() => 'repository-hygiene'));
@@ -134,7 +136,7 @@ describe('preset selection', () => {
 
   it('recognises the javascript preset in a head policy only', () => {
     expect(isJavascriptPolicy({ preset: 'javascript' })).toBe(true);
-    expect(isJavascriptPolicy({ preset: 'typescript' })).toBe(false);
+    expect(isJavascriptPolicy({ preset: DEFAULT_PRESET })).toBe(false);
     expect(isJavascriptPolicy({})).toBe(false);
     expect(isJavascriptPolicy(undefined)).toBe(false);
   });
@@ -155,7 +157,7 @@ describe('head policy preset', () => {
   });
 
   it('leaves the head policy of other presets without a preset key', () => {
-    const policies = ['typescript', 'java', undefined].map((preset) =>
+    const policies = [DEFAULT_PRESET, 'java', undefined].map((preset) =>
       resolveHeadPolicy({ preset }),
     );
     expect(policies.map((policy) => 'preset' in policy)).toEqual(policies.map(() => false));

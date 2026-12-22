@@ -38,13 +38,13 @@ export function inlinedPair(
 
 export function attempted(
   pair: Pair,
-  failed: SkippedPair[],
+  onSkipped: (skipped: SkippedPair) => void,
   compare: () => NearFinding | undefined,
 ): NearFinding | undefined {
   try {
     return compare();
   } catch (error) {
-    failed.push({
+    onSkipped({
       units: pair.map(({ unit }) => unit.id),
       reason: error instanceof Error ? error.message : String(error),
     });

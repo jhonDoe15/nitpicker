@@ -1,3 +1,4 @@
+import { DEFAULT_PRESET } from '../../languages/language-table.mts';
 import { JVM_MARKERS } from '../discovery/jvm-builds.mts';
 import { PYTHON_PROJECT_MARKERS } from '../discovery/python-projects.mts';
 import {
@@ -13,7 +14,6 @@ export type Language = {
   readonly markers: readonly string[];
 };
 
-export const DEFAULT_PRESET = 'typescript';
 const SCRIPT_MARKERS = ['package.json'];
 const MARKERS: Readonly<Record<PresetId, readonly string[]>> = {
   typescript: SCRIPT_MARKERS,
