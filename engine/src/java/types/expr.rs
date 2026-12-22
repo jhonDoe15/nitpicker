@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use super::scope::{Resolver, class_at, enclosing_type, enclosing_types};
 use crate::engine::source::children;
 use tree_sitter::Node;
+mod bodies;
 mod rejected;
 mod refusals;
 pub use refusals::{Guard, Kept};
@@ -182,7 +183,8 @@ enum Shape {
     /// A lambda or method reference, with the parameter counts it can take (empty when not known),
     /// and whether it can stand for a function without a result, and for one with a result.
     /// The last flag: the body is known to give a primitive value, which PMD does not box in the first phase.
-    Function(Vec<usize>, bool, bool, bool),
+    /// Then the types the body is known to return, which the function's result has to take.
+    Function(Vec<usize>, bool, bool, bool, Vec<Type>),
     /// A call of a generic method whose result is a type variable no parameter mentions (`any()`), with the
     /// variable's bound: its target decides the type, which is a reference type, so a primitive parameter takes it
     /// only once boxing is allowed.
@@ -883,11 +885,13 @@ impl<'a> Resolver<'a> {
             (Shape::Typed(kind), _) => self.assignable(kind, formal, strict),
             (Shape::Function(..), Type::Class(name, _)) if name == OBJECT => false,
             (Shape::Function(..), Type::Class(name, _)) if name == "?" || !self.index.has(name) => true,
-            (Shape::Function(arity, plain, valued, primitive), Type::Class(name, _)) => self.index.functional_method(name).is_some_and(|(_, method)| {
+            (Shape::Function(arity, plain, valued, primitive, returned), Type::Class(name, _)) => self.index.functional_method(name).is_some_and(|(_, method)| {
                 // A result that is a type variable (`Callable<T>`) takes the boxed value in the first phase too, so `submit(this::count)`
                 // with an `int` result picks `submit(Callable<T>)`; only a concrete boxed result (`Supplier<Integer>`) waits.
                 let unboxed = strict && *primitive && !matches!(method.returns, Type::Primitive(_)) && !matches!(method.generic_returns, Type::Variable(_));
-                let fitting = if method.returns == Type::Primitive("void") { *plain } else { *valued && !unboxed };
+                let declared = !method.generic_returns.mentions_variable() && matches!(method.returns, Type::Class(..) | Type::Array(_));
+                let taken = !declared || returned.iter().all(|result| self.takes(&method.returns, result));
+                let fitting = if method.returns == Type::Primitive("void") { *plain } else { *valued && !unboxed && taken };
                 fitting && (arity.is_empty() || arity.contains(&method.parameters.len()))
             }),
             (Shape::Function(..), _) => false,
@@ -978,12 +982,13 @@ impl<'a> Resolver<'a> {
                         // A reference to void methods only stands for a function without a result: javac picks
                         // `submit(Runnable)` over `submit(Callable<T>)` for `submit(task::run)`.
                         let valued = forms.is_empty() || forms.iter().any(|(_, void)| !void);
-                        Shape::Function(arities, true, valued, primitive)
+                        Shape::Function(arities, true, valued, primitive, Vec::new())
                     }
                     "lambda_expression" => {
                         let (plain, valued) = lambda_results(argument);
                         let body = if plain && valued { self.plain_body(argument) } else { None };
                         let valued = valued && body != Some(Type::Primitive("void"));
+                        let returned = if valued { self.lambda_returns(argument) } else { Vec::new() };
                         Shape::Function(
                             argument
                                 .field("parameters")
@@ -999,11 +1004,12 @@ impl<'a> Resolver<'a> {
                             plain,
                             valued,
                             plain && matches!(body, Some(Type::Primitive(_))),
+                            returned,
                         )
                     }
                     "ternary_expression" if ["consequence", "alternative"].iter().any(|branch| {
                         argument.field(*branch).is_some_and(|part| FUNCTIONS.contains(&unwrap(part).kind()))
-                    }) => Shape::Function(Vec::new(), true, true, false),
+                    }) => Shape::Function(Vec::new(), true, true, false, Vec::new()),
                     _ if self.is_busy(argument) => self.erased_result(argument).map_or(Shape::Unknown, Shape::Typed),
                     _ if nested => {
                         self.settled(argument, Guard::Picked(call.id())).map_or(Shape::Unknown, Shape::Typed)
