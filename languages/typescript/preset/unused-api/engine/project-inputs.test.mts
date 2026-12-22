@@ -90,7 +90,7 @@ it.runIf(hasEngine)(
       NITPICKER_TYPED_ENGINE: 'required',
     });
 
-    expect(logged.statuses()).toEqual(['0']);
+    expect(logged.statuses()).toEqual(['0', '0']);
     expect(viaEngine).toEqual(withJavascriptOracle(() => typedStructure({})));
     const unused = viaEngine['unused-api'];
     expect(
