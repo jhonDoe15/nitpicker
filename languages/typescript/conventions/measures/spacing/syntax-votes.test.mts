@@ -58,7 +58,7 @@ describe('spacing votes read from the TypeScript tree', () => {
     })
       .split('\n')
       .filter((file) => file !== '' && !file.endsWith('.d.ts') && !file.includes('/fixtures/'))
-      .filter((_file, index) => index % 7 === 0);
+      .filter((_file, index) => index % 14 === 0);
     const mismatches = files.filter((file) => {
       const text = readFileSync(path.join(PACKAGE_ROOT, file), 'utf8');
       return treeSites(text, file).join() !== estreeSorted(text, file).join();

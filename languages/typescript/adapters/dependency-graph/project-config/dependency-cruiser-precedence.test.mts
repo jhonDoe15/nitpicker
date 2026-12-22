@@ -198,6 +198,12 @@ describe('dependency-cruiser project config precedence', () => {
       headPolicy.tools?.['dependency-cruiser'],
     );
     expect(await architecture(base, basePolicy)).toEqual(PROJECT_FIRST);
+  });
+
+  it('leaves the base snapshot on the nitpicker config when the head did not opt in', async () => {
+    const head = createProject({ ...SOURCES, '.dependency-cruiser.cjs': PROJECT_CONFIG });
+    const base = createProject({ ...SOURCES, '.dependency-cruiser.json': '{}' });
+    const headPolicy = resolveHeadPolicy(cruiserConfig(['project', 'nitpicker']), head);
     const notOptedIn = withHeadCheckoutFacts(resolveHeadPolicy({}), headPolicy);
     expect(await architecture(base, notOptedIn)).toEqual(NITPICKER_ONLY);
   });
