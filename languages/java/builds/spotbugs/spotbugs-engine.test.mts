@@ -172,7 +172,7 @@ describe('spotbugsOnEngine', () => {
       failed: false,
     });
     expect(spotbugsOnEngine({ ...plan, sources: [] }, environment, { run })).toStrictEqual([]);
-    expect(noticeIn(plan)).toBeUndefined();
+    expect(noticeIn(plan)).toMatchObject({ reason: 'the module has no Java source' });
     expect(started).toStrictEqual([]);
   });
 
@@ -371,7 +371,12 @@ describe('spotbugsOnEngine', () => {
     expect(start?.finish()).toBe(false);
     expect(start?.handBack).toStrictEqual(spotbugsDroppedArguments(plan.reportDir));
     expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
-    expect(noticeIn(plan)).toBeUndefined();
+    expect(noticeIn(plan)).toEqual({
+      ...SPOTBUGS_NOTICE,
+      reason: 'the engine a class file does not match its source (p.A: field log)',
+      failed: false,
+      ranInstead: true,
+    });
     expect(messages).toStrictEqual([
       'nitpicker: the engine handed its SpotBugs patterns back, SpotBugs runs them: ' +
         'the engine a class file does not match its source (p.A: field log)\n',
@@ -387,7 +392,12 @@ describe('spotbugsOnEngine', () => {
 
     expect(added).toStrictEqual(spotbugsDroppedArguments(plan.reportDir));
     expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
-    expect(noticeIn(plan)).toBeUndefined();
+    expect(noticeIn(plan)).toEqual({
+      ...SPOTBUGS_NOTICE,
+      reason: 'the engine it could not read /src/p/A.java',
+      failed: false,
+      ranInstead: true,
+    });
   });
 
   it('takes the Lombok version the build names when the processor path has no manifest', () => {
