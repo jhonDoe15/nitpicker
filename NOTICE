@@ -239,3 +239,21 @@ Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apa
 
   languages/go/reference/lint-rules.json holds the rule descriptions of gosec 2.30.0, which the rule
   reference shows as the summaries of the gosec rules.
+
+revive (https://github.com/mgechev/revive)
+Copyright (c) 2018 Minko Gechev
+go-critic (https://github.com/go-critic/go-critic)
+Copyright (c) 2018-2021 go-critic team
+staticcheck (https://staticcheck.dev)
+Copyright (c) 2016 Dominik Honnef
+Licensed under the MIT License; the license texts with their copyright notices are in engine/licenses/go-reference.txt.
+
+  languages/go/reference/lint-rules.json holds the rule descriptions of revive 1.17.1 and go-critic 0.15.0 and the
+  check titles of staticcheck 0.8.2, which the rule reference shows as the summaries of those rules.
+
+golang.org/x/tools (https://golang.org/x/tools)
+Copyright 2009 The Go Authors.
+Licensed under the BSD 3-Clause License; a copy is in engine/licenses/go-reference.txt.
+
+  languages/go/reference/lint-rules.json holds the analyzer documentation of the vet and modernize passes of
+  golang.org/x/tools 0.52.0, which the rule reference shows as the summaries of those rules.

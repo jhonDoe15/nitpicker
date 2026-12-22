@@ -34,6 +34,9 @@ export const OWN_SUMMARIES: Readonly<Record<string, string>> = {
     'A `fmt` call that formats an integer, which `strconv` does more cheaply.',
   'perfsprint/string-format':
     'A `fmt` call whose result is its string argument or a plain concatenation.',
+  'revive/identical-ifelseif-branches':
+    'Two branches of an `if` and `else if` chain that are identical.',
+  'staticcheck/S1006': 'An infinite loop written in another form than `for {}`.',
   'reassign/reassign': 'An assignment to a variable of another package.',
   'recvcheck/recvcheck': 'A type whose methods mix pointer and value receivers.',
   'rowserrcheck/rowserrcheck': 'Database rows whose `Err` is not checked after reading them.',

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { counterpartsOf } from '../../../shared/reference/counterparts.mts';
 import { asSentence, ruleEntry } from '../../../shared/reference/entry.mts';
 import type { ExceptionRoute, RuleEntry } from '../../../shared/reference/typed/entry-types.mts';
 import { fieldsOf, parseJson, textOf } from '../../../shared/values/readers.mts';
@@ -55,6 +56,13 @@ const WHY: Readonly<Record<string, string>> = {
   revive: 'revive settles forms that Go leaves open, so a project writes them one way.',
   gocritic: 'go-critic finds mistakes and needless forms the other linters do not look for.',
   [OWN_TOOL]: "nitpicker's own rule, for a form no bundled linter settles.",
+  deadcode: 'A function that nothing reaches is code to read and maintain for no effect.',
+  build: 'Code that does not compile cannot be run, tested or analysed.',
+  race: 'A data race gives results that depend on timing, and the race detector saw this one happen.',
+  gofmt: 'One layout for every file, so that reviews are about the code and not its formatting.',
+  gofumpt: 'One layout for every file, so that reviews are about the code and not its formatting.',
+  goimports:
+    'One layout for every file, so that reviews are about the code and not its formatting.',
 };
 const CATALOG_WHY = 'The Go preset turns this linter on for a mistake `go vet` does not look for.';
 
@@ -128,7 +136,7 @@ function goEntry(listed: Listed, rows: ReadonlyMap<string, OwnRuleRow>): RuleEnt
     ...detailsOf(listed, rule, rows),
     ...(isBroadGoRule(tool, rule) ? { tier: 'broad' } : {}),
     exception: exceptionOf(tool, rule),
-    docs: [{ label: 'Go preset guide', path: GUIDE }],
+    docs: [{ label: 'Go preset guide', path: GUIDE }, ...counterpartsOf(`${tool}/${rule}`)],
     ...(link === undefined ? {} : { links: [{ label: `${tool} documentation`, url: link }] }),
   });
 }

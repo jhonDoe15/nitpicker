@@ -1164,7 +1164,7 @@ Labels come from the [rule reference](#rule-reference): nitpicker's own rules ca
 and other tools' rules take them from the tool's own categories (PMD categories, SpotBugs and
 Checkstyle groups, detekt rule sets, ruff linters, Error Prone tags) with hand-picked overrides. A
 finding with no reference entry falls back to its area: format findings are `style`, type errors
-`bug`, the test checks `tests`, and the rest `maintainability`. The Go preset has its own table.
+`bug`, the test checks `tests`, and the rest `maintainability`.
 
 ### Rule reference
 
@@ -1174,7 +1174,8 @@ and the exact `exceptions` entry that accepts it. Where the reference has no all
 own, the entry links to the page the tool keeps for the rule (or to the guide that describes it);
 for nitpicker's own PMD rules that the guides do not describe, the entry quotes the message the
 finding prints, which names the form to use. The summaries,
-reasons and examples of PMD, Error Prone, detekt, ruff and ESLint rules are those tools' own text,
+reasons and examples of PMD, Error Prone, detekt, ruff and ESLint rules, and the summaries of the
+revive, go-critic, modernize, gosec, staticcheck and `go vet` rules, are those tools' own text,
 taken from the versions nitpicker pins; SpotBugs and Checkstyle are under the LGPL, so their entries
 name the rule and its category and link to the tool's description. The pages are generated from the
 rule catalogs with `npm run gen:rules` and committed only on the commit each release tags, so the

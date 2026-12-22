@@ -42,6 +42,27 @@ describe('the Go rules of the reference', () => {
     ]);
   });
 
+  it('gives every Go rule a summary, a reason and no format rule without its fix', () => {
+    const bare = entries.filter(({ summary, why }) => !/\w{3}/u.test(summary) || !why);
+    const formats = goEntries.filter(({ rule }) => rule === 'format');
+
+    expect(bare.map(({ id }) => id)).toEqual([]);
+    expect(formats.map(({ fix }) => Object(fix)['go'])).toEqual([
+      'automatic',
+      'automatic',
+      'automatic',
+    ]);
+  });
+
+  it('has an entry for the manifest findings of go.mod', () => {
+    const manifest = goEntries.filter(({ tool }) => tool === 'dependencies');
+
+    expect(manifest.map(({ id }) => id).toSorted()).toEqual([
+      'dependencies/unlisted-dependency',
+      'dependencies/unused-dependency',
+    ]);
+  });
+
   it('marks the broad rules', () => {
     const broad = entries.filter(({ tier }) => tier === 'broad').map(({ id }) => id);
 
