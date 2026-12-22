@@ -2128,6 +2128,11 @@ remove it. The same rules run on every preset whose column in the
   the same fields of it, a question the class could answer.
 - `caller-protocol`: three or more callers that repeat the same steps on one class, which could
   own the whole operation.
+- `parallel-modules` (TypeScript and JavaScript): three or more modules in different folders that
+  repeat the same types, constants and functions with renamed or reordered parts, one module
+  written again per case.
+- `repeated-key-table` (TypeScript and JavaScript): a hand-kept table that misses a name that the
+  tables of four or more other modules list, a sign that the names need one registry.
 
 Two of them do fail, because they are not a guess:
 

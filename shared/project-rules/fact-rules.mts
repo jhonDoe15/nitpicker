@@ -4,6 +4,7 @@ import {
   DESIGN_RULE_SETTINGS,
   DESIGN_RULES,
 } from './design/design-rules.mts';
+import { FAMILY_RULE_LANGUAGES, FAMILY_RULE_LISTS } from './families/family-rules.mts';
 import type { ColumnedRule, Enforcement, LanguageColumns, RuleEntry } from './typed/rule-types.mts';
 
 const MODULES = 'modules';
@@ -135,6 +136,7 @@ export const FACT_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = {
     go: true,
   },
   ...Object.fromEntries(DESIGN_RULES.map((rule) => [rule, { ...DESIGN_RULE_LANGUAGES[rule] }])),
+  ...FAMILY_RULE_LANGUAGES,
 };
 
 export const FACT_RULE_LISTS: Readonly<Record<string, readonly string[]>> = {
@@ -157,6 +159,7 @@ export const FACT_RULE_LISTS: Readonly<Record<string, readonly string[]>> = {
   'doc-comment-content': ['docComments'],
   'test-console-output': ['console'],
   ...DESIGN_RULE_LISTS,
+  ...FAMILY_RULE_LISTS,
 };
 
 export const FACT_RULE_SETTINGS: Readonly<Record<string, readonly string[]>> = {

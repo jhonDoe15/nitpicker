@@ -227,6 +227,16 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Input that passes validation then fails at the database as a 500 instead of a 400, or the published contract accepts values the server rejects. Fields are matched by entity or table name and field name; enum fields and columns with no source declaration are skipped; a column wider than its validation is never reported.',
     'Give the field a validation bound equal to the column width (`@Size(max = 30)`, `.max(30)`, `Field(max_length=30)`, `validate:"max=30"`) and make the spec state the same bounds; only fields whose limits changed are reported on a change.',
   ],
+  'parallel-modules': [
+    'Three or more production modules in different folders that share four or more top-level parts, two of them functions or classes: types and constants with the same tokens and functions of one name with at least 65% of the same tokens in any order, once the words of each module path are left out of the names (`goProbe` in `go/`, `pythonProbe` in `python/`).',
+    'One module written again for each case, with reordered statements or renamed helpers, drifts copy by copy, and the near-duplicate check, which compares one pair of functions at a time, does not see the family.',
+    'Keep one module with the shared parts, and pass it the parts that differ.',
+  ],
+  'repeated-key-table': [
+    'A top-level constant object literal, or an object literal directly inside one, whose values are all of one kind and whose keys are all but one or two of a key set that the tables of four or more other modules spell out in full.',
+    'A closed set of names kept by hand as the keys of many tables means every new name has to be added to each table, and a missed one fails without an error.',
+    'Keep the names in one registry and derive the tables from it, or type the table as `Record<Name, ...>` over a union of the names so that the compiler finds a missing key.',
+  ],
   'foreign-state-decision': [
     'Two or more functions outside a class with behaviour that branch on the same 2 or more of its fields.',
     'Decisions over the state of a class made outside it spread its rules across the code base.',
