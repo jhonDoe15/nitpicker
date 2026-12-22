@@ -109,7 +109,7 @@ impl<'a, 't> Machine<'a, 't> {
         None
     }
 
-    fn assigned_in(&self, body: u32, name: Option<std::rc::Rc<str>>) -> bool {
+    fn assigned_in(&self, body: u32, name: Option<std::sync::Arc<str>>) -> bool {
         self.below(body).any(|node| {
             matches!(self.name(node), "AssignmentExpression" | "UnaryExpression")
                 && self.tree.nodes[node as usize].children.first().is_some_and(|target| {
