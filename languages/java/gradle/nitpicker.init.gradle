@@ -1,9 +1,3 @@
-// Checkstyle tasks take a Java launcher, which nitpicker sets, only from Gradle 7.5.
-if (org.gradle.util.GradleVersion.current() < org.gradle.util.GradleVersion.version('7.5')) {
-    throw new GradleException("nitpicker needs Gradle 7.5 or newer, and this build runs Gradle ${gradle.gradleVersion}. " +
-        'Upgrade the Gradle wrapper (gradle/wrapper/gradle-wrapper.properties) or set NITPICKER_GRADLE to a newer Gradle.')
-}
-
 def pinned = [
     pmd             : '7.16.0',
     forbiddenapis   : '3.10',
@@ -1000,8 +994,8 @@ allprojects {
         def hasAwaitility = { sourceSets.test.compileClasspath.files.any { it.name ==~ /awaitility-\d.*\.jar/ } }
 
         // The JVM a tool that used to be a JavaExec task runs on: the project's toolchain, or the one running Gradle.
-        def toolchainLauncher = {
-            gradle.ext.nitpickerProjectLauncher.call(project).get()
+        def projectJavaHomeOf = {
+            gradle.ext.nitpickerProjectJavaHome.call(project)
         }
         // languages/java/adapters/tool-config writes a layered copy of nitpicker's ruleset when the
         // project lists its own ruleset or the tests use assertion helpers of their own, and the
@@ -1015,7 +1009,7 @@ allprojects {
         // task needs to run PMD on what the engine leaves, with the plan file as enginePlan.
         def pmdPlan = {
             reportDir.get().asFile.mkdirs()
-            def launcher = toolchainLauncher()
+            def projectJava = projectJavaHomeOf()
             // Type resolution: the main and test compile classpaths (compileOnly libraries are on the
             // main one only) and the main and test classes, so rules can match annotation and
             // supertype names exactly.
@@ -1048,7 +1042,7 @@ allprojects {
                     mainSources: lintedMainDirs().findAll { it.exists() }.collect { it.toString() },
                     auxClasspath: auxClasspath.absolutePath,
                     pmdJar: configurations.nitpickerPmd.files.find { it.name.startsWith('pmd-java-') }?.absolutePath,
-                    javaHome: launcher.metadata.installationPath.asFile.absolutePath,
+                    javaHome: projectJava.absolutePath,
                     suppressMarker: 'NITPICKER-NO-INLINE-SUPPRESSION',
                 ],
             ])
@@ -1056,7 +1050,7 @@ allprojects {
             runRulesets.delete()
             [enginePlan: guardsPlan, auxClasspath: auxClasspath, runRulesets: runRulesets,
              job: [
-                 java     : launcher.executablePath.asFile.absolutePath,
+                 java     : new File(projectJava, 'bin/java').absolutePath,
                  classpath: configurations.nitpickerPmd.files*.absolutePath,
                  mainClass: 'net.sourceforge.pmd.cli.PmdCli',
                  cwd      : projectDir.absolutePath,
@@ -1150,7 +1144,7 @@ allprojects {
                     [processorOutput]).findAll { it != null && it.exists() }
                 // The patterns nitpicker's engine has rebuilt run on it, from the sources, when the classes
                 // SpotBugs reads all come from the Java sources javac compiled.
-                def launcher = toolchainLauncher()
+                def projectJava = projectJavaHomeOf()
                 def enginePlan = null
                 def compileTask = tasks.named('compileJava').get()
                 def processorArguments = compileTask.options.compilerArgs.any {
@@ -1174,7 +1168,7 @@ allprojects {
                             .findAll { it != null }*.absolutePath,
                         generatedRoots: generatedRoots*.absolutePath,
                         analyzeGenerated: analyzeGenerated,
-                        javaHome     : launcher.metadata.installationPath.asFile.absolutePath,
+                        javaHome     : projectJava.absolutePath,
                     ])
                 }
                 // Generated classes are left out through a list GeneratedClasses writes from the class directories.
@@ -1202,7 +1196,7 @@ allprojects {
                     jarsFailure = unresolved
                 }
                 def exclude = new File(initScriptDir, 'security/exclude.xml').absolutePath
-                def spotbugsJava = launcher.executablePath.asFile.absolutePath
+                def spotbugsJava = new File(projectJava, 'bin/java').absolutePath
                 def projectDirectory = projectDir
                 // The engine, GeneratedClasses and SpotBugs run on a Gradle worker, so the project's other tool
                 // tasks run meanwhile.
