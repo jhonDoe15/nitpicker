@@ -22,6 +22,7 @@ import {
 } from '../languages/typescript/typescript-api/api-redirect.mts';
 import { fieldAt } from '../scripts/json/fields.mts';
 import { listOf, parseJson, textOf } from '../shared/values/readers.mts';
+import { DEFAULT_PRESET, loadLanguages } from './languages/language-table.mts';
 import {
   consumerCommands,
   eslintVersionOf,
@@ -465,7 +466,8 @@ suite('packed nitpicker in a separate consumer', () => {
           installedHelpUri(links, 'prettier-format/prettier/prettier'),
         ]);
       });
-      it('prints help that links the usage page at its own release tag', () => {
+      it('prints help that links the usage page at its own release tag', async () => {
+        await loadLanguages([DEFAULT_PRESET]);
         expect(help?.status, help?.output).toBe(0);
         expect(help?.output).toBe(installedHelpText(links, root));
       });

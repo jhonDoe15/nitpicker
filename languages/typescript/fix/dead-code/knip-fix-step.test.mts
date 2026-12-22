@@ -14,6 +14,9 @@ import project from './fixtures/project.json' with { type: 'json' };
 import { knipFixStep, type KnipFixSettings } from './knip-fix-step.mts';
 import { knipFixTypes } from './knip-fix-types.mts';
 import { tempProjects } from '../../preset/eslint-config/test-support/temp-projects.mts';
+import { DEFAULT_PRESET, loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages([DEFAULT_PRESET]);
 
 const projectWith = tempProjects('nitpicker-knip-fix-test-');
 

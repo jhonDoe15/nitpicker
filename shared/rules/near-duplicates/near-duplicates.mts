@@ -183,7 +183,7 @@ export function nearDuplicateMatches(
     id: unitIdOf(unit),
   }));
   const findings = findNearDuplicates(identified, {
-    failed,
+    onSkipped: (skipped) => failed.push(skipped),
     proveLogic: options.proveLogic,
     withoutEngine: options.withoutEngine ?? 'javascript',
   });

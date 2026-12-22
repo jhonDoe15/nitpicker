@@ -33,6 +33,8 @@ const GENERATOR_ONLY_PATH = new RegExp(
     '^core/reference/',
     '^shared/reference/(?:build|checks)/',
     '^languages/[^/]+/reference/',
+    '^languages/[^/]+/reference-source\\.mts$',
+    '^core/languages/reference-sources\\.mts$',
     '^languages/python/ruff/ruff-rules\\.json$',
     '^languages/java/gradle/rulesets/',
   ].join('|'),

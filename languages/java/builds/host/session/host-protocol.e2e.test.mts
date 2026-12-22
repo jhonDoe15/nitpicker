@@ -184,31 +184,6 @@ describe.skipIf(!enabled)('the shared tool JVMs of a run', () => {
     );
   });
 
-  it('makes a javac call wait for the busy host instead of starting a JVM of its own', async () => {
-    const trace = path.join(host().temporary('nitpicker-tool-trace-'), 'trace.txt');
-    process.env[TRACE_VARIABLE] = trace;
-    const calls = 6;
-    const runs = ['a', 'b'].map((name) => {
-      const sources = host().temporary(`nitpicker-wait-src-${name}-`);
-      const output = host().temporary(`nitpicker-wait-out-${name}-`);
-      const worker = new Worker(new URL('./test-support/javac-worker.mts', import.meta.url), {
-        workerData: { javac: javaCommand('javac'), cwd: host().work, sources, output, calls },
-      });
-      return new Promise<unknown>((resolve, reject) => {
-        worker.once('message', resolve);
-        worker.once('error', reject);
-      });
-    });
-    const statuses = await Promise.all(runs).finally(() => {
-      delete process.env[TRACE_VARIABLE];
-    });
-
-    expect(statuses).toEqual([Array(calls).fill(0), Array(calls).fill(0)]);
-    expect(readFileSync(trace, 'utf8').split('\n').filter(Boolean)).toEqual(
-      Array(calls * 2).fill('hosted javac'),
-    );
-  });
-
   it('stops every host when the run ends', async () => {
     const directory = path.join(host().work, 'hosts');
     const keys = hostKeys();
@@ -224,6 +199,44 @@ describe.skipIf(!enabled)('the shared tool JVMs of a run', () => {
         expect(pids.map((pid) => isAlive(pid))).toEqual(pids.map(() => false));
       },
       { timeout: WAIT_MS },
+    );
+  });
+});
+
+function waitingCallers(calls: number): Promise<unknown[]> {
+  return Promise.all(
+    ['a', 'b'].map((name) => {
+      const sources = host().temporary(`nitpicker-wait-src-${name}-`);
+      const output = host().temporary(`nitpicker-wait-out-${name}-`);
+      const worker = new Worker(new URL('./test-support/javac-worker.mts', import.meta.url), {
+        workerData: { javac: javaCommand('javac'), cwd: host().work, sources, output, calls },
+      });
+      return new Promise<unknown>((resolve, reject) => {
+        worker.once('message', resolve);
+        worker.once('error', reject);
+      });
+    }),
+  );
+}
+
+describe.skipIf(!enabled)('two callers that make javac calls at once', () => {
+  const calls = 6;
+  const outcome: { trace: string; statuses: readonly unknown[] } = { trace: '', statuses: [] };
+
+  beforeAll(async () => {
+    outcome.trace = path.join(host().temporary('nitpicker-tool-trace-'), 'trace.txt');
+    vi.stubEnv(TRACE_VARIABLE, outcome.trace);
+    outcome.statuses = await waitingCallers(calls);
+  }, WAIT_MS);
+
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('make each call wait for the busy host instead of starting a JVM of its own', () => {
+    expect(outcome.statuses).toEqual([Array(calls).fill(0), Array(calls).fill(0)]);
+    expect(readFileSync(outcome.trace, 'utf8').split('\n').filter(Boolean)).toEqual(
+      Array(calls * 2).fill('hosted javac'),
     );
   });
 });

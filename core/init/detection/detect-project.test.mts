@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FileMap } from '../../diff/git/test-support/fixture-files.mts';
 import { useProjects } from '../test-support/projects.mts';
 import { detectProject, detectProjectAs } from './detect-project.mts';
-import { loadAllLanguages } from '../../languages/language-table.mts';
+import { loadAllLanguages, DEFAULT_PRESET } from '../../languages/language-table.mts';
 
 await loadAllLanguages();
 
@@ -34,7 +34,7 @@ function jvm(preset: string, summary: string, notes: readonly string[] = []) {
 describe('TypeScript and JavaScript detection', () => {
   it('picks TypeScript for TypeScript sources', () => {
     expect(detected({ 'package.json': '{}', 'src/index.ts': TYPED_SOURCE })).toEqual(
-      node('typescript', 'TypeScript, npm, Vitest'),
+      node(DEFAULT_PRESET, 'TypeScript, npm, Vitest'),
     );
   });
 
@@ -54,18 +54,18 @@ describe('TypeScript and JavaScript detection', () => {
   it('keeps TypeScript when a tsconfig.json exists', () => {
     const files = { 'package.json': '{}', 'tsconfig.json': '{}', 'src/index.js': SOURCE };
 
-    expect(detected(files)).toEqual(node('typescript', 'TypeScript, npm, Vitest'));
+    expect(detected(files)).toEqual(node(DEFAULT_PRESET, 'TypeScript, npm, Vitest'));
   });
 
   it('keeps TypeScript when one TypeScript file sits among JavaScript ones', () => {
     const files = { 'package.json': '{}', 'src/a.js': SOURCE, 'src/b.mts': TYPED_SOURCE };
 
-    expect(detected(files)).toEqual(node('typescript', 'TypeScript, npm, Vitest'));
+    expect(detected(files)).toEqual(node(DEFAULT_PRESET, 'TypeScript, npm, Vitest'));
   });
 
   it('keeps TypeScript for JSX sources, which only that preset reads', () => {
     expect(detected({ 'package.json': '{}', 'src/App.jsx': SOURCE })).toEqual(
-      node('typescript', 'TypeScript, npm, Vitest'),
+      node(DEFAULT_PRESET, 'TypeScript, npm, Vitest'),
     );
   });
 
@@ -75,7 +75,7 @@ describe('TypeScript and JavaScript detection', () => {
       'src/App.tsx': TYPED_SOURCE,
     };
 
-    expect(detected(files)).toEqual(node('typescript', 'TypeScript with React, npm, Vitest'));
+    expect(detected(files)).toEqual(node(DEFAULT_PRESET, 'TypeScript with React, npm, Vitest'));
   });
 
   it('never calls a JavaScript project a React project', () => {
@@ -91,7 +91,7 @@ describe('TypeScript and JavaScript detection', () => {
       'src/index.ts': TYPED_SOURCE,
     };
 
-    expect(detected(files)).toEqual(node('typescript', 'TypeScript, pnpm, Jest'));
+    expect(detected(files)).toEqual(node(DEFAULT_PRESET, 'TypeScript, pnpm, Jest'));
   });
 
   it.each([
@@ -146,7 +146,7 @@ describe('TypeScript and JavaScript detection', () => {
     const { preset, notes, settings } = detectProject(root);
 
     expect({ preset, notes, settings }).toEqual({
-      preset: 'typescript',
+      preset: DEFAULT_PRESET,
       notes: [
         'Its code is under components, not src, so init sets "layout.sourceRoots" to ["components"]. ' +
           'The code at the folder top (1 file) stays out of the checks.',
@@ -165,7 +165,7 @@ describe('TypeScript and JavaScript detection', () => {
     const { preset, notes, settings } = detectProject(root);
 
     expect({ preset, notes, settings }).toEqual({
-      preset: 'typescript',
+      preset: DEFAULT_PRESET,
       notes: [
         'Its code is at the project root, so init sets "layout.sourceRoots" to ["."]. ' +
           'node_modules, tests, build output and tool config files stay out of the checks.',
@@ -185,7 +185,7 @@ describe('TypeScript and JavaScript detection', () => {
     const { preset, settings } = detectProject(root);
 
     expect({ preset, settings }).toEqual({
-      preset: 'typescript',
+      preset: DEFAULT_PRESET,
       settings: { layout: { sourceRoots: ['.'] } },
     });
   });
@@ -223,7 +223,7 @@ describe('TypeScript and JavaScript detection', () => {
     const { preset, settings } = detectProject(root);
 
     expect({ preset, settings }).toEqual({
-      preset: 'typescript',
+      preset: DEFAULT_PRESET,
       settings: { layout: { sourceRoots: ['.'] } },
     });
   });
@@ -241,7 +241,7 @@ describe('TypeScript and JavaScript detection', () => {
     const files = { 'package.json': '{}', 'nitpicker.config.json': '{', 'lib/index.js': SOURCE };
 
     expect(detected(files)).toEqual(
-      node('typescript', 'TypeScript, npm, Vitest', [
+      node(DEFAULT_PRESET, 'TypeScript, npm, Vitest', [
         'No TypeScript or JavaScript files under src; nothing was analyzed. Set "layout.sourceRoots" ' +
           '(this repository has JavaScript files under lib).',
       ]),
@@ -250,7 +250,7 @@ describe('TypeScript and JavaScript detection', () => {
 
   it('assumes TypeScript for a new package without sources and says so', () => {
     expect(detected({ 'package.json': '{}' })).toEqual(
-      node('typescript', 'TypeScript, npm, Vitest', [NO_SOURCES_NOTE]),
+      node(DEFAULT_PRESET, 'TypeScript, npm, Vitest', [NO_SOURCES_NOTE]),
     );
   });
 
@@ -443,7 +443,7 @@ describe('Python detection', () => {
   it('lets a package.json claim TypeScript sources next to Python tooling', () => {
     const files = { 'package.json': '{}', 'pyproject.toml': '', 'src/index.ts': TYPED_SOURCE };
 
-    expect(detected(files)).toEqual(node('typescript', 'TypeScript, npm, Vitest'));
+    expect(detected(files)).toEqual(node(DEFAULT_PRESET, 'TypeScript, npm, Vitest'));
   });
 
   it('lets Python own a folder with TypeScript sources and no package.json', () => {
@@ -462,8 +462,8 @@ describe('detection as a named preset', () => {
     expect([
       presetAs({ 'pyproject.toml': '', 'app.py': '' }, 'python'),
       presetAs(gradle, 'kotlin'),
-      presetAs({ 'package.json': '{}', 'src/index.js': SOURCE }, 'typescript'),
-    ]).toEqual(['python', 'kotlin', 'typescript']);
+      presetAs({ 'package.json': '{}', 'src/index.js': SOURCE }, DEFAULT_PRESET),
+    ]).toEqual(['python', 'kotlin', DEFAULT_PRESET]);
   });
 
   it('detects the project when its marker names another preset or none', () => {
@@ -471,6 +471,6 @@ describe('detection as a named preset', () => {
       presetAs(gradle, 'python'),
       presetAs({ 'package.json': '{}', 'src/index.ts': TYPED_SOURCE }, 'go'),
       presetAs({ 'package.json': '{}', 'src/index.ts': TYPED_SOURCE }, 'java'),
-    ]).toEqual(['java', 'typescript', 'typescript']);
+    ]).toEqual(['java', DEFAULT_PRESET, DEFAULT_PRESET]);
   });
 });

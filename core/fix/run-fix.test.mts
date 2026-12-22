@@ -7,9 +7,9 @@ import { fakeGoFormat, fakeJvmTools, fakePythonTools } from './test-support/tool
 import { fieldAt } from '../../scripts/json/fields.mts';
 import { fieldOf, textOf } from '../../shared/values/readers.mts';
 import type { FixInvocation } from './typed/fix-types.mts';
-import { loadLanguages } from '../languages/language-table.mts';
+import { loadLanguages, DEFAULT_PRESET } from '../languages/language-table.mts';
 
-await loadLanguages(['typescript', 'java', 'python', 'go']);
+await loadLanguages([DEFAULT_PRESET, 'java', 'python', 'go']);
 
 const { createGitRepository, temporaryRoot } = useGitFixtures();
 
@@ -84,9 +84,9 @@ async function operationsFor(config: unknown, selectedRules: readonly string[] =
 
 describe('fixWorkingTree', () => {
   beforeAll(async () => {
-    await operationsFor({ preset: 'typescript' });
+    await operationsFor({ preset: DEFAULT_PRESET });
   });
-  it.each([undefined, { preset: 'typescript' }, { preset: 'javascript' }])(
+  it.each([undefined, { preset: DEFAULT_PRESET }, { preset: 'javascript' }])(
     'keeps the TypeScript fixers for %j',
     async (config) => {
       const { operations, result } = await operationsFor(config);
@@ -96,14 +96,14 @@ describe('fixWorkingTree', () => {
     },
   );
   it('names a --rule that no fixer has, with the closest rule that one has', async () => {
-    const { result } = await operationsFor({ preset: 'typescript' }, ['dead-code/exportz']);
+    const { result } = await operationsFor({ preset: DEFAULT_PRESET }, ['dead-code/exportz']);
 
     expect(result.notes).toEqual([
       '--fix --rule dead-code/exportz: nitpicker has no fixer named dead-code/exportz in the typescript preset. Did you mean `dead-code/exports`?',
     ]);
   });
   it('says when a --rule with a fixer found nothing to fix', async () => {
-    const { result } = await operationsFor({ preset: 'typescript' }, ['dead-code/exports']);
+    const { result } = await operationsFor({ preset: DEFAULT_PRESET }, ['dead-code/exports']);
 
     expect(result.notes).toEqual(['--fix --rule dead-code/exports: found nothing to fix']);
   });

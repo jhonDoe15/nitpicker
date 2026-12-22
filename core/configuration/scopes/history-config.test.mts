@@ -10,12 +10,12 @@ import { invocationArgs } from '../test-support/analyzer-access.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import { checkoutModuleUrl } from '../../../shared/paths/checkout-module.mts';
-import { loadLanguages } from '../../languages/language-table.mts';
+import { loadLanguages, DEFAULT_PRESET } from '../../languages/language-table.mts';
 
-await loadLanguages(['typescript', 'java', 'python', 'go']);
+await loadLanguages([DEFAULT_PRESET, 'java', 'python', 'go']);
 
 const ENTRY = fileURLToPath(checkoutModuleUrl(new URL('../../bin.mjs', import.meta.url)));
-const PRESETS = ['typescript', 'javascript', 'java', 'kotlin', 'python'];
+const PRESETS = [DEFAULT_PRESET, 'javascript', 'java', 'kotlin', 'python'];
 
 describe('history config', () => {
   it.each<[object]>([
@@ -125,7 +125,7 @@ describe('the change-history analyzer', () => {
   });
 
   it.each([
-    ['typescript', ['coupling']],
+    [DEFAULT_PRESET, ['coupling']],
     ['javascript', ['coupling']],
     ['java', ['java']],
     ['kotlin', ['kotlin']],

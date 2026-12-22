@@ -619,6 +619,11 @@
       "reason": "Iterative Tarjan search: the loop works a stack whose top changes while it runs, which for...of cannot follow, and recursion would run as deep as the longest import chain."
     },
     {
+      "rule": "no-restricted-syntax",
+      "paths": ["core/languages/typescript-runtime.mts"],
+      "reason": "The runtime is one namespace of about fifty functions that core calls for every preset; a namespace export keeps one door into the TypeScript package, and a list of names would repeat that package's exports."
+    },
+    {
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": ["languages/typescript/adapters/dependency-graph/graph-entry/graph-entry.mts"],
       "reason": "Entry point of an import graph build, in a child process or on a run host: it reads its request file from argv, the engine switch from the environment the caller passes on, and sets the exit code the parent checks."
@@ -686,6 +691,12 @@
             "hookTimeoutMs": 180000,
             "testDeclarationCeilingMs": 180000,
             "hookDeclarationCeilingMs": 180000
+          },
+          "architecture-warm-up": {
+            "language": "typescript",
+            "include": ["languages/typescript/preset/architecture/npm-boundaries.test.mts"],
+            "hookTimeoutMs": 60000,
+            "hookDeclarationCeilingMs": 60000
           },
           "runner-dom-acceptance": {
             "language": "typescript",
