@@ -273,6 +273,7 @@ pub fn report<'a>(
     methods: &[Method<'a>],
     entries: &super::entries::Entries,
     locked: &dyn Fn(&Method, Node) -> bool,
+    own_reads: &HashSet<usize>,
 ) {
     let mut readers: HashMap<Key, HashSet<usize>> = HashMap::new();
     let mut writes = Vec::new();
@@ -316,7 +317,7 @@ pub fn report<'a>(
             let Some(key) = own_field(context, own, *node) else {
                 continue;
             };
-            if !locked(method, *node) {
+            if !locked(method, *node) && !own_reads.contains(&node.id()) {
                 readers.entry(key).or_default().insert(at);
             }
         }
