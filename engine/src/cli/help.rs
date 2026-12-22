@@ -132,7 +132,7 @@ nitpicker-engine [settings] java-requests --requests <file|-> [--rules <a,b>] [-
   request settings and --rules
   stdout: one JSON line per request, {request, out, files, findings, ms, peakMb}"),
     internal("context", "the code model: packages, types and members, with surface and body sizes, and module depth", "\
-nitpicker-engine context --language java|rust --out <file> --project <folder> --files <list>"),
+nitpicker-engine context --language java|rust|typescript --out <file> --project <folder> --files <list> [--packages <file>]"),
     internal("java-design-facts", "the modules and types of the Java design rules' facts", "\
 nitpicker-engine java-design-facts --out <file> --project <folder> --files <list>"),
     internal("typescript-estree", "the ESTree JSON of one file", "nitpicker-engine typescript-estree <file>"),

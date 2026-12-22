@@ -645,7 +645,7 @@ defect, and their thresholds are explicit here.
 | `data-clump`               | `modules`, `types`, `callables` | 3 or more typed parameters (same names and types) appear together in 3 or more exported callables in 2 or more modules                                                                            |
 | `repeated-policy-decision` | `modules`, `types`, `callables` | two decisions in different modules over the same subject group its constants the same way, with at least one arm covering 2 or more constants                                                     |
 | `foreign-state-decision`   | `modules`, `types`, `callables` | 2 or more callables outside a `class` (one with behaviour) branch on the same 2 or more of its fields                                                                                             |
-| `shallow-module`           | `modules`, `depth`              | Java and Rust: the engine's `depth` row of the package says `shallow` ([engine code model](#engine-code-model-enginesrccontext))                                                                  |
+| `shallow-module`           | `modules`, `depth`              | Java, Rust, TypeScript and JavaScript: the engine's `depth` row of the package says `shallow` ([engine code model](#engine-code-model-enginesrccontext))                                          |
 
 **Protocol contracts.** `protocols` in `nitpicker.config.json` lists the lifecycles a project wants enforced: `[{ "type": "Session", "open": ["begin"], "close": ["commit", "rollback"], "steps": ["write"] }]`. `type` is a `types[].name` (or id); `open` and `close` are required member names, `steps` optional. Calls are grouped by receiver alone, and a contract governs a receiver when its `type` is the owner of one of the receiver's call targets or a transitive `supertypes` entry of that owner, so a lifecycle split across a class hierarchy (an inherited `open`, an overriding `close`, a contract on an interface the class implements) is one lifecycle. A callable that calls an `open` member on a receiver must call a `close` member on the same receiver with `cleanup: true` (in `finally`, `with`, `use`, try-with-resources or a `using` disposal), and must not call a `steps` member on that receiver before its first `open`. Violations are enforceable `protocol-contract` findings at the `open` (or the early step); the sequences `caller-protocol` discovers stay report-only, so the catalog marks each rule with one flag. A contract is a reviewed decision, so the rule never infers a mandatory lifecycle from names. An open is not reported unclosed when the receiver is a field of the caller's owner (`this.<field>`, `self.<field>`: the object owns the lifecycle across its methods) or when the caller returns the contract type or a subtype of it (it hands the opened resource over), so `returns` must be the project type id like a parameter type. Each `type` appears once in `protocols` (config validation).
 
@@ -654,15 +654,20 @@ defect, and their thresholds are explicit here.
 ## Engine code model (`engine/src/context/`)
 
 One model of the code that every language fills from its own parse, so rules that judge a design ask one place.
-`nitpicker-engine context --language java|rust --out <file> --project <folder> --files <list>` reads the listed
+`nitpicker-engine context --language <java|rust|typescript> --out <file> --project <folder> --files <list>
+[--packages <file>]` reads the listed
 project-relative files (one per line) and writes the header every engine output starts with, then:
 
 - `handBacks`: `{ file, reason: "unparsed", detail }` for a file it cannot read, that the grammar rejects, that
   nests too deeply or whose path is absolute or leaves the project. Such a file is in no unit, and the package its
-  `package` line names (in Rust, the module the file is) gets no `depth` row, so a package is never judged from part of its files.
-- `language`: the `--language` value, `java` or `rust` (#4771 lists the next providers).
+  `package` line names (in Rust, the module the file is) gets no `depth` row, so a package is never judged from part
+  of its files.
+- `language`: the `--language` value: `java`, `rust` or `typescript`, which covers JavaScript (#4771 lists the next
+  providers). The members, shapes and visibility below are Java's; the Rust and TypeScript sections say where those
+  differ.
 - `units`: one entry per file, `{ file, package, types }`. A type is `{ name, kind, line, visibility, data,
-supertypes, members }`: `kind` is `class`, `interface`, `enum`, `record`, `annotation` or `module` (Rust); `data` is true for
+supertypes, members }`: `kind` is `class`, `interface`, `enum`, `record`, `annotation` or `module` (Rust and
+  TypeScript); `data` is true for
   records, enums, annotations and classes that extend a type named `*Exception`, `*Error` or `*Throwable`;
   `supertypes` holds the simple names of the `extends` and `implements` clauses, without type arguments. Nested
   member types are types of their own, after their owner; local and anonymous classes, lambdas and the bodies of
@@ -717,10 +722,41 @@ thinBodies, passThroughs, depth, shallow }`.
   - `file` is the file of the package with the most interface members (the first by path on a tie), `line` its
     first type with one (1 when none).
 
+### TypeScript in the code model
+
+`src/typescript/context/` reads each file with oxc. A file the parser rejects is handed back and its package gets no
+row.
+
+- **Packages.** `--packages` names a JSON file, `[{ "name", "dir", "entries" }]`: the workspace packages inside the
+  project, with `dir` and the `entries` files relative to it. A file belongs to the package of the longest `dir` that
+  holds it. A package is one unit, named `name`, when one of its entry files has an export; every other file belongs
+  to its folder, named with a trailing `/` (`./` for the project root). Node sends the list only for a workspace (two
+  or more packages), with the entries `publicEntryGlobs` names, or else the `index` source. A package that declares
+  `exports`, `types`, `typings` or `module` and has neither (its entries are build output) is sent as `unmapped`: it
+  stays one unit and gets no row, since what it shows is unknown.
+- **Visibility.** In a folder, every export of its files is `exported`. In a package, what the entry files export is,
+  followed through `export ... from`, `export *` and re-exported imports, resolved as the TypeScript compiler does;
+  a re-export that leaves the listed files is not followed, nor is one written with a `package.json` `imports`
+  name (`#...`) or the package's own name. `private` and `#` members are `hidden`; `protected`
+  ones count as public. CommonJS `module.exports` is not read, so such files export nothing.
+- **Types and members.** A class is a `class`; so is an object literal that holds functions. The top-level
+  functions and variables of a file are the members of one `module` type with an empty name; its other statements
+  are one `initializer`. Interfaces, type aliases, enums and namespaces are left out. `statements` counts an arrow function's
+  expression body as 1 plus the statements of the functions inside it. Without interfaces in the model, a member
+  with `override` never counts in the interface, and a member that implements an interface without the keyword
+  does. `overrides` is the `override` keyword and `entry` is a decorator. A class that extends a
+  class named `*Error` or `*Exception` is `data`. Overload signatures are not members.
+- **Shapes.** As above, with these differences: a field is `this.<name>` or a name the module binds (an import or a
+  top-level declaration) that no parameter hides; a `pass-through` calls such a name, a member of one, `this` or
+  `super`, with exactly its parameters, awaited or not; a `factory` returns `new ...` or an object literal; a
+  `constant` is a `const` or `readonly` value that is no function. A `readonly` property without a value is a
+  `constant`.
+
 The Java design facts bundle (`produceDesignFacts`) carries the rows as `depth`, from one `context` call over the
 same main files as the design program (paths normalized as the program writes them), for Gradle and Maven alike.
 With the engine off or missing, or when the call fails, the list is empty, so `shallow-module` makes no finding and
-the other design rules run as before (#4778 adds a notice).
+the other design rules run as before (#4778 adds a notice). The TypeScript design analysis asks the same way
+(`preset/design/model/model-facts.mts`), one call per project over the files its design facts own.
 
 ## TypeScript preset (`languages/typescript/`)
 

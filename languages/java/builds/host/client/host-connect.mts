@@ -4,7 +4,7 @@ import { access, stat } from 'node:fs/promises';
 import { connect, type Socket } from 'node:net';
 import { text } from 'node:stream/consumers';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { removeQuietly } from '../../cleanup/remove-quietly.mts';
+import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quietly.mts';
 import { HOST_MAIN_CLASS } from '../config/host-config.mts';
 import { decode, encode } from './wire/host-wire.mts';
 import { evictIdle } from './host-eviction.mts';

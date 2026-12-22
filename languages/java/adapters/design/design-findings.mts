@@ -1,5 +1,5 @@
 import { readHeadPolicyFile } from '../../../../shared/head-policy.mts';
-import { JAVA_DESIGN_RULES } from '../../../../shared/project-rules/design/design-rules.mts';
+import { MODELLED_DESIGN_RULES } from '../../../../shared/project-rules/design/design-rules.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { type DesignModule, produceDesignFacts } from './producer/design-facts.mts';
 import { fieldsOf } from '../../../../shared/values/readers.mts';
@@ -77,7 +77,7 @@ export function designFindings({
         language: 'java',
         analyzerName,
         policy: designPolicy(policy, readHeadPolicyFile(environment ?? {})),
-        rules: JAVA_DESIGN_RULES,
+        rules: MODELLED_DESIGN_RULES,
       }),
     );
   } catch (error) {

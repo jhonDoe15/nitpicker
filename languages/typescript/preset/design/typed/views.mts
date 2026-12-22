@@ -1,7 +1,7 @@
 import type TypeScript from 'typescript';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { sharedFactFindings as untypedSharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
-import { DESIGN_RULES as untypedDesignRules } from '../../../../../shared/project-rules/design/design-rules.mts';
+import { MODELLED_DESIGN_RULES as untypedDesignRules } from '../../../../../shared/project-rules/design/design-rules.mts';
 import {
   readHeadPolicy as untypedReadHeadPolicy,
   readLayout as untypedReadLayout,
@@ -56,4 +56,4 @@ export const sharedFactFindings: (
     rules: unknown;
   },
 ) => Finding[] = untypedSharedFactFindings;
-export const DESIGN_RULES: unknown = untypedDesignRules;
+export const MODELLED_DESIGN_RULES: unknown = untypedDesignRules;

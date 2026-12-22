@@ -15,7 +15,7 @@ import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { classEdgesOnEngine } from './class-edges-engine.mts';
 import type { EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
-import { removeQuietly } from '../cleanup/remove-quietly.mts';
+import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
 import { hostedToolSpawn } from '../host/client/host-tools.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';

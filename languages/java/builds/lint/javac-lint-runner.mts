@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { removeQuietly } from '../cleanup/remove-quietly.mts';
+import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
 import { hostedToolSpawn } from '../host/client/host-tools.mts';
 import { answeredWith, capturedLint } from './capture/capture-lint.mts';
 import { engineLint, type EngineLintHooks } from './engine/engine-lint.mts';

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { JAVA_DESIGN_RULES } from '../../../../../../shared/project-rules/design/design-rules.mts';
+import { MODELLED_DESIGN_RULES } from '../../../../../../shared/project-rules/design/design-rules.mts';
 import { DESIGN_FACTS_FAILURE_RULE, designFindings, designPolicy } from '../../design-findings.mts';
 import {
   designPackages,
@@ -80,7 +80,7 @@ describe('design findings for Java', () => {
       language: 'java',
       analyzerName: 'java',
       policy: designPolicy({ exceptions }, {}),
-      rules: JAVA_DESIGN_RULES,
+      rules: MODELLED_DESIGN_RULES,
     });
   });
 

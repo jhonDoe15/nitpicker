@@ -12,9 +12,12 @@ import path from 'node:path';
 import { isGeneratedJvm } from '../../generated/generated-sources.mts';
 import { toolJava } from './design-jdk.mts';
 import { compileDesignProgram, runDesignProgram } from './design-program.mts';
-import { modelDepth } from './model-depth.mts';
-import { type EngineFactsRequest, engineFacts } from './engine-facts.mts';
-import { removeQuietly } from '../../../builds/cleanup/remove-quietly.mts';
+import { modelDepth } from '../../../../../shared/engine/model/model-depth.mts';
+import {
+  type EngineFactsRequest,
+  engineFacts,
+} from '../../../../../shared/engine/model/engine-facts.mts';
+import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quietly.mts';
 import type { JavaEnvironment, JavaSpawn } from '../../typed/java-values.mts';
 import type { EngineHooks } from '../../../../../shared/engine/engine-run.mts';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
@@ -189,7 +192,7 @@ export function produceDesignFacts({
       ...fieldsOf(facts),
       types: markPublished(listOf(fieldOf(facts, 'types')), modules),
       packages: designPackages(modules),
-      depth: modelDepth({ projectRoot, files, environment: environment ?? {} }),
+      depth: modelDepth({ language: 'java', projectRoot, files, environment: environment ?? {} }),
     };
     writeFileSync(target, `${JSON.stringify(bundle)}\n`);
     return bundle;

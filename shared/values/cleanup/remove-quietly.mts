@@ -1,6 +1,6 @@
 import { rmSync } from 'node:fs';
-import { attempt } from '../../../../shared/values/attempt/attempt.mts';
-import { messageOf } from '../../../../shared/values/readers.mts';
+import { attempt } from '../attempt/attempt.mts';
+import { messageOf } from '../readers.mts';
 
 type WarningWriter = { readonly write: (text: string) => unknown };
 

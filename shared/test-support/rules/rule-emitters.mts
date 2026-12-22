@@ -9,7 +9,7 @@ import {
   RULE_IDS,
   mutantRuleId,
 } from '../../policy.mts';
-import { DESIGN_RULES, JAVA_DESIGN_RULES } from '../../project-rules/design/design-rules.mts';
+import { DESIGN_RULES, MODELLED_DESIGN_RULES } from '../../project-rules/design/design-rules.mts';
 import { HYGIENE_RULE_IDS, PACKAGE_RULE_IDS } from '../../project-rules/hygiene-rules.mts';
 import { byText } from '../../text-order/by-text.mts';
 
@@ -87,7 +87,7 @@ const LANGUAGE_REGISTRIES: readonly string[] = [
 ];
 const SHARED_RULE_LISTS: Readonly<Record<string, readonly (string | undefined)[] | undefined>> = {
   DESIGN_RULES,
-  JAVA_DESIGN_RULES,
+  MODELLED_DESIGN_RULES,
 };
 const RULE_ID_TABLE: Readonly<Record<string, string | undefined>> = RULE_IDS;
 const RULES_ARGUMENT = /\brules:\s*(?:([A-Z][A-Z_]*)\b|\[([^\]]*)\])/gu;

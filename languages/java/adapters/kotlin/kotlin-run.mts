@@ -8,7 +8,7 @@ import {
 import { callUntyped, type JavaPolicy } from '../typed/java-values.mts';
 import { textsOf } from '../../../../shared/values/readers.mts';
 import { kotlinFormatAdvice } from './style/kotlin-format-advice.mts';
-import { removeQuietly } from '../../builds/cleanup/remove-quietly.mts';
+import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
 import { kotlinGradleArguments, kotlinStyleFile, resolveKotlinTools } from './kotlin-tools.mts';
 
 type KotlinRun = {

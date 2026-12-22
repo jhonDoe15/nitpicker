@@ -17,7 +17,7 @@ import { writeSpringRuleset } from '../adapters/spring/proxies/proxy-ruleset.mts
 import { MAVEN_PRESETS } from '../catalog/gradle-presets.mts';
 import { processorTool } from './errorprone/maven-errorprone.mts';
 import { compilerOf } from './compile-sets/compiler-types.mts';
-import { removeQuietly } from '../builds/cleanup/remove-quietly.mts';
+import { removeQuietly } from '../../../shared/values/cleanup/remove-quietly.mts';
 import { readPinnedTools } from '../catalog/java-build.mts';
 import { kotlinSetup } from './kotlin/kotlin-setup.mts';
 import { pitHistoryOf } from '../builds/pit-history/pit-history.mts';

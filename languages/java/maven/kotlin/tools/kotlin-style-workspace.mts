@@ -5,7 +5,7 @@ import {
   trackTemporaryPath,
   untrackTemporaryPath,
 } from '../../../../../core/tooling/temporary-files.mts';
-import { removeQuietly } from '../../../builds/cleanup/remove-quietly.mts';
+import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quietly.mts';
 import { relativeTo } from '../../module/module-paths.mts';
 import type {
   EditorConfigFile,
