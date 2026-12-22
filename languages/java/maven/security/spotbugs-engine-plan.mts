@@ -8,6 +8,8 @@ import {
   type SpotbugsEngineStart,
   withoutSpotbugsEngineReport,
 } from '../../builds/spotbugs/spotbugs-engine.mts';
+import { leftToSpotbugs } from '../../builds/spotbugs/results/spotbugs-engine-notice.mts';
+import type { EngineHooks } from '../../../../shared/engine/engine-run.mts';
 import { declaredProcessorKind } from '../../builds/spotbugs/spotbugs-lombok.mts';
 import { declaredLombokVersion } from '../../builds/spotbugs/spotbugs-lombok-version.mts';
 import { entriesRunProcessors } from '../../builds/spotbugs/processors/processor-entries.mts';
@@ -38,6 +40,7 @@ type PlanOptions = {
   readonly auxiliary: readonly string[];
   readonly javaHome: string;
   readonly analyzeGenerated: boolean;
+  readonly log?: EngineHooks['log'];
 };
 
 export function existingEntries(outputDirectory: string, entries: readonly string[]): string[] {
@@ -95,6 +98,24 @@ function sourceNamesIn(directory: string, named: SourceNames): ReadonlySet<strin
   return names;
 }
 
+function declinedReason(
+  compiler: CompilerSettings,
+  sources: readonly SourceFile[],
+  lookup: ClassLookup,
+): string | undefined {
+  const uncompiled = sources.find((source) => !compiledFrom(source, lookup));
+  if (uncompiled !== undefined) {
+    return `it found no class file for ${uncompiled.file}`;
+  }
+  const option =
+    compiler.proc === 'none'
+      ? undefined
+      : compiler.compilerArgs.find((argument) => PROCESSOR_OPTIONS.has(argument));
+  return option === undefined
+    ? undefined
+    : `the compiler arguments name annotation processors (${option})`;
+}
+
 const PROCESSOR_OPTIONS = new Set([
   '-processor',
   '-processorpath',
@@ -132,6 +153,7 @@ export function spotbugsEnginePlan({
   auxiliary,
   javaHome,
   analyzeGenerated,
+  log,
 }: PlanOptions): SpotbugsEnginePlan | undefined {
   const roots = module.sourceRoots.filter((root) => existsSync(root));
   const sources = roots.flatMap((root) =>
@@ -143,11 +165,9 @@ export function spotbugsEnginePlan({
   ].filter((root) => existsSync(root));
   const named: SourceNames = new Map();
   const lookup = { classes: module.outputDirectory, named };
-  const compiled = sources.every((source) => compiledFrom(source, lookup));
-  const declaredProcessors =
-    compiler.proc !== 'none' &&
-    compiler.compilerArgs.some((argument) => PROCESSOR_OPTIONS.has(argument));
-  if (!compiled || declaredProcessors) {
+  const reason = declinedReason(compiler, sources, lookup);
+  if (reason !== undefined) {
+    leftToSpotbugs(reportDir, reason, log);
     return undefined;
   }
   return {
@@ -193,6 +213,9 @@ export function startSpotbugsEngine(
     auxiliary,
     javaHome: jdkHome(engine.environment),
     analyzeGenerated,
+    log: process.stderr,
   });
-  return plan === undefined ? undefined : startSpotbugsOnEngine(plan, engine.environment);
+  return plan === undefined
+    ? undefined
+    : startSpotbugsOnEngine(plan, engine.environment, { log: process.stderr });
 }
