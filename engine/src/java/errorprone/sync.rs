@@ -1,4 +1,5 @@
 //! UnsynchronizedOverridesSynchronized: a method that drops the `synchronized` of the method it overrides.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::hierarchy::{declared_method, super_methods};
 use super::Context;
@@ -126,7 +127,7 @@ fn ignored(context: &Context, method: Node, node: Node) -> bool {
 }
 
 pub fn unsynchronized_overrides_synchronized(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" || crate::java::helpers::has_modifier(node, "synchronized") {
+    if node.tag() != "method_declaration" || crate::java::helpers::has_modifier(node, "synchronized") {
         return;
     }
     let Some((origin, method)) = declared_method(context, node) else { return };

@@ -1,4 +1,5 @@
 //! ProtoBuilderReturnValueIgnored: a proto builder's `build()` whose result nobody uses.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::owners::{is_descendant, receiver_name};
 use super::parts::preferred;
@@ -95,7 +96,7 @@ fn reference(context: &Context, node: Node) {
 }
 
 pub fn proto_builder_return_value_ignored(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => call(context, node),
         "method_reference" => reference(context, node),
         _ => {}

@@ -1,4 +1,5 @@
 //! FutureTransformAsync: `transformAsync`, `callAsync` and `submitAsync` whose lambda only returns immediate futures.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::fixes::Fix;
 use super::optional_checks::rename_invocation;
@@ -89,7 +90,7 @@ fn removal(context: &Context, call: Node, name: &str) -> Fix {
 }
 
 pub fn future_transform_async(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let Some(name) = call.child_by_field_name("name") else { return };

@@ -1,4 +1,5 @@
 //! Checks on locks: synchronizing on a field that can change, and `Lock.lock` that is not guarded by a `try`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{children, named_children, parent};
@@ -27,7 +28,7 @@ fn lazy_init(context: &Context, declaring: &str, name: &str) -> bool {
 }
 
 pub fn synchronize_on_non_final_field(context: &Context, node: Node) {
-    if node.kind() != "synchronized_statement" {
+    if node.tag() != "synchronized_statement" {
         return;
     }
     let Some(held) = named_children(node).into_iter().find(|part| part.kind() == "parenthesized_expression") else { return };
@@ -47,7 +48,7 @@ const LOCK: &str = "java.util.concurrent.locks.Lock#lock(_*)";
 const UNLOCK: &str = "java.util.concurrent.locks.Lock#unlock(_*)";
 
 fn is_call(context: &Context, node: Node, name: &str, signature: &str) -> bool {
-    node.kind() == "method_invocation"
+    node.tag() == "method_invocation"
         && node.child_by_field_name("name").is_some_and(|part| context.text(part) == name)
         && node.child_by_field_name("arguments").is_some()
         && context.resolver.matches_sig(node, signature)

@@ -1,4 +1,5 @@
 //! ComparisonContractViolated, DistinctVarargsChecker and UnnecessaryOptionalGet.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::compare_zero::int_constant;
 use super::fixes::Fix;
@@ -89,7 +90,7 @@ fn is_compare_to(context: &Context, method: Node, in_interface: bool) -> bool {
 }
 
 pub fn comparison_contract_violated(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" {
+    if method.tag() != "method_declaration" {
         return;
     }
     let Some(body) = method.child_by_field_name("body") else { return };
@@ -199,7 +200,7 @@ fn argument_groups<'t>(context: &Context, call: Node<'t>) -> Option<(Vec<Vec<Nod
 }
 
 pub fn distinct_varargs(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else { return };
@@ -265,7 +266,7 @@ fn on_exact(context: &Context, call: Node, table: &[(&str, &[&str])]) -> bool {
 }
 
 pub fn unnecessary_optional_get(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !on_exact(context, call, &FUNCTIONAL) {
+    if call.tag() != "method_invocation" || !on_exact(context, call, &FUNCTIONAL) {
         return;
     }
     let list = arguments(call);

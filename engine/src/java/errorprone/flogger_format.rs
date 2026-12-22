@@ -1,4 +1,5 @@
 //! FloggerMessageFormat and FloggerStringConcatenation: `log` calls whose format string is wrong.
+use crate::engine::nodes::java_kinds::Tag;
 use super::consts::{constant, Const};
 use super::fixes::Fix;
 use super::java_quote::quote;
@@ -39,7 +40,7 @@ fn replace_placeholders(text: &str) -> Option<String> {
 }
 
 pub fn flogger_message_format(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !is_log_call(context, call) {
+    if call.tag() != "method_invocation" || !is_log_call(context, call) {
         return;
     }
     let Some(format) = arguments(call).first().copied() else { return };
@@ -81,7 +82,7 @@ fn collect_pieces<'t>(context: &Context, node: Node<'t>, pieces: &mut Vec<Node<'
 }
 
 pub fn flogger_string_concatenation(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !is_log_call(context, call) {
+    if call.tag() != "method_invocation" || !is_log_call(context, call) {
         return;
     }
     let Some(argument) = arguments(call).first().copied().filter(|argument| argument.kind() == "binary_expression") else { return };

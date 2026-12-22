@@ -1,4 +1,5 @@
 //! FormatString, FloggerFormatString and OrphanedFormatString.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::consts::{Const, constant};
@@ -16,7 +17,7 @@ const FORMAT_METHOD: &str = "com.google.errorprone.annotations.FormatMethod";
 const FORMAT_STRING: &str = "com.google.errorprone.annotations.FormatString";
 
 pub fn format_string(context: &Context, call: Node) {
-    if call.kind() == "explicit_constructor_invocation" {
+    if call.tag() == "explicit_constructor_invocation" {
         let Some(resolved) = context.resolver.resolve_delegation(call) else { return };
         let formatted = annotated_arguments(context, &resolved.method, &arguments(call));
         if let Some(message) = (!formatted.is_empty()).then(|| validate(context, Some(&resolved.method), &formatted)).flatten() {
@@ -25,7 +26,7 @@ pub fn format_string(context: &Context, call: Node) {
         }
         return;
     }
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let formatted = format_method_arguments(context, call);
@@ -160,7 +161,7 @@ fn folded_literals<'t>(node: Node<'t>, found: &mut Vec<Node<'t>>) -> bool {
 }
 
 pub fn orphaned_format_string(context: &Context, literal: Node) {
-    if !matches!(literal.kind(), "string_literal" | "binary_expression") {
+    if !matches!(literal.tag(), "string_literal" | "binary_expression") {
         return;
     }
     let Some(call) = parent(literal).filter(|list| list.kind() == "argument_list").and_then(parent) else { return };

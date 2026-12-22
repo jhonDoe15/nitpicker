@@ -1,4 +1,5 @@
 //! OutlineNone: CSS outlines switched off in GWT templates and style calls.
+use crate::engine::nodes::java_kinds::Tag;
 use super::annotation_args::annotation_value;
 use super::consts::{constant, Const};
 use super::odd_calls::receiver_class;
@@ -25,7 +26,7 @@ fn has_outline_none(template: &str) -> bool {
 }
 
 pub fn outline_none(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "annotation" => {
             let Some(name) = node.child_by_field_name("name") else { return };
             if context.resolver.class_name(node, context.text(name)).as_deref() != Some("com.google.gwt.safehtml.client.SafeHtmlTemplates.Template") {

@@ -1,4 +1,5 @@
 //! StaticGuardedByInstance: a write to a static variable inside `synchronized` on an instance lock.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::nodes::unparenthesized;
 use super::shape::preferred;
@@ -68,7 +69,7 @@ fn scan(context: &Context, node: Node, lock: &str) {
 }
 
 pub fn static_guarded_by_instance(context: &Context, node: Node) {
-    if node.kind() != "synchronized_statement" {
+    if node.tag() != "synchronized_statement" {
         return;
     }
     let (Some(lock), Some(block)) = (named_children(node).into_iter().find(|part| part.kind() == "parenthesized_expression"), node.child_by_field_name("body")) else { return };

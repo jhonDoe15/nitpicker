@@ -1,4 +1,5 @@
 //! RandomCast, RandomModInteger and StringBuilderInitWithChar.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::fixes::Fix;
 use super::java_quote::{character_value, quote};
@@ -14,7 +15,7 @@ fn random_number(context: &Context, call: Node) -> bool {
 }
 
 pub fn random_cast(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| !matches!(context.text(name), "nextFloat" | "nextDouble" | "random")) {
+    if node.tag() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| !matches!(context.text(name), "nextFloat" | "nextDouble" | "random")) {
         return;
     }
     let mut above = parent(node);
@@ -30,7 +31,7 @@ pub fn random_cast(context: &Context, node: Node) {
 }
 
 pub fn random_mod_integer(context: &Context, node: Node) {
-    if node.kind() != "binary_expression" || operator(node).is_none_or(|own| context.text(own) != "%") {
+    if node.tag() != "binary_expression" || operator(node).is_none_or(|own| context.text(own) != "%") {
         return;
     }
     let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
@@ -43,7 +44,7 @@ pub fn random_mod_integer(context: &Context, node: Node) {
 }
 
 pub fn string_builder_init_with_char(context: &Context, node: Node) {
-    if node.kind() != "object_creation_expression" || class_of(context, node).as_deref() != Some("java.lang.StringBuilder") {
+    if node.tag() != "object_creation_expression" || class_of(context, node).as_deref() != Some("java.lang.StringBuilder") {
         return;
     }
     let args = arguments(node);

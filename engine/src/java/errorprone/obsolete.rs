@@ -1,4 +1,5 @@
 //! JdkObsolete: old JDK classes and the methods that take a charset by name.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::obsolete_fix::{linked_list_fix, string_buffer_fix};
 use super::hierarchy::{declared_method, simple_name, super_method};
@@ -200,7 +201,7 @@ fn feeds_matcher(context: &Context) -> bool {
 
 pub fn jdk_obsolete(context: &Context, node: Node) {
     const NAME: &str = "JdkObsolete";
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => {
             if let Some(text) = obsolete_api(context, node) {
                 let at = node.child_by_field_name("arguments").map_or(node.start_byte(), |list| list.start_byte());

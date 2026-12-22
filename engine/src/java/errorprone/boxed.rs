@@ -1,4 +1,5 @@
 //! UnnecessaryBoxedVariable: a variable of a wrapper type that is only ever used as its primitive.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::boxed_fixes::{Edit, assignment_edits, cast_call_edit, null_check_edit, primitive_name, simple_call_edit, variable_fix};
@@ -274,7 +275,7 @@ impl<'t> Usages<'_, '_, 't> {
     }
 
     fn scan(&mut self, node: Node<'t>) {
-        match node.kind() {
+        match node.tag() {
             "assignment_expression" => {
                 let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
                 if node.child_by_field_name("operator").is_none_or(|operator| self.context.text(operator) != "=") {
@@ -398,7 +399,7 @@ pub fn unnecessary_boxed_variable(context: &Context, root: Node) {
     }
     let mut bodies = std::collections::HashMap::new();
     walk(root, |part| {
-        if TYPES.contains(&part.kind()) {
+        if TYPES.contains(&part.tag()) {
             if let (Some(name), Some(body)) = (part.child_by_field_name("name"), part.child_by_field_name("body")) {
                 bodies.entry(context.text(name).to_string()).or_insert(body);
             }
@@ -407,7 +408,7 @@ pub fn unnecessary_boxed_variable(context: &Context, root: Node) {
     let mut usages = Usages { context, boxed: HashSet::new(), dereferenced: HashSet::new(), bodies, inferred: Default::default(), edits: Default::default() };
     usages.scan(root);
     let resolver = context.resolver;
-    walk(root, |node| match node.kind() {
+    walk(root, |node| match node.tag() {
         "local_variable_declaration" | "field_declaration" | "constant_declaration" => {
             let field = node.kind() != "local_variable_declaration";
             for declarator in declarators(node) {

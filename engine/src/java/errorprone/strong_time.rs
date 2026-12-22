@@ -1,4 +1,5 @@
 //! StronglyTypeTime: an integral field that is only used to construct time types.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
@@ -92,7 +93,7 @@ fn time_primitive(context: &Context, node: Node, declarator: Node) -> Option<Str
 pub(super) fn strongly_type(context: &Context, root: Node, strong: &Strong) {
     let mut fields: Vec<(Node, Node, String, String)> = Vec::new();
     walk(root, |node| {
-        if node.kind() != "field_declaration" || !has_modifier(node, "final") {
+        if node.tag() != "field_declaration" || !has_modifier(node, "final") {
             return;
         }
         if !super::members::hidden(node) || context.suppressed(strong.check, node) {

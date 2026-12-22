@@ -1,4 +1,5 @@
 //! DateFormatConstant: a `DateFormat` kept in a constant field.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::nodes::name_position;
 use super::renames::{Use, rename_variable, variable_uses};
@@ -26,7 +27,7 @@ fn static_final(declaration: Node) -> bool {
 }
 
 pub fn date_format_constant(context: &Context, declarator: Node) {
-    if declarator.kind() != "variable_declarator" {
+    if declarator.tag() != "variable_declarator" {
         return;
     }
     let Some(declaration) = parent(declarator).filter(|holder| matches!(holder.kind(), "field_declaration" | "constant_declaration")) else { return };
