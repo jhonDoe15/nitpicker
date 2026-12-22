@@ -1,7 +1,9 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
+import { access, stat } from 'node:fs/promises';
 import { connect, type Socket } from 'node:net';
 import { text } from 'node:stream/consumers';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { removeQuietly } from '../../cleanup/remove-quietly.mts';
 import { HOST_MAIN_CLASS } from '../config/host-config.mts';
 import { decode, encode } from './wire/host-wire.mts';
@@ -51,30 +53,32 @@ const STALE_LOCK_MS = 120_000;
 const LOCK = '.lock';
 const HOST_FLAGS = ['-XX:+UseG1GC', '-XX:MaxHeapFreeRatio=30', '-XX:MinHeapFreeRatio=10'];
 
-function until(done: () => boolean, timeoutMs: number): Promise<boolean> {
-  if (done()) {
-    return Promise.resolve(true);
+async function until(done: () => Promise<boolean>, timeoutMs: number): Promise<boolean> {
+  const started = Date.now();
+  async function poll(): Promise<boolean> {
+    if (await done()) {
+      return true;
+    }
+    if (Date.now() - started >= timeoutMs) {
+      return false;
+    }
+    await sleep(POLL_MS);
+    return await poll();
   }
-  return new Promise((resolve) => {
-    const started = Date.now();
-    const timer = setInterval(() => {
-      const finished = done();
-      if (finished || Date.now() - started >= timeoutMs) {
-        clearInterval(timer);
-        resolve(finished);
-      }
-    }, POLL_MS);
-  });
+  return await poll();
 }
 
-function hasFile(file: string): boolean {
-  return existsSync(file);
+async function hasFile(file: string): Promise<boolean> {
+  return await access(file).then(
+    () => true,
+    () => false,
+  );
 }
 
 async function awaitReady(job: Job, exited: () => boolean): Promise<boolean> {
   const ready = hostFile(job.dir, job.key, READY);
-  await until(() => exited() || hasFile(ready), START_TIMEOUT_MS);
-  return hasFile(ready);
+  await until(async () => exited() || (await hasFile(ready)), START_TIMEOUT_MS);
+  return await hasFile(ready);
 }
 
 async function startHost(job: Job): Promise<boolean> {
@@ -102,7 +106,7 @@ export async function ensureHost(job: Job): Promise<boolean> {
   if (isHostProcess(hostPid(job.dir, job.key))) {
     return true;
   }
-  if (hasFile(ready)) {
+  if (await hasFile(ready)) {
     forgetHost(job.dir, job.key);
   }
   const lock = hostFile(job.dir, job.key, LOCK);
@@ -120,18 +124,21 @@ export async function ensureHost(job: Job): Promise<boolean> {
   }
 }
 
-function lockReleased(lock: string): boolean {
-  const age = Date.now() - (statSync(lock, { throwIfNoEntry: false })?.mtimeMs ?? Date.now());
+async function lockReleased(lock: string): Promise<boolean> {
+  const info = await stat(lock).catch(() => undefined);
+  const age = Date.now() - (info?.mtimeMs ?? Date.now());
   if (age > STALE_LOCK_MS) {
     removeQuietly(lock);
     return true;
   }
-  return !existsSync(lock);
+  return info === undefined;
 }
 
 async function waitForOther(job: Job, lock: string): Promise<boolean> {
   await until(() => lockReleased(lock), START_TIMEOUT_MS);
-  return hasFile(hostFile(job.dir, job.key, READY)) && isHostProcess(hostPid(job.dir, job.key));
+  return (
+    (await hasFile(hostFile(job.dir, job.key, READY))) && isHostProcess(hostPid(job.dir, job.key))
+  );
 }
 
 type Conversation = {
@@ -221,18 +228,21 @@ async function converse(job: Job): Promise<Outcome> {
     : { kind: 'unavailable', reason: 'the host did not start' };
 }
 
+function waitsForFreeHost(job: Job, outcome: Outcome): boolean {
+  return job.waitWhenBusy && outcome.kind === 'unavailable' && outcome.reason === 'busy';
+}
+
+async function converseBefore(job: Job, deadline: number): Promise<Outcome> {
+  const outcome = await converse(job);
+  if (!waitsForFreeHost(job, outcome) || Date.now() >= deadline) {
+    return outcome;
+  }
+  await sleep(POLL_MS);
+  return await converseBefore(job, deadline);
+}
+
 export async function converseWhenFree(job: Job): Promise<Outcome> {
-  const deadline = job.endsAt - job.timeoutMs / 2;
-  const polls = Array.from({ length: Math.max(0, Math.ceil((deadline - Date.now()) / POLL_MS)) });
-  return await polls.reduce<Promise<Outcome>>(async (pending) => {
-    const outcome = await pending;
-    const busy = job.waitWhenBusy && outcome.kind === 'unavailable' && outcome.reason === 'busy';
-    if (!busy || Date.now() >= deadline) {
-      return outcome;
-    }
-    await until(() => false, POLL_MS);
-    return await converse(job);
-  }, converse(job));
+  return await converseBefore(job, job.endsAt - job.timeoutMs / 2);
 }
 
 export async function exchange(job: Job): Promise<Outcome> {

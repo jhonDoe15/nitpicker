@@ -97,9 +97,10 @@ function neutralCache(): Neutral {
 }
 
 function canMatch(left: Member, right: Member): boolean {
-  const lengths = [left, right].map(({ definition }) => definition.tokens.length);
-  const shorter = Math.min(...lengths);
-  const longer = Math.max(...lengths);
+  const leftLength = left.definition.tokens.length;
+  const rightLength = right.definition.tokens.length;
+  const shorter = Math.min(leftLength, rightLength);
+  const longer = Math.max(leftLength, rightLength);
   const bound = (2 * shorter) / (shorter + longer);
   const sized = left.group === 'code' ? bound >= MIN_CODE_SIMILARITY : shorter === longer;
   return left.folder !== right.folder && sized;
@@ -134,8 +135,9 @@ function component(
 }
 
 function components(members: readonly Member[], neutral: Neutral): Member[][] {
-  const linksOf = (member: Member) =>
-    members.filter((other) => other !== member && isSame(member, other, neutral));
+  function linksOf(member: Member): Member[] {
+    return members.filter((other) => other !== member && isSame(member, other, neutral));
+  }
   const seen = new Set<Member>();
   return members.flatMap((member) => (seen.has(member) ? [] : [component(member, linksOf, seen)]));
 }

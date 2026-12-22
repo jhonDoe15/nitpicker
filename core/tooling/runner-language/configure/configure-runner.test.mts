@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import type { RunnerAnalyzer } from './configure-types.mts';
 import { configureRunnerAnalyzer } from './configure-runner.mts';
@@ -14,10 +14,10 @@ const analyzer: RunnerAnalyzer = {
 };
 const CONTEXT = { projectRoot: '/project', toolRoot: '/tool' };
 
-let policyRoot = '';
-let secondRoot = '';
+let policyRoot: string;
+let secondRoot: string;
 
-beforeAll(() => {
+beforeEach(() => {
   policyRoot = mkdtempSync(path.join(tmpdir(), 'nitpicker-configure-runner-'));
   secondRoot = mkdtempSync(path.join(tmpdir(), 'nitpicker-configure-runner-'));
   for (const root of [policyRoot, secondRoot]) {
@@ -27,7 +27,7 @@ beforeAll(() => {
   writeFileSync(insideFolder(secondRoot, 'config/a.txt', 'file'), 'changed');
 });
 
-afterAll(() => {
+afterEach(() => {
   rmSync(policyRoot, { recursive: true, force: true });
   rmSync(secondRoot, { recursive: true, force: true });
 });
