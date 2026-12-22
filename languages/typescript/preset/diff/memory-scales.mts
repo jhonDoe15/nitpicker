@@ -32,8 +32,24 @@ const SIZINGS = new Map<string, Sizing>([
     'eslint-lint',
     { perThousandFiles: 600, base: TYPED_TOOLS_MEGABYTES, program: 1750, programInChildren: true },
   ],
-  [TYPECHECK, { perThousandFiles: 1000, base: NODE_PROCESS_MEGABYTES, program: 1850 }],
-  ['structure', { perThousandFiles: 700, base: NODE_PROCESS_MEGABYTES, program: 2850 }],
+  [
+    TYPECHECK,
+    {
+      perThousandFiles: 1000,
+      base: NODE_PROCESS_MEGABYTES,
+      program: 1850,
+      programInChildren: true,
+    },
+  ],
+  [
+    'structure',
+    {
+      perThousandFiles: 700,
+      base: NODE_PROCESS_MEGABYTES,
+      program: 2850,
+      programInChildren: true,
+    },
+  ],
   ['coding-standards', { perThousandFiles: 300, base: TYPED_TOOLS_MEGABYTES, program: 0 }],
   ['eslint-errors', { perThousandFiles: 512, base: TYPED_TOOLS_MEGABYTES }],
   ['eslint-logging', { perThousandFiles: 512, base: TYPED_TOOLS_MEGABYTES }],
