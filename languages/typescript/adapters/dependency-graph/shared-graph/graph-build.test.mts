@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TransientBuildError } from '../../../../../core/tooling/build-once/build-once.mts';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { startRunHosts } from '../../../../../core/projects/run/execution/run-hosts/run-hosts.mts';
@@ -99,30 +99,46 @@ const GRAPH_REQUEST = {
 };
 
 describe('building a graph on the run hosts', () => {
-  it('builds each package on one host with that package own policy, as its own child would', async () => {
-    const root = project();
-    vi.stubEnv('NITPICKER_POLICY', DEFAULT_POLICY);
-    const aloneDefault = await graphOf(root);
-    vi.stubEnv('NITPICKER_POLICY', LIB_POLICY);
-    const aloneLib = await graphOf(root);
-    const hosts = await startRunHosts({});
-    const answers: (RunHostAnswer | undefined)[] = [];
-    try {
-      vi.stubEnv(RUN_HOSTS_VARIABLE, textOf(hosts.environment[RUN_HOSTS_VARIABLE]));
-      vi.stubEnv('NITPICKER_POLICY', DEFAULT_POLICY);
-      const hostedDefault = await graphOf(root, recording(answers));
-      vi.stubEnv('NITPICKER_POLICY', LIB_POLICY);
-      const hostedLib = await graphOf(root, recording(answers));
+  describe('with each policy of a package', () => {
+    let hosts: Awaited<ReturnType<typeof startRunHosts>>;
 
-      expect(answers.map((answer) => answer?.status)).toEqual([0, 0]);
-      expect(comparable(hostedDefault)).toEqual(comparable(aloneDefault));
-      expect(comparable(hostedLib)).toEqual(comparable(aloneLib));
-      expect(ruleNames(hostedLib).filter(isProductionToTest)).toEqual(['no-production-to-test']);
-      expect(ruleNames(hostedDefault).filter(isProductionToTest)).toEqual([]);
-      expect(listOf(hostedLib.modules)).toHaveLength(3);
-    } finally {
+    beforeAll(async () => {
+      hosts = await startRunHosts({});
+    });
+
+    afterAll(async () => {
       await hosts.close();
+    });
+
+    async function builtAloneAndHosted(policy: string, answers: (RunHostAnswer | undefined)[]) {
+      const root = project();
+      vi.stubEnv('NITPICKER_POLICY', policy);
+      const alone = await graphOf(root);
+      vi.stubEnv(RUN_HOSTS_VARIABLE, textOf(hosts.environment[RUN_HOSTS_VARIABLE]));
+      const hosted = await graphOf(root, recording(answers));
+      return { alone, hosted };
     }
+
+    it('builds the default policy on one host as its own child would', async () => {
+      const answers: (RunHostAnswer | undefined)[] = [];
+
+      const { alone, hosted } = await builtAloneAndHosted(DEFAULT_POLICY, answers);
+
+      expect(answers.map((answer) => answer?.status)).toEqual([0]);
+      expect(comparable(hosted)).toEqual(comparable(alone));
+      expect(ruleNames(hosted).filter(isProductionToTest)).toEqual([]);
+    });
+
+    it('builds a package with its own source and test roots on one host as its own child would', async () => {
+      const answers: (RunHostAnswer | undefined)[] = [];
+
+      const { alone, hosted } = await builtAloneAndHosted(LIB_POLICY, answers);
+
+      expect(answers.map((answer) => answer?.status)).toEqual([0]);
+      expect(comparable(hosted)).toEqual(comparable(alone));
+      expect(ruleNames(hosted).filter(isProductionToTest)).toEqual(['no-production-to-test']);
+      expect(listOf(hosted.modules)).toHaveLength(3);
+    });
   });
 
   it('asks the host with the request file and the package folder', async () => {

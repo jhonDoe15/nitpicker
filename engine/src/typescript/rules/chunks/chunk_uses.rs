@@ -4,6 +4,7 @@ use super::chunk_sources::Chunk;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::is_identifier;
 
 const MATCHERS: [&str; 6] = ["includes", "indexOf", "startsWith", "endsWith", "match", "search"];
 
@@ -19,17 +20,13 @@ pub struct Use {
     pub end: u32,
 }
 
-fn named(node: Option<Node>, wanted: &str) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && node.name().is_some_and(|name| name == wanted))
-}
-
 fn is_text_call(call: Node, chunk: Node) -> bool {
     let Some(callee) = call.node("callee") else { return false };
     let arguments = call.nodes("arguments");
     if callee.is("Identifier") {
         return callee.name().is_some_and(|name| name == "String") && arguments.first() == Some(&chunk);
     }
-    let decodes = callee.is("MemberExpression") && callee.node("object") == Some(chunk) && named(callee.node("property"), "toString");
+    let decodes = callee.is("MemberExpression") && callee.node("object") == Some(chunk) && is_identifier(callee.node("property"), "toString");
     let text = arguments.first().is_none_or(|encoding| {
         encoding.is("Literal") && encoding.text("value").is_some_and(|value| value == "utf8" || value == "utf-8")
     });
@@ -88,7 +85,7 @@ fn collected_target(context: &Context, scopes: &Scopes, text: Node, inside: Node
 fn has_stream_option(argument: Option<&Node>) -> bool {
     let Some(argument) = argument else { return false };
     !argument.is("ObjectExpression")
-        || argument.nodes("properties").iter().any(|property| property.is("SpreadElement") || named(property.node("key"), "stream"))
+        || argument.nodes("properties").iter().any(|property| property.is("SpreadElement") || is_identifier(property.node("key"), "stream"))
 }
 
 fn matched_by(text: Node) -> Option<String> {
@@ -103,14 +100,14 @@ fn matched_by(text: Node) -> Option<String> {
     }
     let tested = parent.is("CallExpression")
         && parent.nodes("arguments").first() == Some(&text)
-        && parent.node("callee").is_some_and(|callee| callee.is("MemberExpression") && named(callee.node("property"), "test"));
+        && parent.node("callee").is_some_and(|callee| callee.is("MemberExpression") && is_identifier(callee.node("property"), "test"));
     tested.then(|| "test".to_string())
 }
 
 fn decode_call<'v>(identifier: Node<'v>, is_decoder: &mut dyn FnMut(Node) -> Option<bool>) -> Option<Option<Node<'v>>> {
     let Some(parent) = identifier.parent().filter(|parent| parent.is("CallExpression")) else { return Some(None) };
     let arguments = parent.nodes("arguments");
-    let callee = parent.node("callee").filter(|callee| callee.is("MemberExpression") && named(callee.node("property"), "decode"));
+    let callee = parent.node("callee").filter(|callee| callee.is("MemberExpression") && is_identifier(callee.node("property"), "decode"));
     let Some(callee) = callee.filter(|_| arguments.first() == Some(&identifier)) else { return Some(None) };
     if !is_decoder(callee.node("object")?)? || has_stream_option(arguments.get(1)) {
         return Some(None);

@@ -12,6 +12,7 @@ use crate::typescript::rules::queries::js_patterns::{Folded, js_pattern};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::is_identifier;
 
 const WRAPPERS: [&str; 5] = ["AwaitExpression", "ChainExpression", "TSNonNullExpression", "TSAsExpression", "TSSatisfiesExpression"];
 const AGGREGATES: [&str; 7] = ["count", "countBy", "exist", "exists", "existsBy", "aggregate", "groupBy"];
@@ -51,9 +52,8 @@ pub fn unit_reads<'v>(unit: &mut Unit<'_, '_, 'v>, orms: &[String]) -> Vec<OrmCa
 }
 
 fn reads_name(node: Node, name: &str) -> bool {
-    node.descendants().into_iter().any(|each| each.is("Identifier") && each.name().as_deref() == Some(name))
+    node.descendants().into_iter().any(|each| is_identifier(Some(each), name))
 }
-
 fn bound_name(call: Node) -> Option<String> {
     let mut outer = call;
     while let Some(parent) = outer.parent().filter(|parent| WRAPPERS.contains(&parent.kind())) {

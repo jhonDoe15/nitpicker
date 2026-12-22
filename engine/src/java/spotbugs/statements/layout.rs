@@ -5,6 +5,7 @@ use super::super::Context;
 use crate::engine::source::{children, named_children, parent};
 use std::cell::RefCell;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 /// The kind of the last instruction emitted so far.
 #[derive(Clone, Copy, PartialEq)]
@@ -41,9 +42,8 @@ pub(super) struct Layout<'c, 'a> {
 }
 
 pub(super) fn statements(node: Node) -> Vec<Node> {
-    named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment") && part.kind() != "switch_label").collect()
+    code_children(node).into_iter().filter(|part| part.kind() != "switch_label").collect()
 }
-
 fn declares(block: Node) -> bool {
     children(block).iter().any(|part| matches!(part.kind(), "local_variable_declaration" | "class_declaration" | "record_declaration"))
 }

@@ -1,8 +1,8 @@
 //! The syntax helpers the write and retry rules share: unwrapping, string values, member and property names,
 //! constant initializers.
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::unwrap;
 
 const TYPE_WRAPPERS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];
 

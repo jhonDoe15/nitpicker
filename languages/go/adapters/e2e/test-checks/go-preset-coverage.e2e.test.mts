@@ -3,12 +3,12 @@ import {
   commitBranch,
   createWorkspace,
   gate,
-  goRepository,
+  committedRepository,
   newFindings,
   newMessages,
   removeWorkspace,
   toolErrors,
-} from '../test-support/go-e2e-support.mts';
+} from '../../../../../core/test-support/gate-repository.mts';
 import {
   BASE_FILES,
   BRANCHY,
@@ -37,7 +37,7 @@ describe.skipIf(!goE2eEnabled)('Go preset coverage and CRAP end to end', () => {
   let project: string;
   beforeAll(() => {
     workspace = createWorkspace();
-    project = goRepository(workspace, {
+    project = committedRepository(workspace, {
       ...BASE_FILES,
       'shop/fee.go': UNTESTED_LEGACY,
       'shop/twice.go': twice(1),

@@ -4,6 +4,7 @@ use crate::engine::source::{children, named_children, parent};
 use crate::java::types::model::Type;
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 const VOID: Type = Type::Primitive("void");
 const THROWING: [&str; 9] = [
@@ -17,14 +18,6 @@ const THROWING: [&str; 9] = [
     "com.google.devtools.build.lib.testutil.MoreAsserts.ThrowingRunnable",
     "com.google.gerrit.testing.GerritJUnit.ThrowingRunnable",
 ];
-
-fn is_comment(node: &Node) -> bool {
-    node.kind().ends_with("comment")
-}
-
-pub fn statements<'t>(block: Node<'t>) -> Vec<Node<'t>> {
-    named_children(block).into_iter().filter(|part| !is_comment(part)).collect()
-}
 
 pub(super) fn switch_is_statement(switch: Node) -> bool {
     parent(switch).is_some_and(|holder| {
@@ -112,7 +105,7 @@ pub fn exception_testing(context: &Context, node: Node) -> bool {
     let ancestors: Vec<Node> = std::iter::successors(parent(node), |at| parent(*at)).collect();
     let direct = ancestors.first().is_some_and(|holder| holder.kind() == "for_statement");
     let Some(statement) = ancestors.iter().find(|at| is_statement(**at)).filter(|_| !direct) else { return false };
-    let block: Vec<Node> = ancestors.iter().find(|at| matches!(at.kind(), "block" | "constructor_body")).map(|block| statements(*block)).unwrap_or_default();
+    let block: Vec<Node> = ancestors.iter().find(|at| matches!(at.kind(), "block" | "constructor_body")).map(|block| code_children(*block)).unwrap_or_default();
     let place = block.iter().position(|each| each.id() == statement.id());
     let last = place.is_some_and(|place| place + 1 == block.len());
     let rule_call = place.and_then(|place| place.checked_sub(1)).and_then(|before| call_in(block.get(before))).and_then(|call| context.resolver.call_formals(call));

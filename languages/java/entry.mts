@@ -3,7 +3,11 @@ import { analyzersOf } from '../../shared/values/analyzers.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
 import { fieldOf, optionalText, textsOf } from '../../shared/values/readers.mts';
 import { GRADLE_PRESETS } from './catalog/gradle-presets.mts';
-import { configuredRunnerAnalyzer, type StyleFiles } from './adapters/configured-analyzer.mts';
+import {
+  configuredRunnerAnalyzer,
+  type StyleFiles,
+} from '../../core/tooling/runner-language/configured-analyzer.mts';
+import { JAVA_CONFIGURATION } from './adapters/java-policy.mts';
 import { javaHeadFacts } from './adapters/facts/head-facts.mts';
 import { createJavaAnalyzer } from './adapters/java-analyzer.mts';
 import { kotlinStyleFiles } from './adapters/kotlin/kotlin-tools.mts';
@@ -40,6 +44,8 @@ export const entry: LanguageEntry = {
     configuredRunnerAnalyzer(analyzer, config, {
       names: GRADLE_PRESETS,
       styleFiles: () => styleFilesOf(config),
+      languageOptions: ({ kotlin, java }) => ({ kotlin, java }),
+      language: JAVA_CONFIGURATION,
     }),
   fix: fixJvm,
   headFacts: (projectRoot, config, host) => {

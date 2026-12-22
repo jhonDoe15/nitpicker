@@ -5,8 +5,9 @@ pub mod sites;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_work::per_item::searches::climbing_name;
 use crate::typescript::rules::support::view::{Node, Value};
-use sites::{callee_name, called_name, function_name, is_function, is_name, is_recursive, nodes_under, param_names, shown_name, stripped, visited_functions, Visited};
+use sites::{callee_name, called_name, function_name, is_function, is_recursive, nodes_under, param_names, shown_name, stripped, visited_functions, Visited};
 use std::collections::BTreeMap;
+use crate::typescript::rules::support::nodes::is_identifier;
 
 const RULE: &str = "no-recursive-walk-per-visited-node";
 const PARENT_LINKS: &[&str] = &["parent", "parentElement", "parentNode", "parentPath"];
@@ -21,7 +22,7 @@ fn member_of(node: Node, param: &str, names: &[&str]) -> bool {
     node.is("MemberExpression")
         && !node.flag("computed")
         && node.node("property").is_some_and(|property| property.is("Identifier") && names.contains(&property.name().unwrap_or_default().as_ref()))
-        && is_name(node.node("object"), param)
+        && is_identifier(node.node("object"), param)
 }
 
 fn checks_parent(own: &[Node], param: &str) -> bool {
@@ -48,8 +49,8 @@ fn reads_memo(nodes: &[Node]) -> bool {
 
 fn passes_node(call: Node, param: &str) -> bool {
     call.list("arguments").into_iter().flatten().map(stripped).any(|argument| {
-        is_name(Some(argument), param)
-            || (argument.is("MemberExpression") && !argument.flag("computed") && is_name(argument.node("property"), "node") && is_name(argument.node("object"), param))
+        is_identifier(Some(argument), param)
+            || (argument.is("MemberExpression") && !argument.flag("computed") && is_identifier(argument.node("property"), "node") && is_identifier(argument.node("object"), param))
     })
 }
 
@@ -87,21 +88,21 @@ fn walk_call<'v>(visited: &Visited<'v>, own: &[Node<'v>], helpers: &BTreeMap<Str
 
 fn climb_test(lp: Node, name: &str) -> bool {
     let Some(test) = lp.node("test") else { return false };
-    if is_name(Some(test), name) {
+    if is_identifier(Some(test), name) {
         return true;
     }
     test.is("BinaryExpression")
         && matches!(test.text("operator").as_deref(), Some("!==" | "!="))
-        && is_name(test.node("left"), name)
-        && test.node("right").is_some_and(|right| (right.is("Literal") && right.text("raw").as_deref() == Some("null")) || is_name(Some(right), "undefined"))
+        && is_identifier(test.node("left"), name)
+        && test.node("right").is_some_and(|right| (right.is("Literal") && right.text("raw").as_deref() == Some("null")) || is_identifier(Some(right), "undefined"))
 }
 
 fn starts_at_node(own: &[Node], name: &str, param: &str) -> bool {
     name == param
         || own.iter().any(|node| {
             node.is("VariableDeclarator")
-                && is_name(node.node("id"), name)
-                && node.node("init").is_some_and(|init| nodes_under(init, true).into_iter().any(|inner| is_name(Some(inner), param)))
+                && is_identifier(node.node("id"), name)
+                && node.node("init").is_some_and(|init| nodes_under(init, true).into_iter().any(|inner| is_identifier(Some(inner), param)))
         })
 }
 

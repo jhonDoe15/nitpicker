@@ -1,9 +1,10 @@
 //! The constructors javac adds or fills in: default, anonymous and record constructors, and `super()` calls.
-use super::{Build, parts};
+use super::Build;
 use crate::engine::source::children;
 use crate::java::types::model::target;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 impl<'c, 't> Build<'c, 't> {
     /// A constructor body: javac puts `super();` first when it does not start with `this(...)` or `super(...)`.
@@ -61,7 +62,7 @@ impl<'c, 't> Build<'c, 't> {
     }
 
     pub fn components(&self, record: Node<'t>) -> Vec<Node<'t>> {
-        record.child_by_field_name("parameters").map(parts).unwrap_or_default()
+        record.child_by_field_name("parameters").map(code_children).unwrap_or_default()
     }
 
     /// A record's members start with a field per component; a record without a canonical constructor gets one first.
@@ -119,7 +120,7 @@ impl<'c, 't> Build<'c, 't> {
         if item.kind() == "compact_constructor_declaration" {
             return Some(true);
         }
-        let parameters = item.child_by_field_name("parameters").map(parts).unwrap_or_default();
+        let parameters = item.child_by_field_name("parameters").map(code_children).unwrap_or_default();
         if item.kind() != "constructor_declaration" || parameters.len() != components.len() {
             return Some(false);
         }

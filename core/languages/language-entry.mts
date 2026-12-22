@@ -45,6 +45,7 @@ export type LanguageDescriptor = {
   readonly validate?: (config: NitpickerConfig) => void;
   readonly conventions?: (preset: string) => readonly ConventionDefinition[];
   readonly labels?: (tool: string, rule: string) => Labels | undefined;
+  readonly isTouchedRule?: (rule: string, finding?: { readonly tool?: string }) => boolean;
   readonly isBroadRule?: (tool: string, rule: string) => boolean;
   readonly lintTools?: readonly string[];
   readonly fixers?: readonly PresetRule[];

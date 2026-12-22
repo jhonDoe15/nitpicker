@@ -6,7 +6,7 @@ use super::fixes::Fix;
 use super::lookup::field_of;
 use super::shape::{arguments, is_class, preferred};
 use crate::engine::source::{children, named_children, parent, walk};
-use crate::java::helpers::has_modifier;
+use crate::java::helpers::{enclosing_method, has_modifier};
 use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::enclosing_types;
 use tree_sitter::Node;
@@ -129,10 +129,6 @@ fn variable(context: &Context, declaration: Node) {
 fn nearest_owner(node: Node) -> Option<Node> {
     std::iter::successors(parent(node), |at| parent(*at))
         .find(|at| is_class_container(*at) || matches!(at.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "variable_declarator" | "resource"))
-}
-
-fn enclosing_method(node: Node) -> Option<Node> {
-    std::iter::successors(parent(node), |at| parent(*at)).find(|at| matches!(at.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration"))
 }
 
 fn is_field_logger(context: &Context, owner: Node) -> bool {

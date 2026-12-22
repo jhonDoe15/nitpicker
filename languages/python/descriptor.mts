@@ -1,3 +1,4 @@
+import { isPythonTouchedRule } from './catalog/rules/touched-rules.mts';
 import type { ConventionDefinition } from '../../core/conventions/typed/convention-types.mts';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -40,6 +41,7 @@ function layoutRoots({ headProjectRoot }: { readonly headProjectRoot: string }):
 
 export const descriptor = {
   validate,
+  isTouchedRule: isPythonTouchedRule,
   conventions: (): readonly ConventionDefinition[] => PYTHON_CONVENTIONS,
   fixers: selectedFixers,
   layoutRoots,

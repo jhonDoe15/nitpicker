@@ -8,6 +8,7 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::database::modules::ModuleScope;
 use regex::Regex;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::unparenthesized_type;
 
 const FLAT_MAP: &str = "flatMap";
 const ARRAY_MAKERS: [&str; 8] = ["map", "filter", FLAT_MAP, "flat", "concat", "split", "toSorted", "toReversed"];
@@ -29,16 +30,8 @@ fn has(names: &[&str], name: Option<String>) -> bool {
 
 fn annotation_of<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Option<Node<'s>> {
     let name = defs(scopes, identifier).into_iter().next()?.name;
-    let annotation = without_parentheses(name.node("typeAnnotation").filter(|_| name.is("Identifier"))?.node("typeAnnotation")?);
-    if annotation.is("TSTypeOperator") { annotation.node("typeAnnotation").map(without_parentheses) } else { Some(annotation) }
-}
-
-/// typescript-estree leaves parenthesized types out of the tree; the engine's view keeps them.
-fn without_parentheses(mut node: Node) -> Node {
-    while let Some(inner) = node.node("typeAnnotation").filter(|_| node.is("TSParenthesizedType")) {
-        node = inner;
-    }
-    node
+    let annotation = unparenthesized_type(name.node("typeAnnotation").filter(|_| name.is("Identifier"))?.node("typeAnnotation")?);
+    if annotation.is("TSTypeOperator") { annotation.node("typeAnnotation").map(unparenthesized_type) } else { Some(annotation) }
 }
 
 fn has_array_annotation<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> bool {

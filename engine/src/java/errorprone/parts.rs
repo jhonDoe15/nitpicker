@@ -1,6 +1,6 @@
 //! Small pieces of tree shape that checks on calls and declarations share.
 use super::Context;
-use crate::engine::source::{ancestor, named_children};
+use crate::engine::source::named_children;
 use crate::java::types::model::Type;
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
@@ -22,11 +22,6 @@ pub fn new_keyword(creation: Node) -> usize {
 
 pub fn name_text<'f>(context: &'f Context, call: Node) -> &'f str {
     call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
-}
-
-/// The method or constructor around a node, crossing class bodies.
-pub fn enclosing_method(node: Node) -> Option<Node> {
-    ancestor(node, &["method_declaration", "constructor_declaration", "compact_constructor_declaration"])
 }
 
 pub fn enclosing_class(context: &Context, node: Node) -> Option<String> {

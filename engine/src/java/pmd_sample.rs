@@ -7,6 +7,7 @@ use crate::engine::{FileRule, finding::Finding};
 use regex::Regex;
 use std::sync::OnceLock;
 use tree_sitter::Node;
+use crate::java::errorprone::nodes::unparenthesized;
 
 struct Simple {
     id: &'static str,
@@ -65,16 +66,6 @@ fn compatibility_shim(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
     }
 }
 
-fn unwrap<'t>(mut node: Node<'t>) -> Node<'t> {
-    while node.kind() == "parenthesized_expression" {
-        match node.named_child(0) {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
 fn operator<'f>(file: &'f SourceFile, node: Node) -> &'f str {
     node.field("operator").map(|op| file.text_of(op)).unwrap_or_default()
 }
@@ -89,7 +80,7 @@ fn logical_parent<'t>(node: Node<'t>) -> Option<Node<'t>> {
 
 fn operands<'t>(file: &SourceFile, node: Node<'t>, op: &str, out: &mut Vec<Node<'t>>) {
     for side in ["left", "right"] {
-        let Some(child) = node.field(side).map(unwrap) else { continue };
+        let Some(child) = node.field(side).map(unparenthesized) else { continue };
         if child.kind() == "binary_expression" && operator(file, child) == op {
             operands(file, child, op, out);
         } else {
@@ -184,7 +175,7 @@ const STRING_METHODS: &[&str] = &[
 ];
 
 fn is_string(file: &SourceFile, expression: Node) -> bool {
-    let expression = unwrap(expression);
+    let expression = unparenthesized(expression);
     match expression.kind() {
         "string_literal" => true,
         "identifier" => {
@@ -213,7 +204,7 @@ fn plain_text_regex(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
     if !named || arguments.named_child_count() != 2 || !is_string(file, receiver) {
         return;
     }
-    let first = unwrap(arguments.named_child(0).expect("argument"));
+    let first = unparenthesized(arguments.named_child(0).expect("argument"));
     if first.kind() != "string_literal" {
         return;
     }

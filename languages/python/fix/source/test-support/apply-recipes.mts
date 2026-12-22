@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { containedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';
-import { useGitFixtures } from '../../test-support/git-fixtures.mts';
+import { useGitFixtures } from '../../../../../core/fix/test-support/git-fixtures.mts';
 import { runRecipes } from '../../../../../core/fix/engine/run-recipes.mts';
 import { scriptRecipes } from '../python-recipes.mts';
 import { localRunScript } from '../script-edits.mts';

@@ -6,6 +6,7 @@ use crate::engine::source::{children, parent, walk};
 use crate::java::types::model::Type;
 use std::collections::HashMap;
 use tree_sitter::Node;
+use crate::java::helpers::enclosing_method;
 
 const ANNOTATION: &str = "com.google.errorprone.annotations.NoAllocation";
 const METHODS: &[&str] = &["method_declaration", "constructor_declaration", "compact_constructor_declaration"];
@@ -19,17 +20,6 @@ fn message(start: &str) -> String {
 /// Whether the method declaration itself carries `@NoAllocation`, remembered per declaration.
 fn annotated(context: &Context, method: Node, memory: &mut HashMap<usize, bool>) -> bool {
     *memory.entry(method.id()).or_insert_with(|| context.resolver.annotation_names(method).iter().any(|name| name == ANNOTATION))
-}
-
-fn enclosing_method(node: Node) -> Option<Node> {
-    let mut at = parent(node);
-    while let Some(up) = at {
-        if METHODS.contains(&up.kind()) {
-            return Some(up);
-        }
-        at = parent(up);
-    }
-    None
 }
 
 /// A throw statement or an annotation comes before any method on the way up.

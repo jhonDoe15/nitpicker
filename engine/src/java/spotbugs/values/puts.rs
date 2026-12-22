@@ -25,6 +25,7 @@ use crate::java::types::index::TypeIndex;
 use crate::java::types::model::{Type, flag};
 use std::collections::HashSet;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 pub const PUT_IF_ABSENT: &str = "RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED";
 
@@ -52,10 +53,6 @@ fn unwrapped(node: Node) -> Node {
         }
     }
     node
-}
-
-fn without_comments(node: Node) -> Vec<Node> {
-    named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
 }
 
 fn contains(outer: Node, inner: Node) -> bool {
@@ -220,7 +217,7 @@ fn apart(call: Node, read: Node) -> bool {
             }
         }
         if matches!(holder.kind(), "switch_block_statement_group" | "switch_rule") && contains(holder, inner) && !contains(holder, read) {
-            let last = without_comments(holder).last().copied();
+            let last = code_children(holder).last().copied();
             if holder.kind() == "switch_rule" || last.is_some_and(|last| JUMPS.contains(&last.kind())) {
                 return true;
             }
@@ -266,7 +263,7 @@ fn reused<'t>(context: &Context<'t>, scope: Node<'t>, call: Node<'t>, root: Node
     let (mut inner, mut at) = (statement, parent(statement));
     while let Some(holder) = at.filter(|holder| holder.id() != scope.id()) {
         if round.is_none() && matches!(holder.kind(), "block" | "constructor_body" | "switch_block_statement_group") {
-            for later in without_comments(holder).into_iter().filter(|later| later.start_byte() >= inner.end_byte()) {
+            for later in code_children(holder).into_iter().filter(|later| later.start_byte() >= inner.end_byte()) {
                 match later.kind() {
                     "return_statement" | "throw_statement" => {
                         limit = limit.min(later.end_byte());
@@ -312,7 +309,7 @@ pub fn puts(context: &Context) {
         }
         let on = returns::made_on(context, call);
         let Some(scope) = callable(dropped.node).filter(|_| index.is_subtype(&on, MAP)) else { continue };
-        let Some(argument) = dropped.node.child_by_field_name("arguments").map(without_comments).and_then(|arguments| arguments.get(1).copied()) else { continue };
+        let Some(argument) = dropped.node.child_by_field_name("arguments").map(code_children).and_then(|arguments| arguments.get(1).copied()) else { continue };
         let ident = unwrapped(argument);
         if ident.kind() != "identifier" || !matches!(context.resolver.binding(ident, context.text(ident)), Some(Binding::Local(_))) {
             continue;

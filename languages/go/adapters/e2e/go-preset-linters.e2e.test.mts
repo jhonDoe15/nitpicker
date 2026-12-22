@@ -3,11 +3,11 @@ import {
   commitBranch,
   createWorkspace,
   gate,
-  goRepository,
+  committedRepository,
   newFindings,
   newMessages,
   removeWorkspace,
-} from './test-support/go-e2e-support.mts';
+} from '../../../../core/test-support/gate-repository.mts';
 import { BASE_FILES } from './test-support/go-fixtures.mts';
 import {
   GORM_MIGRATED,
@@ -36,7 +36,7 @@ describe.skipIf(!goE2eEnabled)('Go preset linters end to end', () => {
   let project: string;
   beforeAll(() => {
     workspace = createWorkspace();
-    project = goRepository(workspace, BASE_FILES);
+    project = committedRepository(workspace, BASE_FILES);
     commitBranch(project, 'lint', { 'shop/lookup.go': LOOKUP, 'shop/lookup_test.go': LOOKUP_TEST });
     commitBranch(project, 'gosec', { 'shop/token.go': TOKEN });
     commitBranch(project, 'own-rules', {

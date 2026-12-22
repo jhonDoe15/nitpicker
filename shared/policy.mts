@@ -19,6 +19,7 @@ import {
 import { sharedFactExceptionRules, withLanguageColumns } from './project-rules/fact-rules.mts';
 import type { Enforcement, LanguageColumns, RuleEntry } from './project-rules/typed/rule-types.mts';
 import { DESIGN_RULE_IDS, designRules } from './project-rules/design/design-rules.mts';
+import { FAMILY_RULE_IDS, familyRules } from './project-rules/families/family-rules.mts';
 
 export {
   EXCEPTION_HINT,
@@ -68,6 +69,7 @@ export const RULE_IDS = {
   docCommentContent: 'doc-comment-content',
   ...SOURCE_RULE_IDS,
   ...DESIGN_RULE_IDS,
+  ...FAMILY_RULE_IDS,
 };
 
 export const FUNCTION_STRUCTURE_LIMITS = {
@@ -264,6 +266,7 @@ const CATALOG: RuleEntry[] = [
   testConsoleRule(RULE_IDS),
   docCommentRule(RULE_IDS),
   ...designRules(DESIGN_RULE_IDS),
+  ...familyRules(FAMILY_RULE_IDS),
 ];
 
 function isEnforced(column: Enforcement | undefined): boolean {

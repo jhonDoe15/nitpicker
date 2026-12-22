@@ -1,7 +1,7 @@
 //! `standInShape` of `no-placeholder-implementation`: the kind of stand-in a statement is by its shape alone.
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, unwrap};
 
-const TYPE_WRAPPERS: [&str; 5] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];
 const DELAY_NAMES: [&str; 4] = ["sleep", "delay", "wait", "setTimeout"];
 const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 
@@ -31,16 +31,8 @@ pub fn is_function(node: Node) -> bool {
 }
 
 fn plain(node: Node) -> Node {
-    let mut current = node;
-    while TYPE_WRAPPERS.contains(&current.kind()) {
-        match current.node("expression") {
-            Some(inner) => current = inner,
-            None => break,
-        }
-    }
-    current
+    unwrap(node, TYPE_WRAPPERS)
 }
-
 fn fixed_properties<'v>(node: Node<'v>) -> Option<Vec<Node<'v>>> {
     let properties = node.list("properties");
     let values: Vec<Node> = properties.iter().flatten().filter(|property| property.is("Property") && !property.flag("computed")).filter_map(|property| property.node("value")).collect();

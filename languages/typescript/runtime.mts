@@ -46,7 +46,7 @@ export {
   emptySourcesMessage,
   sourcesElsewhere,
 } from './preset/notices/empty-sources.mts';
-export { isStrictRule, mustMeetOnEditedLines } from './preset/strict-rules.mts';
+export { isTypescriptStrictRule, mustMeetOnEditedLines } from './preset/strict-rules.mts';
 export { detectTestRunner, testRunnerFor } from './preset/test-runner/detect-runner.mts';
 export { withProjectTestFiles } from './preset/test-runner/test-files/project-test-files.mts';
 export type { HeadPolicyFile } from './preset/typed/head-policy-types.mts';

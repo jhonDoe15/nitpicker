@@ -4,6 +4,7 @@ use super::invariance::open_repeat;
 use super::{called_member, member_name, unwrapped};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
+use crate::engine::nodes::highest;
 
 const RULE: &str = "no-accumulating-group-spread";
 
@@ -45,13 +46,8 @@ fn read_group(spread: Node) -> Option<Group> {
 }
 
 fn outermost(node: Node) -> Node {
-    let mut current = node;
-    while let Some(parent) = current.parent().filter(|parent| unwrapped_once(*parent) == Some(current)) {
-        current = parent;
-    }
-    current
+    highest(node, Node::parent, |parent, current| unwrapped_once(*parent) == Some(*current))
 }
-
 fn unwrapped_once(node: Node) -> Option<Node> {
     let wraps = matches!(node.kind(), "TSAsExpression" | "TSSatisfiesExpression" | "TSTypeAssertion" | "TSNonNullExpression" | "ChainExpression");
     if wraps { node.node("expression") } else { None }

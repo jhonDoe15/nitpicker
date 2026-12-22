@@ -1,5 +1,5 @@
 import { Parser } from 'web-tree-sitter';
-import { loadGrammar } from '../../../../java/adapters/near-duplicates/grammar/load-grammar.mts';
+import { loadGrammar } from '../../../../../core/tooling/tree-sitter/grammar/load-grammar.mts';
 import { goProjectUnits } from '../project-units.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import type { GoUnit } from '../types/go-types.mts';

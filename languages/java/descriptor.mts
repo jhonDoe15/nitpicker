@@ -1,12 +1,12 @@
 import type { ConventionDefinition } from '../../core/conventions/typed/convention-types.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
+import { isJavaTouchedRule } from './catalog/touched-rules.mts';
+import { GRADLE_PRESETS, JAVA_TOOLS } from './catalog/gradle-presets.mts';
 import {
   BUILD_DECLARED_TOOLS,
-  GRADLE_PRESETS,
-  JAVA_TOOLS,
   PROJECT_TOOL_CONFIGS,
   styleToolsOf,
-} from './catalog/gradle-presets.mts';
+} from '../../core/tooling/runner-language/precedence-tools.mts';
 import {
   JAVA_EXCEPTION_RULES,
   NATIVE_LINE_LENGTH,
@@ -61,6 +61,7 @@ function validate(config: NitpickerConfig): void {
 
 export const descriptor = {
   validate,
+  isTouchedRule: isJavaTouchedRule,
   conventions: (preset: string): readonly ConventionDefinition[] =>
     preset === KOTLIN ? [...JAVA_CONVENTIONS, ...KOTLIN_CONVENTIONS] : JAVA_CONVENTIONS,
   settings: {

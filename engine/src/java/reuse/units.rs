@@ -4,9 +4,7 @@
 use super::context::Context;
 use super::names::{ClassScope, FileScope, Names, bound_names, class_scope, file_scope};
 use super::nodes::{at, code_children, field, present, required, stripped, text};
-use crate::typescript::structure::reuse::trees::{TreeNode, is_space, none};
-use crate::typescript::structure::reuse::units::Unit;
-use std::collections::HashMap;
+use crate::near::units::{TreeNode, UnitNames, Unit, is_space, none, token_count};
 use std::rc::Rc;
 use tree_sitter::Node;
 
@@ -27,42 +25,8 @@ struct Root<'t> {
     scope: Rc<ClassScope>,
 }
 
-/// Counts what the analyzer's token pattern matches: words, quoted strings, and any other character that is not
-/// white space. A quote with no closing quote on its line of escapes is a token of its own.
-fn token_count(source: &str) -> usize {
-    let characters: Vec<char> = source.chars().collect();
-    let word = |character: char| character.is_ascii_alphanumeric() || character == '_' || character == '$';
-    let (mut count, mut index) = (0, 0);
-    while index < characters.len() {
-        let character = characters[index];
-        if word(character) {
-            while index < characters.len() && word(characters[index]) {
-                index += 1;
-            }
-        } else if matches!(character, '"' | '\'') {
-            let mut end = index + 1;
-            let closed = loop {
-                match characters.get(end) {
-                    None => break false,
-                    Some('\\') => match characters.get(end + 1) {
-                        Some('\n' | '\r' | '\u{2028}' | '\u{2029}') | None => break false,
-                        Some(_) => end += 2,
-                    },
-                    Some(found) if *found == character => break true,
-                    Some(_) => end += 1,
-                }
-            };
-            index = if closed { end + 1 } else { index + 1 };
-        } else {
-            index += 1;
-            if is_space(character) {
-                continue;
-            }
-        }
-        count += 1;
-    }
-    count
-}
+/// The characters that quote a string or a character.
+const QUOTES: &[char] = &['"', '\''];
 
 fn joined(qualifier: &str, part: &str) -> String {
     if qualifier.is_empty() { part.to_string() } else { format!("{qualifier}.{part}") }
@@ -169,19 +133,10 @@ fn function_of(context: &Context, node: Node) -> TreeNode {
     )
 }
 
-fn unit_of(src: &str, file: &FileScope, root: Root) -> Unit {
-    let names = Names { bound: bound_names(src, root.node), scope: &root.scope, file };
-    let tree = function_of(&Context { src, names }, root.node);
-    Unit {
-        id: String::new(),
-        file: String::new(),
-        name: root.label,
-        start: tree.start,
-        end: tree.end,
-        tokens: token_count(text(src, root.node)),
-        is_final: is_final(src, root.node),
-        tree,
-    }
+fn unit_of(src: &str, file: &FileScope, root: Root, display: &str, names: &mut UnitNames) -> Unit {
+    let bound = Names { bound: bound_names(src, root.node), scope: &root.scope, file };
+    let tree = function_of(&Context { src, names: bound }, root.node);
+    Unit::of(display, names.next(root.label), token_count(text(src, root.node), QUOTES), is_final(src, root.node), tree)
 }
 
 /// Every unit of the file, named `Outer.name(types)`; a name that comes again gets `#2`, `#3`... and the id is the
@@ -189,19 +144,6 @@ fn unit_of(src: &str, file: &FileScope, root: Root) -> Unit {
 pub fn java_units(src: &str, program: Node, display: &str) -> Vec<Unit> {
     let file = file_scope(src, program);
     let prefix = if file.package.is_empty() { String::new() } else { format!("{}.", file.package) };
-    let mut seen: HashMap<String, usize> = HashMap::new();
-    unit_roots(src, program, &prefix)
-        .into_iter()
-        .map(|root| {
-            let mut unit = unit_of(src, &file, root);
-            let count = seen.entry(unit.name.clone()).or_insert(0);
-            *count += 1;
-            if *count > 1 {
-                unit.name = format!("{}#{count}", unit.name);
-            }
-            unit.id = format!("{display}#{}", unit.name);
-            unit.file = display.to_string();
-            unit
-        })
-        .collect()
+    let mut names = UnitNames::default();
+    unit_roots(src, program, &prefix).into_iter().map(|root| unit_of(src, &file, root, display, &mut names)).collect()
 }

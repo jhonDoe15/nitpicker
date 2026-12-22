@@ -1,15 +1,15 @@
 import {
   fixtureGit as untypedFixtureGit,
   useGitFixtures as untypedUseGitFixtures,
-} from '../../../../core/diff/git/test-support/git-repository.mts';
-import { writeFiles as untypedWriteFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
+} from '../../diff/git/test-support/git-repository.mts';
+import { writeFiles as untypedWriteFiles } from '../../diff/git/test-support/fixture-files.mts';
 import {
   fixReport as untypedFixReport,
   useFixProject as untypedUseFixProject,
-} from '../../../../core/fix/test-support/fix-project.mts';
-import { linkSentence as untypedLinkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
-import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
-import type { FixOptions } from '../../../../core/fix/run-fix.mts';
+} from './fix-project.mts';
+import { linkSentence as untypedLinkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
+import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
+import type { FixOptions } from '../run-fix.mts';
 
 type Files = Readonly<Record<string, string>>;
 type RepositoryOptions = { baseRef?: string; prefix?: string };

@@ -3,7 +3,7 @@
 //! method, whose package is the package of its class.
 use super::Context;
 use super::lookup::field_of;
-use crate::engine::source::{children, named_children, parent};
+use crate::engine::source::{ancestor, children, named_children, parent};
 use crate::java::types::model::Type;
 use crate::java::types::project::jdk_major;
 use tree_sitter::Node;
@@ -72,16 +72,8 @@ fn dot(node: Node) -> usize {
 }
 
 fn in_import(node: Node) -> bool {
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if matches!(at.kind(), "import_declaration" | "package_declaration") {
-            return true;
-        }
-        current = parent(at);
-    }
-    false
+    ancestor(node, &["import_declaration", "package_declaration"]).is_some()
 }
-
 /// Whether the node is a part of a larger name, which javac does not see as a tree of its own.
 fn part_of_name(node: Node) -> bool {
     let Some(holder) = parent(node) else { return false };

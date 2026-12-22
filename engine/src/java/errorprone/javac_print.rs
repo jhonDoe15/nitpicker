@@ -3,11 +3,12 @@
 //! the adjacent string literals of a `+` chain folded the way javac's parser folds them. Written from javac's output on
 //! Error Prone's own sources and on probes (`parity/errorprone/PrettyDump.java`). Block bodies are exact on their
 //! first line only, which is what messages are compared by.
-use crate::engine::source::{SourceFile, children, named_children, parent};
+use crate::engine::source::{SourceFile, children, parent};
 use crate::java::types::constant::{char_value, literal};
 use crate::java::types::expr::literal_text;
 use std::collections::HashMap;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 pub fn printed(file: &SourceFile, node: Node) -> String {
     let mut out = String::new();
@@ -37,10 +38,6 @@ struct Printer<'a> {
 
 fn parts(node: Node) -> Vec<Node> {
     children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
-
-fn named(node: Node) -> Vec<Node> {
-    named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
 }
 
 /// A string as javac quotes it: the usual escapes, printable ASCII as is, every other UTF-16 unit as `\uXXXX`.
@@ -228,12 +225,12 @@ impl Printer<'_> {
             }
             "inferred_parameters" => {
                 out.push('(');
-                self.joined(&named(node), ",", out);
+                self.joined(&code_children(node), ",", out);
                 out.push(')');
             }
             _ => {
                 out.push('(');
-                for (at, parameter) in named(node).into_iter().enumerate() {
+                for (at, parameter) in code_children(node).into_iter().enumerate() {
                     if at > 0 {
                         out.push_str(", ");
                     }
@@ -246,7 +243,7 @@ impl Printer<'_> {
 
     /// The declared type of a lambda parameter, of a variable arity one too.
     fn declared_type(parameter: Node) -> Option<Node> {
-        parameter.child_by_field_name("type").or_else(|| named(parameter).into_iter().find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator")))
+        parameter.child_by_field_name("type").or_else(|| code_children(parameter).into_iter().find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator")))
     }
 
     /// `GooglePrinter.visitLambda`: explicit parameters printed in parentheses, implicit ones by name, in
@@ -254,11 +251,11 @@ impl Printer<'_> {
     fn google_lambda(&self, node: Node, out: &mut String) {
         let parameters = node.child_by_field_name("parameters");
         let explicit = parameters.is_some_and(|list| {
-            list.kind() == "formal_parameters" && named(list).first().is_some_and(|first| Self::declared_type(*first).is_some_and(|kind| self.text(kind) != "var"))
+            list.kind() == "formal_parameters" && code_children(list).first().is_some_and(|first| Self::declared_type(*first).is_some_and(|kind| self.text(kind) != "var"))
         });
         let listed: Vec<Node> = match parameters {
             Some(list) if list.kind() == "identifier" => vec![list],
-            Some(list) => named(list),
+            Some(list) => code_children(list),
             None => Vec::new(),
         };
         let parentheses = listed.len() != 1 || explicit;
@@ -270,17 +267,17 @@ impl Printer<'_> {
                 out.push_str(", ");
             }
             let name = parameter.child_by_field_name("name").or_else(|| {
-                named(*parameter).into_iter().find(|part| part.kind() == "variable_declarator").and_then(|declarator| declarator.child_by_field_name("name"))
+                code_children(*parameter).into_iter().find(|part| part.kind() == "variable_declarator").and_then(|declarator| declarator.child_by_field_name("name"))
             });
             match (explicit, name) {
                 (true, Some(name)) => {
-                    let dimensions: usize = named(*parameter)
+                    let dimensions: usize = code_children(*parameter)
                         .into_iter()
-                        .chain(named(*parameter).into_iter().filter(|part| part.kind() == "variable_declarator").flat_map(named))
+                        .chain(code_children(*parameter).into_iter().filter(|part| part.kind() == "variable_declarator").flat_map(code_children))
                         .filter(|part| part.kind() == "dimensions")
                         .map(|part| self.text(part).matches('[').count())
                         .sum();
-                    if let Some(holder) = named(*parameter).into_iter().find(|part| part.kind() == "modifiers") {
+                    if let Some(holder) = code_children(*parameter).into_iter().find(|part| part.kind() == "modifiers") {
                         for modifier in parts(holder) {
                             match modifier.kind() {
                                 "marker_annotation" | "annotation" => {
@@ -355,7 +352,7 @@ impl Printer<'_> {
             self.expression(kind, out);
         }
         out.push('(');
-        let components: Vec<Node> = parts(node).into_iter().filter(|part| part.kind() == "record_pattern_body").flat_map(named).collect();
+        let components: Vec<Node> = parts(node).into_iter().filter(|part| part.kind() == "record_pattern_body").flat_map(code_children).collect();
         for (at, component) in components.into_iter().enumerate() {
             if at > 0 {
                 out.push_str(", ");
@@ -363,7 +360,7 @@ impl Printer<'_> {
             match component.kind() {
                 "record_pattern" => self.record_pattern(component, out),
                 _ => {
-                    let inner = named(component);
+                    let inner = code_children(component);
                     match inner.as_slice() {
                         [kind, name] if self.text(*kind) == "var" => {
                             out.push_str("/*missing*/ ");
@@ -393,7 +390,7 @@ impl Printer<'_> {
         if let Some(name) = node.child_by_field_name("name") {
             self.expression(name, out);
         }
-        let arguments = node.child_by_field_name("arguments").map(named).unwrap_or_default();
+        let arguments = node.child_by_field_name("arguments").map(code_children).unwrap_or_default();
         if !arguments.is_empty() {
             out.push('(');
             self.joined(&arguments, ", ", out);
@@ -432,12 +429,12 @@ impl Printer<'_> {
             }
             "argument_list" => {
                 out.push('(');
-                self.joined(&named(node), ", ", out);
+                self.joined(&code_children(node), ", ", out);
                 out.push(')');
             }
             "type_arguments" => {
                 out.push('<');
-                self.joined(&named(node), ", ", out);
+                self.joined(&code_children(node), ", ", out);
                 out.push('>');
             }
             "object_creation_expression" => {
@@ -490,7 +487,7 @@ impl Printer<'_> {
             }
             "array_initializer" | "element_value_array_initializer" => {
                 out.push('{');
-                self.joined(&named(node), ", ", out);
+                self.joined(&code_children(node), ", ", out);
                 out.push('}');
             }
             "array_access" => {
@@ -502,12 +499,12 @@ impl Printer<'_> {
             }
             "parenthesized_expression" => {
                 out.push('(');
-                self.joined(&named(node), "", out);
+                self.joined(&code_children(node), "", out);
                 out.push(')');
             }
             "cast_expression" => {
                 let value = node.child_by_field_name("value");
-                let kinds: Vec<Node> = named(node).into_iter().filter(|part| Some(*part) != value).collect();
+                let kinds: Vec<Node> = code_children(node).into_iter().filter(|part| Some(*part) != value).collect();
                 out.push('(');
                 self.joined(&kinds, " & ", out);
                 out.push(')');
@@ -589,7 +586,7 @@ impl Printer<'_> {
                 }
             }
             "class_literal" => {
-                self.joined(&named(node).into_iter().filter(|part| !matches!(part.kind(), "marker_annotation" | "annotation")).collect::<Vec<_>>(), "", out);
+                self.joined(&code_children(node).into_iter().filter(|part| !matches!(part.kind(), "marker_annotation" | "annotation")).collect::<Vec<_>>(), "", out);
                 out.push_str(".class");
             }
             "array_type" => {
@@ -603,13 +600,13 @@ impl Printer<'_> {
             "wildcard" => {
                 out.push('?');
                 let lower = parts(node).iter().any(|part| part.kind() == "super");
-                if let Some(bound) = named(node).into_iter().rfind(|part| !matches!(part.kind(), "marker_annotation" | "annotation" | "super")) {
+                if let Some(bound) = code_children(node).into_iter().rfind(|part| !matches!(part.kind(), "marker_annotation" | "annotation" | "super")) {
                     out.push_str(if lower { " super " } else { " extends " });
                     self.expression(bound, out);
                 }
             }
             "annotated_type" => {
-                for part in named(node) {
+                for part in code_children(node) {
                     match part.kind() {
                         "marker_annotation" | "annotation" => {
                             out.push_str(&self.collapsed(part));

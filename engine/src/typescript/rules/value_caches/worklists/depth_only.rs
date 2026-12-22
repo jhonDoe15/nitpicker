@@ -1,6 +1,6 @@
 //! `no-depth-only-worklist`: a worklist loop bounded only by a depth limit, with no set of visited items. Ported from
 //! `no-depth-only-worklist.mts`.
-use super::loops::{calls_off_list, descendants, is_loop, name_of, worklist_of, Worklist};
+use super::loops::{calls_off_list, is_loop, name_of, worklist_of, Worklist};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::Context;
 use std::collections::HashSet;
@@ -19,11 +19,11 @@ fn is_depth_name(name: &str) -> bool {
 }
 
 fn loop_names(loop_node: Node) -> HashSet<String> {
-    descendants(loop_node)
+    loop_node.descendants()
         .into_iter()
         .filter(|node| node.is("VariableDeclarator"))
         .filter_map(|node| node.node("id"))
-        .flat_map(descendants)
+        .flat_map(|node| node.descendants())
         .filter(|node| node.is("Identifier"))
         .filter_map(|node| name_of(Some(node)))
         .collect()
@@ -38,7 +38,7 @@ fn is_depth_side(node: Node, local: &HashSet<String>) -> bool {
 
 fn checks_depth(worklist: &Worklist) -> bool {
     let local = loop_names(worklist.loop_node);
-    descendants(worklist.loop_node).into_iter().any(|node| {
+    worklist.loop_node.descendants().into_iter().any(|node| {
         let operator = node.text("operator");
         node.is("BinaryExpression")
             && operator.is_some_and(|operator| RELATIONS.contains(&operator.as_ref()))
@@ -60,7 +60,7 @@ fn appends_many(worklist: &Worklist) -> bool {
 
 fn marks_items(worklist: &Worklist) -> bool {
     let Some(body) = worklist.loop_node.node("body") else { return false };
-    let assigns_true = descendants(body).into_iter().any(|node| {
+    let assigns_true = body.descendants().into_iter().any(|node| {
         node.is("AssignmentExpression")
             && node.node("left").is_some_and(|left| left.is("MemberExpression"))
             && node.node("right").is_some_and(|right| right.is("Literal") && right.get("value") == crate::typescript::rules::support::view::Value::Bool(true))

@@ -1,9 +1,10 @@
 //! Type trees: written ones, and the ones javac makes up for `var`, lambda parameters and an anonymous class's
 //! constructor, whose depth the engine takes from the types it works out, within a span.
 use crate::engine::source::Up;
-use super::tree::{Build, parts};
+use super::tree::Build;
 use crate::engine::source::children;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 mod made;
 pub use made::UNKNOWN;
@@ -114,11 +115,11 @@ impl<'c, 't> Build<'c, 't> {
     /// `@A L<T>` a parameterized type of `@A L`.
     pub fn annotated(&mut self, annotations: &[Node<'t>], base: Option<Node<'t>>, me: Option<Node<'t>>, level: usize) {
         if let Some(generic) = base.filter(|part| part.kind() == "generic_type") {
-            let found = parts(generic);
+            let found = code_children(generic);
             let arguments = found.iter().find(|part| part.kind() == "type_arguments").copied();
             self.push(level, "PARAMETERIZED_TYPE", arguments.map(|list| list.start_byte()), Some(generic));
             self.annotated(annotations, found.first().copied(), me, level + 1);
-            for argument in arguments.map(parts).unwrap_or_default() {
+            for argument in arguments.map(code_children).unwrap_or_default() {
                 self.ty(argument, level + 1);
             }
             return;
@@ -129,7 +130,7 @@ impl<'c, 't> Build<'c, 't> {
             let dot = children(scoped).into_iter().find(|part| part.kind() == ".").map(|part| part.start_byte());
             self.push(level, "MEMBER_SELECT", dot, Some(scoped));
             level += 1;
-            base = parts(scoped).into_iter().next();
+            base = code_children(scoped).into_iter().next();
         }
         let at = if is_primitive(base) { base.map(|base| base.start_byte()) } else { annotations.first().map(|first| first.start_byte()) };
         self.push(level, "ANNOTATED_TYPE", at, me);
@@ -144,7 +145,7 @@ impl<'c, 't> Build<'c, 't> {
 
     /// The type of a creation, after the annotations written after `new`.
     pub fn created(&mut self, creation: Node<'t>, written: Node<'t>, level: usize) {
-        let annotations: Vec<Node<'t>> = parts(creation).into_iter().filter(|part| part.kind().ends_with("annotation")).collect();
+        let annotations: Vec<Node<'t>> = code_children(creation).into_iter().filter(|part| part.kind().ends_with("annotation")).collect();
         if annotations.is_empty() {
             self.ty(written, level);
         } else {
@@ -160,7 +161,7 @@ impl<'c, 't> Build<'c, 't> {
             "integral_type" | "floating_point_type" | "boolean_type" | "void_type" => self.push(level, "PRIMITIVE_TYPE", at, me),
             "array_type" => self.typed(written, &[], None, level),
             "scoped_type_identifier" | "scoped_identifier" | "field_access" => {
-                let found = parts(written);
+                let found = code_children(written);
                 let annotations: Vec<Node<'t>> = found.iter().copied().filter(|part| part.kind().ends_with("annotation")).collect();
                 let dot = children(written).into_iter().find(|part| part.kind() == ".").map(|part| part.start_byte());
                 let mut level = level;
@@ -177,18 +178,18 @@ impl<'c, 't> Build<'c, 't> {
                 }
             }
             "generic_type" => {
-                let found = parts(written);
+                let found = code_children(written);
                 let arguments = found.iter().find(|part| part.kind() == "type_arguments").copied();
                 self.push(level, "PARAMETERIZED_TYPE", arguments.map(|list| list.start_byte()), me);
                 if let Some(clazz) = found.first() {
                     self.ty(*clazz, level + 1);
                 }
-                for argument in arguments.map(parts).unwrap_or_default() {
+                for argument in arguments.map(code_children).unwrap_or_default() {
                     self.ty(argument, level + 1);
                 }
             }
             "annotated_type" => {
-                let found = parts(written);
+                let found = code_children(written);
                 if let Some(array) = found.iter().find(|part| part.kind() == "array_type") {
                     let element = array.child_by_field_name("element");
                     let layers = brackets(&array.child_by_field_name("dimensions").into_iter().collect::<Vec<_>>(), is_primitive(element));
@@ -216,7 +217,7 @@ impl<'c, 't> Build<'c, 't> {
     }
 
     pub fn wildcard(&mut self, written: Node<'t>, level: usize) {
-        let found = parts(written);
+        let found = code_children(written);
         let annotations: Vec<Node<'t>> = found.iter().copied().filter(|part| part.kind().ends_with("annotation")).collect();
         let mut level = level;
         if let Some(first) = annotations.first() {
@@ -259,14 +260,14 @@ impl<'c, 't> Build<'c, 't> {
         }
         let sized: Vec<Node<'t>> = dimensions.iter().copied().filter(|part| part.kind() == "dimensions_expr").collect();
         for size in &sized {
-            for expression in parts(*size).into_iter().filter(|part| !part.kind().ends_with("annotation")) {
+            for expression in code_children(*size).into_iter().filter(|part| !part.kind().ends_with("annotation")) {
                 self.expr(expression, level + 1);
             }
         }
-        for item in value.map(parts).unwrap_or_default() {
+        for item in value.map(code_children).unwrap_or_default() {
             self.expr(item, level + 1);
         }
-        for annotation in sized.iter().flat_map(|size| parts(*size)).filter(|part| part.kind().ends_with("annotation")) {
+        for annotation in sized.iter().flat_map(|size| code_children(*size)).filter(|part| part.kind().ends_with("annotation")) {
             self.annotation(annotation, level + 1, "TYPE_ANNOTATION");
         }
     }

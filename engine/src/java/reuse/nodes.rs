@@ -2,7 +2,8 @@
 //! TypeScript side keeps in `tree/nodes.mts`, with a missing node the grammar promises ending the file's unit pass
 //! (the guard hands the file back).
 use crate::engine::source::named_children;
-use crate::typescript::structure::reuse::trees::{TreeNode, flat, is_space, none};
+pub use crate::near::units::{at, valued};
+use crate::near::units::{TreeNode, flat, is_space, none};
 use regex::Regex;
 use std::sync::LazyLock;
 use tree_sitter::Node;
@@ -89,15 +90,6 @@ pub fn operator_of(node: Node) -> Option<String> {
 
 pub fn is_statement_node(node: Node) -> bool {
     STATEMENT_TYPES.contains(&node.kind()) || node.parent().is_some_and(|parent| parent.kind() == "block")
-}
-
-/// A tree node on the lines of `node`.
-pub fn at(kind: &'static str, node: Node, children: Vec<TreeNode>) -> TreeNode {
-    TreeNode { kind, children, start: Some(node.start_position().row as u32 + 1), end: Some(node.end_position().row as u32 + 1), ..TreeNode::default() }
-}
-
-pub fn valued(kind: &'static str, value: impl Into<String>, node: Node, children: Vec<TreeNode>) -> TreeNode {
-    TreeNode { value: Some(value.into()), ..at(kind, node, children) }
 }
 
 pub fn maybe_valued(kind: &'static str, value: Option<String>, node: Node, children: Vec<TreeNode>) -> TreeNode {

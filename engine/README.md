@@ -7,7 +7,11 @@ module to the engine and leaves PMD the rules it implements in Java (see "In a J
 
 ## Layout
 
-- `src/engine/`: language-neutral part (file walk, parallel run, findings, token duplicates).
+- `src/engine/`: language-neutral part (file walk, parallel run, findings, token duplicates). `engine::Options`
+  holds what every language reads (encoding, test-only, the request); a language's own settings sit in
+  `Options::language`, parsed and read back by that language (Java's in `src/java/settings.rs`).
+- `src/near/`: the near-duplicate search, and the units every language hands it (`src/near/units/`, see
+  "Near-duplicate units").
 - `src/java/`: Java checks on the syntax tree (a set of Checkstyle checks, facts, metrics).
 - `src/java/cpd/`: PMD CPD's Java tokens and match search, for the duplicates step (see "In a Java run").
 - `src/java/types/`: type index over class files (jars, folders, the JDK's `jmods` or `lib/modules`) and the
@@ -112,6 +116,10 @@ an XPath rule runs its group narrowed to the names given, a group named whole ru
 exits 2 (`src/java/selection.rs`). A name that is both an engine rule and a check (`ParameterName`) runs the engine
 rule; `--errorprone-only ParameterName` runs the check. The SpotBugs patterns the engine reports are listed in
 `src/java/spotbugs/patterns.txt`; a nitpicker test checks that every pattern nitpicker hands the engine is there.
+
+`structure --language <id>` and `reuse --language <id>` run the structure facts and the near-duplicate units of
+`java`, `rust` or `typescript`; the other flags and the output are those of the language's own command, which keeps
+its older name (`java-structure`, `rust-reuse`, `typescript-reuse`...).
 
 ### Findings report
 
@@ -1001,6 +1009,21 @@ definitions and imports (`packageName`, `imports`, `tokens`, `headerEnd`, `decla
 `definitions`: what `readJvmDefinitions` returns for Java, from a port of its tokenizer, in `src/java/reuse/definitions/`).
 Nitpicker reads Kotlin files, files the engine hands back and every file when the engine is off or fails with
 web-tree-sitter and the TypeScript scanner as before.
+
+## Near-duplicate units (`src/near/units/`)
+
+Every language hands `near-duplicate-search` the same `Unit` (id, file, name, lines, token count, `final`) with a
+language-neutral `TreeNode` tree of the body. A tree-sitter language fills in a `Grammar` table and gets its units
+from the one `Walker`: which node kinds are units and where their name, parameters, result type and body are; what
+each kind becomes where an expression or a statement is read (a bound or free name, a literal, a type, an opaque
+node, or a tree node of a given kind with its parts read from fields or children); which kinds are skipped,
+unwrapped, left out of a block or kept opaque; which kinds declare names; how text folds into values and snippets;
+and which characters quote a string for the token count. A kind with no shape is an `expression` of its children,
+or opaque without children; an unlisted statement is `evaluate` of its expression. `Hooks` answer the kinds a table
+cannot describe and give the unit labels and `final`. Rust (`src/rust/units.rs`) is a table and a few hooks (unary,
+reference, `?` and `.await` operators, closures, `if`, `loop`, `match`, labels, blocks). Java (`src/java/reuse/`) keeps converters that port the Java
+analyzer's web-tree-sitter converters one for one, and TypeScript builds its trees from oxc; both build the same
+`Unit` and `TreeNode`.
 
 ## Rust
 

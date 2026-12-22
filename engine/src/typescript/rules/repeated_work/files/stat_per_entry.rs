@@ -8,6 +8,7 @@ use crate::typescript::rules::repeated_work::text_of;
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::is_identifier;
 
 const RULE: &str = "no-stat-per-listed-entry";
 const STATS: &[&str] = &["lstat", "lstatSync", "stat", "statSync"];
@@ -23,25 +24,21 @@ fn is_kind_test(value: Node) -> bool {
         && member.parent().is_some_and(|call| call.is("CallExpression") && call.node("callee") == Some(member))
 }
 
-fn is_entry_name(node: Option<Node>, entry: &str) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && node.name().as_deref() == Some(entry))
-}
-
 fn ends_with_entry(path: Node, entry: &str) -> bool {
-    if is_entry_name(Some(path), entry) {
+    if is_identifier(Some(path), entry) {
         return true;
     }
     match path.kind() {
-        "CallExpression" => is_entry_name(path.list("arguments").last().copied().flatten(), entry),
+        "CallExpression" => is_identifier(path.list("arguments").last().copied().flatten(), entry),
         "TemplateLiteral" => {
             let last_quasi = path.nodes("quasis").last().copied();
             let cooked = last_quasi.and_then(|quasi| match quasi.get("value") {
                 crate::typescript::rules::support::view::Value::Node(index) => quasi.view.at(index).text("cooked").map(|text| text.into_owned()),
                 _ => None,
             });
-            is_entry_name(path.nodes("expressions").last().copied(), entry) && cooked.as_deref() == Some("")
+            is_identifier(path.nodes("expressions").last().copied(), entry) && cooked.as_deref() == Some("")
         }
-        "BinaryExpression" => is_entry_name(path.node("right"), entry),
+        "BinaryExpression" => is_identifier(path.node("right"), entry),
         _ => false,
     }
 }

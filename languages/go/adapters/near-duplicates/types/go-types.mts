@@ -3,7 +3,7 @@ import type {
   Converted,
   PlacedNode,
   ShapeNode,
-} from '../../../../java/adapters/near-duplicates/jvm-types.mts';
+} from '../../../../../shared/near-duplicates/tree-sitter/shape-types.mts';
 
 export type GoContext = {
   readonly raw: (source: Node | undefined) => Converted;

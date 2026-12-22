@@ -24,7 +24,10 @@ export function temporaryRootMaker(prefix: string): () => string {
 
 export function writeFiles(root: string, files: Readonly<Record<string, string>>): void {
   for (const [name, text] of Object.entries(files)) {
-    const file = path.join(root, name);
+    const file = path.resolve(root, name);
+    if (!file.startsWith(path.resolve(root) + path.sep)) {
+      throw new Error(`${name} is outside ${root}`);
+    }
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, text);
   }

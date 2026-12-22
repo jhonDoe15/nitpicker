@@ -869,7 +869,7 @@ imports two packages exporting one name does not compile.
 **Condition logic and copies from syntax trees.** `decided-condition`, `duplicate-branch` and
 `near-duplicate`, with `shorter-condition`, `result-slip` and `integer-slip`, read the syntax trees of the non-test, non-generated `.go` files, which the metrics
 program does not give: they come from web-tree-sitter with the tree-sitter-go grammar (MIT,
-WebAssembly, kept compressed in `languages/java/adapters/near-duplicates/grammar/` next to the Java
+WebAssembly, kept compressed in `core/tooling/tree-sitter/grammar/` next to the Java
 and Kotlin ones), in the same node shapes as the Java and Kotlin trees, so every fact the shared
 engine learns applies to Go unchanged (see [internals](internals.md#near-duplicate-engine-sharednear-duplicates)).
 Findings are `facts/decided-condition`, `facts/duplicate-branch`, `facts/near-duplicate`,

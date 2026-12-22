@@ -170,7 +170,7 @@ fn an_older_release_of_a_jdk_name_shadowed_by_a_hidden_entry_is_seen() {
 #[test]
 fn a_module_path_entry_stays_visible_when_the_flag_lists_other_entries() {
     let module = fixture("modules", "module");
-    let options = crate::engine::Options { module_path: vec![module], spotbugs_classpath: Some(Vec::new()), ..crate::engine::Options::default() };
+    let options = crate::java::settings::Settings { module_path: vec![module], spotbugs_classpath: Some(Vec::new()), ..Default::default() }.options();
     let project = super::project::build(&[], &options);
     assert!(project.index.seen("q.Mod"));
 }

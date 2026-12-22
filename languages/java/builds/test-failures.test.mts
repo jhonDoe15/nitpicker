@@ -9,7 +9,7 @@ import {
   freshReports,
   moduleName,
 } from './test-failures.mts';
-import { temporaryRootMaker } from '../__tests__/temporary-roots.mts';
+import { temporaryRootMaker } from '../../../core/test-support/temporary-roots.mts';
 
 const directory = temporaryRootMaker('nitpicker-test-failures-');
 

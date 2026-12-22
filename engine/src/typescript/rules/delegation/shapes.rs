@@ -1,8 +1,8 @@
 //! The syntax of a delegation: the call a method makes to a same-named method, the function it sits in, and
 //! the annotations that excuse it.
 use super::names::string_literal;
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const WRAPPERS: &[&str] =
     &["TSNonNullExpression", "TSAsExpression", "TSTypeAssertion", "TSSatisfiesExpression", "ChainExpression"];

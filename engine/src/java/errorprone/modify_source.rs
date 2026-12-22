@@ -5,15 +5,12 @@ use super::javac_print::printed;
 use super::owners::{is_descendant, receiver_name};
 use super::positions::preferred;
 use super::symbol_key::{SymbolKey, reference_key};
-use crate::engine::source::parent;
+use crate::engine::source::{ancestor, parent};
 use tree_sitter::Node;
+use crate::java::helpers::is_call_named;
 
 const MUTATIONS: &[&str] = &["add", "addAll", "clear", "remove", "removeAll", "retainAll"];
 const COLLECTION: &str = "java.util.Collection";
-
-fn named(context: &Context, call: Node, names: &[&str]) -> bool {
-    call.kind() == "method_invocation" && call.child_by_field_name("name").is_some_and(|name| names.contains(&context.text(name)))
-}
 
 /// `instanceMethod().onDescendantOf(owner)`.
 fn instance_on(context: &Context, call: Node, owner: &str) -> bool {
@@ -56,29 +53,18 @@ fn on_stream_source(context: &Context, root: Node, source: Node) -> bool {
         let Some(receiver) = current.child_by_field_name("object") else { return false };
         current = receiver;
     }
-    if !named(context, current, &["stream", "parallelStream"]) || !instance_on(context, current, COLLECTION) {
+    if !is_call_named(context.file, current, &["stream", "parallelStream"]) || !instance_on(context, current, COLLECTION) {
         return false;
     }
     current.child_by_field_name("object").is_some_and(|receiver| same_expression(context, receiver, source))
 }
 
-fn enclosing<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if at.kind() == kind {
-            return Some(at);
-        }
-        current = parent(at);
-    }
-    None
-}
-
 fn mutating_call(context: &Context, call: Node) {
-    if !named(context, call, MUTATIONS) || !instance_on(context, call, COLLECTION) {
+    if !is_call_named(context.file, call, MUTATIONS) || !instance_on(context, call, COLLECTION) {
         return;
     }
     let Some(mutated) = call.child_by_field_name("object") else { return };
-    let Some(lambda) = enclosing(call, "lambda_expression") else { return };
+    let Some(lambda) = ancestor(call, &["lambda_expression"]) else { return };
     let Some(root) = parent(lambda).filter(|holder| holder.kind() == "argument_list").and_then(parent) else { return };
     if on_stream_source(context, root, mutated) {
         context.report("ModifySourceCollectionInStream", call, preferred(context, call), MESSAGE);
@@ -95,7 +81,7 @@ fn mutating_reference(context: &Context, reference: Node) {
     if !kind.is_some_and(|kind| is_descendant(context, &kind.erased().name(), &[COLLECTION])) {
         return;
     }
-    let Some(root) = enclosing(reference, "method_invocation") else { return };
+    let Some(root) = ancestor(reference, &["method_invocation"]) else { return };
     if on_stream_source(context, root, qualifier) {
         context.report("ModifySourceCollectionInStream", reference, reference.start_byte(), MESSAGE);
     }

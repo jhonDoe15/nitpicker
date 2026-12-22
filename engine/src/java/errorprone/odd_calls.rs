@@ -5,10 +5,11 @@ use super::equals_methods::equals_declaration;
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
 use super::positions::{arguments, preferred};
-use crate::engine::source::{named_children, parent};
+use crate::engine::source::named_children;
 use crate::java::types::model::{OBJECT, Type};
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
+use crate::java::helpers::enclosing_method;
 
 fn name_of<'f>(context: &'f Context, call: Node) -> &'f str {
     call.child_by_field_name("name").map_or("", |name| context.text(name))
@@ -27,17 +28,6 @@ pub fn receiver_class(context: &Context, call: Node) -> Option<String> {
         }
         None => Some(resolved.declaring),
     }
-}
-
-fn enclosing_method(node: Node) -> Option<Node> {
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if matches!(at.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") {
-            return Some(at);
-        }
-        current = parent(at);
-    }
-    None
 }
 
 pub fn fuzzy_equals_in_equals(context: &Context, call: Node) {

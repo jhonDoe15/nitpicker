@@ -1,11 +1,12 @@
 //! Checks on calls into APIs that are unsafe or easy to misuse: Locale, serialization, interrupts, identity maps.
 use super::consts::{Const, constant};
 use super::fixes::Fix;
-use super::parts::{arguments, class_of, only_argument, enclosing_class, enclosing_method, name_text, new_keyword, open_paren};
+use super::parts::{arguments, class_of, only_argument, enclosing_class, name_text, new_keyword, open_paren};
 use super::qualify::qualify_type;
 use super::Context;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::java::helpers::enclosing_method;
 
 const LOCALE: &str = "java.util.Locale";
 const WELL_FORMED: &str = " They do not check their arguments for well-formedness. Prefer using Locale.forLanguageTag(String) (which takes in an IETF BCP 47-formatted string) or a Locale.Builder (which throws exceptions when the input is not well-formed).";

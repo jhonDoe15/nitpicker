@@ -2,7 +2,7 @@
 //! InjectedConstructorAnnotations, InjectScopeAnnotationOnInterfaceOrAbstractClass and InjectInvalidTargetingOnScopingAnnotation.
 use super::fixes::Fix;
 use super::gradle_managed::in_gradle_managed_type;
-use super::inject_checks::{annotation_class, annotations_of};
+use super::inject_checks::{annotation_class, annotations_of, is_one_of};
 use super::nodes::name_position;
 use super::shape::is_class;
 use super::Context;
@@ -18,10 +18,6 @@ pub(super) const TARGET: &str = "java.lang.annotation.Target";
 
 fn is_annotation(node: Node) -> bool {
     matches!(node.kind(), "annotation" | "marker_annotation")
-}
-
-fn is_one_of(context: &Context, annotation: Node, names: &[&str]) -> bool {
-    annotation_class(context, annotation).is_some_and(|class| names.contains(&class.as_str()))
 }
 
 /// The declaration an annotation is written on: javac's `getParentPath().getParentPath()` of the annotation.

@@ -1,0 +1,75 @@
+use super::{Fold, Functions, Grammar, Hooks, Kinds, Part, Shape, TreeNode, Value, units};
+use crate::engine::source::SourceFile;
+
+struct NoHooks;
+impl Hooks for NoHooks {}
+
+/// A grammar the walker has no code for, described by a table alone.
+const JAVA: Grammar = Grammar {
+    functions: Functions { kinds: &["method_declaration"], name: "name", parameters: "parameters", result: "type", body: "body", modifiers: None },
+    skipped: &["line_comment", "block_comment"],
+    expressions: &[
+        ("identifier", Shape::Name),
+        ("decimal_integer_literal", Shape::Literal("number")),
+        ("parenthesized_expression", Shape::Inner),
+        ("binary_expression", Shape::Node { kind: "binary", value: Value::Operator("operator"), parts: &[Part::Field("left"), Part::Field("right")], snippet: true }),
+    ],
+    types: Kinds { exact: &["integral_type"], suffixes: &[] },
+    statements: &[
+        ("if_statement", Shape::Node { kind: "if", value: Value::None, parts: &[Part::Field("condition"), Part::Body("consequence")], snippet: false }),
+        ("return_statement", Shape::Node { kind: "return", value: Value::None, parts: &[Part::Child(0)], snippet: false }),
+    ],
+    wrappers: &["expression_statement"],
+    ignored: &[],
+    opaque_statements: Kinds::NONE,
+    no_value: &["if_statement", "return_statement"],
+    parameter_type: "type",
+    parameters: &[("formal_parameter", Part::Field("name"))],
+    declares: &[("formal_parameter", "name")],
+    identifier: "identifier",
+    fold: Fold::Runs,
+    quotes: &['"'],
+    snippet: super::SNIPPET_LENGTH,
+};
+
+fn parse(text: &str) -> SourceFile {
+    let mut parser = tree_sitter::Parser::new();
+    parser.set_language(&tree_sitter_java::LANGUAGE.into()).expect("grammar");
+    let tree = parser.parse(text, None).expect("tree");
+    SourceFile { path: "A.java".into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new() }
+}
+
+fn kinds(tree: &TreeNode) -> String {
+    let inner: Vec<String> = tree.children.iter().map(kinds).collect();
+    let value = tree.value.as_deref().map_or_else(String::new, |value| format!("={value}"));
+    let binding = tree.binding.map_or_else(String::new, |binding| format!("@{binding}"));
+    if inner.is_empty() { format!("{}{value}{binding}", tree.kind) } else { format!("{}{value}{binding}({})", tree.kind, inner.join(" ")) }
+}
+
+#[test]
+fn a_table_alone_gives_a_grammar_its_units() {
+    let file = parse("class A {\n  int f(int a) {\n    // why\n    if (a > limit) { return a; }\n    return 1;\n  }\n  abstract int g();\n}\n");
+    let found = units(&file, "A.java", &JAVA, &NoHooks);
+    assert_eq!(found.len(), 1);
+    let unit = &found[0];
+    assert_eq!((unit.id.as_str(), unit.name.as_str(), unit.start, unit.end), ("A.java#f", "f", Some(2), Some(6)));
+    assert_eq!(
+        kinds(&unit.tree),
+        "function(type=int parameters(parameter(type=int name=a@bound)) \
+         block(if(binary=>(name=a@bound name=limit@free) block(return(name=a@bound))) return(literal=1)))"
+    );
+    assert_eq!(unit.tree.children[2].children[0].children[0].text.as_deref(), Some("a > limit"));
+}
+
+#[test]
+fn a_label_that_comes_again_is_numbered() {
+    let file = parse("class A {\n  int f(int a) { return a; }\n  int f(int b) { return b; }\n}\n");
+    let names: Vec<String> = units(&file, "A.java", &JAVA, &NoHooks).into_iter().map(|unit| unit.id).collect();
+    assert_eq!(names, ["A.java#f", "A.java#f#2"]);
+}
+
+#[test]
+fn tokens_count_words_strings_and_marks() {
+    assert_eq!(super::token_count("f(\"a b\", 'c') `d e`", &['"', '\'']), 10);
+    assert_eq!(super::token_count("f(\"a b\", 'c') `d e`", &['"', '\'', '`']), 7);
+}

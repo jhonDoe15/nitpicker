@@ -5,7 +5,7 @@ import { reactRuleIds as untypedReactRuleIds } from './eslint-config/react/react
 import { strictPresetConfig } from './eslint-config/strict.mts';
 import { defaultResolvedLayout } from './layout.mts';
 import { strictEslintRuleIds } from './eslint-config/policy/strict-rule-ids.mts';
-import { isStrictRule } from './strict-rules.mts';
+import { isTypescriptStrictRule } from './strict-rules.mts';
 
 const reactRuleIds = textsOf(untypedReactRuleIds);
 const PARAMETER_ONLY_RULE = '@typescript-eslint/no-unused-vars';
@@ -27,12 +27,12 @@ describe('strict rule ids', () => {
       ...listOf(strictBoundaryRules()).map((rule) => textOf(fieldOf(rule, 'name'))),
     ];
     expect(rules).not.toHaveLength(0);
-    expect(rules.filter((rule) => !isStrictRule(rule))).toEqual([]);
+    expect(rules.filter((rule) => !isTypescriptStrictRule(rule))).toEqual([]);
   });
 
   it('recognises every React rule as strict without listing it among the always-on rules', () => {
     expect(reactRuleIds).not.toHaveLength(0);
-    expect(reactRuleIds.filter((rule) => !isStrictRule(rule))).toEqual([]);
+    expect(reactRuleIds.filter((rule) => !isTypescriptStrictRule(rule))).toEqual([]);
     expect(reactRuleIds.filter((rule) => strictEslintRuleIds.includes(rule))).toEqual([]);
   });
 });

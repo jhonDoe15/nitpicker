@@ -3,6 +3,7 @@
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::is_identifier;
 
 const STORYBOOK_RENDERERS: [&str; 2] = ["composeStories", "composeStory"];
 const MODULE_MOCKS: [&str; 8] =
@@ -101,16 +102,12 @@ pub fn is_dom_package(specifier: &str) -> bool {
     testing_library || react_dom || DOM_PACKAGES.iter().any(|pattern| pattern.is_match(specifier))
 }
 
-fn named(node: Option<Node>, wanted: &str) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && node.name().as_deref() == Some(wanted))
-}
-
 fn first_argument(call: Node) -> Option<Node> {
     call.list("arguments").first().copied().flatten()
 }
 
 fn is_require(call: Node, callee: Node) -> bool {
-    named(Some(callee), "require") && bare(call, callee)
+    is_identifier(Some(callee), "require") && bare(call, callee)
 }
 
 fn is_test_api_module_call(callee: Node) -> bool {

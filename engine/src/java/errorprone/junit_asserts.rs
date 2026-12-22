@@ -6,12 +6,13 @@ use super::fixes::Fix;
 use super::guice::annotations;
 use super::hierarchy::closure;
 use super::junit_init::{annotated_on_overridden, enclosing_class, members, runner_annotation};
-use super::nodes::{statements, unparenthesized};
+use super::nodes::unparenthesized;
 use super::positions::arguments;
 use super::testcode::is_junit_test_code;
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 const THEORIES: &str = "org.junit.experimental.theories.Theories";
 const THEORY_TYPES: [&str; 3] = ["org.junit.experimental.theories.Theory", "org.junit.experimental.theories.DataPoint", "org.junit.experimental.theories.DataPoints"];
@@ -163,13 +164,13 @@ pub fn try_fail_throwable(context: &Context, tree: Node) {
         return;
     }
     let Some(block) = tree.child_by_field_name("body") else { return };
-    let Some(fail) = statements(block).into_iter().find(|statement| fail_or_assert(context, *statement)) else { return };
+    let Some(fail) = code_children(block).into_iter().find(|statement| fail_or_assert(context, *statement)) else { return };
     let catches: Vec<Node> = children(tree).into_iter().filter(|part| part.kind() == "catch_clause").collect();
     let [catch] = catches.as_slice() else { return };
     let Some(parameter) = children(*catch).into_iter().find(|part| part.kind() == "catch_formal_parameter") else { return };
     let Some(kind) = caught_type(context, parameter) else { return };
     let Some(handler) = catch.child_by_field_name("body") else { return };
-    if !statements(handler).is_empty() {
+    if !code_children(handler).is_empty() {
         return;
     }
     let name = parameter.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
@@ -184,7 +185,7 @@ pub fn try_fail_throwable(context: &Context, tree: Node) {
     let in_method_end = parent(tree).is_some_and(|block_parent| {
         matches!(block_parent.kind(), "block" | "constructor_body")
             && parent(block_parent).is_some_and(|owner| matches!(owner.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration"))
-            && statements(block_parent).last().is_some_and(|last| last.id() == tree.id())
+            && code_children(block_parent).last().is_some_and(|last| last.id() == tree.id())
     });
     let fix = Fix::new().delete(fail.start_byte(), fail.end_byte());
     if in_method_end {

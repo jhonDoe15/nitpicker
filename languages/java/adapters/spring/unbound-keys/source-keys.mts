@@ -6,6 +6,7 @@ import {
 } from '../../review-rules/java-sources.mts';
 import { valueOr } from '../spring-config-files.mts';
 import { closingIndex, stringLiterals } from './classes/source-structure.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { escapeRegExp } from '../typed/shared-views.mts';
 import type {
   EvaluatedKey,
@@ -120,7 +121,7 @@ function evaluated(expression: string, constants: ReadonlyMap<string, string>): 
   let value = '';
   for (const token of expression.split('+').map((part) => part.trim())) {
     const resolved =
-      /^"([^"]*)"$/u.exec(token)?.[1] ?? constants.get(token.split('.').at(-1) ?? '');
+      /^"([^"]*)"$/u.exec(token)?.[1] ?? constants.get(token.slice(token.lastIndexOf('.') + 1));
     if (resolved === undefined) {
       return { value, complete: false };
     }
@@ -137,9 +138,9 @@ function declarable(text: string): string {
   return blankedInPlace(text, TEXT_BLOCK);
 }
 
-function argumentOf(text: string, match: RegExpMatchArray): string {
-  const argument = match.at(-1) ?? '';
-  const start = (match.index ?? 0) + match[0].length - 1 - argument.length;
+function argumentOf(text: string, match: RegExpExecArray): string {
+  const argument = textOf(match.at(-1));
+  const start = match.index + match[0].length - 1 - argument.length;
   return text.slice(start, start + argument.length);
 }
 

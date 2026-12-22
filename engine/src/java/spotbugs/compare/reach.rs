@@ -4,6 +4,7 @@
 use super::super::Context;
 use crate::engine::source::{children, named_children, parent};
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::ancestor_until;
 
 const LOOPS: &[&str] = &["while_statement", "do_statement", "for_statement", "enhanced_for_statement"];
 
@@ -104,17 +105,8 @@ fn leads(context: &Context, branch: Option<Node>, follow: Point) -> Point {
 
 /// Whether the statement is inside a `finally` block, which javac copies to each way out of the `try`.
 fn finally(node: Node) -> bool {
-    let mut at = parent(node);
-    while let Some(holder) = at {
-        match holder.kind() {
-            "finally_clause" => return true,
-            "lambda_expression" | "class_body" => return false,
-            _ => at = parent(holder),
-        }
-    }
-    false
+    ancestor_until(node, &["finally_clause"], &["lambda_expression", "class_body"]).is_some()
 }
-
 /// The outcome javac knows a condition has without testing it, as it folds `&&`, `||` and `!` of constants.
 pub fn known(context: &Context, node: Node) -> Option<bool> {
     let operator = node.child_by_field_name("operator").map(|operator| operator.kind());

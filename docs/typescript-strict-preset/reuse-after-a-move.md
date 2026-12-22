@@ -32,6 +32,30 @@ for a file takes that file out of the rule, so a pair of copies that must both s
   other files, once per name and file; the identity is the name and file, so existing copies are
   baselined. The message tells an exported copy to keep one definition and import it, a private copy
   to import the exported copy when there is one, and otherwise to move to one module and import it.
+- `parallel-modules` (report-only): three or more production modules in different folders that
+  repeat the same parts, the usual result of copying a module for each case and adapting it. A part
+  is a top-level type, interface, enum or constant with the same tokens, or a function or class
+  (20 tokens or more) of the same name with at least 65% of the same tokens in
+  any order, so reordered statements and changed helpers still match. Names are compared once one
+  word of the module's path is left out of each, and the other module's path words are left out of
+  its tokens and strings, so `GoAnalyzer` with `goResourceFiles` in `go/go-analyzer.ts` matches
+  `PythonAnalyzer` with `pythonResourceFiles` in `python/python-analyzer.ts`. A family needs four
+  such parts in every module, two of them functions or classes; default exports, HTTP method
+  handlers and the route settings a framework reads from each module (`dynamic`, `revalidate`,
+  `runtime`, `metadata` and the like) do not count, and a name that more than 64 modules define is skipped. Each module is
+  reported once, for the largest family it belongs to, and the message names the other modules and
+  the shared parts: keep one module with them and pass it the parts that differ.
+- `repeated-key-table` (report-only): a hand-kept table that misses one or two of the names that
+  the tables of four or more other modules spell out in full, such as a `Record<string, string>` of
+  language titles with no `rust` while four other modules list it. A table is a top-level `const`
+  object literal, or an object literal directly inside one, with three or more name keys (string,
+  shorthand, method and accessor keys count; a key that starts with a digit or holds punctuation
+  other than `_`, `$` and `-` does not) and no spread or computed key. A reported table holds
+  values of one kind (all strings, numbers, booleans, objects, arrays, functions or names), so a
+  record of different fields with an optional one is left out; any such table counts as spelling a
+  set out. A table typed or checked (`satisfies`) as a mapped type, or as `Record<K, ...>` with `K`
+  narrower than `string`, `number` and `symbol` and not wrapped in `Partial`, is not reported, since the compiler finds its
+  missing key. The fix is one registry of the names that the tables derive from.
 - `sibling-copy-edit`: a change edits a function or class so that it drifts from a copy with the
   same name and kind in another module of the package, and leaves that copy unedited. The two must
   be at least 80% the same tokens (twice the longest common token sequence over the tokens of both)

@@ -8,6 +8,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::imports::ImportedBinding;
 use std::collections::HashMap;
+use crate::typescript::rules::support::nodes::unparenthesized_type;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum CacheKind {
@@ -28,19 +29,10 @@ fn named_in(names: &[&str], node: Option<Node>) -> bool {
     node.and_then(|node| node.name()).is_some_and(|name| names.contains(&name.as_ref()))
 }
 
-/// typescript-estree drops type parentheses, the engine's view keeps them.
-fn unparenthesized(mut node: Node) -> Node {
-    while node.is("TSParenthesizedType") {
-        let Some(inner) = node.node("typeAnnotation") else { break };
-        node = inner;
-    }
-    node
-}
-
 fn local_type_of(node: Option<Node>) -> bool {
     let Some(node) = node else { return false };
     let annotated = if node.is("TSTypeAnnotation") { node.node("typeAnnotation") } else { Some(node) };
-    let Some(inner) = annotated.map(|inner| unparenthesized(unwrapped(inner))) else { return false };
+    let Some(inner) = annotated.map(|inner| unparenthesized_type(unwrapped(inner))) else { return false };
     if inner.is("NewExpression") {
         return named_in(&LOCAL_TYPES, inner.node("callee"));
     }

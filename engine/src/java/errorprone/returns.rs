@@ -3,12 +3,13 @@ use super::Context;
 use super::fixes::Fix;
 use super::ignored_fix::{declaration_fix, report_dropped};
 use super::hierarchy::{sub_signature, super_methods};
-use super::unused::{dropped, exception_testing, function_returns_void, mocking, statements, throwing_type};
+use super::unused::{dropped, exception_testing, function_returns_void, mocking, throwing_type};
 use crate::engine::source::children;
 use crate::java::types::index::TypeIndex;
 use crate::java::types::model::{ClassInfo, Method, Type, flag};
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 const NAME: &str = "CheckReturnValue";
 const VOID: Type = Type::Primitive("void");
@@ -121,7 +122,7 @@ fn call(context: &Context, node: Node) {
     if nothing || !expected(index, declaring, method) || mocking(context, node) || exception_testing(context, node) {
         return;
     }
-    let empty = node.child_by_field_name("arguments").is_none_or(|list| statements(list).is_empty());
+    let empty = node.child_by_field_name("arguments").is_none_or(|list| code_children(list).is_empty());
     if constructor {
         let start = children(node).into_iter().find(|part| part.kind() == "new").map_or(node.start_byte(), |word| word.start_byte());
         let created = node.child_by_field_name("type").map(|kind| context.text(kind)).unwrap_or_default();

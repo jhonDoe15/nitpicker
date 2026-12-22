@@ -1,11 +1,12 @@
 //! Checks on the text and shape of a file or a statement that need little more than the tree.
 use super::fixes::Fix;
-use super::shape::{class_keyword, parts, suppressed_any};
+use super::shape::{class_keyword, suppressed_any};
 use super::values::value_name;
 use super::Context;
 use crate::engine::source::{children, parent, walk};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 const UNICODE: &str = "Using unicode escape sequences for printable ASCII characters is obfuscated, and potentially dangerous.";
 
@@ -141,7 +142,7 @@ pub fn short_circuit_boolean(context: &Context, node: Node) {
 const CONTINUE: &str = "This continue statement is redundant and can be removed. It may be misleading.";
 
 pub fn redundant_control_flow(context: &Context, node: Node) {
-    if node.kind() != "continue_statement" || parts(node).iter().any(|part| part.kind() == "identifier") {
+    if node.kind() != "continue_statement" || code_children(node).iter().any(|part| part.kind() == "identifier") {
         return;
     }
     let mut last = node;
@@ -154,7 +155,7 @@ pub fn redundant_control_flow(context: &Context, node: Node) {
             }
             "switch_block_statement_group" | "switch_rule" => return,
             "block" => {
-                if parts(holder).last().is_none_or(|end| end.id() != last.id()) {
+                if code_children(holder).last().is_none_or(|end| end.id() != last.id()) {
                     return;
                 }
             }
@@ -189,7 +190,7 @@ pub fn loop_over_char_array(context: &Context, node: Node) {
         return;
     }
     let Some(body) = node.child_by_field_name("body").filter(|body| body.kind() == "block") else { return };
-    let Some(first) = parts(body).into_iter().next() else { return };
+    let Some(first) = code_children(body).into_iter().next() else { return };
     let mut defined = false;
     walk(node, |inner| defined |= names_i(context, inner));
     let mut fixes = Vec::new();

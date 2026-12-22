@@ -2,12 +2,13 @@ import type { Node } from 'web-tree-sitter';
 import type {
   PlacedNode,
   ShapeNode,
-} from '../../../../java/adapters/near-duplicates/jvm-types.mts';
+} from '../../../../../shared/near-duplicates/tree-sitter/shape-types.mts';
 import {
   NONE,
   at,
   field,
   fields,
+  grouped,
   isList,
   labelledAt,
   literal,
@@ -16,9 +17,9 @@ import {
   operatorOf,
   present,
   required,
-} from '../../../../java/adapters/near-duplicates/tree/nodes.mts';
+} from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type { GoContext } from '../types/go-types.mts';
-import { listOf } from '../../../../java/adapters/near-duplicates/jvm-views.mts';
+import { listOf } from '../../../../../shared/near-duplicates/tree-sitter/shape-views.mts';
 
 const BLOCK = 'block';
 
@@ -27,6 +28,7 @@ export {
   at,
   field,
   fields,
+  grouped,
   isList,
   labelledAt,
   listOf,
@@ -84,14 +86,6 @@ export function typeNode(source: Node | undefined): ShapeNode {
 
 export function namedType(value: string, source: Node): PlacedNode {
   return at({ kind: 'type', value }, source);
-}
-
-export function grouped(
-  value: string,
-  source: Node,
-  children: readonly ShapeNode[] = [],
-): PlacedNode {
-  return at({ kind: 'statement', value }, source, children);
 }
 
 export function expression(

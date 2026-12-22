@@ -8,6 +8,7 @@ use crate::engine::source::{children, named_children, parent};
 use crate::java::types::model::flag;
 use std::collections::HashMap;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::ancestor_until;
 
 /// The decorators that close what they wrap: the type they wrap, and the supertypes of the decorators.
 const DECORATORS: &[(&str, &[&str])] = &[
@@ -128,19 +129,6 @@ pub fn inside_mockito_when(context: &Context, call: Node) -> bool {
         && context.resolver.resolve_call(holder).is_some_and(|found| found.method.is_static && found.declaring == "org.mockito.Mockito")
 }
 
-/// The method around, as `enclosingMethod` sees it: none inside a lambda or an anonymous class.
-fn caller(call: Node) -> Option<Node> {
-    let mut at = parent(call);
-    while let Some(node) = at {
-        match node.kind() {
-            "lambda_expression" | "object_creation_expression" => return None,
-            "method_declaration" | "constructor_declaration" => return Some(node),
-            _ => at = parent(node),
-        }
-    }
-    None
-}
-
 fn tail_position(context: &Context, call: Node) -> Option<Change> {
     let mut at = parent(call);
     let lambda = loop {
@@ -156,7 +144,7 @@ fn tail_position(context: &Context, call: Node) -> Option<Change> {
 
 /// What javac makes of the path above a call: closed, no problem (`None`), or a problem with its fix.
 pub fn closed(context: &Context, call: Node, names: &mut Names) -> Option<Change> {
-    let method = caller(call);
+    let method = ancestor_until(call, &["method_declaration", "constructor_declaration"], &["lambda_expression", "object_creation_expression"]);
     let mut prev = call;
     let mut at = up(call);
     while let Some(node) = at {

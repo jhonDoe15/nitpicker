@@ -1,9 +1,10 @@
 //! The types javac makes up for `var`, lambda parameters and an anonymous class's constructor, whose depth the
 //! engine takes from the types it works out, within a span.
-use super::super::tree::{Build, Typed, parts};
+use super::super::tree::{Build, Typed};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 /// The depth spans of a made-up constructor's parameter types and of its thrown types.
 pub type Spans = (Vec<(usize, usize)>, Vec<(usize, usize)>);
@@ -49,7 +50,7 @@ pub fn spanned(kind: Option<&Type>) -> (usize, usize) {
 impl<'c, 't> Build<'c, 't> {
     pub fn local_type(&self, declarator: Node<'t>) -> Typed<'t> {
         let value = declarator.child_by_field_name("value");
-        if value.is_some_and(|value| value.kind() == "object_creation_expression" && parts(value).iter().any(|part| part.kind() == "class_body")) {
+        if value.is_some_and(|value| value.kind() == "object_creation_expression" && code_children(value).iter().any(|part| part.kind() == "class_body")) {
             return Typed::Made(None, (1, 1));
         }
         let kind = value.and_then(|value| self.context.resolver.type_of(value));
@@ -78,7 +79,7 @@ impl<'c, 't> Build<'c, 't> {
     pub fn lambda_type(&self, parameter: Node<'t>) -> Typed<'t> {
         let list = crate::engine::source::parent(parameter);
         let lambda = list.and_then(crate::engine::source::parent).filter(|found| found.kind() == "lambda_expression");
-        let position = list.map(parts).unwrap_or_default().iter().position(|part| *part == parameter);
+        let position = list.map(code_children).unwrap_or_default().iter().position(|part| *part == parameter);
         match (lambda, position) {
             (Some(lambda), Some(position)) => self.implicit_type(lambda, position),
             _ => Typed::Made(None, UNKNOWN),
@@ -93,7 +94,7 @@ impl<'c, 't> Build<'c, 't> {
     /// constructor it calls. javac writes a thrown type as a simple or a qualified name, at the start of the file.
     pub fn anonymous_parameters(&self, creation: Node<'t>) -> Option<Spans> {
         let resolver = self.context.resolver;
-        let arguments = creation.child_by_field_name("arguments").map(parts).unwrap_or_default();
+        let arguments = creation.child_by_field_name("arguments").map(code_children).unwrap_or_default();
         let found = match creation.kind() {
             "enum_constant" => resolver.call_formals(creation).map(|(call, _)| call),
             _ => resolver.resolve_constructor(creation),

@@ -8,7 +8,7 @@ import {
   fixtureGit,
   useGitFixtures,
   writeFiles,
-} from '../test-support/git-fixtures.mts';
+} from '../../../../core/fix/test-support/git-fixtures.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
 
 await loadLanguages(['python']);

@@ -6,10 +6,11 @@ use super::hierarchy::{declared_method, formals, super_methods};
 use super::junit_init::{TEST, annotated_on_overridden, enclosing_class, is_junit4_test_class, members, runner_annotation};
 use super::nodes::name_position;
 use super::guice::annotations;
-use crate::engine::source::{ancestor, children, named_children, parent, walk};
+use crate::engine::source::{ancestor, children, parent, walk};
 use crate::java::helpers::has_modifier;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 const RUN_WITH: &str = "org.junit.runner.RunWith";
 const IGNORE: &str = "org.junit.Ignore";
@@ -162,16 +163,12 @@ pub fn junit3_test_not_run(context: &Context, method: Node) {
     context.report_fixed("JUnit3TestNotRun", method, name_position(method), message, &[fix]);
 }
 
-fn statements_of(node: Node) -> Vec<Node> {
-    named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
-
 fn last_statement(creation: Node, statement: Node) -> bool {
     let Some(holder) = ancestor(creation, &["block", "switch_block_statement_group", "switch_rule"]) else { return false };
     let list: Vec<Node> = match holder.kind() {
-        "switch_block_statement_group" => statements_of(holder).into_iter().filter(|part| part.kind() != "switch_label").collect(),
-        "switch_rule" => statements_of(holder).into_iter().filter(|part| part.kind() != "switch_label").collect(),
-        _ => statements_of(holder),
+        "switch_block_statement_group" => code_children(holder).into_iter().filter(|part| part.kind() != "switch_label").collect(),
+        "switch_rule" => code_children(holder).into_iter().filter(|part| part.kind() != "switch_label").collect(),
+        _ => code_children(holder),
     };
     list.last().is_some_and(|last| last.id() == statement.id())
 }

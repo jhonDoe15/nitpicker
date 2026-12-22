@@ -2,9 +2,9 @@
 //! cancels the very future or executor the `try` waits on, before anything but logging, and no loop runs on after it.
 //! The `pmd/SwallowedInterrupt` rule reads the same shape.
 use super::Context;
-use super::unused::statements;
 use crate::engine::source::{named_children, parent, walk};
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 pub(super) const LOOPS: [&str; 4] = ["while_statement", "do_statement", "for_statement", "enhanced_for_statement"];
 const SCOPES: [&str; 5] = ["method_declaration", "constructor_declaration", "compact_constructor_declaration", "lambda_expression", "class_body"];
@@ -50,7 +50,7 @@ fn waited<'c>(context: &'c Context, attempt: Node) -> Vec<&'c str> {
 fn leaves_loops(attempt: Node, block: Node) -> bool {
     let around = std::iter::successors(parent(attempt), |at| parent(*at)).take_while(|at| !SCOPES.contains(&at.kind()));
     let loops = around.filter(|at| LOOPS.contains(&at.kind())).count();
-    let last = statements(block).last().copied();
+    let last = code_children(block).last().copied();
     let exits = last.is_some_and(|last| matches!(last.kind(), "return_statement" | "throw_statement"));
     let breaks = last.is_some_and(|last| last.kind() == "break_statement" && named_children(last).is_empty());
     let holder = parent(attempt).map(|holder| if holder.kind() == "block" { parent(holder) } else { Some(holder) }).flatten();
@@ -64,7 +64,7 @@ pub(super) fn cancels(context: &Context, attempt: Node, block: Node) -> bool {
         return false;
     }
     let names = waited(context, attempt);
-    let first = statements(block).into_iter().find(|statement| !logs(context, *statement));
+    let first = code_children(block).into_iter().find(|statement| !logs(context, *statement));
     first.and_then(call_of).is_some_and(|part| {
         let given = part.child_by_field_name("arguments").and_then(|list| named_children(list).into_iter().find(|inner| !inner.kind().ends_with("comment")));
         let stops = called(part, context, "shutdownNow", 0) && owner_is(context, part, "java.util.concurrent.ExecutorService");

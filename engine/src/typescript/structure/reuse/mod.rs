@@ -27,7 +27,7 @@ pub struct FileFacts {
     pub dynamic_imports: Vec<String>,
     pub exports: modules::Exports,
     pub jsx_tags: Vec<String>,
-    pub near_duplicate_units: Vec<units::Unit>,
+    pub near_duplicate_units: Vec<crate::near::units::Unit>,
 }
 
 /// `file` must have been parsed with its tokens kept.
