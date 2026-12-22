@@ -232,6 +232,27 @@ describe('analyzer budgets scaled with project size', () => {
     expect(memoryEstimate({}, root)).toEqual({ total: 0, ownProcess: 0 });
   });
 
+  it('counts reached folders into its own process only while that process holds the program', () => {
+    const { root } = git.createGitRepository(
+      { ...sources(500), 'packages/kit/a.ts': '', 'packages/kit/b.ts': '' },
+      { prefix: 'nitpicker-memory-' },
+    );
+    const memoryScale = {
+      perThousandFilesMegabytes: 1000,
+      programMegabytes: 2000,
+      holdsProgram: () => true,
+      roots: (projectRoot: string) => [projectRoot, `${root}/packages`],
+      extensions: ['ts'],
+    };
+    const estimate = (changes: object) =>
+      memoryEstimate({ memoryScale: { ...memoryScale, ...changes } }, `${root}/src`);
+
+    expect(estimate({})).toEqual({ total: 2502, ownProcess: 2502 });
+    expect(estimate({ programInChildren: true })).toEqual({ total: 2502, ownProcess: 500 });
+    expect(estimate({ holdsProgram: () => false })).toEqual({ total: 502, ownProcess: 500 });
+    expect(estimate({ programMegabytes: 0 })).toEqual({ total: 502, ownProcess: 500 });
+  });
+
   it('counts the files of a package with its code at the root when git lists none', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-root-layout-'));
     try {

@@ -40,9 +40,15 @@ function policyConfigPath(policyRoot: string): string {
 
 async function policyConfig(policyRoot: string): Promise<Linter.Config[]> {
   const loaded: unknown = await import(pathToFileURL(policyConfigPath(policyRoot)).href);
-  return linterConfigs(
-    listOf(fieldOf(loaded, 'default')).flatMap((entry) => objectOf(entry) ?? []),
-  );
+  const build = fieldOf(loaded, 'codingStandardsConfig');
+  if (!isConfigBuilder(build)) {
+    throw new TypeError('The coding standards configuration exports no codingStandardsConfig');
+  }
+  return linterConfigs(listOf(build()).flatMap((entry) => objectOf(entry) ?? []));
+}
+
+function isConfigBuilder(value: unknown): value is () => unknown {
+  return typeof value === 'function';
 }
 
 function plainMessage(message: Linter.LintMessage): LintMessage {
