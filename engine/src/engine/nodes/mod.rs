@@ -1,5 +1,6 @@
 //! Walks that every syntax tree of the engine shares, whatever its node type: tree-sitter nodes, the ESTree view of
 //! TypeScript, the compiler's tables.
+pub mod java_kinds;
 pub mod sitter;
 
 /// The node and everything under it, parents before children, the children of a node in the order `children` gives.

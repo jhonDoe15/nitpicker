@@ -1,4 +1,5 @@
 //! Checks on the charset names given to strings and on equality of types that have no useful `equals`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::charsets;
 use super::fixes::Fix;
 use super::shape::{arguments, constant_text, preferred, qualify_type};
@@ -49,7 +50,7 @@ fn charset_fix(context: &Context, arg: Node, constant: &str) -> Fix {
 }
 
 pub fn string_charset(context: &Context, node: Node) {
-    let arg = match node.kind() {
+    let arg = match node.tag() {
         "method_invocation" => {
             let args = arguments(node);
             let named = node.child_by_field_name("name").is_some_and(|name| context.text(name) == "getBytes");
@@ -166,7 +167,7 @@ fn undefined_fixes(context: &Context, call: Node, receiver: Option<Node>, argume
 }
 
 pub fn undefined_equals(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let Some((receiver, argument)) = compared(context, node) else { return };

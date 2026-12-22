@@ -1,5 +1,6 @@
 //! StaticMockMember and MutableGuiceModule: Error Prone offers their fix only when the compile still succeeds with it
 //! (`SuggestedFixes.compilesWithFix`), which the engine answers from how the run's code uses the field.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fix_helpers::{add_modifiers, remove_modifiers};
 use super::fixes::Fix;
@@ -29,7 +30,7 @@ fn body_kind<'t>(field: Node<'t>) -> &'t str {
 }
 
 pub fn static_mock_member(context: &Context, field: Node) {
-    if !matches!(field.kind(), "field_declaration" | "constant_declaration") || !has_modifier(field, "static") {
+    if !matches!(field.tag(), "field_declaration" | "constant_declaration") || !has_modifier(field, "static") {
         return;
     }
     if !has_annotation(context, field, &["org.mockito.Mock"]) {
@@ -137,7 +138,7 @@ fn final_compiles(context: &Context, field: Node, declarator: Node, class: &str,
 }
 
 pub fn mutable_guice_module(context: &Context, field: Node) {
-    if field.kind() != "field_declaration" || has_modifier(field, "static") || context.test_only() {
+    if field.tag() != "field_declaration" || has_modifier(field, "static") || context.test_only() {
         return;
     }
     let Some(class) = owner(context, field) else { return };

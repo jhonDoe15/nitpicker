@@ -1,4 +1,5 @@
 //! FloggerSplitLogStatement: a method or variable of a Flogger `LoggingApi` type outside the logger classes.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::junit_init::enclosing_class;
 use super::nodes::name_position;
@@ -39,7 +40,7 @@ fn variable(context: &Context, declaration: Node, declarator: Option<Node>, name
 }
 
 pub fn flogger_split_log_statement(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_declaration" => {
             let returns = node.child_by_field_name("type").and_then(|kind| context.resolver.type_node(kind));
             if returns.is_some_and(|kind| logging_api(context, &kind)) && outside_loggers(context, node) {

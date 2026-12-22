@@ -1,4 +1,5 @@
 //! Whether a variable is final or effectively final, and the renaming fixes of a local variable.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::Context;
 use crate::engine::source::{children, named_children, parent, walk};
@@ -90,7 +91,7 @@ pub fn assignments(context: &Context, scope: Node, name: &str, after: usize) -> 
         if node.start_byte() < after {
             return;
         }
-        let target = match node.kind() {
+        let target = match node.tag() {
             "assignment_expression" => node.child_by_field_name("left"),
             "update_expression" => node.named_child(0),
             _ => None,

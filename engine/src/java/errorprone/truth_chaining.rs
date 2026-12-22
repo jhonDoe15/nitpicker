@@ -1,4 +1,5 @@
 //! ChainedAssertionLosesContext: `assertThat(...)` inside a `Subject` method should use `check(...)`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::fixes::Fix;
@@ -137,7 +138,7 @@ fn select_position(call: Node) -> usize {
 }
 
 pub fn chained_assertion_loses_context(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else { return };

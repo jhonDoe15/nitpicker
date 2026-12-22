@@ -1,5 +1,6 @@
 //! PreconditionsCheckNotNullRepeated, PrimitiveArrayPassedToVarargsMethod, PrimitiveAtomicReference and the proto
 //! `getSeconds` / `getNanos` checks.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::fixes::Fix;
 use super::lookup::field_of;
@@ -15,7 +16,7 @@ use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 pub fn preconditions_check_not_null_repeated(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !static_on_class(context, call, "com.google.common.base.Preconditions", &["checkNotNull"]) {
+    if call.tag() != "method_invocation" || !static_on_class(context, call, "com.google.common.base.Preconditions", &["checkNotNull"]) {
         return;
     }
     let args = arguments(call);
@@ -35,7 +36,7 @@ pub fn preconditions_check_not_null_repeated(context: &Context, call: Node) {
 }
 
 pub fn primitive_array_passed_to_varargs_method(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(call) else { return };
@@ -76,7 +77,7 @@ fn unboxes(context: &Context, at: Node, kind: &Type) -> bool {
 }
 
 pub fn primitive_atomic_reference(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| !matches!(context.text(name), "compareAndSet" | "weakCompareAndSet")) {
+    if call.tag() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| !matches!(context.text(name), "compareAndSet" | "weakCompareAndSet")) {
         return;
     }
     if !receiver_name(context, call, false).is_some_and(|owner| is_descendant(context, &owner, &["java.util.concurrent.atomic.AtomicReference"])) {
@@ -197,7 +198,7 @@ fn scan(context: &Context, node: Node, primary: Node, class: &str, seconds: &str
 }
 
 fn proto_get_nanos(context: &Context, call: Node, check: &'static str, class: &str, message: &str) {
-    if call.kind() != "method_invocation" || !instance_on_exact_class(context, call, class, &["getNanos"]) {
+    if call.tag() != "method_invocation" || !instance_on_exact_class(context, call, class, &["getNanos"]) {
         return;
     }
     if nearby_scope(call).into_iter().any(|tree| scan(context, tree, call, class, "getSeconds")) {

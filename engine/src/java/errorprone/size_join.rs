@@ -1,4 +1,5 @@
 //! StringJoin, SizeGreaterThanOrEqualsZero, ThrowIfUncheckedKnownChecked and PreconditionsInvalidPlaceholder.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::static_on_class;
 use super::fixes::Fix;
 use super::owners::{is_descendant, receiver_name};
@@ -48,7 +49,7 @@ const WITH_IS_EMPTY: [&str; 11] = [
 ];
 
 pub fn string_join(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !static_on_class(context, node, "java.lang.String", &["join"]) {
+    if node.tag() != "method_invocation" || !static_on_class(context, node, "java.lang.String", &["join"]) {
         return;
     }
     let args = arguments(node);
@@ -102,7 +103,7 @@ fn is_proto_count(context: &Context, call: Node) -> bool {
 }
 
 pub fn size_greater_than_or_equals_zero(context: &Context, node: Node) {
-    if node.kind() != "binary_expression" {
+    if node.tag() != "binary_expression" {
         return;
     }
     let (Some(operator), Some(left), Some(right)) = (node.child_by_field_name("operator"), node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
@@ -186,7 +187,7 @@ fn union_alternatives(context: &Context, expression: Node) -> Option<Vec<Type>> 
 }
 
 pub fn throw_if_unchecked_known_checked(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !static_on_class(context, node, "com.google.common.base.Throwables", &["throwIfUnchecked", "propagateIfPossible"]) {
+    if node.tag() != "method_invocation" || !static_on_class(context, node, "com.google.common.base.Throwables", &["throwIfUnchecked", "propagateIfPossible"]) {
         return;
     }
     let args = arguments(node);
@@ -217,7 +218,7 @@ fn expected_arguments(format: &str) -> usize {
 }
 
 pub fn preconditions_invalid_placeholder(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(node) else { return };

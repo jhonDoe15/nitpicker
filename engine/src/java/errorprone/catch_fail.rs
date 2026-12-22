@@ -1,4 +1,5 @@
 //! CatchFail: `catch` blocks that only call `fail()` and ignore the exception.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::fix_helpers::qualify_type;
@@ -152,7 +153,7 @@ fn delete_fix(context: &Context, tree: Node, blocks: &[Node], catches: usize, ha
 }
 
 pub fn catch_fail(context: &Context, tree: Node) {
-    if !matches!(tree.kind(), "try_statement" | "try_with_resources_statement") {
+    if !matches!(tree.tag(), "try_statement" | "try_with_resources_statement") {
         return;
     }
     let catches: Vec<Node> = children(tree).into_iter().filter(|part| part.kind() == "catch_clause").collect();

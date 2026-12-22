@@ -1,4 +1,5 @@
 //! Small helpers the checks of several files share: javac positions of declarations and suppression by other names.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use crate::engine::source::children;
 use tree_sitter::Node;
@@ -16,7 +17,7 @@ pub fn suppressed_any(context: &Context, names: &[&str], node: Node) -> bool {
 }
 
 pub fn is_class(node: Node) -> bool {
-    matches!(node.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration")
+    matches!(node.tag(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration")
 }
 
 /// Where javac reports a tree: the operator of a binary, the `(` of a call, the `.` of a field access and so on.

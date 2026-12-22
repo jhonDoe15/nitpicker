@@ -1,4 +1,5 @@
 //! NullableOnContainingClass: a type-use nullability annotation on the outer class of a member type.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::inject_checks::{annotation_class, annotations_of};
 use super::Context;
@@ -31,7 +32,7 @@ fn handle(context: &Context, annotations: &[Node], outer_end: usize) {
 }
 
 pub fn nullable_on_containing_class(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_declaration" | "field_declaration" | "formal_parameter" | "local_variable_declaration" | "constant_declaration" | "resource" | "enhanced_for_statement" => {
             let Some(written) = node.child_by_field_name("type").filter(|written| written.kind() == "scoped_type_identifier") else { return };
             let Some(scope) = written.child(0) else { return };

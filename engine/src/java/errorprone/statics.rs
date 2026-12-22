@@ -1,4 +1,5 @@
 //! StaticQualifiedUsingExpression.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::namefixes::{Ident, find_ident};
 use super::nodes::token;
@@ -132,7 +133,7 @@ fn statement_around(node: Node) -> Option<Node> {
 }
 
 pub fn static_qualified_using_expression(context: &Context, node: Node) {
-    if !matches!(node.kind(), "field_access" | "method_invocation") {
+    if !matches!(node.tag(), "field_access" | "method_invocation") {
         return;
     }
     let Some(object) = node.child_by_field_name("object") else { return };

@@ -7,6 +7,7 @@
 //! `types::super_wildcards`). Otherwise the written sites are reported here. A site whose type comes from inference or
 //! from a declaration elsewhere is reported by Error Prone only if a type with such an argument can reach it; where
 //! the file's taint (`unsafe_wildcard_taint`) says it can, the file goes back to Error Prone.
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::Up;
 use super::Context;
 use super::unsafe_wildcard_rule::{Verdict, check, has_lower_bound};
@@ -70,7 +71,7 @@ fn written_sites<'t>(context: &'t Context<'t>, root: Node<'t>, taint: &Taint, si
                 None => *unsure = true,
             }
         };
-        match node.kind() {
+        match node.tag() {
             "superclass" | "super_interfaces" | "extends_interfaces" => {
                 let list = named_children(node);
                 let types = list.iter().flat_map(|part| if part.kind() == "type_list" { named_children(*part) } else { vec![*part] });
@@ -123,10 +124,10 @@ fn written_sites<'t>(context: &'t Context<'t>, root: Node<'t>, taint: &Taint, si
 fn null_sites<'t>(targets: &Targets<'t>, root: Node<'t>, taint: &Taint, sites: &mut Vec<Site<'t>>, unsure: &mut bool) {
     let mut seen = HashSet::new();
     walk(root, |node| {
-        if node.kind() == "switch_expression" && null_switch(node) {
+        if node.tag() == "switch_expression" && null_switch(node) {
             *unsure = true;
         }
-        if node.kind() != "null_literal" {
+        if node.tag() != "null_literal" {
             return;
         }
         let expression = outermost(node);

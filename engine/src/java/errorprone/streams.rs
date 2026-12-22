@@ -1,4 +1,5 @@
 //! StreamResourceLeak: streams of `Files` that must be closed, with Error Prone's combined per-method fix.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{children, named_children, parent};
@@ -14,7 +15,7 @@ enum Outcome {
 }
 
 pub fn stream_resource_leak(context: &Context, node: Node) {
-    if !matches!(node.kind(), "method_declaration" | "constructor_declaration") {
+    if !matches!(node.tag(), "method_declaration" | "constructor_declaration") {
         return;
     }
     let Some(body) = node.child_by_field_name("body") else { return };
@@ -36,10 +37,10 @@ pub fn stream_resource_leak(context: &Context, node: Node) {
 
 fn scan<'t>(context: &Context, node: Node<'t>, visit: &mut impl FnMut(Node<'t>)) {
     for child in children(node) {
-        if matches!(child.kind(), "method_declaration" | "constructor_declaration") {
+        if matches!(child.tag(), "method_declaration" | "constructor_declaration") {
             continue;
         }
-        if child.kind() == "method_invocation" && matching(context, child) {
+        if child.tag() == "method_invocation" && matching(context, child) {
             visit(child);
         }
         scan(context, child, visit);

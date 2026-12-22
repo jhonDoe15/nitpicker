@@ -1,4 +1,5 @@
 //! Checks about threads and the locks around them.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::inference::created_arguments;
 use super::nodes::{name_position, position, token};
@@ -45,7 +46,7 @@ fn is_singleton(context: &Context, class: Node) -> bool {
 }
 
 pub fn thread_local_usage(context: &Context, node: Node) {
-    if node.kind() != "object_creation_expression" {
+    if node.tag() != "object_creation_expression" {
         return;
     }
     let Some(Type::Class(created, _)) = node.child_by_field_name("type").and_then(|kind| context.resolver.type_node(kind)) else { return };
@@ -71,7 +72,7 @@ pub fn thread_local_usage(context: &Context, node: Node) {
 }
 
 pub fn thread_priority_check(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let name = call_name(context, node);
@@ -143,7 +144,7 @@ fn in_loop(node: Node) -> bool {
 }
 
 pub fn wait_not_in_loop(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let name = call_name(context, node);
@@ -196,7 +197,7 @@ fn is_test_class(context: &Context, class: Node) -> bool {
 }
 
 pub fn input_stream_slow_multibyte_read(context: &Context, node: Node) {
-    if !matches!(node.kind(), "class_declaration" | "object_creation_expression") || (node.kind() == "object_creation_expression" && token(node, "class_body").is_none()) {
+    if !matches!(node.tag(), "class_declaration" | "object_creation_expression") || (node.tag() == "object_creation_expression" && token(node, "class_body").is_none()) {
         return;
     }
     let Some(class) = context.resolver.scope.names.get(&node.id()) else { return };

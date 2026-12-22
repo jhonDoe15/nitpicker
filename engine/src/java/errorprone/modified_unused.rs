@@ -1,4 +1,5 @@
 //! ModifiedButNotUsed: a collection or builder that is filled but never read.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::positions::{arguments, enclosing_statement, preferred};
@@ -214,7 +215,7 @@ fn build_fixes(context: &Context, removals: &[Node], sites: &[Node]) -> Vec<Fix>
 }
 
 pub fn modified_but_not_used(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "local_variable_declaration" => {
             for declarator in declarators(node) {
                 variable(context, node, declarator);

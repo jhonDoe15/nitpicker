@@ -1,4 +1,5 @@
 //! `NullnessUtils.hasDefinitelyNullBranch` and DereferenceWithNullBranch.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::positions::arguments;
@@ -143,7 +144,7 @@ fn is_type_name(context: &Context, expression: Node) -> bool {
 }
 
 pub fn dereference_with_null_branch(context: &Context, node: Node) {
-    let (object, dot) = match node.kind() {
+    let (object, dot) = match node.tag() {
         "field_access" => (node.child_by_field_name("object"), children(node).into_iter().find(|part| !part.is_named() && part.kind() == ".")),
         "method_invocation" => (node.child_by_field_name("object"), children(node).into_iter().find(|part| !part.is_named() && part.kind() == ".")),
         _ => return,

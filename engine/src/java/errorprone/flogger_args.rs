@@ -1,4 +1,5 @@
 //! FloggerArgumentToString: arguments converted to strings before they reach a formatting method.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_consts::lenient_position;
 use super::call_match::static_on_class;
@@ -239,7 +240,7 @@ fn unwrap_arguments(context: &Context, call: Node, format: &str, args: &[Node]) 
 }
 
 pub fn flogger_argument_to_string(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let list = arguments(call);

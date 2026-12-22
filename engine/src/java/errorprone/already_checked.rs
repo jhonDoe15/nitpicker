@@ -1,4 +1,5 @@
 //! AlreadyChecked: a condition repeats what an enclosing `if` or conditional expression, or an earlier early exit, settled.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::already_pure::{Ce, Constants};
 use super::shape::preferred;
@@ -275,18 +276,18 @@ impl<'c, 'a> Scanner<'c, 'a> {
 
     fn visit_children(&mut self, node: Node<'c>) {
         for child in children(node) {
-            if child.is_named() && !child.kind().ends_with("comment") {
+            if child.is_named() && !child.tag().ends_with("comment") {
                 self.visit(child);
             }
         }
     }
 
     fn visit(&mut self, node: Node<'c>) {
-        if SUPPRESSIBLE.contains(&node.kind()) && self.context.suppressed(NAME, node) {
+        if SUPPRESSIBLE.contains(&node.tag()) && self.context.suppressed(NAME, node) {
             return;
         }
         self.check(node);
-        match node.kind() {
+        match node.tag() {
             "if_statement" => self.branches(node, "consequence", "alternative"),
             "ternary_expression" => self.branches(node, "consequence", "alternative"),
             "return_statement" | "throw_statement" => {

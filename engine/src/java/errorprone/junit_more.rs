@@ -1,5 +1,6 @@
 //! JUnit 3 and JUnit 4 mix-ups and incompatible assertions: JUnit3FloatingPointComparisonWithoutDelta, JUnit4ClassUsedInJUnit3,
 //! JUnitAmbiguousTestClass and JUnitIncompatibleType.
+use crate::engine::nodes::java_kinds::Tag;
 use super::array_calls::variable_bound;
 use super::call_match::static_on_class;
 use super::compat::{compatibility, pretty, qualified};
@@ -43,7 +44,7 @@ fn can_be_converted_to_junit4(types: &[Type]) -> bool {
 }
 
 pub fn junit3_floating_point_comparison_without_delta(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !static_on_class(context, call, "junit.framework.TestCase", &["assertEquals"]) {
+    if call.tag() != "method_invocation" || !static_on_class(context, call, "junit.framework.TestCase", &["assertEquals"]) {
         return;
     }
     let list = arguments(call);
@@ -84,7 +85,7 @@ fn report_junit4(context: &Context, node: Node, at: usize, rejected: &str) {
 }
 
 pub fn junit4_class_used_in_junit3(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => {
             let Some(resolved) = context.resolver.resolve_call(node).filter(|resolved| resolved.method.is_static) else { return };
             let owner = if node.child_by_field_name("object").is_some() { resolved.receiver.erased().name() } else { resolved.declaring };
@@ -109,10 +110,10 @@ pub fn junit4_class_used_in_junit3(context: &Context, node: Node) {
 const AMBIGUOUS: &str = "Test class inherits from JUnit 3's TestCase but has JUnit 4 @Test or @RunWith annotations.";
 
 pub fn junit_ambiguous_test_class(context: &Context, class: Node) {
-    if class.kind() == "class_declaration" && is_ambiguous_junit_version(context, class) {
+    if class.tag() == "class_declaration" && is_ambiguous_junit_version(context, class) {
         context.report_fixed("JUnitAmbiguousTestClass", class, class_position(class), AMBIGUOUS, &[]);
     }
-    if class.kind() != "object_creation_expression" {
+    if class.tag() != "object_creation_expression" {
         return;
     }
     let Some(body) = children(class).into_iter().find(|part| part.kind() == "class_body") else { return };
@@ -175,7 +176,7 @@ fn check_compatibility(context: &Context, call: Node, target: &Type, source: &Ty
 }
 
 pub fn junit_incompatible_type(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else { return };

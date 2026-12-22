@@ -1,4 +1,5 @@
 //! Protocol buffer checks: private security contract fields, string fields compared by reference, `ordinal()` on enums.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::operators::operator;
 use super::parts::preferred;
@@ -24,7 +25,7 @@ fn is_private_field_call(context: &Context, call: Node) -> bool {
 }
 
 pub fn private_security_contract_proto_access(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !is_private_field_call(context, node) {
+    if node.tag() != "method_invocation" || !is_private_field_call(context, node) {
         return;
     }
     if super::call_consts::package_starts_with(context, PACKAGE) {
@@ -45,7 +46,7 @@ fn proto_string_method(context: &Context, operand: Node) -> bool {
 }
 
 pub fn proto_string_field_reference_equality(context: &Context, node: Node) {
-    if node.kind() != "binary_expression" {
+    if node.tag() != "binary_expression" {
         return;
     }
     let Some(own) = operator(node).filter(|own| matches!(context.text(*own), "==" | "!=")) else { return };
@@ -61,7 +62,7 @@ pub fn proto_string_field_reference_equality(context: &Context, node: Node) {
 }
 
 pub fn protocol_buffer_ordinal(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "ordinal") {
+    if node.tag() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "ordinal") {
         return;
     }
     if context.resolver.matches_sig(node, "com.google.protobuf.Internal.EnumLite#ordinal()") {

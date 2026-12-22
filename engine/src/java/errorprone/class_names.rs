@@ -1,4 +1,5 @@
 //! ClassName, ComparableType and AutoFactoryAtInject: checks on a file's top-level classes and their annotations.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::compat::pretty;
 use super::fixes::Fix;
@@ -64,8 +65,8 @@ fn comparable_erasure(context: &Context, written: Node, argument: &Type) -> Type
 }
 
 pub fn comparable_type(context: &Context, node: Node) {
-    let anonymous = node.kind() == "object_creation_expression" && children(node).iter().any(|part| part.kind() == "class_body");
-    if !(TYPES.contains(&node.kind()) || anonymous) {
+    let anonymous = node.tag() == "object_creation_expression" && children(node).iter().any(|part| part.tag() == "class_body");
+    if !(TYPES.contains(&node.tag()) || anonymous) {
         return;
     }
     let comparable = implemented(context, node).into_iter().find_map(|written| {
@@ -89,7 +90,7 @@ const INJECT: [&str; 3] = ["com.google.inject.Inject", "javax.inject.Inject", "j
 const AUTO_FACTORY: &str = "com.google.auto.factory.AutoFactory";
 
 pub fn auto_factory_at_inject(context: &Context, annotation: Node) {
-    if !matches!(annotation.kind(), "annotation" | "marker_annotation") {
+    if !matches!(annotation.tag(), "annotation" | "marker_annotation") {
         return;
     }
     let Some(constructor) = parent(annotation).and_then(parent).filter(|declaration| matches!(declaration.kind(), "constructor_declaration" | "compact_constructor_declaration")) else { return };
