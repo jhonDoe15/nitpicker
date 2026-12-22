@@ -9,6 +9,7 @@ use super::scope::{Resolver, class_at, enclosing_type, enclosing_types};
 use crate::engine::source::children;
 use tree_sitter::Node;
 mod bodies;
+mod bounds;
 mod rejected;
 mod refusals;
 pub use refusals::{Guard, Kept};
@@ -1155,7 +1156,8 @@ impl<'a> Resolver<'a> {
                     Some(info) if info.is_interface => vec![Type::class(&owner)],
                     _ => vec![self.type_of_super(&owner)?],
                 },
-                Receiver::Value(owner @ Type::Class(..)) => {
+                Receiver::Value(owner @ (Type::Class(..) | Type::Variable(_))) => {
+                    let owner = self.member_owner(object, owner, name, true);
                     raw = self.raw(&owner);
                     vec![owner]
                 }
@@ -2552,7 +2554,7 @@ impl<'a> Resolver<'a> {
                 let field = self.file.text_of(expression.field("field")?);
                 match self.receiver(object)? {
                     Receiver::Value(Type::Array(_)) if field == "length" => Some(Type::Primitive("int")),
-                    Receiver::Value(owner @ Type::Class(..)) => self.field_of(&owner, field),
+                    Receiver::Value(owner @ (Type::Class(..) | Type::Variable(_))) => self.field_of(&self.member_owner(object, owner, field, false), field),
                     Receiver::Static(owner) => self.field_of(&Type::class(&owner), field),
                     _ => None,
                 }
