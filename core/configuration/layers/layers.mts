@@ -7,12 +7,14 @@ import type { ConfigLayer } from '../../../shared/values/config-types.mts';
 import { fieldOf, isPlainObject, messageOf, textOf } from '../../../shared/values/readers.mts';
 import { validateExtends } from './settings.mts';
 
+const BYTE_ORDER_MARK = /^\uFEFF/u;
+
 type Extension = { readonly file: string; readonly label: string; readonly from: ConfigLayer };
 
 export function parseConfigFile(file: string, label: string): unknown {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(readFileSync(file, 'utf8'));
+    parsed = JSON.parse(readFileSync(file, 'utf8').replace(BYTE_ORDER_MARK, ''));
   } catch (error) {
     throw new Error(`${label} is not valid JSON: ${messageOf(error)}`, { cause: error });
   }

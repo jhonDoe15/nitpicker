@@ -78,6 +78,9 @@ Nothing was analyzed.
 number`, `analyzers entry "x" clashes with another analyzer name`, or `"base" cannot be ...`.
 Exit code 2.
 
+A config under a name that is not read, such as `nitpicker.config.jsonc` or `.nitpickerrc`, is
+reported as `<name> is not read`: rename it to `nitpicker.config.json`, which is plain JSON.
+
 **Cause.** The config file is read before anything runs, and any unknown key, wrong type or value, or
 key that the chosen preset does not support is an error. A key is never ignored silently.
 

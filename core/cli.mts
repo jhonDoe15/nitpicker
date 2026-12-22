@@ -170,6 +170,7 @@ async function runLoaded(
   { currentProjectRoot, config }: Pick<ConfiguredRun, 'currentProjectRoot' | 'config'>,
 ): Promise<number> {
   const { options } = cli;
+  writeNotes(cli.stderr, misnamedConfigNotes(currentProjectRoot));
   writePresetHint(cli.stderr, config, currentProjectRoot);
   const { presetSet, headPolicy, analyzers } = configuredWithTestFiles(cli, {
     config,
