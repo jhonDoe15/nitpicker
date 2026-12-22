@@ -43,12 +43,12 @@ type Member = {
   readonly group: string;
   readonly definition: ReuseDefinition;
 };
-type Cluster = {
+export type Cluster = {
   readonly key: string;
   readonly members: readonly Member[];
   readonly files: Set<string>;
 };
-type Family = { readonly files: readonly string[]; readonly shared: readonly Cluster[] };
+export type Family = { readonly files: readonly string[]; readonly shared: readonly Cluster[] };
 
 function groupOf({ kind, entry, exported, name, tokens }: ReuseDefinition): string | undefined {
   if (entry || (exported && ROUTE_SETTINGS.has(name))) {
@@ -97,10 +97,10 @@ function neutralCache(): Neutral {
 }
 
 function canMatch(left: Member, right: Member): boolean {
-  const [shorter, longer] = [left, right]
-    .map(({ definition }) => definition.tokens.length)
-    .sort((first, second) => first - second);
-  const bound = (2 * (shorter ?? 0)) / ((shorter ?? 0) + (longer ?? 0));
+  const lengths = [left, right].map(({ definition }) => definition.tokens.length);
+  const shorter = Math.min(...lengths);
+  const longer = Math.max(...lengths);
+  const bound = (2 * shorter) / (shorter + longer);
   const sized = left.group === 'code' ? bound >= MIN_CODE_SIMILARITY : shorter === longer;
   return left.folder !== right.folder && sized;
 }
@@ -118,13 +118,13 @@ function isSame(left: Member, right: Member, neutral: Neutral): boolean {
 
 function component(
   start: Member,
-  links: ReadonlyMap<Member, readonly Member[]>,
+  linksOf: (member: Member) => readonly Member[],
   seen: Set<Member>,
 ): Member[] {
   const found = [start];
   seen.add(start);
   for (const member of found) {
-    const next = (links.get(member) ?? []).filter((other) => !seen.has(other));
+    const next = linksOf(member).filter((other) => !seen.has(other));
     for (const other of next) {
       seen.add(other);
       found.push(other);
@@ -134,14 +134,10 @@ function component(
 }
 
 function components(members: readonly Member[], neutral: Neutral): Member[][] {
-  const links = new Map(
-    members.map((member) => [
-      member,
-      members.filter((other) => other !== member && isSame(member, other, neutral)),
-    ]),
-  );
+  const linksOf = (member: Member) =>
+    members.filter((other) => other !== member && isSame(member, other, neutral));
   const seen = new Set<Member>();
-  return members.flatMap((member) => (seen.has(member) ? [] : [component(member, links, seen)]));
+  return members.flatMap((member) => (seen.has(member) ? [] : [component(member, linksOf, seen)]));
 }
 
 function bucketClusters(key: string, members: readonly Member[]): Cluster[] {
@@ -176,7 +172,7 @@ function isFamily(files: readonly string[], shared: readonly Cluster[]): boolean
   );
 }
 
-function families(clusters: readonly Cluster[]): Family[] {
+export function families(clusters: readonly Cluster[]): Family[] {
   const byFile = Map.groupBy(
     clusters.flatMap((cluster) => [...cluster.files].map((file) => ({ file, cluster }))),
     ({ file }) => file,
@@ -196,7 +192,7 @@ function families(clusters: readonly Cluster[]): Family[] {
   return [...found.values()];
 }
 
-function isBetter(candidate: Family, current: Family | undefined): boolean {
+export function isBetter(candidate: Family, current: Family | undefined): boolean {
   return (
     current === undefined ||
     candidate.files.length > current.files.length ||

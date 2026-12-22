@@ -16,11 +16,18 @@ type KeySet = { readonly keys: readonly string[]; readonly files: ReadonlySet<st
 type Gap = { readonly set: KeySet; readonly missing: readonly string[]; readonly others: string[] };
 
 function fullSets(tables: readonly KeyTable[]): KeySet[] {
-  const grouped = Map.groupBy(tables, ({ keys }) => keys.toSorted(byText).join('\0'));
-  return [...grouped.values()].map((group) => ({
-    keys: group[0]?.keys ?? [],
-    files: new Set(group.map(({ file }) => file)),
-  }));
+  const sets = new Map<string, { readonly keys: string[]; readonly files: Set<string> }>();
+  for (const { keys, file } of tables) {
+    const sorted = keys.toSorted(byText);
+    const id = sorted.join('\0');
+    const known = sets.get(id);
+    if (known === undefined) {
+      sets.set(id, { keys: sorted, files: new Set([file]) });
+    } else {
+      known.files.add(file);
+    }
+  }
+  return [...sets.values()];
 }
 
 function gapOf(table: KeyTable, set: KeySet): Gap | undefined {
@@ -36,13 +43,15 @@ function gapOf(table: KeyTable, set: KeySet): Gap | undefined {
     : undefined;
 }
 
-function isCloser(candidate: Gap, current: Gap | undefined): boolean {
+function closeness(candidate: Gap, current: Gap): number {
   return (
-    current === undefined ||
-    candidate.others.length > current.others.length ||
-    (candidate.others.length === current.others.length &&
-      candidate.missing.length < current.missing.length)
+    candidate.others.length - current.others.length ||
+    current.missing.length - candidate.missing.length
   );
+}
+
+function isCloser(candidate: Gap, current: Gap | undefined): boolean {
+  return current === undefined || closeness(candidate, current) > 0;
 }
 
 function closestGap(table: KeyTable, sets: readonly KeySet[]): Gap | undefined {

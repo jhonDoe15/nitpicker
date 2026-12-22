@@ -58,6 +58,16 @@ describe('shallow-module', () => {
     );
   });
 
+  it('names the default package and leaves its symbol out', () => {
+    const [finding] = run([row(SERVICE, '', true)]);
+
+    expect([
+      finding?.identity,
+      finding?.symbol,
+      finding?.message.split(' is a shallow')[0],
+    ]).toEqual(['shallow-module:', undefined, 'The default package']);
+  });
+
   it('leaves out a package the project lists as an exception', () => {
     const policy = { exceptions: [{ rule: 'shallow-module', paths: [SERVICE], reason: 'facade' }] };
     expect(run([row(SERVICE, 'shop.service', true)], policy)).toEqual([]);

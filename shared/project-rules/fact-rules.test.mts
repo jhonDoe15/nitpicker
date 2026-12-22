@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DESIGN_RULE_IDS, designRules } from './design/design-rules.mts';
-import { factRuleSettings } from './fact-rules.mts';
+import { enforcementOf, factRuleSettings } from './fact-rules.mts';
+import type { LanguageColumns } from './typed/rule-types.mts';
 
 const LAYOUT = ['layout.sharedRoots', 'layout.featureRoots'];
 
@@ -33,5 +34,22 @@ describe('designRules', () => {
       'mutable-state-escape',
       'protocol-contract',
     ]);
+  });
+});
+
+describe('enforcementOf', () => {
+  const columns: LanguageColumns = { java: 'partial', python: true };
+
+  it.each([
+    ['java', 'partial'],
+    ['python', true],
+    ['kotlin', undefined],
+    ['cobol', undefined],
+  ])('reads the %s column as %s', (language, expected) => {
+    expect(enforcementOf(columns, language)).toBe(expected);
+  });
+
+  it('reads nothing without columns', () => {
+    expect(enforcementOf(undefined, 'java')).toBeUndefined();
   });
 });
