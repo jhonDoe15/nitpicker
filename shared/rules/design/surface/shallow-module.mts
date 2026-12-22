@@ -12,7 +12,8 @@ function count(row: unknown, field: string): string {
 
 function shallowMessage(row: unknown): string {
   const name = textOf(fieldOf(row, 'package'));
-  const shown = name === '' ? 'The default package' : `Package \`${name}\``;
+  const unit = textOf(fieldOf(row, 'file')).endsWith('.rs') ? 'Module' : 'Package';
+  const shown = name === '' ? 'The default package' : `${unit} \`${name}\``;
   return (
     `${shown} is a shallow module: its exported interface has ${count(row, 'interfaceMembers')} members ` +
     `(a cost of ${count(row, 'interface')}, one per member plus one per parameter) and only ` +

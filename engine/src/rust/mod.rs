@@ -2,6 +2,7 @@
 //! and custom rules with `language: rust`. Types stay with clippy.
 pub mod bindings;
 pub mod cli;
+pub mod context;
 pub mod crates;
 pub mod rules;
 pub mod structure;

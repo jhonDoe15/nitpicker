@@ -28,6 +28,18 @@ pub(in crate::rust) use resolve::Cache;
 
 use std::path::{Component, Path, PathBuf};
 
+pub fn module_name(file: &Path) -> Option<String> {
+    let file = normal(file);
+    let package = manifest::of(&file)?;
+    let (root, module) = package.home_of(&file)?;
+    let mut name = package.crate_name();
+    if root > 0 {
+        let stem = package.crates[root].root.file_stem()?.to_string_lossy();
+        name = format!("{name}[{stem}]");
+    }
+    Some(std::iter::once(name).chain(module).collect::<Vec<_>>().join("::"))
+}
+
 /// How many lookups deep a resolution may go before it gives up as unknown: re-exports of re-exports, globs of globs.
 const DEPTH: usize = 32;
 

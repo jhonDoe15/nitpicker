@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use std::collections::HashSet;
 
 const PASS: &str = "context";
-const LANGUAGES: &[&str] = &["java"];
+const LANGUAGES: &[&str] = &["java", "rust"];
 
 type Read = Result<FileUnits, (Value, Option<String>)>;
 
@@ -53,7 +53,7 @@ pub struct Model {
     pub incomplete: HashSet<String>,
 }
 
-pub fn model(project: &std::path::Path, names: &[String]) -> Model {
+fn java_model(project: &std::path::Path, names: &[String]) -> Model {
     let read: Vec<Read> = names.par_iter().map(|relative| read_java(project, relative)).collect();
     let mut model = Model { units: Vec::new(), hand_backs: Vec::new(), incomplete: HashSet::new() };
     for result in read {
@@ -66,6 +66,14 @@ pub fn model(project: &std::path::Path, names: &[String]) -> Model {
         }
     }
     model
+}
+
+fn rust_model(project: &std::path::Path, names: &[String]) -> Model {
+    let listed: Vec<crate::rust::context::Listed> = names
+        .iter()
+        .map(|shown| crate::rust::context::Listed { path: project.join(shown), shown: shown.clone() })
+        .collect();
+    crate::rust::context::model(&listed)
 }
 
 fn usage(reason: &str) -> ! {
@@ -95,6 +103,7 @@ pub fn run(args: &[String]) {
     let listed = crate::cli::args::read(&list);
     let names: Vec<String> =
         listed.lines().filter(|line| !line.trim().is_empty()).map(|line| line.replace('\\', "/")).collect();
+    let model = if language == "rust" { rust_model } else { java_model };
     let Model { units, hand_backs, incomplete } = model(&project, &names);
     let depth = super::depth::depths(&units, &incomplete);
     let output = report::facts(PASS, hand_backs, json!({ "language": language, "units": units, "depth": depth }));

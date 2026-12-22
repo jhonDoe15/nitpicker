@@ -64,11 +64,15 @@ fn given(command: &'static str, rest: &[String], flags: &[&str]) -> Given {
 }
 
 /// `rust <folder or file>... [--files <list>] [--custom-rules <path>]... [--rules <id>|custom/<id>,...] [--duplicates
-/// <tokens>] [--out <file>]`: the findings report with each function's metrics and the token duplicates. Without
+/// <tokens>] [--depth] [--out <file>]`: the findings report with each function's metrics and the token duplicates. Without
 /// `--rules` every built-in rule runs, and the custom rules of `--custom-rules`; with it, only the rules it names.
+/// `--depth` adds one row per module with its interface, implementation and shallow verdict.
 pub fn run(rest: &[String]) {
     let started = Instant::now();
-    let given = given("rust", rest, &["--custom-rules", "--rules", "--duplicates"]);
+    let mut rest = rest.to_vec();
+    let modelled = rest.iter().any(|argument| argument == "--depth");
+    rest.retain(|argument| argument != "--depth");
+    let given = given("rust", &rest, &["--custom-rules", "--rules", "--duplicates"]);
     let custom_paths: Vec<PathBuf> = given.rest.iter().filter(|(flag, _)| flag == "--custom-rules").map(|(_, value)| PathBuf::from(value)).collect();
     let named: Vec<String> = given.rest.iter().filter(|(flag, _)| flag == "--rules").flat_map(|(_, value)| value.split(',').filter(|name| !name.is_empty()).map(String::from).collect::<Vec<_>>()).collect();
     let built_in = super::rules::ids();
@@ -107,10 +111,22 @@ pub fn run(rest: &[String]) {
         extra.insert("lines".into(), result.lines.into());
         extra.insert("functions".into(), serde_json::to_value(functions).expect("json"));
         extra.insert("duplicates".into(), duplicates.into());
+        if modelled {
+            extra.insert("depth".into(), serde_json::to_value(depth(&given.files)).expect("json"));
+        }
         report::report("rust", findings, hand_backs.list(), extra)
     };
     args::emit(given.out.as_deref(), &serde_json::to_string(&value).expect("json"));
     eprintln!("{} files, {} lines, {} findings, {} functions, {} duplicates; {:.0} ms", result.files, result.lines, result.findings.len(), result.functions.len(), result.duplicates.len(), started.elapsed().as_secs_f64() * 1e3);
+}
+
+fn depth(files: &[(String, String)]) -> Vec<crate::context::depth::Depth> {
+    let listed: Vec<super::context::Listed> = files
+        .iter()
+        .map(|(path, shown)| super::context::Listed { path: PathBuf::from(path), shown: shown.clone() })
+        .collect();
+    let model = super::context::model(&listed);
+    crate::context::depth::depths(&model.units, &model.incomplete)
 }
 
 /// Each file parsed and checked against the guard, or why it is left out.
