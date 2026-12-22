@@ -1,6 +1,7 @@
 import { accessSync, constants, existsSync, lstatSync, mkdirSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
 import path from 'node:path';
+import { containedPath } from '../../../shared/paths/contained-path.mts';
 import { attempt } from '../../../shared/values/attempt/attempt.mts';
 
 const OWNER_ONLY = 0o700;
@@ -16,7 +17,7 @@ function userLabel(): string {
   return uid === WINDOWS_UID ? userInfo().username : String(uid);
 }
 
-export function canHoldFiles(folder: string, mode?: number): boolean {
+function canHoldFiles(folder: string, mode?: number): boolean {
   return attempt(() => {
     mkdirSync(folder, { recursive: true, ...(mode === undefined ? {} : { mode }) });
     accessSync(folder, constants.W_OK);
@@ -51,7 +52,8 @@ export function writableFolder(
 }
 
 export function privateCacheFolder(preferred: string, entry?: string): string | undefined {
-  if (entry !== undefined && existsSync(path.join(preferred, entry))) {
+  const held = entry === undefined ? undefined : containedPath(preferred, entry);
+  if (held !== undefined && existsSync(held)) {
     return preferred;
   }
   return writableFolder(preferred, { mode: OWNER_ONLY });

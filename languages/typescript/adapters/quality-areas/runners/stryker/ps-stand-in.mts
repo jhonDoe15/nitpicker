@@ -45,9 +45,14 @@ export function standInFolder(): string {
 export function withProcessListing(
   environment: Environment,
   {
+    inheritedPath,
     platform = process.platform,
     listed = () => listsChildProcesses('ps'),
-  }: { readonly platform?: string; readonly listed?: () => boolean } = {},
+  }: {
+    readonly inheritedPath?: string | undefined;
+    readonly platform?: string;
+    readonly listed?: () => boolean;
+  } = {},
 ): Readonly<Record<string, string>> {
   const given = Object.fromEntries(
     Object.entries(environment).flatMap(([name, value]) =>
@@ -57,6 +62,6 @@ export function withProcessListing(
   if (platform !== 'linux' || listed()) {
     return given;
   }
-  const searched = given['PATH'] ?? process.env['PATH'] ?? '';
+  const searched = given['PATH'] ?? inheritedPath ?? '';
   return { ...given, PATH: [standInFolder(), searched].join(path.delimiter) };
 }

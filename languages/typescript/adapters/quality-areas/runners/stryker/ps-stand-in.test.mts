@@ -8,13 +8,14 @@ function childrenOf(parent: number): { status: number | null; pids: string[] } {
   const file = path.join(standInFolder(), 'ps');
   const run = spawnSync(file, ['-o', 'pid', '--no-headers', '--ppid', String(parent)], {
     encoding: 'utf8',
+    timeout: 10_000,
   });
   return { status: run.status, pids: run.stdout.split('\n').filter((line) => line !== '') };
 }
 
 describe.skipIf(process.platform !== 'linux')('the ps stand-in', () => {
   it('lists the child processes of a parent', async () => {
-    const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)']);
+    const child = spawn('sleep', ['60']);
     try {
       await new Promise((resolve) => child.once('spawn', resolve));
 
@@ -35,6 +36,7 @@ describe.skipIf(process.platform !== 'linux')('the ps stand-in', () => {
 
     const run = spawnSync('ps', ['aux'], {
       encoding: 'utf8',
+      timeout: 10_000,
       env: { PATH: [folder, real].join(path.delimiter) },
     });
 
@@ -65,6 +67,6 @@ describe('the environment of a run that needs ps', () => {
       { platform: 'linux', listed: () => false },
     );
 
-    expect(PATH).toMatch(/nitpicker-ps-[^:]+:\/bin$/u);
+    expect(PATH).toMatch(/^[^:]+nitpicker-ps-[^:]+:\/bin$/u);
   });
 });

@@ -248,7 +248,9 @@ function runStryker(options: QualityAreaOptions, configPath: string, command: Ru
     options,
     relativeToolPath: '@stryker-mutator/core/bin/stryker.js',
     arguments_: ['run', configPath],
-    environment: withProcessListing(command.environment ?? {}),
+    environment: withProcessListing(command.environment, {
+      inheritedPath: options.environment['PATH'],
+    }),
     acceptedStatuses: [0],
   });
 }

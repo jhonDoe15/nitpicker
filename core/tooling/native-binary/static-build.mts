@@ -11,6 +11,7 @@ import { noteFailedDownload } from './replaced-tool-notice.mts';
 
 const FETCH_TIMEOUT_MS = 5 * 60 * 1000;
 const EXECUTABLE_MODE = 0o755;
+const EXECUTABLE_LABEL = 'native executable';
 const fetches = new Map<string, { readonly file: string | undefined }>();
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -40,16 +41,16 @@ function unpacked(pack: string, folder: string): void {
 }
 
 function failureOf(command: string, result: SpawnSyncReturns<string>): string {
-  const lines = result.stderr?.split('\n').filter((line) => line.trim() !== '') ?? [];
+  const stderr: unknown = result.stderr;
+  const lines = isText(stderr) ? stderr.split('\n').filter((line) => line.trim() !== '') : [];
   const said = lines.find((line) => line.startsWith('npm error')) ?? lines[0];
   return `${command}: ${result.error?.message ?? said?.trim() ?? `status ${String(result.status)}`}`;
 }
 
 function packed(
   build: NativeBuild,
-  work: string,
-  npm: string,
-  flags: readonly string[],
+  { work, npm }: { readonly work: string; readonly npm: string },
+  flags: readonly string[] = [],
 ): SpawnSyncReturns<string> {
   return spawnSync(
     npm,
@@ -67,11 +68,11 @@ function packed(
 }
 
 function npmPack(build: NativeBuild, work: string, npm: string): string {
-  const first = packed(build, work, npm, []);
+  const first = packed(build, { work, npm });
   const pack =
     first.status === 0
       ? first
-      : packed(build, work, npm, ['--cache', path.join(work, 'npm-cache')]);
+      : packed(build, { work, npm }, ['--cache', path.join(work, 'npm-cache')]);
   const tarball = pack.status === 0 ? pack.stdout.trim().split('\n').pop() : undefined;
   if (tarball === undefined) {
     throw new Error(failureOf('npm pack', pack));
@@ -92,13 +93,13 @@ function publish(folder: string, target: string, file: string): void {
   const renamed = attempt(() => {
     renameSync(folder, target);
   });
-  if (!renamed.ok && !existsSync(file)) {
+  if (!(renamed.ok || existsSync(file))) {
     throw renamed.error;
   }
 }
 
 function fetchInto(target: string, build: NativeBuild, npm: string): string {
-  const file = insideFolder(target, build.executable, 'native executable');
+  const file = insideFolder(target, build.executable, EXECUTABLE_LABEL);
   const work = mkdtempSync(`${target}.tmp-`);
   try {
     publish(unpackedBuild(build, work, npm), target, file);
@@ -127,7 +128,7 @@ export function fetchedBuild(
   fallback: string = temporaryCacheFolder(),
 ): string | undefined {
   const preferred = preferredRoot(environment);
-  const cached = insideFolder(buildFolder(preferred, build), build.executable, 'native executable');
+  const cached = insideFolder(buildFolder(preferred, build), build.executable, EXECUTABLE_LABEL);
   if (existsSync(cached)) {
     return cached;
   }
@@ -137,7 +138,7 @@ export function fetchedBuild(
     return undefined;
   }
   const target = buildFolder(root, build);
-  const file = insideFolder(target, build.executable, 'native executable');
+  const file = insideFolder(target, build.executable, EXECUTABLE_LABEL);
   if (existsSync(file)) {
     return file;
   }

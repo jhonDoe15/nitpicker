@@ -51,7 +51,7 @@ export function usableJscpdBinary(
 export function locatedJscpd(
   { root, version }: { readonly root: string; readonly version: string },
   fetch: typeof fetchedBuild = fetchedBuild,
-  environment: Readonly<Record<string, string | undefined>> = process.env,
+  environment: Readonly<Record<string, string | undefined>> = {},
 ): (name: string) => string | undefined {
   return (name) =>
     installedBinary(root, name) ??
@@ -67,10 +67,15 @@ export function locatedJscpd(
       : undefined);
 }
 
-export function jscpdBinary(): string {
+export function jscpdBinary(
+  environment: Readonly<Record<string, string | undefined>> = {},
+): string {
   const { root, version } = resolveTool(TOOL);
   const packages = jscpdPackages(process.platform, process.arch, runningLibc());
-  const { file, failures } = usableJscpdBinary(packages, locatedJscpd({ root, version }));
+  const { file, failures } = usableJscpdBinary(
+    packages,
+    locatedJscpd({ root, version }, fetchedBuild, environment),
+  );
   for (const { name, reason } of failures) {
     noteReplacedTool(`jscpd (${name})`, reason, 'the static musl build');
   }
