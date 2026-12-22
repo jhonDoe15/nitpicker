@@ -22,7 +22,7 @@ type DetectionConfig = {
 const presetMarker: (projectRoot: string) => Detected | undefined = detectedPreset;
 const scriptPresetOf: (config: DetectionConfig, projectRoot: string) => string | undefined =
   scriptProjectPreset;
-const PYTHON = 'python';
+const OWN_DESCRIBERS = new Set(['python', 'go']);
 
 function defaultRoots(): string[] {
   return [...typescriptRuntime.sourceRoots];
@@ -125,8 +125,8 @@ function withFoundRoots(projectRoot: string, config: DetectionConfig): InitProje
   return undefined;
 }
 
-function describePythonProject(projectRoot: string): InitProject {
-  return entryDescriber(languageEntry(PYTHON))(projectRoot);
+function describeByEntry(projectRoot: string, preset: string): InitProject {
+  return entryDescriber(languageEntry(preset))(projectRoot);
 }
 
 const SCRIPT_PRESETS = new Set(['typescript', 'javascript']);
@@ -145,14 +145,15 @@ export function detectProjectAs(projectRoot: string, preset: string): InitProjec
   if (!markerFitsPreset(marker, preset)) {
     return detectProject(projectRoot);
   }
-  return preset === PYTHON
-    ? describePythonProject(projectRoot)
+  return OWN_DESCRIBERS.has(preset)
+    ? describeByEntry(projectRoot, preset)
     : describeJvmProject(projectRoot, { ...marker, preset });
 }
 
 /** The lazily loaded languages that describing this project needs. */
 export function initLanguages(projectRoot: string): string[] {
-  return presetMarker(projectRoot)?.preset === PYTHON ? [PYTHON] : [];
+  const preset = presetMarker(projectRoot)?.preset;
+  return preset !== undefined && OWN_DESCRIBERS.has(preset) ? [preset] : [];
 }
 
 export function detectProject(projectRoot: string): InitProject {
@@ -163,8 +164,8 @@ export function detectProject(projectRoot: string): InitProject {
     return describeNodeProject(projectRoot, scriptPreset);
   }
   const marker = presetMarker(projectRoot);
-  if (marker?.preset === PYTHON) {
-    return describePythonProject(projectRoot);
+  if (marker !== undefined && OWN_DESCRIBERS.has(marker.preset)) {
+    return describeByEntry(projectRoot, marker.preset);
   }
   if (marker !== undefined) {
     return describeJvmProject(projectRoot, marker);

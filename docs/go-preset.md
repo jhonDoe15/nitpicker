@@ -36,6 +36,11 @@ that toolchain for the build; with `GOTOOLCHAIN=local` the build fails as a
 `go/go-tool-install-failed` tool error (`go/go-lint-build-failed` for the lint program). A project
 that pins the formatter with a `tool` directive runs its own version instead.
 
+`npx nitpicker init` in a module writes that config. With `--ci github` it also writes a workflow
+that sets up Go from `go.mod` (`actions/setup-go`, which takes the `toolchain` line over the `go`
+line) and then sets `GOTOOLCHAIN=auto`, since `actions/setup-go` leaves it at `local` and the
+build of the lint program could not fetch a newer Go.
+
 ## How it works
 
 ```

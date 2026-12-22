@@ -186,6 +186,16 @@ function nodeManagerOf(project: InitProject): NodeManager {
   return project.packageManager;
 }
 
+function goEnvironment(root: string, repository: string): string[] {
+  const moduleFile = repositoryPath(repository, insideProject(root, 'go.mod'));
+  const sums = hasProjectFile(root, 'go.sum') ? 'go.sum' : 'go.mod';
+  const cache =
+    moduleFile === 'go.mod'
+      ? {}
+      : { 'cache-dependency-path': repositoryPath(repository, insideProject(root, sums)) };
+  return step('actions/setup-go@v7.1.0', { 'go-version-file': moduleFile, ...cache });
+}
+
 const FAMILY_STEPS: Readonly<
   Record<string, (root: string, context: WorkflowContext) => FamilySteps>
 > = {
@@ -197,6 +207,10 @@ const FAMILY_STEPS: Readonly<
     const file = context.project.tool === 'conda' ? condaFileOf(root) : undefined;
     return file === undefined ? pythonSteps(root, context) : condaSteps(context, file);
   },
+  go: (root, { repository }) => ({
+    environment: goEnvironment(root, repository),
+    install: run('echo "GOTOOLCHAIN=auto" >> "$GITHUB_ENV"'),
+  }),
   jvm: () => ({
     environment: step('actions/setup-java@v6.1.0', {
       distribution: 'temurin',

@@ -77,7 +77,7 @@ export function runInitCommand(cli: InitCli): ExitCode {
     return withLanguages(initLanguages(run.projectRoot), () => initProject(cli, run));
   }
   const { projectRoot: root, repository, nodeVersion } = run;
-  return withLanguages(['python'], () => {
+  return withLanguages(['python', 'go'], () => {
     const result = runMonorepoInit(layout, { root, repository, nodeVersion, options });
     cli.stdout.write(result.text);
     return result.exitCode;

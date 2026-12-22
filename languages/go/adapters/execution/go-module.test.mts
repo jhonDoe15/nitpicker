@@ -23,6 +23,7 @@ describe('parseGoMod', () => {
     expect(parseGoMod(text)).toEqual({
       module: 'example.com/shop',
       goVersion: '1.24.0',
+      toolchain: 'go1.24.7',
       tools: ['mvdan.cc/gofumpt', 'golang.org/x/tools/cmd/goimports'],
       requires: ['github.com/google/uuid', 'golang.org/x/sync', 'mvdan.cc/gofumpt'],
     });

@@ -12,6 +12,7 @@ type Entry = readonly [string, string];
 type GoMod = {
   module: string | undefined;
   goVersion: string | undefined;
+  toolchain: string | undefined;
   tools: string[];
   requires: string[];
 };
@@ -60,6 +61,7 @@ export function parseGoMod(text: string): GoMod {
   return {
     module: module === undefined ? undefined : unquoted(module),
     goVersion: firstValue(entries, 'go'),
+    toolchain: firstValue(entries, 'toolchain'),
     tools: entries.filter(([key]) => key === 'tool').map(([, value]) => unquoted(value)),
     requires: entries
       .filter(([key]) => key === 'require')
