@@ -1,4 +1,5 @@
 //! TheoryButNoTheories, JUnitParameterMethodNotFound, TryFailThrowable and UseCorrectAssertInTests.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::consts::{Const, constant};
 use super::fix_helpers::qualify_type;
@@ -19,7 +20,7 @@ const THEORY_TYPES: [&str; 3] = ["org.junit.experimental.theories.Theory", "org.
 const TEST_RUNNERS: [&str; 2] = ["org.mockito.junit.MockitoJUnitRunner", "org.junit.runners.BlockJUnit4ClassRunner"];
 
 pub fn theory_but_no_theories(context: &Context, class: Node) {
-    if !matches!(class.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration") {
+    if !matches!(class.tag(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration") {
         return;
     }
     if runner_annotation(context, class, None, &TEST_RUNNERS).is_none() || runner_annotation(context, class, None, &[THEORIES]).is_some() {
@@ -73,7 +74,7 @@ fn pascal_case(name: &str) -> String {
 }
 
 pub fn junit_parameter_method_not_found(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" || method.child_by_field_name("body").is_none() {
+    if method.tag() != "method_declaration" || method.child_by_field_name("body").is_none() {
         return;
     }
     let Some(parameters) = annotations(context, method).into_iter().find(|(_, name)| name == "junitparams.Parameters").map(|(annotation, _)| annotation) else { return };
@@ -160,7 +161,7 @@ fn message_snippet(context: &Context, fail: Node, others: bool) -> String {
 }
 
 pub fn try_fail_throwable(context: &Context, tree: Node) {
-    if !matches!(tree.kind(), "try_statement" | "try_with_resources_statement") {
+    if !matches!(tree.tag(), "try_statement" | "try_with_resources_statement") {
         return;
     }
     let Some(block) = tree.child_by_field_name("body") else { return };
@@ -262,7 +263,7 @@ fn replace_assert(context: &Context, fix: Fix, assertion: Node) -> Fix {
 }
 
 pub fn use_correct_assert_in_tests(context: &Context, method: Node) {
-    if !matches!(method.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") || method.child_by_field_name("body").is_none() || !(is_junit_test_code(context, method) || context.test_only()) {
+    if !matches!(method.tag(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") || method.child_by_field_name("body").is_none() || !(is_junit_test_code(context, method) || context.test_only()) {
         return;
     }
     let mut asserts = Vec::new();

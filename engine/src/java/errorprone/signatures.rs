@@ -1,4 +1,5 @@
 //! Checks on the types that member signatures name.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::hierarchy::{formals, simple_name};
 use super::members::is_method;
@@ -78,8 +79,8 @@ fn uses(context: &Context, node: Node, found: &mut Vec<(usize, String)>) {
 }
 
 pub fn exposed_private_type(context: &Context, node: Node) {
-    let field = matches!(node.kind(), "field_declaration" | "constant_declaration");
-    let class = TYPE_DECLARATIONS.contains(&node.kind());
+    let field = matches!(node.tag(), "field_declaration" | "constant_declaration");
+    let class = TYPE_DECLARATIONS.contains(&node.tag());
     if !(field || class || is_method(node)) || has_modifier(node, "private") || super::naming::enum_constructor(node) || injected(context, node) {
         return;
     }

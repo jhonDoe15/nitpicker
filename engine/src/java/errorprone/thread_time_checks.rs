@@ -1,4 +1,5 @@
 //! ThreadJoinLoop and TimeInStaticInitializer.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
@@ -47,7 +48,7 @@ fn has_other_invocations_or_assignments(context: &Context, call: Node, body: Nod
 }
 
 pub fn thread_join_loop(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| context.text(name) != "join") || !arguments(call).is_empty() {
+    if call.tag() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| context.text(name) != "join") || !arguments(call).is_empty() {
         return;
     }
     let thread = call.child_by_field_name("object").map_or("this", |object| context.text(object));
@@ -119,7 +120,7 @@ fn scan_for_time_access(context: &Context, root: Node) {
 }
 
 pub fn time_in_static_initializer(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "static_initializer" => {
             if let Some(block) = children(node).into_iter().find(|part| part.kind() == "block") {
                 scan_for_time_access(context, block);

@@ -1,4 +1,5 @@
 //! Checks about fields: constants that are better inlined, and static fields that hold a `Throwable`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::lookup::field_of;
@@ -70,7 +71,7 @@ fn throwable(context: &Context, kind: &Type) -> bool {
 }
 
 pub fn static_assignment_of_throwable(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "field_declaration" if has_modifier(node, "static") => {
             for declarator in declarators(node) {
                 let Some(name) = declarator.child_by_field_name("name") else { continue };
@@ -93,10 +94,10 @@ pub fn static_assignment_of_throwable(context: &Context, node: Node) {
 
 fn scan_assignments(context: &Context, node: Node, method: Node) {
     for part in children(node) {
-        if matches!(part.kind(), "class_declaration" | "class_body" | "interface_declaration" | "enum_declaration" | "record_declaration") {
+        if matches!(part.tag(), "class_declaration" | "class_body" | "interface_declaration" | "enum_declaration" | "record_declaration") {
             continue;
         }
-        if part.kind() == "assignment_expression" {
+        if part.tag() == "assignment_expression" {
             check_assignment(context, part, method);
         }
         scan_assignments(context, part, method);

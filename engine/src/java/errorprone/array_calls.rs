@@ -1,4 +1,5 @@
 //! ArrayEquals, ArraysAsListPrimitiveArray and CollectionToArraySafeParameter: array arguments that are used the wrong way.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::compat::castable;
@@ -27,7 +28,7 @@ pub(super) fn static_equals(context: &Context, call: Node) -> bool {
 }
 
 pub fn array_equals(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else { return };
@@ -60,7 +61,7 @@ fn guava_utils(primitive: &str) -> Option<&'static str> {
 }
 
 pub fn arrays_as_list_primitive_array(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !static_on_class(context, call, "java.util.Arrays", &["asList"]) {
+    if call.tag() != "method_invocation" || !static_on_class(context, call, "java.util.Arrays", &["asList"]) {
         return;
     }
     let [argument] = arguments(call)[..] else { return };
@@ -125,7 +126,7 @@ fn report_unsafe(context: &Context, call: Node, receiver: &Type, variable: &Type
 }
 
 pub fn collection_to_array_safe_parameter(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| context.text(name) != "toArray") {
+    if call.tag() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| context.text(name) != "toArray") {
         return;
     }
     let [argument] = arguments(call)[..] else { return };

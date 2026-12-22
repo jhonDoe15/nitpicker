@@ -2,6 +2,7 @@
 //! equal to the collection's type argument. Types are compared as Error Prone's TypeCompatibility compares them, after
 //! capture conversion of the receiver: a wildcard becomes a fresh variable bounded by the wildcard and by the bound of
 //! the type parameter it fills.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::capture::Captures;
 use super::compat::compatibility;
@@ -214,7 +215,7 @@ impl<'t> Check<'_, 't> {
 }
 
 pub fn collection_incompatible_type(context: &Context, node: Node) {
-    let name = match node.kind() {
+    let name = match node.tag() {
         "method_invocation" => node.child_by_field_name("name").map(|name| context.text(name)),
         "method_reference" => crate::engine::source::children(node).last().map(|name| context.text(*name)),
         _ => None,

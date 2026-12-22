@@ -1,4 +1,5 @@
 //! BugPatternNaming: `@BugPattern(name = ...)` that differs from, or repeats, the name of the check class.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::annotation_args::{annotation_arguments, annotation_value};
 use super::consts::{Const, constant};
@@ -24,7 +25,7 @@ fn remove_element(element: Node, all: &[Node]) -> Fix {
 }
 
 pub fn bug_pattern_naming(context: &Context, class: Node) {
-    if class.kind() != "class_declaration" {
+    if class.tag() != "class_declaration" {
         return;
     }
     let Some(name_node) = class.child_by_field_name("name") else { return };

@@ -1,4 +1,5 @@
 //! UnnecessaryStringBuilder: a StringBuilder that only concatenates.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::shape::{arguments, preferred};
 use super::Context;
@@ -137,7 +138,7 @@ fn rewritable(context: &Context, declarator: Node) -> bool {
 }
 
 pub fn unnecessary_string_builder(context: &Context, node: Node) {
-    if node.kind() != "object_creation_expression" || children(node).iter().any(|part| part.kind() == "class_body") {
+    if node.tag() != "object_creation_expression" || children(node).iter().any(|part| part.tag() == "class_body") {
         return;
     }
     if node.child_by_field_name("type").is_none_or(|kind| !context.text(kind).ends_with("StringBuilder")) || !exact_builder(context, node) {

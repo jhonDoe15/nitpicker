@@ -1,5 +1,6 @@
 //! LockOnNonEnclosingClassLiteral, MissingRefasterAnnotation, MultimapKeys, MultipleParallelOrSequentialCalls,
 //! NamedLikeContextualKeyword and LiteEnumValueOf.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::hierarchy::{declared_method, super_methods};
 use super::inject_checks::{annotation_class, annotations_of};
@@ -18,7 +19,7 @@ use tree_sitter::Node;
 const TYPES: [&str; 5] = ["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"];
 
 pub fn lock_on_non_enclosing_class_literal(context: &Context, node: Node) {
-    if node.kind() != "synchronized_statement" {
+    if node.tag() != "synchronized_statement" {
         return;
     }
     let Some(lock) = node.named_child(0).map(stripped).filter(|lock| lock.kind() == "class_literal") else { return };
@@ -42,8 +43,8 @@ fn has_refaster_annotation(context: &Context, method: Node) -> bool {
 }
 
 pub fn missing_refaster_annotation(context: &Context, node: Node) {
-    let anonymous = matches!(node.kind(), "object_creation_expression" | "enum_constant") && children(node).iter().any(|part| part.kind() == "class_body");
-    if !TYPES.contains(&node.kind()) && !anonymous {
+    let anonymous = matches!(node.tag(), "object_creation_expression" | "enum_constant") && children(node).iter().any(|part| part.tag() == "class_body");
+    if !TYPES.contains(&node.tag()) && !anonymous {
         return;
     }
     let body = if anonymous { children(node).into_iter().find(|part| part.kind() == "class_body") } else { node.child_by_field_name("body") };
@@ -56,7 +57,7 @@ pub fn missing_refaster_annotation(context: &Context, node: Node) {
 }
 
 pub fn multimap_keys(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || name_text(context, node) != "keys" {
+    if node.tag() != "method_invocation" || name_text(context, node) != "keys" {
         return;
     }
     if receiver_name(context, node, false).is_none_or(|owner| !is_descendant(context, &owner, &["com.google.common.collect.Multimap"])) {
@@ -91,7 +92,7 @@ fn chain_calls<'t>(call: Node<'t>) -> Vec<Node<'t>> {
 }
 
 pub fn multiple_parallel_or_sequential_calls(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let name = name_text(context, node);
@@ -147,7 +148,7 @@ pub fn generated_by_enclosing(context: &Context, node: Node) -> Vec<String> {
 
 pub fn named_like_contextual_keyword(context: &Context, node: Node) {
     let message = "Avoid naming of classes and methods that is similar to contextual keywords.  When invoking such a method, qualify it.";
-    match node.kind() {
+    match node.tag() {
         kind if TYPES.contains(&kind) => {
             if node.child_by_field_name("name").is_some_and(|name| CONTEXTUAL_KEYWORDS.contains(&context.text(name))) {
                 context.report_fixed("NamedLikeContextualKeyword", node, class_position(node), message, &[]);
@@ -170,7 +171,7 @@ pub fn named_like_contextual_keyword(context: &Context, node: Node) {
 }
 
 pub fn lite_enum_value_of(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || name_text(context, node) != "valueOf" {
+    if node.tag() != "method_invocation" || name_text(context, node) != "valueOf" {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(node).filter(|resolved| resolved.method.is_static) else { return };

@@ -1,4 +1,5 @@
 //! MockNotUsedInProduction: a mock that is set up and verified but never handed to the code under test.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::static_on_class;
 use super::fixes::Fix;
 use super::hierarchy::annotation_names;
@@ -55,7 +56,7 @@ fn find_mocks<'t>(context: &Context<'t>) -> Vec<Mock<'t>> {
     let mut mocks: Vec<Mock<'t>> = Vec::new();
     let mut inject = false;
     walk(context.file.tree.root_node(), |part| {
-        let (holder, declarator) = match part.kind() {
+        let (holder, declarator) = match part.tag() {
             "variable_declarator" => (parent(part).filter(|up| matches!(up.kind(), "field_declaration" | "local_variable_declaration" | "constant_declaration")), Some(part)),
             "formal_parameter" => (Some(part), None),
             "assignment_expression" => {

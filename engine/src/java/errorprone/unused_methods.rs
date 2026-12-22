@@ -1,4 +1,5 @@
 //! UnusedMethod: a method or constructor that nothing outside its file can reach and nothing inside it uses.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fix_helpers::replace_including_comments;
 use super::fixes::{Fix, sentence};
@@ -132,10 +133,10 @@ fn candidates<'t>(context: &Context, root: Node<'t>) -> Option<Vec<Candidate<'t>
     let mut visible = Vec::new();
     let mut methods = Vec::new();
     walk(root, |node| {
-        if TYPES.contains(&node.kind()) && !effectively_private(node) {
+        if TYPES.contains(&node.tag()) && !effectively_private(node) {
             visible.extend(class_of(context, node));
         }
-        if METHODS_KINDS.contains(&node.kind()) {
+        if METHODS_KINDS.contains(&node.tag()) {
             native |= has_modifier(node, "native");
             methods.push(node);
         }

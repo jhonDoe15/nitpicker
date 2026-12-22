@@ -1,6 +1,7 @@
 //! ImmutableChecker (`Immutable`): a class that carries `@Immutable`, or inherits it from a supertype, must hold only
 //! values that cannot change; lambdas, method references and anonymous classes of `@Immutable` interfaces must not
 //! capture state that can; and every `@ImmutableTypeParameter` must be given an immutable type.
+use crate::engine::nodes::java_kinds::Tag;
 use super::super::Context;
 use super::classes::{Reporter, declaration_name, fields_immutable, for_type, keyword, own_type};
 use super::safety::{Marker, marker};
@@ -23,7 +24,7 @@ pub fn immutable_checker(context: &Context, node: Node) {
     if !index.has(flag::IMMUTABLE_NAME) && !index.has(flag::IMMUTABLE_PARAMETER_NAME) {
         return;
     }
-    let kind = node.kind();
+    let kind = node.tag();
     let anonymous = matches!(kind, "object_creation_expression" | "enum_constant") && super::classes::scan_root(node).kind() == "class_body";
     if kind == "annotation" {
         return suppression(context, node);

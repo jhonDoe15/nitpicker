@@ -1,4 +1,5 @@
 //! UnnecessaryAssignment: a field a framework fills (`@Inject`, `@Mock`, `@TestParameter`) that the code assigns as well.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::fixes::Fix;
@@ -74,7 +75,7 @@ fn first_framework(names: &[String]) -> Option<&'static str> {
 }
 
 pub fn unnecessary_assignment_expression(context: &Context, node: Node) {
-    if node.kind() != "assignment_expression" || node.child_by_field_name("operator").is_none_or(|operator| context.text(operator) != "=") {
+    if node.tag() != "assignment_expression" || node.child_by_field_name("operator").is_none_or(|operator| context.text(operator) != "=") {
         return;
     }
     let Some(target) = node.child_by_field_name("left") else { return };
@@ -143,7 +144,7 @@ fn variable(context: &Context, declaration: Node, declarator: Node, names: &[Str
 }
 
 pub fn unnecessary_assignment_variable(context: &Context, node: Node) {
-    if !matches!(node.kind(), "field_declaration" | "constant_declaration" | "local_variable_declaration" | "formal_parameter" | "enum_constant") {
+    if !matches!(node.tag(), "field_declaration" | "constant_declaration" | "local_variable_declaration" | "formal_parameter" | "enum_constant") {
         return;
     }
     let names = written(context, node);

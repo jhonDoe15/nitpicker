@@ -1,4 +1,5 @@
 //! ParameterName: `/* name= */` comments on arguments whose name or format does not match the formal parameter.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::comments::{Comment, tokenize};
 use super::fixes::Fix;
@@ -77,7 +78,7 @@ fn argument_list_start(node: Node) -> Option<usize> {
 }
 
 pub fn parameter_name(context: &Context, node: Node) {
-    if !matches!(node.kind(), "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation") {
+    if !matches!(node.tag(), "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation") {
         return;
     }
     let Some(list) = node.child_by_field_name("arguments") else { return };

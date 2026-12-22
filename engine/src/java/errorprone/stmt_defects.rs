@@ -1,4 +1,5 @@
 //! ThrowNull, VarTypeName, UnusedAnonymousClass, UnusedCollectionModifiedInPlace and UnicodeDirectionalityCharacters.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::fixes::Fix;
@@ -9,7 +10,7 @@ use crate::engine::source::{children, named_children, parent};
 use tree_sitter::Node;
 
 pub fn throw_null(context: &Context, statement: Node) {
-    if statement.kind() != "throw_statement" {
+    if statement.tag() != "throw_statement" {
         return;
     }
     let Some(thrown) = statement.named_child(0).filter(|thrown| thrown.kind() == "null_literal") else { return };
@@ -20,7 +21,7 @@ pub fn throw_null(context: &Context, statement: Node) {
 
 pub fn var_type_name(context: &Context, node: Node) {
     let message = "`var` should not be used as a type name.";
-    match node.kind() {
+    match node.tag() {
         "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration" => {
             if node.child_by_field_name("name").is_some_and(|name| context.text(name) == "var") {
                 context.report_fixed("VarTypeName", node, class_position(node), message, &[]);
@@ -50,7 +51,7 @@ fn yielded(statement: Node) -> bool {
 }
 
 pub fn unused_anonymous_class(context: &Context, creation: Node) {
-    if creation.kind() != "object_creation_expression" || !parent(creation).is_some_and(|up| up.kind() == "expression_statement" && !yielded(up)) {
+    if creation.tag() != "object_creation_expression" || !parent(creation).is_some_and(|up| up.tag() == "expression_statement" && !yielded(up)) {
         return;
     }
     let Some(body) = children(creation).into_iter().find(|part| part.kind() == "class_body") else { return };
@@ -72,7 +73,7 @@ pub fn unused_anonymous_class(context: &Context, creation: Node) {
 const DESTRUCTIVE: [&str; 7] = ["copy", "fill", "reverse", "rotate", "shuffle", "sort", "swap"];
 
 pub fn unused_collection_modified_in_place(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !static_on_class(context, call, "java.util.Collections", &DESTRUCTIVE) {
+    if call.tag() != "method_invocation" || !static_on_class(context, call, "java.util.Collections", &DESTRUCTIVE) {
         return;
     }
     let Some(first) = arguments(call).first().copied() else { return };

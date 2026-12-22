@@ -1,4 +1,5 @@
 //! AndroidInjectionBeforeSuper: `AndroidInjection.inject` called after the lifecycle method of the superclass.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::hierarchy::formals;
@@ -57,7 +58,7 @@ fn inject_call(context: &Context, call: Node, kind: &Kind) -> bool {
 }
 
 pub fn android_injection_before_super(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" {
+    if method.tag() != "method_declaration" {
         return;
     }
     let Some(kind) = KINDS.iter().find(|kind| matches_method(context, method, kind)) else { return };

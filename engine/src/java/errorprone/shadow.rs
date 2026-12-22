@@ -1,4 +1,5 @@
 //! VariableNameSameAsType, TypeParameterShadowing and ClassNamedLikeTypeParameter.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::nodes::{class_position, name_position, token};
 use super::typevars::{rename, valid_name};
@@ -132,7 +133,7 @@ fn typed(context: &Context, declaration: Node, name: Node, kind: Option<Node>, d
 }
 
 pub fn variable_name_same_as_type(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "variable_declarator" => {
             let Some(holder) = parent(node).filter(|holder| matches!(holder.kind(), "field_declaration" | "local_variable_declaration" | "constant_declaration")) else { return };
             let (Some(name), kind) = (node.child_by_field_name("name"), holder.child_by_field_name("type")) else { return };
@@ -189,7 +190,7 @@ pub fn variable_name_same_as_type(context: &Context, node: Node) {
 }
 
 pub fn class_named_like_type_parameter(context: &Context, node: Node) {
-    if !matches!(node.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration") {
+    if !matches!(node.tag(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration") {
         return;
     }
     let Some(name) = node.child_by_field_name("name") else { return };
@@ -269,7 +270,7 @@ pub(super) fn replacement(name: &str, in_scope: &[String]) -> String {
 }
 
 pub fn type_parameter_shadowing(context: &Context, node: Node) {
-    if !CLASS_LIKE.contains(&node.kind()) && !METHOD_LIKE.contains(&node.kind()) {
+    if !CLASS_LIKE.contains(&node.tag()) && !METHOD_LIKE.contains(&node.tag()) {
         return;
     }
     let own = parameters_of(context, node);

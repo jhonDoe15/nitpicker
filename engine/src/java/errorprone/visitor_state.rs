@@ -1,4 +1,5 @@
 //! MemoizeConstantVisitorStateLookups: `state.getName("...")` and the like, looked up again at every call.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::consts::{constant, Const};
 use super::fix_helpers::qualify_type;
@@ -24,7 +25,7 @@ struct CallSite<'t> {
 }
 
 fn find_lookups<'t>(context: &Context, node: Node<'t>, found: &mut Vec<CallSite<'t>>) {
-    if node.kind() == "method_invocation" && !context.suppressed("MemoizeConstantVisitorStateLookups", node) {
+    if node.tag() == "method_invocation" && !context.suppressed("MemoizeConstantVisitorStateLookups", node) {
         if instance_on_exact_class(context, node, VISITOR_STATE, &LOOKUPS) && matches_string_parameter(context, node) {
             let argument = named_children(node.child_by_field_name("arguments").unwrap_or(node)).into_iter().find(|part| !part.kind().ends_with("comment"));
             if let (Some(argument), Some(object), Some(name)) = (argument, node.child_by_field_name("object"), node.child_by_field_name("name")) {
