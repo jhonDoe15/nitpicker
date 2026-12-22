@@ -35,6 +35,21 @@ function computedDigest(file: string): string {
     : createHash(DIGEST).update(readFileSync(file)).digest('hex');
 }
 
+function remembered<Value>(
+  cache: ReadonlyMap<string, Value>,
+  key: string | undefined,
+): Value | undefined {
+  return key === undefined ? undefined : cache.get(key);
+}
+
+function sharedValue<Value>(
+  shared: string | undefined,
+  key: string,
+  read: (directory: string, key: string) => Value | undefined,
+): Value | undefined {
+  return shared === undefined ? undefined : read(shared, key);
+}
+
 /**
  * The facts the Java steps read from class path jars, kept per jar for the whole build: in this process, and in the
  * build's shared folder for the other processes of the run. A jar is identified by its path, size, modification time,
@@ -46,39 +61,43 @@ export function createJarFacts({
 }: JarFactsOptions = {}): JarFacts {
   const scans = new Map<string, JarRead & { readonly kind: 'scan' }>();
   const digests = new Map<string, string>();
+  function keptScan(file: string, key: string): JarRead {
+    const shared = directory();
+    const stored = sharedValue(shared, key, storedScan);
+    const read: JarRead =
+      stored === undefined ? scanJar(file, open) : { kind: 'scan', scan: stored };
+    if (read.kind === 'scan') {
+      scans.set(key, read);
+      if (shared !== undefined && stored === undefined) {
+        storeScan(shared, key, read.scan);
+      }
+    }
+    return read;
+  }
+  function keptDigest(file: string, key: string): string {
+    const shared = directory();
+    const stored = sharedValue(shared, key, storedDigest);
+    const digest = stored ?? computedDigest(file);
+    digests.set(key, digest);
+    if (shared !== undefined && stored === undefined) {
+      storeDigest(shared, key, digest);
+    }
+    return digest;
+  }
   return {
     scanOf(file) {
       const key = jarKey(file);
-      const remembered = key === undefined ? undefined : scans.get(key);
-      if (key === undefined || remembered !== undefined) {
-        return remembered ?? scanJar(file, open);
-      }
-      const shared = directory();
-      const stored = shared === undefined ? undefined : storedScan(shared, key);
-      const read: JarRead =
-        stored === undefined ? scanJar(file, open) : { kind: 'scan', scan: stored };
-      if (read.kind === 'scan') {
-        scans.set(key, read);
-        if (shared !== undefined && stored === undefined) {
-          storeScan(shared, key, read.scan);
-        }
-      }
-      return read;
+      const known = remembered(scans, key);
+      return key === undefined || known !== undefined
+        ? (known ?? scanJar(file, open))
+        : keptScan(file, key);
     },
     digestOf(file) {
       const key = jarKey(file);
-      const remembered = key === undefined ? undefined : digests.get(key);
-      if (key === undefined || remembered !== undefined) {
-        return remembered ?? computedDigest(file);
-      }
-      const shared = directory();
-      const stored = shared === undefined ? undefined : storedDigest(shared, key);
-      const digest = stored ?? computedDigest(file);
-      digests.set(key, digest);
-      if (shared !== undefined && stored === undefined) {
-        storeDigest(shared, key, digest);
-      }
-      return digest;
+      const known = remembered(digests, key);
+      return key === undefined || known !== undefined
+        ? (known ?? computedDigest(file))
+        : keptDigest(file, key);
     },
   };
 }

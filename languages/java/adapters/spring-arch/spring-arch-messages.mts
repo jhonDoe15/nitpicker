@@ -38,7 +38,7 @@ export const SPRING_ARCH_MESSAGES: Readonly<Record<string, ArchMessage | undefin
   'spring-scope-capture': ({ simple, detail }) => {
     const parts = detail.split(':');
     const [scope = '', bean = ''] = parts.slice(parts.length - 2);
-    const method = parts.length > 2 ? (parts[0] ?? '') : '';
+    const method = parts.slice(0, -2).join(':');
     const consumer = method === '' ? simple : `the bean ${simple}.${method}`;
     return `Inject ObjectProvider<${bean}> into ${consumer} and call getObject() per use, or give ${bean} a scoped proxy (proxyMode = ScopedProxyMode.TARGET_CLASS): a singleton gets one ${bean} when it is created, which fails outside a ${scope} and otherwise keeps the first ${scope}'s bean.`;
   },
