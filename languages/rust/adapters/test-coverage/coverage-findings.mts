@@ -1,4 +1,4 @@
-import { branchCoverageFindings } from '../../../../shared/rules/branch-coverage.mts';
+import { branchCoverageFindings } from '../../../../shared/rules/test-quality/branch-coverage.mts';
 import { hashIdentity } from '../../../../shared/ingest/report-records.mts';
 import { formatAgnosticText } from '../../../../shared/source-text/format-tokens.mts';
 import type { BranchRegion, CoveredFunction, Region } from './llvm-cov-report.mts';

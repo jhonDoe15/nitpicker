@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../typed/typescript-program.mts';
+import { baseIdentifier } from '../../typescript-api/syntax/base-identifier.mts';
 import type { Kind } from './kinds.mts';
 import { kindOfTypeName } from './types.mts';
 
@@ -78,16 +79,5 @@ function kindOfCall(call: TypeScript.CallExpression): Kind | undefined {
   if (ARRAY_PRODUCING_STATICS.has(callText) || ARRAY_PRODUCING_METHODS.has(method)) {
     return 'array';
   }
-  return rootIdentifier(callee) === 'z' ? 'schema' : undefined;
-}
-
-function rootIdentifier(expression: Expression): string | undefined {
-  const chain = [expression];
-  for (const current of chain) {
-    if (ts.isPropertyAccessExpression(current) || ts.isCallExpression(current)) {
-      chain.push(current.expression);
-    }
-  }
-  const root = chain.at(-1);
-  return root !== undefined && ts.isIdentifier(root) ? root.text : undefined;
+  return baseIdentifier(callee)?.text === 'z' ? 'schema' : undefined;
 }

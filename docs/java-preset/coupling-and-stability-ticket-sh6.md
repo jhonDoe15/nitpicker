@@ -20,7 +20,7 @@ Part of the [Java preset guide](../java-preset.md).
   `nitpickerJdeps` task lives in `languages/java/gradle/nitpicker.init.gradle`.
 - **Conversion.** `languages/java/adapters/metrics/java-coupling.mts` parses the class graph, folds nested classes
   into their top-level class, keeps only edges between two main classes, computes the metrics and
-  hands the neutral report to `evaluateCoupling` in `shared/rules/coupling.mts`. The findings are
+  hands the neutral report to `evaluateCoupling` in `shared/rules/coupling/coupling.mts`. The findings are
   the TypeScript ones: report-only `coupling`, `module-coupling`, `package-coupling` and
   `stability-direction-metric` metrics, and the enforceable `stability-direction` finding
   (`<package> depends on less stable package <package>`), under the tool name `coupling`. The

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateConfig } from './validate.mts';
+import { validateConfig } from '../validate.mts';
 
 describe('preset thresholds', () => {
   it.each(['typescript', 'javascript', 'java', 'kotlin', 'python'])(

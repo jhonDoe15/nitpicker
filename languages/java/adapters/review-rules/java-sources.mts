@@ -114,6 +114,17 @@ export function sourceFilesUnder(
     .sort();
 }
 
+export function filesByName(
+  projectRoot: string,
+  roots: readonly string[],
+  extensions: readonly string[],
+): Map<string, string[]> {
+  const files = [...new Set(roots)].flatMap((root) =>
+    sourceFilesUnder(pathInside(projectRoot, root), extensions),
+  );
+  return Map.groupBy(files, (file) => path.basename(file, path.extname(file)));
+}
+
 export function javaFilesUnder(root: string): string[] {
   return sourceFilesUnder(root, [JAVA_EXTENSION], {
     skipped: undefined,

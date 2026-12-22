@@ -36,6 +36,7 @@ export const SECURITY_TIME_RULE_FILES = [
   'languages/typescript/preset/eslint-plugin/rules/request-inputs/bindings/nest-handlers.mjs',
   'languages/typescript/preset/eslint-plugin/rules/request-inputs/bindings/request-calls.mjs',
   'languages/typescript/preset/eslint-plugin/rules/request-inputs/bindings/ts-nodes.mjs',
+  'languages/typescript/typescript-api/syntax/base-identifier.mjs',
   'languages/typescript/preset/eslint-plugin/rules/request-inputs/fields/dto-fields.mjs',
   'languages/typescript/preset/eslint-plugin/rules/request-inputs/fields/schema-fields.mjs',
   'languages/typescript/preset/eslint-plugin/rules/wrapped/no-magic-numbers.mjs',

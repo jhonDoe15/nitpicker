@@ -1,4 +1,4 @@
-import { withLegacyInventory } from '../../../../shared/legacy-inventory.mts';
+import { withLegacyInventory } from '../../../../shared/inventory/legacy-inventory.mts';
 
 export type ToolSettings = Readonly<
   Record<string, { readonly precedence: readonly string[] } | undefined>

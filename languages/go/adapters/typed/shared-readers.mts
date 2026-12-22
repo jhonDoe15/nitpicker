@@ -1,11 +1,11 @@
 import { exceptionHint as untypedExceptionHintSource } from '../../../../shared/rules/exceptions.mts';
-import { branchCoverageFindings as untypedBranchCoverageFindings } from '../../../../shared/rules/branch-coverage.mts';
+import { branchCoverageFindings as untypedBranchCoverageFindings } from '../../../../shared/rules/test-quality/branch-coverage.mts';
 import { hashIdentity as untypedHashIdentity } from '../../../../shared/ingest/report-records.mts';
 import { formatAgnosticText as untypedFormatAgnosticText } from '../../../../shared/source-text/format-tokens.mts';
 import {
   buildCouplingReport as untypedBuildCouplingReport,
   evaluateCoupling as untypedEvaluateCoupling,
-} from '../../../../shared/rules/coupling.mts';
+} from '../../../../shared/rules/coupling/coupling.mts';
 import {
   adapterMessage as untypedAdapterMessage,
   domainFinding as untypedDomainFinding,

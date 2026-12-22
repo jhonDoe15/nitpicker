@@ -19,6 +19,7 @@ import {
 import { type Durations, createDurationSequencer, readDurations, weightOf } from './sequencer.mts';
 import { type Selection, suitePlan, verifyArguments } from './selection/selection.mts';
 import { fieldsOf } from '../json/fields.mts';
+import { containedPath } from '../../shared/paths/contained-path.mts';
 import { TOOL_RUN_CEILING_MS } from '../../shared/processes/deadlines.mts';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -26,11 +27,7 @@ const VITEST_CONFIG = path.join(root, 'vitest.config.mts');
 const UNRESOLVABLE_MAVEN = path.join(root, 'scripts/test-shards/no-maven-while-listing');
 
 function suiteFile(base: string, name: string): string {
-  const full = path.resolve(base, name);
-  if (!full.startsWith(base + path.sep)) {
-    throw new Error(`${name} is outside ${base}`);
-  }
-  return full;
+  return containedPath(base, name, { outside: (outside) => `${outside} is outside ${base}` });
 }
 
 const run = promisify(execFile);

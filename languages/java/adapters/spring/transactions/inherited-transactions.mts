@@ -1,9 +1,8 @@
 import path from 'node:path';
 import {
+  filesByName,
   offsetOf,
-  pathInside,
   readJavaSource,
-  sourceFilesUnder,
   withoutGenerics,
   withoutNested,
 } from '../../review-rules/java-sources.mts';
@@ -80,17 +79,6 @@ function headers(text: string): ClassHeader[] {
   });
 }
 
-function classIndex(projectRoot: string, roots: readonly string[]): Map<string, string[]> {
-  const index = new Map<string, string[]>();
-  for (const root of new Set(roots)) {
-    for (const file of sourceFilesUnder(pathInside(projectRoot, root), ['.java'])) {
-      const name = path.basename(file, '.java');
-      index.set(name, [...(index.get(name) ?? []), file]);
-    }
-  }
-  return index;
-}
-
 function declarationsOf(
   index: ReadonlyMap<string, string[]>,
   local: readonly ClassHeader[],
@@ -132,7 +120,7 @@ export function withoutInheritedTransactions<T extends JavaFinding>(
 ): T[] {
   return pmdFindingsKept(findings, {
     rules: (rule) => INHERITING_RULES.has(rule),
-    build: () => classIndex(projectRoot, roots),
+    build: () => filesByName(projectRoot, roots, ['.java']),
     keep: (finding, index) => {
       const text = readJavaSource(path.join(projectRoot, finding.path)) ?? '';
       const local = headers(text);

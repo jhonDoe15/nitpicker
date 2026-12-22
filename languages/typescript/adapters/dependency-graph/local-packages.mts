@@ -1,6 +1,6 @@
-import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { repositoryRootOf } from '../../../../core/init/detection/repository.mts';
 import { TEMPORARY_WORKTREE_PREFIX } from '../../../../core/diff/git/repository/worktree.mts';
 import { containedPath } from './package-managers/contained-path.mts';
 import { manifestDirectories } from './package-managers/members.mts';
@@ -22,15 +22,6 @@ type MirrorSource = {
 };
 
 const UNCOPIED_FOLDERS = new Set(['node_modules', '.git']);
-
-function repositoryRoot(directory: string): string | undefined {
-  const result = spawnSync('git', ['rev-parse', '--show-toplevel'], {
-    cwd: directory,
-    encoding: 'utf8',
-    timeout: GIT_TIMEOUT_MS,
-  });
-  return result.status === 0 ? realpathSync(result.stdout.trim()) : undefined;
-}
 
 function parsedManifest(file: string): unknown {
   try {
@@ -60,12 +51,12 @@ function localPackageTargets(root: string): string[] {
 }
 
 function mirrorSource(root: string, liveProjectRoot: string | undefined): MirrorSource | undefined {
-  const snapshotRepository = repositoryRoot(root);
+  const snapshotRepository = repositoryRootOf(root, GIT_TIMEOUT_MS);
   if (liveProjectRoot === undefined || snapshotRepository === undefined) {
     return undefined;
   }
   const scratchRoot = path.dirname(snapshotRepository);
-  const liveRepository = repositoryRoot(liveProjectRoot);
+  const liveRepository = repositoryRootOf(liveProjectRoot, GIT_TIMEOUT_MS);
   if (!path.basename(scratchRoot).startsWith(TEMPORARY_WORKTREE_PREFIX) || !liveRepository) {
     return undefined;
   }
