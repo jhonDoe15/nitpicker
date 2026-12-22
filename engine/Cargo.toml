@@ -45,5 +45,10 @@ opt-level = 3
 lto = "fat"
 codegen-units = 1
 
+[profile.dist]
+inherits = "release"
+lto = "thin"
+codegen-units = 16
+
 [dev-dependencies]
 wat = "1.264.0"

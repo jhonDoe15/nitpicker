@@ -12,7 +12,20 @@ impl<'f> Model<'f> {
         if first == "Self" || first == "$crate" || (path.len() == 1 && bound_locally(self.file, node, first)) {
             return None;
         }
-        match self.path_from(&Position::Lexical(holder(node)?), &path, 0, None) {
+        self.placed(node, &path)
+    }
+
+    /// `resolve_written` for a type path, which a variable of the same name does not shadow.
+    pub(in crate::rust) fn resolve_type(&self, node: Node<'f>, written: &str) -> Option<String> {
+        let path = segments(written)?;
+        if path.first()? == "Self" || path.first()? == "$crate" {
+            return None;
+        }
+        self.placed(node, &path)
+    }
+
+    fn placed(&self, node: Node<'f>, path: &[String]) -> Option<String> {
+        match self.path_from(&Position::Lexical(holder(node)?), path, 0, None) {
             Lookup::Found(place) => Some(place.render()),
             _ => None,
         }

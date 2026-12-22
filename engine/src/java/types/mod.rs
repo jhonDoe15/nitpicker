@@ -23,6 +23,8 @@ pub mod typemarks;
 #[cfg(test)]
 mod order_tests;
 #[cfg(test)]
+mod resolution_tests;
+#[cfg(test)]
 mod view_tests;
 #[cfg(test)]
 mod wildcard_lock_tests;
