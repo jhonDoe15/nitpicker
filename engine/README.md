@@ -639,6 +639,24 @@ the grammar rejects is handed back and left out of every row. The format and the
 `docs/internals.md` (Engine code model); `tests/code_model.rs` and
 `tests/code_model_typescript.rs` pin them on `tests/fixtures/code-model*/`.
 
+## Shared rule concepts (`src/context/concepts/`)
+
+A rule that means the same in several languages is written once here. A concept asks its questions through the
+`Syntax` trait (the calls on a receiver, names, string literals, constants, the text a step came from, what the
+enclosing unit mentions) and takes a table of the language's API names. Each language implements `Syntax` once over
+its own tree and keeps its rule names and messages:
+
+| Concept | Java (PMD rule list) | TypeScript |
+| --- | --- | --- |
+| `host_port` (`host-port-split`) | `HostPortColonSplit` | `no-host-port-colon-split` |
+| `newline_split` (`newline-only-split`) | `NewlineOnlyLineSplit` | `no-newline-only-line-split` |
+
+Java's side is `src/java/context/concepts/`: a PMD rule names its concept in the `sharedConcept` property, and the
+engine runs the concept in place of the query. The query stays in the rule for the files that run on PMD, so a change
+to one of these rules changes both. A rule of a project's own rulesets always runs its query. TypeScript's side is
+`src/typescript/rules/text_splits/concepts.rs`. The counterpart table (`shared/reference/groups/`) marks each shared
+group with `sharedConcept`.
+
 ## Forbidden APIs (`src/java/forbidden_apis/`)
 
 `nitpicker-engine forbidden-apis --signatures <file> --out <report> [--classpath <file|list>]... [--jdk <home>]

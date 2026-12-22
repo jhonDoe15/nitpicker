@@ -3,6 +3,7 @@
 //! here instead of keeping its own list of annotations and method names: the engine's own rules through this
 //! module, the XPath rules through the `nitpicker:` functions (`pmd/xpath/facts/`, described in `README.md`).
 //! `units.rs` fills the language-neutral code model (`crate::context`) from a Java file.
+pub mod concepts;
 pub mod lifecycle;
 mod members;
 pub mod role;

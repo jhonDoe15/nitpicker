@@ -2,6 +2,8 @@
         message="This cuts a host and port at &quot;:&quot;. An IPv6 literal such as [::1]:3000 has colons of its own, so the host becomes &quot;[&quot; and the port is lost or wrong. Parse it with URI (new URI(&quot;http://&quot; + host).getHost() and getPort()), Guava HostAndPort.fromString(host), or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exceptions entry.">
     <priority>3</priority>
     <properties>
+      <property name="sharedConcept" type="String" value="host-port-split"
+        description="The concept on the engine that answers this rule; the query runs where PMD does."/>
       <property name="xpath">
         <value><![CDATA[
 let $named := function($e) {

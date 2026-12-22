@@ -195,7 +195,7 @@ impl XPathRules {
                             .map(|rule| Compiled {
                                 name: rule.name.clone(),
                                 message: rule.message.clone(),
-                                port: super::coded::port(&rule.port),
+                                port: super::coded::port(&rule.port).or_else(|| shared_concept(rule)),
                                 last: rule.port == super::coded::suppressions::CLASS,
                                 values: rule.properties.iter().map(|(name, property)| (name.clone(), property.value.clone())).collect(),
                                 query: Parser::parse(&rule.xpath, rule.properties.keys().cloned().collect()).map(|(query, _)| query),
@@ -403,6 +403,13 @@ impl FileRule for XPathRules {
             }
         }
     }
+}
+
+/// The shared concept that answers a rule of nitpicker's own in place of its query. A rule of the project's own
+/// rulesets keeps its query: only a query can be vouched for.
+fn shared_concept(rule: &Written) -> Option<super::coded::Port> {
+    let named = rule.properties.get(crate::java::context::concepts::PROPERTY).filter(|_| !rule.vouch)?;
+    crate::java::context::concepts::port(&named.value).or_else(|| refuse(&format!("rule {} names the unknown concept {}", rule.name, named.value)))
 }
 
 /// Whether `violationSuppressXPath` drops a finding on `item`. PMD drops the finding as well when the query fails

@@ -2,8 +2,7 @@
 //! `split-calls.mts` of the ESLint plugin (`splitCallOf`, `unchained`, `constantText`) and the scope text the rules
 //! search for words that show the code already handles the hard case.
 pub mod byte_count;
-pub mod host_split;
-pub mod line_split;
+pub mod concepts;
 pub mod pair_split;
 pub mod split_limit;
 pub mod surrogate_cut;
