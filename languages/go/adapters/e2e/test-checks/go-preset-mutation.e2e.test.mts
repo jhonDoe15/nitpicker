@@ -3,12 +3,12 @@ import {
   commitBranch,
   createWorkspace,
   gate,
-  goRepository,
+  committedRepository,
   newFindings,
   newMessages,
   removeWorkspace,
   toolErrors,
-} from '../test-support/go-e2e-support.mts';
+} from '../../../../../core/test-support/gate-repository.mts';
 import {
   BROKEN_TEST,
   FEE,
@@ -29,7 +29,7 @@ describe.skipIf(!goE2eEnabled)('Go preset mutation testing end to end', () => {
   let project: string;
   beforeAll(() => {
     workspace = createWorkspace();
-    project = goRepository(workspace, MUTATION_BASE);
+    project = committedRepository(workspace, MUTATION_BASE);
     commitBranch(project, 'half-tested', {
       'shop/fee.go': FEE,
       'shop/fee_test.go': FEE_HALF_TEST,

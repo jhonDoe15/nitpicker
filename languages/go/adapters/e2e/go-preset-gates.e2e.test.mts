@@ -3,13 +3,13 @@ import {
   commitBranch,
   createWorkspace,
   gate,
-  goRepository,
+  committedRepository,
   newFindings,
   newMessages,
   removeWorkspace,
   toolErrorMessages,
   toolErrors,
-} from './test-support/go-e2e-support.mts';
+} from '../../../../core/test-support/gate-repository.mts';
 import {
   BASE_FILES,
   BROKEN,
@@ -46,7 +46,7 @@ describe.skipIf(!goE2eEnabled)('Go preset gates end to end', () => {
   let project: string;
   beforeAll(() => {
     workspace = createWorkspace();
-    project = goRepository(workspace, BASE_FILES);
+    project = committedRepository(workspace, BASE_FILES);
     commitBranch(project, 'clean', {
       'shop/discount.go': DISCOUNT,
       'shop/discount_test.go': DISCOUNT_TEST,

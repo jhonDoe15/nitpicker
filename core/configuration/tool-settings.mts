@@ -1,10 +1,10 @@
 import path from 'node:path';
+import { GRADLE_PRESETS } from '../../languages/java/catalog/gradle-presets.mts';
 import {
   BUILD_DECLARED_TOOLS,
-  GRADLE_PRESETS,
   PROJECT_TOOL_CONFIGS,
   styleToolsOf,
-} from '../../languages/java/catalog/gradle-presets.mts';
+} from '../tooling/runner-language/precedence-tools.mts';
 import { configError, DRIVE_LETTER, GLOB_CHARACTER, PARENT_SEGMENT } from '../../shared/config.mts';
 import { isPlainObject } from './views/config-views.mts';
 import { textOf, textsOf } from '../../shared/values/readers.mts';

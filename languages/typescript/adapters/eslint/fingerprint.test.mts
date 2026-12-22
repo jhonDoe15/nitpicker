@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { findingFor } from './test-support/finding-for.mts';
-import { compareFindings, firstOf, isStrictRule } from './test-support/finding-comparison.mts';
+import {
+  compareFindings,
+  firstOf,
+  isTypescriptStrictRule,
+} from './test-support/finding-comparison.mts';
 import type { EslintFinding } from './typed/engine.mts';
 
 const COUNT_ANCHOR: unknown = expect.stringMatching(/^count:Reported text\.:text:/u);
@@ -153,7 +157,7 @@ describe('a finding in an edited function stays baselined while the function has
         changedLines: new Map([
           ['src/legacy.ts', { added: false, ranges: touchedLines, inserted }],
         ]),
-        isStrictRule,
+        isStrictRule: isTypescriptStrictRule,
       },
       unknownOnBase: undefined,
     });
@@ -276,7 +280,7 @@ describe('a new throw in a legacy function', () => {
       headFindings: after,
       touchedCode: {
         changedLines: new Map([['src/legacy.ts', { added: false, ranges: inserted, inserted }]]),
-        isStrictRule,
+        isStrictRule: isTypescriptStrictRule,
       },
       unknownOnBase: undefined,
     });
@@ -392,7 +396,7 @@ describe('a complexity finding fails only when the number rises', () => {
         changedLines: new Map([
           ['src/legacy.ts', { added: false, ranges: [[1, 1]], inserted: [] }],
         ]),
-        isStrictRule,
+        isStrictRule: isTypescriptStrictRule,
       },
       unknownOnBase: undefined,
     });

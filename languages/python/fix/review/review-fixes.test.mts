@@ -10,8 +10,8 @@ import {
   fixtureGit,
   useGitFixtures,
   writeFiles,
-} from '../test-support/git-fixtures.mts';
-import type { GitRepository } from '../test-support/git-fixtures.mts';
+} from '../../../../core/fix/test-support/git-fixtures.mts';
+import type { GitRepository } from '../../../../core/fix/test-support/git-fixtures.mts';
 import { reviewCodesSelected } from '../typed/fix-views.mts';
 import { REVIEW_CODES } from '../../catalog/rules/review-rules.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';

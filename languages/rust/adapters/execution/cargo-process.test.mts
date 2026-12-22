@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { temporaryRootMaker } from '../../../java/__tests__/temporary-roots.mts';
+import { temporaryRootMaker } from '../../../../core/test-support/temporary-roots.mts';
 import { execute, failure, run } from './cargo-process.mts';
 import type { ProcessResult, RustContext, Spawn } from '../rust-types.mts';
 

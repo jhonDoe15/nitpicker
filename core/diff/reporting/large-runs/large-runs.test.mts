@@ -5,7 +5,7 @@ import { writeDiffReports } from '../reporters.mts';
 import { renderConsoleSummary } from '../summary.mts';
 import { finding, report } from '../test-support/report-builders.mts';
 import { compareFindings } from '../../comparison/test-support/typed-compare.mts';
-import { isStrictRule } from '../../../../languages/typescript/preset/strict-rules.mts';
+import { isStrictRule } from '../../comparison/snapshots/strict-rules.mts';
 import { writeSnapshotReports } from '../../../snapshot/reporters.mts';
 import { runQualitySnapshot } from '../../../snapshot/run-snapshot.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';

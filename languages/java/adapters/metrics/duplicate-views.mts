@@ -1,34 +1,12 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { evaluateDuplicates as untypedEvaluateDuplicates } from '../../../../shared/rules/duplicates.mts';
-import {
-  renamedClones as untypedRenamedClones,
-  renamedFindings as untypedRenamedFindings,
-  withoutRenamedCopies as untypedWithoutRenamedCopies,
-} from '../../../../shared/renamed-clones/findings.mts';
 import { sourceFilesUnder as untypedSourceFilesUnder } from '../../../../shared/renamed-clones/files.mts';
 import { withoutImportOnlyClones as untypedWithoutImportOnlyClones } from '../../../../core/tooling/jscpd/import-only.mts';
-import { jscpdClones as untypedJscpdClones } from '../../../../core/tooling/jscpd/jscpd-clones.mts';
-import {
-  insideReportRoot as untypedInsideReportRoot,
-  renamedReportFile as untypedRenamedReportFile,
-} from '../../../../core/tooling/jscpd/run-jscpd.mts';
 import { skippedFolderGlobs as untypedSkippedFolderGlobs } from '../../../../core/tooling/jscpd/skipped-folders.mts';
 import type { DuplicateClone } from '../../../../core/tooling/jscpd/duplicate-scan.mts';
-import type { Finding } from '../../../../shared/values/findings.mts';
 
 export type Clone = DuplicateClone;
 
-export const evaluateDuplicates: (clones: Clone[], analyzerName: string) => Finding[] =
-  untypedEvaluateDuplicates;
-export const renamedClones: (
-  clones: Clone[],
-  options: { projectRoot: string; syntax: string },
-) => Clone[] = untypedRenamedClones;
-export const renamedFindings: (clones: Clone[], analyzerName: string) => Finding[] =
-  untypedRenamedFindings;
-export const withoutRenamedCopies: (plain: Clone[], renamed: Clone[]) => Clone[] =
-  untypedWithoutRenamedCopies;
 export const sourceFilesUnder: (
   projectRoot: string,
   roots: string[],
@@ -36,11 +14,6 @@ export const sourceFilesUnder: (
 ) => string[] = untypedSourceFilesUnder;
 export const withoutImportOnlyClones: (clones: Clone[], format: string) => Clone[] =
   untypedWithoutImportOnlyClones;
-export const jscpdClones: (report: unknown, configuredPaths: string[]) => Clone[] =
-  untypedJscpdClones;
-export const insideReportRoot: (reportRoot: string, file: string) => string =
-  untypedInsideReportRoot;
-export const renamedReportFile: (reportFile: string) => string = untypedRenamedReportFile;
 export const skippedFolderGlobs: (folders: readonly string[]) => string[] =
   untypedSkippedFolderGlobs;
 

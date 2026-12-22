@@ -4,5 +4,5 @@ export {
   useFixProject,
   useGitFixtures,
   writeFiles,
-} from '../../../python/fix/test-support/git-fixtures.mts';
-export type { GitRepository } from '../../../python/fix/test-support/git-fixtures.mts';
+} from '../../../../core/fix/test-support/git-fixtures.mts';
+export type { GitRepository } from '../../../../core/fix/test-support/git-fixtures.mts';

@@ -3,7 +3,7 @@ import { goProjectUnits } from './project-units.mts';
 import { type GoParse, goParser, inPackage } from './test-support/parse-go.mts';
 import { bodyOf, childAt, outline, statements } from './test-support/outline.mts';
 import type { Parser } from 'web-tree-sitter';
-import type { ShapeNode } from '../../../java/adapters/near-duplicates/jvm-types.mts';
+import type { ShapeNode } from '../../../../shared/near-duplicates/tree-sitter/shape-types.mts';
 import type { GoUnit } from './types/go-types.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 

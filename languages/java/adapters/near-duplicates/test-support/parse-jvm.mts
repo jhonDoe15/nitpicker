@@ -1,7 +1,7 @@
 import { Parser, type Node } from 'web-tree-sitter';
 import type { Unit } from '../jvm-types.mts';
 import { present } from '../tree/nodes.mts';
-import { loadGrammar } from '../grammar/load-grammar.mts';
+import { loadGrammar } from '../../../../../core/tooling/tree-sitter/grammar/load-grammar.mts';
 import { kotlinUnits } from '../kotlin/units.mts';
 import { javaUnits } from '../tree/units.mts';
 

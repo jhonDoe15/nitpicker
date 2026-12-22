@@ -1,15 +1,28 @@
 import type { Node } from 'web-tree-sitter';
 import { depthFirst } from '../jvm-views.mts';
-import type {
-  BaseContext,
-  Converted,
-  FileScope,
-  PlacedNode,
-  ShapeFields,
-  ShapeNode,
-} from '../jvm-types.mts';
+import type { BaseContext, FileScope, ShapeNode } from '../jvm-types.mts';
+import {
+  NONE,
+  at,
+  present,
+  required,
+} from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
-export const NONE: ShapeNode = Object.freeze({ kind: 'none', children: Object.freeze([]) });
+export {
+  NONE,
+  at,
+  field,
+  fields,
+  grouped,
+  isList,
+  labelledAt,
+  literal,
+  numberText,
+  opaque,
+  operatorOf,
+  present,
+  required,
+} from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const COMMENTS = new Set(['line_comment', 'block_comment']);
 
@@ -40,35 +53,12 @@ const STATEMENT_TYPES = new Set([
   'local_class_declaration',
 ]);
 
-export function present<Value>(value: Value): NonNullable<Value> {
-  if (value === null || value === undefined) {
-    throw new TypeError('A syntax node the grammar guarantees is missing');
-  }
-  return value;
-}
-
-function isNode(value: unknown): value is Node {
-  return typeof value === 'object' && value !== null;
-}
-
 export function parentOf(node: Node): Node {
   return present(node.parent);
 }
 
-export function required(node: Node, name: string): Node {
-  return present(node.childForFieldName(name));
-}
-
 export function codeChildren(node: Node): Node[] {
   return node.namedChildren.filter((child) => !COMMENTS.has(child.type));
-}
-
-export function field(node: Node, name: string): Node | undefined {
-  return node.childForFieldName(name) ?? undefined;
-}
-
-export function fields(node: Node, name: string): Node[] {
-  return node.childrenForFieldName(name).filter(isNode);
 }
 
 const TYPE_NODE = /type(?:_identifier)?$/u;
@@ -107,30 +97,8 @@ export function annotatedRest(source: Node): AnnotatedRest | undefined {
   return source.type === 'ERROR' ? restInError(source) : undefined;
 }
 
-export function operatorOf(source: Node): string | undefined {
-  return field(source, 'operator')?.type;
-}
-
 export function textOf(node: Node): string {
   return node.text.replaceAll(/\s+/gu, '');
-}
-
-export function at(
-  shape: string | ShapeFields,
-  source: Node,
-  children: readonly ShapeNode[] = [],
-): PlacedNode {
-  const fields = typeof shape === 'string' ? { kind: shape } : shape;
-  return {
-    ...fields,
-    children,
-    start: source.startPosition.row + 1,
-    end: source.endPosition.row + 1,
-  };
-}
-
-export function opaque(kind: string, source: Node): PlacedNode {
-  return at({ kind, value: `${source.type}:${source.text.replaceAll(/\s+/gu, ' ')}` }, source);
 }
 
 export function isStatementNode(node: Node): boolean {
@@ -141,23 +109,8 @@ export function typeNode(source: Node | undefined): ShapeNode {
   return source === undefined ? NONE : at({ kind: 'type', value: textOf(source) }, source);
 }
 
-export function literal(
-  kind: string,
-  value: (source: Node) => string = (source) => source.text,
-): (source: Node) => PlacedNode {
-  return (source) => at({ kind: 'literal', literal: kind, value: value(source) }, source);
-}
-
-export function numberText(source: Node): string {
-  return source.text.replaceAll('_', '').toLowerCase();
-}
-
 export function inner(source: Node, context: BaseContext): ShapeNode {
   return context.get(codeChildren(source)[0]);
-}
-
-export function grouped(value: string, source: Node, children: readonly ShapeNode[]): PlacedNode {
-  return at({ kind: 'statement', value }, source, children);
 }
 
 export function blockOrStatements<Context extends BaseContext>(
@@ -171,10 +124,6 @@ export function blockOrStatements<Context extends BaseContext>(
   return source.type === 'block'
     ? context.get(source)
     : at('block', source, statements(source, context));
-}
-
-export function labelledAt(kind: string, source: Node, label: Node | undefined): PlacedNode {
-  return at({ kind, ...(label === undefined ? {} : { value: label.text }) }, source);
 }
 
 export type ScopeParts = {
@@ -202,8 +151,4 @@ export function fileScopeOf(parts: ScopeParts): (program: Node) => FileScope {
     stars: parts.stars(program),
     classes: parts.classes(program),
   });
-}
-
-export function isList(value: Converted): value is readonly ShapeNode[] {
-  return Array.isArray(value);
 }

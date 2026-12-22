@@ -8,7 +8,7 @@ import {
   GO_SKIPPED_FOLDERS,
   skippedFolderGlobs as untypedSkippedFolderGlobs,
 } from '../../../../core/tooling/jscpd/skipped-folders.mts';
-import { duplicateFindings } from '../../../java/adapters/metrics/java-duplicates.mts';
+import { duplicateFindings } from '../../../../core/tooling/jscpd/findings/duplicate-findings.mts';
 import { readInspect } from '../structure/go-inspect.mts';
 import { isRow } from '../typed/row-readers.mts';
 import { listOf } from '../../../../shared/values/readers.mts';

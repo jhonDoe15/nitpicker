@@ -6,7 +6,7 @@ import {
 } from '../../../../../core/diff/comparison/fingerprint.mts';
 import { parseAnalyzerReport as untypedParseReport } from '../../../../../core/diff/comparison/finding-schema.mts';
 import { parseChangedLines as untypedChangedLines } from '../../../../../core/diff/git/patches/changed-lines.mts';
-import { isStrictRule as untypedStrictRule } from '../../../../typescript/preset/strict-rules.mts';
+import { isStrictRule as untypedStrictRule } from '../../../../../core/diff/comparison/snapshots/strict-rules.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import type { IngestedFinding } from '../../typed/ingest-types.mts';
 
