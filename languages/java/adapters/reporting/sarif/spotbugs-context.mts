@@ -4,6 +4,7 @@ import { maskKotlinSource } from '../../kotlin/rules/kotlin-literals.mts';
 import { classesIn } from '../../spring/unbound-keys/classes/class-members.mts';
 import { SPRING_MANAGED_CLASSES } from '../../kotlin/review-rules/spring/spring-types.mts';
 import { blankLiterals } from '../../review-rules/java-sources.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { sourceTextReader } from '../function-locator.mts';
 
 const BEANS = new Set([
@@ -72,7 +73,7 @@ function springAnnotation(name: string, imports: Set<string>): boolean {
 
 function managedClasses(source: string): Set<string> {
   const code = blankLiterals(source);
-  const imports = new Set([...code.matchAll(IMPORT)].map((match) => match[1] ?? ''));
+  const imports = new Set([...code.matchAll(IMPORT)].map((match) => textOf(match[1])));
   const chains = chainsByOffset(code);
   const beans = new Set<string>();
   let managed = false;
@@ -114,7 +115,7 @@ function readOnlyProperties(source: string): Map<string, Set<string>> {
   const chains = chainsByOffset(code);
   const properties = new Map<string, Set<string>>();
   for (const declaration of classesIn({ code, kotlin: true })) {
-    const chain = chains.get(declaration.offset) ?? declaration.name;
+    const chain = textOf(chains.get(declaration.offset));
     const names = collectionNames(declaration.members, shadowed);
     if (names.length > 0) {
       properties.set(chain, new Set([...(properties.get(chain) ?? []), ...names]));
@@ -123,23 +124,30 @@ function readOnlyProperties(source: string): Map<string, Set<string>> {
   return properties;
 }
 
+const ACCESSOR_PREFIXES = new Map([
+  ['EI_EXPOSE_REP', 'get'],
+  ['EI_EXPOSE_REP2', 'set'],
+]);
+
 function accessor(
   rule: string | undefined,
   method: string,
   field: unknown,
 ): { readonly owner: string; readonly name: string } | undefined {
-  const prefix = rule === 'EI_EXPOSE_REP' ? 'get' : 'set';
-  if (typeof field !== 'string' || (rule !== 'EI_EXPOSE_REP' && rule !== 'EI_EXPOSE_REP2')) {
+  const prefix = ACCESSOR_PREFIXES.get(textOf(rule));
+  if (prefix === undefined || typeof field !== 'string') {
     return undefined;
   }
   const split = field.lastIndexOf('.');
   const name = field.slice(split + 1);
-  const fieldOwner = field.slice(0, split);
-  const signature = method.split('(')[0] ?? '';
+  if (split <= 0 || name === '') {
+    return undefined;
+  }
+  const signature = method.replace(/\(.*/su, '');
   const owner = signature.slice(0, signature.lastIndexOf('.'));
   const expected = prefix + name.charAt(0).toUpperCase() + name.slice(1);
-  const matches = signature.slice(owner.length + 1) === expected && named(owner, fieldOwner);
-  return split > 0 && name !== '' && matches ? { owner, name } : undefined;
+  const matches = signature.slice(owner.length + 1) === expected;
+  return matches && named(owner, field.slice(0, split)) ? { owner, name } : undefined;
 }
 
 export function withSpotbugsSourceContext(log: SarifLog, projectRoot: string): SarifLog {

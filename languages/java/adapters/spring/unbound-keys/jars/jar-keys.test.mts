@@ -60,4 +60,19 @@ describe('spring/unbound-property with keys that class path jars read', () => {
       unbound(2, 'spring.datasource.pool-hints', 'spring.datasource.pool-hint'),
     ]);
   });
+
+  it('accepts a condition key that a jar names without a prefix', () => {
+    const libraries = {
+      'flags.jar': {
+        'com/lib/FlagConfiguration.class': annotatedClass({
+          name: 'com/lib/FlagConfiguration',
+          onClass: [{ type: CONDITION, strings: { name: ['spring.datasource.bare-flag'] } }],
+        }),
+      },
+    };
+    const files = { [PROPERTIES_FILE]: 'spring.datasource.bare-flag=true\n' };
+
+    expect(projects.problemsIn(files)).toHaveLength(1);
+    expect(projects.problemsIn(files, { libraries })).toEqual([]);
+  });
 });

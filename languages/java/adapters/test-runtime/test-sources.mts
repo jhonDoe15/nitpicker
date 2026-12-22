@@ -1,3 +1,4 @@
+import { textOf } from '../../../../shared/values/readers.mts';
 import { escapeRegExp } from '../typed/regex-escape.mts';
 export function isAbstract(
   text: string,
@@ -43,6 +44,6 @@ function isMainResource(relative: string, { main, test, isFile }: ResourceRoots)
 export function namesMainResource(text: string, roots: ResourceRoots): boolean {
   const code = text.replaceAll(BLOCK_COMMENT, '').replaceAll(LINE_COMMENT, '');
   return [...code.matchAll(RESOURCE_LITERAL)].some((match) =>
-    isMainResource((match[1] ?? '').replace(LEADING_SLASHES, ''), roots),
+    isMainResource(textOf(match[1]).replace(LEADING_SLASHES, ''), roots),
   );
 }

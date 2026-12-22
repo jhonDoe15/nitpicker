@@ -177,16 +177,27 @@ function isUnitSource(file: string): boolean {
   return sourceSet === undefined || sourceSet === 'test' || sourceSet === 'main';
 }
 
-function keepsRule(violation: ArchViolation, filePath: string, options: ArchKeptOptions): boolean {
+function keepsPlacement(violation: ArchViolation, filePath: string): boolean {
   const { rule, className } = violation;
+  return !(
+    rule === PLACEMENT && isIntegrationTest({ className, unitSource: isUnitSource(filePath) })
+  );
+}
+
+function keepsBoundary(violation: ArchViolation, options: ArchKeptOptions): boolean {
+  return !(
+    violation.rule === BOUNDARY &&
+    (options.shown.has(dependencyKey(violation)) || options.isGeneratedTarget?.(violation.detail))
+  );
+}
+
+function keepsRule(violation: ArchViolation, filePath: string, options: ArchKeptOptions): boolean {
+  const { rule } = violation;
   return (
     (options.spring !== false || !rule.startsWith(SPRING_RULE_PREFIX)) &&
     !(options.demoModule && DEMO_SKIPPED.has(rule)) &&
-    !(rule === PLACEMENT && isIntegrationTest({ className, unitSource: isUnitSource(filePath) })) &&
-    !(
-      rule === BOUNDARY &&
-      (options.shown.has(dependencyKey(violation)) || options.isGeneratedTarget?.(violation.detail))
-    )
+    keepsPlacement(violation, filePath) &&
+    keepsBoundary(violation, options)
   );
 }
 

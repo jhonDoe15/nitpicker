@@ -246,6 +246,23 @@ describe('known keys from the project', () => {
     ]);
   });
 
+  it('ignores a constant declared twice with different values', () => {
+    expect(
+      problemsIn({
+        'src/main/java/shop/First.java': 'class First { static final String KEY = "server.prot"; }',
+        'src/main/java/shop/Second.java': [
+          'class Second {',
+          '  static final String KEY = "server.adress";',
+          '  Object read(Environment environment) { return environment.getProperty(KEY); }',
+          '  Settings bound(Binder binder) { return binder.bind(KEY, Settings.class).get(); }',
+          '  boolean has(Environment environment) { return environment.containsProperty(KEY); }',
+          '}',
+        ].join('\n'),
+        [PROPERTIES]: 'server.port=1\n',
+      }),
+    ).toEqual([]);
+  });
+
   it('keeps reads that follow a non-ASCII literal, and ignores a constant inside a text block', () => {
     expect(
       problemsIn({
