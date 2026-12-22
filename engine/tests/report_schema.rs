@@ -38,7 +38,7 @@ fn reports(folder: &Path) -> Vec<(String, String)> {
     let custom = engine(&["typescript-lint", "--files", list, "--custom-rules", "tests/fixtures/custom-rules/typescript/rules"]);
     let typed = engine(&["typescript-lint", "--files", list, "--rules", "strict-boolean-expressions,no-generic-name"]);
     let rust_sources = format!("{ROOT}/tests/fixtures/rust/rules/sample.rs");
-    let rust = engine(&["rust", &rust_sources, "--custom-rules", "tests/fixtures/rust/rules", "--duplicates", "100"]);
+    let rust = engine(&["rust", &rust_sources, "--custom-rules", "tests/fixtures/rust/rules", "--duplicates", "100", "--depth"]);
     vec![
         ("java".into(), java),
         ("typescript-lint custom".into(), custom),

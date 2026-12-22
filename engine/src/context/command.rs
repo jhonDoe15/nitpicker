@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use std::collections::HashSet;
 
 const PASS: &str = "context";
-const LANGUAGES: &[&str] = &["java", "typescript"];
+const LANGUAGES: &[&str] = &["java", "rust", "typescript"];
 
 type Read = Result<Vec<FileUnits>, (Value, Option<String>)>;
 
@@ -69,9 +69,18 @@ fn java_model(project: &std::path::Path, names: &[String]) -> Model {
     model
 }
 
+fn rust_model(project: &std::path::Path, names: &[String]) -> Model {
+    let listed: Vec<crate::rust::context::Listed> = names
+        .iter()
+        .map(|shown| crate::rust::context::Listed { path: project.join(shown), shown: shown.clone() })
+        .collect();
+    crate::rust::context::model(&listed)
+}
+
 pub fn model(project: &std::path::Path, language: &str, names: &[String], packages: &[Package]) -> Model {
     match language {
         "typescript" => crate::typescript::context::model(project, names, packages),
+        "rust" => rust_model(project, names),
         _ => java_model(project, names),
     }
 }

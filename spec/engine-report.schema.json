@@ -42,6 +42,11 @@
       "description": "Java and Rust runs with --duplicates: token duplicates.",
       "items": { "type": "object" }
     },
+    "depth": {
+      "type": "array",
+      "description": "Rust runs with --depth: one row per module of the code model, with its interface and shallow verdict.",
+      "items": { "type": "object" }
+    },
     "callAudit": { "description": "Java runs with --audit-calls: the counts of the audit." }
   },
   "definitions": {

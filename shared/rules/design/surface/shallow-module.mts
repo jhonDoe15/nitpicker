@@ -10,18 +10,22 @@ function count(row: unknown, field: string): string {
   return String(numberOr(fieldOf(row, field), 0));
 }
 
-function shownName(name: string): string {
+function shownName(name: string, file: string): string {
   if (name === '') {
     return 'The default package';
   }
-  return name.endsWith('/') ? `Folder \`${name.slice(0, -1)}\`` : `Package \`${name}\``;
+  if (name.endsWith('/')) {
+    return `Folder \`${name.slice(0, -1)}\``;
+  }
+  return `${file.endsWith('.rs') ? 'Module' : 'Package'} \`${name}\``;
 }
 
 function shallowMessage(row: unknown): string {
   const name = textOf(fieldOf(row, 'package'));
-  const body = textOf(fieldOf(row, 'file')).endsWith('.java') ? 'method' : 'function';
+  const file = textOf(fieldOf(row, 'file'));
+  const body = /\.(?:java|rs)$/u.test(file) ? 'method' : 'function';
   return (
-    `${shownName(name)} is a shallow module: its exported interface has ${count(row, 'interfaceMembers')} members ` +
+    `${shownName(name, file)} is a shallow module: its exported interface has ${count(row, 'interfaceMembers')} members ` +
     `(a cost of ${count(row, 'interface')}, one per member plus one per parameter) and only ` +
     `${count(row, 'implementation')} statements stand behind it (${count(row, 'depth')} per unit of cost). ` +
     `${count(row, 'thinBodies')} of its ${count(row, 'bodies')} ${body} bodies are one statement or less, and ` +

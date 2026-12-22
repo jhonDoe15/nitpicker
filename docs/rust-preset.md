@@ -90,6 +90,7 @@ For each snapshot (the merge base and head) the `rust` analyzer runs:
 4. The file limits over every `.rs` file under the project root, except `target/`.
 5. The function limits and near-duplicate functions, from the engine's `rust-structure` and
    `rust-reuse` commands on the production sources.
+6. nitpicker's own rules and `shallow-module`, from the engine's `rust` command.
 
 Builds go to a `nitpicker` folder inside the one that `CARGO_TARGET_DIR` names when the project sets
 it, and otherwise to one folder per project under `~/.cache/nitpicker/cargo-target/`, so nothing is
@@ -110,6 +111,7 @@ diagnostics for workspace members.
 | Files in a folder                   | nitpicker                                           | `structure/folder-files-limit`                                          |
 | Function size and shape             | nitpicker engine (`rust-structure`)                 | `structure/function-lines-limit` and the other `function-*-limit` rules |
 | Near-duplicate functions            | nitpicker engine (`rust-reuse`)                     | `structure/near-duplicate`                                              |
+| Shallow modules (report-only)       | nitpicker engine (`rust`)                           | `structure/shallow-module`                                              |
 | Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                                             |
 | Tests                               | cargo-nextest or `cargo test`, under cargo-llvm-cov | `tests/tests-failed`, `tests/no-tests-ran`                              |
 | Test time                           | cargo-nextest's JUnit report                        | `test-runtime/slow-test`                                                |
