@@ -40,3 +40,34 @@ it('reports nothing when npm cannot pack the build', () => {
   const npm = fakeNpm('npm-fail', 'exit 1');
   expect(fetchedBuild(build, { NITPICKER_NATIVE_CACHE: root, NITPICKER_NPM: npm })).toBeUndefined();
 });
+
+const OK_NPM =
+  'mkdir -p "$4/pkg" && : > "$4/pkg/tsrs" && tar -czf "$4/p.tgz" -C "$4" pkg && echo p.tgz';
+
+it('keeps the build another process put in place first', () => {
+  const root = mkdtempSync(path.join(cache, 'race-'));
+  const target = path.join(root, '@tsrs+linux-x64-musl@1.0.0');
+  const npm = fakeNpm('npm-race', `mkdir -p '${target}' && : > '${target}/tsrs' && ${OK_NPM}`);
+  const file = fetchedBuild(build, { NITPICKER_NATIVE_CACHE: root, NITPICKER_NPM: npm });
+  expect(file).toBe(path.join(target, 'tsrs'));
+});
+
+it('downloads into the fallback folder when the cache cannot be written', () => {
+  const root = mkdtempSync(path.join(cache, 'blocked-'));
+  writeFileSync(path.join(root, 'file'), '');
+  const fallback = path.join(root, 'fallback');
+  const npm = fakeNpm('npm-fallback', OK_NPM);
+  const file = fetchedBuild(
+    build,
+    { NITPICKER_NATIVE_CACHE: path.join(root, 'file', 'cache'), NITPICKER_NPM: npm },
+    fallback,
+  );
+  expect(file).toBe(path.join(fallback, '@tsrs+linux-x64-musl@1.0.0', 'tsrs'));
+});
+
+it('reports nothing when no folder can be written', () => {
+  const root = mkdtempSync(path.join(cache, 'none-'));
+  writeFileSync(path.join(root, 'file'), '');
+  const blocked = path.join(root, 'file', 'cache');
+  expect(fetchedBuild(build, { NITPICKER_NATIVE_CACHE: blocked }, blocked)).toBeUndefined();
+});

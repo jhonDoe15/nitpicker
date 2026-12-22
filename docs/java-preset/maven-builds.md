@@ -43,7 +43,8 @@ by field. Per snapshot:
    `java/maven-failure` that names the limit and warns that its post-integration-test steps may not
    have run.
 3. The tools resolved once from Maven Central through Maven itself (a generated tools project in
-   `$XDG_CACHE_HOME/nitpicker` or `~/.cache/nitpicker`, private to the user, reused while the jars
+   `$XDG_CACHE_HOME/nitpicker` or `~/.cache/nitpicker` (under the temporary directory when that
+   cannot be written), private to the user, reused while the jars
    exist), so the project's `settings.xml` mirrors apply.
 4. Per module, outside Maven: PMD, SpotBugs (with the find-sec-bugs plugin, its exclusion filter and the same sink files, resolved as a `spotbugsPlugins` tool), google-java-format, Checkstyle (the bundled Google
    checks without inline suppression filters, as in the init script), `StructureMetrics.java`,

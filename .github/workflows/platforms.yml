@@ -196,17 +196,18 @@ jobs:
           overwrite: true
           if-no-files-found: warn
 
-  # The native tools the TypeScript run installs, on systems older or different from the runner: Ubuntu 20.04
-  # (glibc 2.31) and Alpine (musl). npm installs a tool's build by libc family, so a registry install on these
-  # systems has no musl tsrs on glibc and no gnu tsrs on musl; package-lock.json does not record libc, so `npm ci`
-  # installs both, and the step in the container removes the builds a real install would not have; nitpicker
-  # then fetches the static musl build of tsrs and jscpd from npm into its cache. The step
-  # fails if a native tool cannot start without a replacement, or if the sample reports a tool that cannot start.
+  # The native tools the TypeScript run installs, on systems older or different from the runner: Ubuntu 20.04 (glibc
+  # 2.31), Rocky Linux 8 (glibc 2.28, without ps) and Alpine (musl, x64 and arm64). npm installs a tool's build by
+  # libc family, so a registry install on these systems has no musl tsrs on glibc and no gnu tsrs on musl;
+  # package-lock.json does not record libc, so `npm ci` installs both, and the step in the container removes the
+  # builds a real install would not have; nitpicker then fetches the static musl build of tsrs and jscpd from npm
+  # into its cache. The step fails if a native tool cannot start without a replacement, or if the sample reports a
+  # tool that cannot start.
   old-libc:
     name: old libc ${{ matrix.name }}
     needs: changes
     if: needs.changes.outputs.run == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -220,6 +221,15 @@ jobs:
             image: node:24-alpine
             prepare: apk add --no-cache git
             remove: node_modules/@tsrs/linux-x64-gnu node_modules/jscpd-linux-x64-gnu
+          - name: rocky-8
+            image: rockylinux:8
+            prepare: dnf install -y git
+            remove: node_modules/@tsrs/linux-x64-musl node_modules/jscpd-linux-x64-musl
+          - name: alpine-arm64
+            runner: ubuntu-24.04-arm
+            image: node:24-alpine
+            prepare: apk add --no-cache git
+            remove: node_modules/@tsrs/linux-arm64-gnu node_modules/jscpd-linux-arm64-gnu
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.1.0
@@ -229,6 +239,7 @@ jobs:
           cache-dependency-path: package-lock.json
       - run: npm ci
       - name: Native tools and the TypeScript sample
+        shell: bash
         run: |
           mkdir -p reports/old-libc
           docker run --rm -v "$PWD:/work" -w /work \
@@ -242,7 +253,8 @@ jobs:
               node scripts/platforms/native-tools.mts
               node scripts/platforms/smoke.mts typescript --output "reports/old-libc/${{ matrix.name }}"
               if grep -rIl "cannot start\|GLIBC_" "reports/old-libc/${{ matrix.name }}"; then exit 1; fi
-            '
+            ' 2>&1 | tee "reports/old-libc/${{ matrix.name }}.log"
+          if grep -rIl "spawn ps\|could not download" reports/old-libc; then exit 1; fi
       - uses: actions/upload-artifact@v7.0.2
         if: ${{ !cancelled() }}
         with:
