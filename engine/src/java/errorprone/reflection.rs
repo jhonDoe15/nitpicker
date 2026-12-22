@@ -1,4 +1,5 @@
 //! ClassNewInstance: `Class.newInstance()` bypasses exception checking; prefer `getDeclaredConstructor().newInstance()`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{children, named_children, parent, walk};
@@ -139,7 +140,7 @@ fn fix_throws(context: &Context, call: Node, fix: &mut Fix) {
 }
 
 pub fn class_new_instance(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !is_new_instance(context, node) {
+    if node.tag() != "method_invocation" || !is_new_instance(context, node) {
         return;
     }
     let Some(receiver) = node.child_by_field_name("object") else { return };

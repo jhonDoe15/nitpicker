@@ -60,17 +60,17 @@ async function siblingRows(options: readonly string[]): Promise<(string | undefi
 }
 
 describe('baselinePathsOf', () => {
-  it('maps a moved file of the head snapshot to its path in the base checkout', () => {
-    const paths = withMovesFile(MOVES, (baselineMovesFile) =>
-      baselinePathsOf({ snapshot: 'head', baselineMovesFile }),
+  it('maps a moved file of the head snapshot to its path in the base checkout', async () => {
+    const paths = await withMovesFile(MOVES, (baselineMovesFile) =>
+      Promise.resolve(baselinePathsOf({ snapshot: 'head', baselineMovesFile })),
     );
 
     expect(paths).toEqual(new Map([['src/orders/price.ts', 'src/cart/price.ts']]));
   });
 
-  it('maps nothing for the base snapshot or without a moves file', () => {
-    const base = withMovesFile(MOVES, (baselineMovesFile) =>
-      baselinePathsOf({ snapshot: 'base', baselineMovesFile }),
+  it('maps nothing for the base snapshot or without a moves file', async () => {
+    const base = await withMovesFile(MOVES, (baselineMovesFile) =>
+      Promise.resolve(baselinePathsOf({ snapshot: 'base', baselineMovesFile })),
     );
 
     expect(base).toEqual(new Map());

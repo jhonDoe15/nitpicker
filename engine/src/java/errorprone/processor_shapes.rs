@@ -29,6 +29,9 @@ const ACC_ABSTRACT: u16 = 0x0400;
 const ACC_PUBLIC: u16 = 0x0001;
 const VISIBILITY: u16 = 0x0007;
 const ACC_TRANSIENT: u16 = 0x0080;
+/// `bridge-method-injector` marks each class it adds `@WithBridgeMethods` bridges to after the compile. The bridges
+/// are synthetic, so the mark is all that shows: the class is otherwise what its source says.
+const BRIDGES_ADDED: &str = "com.infradna.tool.bridge_method_injector.BridgeMethodsAdded";
 
 /// The first member whose type, access or kept annotations differ from the source, as `kind name what`.
 pub fn shape_difference(file: &SourceFile, declaration: Node, info: &ClassInfo, class: &CompiledClass, index: &TypeIndex, follows: bool) -> Option<String> {
@@ -37,7 +40,8 @@ pub fn shape_difference(file: &SourceFile, declaration: Node, info: &ClassInfo, 
     if let Some(what) = class_difference(declaration, info, class, local, follows) {
         return Some(what);
     }
-    if let Some(extra) = unkept(&info.class_annotations, &class.annotations, index) {
+    let written: Vec<String> = class.annotations.iter().filter(|name| name.replace('$', ".") != BRIDGES_ADDED).cloned().collect();
+    if let Some(extra) = unkept(&info.class_annotations, &written, index) {
         return Some(format!("annotation {extra}"));
     }
     if let Some(gone) = dropped(&info.class_annotations, &[class.annotations.clone(), class.type_annotations.clone()].concat(), index, "TYPE") {

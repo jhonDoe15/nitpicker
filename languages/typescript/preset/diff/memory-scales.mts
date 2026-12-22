@@ -1,27 +1,38 @@
 import { codeExtensionNames } from '../layout.mts';
 import { typecheckProgramRoots } from '../modules/program-reach/program-roots.mts';
 import { holdsProgram, programReachRoots } from '../modules/program-reach/workspace-reach.mts';
+import { typecheckServed } from '../modules/program-reach/served-typecheck.mts';
 import { sharedTypedServer } from '../../../../shared/engine/typed-server/typed-server.mts';
 
 type ProgramRoots = (projectRoot: string) => readonly string[];
-const PROGRAM_ROOTS = new Map<string, ProgramRoots>([
-  ['typescript-typecheck', typecheckProgramRoots],
-]);
+const TYPECHECK = 'typescript-typecheck';
+const PROGRAM_ROOTS = new Map<string, ProgramRoots>([[TYPECHECK, typecheckProgramRoots]]);
 
 type Sizing = {
   readonly perThousandFiles: number;
   readonly base: number;
   readonly program?: number;
+  readonly programInChildren?: true;
 };
 
 const NODE_PROCESS_MEGABYTES = 300;
 const TYPED_TOOLS_MEGABYTES = 400;
 
-const SERVED_PROGRAM_CHECKS = new Set(['structure']);
+type Served = (projectRoot: string) => boolean;
+function alwaysServed(): boolean {
+  return true;
+}
+const SERVED_PROGRAM_CHECKS = new Map<string, Served>([
+  ['structure', alwaysServed],
+  [TYPECHECK, typecheckServed],
+]);
 
 const SIZINGS = new Map<string, Sizing>([
-  ['eslint-lint', { perThousandFiles: 600, base: TYPED_TOOLS_MEGABYTES, program: 1750 }],
-  ['typescript-typecheck', { perThousandFiles: 1000, base: NODE_PROCESS_MEGABYTES, program: 1850 }],
+  [
+    'eslint-lint',
+    { perThousandFiles: 600, base: TYPED_TOOLS_MEGABYTES, program: 1750, programInChildren: true },
+  ],
+  [TYPECHECK, { perThousandFiles: 1000, base: NODE_PROCESS_MEGABYTES, program: 1850 }],
   ['structure', { perThousandFiles: 700, base: NODE_PROCESS_MEGABYTES, program: 2850 }],
   ['coding-standards', { perThousandFiles: 300, base: TYPED_TOOLS_MEGABYTES, program: 0 }],
   ['eslint-errors', { perThousandFiles: 512, base: TYPED_TOOLS_MEGABYTES }],
@@ -42,6 +53,7 @@ type MemoryScale = {
   extensions: readonly string[];
   roots?: ProgramRoots;
   programMegabytes?: number;
+  programInChildren?: true;
   holdsProgram?: (projectRoot: string) => boolean;
 };
 
@@ -65,11 +77,12 @@ export function withSizeScales<
 type Environment = Readonly<Record<string, string | undefined>>;
 
 function ownProgramCheck(
-  servedProgram: boolean,
+  served: Served | undefined,
   environment: Environment,
 ): (projectRoot: string) => boolean {
+  const shared = sharedTypedServer(environment) !== undefined;
   return (projectRoot) =>
-    !(servedProgram && sharedTypedServer(environment) !== undefined) && holdsProgram(projectRoot);
+    holdsProgram(projectRoot) && !(shared && served !== undefined && served(projectRoot));
 }
 
 function programScale(
@@ -82,7 +95,8 @@ function programScale(
     : {
         roots: programReachRoots,
         programMegabytes: sizing.program,
-        holdsProgram: ownProgramCheck(SERVED_PROGRAM_CHECKS.has(analyzerName), environment),
+        ...(sizing.programInChildren === undefined ? {} : { programInChildren: true }),
+        holdsProgram: ownProgramCheck(SERVED_PROGRAM_CHECKS.get(analyzerName), environment),
       };
 }
 

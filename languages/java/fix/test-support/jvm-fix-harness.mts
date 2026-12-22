@@ -47,7 +47,7 @@ export function fix(
   repository: Repository,
   tools: FakeJvmTools,
   { headPolicy = {}, config = { preset: 'java' } }: FixPolicy = {},
-): FixOutcome {
+): Promise<FixOutcome> {
   return fixWorkingTree(
     javaFixOptions({
       root: repository.root,

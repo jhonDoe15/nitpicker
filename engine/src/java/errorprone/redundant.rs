@@ -1,5 +1,6 @@
 //! RedundantOverride: an override whose body only calls the method it overrides through `super` with its own
 //! parameters, with nothing else changed (modifiers, annotations, doc comment, comments in the body).
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::hierarchy::{declared_method, formals, super_methods};
@@ -11,7 +12,7 @@ use tree_sitter::Node;
 const MODIFIERS: u16 = 0x0d3f;
 
 pub fn redundant_override(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" {
+    if node.tag() != "method_declaration" {
         return;
     }
     let Some(body) = node.child_by_field_name("body") else { return };

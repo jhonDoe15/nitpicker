@@ -11,6 +11,7 @@ mod tokens;
 use crate::engine::FileRule;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
+use super::serial_fixtures;
 use report::Report;
 
 /// The checks of the Checkstyle configuration a Java run writes. A file the engine cannot read the way Checkstyle
@@ -32,6 +33,10 @@ impl FileRule for Checkstyle {
             report.findings.clear();
             report.push(1, 0, UNPARSED, String::new());
         }
+        let ranges = serial_fixtures::type_ranges(file);
+        report.findings.retain(|finding| {
+            !(finding.rule.starts_with(naming::NAMING) && serial_fixtures::covered(&ranges, finding.line))
+        });
         report.findings.sort();
         report.findings.dedup();
         out.append(&mut report.findings);

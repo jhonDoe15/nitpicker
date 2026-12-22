@@ -1,7 +1,7 @@
 //! `stores/fresh-values.mts`: which expressions are a new value on every evaluation.
 use crate::typescript::rules::react::own_nodes;
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const TYPE_WRAPPERS: [&str; 5] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];
 const LIST_METHODS: [&str; 5] = ["filter", "map", "flatMap", "toSorted", "toReversed"];

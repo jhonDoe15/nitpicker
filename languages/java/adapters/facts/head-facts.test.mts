@@ -17,7 +17,7 @@ import { declaresSpring, hasFeatureFolders, javaHeadFacts } from './head-facts.m
 import { analyzeJavaSnapshot, readRunnerPolicy, withHeadPolicy } from '../java-runner.mts';
 import type { JavaPolicy } from '../typed/java-values.mts';
 import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
-import { loadLanguages } from '../../../../core/languages/language-table.mts';
+import { DEFAULT_PRESET, loadLanguages } from '../../../../core/languages/language-table.mts';
 
 await loadLanguages(['java']);
 
@@ -230,7 +230,8 @@ describe('javaHeadFacts', () => {
     ]);
   });
 
-  it('leaves the facts out of the TypeScript head policy, whose policy copy has no Java modules', () => {
+  it('leaves the facts out of the TypeScript head policy, whose policy copy has no Java modules', async () => {
+    await loadLanguages([DEFAULT_PRESET]);
     const root = createGitRepository({
       'build.gradle': "plugins { id 'org.springframework.boot' }\n",
     }).root;
@@ -238,7 +239,7 @@ describe('javaHeadFacts', () => {
     expect(fieldOf(resolveHeadPolicy({ preset: 'java' }, root), 'spring')).toBeUndefined();
     expect(fieldOf(resolveProjectHeadPolicy({ preset: 'java' }, root), 'spring')).toBe(true);
     expect(
-      fieldOf(resolveProjectHeadPolicy({ preset: 'typescript' }, root), 'spring'),
+      fieldOf(resolveProjectHeadPolicy({ preset: DEFAULT_PRESET }, root), 'spring'),
     ).toBeUndefined();
   });
 

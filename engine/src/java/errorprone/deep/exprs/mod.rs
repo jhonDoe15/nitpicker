@@ -1,8 +1,9 @@
 //! Expressions. javac's parser folds adjacent string literals of a `+` chain into one literal, and a `-` written
 //! before a decimal integer literal into a negative literal.
-use super::tree::{Build, parts, token};
+use super::tree::{Build, token};
 use crate::engine::source::children;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 mod kinds;
 mod patterns;
@@ -53,7 +54,7 @@ impl<'c, 't> Build<'c, 't> {
             "identifier" | "this" | "super" | "type_identifier" => self.push(level, "IDENTIFIER", at, me),
             "parenthesized_expression" => {
                 self.push(level, "PARENTHESIZED", at, me);
-                for inner in parts(node) {
+                for inner in code_children(node) {
                     self.expr(inner, level + 1);
                 }
             }
@@ -68,13 +69,13 @@ impl<'c, 't> Build<'c, 't> {
             "array_initializer" => {
                 self.push(level, "NEW_ARRAY", Some(node.start_byte()), me);
                 self.null(level + 1);
-                for item in parts(node) {
+                for item in code_children(node) {
                     self.expr(item, level + 1);
                 }
             }
             "array_access" => {
                 self.push(level, "ARRAY_ACCESS", at, me);
-                for inner in parts(node) {
+                for inner in code_children(node) {
                     self.expr(inner, level + 1);
                 }
             }
@@ -142,7 +143,7 @@ impl<'c, 't> Build<'c, 't> {
                     (false, false) => "POSTFIX_DECREMENT",
                 };
                 self.push(level, kind, at, me);
-                for inner in parts(node) {
+                for inner in code_children(node) {
                     self.expr(inner, level + 1);
                 }
             }
@@ -158,10 +159,10 @@ impl<'c, 't> Build<'c, 't> {
             "lambda_expression" => self.lambda(node, level),
             "method_reference" => {
                 self.push(level, "MEMBER_REFERENCE", Some(node.start_byte()), me);
-                for part in parts(node) {
+                for part in code_children(node) {
                     match part.kind() {
                         "type_arguments" => {
-                            for argument in parts(part) {
+                            for argument in code_children(part) {
                                 self.ty(argument, level + 1);
                             }
                         }
@@ -172,7 +173,7 @@ impl<'c, 't> Build<'c, 't> {
             }
             "class_literal" => {
                 self.push(level, "MEMBER_SELECT", at, me);
-                if let Some(written) = parts(node).into_iter().next() {
+                if let Some(written) = code_children(node).into_iter().next() {
                     self.ty(written, level + 1);
                 }
             }
@@ -206,7 +207,7 @@ impl<'c, 't> Build<'c, 't> {
         let open = node.child_by_field_name("arguments").map(|list| list.start_byte());
         self.push(level, "METHOD_INVOCATION", open, Some(node));
         if let Some(arguments) = node.child_by_field_name("type_arguments") {
-            for argument in parts(arguments) {
+            for argument in code_children(arguments) {
                 self.ty(argument, level + 1);
             }
         }
@@ -223,7 +224,7 @@ impl<'c, 't> Build<'c, 't> {
                 self.push(level + 1, "IDENTIFIER", at, name);
             }
         }
-        for argument in node.child_by_field_name("arguments").map(parts).unwrap_or_default() {
+        for argument in node.child_by_field_name("arguments").map(code_children).unwrap_or_default() {
             self.expr(argument, level + 1);
         }
     }
@@ -232,7 +233,7 @@ impl<'c, 't> Build<'c, 't> {
         self.push(level, "NEW_CLASS", token(node, "new"), Some(node));
         let inner = level + 1;
         let skipped = ["type", "arguments", "type_arguments"];
-        let enclosing = parts(node).into_iter().find(|part| {
+        let enclosing = code_children(node).into_iter().find(|part| {
             !skipped.iter().any(|field| node.child_by_field_name(field) == Some(*part))
                 && !matches!(part.kind(), "class_body" | "annotation" | "marker_annotation")
         });
@@ -244,14 +245,14 @@ impl<'c, 't> Build<'c, 't> {
             self.created(node, written, inner);
         }
         if let Some(arguments) = node.child_by_field_name("type_arguments") {
-            for argument in parts(arguments) {
+            for argument in code_children(arguments) {
                 self.ty(argument, inner);
             }
         }
-        for argument in node.child_by_field_name("arguments").map(parts).unwrap_or_default() {
+        for argument in node.child_by_field_name("arguments").map(code_children).unwrap_or_default() {
             self.expr(argument, inner);
         }
-        match parts(node).into_iter().find(|part| part.kind() == "class_body") {
+        match code_children(node).into_iter().find(|part| part.kind() == "class_body") {
             Some(body) if enclosing.is_some() => {
                 self.give_up(line!());
                 self.anonymous(node, body, inner, "CLASS", None);

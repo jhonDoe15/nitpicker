@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { JAVA_FORMATTERS } from '../adapters/style/jvm-formatters.mts';
-import { removeQuietly } from '../builds/cleanup/remove-quietly.mts';
+import { removeQuietly } from '../../../shared/values/cleanup/remove-quietly.mts';
 import { runMaven } from './maven-command.mts';
 import { explainedError } from '../../../shared/messages/troubleshooting.mts';
 import { fieldOf, fieldsOf, textOf, textsOf } from '../../../shared/values/readers.mts';
@@ -17,6 +17,10 @@ import type {
   ToolEntry,
   ToolSetRequest,
 } from './typed/maven-values.mts';
+import {
+  privateCacheFolder,
+  temporaryCacheFolder,
+} from '../../../core/tooling/cache-folder/writable-folder.mts';
 
 const explained: (message: string) => Error = explainedError;
 
@@ -85,23 +89,6 @@ export function formatTool(
   return formatter === undefined
     ? []
     : [{ name: formatter.classpath, coordinates: [formatter.coordinates(versions, version)] }];
-}
-
-export function archunitTool(
-  pinned: unknown,
-  { runsRules }: { readonly runsRules: boolean },
-): ToolEntry[] {
-  return runsRules
-    ? [
-        {
-          name: 'archunit',
-          coordinates: [
-            `com.tngtech.archunit:archunit:${pin(pinned, 'archunit')}`,
-            `org.ow2.asm:asm-analysis:${pin(pinned, 'asm')}`,
-          ],
-        },
-      ]
-    : [];
 }
 
 /** ASM for the shared tool JVM, whose `ExitRewriter` rewrites `System.exit` in the tools it hosts. */
@@ -190,8 +177,12 @@ export function cacheDirectory(name: string, environment: JavaEnvironment): stri
   const configured = environment['XDG_CACHE_HOME'];
   const home =
     configured === undefined || configured === '' ? path.join(homedir(), '.cache') : configured;
-  const root = path.join(home, 'nitpicker');
-  mkdirSync(root, { recursive: true, mode: 0o700 });
+  const root = privateCacheFolder(path.join(home, 'nitpicker'), name);
+  if (root === undefined) {
+    throw new Error(
+      `neither ${path.join(home, 'nitpicker')} nor ${temporaryCacheFolder()} can be written; set XDG_CACHE_HOME`,
+    );
+  }
   return path.join(root, name);
 }
 

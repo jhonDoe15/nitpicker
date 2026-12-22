@@ -1,13 +1,15 @@
 //! StaticQualifiedUsingExpression.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::namefixes::{Ident, find_ident};
-use super::nodes::{enclosing, token};
+use super::nodes::token;
 use super::Context;
 use crate::engine::source::{named_children, parent, walk};
 use crate::java::types::expr::{Binding, Receiver};
 use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::enclosing_types;
 use tree_sitter::Node;
+use crate::engine::source::ancestor;
 
 /// The class that declares the static member the access reads, and whether it is a method.
 fn static_member(context: &Context, node: Node, object: Node) -> Option<(String, String, bool)> {
@@ -131,7 +133,7 @@ fn statement_around(node: Node) -> Option<Node> {
 }
 
 pub fn static_qualified_using_expression(context: &Context, node: Node) {
-    if !matches!(node.kind(), "field_access" | "method_invocation") {
+    if !matches!(node.tag(), "field_access" | "method_invocation") {
         return;
     }
     let Some(object) = node.child_by_field_name("object") else { return };
@@ -147,7 +149,7 @@ pub fn static_qualified_using_expression(context: &Context, node: Node) {
     let replacement = if is_method && own_class.as_deref() == Some(owner.as_str()) {
         name.clone()
     } else {
-        let method = enclosing(node, &["method_declaration", "constructor_declaration", "compact_constructor_declaration"]);
+        let method = ancestor(node, &["method_declaration", "constructor_declaration", "compact_constructor_declaration"]);
         let clash = !is_method && method.is_some_and(|method| declares_variable(context, method, &name));
         if !is_method && !clash && visible_as_field(context, node, &owner, &name) {
             name.clone()

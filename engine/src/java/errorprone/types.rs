@@ -1,7 +1,8 @@
 //! Checks that ask what a call, a class or a field is, and answer from the class hierarchy.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::hierarchy::{declared_method, super_methods};
-use super::shape::{arguments, class_keyword, parts, preferred, suppressed_any};
+use super::shape::{arguments, class_keyword, preferred, suppressed_any};
 use super::Context;
 use crate::engine::source::{children, parent, walk};
 use crate::java::types::model::{Type, flag};
@@ -9,7 +10,7 @@ use crate::java::types::scope::type_parameter;
 use tree_sitter::Node;
 
 fn class_body<'t>(node: Node<'t>) -> Option<Node<'t>> {
-    match node.kind() {
+    match node.tag() {
         "class_declaration" | "record_declaration" | "enum_declaration" | "enum_constant" => node.child_by_field_name("body"),
         "object_creation_expression" => children(node).into_iter().find(|part| part.kind() == "class_body"),
         _ => None,
@@ -90,7 +91,7 @@ fn local_class(node: Node) -> bool {
 const COMMON: [&str; 2] = ["AvoidCommonTypeNames", "JavaLangClash"];
 
 pub fn avoid_common_type_names(context: &Context, node: Node) {
-    let (name, at, own) = match node.kind() {
+    let (name, at, own) = match node.tag() {
         "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration" => {
             let Some(name) = node.child_by_field_name("name") else { return };
             let qualified = context.resolver.scope.names.get(&node.id()).cloned().unwrap_or_default();
@@ -146,7 +147,7 @@ fn long_to_int<'t>(context: &Context, arg: Node<'t>) -> Option<Node<'t>> {
 }
 
 pub fn unnecessary_long_to_int(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     for arg in arguments(node) {
@@ -169,7 +170,7 @@ pub fn unnecessary_long_to_int(context: &Context, node: Node) {
 }
 
 pub fn lite_byte_string_utf8(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "toStringUtf8") {
+    if node.tag() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "toStringUtf8") {
         return;
     }
     let Some(object) = node.child_by_field_name("object").filter(|object| object.kind() == "method_invocation") else { return };
@@ -206,7 +207,7 @@ fn container_of_urls(context: &Context, node: Node) -> bool {
 const URLS: &str = "Avoid hash-based containers of java.net.URL--the containers rely on equals() and hashCode(), which cause java.net.URL to make blocking internet connections.";
 
 pub fn url_equals_hash_code(context: &Context, node: Node) {
-    let selected = match node.kind() {
+    let selected = match node.tag() {
         "object_creation_expression" => true,
         "method_invocation" => {
             let name = node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
@@ -281,7 +282,7 @@ fn handle_parameters(context: &Context, declaration: Node, scope: Node) {
 }
 
 pub fn unused_type_parameter(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "class_declaration" if crate::java::helpers::has_modifier(node, "final") && !skipped_by_outer(context, node) => handle_parameters(context, node, node),
         "record_declaration" if !skipped_by_outer(context, node) => handle_parameters(context, node, node),
         "method_declaration" | "constructor_declaration" => {

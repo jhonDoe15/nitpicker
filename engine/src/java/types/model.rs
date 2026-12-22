@@ -17,6 +17,19 @@ pub enum Type {
 }
 
 impl Type {
+    /// Whether `test` holds for the type or for a part of it: a type argument, an array element or a wildcard bound.
+    pub fn contains(&self, test: &dyn Fn(&Type) -> bool) -> bool {
+        test(self)
+            || match self {
+                Type::Class(_, arguments) => arguments.iter().any(|argument| argument.contains(test)),
+                Type::Array(inner) | Type::Bounded(_, inner) => inner.contains(test),
+                _ => false,
+            }
+    }
+    /// Whether a wildcard, bounded or not, stands anywhere in the type.
+    pub fn has_wildcard(&self) -> bool {
+        self.contains(&|part| matches!(part, Type::Wildcard | Type::Bounded(..)))
+    }
     pub fn class(name: &str) -> Type {
         Type::Class(name.to_string(), Vec::new())
     }
@@ -303,6 +316,9 @@ pub struct Detail {
     /// Lombok wrote the method: re-derived from its annotations (`types/lombok.rs`) or read from a class file as
     /// `@lombok.Generated` (`types/compiled_members.rs`), where the class file replaces what was re-derived.
     pub generated: bool,
+    /// From a class file: the code has no instruction that returns and one that throws, so a call always throws.
+    /// SpotBugs ends a path at such a call; `spotbugs/halts.rs` reads it.
+    pub halts: bool,
 }
 
 /// Stands in `Detail::annotations` for JSR-305 `@Nonnull(when = MAYBE | UNKNOWN | NEVER)` read from a source file.

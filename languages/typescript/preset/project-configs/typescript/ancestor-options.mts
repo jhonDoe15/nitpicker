@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { lazyTypeScriptApi } from '../../../typescript-api/lazy-typescript-api.mts';
+import { isAmbientStatement } from '../../../typescript-api/ambient-statement.mts';
 import { fieldsOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { configFileNames, parsedTsconfig } from '../../modules/tsconfig-files.mts';
 import { nearestAncestorTsconfig } from './ancestor-tsconfig.mts';
@@ -17,6 +19,8 @@ const LIB_FILE = /^lib\.(.+)\.d\.ts$/u;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/u;
 
 const AMBIENT_BLOCK = /^declare\s+(?:global\b|module\s+['"])/mu;
+
+const MODULE_WORD = /\b(?:import|export)\b/u;
 
 function ancestorOptions(file: string): Record<string, unknown> {
   const { options } = parsedTsconfig(file);
@@ -43,8 +47,21 @@ export function withAncestorSourceOptions(text: string, projectDirectory: string
   return `${JSON.stringify({ ...config, compilerOptions }, null, 2)}\n`;
 }
 
+function isAmbientDeclaration(file: string, text: string): boolean {
+  if (!MODULE_WORD.test(text)) {
+    return true;
+  }
+  const ts = lazyTypeScriptApi();
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false);
+  return (
+    !ts.isExternalModule(source) ||
+    source.statements.some((statement) => isAmbientStatement(ts, statement))
+  );
+}
+
 function isAmbient(file: string): boolean {
-  return DECLARATION_FILE.test(file) || AMBIENT_BLOCK.test(readFileSync(file, 'utf8'));
+  const text = readFileSync(file, 'utf8');
+  return DECLARATION_FILE.test(file) ? isAmbientDeclaration(file, text) : AMBIENT_BLOCK.test(text);
 }
 
 export function ancestorAmbientFiles(projectDirectory: string, ancestor: string): string[] {

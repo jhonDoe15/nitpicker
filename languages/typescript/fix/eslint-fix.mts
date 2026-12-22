@@ -13,6 +13,7 @@ import {
 import { selectedEslintRules } from './selection/selected-fixes.mts';
 import { newPassBudget, TOOL, writeOutputs, type Reported } from './selection/write-planned.mts';
 import { type FixLoop, LOOP_PASSES, loopedFile, type LoopStep } from './eslint-loop/fix-loop.mts';
+import { RUN_FILE_PREFIX } from '../../../shared/project-files/folders/entry-digests.mts';
 import {
   eslintPolicy,
   type EslintSettings,
@@ -157,7 +158,7 @@ function attemptEslintFix(settings: EslintSettings, files: readonly FixFile[]): 
     }
     linked = linkPolicyFile(
       path.join(PACKAGE_ROOT, policyFile),
-      path.join(projectRoot, '.nitpicker-fix-tsconfig.json'),
+      path.join(projectRoot, `${RUN_FILE_PREFIX}fix-tsconfig.json`),
       layoutTransformFor(policyFile, layout),
     );
     runPasses(settings, { files, linked, totals, workerDirectory: worker });

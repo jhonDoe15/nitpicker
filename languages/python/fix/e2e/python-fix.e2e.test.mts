@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fixReport, useFixProject } from '../test-support/git-fixtures.mts';
-import type { FixProjectResult } from '../test-support/git-fixtures.mts';
+import { fixReport, useFixProject } from '../../../../core/fix/test-support/git-fixtures.mts';
+import type { FixProjectResult } from '../../../../core/fix/test-support/git-fixtures.mts';
 import { installPackages } from '../../adapters/e2e/test-support/python-e2e-support.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
 
@@ -164,8 +164,8 @@ describe.skipIf(!enabled)('nitpicker --fix for Python', () => {
     { label: 'black', pyproject: BLACK, black: 'black[jupyter]', notebook: true },
   ])(
     'rewrites the changed files with $label next to $black, leaves the others alone and passes the format check of the gate',
-    ({ label, pyproject, black, notebook }) => {
-      const result = fix(repository(pyproject, black));
+    async ({ label, pyproject, black, notebook }) => {
+      const result = await fix(repository(pyproject, black));
 
       expect(
         { ...outcomeOf(result), gateFormatFindings: formatFindings(result) },
@@ -173,8 +173,8 @@ describe.skipIf(!enabled)('nitpicker --fix for Python', () => {
       ).toEqual({ ...expectedOutcome(label, notebook), gateFormatFindings: [] });
     },
   );
-  it('applies the safe ruff fixes for the rules nitpicker selects and honours noqa comments', () => {
-    const result = fix({
+  it('applies the safe ruff fixes for the rules nitpicker selects and honours noqa comments', async () => {
+    const result = await fix({
       committed: {
         'nitpicker.config.json': '{ "preset": "python" }\n',
         'pyproject.toml': PROJECT,
@@ -200,8 +200,8 @@ describe.skipIf(!enabled)('nitpicker --fix for Python', () => {
     });
   });
 
-  it('applies the project recipes and the mypy recipe, then formats with ruff last', () => {
-    const result = fix({
+  it('applies the project recipes and the mypy recipe, then formats with ruff last', async () => {
+    const result = await fix({
       committed: {
         '.gitignore': 'node_modules/\n.venv/\n',
         'nitpicker.config.json': '{ "preset": "python" }\n',

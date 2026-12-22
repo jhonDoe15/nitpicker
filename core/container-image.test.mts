@@ -19,6 +19,7 @@ const instructions = dockerfile
 const expectedCopyInstructions = [
   'COPY core/ /opt/nitpicker/core/',
   'COPY docs/ /opt/nitpicker/docs/',
+  'COPY engine/ /src/engine/',
   'COPY languages/ /opt/nitpicker/languages/',
   'COPY package.json package-lock.json .npmrc LICENSE README.md /opt/nitpicker/',
   'COPY scripts/reference/ /opt/nitpicker/scripts/reference/',
@@ -39,11 +40,12 @@ const expectedDockerignoreLines = [
   '.claude',
   '.git',
   '.github',
+  'engine/target',
   'languages/typescript/reference/eslint-inventory.json',
   'shared/reference/rules',
 ];
 // Stages that only supply files to the images; every other stage is an image variant.
-const HELPER_STAGES = ['base', 'jdk', 'maven', 'gradle', 'jvm-files'];
+const HELPER_STAGES = ['engine', 'base', 'jdk', 'maven', 'gradle', 'jvm-files'];
 const JVM_ENVIRONMENT = {
   JAVA_HOME: '/opt/java/openjdk',
   PATH: `/opt/java/openjdk/bin:/opt/maven/bin:/opt/gradle/bin:\${PATH}`,
@@ -90,6 +92,7 @@ function runSteps(name: string): string[] {
 describe('container image Dockerfile', () => {
   it('builds one stage per preset, with the TypeScript image as the default last stage', () => {
     expect(stageNames()).toEqual([
+      'engine',
       'base',
       'jdk',
       'maven',
@@ -111,8 +114,17 @@ describe('container image Dockerfile', () => {
       .map((line) => line.match(/--from=(\S+)/)?.[1] ?? '')
       .filter((source) => source.includes(':'));
     const pinned = [...images, ...copied];
-    expect(pinned).toHaveLength(5);
+    expect(pinned).toHaveLength(6);
     expect(pinned.filter((image) => !EXACT_VERSION_TAG.test(image))).toEqual([]);
+  });
+
+  it("builds the engine with the Rust version the engine pins, on the Node image's Debian release", () => {
+    const rust = setting(read('engine/rust-toolchain.toml'), /channel = "([\d.]+)"/);
+    const debian = setting(stage('base')[0], /^FROM node:[\d.]+-(\w+)-slim AS base$/);
+    expect(stage('engine')[0]).toBe(`FROM rust:${rust}-${debian} AS engine`);
+    const copy =
+      'COPY --from=engine /nitpicker-engine /opt/nitpicker/engine/target/release/nitpicker-engine';
+    expect(stage('base').find((line) => line.startsWith('COPY --from=engine'))).toBe(copy);
   });
 
   it('uses the Node major version that CI targets', () => {

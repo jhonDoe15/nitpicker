@@ -1,4 +1,5 @@
 //! Checks on casts: FloatCast and UnsafeReflectiveConstructionCast.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::fix_helpers::qualify_type;
@@ -32,7 +33,7 @@ fn integral_arguments(context: &Context, pow: Node) -> bool {
 }
 
 pub fn float_cast(context: &Context, node: Node) {
-    if node.kind() != "cast_expression" {
+    if node.tag() != "cast_expression" {
         return;
     }
     let Some(binary) = parent(node).filter(|holder| holder.kind() == "binary_expression") else { return };
@@ -65,7 +66,7 @@ pub fn float_cast(context: &Context, node: Node) {
 }
 
 pub fn unsafe_reflective_construction_cast(context: &Context, node: Node) {
-    if node.kind() != "cast_expression" {
+    if node.tag() != "cast_expression" {
         return;
     }
     let (Some(target), Some(value)) = (node.child_by_field_name("type"), node.child_by_field_name("value")) else { return };

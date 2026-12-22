@@ -1,6 +1,6 @@
 //! The loops that visit every key of an input object. Ported from `loop-keys.mts`.
-use crate::typescript::rules::signatures::{unwrap, ASSERTION_FORMS};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 pub struct KeyLoop<'v> {
     pub key: String,

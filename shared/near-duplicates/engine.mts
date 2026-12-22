@@ -5,7 +5,7 @@ import { searchedSets, sortedUnits } from './engine-search.mts';
 import { inlinedTrees } from './proof/inline.mts';
 import { proveSameLogic } from './proof/prove.mts';
 import type { Proof, ProofSide } from './proof/prove.mts';
-import { candidatePairs } from './search/candidates.mts';
+import { attempted, idsOf, inlinedPair, pairsIn } from './search/pair-attempts.mts';
 import { bagOf, createVocabulary, matchMasks } from './search/tokens.mts';
 import { THRESHOLDS } from './thresholds/thresholds.mts';
 import { KEY_MODES, compareText, createKeyCache, digest, keyOf } from './tree/keys.mts';
@@ -52,9 +52,10 @@ export type ProofOptions = {
 export type SearchOptions = {
   readonly refuted?: Refutation[];
   readonly changed?: Iterable<string>;
-  readonly failed?: SkippedPair[];
+  readonly onSkipped?: (skipped: SkippedPair) => void;
   readonly proveLogic?: ProveLogic | undefined;
   readonly environment?: Environment;
+  readonly withoutEngine?: 'notice' | 'javascript';
 };
 
 type Pair = readonly [PreparedUnit, PreparedUnit];
@@ -213,71 +214,22 @@ function preparedSets(
   };
 }
 
-function idsOf(pair: Pair): string {
-  return pair.map(({ unit }) => unit.id).join('\n');
+type SearchContext = {
+  readonly variants: ReadonlyMap<string, PreparedUnit>;
+  readonly proof: Proving;
+  readonly onSkipped: (skipped: SkippedPair) => void;
+};
+
+function ignored(): undefined {
+  return undefined;
 }
 
-function scopeTest(
-  list: readonly PreparedUnit[],
-  changed: ReadonlySet<string> | undefined,
-): (index: number) => boolean {
-  return (index) => changed === undefined || changed.has(present(list[index]).unit.id);
-}
-
-function pairsIn(
-  list: readonly PreparedUnit[],
-  changed: ReadonlySet<string> | undefined,
-): [PreparedUnit, PreparedUnit][] {
-  const pairs = candidatePairs(list, scopeTest(list, changed));
-  return pairs.map(([first, second]) => [present(list[first]), present(list[second])]);
-}
-
-function inlinedPair(
-  pair: Pair,
-  variants: ReadonlyMap<string, PreparedUnit>,
-): [PreparedUnit, PreparedUnit] | undefined {
-  const [first, second] = pair;
-  const sides: [PreparedUnit, PreparedUnit] = [
-    variants.get(first.unit.id) ?? first,
-    variants.get(second.unit.id) ?? second,
-  ];
-  return sides[0] !== first || sides[1] !== second ? sides : undefined;
-}
-
-function attempted(
-  pair: Pair,
-  failed: SkippedPair[],
-  compare: () => NearFinding | undefined,
-): NearFinding | undefined {
-  try {
-    return compare();
-  } catch (error) {
-    failed.push({
-      units: pair.map(({ unit }) => unit.id),
-      reason: error instanceof Error ? error.message : String(error),
-    });
-    return undefined;
-  }
-}
-
-export function findNearDuplicates(
-  units: readonly NearUnit[],
-  options: SearchOptions = {},
-): NearFinding[] {
-  const tokensOf = createVocabulary();
-  const proof: Proving = {
-    cachedKey: createKeyCache(),
-    refuted: options.refuted ?? [],
-    proveLogic: options.proveLogic ?? proveSameLogic,
-  };
-  const changed = options.changed === undefined ? undefined : new Set(options.changed);
-  const searched = changed === undefined ? searchedSets(units, options.environment) : undefined;
-  const { originals, mixed, variants } = searched ?? preparedSets(units, tokensOf);
-  const pairs = searched?.originalPairs ?? pairsIn(originals, changed);
-  const seen = new Set(pairs.map(idsOf));
-  const failed = options.failed ?? [];
-  const found = pairs.map((pair) =>
-    attempted(pair, failed, () => {
+function directFindings(
+  pairs: readonly Pair[],
+  { variants, proof, onSkipped }: SearchContext,
+): (NearFinding | undefined)[] {
+  return pairs.map((pair) =>
+    attempted(pair, onSkipped, () => {
       const inlined = inlinedPair(pair, variants);
       return (
         proveUnits(pair, proof) ??
@@ -285,15 +237,64 @@ export function findNearDuplicates(
       );
     }),
   );
-  const extra =
-    variants.size === 0
-      ? []
-      : (searched?.mixedPairs ?? pairsIn(mixed, changed))
-          .filter(
-            (pair) => !seen.has(idsOf(pair)) && pair.some(({ unit }) => variants.has(unit.id)),
-          )
-          .map((pair) => attempted(pair, failed, () => provedInlined(pair, proof)));
-  return [...found, ...extra]
+}
+
+function variantFindings(
+  pairs: readonly Pair[],
+  { variants, proof, onSkipped }: SearchContext,
+): (NearFinding | undefined)[] {
+  return pairs
+    .filter((pair) => pair.some(({ unit }) => variants.has(unit.id)))
+    .map((pair) => attempted(pair, onSkipped, () => provedInlined(pair, proof)));
+}
+
+type PairSets = {
+  readonly variants: ReadonlyMap<string, PreparedUnit>;
+  readonly pairs: Pair[];
+  readonly mixedPairs: Pair[];
+};
+
+function localPairSets(
+  units: readonly NearUnit[],
+  changed: ReadonlySet<string> | undefined,
+): PairSets {
+  const { originals, mixed, variants } = preparedSets(units, createVocabulary());
+  return {
+    variants,
+    pairs: pairsIn(originals, changed),
+    mixedPairs: variants.size === 0 ? [] : pairsIn(mixed, changed),
+  };
+}
+
+function pairSetsOf(units: readonly NearUnit[], options: SearchOptions): PairSets {
+  const changed = options.changed === undefined ? undefined : new Set(options.changed);
+  const searched = changed === undefined ? searchedSets(units, options) : undefined;
+  if (searched === undefined) {
+    return localPairSets(units, changed);
+  }
+  const { variants, originalPairs, mixedPairs } = searched;
+  return { variants, pairs: originalPairs, mixedPairs: variants.size === 0 ? [] : mixedPairs };
+}
+
+export function findNearDuplicates(
+  units: readonly NearUnit[],
+  options: SearchOptions = {},
+): NearFinding[] {
+  const proof: Proving = {
+    cachedKey: createKeyCache(),
+    refuted: options.refuted ?? [],
+    proveLogic: options.proveLogic ?? proveSameLogic,
+  };
+  const { variants, pairs, mixedPairs } = pairSetsOf(units, options);
+  const seen = new Set(pairs.map(idsOf));
+  const context = { variants, proof, onSkipped: options.onSkipped ?? ignored };
+  return [
+    ...directFindings(pairs, context),
+    ...variantFindings(
+      mixedPairs.filter((pair) => !seen.has(idsOf(pair))),
+      context,
+    ),
+  ]
     .filter((finding) => finding !== undefined)
     .sort((left, right) => compareText(left.identity, right.identity));
 }

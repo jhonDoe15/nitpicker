@@ -3,8 +3,8 @@ import {
   classFiles,
   classReader,
   readConstantPool,
-} from '../../classes/class-file.mts';
-import type { ClassReader, ConstantPool } from '../../classes/class-file.mts';
+} from '../../class-file/class-file.mts';
+import type { ClassReader, ConstantPool } from '../../class-file/class-file.mts';
 
 export type { ClassReader, ConstantPool };
 

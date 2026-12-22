@@ -1,10 +1,12 @@
 //! `no-unpaged-listing`: an S3 listing (`ListObjectsV2Command`, `listObjectsV2`) whose scope never follows the page
 //! marker, and a RediSearch `ft.search` without `LIMIT`.
 use crate::typescript::rules::Context;
-use crate::typescript::rules::signatures::{is_function, unwrap};
+use crate::typescript::rules::signatures::is_function;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use std::collections::{HashMap, HashSet};
+use crate::typescript::rules::support::nodes::{is_identifier_in, unwrap};
+use crate::engine::nodes::highest;
 
 const RULE: &str = "no-unpaged-listing";
 const LISTING: &str = "An object-store listing returns one page (1000 keys) and the rest is ignored. Use the paginator (`paginateListObjectsV2`), or loop on `NextContinuationToken` and `IsTruncated`. An existence check passes `MaxKeys: 1`.";
@@ -22,10 +24,6 @@ const NULLISH_WRAPPERS: &[&str] = &["ChainExpression", "TSNonNullExpression", "T
 
 fn unwrapped(node: Node) -> Node {
     unwrap(node, NULLISH_WRAPPERS)
-}
-
-fn identifier_named(node: Option<Node>, names: &[&str]) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && node.name().is_some_and(|name| names.contains(&name.as_ref())))
 }
 
 struct Check<'c, 'a, 's> {
@@ -126,20 +124,15 @@ fn passes_result(parent: Node, current: Node) -> bool {
         "AwaitExpression" | "ChainExpression" | "TSNonNullExpression" => true,
         "CallExpression" => parent.node("callee") == Some(current),
         "MemberExpression" => {
-            parent.node("object") == Some(current) && !parent.flag("computed") && identifier_named(parent.node("property"), &RESULT_PARTS)
+            parent.node("object") == Some(current) && !parent.flag("computed") && is_identifier_in(parent.node("property"), &RESULT_PARTS)
         }
         _ => false,
     }
 }
 
 fn climb_result(node: Node) -> Node {
-    let mut current = node;
-    while let Some(parent) = current.parent().filter(|parent| passes_result(*parent, current)) {
-        current = parent;
-    }
-    current
+    highest(node, Node::parent, |parent, current| passes_result(*parent, *current))
 }
-
 fn is_presence_test(node: Node) -> bool {
     let Some(parent) = node.parent() else { return false };
     if parent.is("UnaryExpression") {
@@ -156,8 +149,8 @@ fn is_presence_test(node: Node) -> bool {
 fn is_search_call(callee: Node) -> bool {
     callee.is("MemberExpression")
         && !callee.flag("computed")
-        && identifier_named(callee.node("property"), &["search"])
-        && callee.node("object").is_some_and(|object| object.is("MemberExpression") && identifier_named(object.node("property"), &["ft"]))
+        && is_identifier_in(callee.node("property"), &["search"])
+        && callee.node("object").is_some_and(|object| object.is("MemberExpression") && is_identifier_in(object.node("property"), &["ft"]))
 }
 
 pub fn check(context: &mut Context) {
@@ -167,7 +160,7 @@ pub fn check(context: &mut Context) {
     for node in view.nodes() {
         if node.is("NewExpression") {
             let arguments = node.nodes("arguments");
-            if identifier_named(node.node("callee"), &COMMANDS) && check.is_unpaged(node, arguments.first().copied()) {
+            if is_identifier_in(node.node("callee"), &COMMANDS) && check.is_unpaged(node, arguments.first().copied()) {
                 found.push((node, LISTING));
             }
             continue;
@@ -180,7 +173,7 @@ pub fn check(context: &mut Context) {
         let argument = |at: usize| arguments.get(at).copied().flatten();
         let client = callee.is("MemberExpression")
             && !callee.flag("computed")
-            && identifier_named(callee.node("property"), &CLIENT_CALLS)
+            && is_identifier_in(callee.node("property"), &CLIENT_CALLS)
             && argument(0).is_some_and(|first| first.is("ObjectExpression"));
         if client && check.is_unpaged(node, argument(0)) {
             found.push((node, LISTING));

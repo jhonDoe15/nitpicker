@@ -43,6 +43,7 @@ function inFile(code: string) {
 
 tester.run('react-no-literal-id-in-list-component', rule, {
   valid: [
+    `const List = ({ items }) => items.map((item) => <ui.Row key={item.id} item={item} />);`,
     `const Row = ({ item }) => <><label htmlFor="a">A</label><input id="a" /></>;
      const Page = () => <Row item={one} />;`,
     `const Row = ({ item }) => <><label htmlFor="a">A</label><input id="a" /></>;
@@ -115,6 +116,14 @@ tester.run('react-no-literal-id-in-list-component', rule, {
     },
     {
       filename: projectFile('row.tsx', { 'row.tsx': row, 'list.tsx': list }),
+      code: row,
+      errors: [{ messageId: 'literalId', data: { id: 'group-dn' } }],
+    },
+    {
+      filename: projectFile('row.tsx', {
+        'row.tsx': row,
+        'list.tsx': `import React from 'react';\n${list}`,
+      }),
       code: row,
       errors: [{ messageId: 'literalId', data: { id: 'group-dn' } }],
     },

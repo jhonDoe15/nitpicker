@@ -1,4 +1,5 @@
 //! NullOptional, NullableOptional, NullableConstructor and OptionalMapToOptional.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::instance_on_exact_class;
 use super::fixes::Fix;
 use super::hierarchy::annotation_names;
@@ -77,7 +78,7 @@ fn null_argument(context: &Context, call: Node, constructor: bool) {
 }
 
 pub fn null_optional(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" | "explicit_constructor_invocation" => null_argument(context, node, false),
         "object_creation_expression" => null_argument(context, node, true),
         _ => {}
@@ -94,7 +95,7 @@ fn is_exact_optional(kind: Option<Type>) -> bool {
 
 pub fn nullable_optional(context: &Context, node: Node) {
     let message = "Using an Optional variable which is expected to possibly be null is discouraged. It is best to indicate the absence of the value by assigning it an empty optional.";
-    match node.kind() {
+    match node.tag() {
         "method_declaration" => {
             if has_nullable(context, node) && is_exact_optional(node.child_by_field_name("type").and_then(|written| context.resolver.type_node(written))) {
                 context.report_fixed("NullableOptional", node, name_position(node), message, &[]);
@@ -126,7 +127,7 @@ pub fn nullable_optional(context: &Context, node: Node) {
 }
 
 pub fn nullable_constructor(context: &Context, node: Node) {
-    if node.kind() != "constructor_declaration" {
+    if node.tag() != "constructor_declaration" {
         return;
     }
     let Some(modifiers) = crate::java::helpers::modifiers(node) else { return };
@@ -147,7 +148,7 @@ fn optional_exact_any_method(context: &Context, call: Node, except: &str) -> boo
 }
 
 pub fn optional_map_to_optional(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let mapped = instance_on_exact_class(context, node, JAVA_OPTIONAL, &["map"]) || instance_on_exact_class(context, node, GUAVA_OPTIONAL, &["transform"]);

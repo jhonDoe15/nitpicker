@@ -1,4 +1,5 @@
 import { typedRegexProject } from '../../regex/test-support/typed-project.mts';
+import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { rule } from './no-expanding-replacement-string.mts';
 
 const { tester, typed, typedJs } = typedRegexProject('nitpicker-expanding-replacement-');
@@ -89,4 +90,9 @@ tester.run('no-expanding-replacement-string', rule, {
       expanding('replace', TOO_DEEP),
     ),
   ],
+});
+
+typescriptRuleTester().run('no-expanding-replacement-string without types', rule, {
+  valid: [{ code: 'export function fill(text, name) { return text.replace(/a/g, name); }' }],
+  invalid: [],
 });

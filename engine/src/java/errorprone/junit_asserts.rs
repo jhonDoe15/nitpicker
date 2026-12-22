@@ -1,4 +1,5 @@
 //! TheoryButNoTheories, JUnitParameterMethodNotFound, TryFailThrowable and UseCorrectAssertInTests.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::consts::{Const, constant};
 use super::fix_helpers::qualify_type;
@@ -6,19 +7,20 @@ use super::fixes::Fix;
 use super::guice::annotations;
 use super::hierarchy::closure;
 use super::junit_init::{annotated_on_overridden, enclosing_class, members, runner_annotation};
-use super::nodes::{statements, unparenthesized};
+use super::nodes::unparenthesized;
 use super::positions::arguments;
 use super::testcode::is_junit_test_code;
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 const THEORIES: &str = "org.junit.experimental.theories.Theories";
 const THEORY_TYPES: [&str; 3] = ["org.junit.experimental.theories.Theory", "org.junit.experimental.theories.DataPoint", "org.junit.experimental.theories.DataPoints"];
 const TEST_RUNNERS: [&str; 2] = ["org.mockito.junit.MockitoJUnitRunner", "org.junit.runners.BlockJUnit4ClassRunner"];
 
 pub fn theory_but_no_theories(context: &Context, class: Node) {
-    if !matches!(class.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration") {
+    if !matches!(class.tag(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration") {
         return;
     }
     if runner_annotation(context, class, None, &TEST_RUNNERS).is_none() || runner_annotation(context, class, None, &[THEORIES]).is_some() {
@@ -72,7 +74,7 @@ fn pascal_case(name: &str) -> String {
 }
 
 pub fn junit_parameter_method_not_found(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" || method.child_by_field_name("body").is_none() {
+    if method.tag() != "method_declaration" || method.child_by_field_name("body").is_none() {
         return;
     }
     let Some(parameters) = annotations(context, method).into_iter().find(|(_, name)| name == "junitparams.Parameters").map(|(annotation, _)| annotation) else { return };
@@ -159,17 +161,17 @@ fn message_snippet(context: &Context, fail: Node, others: bool) -> String {
 }
 
 pub fn try_fail_throwable(context: &Context, tree: Node) {
-    if !matches!(tree.kind(), "try_statement" | "try_with_resources_statement") {
+    if !matches!(tree.tag(), "try_statement" | "try_with_resources_statement") {
         return;
     }
     let Some(block) = tree.child_by_field_name("body") else { return };
-    let Some(fail) = statements(block).into_iter().find(|statement| fail_or_assert(context, *statement)) else { return };
+    let Some(fail) = code_children(block).into_iter().find(|statement| fail_or_assert(context, *statement)) else { return };
     let catches: Vec<Node> = children(tree).into_iter().filter(|part| part.kind() == "catch_clause").collect();
     let [catch] = catches.as_slice() else { return };
     let Some(parameter) = children(*catch).into_iter().find(|part| part.kind() == "catch_formal_parameter") else { return };
     let Some(kind) = caught_type(context, parameter) else { return };
     let Some(handler) = catch.child_by_field_name("body") else { return };
-    if !statements(handler).is_empty() {
+    if !code_children(handler).is_empty() {
         return;
     }
     let name = parameter.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
@@ -184,7 +186,7 @@ pub fn try_fail_throwable(context: &Context, tree: Node) {
     let in_method_end = parent(tree).is_some_and(|block_parent| {
         matches!(block_parent.kind(), "block" | "constructor_body")
             && parent(block_parent).is_some_and(|owner| matches!(owner.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration"))
-            && statements(block_parent).last().is_some_and(|last| last.id() == tree.id())
+            && code_children(block_parent).last().is_some_and(|last| last.id() == tree.id())
     });
     let fix = Fix::new().delete(fail.start_byte(), fail.end_byte());
     if in_method_end {
@@ -261,7 +263,7 @@ fn replace_assert(context: &Context, fix: Fix, assertion: Node) -> Fix {
 }
 
 pub fn use_correct_assert_in_tests(context: &Context, method: Node) {
-    if !matches!(method.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") || method.child_by_field_name("body").is_none() || !(is_junit_test_code(context, method) || context.test_only()) {
+    if !matches!(method.tag(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") || method.child_by_field_name("body").is_none() || !(is_junit_test_code(context, method) || context.test_only()) {
         return;
     }
     let mut asserts = Vec::new();

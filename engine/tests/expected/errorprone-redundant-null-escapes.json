@@ -1,0 +1,10 @@
+[
+  ["p/CharEscape.java", "RedundantNullCheck", 7, 14],
+  ["p/CommentEscape.java", "RedundantNullCheck", 9, 14],
+  ["p/CommentEscape.java", "RedundantNullCheck", 13, 14],
+  ["p/EscapedOperator.java", "RedundantNullCheck", 8, 14],
+  ["p/EscapedQuote.java", "RedundantNullCheck", 8, 14],
+  ["p/EvenSlashes.java", "RedundantNullCheck", 8, 14],
+  ["p/StringEscape.java", "RedundantNullCheck", 8, 14],
+  ["p/StringEscape.java", "RedundantNullCheck", 9, 14]
+]

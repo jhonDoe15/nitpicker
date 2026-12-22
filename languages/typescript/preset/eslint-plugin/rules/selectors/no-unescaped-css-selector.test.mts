@@ -23,6 +23,7 @@ tester.run('no-unescaped-css-selector', rule, {
     { code: `document.querySelector(\`#\${Number(id)}\`);` },
     { code: `export function f(n: number) { return document.querySelector(\`#row-\${n}\`); }` },
     { code: `map.get(\`#\${id}\`);` },
+    { code: `a.b.get(\`#\${id}\`);` },
     { code: `document.querySelector(\`[data-id=\${cssEscape(id)}]\`);` },
     { code: 'el.closest(selector);' },
     { code: 'export function f(x: unknown) { return toString.call(x) === "[object Response]"; }' },

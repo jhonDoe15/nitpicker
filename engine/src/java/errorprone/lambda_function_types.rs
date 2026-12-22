@@ -1,4 +1,5 @@
 //! LambdaFunctionalInterface: a private method takes `Function` of boxed numbers where a primitive specialisation exists.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::array_calls::variable_bound;
 use super::fixes::Fix;
@@ -6,10 +7,11 @@ use super::hierarchy::{declared_method, formals, overrides};
 use super::method_call_checks::erased_subtype;
 use super::naming::effectively_private;
 use super::symbol_key::{declared_key, reference_key};
-use crate::engine::source::{named_children, parent, walk};
+use crate::engine::source::{named_children, walk};
 use crate::java::types::model::Type;
 use crate::java::types::scope::type_parameter;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::outermost_ancestor;
 
 const NAME: &str = "LambdaFunctionalInterface";
 const MESSAGE: &str = "Use Java's utility functional interfaces instead of Function<A, B> for primitive types.";
@@ -143,17 +145,8 @@ fn lambda_of_numbers(context: &Context, lambda: Node) -> bool {
 }
 
 fn top_level_class(node: Node) -> Option<Node> {
-    let mut found = None;
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if super::shape::is_class(at) {
-            found = Some(at);
-        }
-        current = parent(at);
-    }
-    found
+    outermost_ancestor(node, super::shape::is_class)
 }
-
 fn call_arguments(call: Node) -> Vec<Node> {
     super::shape::arguments(call)
 }
@@ -206,7 +199,7 @@ fn apply_fixes(context: &Context, method: Node, parameter: Node, mapped: &str, f
 }
 
 pub fn lambda_functional_interface(context: &Context, method: Node) {
-    if !matches!(method.kind(), "method_declaration" | "constructor_declaration") || !effectively_private(method) || overrides(context, method) {
+    if !matches!(method.tag(), "method_declaration" | "constructor_declaration") || !effectively_private(method) || overrides(context, method) {
         return;
     }
     let parameters: Vec<Node> = formals(method).into_iter().filter(|parameter| is_function_of_numbers(context, *parameter)).collect();

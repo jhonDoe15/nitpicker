@@ -10,6 +10,9 @@ import {
   useGitFixtures,
   writeFiles,
 } from './test-support/fix-test-support.mts';
+import { DEFAULT_PRESET, loadLanguages } from '../../../core/languages/language-table.mts';
+
+await loadLanguages([DEFAULT_PRESET]);
 
 const { createGitRepository } = useGitFixtures();
 const NAME = 'src/a.ts';
@@ -43,7 +46,7 @@ function growingMessages() {
   return [suggestion('nitpicker/grow', { range: [0, 0], text: 'a' })];
 }
 
-function fixWith(
+async function fixWith(
   source: string,
   messagesOf: (text: string) => readonly unknown[],
   rules: readonly string[],
@@ -52,10 +55,10 @@ function fixWith(
   fixtureGit(repository.root, ['checkout', '-q', '-b', 'topic']);
   writeFiles(repository.root, { [NAME]: source });
   const runs: string[] = [];
-  const result = fixWorkingTree(
+  const result = await fixWorkingTree(
     fixOptions(repository.root, {
       headPolicy: { exclude: [], conventions: {} },
-      config: { preset: 'typescript' },
+      config: { preset: DEFAULT_PRESET },
       selectedRules: rules,
       executeFixCommand: (invocation: FixInvocation) => {
         if (operationOf(invocation) !== 'eslint-fix') {
@@ -76,8 +79,8 @@ function fixWith(
 }
 
 describe('the selected ESLint step repeats on the files it changed', () => {
-  it('applies two overlapping suggestions of one file in two passes', () => {
-    const { result, runs, text } = fixWith('outer(inner());\n', nestedMessages, [
+  it('applies two overlapping suggestions of one file in two passes', async () => {
+    const { result, runs, text } = await fixWith('outer(inner());\n', nestedMessages, [
       'eslint-lint/nitpicker/outer',
       'eslint-lint/nitpicker/inner',
     ]);
@@ -90,8 +93,8 @@ describe('the selected ESLint step repeats on the files it changed', () => {
     ]);
     expect(result.notes?.filter((note) => note.includes('passes'))).toEqual([]);
   });
-  it('stops a fix that keeps reporting itself after 10 passes and says so', () => {
-    const { result, runs, text } = fixWith('grow();\n', growingMessages, [
+  it('stops a fix that keeps reporting itself after 10 passes and says so', async () => {
+    const { result, runs, text } = await fixWith('grow();\n', growingMessages, [
       'eslint-lint/nitpicker/grow',
     ]);
 

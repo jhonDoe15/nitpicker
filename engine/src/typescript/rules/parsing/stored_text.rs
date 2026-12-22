@@ -2,11 +2,12 @@
 //! message, which a truncated write or an older value can leave unparsable.
 use crate::typescript::rules::patterns::syntax::resolve_constant;
 use crate::typescript::rules::security_values::defs;
-use crate::typescript::rules::signatures::{ASSERTION_FORMS, is_function, unwrap};
+use crate::typescript::rules::signatures::is_function;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 const MAX_PEELS: usize = 8;
 const FILE_READS: [&str; 2] = ["readFile", "readFileSync"];

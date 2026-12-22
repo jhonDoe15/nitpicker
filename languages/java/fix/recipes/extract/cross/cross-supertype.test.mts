@@ -105,7 +105,7 @@ describe('javaExtractNearDuplicateRecipe with a differing type that has a common
 
   it.runIf(javacAvailable())('produces code that compiles', () => {
     const result = compileFilesStatus({ 'Adapter.java': BASE, ...plan(both({})).after });
-    expect([result.status, result.stderr.replace(/Picked up.*\n/u, '')]).toEqual([0, '']);
+    expect([result.status, result.stderr]).toEqual([0, '']);
   });
 
   it.each([

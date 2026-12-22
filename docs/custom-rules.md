@@ -120,12 +120,15 @@ tree-sitter-rust's tree (kinds such as `call_expression`, fields such as `functi
 comments. The arguments of a macro called with `(..)` or `[..]`, such as `format!` or `vec!`,
 are read as expressions when they parse as a list of them, so patterns and `has` see the calls
 inside. Some macros get a shape of their own: `tokio::select!` holds a `select_branch` per
-branch (fields `pattern`, `future`, `condition`, `value`; an `else` branch is marked `else`); the
+branch (fields `pattern`, `future`, `condition`, `value`; an `else` branch is marked `else`, and
+the token tree is marked `biased` after `biased;`); `join!(biased; ..)` and `try_join!(biased; ..)`
+hold their futures as expressions in a token tree marked `biased`; the
 arguments of format and `log`/`tracing` macros, and the options of `#[instrument(..)]`, hold a
 `macro_field` for each `name = value`, `?value`, `%value` or `target: value` (its `name` is a
 `field_identifier`, its `value` an expression); and a format string's `{name}` holds an
 `identifier` in the field `capture`. Other macro arguments stay tokens, and rules do not look
-inside `macro_rules!`. A Rust
+inside `macro_rules!`. A macro gets its shape by the last segment of its path, so a macro of
+your own named `select` gets it too when its arguments fit. A Rust
 pattern may leave out visibility, `async`/`unsafe`, generic parameters, a `where` clause, a return
 type and a `let` type. Rust rules have no `type`, `imports` or `xpath`.
 

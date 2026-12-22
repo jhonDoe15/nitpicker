@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { runInitScriptGradle, writeJobsProject } from './test-support/jobs-project.mts';
+import { skipWithoutEngine } from '../java-e2e/errorprone-start/engine-required.mts';
+import { runInitScriptGradleWith, writeJobsProject } from './test-support/jobs-project.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
@@ -42,39 +43,58 @@ describe.skipIf(!enabled)('a build that hooks nitpickerErrorProne', () => {
     for (const directory of projects.splice(0)) rmSync(directory, { recursive: true, force: true });
   });
 
-  it('runs the engine step after what the build orders before nitpickerErrorProne, and never without it', () => {
+  const engineOff = { ...process.env, NITPICKER_ENGINE: 'off' };
+
+  function orderedRuns(environment: NodeJS.ProcessEnv): { reports: string; statuses: unknown[] } {
     const hooked = hookedProject();
     const reports = path.join(hooked, 'build/nitpicker');
     const engineRan = (): boolean => existsSync(path.join(reports, 'errorprone'));
-    const excluded = runInitScriptGradle(
-      gradle,
-      hooked,
-      'afterErrorProne',
-      '-x',
-      'nitpickerErrorProne',
-    );
+    const run = (...tasks: string[]) =>
+      runInitScriptGradleWith(environment, gradle, hooked, ...tasks);
+    const excluded = run('afterErrorProne', '-x', 'nitpickerErrorProne');
     const excludedRan = engineRan();
-    const off = runInitScriptGradle(gradle, hooked, 'nitpickerErrorProne', '-PerrorProneOff');
+    const off = run('nitpickerErrorProne', '-PerrorProneOff');
     const offRan = engineRan();
-    const ordered = runInitScriptGradle(gradle, hooked, 'nitpickerErrorProne');
+    const ordered = run('nitpickerErrorProne');
+    return {
+      reports,
+      statuses: [excluded.status, excludedRan, off.status, offRan, ordered.status],
+    };
+  }
 
-    expect([excluded.status, excludedRan, off.status, offRan, ordered.status]).toEqual([
-      0,
-      false,
-      0,
-      false,
-      0,
-    ]);
+  it('runs the engine step after what the build orders before nitpickerErrorProne, and never without it', () => {
+    const { reports, statuses } = orderedRuns(engineOff);
+
+    expect(statuses).toEqual([0, false, 0, false, 0]);
     expect(readFileSync(path.join(reports, 'errorprone-skipped.txt'), 'utf8')).toBe(
       'Error Prone could not compile the sources the build compiled itself, so its checks did not run: ' +
         'src/main/java/demo/Broken.java:1: incompatible types: java.lang.String cannot be converted to int\n',
     );
   }, 180_000);
 
+  it('gives the engine the sources the build wrote before nitpickerErrorProne', (context) => {
+    skipWithoutEngine(context, process.env);
+    const environment = process.env;
+    const { reports, statuses } = orderedRuns(environment);
+    const sources = readFileSync(
+      path.join(reports, 'errorprone/main.args.engine-sources.txt'),
+      'utf8',
+    );
+
+    expect(statuses).toEqual([0, false, 0, false, 0]);
+    expect(
+      sources
+        .split(/\r\n|\r|\n/u)
+        .filter((file) => file !== '')
+        .map((file) => path.basename(file))
+        .toSorted(),
+    ).toEqual(['Broken.java', 'Jobs.java']);
+  }, 180_000);
+
   it('keeps the build going with an empty report when the build skips the engine step', () => {
     const skipped = hookedProject(ENGINE_SKIPPED_BY_THE_BUILD);
     const reports = path.join(skipped, 'build/nitpicker');
-    const result = runInitScriptGradle(gradle, skipped, 'nitpickerErrorProne');
+    const result = runInitScriptGradleWith(process.env, gradle, skipped, 'nitpickerErrorProne');
     const reportFiles = ['errorprone.json', 'errorprone-skipped.txt', 'errorprone-engine.json'].map(
       (file) =>
         existsSync(path.join(reports, file)) && readFileSync(path.join(reports, file), 'utf8'),

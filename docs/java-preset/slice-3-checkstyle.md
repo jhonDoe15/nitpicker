@@ -12,6 +12,18 @@ Part of the [Java preset guide](../java-preset.md).
   and the JDK Gradle runs on (the project's own toolchain may be older); Gradle finds or provisions
   it like any toolchain. Checkstyle 13.5 is the first release that parses every Java 25 form
   (module imports, statements before `super(...)`); 10.x stops on them with a parse error.
+  Each Checkstyle task has an engine step, `nitpicker<Task>Engine` (`nitpickerCheckstyleMainEngine`,
+  ...), that writes the task's guards config and runs nitpicker's engine on the modules it has, on a
+  Gradle worker, so the project's other tool tasks run meanwhile; the Checkstyle task then runs only
+  the files the engine left. A build's own `dependsOn`, `mustRunAfter` and `shouldRunAfter` on the
+  Checkstyle task apply to the engine step too, `-x checkstyleMain` leaves both out, and turning the
+  Checkstyle task off (`enabled = false`) skips both. When the engine step did not run (its own
+  `onlyIf`, or it was up to date), the Checkstyle task does that work itself before it starts, as it
+  did before the split. The engine step never fails itself: the Checkstyle task fails with its
+  error, so failure reports name the Checkstyle task as before. An `onlyIf` on the Checkstyle task
+  alone, or a Checkstyle task skipped for want of a JDK 21 launcher, does not stop the engine step,
+  which still runs and writes `checkstyle-guards/<task>/` in the report directory; to skip the engine
+  pass too, put the `onlyIf` on `nitpicker<Task>Engine` as well.
 - **Configuration.** The preset uses `google_checks.xml` from the pinned
   Checkstyle jar, with the layout checks the formatter owns (see [Style](style.md)) and `MissingJavadocMethod` and
   `MissingJavadocType` suppressed (`languages/java/gradle/checkstyle-suppressions.xml`): Javadoc is
@@ -83,12 +95,30 @@ differs from the original tool's:
   checked by the Javadoc layout checks. This covers a license header before the `package` line, the earlier of two
   consecutive doc comments, and a comment at the end of a file. A `package-info.java` comment, and a comment
   separated from its declaration only by `//` lines, are still checked.
+- **Fall-through relief comments in any case.** Checkstyle's FallThrough check excuses a fall-through only for a
+  comment that matches its lowercase relief pattern. Nitpicker matches the pattern case-insensitively, so `// FALL THROUGH`
+  and `// Fall through` also excuse it (#4241). A comment that names no fall-through still reports.
+- **Columns of hand-written jOOQ tables.** `GoogleNonConstantFieldName` skips an UPPER_CASE instance `TableField`
+  of a class that extends `TableImpl` or `CustomTable` in a file that names `org.jooq`, the form jOOQ's generator writes,
+  in Checkstyle and on the engine (#4100). Static fields, other types, other classes (a table reached through a
+  base class of the project's own included) and mixed-case names are still reported.
+- **Serialized test fixtures are not named.** A type declared in a test source (a path under `src/test/`) that a
+  serializer call takes or returns (`writeValueAsString`, `readValue`, `convertValue`, `toJson` and similar, by the
+  type, a `new` of it, a `.class` literal or a variable of it) is a fixture: its member names are the input the test
+  checks. The naming checks skip the innermost such type around a finding, so a production type nested in a fixture
+  still reports. The match is by name within one file: a serializer call in another file does not make a type a
+  fixture, and a `CheckstyleUnparsed` file still gets the Checkstyle run's findings (#4180).
 - **Identifier-shaped first words in SummaryJavadoc.** A summary whose first word looks like an identifier is
   not reported by `SummaryJavadoc`, where Checkstyle would flag it.
 - **Own-line braces in four-space code.** google_checks sets the `Indentation` check's `braceAdjustment` to 2 for
   its two-space layout. When an unformatted project is indented with four spaces, nitpicker scales the offsets to
   4 and sets `braceAdjustment` to 0, so a brace on its own line (`if (x)` then `{` below it) is expected at the
   level of its statement, not two columns further in. A brace at any other column is still reported.
+- **Array initializers in four-space code.** google_checks sets `arrayInitIndent` to 2 beside a line-wrapping
+  indentation of 4, so the elements of an array initializer (including an annotation array) are expected at
+  one of those two offsets. When an unformatted project is indented with four spaces, nitpicker sets
+  `arrayInitIndent` to 8, so elements at +4 (the block width) or +8 (the usual continuation indent) pass.
+  Elements at any other offset (+2, +6, +12) are still reported.
 - **Underscores in test method names.** google_checks lets a method annotated with a test annotation join
   lowerCamelCase parts with underscores, but only parts that start with a lowercase letter and a lowercase letter or
   digit (`parse_rejectsEmpty`). nitpicker keeps that rule for the first part and lets the later parts be any
@@ -96,6 +126,9 @@ differs from the original tool's:
   `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory` or `@TestTemplate`, in Checkstyle and on the engine. Any
   other method, `@VisibleForTesting` ones included, keeps google_checks' rule. The first part of such a test
   method may also be a single letter (`aMissingFile_throws`).
+- **`@Nested` test classes.** `TypeName` skips a member class annotated `@Nested` (JUnit's, or any annotation of
+  that name), which a test names after the method its tests group (`class findByCustomer`), in Checkstyle and on
+  the engine. A top-level class and any other class keep the rule.
 - **Abbreviations that are words.** `AbbreviationAsWordInName` does not count the article `A` before a capitalised
   word (`takesATurn`, `retriesAFailedUpload`), skips constant-style names such as `ORDER_2_ID` that the field name
   rule already reports, and ignores the `MBean` and `MXBean` suffixes on interfaces, which JMX requires, while still

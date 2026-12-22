@@ -9,6 +9,7 @@ function invalid(code: string) {
 
 tester.run('no-per-item-cache-growth', rule, {
   valid: [
+    'const cache = new Map(); export function f(files) { for (const file of files) { run(() => { cache.set(file.path, parse(file)); use(cache.get(file.path)); }); } }',
     'const tokensByFile = new Map(); export function lintAll(files) { for (const file of files) { tokensByFile.set(file.path, tokenize(file.text)); lint(file, tokensByFile.get(file.path)); tokensByFile.delete(file.path); } }',
     'const tokensByFile = new Map(); export function lintAll(files) { for (const file of files) { tokensByFile.set(file.path, tokenize(file.text)); lint(file, tokensByFile.get(file.path)); } } export const lookup = (p) => tokensByFile.get(p);',
     'export function index(files) { const byPath = new Map(); for (const file of files) { byPath.set(file.path, file); use(byPath.get(file.path)); } return byPath; }',

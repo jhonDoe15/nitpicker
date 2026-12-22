@@ -14,10 +14,10 @@ const JAVA = 'src/main/java/demo';
 const TOOLS_PROPERTY = '-Pnitpicker.fix.tools=';
 const TEMPORARY = new RegExp(`${tmpdir()}/nitpicker-fix-\\w+`, 'gu');
 
-function fixWith(
+async function fixWith(
   conventions: object,
   extra: { allFiles?: boolean; votedConventions?: string[] } = {},
-): { args: string[]; tools: string | undefined } {
+): Promise<{ args: string[]; tools: string | undefined }> {
   const repository = createGitRepository(
     { 'build.gradle': "plugins { id 'java' }\n" },
     { baseRef: 'base' },
@@ -26,7 +26,7 @@ function fixWith(
   writeFiles(repository.root, { [`${JAVA}/New.java`]: 'class  New {}\n' });
   const tools = fakeJvmTools();
   const { allFiles = false, votedConventions } = extra;
-  fixWorkingTree({
+  await fixWorkingTree({
     ...javaFixOptions({
       root: repository.root,
       executeFixCommand: tools.executeFixCommand,
@@ -48,8 +48,8 @@ function fixWith(
 }
 
 describe('--fix for Java with the formatter version and options the build file pins', () => {
-  it('formats with that release and passes the skip flags', () => {
-    const { args, tools } = fixWith({
+  it('formats with that release and passes the skip flags', async () => {
+    const { args, tools } = await fixWith({
       'java.indentation': '4',
       'java.formatterVersion': '1.17.0',
       'java.formatterOptions': ['skipReflowingLongStrings'],
@@ -66,8 +66,8 @@ describe('--fix for Java with the formatter version and options the build file p
     );
   });
 
-  it('gives palantir-java-format only the flag its command line has', () => {
-    const { args, tools } = fixWith({
+  it('gives palantir-java-format only the flag its command line has', async () => {
+    const { args, tools } = await fixWith({
       'java.formatter': 'palantir',
       'java.formatterVersion': '2.50.0',
       'java.formatterOptions': ['skipJavadocFormatting', 'skipReflowingLongStrings'],
@@ -84,8 +84,8 @@ describe('--fix for Java with the formatter version and options the build file p
     );
   });
 
-  it('formats a formatter only the vote chose when it changes few of the files', () => {
-    const { args } = fixWith(
+  it('formats a formatter only the vote chose when it changes few of the files', async () => {
+    const { args } = await fixWith(
       { 'java.formatter': 'palantir' },
       { allFiles: true, votedConventions: ['java.formatter'] },
     );

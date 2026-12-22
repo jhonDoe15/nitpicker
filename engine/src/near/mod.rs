@@ -3,6 +3,7 @@ mod keys;
 mod search;
 mod text;
 mod tree;
+pub mod units;
 
 use rayon::prelude::*;
 use serde::Deserialize;

@@ -1,13 +1,19 @@
-import { readdirSync } from 'node:fs';
 import path from 'node:path';
-import { importClosure as untypedClosure } from '../../../shared/import-closure.mts';
-import { hashConfigurationFiles } from '../../../shared/input-sets/configuration-hash.mts';
 import { RULES_TOOL } from '../rules/rule-hints.mts';
 import { createToolContext, mutationVersions, toolVersions } from './python-tools.mts';
 import { TEST_CONSOLE_TOOL } from './test-results/console-output.mts';
 import { FACTS_TOOL } from './facts/python-facts.mts';
 import { mutationScopeArguments } from '../../../core/tooling/runner-arguments.mts';
-import { checkoutModulePath as untypedModulePath } from '../../../shared/paths/checkout-module.mts';
+import {
+  configurationFiles as languageConfigurationFiles,
+  configurationHash,
+} from '../../../core/tooling/runner-language/analyzers/language-files.mts';
+import {
+  ANALYZER_TIMEOUT_MS,
+  mutationRun,
+  UNRESOLVED_VERSION,
+} from '../../../core/tooling/runner-language/analyzers/runner-analyzer.mts';
+import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
 import type {
   AnalyzerProbes,
   AnalyzerSettings,
@@ -19,42 +25,17 @@ import type {
 import { EXECUTION_INPUTS } from '../../../shared/input-sets/inputs.mts';
 import { textsOf } from '../../../shared/values/readers.mts';
 
-const importClosure: (relativePaths: string[], root: string) => Map<string, string> =
-  untypedClosure;
-const checkoutModulePath: (file: string) => string = untypedModulePath;
 export const PYTHON_ANALYZER_NAME = 'python';
 export const MUTATION_ANALYZER_NAME = 'mutation';
-const UNRESOLVED_VERSION = 'unresolved';
-const ANALYZER_TIMEOUT_MS = 30 * 60 * 1000;
-const MUTATION_TIMEOUT_MS = 70 * 60 * 1000;
-const MUTATION_SHARD_WEIGHT = 90;
-const packageRoot = path.resolve(import.meta.dirname, '../../..');
-const pythonRoot = path.join(packageRoot, 'languages/python');
 const runnerPath = checkoutModulePath(path.join(import.meta.dirname, 'python-runner.mjs'));
-const SKIPPED_FOLDERS = new Set(['fixtures', 'test-support', '__pycache__']);
-
-function importedRunnerFiles(): string[] {
-  const entry = path.relative(packageRoot, runnerPath);
-  return [...importClosure([entry], packageRoot).keys()].map((file) =>
-    path.join(packageRoot, file),
-  );
-}
-
-function pythonResourceFiles(): string[] {
-  return readdirSync(pythonRoot, { recursive: true, encoding: 'utf8' })
-    .filter((file) => !/\.test\.m[jt]s$/u.test(file))
-    .filter((file) => !file.split(path.sep).some((folder) => SKIPPED_FOLDERS.has(folder)))
-    .filter((file) => path.extname(file) !== '')
-    .map((file) => path.join(pythonRoot, file));
-}
+const PYTHON_FILES = { language: 'python', runnerPath, skippedFolders: ['__pycache__'] };
 
 export function configurationFiles(): string[] {
-  const files = new Set([...pythonResourceFiles(), ...importedRunnerFiles()]);
-  return [...files].map((file) => path.relative(packageRoot, file)).sort();
+  return languageConfigurationFiles(PYTHON_FILES);
 }
 
 function hashConfiguration(settings: AnalyzerSettings, part: string): string {
-  return hashConfigurationFiles(packageRoot, [part, settings], configurationFiles());
+  return configurationHash(PYTHON_FILES, [part, settings]);
 }
 
 function resolveVersion(
@@ -146,10 +127,7 @@ function mutationAnalyzer(settings: AnalyzerSettings, probes: AnalyzerProbes): P
     configurationHash: hashConfiguration(settings, MUTATION_ANALYZER_NAME),
     exclusions: [],
     reportedTools: ['mutmut'],
-    dependencies: [PYTHON_ANALYZER_NAME],
-    toleratedDependencyErrors: ['tests', 'test-runtime', 'dependencies'],
-    shardWeight: MUTATION_SHARD_WEIGHT,
-    timeoutMs: MUTATION_TIMEOUT_MS,
+    ...mutationRun(PYTHON_ANALYZER_NAME, ['tests', 'test-runtime', 'dependencies']),
     createInvocation: pythonInvocation(settings, MUTATION_ANALYZER_NAME),
   };
 }

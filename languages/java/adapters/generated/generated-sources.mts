@@ -62,6 +62,15 @@ function isGeneratedWithConfigured(
   );
 }
 
+export function isGeneratedSourcePath(projectRoot: string, file: string): boolean {
+  const normalized = file.replaceAll('\\', '/');
+  return (
+    BUILD_OUTPUT.test(normalized) ||
+    /(?:^|\/)src\/generated\/(?:java|kotlin|groovy)\//u.test(normalized) ||
+    isConfiguredGenerated(projectRoot, normalized)
+  );
+}
+
 export function isGeneratedJvm(projectRoot: string, file: string): boolean {
   return isGeneratedWithConfigured(projectRoot, file, configuredGeneratedDirectories(projectRoot));
 }

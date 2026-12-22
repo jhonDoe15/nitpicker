@@ -16,11 +16,14 @@ import {
   probeAnalyzer,
   write,
 } from './test-support/moves/move-repositories.mts';
+import { loadLanguages, DEFAULT_PRESET } from '../../languages/language-table.mts';
+
+await loadLanguages([DEFAULT_PRESET]);
 
 const createRepository = createMoveRepositories();
 
 describe('a folder move without edits', () => {
-  it('reports no new findings', () => {
+  it('reports no new findings', async () => {
     const root = createRepository({
       'src/a.mjs': `${filler('a')}${finding('a-site')}`,
       'src/nested/b.mjs': `${filler('b')}${finding('b-site')}`,
@@ -29,7 +32,7 @@ describe('a folder move without edits', () => {
     move(root, 'src/nested/b.mjs', 'lib/nested/b.mjs');
     commitHead(root);
 
-    const report = compare(root, {
+    const report = await compare(root, {
       headPolicy: { layout: { sourceRoots: ['lib'] } },
       resolveBaseSetup: () => ({
         headPolicy: { layout: { sourceRoots: ['src'] } },
@@ -42,14 +45,14 @@ describe('a folder move without edits', () => {
     expect(report.summary['renamedPaths']).toBe(2);
   });
 
-  it('keeps the old behaviour for a repository that did not move', () => {
+  it('keeps the old behaviour for a repository that did not move', async () => {
     const root = createRepository({
       'src/a.mjs': `${filler('a')}${finding('a-site')}`,
     });
     write(root, { 'src/c.mjs': `${filler('c')}${finding('c-site')}` });
     commitHead(root);
 
-    const report = compare(root);
+    const report = await compare(root);
 
     expect(identities(report.newFindings)).toEqual(['c-site']);
     expect(report.summary['renamedPaths']).toBe(0);
@@ -57,7 +60,7 @@ describe('a folder move without edits', () => {
 });
 
 describe('a folder move with a new violation', () => {
-  it('reports exactly the new violation', () => {
+  it('reports exactly the new violation', async () => {
     const root = createRepository({
       'src/a.mjs': `${filler('a')}${finding('a-site')}`,
       'src/b.mjs': `${filler('b')}${finding('b-site')}`,
@@ -67,7 +70,7 @@ describe('a folder move with a new violation', () => {
     write(root, { 'lib/fresh.mjs': `${filler('f')}${finding('fresh-site')}` });
     commitHead(root);
 
-    const report = compare(root, {
+    const report = await compare(root, {
       headPolicy: { layout: { sourceRoots: ['lib'] } },
       resolveBaseSetup: () => ({
         headPolicy: { layout: { sourceRoots: ['src'] } },
@@ -78,7 +81,7 @@ describe('a folder move with a new violation', () => {
     expect(report.newFindings[0]?.path).toBe('lib/fresh.mjs');
   });
 
-  it('matches a moved file that was rewritten beyond git similarity because its folder moved', () => {
+  it('matches a moved file that was rewritten beyond git similarity because its folder moved', async () => {
     const root = createRepository({
       'src/a.mjs': `${filler('a')}${finding('a-site')}`,
       'src/b.mjs': `${filler('b')}${finding('b-site')}`,
@@ -92,7 +95,7 @@ describe('a folder move with a new violation', () => {
     });
     commitHead(root);
 
-    const report = compare(root, {
+    const report = await compare(root, {
       headPolicy: { layout: { sourceRoots: ['lib'] } },
       resolveBaseSetup: () => ({
         headPolicy: { layout: { sourceRoots: ['src'] } },
@@ -105,7 +108,7 @@ describe('a folder move with a new violation', () => {
 });
 
 describe('a project whose root moved', () => {
-  it('analyses the base where the package was and matches findings through the move', () => {
+  it('analyses the base where the package was and matches findings through the move', async () => {
     const root = createRepository({
       'packages/app/package.json': '{"name":"app"}\n',
       'packages/app/src/a.mjs': `${filler('a')}${finding('a-site')}`,
@@ -117,13 +120,13 @@ describe('a project whose root moved', () => {
     write(root, { 'src/c.mjs': `${filler('c')}${finding('c-site')}` });
     commitHead(root);
 
-    const report = compare(root);
+    const report = await compare(root);
 
     expect(identities(report.newFindings)).toEqual(['c-site']);
     expect(report.unchangedFindings).toHaveLength(2);
   });
 
-  it('follows a package that moved into a subdirectory', () => {
+  it('follows a package that moved into a subdirectory', async () => {
     const root = createRepository({
       'package.json': '{"name":"app"}\n',
       'src/a.mjs': `${filler('a')}${finding('a-site')}`,
@@ -132,7 +135,7 @@ describe('a project whose root moved', () => {
     move(root, 'src/a.mjs', 'typescript/src/a.mjs');
     commitHead(root);
 
-    const report = compare(root, { projectRelativePath: 'typescript' });
+    const report = await compare(root, { projectRelativePath: DEFAULT_PRESET });
 
     expect(identities(report.newFindings)).toEqual([]);
     expect(report.unchangedFindings).toHaveLength(1);
@@ -156,11 +159,11 @@ describe('a config that changed between base and head', () => {
     commitHead(root);
   }
 
-  it('analyses the base with the base config', () => {
+  it('analyses the base with the base config', async () => {
     const root = createRepository(baseFiles);
     moveToSrc(root);
 
-    const report = compare(root, {
+    const report = await compare(root, {
       headPolicy: { layout: { sourceRoots: ['src'] } },
       resolveBaseSetup: createBaseSetupResolver({
         environment: {},
@@ -174,11 +177,11 @@ describe('a config that changed between base and head', () => {
     expect(report.unchangedFindings).toHaveLength(2);
   });
 
-  it('is what makes the difference: the head config alone sees nothing on the base', () => {
+  it('is what makes the difference: the head config alone sees nothing on the base', async () => {
     const root = createRepository(baseFiles);
     moveToSrc(root);
 
-    const report = compare(root, {
+    const report = await compare(root, {
       headPolicy: { layout: { sourceRoots: ['src'] } },
     });
 
@@ -240,7 +243,7 @@ describe('a config that changed between base and head', () => {
 });
 
 describe('notices about the change', () => {
-  it('passes the changed files to the notice callback and reports what it returns', () => {
+  it('passes the changed files to the notice callback and reports what it returns', async () => {
     const root = createRepository({ 'src/kept.mjs': filler('kept') });
     write(root, {
       'scripts/new.mjs': filler('new'),
@@ -249,7 +252,7 @@ describe('notices about the change', () => {
     commitHead(root);
     const seen: string[] = [];
 
-    const report = compare(root, {
+    const report = await compare(root, {
       describeNotices: (files: readonly string[]) => {
         seen.push(...files);
         return ['a notice'];
@@ -266,12 +269,12 @@ describe('notices about the change', () => {
     expect(lines.slice(start, start + 2)).toEqual(['Notices (not failing):', '  a notice']);
   });
 
-  it('reports no notices without a callback', () => {
+  it('reports no notices without a callback', async () => {
     const root = createRepository({ 'src/kept.mjs': filler('kept') });
     write(root, { 'src/kept.mjs': `${filler('kept')}// edit\n` });
     commitHead(root);
 
-    expect(compare(root).summary['notices']).toEqual([]);
+    expect((await compare(root)).summary['notices']).toEqual([]);
   });
 });
 
@@ -279,7 +282,7 @@ describe('a change that adds a source root', () => {
   const baseConfig = { layout: { sourceRoots: ['src'] } };
   const headConfig = { layout: { sourceRoots: ['src', 'shared'] } };
 
-  it('keeps the legacy findings of the new root baselined and checks new code in it', () => {
+  it('keeps the legacy findings of the new root baselined and checks new code in it', async () => {
     const root = createRepository({
       'nitpicker.config.json': `${JSON.stringify(baseConfig)}\n`,
       'src/a.mjs': `${filler('a')}${finding('a-site')}`,
@@ -291,7 +294,7 @@ describe('a change that adds a source root', () => {
     });
     commitHead(root);
 
-    const report = compare(root, {
+    const report = await compare(root, {
       headPolicy: headConfig,
       resolveBaseSetup: createBaseSetupResolver({
         environment: {},
@@ -326,9 +329,9 @@ describe('a duplicate-scan folder list that changed between base and head', () =
     commitHead(root);
   }
 
-  function compareWithHeadFolders(root: string) {
+  async function compareWithHeadFolders(root: string) {
     const headConfig = { layout, duplicates: { skippedFolders: ['build'] } };
-    return compare(root, {
+    return await compare(root, {
       headPolicy: headConfig,
       resolveBaseSetup: createBaseSetupResolver({
         environment: {},
@@ -338,24 +341,24 @@ describe('a duplicate-scan folder list that changed between base and head', () =
     });
   }
 
-  it('scans the base with the head list, so widening it turns no legacy finding into a new one', () => {
+  it('scans the base with the head list, so widening it turns no legacy finding into a new one', async () => {
     const root = createRepository(files);
     widenTheScan(root);
 
-    const report = compareWithHeadFolders(root);
+    const report = await compareWithHeadFolders(root);
 
     expect(identities(report.newFindings)).toEqual([]);
     expect(report.unchangedFindings).toHaveLength(2);
   });
 
-  it('still reports what the head adds in the widened folders', () => {
+  it('still reports what the head adds in the widened folders', async () => {
     const root = createRepository(files);
     widenTheScan(root);
     write(root, { 'src/dist/c.mjs': `${filler('c')}${finding('c-site')}` });
     git(root, 'add', '-A');
     git(root, 'commit', '-q', '-m', 'more');
 
-    const report = compareWithHeadFolders(root);
+    const report = await compareWithHeadFolders(root);
 
     expect(identities(report.newFindings)).toEqual(['c-site']);
     expect(report.unchangedFindings).toHaveLength(2);

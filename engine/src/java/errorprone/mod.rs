@@ -1,4 +1,5 @@
 //! Error Prone checks written for the engine: same check name, line and column as Error Prone reports.
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::Up;
 mod capture;
 mod collection_types;
@@ -209,6 +210,7 @@ mod odd_calls;
 mod flogger;
 mod odd_types;
 mod time_from;
+mod time_payload;
 mod guice;
 mod junit_init;
 mod junit_tests;
@@ -253,6 +255,8 @@ mod zone_ids;
 mod time_constants;
 mod visitor_state;
 mod framework_methods;
+mod gradle_managed;
+mod naming_external;
 mod big_decimal;
 mod duration_calls;
 mod outline_none;
@@ -422,6 +426,8 @@ pub struct Context<'a> {
     /// With Error Prone's `-XepDisableWarningsInGeneratedCode` (`NP_EP_QUIET_GENERATED`): the checks at error level,
     /// which still report in generated code.
     quiet_generated: Option<Vec<String>>,
+    /// NullAway's annotated packages (`--nullaway-packages` of the request).
+    nullaway_packages: Vec<String>,
     /// Error Prone's nullness answers, worked out once per body.
     pub nullness: flow_nullness::Cache,
     /// Whether the file's text names a suppressing annotation and a `Generated` one at all, so `suppressed` can skip
@@ -449,7 +455,7 @@ impl<'a> Context<'a> {
     pub fn of(resolver: &'a Resolver<'a>, project: &'a JavaProject, file: &'a SourceFile, selected: Option<&'a [String]>) -> Self {
         let mut line_starts = vec![0];
         line_starts.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
-        Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(), nullness: Default::default(), spelled: spelled(file), suppressions: Default::default(), token_counts: Default::default(), constant_nodes: Default::default(), scopes: crate::java::javac::locals::Scopes::of(file, file.tree.root_node()), method_slots: Default::default() }
+        Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(&project.request), nullaway_packages: project.request.names("--nullaway-packages").unwrap_or_default(), nullness: Default::default(), spelled: spelled(file), suppressions: Default::default(), token_counts: Default::default(), constant_nodes: Default::default(), scopes: crate::java::javac::locals::Scopes::of(file, file.tree.root_node()), method_slots: Default::default() }
     }
 
     /// Where the methods of the class sit by name and parameter count, worked out once per class and file.
@@ -605,7 +611,7 @@ impl<'a> Context<'a> {
                 break;
             }
             climbed.push(at.id());
-            if DECLARATIONS.contains(&at.kind()) && self.suppress_strings(at).iter().any(|name| name == check || name == "all" || ALT_NAMES.contains(&(check, name.as_str()))) {
+            if DECLARATIONS.contains(&at.tag()) && self.suppress_strings(at).iter().any(|name| name == check || name == "all" || ALT_NAMES.contains(&(check, name.as_str()))) {
                 found = true;
                 break;
             }
@@ -1346,7 +1352,7 @@ impl FileRule for ErrorProne {
     }
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else { return };
-        let selected = crate::java::selection::of("_ErrorProne");
+        let selected = crate::java::selection::of(&project.request, "_ErrorProne");
         Self::check_selected(file, project, selected.as_deref(), out);
     }
 }
@@ -1358,11 +1364,11 @@ impl ErrorProne {
 
     /// `profiling` times every check on every node and adds it to the run's table, printed by `finish`.
     fn check_timed(file: &SourceFile, project: &JavaProject, selected: Option<&[String]>, out: &mut Vec<Finding>, profiling: bool) {
-        if under_any(&file.path, &crate::engine::settings::paths("--errorprone-context-roots")) {
+        if under_any(&file.path, &project.request.paths("--errorprone-context-roots")) {
             return;
         }
         let scope = &FileScope::of(file);
-        let audited = crate::engine::settings::paths("--errorprone-audit-classes");
+        let audited = project.request.paths("--errorprone-audit-classes");
         if !audited.is_empty() {
             out.extend(processor_audit::rewritten_findings(file, scope, &audited, &project.index));
         }
@@ -1405,7 +1411,7 @@ impl ErrorProne {
         let moved = if project.index.lombok { lombok_rewrites::moved_initializers(&context, file.tree.root_node()) } else { Vec::new() };
         let moved: Vec<((usize, usize), (usize, usize))> = moved.into_iter().map(|(from, to)| (context.line_column(from), context.line_column(to))).collect();
         let places: Vec<(usize, usize)> = rewrites.iter().map(|rewrite| context.line_column(rewrite.at)).collect();
-        let may_report_answer = crate::engine::settings::text("--errorprone-may-report").map(|asked| {
+        let may_report_answer = project.request.text("--errorprone-may-report").map(|asked| {
             let asked: Vec<&str> = asked.split(',').filter(|name| !name.is_empty()).collect();
             may_report::may_report(&asked, &context)
         });

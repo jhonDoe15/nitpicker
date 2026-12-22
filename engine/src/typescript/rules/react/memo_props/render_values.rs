@@ -4,9 +4,9 @@ use crate::typescript::rules::react::names::{function_label, is_component_name};
 use crate::typescript::rules::react::variable_scope::variable_scope_block;
 use crate::typescript::rules::react::is_function;
 use crate::typescript::rules::security_values::defs;
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::unwrap;
 
 /// `UnstableKind`.
 #[derive(Clone, Copy, PartialEq, Eq)]

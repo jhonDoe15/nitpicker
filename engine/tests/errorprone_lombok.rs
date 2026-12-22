@@ -5,7 +5,9 @@
 //! `fixtures/errorprone-lombok-members` comes with the class files javac and Lombok wrote for it
 //! (`errorprone-lombok-members-classes`): the engine reads the members Lombok added from them.
 //! `fixtures/errorprone-lombok-modelled` (with `errorprone-lombok-modelled-classes`) uses the rewrites the engine
-//! models: doc comments Lombok strips on fields it writes accessors from, the null checks of `@NonNull` parameters,
+//! models: doc comments Lombok strips on fields it writes accessors from (none reported when a field-level accessor
+//! annotation that wrote its accessor comes first, as Lombok removes it: `Single.code`, not `Single.label` or the
+//! `@Getter(AccessLevel.NONE)` of `Single.Hidden`), the null checks of `@NonNull` parameters,
 //! the initializers `@Builder.Default` moves, and the code `@SneakyThrows`, `@Cleanup`, `@Synchronized` and `@Locked`
 //! wrap around written statements (`shop/wrapping`, with a `javax.annotation.concurrent.GuardedBy` source).
 //! `expected/errorprone-lombok-modelled.json` holds the rows of Error Prone 2.50.0 with Lombok 1.18.46 there, for the
@@ -26,7 +28,9 @@
 //! not model: the engine lists those places as `_LombokRewrite` rows, so a run leaves the file to Error Prone.
 //! `fixtures/errorprone-lombok-crashes` holds the code Lombok writes that Error Prone 2.50.0 crashes on with Lombok
 //! 1.18.46 (checked one file at a time): `_Crash` rows name the check per file, so a run leaves it to Error Prone.
-//! The other tests leave `_Crash` rows out.
+//! The other tests leave `_Crash` rows out. The expected rows leave out the places where the engine departs from Error
+//! Prone on purpose (docs/java-preset/error-prone-and-nullaway.md, "Known differences from Error Prone"):
+//! `CheckReturnValue` on the setters Lombok writes into a builder (#4275).
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
@@ -194,7 +198,7 @@ fn error_prone_checks_see_the_rewrites_the_engine_models() {
 fn without_the_class_files_a_documented_field_with_accessors_is_listed() {
     let found = rows_of("errorprone-lombok-modelled", false);
     let listed: Vec<(&str, u64)> = found.keys().filter(|row| row.1 == LOMBOK_REWRITE).map(|row| (row.0.as_str(), row.2)).collect();
-    let wanted = [("shop/Order.java", 18), ("shop/Order.java", 27), ("shop/Single.java", 17), ("shop/Single.java", 25), ("shop/guava/Qualified.java", 6)];
+    let wanted = [("shop/Order.java", 18), ("shop/Order.java", 27), ("shop/Single.java", 17), ("shop/Single.java", 25), ("shop/Single.java", 45), ("shop/Single.java", 51), ("shop/guava/Qualified.java", 6)];
     assert_eq!(listed, [&wanted[..], &[("shop/nullpointerexception/Checks.java", 21), ("shop/nullpointerexception/Checks.java", 45)]].concat());
 }
 

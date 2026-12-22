@@ -1,6 +1,5 @@
 import { spawnSyncWithOutputFile } from '../tooling/output-file/output-file.mts';
 import { TOOL_TIMEOUT_MS } from '../../shared/processes/deadlines.mts';
-import { fixTypeScript } from '../../languages/typescript/fix/typescript-fix.mts';
 import { dryRun as untypedDryRun } from './dry-run/dry-run.mts';
 import {
   createJournal as untypedCreateJournal,
@@ -58,8 +57,8 @@ export type FixOptions = Omit<RunOptions, 'selectedRules'> & {
 const dryRun: (options: {
   readonly repositoryRoot: string;
   readonly journal: Journal;
-  readonly run: () => FixOutcome;
-}) => { readonly result: FixOutcome; readonly recovered: readonly string[] } & DryRunPlan =
+  readonly run: () => Promise<FixOutcome>;
+}) => Promise<{ readonly result: FixOutcome; readonly recovered: readonly string[] } & DryRunPlan> =
   untypedDryRun;
 const createJournal: (projectRoot: string) => Journal = untypedCreateJournal;
 const journalWriter: (journal: Journal) => FixWriter = untypedJournalWriter;
@@ -70,11 +69,11 @@ const verifyFixes: (options: {
   readonly analyze: unknown;
   readonly mode: string;
   readonly rollback: 'whole-files' | 'bad-fixes';
-}) => {
+}) => Promise<{
   readonly rolledBack: readonly RolledBack[];
   readonly leftOut: readonly LeftOutFix[];
   readonly notes: readonly string[];
-} = untypedVerifyFixes;
+}> = untypedVerifyFixes;
 const lowerBaseline: (options: {
   readonly projectRoot: string;
   readonly writer: FixWriter;
@@ -137,8 +136,7 @@ function fixOnce(options: RunOptions, writer: FixWriter): FixOutcome {
       options.executeFixCommand?.(invocation) ??
       spawnInvocation(invocation, options.spawnEnvironment),
   };
-  const fixer = languageFixer(presetOf(options.config));
-  return fixer === undefined ? fixTypeScript(settings) : fixer(settings);
+  return languageFixer(presetOf(options.config))(settings);
 }
 
 function rewroteAny(note: string, names: ReadonlySet<string>): boolean {
@@ -188,12 +186,16 @@ function merged(earlier: FixOutcome | undefined, fixed: FixOutcome): FixOutcome 
   };
 }
 
-function fixVerified(options: RunOptions, journal: Journal, earlier?: FixOutcome): Verified {
+async function fixVerified(
+  options: RunOptions,
+  journal: Journal,
+  earlier?: FixOutcome,
+): Promise<Verified> {
   const fixed = fixOnce(options, journalWriter(journal));
   if (options.analyzeFixes === undefined) {
     return { result: fixed, leftOut: [] };
   }
-  const { rolledBack, leftOut, notes } = verifyFixes({
+  const { rolledBack, leftOut, notes } = await verifyFixes({
     journal,
     analyze: options.analyzeFixes,
     mode: options.verifyMode,
@@ -208,13 +210,17 @@ function fixVerified(options: RunOptions, journal: Journal, earlier?: FixOutcome
   };
 }
 
-function fixNarrowing(options: RunOptions, journal: Journal): FixOutcome {
-  const first = fixVerified(options, journal);
+async function fixNarrowing(options: RunOptions, journal: Journal): Promise<FixOutcome> {
+  const first = await fixVerified(options, journal);
   if (first.leftOut.length === 0) {
     return first.result;
   }
-  journal.leftOut = first.leftOut;
-  return fixVerified(options, journal, first.result).result;
+  narrowJournal(journal, first.leftOut);
+  return (await fixVerified(options, journal, first.result)).result;
+}
+
+function narrowJournal(journal: Journal, leftOut: readonly LeftOutFix[]): void {
+  journal.leftOut = leftOut;
 }
 
 function withLoweredBaseline(
@@ -253,24 +259,28 @@ function withRuleNotes(options: RunOptions, result: FixOutcome): FixOutcome {
   return notes.length === 0 ? result : { ...result, notes: [...(result.notes ?? []), ...notes] };
 }
 
-function fixInTree(options: RunOptions): FixOutcome {
+async function fixInTree(options: RunOptions): Promise<FixOutcome> {
   const { repositoryRoot, projectRoot } = options;
   if (!options.dryRun && options.analyzeFixes === undefined) {
     const writer = directWriter(projectRoot);
     return withLoweredBaseline(options, writer, fixOnce(options, writer));
   }
   const journal = createJournal(projectRoot);
-  function run(): FixOutcome {
-    return withLoweredBaseline(options, journalWriter(journal), fixNarrowing(options, journal));
+  async function run(): Promise<FixOutcome> {
+    return withLoweredBaseline(
+      options,
+      journalWriter(journal),
+      await fixNarrowing(options, journal),
+    );
   }
   if (!options.dryRun) {
-    return run();
+    return await run();
   }
-  const { result, recovered, ...plan } = dryRun({ repositoryRoot, journal, run });
+  const { result, recovered, ...plan } = await dryRun({ repositoryRoot, journal, run });
   return { ...result, notes: [...recovered, ...(result.notes ?? [])], dryRun: plan };
 }
 
-export function fixWorkingTree(options: FixOptions): FixOutcome {
+export async function fixWorkingTree(options: FixOptions): Promise<FixOutcome> {
   const resolved = { ...options, selectedRules: options.selectedRules ?? [] };
-  return withRuleNotes(resolved, fixInTree(resolved));
+  return withRuleNotes(resolved, await fixInTree(resolved));
 }

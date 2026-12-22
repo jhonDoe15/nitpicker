@@ -19,3 +19,8 @@ export function withToolHeap(jvmArgs: readonly string[], slots = toolSlots()): s
   const sized = jvmArgs.some((flag) => /^-Xmx|^-XX:(?:Max|Initial|Min)RAMPercentage=/u.test(flag));
   return sized ? [...jvmArgs] : [...toolHeapFlags(slots), ...jvmArgs];
 }
+
+export function javaOptions(slots: number, environment: NodeJS.ProcessEnv): string {
+  const own = (environment['JDK_JAVA_OPTIONS'] ?? '').split(/\s+/u).filter((flag) => flag !== '');
+  return withToolHeap(own, slots).join(' ');
+}

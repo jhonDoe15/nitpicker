@@ -17,7 +17,7 @@ function plan(files: readonly RecipeSource[], root = '/nonexistent') {
 
 function compiles(after: Record<string, string>) {
   const result = compileFilesStatus({ 'Adapter.java': BASE, ...after });
-  return [result.status, result.stderr.replace(/Picked up.*\n/u, '')];
+  return [result.status, result.stderr];
 }
 
 describe('javaExtractNearDuplicateRecipe across two files of one package', () => {

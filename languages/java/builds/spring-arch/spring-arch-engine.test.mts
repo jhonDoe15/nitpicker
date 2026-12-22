@@ -1,8 +1,13 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
+import {
+  NO_ENGINE_REASON,
+  noJdkReason,
+} from '../../../../shared/engine/notices/engine-notices.mts';
+import { engineSandbox, staleReport } from '../test-support/engine-writing.mts';
 import type { EngineStart } from '../../../../shared/engine/engine-run.mts';
 import {
   SPRING_ARCH_ENGINE_LOG,
@@ -12,15 +17,17 @@ import {
 
 const projectWith = useTempProjects('nitpicker-spring-arch-engine-');
 
-function setup({ jmods = true }: { jmods?: boolean } = {}) {
+const SPRING_ARCH_NOTICE = {
+  step: 'spring-arch',
+  tool: 'archunit',
+  label: 'ArchUnit',
+  unchecked: 'The Spring architecture rules',
+};
+
+function setup(options: { withoutJmods?: true } = {}) {
   const root = projectWith({});
-  const binary = path.join(root, 'nitpicker-engine');
-  writeFileSync(binary, '');
-  const javaHome = path.join(root, 'jdk');
-  mkdirSync(path.join(javaHome, jmods ? 'jmods' : 'bin'), { recursive: true });
-  const output = path.join(root, 'report', 'spring-arch.json');
-  mkdirSync(path.dirname(output), { recursive: true });
-  writeFileSync(output, 'stale');
+  const { javaHome, environment } = engineSandbox(root, options);
+  const output = staleReport(root, 'spring-arch.json');
   return {
     plan: {
       output,
@@ -31,9 +38,16 @@ function setup({ jmods = true }: { jmods?: boolean } = {}) {
       roles: path.join(root, 'roles.txt'),
       javaHome,
     },
-    environment: { NITPICKER_ENGINE: binary },
+    environment,
     log: path.join(root, 'report', SPRING_ARCH_ENGINE_LOG),
   };
+}
+
+const EMPTY = '{"root":"","violations":[]}\n';
+
+function noticeIn({ output }: { readonly output: string }): unknown {
+  const file = path.join(path.dirname(output), 'engine-notice-spring-arch.json');
+  return existsSync(file) ? parseJson(readFileSync(file, 'utf8')) : undefined;
 }
 
 const writing: EngineStart = (argumentList) => {
@@ -77,7 +91,7 @@ describe('springArchOnEngine', () => {
     expect(readFileSync(log, 'utf8')).toBe('the engine ran the Spring architecture rules\n');
   });
 
-  it('leaves no report and runs nothing when the engine is off', () => {
+  it('writes an empty report and a notice, and starts nothing, when the engine is off', () => {
     const { plan, log } = setup();
     let called = false;
     const run: EngineStart = () => {
@@ -85,12 +99,19 @@ describe('springArchOnEngine', () => {
       return { status: 0, stdout: '', stderr: '' };
     };
 
-    expect(springArchOnEngine(plan, { NITPICKER_ENGINE: 'off' }, { run })).toBe(false);
-    expect([called, existsSync(plan.output), existsSync(log)]).toEqual([false, false, false]);
+    expect(springArchOnEngine(plan, { NITPICKER_ENGINE: 'off' }, { run })).toBe(true);
+    expect(called).toBe(false);
+    expect(readFileSync(plan.output, 'utf8')).toBe(EMPTY);
+    expect(readFileSync(log, 'utf8')).toBe(`not checked: ${NO_ENGINE_REASON}\n`);
+    expect(noticeIn(plan)).toEqual({
+      ...SPRING_ARCH_NOTICE,
+      reason: NO_ENGINE_REASON,
+      failed: false,
+    });
   });
 
-  it('leaves the module to ArchUnit when the JDK has no class files the engine reads', () => {
-    const { plan, environment, log } = setup({ jmods: false });
+  it('writes a notice, not an ArchUnit run, when the JDK has no class files the engine reads', () => {
+    const { plan, environment } = setup({ withoutJmods: true });
     const written: string[] = [];
 
     expect(
@@ -98,26 +119,32 @@ describe('springArchOnEngine', () => {
         run: writing,
         log: { write: (text) => written.push(text) },
       }),
-    ).toBe(false);
-    expect(existsSync(plan.output)).toBe(false);
-    expect(readFileSync(log, 'utf8')).toBe(
-      `ArchUnit runs: no jmods or lib/modules under ${plan.javaHome}\n`,
-    );
-    expect(written).toEqual([
-      `nitpicker: the engine did not run the Spring architecture rules, ArchUnit runs them: no jmods or lib/modules under ${plan.javaHome}\n`,
-    ]);
+    ).toBe(true);
+    expect(readFileSync(plan.output, 'utf8')).toBe(EMPTY);
+    expect(noticeIn(plan)).toEqual({
+      ...SPRING_ARCH_NOTICE,
+      reason: noJdkReason(plan.javaHome),
+      failed: false,
+    });
+    expect(written).toHaveLength(1);
   });
 
-  it('leaves the module to ArchUnit with the reason when the engine fails', () => {
-    const { plan, environment, log } = setup();
+  it('writes a failure notice with the reason when the engine fails', () => {
+    const { plan, environment } = setup();
     const failing: EngineStart = (argumentList) => {
       writeFileSync(String(argumentList[1]), 'partial');
       return { status: 1, stdout: '', stderr: 'cannot write the report\n' };
     };
 
-    expect(springArchOnEngine(plan, environment, { run: failing })).toBe(false);
-    expect(existsSync(plan.output)).toBe(false);
-    expect(readFileSync(log, 'utf8')).toBe('ArchUnit runs: cannot write the report\n');
+    expect(springArchOnEngine(plan, environment, { run: failing })).toBe(true);
+    expect(readFileSync(plan.output, 'utf8')).toBe(EMPTY);
+    expect(noticeIn(plan)).toEqual({
+      ...SPRING_ARCH_NOTICE,
+      reason: 'the engine failed: cannot write the report',
+      failed: true,
+    });
+    expect(springArchOnEngine(plan, environment, { run: writing })).toBe(true);
+    expect(noticeIn(plan)).toBeUndefined();
   });
 
   it('starts the engine binary itself and omits the roles when the plan has none', () => {
@@ -143,11 +170,15 @@ describe('springArchOnEngine', () => {
   });
 
   it('gives the exit status when the engine fails without a message', () => {
-    const { plan, environment, log } = setup();
+    const { plan, environment } = setup();
     const silent: EngineStart = () => ({ status: 4, stdout: '', stderr: '' });
 
-    expect(springArchOnEngine(plan, environment, { run: silent })).toBe(false);
-    expect(readFileSync(log, 'utf8')).toBe('ArchUnit runs: exit status 4\n');
+    expect(springArchOnEngine(plan, environment, { run: silent })).toBe(true);
+    expect(noticeIn(plan)).toEqual({
+      ...SPRING_ARCH_NOTICE,
+      reason: 'the engine failed: exit status 4',
+      failed: true,
+    });
   });
 
   it('passes the step time limit and removes the class path list when the run throws', () => {

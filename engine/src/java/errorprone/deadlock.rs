@@ -1,4 +1,5 @@
 //! ClassInitializationDeadlock: a static initializer that uses a subclass of its own class.
+use crate::engine::nodes::java_kinds::Tag;
 use super::parts::preferred;
 use super::qualify::qualify;
 use super::Context;
@@ -183,7 +184,7 @@ fn visit(context: &Context, class_node: Node, own: &str, node: Node) {
 }
 
 pub fn class_initialization_deadlock(context: &Context, node: Node) {
-    if !matches!(node.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration") {
+    if !matches!(node.tag(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration") {
         return;
     }
     let Some(own) = context.resolver.scope.names.get(&node.id()).cloned() else { return };

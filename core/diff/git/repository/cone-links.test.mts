@@ -11,10 +11,10 @@ const { createGitRepository } = useGitFixtures();
 const ORDERS = 'services/orders';
 
 /**
- * Commits links into a split repository and checks it out with the orders cone handed in
- * directly, as if the cone prediction had missed every link.
+ * Commits links into a split repository and checks it out with the cone (the orders folder unless
+ * given) handed in directly, as if the cone prediction had missed every link.
  */
-function checkedOutWithLinks(links: Readonly<Record<string, string>>) {
+function checkedOutWithLinks(links: Readonly<Record<string, string>>, cone = [ORDERS]) {
   const repository = createGitRepository({
     'README.md': 'top\n',
     'services/orders/settings.gradle': "include 'api'\n",
@@ -28,7 +28,7 @@ function checkedOutWithLinks(links: Readonly<Record<string, string>>) {
   const worktree = addTemporaryWorktree(repository.root, {
     commitSha: commitOf(repository.root, 'HEAD') ?? '',
     directoryName: 'head',
-    cone: [ORDERS],
+    cone,
   });
   const root = worktree.worktreeRoot;
   const seen = {
@@ -57,9 +57,56 @@ describe('the links of a sparse head checkout', () => {
     });
   });
 
-  it('redoes the checkout in full when a link in the cone leaves the checkout', () => {
-    expect(checkedOutWithLinks({ 'services/orders/up': '../../..' }).sparse).toBe(false);
-    expect(checkedOutWithLinks({ 'services/orders/opt': '/opt/shared' }).sparse).toBe(false);
+  it('keeps the cone for links out of the repository, which resolve the same in full', () => {
+    expect(
+      checkedOutWithLinks({
+        'services/orders/up': '../../..',
+        'services/orders/opt': '/opt/shared',
+        'shared-lib': '/usr/lib',
+      }).sparse,
+    ).toBe(true);
+  });
+
+  it('redoes the checkout in full for a link to a folder above the cone or to the root', () => {
+    expect(checkedOutWithLinks({ 'services/orders/up': '..' })).toEqual({
+      sparse: false,
+      resolved: [true],
+      status: '',
+    });
+    expect(checkedOutWithLinks({ 'services/orders/top': '../..' }).sparse).toBe(false);
+    expect(checkedOutWithLinks({ 'top-level': '.' }).sparse).toBe(false);
+  });
+
+  it('keeps the cone for links to the cone folder itself or to a folder inside it', () => {
+    expect(
+      checkedOutWithLinks({ 'services/orders/self': '.', 'services/orders/api/up': '..' }),
+    ).toEqual({ sparse: true, resolved: [true, true], status: '' });
+    expect(
+      checkedOutWithLinks({ 'services/orders/api/src/up': '..' }, [
+        ORDERS,
+        'services/orders/api/src',
+      ]).sparse,
+    ).toBe(true);
+  });
+
+  it('keeps the cone for a link loop but not for a chain that ends outside the cone', () => {
+    expect(
+      checkedOutWithLinks({ 'services/orders/one': 'two', 'services/orders/two': 'one' }),
+    ).toEqual({ sparse: true, resolved: [false, false], status: '' });
+    expect(
+      checkedOutWithLinks({ 'services/orders/one': 'two', 'services/orders/two': '../../tools' }),
+    ).toEqual({ sparse: false, resolved: [true, true], status: '' });
+  });
+
+  it('falls back to a full checkout when the links cannot be read, not to a failed add', () => {
+    const inCone = { 'services/orders/api/order': 'src/Order.java' };
+
+    expect(checkedOutWithLinks(inCone, ['services/absent'])).toEqual({
+      sparse: false,
+      resolved: [true],
+      status: '',
+    });
+    expect(checkedOutWithLinks(inCone).sparse).toBe(true);
   });
 
   it('keeps the cone for links that stay in it or that dangle in the commit as well', () => {

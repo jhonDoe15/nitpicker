@@ -1,4 +1,5 @@
 //! NestedInstanceOfConditions and NonCanonicalStaticMemberImport.
+use crate::engine::nodes::java_kinds::Tag;
 use super::compat::castable;
 use super::fixes::Fix;
 use super::imports::static_import;
@@ -60,7 +61,7 @@ fn condition_instanceof<'t>(condition: Option<Node<'t>>) -> Option<Node<'t>> {
 }
 
 pub fn nested_instance_of_conditions(context: &Context, node: Node) {
-    if node.kind() != "if_statement" {
+    if node.tag() != "if_statement" {
         return;
     }
     let Some(outer) = condition_instanceof(node.child_by_field_name("condition")) else { return };
@@ -97,7 +98,7 @@ pub fn nested_instance_of_conditions(context: &Context, node: Node) {
 }
 
 pub fn non_canonical_static_member_import(context: &Context, node: Node) {
-    if node.kind() != "import_declaration" {
+    if node.tag() != "import_declaration" {
         return;
     }
     let Some(import) = static_import(context, node) else { return };

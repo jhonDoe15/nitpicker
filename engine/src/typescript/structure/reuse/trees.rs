@@ -1,55 +1,13 @@
-//! Language-neutral trees of function bodies for the near-duplicate rules, shaped as the Node analyzer builds
-//! them from the compiler's tree: same node kinds, same values, same line ranges.
+//! The trees of TypeScript function bodies for the near-duplicate rules, built from oxc's tree in the shape the Node
+//! analyzer builds from the compiler's tree: same node kinds, same values, same line ranges.
 use super::references::Span;
 use crate::typescript::ParsedFile;
 use crate::typescript::strings::{self, Halves};
-pub use crate::typescript::strings::is_space;
+pub use crate::near::units::{SNIPPET_KINDS, SNIPPET_LENGTH, TreeNode, flat, is_space, none};
 use oxc_ast::ast::*;
 use oxc_span::GetSpan;
 use oxc_syntax::number::ToJsString;
-use serde::Serialize;
 use std::collections::{HashMap, HashSet};
-
-#[derive(Serialize, Clone, Debug, Default)]
-pub struct TreeNode {
-    pub kind: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub value: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub literal: Option<&'static str>,
-    pub children: Vec<TreeNode>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub start: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub end: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub binding: Option<&'static str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub text: Option<String>,
-    /// Set by the Java trees on a name or member that a `volatile` field can change between reads.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub unstable: Option<bool>,
-}
-
-pub const SNIPPET_LENGTH: usize = 60;
-pub const SNIPPET_KINDS: &[&str] = &["call", "new", "member", "index", "binary", "unary", "update", "assign", "conditional", "lambda", "expression"];
-
-pub fn flat(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut spaced = false;
-    for character in text.chars() {
-        if is_space(character) {
-            if !spaced {
-                out.push(' ');
-            }
-            spaced = true;
-        } else {
-            out.push(character);
-            spaced = false;
-        }
-    }
-    out
-}
 
 /// The text with white space runs folded, cut after `limit` UTF-16 code units; `None` past the end.
 fn flat_start(text: &str, limit: usize) -> (String, bool) {
@@ -95,10 +53,6 @@ fn short(halves: Halves, text: &str) -> String {
 fn sp(node: &impl GetSpan) -> Span {
     let span = node.span();
     (span.start, span.end)
-}
-
-pub fn none() -> TreeNode {
-    TreeNode { kind: "none", ..TreeNode::default() }
 }
 
 pub enum Lambda<'a> {

@@ -26,6 +26,7 @@ export type ServedRequest = {
   readonly scopedConfigPath: string | undefined;
   readonly compiler: TypeScriptCompiler;
   readonly environment: Environment;
+  readonly reportedRoot?: string | undefined;
   readonly limitMs?: number;
 };
 
@@ -110,9 +111,18 @@ function firstAnswerLine(
   });
 }
 
-function jobLine(compiler: string, { configPath, scopedConfigPath }: ServedRequest): string {
+function jobLine(compiler: string, request: ServedRequest): string {
+  const { configPath, scopedConfigPath, reportedRoot } = request;
   const scoped = scopedConfigPath === undefined ? [] : ['--scoped', path.resolve(scopedConfigPath)];
-  const args = ['--compiler', compiler, '--project', path.resolve(configPath), ...scoped];
+  const reported = reportedRoot === undefined ? [] : ['--reported', path.resolve(reportedRoot)];
+  const args = [
+    '--compiler',
+    compiler,
+    '--project',
+    path.resolve(configPath),
+    ...scoped,
+    ...reported,
+  ];
   return JSON.stringify({ command: TYPECHECK_COMMAND, args });
 }
 

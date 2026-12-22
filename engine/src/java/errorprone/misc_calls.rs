@@ -1,4 +1,5 @@
 //! EqualsNull, HashtableContains, GetClassOnClass and UnnecessaryTypeArgument: calls that are used the wrong way.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::positions::{arguments, preferred};
@@ -39,7 +40,7 @@ fn inside_assert(context: &Context, call: Node) -> bool {
 }
 
 pub fn equals_null(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let list = arguments(call);
@@ -58,7 +59,7 @@ pub fn equals_null(context: &Context, call: Node) {
 }
 
 pub fn get_class_on_class(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| context.text(name) != "getClass") || !arguments(call).is_empty() {
+    if call.tag() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| context.text(name) != "getClass") || !arguments(call).is_empty() {
         return;
     }
     let Some(receiver) = call.child_by_field_name("object") else { return };
@@ -85,7 +86,7 @@ fn upper_bound(kind: &Type) -> Type {
 }
 
 pub fn hashtable_contains(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| context.text(name) != "contains") {
+    if call.tag() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| context.text(name) != "contains") {
         return;
     }
     if !(context.resolver.matches_sig(call, "java.util.Hashtable#contains(_*)") || context.resolver.matches_sig(call, "java.util.concurrent.ConcurrentHashMap#contains(_*)")) {
@@ -123,7 +124,7 @@ pub fn hashtable_contains(context: &Context, call: Node) {
 }
 
 pub fn unnecessary_type_argument(context: &Context, node: Node) {
-    if !matches!(node.kind(), "method_invocation" | "object_creation_expression") {
+    if !matches!(node.tag(), "method_invocation" | "object_creation_expression") {
         return;
     }
     let Some(written) = node.child_by_field_name("type_arguments").filter(|list| list.named_child_count() > 0) else { return };

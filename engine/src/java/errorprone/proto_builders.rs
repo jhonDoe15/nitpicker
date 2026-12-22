@@ -1,4 +1,5 @@
 //! Checks on protocol buffer builders: ProtoTruthMixedDescriptors, SetUnrecognized, RedundantSetterCall.
+use crate::engine::nodes::java_kinds::Tag;
 use super::consts::{constant, Const};
 use super::fixes::Fix;
 use super::lookup::field_of;
@@ -45,7 +46,7 @@ fn is_ignoring(context: &Context, call: Node) -> bool {
 }
 
 pub fn proto_truth_mixed_descriptors(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || method_name(context, node) != "ignoringFields" || !is_ignoring(context, node) {
+    if node.tag() != "method_invocation" || method_name(context, node) != "ignoringFields" || !is_ignoring(context, node) {
         return;
     }
     let index = context.resolver.index;
@@ -93,7 +94,7 @@ fn mismatched(context: &Context, assertion: Node, proto: &str) -> bool {
 }
 
 pub fn set_unrecognized(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let name = method_name(context, node);
@@ -212,7 +213,7 @@ fn times(count: usize) -> String {
 }
 
 pub fn redundant_setter_call(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !terminal(context, node) {
+    if node.tag() != "method_invocation" || !terminal(context, node) {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(node) else { return };

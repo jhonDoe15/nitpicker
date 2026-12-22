@@ -3,6 +3,7 @@ import path from 'node:path';
 import { ingestArchunit } from '../../../ingest/archunit.mts';
 import { exceptionMatcher } from '../../../../../shared/rules/exceptions.mts';
 import { inModule } from '../../../builds/paths/module-path.mts';
+import { isGeneratedSourcePath } from '../../generated/generated-sources.mts';
 import { readSpringArchFindings } from '../../spring-arch/spring-arch.mts';
 import { featureFaceMatcher } from '../../spring-arch/contract-types.mts';
 import { sourceFileOf, sourceLocator } from '../kotlin-reports.mts';
@@ -51,8 +52,13 @@ export function springArchFindings(context: ReportContext): unknown {
   }
   const matches = callUntyped(exceptionMatcher, fieldOf(classLimits, 'exceptions') ?? []);
   const modulePath = fieldOf(classLimits, 'modulePath');
+  const resolvePath = pathResolver(classLocator(context));
   return callUntyped(readSpringArchFindings, context.reportRoot, {
-    resolvePath: pathResolver(classLocator(context)),
+    resolvePath,
+    isGeneratedTarget: (className: string) => {
+      const file = resolvePath(className, undefined);
+      return typeof file === 'string' && isGeneratedSourcePath(context.projectRoot, file);
+    },
     spring: fieldOf(manifest, 'spring') === true,
     demoModule: isDemoModule(optionalText(modulePath)),
     isFeatureFace: callUntyped(featureFaceMatcher, context['featureLayout']),

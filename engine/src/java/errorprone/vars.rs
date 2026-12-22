@@ -1,4 +1,5 @@
 //! Which declaration in the file a plain name stands for.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::helpers::declarators;
@@ -33,7 +34,7 @@ fn parameter<'t>(context: &Context, list: Option<Node<'t>>, name: &str) -> Optio
 fn pattern<'t>(context: &Context, scope: Node<'t>, usage: Node, name: &str) -> Option<Node<'t>> {
     let mut found = None;
     walk(scope, |node| {
-        let binds = match node.kind() {
+        let binds = match node.tag() {
             "instanceof_expression" => is_named(context, node, name),
             "type_pattern" | "record_pattern_component" => {
                 named_children(node).last().is_some_and(|last| last.kind() == "identifier" && context.text(*last) == name)
@@ -52,10 +53,10 @@ pub fn named<'t>(context: &Context, usage: Node<'t>) -> Option<Named<'t>> {
     let name = context.text(usage);
     let mut inner = usage;
     while let Some(scope) = parent(inner) {
-        match scope.kind() {
+        match scope.tag() {
             "block" | "constructor_body" | "switch_block_statement_group" | "program" => {
                 for statement in children(scope) {
-                    if statement.kind() != "local_variable_declaration" || statement.start_byte() > usage.start_byte() {
+                    if statement.tag() != "local_variable_declaration" || statement.start_byte() > usage.start_byte() {
                         continue;
                     }
                     if let Some(found) = declarators(statement).into_iter().find(|declarator| is_named(context, *declarator, name)) {
@@ -100,7 +101,7 @@ pub fn named<'t>(context: &Context, usage: Node<'t>) -> Option<Named<'t>> {
                 }
             }
             "class_body" | "interface_body" | "enum_body_declarations" | "annotation_type_body" => {
-                for member in children(scope).into_iter().filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration")) {
+                for member in children(scope).into_iter().filter(|member| matches!(member.tag(), "field_declaration" | "constant_declaration")) {
                     if let Some(found) = declarators(member).into_iter().find(|declarator| is_named(context, *declarator, name)) {
                         return Some(Named::Variable(found));
                     }

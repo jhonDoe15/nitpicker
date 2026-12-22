@@ -1,7 +1,3 @@
-import {
-  builtInExcludedGlobs as untypedBuiltInExcludedGlobs,
-  defaultResolvedLayout as untypedDefaultResolvedLayout,
-} from '../../../languages/typescript/preset/layout.mts';
 import { canonicalRule as untypedCanonicalRule } from '../../../shared/exceptions/rule-names.mts';
 import { sameJson as untypedSameJson } from '../../../shared/config.mts';
 import {
@@ -9,8 +5,9 @@ import {
   FILE_LIMIT_DEFAULTS as UNTYPED_FILE_LIMIT_DEFAULTS,
   TEST_TIME_DEFAULTS as UNTYPED_TEST_TIME_DEFAULTS,
 } from '../../../shared/policy.mts';
-import { fieldOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
+import { isExceptionEntry } from '../../../shared/hygiene/rules.mts';
 
 export type ExceptionEntry = {
   readonly rule: string;
@@ -36,12 +33,12 @@ type DefaultLayout = {
   readonly executedTestRoots: readonly string[];
 };
 
-const defaultResolvedLayout: DefaultLayout = untypedDefaultResolvedLayout;
+const defaultResolvedLayout: DefaultLayout = typescriptRuntime.defaultResolvedLayout;
 
 export const sourceRoots = defaultResolvedLayout.sourceRoots;
 export const testRoots = defaultResolvedLayout.testRoots;
 export const executedTestRoots = defaultResolvedLayout.executedTestRoots;
-export const builtInExcludedGlobs: readonly string[] = untypedBuiltInExcludedGlobs;
+export const builtInExcludedGlobs: readonly string[] = typescriptRuntime.builtInExcludedGlobs;
 export const canonicalRule: (rule: string) => string = untypedCanonicalRule;
 export const sameJson: (left: unknown, right: unknown) => boolean = untypedSameJson;
 
@@ -50,10 +47,6 @@ export const THRESHOLD_DEFAULTS: Readonly<Record<string, number>> = {
   ...UNTYPED_FILE_LIMIT_DEFAULTS,
   ...UNTYPED_TEST_TIME_DEFAULTS,
 };
-
-function isExceptionEntry(value: unknown): value is ExceptionEntry {
-  return typeof fieldOf(value, 'rule') === 'string' && Array.isArray(fieldOf(value, 'paths'));
-}
 
 export function exceptionEntries(
   list: readonly unknown[] | undefined,

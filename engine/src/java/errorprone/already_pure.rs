@@ -1,4 +1,5 @@
 //! Error Prone's `ConstantExpressions`: the expressions that stand for the same value each time they are read.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::immutable_known::IMMUTABLE;
 use super::vars::{Named, declared_name, named};
@@ -138,7 +139,7 @@ impl<'c, 'a, 't> Constants<'c, 'a, 't> {
         let sites = cache.entry(member.id()).or_insert_with(|| {
             let mut found = Vec::new();
             walk(member, |node| {
-                let target = match node.kind() {
+                let target = match node.tag() {
                     "assignment_expression" => node.child_by_field_name("left"),
                     "update_expression" => named_children(node).into_iter().next(),
                     _ => None,

@@ -1,11 +1,13 @@
 //! `NullnessUtils.hasDefinitelyNullBranch` and DereferenceWithNullBranch.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::positions::arguments;
-use crate::engine::source::{ancestor, children, named_children, parent};
+use crate::engine::source::{ancestor, children, parent};
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 fn is_void(context: &Context, node: Node) -> bool {
     match context.resolver.type_of(node) {
@@ -15,13 +17,9 @@ fn is_void(context: &Context, node: Node) -> bool {
     }
 }
 
-fn named_parts(node: Node) -> Vec<Node> {
-    named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
-
 fn strip_parentheses(mut node: Node) -> Node {
     while node.kind() == "parenthesized_expression" {
-        match named_parts(node).first() {
+        match code_children(node).first() {
             Some(inner) => node = *inner,
             None => break,
         }
@@ -93,7 +91,7 @@ fn switch_has_null_branch(context: &Context, switch: Node, proven: &[&str]) -> b
             return;
         }
         let body = children(part).into_iter().rev().find(|child| child.is_named() && !child.kind().ends_with("comment"));
-        let expression = body.filter(|body| body.kind() == "expression_statement").and_then(|body| named_parts(body).first().copied());
+        let expression = body.filter(|body| body.kind() == "expression_statement").and_then(|body| code_children(body).first().copied());
         found = expression.is_some_and(|expression| definitely_null(context, expression, proven));
     });
     found
@@ -110,7 +108,7 @@ pub fn definitely_null(context: &Context, node: Node, proven: &[&str]) -> bool {
         }
         "identifier" => proven.contains(&context.text(node)) || is_void(context, node),
         "method_invocation" => optional_or_null(context, node) || is_void(context, node),
-        "parenthesized_expression" => named_parts(node).first().is_some_and(|inner| definitely_null(context, *inner, proven)),
+        "parenthesized_expression" => code_children(node).first().is_some_and(|inner| definitely_null(context, *inner, proven)),
         "cast_expression" => node.child_by_field_name("value").is_some_and(|value| definitely_null(context, value, proven)),
         "switch_expression" => is_void(context, node) || switch_has_null_branch(context, node, proven),
         _ => is_void(context, node),
@@ -146,7 +144,7 @@ fn is_type_name(context: &Context, expression: Node) -> bool {
 }
 
 pub fn dereference_with_null_branch(context: &Context, node: Node) {
-    let (object, dot) = match node.kind() {
+    let (object, dot) = match node.tag() {
         "field_access" => (node.child_by_field_name("object"), children(node).into_iter().find(|part| !part.is_named() && part.kind() == ".")),
         "method_invocation" => (node.child_by_field_name("object"), children(node).into_iter().find(|part| !part.is_named() && part.kind() == ".")),
         _ => return,

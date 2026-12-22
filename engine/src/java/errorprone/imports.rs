@@ -1,11 +1,13 @@
 //! Checks on imports: static imports of types, and imports of names that read badly without their class.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::qualify::qualify;
 use super::Context;
-use crate::engine::source::{children, parent, walk};
+use crate::engine::source::{ancestor, children, parent, walk};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::flag;
 use tree_sitter::Node;
+use super::override_checks::outermost_name;
 
 #[derive(Clone)]
 pub(super) struct Member {
@@ -71,7 +73,7 @@ pub(super) fn static_import<'t>(context: &Context, declaration: Node<'t>) -> Opt
 }
 
 pub fn unnecessary_static_import(context: &Context, node: Node) {
-    if node.kind() != "import_declaration" {
+    if node.tag() != "import_declaration" {
         return;
     }
     let Some(found) = static_import(context, node) else { return };
@@ -87,24 +89,9 @@ const BAD_NESTED_CLASSES: [&str; 10] = ["Builder", "BuilderFactory", "Callback",
 const BAD_STATIC_IDENTIFIERS: [&str; 11] =
     ["INSTANCE", "builder", "copyOf", "create", "from", "getDefaultInstance", "newBuilder", "newInstance", "of", "valueOf", "values"];
 
-fn outermost(context: &Context, class: &str) -> String {
-    let package = context.resolver.index.get(class).map(|info| info.package.clone()).unwrap_or_default();
-    let rest = class.strip_prefix(&format!("{package}.")).unwrap_or(class);
-    let first = rest.split('.').next().unwrap_or(rest);
-    if package.is_empty() { first.to_string() } else { format!("{package}.{first}") }
-}
-
 fn in_imports(node: Node) -> bool {
-    let mut current = parent(node);
-    while let Some(above) = current {
-        if above.kind() == "import_declaration" {
-            return true;
-        }
-        current = parent(above);
-    }
-    false
+    ancestor(node, &["import_declaration"]).is_some()
 }
-
 fn type_usage(context: &Context, node: Node, name: &str, full: &str) -> bool {
     if node.kind() != "type_identifier" && node.kind() != "identifier" || context.text(node) != name || in_imports(node) {
         return false;
@@ -156,7 +143,7 @@ fn in_imports_or_declaring(node: Node) -> bool {
 }
 
 pub fn bad_import(context: &Context, node: Node) {
-    if node.kind() != "import_declaration" {
+    if node.tag() != "import_declaration" {
         return;
     }
     let parts = children(node);
@@ -198,7 +185,7 @@ pub fn bad_import(context: &Context, node: Node) {
     let symbol_class = class_import.clone().unwrap_or_else(|| enclosing.clone());
     let top_level = children(context.file.tree.root_node()).into_iter().filter(|part| matches!(part.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration"));
     let own: Vec<String> = top_level.filter_map(|part| context.resolver.scope.names.get(&part.id()).cloned()).collect();
-    if own.contains(&outermost(context, &symbol_class)) {
+    if own.contains(&outermost_name(&context.resolver.index, &symbol_class)) {
         return;
     }
     if class_import.as_ref().is_some_and(|full| index.is_subtype(full, "com.google.protobuf.MessageLite")) {

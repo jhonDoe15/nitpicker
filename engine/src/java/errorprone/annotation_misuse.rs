@@ -1,4 +1,5 @@
 //! CompatibleWithAnnotationMisuse: `@CompatibleWith` must name a type variable in scope.
+use crate::engine::nodes::java_kinds::Tag;
 use super::consts::{constant, Const};
 use super::hierarchy::{declared_method, simple_name, super_methods};
 use super::inject_checks::annotation_class;
@@ -7,6 +8,7 @@ use super::Context;
 use crate::engine::source::{ancestor, children, named_children, parent};
 use crate::java::helpers::has_modifier;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::ancestors;
 
 const COMPATIBLE_WITH: &str = "com.google.errorprone.annotations.CompatibleWith";
 
@@ -15,16 +17,8 @@ fn class_like(node: Node) -> bool {
 }
 
 fn enclosing_class(node: Node) -> Option<Node> {
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if class_like(at) {
-            return Some(at);
-        }
-        current = parent(at);
-    }
-    None
+    ancestors(node).find(|at| class_like(*at))
 }
-
 /// Whether the class around is an instance of an enclosing class: javac's `isInner`.
 fn is_inner(class: Node) -> bool {
     if CLASS_LIKE.contains(&class.kind()) && parent(class).is_some_and(|up| matches!(up.kind(), "class_body" | "interface_body" | "enum_body" | "annotation_type_body")) {
@@ -44,7 +38,7 @@ fn is_inner(class: Node) -> bool {
 }
 
 pub fn compatible_with_misuse(context: &Context, node: Node) {
-    if node.kind() != "annotation" || annotation_class(context, node).as_deref() != Some(COMPATIBLE_WITH) {
+    if node.tag() != "annotation" || annotation_class(context, node).as_deref() != Some(COMPATIBLE_WITH) {
         return;
     }
     let Some(method) = ancestor(node, &["method_declaration"]) else { return };

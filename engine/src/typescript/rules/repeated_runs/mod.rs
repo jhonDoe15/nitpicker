@@ -6,8 +6,8 @@ pub mod invariance;
 pub mod loop_copy;
 
 use crate::typescript::rules::security_values::is_function_node;
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::unwrap;
 
 const WRAPPERS: &[&str] = &["ChainExpression", "TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion"];
 const ITERATION_METHODS: &[&str] = &[

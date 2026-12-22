@@ -1,6 +1,7 @@
 //! The functions of a file as units for the near-duplicate rules: a name, a size and a tree of the body.
 use super::references::Span;
 use super::trees::{Lambda, TreeNode, Trees, is_space};
+use crate::near::units::{Unit, UnitNames, token_count};
 use crate::typescript::ParsedFile;
 use crate::typescript::tree::Tree;
 use oxc_ast::AstKind;
@@ -8,21 +9,10 @@ use oxc_ast::ast::{
     ClassType, Expression, FunctionType, MethodDefinitionKind, PropertyKey, PropertyKind, TSAccessibility, TSTypeAnnotation, VariableDeclarationKind,
 };
 use oxc_span::GetSpan;
-use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 
-#[derive(Serialize, Debug)]
-pub struct Unit {
-    pub id: String,
-    pub file: String,
-    pub name: String,
-    pub start: Option<u32>,
-    pub end: Option<u32>,
-    pub tokens: usize,
-    #[serde(rename = "final")]
-    pub is_final: bool,
-    pub tree: TreeNode,
-}
+/// The characters that quote a string or a template.
+const QUOTES: &[char] = &['"', '\'', '`'];
 
 struct Root<'a> {
     /// The node the compiler calls the function: a method or accessor includes its key.
@@ -220,45 +210,6 @@ fn bound_names<'a>(tree: &Tree<'a>, root: &Root<'a>) -> HashSet<&'a str> {
     bound
 }
 
-/// Counts what the analyzer's token pattern matches: words, quoted strings on one logical run, and any other
-/// character that is not white space.
-pub fn token_count(text: &str) -> usize {
-    let characters: Vec<char> = text.chars().collect();
-    let word = |character: char| character.is_ascii_alphanumeric() || character == '_' || character == '$';
-    let mut count = 0;
-    let mut index = 0;
-    while index < characters.len() {
-        let character = characters[index];
-        if word(character) {
-            while index < characters.len() && word(characters[index]) {
-                index += 1;
-            }
-            count += 1;
-        } else if matches!(character, '"' | '\'' | '`') {
-            let mut end = index + 1;
-            let closed = loop {
-                match characters.get(end) {
-                    None => break false,
-                    Some('\\') => match characters.get(end + 1) {
-                        Some('\n' | '\r' | '\u{2028}' | '\u{2029}') | None => break false,
-                        Some(_) => end += 2,
-                    },
-                    Some(found) if *found == character => break true,
-                    Some(_) => end += 1,
-                }
-            };
-            index = if closed { end + 1 } else { index + 1 };
-            count += 1;
-        } else {
-            if !is_space(character) {
-                count += 1;
-            }
-            index += 1;
-        }
-    }
-    count
-}
-
 fn return_type<'l, 'a>(lambda: &'l Lambda<'a>) -> Option<&'l TSTypeAnnotation<'a>> {
     match lambda {
         Lambda::Function(function) => function.return_type.as_deref(),
@@ -270,7 +221,7 @@ pub fn units(file: &ParsedFile, tree: &Tree, display: &str, imported: &HashMap<S
     if file.source_type.is_typescript_definition() {
         return Vec::new();
     }
-    let mut seen: HashMap<String, usize> = HashMap::new();
+    let mut names = UnitNames::default();
     roots(file, tree)
         .into_iter()
         .map(|root| {
@@ -278,19 +229,8 @@ pub fn units(file: &ParsedFile, tree: &Tree, display: &str, imported: &HashMap<S
             let mut parts = vec![trees.type_of(return_type(&root.lambda))];
             parts.extend(trees.lambda_parts(&root.lambda, root.span));
             let tree = TreeNode { value: root.lambda.modifiers(), ..trees.at("function", root.span, parts) };
-            let count = seen.entry(root.label.clone()).or_insert(0);
-            *count += 1;
-            let name = if *count == 1 { root.label } else { format!("{}#{count}", root.label) };
-            Unit {
-                id: format!("{display}#{name}"),
-                file: display.to_string(),
-                name,
-                start: tree.start,
-                end: tree.end,
-                tokens: token_count(file.slice(root.span.0, root.span.1)),
-                is_final: root.is_final,
-                tree,
-            }
+            let tokens = token_count(file.slice(root.span.0, root.span.1), QUOTES);
+            Unit::of(display, names.next(root.label), tokens, root.is_final, tree)
         })
         .collect()
 }

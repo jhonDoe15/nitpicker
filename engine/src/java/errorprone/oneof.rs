@@ -1,4 +1,5 @@
 //! WrongOneof: a getter of another field of a proto `oneof`, inside the switch case of one of its fields.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::already_pure::Constants;
 use super::nodes::{position, unparenthesized};
@@ -40,7 +41,7 @@ fn case_names<'t>(context: &Context, case: Node<'t>) -> Vec<String> {
 }
 
 pub fn wrong_oneof(context: &Context, node: Node) {
-    if node.kind() != "switch_expression" {
+    if node.tag() != "switch_expression" {
         return;
     }
     let Some(selector) = node.child_by_field_name("condition").and_then(|condition| condition.named_child(0)) else { return };

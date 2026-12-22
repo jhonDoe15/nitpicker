@@ -1,7 +1,9 @@
 //! UnnecessarilyVisible, UnnecessaryTestMethodPrefix, DoNotClaimAnnotations and UnsafeFinalization.
+use crate::engine::nodes::java_kinds::Tag;
 use super::consts::{constant, Const};
 use super::fix_helpers::remove_modifiers;
 use super::fixes::Fix;
+use super::gradle_managed::in_gradle_managed_type;
 use super::hierarchy::{declared_method, has_annotation, overrides};
 use super::lookup::field_of;
 use super::nodes::name_position;
@@ -28,10 +30,13 @@ const FRAMEWORK: [&str; 10] = [
 ];
 
 pub fn unnecessarily_visible(context: &Context, method: Node) {
-    if !matches!(method.kind(), "method_declaration" | "constructor_declaration") {
+    if !matches!(method.tag(), "method_declaration" | "constructor_declaration") {
         return;
     }
     if !has_modifier(method, "public") && !has_modifier(method, "protected") {
+        return;
+    }
+    if in_gradle_managed_type(context, method) {
         return;
     }
     let present = context.resolver.annotation_names(method);
@@ -50,7 +55,7 @@ pub fn unnecessarily_visible(context: &Context, method: Node) {
 pub fn unnecessary_test_method_prefix(context: &Context, root: Node) {
     let mut sites: Vec<Node> = Vec::new();
     walk(root, |node| {
-        if node.kind() != "method_declaration" || context.suppressed("UnnecessaryTestMethodPrefix", node) {
+        if node.tag() != "method_declaration" || context.suppressed("UnnecessaryTestMethodPrefix", node) {
             return;
         }
         let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else { return };
@@ -94,7 +99,7 @@ fn collect_returns<'t>(node: Node<'t>, found: &mut Vec<Node<'t>>) {
 }
 
 pub fn do_not_claim_annotations(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" || method.child_by_field_name("name").is_none_or(|name| context.text(name) != "process") {
+    if method.tag() != "method_declaration" || method.child_by_field_name("name").is_none_or(|name| context.text(name) != "process") {
         return;
     }
     let Some((info, declared)) = declared_method(context, method) else { return };
@@ -146,7 +151,7 @@ fn member_of(context: &Context, class: &str, owner: &str, private: bool) -> bool
 }
 
 pub fn unsafe_finalization(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(call) else { return };

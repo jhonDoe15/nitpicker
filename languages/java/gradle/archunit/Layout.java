@@ -21,7 +21,7 @@ final class Layout {
           "entity", "entities", "model", "models", "dto", "dtos", "dao", "daos", "util", "utils", "common",
           "web", "api", "rest", "resource", "resources", "persistence", "domain", "mapper", "mappers",
           "exception", "exceptions", "adapter", "adapters", "application", "infrastructure", "infra",
-          "port", "ports", "usecase", "usecases", "helper", "helpers");
+          "port", "ports", "usecase", "usecases", "helper", "helpers", "db", "database");
 
   private Layout() {}
 
@@ -102,6 +102,10 @@ final class Layout {
   }
 
   private static void featureClass(JavaClass type, String feature, String root, Set<Found> sink) {
+    boolean wiring = feature.equals("config") || feature.equals("configuration");
+    if (wiring && Spring.owner(type).isMetaAnnotatedWith(Spring.CONFIGURATION)) {
+      return;
+    }
     for (Dependency dependency : type.getDirectDependenciesFromSelf()) {
       String[] target = relativePath(dependency.getTargetClass(), root);
       if (target != null && target.length > 1 && isFeature(target[0]) && !target[0].equals(feature)) {

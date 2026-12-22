@@ -9,6 +9,7 @@ const FS =
 
 tester.run('no-work-before-early-exit', rule, {
   valid: [
+    'export function f(k: number, text: string, enabled: boolean) { switch (k) { case 1: const parsed = JSON.parse(text); if (!enabled) return []; return parsed; default: return []; } }',
     'export function f(node: ts.Node, checker: ts.TypeChecker) { const type = checker.getTypeAtLocation(node); if (!ts.isCallExpression(node)) return; use(type); }\ndeclare function use(t: ts.Type): void;',
     'export function f(nodes: ts.Node[], checker: ts.TypeChecker) { for (const node of nodes) { const type = checker.getTypeAtLocation(node); if (!accepts(node)) continue; use(type); } }\ndeclare function accepts(n: ts.Node): boolean;\ndeclare function use(t: ts.Type): void;',
     'export function f(nodes: ts.Node[], checker: ts.TypeChecker) { for (const node of nodes) { const type = checker.getTypeAtLocation(node); if (!isWanted(type)) continue; use(type); } }\ndeclare function isWanted(t: ts.Type): boolean;\ndeclare function use(t: ts.Type): void;',

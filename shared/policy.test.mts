@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { staleFiles } from '../scripts/gen-checks.mts';
-import { applyGeneratedBlock, renderCustomRulesTable } from './checks-catalog.mts';
+import { enforcementOf } from './project-rules/fact-rules.mts';
+import { applyGeneratedBlock, renderCustomRulesTable } from './reference/build/checks-catalog.mts';
 import {
   DEFAULT_CRAP_SCORE_LIMIT,
   DUPLICATES_MODE,
@@ -71,7 +72,10 @@ describe('shared policy', () => {
   it('gives a reason only for languages that do not enforce the rule', () => {
     const misplaced = RULES.flatMap((rule) =>
       Object.entries(rule.notApplicable ?? {})
-        .filter(([language, reason]) => rule.enforcedBy[language] !== false || reason === '')
+        .filter(
+          ([language, reason]) =>
+            enforcementOf(rule.enforcedBy, language) !== false || reason === '',
+        )
         .map(([language]) => `${rule.id}: ${language}`),
     );
     expect(misplaced).toEqual([]);

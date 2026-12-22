@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { engineReadsJdk, findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
@@ -11,15 +11,17 @@ import { isEngineReport } from '../../../../../shared/engine/report/engine-repor
 import {
   fieldOf,
   listOf,
+  numberOr,
   parseJson,
   textOf,
   textsOf,
 } from '../../../../../shared/values/readers.mts';
 import type { LintPlan } from '../../typed/lint-plan.mts';
 import { lintCompatible, lintCompiler } from '../javac-options.mts';
-import { lombokPath, MAIN_CATEGORIES } from '../lint-arguments.mts';
+import { lombokPath } from '../lint-arguments.mts';
 import { posix } from '../lint-staging.mts';
 import { engineLevel, unsupportedArgument } from './engine-options.mts';
+import { javacHome, javacMajor, lintedCategories } from './lint-categories.mts';
 
 export type EngineLint = { readonly warnings: string; readonly handed: readonly string[] };
 export type EngineLintHooks = {
@@ -35,26 +37,11 @@ const REPORT = 'report.json';
 const ENGINE_TIMEOUT_MS = 15 * 60 * 1000;
 const FILES = 'files.txt';
 const CLASSPATH = 'classpath.txt';
-const MATCHED_JAVAC = 21;
-const ON_BY_DEFAULT = ['dep-ann', 'strictfp', 'synchronization', 'removal'];
-const JAVA_VERSION = /^JAVA_VERSION="(?:1\.)?(\d+)/mu;
+const MATCHED_JAVAC: ReadonlySet<number> = new Set([17, 21, 25]);
 
-function javacHome(javac: string): string | undefined {
-  return path.isAbsolute(javac) && existsSync(javac)
-    ? path.dirname(path.dirname(realpathSync(javac)))
-    : undefined;
-}
-
-function javacMajor(home: string): number | undefined {
-  const release = path.join(home, 'release');
-  const version = JAVA_VERSION.exec(existsSync(release) ? readFileSync(release, 'utf8') : '')?.[1];
-  return version === undefined ? undefined : Number(version);
-}
-
-function lintedCategories(plan: LintPlan): ReadonlySet<string> {
-  const option =
-    typeof plan['lintCategories'] === 'string' ? plan['lintCategories'] : MAIN_CATEGORIES;
-  return new Set([...option.replace(/^-Xlint:/u, '').split(','), ...ON_BY_DEFAULT]);
+function matchedJavac(): string {
+  const majors = [...MATCHED_JAVAC].map(String);
+  return `${majors.slice(0, -1).join(', ')} and ${String(majors.at(-1))}`;
 }
 
 export function engineLintReason(plan: LintPlan): string | undefined {
@@ -63,9 +50,9 @@ export function engineLintReason(plan: LintPlan): string | undefined {
     return `it cannot read the JDK of ${plan.javac}`;
   }
   const major = javacMajor(home);
-  if (major !== MATCHED_JAVAC) {
+  if (major === undefined || !MATCHED_JAVAC.has(major)) {
     const runs = major === undefined ? 'an unknown javac' : `javac ${String(major)}`;
-    return `the lint compile runs ${runs}, and the engine matches javac ${String(MATCHED_JAVAC)}`;
+    return `the lint compile runs ${runs}, and the engine matches javac ${matchedJavac()}`;
   }
   if (lombokPath(plan).length > 0) {
     return 'Lombok runs in the lint compile';
@@ -109,8 +96,12 @@ function handedFile(categories: ReadonlySet<string>, handBack: unknown): string[
     : [];
 }
 
-function answered(plan: LintPlan, report: unknown, sources: ReadonlySet<string>): EngineLint {
-  const categories = lintedCategories(plan);
+function answered(
+  plan: LintPlan,
+  report: unknown,
+  { sources, home }: { sources: ReadonlySet<string>; home: string },
+): EngineLint {
+  const categories = lintedCategories(plan, numberOr(javacMajor(home), 0));
   const handed = new Set(
     listOf(fieldOf(report, 'handBacks'))
       .flatMap((entry) => handedFile(categories, entry))
@@ -153,7 +144,7 @@ function ran(plan: LintPlan, sources: readonly string[], call: EngineCall): Engi
     );
     return undefined;
   }
-  return answered(plan, parsed, new Set(sources));
+  return answered(plan, parsed, { sources: new Set(sources), home });
 }
 
 /**

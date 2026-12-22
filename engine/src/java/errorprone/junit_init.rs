@@ -1,15 +1,17 @@
 //! JUnit4SetUpNotRun, JUnit4TearDownNotRun and JUnit4ClassAnnotationNonStatic, with the JUnit matchers the other
 //! JUnit checks share.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fix_helpers::add_modifiers;
 use super::fixes::Fix;
 use super::guice::{annotations, has_annotation};
 use super::hierarchy::{declared_method, formals, super_methods};
 use super::nodes::name_position;
-use crate::engine::source::{children, named_children, parent};
+use crate::engine::source::{children, named_children};
 use crate::java::helpers::has_modifier;
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::ancestors;
 
 pub const TEST: &str = "org.junit.Test";
 const RUNNERS: [&str; 2] = ["org.mockito.junit.MockitoJUnitRunner", "org.junit.runners.BlockJUnit4ClassRunner"];
@@ -100,16 +102,8 @@ pub fn members<'t>(class: Node<'t>) -> Vec<Node<'t>> {
 }
 
 pub fn enclosing_class(node: Node) -> Option<Node> {
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if TYPE_DECLARATIONS.contains(&at.kind()) || at.kind() == "object_creation_expression" && children(at).iter().any(|part| part.kind() == "class_body") {
-            return Some(at);
-        }
-        current = parent(at);
-    }
-    None
+    ancestors(node).find(|at| TYPE_DECLARATIONS.contains(&at.kind()) || at.kind() == "object_creation_expression" && children(*at).iter().any(|part| part.kind() == "class_body"))
 }
-
 fn returns_void(context: &Context, method: Node) -> bool {
     method.child_by_field_name("type").is_some_and(|kind| context.text(kind) == "void")
 }
@@ -166,7 +160,7 @@ fn protected_public(context: &Context, method: Node, fix: Fix) -> Fix {
 }
 
 fn not_run(context: &Context, method: Node, kind: &Kind) {
-    if method.kind() != "method_declaration" || !looks_like_set_up_or_tear_down(context, method) {
+    if method.tag() != "method_declaration" || !looks_like_set_up_or_tear_down(context, method) {
         return;
     }
     let named = method.child_by_field_name("name").is_some_and(|name| context.text(name) == kind.method);
@@ -204,7 +198,7 @@ pub fn tear_down_not_run(context: &Context, method: Node) {
 }
 
 pub fn class_annotation_non_static(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" {
+    if method.tag() != "method_declaration" {
         return;
     }
     let found: Vec<String> = annotations(context, method)

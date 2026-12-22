@@ -6,18 +6,17 @@ import {
   withConfiguredTimeout,
 } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { resolveHeadPolicy } from '../../../shared/head-policy.mts';
-import { withHeadCheckoutFacts } from '../../../languages/typescript/preset/head-policy.mts';
 import { describeConfigOverrides, readConfigFile } from '../../configuration/config.mts';
 import { baseConfigCoveringHead } from '../base-config/base-coverage.mts';
 import { configureAll, presetAnalyzers } from '../../configuration/preset-analyzers.mts';
-import { presetReady } from '../../languages/language-table.mts';
-import { withBaseTestRunner as untypedWithBaseTestRunner } from '../../../languages/typescript/preset/diff/base-runner.mts';
+import { DEFAULT_PRESET, presetReady } from '../../languages/language-table.mts';
 import { applyRunProfile, withoutTestRun } from '../../quick/profile.mts';
 import { withoutTroubleshooting } from '../../../shared/messages/troubleshooting.mts';
 import type { Analyzer, ProfiledAnalyzer } from '../../../shared/values/analyzers.mts';
 import { callUntyped } from '../../../shared/values/boundaries/untyped-call.mts';
 import { objectOf, textOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig, ProjectOverlay } from '../../../shared/values/config-types.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
 type Warn = (message: string) => unknown;
 
@@ -65,7 +64,7 @@ type BaseRunnerContext = {
 };
 
 function withBaseTestRunner(setup: object, context: BaseRunnerContext): object {
-  const result: unknown = callUntyped(untypedWithBaseTestRunner, setup, context);
+  const result: unknown = callUntyped(typescriptRuntime.withBaseTestRunner, setup, context);
   return objectOf(result) ?? {};
 }
 
@@ -162,7 +161,7 @@ function readyBaseConfig(
     return baseConfig;
   }
   warn(
-    `The base's ${CONFIG_FILE_NAME} names the ${String(baseConfig.preset)} preset, which this run does not load; the base is analysed with the head config.`,
+    `The base's ${CONFIG_FILE_NAME} names the ${baseConfig.preset ?? DEFAULT_PRESET} preset, which this run does not load; the base is analysed with the head config.`,
   );
   return undefined;
 }
@@ -188,7 +187,7 @@ function measuredBase({
 }: MeasuredBase): object {
   const measured = withoutTimeouts(baseConfigCoveringHead(baseConfig, headConfig));
   const baseHeadPolicy: unknown = callUntyped(
-    withHeadCheckoutFacts,
+    typescriptRuntime.withHeadCheckoutFacts,
     resolveHeadPolicy(measured),
     objectOf(headPolicy),
   );

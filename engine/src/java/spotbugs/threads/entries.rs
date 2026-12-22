@@ -4,7 +4,8 @@
 //! methods calls it, or when any other code of its top-level class names it: a lambda, a method reference, a class
 //! declared inside, the enclosing class or a sibling nested class (Java lets each of them call it), since that code
 //! may run on another thread. A read and a write count as one thread only when both run under one single entry
-//! that is a job's: `run()` of a `Runnable` (a `Thread` is one) or `call()` of a `Callable`, found by type, that no
+//! that is a job's: `run()` of a `Runnable` (a `Thread` is one), `call()` of a `Callable`, or `doJob()` or
+//! `doJobWithResult()` of a Play `Job`, found by type, that no
 //! code of the top-level class calls or names directly, since a direct call runs it on the caller's thread too, in a
 //! class that no class of the file extends, and only for a private instance field nothing outside the class's own
 //! code names: a static field is shared by every job instance, each on its own thread. Any other public method of a
@@ -19,6 +20,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::below_root;
 
 pub struct Entries {
     /// Each method by its position in the class's methods: the positions of the entries it runs under.
@@ -43,9 +45,15 @@ pub fn alone(methods: &[Method]) -> Entries {
     Entries { under: (0..methods.len()).map(|at| BTreeSet::from([at])).collect(), jobs: HashSet::new(), confined: HashSet::new() }
 }
 
-const JOBS: [(&str, &str); 2] = [("run", "java.lang.Runnable"), ("call", "java.util.concurrent.Callable")];
+const JOBS: [(&str, &str); 4] = [
+    ("run", "java.lang.Runnable"),
+    ("call", "java.util.concurrent.Callable"),
+    ("doJob", "play.jobs.Job"),
+    ("doJobWithResult", "play.jobs.Job"),
+];
 
-/// The positions and names of the class's bare `run()` when it is a `Runnable` and `call()` when it is a `Callable`.
+/// The positions and names of the class's bare `run()` when it is a `Runnable`, `call()` when it is a `Callable` and
+/// `doJob()` or `doJobWithResult()` when it is a Play `Job`, which its scheduler runs.
 fn candidates<'a>(context: &Context<'a>, own: &str, methods: &[Method<'a>]) -> Vec<(usize, &'a str)> {
     let index = context.resolver.index;
     let job = |method: &Method<'a>| {
@@ -62,7 +70,7 @@ pub fn of<'a>(context: &Context<'a>, own: &str, body: Node<'a>, methods: &[Metho
     if candidates.is_empty() || spawns(body) || subclassed(context, own) {
         return alone(methods);
     }
-    let scan = Scan::of(context, top_level(body));
+    let scan = Scan::of(context, below_root(body, "program"));
     let index = context.resolver.index;
     let reaching = |declaring: &Option<String>| declaring.as_ref().is_none_or(|declaring| declaring == own || index.is_subtype(own, declaring));
     let jobs: HashSet<usize> = candidates
@@ -101,7 +109,7 @@ pub fn of<'a>(context: &Context<'a>, own: &str, body: Node<'a>, methods: &[Metho
 }
 
 /// Whether the class body holds a lambda, a method reference, an anonymous class or a local class.
-fn spawns(body: Node) -> bool {
+pub fn spawns(body: Node) -> bool {
     let mut found = false;
     walk(body, |node| {
         found |= match node.kind() {
@@ -131,15 +139,6 @@ fn confined(context: &Context, own: &str, body: Node, scan: &Scan) -> HashSet<(S
     declared.into_iter().filter(|field| !reached(field)).map(|field| (own.to_string(), field)).collect()
 }
 
-/// The outermost class around `node`: every class nested in it may call a nested class's private methods.
-fn top_level(node: Node) -> Node {
-    let mut at = node;
-    while let Some(parent) = at.parent().filter(|parent| parent.kind() != "program") {
-        at = parent;
-    }
-    at
-}
-
 /// What the entry checks need from a whole top-level class, read in one walk.
 #[derive(Default)]
 struct Scan {
@@ -147,7 +146,7 @@ struct Scan {
     invoked: Vec<(usize, String)>,
     /// The names method references give.
     referenced: HashSet<String>,
-    /// Each `run()` or `call()` not on `super`: the name and the class it resolves to, if it does.
+    /// Each call of an entry's name (`JOBS`) not on `super`: the name and the class it resolves to, if it does.
     direct: Vec<(String, Option<String>)>,
     /// Each name used as a field or a bare identifier: the class body it sits in, and whether it is bare or on
     /// `this`.
@@ -156,12 +155,12 @@ struct Scan {
 
 thread_local! {
     /// The scans of the file being checked, by top-level class node.
-    static SCANS: RefCell<((String, usize), HashMap<usize, Rc<Scan>>)> = RefCell::new(((String::new(), 0), HashMap::new()));
+    static SCANS: RefCell<((u64, String, usize), HashMap<usize, Rc<Scan>>)> = RefCell::new(((u64::MAX, String::new(), 0), HashMap::new()));
 }
 
 impl Scan {
     fn of(context: &Context, top: Node) -> Rc<Scan> {
-        let file = (context.file.path.clone(), context.file.text.as_ptr() as usize);
+        let file = (context.project.run, context.file.path.clone(), context.file.text.as_ptr() as usize);
         SCANS.with(|scans| {
             let mut scans = scans.borrow_mut();
             if scans.0 != file {

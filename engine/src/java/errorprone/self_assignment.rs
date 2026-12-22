@@ -1,4 +1,5 @@
 //! SelfAssignment: a variable assigned to itself.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{children, named_children, parent};
@@ -108,7 +109,7 @@ fn same_target<'t>(context: &Context<'t>, lhs: Node<'t>, rhs: Node<'t>) -> bool 
 }
 
 pub fn self_assignment(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "assignment_expression" => assignment(context, node),
         "field_declaration" => declaration(context, node),
         _ => {}

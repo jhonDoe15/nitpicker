@@ -465,9 +465,9 @@ suite('packed nitpicker in a separate consumer', () => {
           installedHelpUri(links, 'prettier-format/prettier/prettier'),
         ]);
       });
-      it('prints help that links the usage page at its own release tag', () => {
+      it('prints help that links the usage page at its own release tag', async () => {
         expect(help?.status, help?.output).toBe(0);
-        expect(help?.output).toBe(installedHelpText(links, root));
+        expect(help?.output).toBe(await installedHelpText(links, root));
       });
       it('sets the consumer up with init from the packed files', () => {
         expect(initialized?.status, initialized?.output).toBe(0);

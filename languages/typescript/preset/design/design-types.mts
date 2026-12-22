@@ -102,6 +102,7 @@ export type DesignFacts = {
   modules: ModuleFact[];
   types: TypeFact[];
   callables: CallableFact[];
+  depth?: readonly unknown[];
 };
 
 export type CallableFact = {

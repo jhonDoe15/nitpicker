@@ -1,19 +1,19 @@
-export const SLOW_TEST_FIXES: {
-  readonly java: string;
-  readonly typescript: string;
-  readonly python: string;
-  readonly go: string;
-  readonly rust: string;
-  readonly [language: string]: string;
-} = {
-  java: 'Remove Thread.sleep and other waits, start a smaller Spring context or a test slice{move}',
-  typescript:
-    'Remove fixed sleeps and real timers (use fake timers) and mock network, database and disk access{move}',
-  python:
-    'Remove time.sleep and other waits (patch the clock) and fake network, database and disk access{move}',
-  go: 'Remove time.Sleep and other waits (inject the clock, or wait on a channel or sync.WaitGroup) and fake network, database and disk access with an interface or httptest{move}',
-  rust: 'Remove std::thread::sleep and other waits (inject the clock, or wait on a channel) and fake network, database and disk access behind a trait{move}',
-};
+import type { PresetId } from '../../languages/presets.mts';
+
+export const SLOW_TEST_FIXES: Readonly<Record<Exclude<PresetId, 'javascript' | 'kotlin'>, string>> =
+  {
+    java: 'Remove Thread.sleep and other waits, start a smaller Spring context or a test slice{move}',
+    typescript:
+      'Remove fixed sleeps and real timers (use fake timers) and mock network, database and disk access{move}',
+    python:
+      'Remove time.sleep and other waits (patch the clock) and fake network, database and disk access{move}',
+    go: 'Remove time.Sleep and other waits (inject the clock, or wait on a channel or sync.WaitGroup) and fake network, database and disk access with an interface or httptest{move}',
+    rust: 'Remove std::thread::sleep and other waits (inject the clock, or wait on a channel) and fake network, database and disk access behind a trait{move}',
+  };
+
+export function slowTestFix(language: string): string | undefined {
+  return Object.entries(SLOW_TEST_FIXES).find(([name]) => name === language)?.[1];
+}
 
 export const SLOW_TEST_MOVES: Readonly<Record<string, string>> = {
   typescript:

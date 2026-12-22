@@ -1,4 +1,5 @@
 //! MockIllegalThrows and MockitoDoSetup.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::static_on_class;
 use super::fixes::Fix;
 use super::inject_checks::{annotation_class, annotations_of};
@@ -23,7 +24,7 @@ fn simple(kind: &Type) -> String {
 }
 
 pub fn mock_illegal_throws(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || name_text(context, node) != "thenThrow" {
+    if node.tag() != "method_invocation" || name_text(context, node) != "thenThrow" {
         return;
     }
     if receiver_name(context, node, false).is_none_or(|owner| !is_descendant(context, &owner, &["org.mockito.stubbing.OngoingStubbing"])) {
@@ -111,7 +112,13 @@ fn same_spy(context: &Context, spies: &[Node], mock: Node) -> bool {
     })
 }
 
-/// The variable the name stands for is declared with `@Spy`.
+const SPY_ANNOTATIONS: [&str; 3] = [
+    "org.mockito.Spy",
+    "org.springframework.boot.test.mock.mockito.SpyBean",
+    "org.springframework.test.context.bean.override.mockito.MockitoSpyBean",
+];
+
+/// The variable the name stands for is declared with `@Spy`, or with Spring's `@SpyBean` or `@MockitoSpyBean`.
 fn annotated_spy(context: &Context, mock: Node) -> bool {
     let Some(wanted) = reference_key(context, mock) else { return false };
     let mut found = false;
@@ -122,7 +129,7 @@ fn annotated_spy(context: &Context, mock: Node) -> bool {
             _ => None,
         };
         if let Some(holder) = holder.filter(|_| !found) {
-            let spy = annotations_of(holder).into_iter().any(|annotation| annotation_class(context, annotation).is_some_and(|class| class == "org.mockito.Spy"));
+            let spy = annotations_of(holder).into_iter().any(|annotation| annotation_class(context, annotation).is_some_and(|class| SPY_ANNOTATIONS.contains(&class.as_str())));
             found = spy && declared_key(context, part).is_some_and(|declared| declared == wanted);
         }
     });
@@ -130,7 +137,7 @@ fn annotated_spy(context: &Context, mock: Node) -> bool {
 }
 
 pub fn mockito_do_setup(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let Some(name) = DO_NAMES.iter().find(|(name, _)| *name == name_text(context, node)).map(|(_, then)| *then) else { return };

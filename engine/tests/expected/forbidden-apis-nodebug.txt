@@ -1,0 +1,139 @@
+ERROR: Forbidden method invocation: java.time.LocalDate#now() [clock-now: Inject a java.time.Clock and call now(clock), so the code can be tested with a fixed time.]
+ERROR:   in fx.Clock (method body of 'a()')
+ERROR: Forbidden method invocation: java.time.Instant#now() [clock-now: Inject a java.time.Clock and call now(clock), so the code can be tested with a fixed time.]
+ERROR:   in fx.Clock (method body of 'b()')
+ERROR: Forbidden method invocation: java.time.LocalDate#now(java.time.ZoneId) [clock-now: Inject a java.time.Clock and call now(clock), so the code can be tested with a fixed time.]
+ERROR:   in fx.Clock (method body of 'c()')
+ERROR: Forbidden method invocation: java.time.Year#now() [clock-now: Inject a java.time.Clock and call now(clock), so the code can be tested with a fixed time.]
+ERROR:   in fx.Clock (method body of 'd()')
+ERROR: Forbidden method invocation: java.time.Instant#now() [clock-now: Inject a java.time.Clock and call now(clock), so the code can be tested with a fixed time.]
+ERROR:   in fx.Clock (method body of 'e()')
+ERROR: Forbidden method invocation: java.time.LocalTime#now() [clock-now: Inject a java.time.Clock and call now(clock), so the code can be tested with a fixed time.]
+ERROR:   in fx.Clock (method body of 'lambda$g$0(java.lang.Integer)')
+ERROR: Forbidden method invocation: java.time.ZonedDateTime#now() [clock-now: Inject a java.time.Clock and call now(clock), so the code can be tested with a fixed time.]
+ERROR:   in fx.Clock (method body of 'h()')
+ERROR: Forbidden method invocation: java.time.OffsetDateTime#now() [clock-now: Inject a java.time.Clock and call now(clock), so the code can be tested with a fixed time.]
+ERROR:   in fx.Clock (method body of 'h()')
+ERROR: Forbidden method invocation: java.time.OffsetTime#now() [clock-now: Inject a java.time.Clock and call now(clock), so the code can be tested with a fixed time.]
+ERROR:   in fx.Clock (method body of 'h()')
+ERROR: Forbidden method invocation: java.time.YearMonth#now() [clock-now: Inject a java.time.Clock and call now(clock), so the code can be tested with a fixed time.]
+ERROR:   in fx.Clock (method body of 'h()')
+ERROR: Forbidden method invocation: java.time.MonthDay#now() [clock-now: Inject a java.time.Clock and call now(clock), so the code can be tested with a fixed time.]
+ERROR:   in fx.Clock (method body of 'h()')
+ERROR: Forbidden method invocation: java.time.LocalDate#now() [clock-now: Inject a java.time.Clock and call now(clock), so the code can be tested with a fixed time.]
+ERROR:   in fx.Clock (method body of '<clinit>()')
+ERROR: Forbidden method invocation: java.time.Instant#now() [clock-now: Inject a java.time.Clock and call now(clock), so the code can be tested with a fixed time.]
+ERROR:   in fx.Clock (method body of '<clinit>()')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Color$1 (method body of 'when()')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy (field declaration of 'when')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy (field declaration of 'many')
+ERROR: Forbidden class/interface use: java.util.Calendar [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy (method declaration of 'cal()')
+ERROR: Forbidden class/interface use: java.text.SimpleDateFormat [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy (method declaration of 'fmt(java.text.SimpleDateFormat)')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy (method body of 'make()')
+ERROR: Forbidden class/interface use: java.util.TimeZone [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy (method body of 'zone()')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy (method body of 'cls()')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy (method body of 'arr()')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy (method body of 'arr2()')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy (method body of 'arrCls()')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy (method body of 'lambda$lam$0()')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy (method body of 'ref()')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy (method body of 'ref()')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy (method declaration of 'conv(java.util.Date)')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy (method body of 'conv(java.util.Date)')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy$1 (field declaration of 'inner')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy$1 (method body of 'f()')
+ERROR: Forbidden class use: java.util.GregorianCalendar [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy$MyCal (class declaration)
+ERROR: Forbidden class/interface use: java.util.GregorianCalendar [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Legacy$MyCal (method body of '<init>()')
+ERROR: Forbidden class use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Libs (method declaration of 'b(lib.LibDate)')
+ERROR: Forbidden class use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Libs (method body of 'b(lib.LibDate)')
+ERROR: Forbidden class use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Libs$Sub (class declaration)
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Marker (method body of 'when()')
+ERROR: Forbidden method invocation: java.lang.Thread#sleep(**) [thread-sleep: Do not sleep in production code. Schedule the work (ScheduledExecutorService) or wait on the condition.]
+ERROR:   in fx.Pause (method body of 'a()')
+ERROR: Forbidden method invocation: java.lang.Thread#sleep(**) [thread-sleep: Do not sleep in production code. Schedule the work (ScheduledExecutorService) or wait on the condition.]
+ERROR:   in fx.Pause (method body of 'b()')
+ERROR: Forbidden method invocation: java.lang.Thread#sleep(**) [thread-sleep: Do not sleep in production code. Schedule the work (ScheduledExecutorService) or wait on the condition.]
+ERROR:   in fx.Pause (method body of 'c()')
+ERROR: Forbidden method invocation: java.util.concurrent.TimeUnit#sleep(long) [thread-sleep: Do not sleep in production code. Schedule the work (ScheduledExecutorService) or wait on the condition.]
+ERROR:   in fx.Pause (method body of 'd()')
+ERROR: Forbidden method invocation: java.lang.Thread#sleep(**) [thread-sleep: Do not sleep in production code. Schedule the work (ScheduledExecutorService) or wait on the condition.]
+ERROR:   in fx.Pause (method body of 'e()')
+ERROR: Forbidden method invocation: java.lang.Runtime#exec(java.lang.String) [runtime-exec: Run commands with ProcessBuilder and an argument list, never a command string.]
+ERROR:   in fx.Pause (method body of 'exec()')
+ERROR: Forbidden method invocation: java.lang.Runtime#exec(java.lang.String, java.lang.String[]) [runtime-exec: Run commands with ProcessBuilder and an argument list, never a command string.]
+ERROR:   in fx.Pause (method body of 'exec()')
+ERROR: Forbidden method invocation: java.lang.Runtime#exec(java.lang.String, java.lang.String[], java.io.File) [runtime-exec: Run commands with ProcessBuilder and an argument list, never a command string.]
+ERROR:   in fx.Pause (method body of 'exec()')
+ERROR: Forbidden method invocation: java.io.ObjectInputStream#<init>(java.io.InputStream) [java-deserialization: Do not read Java-serialized objects. Use JSON or another data format.]
+ERROR:   in fx.Pause (method body of 'ois(java.io.InputStream)')
+ERROR: Forbidden method invocation: java.lang.Thread#start() [new-thread: Do not start threads by hand. Submit the work to an injected ExecutorService (a ThreadFactory or a shutdown hook may still create the Thread).]
+ERROR:   in fx.Pause (method body of 'threads(java.lang.Runnable)')
+ERROR: Forbidden method invocation: java.lang.Thread$Builder#start(java.lang.Runnable) [new-thread: Do not start threads by hand. Submit the work to an injected ExecutorService (a ThreadFactory or a shutdown hook may still create the Thread).]
+ERROR:   in fx.Pause (method body of 'threads(java.lang.Runnable)')
+ERROR: Forbidden method invocation: java.lang.Thread#startVirtualThread(java.lang.Runnable) [new-thread: Do not start threads by hand. Submit the work to an injected ExecutorService (a ThreadFactory or a shutdown hook may still create the Thread).]
+ERROR:   in fx.Pause (method body of 'threads(java.lang.Runnable)')
+ERROR: Forbidden method invocation: java.lang.Thread$Builder#start(java.lang.Runnable) [new-thread: Do not start threads by hand. Submit the work to an injected ExecutorService (a ThreadFactory or a shutdown hook may still create the Thread).]
+ERROR:   in fx.Pause (method body of 'threads(java.lang.Runnable)')
+ERROR: Forbidden method invocation: java.lang.Thread$Builder#start(java.lang.Runnable) [new-thread: Do not start threads by hand. Submit the work to an injected ExecutorService (a ThreadFactory or a shutdown hook may still create the Thread).]
+ERROR:   in fx.Pause (method body of 'threads(java.lang.Runnable)')
+ERROR: Forbidden method invocation: java.io.ObjectInputStream#<init>(java.io.InputStream) [java-deserialization: Do not read Java-serialized objects. Use JSON or another data format.]
+ERROR:   in fx.Pause$MyOis (method body of '<init>(java.io.InputStream)')
+ERROR: Forbidden method invocation: java.lang.Thread#start() [new-thread: Do not start threads by hand. Submit the work to an injected ExecutorService (a ThreadFactory or a shutdown hook may still create the Thread).]
+ERROR:   in fx.Pause$MyThread (method body of 'run()')
+ERROR: Forbidden method invocation: java.lang.Thread#start() [new-thread: Do not start threads by hand. Submit the work to an injected ExecutorService (a ThreadFactory or a shutdown hook may still create the Thread).]
+ERROR:   in fx.Pause$MyThread (method body of 'run()')
+ERROR: Forbidden method invocation: java.lang.Thread#start() [new-thread: Do not start threads by hand. Submit the work to an injected ExecutorService (a ThreadFactory or a shutdown hook may still create the Thread).]
+ERROR:   in fx.Pause$MyThread (method body of 'g()')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Records (record component declaration of 'when')
+ERROR: Forbidden class/interface use: java.util.Calendar [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Records (record component declaration of 'cal')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Records (field declaration of 'when')
+ERROR: Forbidden class/interface use: java.util.Calendar [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Records (field declaration of 'cal')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR: Forbidden class/interface use: java.util.Calendar [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Records (method declaration of '<init>(java.util.Date,java.util.Calendar,java.lang.String)')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Records (method body of '<init>(java.util.Date,java.util.Calendar,java.lang.String)')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Records (method declaration of 'twice()')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Records (method declaration of 'when()')
+ERROR: Forbidden class/interface use: java.util.Calendar [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Records (method declaration of 'cal()')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Suppressed (field declaration of 'unsuppressed')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Suppressed (field declaration of 'depField')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Suppressed (method body of 'n()')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Suppressed (method declaration of 'dep(java.util.Date)')
+ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time (Instant, LocalDate, ZonedDateTime, ZoneId and DateTimeFormatter) instead of the legacy date classes. Convert a Date another API returns with toInstant() in the same expression.]
+ERROR:   in fx.Suppressed (method body of 'dep(java.util.Date)')

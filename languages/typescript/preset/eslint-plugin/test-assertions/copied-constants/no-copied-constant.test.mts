@@ -23,6 +23,8 @@ const SOURCES = {
     'export { PAGE_SIZE, hidden };',
     'export const maxDepth = 9;',
     'export const TIMEOUT_MS = 5_000;',
+    'export const HEADER_OFFSET = 4;',
+    'export const FLOOR = -10;',
     'export const LIMITS = { MAX: 3 };',
     'export function limit() { return MAX_ITEMS; }',
   ].join('\n'),
@@ -148,6 +150,8 @@ describe('no-copied-constant', () => {
         '  expect(depth()).toBe(9);',
         '  expect(hidden()).toBe(77);',
         '  expect(items()).toBe(3);',
+        '  expect(offset()).toBe(4);',
+        '  expect(floor()).toBe(-10);',
         '  expect(helper()).toBe(123);',
         "  const options = { 'eu-west-1': true };",
         "  type Region = 'eu-west-1';",
@@ -300,5 +304,9 @@ describe('no-copied-constant', () => {
 
     expect(named.map(({ line }) => line)).toEqual([2, 3]);
     expect(namespace).toHaveLength(1);
+  });
+
+  it('reports nothing for a test that holds no literal', () => {
+    expect(reported('run();')).toEqual([]);
   });
 });

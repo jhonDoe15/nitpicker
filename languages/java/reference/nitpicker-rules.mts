@@ -15,7 +15,8 @@ import {
 import type { RuleEntry } from './typed/entry-views.mts';
 import { SAMPLE_DETAILS, SAMPLE_TARGET, SPRING_CONFIG_WHY } from './typed/rule-samples.mts';
 import { UNRUN_TEST_ADVICE } from '../adapters/test-runs/unrun-tests.mts';
-import { SPRING_ARCH_MESSAGES, SPRING_ARCH_RULES } from '../adapters/spring-arch/spring-arch.mts';
+import { SPRING_ARCH_MESSAGES } from '../adapters/spring-arch/spring-arch-messages.mts';
+import { SPRING_ARCH_RULES } from '../adapters/spring-arch/spring-arch.mts';
 import { CONTRACT_RULE, contractEntry } from '../adapters/spring-arch/contract-types.mts';
 import { JAVA_FORMATTER_TOOLS } from '../adapters/style/java-style.mts';
 import { javaFormatMessage } from '../adapters/reporting/format-findings.mts';

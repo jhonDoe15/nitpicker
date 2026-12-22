@@ -1,4 +1,6 @@
+import { spawnJscpd } from '../../../../../../core/tooling/native-binary/spawn-jscpd.mts';
 import path from 'node:path';
+import { jscpdBinary } from '../../../../../../core/tooling/native-binary/jscpd-binary.mts';
 import { readFileSync, writeFileSync, realpathSync, unlinkSync } from 'node:fs';
 import type { Finding } from '../../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
@@ -7,7 +9,7 @@ import { existingRoots } from '../../../typed/static-checks.mts';
 import { readLayout } from '../../../typed/head-policy.mts';
 import { trackTemporaryPath } from '../../../typed/tooling.mts';
 import { jscpdConfigOf } from '../../../../preset/typed/tool-config/tool-config-guards.mts';
-import { parseReportJson, runNodeTool } from '../../typed/tooling.mts';
+import { parseReportJson } from '../../typed/tooling.mts';
 import {
   type JscpdConfig,
   type JscpdRun,
@@ -36,13 +38,12 @@ function duplicatesJscpdConfig(options: QualityAreaOptions): JscpdConfig {
 }
 
 function jscpdRunner(options: QualityAreaOptions): JscpdRun {
-  return function runJscpd({ configPath, cwd = options.projectRoot }): unknown {
-    return runNodeTool({
-      options,
-      relativeToolPath: 'jscpd/run-jscpd.js',
-      arguments_: ['--config', configPath],
+  return function runJscpd({ configPath, cwd = options.projectRoot }): void {
+    spawnJscpd({
+      binary: jscpdBinary(options.environment),
+      args: ['--config', configPath],
       cwd,
-      acceptedStatuses: [0],
+      name: options.kind,
     });
   };
 }
@@ -86,7 +87,6 @@ function runDuplicatesReport(
       projectRoot: options.projectRoot,
       config,
       runJscpd,
-      scratchRoot: outputDirectory,
     });
     return { report, renamed };
   } finally {

@@ -21,7 +21,7 @@ const baseFromLocalBranch: unknown = expect.stringMatching(/^Base: main \(local-
 const { createRepository, makeOutputRoot, makeTemporaryRoot, runCli } =
   useCliFixtures(nitpickerCli);
 describe('nitpicker CLI', () => {
-  it('fails comparison for a finding in an untracked file and identifies an argument base', () => {
+  it('fails comparison for a finding in an untracked file and identifies an argument base', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/clean.ts': 'export const clean = true;\n',
@@ -31,7 +31,7 @@ describe('nitpicker CLI', () => {
     });
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--base', repository.baseRef, '--output', makeOutputRoot()],
       environment: {},
       currentProjectRoot: repository.root,
@@ -54,7 +54,7 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     );
     expect(output.stderrText).toBe('');
   });
-  it('exits zero for a change with no new findings', () => {
+  it('exits zero for a change with no new findings', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/clean.ts': 'export const clean = true;\n',
@@ -62,7 +62,7 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     writeFiles(repository.root, { 'src/main/edited.ts': 'export const edited = true;\n' });
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--base', repository.baseRef, '--output', makeOutputRoot()],
       environment: {},
       currentProjectRoot: repository.root,
@@ -83,11 +83,11 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     expect(output.stderrText).toBe('');
   });
   describe('with no change since the merge base', () => {
-    const runUnchanged = (repository: FixtureRepository) => {
+    const runUnchanged = async (repository: FixtureRepository) => {
       const output = captureOutput();
       const outputRoot = makeOutputRoot();
       writeFiles(outputRoot, { 'new-findings.json': '[{"stale":true}]\n' });
-      const exitCode = runCli({
+      const exitCode = await runCli({
         arguments_: ['--base', repository.baseRef, '--output', outputRoot],
         environment: {},
         currentProjectRoot: repository.root,
@@ -98,10 +98,10 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
       const read = (name: string) => parseJson(readFileSync(path.join(outputRoot, name), 'utf8'));
       return { exitCode, output, summary: read('summary.json'), read };
     };
-    it('runs no analyzer, prints one line, exits 0 and writes an empty summary', () => {
+    it('runs no analyzer, prints one line, exits 0 and writes an empty summary', async () => {
       const repository = createRepository({ 'src/main/clean.ts': 'export const clean = true;\n' });
 
-      const { exitCode, output, summary, read } = runUnchanged(repository);
+      const { exitCode, output, summary, read } = await runUnchanged(repository);
 
       expect(exitCode).toBe(0);
       expect(output.stdoutText).toBe(
@@ -130,23 +130,23 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
       });
       expect([read('new-findings.json'), read('tool-errors.json')]).toEqual([[], []]);
     });
-    it('skips the run when the working tree undoes the committed change', () => {
+    it('skips the run when the working tree undoes the committed change', async () => {
       const repository = createRepository({ 'src/main/clean.ts': 'export const clean = true;\n' });
       writeFiles(repository.root, { 'src/main/clean.ts': 'export const clean = false;\n' });
       commit(repository.root, 'edit');
       writeFiles(repository.root, { 'src/main/clean.ts': 'export const clean = true;\n' });
 
-      const { exitCode, summary } = runUnchanged(repository);
+      const { exitCode, summary } = await runUnchanged(repository);
 
       expect(exitCode).toBe(0);
       expect(fieldOf(summary, 'noChanges')).toBe(true);
       expect(fieldOf(summary, 'headSha')).not.toBe(repository.baseSha);
     });
-    it('runs the analyzers for a change made only in the working tree', () => {
+    it('runs the analyzers for a change made only in the working tree', async () => {
       const repository = createRepository({ 'src/main/clean.ts': 'export const clean = true;\n' });
       writeFiles(repository.root, { 'src/main/untracked.ts': 'export const added = true;\n' });
 
-      const { exitCode, summary } = runUnchanged(repository);
+      const { exitCode, summary } = await runUnchanged(repository);
 
       expect(exitCode).toBe(2);
       expect(fieldOf(summary, 'noChanges')).toBeUndefined();
@@ -155,7 +155,7 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
       ]);
     });
   });
-  it('resolves the base from the remote HEAD when no base is given', () => {
+  it('resolves the base from the remote HEAD when no base is given', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/clean.ts': 'export const clean = true;\n',
@@ -170,7 +170,7 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     writeFiles(repository.root, { 'src/main/edited.ts': 'export const edited = true;\n' });
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--output', makeOutputRoot()],
       environment: {},
       currentProjectRoot: repository.root,
@@ -190,14 +190,14 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     );
     expect(output.stderrText).toBe('');
   });
-  it('compares with the local main when the repository has no remote', () => {
+  it('compares with the local main when the repository has no remote', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/clean.ts': 'export const clean = true;\n',
     });
-    const run = (arguments_: readonly string[]) => {
+    const run = async (arguments_: readonly string[]) => {
       const output = captureOutput();
-      const exitCode = runCli({
+      const exitCode = await runCli({
         arguments_,
         environment: {},
         currentProjectRoot: repository.root,
@@ -208,7 +208,7 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
       return { exitCode, stdout: output.stdoutText, stderr: output.stderrText };
     };
 
-    expect(run(['base'])).toEqual({
+    expect(await run(['base'])).toEqual({
       exitCode: 2,
       stdout: '',
       stderr:
@@ -216,8 +216,8 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     });
     fixtureGit(repository.root, ['checkout', '-q', '-b', 'feature']);
     writeFiles(repository.root, { 'src/main/edited.ts': 'export const edited = true;\n' });
-    expect(run(['base'])).toEqual({ exitCode: 0, stdout: 'main\n', stderr: '' });
-    expect(run(['--output', makeOutputRoot()])).toEqual({
+    expect(await run(['base'])).toEqual({ exitCode: 0, stdout: 'main\n', stderr: '' });
+    expect(await run(['--output', makeOutputRoot()])).toEqual({
       exitCode: 0,
       stdout: baseFromLocalBranch,
       stderr: '',
@@ -225,12 +225,12 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
   });
   it.each([[['--all']], [[]], [['base']]])(
     'asks for a first commit before %j in a repository without one',
-    (arguments_) => {
+    async (arguments_) => {
       const repository = createRepository({ 'quality-policy.json': policy() });
       fixtureGit(repository.root, ['checkout', '-q', '--orphan', 'empty']);
       const output = captureOutput();
 
-      const exitCode = runCli({
+      const exitCode = await runCli({
         arguments_: arguments_.includes('base')
           ? arguments_
           : [...arguments_, '--output', makeOutputRoot()],
@@ -248,7 +248,7 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
       );
     },
   );
-  it('works when the project root is passed through a symlink', () => {
+  it('works when the project root is passed through a symlink', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/clean.ts': 'export const clean = true;\n',
@@ -258,7 +258,7 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     writeFiles(repository.root, { 'src/main/edited.ts': 'export const edited = true;\n' });
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--base', repository.baseRef, '--output', makeOutputRoot()],
       environment: {},
       currentProjectRoot: symlinkRoot,
@@ -277,7 +277,7 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
 `),
     );
   });
-  it('reports every finding in --all mode without a baseline', () => {
+  it('reports every finding in --all mode without a baseline', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/first.ts': findingLine(finding({ identity: 'first-finding' })),
@@ -287,7 +287,7 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     });
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--all', '--output', makeOutputRoot()],
       environment: {},
       currentProjectRoot: repository.root,
@@ -314,14 +314,14 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     );
     expect(output.stderrText).toBe('');
   });
-  it('returns a tool error for a crashing --all analyzer', () => {
+  it('returns a tool error for a crashing --all analyzer', async () => {
     const repository = createRepository({
       'quality-policy.json': JSON.stringify({ marker: 'QUALITY_FINDING', mode: 'crash' }),
       'src/main/clean.ts': 'export const clean = true;\n',
     });
     const output = captureOutput();
     expect(
-      runCli({
+      await runCli({
         arguments_: ['--all', '--output', makeOutputRoot()],
         currentProjectRoot: repository.root,
         analyzers: [fakeAnalyzer()],
@@ -344,14 +344,14 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
       ].join('\n'),
     );
   });
-  it('supports --all analyzer selection and rule drill-down', () => {
+  it('supports --all analyzer selection and rule drill-down', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/existing.ts': findingLine(finding({ rule: 'match-me' })),
     });
     const output = captureOutput();
     expect(
-      runCli({
+      await runCli({
         arguments_: [
           '--all',
           '--analyzer',
@@ -387,7 +387,7 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     );
     const unknown = captureOutput();
     expect(
-      runCli({
+      await runCli({
         arguments_: ['--all', '--analyzer', 'unknown'],
         currentProjectRoot: repository.root,
         analyzers: [fakeAnalyzer()],
@@ -399,13 +399,13 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
       'nitpicker failed: Unknown --analyzer: unknown. Known analyzers: fake-quality-analyzer\n',
     );
   });
-  it('runs the packaged prettier preset against a consumer snapshot', () => {
+  it('runs the packaged prettier preset against a consumer snapshot', async () => {
     const repository = createRepository({
       'src/main/example.ts': 'export const example=1\n',
       'tests/placeholder.ts': 'export const placeholder = true;\n',
     });
     const output = captureOutput();
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--all', '--analyzer', 'prettier-format', '--output', makeOutputRoot()],
       currentProjectRoot: repository.root,
       stdout: output.stdout,
@@ -430,7 +430,7 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     );
     expect(output.stderrText).toBe('');
   });
-  it('keeps staged and unstaged checkout state intact in --all mode', () => {
+  it('keeps staged and unstaged checkout state intact in --all mode', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/staged.ts': 'export const staged = false;\n',
@@ -446,7 +446,7 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     const beforeStatus = fixtureGit(repository.root, ['status', '--porcelain=v1']);
     const beforeIndex = fixtureGit(repository.root, ['ls-files', '--stage']);
     const output = captureOutput();
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--all', '--output', makeOutputRoot()],
       currentProjectRoot: repository.root,
       analyzers: [fakeAnalyzer()],

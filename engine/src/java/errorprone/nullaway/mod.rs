@@ -1,12 +1,14 @@
 //! NullAway's dereference check on the engine's own control-flow graph: which expressions may be null where
 //! they are dereferenced. Follows NullAway 0.14.2 (MIT licence, Copyright (c) 2017 Uber Technologies, Inc.):
 //! facts are kept per access path (a local, a field chain, a call without arguments), joined where paths meet.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 mod contracts;
 mod fields;
 mod functional;
 pub(super) mod locations;
 mod locations_fix;
+mod map_fills;
 pub(super) mod marking;
 mod models;
 mod sites;
@@ -85,9 +87,8 @@ fn join(target: &mut Option<Store>, from: &Store) -> bool {
     changed
 }
 
-fn annotated_packages() -> &'static [String] {
-    static PACKAGES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
-    PACKAGES.get_or_init(|| crate::engine::settings::names("--nullaway-packages").unwrap_or_default())
+fn annotated_packages<'a>(context: &'a Context) -> &'a [String] {
+    &context.nullaway_packages
 }
 
 /// Whether a debug switch (`NP_DBG` for call resolution, `NP_TRACE` for step values) names the line of a node,
@@ -106,7 +107,7 @@ fn traced(context: &Context, node: Node, switch: &'static str) -> bool {
 }
 
 fn annotated(context: &Context, class: &str) -> bool {
-    let packages = annotated_packages();
+    let packages = annotated_packages(context);
     let listed = packages.is_empty() || packages.iter().any(|package| class.starts_with(package.as_str()) && class[package.len()..].starts_with('.'));
     context.resolver.index.null_checked(class, listed)
 }
@@ -114,7 +115,7 @@ fn annotated(context: &Context, class: &str) -> bool {
 fn strip(mut node: Node) -> Node {
     loop {
         let inner = unwrap(node);
-        match inner.kind() {
+        match inner.tag() {
             "cast_expression" => match inner.child_by_field_name("value") {
                 Some(value) => node = value,
                 None => return inner,
@@ -580,6 +581,13 @@ impl<'a, 't> Flow<'a, 't> {
                 write(store, path, NONNULL);
             }
         }
+        if let (Some((class, field)), [argument]) = (map_fills::helper_fills(self.context, node, &call), arguments.as_slice()) {
+            if let Some(key) = self.key(*argument) {
+                let base = if field.flags & flag::STATIC != 0 { format!("{class}.{}", field.name) } else { format!("this.{}", field.name) };
+                let path = self.path(format!("{base}.get[{key}]"));
+                write(store, path, NONNULL);
+            }
+        }
         if map_method(resolver, &call, "remove", 1) && arguments.len() == 1 {
             let known = self.map_path(node, arguments[0]).map(|path| read(store, path)).filter(|value| *value != ABSENT);
             if let Some(path) = self.map_path(node, arguments[0]) {
@@ -594,6 +602,9 @@ impl<'a, 't> Flow<'a, 't> {
         }
         let loose = !annotated(self.context, &call.declaring);
         if has_model(resolver, models::NONNULL_RETURNS, &call, loose) {
+            return NONNULL;
+        }
+        if map_method(resolver, &call, "get", 1) && map_fills::filled_for_every_key(self.context, node) {
             return NONNULL;
         }
         let context = self.context;
@@ -1020,7 +1031,7 @@ fn guard(context: &Context, call: Node) -> Vec<Guard> {
 
 /// The body to analyse for a node that starts one, and where its parameters are.
 fn unit<'t>(node: Node<'t>) -> Option<(Node<'t>, Option<Node<'t>>)> {
-    match node.kind() {
+    match node.tag() {
         "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "lambda_expression" => {
             Some((node.child_by_field_name("body")?, node.child_by_field_name("parameters")))
         }
@@ -1072,14 +1083,14 @@ fn unmarked(context: &Context, node: Node) -> bool {
         current = parent(at);
     }
     let package = context.resolver.scope.package.as_str();
-    let packages = annotated_packages();
+    let packages = annotated_packages(context);
     let listed = packages.is_empty() || packages.iter().any(|one| package.strip_prefix(one.as_str()).is_some_and(|rest| rest.is_empty() || rest.starts_with('.')));
     let on_package = context.resolver.index.get(&format!("{package}.package-info")).map_or(0, |info| info.flags);
     on_package & flag::NULL_UNMARKED != 0 || !listed && on_package & flag::NULL_MARKED == 0
 }
 
 pub fn null_away(context: &Context, root: Node) {
-    if root.kind() != "program" {
+    if root.tag() != "program" {
         return;
     }
     let mut inner: HashMap<usize, Vec<(String, u8)>> = HashMap::new();
@@ -1087,10 +1098,10 @@ pub fn null_away(context: &Context, root: Node) {
     let mut streamed: HashMap<usize, Vec<String>> = HashMap::new();
     let mut summary = fields::Summary::default();
     walk(root, |node| {
-        if node.kind() == "method_declaration" && !unmarked(context, node) {
+        if node.tag() == "method_declaration" && !unmarked(context, node) {
             sites::overriding(context, node);
         }
-        if matches!(node.kind(), "lambda_expression" | "method_reference") && !unmarked(context, node) {
+        if matches!(node.tag(), "lambda_expression" | "method_reference") && !unmarked(context, node) {
             functional::standing_in(context, node);
         }
         let Some((body, parameters)) = unit(node) else { return };
@@ -1175,19 +1186,25 @@ pub fn null_away(context: &Context, root: Node) {
                 if flow.unboxes(node) {
                     flow.unboxing(node, &mut reported);
                 }
-                let (object, mark) = match node.kind() {
-                    "field_access" | "method_invocation" => (node.child_by_field_name("object"), "."),
-                    "array_access" => (node.child_by_field_name("array"), "["),
-                    "method_reference" => (named_children(node).into_iter().next(), "::"),
+                // `tray.tag = tag` writes through `tray`: the field access on the left is no step of its own, the
+                // assignment is, and the write dereferences `tray` as a read would.
+                let written = node.child_by_field_name("left").filter(|left| left.kind() == "field_access");
+                let site = if node.kind() == "assignment_expression" { written.unwrap_or(node) } else { node };
+                let (object, mark) = match site.kind() {
+                    "field_access" | "method_invocation" => (site.child_by_field_name("object"), "."),
+                    "array_access" => (site.child_by_field_name("array"), "["),
+                    "method_reference" => (named_children(site).into_iter().next(), "::"),
                     _ => continue,
                 };
                 let Some(object) = object else { continue };
-                if !flow.may_be_null(object) || !reported.insert((node.id(), DEREFERENCED)) {
+                if !flow.may_be_null(object) || !reported.insert((site.id(), DEREFERENCED)) {
                     continue;
                 }
-                let sign = children(node).into_iter().find(|part| part.kind() == mark && part.start_byte() >= object.end_byte());
-                let at = sign.filter(|_| mark != "::").map_or(node.start_byte(), |sign| sign.start_byte());
-                context.report("NullAway", node, at, &format!("dereferenced expression '{}' is @Nullable", context.text(object)));
+                let after = |part: &Node| part.kind() == mark && part.start_byte() >= object.end_byte();
+                let sign = children(site).into_iter().find(after);
+                let at = sign.filter(|_| mark != "::").map_or(site.start_byte(), |sign| sign.start_byte());
+                let message = format!("dereferenced expression '{}' is @Nullable", context.text(object));
+                context.report("NullAway", site, at, &message);
             }
         }
         for block in 0..flow.cfg.blocks.len() {

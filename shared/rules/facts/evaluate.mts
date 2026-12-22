@@ -41,6 +41,7 @@ import { FACT_RULE_LISTS, registeredFactRules } from '../../project-rules/fact-r
 import { reuseModules, withImportRoles } from './reuse-modules.mts';
 import { validateFacts } from './schema.mts';
 import { DESIGN_EVALUATORS } from '../design/design-findings.mts';
+import { FAMILY_EVALUATORS } from '../families/family-findings.mts';
 import { decidedAhead, type DecidedAheadOptions } from '../../logic/sync/ahead/decided-ahead.mts';
 import { solverAnswers } from './solver/engine-answers.mts';
 import type { ReuseModule } from './typed/reuse-module-types.mts';
@@ -104,8 +105,11 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
       baselineFile: options.baselineFile,
       acrossPackages: options.siblingCopiesAcrossPackages === true,
     }),
-  'near-duplicate': ({ facts, context }) =>
-    nearDuplicateFindings(unitsOf(facts), context, proveSameLogicWith(solverAnswers())),
+  'near-duplicate': ({ facts, context, options }) =>
+    nearDuplicateFindings(unitsOf(facts), context, {
+      proveLogic: proveSameLogicWith(solverAnswers()),
+      withoutEngine: options.withoutEngine === 'notice' ? 'notice' : 'javascript',
+    }),
   'decided-condition': ({ facts, context, options }) =>
     decidedAhead(
       () => decidedConditionFindings(namedUnits(facts), context),
@@ -135,6 +139,7 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
     ),
   ...FEATURE_EVALUATORS,
   ...DESIGN_EVALUATORS,
+  ...FAMILY_EVALUATORS,
 };
 
 function missingList(facts: Facts, rules: readonly string[], language: string): string | undefined {

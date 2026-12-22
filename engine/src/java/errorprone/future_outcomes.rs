@@ -6,6 +6,7 @@ use super::Context;
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 const THROWABLE: &str = "java.lang.Throwable";
 /// Receivers whose calls in a catch only record the failure: loggers, the standard streams, a future to complete.
@@ -19,10 +20,6 @@ const RECORDERS: [&str; 8] = [
     "java.util.concurrent.CompletableFuture",
     THROWABLE,
 ];
-
-fn significant(node: Node) -> Vec<Node> {
-    named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
 
 /// A class name inside a type argument, through a `? super` or `? extends` bound.
 fn bound_name(kind: &Type) -> Option<String> {
@@ -45,7 +42,7 @@ fn lambda_names<'c>(context: &'c Context, lambda: Node) -> Vec<&'c str> {
     if list.kind() == "identifier" {
         return vec![context.text(list)];
     }
-    significant(list)
+    code_children(list)
         .into_iter()
         .filter_map(|part| match part.kind() {
             "identifier" => Some(context.text(part)),
@@ -104,7 +101,7 @@ fn only_records(context: &Context, block: Node) -> bool {
 /// only record the failure: no failure of the task reaches the future.
 fn guarded(context: &Context, body: Node) -> bool {
     let index = context.resolver.index;
-    let parts = significant(body);
+    let parts = code_children(body);
     let [attempt] = parts.as_slice() else { return false };
     if attempt.kind() != "try_statement" {
         return false;
@@ -148,5 +145,5 @@ fn submits(context: &Context, call: Node) -> bool {
 /// a callback argument is handed the failure and reads it.
 pub fn handles_own_outcome(context: &Context, call: Node) -> bool {
     let list = call.child_by_field_name("arguments").filter(|list| parent(*list).is_some_and(|holder| holder.id() == call.id()));
-    list.map(significant).unwrap_or_default().into_iter().any(|argument| (submits(context, call) && guarded_task(context, argument)) || takes_failure(context, argument))
+    list.map(code_children).unwrap_or_default().into_iter().any(|argument| (submits(context, call) && guarded_task(context, argument)) || takes_failure(context, argument))
 }

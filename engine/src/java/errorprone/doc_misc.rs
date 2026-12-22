@@ -39,21 +39,25 @@ pub(super) fn invalid_throws_link(documented: &Documented) {
 }
 
 pub(super) fn unrecognised_javadoc_tag(documented: &Documented) {
+    let comment = &documented.comment;
+    let rewritten = comment.is_rewritten();
+    let place = |pos: usize| if rewritten { Some(pos) } else { comment.source_pos(pos) };
     let mut recognised: Vec<(usize, usize)> = Vec::new();
     documented.doc.visit(&mut |tree, _| {
         let tag = tree.kind == Kind::Inline && (matches!(tree.name.as_str(), "link" | "linkplain") || tree.name == "code");
         if tag {
-            if let (Some(from), Some(to)) = (documented.comment.source_pos(tree.pos), documented.comment.source_pos(tree.end_position())) {
+            if let (Some(from), Some(to)) = (place(tree.pos), place(tree.end_position())) {
                 recognised.push((from, to));
             }
         }
     });
-    let text: String = documented.comment.text.iter().collect();
+    let text: String = comment.text.iter().collect();
     let message = "This Javadoc tag wasn't recognised by the parser. Is it malformed somehow, perhaps with mismatched braces?";
     let mut seen: Vec<usize> = Vec::new();
     for found in TAG.find_iter(&text) {
-        let Some(at) = documented.comment.source_pos(text[..found.start()].chars().count()) else { continue };
-        if seen.contains(&at) || recognised.iter().any(|(from, to)| *from <= at && at < *to) {
+        let chars = text[..found.start()].chars().count();
+        let (Some(here), Some(at)) = (place(chars), comment.source_pos(chars)) else { continue };
+        if seen.contains(&at) || recognised.iter().any(|(from, to)| *from <= here && here < *to) {
             continue;
         }
         seen.push(at);

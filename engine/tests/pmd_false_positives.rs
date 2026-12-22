@@ -1,8 +1,9 @@
 //! The suppressions the Java preset adds to PMD rules that reported code with nothing to change (#3790 #3806 #3816
-//! #3820 #3840 #3847 #3861 #3868 #3869 #3873 #3881 #3883 #4067). Each fixture under
+//! #3820 #3840 #3847 #3861 #3868 #3869 #3873 #3881 #3883 #4060 #4061 #4067). Each fixture under
 //! `tests/fixtures/pmd-false-positives` holds the shapes that are no longer reported next to the ones that still are;
-//! PMD 7.16.0 with the same ruleset reports the same rows. The suppressions are read from the ruleset a Java run sends, since the rule lists
-//! under `tests/rules` keep the queries the port parity fixtures were recorded with.
+//! PMD 7.16.0 with the same ruleset reports the same rows, except where a suppression asks an engine fact
+//! (`nitpicker:inMemoryLock`), which PMD reads as false. The suppressions are read from the ruleset a Java run sends,
+//! since the rule lists under `tests/rules` keep the queries the port parity fixtures were recorded with.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -13,12 +14,14 @@ fn manifest() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// The `violationSuppressXPath` the preset ruleset gives the PMD rule `name`, if it gives one. A rule the preset
-/// runs as PMD ships it (the synchronized rules, until the engine has lock facts) has none.
+/// The `violationSuppressXPath` the preset's main-and-test or test ruleset gives the PMD rule `name`, if it gives
+/// one. A rule the preset runs as PMD ships it has none.
 fn suppression(name: &str) -> Option<String> {
-    let ruleset = std::fs::read_to_string(manifest().join("../languages/java/gradle/pmd-ruleset.xml")).expect("ruleset");
     let reference = regex::Regex::new(&format!(r#"(?s)<rule ref="category/java/[a-z]+\.xml/{name}"(?:\s[^>]*[^/])?>(.*?)</rule>"#)).expect("pattern");
-    let body = reference.captures(&ruleset)?[1].to_string();
+    let body = ["pmd-ruleset.xml", "pmd-test-ruleset.xml"].iter().find_map(|file| {
+        let ruleset = std::fs::read_to_string(manifest().join("../languages/java/gradle").join(file)).expect("ruleset");
+        reference.captures(&ruleset).map(|found| found[1].to_string())
+    })?;
     let written = regex::Regex::new(r#"(?s)name="violationSuppressXPath"\s*(?:value="([^"]*)"|>\s*<value><!\[CDATA\[(.*?)\]\]></value>)"#).expect("pattern");
     let found = written.captures(&body)?;
     let query = match (found.get(1), found.get(2)) {
@@ -158,16 +161,20 @@ fn non_thread_safe_singleton_skips_lazy_immutable_values() {
         "Lazy.java:83",
         "Lazy.java:90",
         "Lazy.java:97",
+        "Settings.java:30",
+        "Settings.java:37",
+        "Settings.java:44",
     ];
     assert_eq!(lines("lazy-values", "NonThreadSafeSingleton"), expected);
 }
 
-/// Every synchronized method is reported: the preset runs AvoidSynchronizedAtMethodLevel as PMD ships it. The fixture
-/// keeps the in-memory sections the issue asked to pass, marked safe, next to the shapes a future check built on
-/// engine lock facts must keep reporting: I/O, half-locked and escaping state, inherited and foreign fields,
-/// helpers called on another instance, lambdas run later, nested types and look-alike class locks.
+/// A synchronized method that only touches the class's own fields in memory, guarded by the same lock everywhere in the
+/// class, is not reported (#4060, `nitpicker:inMemoryLock`; the fixture marks them safe). Still reported: I/O,
+/// half-locked and escaping state, arrays, blocking queues, state a lambda started in the constructor changes,
+/// inherited and foreign fields, helpers called on another instance or resolved to an inherited overload, lambdas run
+/// later, nested types and look-alike class locks.
 #[test]
-fn every_synchronized_method_is_reported_until_the_engine_has_lock_facts() {
+fn a_synchronized_method_guarding_only_its_own_memory_is_not_reported() {
     let expected = [
         "Breaker.java:100",
         "Breaker.java:104",
@@ -175,12 +182,7 @@ fn every_synchronized_method_is_reported_until_the_engine_has_lock_facts() {
         "Breaker.java:120",
         "Breaker.java:124",
         "Breaker.java:128",
-        "Breaker.java:141",
-        "Breaker.java:150",
         "Breaker.java:154",
-        "Breaker.java:36",
-        "Breaker.java:41",
-        "Breaker.java:49",
         "Breaker.java:58",
         "Breaker.java:64",
         "Breaker.java:68",
@@ -188,9 +190,6 @@ fn every_synchronized_method_is_reported_until_the_engine_has_lock_facts() {
         "Breaker.java:80",
         "Breaker.java:84",
         "Breaker.java:92",
-        "Caches.java:80",
-        "Tally.java:11",
-        "Tally.java:16",
         "TallyClock.java:14",
         "TallyClock.java:4",
         "TallyHeir.java:2",
@@ -212,20 +211,24 @@ fn every_synchronized_method_is_reported_until_the_engine_has_lock_facts() {
         "TallyLeak.java:59",
         "TallyNested.java:22",
         "TallyNested.java:47",
+        "TallyQueue.java:12",
+        "TallyQueue.java:8",
         "TallyReach.java:10",
         "TallyReach.java:19",
         "TallyReach.java:33",
         "TallyReach.java:6",
+        "TallyStarted.java:14",
+        "TallyStarted.java:18",
     ];
     assert_eq!(lines("synchronized", "AvoidSynchronizedAtMethodLevel"), expected);
 }
 
-/// Every synchronized block is reported, as PMD ships AvoidSynchronizedStatement. The fixture keeps the correct
-/// volatile double-checked inits and in-memory blocks the issue asked to pass, marked safe, next to the shapes a
-/// future check must keep reporting: replaced, shared, shadowed or look-alike locks, half-locked state, fields reset,
-/// filled or touched after a lazy init, inherited and foreign fields, and I/O.
+/// A volatile double-checked lazy initialisation, and a block that only touches the class's own fields in memory under
+/// the lock that guards them everywhere, are not reported (#4061; the fixture marks them safe). Still reported:
+/// replaced, shared, shadowed or look-alike locks, half-locked state, fields reset, filled or touched after a lazy
+/// init, inherited and foreign fields, and I/O.
 #[test]
-fn every_synchronized_block_is_reported_until_the_engine_has_lock_facts() {
+fn a_synchronized_block_guarding_only_its_own_memory_is_not_reported() {
     let expected = [
         "Breaker.java:159",
         "Caches.java:105",
@@ -241,15 +244,7 @@ fn every_synchronized_block_is_reported_until_the_engine_has_lock_facts() {
         "Caches.java:185",
         "Caches.java:191",
         "Caches.java:197",
-        "Caches.java:212",
         "Caches.java:222",
-        "Caches.java:229",
-        "Caches.java:42",
-        "Caches.java:53",
-        "Caches.java:60",
-        "Caches.java:67",
-        "Caches.java:74",
-        "Caches.java:86",
         "Caches.java:99",
         "Lazies.java:110",
         "Lazies.java:126",
@@ -257,15 +252,11 @@ fn every_synchronized_block_is_reported_until_the_engine_has_lock_facts() {
         "Lazies.java:151",
         "Lazies.java:163",
         "Lazies.java:182",
-        "Lazies.java:30",
-        "Lazies.java:42",
         "Lazies.java:53",
         "Lazies.java:64",
         "Lazies.java:76",
         "Lazies.java:87",
         "Lazies.java:98",
-        "Tally.java:22",
-        "Tally.java:30",
         "TallyClock.java:19",
         "TallyClock.java:9",
         "TallyHeir.java:7",
@@ -336,4 +327,34 @@ fn result_set_navigation_must_be_checked_by_the_assertion_itself() {
 fn library_checks_need_a_condition_or_a_throwing_matcher() {
     let expected = [34, 38, 42, 46, 50, 62, 66, 70, 78].map(|line| format!("LibraryTest.java:{line}"));
     assert_eq!(lines("library-checks", "UnitTestShouldIncludeAssert"), expected);
+}
+
+/// A catch-all that logs the exception in a `@Scheduled` or message-listener method is not reported (#4135). Still
+/// reported: a boundary catch-all that drops the exception, a request handler's, and an ordinary method's.
+#[test]
+fn generic_catch_at_a_scheduler_or_listener_boundary_that_logs_is_not_reported() {
+    assert_eq!(lines("boundaries", "AvoidCatchingGenericException"), ["Ticks.java:34", "Ticks.java:43", "Ticks.java:52"]);
+}
+
+/// A `catch (Throwable)` in a health probe that returns the throwable in its status, or hands it to the status
+/// builder, is not reported (#4142). Still reported: a probe that drops the throwable, one that answers UP with it, and
+/// a catch outside a probe.
+#[test]
+fn throwable_caught_by_a_health_probe_into_its_status_is_not_reported() {
+    assert_eq!(lines("probes", "AvoidCatchingThrowable"), ["Probes.java:27", "Probes.java:48", "Probes.java:63"]);
+}
+
+/// A support class in test sources is not a test class without tests (#4206): an abstract base, a
+/// `@TestConfiguration`, and a concrete base another test extends. A concrete test-named class with no tests and no
+/// subclass is still reported.
+#[test]
+fn test_class_without_test_cases_skips_support_classes() {
+    assert_eq!(lines("support-classes", "TestClassWithoutTestCases"), ["EmptiedTest.java:3"]);
+}
+
+/// Under Lombok's `@Builder.Default` the initializer is the builder's default and is not reported (#4207); the same
+/// initializer without the annotation still is.
+#[test]
+fn redundant_field_initializer_skips_builder_defaults() {
+    assert_eq!(lines("builder-defaults", "RedundantFieldInitializer"), ["Options.java:12", "Options.java:16"]);
 }

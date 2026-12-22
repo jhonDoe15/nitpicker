@@ -1,11 +1,10 @@
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { readZipOrFailure } from '../../../../shared/archives/zip-entries.mts';
+import { factOrThrow, jarFacts } from '../jar-facts/jar-facts.mts';
 import type { LintPlan } from '../typed/lint-plan.mts';
 import { optionalText } from '../../../../shared/values/readers.mts';
 import { languageLevel, lintCompatible, lintCompiler } from './javac-options.mts';
 
-const VERSIONED_MODULE_INFO = /^META-INF\/versions\/\d+\/module-info\.class$/u;
 export const MAIN_CATEGORIES = '-Xlint:rawtypes,unchecked,deprecation,removal,cast';
 export const TEST_CATEGORIES = '-Xlint:rawtypes,unchecked,removal,cast';
 const LINT_FLAGS = [
@@ -24,16 +23,8 @@ export function isJavaModule(file: string): boolean {
   if (!file.endsWith('.jar')) {
     return false;
   }
-  const read = readZipOrFailure(file);
-  if (read.kind !== 'zip') {
-    return false;
-  }
-  const jar = read.zip;
-  return (
-    jar.names.has('module-info.class') ||
-    /^Automatic-Module-Name:/mu.test(jar.text('META-INF/MANIFEST.MF') ?? '') ||
-    [...jar.names].some((name) => VERSIONED_MODULE_INFO.test(name))
-  );
+  const read = jarFacts.scanOf(file);
+  return read.kind === 'scan' && factOrThrow(read.scan.javaModule);
 }
 
 function lookupPath({

@@ -16,6 +16,7 @@ import { type Layout, readLayout } from './typed/head-policy.mts';
 import { loadProjectModules } from './dependency-graph/shared-graph/project-modules.mts';
 import { realTemporaryDirectory } from '../../../core/tooling/temporary-files.mts';
 import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
+import { appendAll } from '../../../shared/lists/lists.mts';
 
 type EntryPointOptions = {
   readonly projectRoot: string;
@@ -44,11 +45,15 @@ async function entryPointFindings(options: EntryPointOptions): Promise<Finding[]
   const analyzeEntryPoints = await loadPolicyModules(options.policyRoot);
   const layout = readLayout();
   const graphFor = graphLoader(options, layout);
-  return applyAreaExceptions(
-    options.sourceRoots.flatMap((sourceRoot) =>
-      toEntryPointDiffFindings(analyzeEntryPoints(graphFor(sourceRoot), sourceRoot, { layout })),
-    ),
-  );
+  const findings: Finding[] = [];
+  for (const sourceRoot of options.sourceRoots) {
+    const graph = await graphFor(sourceRoot);
+    appendAll(
+      findings,
+      toEntryPointDiffFindings(analyzeEntryPoints(graph, sourceRoot, { layout })),
+    );
+  }
+  return applyAreaExceptions(findings);
 }
 
 async function loadPolicyModules(policyRoot: string) {
@@ -62,11 +67,11 @@ async function loadPolicyModules(policyRoot: string) {
 function graphLoader(
   options: EntryPointOptions,
   layout: Layout,
-): (sourceRoot: string) => CruiseReport {
-  const graphs = new Map<string, CruiseReport>();
+): (sourceRoot: string) => Promise<CruiseReport> {
+  const graphs = new Map<string, Promise<CruiseReport>>();
   return (sourceRoot) => {
     if (!existsSync(path.join(options.projectRoot, sourceRoot))) {
-      return { modules: [] };
+      return Promise.resolve({ modules: [] });
     }
     const patterns = layout.graphRoots.includes(sourceRoot)
       ? existingRoots(options.projectRoot, layout.graphRoots)
@@ -82,7 +87,10 @@ function graphLoader(
   };
 }
 
-function loadModules(options: EntryPointOptions, patterns: readonly string[]): CruiseReport {
+function loadModules(
+  options: EntryPointOptions,
+  patterns: readonly string[],
+): Promise<CruiseReport> {
   return loadProjectModules({
     projectRoot: options.projectRoot,
     policyRoot: options.policyRoot,

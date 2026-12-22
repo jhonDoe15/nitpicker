@@ -73,10 +73,6 @@ pub fn direct(program: &Program, _summaries: &Summaries, call: &Call) -> Option<
     kind.map(|_| Sum::default())
 }
 
-fn marked(flow: &MethodFlow, index: usize, markers: &[&str]) -> bool {
-    flow.call(index).is_some_and(|call| markers.contains(&&*call.name))
-}
-
 fn passes(program: &Program, call: &Call, markers: &[&str]) -> bool {
     let flow = &call.flow;
     if flow.call(call.index).is_none() || !flow.analyzed() {
@@ -84,7 +80,7 @@ fn passes(program: &Program, call: &Call, markers: &[&str]) -> bool {
     }
     let origins = Origins::new(flow);
     let operands = flow.operands(call.index);
-    if operands.iter().any(|operand| origins.depends_on(Some(operand), |index| marked(flow, index, markers))) {
+    if operands.iter().any(|operand| origins.depends_on(Some(operand), |index| flow.calls_one_of(index, markers))) {
         return true;
     }
     for (position, argument) in descriptor::arguments(&call.target.desc).iter().enumerate() {
@@ -122,7 +118,7 @@ fn returns_marked(program: &Program, owner: &str, name: &str, desc: &str, marker
     let origins = Origins::new(&body);
     (0..body.len()).any(|index| {
         let operand = body.operands(index).first().copied().filter(|_| body.is(index, ARETURN));
-        operand.is_some_and(|operand| origins.depends_on(Some(operand), |at| marked(&body, at, markers)))
+        operand.is_some_and(|operand| origins.depends_on(Some(operand), |at| body.calls_one_of(at, markers)))
     })
 }
 

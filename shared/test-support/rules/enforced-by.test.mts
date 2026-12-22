@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkoutModulePath } from '../../paths/checkout-module.mts';
 import { LANGUAGES, RULES } from '../../policy.mts';
-import { FACT_RULE_LANGUAGES } from '../../project-rules/fact-rules.mts';
+import { FACT_RULE_LANGUAGES, enforcementOf } from '../../project-rules/fact-rules.mts';
 import { catalogFileOf, isKotlinPath, mentionsRule, ruleEmitters } from './rule-emitters.mts';
 
 type Evidence = { readonly file: string; readonly evidence: RegExp };
@@ -108,10 +108,10 @@ function fixFor(id: string): string {
 }
 
 function disagreement(language: string, { id, enforcedBy }: Rule): string | undefined {
-  const claimed = enforcedBy[language] !== false;
+  const claimed = enforcementOf(enforcedBy, language) !== false;
   const found = emittedBy(language, id);
   if (claimed && found.length === 0) {
-    const marked = String(enforcedBy[language]);
+    const marked = String(enforcementOf(enforcedBy, language));
     return `${language}: ${id} is marked ${marked} but no adapter emits it; ${fixFor(id)}`;
   }
   if (!claimed && found.length > 0 && documented(language, id) === undefined) {
@@ -150,7 +150,7 @@ describe('the enforcedBy column of every catalogued rule', () => {
     const documented = Object.entries(NOT_ENFORCED_ALTHOUGH_EMITTED).flatMap(([language, rules]) =>
       Object.entries(rules).map(([ruleId, { file, evidence }]) => ({
         name: `${language} ${ruleId}`,
-        enforced: RULES.find(({ id }) => id === ruleId)?.enforcedBy[language],
+        enforced: enforcementOf(RULES.find(({ id }) => id === ruleId)?.enforcedBy, language),
         emitted: emittedBy(language, ruleId).length > 0,
         evidenceHeld: evidence.test(
           readFileSync(checkoutModulePath(path.join(repositoryRoot, file)), 'utf8'),

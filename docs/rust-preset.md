@@ -88,6 +88,9 @@ For each snapshot (the merge base and head) the `rust` analyzer runs:
    lint flags after `--`. Its compile errors, rustc warnings and clippy lints all come from this one
    run, so the code is checked once, not once for `cargo check` and again for clippy.
 4. The file limits over every `.rs` file under the project root, except `target/`.
+5. The function limits and near-duplicate functions, from the engine's `rust-structure` and
+   `rust-reuse` commands on the production sources.
+6. nitpicker's own rules and `shallow-module`, from the engine's `rust` command.
 
 Builds go to a `nitpicker` folder inside the one that `CARGO_TARGET_DIR` names when the project sets
 it, and otherwise to one folder per project under `~/.cache/nitpicker/cargo-target/`, so nothing is
@@ -97,24 +100,27 @@ diagnostics for workspace members.
 
 ## What runs
 
-| Check                               | Tool                                                | Finding                                    |
-| ----------------------------------- | --------------------------------------------------- | ------------------------------------------ |
-| Format                              | rustfmt (`cargo fmt`)                               | `rustfmt/format`                           |
-| Build                               | the clippy build (rustc)                            | `build/compile-error`                      |
-| Compiler warnings                   | rustc, through the build                            | `rustc/<lint>`                             |
-| Lints                               | clippy, through the build                           | `clippy/<lint>`                            |
-| File lines                          | nitpicker                                           | `structure/file-lines-limit`               |
-| Line length                         | nitpicker                                           | `structure/line-length-limit`              |
-| Files in a folder                   | nitpicker                                           | `structure/folder-files-limit`             |
-| Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                |
-| Tests                               | cargo-nextest or `cargo test`, under cargo-llvm-cov | `tests/tests-failed`, `tests/no-tests-ran` |
-| Test time                           | cargo-nextest's JUnit report                        | `test-runtime/slow-test`                   |
-| Coverage                            | cargo-llvm-cov                                      | `coverage/changed-branch-coverage`         |
-| CRAP                                | cargo-llvm-cov and nitpicker                        | `crap/crap-score-limit`                    |
-| Mutation                            | cargo-mutants                                       | `mutation/mutant-survived`                 |
-| Advisories, bans, sources, licenses | cargo-deny                                          | `cargo-deny/<code>`                        |
-| Unused dependencies                 | cargo-machete                                       | `dependencies/unused-dependency`           |
-| nitpicker's own rules               | the nitpicker engine                                | `rust-rules/<rule>`                        |
+| Check                               | Tool                                                | Finding                                                                 |
+| ----------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------- |
+| Format                              | rustfmt (`cargo fmt`)                               | `rustfmt/format`                                                        |
+| Build                               | the clippy build (rustc)                            | `build/compile-error`                                                   |
+| Compiler warnings                   | rustc, through the build                            | `rustc/<lint>`                                                          |
+| Lints                               | clippy, through the build                           | `clippy/<lint>`                                                         |
+| File lines                          | nitpicker                                           | `structure/file-lines-limit`                                            |
+| Line length                         | nitpicker                                           | `structure/line-length-limit`                                           |
+| Files in a folder                   | nitpicker                                           | `structure/folder-files-limit`                                          |
+| Function size and shape             | nitpicker engine (`rust-structure`)                 | `structure/function-lines-limit` and the other `function-*-limit` rules |
+| Near-duplicate functions            | nitpicker engine (`rust-reuse`)                     | `structure/near-duplicate`                                              |
+| Shallow modules (report-only)       | nitpicker engine (`rust`)                           | `structure/shallow-module`                                              |
+| Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                                             |
+| Tests                               | cargo-nextest or `cargo test`, under cargo-llvm-cov | `tests/tests-failed`, `tests/no-tests-ran`                              |
+| Test time                           | cargo-nextest's JUnit report                        | `test-runtime/slow-test`                                                |
+| Coverage                            | cargo-llvm-cov                                      | `coverage/changed-branch-coverage`                                      |
+| CRAP                                | cargo-llvm-cov and nitpicker                        | `crap/crap-score-limit`                                                 |
+| Mutation                            | cargo-mutants                                       | `mutation/mutant-survived`                                              |
+| Advisories, bans, sources, licenses | cargo-deny                                          | `cargo-deny/<code>`                                                     |
+| Unused dependencies                 | cargo-machete                                       | `dependencies/unused-dependency`                                        |
+| nitpicker's own rules               | the nitpicker engine                                | `rust-rules/<rule>`                                                     |
 
 ## Format check
 
@@ -196,6 +202,18 @@ The shared limits, with Rust's test layout:
   count.
 - At most 6 source files, and 6 test files, directly in one folder (`thresholds.folderFiles`).
 
+## Function limits and near-duplicates
+
+The engine reads each function of the production sources (free functions, methods of `impl` and
+`trait` blocks, nested functions; code under `#[cfg(test)]` and `#[test]` functions are left out)
+and the preset applies the limits of the other presets: more than 50 lines, 15 statements, control
+nesting deeper than 2, more than 3 parameters (`self` counts, unlike the Java and Go receiver) and cyclomatic complexity above 15 (every branch, loop, `&&`, `||`, match arm past the first and guard)
+(`structure/function-lines-limit`, `function-statements-limit`, `function-control-nesting-limit`,
+`function-parameters-limit`, `function-complexity-limit`), with the same exceptions. Near-duplicate
+functions are found with the shared proofs (`structure/near-duplicate`). Both need the engine: with
+`NITPICKER_ENGINE=off` or no engine binary for the platform, the run says so in a notice and does
+not check them.
+
 ## Tests and coverage
 
 The `rust-tests` analyzer runs the tests once, under coverage:
@@ -270,19 +288,19 @@ The nitpicker engine reads the production sources with tree-sitter-rust and chec
 and `benches/`, and `test.rs`, `tests.rs`, `*_test.rs` files) is left out. Some are the Rust forms of rules the TypeScript and Java presets have;
 the others come from bugs fixed in nitpicker's own engine.
 
-| Rule                             | Reports                                                                                                                                                                                                        | Allowed form                                                                                    |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `no-work-before-early-exit`      | In a loop body or a per-element callback, an expensive call (file read, parse, lookup, `collect`) stored in a `let` right before an `if` that leaves the element without reading it                            | Make the cheap test first                                                                       |
-| `no-repeated-keyed-scan`         | Inside a loop over one collection, `ys.iter().find(\|y\| y.key == x.key)` (also `position`, `any`, `all`, `filter`) over another; constants and literal lists are left out                                     | A `HashMap` built from the key once, before the loop                                            |
-| `no-filtered-positional-pairing` | A list filtered by `filter(..).collect()` or `retain` that is zipped with, read with the same index as, or read at a `position` of a list that was not filtered                                                | Pair the lists before filtering                                                                 |
-| `no-replacing-collection-merge`  | `extend` of a map whose values are collections (`HashMap<K, Vec<V>>`), or an unguarded `insert` of the values of another map in a loop over its entries                                                        | `into.entry(key).or_default().extend(values)`                                                   |
-| `no-shrinking-worklist-join`     | A `while let Some(n) = work.pop()` loop that queues a successor when its stored state changed, where the store replaces that state, or a `join` runs while the transfer removes facts from a copy of the state | Join each contribution with the stored state, or recompute a node's input from all predecessors |
-| `no-unchecked-byte-slice`        | `&s[a..b]` on a string where an end is passed in, stored in a field, found in a different string, or moved by arithmetic (`i - 1`, `i + 2` after finding a one-byte character)                                 | `s.get(a..b)`, `char_indices` or `floor_char_boundary`                                          |
-| `no-skipped-pool-settings`       | Parallel work (`par_iter`, `rayon::join`) outside `pool.install(..)` of a pool built with `stack_size` or `num_threads`, or before `build_global()` with those settings                                        | Run the work inside `pool.install(..)`; build the global pool first                             |
-| `no-ignored-global-init`         | The result of `build_global`, `set_logger`, `set_boxed_logger`, `set_global_default` or `try_init` dropped by `let _ =`, `.ok()`, a default or `drop`                                                          | Handle or report the error                                                                      |
-| `no-vec-front-shift-in-loop`     | `v.remove(0)` or `v.insert(0, x)` inside a loop on a vector declared outside it (a work list drained from the front, leading items stripped); `VecDeque`, `SmallVec` and maps are left out                     | A `VecDeque` (`pop_front`), `drain(..k)` once, or push then `reverse()`                         |
-| `no-shadowed-untagged-variant`   | A variant of a `#[serde(untagged)]` enum whose every object also reads as an earlier struct variant that ignores unknown keys (same keys after `rename`, same type text, required where the earlier one requires them), or that follows a catch-all (`serde_json::Value`, `toml::Value`, `IgnoredAny`); variants wrapping a type written in another file are left out | The more specific variant first, a catch-all last |
-| `no-unreadable-skipped-field`    | A field with `skip_serializing_if` and no `default` (field or container) in a type deriving both `Serialize` and `Deserialize`, whose type fails to read when missing: not an `Option`, or read through `with`; `from`, `try_from` and types written in another file are left out | `#[serde(default, skip_serializing_if = "..")]` |
+| Rule                             | Reports                                                                                                                                                                                                                                                                                                                                                                                      | Allowed form                                                                                    |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `no-work-before-early-exit`      | In a loop body or a per-element callback, an expensive call (file read, parse, lookup, `collect`) stored in a `let` right before an `if` that leaves the element without reading it                                                                                                                                                                                                          | Make the cheap test first                                                                       |
+| `no-repeated-keyed-scan`         | Inside a loop over one collection, `ys.iter().find(\|y\| y.key == x.key)` (also `position`, `any`, `all`, `filter`) over another; constants and literal lists are left out                                                                                                                                                                                                                   | A `HashMap` built from the key once, before the loop                                            |
+| `no-filtered-positional-pairing` | A list filtered by `filter(..).collect()` or `retain` that is zipped with, read with the same index as, or read at a `position` of a list that was not filtered                                                                                                                                                                                                                              | Pair the lists before filtering                                                                 |
+| `no-replacing-collection-merge`  | `extend` of a map whose values are collections (`HashMap<K, Vec<V>>`), or an unguarded `insert` of the values of another map in a loop over its entries                                                                                                                                                                                                                                      | `into.entry(key).or_default().extend(values)`                                                   |
+| `no-shrinking-worklist-join`     | A `while let Some(n) = work.pop()` loop that queues a successor when its stored state changed, where the store replaces that state, or a `join` runs while the transfer removes facts from a copy of the state                                                                                                                                                                               | Join each contribution with the stored state, or recompute a node's input from all predecessors |
+| `no-unchecked-byte-slice`        | `&s[a..b]` on a string where an end is passed in, stored in a field, found in a different string, or moved by arithmetic (`i - 1`, `i + 2` after finding a one-byte character). Allowed: a step no longer than an ASCII match (`find`, `char_indices` filtered to ASCII, `position` over the bytes), an index where an ASCII character or byte was just compared, and `from + at` or `map(\\ | at\\                                                                                            | from + at)`for a search in`s[from..]` | `s.get(a..b)`, `char_indices` or `floor_char_boundary` |
+| `no-skipped-pool-settings`       | Parallel work (`par_iter`, `rayon::join`) outside `pool.install(..)` of a pool built with `stack_size` or `num_threads`, or before `build_global()` with those settings                                                                                                                                                                                                                      | Run the work inside `pool.install(..)`; build the global pool first                             |
+| `no-ignored-global-init`         | The result of `build_global`, `set_logger`, `set_boxed_logger`, `set_global_default` or `try_init` dropped by `let _ =`, `.ok()`, a default or `drop`                                                                                                                                                                                                                                        | Handle or report the error                                                                      |
+| `no-vec-front-shift-in-loop`     | `v.remove(0)` or `v.insert(0, x)` inside a loop on a vector declared outside it (a work list drained from the front, leading items stripped); `VecDeque`, `SmallVec` and maps are left out                                                                                                                                                                                                   | A `VecDeque` (`pop_front`), `drain(..k)` once, or push then `reverse()`                         |
+| `no-shadowed-untagged-variant`   | A variant of a `#[serde(untagged)]` enum whose every object also reads as an earlier struct variant that ignores unknown keys (same keys after `rename`, same type text, required where the earlier one requires them), or that follows a catch-all (`serde_json::Value`, `toml::Value`, `IgnoredAny`); variants wrapping a type written in another file are left out                        | The more specific variant first, a catch-all last                                               |
+| `no-unreadable-skipped-field`    | A field with `skip_serializing_if` and no `default` (field or container) in a type deriving both `Serialize` and `Deserialize`, whose type fails to read when missing: not an `Option`, or read through `with`; `from`, `try_from` and types written in another file are left out                                                                                                            | `#[serde(default, skip_serializing_if = "..")]`                                                 |
 
 The rules run when the engine binary is there (the published package carries it for the common
 platforms). Without it, or with `NITPICKER_ENGINE=off`, they are skipped without a notice. A file

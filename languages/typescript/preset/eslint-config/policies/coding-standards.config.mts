@@ -1,36 +1,39 @@
 import { linterConfigs } from '../typed/config-types.mts';
-import tseslint from 'typescript-eslint';
 import { scriptTolerantParser } from '../../syntax/diagnostics/script-parser.mts';
-import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { errorWrappingPolicy } from './error-wrapping-policy.mts';
 import { applyMatchingRuleExceptions, readHeadPolicy, readLayout } from '../typed/policy-views.mts';
+import { tseslint, nitpickerRules } from '../registry/policy-plugins.mts';
 
-const { sourceGlobs, testGlobs, lintIgnoredGlobs, unitTestGlobs } = readLayout();
+export function codingStandardsConfig(): ReturnType<typeof linterConfigs> {
+  const { sourceGlobs, testGlobs, lintIgnoredGlobs, unitTestGlobs } = readLayout();
 
-const config = linterConfigs([
-  { ignores: lintIgnoredGlobs },
-  {
-    files: [...sourceGlobs, ...testGlobs],
-    languageOptions: { parser: scriptTolerantParser },
-    linterOptions: { noInlineConfig: true },
-    plugins: { nitpicker: nitpickerRules, '@typescript-eslint': tseslint.plugin },
-    rules: {
-      'nitpicker/no-wait-for-with-fake-timers': 'error',
-      'nitpicker/no-internal-module-mocks': 'error',
-      'nitpicker/preserve-error-cause': ['error', errorWrappingPolicy],
+  const config = linterConfigs([
+    { ignores: lintIgnoredGlobs },
+    {
+      files: [...sourceGlobs, ...testGlobs],
+      languageOptions: { parser: scriptTolerantParser },
+      linterOptions: { noInlineConfig: true },
+      plugins: { nitpicker: nitpickerRules, '@typescript-eslint': tseslint.plugin },
+      rules: {
+        'nitpicker/no-wait-for-with-fake-timers': 'error',
+        'nitpicker/no-internal-module-mocks': 'error',
+        'nitpicker/preserve-error-cause': ['error', errorWrappingPolicy],
+      },
     },
-  },
-  {
-    files: unitTestGlobs,
-    rules: { 'nitpicker/no-external-executables-in-unit-tests': 'error' },
-  },
-  {
-    files: sourceGlobs,
-    ignores: ['**/__tests__/**', '**/*.test.ts', '**/*.spec.ts'],
-    rules: {
-      'nitpicker/structured-catch-logging': 'error',
+    {
+      files: unitTestGlobs,
+      rules: { 'nitpicker/no-external-executables-in-unit-tests': 'error' },
     },
-  },
-]);
+    {
+      files: sourceGlobs,
+      ignores: ['**/__tests__/**', '**/*.test.ts', '**/*.spec.ts'],
+      rules: {
+        'nitpicker/structured-catch-logging': 'error',
+      },
+    },
+  ]);
 
-export default applyMatchingRuleExceptions(config, readHeadPolicy().exceptions);
+  return applyMatchingRuleExceptions(config, readHeadPolicy().exceptions);
+}
+
+export default codingStandardsConfig();

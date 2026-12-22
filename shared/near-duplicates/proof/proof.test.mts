@@ -222,6 +222,22 @@ describe('copies proved equal after inlining same-file helpers', () => {
     ]);
   });
 
+  it('inlines helpers in a change-scoped run, for the changed function and its partner', () => {
+    const units = javascriptUnits(HELPERS);
+    const findings = findNearDuplicates(units, { changed: ['sample.js#viaHelper'] });
+
+    expect(findings.map(({ verdict, proof, units: pair }) => [verdict, proof, ...pair])).toEqual([
+      ['same', 'inlined', 'sample.js#spelledOut', 'sample.js#viaHelper'],
+    ]);
+  });
+
+  it('finds the same inlined pairs with or without the change scope', () => {
+    const units = javascriptUnits(HELPERS);
+    const scoped = findNearDuplicates(units, { changed: units.map(({ id }) => id) });
+
+    expect(scoped).toEqual(findNearDuplicates(units));
+  });
+
   it('leaves a helper alone when it can be overridden', () => {
     expect(found(HELPERS, ['isShort']).findings).toEqual([
       { verdict: 'parameterizable', proof: undefined, units: ['viaPredicate', 'computedArgument'] },
@@ -261,7 +277,9 @@ describe('copies proved equal after inlining same-file helpers', () => {
       return { ...unit, tree: { ...unit.tree, children } };
     });
 
-    const proofs = findNearDuplicates(units, { failed }).map(({ proof }) => proof);
+    const proofs = findNearDuplicates(units, { onSkipped: (skipped) => failed.push(skipped) }).map(
+      ({ proof }) => proof,
+    );
 
     expect(failed).toEqual([]);
     expect(proofs).not.toContain('logic');

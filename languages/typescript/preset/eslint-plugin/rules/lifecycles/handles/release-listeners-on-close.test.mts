@@ -12,6 +12,7 @@ const LISTEN = 'start() { this.socket.on("data", this.onData); }';
 
 tester.run('release-listeners-on-close', rule, {
   valid: [
+    { filename: '/repo/src/main/composition-root.ts', code: `class Client { ${LISTEN} }` },
     inClass('start() { process.on("SIGTERM", this.h); } close() {}'),
     inClass('start() { this.t = setInterval(() => {}, 1); } close() { clearInterval(this.t!); }'),
     inClass(

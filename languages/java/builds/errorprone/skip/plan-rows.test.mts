@@ -2,6 +2,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { argumentSetOf } from '../engine-arguments.mts';
+import { narrowedPlan } from './narrowed-flags.mts';
+import { runnerLevels } from '../options/runner-levels.mts';
+import { planRecord } from './plan-record.mts';
 import {
   crashesOf,
   handBackOf,
@@ -58,6 +61,27 @@ describe('keptRows', () => {
     expect(
       keptRows(rows, { ...context, excluded: (file) => file === b, plan: { kind: 'none' } }),
     ).toStrictEqual([rows[0], rows[3]]);
+  });
+});
+
+describe('keptRows of a grown plan', () => {
+  it('leaves a check that shares a name with a planned check to Error Prone only on the compiled files', () => {
+    const set = sourceSet();
+    const [a = '', b = ''] = set.sources;
+    const row = (file: string) => ({
+      file,
+      rule: 'ReturnValueIgnored',
+      line: 1,
+      column: 1,
+      message: '[ReturnValueIgnored] x',
+    });
+    const wanted = runnerLevels([], { lombokUnsuppressed: false, immutableInReach: true });
+    const asked = { kind: 'narrowed', files: [a], checks: ['CheckReturnValue'] } as const;
+    const { plan } = narrowedPlan([], asked, wanted ?? new Map());
+    const context = { set, plan, lombokOff: [], excluded: () => false };
+
+    expect(plan).toStrictEqual({ ...asked, checks: ['CheckReturnValue', 'ReturnValueIgnored'] });
+    expect(keptRows([row(a), row(b)], context)).toStrictEqual([row(b)]);
   });
 });
 
@@ -212,5 +236,44 @@ describe('lombokRewritesOf', () => {
     );
     expect(lombokRewriteNotes(report)).toStrictEqual(['ExtensionMethod', 'Helper']);
     expect(lombokRewritesOf({ findings: [] }, ['SystemOut'])).toStrictEqual(new Map());
+  });
+});
+
+describe('planRecord', () => {
+  const set = { head: [], sources: ['A.java', 'B.java'] };
+  const plan = { kind: 'narrowed', files: ['A.java'], checks: ['Two', 'One'] } as const;
+  const narrowed = {
+    set: 'main',
+    plan: 'narrowed',
+    reason: 'One, Two',
+    files: 1,
+    of: 2,
+    checks: ['One', 'Two'],
+  };
+
+  it('names the sorted checks of a narrowed plan, and nothing planned when it kept what was asked', () => {
+    expect(planRecord('main', set, { plan })).toStrictEqual(narrowed);
+    expect(
+      planRecord('main', set, { plan, asked: { ...plan, checks: ['Two', 'One'] } }),
+    ).toStrictEqual(narrowed);
+    expect(planRecord('main', set, { plan, asked: { kind: 'none' } })).toStrictEqual(narrowed);
+  });
+
+  it('names the asked checks when the run keeps more', () => {
+    expect(planRecord('main', set, { plan, asked: { ...plan, checks: ['Two'] } })).toStrictEqual({
+      ...narrowed,
+      planned: ['Two'],
+    });
+  });
+
+  it('records a plan with nothing to compile', () => {
+    expect(planRecord('main', set, { plan: { kind: 'none' } })).toStrictEqual({
+      set: 'main',
+      plan: 'none',
+      reason: 'the engine ran every check that can report there',
+      files: 0,
+      of: 2,
+      checks: [],
+    });
   });
 });

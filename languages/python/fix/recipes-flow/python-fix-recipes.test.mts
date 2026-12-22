@@ -8,7 +8,7 @@ import {
   fixtureGit,
   useGitFixtures,
   writeFiles,
-} from '../test-support/git-fixtures.mts';
+} from '../../../../core/fix/test-support/git-fixtures.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
 
 await loadLanguages(['python']);
@@ -34,7 +34,7 @@ const LOADER = [
 ].join('\n');
 const TEST_FILE = 'def test_add():\n    assert  1 + 1 == 2\n';
 
-function fixTopic(
+async function fixTopic(
   changes: Record<string, string>,
   selectedRules?: string[],
   fake: { ruffDiagnostics?: (root: string) => string; ruffReportFails?: true } = {},
@@ -46,7 +46,7 @@ function fixTopic(
   fixtureGit(repository.root, ['checkout', '-q', '-b', 'topic']);
   writeFiles(repository.root, changes);
   const tools = fakePythonTools({ sourceFixes: true, ...fake });
-  const result = fixWorkingTree(
+  const result = await fixWorkingTree(
     fixOptions({
       repositoryRoot: repository.root,
       projectRoot: repository.root,
@@ -72,8 +72,8 @@ function squeezed(text: string): string {
 }
 
 describe('--fix for Python source recipes', () => {
-  it('applies the safe recipe by default and formats last', () => {
-    const { result, tools, read } = fixTopic({ 'app/load.py': LOADER });
+  it('applies the safe recipe by default and formats last', async () => {
+    const { result, tools, read } = await fixTopic({ 'app/load.py': LOADER });
 
     expect(read('app/load.py')).toBe(squeezed(EXC_INFO));
     expect(result.fixedFindings).toEqual([
@@ -90,9 +90,9 @@ describe('--fix for Python source recipes', () => {
     expect(tools.callsOf('ruff-format-fix')[0]?.input).toBe(EXC_INFO);
   });
 
-  it('deletes the commented-out lines ruff reports and keeps the sentence above them', () => {
+  it('deletes the commented-out lines ruff reports and keeps the sentence above them', async () => {
     const source = 'x = 1\n# Old approach, kept for now.\n# y = compute(x)\n# print(y)\nz = 2\n';
-    const { result, read } = fixTopic({ 'app/a.py': source }, undefined, {
+    const { result, read } = await fixTopic({ 'app/a.py': source }, undefined, {
       ruffDiagnostics: (root) =>
         JSON.stringify(
           [3, 4].map((row) => ({
@@ -107,8 +107,8 @@ describe('--fix for Python source recipes', () => {
     expect(result.fixedFindings).toEqual(['app/a.py:3 ruff/ERA001 (python-commented-out-code)']);
   });
 
-  it('leaves commented-out code as is and still runs the other recipes when ruff cannot report it', () => {
-    const { result, read } = fixTopic({ 'app/load.py': LOADER }, undefined, {
+  it('leaves commented-out code as is and still runs the other recipes when ruff cannot report it', async () => {
+    const { result, read } = await fixTopic({ 'app/load.py': LOADER }, undefined, {
       ruffReportFails: true,
     });
 
@@ -120,8 +120,8 @@ describe('--fix for Python source recipes', () => {
     ]);
   });
 
-  it('applies review recipes for the selected rules before ruff and the formatter', () => {
-    const { result, tools, read } = fixTopic({ 'app/load.py': LOADER }, [
+  it('applies review recipes for the selected rules before ruff and the formatter', async () => {
+    const { result, tools, read } = await fixTopic({ 'app/load.py': LOADER }, [
       'python-rules/falsy-default',
     ]);
 
@@ -131,8 +131,8 @@ describe('--fix for Python source recipes', () => {
     expect(tools.callsOf('ruff-format-fix')[0]?.input).toBe(GUARDED);
   });
 
-  it('renames an uncollected test file and formats it under the new name', () => {
-    const { result, tools, read, exists } = fixTopic({ 'tests/check_math.py': TEST_FILE }, [
+  it('renames an uncollected test file and formats it under the new name', async () => {
+    const { result, tools, read, exists } = await fixTopic({ 'tests/check_math.py': TEST_FILE }, [
       'python-rules/uncollected-tests',
     ]);
 
@@ -149,8 +149,8 @@ describe('--fix for Python source recipes', () => {
     ]);
   });
 
-  it('retargets the callers of a forwarding wrapper that sits in a changed file', () => {
-    const { result, read } = fixTopic(
+  it('retargets the callers of a forwarding wrapper that sits in a changed file', async () => {
+    const { result, read } = await fixTopic(
       {
         'app/__init__.py': '',
         'app/api.py':

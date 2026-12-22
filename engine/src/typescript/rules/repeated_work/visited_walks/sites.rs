@@ -3,6 +3,7 @@
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::{is_identifier, unwrap};
 
 const WALK_CALLS: &[&str] = &["forEach", "forEachChild", "map", "traverse", "visitEachChild", "visitNodes", "walk"];
 const VISITOR_CALLS: &[&str] = &["ancestor", "full", "fullAncestor", "recursive", "simple", "traverse", "walk"];
@@ -44,16 +45,8 @@ pub fn nodes_under(root: Node, into_functions: bool) -> Vec<Node> {
 
 /// `stripped`: the value under optional chains, `as`, `!`, `satisfies` and `<T>` assertions.
 pub fn stripped(node: Node) -> Node {
-    let mut current = node;
-    while WRAPPERS.contains(&current.kind()) {
-        match current.node("expression") {
-            Some(inner) => current = inner,
-            None => break,
-        }
-    }
-    current
+    unwrap(node, WRAPPERS)
 }
-
 fn root_of(node: Node) -> Node {
     let mut current = stripped(node);
     loop {
@@ -73,11 +66,11 @@ fn root_of(node: Node) -> Node {
 
 fn is_part(node: Node, first: &str) -> bool {
     let plain = stripped(node);
-    !plain.is("Identifier") && is_name(Some(root_of(plain)), first)
+    !plain.is("Identifier") && is_identifier(Some(root_of(plain)), first)
 }
 
 fn is_part_or_whole(node: Node, first: &str) -> bool {
-    is_name(Some(stripped(node)), first) || is_part(node, first)
+    is_identifier(Some(stripped(node)), first) || is_part(node, first)
 }
 
 fn declared_name(node: Node) -> Option<String> {
@@ -104,10 +97,6 @@ fn child_names(nodes: &[Node], first: &str) -> Vec<String> {
         }
     }
     names
-}
-
-pub fn is_name(node: Option<Node>, name: &str) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && node.name().as_deref() == Some(name))
 }
 
 fn property_identifier(member: Node) -> Option<String> {
@@ -182,8 +171,8 @@ fn passes_itself(call: Node, name: &str, first: &str) -> bool {
     let head = arguments.first().copied().flatten();
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"));
     WALK_CALLS.contains(&callee_name(call).unwrap_or_default().as_str())
-        && arguments.iter().any(|argument| is_name(*argument, name))
-        && (head.is_some_and(|head| is_name(Some(stripped(head)), first))
+        && arguments.iter().any(|argument| is_identifier(*argument, name))
+        && (head.is_some_and(|head| is_identifier(Some(stripped(head)), first))
             || callee.and_then(|callee| callee.node("object")).is_some_and(|object| is_part_or_whole(object, first)))
 }
 
@@ -231,7 +220,7 @@ fn is_visitor_object(object: Node) -> bool {
     }
     let Some(creator) = returning_function(object).and_then(|function| function.parent()) else { return false };
     (creator.is("Property") && property_name(creator).as_deref() == Some("create"))
-        || (creator.is("MethodDefinition") && !creator.flag("computed") && is_name(creator.node("key"), "create"))
+        || (creator.is("MethodDefinition") && !creator.flag("computed") && is_identifier(creator.node("key"), "create"))
 }
 
 fn type_name(node: Option<Node>) -> Option<String> {

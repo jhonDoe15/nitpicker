@@ -9,7 +9,7 @@ export function exceptionHint(rule: string, path: string, packageName?: string):
   return exceptionSentence(exceptionEntryText({ rule, path, ...packages }));
 }
 
-function isExceptionEntry(value: unknown): value is ExceptionEntry {
+export function isExceptionEntry(value: unknown): value is ExceptionEntry {
   return typeof fieldOf(value, 'rule') === 'string' && Array.isArray(fieldOf(value, 'paths'));
 }
 

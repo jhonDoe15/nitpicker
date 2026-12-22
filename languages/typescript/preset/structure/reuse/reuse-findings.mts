@@ -34,6 +34,7 @@ const sharedFactFindings: (
     readonly rules: readonly string[];
     readonly policy: unknown;
     readonly baseline?: unknown;
+    readonly withoutEngine?: 'notice' | 'javascript';
   },
 ) => Finding[] = untypedSharedFactFindings;
 
@@ -46,6 +47,8 @@ const REUSE_RULES = [
   'near-duplicate',
   'duplicate-branch',
   'result-slip',
+  'parallel-modules',
+  'repeated-key-table',
 ];
 const FEATURE_RULES = ['foreign-feature-persistence'];
 
@@ -160,6 +163,7 @@ export function reuseFindings(
       rules: REUSE_RULES,
       policy: { exceptions, layout: featureLayout },
       baseline,
+      withoutEngine: 'notice',
     }),
     ...sharedFactFindings(neutral, {
       language: 'typescript',

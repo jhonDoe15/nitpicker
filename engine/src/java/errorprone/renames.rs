@@ -1,5 +1,6 @@
 //! Error Prone's `SuggestedFixes.renameVariable`, `renameMethodWithInvocations` and `renameClassWithUses`: the declaration
 //! and every use of it in the file, for the fixes of IdentifierName.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::hierarchy::declared_method;
@@ -8,6 +9,7 @@ use super::values::value_name;
 use super::vars::{Named, named};
 use crate::engine::source::{ancestor, parent, walk};
 use crate::java::types::expr::Receiver;
+use crate::java::types::model::{ClassInfo, Method};
 use tree_sitter::Node;
 
 /// The class an object expression stands for as the receiver of a member.
@@ -51,9 +53,14 @@ pub enum Use<'t> {
 pub fn variable_uses<'t>(context: &Context, root: Node<'t>, matched: Node, name_node: Node) -> Vec<Use<'t>> {
     let name = context.text(name_node);
     let mut uses = Vec::new();
-    let field = parent(matched).is_some_and(|holder| matches!(holder.kind(), "field_declaration" | "constant_declaration"));
+    // A record component is a private field too: `spans.width` reads it from anywhere in the nest.
+    let record = parent(matched).and_then(parent).is_some_and(|owner| owner.kind() == "record_declaration");
+    let component = matched.kind() == "formal_parameter" && record;
+    let member = |holder: Node| matches!(holder.kind(), "field_declaration" | "constant_declaration");
+    let declared = parent(matched).is_some_and(member);
+    let field = component || declared;
     let class = if field { declaring_class(context, matched) } else { None };
-    walk(root, |node| match node.kind() {
+    walk(root, |node| match node.tag() {
         "identifier" if node.id() != name_node.id() && context.text(node) == name && value_name(node) => {
             if names_declaration(named(context, node), matched) {
                 uses.push(Use::Name(node));
@@ -107,14 +114,37 @@ pub fn rename_method(context: &Context, root: Node, method: Node, name_node: Nod
         }
         "method_reference" => {
             let (Some(qualifier), Some(last)) = (node.named_child(0), node.named_child((node.named_child_count().max(1) - 1) as u32)) else { return };
-            let alone = info.methods.iter().filter(|candidate| candidate.name == name).count() == 1;
-            if last.id() != qualifier.id() && context.text(last) == name && alone && receiver_class(context, qualifier).as_deref() == Some(info.name.as_str()) {
+            let own = receiver_class(context, qualifier).as_deref() == Some(info.name.as_str());
+            let named = last.id() != qualifier.id() && context.text(last) == name;
+            if named && own && refers_to(context, node, qualifier, info, declared) {
                 fix = select(std::mem::take(&mut fix), node, qualifier, "::", replacement);
             }
         }
         _ => {}
     });
     fix
+}
+
+/// Whether a method reference stands for the renamed method: the only method of that name, or the overload that
+/// the function it implements picks by its parameters (`Tools::run` as a two-argument function takes the
+/// `run(String, Object...)` overload, not `run(List)`).
+fn refers_to(context: &Context, reference: Node, qualifier: Node, info: &ClassInfo, declared: &Method) -> bool {
+    if info.methods.iter().filter(|candidate| candidate.name == declared.name).count() == 1 {
+        return true;
+    }
+    let index = context.resolver.index;
+    let Some(target) = context.resolver.type_of(reference) else { return false };
+    let Some((functional, function)) = index.functional_method(&target.name()) else { return false };
+    let map = index.member_map(&target, &functional.name);
+    let taken: Vec<_> = function.generic_parameters.iter().map(|kind| kind.substitute(&map)).collect();
+    if let Some(call) = super::reference_choice::chosen(context, reference, &taken) {
+        return call.declaring == info.name && call.method.parameters == declared.parameters;
+    }
+    let candidates = super::returns::referenced(context, qualifier, &declared.name, function.parameters.len());
+    let picked = |class: &ClassInfo, method: &Method| {
+        class.name == info.name && method.parameters == declared.parameters
+    };
+    matches!(candidates.as_slice(), [(class, method)] if picked(class, method))
 }
 
 pub fn rename_class(context: &Context, root: Node, class: Node, name_node: Node, replacement: &str) -> Fix {

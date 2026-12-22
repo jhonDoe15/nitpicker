@@ -41,7 +41,7 @@ type RunWithOptions = {
   readonly outputRoot?: string;
 };
 
-function runWith({ terminal, environment = {}, analyzers, outputRoot }: RunWithOptions = {}) {
+async function runWith({ terminal, environment = {}, analyzers, outputRoot }: RunWithOptions = {}) {
   const repository = createRepository({ 'quality-policy.json': policy() });
   writeFiles(repository.root, {
     'src/main/flagged.ts': findingLine(
@@ -50,7 +50,7 @@ function runWith({ terminal, environment = {}, analyzers, outputRoot }: RunWithO
   });
   const output = captureOutput(terminal === true ? { terminal } : {});
   const reports = outputRoot ?? makeOutputRoot();
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_: ['--base', repository.baseRef, '--output', reports],
     environment,
     currentProjectRoot: repository.root,
@@ -77,8 +77,8 @@ describe('console colour', () => {
   it.each<[string, RunWithOptions]>([
     ['a terminal', { terminal: true }],
     ['a pipe with FORCE_COLOR', { environment: { FORCE_COLOR: '1' } }],
-  ])('colours the summary on %s', (_name, options) => {
-    const { exitCode, stdout, baseRef } = runWith(options);
+  ])('colours the summary on %s', async (_name, options) => {
+    const { exitCode, stdout, baseRef } = await runWith(options);
 
     expect(exitCode).toBe(1);
     expect(stdout).toEqual(
@@ -97,8 +97,8 @@ describe('console colour', () => {
     ['a pipe', {}],
     ['a terminal with NO_COLOR', { terminal: true, environment: { NO_COLOR: '1' } }],
     ['a terminal with FORCE_COLOR=0', { terminal: true, environment: { FORCE_COLOR: '0' } }],
-  ])('writes plain text to %s', (_name, options) => {
-    const { exitCode, stdout, baseRef } = runWith(options);
+  ])('writes plain text to %s', async (_name, options) => {
+    const { exitCode, stdout, baseRef } = await runWith(options);
 
     expect(exitCode).toBe(1);
     expect(stdout).toEqual(expect.stringMatching(plainSummary(baseRef)));
@@ -106,8 +106,10 @@ describe('console colour', () => {
 });
 
 describe('relayed tool output', () => {
-  it('drops escape codes from finding messages and tool errors on the console and in reports', () => {
-    const { stdout, reports, baseRef } = runWith({ analyzers: [fakeAnalyzer(), colouredCrash()] });
+  it('drops escape codes from finding messages and tool errors on the console and in reports', async () => {
+    const { stdout, reports, baseRef } = await runWith({
+      analyzers: [fakeAnalyzer(), colouredCrash()],
+    });
     const reportNames = ['report.txt', 'new-findings.json', 'tool-errors.json', 'report.sarif'];
 
     expect(stdout).toEqual(
@@ -132,12 +134,12 @@ Full diagnostics: ${OUTPUT_ROOT}/report.txt
 });
 
 describe('diagnostics path', () => {
-  it('prints the report path relative to the current folder when it is inside it', () => {
+  it('prints the report path relative to the current folder when it is inside it', async () => {
     const outputRoot = makeOutputRoot();
     const previous = process.cwd();
     process.chdir(path.dirname(outputRoot));
     try {
-      const { stdout, baseRef } = runWith({ outputRoot });
+      const { stdout, baseRef } = await runWith({ outputRoot });
 
       expect(stdout).toEqual(expect.stringMatching(plainSummary(baseRef, 'reports')));
     } finally {

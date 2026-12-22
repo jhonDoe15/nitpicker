@@ -220,6 +220,24 @@ describe('comment labels', () => {
   itFiltersByLine(era, { lineOf }, { allowed: [1, 2, 3, 4], kept: [5, 6], subject: 'the label' });
 });
 
+describe('lines that cannot be read', () => {
+  const era = { ...finding('ERA001', 'Found commented-out code'), location: { line: 3 } };
+
+  it('asks for the line of a finding without a path as the empty path', () => {
+    const lineOf = (path: string) => (path === '' ? '# Raises: ValueError' : undefined);
+
+    expect(withoutAllowedForms([era], { lineOf })).toEqual([]);
+  });
+
+  it('keeps a finding whose line the reader cannot give', () => {
+    const lineOf = () => undefined;
+
+    expect(withoutAllowedForms([{ ...era, path: 'a.py' }], { lineOf })).toEqual([
+      { ...era, path: 'a.py' },
+    ]);
+  });
+});
+
 describe('other findings', () => {
   it('stay untouched, including those of other tools', () => {
     const rest = [

@@ -454,6 +454,7 @@
                         "data-clump",
                         "repeated-policy-decision",
                         "foreign-state-decision",
+                        "shallow-module",
                         "folder-depth-limit",
                         "structure/folder-depth-limit",
                         "class-methods-limit",
@@ -1667,7 +1668,10 @@
                     "disjoint-consumer-groups",
                     "data-clump",
                     "repeated-policy-decision",
-                    "foreign-state-decision"
+                    "foreign-state-decision",
+                    "shallow-module",
+                    "parallel-modules",
+                    "repeated-key-table"
                   ]
                 }
               }
@@ -1921,7 +1925,10 @@
                     "disjoint-consumer-groups",
                     "data-clump",
                     "repeated-policy-decision",
-                    "foreign-state-decision"
+                    "foreign-state-decision",
+                    "shallow-module",
+                    "parallel-modules",
+                    "repeated-key-table"
                   ]
                 }
               }
@@ -2153,6 +2160,7 @@
                             "data-clump",
                             "repeated-policy-decision",
                             "foreign-state-decision",
+                            "shallow-module",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2451,6 +2459,7 @@
                             "data-clump",
                             "repeated-policy-decision",
                             "foreign-state-decision",
+                            "shallow-module",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2913,6 +2922,7 @@
                         "data-clump",
                         "repeated-policy-decision",
                         "foreign-state-decision",
+                        "shallow-module",
                         "folder-depth-limit",
                         "structure/folder-depth-limit",
                         "class-methods-limit",
@@ -3119,6 +3129,7 @@
                             "data-clump",
                             "repeated-policy-decision",
                             "foreign-state-decision",
+                            "shallow-module",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3360,6 +3371,7 @@
                             "data-clump",
                             "repeated-policy-decision",
                             "foreign-state-decision",
+                            "shallow-module",
                             "unused-dependency",
                             "dead-code/unused-dependency"
                           ]
@@ -3727,7 +3739,14 @@
         "disjoint-consumer-groups",
         "data-clump",
         "repeated-policy-decision",
-        "foreign-state-decision"
+        "foreign-state-decision",
+        "shallow-module",
+        "parallel-modules",
+        "structure/parallel-modules",
+        "facts/parallel-modules",
+        "repeated-key-table",
+        "structure/repeated-key-table",
+        "facts/repeated-key-table"
       ]
     }
   }

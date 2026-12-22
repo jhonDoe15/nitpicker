@@ -3,10 +3,10 @@
 //! `findVariable` finds it, along the scope chain.
 pub mod leaves;
 
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value, View};
 pub use crate::typescript::rules::writes::syntax::{member_name, static_key, string_value, unwrapped};
+use crate::typescript::rules::support::nodes::unwrap;
 
 const MAX_RESOLVE_DEPTH: usize = 8;
 const SPREAD_ROUNDS: usize = 8;

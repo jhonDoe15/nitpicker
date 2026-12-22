@@ -153,6 +153,48 @@ describe.skipIf(process.platform === 'win32')('runGuards forbiddenapis', () => {
     );
   });
 
+  it('leaves forbiddenapis unstarted when the engine writes the report', () => {
+    const root = workspace();
+    fakeJava(root, 2);
+    const home = path.join(root, 'jdk');
+    mkdirSync(path.join(home, 'jmods'));
+    const engine = path.join(root, 'engine');
+    writeFileSync(
+      engine,
+      [
+        '#!/bin/sh',
+        '[ "$1" = forbidden-apis ] || exit 3',
+        'while [ $# -gt 0 ]; do [ "$1" = --out ] && out="$2"; shift; done',
+        'printf "from the engine\\n" > "$out"',
+      ].join('\n'),
+    );
+    chmodSync(engine, 0o755);
+    const { module, reportDir } = moduleOf(root, ['demo/App.class']);
+    writeFileSync(
+      path.join(reportDir, 'forbidden-apis-engine-log.txt'),
+      'forbiddenapis runs: old\n',
+    );
+
+    runGuards(
+      {
+        module,
+        reportDir,
+        tools: TOOLS,
+        classpaths: { mainCompile: [], testCompile: [], dependencies: [] },
+        environment: { NITPICKER_ENGINE: engine, JAVA_HOME: home },
+      },
+      { projectRoot: root, baselineRoot: undefined, reactor: [] },
+    );
+
+    expect(readFileSync(path.join(reportDir, 'forbidden-apis.txt'), 'utf8')).toBe(
+      'from the engine\n',
+    );
+    expect(readFileSync(path.join(reportDir, 'forbidden-apis-engine-log.txt'), 'utf8')).toBe(
+      'the engine wrote this report\n',
+    );
+    expect(existsSync(path.join(root, 'java-arguments'))).toBe(false);
+  });
+
   it('fails with the tool output when forbiddenapis exits with any other status', () => {
     const root = workspace();
     fakeJava(root, 2);

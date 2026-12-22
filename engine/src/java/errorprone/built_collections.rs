@@ -1,10 +1,12 @@
 //! Checks on how collections are built.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
-use super::shape::{arguments, parts, preferred, stripped};
+use super::shape::{arguments, preferred, stripped};
 use super::Context;
 use crate::engine::source::{ancestor, children, parent};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 struct Kind {
     collection: &'static str,
@@ -23,7 +25,7 @@ fn mutation_arguments<'t>(context: &Context, statement: Node<'t>, kind: &Kind) -
     if statement.kind() != "expression_statement" {
         return None;
     }
-    let call = parts(statement).into_iter().next().filter(|call| call.kind() == "method_invocation")?;
+    let call = code_children(statement).into_iter().next().filter(|call| call.kind() == "method_invocation")?;
     if call.child_by_field_name("name").is_none_or(|name| context.text(name) != kind.mutator) {
         return None;
     }
@@ -63,7 +65,7 @@ fn enclosing<'t>(context: &Context, creation: Node<'t>, kind: &Kind) -> Enclosin
                 break;
             }
             "return_statement" => {
-                found.to_replace = parts(holder).into_iter().next();
+                found.to_replace = code_children(holder).into_iter().next();
                 found.type_tree = ancestor(holder, &["method_declaration"]).and_then(|method| method.child_by_field_name("type"));
                 break;
             }
@@ -80,7 +82,7 @@ fn replacement(context: &Context, creation: Node, kind: &Kind, lines: &[String])
             .child_by_field_name("type")
             .filter(|kind| kind.kind() == "generic_type")
             .and_then(|generic| children(generic).into_iter().find(|part| part.kind() == "type_arguments"))
-            .map(|list| parts(list).iter().map(|part| context.text(*part)).collect::<Vec<_>>().join(", "))
+            .map(|list| code_children(list).iter().map(|part| context.text(*part)).collect::<Vec<_>>().join(", "))
             .map(|joined| format!("<{joined}>"))
             .unwrap_or_default();
         let puts: String = lines.iter().map(|line| format!(".put({line})")).collect();
@@ -92,7 +94,7 @@ fn replacement(context: &Context, creation: Node, kind: &Kind, lines: &[String])
 fn fix_for(context: &Context, creation: Node, block: Node, kind: &Kind) -> Option<Fix> {
     let mut lines = Vec::new();
     let mut null_argument = false;
-    for statement in parts(block) {
+    for statement in code_children(block) {
         let args = mutation_arguments(context, statement, kind)?;
         null_argument |= args.iter().any(|arg| arg.kind() == "null_literal");
         let shown: Vec<&str> = args.iter().map(|arg| context.text(stripped(*arg))).collect();
@@ -122,11 +124,11 @@ fn fix_for(context: &Context, creation: Node, block: Node, kind: &Kind) -> Optio
 const DOUBLE_BRACE: &str = "Prefer collection factory methods or builders to the double-brace initialization pattern.";
 
 pub fn double_brace_initialization(context: &Context, node: Node) {
-    if node.kind() != "object_creation_expression" {
+    if node.tag() != "object_creation_expression" {
         return;
     }
     let Some(body) = children(node).into_iter().find(|part| part.kind() == "class_body") else { return };
-    let members = parts(body);
+    let members = code_children(body);
     if members.len() != 1 || members[0].kind() != "block" {
         return;
     }

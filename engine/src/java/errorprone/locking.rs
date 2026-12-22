@@ -1,9 +1,11 @@
 //! Checks on locks: synchronizing on a field that can change, and `Lock.lock` that is not guarded by a `try`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::types::model::flag;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 const SYNCHRONIZED: &str = "Synchronizing on non-final fields is not safe: if the field is ever updated, different threads may end up locking on different objects.";
 const LAZY_INIT: &str = "com.google.errorprone.annotations.concurrent.LazyInit";
@@ -26,7 +28,7 @@ fn lazy_init(context: &Context, declaring: &str, name: &str) -> bool {
 }
 
 pub fn synchronize_on_non_final_field(context: &Context, node: Node) {
-    if node.kind() != "synchronized_statement" {
+    if node.tag() != "synchronized_statement" {
         return;
     }
     let Some(held) = named_children(node).into_iter().find(|part| part.kind() == "parenthesized_expression") else { return };
@@ -46,14 +48,10 @@ const LOCK: &str = "java.util.concurrent.locks.Lock#lock(_*)";
 const UNLOCK: &str = "java.util.concurrent.locks.Lock#unlock(_*)";
 
 fn is_call(context: &Context, node: Node, name: &str, signature: &str) -> bool {
-    node.kind() == "method_invocation"
+    node.tag() == "method_invocation"
         && node.child_by_field_name("name").is_some_and(|part| context.text(part) == name)
         && node.child_by_field_name("arguments").is_some()
         && context.resolver.matches_sig(node, signature)
-}
-
-fn statements<'t>(block: Node<'t>) -> Vec<Node<'t>> {
-    named_children(block).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
 }
 
 fn same_source(context: &Context, node: Node, lockee: Node) -> bool {
@@ -70,7 +68,7 @@ fn scan_released(context: &Context, node: Node, lockee: Node) -> Option<bool> {
         "method_invocation" if is_call(context, node, "unlock", UNLOCK) => Some(same_source(context, node, lockee)),
         "block" | "constructor_body" => {
             let mut result: Option<bool> = None;
-            for (at, statement) in statements(node).into_iter().enumerate() {
+            for (at, statement) in code_children(node).into_iter().enumerate() {
                 let next = scan_released(context, statement, lockee);
                 result = if at == 0 {
                     next
@@ -111,7 +109,7 @@ pub fn lock_not_before_try(context: &Context, node: Node) {
     }
     let Some(statement) = parent(node).filter(|holder| holder.kind() == "expression_statement") else { return };
     let Some(block) = parent(statement).filter(|holder| matches!(holder.kind(), "block" | "constructor_body")) else { return };
-    let list = super::lombok_wrapping::cleanup_group(context, &statements(block), statement);
+    let list = super::lombok_wrapping::cleanup_group(context, &code_children(block), statement);
     let Some(index) = list.iter().position(|part| *part == statement) else { return };
     if list.get(index + 1).is_some_and(|next| is_try(*next)) {
         return;
@@ -129,7 +127,7 @@ pub fn lock_not_before_try(context: &Context, node: Node) {
     let enclosing = enclosing.filter(|up| is_try(*up));
     if let Some(tried) = enclosing.filter(|tried| releases_try(context, *tried, lockee)) {
         let message = format!("Prefer obtaining the lock for {name} outside the try block. That way, if #lock throws, the lock is not erroneously released.");
-        let first = tried.child_by_field_name("body").map(statements).and_then(|body| body.first().copied());
+        let first = tried.child_by_field_name("body").map(code_children).and_then(|body| body.first().copied());
         let mut fixes = Vec::new();
         if first == Some(statement) {
             let fix = Fix::replace(statement.start_byte(), statement.end_byte(), "").insert(tried.start_byte(), context.text(statement));
@@ -141,7 +139,7 @@ pub fn lock_not_before_try(context: &Context, node: Node) {
     for later in &list[index + 1..] {
         if is_try(*later) && releases_try(context, *later, lockee) {
             let Some(body) = later.child_by_field_name("body") else { return };
-            let Some(first) = statements(body).first().copied() else { return };
+            let Some(first) = code_children(body).first().copied() else { return };
             let text = &context.file.text[later.start_byte()..first.start_byte()];
             let fix = Fix::replace(later.start_byte(), first.start_byte(), "").insert(statement.end_byte(), text);
             let message = "Prefer locking *immediately* before the try block which releases the lock to avoid the possibility of any intermediate statements throwing.";

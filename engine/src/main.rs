@@ -1,4 +1,5 @@
 mod cli;
+mod context;
 mod custom;
 mod engine;
 mod java;
@@ -41,8 +42,8 @@ fn main() {
     let (command, rest) = cli::command(std::env::args().skip(1).collect());
     engine::guard::start().unwrap_or_else(|problem| cli::fail(&problem));
     let work = std::thread::Builder::new().stack_size(engine::guard::STACK).spawn(move || run(command, &rest));
-    if work.map_err(|problem| cli::fail(&format!("no work thread: {problem}"))).and_then(|work| work.join()).is_err() {
-        std::process::exit(101);
+    if let Err(payload) = work.map_err(|problem| cli::fail(&format!("no work thread: {problem}"))).and_then(|work| work.join()) {
+        std::process::exit(payload.downcast::<engine::stop::Stop>().map_or(engine::stop::PANICKED, |stopped| stopped.status));
     }
 }
 
@@ -50,6 +51,8 @@ fn run(command: &str, rest: &[String]) {
     match command {
         "java" => cli::java::run(rest),
         "rust" => rust::cli::run(rest),
+        "structure" => cli::facts::structure(rest),
+        "reuse" => cli::facts::reuse(rest),
         "rust-structure" => rust::cli::structure(rest),
         "rust-reuse" => rust::cli::reuse(rest),
         "typescript-lint" => cli::typescript::lint(rest),
@@ -69,12 +72,19 @@ fn run(command: &str, rest: &[String]) {
         "cpd" => java::cpd::run(rest),
         "java-structure" => java::structure::run(rest),
         "java-reuse" => cli::java::reuse(rest),
+        "java-module" => java::module::run(rest),
+        "session" => engine::session::run(rest, &java::module::unit::UNITS),
+        "java-requests" => cli::java::requests::run(rest),
         "java-design-facts" => java::design_facts::run(rest),
+        "context" => context::command::run(rest),
         "effects" => java::effects::run(rest),
         "spring-arch" => java::spring_arch::run(rest),
+        "forbidden-apis" => java::forbidden_apis::run(rest),
+        "java-class-edges" => java::class_graph::run(rest),
         "typescript-estree" => cli::typescript::estree(rest),
         "typescript-gather-sources" => typescript::imports::gather::run(rest),
         "typescript-knip-plugins" => typescript::knip::run(rest),
+        "typescript-knip-installed" => typescript::knip::installed::run(rest),
         "typescript-knip-unused-files" => typescript::knip::unused_files::run(rest),
         "typescript-knip-unused-exports" => typescript::knip::unused_exports::run(rest),
         "typescript-knip-script-inputs" => typescript::knip::scripts::run_lines(),

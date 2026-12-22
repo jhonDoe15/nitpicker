@@ -74,7 +74,13 @@ pub const DEBUG: &[Debug] = &[
     debug("estree-view", "", "=json|compare: build the ESTree view from oxc's JSON text as before, or both and name differences"),
     debug("effects-stats", "", "=<file>: the decoded classes and summaries an effects run still holds after each module"),
     debug("effects-view", "", "=consumer: effects analyses each module of a build on its own, as the removed Java pass did"),
+    debug("module-view", "", "=separate: java-module runs each family as its own call would, one after another, for comparing"),
+    debug("typed-idle-release", "", "=<ms>: the typed server lets go of its last project after this long without a call (default 2000, 0: never)"),
+    debug("build-stats", "", "=<file>: session writes one JSON line per unit: memory, families' times, units in flight, store totals"),
 ];
+
+/// The switches that change what the process reports about itself, not what a request writes.
+const OWN: &[&str] = &["build-stats"];
 
 #[derive(Default)]
 struct Store {
@@ -138,6 +144,19 @@ pub fn take(command: &str, args: Vec<String>) -> Result<Vec<String>, String> {
     Ok(rest)
 }
 
+/// Everything that decides what a request writes besides the request itself: the settings and the debug switches,
+/// the working folder relative paths resolve in, and `JAVA_HOME`. A session serves only callers whose fingerprint is
+/// its own.
+pub fn fingerprint() -> String {
+    let store = store();
+    let mut given: Vec<(&str, &Vec<String>)> = store.given.iter().map(|(flag, values)| (*flag, values)).collect();
+    given.sort();
+    let mut debug: Vec<(&str, &String)> = store.debug.iter().filter(|(name, _)| !OWN.contains(name)).map(|(name, value)| (*name, value)).collect();
+    debug.sort();
+    let folder = std::env::current_dir().map(|folder| folder.display().to_string()).unwrap_or_default();
+    serde_json::json!({ "settings": given, "debug": debug, "folder": folder, "javaHome": std::env::var("JAVA_HOME").ok() }).to_string()
+}
+
 /// `name[=value],...`; a part that names no switch belongs to the value before it (`steps=A.java:3,B.java:4`).
 fn switches(listed: &str) -> Result<Vec<(&'static str, String)>, String> {
     let mut found: Vec<(&'static str, String)> = Vec::new();
@@ -157,9 +176,19 @@ fn switches(listed: &str) -> Result<Vec<(&'static str, String)>, String> {
     Ok(found)
 }
 
+/// Every value of a setting, as given; for the flags of a request, which are read from the request.
+pub(crate) fn given(flag: &str) -> Option<&'static Vec<String>> {
+    store().given.get(flag)
+}
+
+fn build_wide(flag: &str) -> Option<&'static Vec<String>> {
+    assert!(!super::request::PER_REQUEST.contains(&flag), "{flag} is a setting of the request: read it from Options::request");
+    given(flag)
+}
+
 /// The value of a setting given last, `""` for a switch that is on.
 pub fn text(flag: &str) -> Option<&'static str> {
-    store().given.get(flag).and_then(|values| values.last()).map(String::as_str)
+    build_wide(flag).and_then(|values| values.last()).map(String::as_str)
 }
 
 pub fn on(flag: &str) -> bool {
@@ -168,13 +197,19 @@ pub fn on(flag: &str) -> bool {
 
 /// The comma-separated names of a setting, every time it was given.
 pub fn names(flag: &str) -> Option<Vec<String>> {
-    let values = store().given.get(flag)?;
+    split_names(build_wide(flag)?)
+}
+
+pub(super) fn split_names(values: &[String]) -> Option<Vec<String>> {
     Some(values.iter().flat_map(|value| value.split(',')).map(str::trim).filter(|name| !name.is_empty()).map(String::from).collect())
 }
 
 /// The paths of a setting, split like a class path, every time it was given.
 pub fn paths(flag: &str) -> Vec<PathBuf> {
-    let Some(values) = store().given.get(flag) else { return Vec::new() };
+    build_wide(flag).map(|values| split_paths(values)).unwrap_or_default()
+}
+
+pub(super) fn split_paths(values: &[String]) -> Vec<PathBuf> {
     values.iter().flat_map(std::env::split_paths).filter(|path| !path.as_os_str().is_empty()).collect()
 }
 

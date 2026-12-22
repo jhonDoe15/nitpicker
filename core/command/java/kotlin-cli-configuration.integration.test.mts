@@ -30,12 +30,12 @@ describe('nitpicker with "preset": "kotlin" configuration', () => {
     const added = {
       'detekt.txt': `Legacy magic number\n${callRule} :: ${forbidden}\n`,
     };
-    it('fails a new finding of a one-way rule and hands it the allowed form and the exception route', () => {
+    it('fails a new finding of a one-way rule and hands it the allowed form and the exception route', async () => {
       const root = kotlinRepository();
       writeFiles(root, added);
       commit(root, 'add a forbidden call');
 
-      const result = run(root);
+      const result = await run(root);
 
       expect(result.exitCode, result.text).toBe(1);
       expect(result.json('new-findings.json')).toEqual([
@@ -52,31 +52,31 @@ describe('nitpicker with "preset": "kotlin" configuration', () => {
         },
       ]);
     });
-    it('passes the same change when nitpicker.config.json lists an exception for the path', () => {
+    it('passes the same change when nitpicker.config.json lists an exception for the path', async () => {
       const root = kotlinRepository({ 'nitpicker.config.json': withExceptions([exception]) });
       writeFiles(root, added);
       commit(root, 'add a forbidden call');
 
-      const result = run(root);
+      const result = await run(root);
 
       expect(result.exitCode, result.text).toBe(0);
     });
-    it('does not lift the rule for another path', () => {
+    it('does not lift the rule for another path', async () => {
       const other = { ...exception, paths: ['src/main/kotlin/other/**'] };
       const root = kotlinRepository({ 'nitpicker.config.json': withExceptions([other]) });
       writeFiles(root, added);
       commit(root, 'add a forbidden call');
 
-      const result = run(root);
+      const result = await run(root);
 
       expect(result.exitCode, result.text).toBe(1);
     });
-    it('rejects an exception for a rule that no kotlin finding prints', () => {
+    it('rejects an exception for a rule that no kotlin finding prints', async () => {
       const root = kotlinRepository({
         'nitpicker.config.json': withExceptions([{ ...exception, rule: 'MagicNumber' }]),
       });
 
-      const result = run(root);
+      const result = await run(root);
 
       expect(result.exitCode).toBe(2);
       expect(result.output.err).toBe(
@@ -86,7 +86,7 @@ describe('nitpicker with "preset": "kotlin" configuration', () => {
   });
   it.each([undefined, 'none'])(
     'runs no format check for a project without a detected formatter (kotlin.formatter %s)',
-    (formatter) => {
+    async (formatter) => {
       const root = kotlinRepository({ 'nitpicker.config.json': kotlinConfig(formatter) });
       writeFiles(root, {
         'ktlint.txt': 'standard:no-wildcard-imports|Wildcard import\n',
@@ -94,12 +94,12 @@ describe('nitpicker with "preset": "kotlin" configuration', () => {
       });
       commit(root, 'violate every formatter');
 
-      const result = run(root);
+      const result = await run(root);
 
       expect(result.exitCode, result.text).toBe(0);
     },
   );
-  it('reports a raised legacy allowance under the kotlin analyzer', () => {
+  it('reports a raised legacy allowance under the kotlin analyzer', async () => {
     const inventory = (count: number) =>
       `${JSON.stringify({
         sites: [
@@ -115,7 +115,7 @@ describe('nitpicker with "preset": "kotlin" configuration', () => {
     writeFiles(root, { 'nitpicker.legacy.json': inventory(2) });
     commit(root, 'raise the allowance');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(result.json('new-findings.json')).toEqual([

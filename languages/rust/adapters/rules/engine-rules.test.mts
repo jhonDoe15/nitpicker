@@ -64,7 +64,7 @@ describe('rustRuleFindings', () => {
         message: 'In tests.',
       },
     ];
-    const rows = rustRuleFindings(given, [LIB, TESTS], reporting(found, calls));
+    const rows = rustRuleFindings(given, [LIB, TESTS], { run: reporting(found, calls) });
 
     const folder = path.join(given.targetDirectory, 'rust-rules');
     expect(calls[0]).toEqual([
@@ -73,6 +73,7 @@ describe('rustRuleFindings', () => {
       path.join(folder, 'files.txt'),
       '--rules',
       RUST_RULE_IDS.join(','),
+      '--depth',
       '--out',
       path.join(folder, 'findings.json'),
     ]);
@@ -91,12 +92,16 @@ describe('rustRuleFindings', () => {
       throw new Error('ran');
     };
 
-    expect(rustRuleFindings(context('off'), [LIB], never)).toEqual([]);
+    expect(rustRuleFindings(context('off'), [LIB], { run: never })).toEqual([]);
     expect(() =>
-      rustRuleFindings(context(process.execPath), [LIB], () => ({ status: 2, stderr: 'broken\n' })),
+      rustRuleFindings(context(process.execPath), [LIB], {
+        run: () => ({ status: 2, stderr: 'broken\n' }),
+      }),
     ).toThrow('the Rust rules did not run: broken');
     expect(() =>
-      rustRuleFindings(context(process.execPath), [LIB], () => ({ status: undefined, stderr: '' })),
+      rustRuleFindings(context(process.execPath), [LIB], {
+        run: () => ({ status: undefined, stderr: '' }),
+      }),
     ).toThrow('the engine did not start or timed out');
   });
 
@@ -104,10 +109,12 @@ describe('rustRuleFindings', () => {
     const handedBack = [{ file: 'src/lib.rs', rules: ['*'], reason: 'unparsed' }];
 
     expect(() =>
-      rustRuleFindings(context(process.execPath), [LIB], reporting([], [], handedBack)),
+      rustRuleFindings(context(process.execPath), [LIB], { run: reporting([], [], handedBack) }),
     ).toThrow('the Rust rules could not check src/lib.rs (unparsed)');
     expect(() =>
-      rustRuleFindings(context(process.execPath), [LIB], () => ({ status: 0, stderr: '' })),
+      rustRuleFindings(context(process.execPath), [LIB], {
+        run: () => ({ status: 0, stderr: '' }),
+      }),
     ).toThrow('the engine wrote no report');
   });
 
@@ -117,7 +124,7 @@ describe('rustRuleFindings', () => {
       return { status: 0, stderr: '' };
     };
 
-    expect(() => rustRuleFindings(context(process.execPath), [LIB], notAReport)).toThrow(
+    expect(() => rustRuleFindings(context(process.execPath), [LIB], { run: notAReport })).toThrow(
       'the engine report has no schemaVersion',
     );
   });
@@ -131,7 +138,7 @@ describe('rustRuleFindings', () => {
       message: 'Sliced.',
     });
     const rowsOf = (found: readonly unknown[], sources: readonly RustSource[]) =>
-      rustRuleFindings(context(process.execPath), sources, reporting(found, [])).map(
+      rustRuleFindings(context(process.execPath), sources, { run: reporting(found, []) }).map(
         ({ identity }) => identity,
       );
 
@@ -145,5 +152,37 @@ describe('rustRuleFindings', () => {
     expect(unknownFile).toEqual(pastEnd);
     expect(blankLine).toEqual(unknownFile);
     expect(sameLine).not.toEqual(unknownFile);
+  });
+
+  it('appends the shallow modules of the report, unless the project excepts them', () => {
+    const depth = [
+      {
+        package: 'shop',
+        file: 'src/lib.rs',
+        line: 1,
+        files: 1,
+        interfaceMembers: 4,
+        interface: 12,
+        implementation: 4,
+        bodies: 4,
+        thinBodies: 4,
+        passThroughs: 4,
+        depth: 0.33,
+        shallow: true,
+      },
+    ];
+    const run: EngineRun = (argumentList) => {
+      writeFileSync(
+        argumentList[argumentList.indexOf('--out') + 1] ?? '',
+        JSON.stringify({ schemaVersion: 1, findings: [], handBacks: [], depth }),
+      );
+      return { status: 0, stderr: '' };
+    };
+    const exceptions = [{ rule: 'shallow-module', paths: [LIB.path], reason: 'facade' }];
+    const given = context(process.execPath);
+    expect(rustRuleFindings(given, [LIB], { run }).map(({ rule }) => rule)).toEqual([
+      'shallow-module',
+    ]);
+    expect(rustRuleFindings(given, [LIB], { run, policy: { exceptions } })).toEqual([]);
   });
 });

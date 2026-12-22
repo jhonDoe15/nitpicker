@@ -1,22 +1,23 @@
 //! Checks on catch clauses, labels and `finalize`: CatchAndPrintStackTrace, InterruptedInCatchBlock, LabelledBreakTarget, Finalize.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::fixes::Fix;
-use super::unused::statements;
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::helpers::has_modifier;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 const CATCH_AND_PRINT: &str = "Logging or rethrowing exceptions should usually be preferred to catching and calling printStackTrace";
 const INTERRUPTED: &str = "Did you mean to call Thread.currentThread().interrupt() instead of Thread.interrupted()?";
 
 pub fn catch_and_print_stack_trace(context: &Context, node: Node) {
-    if node.kind() != "catch_clause" {
+    if node.tag() != "catch_clause" {
         return;
     }
     let Some(body) = node.child_by_field_name("body") else { return };
-    let [only] = statements(body)[..] else { return };
+    let [only] = code_children(body)[..] else { return };
     if only.kind() != "expression_statement" {
         return;
     }
@@ -56,7 +57,7 @@ fn value_unused(context: &Context, call: Node) -> bool {
 }
 
 pub fn interrupted_in_catch_block(context: &Context, node: Node) {
-    if node.kind() != "catch_clause" {
+    if node.tag() != "catch_clause" {
         return;
     }
     let kinds = caught_types(context, node);
@@ -78,7 +79,7 @@ pub fn interrupted_in_catch_block(context: &Context, node: Node) {
 }
 
 pub fn labelled_break_target(context: &Context, node: Node) {
-    if node.kind() != "labeled_statement" {
+    if node.tag() != "labeled_statement" {
         return;
     }
     let body = named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).nth(1);
@@ -97,7 +98,7 @@ fn finalize_visible(method: Node) -> bool {
 }
 
 pub fn finalize(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "finalize") {
+    if node.tag() != "method_declaration" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "finalize") {
         return;
     }
     if node.child_by_field_name("parameters").is_some_and(|list| list.named_child_count() > 0) {

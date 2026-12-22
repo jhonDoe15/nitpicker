@@ -1,4 +1,5 @@
 //! Joda-Time checks: JodaInstantWithMillis, JodaNewPeriod, JodaPlusMinusLong and JodaTimeConverterManager.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::date_format::inside_joda;
 use super::fixes::Fix;
@@ -20,7 +21,7 @@ fn call_receiver(call: Node) -> Option<Node> {
 }
 
 pub fn joda_instant_with_millis(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || name_text(context, node) != "withMillis" {
+    if node.tag() != "method_invocation" || name_text(context, node) != "withMillis" {
         return;
     }
     if !instance_on_exact_class(context, node, "org.joda.time.Instant", &["withMillis"]) || !parameters_are(context, node, &["long"]) || inside_joda(context) {
@@ -49,7 +50,7 @@ fn period_constructor(context: &Context, creation: Node) -> Option<Vec<Type>> {
 }
 
 pub fn joda_new_period(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let unit = name_text(context, node);
@@ -78,7 +79,7 @@ pub fn joda_new_period(context: &Context, node: Node) {
 const PLUS_MINUS_TYPES: [&str; 4] = ["org.joda.time.DateMidnight", "org.joda.time.DateTime", "org.joda.time.Duration", "org.joda.time.Instant"];
 
 pub fn joda_plus_minus_long(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !matches!(name_text(context, node), "plus" | "minus") {
+    if node.tag() != "method_invocation" || !matches!(name_text(context, node), "plus" | "minus") {
         return;
     }
     if !PLUS_MINUS_TYPES.iter().any(|owner| instance_on_exact_class(context, node, owner, &["plus", "minus"])) || !parameters_are(context, node, &["long"]) || inside_joda(context) {
@@ -98,7 +99,7 @@ pub fn joda_plus_minus_long(context: &Context, node: Node) {
 }
 
 pub fn joda_time_converter_manager(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !static_on_class(context, node, "org.joda.time.convert.ConverterManager", &["getInstance"]) || inside_joda(context) {
+    if node.tag() != "method_invocation" || !static_on_class(context, node, "org.joda.time.convert.ConverterManager", &["getInstance"]) || inside_joda(context) {
         return;
     }
     let message = "Joda-Time's ConverterManager makes the semantics of DateTime/Instant/etc construction subject to global static state. If you need to define your own converters, use a helper.";

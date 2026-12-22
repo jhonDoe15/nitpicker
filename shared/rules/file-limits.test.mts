@@ -224,6 +224,45 @@ describe('files per folder', () => {
     expect(root?.message).toContain('"paths":["*"]');
   });
 
+  it('skips generated output under build/generated but still checks hand-written build folders', () => {
+    expect(
+      summary(
+        evaluate([
+          ...files('app/build/generated/sources/codegen/org/example', 143),
+          ...files('build/generated/src/main/java/org/example', 9),
+          source('app/build/generated/out/Big.java', lines(900)),
+          source('app/build/generated/out/Long.java', `${'y'.repeat(200)}\n`),
+          ...files('app/build/tmp/notes', 7),
+          ...files('shared/reference/build', 7),
+          source('shared/reference/build/Big.mts', lines(900)),
+          source('shared/reference/build/Long.mts', `${'y'.repeat(200)}\n`),
+        ]),
+      ),
+    ).toEqual([
+      {
+        rule: 'file-lines-limit',
+        path: 'shared/reference/build/Big.mts',
+        identity: 'file-lines:900',
+      },
+      {
+        rule: 'line-length-limit',
+        path: 'shared/reference/build/Long.mts',
+        identity: 'line:8ca9bfd43d61bf0ab214f1b7:occurrence:1',
+        line: 1,
+      },
+      {
+        rule: 'folder-files-limit',
+        path: 'app/build/tmp/notes',
+        identity: 'folder-files:source:7',
+      },
+      {
+        rule: 'folder-files-limit',
+        path: 'shared/reference/build',
+        identity: 'folder-files:source:9',
+      },
+    ]);
+  });
+
   it('skips test data under fixtures folders', () => {
     expect(
       evaluate([

@@ -35,13 +35,14 @@ pub struct Elsewhere {
     run: u64,
     dereferences: RwLock<HashMap<Key, u64>>,
     never_null: RwLock<HashMap<Key, bool>>,
+    halts: RwLock<HashMap<Key, bool>>,
     /// What the methods of the run do with the values they are handed, for the taint patterns.
     pub taint: super::super::taint::Summaries,
 }
 
 impl Default for Elsewhere {
     fn default() -> Self {
-        Elsewhere { run: RUNS.fetch_add(1, Ordering::Relaxed), dereferences: RwLock::default(), never_null: RwLock::default(), taint: Default::default() }
+        Elsewhere { run: RUNS.fetch_add(1, Ordering::Relaxed), dereferences: RwLock::default(), never_null: RwLock::default(), halts: RwLock::default(), taint: Default::default() }
     }
 }
 
@@ -120,5 +121,11 @@ impl Elsewhere {
     /// Whether a method of another source file of the run never returns null, when another file declares it.
     pub fn never_null(&self, project: &JavaProject, call: &Call) -> Option<bool> {
         self.ask(project, call, &self.never_null, false, |shared, call| (shared.never_null(call), Vec::new()))
+    }
+
+    /// Whether a method of another source file of the run always throws, when another file declares it. Its overrides
+    /// are left to the caller: which of them a call may run depends on the receiver, and the answer is kept per method.
+    pub fn halts(&self, project: &JavaProject, call: &Call) -> Option<bool> {
+        self.ask(project, call, &self.halts, false, |shared, call| (shared.context.named_halts(call), Vec::new()))
     }
 }

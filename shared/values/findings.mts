@@ -28,10 +28,12 @@ export type ReportEntry = {
   readonly [field: string]: unknown;
 };
 
+export type RunNote = { readonly tool: string; readonly message: string };
+
 export type AnalyzerReport = {
   readonly findings: readonly Finding[];
   readonly moduleImports?: readonly { readonly from: string; readonly to: string }[];
-  readonly runNotes?: readonly { readonly tool: string; readonly message: string }[];
+  readonly runNotes?: readonly RunNote[];
 };
 
 export type ReportData = {

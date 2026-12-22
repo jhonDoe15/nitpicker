@@ -1,0 +1,28 @@
+# every kind
+@defaultMessage plain: a default message
+java.lang.System#out
+java.lang.System#err @ own message wins
+java.util.Vector
+java.util.Collections#EMPTY_LIST
+java.lang.String#toLowerCase()
+java.lang.String#<init>(**)
+java.lang.String#<init>(java.lang.String)
+java.io.PrintStream#println(**)
+java.io.PrintStream#print(java.lang.String)
+java.lang.invoke.MethodHandle#invokeExact(**)
+java.lang.invoke.MethodHandle#invoke(java.lang.Object[])
+java.io.File#separator
+fx.Uses$HasConst#CONST
+fx.Marker
+fx.TypeMark
+fx.Hidden
+java.lang.Deprecated
+java.lang.FunctionalInterface
+java.lang.SafeVarargs
+java.util.function.Supplier
+java.lang.Runnable
+java.lang.Iterable
+java.util.AbstractList
+@ignoreMissingClasses
+does.not.Exist
+does.not.Exist#foo()

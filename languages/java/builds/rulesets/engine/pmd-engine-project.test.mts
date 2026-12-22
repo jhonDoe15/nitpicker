@@ -1,3 +1,4 @@
+import { contextMarkRules } from './marks/context-marks.mts';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -88,8 +89,26 @@ describe('pmdRulesetsWithEngine with a project ruleset', () => {
         vouch: false,
       },
       { ...xpathRule('Theirs'), exclude: [], vouch: true },
+      ...contextMarkRules(),
     ]);
     expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(true);
+  });
+
+  it('leaves every rule to PMD without a notice when the engine is off and the project ruleset keeps them there', () => {
+    const { plan } = projectSetup('');
+    const [project = ''] = plan.project;
+    writeFileSync(project, `${HEAD}<rule ref="custom/rules.xml"/></ruleset>`);
+    const { lines, log } = logged();
+
+    const rulesets = pmdRulesetsWithEngine(
+      plan,
+      { NITPICKER_ENGINE: 'off' },
+      { run: engineWriting(NO_FINDINGS, []), loadCheck: loadsFine, log },
+    );
+
+    expect(rulesets).toEqual(plan.rulesets);
+    expect(lines).toEqual([]);
+    expect(existsSync(path.join(plan.reportDir, 'engine-notice-pmd.json'))).toBe(false);
   });
 
   it.each(['unresolvable', 'format', 'double', 'java', 'several'])(

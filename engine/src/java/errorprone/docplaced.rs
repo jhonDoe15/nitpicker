@@ -1,5 +1,6 @@
 //! Checks about where doc comments stand: NotJavadoc, AlmostJavadoc. Like Error Prone they read the comments
 //! before each token of the file, and a declaration owns the comments before its first token.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{children, parent, walk};
@@ -23,7 +24,7 @@ enum Seeming {
 fn comments_by_token<'t>(context: &Context, root: Node<'t>) -> Vec<(usize, Vec<Node<'t>>)> {
     let mut comments = Vec::new();
     walk(root, |node| {
-        if matches!(node.kind(), "line_comment" | "block_comment") {
+        if matches!(node.tag(), "line_comment" | "block_comment") {
             comments.push(node);
         }
     });
@@ -58,7 +59,7 @@ fn comments_by_token<'t>(context: &Context, root: Node<'t>) -> Vec<(usize, Vec<N
 fn documentable_class(node: Node) -> bool {
     let mut current = parent(node);
     while let Some(at) = current {
-        if !(TYPES.contains(&at.kind()) || BODIES.contains(&at.kind()) || at.kind() == "program") {
+        if !(TYPES.contains(&at.tag()) || BODIES.contains(&at.tag()) || at.tag() == "program") {
             return false;
         }
         current = parent(at);
@@ -84,7 +85,7 @@ fn enclosing_class(node: Node) -> Option<Node> {
 fn documentable(root: Node) -> HashMap<usize, Node> {
     let mut out = HashMap::new();
     walk(root, |node| {
-        let kind = node.kind();
+        let kind = node.tag();
         let owned = match kind {
             "package_declaration" | "module_declaration" => true,
             _ if TYPES.contains(&kind) => documentable_class(node),
@@ -105,7 +106,7 @@ fn documentable(root: Node) -> HashMap<usize, Node> {
 fn seemingly_documentable(text: &str, root: Node) -> HashMap<usize, Seeming> {
     let mut out = HashMap::new();
     walk(root, |node| {
-        let kind = node.kind();
+        let kind = node.tag();
         if TYPES.contains(&kind) {
             out.insert(node.start_byte(), Seeming::Class);
             if matches!(kind, "class_declaration" | "enum_declaration" | "record_declaration") && !declares_constructor(text, node) {

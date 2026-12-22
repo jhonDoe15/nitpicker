@@ -11,19 +11,18 @@ import {
   javaFormatterFlags,
   javaFormatterSettings,
 } from '../adapters/style/java-style.mts';
-import { archunitTool, formatTool, hostAsmTool, resolveTools } from './maven-tools.mts';
-import { buildRunsArchRules } from './spring/arch-rules-gate.mts';
+import { formatTool, hostAsmTool, resolveTools } from './maven-tools.mts';
 import { writeSpringRoles } from '../catalog/settings/spring-roles.mts';
 import { writeSpringRuleset } from '../adapters/spring/proxies/proxy-ruleset.mts';
 import { MAVEN_PRESETS } from '../catalog/gradle-presets.mts';
 import { processorTool } from './errorprone/maven-errorprone.mts';
 import { compilerOf } from './compile-sets/compiler-types.mts';
-import { removeQuietly } from '../builds/cleanup/remove-quietly.mts';
+import { removeQuietly } from '../../../shared/values/cleanup/remove-quietly.mts';
 import { readPinnedTools } from '../catalog/java-build.mts';
 import { kotlinSetup } from './kotlin/kotlin-setup.mts';
 import { pitHistoryOf } from '../builds/pit-history/pit-history.mts';
 import { effectsOptions } from '../adapters/effects/effects-options.mts';
-import { mavenEffectsOnEngine } from './effects/maven-effects-engine.mts';
+import { withMavenEffects } from './effects/effects-session.mts';
 import { dependencyFile } from './quick/maven-build-arguments.mts';
 import { analyzeModule, staleOutputs } from './module/maven-module.mts';
 import { startJavaToolHosts } from './programs/tool-host-program.mts';
@@ -57,6 +56,8 @@ import type {
   ReadModules,
   PrepareRequest,
 } from './typed/maven-build-types.mts';
+import { runnerEnvironment } from './parallel/calls/call-environment.config.mts';
+import { withBuildSessions } from '../../../shared/engine/module/session/build-sessions.mts';
 
 const REPORT_CLOCK_SKEW_MS = 2000;
 
@@ -138,16 +139,13 @@ function formatterVersion(policy: JavaPolicy): unknown {
   return fieldOf(javaFormatterSettings(policy.conventions), 'version');
 }
 
-function extraTools({ modules, analyzed, policy, pinned, kotlin }: ToolsRequest): unknown[] {
+function extraTools({ modules, policy, pinned, kotlin }: ToolsRequest): unknown[] {
   return [
     ...modules
       .map((module): unknown => processorTool(compilerOf(module['compiler'])))
       .filter((tool) => tool !== undefined),
     ...listOf(callUntyped(formatTool, policy.javaStyle, pinned, formatterVersion(policy))),
     ...listOf(fieldOf(kotlin, 'extraTools')),
-    ...listOf(
-      callUntyped(archunitTool, pinned, { runsRules: buildRunsArchRules(policy, analyzed) }),
-    ),
     ...listOf(callUntyped(hostAsmTool, pinned)),
   ];
 }
@@ -236,7 +234,13 @@ function presetInWork(
   options: MavenPresetOptions,
   work: string,
 ): MavenPresetRun {
-  const { policy = {}, configs, environment = {}, pitDeadline, onModules } = options;
+  const {
+    policy = {},
+    configs,
+    environment = runnerEnvironment(),
+    pitDeadline,
+    onModules,
+  } = options;
   const run = mavenRunOf(projectRoot, options);
   const request = { policy, environment, configs, work, onModules };
   const { modules, built, scope, kotlin, timedOut, failed, ...prepared } = prepare(run, request);
@@ -248,22 +252,21 @@ function presetInWork(
     warn: options.warn ?? { write: () => undefined },
   });
   const engine = { ...run, ...prepared, environment, effectsOptions: effectsOptions(projectRoot) };
-  let testsFailures: unknown[];
-  try {
-    mavenEffectsOnEngine(engine);
-    testsFailures = analyzeAll({
-      ...engine,
-      testsSkipped: timedOut.length > 0,
-      pitDeadline,
-      configs,
-      policy,
-      kotlin,
-      work,
-      project: guardProject(projectRoot, policy, built),
-    });
-  } finally {
-    hosts?.stop();
-  }
+  const testsFailures = withMavenEffects(
+    engine,
+    () =>
+      analyzeAll({
+        ...engine,
+        testsSkipped: timedOut.length > 0,
+        pitDeadline,
+        configs,
+        policy,
+        kotlin,
+        work,
+        project: guardProject(projectRoot, policy, built),
+      }),
+    hosts,
+  );
   return {
     moduleDirs: modules.map((module) => module.basedir),
     testsFailures: [...testsFailures, ...timedOut],
@@ -278,7 +281,7 @@ export function runMavenPreset(projectRoot: string, options: MavenPresetOptions)
   requireMavenPreset(options.policy?.preset);
   const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-maven-'));
   try {
-    return presetInWork(projectRoot, options, work);
+    return withBuildSessions(() => presetInWork(projectRoot, options, work));
   } finally {
     removeQuietly(work, options.warn);
   }

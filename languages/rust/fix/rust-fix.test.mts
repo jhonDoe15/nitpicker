@@ -10,8 +10,8 @@ import {
   fixtureGit,
   useGitFixtures,
   writeFiles,
-} from '../../python/fix/test-support/git-fixtures.mts';
-import type { GitRepository } from '../../python/fix/test-support/git-fixtures.mts';
+} from '../../../core/fix/test-support/git-fixtures.mts';
+import type { GitRepository } from '../../../core/fix/test-support/git-fixtures.mts';
 
 await loadLanguages(['rust']);
 
@@ -62,9 +62,12 @@ function topic(changes: Readonly<Record<string, string>>): GitRepository {
   return repository;
 }
 
-function fix(repository: GitRepository, headPolicy: object = { exclude: [], conventions: {} }) {
+async function fix(
+  repository: GitRepository,
+  headPolicy: object = { exclude: [], conventions: {} },
+) {
   const tools = fakeRustfmt(repository.root);
-  const result = fixWorkingTree({
+  const result = await fixWorkingTree({
     repositoryRoot: repository.root,
     projectRoot: repository.root,
     baseRef: 'base',
@@ -100,10 +103,10 @@ describe('editionOf', () => {
 });
 
 describe('--fix for Rust', () => {
-  it('formats the changed Rust files with the edition of their package from their folder', () => {
+  it('formats the changed Rust files with the edition of their package from their folder', async () => {
     const repository = topic({ 'src/lib.rs': 'pub  fn a() {}\n', 'notes.md': 'a  b\n' });
 
-    const { result, calls } = fix(repository);
+    const { result, calls } = await fix(repository);
 
     expect(result).toEqual({
       fixedFiles: ['src/lib.rs'],
@@ -125,10 +128,10 @@ describe('--fix for Rust', () => {
     ]);
   });
 
-  it('names a file rustfmt cannot parse and leaves it as it is', () => {
+  it('names a file rustfmt cannot parse and leaves it as it is', async () => {
     const repository = topic({ 'src/lib.rs': 'pub  fn a() {}\nBROKEN\n' });
 
-    const { result } = fix(repository);
+    const { result } = await fix(repository);
 
     expect(result).toEqual({
       fixedFiles: [],
@@ -137,10 +140,10 @@ describe('--fix for Rust', () => {
     });
   });
 
-  it('reports a rustfmt that fails as a tool error and writes nothing', () => {
+  it('reports a rustfmt that fails as a tool error and writes nothing', async () => {
     const repository = topic({ 'src/lib.rs': 'pub  fn a() {}\nCRASH\n' });
 
-    const { result } = fix(repository);
+    const { result } = await fix(repository);
 
     expect([
       result.fixedFiles,
@@ -149,11 +152,14 @@ describe('--fix for Rust', () => {
     expect(read(repository, 'src/lib.rs')).toBe('pub  fn a() {}\nCRASH\n');
   });
 
-  it('leaves excluded files alone, and runs nothing when no Rust file changed', () => {
+  it('leaves excluded files alone, and runs nothing when no Rust file changed', async () => {
     const excluded = topic({ 'src/lib.rs': 'pub  fn a() {}\n' });
     const unchanged = topic({ 'notes.md': 'a  b\n' });
 
-    const runs = [fix(excluded, { exclude: ['src/**'], conventions: {} }), fix(unchanged)];
+    const runs = [
+      await fix(excluded, { exclude: ['src/**'], conventions: {} }),
+      await fix(unchanged),
+    ];
 
     expect(runs.map(({ result, calls }) => [result, calls])).toEqual([
       [{ fixedFiles: [], toolErrors: [], notes: [] }, []],

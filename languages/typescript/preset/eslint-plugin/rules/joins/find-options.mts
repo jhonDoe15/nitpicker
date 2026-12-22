@@ -153,46 +153,42 @@ function isJoinedStrategy(context: Context, options: MaybeNode): boolean {
     : strategy === JOINED;
 }
 
-function typeormJoins(
-  context: Context,
-  types: Types,
-  call: TSESTree.CallExpression,
-): JoinSite | undefined {
-  const options = optionsWith(context, call, 'relations');
-  if (
-    options === undefined ||
-    isQueryStrategy(context, options) ||
-    !declaredInPackage(types, call, ['typeorm'])
-  ) {
-    return undefined;
-  }
-  const paths = listedPaths(context, propertyNamed(context, options, 'relations'));
-  return {
-    orm: 'typeorm',
-    node: options,
-    joined: joinPaths(types, resultEntity(types, call), paths),
-  };
-}
+type OrmShape = {
+  readonly orm: JoinSite['orm'];
+  readonly option: string;
+  readonly packageName: string;
+  readonly joins: (context: Context, options: MaybeNode) => boolean;
+};
 
-function mikroOrmJoins(
-  context: Context,
-  types: Types,
+const TYPEORM: OrmShape = {
+  orm: 'typeorm',
+  option: 'relations',
+  packageName: 'typeorm',
+  joins: (context, options) => !isQueryStrategy(context, options),
+};
+
+const MIKRO_ORM: OrmShape = {
+  orm: 'mikroOrm',
+  option: 'populate',
+  packageName: '@mikro-orm',
+  joins: isJoinedStrategy,
+};
+
+function ormJoins(
+  { context, types }: { readonly context: Context; readonly types: Types },
   call: TSESTree.CallExpression,
+  { orm, option, packageName, joins }: OrmShape,
 ): JoinSite | undefined {
-  const options = optionsWith(context, call, 'populate');
+  const options = optionsWith(context, call, option);
   if (
     options === undefined ||
-    !isJoinedStrategy(context, options) ||
-    !declaredInPackage(types, call, ['@mikro-orm'])
+    !joins(context, options) ||
+    !declaredInPackage(types, call, [packageName])
   ) {
     return undefined;
   }
-  const paths = listedPaths(context, propertyNamed(context, options, 'populate'));
-  return {
-    orm: 'mikroOrm',
-    node: options,
-    joined: joinPaths(types, resultEntity(types, call), paths),
-  };
+  const paths = listedPaths(context, propertyNamed(context, options, option));
+  return { orm, node: options, joined: joinPaths(types, resultEntity(types, call), paths) };
 }
 
 export function findJoins(
@@ -203,10 +199,10 @@ export function findJoins(
   const name = calledName(call);
   return (
     (name !== undefined && TYPEORM_FINDS.has(name)
-      ? typeormJoins(context, types, call)
+      ? ormJoins({ context, types }, call, TYPEORM)
       : undefined) ??
     (name !== undefined && MIKRO_ORM_FINDS.has(name)
-      ? mikroOrmJoins(context, types, call)
+      ? ormJoins({ context, types }, call, MIKRO_ORM)
       : undefined)
   );
 }

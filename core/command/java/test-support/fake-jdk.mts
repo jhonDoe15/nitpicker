@@ -13,7 +13,10 @@ type FakeJdkRun = {
   readonly cwd: string;
 };
 
-type ToolContext = { readonly after: (name: string) => string; readonly cwd: string };
+type ToolContext = {
+  readonly after: (name: string, offset?: number) => string;
+  readonly cwd: string;
+};
 
 const FIRST_FINDING_LINE = 3;
 export const GOOGLE_CHECKS = [
@@ -25,6 +28,9 @@ export const GOOGLE_CHECKS = [
   '</module>',
   '</module>',
 ].join('\n');
+
+const DESIGN_FACTS = 'nitpicker.designfacts.DesignFacts';
+const FILE_LIST_AFTER_MAIN = 3;
 
 function lines(file: string): string[] {
   return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
@@ -44,6 +50,14 @@ function readArgumentFile(argument: string): string[] {
     .split('\n')
     .filter(Boolean)
     .map((token) => token.slice(1, -1).replaceAll('\\"', '"').replaceAll('\\\\', '\\'));
+}
+
+function designFacts({ after }: ToolContext): void {
+  const modules = lines(after(DESIGN_FACTS, FILE_LIST_AFTER_MAIN)).map((file) => ({
+    file,
+    role: 'production',
+  }));
+  put(after(DESIGN_FACTS), JSON.stringify({ modules, types: [], callables: [] }));
 }
 
 function pmd({ after, cwd }: ToolContext): void {
@@ -92,12 +106,7 @@ const HANDLERS: Readonly<Record<string, (context: ToolContext) => void>> = {
   },
   'com.google.googlejavaformat.java.Main'() {},
   'de.thetaphi.forbiddenapis.cli.CliMain'() {},
-  'nitpicker.designfacts.DesignFacts'({ after }) {
-    put(
-      after('nitpicker.designfacts.DesignFacts'),
-      JSON.stringify({ modules: [], types: [], callables: [] }),
-    );
-  },
+  [DESIGN_FACTS]: designFacts,
 };
 
 const PROGRAMS: ReadonlySet<string> = new Set([

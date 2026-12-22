@@ -1,6 +1,7 @@
 import type { TSESLint } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import { ts } from '../../typed/typescript-views.mts';
+import { baseIdentifier } from '../../../../../typescript-api/syntax/base-identifier.mts';
 import { nameOf, topLevelImport, type ImportBinding } from './import-bindings.mts';
 
 const MAX_BASES = 3;
@@ -48,17 +49,6 @@ export function sourceOf(context: Context): {
           scriptKind(filename),
         );
   return { file, checker: mapped === file ? program?.getTypeChecker() : undefined };
-}
-
-export function baseIdentifier(node: TypeScript.Node): TypeScript.Identifier | undefined {
-  const chain = [node];
-  for (const current of chain) {
-    if (ts.isPropertyAccessExpression(current) || ts.isCallExpression(current)) {
-      chain.push(current.expression);
-    }
-  }
-  const base = chain.at(-1);
-  return base !== undefined && ts.isIdentifier(base) ? base : undefined;
 }
 
 function declaredNames(

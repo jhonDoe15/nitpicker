@@ -4,7 +4,7 @@ import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { javaCommand } from '../maven-command.mts';
 import { runJava } from '../programs/java-command.mts';
 import { javaFiles } from '../maven-lint.mts';
-import { classFiles } from '../../builds/classes/class-file.mts';
+import { classFiles } from '../../builds/class-file/class-file.mts';
 import { runPermits } from '../../builds/classes/class-permits.mts';
 import { runJavacLint } from '../../builds/lint/javac-lint-runner.mts';
 import { runDependencies } from './maven-dependencies.mts';
@@ -12,6 +12,11 @@ import { runCpd } from './maven-pmd.mts';
 import { guardCompiler } from '../errorprone/maven-compiler.mts';
 import { processorPath } from '../errorprone/maven-errorprone.mts';
 import { toolCommand } from '../../builds/tools/tool-commands.mts';
+import {
+  FORBIDDEN_ENGINE_LOG,
+  forbiddenApisOnEngine,
+} from '../../builds/forbidden/forbidden-engine.mts';
+import { jdkHome } from '../programs/jdk-home.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { type MavenModule, mavenModuleOf } from '../typed/maven-values.mts';
@@ -32,13 +37,27 @@ function runForbiddenApis(context: GuardContext): void {
   const module = mavenModuleOf(context['module']);
   const report = path.join(context.reportDir, 'forbidden-apis.txt');
   rmSync(report, { force: true });
+  rmSync(path.join(context.reportDir, FORBIDDEN_ENGINE_LOG), { force: true });
   if (listOf(classFiles(outputOf(module))).length === 0) {
+    return;
+  }
+  const libraries = mainCompileOf(context).filter((entry) => existsSync(entry));
+  const signatures = path.join(GRADLE_DIRECTORY, 'rules/forbidden-apis.txt');
+  const environment = engineEnvironment(context);
+  const plan = {
+    report,
+    classDirectories: [outputOf(module)],
+    libraries,
+    signatures,
+    javaHome: jdkHome(environment),
+  };
+  if (forbiddenApisOnEngine(plan, environment)) {
     return;
   }
   const command = callUntyped(toolCommand, FORBIDDEN_APIS, {
     classDirectories: [outputOf(module)],
-    libraries: mainCompileOf(context).filter((entry) => existsSync(entry)),
-    signatures: path.join(GRADLE_DIRECTORY, 'rules/forbidden-apis.txt'),
+    libraries,
+    signatures,
   });
   const result = callUntyped(runJava, {
     tool: FORBIDDEN_APIS,
@@ -113,7 +132,9 @@ export function runGuards(context: GuardContext, project: unknown): void {
     engine: { environment: engineEnvironment(context), log: () => undefined },
   });
   runForbiddenApis(context);
-  callUntyped(runCpd, context);
+  if (context['engineFamilies'] !== true) {
+    callUntyped(runCpd, context);
+  }
   callUntyped(runDependencies, { ...context, reactor: fieldOf(project, 'reactor') });
   runPermits({ classDirectories: [fieldOf(context['module'], 'outputDirectory')], reportDir });
 }

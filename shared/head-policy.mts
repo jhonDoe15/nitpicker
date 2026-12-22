@@ -49,17 +49,45 @@ export function resolveHeadPolicy(config: NitpickerConfig = {}): HeadPolicy {
   };
 }
 
+function writtenPolicyFile(policy: unknown): {
+  readonly policyFile: string;
+  readonly remove: () => void;
+} {
+  const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-policy-'));
+  const policyFile = path.join(directory, 'policy.json');
+  function remove(): void {
+    rmSync(directory, { recursive: true, force: true });
+  }
+  try {
+    writeFileSync(policyFile, `${JSON.stringify(policy)}\n`);
+  } catch (error) {
+    remove();
+    throw error;
+  }
+  return { policyFile, remove };
+}
+
 export function withHeadPolicyFile<Result>(
   policy: unknown,
   operation: (policyFile: string) => Result,
 ): Result {
-  const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-policy-'));
-  const policyFile = path.join(directory, 'policy.json');
+  const { policyFile, remove } = writtenPolicyFile(policy);
   try {
-    writeFileSync(policyFile, `${JSON.stringify(policy)}\n`);
     return operation(policyFile);
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    remove();
+  }
+}
+
+export async function withHeadPolicyFileAsync<Result>(
+  policy: unknown,
+  operation: (policyFile: string) => Promise<Result>,
+): Promise<Result> {
+  const { policyFile, remove } = writtenPolicyFile(policy);
+  try {
+    return await operation(policyFile);
+  } finally {
+    remove();
   }
 }
 

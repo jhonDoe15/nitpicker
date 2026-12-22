@@ -7,6 +7,7 @@ const JVM_NOTICE = /^(?:NOTE: )?Picked up /u;
 const WORK_DIRECTORY = /\/tmp\/nitpicker-maven-\w+/gu;
 const SECONDS = /in \d+(?:\.\d+)?s/gu;
 const TIMESTAMP = /timestamp="[^"]*"/gu;
+const BUILD_STAMP = /"stamp":"[0-9a-f-]{36}"/gu;
 const FRAME_LOADER = /(?<=\bat )\w+\/\/(?=[\w.$<>]+\()/gu;
 
 function normalized(text: string, root: string, name: string): string {
@@ -19,6 +20,7 @@ function normalized(text: string, root: string, name: string): string {
     .replaceAll(WORK_DIRECTORY, '<work>')
     .replaceAll(SECONDS, 'in <seconds>')
     .replaceAll(TIMESTAMP, 'timestamp="<time>"')
+    .replaceAll(BUILD_STAMP, '"stamp":"<stamp>"')
     .replaceAll(FRAME_LOADER, '');
 }
 

@@ -1,9 +1,10 @@
 //! The syntax helpers the pattern and replacement rules share: unwrapping, constants, string values, operands.
-use crate::typescript::rules::signatures::{name_of, unwrap};
+use crate::typescript::rules::signatures::name_of;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use std::collections::HashMap;
 use std::rc::Rc;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const WRAPPERS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];
 const TYPE_WRAPPERS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion"];

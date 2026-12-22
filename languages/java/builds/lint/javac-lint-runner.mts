@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { removeQuietly } from '../cleanup/remove-quietly.mts';
+import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
 import { hostedToolSpawn } from '../host/client/host-tools.mts';
+import { answeredWith, capturedLint } from './capture/capture-lint.mts';
 import { engineLint, type EngineLintHooks } from './engine/engine-lint.mts';
 import { argumentFileToken } from './javac-options.mts';
 import { TEST_CATEGORIES, lintArguments } from './lint-arguments.mts';
@@ -14,6 +15,7 @@ import {
 import { lintedWarnings, relocated, hasUnreadWarnings } from './lint-output.mts';
 import { posix, stageSources } from './lint-staging.mts';
 import { filesEndingWith } from '../../../../shared/filesystem.mts';
+import { withoutJvmNoise } from '../../../../shared/messages/jvm/jvm-noise.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { type LintPlan, lintPlanOf } from '../typed/lint-plan.mts';
 import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
@@ -88,7 +90,7 @@ function compileForLint({ plan, work, args, files }: Compile): Compiled {
     throw error instanceof Error ? error : new Error(textOf(error));
   }
   const output = `${textOf(fieldOf(result, 'stdout'))}${textOf(fieldOf(result, 'stderr'))}`;
-  return { code: fieldOf(result, 'status'), log: output };
+  return { code: fieldOf(result, 'status'), log: withoutJvmNoise(output) };
 }
 
 function withUnreadWarnings(compiled: Compiled): Compiled {
@@ -203,20 +205,32 @@ function reuseOf(
   return { sources, kept };
 }
 
+type Answered = { readonly warnings: string; readonly handed: readonly string[] };
+
+function answeredLint(
+  plan: LintPlan,
+  sources: readonly string[],
+  hooks: EngineLintHooks,
+): Answered | undefined {
+  return answeredWith(engineLint(plan, sources, hooks), sources, (files) =>
+    capturedLint(plan, files),
+  );
+}
+
 function lintChanged(
   reports: Reports,
   { sources, kept, modular, failure, engine: hooks }: Changed,
 ): void {
   const { plan } = reports;
-  const engine = modular ? undefined : engineLint(plan, sources, hooks);
-  if (engine !== undefined) {
-    if (engine.handed.length === 0) {
-      writeReports(reports, kept + engine.warnings);
+  const answered = modular ? undefined : answeredLint(plan, sources, hooks);
+  if (answered !== undefined) {
+    if (answered.handed.length === 0) {
+      writeReports(reports, kept + answered.warnings);
       return;
     }
-    const narrowed = lintSources(plan, { sources: engine.handed, modular });
+    const narrowed = lintSources(plan, { sources: answered.handed, modular });
     if (narrowed.code === 0) {
-      writeReports(reports, kept + engine.warnings + narrowed.log);
+      writeReports(reports, kept + answered.warnings + narrowed.log);
       return;
     }
   }

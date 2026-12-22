@@ -1,13 +1,15 @@
 //! ImplementAssertionWithChaining: a Truth subject tests and fails by hand where `check(...)` would do.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::fixes::Fix;
 use super::lookup::field_of;
 use super::method_call_checks::erased_subtype;
 use super::odd_calls::receiver_class;
-use super::shape::{arguments, parts, stripped};
+use super::shape::{arguments, stripped};
 use crate::java::types::model::{OBJECT, Type};
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 const NAME: &str = "ImplementAssertionWithChaining";
 const MESSAGE: &str = "Prefer check(...), which usually generates more readable failure messages.";
@@ -22,7 +24,7 @@ fn on_subject(context: &Context, call: Node) -> bool {
 fn is_call_to_fail(context: &Context, statement: Node) -> bool {
     let mut then = statement;
     while then.kind() == "block" {
-        let inside = parts(then);
+        let inside = code_children(then);
         if inside.len() != 1 {
             return false;
         }
@@ -31,7 +33,7 @@ fn is_call_to_fail(context: &Context, statement: Node) -> bool {
     if then.kind() != "expression_statement" {
         return false;
     }
-    let Some(call) = parts(then).first().copied().filter(|call| call.kind() == "method_invocation") else { return false };
+    let Some(call) = code_children(then).first().copied().filter(|call| call.kind() == "method_invocation") else { return false };
     let named = call.child_by_field_name("name").is_some_and(|name| context.text(name).starts_with("fail"));
     call.child_by_field_name("object").is_none() && named && on_subject(context, call)
 }
@@ -118,7 +120,7 @@ fn check_description(context: &Context, actual: Node) -> Option<String> {
 }
 
 pub fn implement_assertion_with_chaining(context: &Context, node: Node) {
-    if node.kind() != "if_statement" || node.child_by_field_name("alternative").is_some() {
+    if node.tag() != "if_statement" || node.child_by_field_name("alternative").is_some() {
         return;
     }
     let (Some(then), Some(condition)) = (node.child_by_field_name("consequence"), node.child_by_field_name("condition")) else { return };

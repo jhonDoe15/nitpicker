@@ -1,8 +1,8 @@
 //! The shapes of `new URL(...)` and `decodeURI(...)` calls, and the text that cannot fail to parse.
 use crate::typescript::rules::patterns::syntax::{resolve_constant, string_value};
-use crate::typescript::rules::signatures::{unwrap, ASSERTION_FORMS};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 const MAX_PARTS: usize = 100;
 const PARSED_MEMBERS: [&str; 3] = ["href", "url", "origin"];

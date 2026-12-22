@@ -1,4 +1,5 @@
 //! TemporalAccessorGetChronoField: `get` or `getLong` with a `ChronoField` constant that the `java.time` type never supports.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::positions::{arguments, preferred};
 use crate::java::types::model::Type;
@@ -41,7 +42,7 @@ fn constant_name<'t>(context: &'t Context, argument: Node) -> Option<&'t str> {
 }
 
 pub fn temporal_accessor_get_chrono_field(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let name = call.child_by_field_name("name").map_or("", |name| context.text(name));

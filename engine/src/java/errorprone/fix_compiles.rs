@@ -1,5 +1,6 @@
 //! StaticMockMember and MutableGuiceModule: Error Prone offers their fix only when the compile still succeeds with it
 //! (`SuggestedFixes.compilesWithFix`), which the engine answers from how the run's code uses the field.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fix_helpers::{add_modifiers, remove_modifiers};
 use super::fixes::Fix;
@@ -8,6 +9,7 @@ use crate::engine::source::{named_children, parent};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::field_uses::{OUTSIDE_WRITE, STATIC_USE, UNKNOWN};
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 const MOCK_MESSAGE: &str = "@Mock members of test classes shouldn't share state between tests and preferably be non-static";
 
@@ -23,16 +25,12 @@ fn uses(context: &Context, class: &str, name: &str) -> u8 {
     context.project.field_uses.get(&(class.to_string(), name.to_string())).copied().unwrap_or_default()
 }
 
-fn statements(block: Node) -> Vec<Node> {
-    named_children(block).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
-
 fn body_kind<'t>(field: Node<'t>) -> &'t str {
     parent(field).map_or("", |body| body.kind())
 }
 
 pub fn static_mock_member(context: &Context, field: Node) {
-    if !matches!(field.kind(), "field_declaration" | "constant_declaration") || !has_modifier(field, "static") {
+    if !matches!(field.tag(), "field_declaration" | "constant_declaration") || !has_modifier(field, "static") {
         return;
     }
     if !has_annotation(context, field, &["org.mockito.Mock"]) {
@@ -72,7 +70,7 @@ fn assigned_once(context: &Context, field: Node, class_body: Node, name: &str) -
     for member in named_children(class_body) {
         match member.kind() {
             "block" => {
-                let own = statements(member).into_iter().filter(|statement| assigns(*statement)).count();
+                let own = code_children(member).into_iter().filter(|statement| assigns(*statement)).count();
                 if mentions(member) != own {
                     return None;
                 }
@@ -94,7 +92,7 @@ fn assigned_once(context: &Context, field: Node, class_body: Node, name: &str) -
     let mut answer = Some(true);
     for constructor in constructors {
         let body = constructor.child_by_field_name("body")?;
-        let parts = statements(body);
+        let parts = code_children(body);
         if parts.first().is_some_and(|first| first.kind() == "explicit_constructor_invocation" && context.text(*first).starts_with("this")) {
             if mentions(body) > 0 {
                 return None;
@@ -140,7 +138,7 @@ fn final_compiles(context: &Context, field: Node, declarator: Node, class: &str,
 }
 
 pub fn mutable_guice_module(context: &Context, field: Node) {
-    if field.kind() != "field_declaration" || has_modifier(field, "static") || context.test_only() {
+    if field.tag() != "field_declaration" || has_modifier(field, "static") || context.test_only() {
         return;
     }
     let Some(class) = owner(context, field) else { return };

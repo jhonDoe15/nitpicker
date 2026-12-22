@@ -1,5 +1,6 @@
 //! ASTHelpersSuggestions: calls on javac's `Symbol` that Error Prone's `ASTHelpers` has a helper for, in a compilation
 //! that has `ASTHelpers` and outside the class `ASTHelpers` itself.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::flogger_calls::on_descendant;
@@ -9,6 +10,7 @@ use super::positions::preferred;
 use super::reach::is_statement_switch;
 use crate::engine::source::{children, parent};
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::outermost_ancestor;
 
 const AST_HELPERS: &str = "com.google.errorprone.util.ASTHelpers";
 const SYMBOL: &str = "com.sun.tools.javac.code.Symbol";
@@ -19,14 +21,7 @@ const CLASSES: [&str; 5] = ["class_declaration", "interface_declaration", "enum_
 
 /// The full name of the top-level class around the node.
 fn outermost(context: &Context, node: Node) -> Option<String> {
-    let mut found = None;
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if CLASSES.contains(&at.kind()) {
-            found = Some(at);
-        }
-        current = parent(at);
-    }
+    let found = outermost_ancestor(node, |at| CLASSES.contains(&at.kind()));
     let name = context.text(found?.child_by_field_name("name")?);
     let package = &context.resolver.scope.package;
     Some(if package.is_empty() { name.to_string() } else { format!("{package}.{name}") })
@@ -77,7 +72,7 @@ fn in_statement(call: Node) -> bool {
 }
 
 pub fn ast_helpers_suggestions(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let Some(receiver) = call.child_by_field_name("object") else { return };

@@ -1,4 +1,5 @@
 //! OverridesJavaxInjectableMethod and RefersToDaggerCodegen.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::hierarchy::{declared_method, super_methods};
 use super::inject_checks::{annotation_class, annotations_of};
@@ -6,14 +7,15 @@ use super::owners::is_descendant;
 use super::parts::preferred;
 use super::shape::is_class;
 use super::Context;
-use crate::engine::source::{named_children, parent};
+use crate::engine::source::named_children;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::outermost_ancestor;
 
 const GUICE_INJECT: &str = "com.google.inject.Inject";
 const JAVAX_INJECT: &str = "javax.inject.Inject";
 
 pub fn overrides_javax_injectable_method(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" {
+    if node.tag() != "method_declaration" {
         return;
     }
     let injected = ["com.google.inject.Inject", "javax.inject.Inject", "jakarta.inject.Inject"];
@@ -84,15 +86,7 @@ pub(super) fn generated_by(context: &Context, class: Node) -> Vec<String> {
 }
 
 fn allowed_to_refer(context: &Context, node: Node) -> bool {
-    let mut top = None;
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if is_class(at) {
-            top = Some(at);
-        }
-        current = parent(at);
-    }
-    let Some(top) = top else { return false };
+    let Some(top) = outermost_ancestor(node, is_class) else { return false };
     let Some(name) = context.resolver.scope.names.get(&top.id()) else { return false };
     if name.starts_with("dagger.") {
         return true;
@@ -108,7 +102,7 @@ fn allowed_to_refer(context: &Context, node: Node) -> bool {
 }
 
 pub fn refers_to_dagger_codegen(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(node) else { return };

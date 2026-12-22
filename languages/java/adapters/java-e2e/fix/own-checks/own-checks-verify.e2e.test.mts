@@ -72,8 +72,8 @@ function leftOver(findings: unknown): string[] {
 describe.skipIf(!enabled).each(RUNS)(
   'nitpicker --fix with %s and %s named, then the real gate',
   (tool, _name, cases) => {
-    it('keeps the declined files, verifies the fixed ones and drops the finding of each fixed rule', () => {
-      const result = fix({
+    it('keeps the declined files, verifies the fixed ones and drops the finding of each fixed rule', async () => {
+      const result = await fix({
         ...ownCheckRepository({ build: BUILDS[tool], config: configOf(cases), cases }),
         cliArguments: ['--fix', '--no-cache', ...rulesOf(cases)],
         realAnalyzers: true,

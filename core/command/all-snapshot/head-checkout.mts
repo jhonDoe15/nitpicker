@@ -1,15 +1,14 @@
 import path from 'node:path';
 import {
   isSparseWorktree,
-  withNamedTemporaryWorktree,
+  withNamedTemporaryWorktreeAsync,
 } from '../../diff/git/repository/worktree.mts';
-import {
-  type HeadBuild,
-  gradleHeadCone,
-} from '../../../languages/java/catalog/discovery/head-cone.mts';
 import type { SharedWorktree } from '../../diff/comparison/snapshots/run-types.mts';
 import type { QualitySnapshot } from '../../snapshot/run-snapshot.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import { DESCRIPTORS, type HeadBuild } from '../../languages/descriptors.mts';
+
+const { gradleHeadCone } = DESCRIPTORS.java.discovery;
 
 type HeadCheckout = {
   readonly repositoryRoot: string;
@@ -22,7 +21,10 @@ type HeadCheckout = {
   readonly sharedHead: SharedWorktree | undefined;
   readonly build: HeadBuild;
 };
-type InSnapshot = (worktreeRoot: string, head: SharedWorktree | undefined) => QualitySnapshot;
+type InSnapshot = (
+  worktreeRoot: string,
+  head: SharedWorktree | undefined,
+) => Promise<QualitySnapshot>;
 type CheckedOutReport = { readonly report: QualitySnapshot; readonly sparse: boolean };
 
 const MISSING_FILE =
@@ -44,13 +46,13 @@ function posixFolder(relativeProjectPath: string): string {
   return relativeProjectPath.split(path.sep).join('/');
 }
 
-function firstRun(
+async function firstRun(
   { repositoryRoot, relativeProjectPath, snapshot, sharedHead, build }: HeadCheckout,
   inSnapshot: InSnapshot,
-): CheckedOutReport {
+): Promise<CheckedOutReport> {
   if (sharedHead !== undefined) {
     return {
-      report: inSnapshot(sharedHead.root, sharedHead),
+      report: await inSnapshot(sharedHead.root, sharedHead),
       sparse: isSparseWorktree(sharedHead.root),
     };
   }
@@ -60,8 +62,8 @@ function firstRun(
     snapshot.warn(note);
   }
   const request = { ...snapshot, cone: cone === undefined ? undefined : [cone] };
-  return withNamedTemporaryWorktree(repositoryRoot, request, (root) => ({
-    report: inSnapshot(root, undefined),
+  return await withNamedTemporaryWorktreeAsync(repositoryRoot, request, async (root) => ({
+    report: await inSnapshot(root, undefined),
     sparse: isSparseWorktree(root),
   }));
 }
@@ -71,15 +73,18 @@ function firstRun(
  * full checkout when a tool stopped on a missing path (a compiler error is not one), since the
  * sparse checkout may have left out a file the build reads.
  */
-export function headReport(checkout: HeadCheckout, inSnapshot: InSnapshot): QualitySnapshot {
-  const { report, sparse } = firstRun(checkout, inSnapshot);
+export async function headReport(
+  checkout: HeadCheckout,
+  inSnapshot: InSnapshot,
+): Promise<QualitySnapshot> {
+  const { report, sparse } = await firstRun(checkout, inSnapshot);
   if (!(sparse && stoppedOnMissingPath(report))) {
     return report;
   }
   checkout.snapshot.warn(
     `a tool stopped on a missing path in the sparse head checkout of ${posixFolder(checkout.relativeProjectPath)}; ran it again in a full checkout`,
   );
-  return withNamedTemporaryWorktree(checkout.repositoryRoot, checkout.snapshot, (root) =>
+  return await withNamedTemporaryWorktreeAsync(checkout.repositoryRoot, checkout.snapshot, (root) =>
     inSnapshot(root, undefined),
   );
 }

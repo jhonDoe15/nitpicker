@@ -1,6 +1,6 @@
 //! `unchecked cast`: a cast to a type that is not reifiable, from a type that does not decide its type arguments, at
 //! the position javac gives the operand. Casts the engine cannot decide leave the file to javac.
-use super::{Unchecked, reifiable};
+use super::{Unchecked, cast_reifiable, object_bound_array, object_bound_unbounded};
 use crate::engine::source::children;
 use crate::java::errorprone::nodes::position;
 use crate::java::types::expr::{Call, unwrap};
@@ -38,11 +38,14 @@ fn decided(unchecked: &Unchecked, cast: Node) -> Option<bool> {
     let types: Vec<Node> = cast.children_by_field_name("type", &mut cast.walk()).collect();
     let [written] = types.as_slice() else {
         let targets: Option<Vec<Type>> = types.iter().map(|kind| resolver.generic_type_node(*kind)).collect();
-        return if targets.is_some_and(|targets| targets.iter().all(|target| unchecked.known(target) && reifiable(target))) { Some(false) } else { None };
+        return if targets.is_some_and(|targets| targets.iter().all(|target| unchecked.known(target) && cast_reifiable(target))) { Some(false) } else { None };
     };
     let target = resolver.generic_type_node(*written).filter(|target| unchecked.known(target))?;
     let value = unwrap(cast.child_by_field_name("value")?);
-    if reifiable(&target) {
+    if !object_bound_unbounded() && object_bound_array(&target) && !matches!(resolver.type_of(value), Some(Type::Class(..))) {
+        return None;
+    }
+    if cast_reifiable(&target) {
         if through_raw(unchecked, value) {
             unchecked.lint.hand_back(&[super::super::cast::CAST], cast, "a cast of a call through a raw type, whose result javac erases");
         }

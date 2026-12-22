@@ -13,6 +13,7 @@ ruleTester.run('no-known-value-widening without types', rule, {
     'const handlers = { start: startHandler };',
     'const handlers = { start: startHandler } satisfies Record<string, Handler>;',
     'const counts: Record<string, number> = {};',
+    'const { port } = { port: 80 };',
     "const labels: Record<'a' | 'b', string> = { a: 'A', b: 'B' };",
     'const labels: Record<Kind, string> = { a: 1 };',
     'let handlers: Record<string, Handler> = { start: startHandler };',

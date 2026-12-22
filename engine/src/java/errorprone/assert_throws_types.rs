@@ -26,15 +26,6 @@ pub(super) fn written(context: &Context, at: Node, kind: &Type, fix: &mut Fix) -
     }
 }
 
-fn wildcard(kind: &Type) -> bool {
-    match kind {
-        Type::Wildcard | Type::Bounded(..) => true,
-        Type::Class(_, arguments) => arguments.iter().any(wildcard),
-        Type::Array(element) => wildcard(element),
-        _ => false,
-    }
-}
-
 /// The type javac gives the hoisted value, as printed and as the engine reads it with type variables standing for their
 /// bounds; `None` where it would hold a captured or inferred type the engine does not know as javac prints it.
 pub(super) fn hoisted_type(context: &Context, site: Node) -> Option<(Type, Type)> {
@@ -43,9 +34,9 @@ pub(super) fn hoisted_type(context: &Context, site: Node) -> Option<(Type, Type)
     let object = site.child_by_field_name("object").filter(|_| matches!(site.kind(), "method_invocation" | "field_access"));
     let generic = site.kind() == "method_invocation" && resolver.resolve_call(site).is_none_or(|call| !inferred_from_arguments(context, site, &call.method));
     let wildcards = resolver.wildcards();
-    let typed = |object: Node| [resolver.type_of(object), wildcards.type_of(object)].iter().any(|kind| kind.as_ref().is_some_and(|kind| wildcard(kind) || variable(kind)));
+    let typed = |object: Node| [resolver.type_of(object), wildcards.type_of(object)].iter().any(|kind| kind.as_ref().is_some_and(|kind| kind.has_wildcard() || variable(kind)));
     let captured = object.is_some_and(|object| typed(object) || !field_declared_plain(context, object));
-    if wildcard(&kind) || generic || captured {
+    if kind.has_wildcard() || generic || captured {
         return None;
     }
     if !generic_scope(site) {
@@ -53,7 +44,7 @@ pub(super) fn hoisted_type(context: &Context, site: Node) -> Option<(Type, Type)
     }
     let kept = kept_type(context, site)?;
     let declared = |name: &str| crate::java::types::scope::type_parameter(context.file, site, name).is_some();
-    (!wildcard(&kept) && agrees(&kept, &kind) && variables(&kept).iter().all(|name| declared(name))).then_some((kept, kind))
+    (!kept.has_wildcard() && agrees(&kept, &kind) && variables(&kept).iter().all(|name| declared(name))).then_some((kept, kind))
 }
 
 fn site_type(resolver: &Resolver, site: Node) -> Option<Type> {
@@ -83,11 +74,11 @@ fn kept_return(context: &Context, site: Node) -> Option<Type> {
     let declaring = resolver.index.get(&call.declaring)?;
     let returns = &call.method.generic_returns;
     let own = |name: &String| declaring.type_parameters.iter().any(|(parameter, _)| parameter == name);
-    if call.raw || wildcard(&receiver) || !field_declared_plain(context, object) || !variables(returns).iter().all(own) {
+    if call.raw || receiver.has_wildcard() || !field_declared_plain(context, object) || !variables(returns).iter().all(own) {
         return None;
     }
     let given = if declaring.type_parameters.is_empty() { Vec::new() } else { resolver.index.arguments_as(&receiver, &call.declaring)? };
-    let exact = given.len() == declaring.type_parameters.len() && !given.iter().any(wildcard);
+    let exact = given.len() == declaring.type_parameters.len() && !given.iter().any(Type::has_wildcard);
     let map: std::collections::HashMap<String, Type> = declaring.type_parameters.iter().map(|(name, _)| name.clone()).zip(given).collect();
     exact.then(|| returns.substitute(&map))
 }
@@ -136,14 +127,8 @@ fn variables(kind: &Type) -> Vec<String> {
 }
 
 fn variable(kind: &Type) -> bool {
-    match kind {
-        Type::Variable(_) => true,
-        Type::Class(_, arguments) => arguments.iter().any(variable),
-        Type::Array(element) | Type::Bounded(_, element) => variable(element),
-        _ => false,
-    }
+    kind.contains(&|part| matches!(part, Type::Variable(_)))
 }
-
 /// Whether a class or method around the node declares type parameters: the engine reads their uses as their bounds,
 /// where javac keeps the variable.
 pub(super) fn generic_scope(node: Node) -> bool {

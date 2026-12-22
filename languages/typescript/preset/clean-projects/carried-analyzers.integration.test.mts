@@ -61,11 +61,11 @@ describe('eslint-lint carrying the production policy analyzers', () => {
 
   it(
     'reports the findings the three analyzers report by themselves',
-    () => {
+    async () => {
       const root = createProject({ fixtureRoot, name: 'strict-clean', files: FILES });
 
-      const alone = runSnapshot(root, analyzerArguments(CARRIED));
-      const carried = runSnapshot(root, analyzerArguments(['eslint-lint', ...CARRIED]));
+      const alone = await runSnapshot(root, analyzerArguments(CARRIED));
+      const carried = await runSnapshot(root, analyzerArguments(['eslint-lint', ...CARRIED]));
 
       expect([alone.toolErrors, carried.toolErrors]).toEqual([[], []]);
       expect(carriedFindings(carried.findings)).toEqual(carriedFindings(alone.findings));
@@ -81,7 +81,7 @@ describe('eslint-lint carrying the production policy analyzers', () => {
 
   it(
     'leaves out a disabled analyzer',
-    () => {
+    async () => {
       const root = createProject({
         fixtureRoot,
         name: 'strict-clean',
@@ -91,7 +91,10 @@ describe('eslint-lint carrying the production policy analyzers', () => {
         },
       });
 
-      const { findings, toolErrors, summary } = runSnapshot(root, ['--no-cache']);
+      const { findings, toolErrors, summary } = await runSnapshot(
+        root,
+        analyzerArguments(['eslint-lint', ...CARRIED.filter((name) => name !== 'eslint-logging')]),
+      );
 
       expect(toolErrors).toEqual([]);
       expect(carriedFindings(findings, ['eslint-logging'])).toEqual([]);

@@ -218,6 +218,7 @@ fn signature_sites(member: Member, signature: &str, owner: &str) -> Option<Vec<S
 
 /// A site with the member whose signature holds it: its name (the class's for a class signature), what it is, its
 /// access flags, and whether its class is an interface.
+#[derive(Clone)]
 pub(super) struct Placed {
     pub site: Site,
     pub member: String,
@@ -464,9 +465,14 @@ impl Classes for Indexed<'_> {
 /// abstract method of an interface is reached by its name too: no lambda implements a generic method, and Error Prone
 /// does not look at method references. `None` when a site cannot be read, or sits where no name leads to it: in a class
 /// signature (its members inherit it) or in another abstract method of an interface (a lambda implements it unnamed).
-/// Empty: every site is safe or private.
+/// Empty: every site is safe or private. Read on its own here for the tests; runs read it in the class scan.
+#[cfg(test)]
 pub(super) fn class_file_names(index: &TypeIndex) -> Option<ClassFileNames> {
-    let placed = index.scan_class_files(class_file_placed);
+    names_of_placed(index, index.scan_class_files(class_file_placed))
+}
+
+/// `class_file_names` from the sites the class files hold, read already.
+pub(super) fn names_of_placed(index: &TypeIndex, placed: Vec<Option<Placed>>) -> Option<ClassFileNames> {
     let classes = Indexed::new(index);
     let mut names = ClassFileNames::default();
     for found in placed {

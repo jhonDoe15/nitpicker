@@ -1,20 +1,5 @@
-import { JAVA_CONVENTIONS } from '../../languages/java/catalog/conventions/java-conventions.mts';
-import { KOTLIN_CONVENTIONS } from '../../languages/java/catalog/conventions/kotlin-conventions.mts';
-import { PYTHON_CONVENTIONS } from '../../languages/python/catalog/python-conventions.mts';
-import {
-  JAVASCRIPT_CONVENTIONS,
-  TYPESCRIPT_CONVENTIONS,
-} from '../../languages/typescript/conventions/typescript-conventions.mts';
-import { eslintConfigStyle } from '../../languages/typescript/preset/eslint-project/eslint-style.mts';
-import { scriptProjectToolNotices } from '../../languages/typescript/preset/project-tools/ignored-notices.mts';
-import {
-  dependencyVersionNotices,
-  jscpdIgnoredNotices,
-  strykerIgnoredNotices,
-  testsIgnoredNotices,
-  typescriptIgnoredNotices,
-  type Notices,
-} from './typed/style-views.mts';
+import { jscpdIgnoredNotices } from './typed/style-views.mts';
+import { noticeStyle } from './typed/notice-style.mts';
 import type {
   ConventionDefinition,
   StyleContext,
@@ -22,64 +7,24 @@ import type {
   StyleParts,
 } from './typed/convention-types.mts';
 import type { Convention } from '../../shared/conventions/convention-types.mts';
-import { languageEntry } from '../languages/language-table.mts';
+import { DEFAULT_PRESET, languageEntry } from '../languages/language-table.mts';
+import { descriptorOf } from '../languages/descriptors.mts';
 
-const TYPESCRIPT = 'typescript';
-const JAVASCRIPT = 'javascript';
-
-const BY_PRESET = new Map<string, readonly ConventionDefinition[]>([
-  [TYPESCRIPT, TYPESCRIPT_CONVENTIONS],
-  [JAVASCRIPT, JAVASCRIPT_CONVENTIONS],
-  ['java', JAVA_CONVENTIONS],
-  ['kotlin', [...JAVA_CONVENTIONS, ...KOTLIN_CONVENTIONS]],
-  ['python', PYTHON_CONVENTIONS],
-]);
-
-export function conventionDefinitions(preset = TYPESCRIPT): readonly ConventionDefinition[] {
-  return BY_PRESET.get(preset) ?? [];
+export function conventionDefinitions(preset = DEFAULT_PRESET): readonly ConventionDefinition[] {
+  return descriptorOf(preset)?.conventions?.(preset) ?? [];
 }
 
-const SCRIPT_CONVENTIONS = new Map<string, readonly Convention[]>([
-  [TYPESCRIPT, TYPESCRIPT_CONVENTIONS],
-  [JAVASCRIPT, JAVASCRIPT_CONVENTIONS],
-]);
-
-export function measuredConventions(preset = TYPESCRIPT): readonly Convention[] {
-  return (
-    SCRIPT_CONVENTIONS.get(preset) ?? languageEntry(preset)?.conventions?.(preset).definitions ?? []
-  );
-}
-
-function noticeStyle(notices: Notices): StyleFactory {
-  return (context: StyleContext) => ({
-    unused: {},
-    project: {},
-    note: () => undefined,
-    summary: () => notices(context),
-  });
+export function measuredConventions(preset = DEFAULT_PRESET): readonly Convention[] {
+  return languageEntry(preset)?.conventions?.(preset).definitions ?? [];
 }
 
 const jscpdStyle = noticeStyle(({ config, projectRoot }) =>
   jscpdIgnoredNotices(config, projectRoot),
 );
-const scriptStyle = noticeStyle((context: StyleContext) => [
-  ...typescriptIgnoredNotices(context),
-  ...strykerIgnoredNotices(context),
-  ...testsIgnoredNotices(context),
-  ...dependencyVersionNotices(context),
-]);
-const scriptProjectToolStyle = noticeStyle(scriptProjectToolNotices);
-
-const STYLES_BY_PRESET = new Map<string, readonly StyleFactory[]>([
-  [TYPESCRIPT, [scriptStyle, eslintConfigStyle, jscpdStyle, scriptProjectToolStyle]],
-  [JAVASCRIPT, [scriptStyle, eslintConfigStyle, jscpdStyle, scriptProjectToolStyle]],
-]);
 
 function stylesOf(preset: string): readonly StyleFactory[] | undefined {
   const styles = languageEntry(preset)?.conventions?.(preset).styles;
-  return (
-    STYLES_BY_PRESET.get(preset) ?? (styles === undefined ? undefined : [...styles, jscpdStyle])
-  );
+  return styles === undefined ? undefined : [...styles, jscpdStyle];
 }
 const NO_STYLE: StyleParts = { unused: {}, project: {}, note: () => undefined };
 
@@ -97,6 +42,6 @@ function mergedStyle(styles: readonly StyleParts[]): StyleParts {
 }
 
 export function conventionStyle(preset: string | undefined, context: StyleContext): StyleParts {
-  const styles = stylesOf(preset ?? TYPESCRIPT)?.map((style) => style(context));
+  const styles = stylesOf(preset ?? DEFAULT_PRESET)?.map((style) => style(context));
   return styles === undefined ? NO_STYLE : mergedStyle(styles);
 }

@@ -82,9 +82,19 @@
               | $call[@MethodName = 'end'][*[1][pmd-java:typeIs('io.opentelemetry.api.trace.Span')]]
               | $call[@MethodName = 'finish'][*[1][pmd-java:typeIs('io.opentracing.Span')]])
        },
-       $returns := Block//ReturnStatement[$own(.)]
+       $returns := Block//ReturnStatement[$own(.)],
+       $failed := function($value) as xs:boolean {
+         exists($value[self::FieldAccess or self::VariableAccess[not(@Name = $locals)]]
+                  [@Name = ('FAILED', 'FAILURE', 'ERROR', 'ERRORED')])
+       }
    return not(
      exists(Block//MethodCall[@MethodName = $failureSinks][$own(.)])
+     or exists(Block//AssignmentExpression[$own(.)][@Operator = '=']
+           [*[1][self::FieldAccess or self::VariableAccess[not(@Name = $locals)]]
+                [matches(@Name, '^(status|state|STATUS|STATE)$|([a-z0-9]S|_[sS])(tatus|tate|TATUS|TATE)$')]]
+           [$failed(*[2])])
+     or exists(Block//MethodCall[$own(.)][matches(@MethodName, '^set[A-Za-z0-9_]*(Status|State)$')]
+           /ArgumentList[@Size = 1][$failed(*[1])])
      or (empty($returns) and count(Block/*[$counts(.)]) = 1 and empty(Block/*[not($counts(.) or $logs(.))]))
      or (empty($types[not(pmd-java:typeIs('java.lang.NumberFormatException')
                           or pmd-java:typeIs('java.time.format.DateTimeParseException')
@@ -105,7 +115,16 @@
                          or pmd-java:typeIs('javax.persistence.EntityNotFoundException')
                          or pmd-java:typeIs('jakarta.persistence.EntityNotFoundException')
                          or pmd-java:typeIs('org.springframework.dao.EmptyResultDataAccessException')
-                         or pmd-java:typeIs('java.util.NoSuchElementException'))])
+                         or pmd-java:typeIs('java.util.NoSuchElementException')
+                         or pmd-java:typeIs('java.io.FileNotFoundException')
+                            and empty($try/*[self::Block or self::ResourceList]//ConstructorCall[ClassType[pmd-java:typeIs('java.io.FileOutputStream')
+                                        or pmd-java:typeIs('java.io.FileWriter')
+                                        or pmd-java:typeIs('java.io.PrintWriter')
+                                        or pmd-java:typeIs('java.io.PrintStream')
+                                        or pmd-java:typeIs('java.util.Formatter')
+                                        or pmd-java:typeIs('java.io.RandomAccessFile')]]
+                                      | $try/*[self::Block or self::ResourceList]//MethodCall[starts-with(@MethodName, 'write')
+                                                               or contains(@MethodName, 'Output')]))])
          and $lookup)
      or (empty($returns)
          and empty(Block//AssignmentExpression[$own(.)]/*[1][self::VariableAccess][@Name = $sentinel])

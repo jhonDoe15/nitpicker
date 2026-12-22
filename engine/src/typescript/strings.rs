@@ -271,14 +271,7 @@ impl TemplateText {
     }
 }
 
-/// What a JavaScript regular expression matches with `\s`.
-pub fn is_space(character: char) -> bool {
-    matches!(
-        character,
-        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}'
-            | '\u{3000}' | '\u{feff}'
-    )
-}
+pub use crate::near::units::is_space;
 
 /// The text the compiler keeps for a BigInt literal: separators dropped, hexadecimal in lower case, binary and
 /// octal written in decimal.

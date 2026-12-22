@@ -3,7 +3,9 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { type LintMessage, type LintResult, lintPolicy } from './lint/policy-lint.mts';
+import { type Allowance, type Signal, standardsExit } from './verdict/standards-verdict.mts';
 import { engineTrace } from '../../../../shared/engine/engine-rows.mts';
+import { withEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
 import { analyzePublicContractUsage } from '../architecture/public-contract-usage.mts';
 import { analyzeRuntimeBoundaries } from '../architecture/runtime-dependency-boundaries.mts';
 import { analyzeProductionCallbacks } from '../callback-protocols/analyze.mts';
@@ -12,17 +14,7 @@ import {
   DEFAULT_LEGACY_INVENTORY,
   compareSignals as untypedCompareSignals,
   readOptionalInventory as untypedReadOptionalInventory,
-} from '../../../../shared/legacy-inventory.mts';
-
-type Signal = {
-  readonly file: string;
-  readonly rule: string;
-  readonly source: string;
-  readonly message?: string;
-  readonly unparsed?: true;
-};
-
-type Allowance = Signal & { readonly count: number };
+} from '../../../../shared/inventory/legacy-inventory.mts';
 
 const compareSignals: (actual: readonly Signal[], allowed: readonly Allowance[]) => Allowance[] =
   untypedCompareSignals;
@@ -106,25 +98,18 @@ export function readLegacyInventory(inventoryPath = defaultLegacyInventoryPath):
 
 async function check(): Promise<number> {
   const baseline = readLegacyInventory();
-  const signals = [...(await collectSignals()), ...collectArchitectureSignals()].filter(
-    (signal) => signal.unparsed !== true,
+  const collected = await withEngineNotices(() => collectSignals());
+  return standardsExit(
+    {
+      collected,
+      architecture: () => collectArchitectureSignals(),
+      regressionsOf: (signals) => compareSignals(signals, baseline.sites),
+    },
+    {
+      out: (text) => process.stdout.write(text),
+      err: (text) => process.stderr.write(text),
+    },
   );
-  const regressions = compareSignals(signals, baseline.sites);
-  if (regressions.length > 0) {
-    for (const item of regressions) {
-      process.stderr.write(
-        formatOutput(item.file, item.rule, item.source, 'count:', item.count) + '\n',
-      );
-    }
-    process.stderr.write(
-      formatOutput(
-        'Coding standards failed. Fix the new sites; do not expand the legacy allowance.',
-      ) + '\n',
-    );
-    return 1;
-  }
-  process.stdout.write(formatOutput('Coding standards passed.') + '\n');
-  return 0;
 }
 
 export function collectArchitectureSignals(

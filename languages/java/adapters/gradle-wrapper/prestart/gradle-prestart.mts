@@ -13,7 +13,7 @@ import { gradleBuildRoot, gradleTarget, gradleWrapperScript } from '../gradle-co
 import { gradleOptions } from '../gradle-stages.mts';
 import type { GradleOptions } from '../gradle-process.mts';
 import { detectJavaBuild } from '../../../catalog/java-build.mts';
-import { removeQuietly } from '../../../builds/cleanup/remove-quietly.mts';
+import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quietly.mts';
 import { attempt } from '../../../../../shared/values/attempt/attempt.mts';
 
 type Environment = Readonly<Record<string, string | undefined>>;

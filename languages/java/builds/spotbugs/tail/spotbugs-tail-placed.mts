@@ -43,6 +43,8 @@ export const OVERRIDABLE_PATTERNS: readonly string[] = [
 
 export const TAIL_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   IDivResultCastToDouble: DIVISION_PATTERNS,
+  FindUnconditionalWait: ['UW_UNCOND_WAIT'],
+  RepeatedConditionals: ['RpC_REPEATED_CONDITIONAL_TEST'],
   WaitInLoop: WAIT_PATTERNS,
   StartInConstructor: START_PATTERNS,
   MutableEnum: ENUM_PATTERNS,
@@ -70,6 +72,11 @@ export const TAIL_PLACED: Readonly<Record<string, Placed>> = {
     text: 'int value cast to float and then passed to Math.round',
     levels: { 2: ERROR },
   },
+  UW_UNCOND_WAIT: { text: 'Unconditional wait', levels: { 2: WARNING } },
+  RpC_REPEATED_CONDITIONAL_TEST: {
+    text: 'Repeated conditional tests',
+    levels: { 1: ERROR, 2: ERROR },
+  },
   WA_NOT_IN_LOOP: { text: 'Wait not in loop', levels: { 2: WARNING } },
   WA_AWAIT_NOT_IN_LOOP: { text: 'Condition.await() not in loop', levels: { 2: WARNING } },
   SC_START_IN_CTOR: {
@@ -82,10 +89,15 @@ export const TAIL_PLACED: Readonly<Record<string, Placed>> = {
     levels: { 2: NOTE },
   },
   ME_MUTABLE_ENUM_FIELD: { text: 'Enum field is public and mutable', levels: { 2: NOTE } },
-  DC_DOUBLECHECK: { text: 'Possible double-check of field', levels: { 2: WARNING } },
+  DC_DOUBLECHECK: {
+    text: 'Possible double-check of field',
+    levels: { 2: WARNING },
+    placement: SHOWN,
+  },
   DC_PARTIALLY_CONSTRUCTED: {
     text: 'Possible exposure of partially initialized object',
     levels: { 2: WARNING },
+    placement: SHOWN,
   },
   MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR: {
     text: 'An overridable method is called from a constructor',

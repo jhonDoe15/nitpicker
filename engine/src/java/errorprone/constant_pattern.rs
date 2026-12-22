@@ -1,4 +1,5 @@
 //! ConstantPatternCompile: a `Pattern.compile` of constants inside a method could be a constant.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
@@ -20,7 +21,7 @@ const CLASSES: [&str; 5] = ["class_declaration", "interface_declaration", "enum_
 const METHODS: [&str; 3] = ["method_declaration", "constructor_declaration", "compact_constructor_declaration"];
 
 fn is_nested_class(node: Node) -> bool {
-    CLASSES.contains(&node.kind()) || (node.kind() == "class_body" && parent(node).is_some_and(|holder| matches!(holder.kind(), "object_creation_expression" | "enum_constant")))
+    CLASSES.contains(&node.tag()) || (node.tag() == "class_body" && parent(node).is_some_and(|holder| matches!(holder.tag(), "object_creation_expression" | "enum_constant")))
 }
 
 /// LOWER_CAMEL to UPPER_UNDERSCORE the way Guava's `CaseFormat` does it.
@@ -106,7 +107,7 @@ struct Scan<'c, 'a, 't> {
 
 impl<'t> Scan<'_, '_, 't> {
     fn visit(&mut self, node: Node<'t>) {
-        if node.kind() == "method_invocation" {
+        if node.tag() == "method_invocation" {
             if let Some(fix) = self.try_fix(node) {
                 self.fix = std::mem::take(&mut self.fix).merged(fix);
                 self.first.get_or_insert(node);
@@ -270,11 +271,11 @@ fn scan(context: &Context, class: Node, body: Node) {
 }
 
 pub fn constant_pattern_compile(context: &Context, node: Node) {
-    if CLASSES.contains(&node.kind()) {
+    if CLASSES.contains(&node.tag()) {
         if let Some(body) = node.child_by_field_name("body") {
             scan(context, node, body);
         }
-    } else if node.kind() == "class_body" && is_nested_class(node) {
+    } else if node.tag() == "class_body" && is_nested_class(node) {
         scan(context, node, node);
     }
 }

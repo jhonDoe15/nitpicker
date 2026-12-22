@@ -5,7 +5,7 @@ export function fixJava(
   repository: { readonly root: string },
   environment: Readonly<Record<string, string>>,
   selectedRules?: readonly string[],
-): FixOutcome {
+): Promise<FixOutcome> {
   return fixWorkingTree({
     repositoryRoot: repository.root,
     projectRoot: repository.root,

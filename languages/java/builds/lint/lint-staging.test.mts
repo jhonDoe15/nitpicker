@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { blankSuppressions, stageSources } from './lint-staging.mts';
-import { temporaryRootMaker, writeFiles } from '../../__tests__/temporary-roots.mts';
+import { temporaryRootMaker, writeFiles } from '../../../../core/test-support/temporary-roots.mts';
 
 const temporary = temporaryRootMaker('nitpicker-lint-staging-');
 

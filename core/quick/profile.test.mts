@@ -4,9 +4,9 @@ import { presetAnalyzers } from '../configuration/preset-analyzers.mts';
 import type { Analyzer, ProfiledAnalyzer } from '../../shared/values/analyzers.mts';
 import { fieldOf } from '../../shared/values/readers.mts';
 import { applyRunProfile } from './profile.mts';
-import { loadLanguages } from '../languages/language-table.mts';
+import { loadLanguages, DEFAULT_PRESET } from '../languages/language-table.mts';
 
-await loadLanguages(['java', 'python', 'go']);
+await loadLanguages([DEFAULT_PRESET, 'java', 'python', 'go']);
 
 function isProfiled(value: Analyzer | ProfiledAnalyzer): value is ProfiledAnalyzer {
   return typeof value['createInvocation'] === 'function';
@@ -52,7 +52,7 @@ describe('quick profile analyzer selection per preset', () => {
     'repository-hygiene',
   ];
 
-  it.each(['typescript', 'javascript'])(
+  it.each([DEFAULT_PRESET, 'javascript'])(
     'keeps the static analyzers and drops the test-driven ones for %s',
     (preset) => {
       const { analyzers, quick } = quickRun(preset);
@@ -80,7 +80,7 @@ describe('quick profile analyzer selection per preset', () => {
       { preset: 'python', python: {}, disable: ['mutation'] },
       ['tests', 'coverage', 'crap', 'test-runtime'],
     ],
-    [{ preset: 'typescript', disable: ['coverage', 'mutation'] }, []],
+    [{ preset: DEFAULT_PRESET, disable: ['coverage', 'mutation'] }, []],
   ])('lists only the checks the configuration turns on for %j', (config, skipped) => {
     const analyzers = configureAnalyzers(presetAnalyzers(config, undefined, {}), config, {
       headPolicy: {},

@@ -1,4 +1,5 @@
 //! ForOverride, MissingSuperCall and FunctionalInterfaceMethodChanged: checks on the methods that override others.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::guice::annotations;
 use super::hierarchy::{declared_method, formals, super_methods};
@@ -9,6 +10,7 @@ use crate::java::helpers::has_modifier;
 use crate::java::types::model::{ClassInfo, Method, Type, flag};
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::outermost_ancestor;
 
 const FOR_OVERRIDE: &str = "com.google.errorprone.annotations.ForOverride";
 const MESSAGE_BASE: &str = "Method annotated @ForOverride ";
@@ -27,7 +29,8 @@ fn overridden<'c>(context: &'c Context, origin: &'c ClassInfo, method: &'c Metho
     found
 }
 
-fn outermost_name(index: &crate::java::types::index::TypeIndex, class: &str) -> String {
+/// The top-level class that holds a class, by binary name.
+pub(super) fn outermost_name(index: &crate::java::types::index::TypeIndex, class: &str) -> String {
     let package = index.get(class).map(|info| info.package.clone()).unwrap_or_default();
     let rest = if package.is_empty() { class } else { class.strip_prefix(&package).map_or(class, |rest| rest.trim_start_matches('.')) };
     let first = rest.split('.').next().unwrap_or(rest);
@@ -45,17 +48,8 @@ fn declared_text(context: &Context, class: &str) -> String {
 }
 
 fn outermost_type(node: Node) -> Option<Node> {
-    let mut found = None;
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if TYPE_DECLARATIONS.contains(&at.kind()) {
-            found = Some(at);
-        }
-        current = parent(at);
-    }
-    found
+    outermost_ancestor(node, |at| TYPE_DECLARATIONS.contains(&at.kind()))
 }
-
 /// `super.m()` gives `Some(None)`, `Outer.super.m()` gives `Some(Some(Outer))`.
 fn super_qualifier(call: Node) -> Option<Option<Node>> {
     let object = call.child_by_field_name("object")?;
@@ -98,7 +92,7 @@ fn overrides_called(context: &Context, call: Node, name: &str, declaring: &str, 
 }
 
 pub fn for_override_invocation(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let Some(name) = call.child_by_field_name("name").map(|part| context.text(part)) else { return };
@@ -137,7 +131,7 @@ fn public_or_private(method: &Method, declaring: &ClassInfo) -> bool {
 }
 
 pub fn for_override_method(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" {
+    if node.tag() != "method_declaration" {
         return;
     }
     let Some((origin, method)) = declared_method(context, node) else { return };
@@ -168,7 +162,7 @@ fn abstract_method(declaration: Node, method: Option<&Method>) -> bool {
 }
 
 pub fn missing_super_call_annotation(context: &Context, annotation: Node) {
-    if !matches!(annotation.kind(), "annotation" | "marker_annotation") {
+    if !matches!(annotation.tag(), "annotation" | "marker_annotation") {
         return;
     }
     let Some(written) = annotation.child_by_field_name("name").map(|name| context.text(name)) else { return };
@@ -196,7 +190,7 @@ fn calls_super(context: &Context, node: Node, name: &str) -> bool {
 }
 
 pub fn missing_super_call_method(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" {
+    if method.tag() != "method_declaration" {
         return;
     }
     let Some((origin, declared)) = declared_method(context, method) else { return };
@@ -249,7 +243,7 @@ fn preserves_behaviour(context: &Context, method: Node, own: (&ClassInfo, &Metho
 }
 
 pub fn functional_interface_method_changed(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" || !has_modifier(method, "default") {
+    if method.tag() != "method_declaration" || !has_modifier(method, "default") {
         return;
     }
     let Some(class) = ancestor(method, &["interface_declaration", "class_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"]) else { return };

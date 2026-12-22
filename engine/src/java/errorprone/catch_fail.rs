@@ -1,14 +1,17 @@
 //! CatchFail: `catch` blocks that only call `fail()` and ignore the exception.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
 use super::junit_tests::is_test_case;
 use super::annotation_args::annotation_value;
-use crate::engine::source::{children, named_children, parent, walk};
+use crate::engine::source::{children, named_children, walk};
 use crate::java::javac::locals::{Found, declaration};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::ancestor_until;
+use crate::java::helpers::METHODS;
 
 const NAME: &str = "CatchFail";
 const MESSAGE: &str = "Ignoring exceptions and calling fail() is unnecessary, and makes test output less useful";
@@ -68,19 +71,22 @@ fn rethrow_fix(context: &Context, blocks: &[Node]) -> Option<Fix> {
     (!fix.is_empty()).then_some(fix)
 }
 
-fn enclosing_method<'t>(node: Node<'t>) -> Option<Node<'t>> {
-    let mut current = parent(node);
-    while let Some(at) = current {
-        match at.kind() {
-            "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => return Some(at),
-            "lambda_expression" | "class_body" | "interface_body" | "enum_body" | "annotation_type_body" | "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration" => return None,
-            _ => {}
-        }
-        current = parent(at);
-    }
-    None
-}
+const OUTSIDE_METHOD: &[&str] = &[
+    "lambda_expression",
+    "class_body",
+    "interface_body",
+    "enum_body",
+    "annotation_type_body",
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration",
+    "annotation_type_declaration",
+];
 
+fn enclosing_method<'t>(node: Node<'t>) -> Option<Node<'t>> {
+    ancestor_until(node, METHODS, OUTSIDE_METHOD)
+}
 fn expected_exception_test(context: &Context, method: Node) -> bool {
     if !context.resolver.annotation_names(method).iter().any(|name| name == "org.junit.Test") {
         return false;
@@ -147,7 +153,7 @@ fn delete_fix(context: &Context, tree: Node, blocks: &[Node], catches: usize, ha
 }
 
 pub fn catch_fail(context: &Context, tree: Node) {
-    if !matches!(tree.kind(), "try_statement" | "try_with_resources_statement") {
+    if !matches!(tree.tag(), "try_statement" | "try_with_resources_statement") {
         return;
     }
     let catches: Vec<Node> = children(tree).into_iter().filter(|part| part.kind() == "catch_clause").collect();

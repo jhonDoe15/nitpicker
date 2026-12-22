@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateBaselineExpansions } from './baseline-expansion.mts';
-import { computeCoupling, evaluateCoupling } from './coupling.mts';
+import { computeCoupling, evaluateCoupling } from './coupling/coupling.mts';
 import { declarationLine, nameFreeHash, testsFailOnBase } from './finding-parts.mts';
 import { evaluateStructure } from './structure.mts';
 import { evaluateTestRuntime } from './test-runtime/evaluate.mts';
@@ -19,6 +19,11 @@ describe('structure rule on neutral function metrics', () => {
     parameters: 1,
     ...overrides,
   });
+
+  const enforced = (overrides: Fields) =>
+    evaluateStructure({ functions: [fn({ lines: 10, ...overrides })] }, 'structure')
+      .filter((finding) => finding.classification === 'enforceable')
+      .map((finding) => finding.rule);
 
   it('fails a metric above its limit and keeps the others descriptive', () => {
     const findings = evaluateStructure({ functions: [fn()] }, 'structure');
@@ -61,13 +66,19 @@ describe('structure rule on neutral function metrics', () => {
   });
 
   it('does not fail the parameters of an override, whose signature the supertype fixes', () => {
-    const enforced = (overrides: Fields) =>
-      evaluateStructure({ functions: [fn({ lines: 10, ...overrides })] }, 'structure')
-        .filter((finding) => finding.classification === 'enforceable')
-        .map((finding) => finding.rule);
     expect(enforced({ parameters: 4, override: true })).toEqual([]);
     expect(enforced({ parameters: 4 })).toEqual(['function-parameters-limit']);
     expect(enforced({ parameters: 4, override: true, lines: 60 })).toEqual([
+      'function-lines-limit',
+    ]);
+  });
+
+  it('does not fail the parameters of a handler whose parameters are all framework-bound', () => {
+    expect(enforced({ parameters: 4, boundParameters: true })).toEqual([]);
+    expect(enforced({ parameters: 4, boundParameters: false })).toEqual([
+      'function-parameters-limit',
+    ]);
+    expect(enforced({ parameters: 4, boundParameters: true, lines: 60 })).toEqual([
       'function-lines-limit',
     ]);
   });

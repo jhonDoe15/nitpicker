@@ -5,10 +5,12 @@ mod constructors;
 mod members;
 mod statements;
 
+use crate::engine::nodes::java_kinds::Tag;
 use super::super::Context;
 use super::{CHECK, Slot};
-use crate::engine::source::{children, named_children};
+use crate::engine::source::children;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 pub struct Build<'c, 't> {
     pub context: &'c Context<'c>,
@@ -22,11 +24,6 @@ pub struct Build<'c, 't> {
     pub applicable: u16,
 }
 
-/// The named children without comments.
-pub fn parts(node: Node) -> Vec<Node> {
-    named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
-
 /// The statements of a block or a switch group: the named children and the `;` of empty statements.
 pub fn statements(node: Node) -> Vec<Node> {
     children(node).into_iter().filter(|part| (part.is_named() && !part.kind().ends_with("comment")) || part.kind() == ";").collect()
@@ -35,7 +32,7 @@ pub fn statements(node: Node) -> Vec<Node> {
 /// The type of a parameter or a record component; a `...` one has no `type` field.
 pub fn written_type(holder: Node) -> Option<Node> {
     let skipped = ["variable_declarator", "identifier", "modifiers", "annotation", "marker_annotation"];
-    holder.child_by_field_name("type").or_else(|| parts(holder).into_iter().find(|part| !skipped.contains(&part.kind())))
+    holder.child_by_field_name("type").or_else(|| code_children(holder).into_iter().find(|part| !skipped.contains(&part.kind())))
 }
 
 /// The first token child with this text.
@@ -92,7 +89,7 @@ impl<'c, 't> Build<'c, 't> {
         }
         let mut found = false;
         crate::engine::source::walk(root, |node| {
-            let literal = matches!(node.kind(), "string_fragment" | "escape_sequence" | "multiline_string_fragment" | "character_literal") || node.kind().ends_with("comment");
+            let literal = matches!(node.tag(), "string_fragment" | "escape_sequence" | "multiline_string_fragment" | "character_literal") || node.tag().ends_with("comment");
             if node.child_count() == 0 && !literal && text[node.byte_range()].contains("\\u") {
                 found = true;
             }
@@ -112,7 +109,7 @@ impl<'c, 't> Build<'c, 't> {
         match items.iter().find(|part| part.kind() == "package_declaration") {
             Some(package) => {
                 self.push(1, "PACKAGE", token(*package, "package"), Some(*package));
-                for part in parts(*package) {
+                for part in code_children(*package) {
                     match part.kind() {
                         "annotation" | "marker_annotation" => self.annotation(part, 2, "ANNOTATION"),
                         _ => self.name(part, 2),
@@ -134,7 +131,7 @@ impl<'c, 't> Build<'c, 't> {
 
     pub fn import(&mut self, import: Node<'t>) {
         self.push(1, "IMPORT", Some(import.start_byte()), Some(import));
-        let found = parts(import);
+        let found = code_children(import);
         let Some(name) = found.iter().find(|part| part.kind() != "asterisk") else { return };
         if found.iter().any(|part| part.kind() == "asterisk") {
             let dot = children(import).into_iter().filter(|part| part.kind() == ".").last().map(|part| part.start_byte());
@@ -160,11 +157,11 @@ impl<'c, 't> Build<'c, 't> {
 
     pub fn type_parameter(&mut self, parameter: Node<'t>, level: usize) {
         self.push(level, "TYPE_PARAMETER", Some(parameter.start_byte()), Some(parameter));
-        for part in parts(parameter) {
+        for part in code_children(parameter) {
             match part.kind() {
                 "annotation" | "marker_annotation" => self.annotation(part, level + 1, "TYPE_ANNOTATION"),
                 "type_bound" => {
-                    for bound in parts(part) {
+                    for bound in code_children(part) {
                         self.ty(bound, level + 1);
                     }
                 }
@@ -195,9 +192,9 @@ impl<'c, 't> Build<'c, 't> {
     /// The members of a class body, with what javac adds: a default constructor, a record's fields and constructor.
     pub fn members(&mut self, class: Node<'t>, level: usize, at: Option<usize>, anonymous: Option<Node<'t>>) {
         let body = if class.kind() == "class_body" { Some(class) } else { class.child_by_field_name("body") };
-        let mut items: Vec<Node<'t>> = body.map(parts).unwrap_or_default();
+        let mut items: Vec<Node<'t>> = body.map(code_children).unwrap_or_default();
         if let Some(position) = items.iter().position(|part| part.kind() == "enum_body_declarations") {
-            let tail = parts(items.remove(position));
+            let tail = code_children(items.remove(position));
             items.extend(tail);
         }
         let constructors = items.iter().any(|part| matches!(part.kind(), "constructor_declaration" | "compact_constructor_declaration"));
@@ -221,7 +218,7 @@ impl<'c, 't> Build<'c, 't> {
             "block" => self.statement(item, level),
             "static_initializer" => {
                 self.push(level, "BLOCK", Some(item.start_byte()), Some(item));
-                for block in parts(item) {
+                for block in code_children(item) {
                     for statement in statements(block) {
                         self.statement(statement, level + 1);
                     }

@@ -164,13 +164,13 @@ function stoppedReport(messages: readonly string[]): QualitySnapshot {
   };
 }
 
-function sharedHeadRuns(cone: readonly string[]) {
+async function sharedHeadRuns(cone: readonly string[]) {
   const repository = createRepository({ ...SHARED_FILES, ...LEDGER_SETTINGS });
   const { baseSha: commitSha } = repository;
   const shared = addTemporaryWorktree(repository.root, { commitSha, directoryName: 'head', cone });
   const runs: { readonly shared: boolean; readonly sharedFolder: boolean }[] = [];
   const warnings: string[] = [];
-  headReport(
+  await headReport(
     {
       repositoryRoot: repository.root,
       relativeProjectPath: 'ledger',
@@ -183,7 +183,7 @@ function sharedHeadRuns(cone: readonly string[]) {
         shared: head !== undefined,
         sharedFolder: existsSync(path.join(root, 'shared')),
       });
-      return stoppedReport(runs.length === 1 ? [MISSING_LINE] : []);
+      return Promise.resolve(stoppedReport(runs.length === 1 ? [MISSING_LINE] : []));
     },
   );
   shared.remove();
@@ -191,8 +191,8 @@ function sharedHeadRuns(cone: readonly string[]) {
 }
 
 describe('the shared head checkout of an --all snapshot', () => {
-  it('runs a sharer once more in its own full checkout when a tool misses a path in the sparse head', () => {
-    expect(sharedHeadRuns(['ledger'])).toEqual({
+  it('runs a sharer once more in its own full checkout when a tool misses a path in the sparse head', async () => {
+    expect(await sharedHeadRuns(['ledger'])).toEqual({
       runs: [
         { shared: true, sharedFolder: false },
         { shared: false, sharedFolder: true },
@@ -203,8 +203,8 @@ describe('the shared head checkout of an --all snapshot', () => {
     });
   });
 
-  it('keeps the one run in a full shared head even when a tool misses a path', () => {
-    expect(sharedHeadRuns([])).toEqual({
+  it('keeps the one run in a full shared head even when a tool misses a path', async () => {
+    expect(await sharedHeadRuns([])).toEqual({
       runs: [{ shared: true, sharedFolder: true }],
       warnings: [],
     });

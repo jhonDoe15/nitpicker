@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
-import { withToolHeap } from './slots/tool-slots.mts';
+import { javaOptions } from './slots/tool-slots.mts';
 
 const TOOL_SOURCE = [
   'const chunks = [];',
@@ -35,17 +35,12 @@ function failureOf(code: ExitStatus, output: ToolOutput): ToolOutcome {
   };
 }
 
-function javaOptions(slots: number): string {
-  const own = (process.env['JDK_JAVA_OPTIONS'] ?? '').split(/\s+/u).filter((flag) => flag !== '');
-  return withToolHeap(own, slots).join(' ');
-}
-
 function runTool(task: ToolTask, slots: number): Promise<ToolOutcome> {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, ['--input-type=module', '--eval', TOOL_SOURCE], {
       stdio: ['pipe', 'pipe', 'pipe'],
       timeout: TOOL_RUN_CEILING_MS,
-      env: { ...process.env, JDK_JAVA_OPTIONS: javaOptions(slots) },
+      env: { ...process.env, JDK_JAVA_OPTIONS: javaOptions(slots, process.env) },
     });
     const output: ToolOutput = { stdout: [], stderr: [] };
     child.stdout.on('data', (chunk: Buffer) => output.stdout.push(chunk));

@@ -15,10 +15,12 @@ mod comparators;
 mod constructors;
 mod cookies;
 mod dead;
+mod declared;
 mod dumb;
 mod equality;
 mod expose;
 mod fields;
+pub mod halts;
 mod handlers;
 mod held;
 mod idioms;
@@ -26,7 +28,7 @@ mod inconsistent;
 mod floats;
 mod flow;
 mod folds;
-mod formats;
+pub(super) mod formats;
 mod known;
 mod locals;
 mod lombok;
@@ -44,6 +46,7 @@ pub mod place;
 mod observed;
 mod statements;
 mod stores;
+mod suppression;
 mod tail;
 mod taint;
 mod threads;
@@ -54,7 +57,7 @@ mod xml;
 use super::helpers::under_any;
 use super::types::project::JavaProject;
 use super::types::scope::{FileScope, Resolver, TYPE_DECLARATIONS};
-use crate::engine::source::{ParentTable, SourceFile, children, parent, walk};
+use crate::engine::source::{ParentTable, SourceFile, children, walk};
 use crate::engine::{FileRule, Project, finding::Finding};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -87,14 +90,26 @@ pub struct Context<'a> {
     line_starts: Vec<usize>,
     selected: Option<Vec<String>>,
     out: RefCell<Vec<Finding>>,
+    /// The annotated member and local classes of the file and their methods (`suppression`).
+    reaches: std::cell::OnceCell<Vec<suppression::Reach<'a>>>,
+    deprecated_import: std::cell::OnceCell<bool>,
     /// The names the compiler makes up for lambdas and anonymous classes, worked out once.
     compiled: std::cell::OnceCell<crate::java::javac::Names<'a>>,
     /// The values the file stores into each field, `None` for a value no one can follow, worked out once.
     pub field_stores: std::cell::OnceCell<HashMap<(String, String), Vec<Option<Node<'a>>>>>,
+    /// The scopes of the file's local variables, built once.
+    pub scopes: std::cell::OnceCell<crate::java::javac::locals::Scopes<'a>>,
     /// SE_BAD_FIELD findings that wait for the classes the whole run knows.
     pub serial: RefCell<Vec<serial::Pending>>,
     /// SE_COMPARATOR_SHOULD_BE_SERIALIZABLE findings waiting for the classes the whole run knows.
     pub comparators: RefCell<Vec<(Finding, Vec<String>)>>,
+    /// UC_USELESS_OBJECT findings on objects of classes of the run, waiting for what their methods do (`locals`).
+    pub useless: RefCell<Vec<(returns::Wait, Finding)>>,
+    /// PREDICTABLE_RANDOM findings waiting for a caller in the run that keeps the numbers as a secret (`statements`).
+    pub random: RefCell<Vec<(Vec<(String, String)>, Finding)>>,
+    /// Whether each method of the file asked about never returns normally, and those being worked out (`halts`).
+    halting: RefCell<HashMap<halts::Key, bool>>,
+    proving: RefCell<Vec<halts::Key>>,
 }
 
 impl<'a> Context<'a> {
@@ -125,10 +140,17 @@ impl<'a> Context<'a> {
             line_starts,
             selected,
             out: RefCell::new(Vec::new()),
+            reaches: std::cell::OnceCell::new(),
+            deprecated_import: std::cell::OnceCell::new(),
             compiled: std::cell::OnceCell::new(),
             field_stores: std::cell::OnceCell::new(),
+            scopes: std::cell::OnceCell::new(),
             serial: RefCell::new(Vec::new()),
             comparators: RefCell::new(Vec::new()),
+            useless: RefCell::new(Vec::new()),
+            random: RefCell::new(Vec::new()),
+            halting: RefCell::default(),
+            proving: RefCell::default(),
         };
         (context, declared)
     }
@@ -180,58 +202,6 @@ impl<'a> Context<'a> {
         }
         Some(Finding { file: self.file.path.clone(), line, column: 1, rule: pattern.to_string(), message, symbol: None, priority: None, arguments: None, end: None })
     }
-    /// Whether a declaration around the node carries `@SuppressFBWarnings` naming the pattern, its prefix, or nothing.
-    fn suppressed(&self, pattern: &str, node: Node) -> bool {
-        let mut current = Some(node);
-        while let Some(at) = current {
-            if super::errorprone::DECLARATIONS.contains(&at.kind()) && self.suppresses(at, pattern) {
-                return true;
-            }
-            current = parent(at);
-        }
-        false
-    }
-    /// Whether a method of the class around a field declaration, or of a class around that one, carries
-    /// `@SuppressFBWarnings` naming the pattern: SpotBugs lets it cover the patterns it reports on fields there.
-    pub fn suppressed_by_methods(&self, pattern: &str, declaration: Node) -> bool {
-        let mut current = parent(declaration);
-        while let Some(at) = current {
-            let body = matches!(at.kind(), "class_body" | "enum_body" | "enum_body_declarations" | "interface_body");
-            if body && children(at).into_iter().any(|member| member.kind() == "method_declaration" && self.suppresses(member, pattern)) {
-                return true;
-            }
-            current = parent(at);
-        }
-        false
-    }
-    fn suppresses(&self, declaration: Node, pattern: &str) -> bool {
-        let Some(modifiers) = crate::java::helpers::modifiers(declaration) else { return false };
-        children(modifiers).into_iter().any(|annotation| {
-            if !matches!(annotation.kind(), "annotation" | "marker_annotation") {
-                return false;
-            }
-            let name = annotation.child_by_field_name("name").map(|name| self.text(name)).unwrap_or_default();
-            if name.rsplit('.').next() != Some("SuppressFBWarnings") {
-                return false;
-            }
-            let mut listed = Vec::new();
-            if let Some(arguments) = annotation.child_by_field_name("arguments") {
-                for pair in children(arguments) {
-                    let justification = pair.kind() == "element_value_pair"
-                        && pair.child_by_field_name("key").is_some_and(|key| self.text(key) != "value");
-                    if justification {
-                        continue;
-                    }
-                    walk(pair, |part| {
-                        if part.kind() == "string_literal" {
-                            listed.extend(crate::java::types::expr::literal_text(self.file, part));
-                        }
-                    });
-                }
-            }
-            listed.is_empty() || listed.iter().any(|value| pattern == value || pattern.starts_with(&format!("{value}_")))
-        })
-    }
     /// The line of a byte offset, from one.
     pub fn line_at(&self, offset: usize) -> usize {
         self.line_starts.partition_point(|start| *start <= offset)
@@ -270,6 +240,7 @@ const DETECTORS: &[Detector] = &[
     calendars::calendars as Detector,
     circuit::circuits as Detector,
     comparators::comparators as Detector,
+    declared::declared as Detector,
 ];
 
 pub fn patterns() -> impl Iterator<Item = &'static str> {
@@ -287,6 +258,7 @@ pub struct SpotBugs {
     floats: floats::Floats,
     crypto: crypto::summary::Fields,
     sync: inconsistent::Sync,
+    secrets: statements::random::Secrets,
 }
 
 impl FileRule for SpotBugs {
@@ -304,14 +276,17 @@ impl FileRule for SpotBugs {
         let scope = &FileScope::of(file);
         let resolver = &Resolver::new(&project.index, file, scope);
         let _parents = ParentTable::of(file.tree.root_node());
-        let selected = crate::java::selection::of("_SpotBugs");
+        let selected = crate::java::selection::of(&project.request, "_SpotBugs");
         let (context, declared) = Context::of(resolver, project, &self.elsewhere, selected);
-        if under_any(&file.path, &crate::engine::settings::paths("--spotbugs-context-roots")) {
+        if under_any(&file.path, &project.request.paths("--spotbugs-context-roots")) {
             self.effects.note(returns::summaries(&context, false));
             self.effects.note_quiet(returns::summaries(&context, true));
+            if context.wants(&[locals::USELESS]) {
+                self.effects.note_selfish(returns::selfish_summaries(&context));
+            }
             return;
         }
-        let audited = crate::engine::settings::paths("--spotbugs-audit-classes");
+        let audited = project.request.paths("--spotbugs-audit-classes");
         if !audited.is_empty() {
             out.extend(crate::java::errorprone::processor_audit::rewritten_findings(file, scope, &audited, &project.index));
         }
@@ -339,6 +314,14 @@ impl FileRule for SpotBugs {
         cookies::cookies(&context, &declared);
         xml::xml(&context, &declared);
         inconsistent::gather(&context, &self.sync);
+        if hardened() && context.wants(&["PREDICTABLE_RANDOM", statements::random::SCALA_RULE]) {
+            self.secrets.note(&context, context.random.take());
+        }
+        if context.wants(&[locals::USELESS]) {
+            self.effects.note(returns::summaries(&context, false));
+            self.effects.note_selfish(returns::selfish_summaries(&context));
+            self.effects.wait(context.useless.take());
+        }
         self.known.note(calls::gather(&context), known::gather(&context), context.waiting.take());
         if context.wants(attributes::PATTERNS) {
             let names = self.attributes.names(&project.index, &project.sources);
@@ -360,6 +343,7 @@ impl FileRule for SpotBugs {
             self.floats.settle(out);
             self.crypto.settle(out);
             self.sync.settle(&self.known.visits(&project.index), out);
+            self.secrets.settle(out);
         }
     }
 }

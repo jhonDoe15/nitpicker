@@ -142,3 +142,35 @@ describe('prefer-immutable-types with nested readonly types and the process-wide
     },
   );
 });
+
+describe('prefer-immutable-types on a file without type information', () => {
+  it('stops with the parser message, as the original rule does', async () => {
+    const file = path.join(directory, 'b-plain.ts');
+    const eslint = new ESLint({
+      cwd: root,
+      overrideConfigFile: true,
+      overrideConfig: [
+        {
+          files: ['**/*.ts'],
+          languageOptions: { parser: tseslint.parser },
+          plugins: { functional: functionalPlugin },
+          rules: { 'functional/prefer-immutable-types': 'error' },
+        },
+      ],
+    });
+
+    await expect(
+      eslint.lintText(fixtures['b-plain.ts'], { filePath: file }),
+    ).rejects.toHaveProperty(
+      'message',
+      [
+        "You have used a rule which requires type information, but don't have parserOptions set to " +
+          'generate type information for this file. See https://tseslint.com/typed-linting for ' +
+          'enabling linting with type information.',
+        'Parser: typescript-eslint/parser',
+        `Occurred while linting ${file}:1`,
+        'Rule: "functional/prefer-immutable-types"',
+      ].join('\n'),
+    );
+  });
+});

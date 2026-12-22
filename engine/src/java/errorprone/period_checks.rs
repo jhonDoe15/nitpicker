@@ -1,4 +1,5 @@
 //! PeriodFrom and PeriodGetTemporalUnit: `java.time.Period` calls that either do nothing or always throw.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::fixes::Fix;
 use super::parts::{arguments, preferred};
@@ -7,7 +8,7 @@ use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 pub fn period_from(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !static_on_class(context, node, "java.time.Period", &["from"]) {
+    if node.tag() != "method_invocation" || !static_on_class(context, node, "java.time.Period", &["from"]) {
         return;
     }
     let Some(first) = arguments(node).first().copied() else { return };
@@ -29,7 +30,7 @@ const INVALID_UNITS: [&str; 13] =
     ["NANOS", "MICROS", "MILLIS", "SECONDS", "MINUTES", "HOURS", "HALF_DAYS", "WEEKS", "DECADES", "CENTURIES", "MILLENNIA", "ERAS", "FOREVER"];
 
 pub fn period_get_temporal_unit(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !instance_on_exact_class(context, node, "java.time.Period", &["get"]) {
+    if node.tag() != "method_invocation" || !instance_on_exact_class(context, node, "java.time.Period", &["get"]) {
         return;
     }
     let args = arguments(node);

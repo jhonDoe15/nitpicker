@@ -1,8 +1,9 @@
 //! `guard-forms.mts` and `enclosing-unit.mts` of the flow support, with the scope lookups the three rules share.
 use crate::typescript::js_regex::JsRegex;
-use crate::typescript::rules::signatures::{unwrap as unwrap_forms, ASSERTION_FORMS};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::ASSERTION_FORMS;
+use crate::typescript::rules::support::nodes::unwrap as unwrap_forms;
 
 const LEAVES: [&str; 4] = ["ReturnStatement", "ThrowStatement", "ContinueStatement", "BreakStatement"];
 const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];

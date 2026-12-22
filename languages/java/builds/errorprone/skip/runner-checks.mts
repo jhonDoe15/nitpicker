@@ -1,12 +1,9 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import CHECKS from '../../../gradle/errorprone/checks.json' with { type: 'json' };
-import { zipEntryOf } from '../../../../../shared/archives/zip-entry.mts';
-import {
-  type EntryHolds,
-  entryHolds,
-  javacSkips,
-} from '../../spotbugs/processors/processor-entries.mts';
+import { factOrThrow, jarFacts, scanOrThrow } from '../../jar-facts/jar-facts.mts';
+import { CHECKER_SERVICE, IMMUTABLE_CLASS } from '../../jar-facts/jar-scan.mts';
+import { entryHolds, javacSkips } from '../../spotbugs/processors/processor-entries.mts';
 import {
   ancestorDirectories,
   isFile,
@@ -21,9 +18,7 @@ export const IMMUTABLE = 'Immutable';
 
 const ADD_SUPPRESS_WARNINGS = /^\s*lombok\.addSuppressWarnings\s*=\s*(\w+)/mu;
 const STOP_BUBBLING = /^\s*config\.stopBubbling\s*=\s*true\b/mu;
-const IMMUTABLE_CLASS = 'com/google/errorprone/annotations/Immutable.class';
 const IMMUTABLE_USE = /@(?:[\w.]+\.)?Immutable\b|annotations\.Immutable\b/u;
-const CHECKER_SERVICE = 'META-INF/services/com.google.errorprone.bugpatterns.BugChecker';
 const NULL_AWAY_CHECKERS: ReadonlySet<string> = new Set([
   'com.uber.nullaway.NullAway',
   'com.uber.nullaway.JSpecifyUnrecognizedAnnotationLocation',
@@ -61,17 +56,12 @@ function optionEntries(head: readonly string[], flag: string): string[] {
 }
 
 /**
- * Whether the runner leaves Immutable on: its annotation is on the class or module path, or a source names it. A run
- * over many source sets passes one `archiveLookup` as `holds`, so each jar is read once for all of them.
+ * Whether the runner leaves Immutable on: its annotation is on the class or module path, or a source names it.
  */
-export function immutableInReach(
-  head: readonly string[],
-  sources: readonly string[],
-  holds: EntryHolds = entryHolds,
-): boolean {
+export function immutableInReach(head: readonly string[], sources: readonly string[]): boolean {
   const entries = [...optionEntries(head, '-classpath'), ...optionEntries(head, '--module-path')];
   return (
-    entries.some((entry) => holds(entry, IMMUTABLE_CLASS)) ||
+    entries.some((entry) => entryHolds(entry, IMMUTABLE_CLASS)) ||
     sources.some((source) => IMMUTABLE_USE.test(readFileSync(source, 'latin1')))
   );
 }
@@ -82,7 +72,7 @@ function checkersIn(entry: string): string[] {
   }
   const text = statSync(entry).isDirectory()
     ? readTextIfExists(path.join(entry, CHECKER_SERVICE))
-    : (zipEntryOf(entry, CHECKER_SERVICE) ?? '');
+    : (factOrThrow(scanOrThrow(jarFacts.scanOf(entry)).checkers) ?? '');
   return text
     .split('\n')
     .map((line) => line.replace(/#.*/u, '').trim())

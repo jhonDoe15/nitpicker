@@ -33,32 +33,38 @@ function ran(result: MonorepoRun) {
 }
 
 describe('--project in a monorepo', () => {
-  it('takes a package name', () => {
-    const result = run(workspace(), ['--project', '@acme/p5']);
+  it('takes a package name', async () => {
+    const result = await run(workspace(), ['--project', '@acme/p5']);
 
     expect(result.exitCode).toBe(0);
     expect(ran(result)).toEqual(['packages/p5']);
   });
 
-  it('takes a quoted glob over folders and names', () => {
+  it('takes a quoted glob over folders and names', async () => {
     const root = workspace();
 
-    expect(ran(run(root, ['--project', 'packages/p1*']))).toEqual(['packages/p1', 'packages/p10']);
-    expect(ran(run(root, ['--project', '@acme/p{2,3}']))).toEqual(['packages/p2', 'packages/p3']);
+    expect(ran(await run(root, ['--project', 'packages/p1*']))).toEqual([
+      'packages/p1',
+      'packages/p10',
+    ]);
+    expect(ran(await run(root, ['--project', '@acme/p{2,3}']))).toEqual([
+      'packages/p2',
+      'packages/p3',
+    ]);
   });
 
-  it('reads a folder from the current folder', () => {
+  it('reads a folder from the current folder', async () => {
     const root = workspace();
 
-    const result = run(root, ['--project', 'p5'], { workingDirectory: `${root}/packages` });
+    const result = await run(root, ['--project', 'p5'], { workingDirectory: `${root}/packages` });
 
     expect(ran(result)).toEqual(['packages/p5']);
   });
 
-  it('selects from the whole monorepo inside a member', () => {
+  it('selects from the whole monorepo inside a member', async () => {
     const root = workspace();
 
-    const result = run(root, ['--project', 'packages/p5'], {
+    const result = await run(root, ['--project', 'packages/p5'], {
       workingDirectory: `${root}/packages/p3/src`,
     });
 
@@ -66,8 +72,8 @@ describe('--project in a monorepo', () => {
     expect(ran(result)).toEqual(['packages/p5']);
   });
 
-  it('names the closest projects when nothing matches', () => {
-    const result = run(workspace(), ['--project', 'packages/p4']);
+  it('names the closest projects when nothing matches', async () => {
+    const result = await run(workspace(), ['--project', 'packages/p4']);
 
     expect(result.exitCode).toBe(2);
     expect(result.err).toBe(
@@ -77,7 +83,7 @@ describe('--project in a monorepo', () => {
     );
   });
 
-  it('refuses a name and a folder that point at different projects', () => {
+  it('refuses a name and a folder that point at different projects', async () => {
     const root = workspace(
       projectFiles('apps/p2', {
         'package.json': JSON.stringify({ name: 'packages/p2', version: '1.0.0' }),
@@ -85,7 +91,7 @@ describe('--project in a monorepo', () => {
       }),
     );
 
-    const result = run(root, ['--project', 'packages/p2']);
+    const result = await run(root, ['--project', 'packages/p2']);
 
     expect(result.exitCode).toBe(2);
     expect(result.err).toBe(
@@ -94,10 +100,10 @@ describe('--project in a monorepo', () => {
     );
   });
 
-  it('says to quote a glob the shell expanded into paths', () => {
+  it('says to quote a glob the shell expanded into paths', async () => {
     const root = workspace();
 
-    const result = run(root, ['--project', 'packages/p1', 'packages/p10'], {
+    const result = await run(root, ['--project', 'packages/p1', 'packages/p10'], {
       workingDirectory: root,
     });
 

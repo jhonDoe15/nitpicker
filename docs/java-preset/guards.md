@@ -41,12 +41,14 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   forbiddenapis finding) and `TooFewBranchesForSwitch` (a pattern `switch` over a sealed type with
   two cases is the preferred form). `AvoidSynchronizedAtMethodLevel` stays, with a message that
   points at a lock, since its stock advice (a `synchronized` block) is what
-  `AvoidSynchronizedStatement` forbids.
+  `AvoidSynchronizedStatement` forbids. On the engine both skip a lock that guards only the class's
+  own memory the same way everywhere, and `AvoidSynchronizedStatement` a `volatile` double-checked
+  lazy initialisation (`nitpicker:inMemoryLock` in the engine README; PMD reports them all).
 - **Where they run.** `languages/java/gradle/pmd-ruleset.xml` holds the rules for main and test
   sources. `rules/guards-ruleset.xml` runs on main sources only (nitpicker writes a wrapper
   ruleset that excludes the test directories, with the same code on Gradle and Maven: the init
   script hands the source directories and the compiler settings to
-  `languages/java/builds/rulesets/write-rules.mjs`), `rules/test-honesty-ruleset.xml` on test
+  `languages/java/builds/write-rules/write-rules.mjs`), `rules/test-honesty-ruleset.xml` on test
   sources only (its wrapper excludes every file, then includes the test directories back, since
   PMD lets an include pattern override an exclude pattern). A project's own `config/pmd/ruleset.xml`
   replaces all of them unless it opts in as before. `InstanceofThenCast` and `CollectorsToList` are
@@ -58,7 +60,11 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
 - **Narrowed rules.** `OptionalAsFieldOrParameter` skips parameters bound by Spring web
   annotations (`@RequestParam`, `@RequestHeader`, `@PathVariable`, `@CookieValue`,
   `@RequestAttribute`, `@SessionAttribute`, `@MatrixVariable`, `@RequestPart`), where an optional
-  request value is the framework's form, and overriding methods, whose signature is fixed.
+  request value is the framework's form, overriding methods, whose signature is fixed, and
+  injection points the container fills (an injected field, a parameter of a `@Bean`, `@Autowired`
+  or `@Inject` method or constructor, or of a stereotype class's only constructor), where
+  `Optional` is how Spring injects a bean that may be missing. On PMD (a module the engine hands back)
+  injection points are still reported.
   `OptionalOfCollection` leaves fields, parameters and record components to
   `OptionalAsFieldOrParameter`. `StreamResourceNotClosed` skips a stream, or a chain of calls that
   ends in a stream, that is returned or is the body of a lambda (a `flatMap` closes what it
@@ -79,11 +85,14 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   `SignatureDeclareThrowsException` skips overriding
   methods, a method that takes Spring Security's `HttpSecurity`, `WebSecurity`,
   `AuthenticationConfiguration` or `AuthenticationManagerBuilder` (whose methods declare
-  `Exception`), `getObject()` of a `FactoryBean`, `main(String[])` and the methods of a
+  `Exception`), Spring Retry's `@Recover` methods, `@Around` advice that takes a `ProceedingJoinPoint` and calls
+  `proceed()`, `getObject()` of a `FactoryBean`, `main(String[])` and the methods of a
   `@FunctionalInterface` (a `Callable`-like type whose lambdas may throw anything).
   `MutableStaticCollection` skips a private static concurrent collection used as a cache, a blocking queue included.
   It also skips a private static collection that only startup code changes and that every other use only
-  reads (see "Shared-state findings on startup-only state" in the tools and reports page).
+  reads (see "Shared-state findings on startup-only state" in the tools and reports page); on the engine,
+  class initialisation (a static initializer or a private helper only it calls) and start-up hooks count
+  in every run (`nitpicker:changedOnlyAt('startup')`).
 - **Checkstyle.** `rules/checkstyle-all.xml` (`ConstantName`) is added to the `google_checks.xml`
   rules for main and test sources; `rules/checkstyle-main.xml` (`MagicNumber` with `-1`, `0`, `1`
   and `2` allowed and `hashCode` and annotations ignored, `VisibilityModifier` with public final
@@ -113,7 +122,21 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   is a `javac/lint-not-run` notice with the identity `test-lint-not-run`, scoped to the test source
   roots. Both reports also keep the warnings javac enables by default, including `javac/dep-ann`
   for missing `@Deprecated` annotations, `javac/strictfp` for redundant modifiers and
-  `javac/synchronization` for locking on value-based instances.
+  `javac/synchronization` for locking on value-based instances (`javac/identity` when javac 25 or later runs the
+  compile, which names the category so).
+  On Gradle, when the engine does not answer a source set (a javac other than 17, 21 and 25, Lombok, an
+  option it does not model) or hands files back, the lint is read from the project's own compile instead
+  of a second javac. While `nitpickerLint` is in the build, each analysed `JavaCompile` task (one whose
+  arguments have no `-Werror`, which keeps its own policy and the separate javac) drops
+  `-nowarn` and the project's `-Xlint` flags, adds the lint categories, compiles in full (not
+  incrementally) and writes what it prints to `build/nitpicker-lint/capture/<task>.log`, then a
+  `<task>.executed` file holding the build's stamp; the task's inputs, cache key and options after it are
+  unchanged. The runner reads the log only when every stamp matches this build, so a compile that was
+  up to date or came from the build cache, a failed compile, a log it cannot read and a project option
+  that changes the printed form (`-XD*`, `-Xdiags:*`, `-Xplugin:*`) all send the set to the separate javac.
+  The lint compile blanks `@SuppressWarnings` and the project's compile honours it, so a file with a
+  `@SuppressWarnings` that names a lint category (or anything that is not a plain string) goes to the
+  separate javac on its own. Maven does not capture yet.
   The same runner serves Maven, which passes the module's test sources, test output directory
   and `testCompile` settings. It compiles a copy in which every `@SuppressWarnings(...)` is blanked out (same
   lines and columns), with the project's compiler, release (or `-source`/`-target` from the source
@@ -162,7 +185,10 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
 - **forbiddenapis.** [forbiddenapis](https://github.com/policeman-tools/forbidden-apis) 3.10
   (Apache-2.0, one jar from Maven Central, pinned in the init script) reads the main bytecode
   against `rules/forbidden-apis.txt`. Each signature group has a tag that becomes the rule name
-  (`thread-sleep`); the report is `forbidden-apis.txt`. Source locations come
+  (`thread-sleep`); the report is `forbidden-apis.txt`. The engine's `forbidden-apis` command writes it
+  when it can read the signature file and find every class it names, and the jar runs otherwise (same
+  findings; the engine scans every class folder where the jar reads only the first, and does not read
+  type annotations inside method bodies). Source locations come
   from the class's debug line numbers; a field, parameter, return type, record component or
   supertype of a banned type is placed on its declaration in the source (comments and strings
   do not count); one forbiddenapis cannot tie to a line goes on its class's line, and generated
@@ -170,7 +196,14 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   dropped. forbiddenapis reads type descriptors, so a generic argument such as `List<Date>` or
   `Map<String, Date>` is not reported. `new-thread` bans `Thread.start()`,
   `Thread.startVirtualThread` and `Thread.Builder.start`, so a `ThreadFactory` or
-  `Runtime.addShutdownHook` may still construct a `Thread`. `legacy-date-time` skips a `Date`
+  `Runtime.addShutdownHook` may still construct a `Thread`. When the engine runs a module's PMD
+  rules it also marks lines the context facts clear (`builds/rulesets/engine/marks/context-marks.json`,
+  written to `context-marks.json`), and the finding on a marked line is dropped: `new-thread` for a
+  thread started once in a start-up hook (`@PostConstruct`, a runner, `Lifecycle.start`), and
+  `thread-sleep` for a sleep that paces a worker's polling loop, waits in a shutdown loop, or backs
+  off in the `catch` of a retry loop of at most ten attempts, outside a `synchronized` section, a method that takes a `Lock`, and a
+  request handler.
+  Without the engine, or for Kotlin, nothing is marked. `legacy-date-time` skips a `Date`
   another API returns when `.toInstant()` follows the call right away, on that line or at the start
   of the next (`certificate.getNotAfter().toInstant()`), or it is converted with
   `map(Date::toInstant)`; any other call on a `Date` in the same line, such as `getTime()`, is

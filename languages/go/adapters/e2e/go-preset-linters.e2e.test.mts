@@ -3,11 +3,11 @@ import {
   commitBranch,
   createWorkspace,
   gate,
-  goRepository,
+  committedRepository,
   newFindings,
   newMessages,
   removeWorkspace,
-} from './test-support/go-e2e-support.mts';
+} from '../../../../core/test-support/gate-repository.mts';
 import { BASE_FILES } from './test-support/go-fixtures.mts';
 import {
   GORM_MIGRATED,
@@ -36,7 +36,7 @@ describe.skipIf(!goE2eEnabled)('Go preset linters end to end', () => {
   let project: string;
   beforeAll(() => {
     workspace = createWorkspace();
-    project = goRepository(workspace, BASE_FILES);
+    project = committedRepository(workspace, BASE_FILES);
     commitBranch(project, 'lint', { 'shop/lookup.go': LOOKUP, 'shop/lookup_test.go': LOOKUP_TEST });
     commitBranch(project, 'gosec', { 'shop/token.go': TOKEN });
     commitBranch(project, 'own-rules', {
@@ -70,8 +70,8 @@ describe.skipIf(!goE2eEnabled)('Go preset linters end to end', () => {
     removeWorkspace(workspace);
   });
 
-  it('fails staticcheck, errcheck, modernize and revive findings with the allowed form', () => {
-    const result = gate(project, 'lint');
+  it('fails staticcheck, errcheck, modernize and revive findings with the allowed form', async () => {
+    const result = await gate(project, 'lint');
     expect(newFindings(result)).toEqual([
       'errcheck/unchecked shop/lookup.go',
       'modernize/any shop/lookup.go',
@@ -86,16 +86,16 @@ describe.skipIf(!goE2eEnabled)('Go preset linters end to end', () => {
     ]);
   });
 
-  it('fails gosec findings with the safe form, whatever #nosec says', () => {
-    const result = gate(project, 'gosec');
+  it('fails gosec findings with the safe form, whatever #nosec says', async () => {
+    const result = await gate(project, 'gosec');
     expect(newFindings(result)).toEqual(['gosec/G404 shop/token.go']);
     expect(newMessages(result)).toEqual([
       'Use of weak random number generator (math/rand or math/rand/v2 instead of crypto/rand). Use crypto/rand (`rand.Text()`, `rand.Read`) for anything an attacker must not guess. For simulations, jitter or sampling, add an exception for this rule with the reason. If this is intended, add {"rule":"gosec/G404","paths":["shop/token.go"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
     ]);
   });
 
-  it('fails the own go-rules findings with the allowed form', () => {
-    const result = gate(project, 'own-rules');
+  it('fails the own go-rules findings with the allowed form', async () => {
+    const result = await gate(project, 'own-rules');
     expect(newFindings(result)).toEqual([
       'go-rules/copied-constant-in-test shop/rules_test.go',
       'go-rules/logged-and-returned shop/rules.go',
@@ -108,8 +108,8 @@ describe.skipIf(!goE2eEnabled)('Go preset linters end to end', () => {
     ]);
   });
 
-  it('fails catalog linter findings, across packages of the module', () => {
-    const result = gate(project, 'catalog');
+  it('fails catalog linter findings, across packages of the module', async () => {
+    const result = await gate(project, 'catalog');
     expect(newFindings(result)).toEqual([
       'contextcheck/contextcheck shop/stock.go',
       'errorlint/errorlint shop/stock.go',
@@ -124,8 +124,8 @@ describe.skipIf(!goE2eEnabled)('Go preset linters end to end', () => {
     ]);
   });
 
-  it('fails a GORM foreign key without an index, and leaves it to the migrations when they declare it', () => {
-    const models = gate(project, 'foreign-keys');
+  it('fails a GORM foreign key without an index, and leaves it to the migrations when they declare it', async () => {
+    const models = await gate(project, 'foreign-keys');
     expect(newFindings(models)).toEqual(['go-rules/unindexed-foreign-key shop/models.go']);
     expect(newMessages(models)).toEqual([
       '`Order.CustomerID` holds the foreign key of the GORM relation `Customer.Orders`, and no index, unique constraint or primary key of `Order` starts with it: add `gorm:"index"` to `Order.CustomerID`, or put it first in a composite index. ' +
@@ -133,22 +133,22 @@ describe.skipIf(!goE2eEnabled)('Go preset linters end to end', () => {
         'If this is intended, add {"rule":"go-rules/unindexed-foreign-key","paths":["shop/models.go"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
     ]);
 
-    const migrated = gate(project, 'foreign-keys-migrated');
+    const migrated = await gate(project, 'foreign-keys-migrated');
     expect(newFindings(migrated)).toEqual([
       'repository-hygiene/foreign-key-index migrations/0001_orders.up.sql',
     ]);
   });
 
-  it('fails a switch that misses an enum constant', () => {
-    const result = gate(project, 'catalog-values');
+  it('fails a switch that misses an enum constant', async () => {
+    const result = await gate(project, 'catalog-values');
     expect(newFindings(result)).toEqual(['exhaustive/exhaustive shop/status.go']);
     expect(newMessages(result)).toEqual([
       'missing cases in expression switch. Add a case for each missing constant, or a `default` case that handles the rest. If this is intended, add {"rule":"exhaustive/exhaustive","paths":["shop/status.go"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
     ]);
   });
 
-  it('ignores a staticcheck.conf the project did not opt into', () => {
-    expect(newFindings(gate(project, 'conf-ignored'))).toEqual([
+  it('ignores a staticcheck.conf the project did not opt into', async () => {
+    expect(newFindings(await gate(project, 'conf-ignored'))).toEqual([
       'errcheck/unchecked shop/lookup.go',
       'modernize/any shop/lookup.go',
       'revive/enforce-map-style shop/lookup.go',
@@ -156,8 +156,8 @@ describe.skipIf(!goE2eEnabled)('Go preset linters end to end', () => {
     ]);
   });
 
-  it('reads staticcheck.conf once the project opts in', () => {
-    expect(newFindings(gate(project, 'conf-opted-in'))).toEqual([
+  it('reads staticcheck.conf once the project opts in', async () => {
+    expect(newFindings(await gate(project, 'conf-opted-in'))).toEqual([
       'errcheck/unchecked shop/lookup.go',
       'gocritic/wrapperFunc shop/lookup.go',
       'modernize/any shop/lookup.go',

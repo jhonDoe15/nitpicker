@@ -102,6 +102,14 @@ fn a_catch_that_only_counts_or_a_try_that_only_meters_is_not_reported() {
     assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-counters"), [45, 54, 63, 73, 99, 116]);
 }
 
+/// A catch that sets a status or state field or setter to a failure constant records the failure, and a missing file is
+/// an answer around a single open (#4046). Still reported: a success or `null` status, a local or differently named
+/// target, an output file that cannot be created and a missing file that skips more work.
+#[test]
+fn a_catch_that_marks_a_failed_status_or_opens_a_missing_file_is_not_reported() {
+    assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-status"), [58, 67, 77, 86, 95, 105, 113]);
+}
+
 /// A catch of `InterruptedException` that cancels the work itself (`shutdownNow()` on an executor, `cancel(true)` on
 /// a future, as its first act and leaving every loop), sits in a loop that stops on a volatile boolean or
 /// `AtomicBoolean` field another method sets to the value that ends it, or ends the `run()` loop of a `Thread` subclass (loop inside
@@ -357,5 +365,17 @@ fn weak_assertion_judges_whole_chains_and_skips_guarded_checks() {
             "WeakGuards.java:284",
             "WeakGuards.java:290",
         ]
+    );
+}
+
+/// A close that calls an inherited stop method reaches the overridden hook that shuts the executor down, in the same
+/// file or through an unseen superclass. A close that calls only a lifecycle-free helper that the file does not declare
+/// (a static import, `log`), a close that calls `super.close()` on a superclass that never reaches the hook, a close
+/// that calls nothing, and a hook no close reaches still report.
+#[test]
+fn a_close_that_reaches_an_overridden_stop_hook_is_not_reported() {
+    assert_eq!(
+        locations_of("TimerNotStoppedOnClose", "timer-stop-hooks"),
+        ["ExternalWorker.java:13", "Plain.java:14", "Plain.java:8", "Workers.java:26", "Workers.java:32"]
     );
 }

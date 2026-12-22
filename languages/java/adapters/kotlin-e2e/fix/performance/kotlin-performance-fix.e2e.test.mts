@@ -9,8 +9,8 @@ const enabled = process.env['NITPICKER_KOTLIN_E2E'] === '1';
 const { fix } = useFixProject();
 
 describe.skipIf(!enabled)('nitpicker --fix with the Kotlin performance recipes named', () => {
-  it('rewrites each shape and the fixed project still builds', () => {
-    const result = fix({
+  it('rewrites each shape and the fixed project still builds', async () => {
+    const result = await fix({
       committed: {
         ...BUILD,
         ...SUPPORT,

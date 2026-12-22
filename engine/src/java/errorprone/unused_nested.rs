@@ -1,4 +1,5 @@
 //! UnusedNestedClass: a private or local class that nothing outside its own body uses.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::boxed::effectively_private;
 use super::fix_helpers::replace_including_comments;
@@ -12,15 +13,29 @@ const MESSAGE: &str = "This nested class is unused, and can be removed.";
 const TYPES: [&str; 5] = ["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"];
 const MEMBERS: [&str; 3] = ["method_declaration", "variable_declarator", "enum_constant"];
 
+const CONDITIONAL: &str = "org.springframework.context.annotation.Conditional";
+const CONDITIONAL_ON: &str = "org.springframework.boot.autoconfigure.condition.ConditionalOn";
+
+/// Spring reads a class carrying a `@Conditional` annotation by reflection: the member classes of a nested condition
+/// (`AnyNestedCondition`, `AllNestedConditions`, `NoneNestedConditions`) are written that way.
+fn read_by_spring(context: &Context, class: Node) -> bool {
+    let conditional = |name: &String| {
+        name == CONDITIONAL
+            || name.starts_with(CONDITIONAL_ON)
+            || context.resolver.index.get(name).is_some_and(|info| info.class_annotations.iter().any(|meta| meta == CONDITIONAL))
+    };
+    context.resolver.annotation_names(class).iter().any(conditional)
+}
+
 fn ignored(context: &Context, class: Node) -> bool {
     let name = class.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
     let suppressed = context.suppress_strings(class).iter().any(|word| matches!(word.as_str(), "UnusedNestedClass" | "unused" | "all"));
-    suppressed || should_keep(context, class, CLASSES) || name.to_lowercase().starts_with("unused")
+    suppressed || should_keep(context, class, CLASSES) || read_by_spring(context, class) || name.to_lowercase().starts_with("unused")
 }
 
 fn candidates<'t>(context: &Context, node: Node<'t>, found: &mut Vec<Node<'t>>) {
     for part in children(node) {
-        if TYPES.contains(&part.kind()) {
+        if TYPES.contains(&part.tag()) {
             if ignored(context, part) {
                 continue;
             }

@@ -10,19 +10,18 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { isGeneratedJvm } from '../../generated/generated-sources.mts';
+import { toolJava } from './design-jdk.mts';
 import { compileDesignProgram, runDesignProgram } from './design-program.mts';
-import { removeQuietly } from '../../../builds/cleanup/remove-quietly.mts';
-import type { JavaEnvironment, JavaSpawn } from '../../typed/java-values.mts';
-import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { modelDepth } from '../../../../../shared/engine/model/model-depth.mts';
 import {
-  type EngineEnvironment,
-  type EngineHooks,
-  runEngineSync,
-} from '../../../../../shared/engine/engine-run.mts';
+  type EngineFactsRequest,
+  engineFacts,
+} from '../../../../../shared/engine/model/engine-facts.mts';
+import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quietly.mts';
+import type { JavaEnvironment, JavaSpawn } from '../../typed/java-values.mts';
+import type { EngineHooks } from '../../../../../shared/engine/engine-run.mts';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
 import { byText } from '../../../../../shared/text-order/by-text.mts';
-import { readJson } from '../../../../../shared/hygiene/files/known-files.mts';
-import { writeLines } from '../../../../../shared/filesystem.mts';
 import { fieldOf, fieldsOf, listOf, numberOr } from '../../../../../shared/values/readers.mts';
 
 export type DesignModule = {
@@ -139,12 +138,13 @@ function programFacts({
   const fileList = path.join(work, 'files.txt');
   writeFileSync(fileList, files.join('\n'));
   const spawned = spawn === undefined ? {} : { spawn };
+  const jdk = toolJava({ java, environment, ...spawned });
   runDesignProgram({
-    classes: compileDesignProgram({ environment, ...spawned }),
+    classes: compileDesignProgram({ environment, java: jdk, ...spawned }),
     projectRoot,
     fileList,
     output: target,
-    java,
+    java: jdk,
     ...spawned,
   });
   return JSON.parse(readFileSync(target, 'utf8'));
@@ -155,50 +155,15 @@ type DesignTypes = {
   readonly types: readonly unknown[];
 };
 
-type DesignTypesRequest = {
-  readonly projectRoot: string;
-  readonly files: readonly string[];
-  readonly environment: EngineEnvironment;
-};
-
-function designTypesIn(
-  work: string,
-  { projectRoot, files, binary, environment }: DesignTypesRun,
-  run: NonNullable<EngineHooks['run']>,
+export function designTypesOnEngine(
+  request: EngineFactsRequest,
+  hooks: EngineHooks = {},
 ): DesignTypes | undefined {
-  const fileList = path.join(work, 'files.txt');
-  const target = path.join(work, 'design-types.json');
-  writeLines(fileList, files, (file) => file);
-  const { status } = run(
-    ['java-design-facts', '--out', target, '--project', projectRoot, '--files', fileList],
-    { binary, environment },
-  );
-  if (status !== 0 || !existsSync(target)) {
-    return undefined;
-  }
-  const { value: facts } = readJson(target);
+  const facts = engineFacts(['java-design-facts'], request, hooks);
   if (facts === undefined) {
     return undefined;
   }
   return { modules: listOf(fieldOf(facts, 'modules')), types: listOf(fieldOf(facts, 'types')) };
-}
-
-type DesignTypesRun = DesignTypesRequest & { readonly binary: string };
-
-export function designTypesOnEngine(
-  { projectRoot, files, environment }: DesignTypesRequest,
-  { run = (argumentList, options) => runEngineSync(argumentList, options) }: EngineHooks = {},
-): DesignTypes | undefined {
-  const binary = findEngine(environment);
-  if (binary === undefined) {
-    return undefined;
-  }
-  const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-design-engine-'));
-  try {
-    return designTypesIn(work, { projectRoot, files, binary, environment }, run);
-  } finally {
-    removeQuietly(work);
-  }
 }
 
 export function produceDesignFacts({
@@ -227,6 +192,7 @@ export function produceDesignFacts({
       ...fieldsOf(facts),
       types: markPublished(listOf(fieldOf(facts, 'types')), modules),
       packages: designPackages(modules),
+      depth: modelDepth({ language: 'java', projectRoot, files, environment: environment ?? {} }),
     };
     writeFileSync(target, `${JSON.stringify(bundle)}\n`);
     return bundle;

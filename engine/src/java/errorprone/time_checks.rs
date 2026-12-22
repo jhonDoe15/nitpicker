@@ -1,5 +1,6 @@
 //! Checks on `java.time` and `TimeUnit` calls: TimeUnitConversionChecker, JavaTimeDefaultTimeZone and the `Duration` pair.
-use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
+use super::{Context, time_payload};
 use super::call_consts::package_starts_with;
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
@@ -75,7 +76,7 @@ fn last_name<'f>(context: &'f Context, node: Node) -> Option<&'f str> {
 }
 
 pub fn time_unit_conversion(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else { return };
@@ -105,7 +106,7 @@ pub fn time_unit_conversion(context: &Context, call: Node) {
 }
 
 pub fn java_time_default_time_zone(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !arguments(call).is_empty() || package_starts_with(context, "java.time") {
+    if call.tag() != "method_invocation" || !arguments(call).is_empty() || package_starts_with(context, "java.time") {
         return;
     }
     let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else { return };
@@ -119,7 +120,7 @@ pub fn java_time_default_time_zone(context: &Context, call: Node) {
         "dateNow" => !resolved.method.is_static && DATE_NOW_INSTANCE.contains(&owner),
         _ => resolved.method.is_static && owner == "java.time.Clock",
     };
-    if !listed {
+    if !listed || name == "now" && time_payload::opaque(context, call, owner) {
         return;
     }
     let mut fix = Fix::new();
@@ -142,7 +143,7 @@ pub fn java_time_default_time_zone(context: &Context, call: Node) {
 }
 
 fn duration_call(context: &Context, call: Node, name: &str) -> bool {
-    call.kind() == "method_invocation"
+    call.tag() == "method_invocation"
         && call.child_by_field_name("name").is_some_and(|called| context.text(called) == name)
         && arguments(call).is_empty()
         && call.child_by_field_name("object").is_some()

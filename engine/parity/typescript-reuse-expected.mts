@@ -24,8 +24,8 @@ if (list === undefined || out === undefined) {
 const lines = readFileSync(list, 'utf8')
   .split('\n')
   .filter((line) => line !== '')
-  .map((line) => line.split('\t'))
-  .map(([file, display = file]) => {
+  .map((line) => {
+    const [file = line, display = file] = line.split('\t');
     const sourceFile = ts.createSourceFile(
       file,
       readFileSync(file, 'utf8'),

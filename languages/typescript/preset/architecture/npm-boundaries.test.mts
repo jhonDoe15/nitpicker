@@ -1,27 +1,30 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withDefaultAnalyzerParallelism as untypedParallelism } from '../../../../core/diff/execution/test-support/analyzer-parallelism.mts';
 import { runAnalyzers } from '../../../../core/diff/execution/run-analyzers.mts';
 import { configuredAnalyzers as untypedConfiguredAnalyzers } from '../diff/configured-analyzers.mts';
 import {
   resolveHeadPolicy,
-  withHeadPolicyFile as untypedWithHeadPolicyFile,
+  withHeadPolicyFileAsync as untypedWithHeadPolicyFileAsync,
 } from '../head-policy.mts';
 
 type Files = Readonly<Record<string, string>>;
 type Dependencies = 'installed' | 'symlinked' | 'absent';
 type FindingView = { readonly rule: string; readonly path: string; readonly message: string };
 
-const withDefaultAnalyzerParallelism: <T>(run: () => T) => T = untypedParallelism;
+const withDefaultAnalyzerParallelism: <T>(run: () => Promise<T>) => Promise<T> = untypedParallelism;
 const configuredAnalyzers: (
   environment: Record<string, string>,
 ) => readonly { readonly name: string }[] = untypedConfiguredAnalyzers;
-const withHeadPolicyFile: <T>(policy: unknown, operation: (headPolicyFile: string) => T) => T =
-  untypedWithHeadPolicyFile;
+const withHeadPolicyFileAsync: <T>(
+  policy: unknown,
+  operation: (headPolicyFile: string) => Promise<T>,
+) => Promise<T> = untypedWithHeadPolicyFileAsync;
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../..');
+const WARM_UP_TIMEOUT_MS = 60_000;
 const roots: string[] = [];
 const dependencyModes: Dependencies[] = ['installed', 'symlinked', 'absent'];
 
@@ -52,6 +55,10 @@ afterAll(() => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+beforeAll(async () => {
+  await architectureFindings({ 'package.json': JSON.stringify({ name: 'warm-up' }) }, 'absent');
+}, WARM_UP_TIMEOUT_MS);
 
 function describeFinding({ rule, path: file }: FindingView): string {
   return `${rule} ${file}`;
@@ -92,7 +99,7 @@ function prepareDependencies(
   }
 }
 
-function architectureFindings(
+async function architectureFindings(
   files: Files,
   dependencies: Dependencies = 'installed',
   describe: (finding: FindingView) => string = describeFinding,
@@ -102,22 +109,26 @@ function architectureFindings(
   const projectRoot = path.join(temporaryRoot, 'head');
   writeFiles(projectRoot, sourceFiles(files));
   prepareDependencies(temporaryRoot, projectRoot, files, dependencies);
-  const run = withDefaultAnalyzerParallelism(() =>
-    withHeadPolicyFile(resolveHeadPolicy({}), (headPolicyFile) =>
-      runAnalyzers({
-        analyzers: configuredAnalyzers({}).filter(({ name }) => name === 'dependency-architecture'),
-        projectRoot,
-        policyRoot: projectRoot,
-        toolRoot: packageRoot,
-        liveProjectRoot: packageRoot,
-        snapshot: 'head',
-        baselineRoot: undefined,
-        baselineMovesFile: undefined,
-        headPolicyFile,
-        mutationScope: undefined,
-        logRoot: undefined,
-        runTasks: undefined,
-      }),
+  const run = await withDefaultAnalyzerParallelism(() =>
+    withHeadPolicyFileAsync(
+      resolveHeadPolicy({}),
+      async (headPolicyFile) =>
+        await runAnalyzers({
+          analyzers: configuredAnalyzers({}).filter(
+            ({ name }) => name === 'dependency-architecture',
+          ),
+          projectRoot,
+          policyRoot: projectRoot,
+          toolRoot: packageRoot,
+          liveProjectRoot: packageRoot,
+          snapshot: 'head',
+          baselineRoot: undefined,
+          baselineMovesFile: undefined,
+          headPolicyFile,
+          mutationScope: undefined,
+          logRoot: undefined,
+          runTasks: undefined,
+        }),
     ),
   );
   return {
@@ -129,8 +140,8 @@ function architectureFindings(
 describe('domain rules on installed npm packages', () => {
   it.each(dependencyModes)(
     'reports an ID library and a client reached through shared/ with node_modules %s',
-    (dependencies) => {
-      expect(architectureFindings(project, dependencies)).toEqual({
+    async (dependencies) => {
+      expect(await architectureFindings(project, dependencies)).toEqual({
         toolErrors: [],
         findings: [
           'domain-does-not-import-id-libraries src/main/features/orders/domain/order-id.ts',
@@ -142,7 +153,7 @@ describe('domain rules on installed npm packages', () => {
 });
 
 describe('architecture findings', () => {
-  it('name the allowed form, the exception route and the shared module on the way', () => {
+  it('name the allowed form, the exception route and the shared module on the way', async () => {
     const guidance =
       ' An exception fits only when it is deliberate; its paths are the importing files.';
     const route = (rule: string, file: string) =>
@@ -156,7 +167,7 @@ describe('architecture findings', () => {
       ' Move that dependency out of the shared module,',
       ' or do the work in adapters/ and pass the result into domain/ as a parameter.',
     ].join('');
-    expect(architectureFindings(project, 'absent', ({ message }) => message)).toEqual({
+    expect(await architectureFindings(project, 'absent', ({ message }) => message)).toEqual({
       toolErrors: [],
       findings: [
         `src/main/features/orders/domain/order-id.ts must not depend on uuid. ${idLibraries}${guidance}${route('domain-does-not-import-id-libraries', 'src/main/features/orders/domain/order-id.ts')}`,
@@ -174,9 +185,9 @@ describe('architecture findings', () => {
 });
 
 describe('domain rules on a local folder named like a package', () => {
-  it('report nothing for shared/ws/ and shared/uuid/ imported from domain/', () => {
+  it('report nothing for shared/ws/ and shared/uuid/ imported from domain/', async () => {
     expect(
-      architectureFindings({
+      await architectureFindings({
         'package.json': JSON.stringify({ name: 'fixture' }),
         'src/main/shared/ws/frames.ts': 'export const frameSize = 4;\n',
         'src/main/shared/uuid/format.ts': 'export const separator = 4;\n',

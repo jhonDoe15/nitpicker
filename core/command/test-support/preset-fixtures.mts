@@ -36,14 +36,14 @@ export function usePresetFixtures({
     return runCli({ ...runOptions, ...options });
   }
 
-  function run(
+  async function run(
     root: string,
     extra: readonly string[] = [],
     { subprocess, interactive }: PresetRunOptions = {},
-  ): PresetRun {
+  ): Promise<PresetRun> {
     const output = captureOutput();
     const reports = path.join(git.temporaryRoot(`nitpicker-${name}-out-`), 'reports');
-    const exitCode = invokeCli({
+    const exitCode = await invokeCli({
       arguments_: ['--base', COMPARISON_BASE_REF, '--output', reports, ...extra],
       environment: { NO_COLOR: '1' },
       currentProjectRoot: root,

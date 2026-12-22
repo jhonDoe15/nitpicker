@@ -15,7 +15,7 @@ import { EXCLUDE_FILE, FILTERED_DETECTORS, spotbugsArgumentsFor } from './spotbu
 import { DROPPED_DETECTORS, DROPPED_PATTERNS, FILTERED_PATTERNS } from './spotbugs-dropped.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-plan-');
-const ENGINE = { NITPICKER_ENGINE: process.execPath };
+const ENGINE = { NITPICKER_ENGINE: process.execPath, NITPICKER_SPOTBUGS_JVM: '1' };
 const MOVED = { ...ENGINE, NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' };
 
 function planIn(): SpotbugsEnginePlan {
@@ -96,7 +96,20 @@ describe('the SpotBugs plan', () => {
     expect(existsSync(reportOf(plan))).toBe(false);
   });
 
-  it('runs SpotBugs on everything when the engine fails', () => {
+  it('starts no SpotBugs by default, though the default plan has detectors off the engine', () => {
+    const plan = planIn();
+
+    const added = spotbugsOnEngine(
+      plan,
+      { NITPICKER_ENGINE: process.execPath },
+      { run: engineWriting({ findings: [] }) },
+    );
+
+    expect(added).toStrictEqual([]);
+    expect(existsSync(reportOf(plan))).toBe(true);
+  });
+
+  it('runs no SpotBugs for the engine detectors when the engine fails', () => {
     const plan = planIn();
 
     const added = spotbugsOnEngine(plan, MOVED, {
@@ -105,7 +118,7 @@ describe('the SpotBugs plan', () => {
     });
 
     expect(added).toStrictEqual([]);
-    expect(existsSync(reportOf(plan))).toBe(false);
+    expect(existsSync(reportOf(plan))).toBe(true);
   });
 
   it('starts no engine for a plan without sources and drops a stale report', () => {
@@ -121,7 +134,7 @@ describe('the SpotBugs plan', () => {
     expect(existsSync(stale)).toBe(false);
   });
 
-  it('starts no engine when the JDK has no jmods', () => {
+  it('starts no engine, and no SpotBugs for its detectors, when the JDK has no jmods', () => {
     const plan = planIn();
     const started: Started[] = [];
 
@@ -135,7 +148,7 @@ describe('the SpotBugs plan', () => {
 
     expect(added).toStrictEqual([]);
     expect(started).toStrictEqual([]);
-    expect(existsSync(reportOf(plan))).toBe(false);
+    expect(existsSync(reportOf(plan))).toBe(true);
   });
 });
 
@@ -204,6 +217,23 @@ describe('the detectors SpotBugs leaves out', () => {
         '',
       ].join('\n'),
     );
+  });
+
+  it('drops the deliberate detectors and patterns in the run beside the engine', () => {
+    const { reportDir } = planIn();
+    const patternsOf = (file: string): string[] =>
+      [...readFileSync(file, 'utf8').matchAll(/pattern="([^"]+)"/gu)].flatMap(([, names]) =>
+        String(names).split(','),
+      );
+
+    const beside = spotbugsArgumentsFor(reportDir, ON_ENGINE);
+    const omittedBeside = String(beside[1]).split(',');
+
+    expect(ALWAYS.split(',').filter((name) => !omittedBeside.includes(name))).toStrictEqual([]);
+    expect(
+      DROPPED_PATTERNS.filter((pattern) => !patternsOf(String(beside[3])).includes(pattern)),
+    ).toStrictEqual([]);
+    expect(ON_ENGINE.filter((pattern) => DROPPED_PATTERNS.includes(pattern))).toStrictEqual([]);
   });
 
   it('leaves SpotBugs the detectors the ledger lists, in plan order', () => {

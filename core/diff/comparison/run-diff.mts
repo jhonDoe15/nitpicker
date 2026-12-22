@@ -3,7 +3,6 @@ import { partialRunField as partialRunOf } from '../reporting/partial-run/partia
 import { runStamp } from '../reporting/run-stamp/run-stamp.mts';
 import path from 'node:path';
 import { resolveComparison, captureWorkingTree, hasSameTree } from '../git/repository/git.mts';
-import { withHeadPolicyFile } from '../../../languages/typescript/preset/head-policy.mts';
 import { withMovesFile } from '../git/patches/moves-file.mts';
 import { withComparisonKeys } from '../cache/keys/comparison-keys.mts';
 import { finishResume, resumeDirectory } from '../cache/resume/resume-cache.mts';
@@ -37,6 +36,7 @@ import type {
 } from './snapshots/diff-types.mts';
 import { fieldsOf, listOf, textOf } from '../../../shared/values/readers.mts';
 import { entriesOf } from '../../../shared/values/findings.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
 export type { DiffOptions } from './snapshots/diff-types.mts';
 
@@ -45,20 +45,20 @@ const captureTree: CaptureHead = captureWorkingTree;
 type ReportPlace = { readonly projectPath: string; readonly repositoryRoot: string };
 const writeReports: (outputRoot: string, report: DiffReport, location: ReportPlace) => unknown =
   writeDiffReports;
-const withPolicyFile: <T>(policy: unknown, operation: (file: unknown) => T) => T =
-  withHeadPolicyFile;
+const withPolicyFile: <T>(policy: unknown, operation: (file: unknown) => Promise<T>) => Promise<T> =
+  typescriptRuntime.withHeadPolicyFileAsync;
 const stampOf: (request: {
   readonly projectRoot: string;
   readonly outputRoot: string;
 }) => Readonly<Record<string, unknown>> = runStamp;
-export function runQualityDiff(options: DiffOptions): DiffReport {
+export async function runQualityDiff(options: DiffOptions): Promise<DiffReport> {
   const settings = withDefaults(options);
   const startedAt = Date.now();
   const stamp = stampOf({ ...settings, projectRoot: settings.headProjectRoot });
   const comparison = resolveSnapshots(settings);
   const report = sameTree(settings.repositoryRoot, comparison.mergeBaseSha, comparison.headSha)
     ? noChangesReport({ ...settings, comparison, startedAt })
-    : compareChanges(settings, comparison, startedAt);
+    : await compareChanges(settings, comparison, startedAt);
   report.summary.elapsedMs = Date.now() - startedAt;
   const projectPath = settings.projectRelativePath;
   Object.assign(report.summary, stamp, partialRunOf(settings.partialRun), {
@@ -71,7 +71,11 @@ export function runQualityDiff(options: DiffOptions): DiffReport {
   return report;
 }
 
-function compareChanges(settings: Settings, comparison: Comparison, startedAt: number): DiffReport {
+function compareChanges(
+  settings: Settings,
+  comparison: Comparison,
+  startedAt: number,
+): Promise<DiffReport> {
   const layout = readSnapshotLayout(settings, comparison);
   return withSnapshotRoots({ settings, comparison, layout }, (roots) =>
     compareSnapshots({ settings, comparison, layout, roots, startedAt }),
@@ -127,7 +131,7 @@ function resolvedBaseSetup({ settings, layout, roots }: SnapshotContext): BaseSe
   };
 }
 
-function compareSnapshots(context: SnapshotContext): DiffReport {
+async function compareSnapshots(context: SnapshotContext): Promise<DiffReport> {
   const { settings, roots, comparison, startedAt } = context;
   const skipPlan = planOf(settings, comparison);
   const baseSetup = resolvedBaseSetup(context);
@@ -140,14 +144,14 @@ function compareSnapshots(context: SnapshotContext): DiffReport {
     });
   }
   const setupContext = { ...context, baseSetup, skipPlan };
-  return withPreparedDependencies(
+  return await withPreparedDependencies(
     runnableOf(settings.analyzers, skipPlan),
     { ...roots, liveProjectRoot: settings.headProjectRoot, toolRoot },
     () => runWithPolicyFiles(setupContext),
   );
 }
 
-function runWithPolicyFiles(context: PolicyContext): DiffReport {
+function runWithPolicyFiles(context: PolicyContext): Promise<DiffReport> {
   const { settings, baseSetup } = context;
   return withPolicyFile(settings.headPolicy, (headPolicyFile) =>
     withBasePolicyFile(
@@ -167,17 +171,17 @@ function withBasePolicyFile<T>(
     readonly headPolicy: unknown;
     readonly headPolicyFile: unknown;
   },
-  operation: (file: unknown) => T,
-): T {
+  operation: (file: unknown) => Promise<T>,
+): Promise<T> {
   return JSON.stringify(basePolicy) === JSON.stringify(headPolicy)
     ? operation(headPolicyFile)
     : withPolicyFile(basePolicy, operation);
 }
 
-function runAndCombine(context: RunContext): DiffReport {
+async function runAndCombine(context: RunContext): Promise<DiffReport> {
   const { settings, comparison, layout, startedAt, baseSetup } = context;
-  const baseRun = runBaseSide(context);
-  const ranHead = withMovesFile(layout.moves.files, (baselineMovesFile) =>
+  const baseRun = await runBaseSide(context);
+  const ranHead = await withMovesFile(layout.moves.files, (baselineMovesFile) =>
     runHeadAnalyzers(context, baselineMovesFile),
   );
   const { analyzers, headRun } = carried({
@@ -221,7 +225,7 @@ function runBaseAnalyzers(
   context: RunContext,
   baseAnalyzers: readonly unknown[],
   checkpoints?: Checkpoints,
-): AnalyzerRun {
+): Promise<AnalyzerRun> {
   const { settings, roots, basePolicyFile } = context;
   return unlessSkipped(baseAnalyzers, context.skipPlan, (analyzersToRun) =>
     runAnalyzers({
@@ -241,7 +245,7 @@ function runBaseAnalyzers(
   );
 }
 
-function runBaseSide(context: RunContext): ComparisonRun {
+function runBaseSide(context: RunContext): Promise<ComparisonRun> {
   const { settings, comparison, layout, roots, baseSetup } = context;
   const analyzers = quickScoped(settings, layout, listOf(baseSetup.analyzers));
   if (settings.cacheStore === undefined) {

@@ -1,9 +1,12 @@
 //! ExtendsAutoValue: a class that extends or implements a class with an AutoValue family annotation.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::nodes::class_position;
 use crate::engine::source::{children, named_children};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::ancestors;
+use crate::java::types::scope::TYPE_DECLARATIONS;
 
 /// The short name of an AutoValue family annotation, by its full name with `.` between a class and its member class.
 fn auto_annotation(name: &str) -> Option<&'static str> {
@@ -27,16 +30,8 @@ pub(super) fn generated(context: &Context, class: Node) -> bool {
 }
 
 fn in_generated_code(context: &Context, class: Node) -> bool {
-    let mut current = Some(class);
-    while let Some(at) = current {
-        if matches!(at.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration") && generated(context, at) {
-            return true;
-        }
-        current = crate::engine::source::parent(at);
-    }
-    false
+    std::iter::once(class).chain(ancestors(class)).any(|at| TYPE_DECLARATIONS.contains(&at.kind()) && generated(context, at))
 }
-
 pub(super) fn parents(class: Node) -> Vec<Node> {
     let mut found = Vec::new();
     if class.kind() == "object_creation_expression" {
@@ -56,8 +51,8 @@ pub(super) fn parents(class: Node) -> Vec<Node> {
 }
 
 pub fn extends_auto_value(context: &Context, class: Node) {
-    let anonymous = class.kind() == "object_creation_expression" && children(class).into_iter().any(|part| part.kind() == "class_body");
-    if !anonymous && !matches!(class.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration") {
+    let anonymous = class.tag() == "object_creation_expression" && children(class).into_iter().any(|part| part.tag() == "class_body");
+    if !anonymous && !matches!(class.tag(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration") {
         return;
     }
     for parent in parents(class) {

@@ -11,9 +11,9 @@ import {
   testsFailHeadline as untypedTestsFailHeadline,
   testsFailOnBase as untypedTestsFailOnBase,
 } from '../../../../../shared/rules/finding-parts.mts';
-import { branchCoverageFindings as untypedBranchCoverageFindings } from '../../../../../shared/rules/branch-coverage.mts';
-import { crapFindings as untypedCrapFindings } from '../../../../../shared/rules/crap.mts';
-import { mutantFindings as untypedMutantFindings } from '../../../../../shared/rules/mutation.mts';
+import { branchCoverageFindings as untypedBranchCoverageFindings } from '../../../../../shared/rules/test-quality/branch-coverage.mts';
+import { crapFindings as untypedCrapFindings } from '../../../../../shared/rules/test-quality/crap.mts';
+import { mutantFindings as untypedMutantFindings } from '../../../../../shared/rules/test-quality/mutation.mts';
 import {
   failingTestEntries as untypedFailingTestEntries,
   formattedValue as untypedFormattedValue,

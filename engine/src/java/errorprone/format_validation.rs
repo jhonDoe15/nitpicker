@@ -147,14 +147,8 @@ fn of_constant(value: Const) -> Arg {
 
 /// A type variable or a `? super` wildcard in the type: what the plain types do not keep.
 fn keeps_bound(kind: &Type) -> bool {
-    match kind {
-        Type::Variable(_) | Type::Bounded(true, _) => true,
-        Type::Class(_, arguments) => arguments.iter().any(keeps_bound),
-        Type::Bounded(false, bound) | Type::Array(bound) => keeps_bound(bound),
-        _ => false,
-    }
+    kind.contains(&|part| matches!(part, Type::Variable(_) | Type::Bounded(true, _)))
 }
-
 /// The sample instance for an argument expression: its constant value, else one for its type.
 pub fn instance(context: &Context, node: Node) -> Option<Arg> {
     if let Some(value) = constant(context, node) {

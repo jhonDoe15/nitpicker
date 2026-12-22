@@ -143,9 +143,10 @@ fn rows_of_java(examples: &[&Example], rules: Vec<Rule>) -> Vec<Row> {
     if examples.is_empty() {
         return Vec::new();
     }
-    super::java::activate(rules);
+    let mut options = crate::engine::Options { request: crate::engine::request::Request::from_settings(), ..crate::engine::Options::default() };
+    options.request.custom_java = Some(super::java::activate(rules, None));
     let files: Vec<PathBuf> = examples.iter().map(|example| example.path.clone()).collect();
-    let result = crate::engine::runner::run(&files, &crate::java::Java, Some(&[]), 0, &crate::engine::Options::default());
+    let result = crate::engine::runner::run(&files, &crate::java::Java, Some(&[]), 0, &options);
     let broken = result.broken_files.into_iter().map(|file| (file, "!parse".to_string(), 0, 0, "the Java grammar cannot read it".to_string()));
     result.findings.into_iter().map(|found| (found.file, found.rule, found.line, found.column, found.message)).chain(broken).collect()
 }

@@ -4,9 +4,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { temporaryTrees } from '../../test-support/temporary-trees.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { runToolsConcurrently } from './concurrent-tools.mts';
+import { stopToolCalls } from './calls/tool-calls.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
-import { failWith, writeJavaOptions, writeMarker } from './test-support/marker-tools.mts';
+import {
+  failWith,
+  writeJavaOptions,
+  writeMarker,
+  writeProcessId,
+  writeEnvironmentValue,
+} from './test-support/marker-tools.mts';
 import { toolHeapFlags } from './slots/tool-slots.mts';
 
 const TOOLS_URL = checkoutModuleUrl(new URL('test-support/marker-tools.mjs', import.meta.url)).href;
@@ -20,6 +27,7 @@ type Task = {
 const trees = temporaryTrees('nitpicker-concurrent-tools-');
 
 afterEach(() => {
+  stopToolCalls();
   trees.cleanup();
   vi.unstubAllEnvs();
 });
@@ -75,6 +83,45 @@ describe('runToolsConcurrently', () => {
     expect(readFileSync(file, 'utf8')).toBe(
       [...toolHeapFlags(), '-Dfile.encoding=UTF-8'].join(' '),
     );
+  });
+
+  it('serves the tools of every module from the same long-lived Node processes', () => {
+    const root = trees.tree();
+    const batch = (module: string) =>
+      [0, 1].map((index) => ({
+        run: writeProcessId,
+        url: TOOLS_URL,
+        name: 'writeProcessId',
+        options: { file: path.join(root, `${module}-${String(index)}`) },
+      }));
+    const first = batch('first');
+    const second = batch('second');
+
+    callUntyped(runToolsConcurrently, first, {});
+    callUntyped(runToolsConcurrently, second, {});
+
+    const servers = new Set(markers([...first, ...second]));
+    expect(servers.has(String(process.pid))).toBe(false);
+    expect(servers.size).toBeLessThanOrEqual(2);
+  });
+
+  it('gives each module the environment of this process as it is then', () => {
+    const root = trees.tree();
+    const task = (module: string) => ({
+      run: writeEnvironmentValue,
+      url: TOOLS_URL,
+      name: 'writeEnvironmentValue',
+      options: { file: path.join(root, module), name: 'NITPICKER_TOOL_VALUE' },
+    });
+    vi.stubEnv('NITPICKER_TOOL_VALUE', 'first');
+    const first = task('first');
+    callUntyped(runToolsConcurrently, [first], {});
+    vi.unstubAllEnvs();
+    const second = task('second');
+
+    callUntyped(runToolsConcurrently, [second], {});
+
+    expect(markers([first, second])).toEqual(['first', '(unset)']);
   });
 
   it('runs the tools in order in this process with an injected spawn', () => {

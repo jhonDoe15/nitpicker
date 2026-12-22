@@ -145,6 +145,23 @@ describe('servedCollected', () => {
     ]);
   });
 
+  it('names the folder whose files the check reports', async () => {
+    reply = () => JSON.stringify(ANSWERED);
+    await servedCollected({
+      ...request({ [TYPED_SERVER_VARIABLE]: address }),
+      scopedConfigPath: undefined,
+      reportedRoot: '/work/app',
+    });
+    expect(fieldOf(parseJson(jobs[0] ?? ''), 'args')).toEqual([
+      '--compiler',
+      expect.stringMatching(/tsc(?:\.exe)?$/u),
+      '--project',
+      CONFIG,
+      '--reported',
+      '/work/app',
+    ]);
+  });
+
   it('names no scoped tsconfig when the check has none', async () => {
     reply = () => JSON.stringify(ANSWERED);
     await servedCollected({

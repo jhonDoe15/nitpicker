@@ -10,12 +10,18 @@
 //! `ArgumentCaptor.forClass`, or, unless it carries a nullable annotation, when the nearest `@NullMarked` around it
 //! (method, classes, package, in that order, stopped by a nearer `@NullUnmarked`) sits in `com.google.common`: the
 //! check's default `Nullness:Conservative` trusts null-marked code there only, and a non-null annotation alone adds
-//! nothing. Varargs methods and constructors of inner classes (they take the enclosing instance first) are skipped, and
-//! so is a call in a block that is expected to throw (`assertThrows`, a `try` that catches `NullPointerException`).
+//! nothing. Outside `com.google.common` no other parameter is non-null, whatever its annotations or type. Varargs
+//! methods and constructors of inner classes (they take the enclosing instance first) are skipped, and so is a call
+//! in a block that is expected to throw (`assertThrows`, a `try` that catches `NullPointerException`).
 //!
-//! The engine hands the file back for this check wherever it cannot tell: a call it cannot resolve, a class it does not
-//! know, an argument or catch type it cannot type, an anonymous class, a union in a `catch`, a nullable annotation on an
-//! array parameter (Error Prone reads only annotations on the array type itself), a type variable with a bound.
+//! The engine hands the file back for this check wherever it cannot tell: a syntax error or a unicode escape that
+//! changes how javac reads the file (the whole file), a call it cannot resolve, a class it does not know. For a
+//! parameter that may be non-null, it hands back an argument or catch type it cannot type, an anonymous class and a
+//! union in a `catch`. Inside `com.google.common` it also hands back a parameter with both a nullable and a non-null
+//! annotation, a nullable annotation on an array parameter whose class it does not know or a nullable mark written
+//! inside the array's type (Error Prone reads only annotations on the array type itself), a type variable with a
+//! bound, and an enclosing class it does not know.
+use crate::engine::nodes::java_kinds::Tag;
 use super::null_check_gate::{non_null, nullable};
 use super::nodes::unparenthesized;
 use super::parts::{arguments, preferred};
@@ -76,7 +82,7 @@ pub fn null_argument(context: &Context, root: Node) {
         return;
     }
     walk(root, |node| {
-        if matches!(node.kind(), "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation" | "enum_constant") {
+        if matches!(node.tag(), "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation" | "enum_constant") {
             call(context, node);
         }
     });
@@ -295,6 +301,9 @@ fn non_null_parameter(context: &Context, info: &ClassInfo, method: &Method, at: 
     }
     if (method.name == "of" && info.name == OPTIONAL) || (method.name == "forClass" && info.name == ARGUMENT_CAPTOR) {
         return Know::Yes;
+    }
+    if !trusted(&info.package) {
+        return Know::No;
     }
     let full: &[String] = method.detail.parameter_annotations.get(at).map_or(&[], Vec::as_slice);
     let nullable_names: Vec<&String> = full.iter().filter(|name| nullable(simple(name))).collect();

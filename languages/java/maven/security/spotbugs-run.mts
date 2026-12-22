@@ -76,7 +76,7 @@ function analyzeNextToEngine(
 ): void {
   analyze(started?.arguments ?? []);
   if (started?.finish() === false) {
-    analyze([]);
+    analyze(started.handBack);
   }
 }
 
@@ -128,26 +128,36 @@ function writtenWhenNoOutput({ module, reportDir }: SpotbugsOptions): boolean {
   return true;
 }
 
-type EngineOutcome = 'covered' | 'failed' | 'beside';
+type EngineOutcome = 'covered' | 'beside' | { readonly handBack: readonly string[] };
 
 function engineOutcome(reportDir: string, started?: SpotbugsEngineStart): EngineOutcome {
   if (started?.alone !== true) {
     return 'beside';
   }
   if (!started.finish()) {
-    return 'failed';
+    return { handBack: started.handBack };
   }
   writtenEmptySpotbugsReport(reportDir);
   return 'covered';
 }
 
-function analyzedAfterEngine(
-  analyze: (added: readonly string[]) => void,
-  outcome: EngineOutcome,
-  started: SpotbugsEngineStart | undefined,
-): void {
-  if (outcome === 'failed') {
-    analyze([]);
+type Remaining = {
+  readonly settings: ReturnType<typeof settingsNextToEngine>['settings'];
+  readonly started: SpotbugsEngineStart | undefined;
+  readonly outcome: EngineOutcome;
+  readonly auxiliary: string[];
+};
+
+function analyzedRemaining(options: SpotbugsOptions, remaining: Remaining): void {
+  const { settings, started, outcome, auxiliary } = remaining;
+  const targets = analyzedTargets(options);
+  if (targets?.empty === true) {
+    withoutTargets(options, started);
+    return;
+  }
+  const analyze = spotbugsAnalysis(options, { settings, targets, auxiliary });
+  if (typeof outcome === 'object') {
+    analyze(outcome.handBack);
   } else {
     analyzeNextToEngine(started, analyze);
   }
@@ -161,14 +171,7 @@ export function runSpotbugs(options: SpotbugsOptions): void {
   const auxiliary = existingEntries(options.module.outputDirectory, options.auxClasspath ?? []);
   const { settings, started } = settingsNextToEngine(options, auxiliary);
   const outcome = engineOutcome(options.reportDir, started);
-  if (outcome === 'covered') {
-    return;
+  if (outcome !== 'covered') {
+    analyzedRemaining(options, { settings, started, outcome, auxiliary });
   }
-  const targets = analyzedTargets(options);
-  if (targets?.empty === true) {
-    withoutTargets(options, started);
-    return;
-  }
-  const analyze = spotbugsAnalysis(options, { settings, targets, auxiliary });
-  analyzedAfterEngine(analyze, outcome, started);
 }

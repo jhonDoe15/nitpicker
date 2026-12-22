@@ -1,10 +1,13 @@
-import { statSync } from 'node:fs';
 import path from 'node:path';
 import { chainOf } from '../traversal.mts';
+import { numberOr } from '../values/readers.mts';
 import { byText } from '../text-order/by-text.mts';
 import type { TreeListing, TreeSources } from './project-files-types.mts';
 import { seededTree } from './seeded/seeded-trees.mts';
 import { foldersUnder } from './folders/walked-folders.mts';
+import { rootAddsOnlyIgnored } from './folders/root-entries.mts';
+import { withinRelistLimit } from './folders/relist-limit.mts';
+import { hasStampedEntries, isRunFile, stampedDigest, timeOf } from './folders/entry-digests.mts';
 import {
   type ListingStore,
   listingStoreIn,
@@ -17,7 +20,6 @@ import { hasRepositoryMarker } from './tree-walk.mts';
 const COARSE_RACY_WINDOW_MS = 1000;
 const FINE_RACY_WINDOW_MS = 50;
 const WHOLE_SECOND_MS = 1000;
-const MAX_RELISTED_FOLDERS = 64;
 const ROOT_DIRECTORY = '.';
 
 type Stamped = StampedListing;
@@ -27,6 +29,7 @@ type Listed = {
   readonly startedAt: number;
   readonly walked: readonly string[];
   readonly known?: ReadonlyMap<string, number>;
+  readonly digests?: ReadonlyMap<string, string | undefined>;
 };
 
 const trees = new Map<string, Stamped>();
@@ -45,13 +48,12 @@ function absoluteOf(top: string, relative: string): string {
   return path.join(top, ...relative.split('/'));
 }
 
-function timeOf(file: string): number {
-  return statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? -1;
+function racyWindowOf(time: number): number {
+  return time % WHOLE_SECOND_MS === 0 ? COARSE_RACY_WINDOW_MS : FINE_RACY_WINDOW_MS;
 }
 
 function isRacy(time: number, stampedAt: number): boolean {
-  const window = time % WHOLE_SECOND_MS === 0 ? COARSE_RACY_WINDOW_MS : FINE_RACY_WINDOW_MS;
-  return time >= stampedAt - window;
+  return time >= stampedAt - racyWindowOf(time);
 }
 
 function isWithin(folder: string, folders: readonly string[]): boolean {
@@ -75,33 +77,37 @@ function walkedFolders(
       {
         top,
         isSkipped: (relative) =>
-          skipped.has(relative) || hasRepositoryMarker(absoluteOf(top, relative)),
+          skipped.has(relative) ||
+          isRunFile(relative) ||
+          hasRepositoryMarker(absoluteOf(top, relative)),
       },
       start,
     );
   });
 }
 
-function stamped(
-  top: string,
-  { tree, startedAt, walked, known = new Map<string, number>() }: Listed,
-): Stamped {
+function stamped(top: string, listed: Listed): Stamped {
+  const { tree, startedAt, walked, known = new Map<string, number>() } = listed;
   const folders = [...new Set([...foldersOf(tree.files), ...walked])];
   const paths = stampedPaths(top, tree, folders);
   const times = paths.map((file) => known.get(file) ?? timeOf(file));
-  return { tree, folders, paths, times, stampedAt: startedAt };
+  const digests = folders.map((folder, index) => {
+    const time = numberOr(times[index], -1);
+    return (
+      listed.digests?.get(folder) ??
+      stampedDigest({
+        folder: absoluteOf(top, folder),
+        time,
+        isSettled: !isRacy(time, startedAt),
+      })
+    );
+  });
+  return { tree, folders, digests, paths, times, stampedAt: startedAt };
 }
 
 function changedIndexes(entry: Stamped, now: readonly number[]): number[] {
   return now.flatMap((time, index) =>
     time === entry.times[index] && !isRacy(time, entry.stampedAt) ? [] : [index],
-  );
-}
-
-function outermost(folders: readonly string[]): string[] {
-  const sorted = [...new Set(folders)].toSorted(byText);
-  return sorted.filter(
-    (folder) => !sorted.some((other) => other !== folder && folder.startsWith(`${other}/`)),
   );
 }
 
@@ -121,6 +127,9 @@ function patched(
   { top, tree, relist }: { top: string; tree: TreeListing; relist: TreeSources['relist'] },
   folders: readonly string[],
 ): TreeListing | undefined {
+  if (folders.length === 0) {
+    return tree;
+  }
   const relisted = folders.map((folder) => relist(top, folder));
   const listed = relisted.filter((found) => found !== undefined);
   if (listed.length !== relisted.length) {
@@ -165,11 +174,14 @@ function relisted(
       ([file]) => !prefixes.some((prefix) => `${file}${path.sep}`.startsWith(prefix)),
     ),
   );
+  const kept = entry.folders.flatMap((folder, index): [string, string | undefined][] =>
+    isWithin(folder, folders) ? [] : [[folder, entry.digests[index]]],
+  );
   const walked = [
-    ...entry.folders.filter((folder) => !isWithin(folder, folders)),
+    ...kept.map(([folder]) => folder),
     ...walkedFolders(top, sources.ignored, folders),
   ];
-  return stamped(top, { tree, startedAt, walked, known });
+  return stamped(top, { tree, startedAt, walked, known, digests: new Map(kept) });
 }
 
 function refreshed({ top, entry, sources }: Relisting): Stamped | undefined {
@@ -184,12 +196,16 @@ function refreshed({ top, entry, sources }: Relisting): Stamped | undefined {
   if (changed.some((index) => index >= entry.folders.length)) {
     return undefined;
   }
-  const folders = outermost(entry.folders.filter((_, index) => changed.includes(index)));
-  if (
-    folders.includes(ROOT_DIRECTORY) ||
-    folders.length > MAX_RELISTED_FOLDERS ||
-    touchesSubmodule(top, entry.tree, folders)
-  ) {
+  const touched = entry.folders.filter(
+    (folder, index) =>
+      changed.includes(index) && !hasStampedEntries(absoluteOf(top, folder), entry.digests[index]),
+  );
+  const settled =
+    touched.includes(ROOT_DIRECTORY) && rootAddsOnlyIgnored(top, entry, sources.ignored);
+  const folders = withinRelistLimit(
+    settled ? touched.filter((folder) => folder !== ROOT_DIRECTORY) : touched,
+  );
+  if (folders.includes(ROOT_DIRECTORY) || touchesSubmodule(top, entry.tree, folders)) {
     return undefined;
   }
   return relisted({ top, entry, sources }, folders, observed);
@@ -233,6 +249,20 @@ function remembered(top: string, current: Stamped | undefined): TreeListing | un
   }
   trees.set(top, current);
   return current.tree;
+}
+
+export function storeFreshListing(top: string, sources: TreeSources): TreeListing | undefined {
+  Atomics.wait(
+    new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)),
+    0,
+    0,
+    racyWindowOf(timeOf(top)) + 1,
+  );
+  const current = loaded(top, sources);
+  if (current !== undefined) {
+    listingStoreIn(process.env[STORED_LISTINGS_VARIABLE]).write(top, current);
+  }
+  return remembered(top, current);
 }
 
 const checkedWhileFrozen: { tops: Set<string> | undefined } = { tops: undefined };

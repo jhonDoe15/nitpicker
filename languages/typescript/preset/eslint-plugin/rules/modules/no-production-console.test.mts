@@ -41,6 +41,11 @@ tester.run('no-production-console', rule, {
     { filename: root, code: 'const out = globalThis.process.stdout; run(out, process["stderr"]);' },
   ],
   invalid: [
+    {
+      code: 'console.log("x");',
+      languageOptions: { globals: { console: 'readonly' } },
+      errors: consoleUse('console.log()'),
+    },
     { code: 'console.log("x");', errors: consoleUse('console.log()') },
     { code: 'console["error"]("x");', errors: consoleUse('console.error()') },
     { code: 'console[method]("x");', errors: consoleUse('console[method]()') },

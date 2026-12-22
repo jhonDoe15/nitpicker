@@ -1,11 +1,24 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { loadTypeScript, preEmitDiagnostics } from '../typescript-program.mts';
-import { typescript7Overrides, withTypescript7Options } from './typescript7-config.mts';
+import { isRunFile } from '../../../../../shared/project-files/folders/entry-digests.mts';
+import {
+  typescript7Overrides,
+  withTypescript7Config,
+  withTypescript7Options,
+} from './typescript7-config.mts';
 
 const LEGACY = {
   strict: true,
@@ -100,6 +113,18 @@ describe('options TypeScript 7 removed', () => {
       include: ['src'],
     });
     expect(readFileSync(configPath, 'utf8')).toBe(before);
+  });
+
+  it('names the translated config as a run file, so a listing skips it', () => {
+    const configPath = writeConfig('tsconfig.translated.json', LEGACY);
+
+    const added = withTypescript7Config(configPath, (project) => {
+      expect(project).not.toBe(configPath);
+      return readdirSync(root).filter((name) => name.includes('typescript7'));
+    });
+
+    expect(added.map((name) => isRunFile(name))).toEqual([true]);
+    expect(readdirSync(root).filter((name) => name.includes('typescript7'))).toEqual([]);
   });
 
   it('has no overrides for a config TypeScript cannot read', () => {

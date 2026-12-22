@@ -121,11 +121,13 @@ const EARLIER_GROUPS: readonly Group[] = [
     go: 'go-rules/byte-cut-splits-rune',
   },
   {
+    sharedConcept: 'newline-only-split',
     java: 'NewlineOnlyLineSplit',
     typescript: 'nitpicker/no-newline-only-line-split',
     go: 'go-rules/newline-only-line-split',
   },
   {
+    sharedConcept: 'host-port-split',
     java: 'HostPortColonSplit',
     typescript: 'nitpicker/no-host-port-colon-split',
     python: 'host-port-colon-split',

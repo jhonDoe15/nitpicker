@@ -9,7 +9,7 @@ import {
   RULE_IDS,
   mutantRuleId,
 } from '../../policy.mts';
-import { DESIGN_RULES } from '../../project-rules/design/design-rules.mts';
+import { DESIGN_RULES, MODELLED_DESIGN_RULES } from '../../project-rules/design/design-rules.mts';
 import { HYGIENE_RULE_IDS, PACKAGE_RULE_IDS } from '../../project-rules/hygiene-rules.mts';
 import { byText } from '../../text-order/by-text.mts';
 
@@ -34,7 +34,7 @@ const CATALOG_FILES: readonly string[] = [
 ];
 const NON_EMITTING_FILES: readonly RegExp[] = [
   /^shared\/policy\.mts$/u,
-  /^shared\/checks-catalog\.mts$/u,
+  /^shared\/reference\/build\/checks-catalog\.mts$/u,
   /^shared\/project-rules\//u,
   /^shared\/config\.mts$/u,
   /^shared\/messages\//u,
@@ -80,8 +80,14 @@ const LANGUAGE_SOURCES: Readonly<Record<string, readonly string[]>> = {
 };
 const EVERY_LANGUAGE_SOURCES: readonly string[] = ['shared/hygiene', 'shared/history'];
 const FACT_EVALUATOR = 'shared/rules/facts/evaluate.mts';
+const LANGUAGE_REGISTRIES: readonly string[] = [
+  'core/languages/descriptors.mts',
+  'core/languages/reference-sources.mts',
+  'core/languages/typescript-runtime.mts',
+];
 const SHARED_RULE_LISTS: Readonly<Record<string, readonly (string | undefined)[] | undefined>> = {
   DESIGN_RULES,
+  MODELLED_DESIGN_RULES,
 };
 const RULE_ID_TABLE: Readonly<Record<string, string | undefined>> = RULE_IDS;
 const RULES_ARGUMENT = /\brules:\s*(?:([A-Z][A-Z_]*)\b|\[([^\]]*)\])/gu;
@@ -187,11 +193,12 @@ function emittingFiles(language: string): {
   readonly callSites: CallSite[];
 } {
   const entries = sourceFiles([...(LANGUAGE_SOURCES[language] ?? []), ...EVERY_LANGUAGE_SOURCES]);
-  const stopAt = new Set([FACT_EVALUATOR]);
+  const stopAt = new Set([FACT_EVALUATOR, ...LANGUAGE_REGISTRIES]);
   const direct = importClosure(entries, repositoryRoot, { stopAt });
   const callSites = evaluatorCallSites(direct, language);
   if (callSites.some(({ rules }) => rules === undefined)) {
-    return { files: importClosure(entries, repositoryRoot), callSites: [] };
+    const files = importClosure(entries, repositoryRoot, { stopAt: new Set(LANGUAGE_REGISTRIES) });
+    return { files, callSites: [] };
   }
   direct.delete(FACT_EVALUATOR);
   return { files: direct, callSites };

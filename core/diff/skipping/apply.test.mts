@@ -56,17 +56,17 @@ describe('endsEarly', () => {
 });
 
 describe('runUnlessSkipped', () => {
-  it('runs only the analyzers that are not skipped and never runs an empty list', () => {
+  it('runs only the analyzers that are not skipped and never runs an empty list', async () => {
     const skipPlan = { skipped: ['b'], affected: [] };
     const ran: unknown[] = [];
 
-    runUnlessSkipped(analyzers, skipPlan, (list) => {
+    await runUnlessSkipped(analyzers, skipPlan, (list) => {
       ran.push(list.map((analyzer) => fieldOf(analyzer, 'name')));
-      return idle;
+      return Promise.resolve(idle);
     });
-    const empty = runUnlessSkipped([{ name: 'b' }], skipPlan, () => {
+    const empty = await runUnlessSkipped([{ name: 'b' }], skipPlan, () => {
       ran.push('unexpected');
-      return idle;
+      return Promise.resolve(idle);
     });
 
     expect(withoutSkipped(analyzers, skipPlan)).toHaveLength(2);

@@ -33,6 +33,7 @@ import { readLintFindings } from './javac-lint.mts';
 import { exceptionHint } from '../../../shared/rules/exceptions.mts';
 import { fieldOf, listOf, textOf, textsOf } from '../../../shared/values/readers.mts';
 import { callUntyped } from '../adapters/typed/java-values.mts';
+import { errorProneInputs } from './test-support/errorprone-inputs.mts';
 
 type GuardRow = {
   readonly tool: string;
@@ -317,14 +318,26 @@ describe.skipIf(!enabled)('Java guards on a fixture project', () => {
     }
 
     expect(
-      ['plugged', 'preview', 'modular', 'outside', 'lombok'].flatMap((module) => lint(module)),
+      ['plugged', 'preview', 'modular', 'outside', 'lombok', 'captured'].flatMap((module) =>
+        lint(module),
+      ),
     ).toEqual([
       'plugged/src/main/java/plugged/Names.java:7 rawtypes',
       'preview/src/main/java/preview/Names.java:7 rawtypes',
       'modular/src/main/java/modular/shapes/Shape.java:10 rawtypes',
       'outside/src/main/java/outside/Names.java:7 rawtypes',
       'lombok/src/main/java/fluent/Item.java:18 rawtypes',
+      'captured/src/main/java/captured/Names.java:7 rawtypes',
+      'captured/src/main/java/captured/Quiet.java:8 rawtypes',
     ]);
+  });
+
+  it('reads the javac lint from the compile that ran, and from javac for the file that suppresses', () => {
+    const capture = path.join(modesRoot, 'captured', 'build', 'nitpicker-lint', 'capture');
+
+    expect(existsSync(path.join(capture, 'compileJava.executed'))).toBe(true);
+    const log = readFileSync(path.join(capture, 'compileJava.log'), 'utf8');
+    expect(log.split('\n').some((line) => line.includes('Names.java:7'))).toBe(true);
   });
 
   it('reads the coupling of a module whose descriptor requires a jar module', () => {
@@ -367,15 +380,12 @@ describe.skipIf(!enabled)('Java guards on a fixture project', () => {
   it('runs Error Prone on a module whose sealed interface permits classes in another package', () => {
     const module = path.join(modesRoot, 'modular');
     const reportRoot = path.join(module, 'build', 'nitpicker');
-    const lines = readFileSync(path.join(reportRoot, 'errorprone', 'main.args'), 'utf8').split(
-      '\n',
+    const { sources, modulePath } = errorProneInputs(
+      path.join(reportRoot, 'errorprone', 'main.args'),
     );
-    const modulePath = lines[lines.indexOf('--module-path') + 1] ?? '';
 
-    expect(lines).toContain(path.join(module, 'src', 'main', 'java', 'module-info.java'));
-    expect(modulePath.split(path.delimiter).map((entry) => path.basename(entry))).toEqual([
-      'commons-lang3-3.17.0.jar',
-    ]);
+    expect(sources).toContain(path.join(module, 'src', 'main', 'java', 'module-info.java'));
+    expect(modulePath.map((entry) => path.basename(entry))).toEqual(['commons-lang3-3.17.0.jar']);
     expect(
       listOf(
         callUntyped(readErrorProneFindings, {

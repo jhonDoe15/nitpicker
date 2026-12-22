@@ -1,20 +1,21 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import {
-  hasGradleSettings,
-  includedBuilds,
-} from '../../../../languages/java/catalog/discovery/included-builds.mts';
-import { DEPENDENCY_MANIFESTS } from '../../../../languages/typescript/adapters/dependency-graph/package-managers/detect.mts';
 import { containedPath } from '../../../../shared/paths/contained-path.mts';
 import { isInside } from '../../discovery/repository-files.mts';
 import { runRows } from './parallel-rows.mts';
 import { sharedCheckout, sharedWorktreeOf, withSharedHead } from './shared-head.mts';
 import type { PlanProject, ProjectRow } from '../../project-types.mts';
 import type { RunContext } from './project-rows.mts';
+import { DESCRIPTORS } from '../../../languages/descriptors.mts';
+import { typescriptRuntime } from '../../../languages/typescript-runtime.mts';
+
+const { hasGradleSettings, includedBuilds } = DESCRIPTORS.java.discovery;
 
 const hasSettings: (directory: string) => boolean = hasGradleSettings;
 const includedOf: (directory: string) => readonly string[] = includedBuilds;
-const dependencyManifests: ReadonlySet<string> = new Set<string>(DEPENDENCY_MANIFESTS);
+const dependencyManifests: ReadonlySet<string> = new Set<string>(
+  typescriptRuntime.DEPENDENCY_MANIFESTS,
+);
 const GRADLE_SCRIPTS = ['build.gradle', 'build.gradle.kts'];
 
 function insideEnclosingBuild({ absolute }: PlanProject): boolean {

@@ -126,6 +126,6 @@ export type CounterpartPage = {
   readonly prefix?: string;
 };
 export type PageKey = 'java' | 'jvm' | 'typescript' | 'spring' | 'python' | 'go' | 'rust';
-export type Group = Readonly<Partial<Record<PageKey, string>>>;
+export type Group = Readonly<Partial<Record<PageKey | 'sharedConcept', string>>>;
 
 export type CounterpartEntry = readonly [string, readonly DocsLink[]];

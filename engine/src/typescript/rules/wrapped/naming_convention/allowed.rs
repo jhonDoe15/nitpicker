@@ -90,7 +90,7 @@ fn is_schema_constant(identifier: Node, scopes: &Scopes) -> bool {
 }
 
 fn type_name(identifier: Node) -> Option<String> {
-    let annotation = super::unparenthesized(identifier.node("typeAnnotation")?.node("typeAnnotation")?);
+    let annotation = crate::typescript::rules::support::nodes::unparenthesized_type(identifier.node("typeAnnotation")?.node("typeAnnotation")?);
     if !annotation.is("TSTypeReference") {
         return None;
     }

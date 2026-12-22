@@ -1,4 +1,5 @@
 //! Checks on method references: ones that only repeat a functional interface value, and ones that are ambiguous.
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::Up;
 use super::Context;
 use super::fixes::Fix;
@@ -18,7 +19,7 @@ const KNOWN_ALIASES: &[(&str, &str, &str)] = &[
 ];
 
 pub fn unnecessary_method_reference(context: &Context, node: Node) {
-    if node.kind() != "method_reference" {
+    if node.tag() != "method_reference" {
         return;
     }
     let parts = children(node);
@@ -260,16 +261,7 @@ fn class_variable(kind: &Type, own: &[String]) -> bool {
 fn wildcards_where_written(context: &Context, receiver: Node, written: &[Written]) -> bool {
     let Some(Type::Class(_, arguments)) = context.resolver.wildcards().type_of(receiver) else { return true };
     arguments.len() != written.len()
-        || written.iter().zip(&arguments).all(|(how, argument)| *how != Written::ExactWildcard || has_wildcard(argument))
-}
-
-fn has_wildcard(kind: &Type) -> bool {
-    match kind {
-        Type::Wildcard | Type::Bounded(..) => true,
-        Type::Class(_, arguments) => arguments.iter().any(has_wildcard),
-        Type::Array(element) => has_wildcard(element),
-        _ => false,
-    }
+        || written.iter().zip(&arguments).all(|(how, argument)| *how != Written::ExactWildcard || argument.has_wildcard())
 }
 
 /// Splits at commas outside any `<...>`.
@@ -379,7 +371,7 @@ fn declared<'t>(context: &Context, member: Node<'t>, owner: &str) -> Option<Decl
 }
 
 pub fn ambiguous_method_reference(context: &Context, node: Node) {
-    let body = match node.kind() {
+    let body = match node.tag() {
         "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" => node.child_by_field_name("body"),
         "class_body" if node.up().is_some_and(|holder| matches!(holder.kind(), "object_creation_expression" | "enum_constant")) => Some(node),
         _ => None,

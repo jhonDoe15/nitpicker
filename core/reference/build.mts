@@ -1,9 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { jvmRuleEntries } from '../../languages/java/reference/index.mts';
-import { pythonRuleEntries } from '../../languages/python/reference/index.mts';
-import { rustRuleEntries } from '../../languages/rust/reference/rule-entries.mts';
-import { typescriptRuleEntries } from '../../languages/typescript/reference/index.mts';
+import { languageRuleEntries } from '../languages/reference-sources.mts';
 import { sharedCheckEntries } from '../../shared/reference/checks/check-entries.mts';
 import { typescriptCheckEntries } from '../../shared/reference/checks/other-entries.mts';
 import { PAGE_IDS } from '../../shared/reference/pages.mts';
@@ -20,10 +17,7 @@ type Entries = () => readonly ReferenceEntry[];
 
 const sharedChecks: Entries = sharedCheckEntries;
 const typescriptChecks: Entries = typescriptCheckEntries;
-const typescriptRules: Entries = typescriptRuleEntries;
-const jvmRules: Entries = jvmRuleEntries;
-const pythonRules: Entries = pythonRuleEntries;
-const rustRules: Entries = rustRuleEntries;
+const languageRules: Entries = languageRuleEntries;
 const pageIds: readonly unknown[] = PAGE_IDS;
 const anchorsOf: (text: string) => readonly unknown[] = headingAnchors;
 
@@ -122,14 +116,7 @@ export function buildReference(
   repositoryRoot: string,
   fixSources: FixSources = DEFAULT_FIX_SOURCES,
 ): ReferenceEntry[] {
-  const entries = [
-    ...sharedChecks(),
-    ...typescriptChecks(),
-    ...typescriptRules(),
-    ...jvmRules(),
-    ...pythonRules(),
-    ...rustRules(),
-  ]
+  const entries = [...sharedChecks(), ...typescriptChecks(), ...languageRules()]
     .map(withGuidePages)
     .map(entryLabeler())
     .map((entry) => withStatus(entry, fixSources))

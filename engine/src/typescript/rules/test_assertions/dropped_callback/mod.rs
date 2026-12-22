@@ -3,11 +3,11 @@
 mod returned;
 
 use crate::typescript::rules::Context;
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::{kind, type_flags};
 use std::cell::RefCell;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const RULE: &str = "no-dropped-test-callback";
 const CONDITION: &str = "declared-in-tests";

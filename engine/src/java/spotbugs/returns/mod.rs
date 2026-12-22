@@ -19,7 +19,7 @@ mod effects;
 pub(in crate::java::spotbugs) mod jdk;
 mod settle;
 
-pub use {effects::{key_of, summaries}, jdk::quiet as jdk_quiet, settle::{Effects, Wait}};
+pub use {effects::{Key, key_of, selfish_summaries, summaries}, jdk::quiet as jdk_quiet, settle::{Effects, Wait}};
 
 use super::{Context, names};
 use crate::engine::source::{children, parent};
@@ -27,6 +27,7 @@ use crate::java::types::expr::Call;
 use crate::java::types::model::Type;
 use std::collections::HashSet;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 pub const BAD_PRACTICE: &str = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE";
 pub const NO_SIDE_EFFECT: &str = "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT";
@@ -94,8 +95,8 @@ pub fn covered(context: &Context, node: Node) -> bool {
             _ => None,
         };
         if let Some((first, last)) = range {
-            let start = if first.kind() == "resource_specification" { Some(first) } else { statements(first).first().copied() };
-            let end = statements(last).last().copied().or(start);
+            let start = if first.kind() == "resource_specification" { Some(first) } else { code_children(first).first().copied() };
+            let end = code_children(last).last().copied().or(start);
             let line = context.line(node);
             return start.is_some_and(|start| context.line(start) == line) && end.is_some_and(|end| context.line_at(end.end_byte().saturating_sub(1)) == line);
         }
@@ -103,10 +104,6 @@ pub fn covered(context: &Context, node: Node) -> bool {
         at = parent(holder);
     }
     false
-}
-
-fn statements(block: Node) -> Vec<Node> {
-    crate::engine::source::named_children(block).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
 }
 
 const STATEMENT_HOLDERS: [&str; 10] = ["block", "constructor_body", "switch_block_statement_group", "labeled_statement", "if_statement", "while_statement", "do_statement", "for_statement", "enhanced_for_statement", "expression_statement"];

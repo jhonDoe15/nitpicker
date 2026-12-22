@@ -33,7 +33,7 @@ export type HostedRun = {
 };
 
 const CONNECT_SCRIPT = fileURLToPath(
-  checkoutModuleUrl(new URL('host-connect.mjs', import.meta.url)),
+  checkoutModuleUrl(new URL('host-connect-main.mjs', import.meta.url)),
 );
 const KEY_LENGTH = 12;
 const CONNECT_GRACE_MS = 60_000;
@@ -164,6 +164,7 @@ export type Dispatch = {
   readonly checked: readonly string[] | undefined;
   readonly timeout: number | undefined;
   readonly label: string;
+  readonly waitWhenBusy: boolean;
 };
 
 function hostKey(job: Dispatch): string {
@@ -208,7 +209,14 @@ export function dispatchToHost(job: Dispatch): SpawnSyncReturns<string> | undefi
     owner: config.owner,
     maxHosts: config.maxHosts,
   };
-  const input = JSON.stringify({ dir, key, launch, request: job.request, timeoutMs });
+  const input = JSON.stringify({
+    dir,
+    key,
+    launch,
+    request: job.request,
+    timeoutMs,
+    waitWhenBusy: job.waitWhenBusy,
+  });
   const reply = exchange({ dir, key, input }, timeoutMs, job.java);
   traceHosting(reply === undefined ? 'fallback' : 'hosted', job.label);
   return reply;
@@ -240,6 +248,7 @@ export function hostedRun(
     checked: tool.paths === 'resolved' ? undefined : run.args,
     timeout,
     label: run.mainClass,
+    waitWhenBusy: false,
   });
 }
 

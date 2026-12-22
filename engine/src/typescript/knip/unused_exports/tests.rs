@@ -28,7 +28,7 @@ fn names(name: &str, files: &[(&str, &str)], config: Value) -> Value {
     let mut short = serde_json::Map::new();
     for entry in issues {
         let mut kinds = serde_json::Map::new();
-        for kind in ["exports", "types", "duplicates"] {
+        for kind in ["exports", "types", "enumMembers", "duplicates"] {
             let list = entry[kind].as_array().cloned().unwrap_or_default();
             let named: Vec<Value> = list.iter().map(name_of).collect();
             if !named.is_empty() {
@@ -78,7 +78,7 @@ fn issues_carry_knip_positions() {
     ];
     let found = answer("positions", &files, json!({}));
     let expected = json!({ "file": "src/a.ts", "exports": [{ "name": "f", "line": 2, "col": 17, "pos": 21 }],
-        "types": [], "duplicates": [] });
+        "types": [], "enumMembers": [], "duplicates": [] });
     assert_eq!(found, json!({ "issues": [expected], "handBack": null }));
 }
 
@@ -135,11 +135,7 @@ export const b = 2;\nexport const c = 3;\n";
 // isAlwaysIgnored: @public, @beta and @alias exports are never reported.
 #[test]
 fn public_exports_are_not_reported() {
-    let files = [
-        ("package.json", MANIFEST),
-        ("src/index.ts", "import './a';\n"),
-        ("src/a.ts", TAGGED),
-    ];
+    let files = [("package.json", MANIFEST), ("src/index.ts", "import './a';\n"), ("src/a.ts", TAGGED)];
     assert_eq!(names("public", &files, json!({})), json!({ "src/a.ts": { "exports": ["c"] } }));
 }
 
@@ -223,19 +219,77 @@ fn unported_constructs_hand_back() {
     assert!(hand_back("ns-value", &value, json!({})).starts_with("namespace import ns used as a value"));
 }
 
-// analyze checks the members of a referenced enum unless the importer uses the enum whole; that is left to knip.
+// analyze reports the members of a referenced enum that no file uses, unless the enum is used whole or enumerated.
 #[test]
-fn referenced_enums_with_members_hand_back() {
+fn unused_members_of_a_referenced_enum_are_reported() {
     let files = [
         ("package.json", MANIFEST),
-        ("src/index.ts", "import { E } from './a';\nconsole.log(E.A);\n"),
-        ("src/a.ts", "export enum E { A, B }\n"),
+        ("src/index.ts", "import { E } from './a';\nconsole.log(E.A, E['B']);\n"),
+        ("src/a.ts", "export enum E { A, B, C }\n"),
     ];
-    assert!(hand_back("enum", &files, json!({})).starts_with("members of enum E"));
+    let found = answer("enum", &files, json!({}));
+    let member = json!({ "namespace": "E", "name": "C", "line": 1, "col": 23, "pos": 22 });
+    assert_eq!(found["issues"][0]["enumMembers"], json!([member]));
     let whole = [
         ("package.json", MANIFEST),
         ("src/index.ts", "import { E } from './a';\nlet e: E;\nconsole.log(e);\n"),
         ("src/a.ts", "export enum E { A, B }\n"),
     ];
     assert_eq!(names("enum-whole", &whole, json!({})), json!({}));
+    let keys = [
+        ("package.json", MANIFEST),
+        ("src/index.ts", "import { E } from './a';\nconsole.log(Object.keys(E));\n"),
+        ("src/a.ts", "export enum E { A, B }\n"),
+    ];
+    assert_eq!(names("enum-keys", &keys, json!({})), json!({}));
+}
+
+// A member used in its own file, through destructuring or by a tag is not reported.
+#[test]
+fn members_used_in_the_file_destructured_or_tagged_are_used() {
+    let files = [
+        ("package.json", MANIFEST),
+        ("src/index.ts", "import { E } from './a';\nconst { A } = E;\nconsole.log(A);\n"),
+        ("src/a.ts", "export enum E {\n  A,\n  B,\n  /** @public */ C,\n  D,\n}\nexport const d = E.D;\n"),
+    ];
+    let found = answer("enum-used", &files, json!({}));
+    let reported: Vec<&str> = found["issues"][0]["enumMembers"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|member| member["name"].as_str())
+        .collect();
+    assert_eq!(reported, vec!["B"]);
+}
+
+// A name bound again could shadow the enum in a member expression, which the port does not follow.
+#[test]
+fn an_enum_name_bound_twice_is_handed_back() {
+    let files = [
+        ("package.json", MANIFEST),
+        ("src/index.ts", "import { E } from './a';\nconsole.log(E.A);\n"),
+        ("src/a.ts", "export enum E { A, B }\nexport function f(E: number) { return E; }\n"),
+    ];
+    assert!(hand_back("enum-shadow", &files, json!({})).starts_with("enum E bound more than once"));
+}
+
+// Aliases and copies of an imported enum, and computed members of an import member, are left to knip.
+#[test]
+fn aliases_copies_and_escaped_member_names_are_handed_back() {
+    let a = ("src/a.ts", "export enum E { A, B }\n");
+    let alias = [
+        ("package.json", MANIFEST),
+        ("src/index.ts", "import { E } from './a';\nconst p = E;\nconsole.log(p.A);\n"),
+        a,
+    ];
+    assert!(hand_back("alias", &alias, json!({})).starts_with("an alias of an import"));
+    let spread =
+        [("package.json", MANIFEST), ("src/index.ts", "import { E } from './a';\nconsole.log({ ...E });\n"), a];
+    assert!(hand_back("spread", &spread, json!({})).starts_with("a spread of an import"));
+    let escaped = [
+        ("package.json", MANIFEST),
+        ("src/index.ts", "import { E } from './a';\nconsole.log(E.A);\n"),
+        ("src/a.ts", "export enum E { A, 'b\\u0063' }\n"),
+    ];
+    assert!(hand_back("escape", &escaped, json!({})).starts_with("an escape in an enum member name"));
 }

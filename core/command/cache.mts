@@ -1,8 +1,7 @@
-import { realpathSync } from 'node:fs';
+import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { resolveProjectRoot } from '../configuration/project-checks/project-root.mts';
 import { publishHeadPolicy } from '../conventions/resolve.mts';
-import { withProjectTestFiles } from '../../languages/typescript/preset/test-runner/test-files/project-test-files.mts';
 import {
   configureAll,
   presetAnalyzers,
@@ -38,6 +37,7 @@ import {
   troubleshootingError,
   troubleshootingSentence,
 } from '../../shared/messages/troubleshooting.mts';
+import { typescriptRuntime } from '../languages/typescript-runtime.mts';
 
 type CacheCli = {
   readonly arguments_: readonly string[];
@@ -179,7 +179,7 @@ function publishedAnalyzers(
   const detectedPolicy = publishHeadPolicy(config, projectRoot, {
     maven: cli.environment['NITPICKER_MAVEN'],
   });
-  const headPolicy: unknown = withProjectTestFiles(detectedPolicy, {
+  const headPolicy: unknown = typescriptRuntime.withProjectTestFiles(detectedPolicy, {
     projectRoot,
     liveProjectRoot: projectRoot,
     analyzers: selectedAnalyzers(configuredAnalyzers(cli, config, detectedPolicy), options),
@@ -190,7 +190,7 @@ function publishedAnalyzers(
   };
 }
 
-export function runCacheCommand(cli: CacheCli): number {
+export async function runCacheCommand(cli: CacheCli): Promise<number> {
   rejectUnsupportedOptions(cli.arguments_);
   const options = parseDrillDownOptions(cli.arguments_);
   const remainingArguments = textsOf(options.remainingArguments);
@@ -202,13 +202,15 @@ export function runCacheCommand(cli: CacheCli): number {
   const projectRoot = textOf(
     cli.currentProjectRoot === undefined
       ? resolveProjectRoot()
-      : realpathSync(cli.currentProjectRoot),
+      : await realpath(cli.currentProjectRoot),
   );
   const config: NitpickerConfig = loadConfig(projectRoot, { overlay: cli.configOverlay });
   const { headPolicy, selected } = publishedAnalyzers(cli, { config, projectRoot, options });
   const store = writableStore(projectRoot, cli);
-  const repositoryRoot = realpathSync(runGit(projectRoot, ['rev-parse', '--show-toplevel']).trim());
-  const published = publishBaseSnapshot({
+  const repositoryRoot = await realpath(
+    runGit(projectRoot, ['rev-parse', '--show-toplevel']).trim(),
+  );
+  const published = await publishBaseSnapshot({
     repositoryRoot,
     projectRelativePath: path.relative(repositoryRoot, projectRoot) || '.',
     liveProjectRoot: projectRoot,

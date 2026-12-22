@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  temporaryRootMaker,
-  writeFiles,
-} from '../../../languages/java/__tests__/temporary-roots.mts';
+import { temporaryRootMaker, writeFiles } from '../../test-support/temporary-roots.mts';
 import { uncheckedLanguageNotices } from './unchecked-languages.mts';
 
 const makeRoot = temporaryRootMaker('unchecked-languages-');

@@ -1,5 +1,6 @@
 //! MustBeClosedChecker: calls of `@MustBeClosed` methods and constructors outside try-with-resources, with Error
 //! Prone's combined per-method fix, and constructors that must carry the annotation too.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::must_be_closed_fix::{self as fix, Change, Names};
@@ -21,7 +22,7 @@ pub fn must_be_closed(context: &Context, root: Node) {
 }
 
 fn inspect(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => method(context, node),
         "class_declaration" => {
             if let Some(name) = context.resolver.scope.names.get(&node.id()) {
@@ -120,10 +121,10 @@ fn scan_method(context: &Context, body: Node) {
 /// Every call and creation of the body in tree order, outer before inner, not looking into nested methods.
 fn scan<'t>(context: &Context, node: Node<'t>, visit: &mut impl FnMut(Node<'t>)) {
     for child in children(node) {
-        if BLOCKS.contains(&child.kind()) {
+        if BLOCKS.contains(&child.tag()) {
             continue;
         }
-        if matches!(child.kind(), "method_invocation" | "object_creation_expression") && !suppressed(context, child) {
+        if matches!(child.tag(), "method_invocation" | "object_creation_expression") && !suppressed(context, child) {
             visit(child);
         }
         scan(context, child, visit);

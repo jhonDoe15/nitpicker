@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { reactorRootFor, reactorRootOf } from './reactor-root.mts';
-import { registerTemporaryRoots } from '../../__tests__/temporary-roots.mts';
+import { registerTemporaryRoots } from '../../../../core/test-support/temporary-roots.mts';
 
 const roots = registerTemporaryRoots();
 

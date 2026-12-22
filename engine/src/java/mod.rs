@@ -1,16 +1,21 @@
 pub mod bytecode;
+pub mod context;
 pub mod errorprone;
 pub mod checkstyle;
 pub mod cpd;
 pub mod effects;
+pub mod class_graph;
+pub mod forbidden_apis;
 pub mod spring_arch;
 pub mod reuse;
 pub mod design_facts;
+pub mod module;
 pub mod structure;
 pub(crate) mod spotbugs;
 pub(crate) mod selection;
 mod facts;
 mod annotations_run;
+mod bound_parameters;
 pub(crate) mod grammar;
 pub(crate) mod fields;
 mod flow;
@@ -19,6 +24,8 @@ pub mod javac;
 mod magic_number;
 mod naming;
 mod pmd_sample;
+mod serial_fixtures;
+pub mod settings;
 mod statements;
 pub(crate) mod pmd;
 mod thread_local_setters;
@@ -68,11 +75,11 @@ impl Language for Java {
     fn broken(&self, file: &SourceFile) -> bool {
         file.tree.root_node().has_error() || grammar::literals::has_invalid_literal(file) || grammar::escapes::cut_line_comment(&file.text)
     }
-    fn rules(&self) -> Vec<Box<dyn FileRule>> {
+    fn rules(&self, options: &Options) -> Vec<Box<dyn FileRule>> {
         let mut rules = Java::built_in();
-        match pmd::rules::XPathRules::from_env() {
+        match pmd::rules::XPathRules::from_env(&options.request) {
             Some(rules_from_file) => rules.push(Box::new(rules_from_file)),
-            None if crate::custom::java::active() => rules.push(Box::new(pmd::rules::XPathRules::none())),
+            None if crate::custom::java::active(options.request.custom_java.as_deref()) => rules.push(Box::new(pmd::rules::XPathRules::none(&options.request))),
             None => {}
         }
         rules

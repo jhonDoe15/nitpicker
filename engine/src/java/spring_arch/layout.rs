@@ -15,7 +15,7 @@ const LAYER_PACKAGES: &[&str] = &[
     "controller", "controllers", "service", "services", "repository", "repositories", "entity", "entities", "model", "models", "dto",
     "dtos", "dao", "daos", "util", "utils", "common", "web", "api", "rest", "resource", "resources", "persistence", "domain", "mapper",
     "mappers", "exception", "exceptions", "adapter", "adapters", "application", "infrastructure", "infra", "port", "ports", "usecase",
-    "usecases", "helper", "helpers",
+    "usecases", "helper", "helpers", "db", "database",
 ];
 
 /// The longest package prefix the `@SpringBootApplication` classes share; none when there is no such class or
@@ -92,6 +92,9 @@ fn shares_file_with_allowed(classes: &Classes, facade: &str) -> bool {
 }
 
 fn feature_class(classes: &Classes, name: &str, feature: &str, root: &str, sink: &mut Vec<Found>) {
+    if matches!(feature, "config" | "configuration") && classes.meta_annotated(classes.owner(name), CONFIGURATION) {
+        return;
+    }
     for target in &classes.main[name].references {
         if relative_path(target, root).is_some_and(|path| path.len() > 1 && is_feature(path[0]) && path[0] != feature) {
             add(sink, classes, FEATURE_BOUNDARY, name, target);

@@ -10,7 +10,7 @@ export type UsageProject = {
 
 export type Resolve = (target: string, qualifier: string) => string | undefined;
 
-type Usages = {
+export type Usages = {
   readonly production: Set<string>;
   readonly wired: Set<string>;
   readonly applications: Set<string>;
@@ -133,9 +133,28 @@ function grownWiring(candidates: readonly CouplingEdge[]): Set<string> {
   return wiring;
 }
 
+function metaWiring(metas: ReadonlyMap<string, readonly string[]>): Set<string> {
+  const wiring = new Set<string>();
+  Array.from(metas.keys()).some(() => {
+    const grown = [...metas]
+      .filter(
+        ([annotation, parents]) =>
+          !wiring.has(annotation) &&
+          parents.some((parent) => isWiring(parent) || wiring.has(parent)),
+      )
+      .map(([annotation]) => annotation);
+    for (const annotation of grown) {
+      wiring.add(annotation);
+    }
+    return grown.length === 0;
+  });
+  return wiring;
+}
+
 function wiringAnnotations(
   edges: readonly CouplingEdge[],
   owned: ReadonlySet<string>,
+  metas: ReadonlyMap<string, readonly string[]>,
 ): (target: string) => boolean {
   const annotations = new Set(
     edges
@@ -143,7 +162,8 @@ function wiringAnnotations(
       .map(({ source }) => source),
   );
   const wiring = grownWiring(edges.filter(({ source }) => annotations.has(source)));
-  return (target) => isWiring(target) || wiring.has(target);
+  const external = metaWiring(metas);
+  return (target) => isWiring(target) || wiring.has(target) || external.has(target);
 }
 
 function ownedClasses(
@@ -156,14 +176,18 @@ function ownedClasses(
   ]);
 }
 
-export function mainUsages(projects: readonly UsageProject[], resolve: Resolve): Usages {
+export function mainUsages(
+  projects: readonly UsageProject[],
+  resolve: Resolve,
+  metas: ReadonlyMap<string, readonly string[]> = new Map(),
+): Usages {
   const production = new Set<string>();
   const wired = new Set<string>();
   const applications = new Set<string>();
   const edges = projects.flatMap(({ qualifier, mainEdges }) =>
     mainEdges.map((edge) => ({ ...edge, qualifier })),
   );
-  const wires = wiringAnnotations(edges, ownedClasses(projects, edges));
+  const wires = wiringAnnotations(edges, ownedClasses(projects, edges), metas);
   for (const { source, target, qualifier } of edges) {
     const own = `${qualifier}\0${outerClass(source)}`;
     const used = resolve(target, qualifier);

@@ -3,11 +3,11 @@ import {
   commitBranch,
   createWorkspace,
   gate,
-  goRepository,
+  committedRepository,
   newFindings,
   removeWorkspace,
   toolErrors,
-} from './test-support/go-e2e-support.mts';
+} from '../../../../core/test-support/gate-repository.mts';
 import { BILLING_EDITED, COPIED_FILES, REUSE_FILES } from './test-support/go-reuse-fixtures.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
 
@@ -21,17 +21,17 @@ describe.skipIf(!goE2eEnabled)('Go preset copies across packages end to end', ()
   let copied: string;
   beforeAll(() => {
     workspace = createWorkspace();
-    single = goRepository(workspace, REUSE_FILES);
+    single = committedRepository(workspace, REUSE_FILES);
     commitBranch(single, 'copied', COPIED_FILES);
-    copied = goRepository(workspace, { ...REUSE_FILES, ...COPIED_FILES });
+    copied = committedRepository(workspace, { ...REUSE_FILES, ...COPIED_FILES });
     commitBranch(copied, 'drifted', { 'internal/billing/total.go': BILLING_EDITED });
   });
   afterAll(() => {
     removeWorkspace(workspace);
   });
 
-  it('fails a small function copied into another package', () => {
-    const result = gate(single, 'copied');
+  it('fails a small async function copied into another package', async () => {
+    const result = await gate(single, 'copied');
     expect(toolErrors(result)).toEqual([]);
     expect(newFindings(result)).toEqual([
       'facts/duplicate-definition internal/billing/total.go',
@@ -39,8 +39,8 @@ describe.skipIf(!goE2eEnabled)('Go preset copies across packages end to end', ()
     ]);
   });
 
-  it('fails a copy edited away from its unedited sibling', () => {
-    const result = gate(copied, 'drifted');
+  it('fails a copy edited away from its unedited sibling', async () => {
+    const result = await gate(copied, 'drifted');
     expect(toolErrors(result)).toEqual([]);
     expect(newFindings(result)).toEqual(['facts/sibling-copy-edit internal/billing/total.go']);
   });

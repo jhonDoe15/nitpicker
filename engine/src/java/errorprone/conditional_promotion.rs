@@ -1,4 +1,5 @@
 //! ConditionalExpressionNumericPromotion: a conditional of two different boxed numbers that is promoted to a primitive.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::targets::target_type;
@@ -6,7 +7,7 @@ use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 pub fn conditional_expression_numeric_promotion(context: &Context, node: Node) {
-    if node.kind() != "ternary_expression" {
+    if node.tag() != "ternary_expression" {
         return;
     }
     let (Some(on_true), Some(on_false)) = (node.child_by_field_name("consequence"), node.child_by_field_name("alternative")) else { return };

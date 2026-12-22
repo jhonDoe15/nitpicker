@@ -2,6 +2,7 @@
 //! javac's scopes from the class around the declaration outwards: the member types of each enclosing class, the
 //! top-level classes of the file, the single-type imports, every class file of `java.lang`, and the classes of the
 //! package.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::nodes::{class_position, name_position};
@@ -10,6 +11,7 @@ use super::typevars::{rename, valid_name};
 use crate::engine::source::{children, parent};
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
+use super::junit_init::enclosing_class;
 
 /// The class files of `java.lang` in `java.base` of JDK 21, by their names after the package.
 const JAVA_LANG: &str = include_str!("java_lang_21.txt");
@@ -120,20 +122,9 @@ fn is_member(class: Node) -> bool {
     holder.is_some_and(|at| matches!(at.kind(), "class_body" | "interface_body" | "enum_body" | "annotation_type_body" | "program"))
 }
 
-fn enclosing_class(node: Node) -> Option<Node> {
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if CLASS_LIKE.contains(&at.kind()) || (at.kind() == "object_creation_expression" && children(at).iter().any(|part| part.kind() == "class_body")) {
-            return Some(at);
-        }
-        current = parent(at);
-    }
-    None
-}
-
 pub fn type_name_shadowing(context: &Context, node: Node) {
-    let is_class = CLASS_LIKE.contains(&node.kind());
-    if !is_class && !METHOD_LIKE.contains(&node.kind()) {
+    let is_class = CLASS_LIKE.contains(&node.tag());
+    if !is_class && !METHOD_LIKE.contains(&node.tag()) {
         return;
     }
     let parameters = parameters_of(context, node);

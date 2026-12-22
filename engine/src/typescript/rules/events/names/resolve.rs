@@ -2,8 +2,8 @@
 use super::Env;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, unwrap};
 
-const TYPE_WRAPPERS: [&str; 5] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];
 const MAX_RESOLVE_DEPTH: usize = 8;
 
 pub fn name_of(node: Option<Node>) -> Option<String> {
@@ -11,16 +11,9 @@ pub fn name_of(node: Option<Node>) -> Option<String> {
 }
 
 /// `unwrapped` of `security-values.mts`.
-pub fn unwrapped(mut node: Node) -> Node {
-    while TYPE_WRAPPERS.contains(&node.kind()) {
-        match node.node("expression") {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
+pub fn unwrapped(node: Node) -> Node {
+    unwrap(node, TYPE_WRAPPERS)
 }
-
 fn unwrap_types(mut node: Node) -> Node {
     while matches!(node.kind(), "TSAsExpression" | "TSSatisfiesExpression" | "TSNonNullExpression" | "TSTypeAssertion") {
         match node.node("expression") {

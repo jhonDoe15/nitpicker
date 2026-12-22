@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { temporaryRootMaker, writeFiles } from '../../../java/__tests__/temporary-roots.mts';
+import { temporaryRootMaker, writeFiles } from '../../../../core/test-support/temporary-roots.mts';
 import { cargoDeny, parseDenyOutput, type DenyDiagnostic } from './cargo-deny.mts';
 import { denyFindings } from './deny-findings.mts';
 import { replyingContext } from '../test-support/cargo-messages.mts';

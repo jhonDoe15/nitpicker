@@ -220,3 +220,16 @@ export function springManagedOwner(
         undefined,
     );
 }
+
+export function resolvesAmong(
+  resolve: Resolve,
+  type: string | undefined,
+  {
+    names,
+    patterns,
+  }: { readonly names: ReadonlySet<string>; readonly patterns: readonly RegExp[] },
+): boolean {
+  return resolve(typeName(type)).some(
+    (name) => names.has(name) || patterns.some((pattern) => pattern.test(name)),
+  );
+}

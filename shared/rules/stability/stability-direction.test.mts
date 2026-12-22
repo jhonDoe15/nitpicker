@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeCoupling } from '../coupling.mts';
+import { computeCoupling } from '../coupling/coupling.mts';
 import { featureRoleContract, PUBLIC_FACES } from '../features/feature-roles.mts';
 import { firstOf } from '../facts/test-support/fact-fixtures.mts';
 import { libraryGraph, libraryProject } from './test-support/library-project.mts';

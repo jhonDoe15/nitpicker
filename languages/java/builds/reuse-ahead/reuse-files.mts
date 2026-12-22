@@ -6,8 +6,19 @@ export const REQUEST_FILE = 'request.json';
 export const RESULT_FILE = 'result.json';
 export const STATUS_FILE = 'status.json';
 export const HEARTBEAT_FILE = 'heartbeat';
+export const PLANNED_FILE = 'planned.json';
+export const GRADLE_PLAN_FILE = 'gradle-plan.json';
 export const HEARTBEAT_MS = 1000;
 export const SILENCE_LIMIT_MS = 30 * HEARTBEAT_MS;
+
+export function pollsWhile(isWaiting: () => boolean, milliseconds: number): Iterable<number> {
+  return {
+    [Symbol.iterator]: () => ({
+      next: (): IteratorResult<number, undefined> =>
+        isWaiting() ? { done: false, value: milliseconds } : { done: true, value: undefined },
+    }),
+  };
+}
 
 function listIn(value: unknown, key: string): readonly unknown[] | undefined {
   const list = fieldOf(value, key);

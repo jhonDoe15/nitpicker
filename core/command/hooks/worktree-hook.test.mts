@@ -52,7 +52,7 @@ function hookScript({ baseRef, outputRoot, recordFile, exitFile }: HookFiles): s
     `const analyzer = { ...${JSON.stringify(analyzer)}, createInvocation: ({ projectRoot }) => ({`,
     `  command: process.execPath, args: ['--input-type=module', '--eval', ${JSON.stringify(probeReport(recordFile))}],`,
     '  cwd: projectRoot }) };',
-    'const exitCode = runCli({',
+    'const exitCode = await runCli({',
     `  arguments_: ${JSON.stringify(['--base', baseRef, '--output', outputRoot])},`,
     '  analyzers: [analyzer], currentProjectRoot: process.cwd(),',
     '  stdout: { write() {} }, stderr: { write() {} }, progress: { write() {} },',

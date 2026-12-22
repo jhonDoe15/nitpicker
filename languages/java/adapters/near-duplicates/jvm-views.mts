@@ -1,15 +1,14 @@
 import type { Node } from 'web-tree-sitter';
-import {
-  depthFirst as untypedDepthFirst,
-  chainOf as untypedChainOf,
-} from '../../../../shared/traversal.mts';
-import {
-  statementsOf as untypedStatementsOf,
-  listOf as untypedListOf,
-  uniqueNames as untypedUniqueNames,
-  withSnippet as untypedWithSnippet,
-} from '../../../../shared/near-duplicates/unit-parts.mts';
-import type { BaseContext, Converted, PlacedNode, ShapeNode, Unit } from './jvm-types.mts';
+export {
+  chainOf,
+  depthFirst,
+  listOf,
+  placedWithSnippet,
+  statementsOf,
+  uniqueNames,
+  withSnippet,
+} from '../../../../shared/near-duplicates/tree-sitter/shape-views.mts';
+import type { Unit } from './jvm-types.mts';
 import {
   indentOf as untypedIndentOf,
   dedentedToLeast as untypedDedentedToLeast,
@@ -41,41 +40,6 @@ import {
   resolveInside as untypedResolveInside,
 } from '../../../../shared/conventions/read-inside.mts';
 import type { AlignHole, BindingState, Matches } from './extract-types.mts';
-
-export const depthFirst: <Item>(
-  root: Item,
-  children: (item: Item) => readonly Item[],
-) => Iterable<Item> = untypedDepthFirst;
-
-export const chainOf: <Item>(
-  start: Item | undefined,
-  next: (item: Item) => Item | undefined,
-) => Item[] = untypedChainOf;
-
-export const uniqueNames: <Item extends { readonly name: string }>(
-  units: readonly Item[],
-) => Item[] = untypedUniqueNames;
-
-export const withSnippet: (node: Converted, text: string) => Converted = untypedWithSnippet;
-export const placedWithSnippet: (node: PlacedNode, text: string) => PlacedNode = untypedWithSnippet;
-
-const statementsOfUntyped: (
-  source: Node | undefined,
-  context: { readonly get: (source: Node | undefined) => Converted },
-) => ShapeNode[] = untypedStatementsOf;
-
-const listOfUntyped: (
-  sources: readonly Node[],
-  context: { readonly get: (source: Node | undefined) => Converted },
-) => ShapeNode[] = untypedListOf;
-
-export function statementsOf(source: Node | undefined, context: BaseContext): ShapeNode[] {
-  return statementsOfUntyped(source, { get: context.raw });
-}
-
-export function listOf(sources: readonly Node[], context: Pick<BaseContext, 'raw'>): ShapeNode[] {
-  return listOfUntyped(sources, { get: context.raw });
-}
 
 export const indentOf: (text: string, offset: number) => string = untypedIndentOf;
 export const dedentedToLeast: (text: string) => string = untypedDedentedToLeast;

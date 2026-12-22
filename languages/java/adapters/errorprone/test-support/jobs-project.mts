@@ -20,7 +20,8 @@ export function writeJobsProject(prefix: string, files: Readonly<Record<string, 
   return root;
 }
 
-export function runInitScriptGradle(
+export function runInitScriptGradleWith(
+  environment: NodeJS.ProcessEnv,
   gradle: string,
   root: string,
   ...tasks: readonly string[]
@@ -28,6 +29,6 @@ export function runInitScriptGradle(
   return spawnSync(
     gradle,
     ['--console=plain', '--quiet', '--no-configuration-cache', '-I', INIT_SCRIPT, ...tasks],
-    { cwd: root, encoding: 'utf8', timeout: GRADLE_STEP_TIMEOUT_MS },
+    { cwd: root, encoding: 'utf8', timeout: GRADLE_STEP_TIMEOUT_MS, env: environment },
   );
 }

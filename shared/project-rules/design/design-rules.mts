@@ -10,14 +10,26 @@ export const DESIGN_RULE_IDS = {
   dataClump: 'data-clump',
   repeatedPolicyDecision: 'repeated-policy-decision',
   foreignStateDecision: 'foreign-state-decision',
+  shallowModule: 'shallow-module',
 };
 
-export const DESIGN_RULES: string[] = Object.values(DESIGN_RULE_IDS);
+export const MODEL_DESIGN_RULES: string[] = [DESIGN_RULE_IDS.shallowModule];
+
+export const DESIGN_RULES: string[] = Object.values(DESIGN_RULE_IDS).filter(
+  (rule) => !MODEL_DESIGN_RULES.includes(rule),
+);
+
+export const MODELLED_DESIGN_RULES: string[] = [...DESIGN_RULES, ...MODEL_DESIGN_RULES];
+
+const ALL_DESIGN_RULES: string[] = Object.values(DESIGN_RULE_IDS);
 
 const DESIGN_LISTS = ['modules', 'types', 'callables'];
+const MODEL_LISTS: Readonly<Record<string, readonly string[]>> = {
+  [DESIGN_RULE_IDS.shallowModule]: ['modules', 'depth'],
+};
 
 export const DESIGN_RULE_LISTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
-  DESIGN_RULES.map((rule) => [rule, DESIGN_LISTS]),
+  ALL_DESIGN_RULES.map((rule) => [rule, MODEL_LISTS[rule] ?? DESIGN_LISTS]),
 );
 
 const GO_DESIGN_RULES = new Set<string>([
@@ -32,10 +44,24 @@ const GO_DESIGN_RULES = new Set<string>([
   DESIGN_RULE_IDS.foreignStateDecision,
 ]);
 
+const MODEL_LANGUAGES: LanguageColumns = {
+  typescript: true,
+  javascript: 'partial',
+  java: true,
+  python: false,
+  kotlin: false,
+  go: false,
+  rust: true,
+};
+
+const MODEL_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = {
+  [DESIGN_RULE_IDS.shallowModule]: MODEL_LANGUAGES,
+};
+
 export const DESIGN_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = Object.fromEntries(
-  DESIGN_RULES.map((rule) => [
+  ALL_DESIGN_RULES.map((rule) => [
     rule,
-    {
+    MODEL_RULE_LANGUAGES[rule] ?? {
       typescript: true,
       javascript: 'partial',
       java: true,
@@ -56,7 +82,7 @@ const FAILING_DESIGN_RULES = new Set<string>([
   DESIGN_RULE_IDS.protocolContract,
 ]);
 
-export const REPORT_ONLY_DESIGN_RULES: string[] = DESIGN_RULES.filter(
+export const REPORT_ONLY_DESIGN_RULES: string[] = ALL_DESIGN_RULES.filter(
   (rule) => !FAILING_DESIGN_RULES.has(rule),
 );
 
@@ -79,6 +105,8 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
     'report-only: two decisions in different modules over the same enum or field that group its constants the same way, with an arm covering 2 or more constants',
   foreignStateDecision:
     'report-only: 2 or more functions outside a class with behaviour that branch on the same 2 or more of its fields',
+  shallowModule:
+    'report-only: a package (in Rust, a module) whose exported interface (4 or more members, a cost of 12 or more counting each parameter) has under 2 statements of implementation behind each unit of cost, with 4 or more method, function and constructor bodies of which half are one statement or less and 3 in 10 hand their parameters on unchanged',
 };
 
 export function designRules(ids: RuleKeys<typeof DESIGN_RULE_IDS>): RuleEntry[] {

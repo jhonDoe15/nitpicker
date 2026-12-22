@@ -4,14 +4,10 @@ import { once } from 'node:events';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
-import {
-  installShutdownHandlers,
-  signalChildProcess,
-  trackChild,
-  untrackChild,
-} from './children.mts';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { signalChildProcess, stopActiveChildren, trackChild, untrackChild } from './children.mts';
 import { openedIfPresent, type RunningTask, startHostedTask } from './host-pool.mts';
+import { endIdleHosts, endJob, keepIdleHosts, startJob } from './idle-hosts.mts';
 
 type Outcome = {
   readonly status: unknown;
@@ -113,7 +109,7 @@ async function runHosted(
 ): Promise<Outcome> {
   const stdoutFile = emptyStdoutFile();
   const run = startHostedTask({ command: process.execPath, args, cwd: directory, env }, stdoutFile);
-  return outcomeOf(run, stdoutFile);
+  return await outcomeOf(run, stdoutFile);
 }
 
 afterAll(() => {
@@ -131,10 +127,6 @@ async function startedChild(script: string): Promise<ChildProcess> {
   return child;
 }
 
-function added<T>(before: readonly T[], after: readonly T[]): readonly T[] {
-  return after.filter((listener) => !before.includes(listener));
-}
-
 describe('analyzer child processes', () => {
   it('leaves a child that never started alone', () => {
     expect(signalChildProcess(new ChildProcess(), 'SIGTERM')).toBeUndefined();
@@ -150,39 +142,17 @@ describe('analyzer child processes', () => {
     expect(failure?.error).toBeInstanceOf(TypeError);
   });
 
-  it('stops tracked children on the first shutdown signal and kills those that stay', async () => {
+  it('stops tracked children with SIGTERM and kills those that stay', async () => {
     const child = await startedChild('trap "" TERM; echo ready; exec sleep 30');
     trackChild(child);
-    const controller = new AbortController();
-    const interruptsBefore = process.listeners('SIGINT');
-    const terminationsBefore = process.listeners('SIGTERM');
-    installShutdownHandlers(controller, { forceKillDelayMs: 50 });
-    const interrupts = added(interruptsBefore, process.listeners('SIGINT'));
-    const terminations = added(terminationsBefore, process.listeners('SIGTERM'));
     const exited = once(child, 'exit');
     try {
-      for (const listener of [...terminations, ...terminations]) {
-        listener('SIGTERM');
-      }
+      stopActiveChildren({ forceKillDelayMs: 50 });
       const closed: unknown[] = await exited;
-      const [status, signal] = closed;
 
-      expect([status, signal, controller.signal.aborted, process.exitCode]).toEqual([
-        null,
-        'SIGKILL',
-        true,
-        2,
-      ]);
-      expect([interrupts.length, terminations.length]).toEqual([1, 1]);
+      expect(closed).toEqual([null, 'SIGKILL']);
     } finally {
-      process.exitCode = undefined;
       untrackChild(child);
-      for (const listener of interrupts) {
-        process.off('SIGINT', listener);
-      }
-      for (const listener of terminations) {
-        process.off('SIGTERM', listener);
-      }
     }
   });
 });
@@ -338,6 +308,30 @@ describe('analyzer host pool', () => {
       expect([first?.[2], second?.[2]]).toEqual([directory, realpathSync(other)]);
     } finally {
       rmSync(other, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('analyzer hosts of a project worker', () => {
+  it('keeps an idle host past its idle exit while a job runs, for the next task', async () => {
+    keepIdleHosts({ maxIdle: 2, lingerMs: 5_000, memory: undefined });
+    startJob();
+    try {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const first = await runHosted([echoRunner, 'first', '0']);
+      vi.advanceTimersByTime(60_000);
+      vi.useRealTimers();
+      const second = await runHosted([echoRunner, 'second', '0']);
+      const pidOf = (outcome: Outcome): string | undefined =>
+        outcome.stdout.split('\n')[1]?.split(' ')[0];
+
+      expect(pidOf(first)).toMatch(/^\d+$/u);
+      expect(pidOf(second)).toBe(pidOf(first));
+    } finally {
+      vi.useRealTimers();
+      endIdleHosts();
+      keepIdleHosts(undefined);
+      endJob();
     }
   });
 });

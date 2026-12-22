@@ -18,12 +18,14 @@ import { withEngineDiagnostics } from '../../builds/errorprone/engine-diagnostic
 import { crashNotes, splitCrashes } from './crashes/error-prone-crashes.mts';
 import { projectRelative, toolError } from './crashes/error-prone-places.mts';
 import type { OpenFinding as Finding } from '../../../../shared/values/findings.mts';
+import { isInOutsideRoot } from '../../builds/paths/outside-roots.mts';
 
 type ReportContext = Readonly<Record<string, unknown>> & { readonly reportRoot: string };
 type Placement = {
   readonly roots: readonly string[];
   readonly lintedRoots: readonly string[];
   readonly outside: Set<string>;
+  readonly skipped: (file: string) => boolean;
 };
 
 const ERROR_PRONE_REPORT = 'errorprone.json';
@@ -34,17 +36,24 @@ function guavaRead(manifest: unknown, testRoots: readonly string[]): (file: stri
   return (file) => fieldOf(manifest, inRoots(file, testRoots) ? 'testGuava' : 'guava') !== false;
 }
 
+function placementOf(context: ReportContext): Placement {
+  const roots = textsOf(context['roots']);
+  const manifest = context['manifest'];
+  const moduleDir = textOf(fieldOf(context['module'], 'moduleDir') ?? '');
+  return {
+    roots,
+    lintedRoots: textsOf(context['lintedRoots']),
+    outside: new Set<string>(),
+    skipped: (file: string) => isInOutsideRoot(file, { roots, moduleDir, manifest }),
+  };
+}
+
 export function readErrorProneFindings(context: ReportContext): Finding[] {
   const reportPath = path.join(context.reportRoot, ERROR_PRONE_REPORT);
   if (!existsSync(reportPath)) {
     return [toolError('missing-report', `Error Prone wrote no report at ${reportPath}.`)];
   }
-  const roots = textsOf(context['roots']);
-  const placement = {
-    roots,
-    lintedRoots: textsOf(context['lintedRoots']),
-    outside: new Set<string>(),
-  };
+  const placement = placementOf(context);
   const manifest = context['manifest'];
   const testRoots = textsOf(fieldOf(manifest, 'testSourceRoots'));
   const report = withEngineDiagnostics(
@@ -71,8 +80,8 @@ export function readErrorProneFindings(context: ReportContext): Finding[] {
         .map((finding) => fieldsOf(finding)),
       (file) => inRoots(file, testRoots),
     ).map((finding) => withExceptionRoute(finding, testRoots, checks)),
-    ...(placement.outside.size === 0 ? [] : [unmappedError(placement.outside, roots)]),
-    ...crashNotes(crashes, roots, enumsReported),
+    ...(placement.outside.size === 0 ? [] : [unmappedError(placement.outside, placement.roots)]),
+    ...crashNotes(crashes, placement.roots, enumsReported),
   ];
 }
 
@@ -152,10 +161,13 @@ function inRoots(file: string, roots: readonly string[]): boolean {
   return roots.some((root) => file.startsWith(`${root}/`));
 }
 
-function lintedPath(file: string, { roots, lintedRoots, outside }: Placement): string | undefined {
+function lintedPath(file: string, placement: Placement): string | undefined {
+  const { roots, lintedRoots, outside, skipped } = placement;
   const relatives = projectRelative(file, roots);
   if (relatives.length === 0) {
-    outside.add(file);
+    if (!skipped(file)) {
+      outside.add(file);
+    }
     return undefined;
   }
   return relatives.find((relative) =>

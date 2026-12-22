@@ -1,4 +1,4 @@
-import { numericAllowance, siteKey } from '../legacy-inventory.mts';
+import { numericAllowance, siteKey } from '../inventory/legacy-inventory.mts';
 import { RULE_IDS } from '../policy.mts';
 import type { Finding } from '../values/findings.mts';
 import { fieldOf, textOf } from '../values/readers.mts';

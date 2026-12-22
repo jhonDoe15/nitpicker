@@ -15,6 +15,7 @@ use crate::typescript::rules::value_collections::costly_forms::lookup::read_only
 use crate::typescript::rules::value_collections::costly_forms::runs::{eslint_references, method_call_on};
 use guards::is_guarded_push;
 use membership::{membership_of, Membership};
+use crate::typescript::rules::support::nodes::unparenthesized_type;
 
 const SAFE_PARENTS: &[&str] = &[
     "IfStatement", "WhileStatement", "DoWhileStatement", "ConditionalExpression", "LogicalExpression", "UnaryExpression", "ReturnStatement",
@@ -40,23 +41,15 @@ fn enclosing_function(node: Node) -> Option<Node> {
     node.ancestors().find(|ancestor| FUNCTIONS.contains(&ancestor.kind()))
 }
 
-/// The type under its parentheses: typescript-estree keeps no node for them, so its text has none.
-fn bare_type(mut node: Node) -> Node {
-    while let Some(inner) = node.node("typeAnnotation").filter(|_| node.is("TSParenthesizedType")) {
-        node = inner;
-    }
-    node
-}
-
 fn element_type_text<'a>(context: &Context<'a, '_>, id: Node) -> Option<&'a str> {
-    let annotation = bare_type(id.node("typeAnnotation").and_then(|annotation| annotation.node("typeAnnotation"))?);
+    let annotation = unparenthesized_type(id.node("typeAnnotation").and_then(|annotation| annotation.node("typeAnnotation"))?);
     if annotation.is("TSArrayType") {
-        return annotation.node("elementType").map(|element| text_of(context, bare_type(element)));
+        return annotation.node("elementType").map(|element| text_of(context, unparenthesized_type(element)));
     }
     let array = annotation.is("TSTypeReference") && annotation.node("typeName").is_some_and(|name| name.is("Identifier") && name.name().as_deref() == Some("Array"));
     let parameters = annotation.node("typeArguments").map(|arguments| arguments.nodes("params")).unwrap_or_default();
     match parameters.as_slice() {
-        [only] if array => Some(text_of(context, bare_type(*only))),
+        [only] if array => Some(text_of(context, unparenthesized_type(*only))),
         _ => None,
     }
 }

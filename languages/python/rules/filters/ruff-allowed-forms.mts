@@ -31,18 +31,15 @@ function isAllowedNumber(message: string): boolean {
   return text !== undefined && ALLOWED_NUMBERS.has(Number(text.replaceAll('_', '')));
 }
 
-function isLabelComment({ rule, path, location }: FormFinding, lineOf: LineOf): boolean {
-  if (rule !== COMMENTED_CODE_RULE || location?.line === undefined) {
+function lineMatches(
+  { rule, path, location }: FormFinding,
+  lineOf: LineOf,
+  wanted: { readonly rule: string; readonly pattern: RegExp },
+): boolean {
+  if (rule !== wanted.rule || location?.line === undefined) {
     return false;
   }
-  return COMMENT_LABEL.test(lineOf(path ?? '', location.line) ?? '');
-}
-
-function isCalendarParse({ rule, path, location }: FormFinding, lineOf: LineOf): boolean {
-  if (rule !== CALENDAR_PARSE_RULE || location?.line === undefined) {
-    return false;
-  }
-  return CALENDAR_PARSE.test(lineOf(path ?? '', location.line) ?? '');
+  return wanted.pattern.test(lineOf(path ?? '', location.line) ?? '');
 }
 
 function siteKey({
@@ -101,7 +98,10 @@ function isAllowedForm(
   if (isOwnedOnItsLine(finding, owners)) {
     return true;
   }
-  if (isLabelComment(finding, lineOf) || isCalendarParse(finding, lineOf)) {
+  if (
+    lineMatches(finding, lineOf, { rule: COMMENTED_CODE_RULE, pattern: COMMENT_LABEL }) ||
+    lineMatches(finding, lineOf, { rule: CALENDAR_PARSE_RULE, pattern: CALENDAR_PARSE })
+  ) {
     return true;
   }
   if (rule === MAGIC_VALUE_RULE) {

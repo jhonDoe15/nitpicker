@@ -7,4 +7,6 @@ import java.lang.annotation.*;
 @RequestMapping
 public @interface PostMapping {
   String[] value() default {};
+
+  String[] path() default {};
 }

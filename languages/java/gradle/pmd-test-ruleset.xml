@@ -24,6 +24,9 @@
 | .[ancestor::ClassBody or ancestor::EnumBody or ancestor::RecordBody][not(ModifierList/Annotation[@SimpleName = 'Nested'])]
 | .[ClassBody/MethodDeclaration/ModifierList/Annotation[matches(@SimpleName, '(Test|Tests)$') or @SimpleName = ('TestTemplate', 'TestFactory')]
                                                         [not(matches(@SimpleName, '^(Before|After)'))]]
+| .[ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Configuration')
+                               or pmd-java:typeIs('org.springframework.boot.test.context.TestConfiguration')]
+    or nitpicker:supportClass()]
 ]]></value>
       </property>
     </properties>
@@ -678,7 +681,28 @@ let $mockedStaticTypes := //MethodCall[@MethodName = 'mockStatic']/ArgumentList/
           $name := string($declarator/VariableId/@Name),
           $scope := $declarator/ancestor::*[self::Block or self::LambdaExpression][1],
           $uses := $scope//VariableAccess[@Name = $name]
-      return $name != '' and exists($uses) and (every $use in $uses satisfies ($measured($use) or $shifted($use))) }
+      return $name != '' and exists($uses) and (every $use in $uses satisfies ($measured($use) or $shifted($use))) },
+    $asserting := function($s) {
+      exists($s//MethodCall[matches(@MethodName, '^(assert\w*|verify\w*|then|should\w*|expect\w*|andExpect\w*|check\w*|isEqualTo\w*|isSameAs|isGreater\w*|isLess\w*|isCloseTo\w*|equals)$')]) },
+    $readBack := function($use, $uses) {
+      let $call := $use/parent::ArgumentList/parent::MethodCall[matches(@MethodName, '^(assert\w*|isEqualTo|isSameAs|equals)$')],
+          $others := ($call/ArgumentList/*[not(. is $use)] | $call/MethodCall[1]/ArgumentList/*)[self::MethodCall[ArgumentList/@Size = 0]],
+          $setters := $uses/parent::ArgumentList[@Size = 1]/parent::MethodCall[starts-with(@MethodName, 'set')]
+      return exists($others[some $setter in $setters satisfies
+        lower-case(@MethodName) = (concat('get', lower-case(substring($setter/@MethodName, 4))),
+                                   concat('is', lower-case(substring($setter/@MethodName, 4))),
+                                   lower-case(substring($setter/@MethodName, 4)))]) },
+    $filler := function($n) {
+      let $statements := $n/ancestor::*[self::ExpressionStatement or self::LocalVariableDeclaration],
+          $declaration := $n/ancestor::LocalVariableDeclaration[1],
+          $uses := $declaration/parent::Block//VariableAccess[@Name = $declaration/VariableDeclarator/VariableId/@Name]
+      return exists($statements) and exists($n/ancestor::Block)
+        and empty($statements/self::ExpressionStatement/AssignmentExpression)
+        and not(some $s in $statements satisfies $asserting($s))
+        and (every $use in $uses satisfies
+              (not(some $s in $use/ancestor::*[self::ExpressionStatement or self::LocalVariableDeclaration]
+                     satisfies $asserting($s))
+               or $readBack($use, $uses))) }
 return
 (
   //MethodCall[pmd-java:matchesSig('java.time.Instant#now()')
@@ -701,7 +725,7 @@ return
     or pmd-java:matchesSig('java.time.InstantSource#system()')]
   | //ConstructorCall[pmd-java:typeIsExactly('java.util.Date')][ArgumentList/@Size = 0]
 )
-  [not($measured(.) or $local(.) or $shifted(.) or $shiftedLocal(.))]
+  [not($measured(.) or $local(.) or $shifted(.) or $shiftedLocal(.) or $filler(.))]
   [not(self::MethodCall[pmd-java:matchesSig('java.time.Instant#now()')][$presence(.)])]
   [not($mockedStaticTypes = $timeTypes)]
 ]]></value>

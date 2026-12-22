@@ -1,4 +1,4 @@
-import { duplicateFindings as untypedDuplicateFindings } from '../../../../java/adapters/metrics/java-duplicates.mts';
+import { duplicateFindings as untypedDuplicateFindings } from '../../../../../core/tooling/jscpd/findings/duplicate-findings.mts';
 import {
   readStructureFindings as untypedStructureFindings,
   sourceLines as untypedSourceLines,

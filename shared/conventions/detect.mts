@@ -1,4 +1,6 @@
 import { globMatcher } from '../paths/glob.mts';
+import { byText } from '../text-order/by-text.mts';
+import { occurrenceCounts } from '../values/counting/occurrence-counts.mts';
 import { textsOf } from '../values/readers.mts';
 import type { Convention, ConventionSource, Counts, DetectedEntry } from './convention-types.mts';
 
@@ -9,6 +11,25 @@ type Accepts = (definition: Convention, file: string) => boolean;
 
 function isPinned(pinned: Readonly<Record<string, unknown>>, id: string): boolean {
   return Object.hasOwn(pinned, id) && pinned[id] !== undefined;
+}
+
+type Candidates = {
+  readonly measured: readonly Convention[];
+  readonly source: ConventionSource | undefined;
+  readonly excluded: readonly { test(file: string): boolean }[];
+};
+
+function candidatesOf(
+  { measured, source, excluded }: Candidates,
+  options: { readonly unreadable?: true },
+): string[] {
+  if (measured.length === 0) {
+    return [];
+  }
+  if (source === undefined) {
+    throw new TypeError('detectConventions needs a source to measure conventions');
+  }
+  return source.paths(options).filter((file) => !excluded.some((glob) => glob.test(file)));
 }
 
 export function detectConventions({
@@ -26,18 +47,10 @@ export function detectConventions({
 }): Record<string, DetectedEntry> {
   const measured = definitions.filter((definition) => !isPinned(pinned, definition.id));
   const excluded = exclude.map((glob) => globMatcher(glob));
-  function candidatesOf(options: { readonly unreadable?: true }): string[] {
-    if (measured.length === 0) {
-      return [];
-    }
-    if (source === undefined) {
-      throw new TypeError('detectConventions needs a source to measure conventions');
-    }
-    return source.paths(options).filter((file) => !excluded.some((glob) => glob.test(file)));
-  }
-  const readable = candidatesOf({});
+  const pool = { measured, source, excluded };
+  const readable = candidatesOf(pool, {});
   const named = measured.some(({ nameOnly }) => nameOnly === true)
-    ? candidatesOf({ unreadable: true })
+    ? candidatesOf(pool, { unreadable: true })
     : [];
   const samples = new Map(
     measured.map((definition): [string, string[]] => [
@@ -51,12 +64,17 @@ export function detectConventions({
       : source.readMany([
           ...new Set(measured.flatMap((definition) => filesToRead(definition, samples))),
         ]);
+  const counted = countedConventions(measured, samples, texts);
   return Object.fromEntries(
     definitions.map((definition): [string, DetectedEntry] => [
       definition.id,
       isPinned(pinned, definition.id)
         ? { choice: pinned[definition.id], source: 'pinned', counts: {} }
-        : measureConvention(definition, samples.get(definition.id) ?? [], texts),
+        : detectedEntry(
+            definition,
+            textsOf(samples.get(definition.id)),
+            counted.get(definition.id),
+          ),
     ]),
   );
 }
@@ -96,62 +114,97 @@ function sampleFor(
   );
 }
 
-function measureConvention(
-  definition: Convention,
-  sample: readonly string[],
-  texts: Texts,
-): DetectedEntry {
+type Tally = {
+  readonly definition: Convention;
+  readonly occurrences: ReadonlyMap<string, number>;
+  readonly counts: Counts;
+};
+
+function startingCounts(definition: Convention): Counts {
   return definition.kind === 'names'
-    ? measureNames(definition, sample, texts)
-    : measureOptions(definition, sample, texts);
+    ? {}
+    : Object.fromEntries((definition.options ?? []).map((option): [string, number] => [option, 0]));
 }
 
-function measureOptions(
-  definition: Convention,
-  sample: readonly string[],
+type Counted = { readonly file: string; readonly text: string | undefined; readonly times: number };
+
+function countOption({ definition, counts }: Tally, { file, text, times }: Counted): void {
+  const option =
+    text === undefined && definition.nameOnly !== true
+      ? undefined
+      : definition.measure?.(text, file);
+  if (typeof option === 'string' && option in counts) {
+    addTimes(counts, option, times);
+  }
+}
+
+function addTimes(counts: Counts, name: string, times: number): void {
+  counts[name] = (counts[name] ?? 0) + times;
+}
+
+function countNames({ definition, counts }: Tally, { file, text, times }: Counted): void {
+  const names = text === undefined ? [] : textsOf(definition.measure?.(text, file));
+  for (const name of new Set(names)) {
+    addTimes(counts, name, times);
+  }
+}
+
+function countFile(tally: Tally, file: string, texts: Texts): void {
+  const times = tally.occurrences.get(file) ?? 0;
+  if (times === 0) {
+    return;
+  }
+  const counted = { file, text: texts.get(file), times };
+  if (tally.definition.kind === 'names') {
+    countNames(tally, counted);
+  } else {
+    countOption(tally, counted);
+  }
+}
+
+function countedConventions(
+  measured: readonly Convention[],
+  samples: ReadonlyMap<string, readonly string[]>,
   texts: Texts,
-): DetectedEntry {
-  const counts: Counts = Object.fromEntries(
-    (definition.options ?? []).map((option): [string, number] => [option, 0]),
-  );
-  for (const file of sample) {
-    const text = texts.get(file);
-    const option =
-      text === undefined && definition.nameOnly !== true
-        ? undefined
-        : definition.measure?.(text, file);
-    if (typeof option === 'string' && option in counts) {
-      counts[option] = (counts[option] ?? 0) + 1;
+): Map<string, Counts> {
+  const tallies = measured.map((definition): Tally => ({
+    definition,
+    occurrences: occurrenceCounts(textsOf(samples.get(definition.id))),
+    counts: startingCounts(definition),
+  }));
+  const files = [
+    ...new Set(tallies.flatMap(({ occurrences }) => [...occurrences.keys()])),
+  ].toSorted(byText);
+  for (const file of files) {
+    for (const tally of tallies) {
+      countFile(tally, file, texts);
     }
   }
-  const winner = pluralityOf(counts, definition);
+  return new Map(tallies.map(({ definition, counts }) => [definition.id, counts]));
+}
+
+function detectedEntry(
+  definition: Convention,
+  sample: readonly string[],
+  counts: Counts = startingCounts(definition),
+): DetectedEntry {
+  const choice = definition.kind === 'names' ? chosenNames(definition, counts) : undefined;
+  const winner = definition.kind === 'names' ? undefined : pluralityOf(counts, definition);
+  if (choice !== undefined && choice.length > 0) {
+    return { choice, source: 'majority', counts, files: sample.length };
+  }
   return winner === undefined
     ? { choice: definition.fallback, source: 'default', counts, files: sample.length }
     : { choice: winner, source: 'majority', counts, files: sample.length };
 }
 
-function measureNames(
-  definition: Convention,
-  sample: readonly string[],
-  texts: Texts,
-): DetectedEntry {
-  const counts: Counts = {};
-  for (const file of sample) {
-    const text = texts.get(file);
-    const names = text === undefined ? [] : textsOf(definition.measure?.(text, file));
-    for (const name of new Set(names)) {
-      counts[name] = (counts[name] ?? 0) + 1;
-    }
-  }
-  const choice = (
+function chosenNames(definition: Convention, counts: Counts): string[] {
+  return (
     definition.choose?.(counts, definition) ??
     Object.keys(counts).filter(
       (name) => (counts[name] ?? 0) >= (definition.minFiles ?? Number.POSITIVE_INFINITY),
     )
   ).toSorted();
-  return choice.length === 0
-    ? { choice: definition.fallback, source: 'default', counts, files: sample.length }
-    : { choice, source: 'majority', counts, files: sample.length };
 }
 
 type Thresholds = {

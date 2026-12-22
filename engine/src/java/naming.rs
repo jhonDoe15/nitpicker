@@ -2,6 +2,7 @@
 use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use super::helpers::{declarators, has_modifier, in_interface_or_annotation, report};
+use super::serial_fixtures;
 use crate::engine::source::{SourceFile, children, walk};
 use crate::engine::{FileRule, finding::Finding};
 use regex::Regex;
@@ -67,10 +68,20 @@ fn constant_names<'t>(file: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>
     }
 }
 
-fn class_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) {
-    if node.kind() == "class_declaration" {
+fn class_names<'t>(file: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) {
+    if node.kind() == "class_declaration" && !is_nested_test_group(file, node) {
         name_of(node, out);
     }
+}
+
+/// A member class annotated JUnit's `@Nested` (any annotation whose last name is `Nested`, as the Checkstyle
+/// suppression reads it), which a test names after the method it groups (`class findByCustomer`).
+fn is_nested_test_group(file: &SourceFile, node: Node) -> bool {
+    let member = node.parent().is_some_and(|body| body.kind() == "class_body");
+    member
+        && super::helpers::annotation_names(file, node)
+            .iter()
+            .any(|name| name.rsplit('.').next() == Some("Nested"))
 }
 
 fn other_type_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) {
@@ -194,6 +205,8 @@ impl FileRule for NameRule {
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
         let mut names = Vec::new();
         walk(file.tree.root_node(), |node| (self.names)(file, node, &mut names));
+        let ranges = serial_fixtures::type_ranges(file);
+        names.retain(|name| !serial_fixtures::covered(&ranges, file.line(*name)));
         for name in names {
             let text = file.text_of(name);
             if !self.format.is_match(text) {

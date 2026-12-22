@@ -3,6 +3,7 @@ import { readdirSync, type Dirent } from 'node:fs';
 import path from 'node:path';
 import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
 import { GIT_OUTPUT_LIMIT_BYTES, GIT_TIMEOUT_MS } from '../../../../shared/processes/deadlines.mts';
+import { countListedFiles } from '../../../../shared/project-files/project-files.mts';
 
 type CountedRoots = (liveProjectRoot: string) => readonly string[];
 
@@ -81,22 +82,29 @@ function programMegabytes(scale: unknown, liveProjectRoot: string): number {
     : 0;
 }
 
-export function memoryEstimateMegabytes(
+export type MemoryEstimate = { readonly total: number; readonly ownProcess: number };
+
+export function memoryEstimate(
   analyzer: unknown,
   liveProjectRoot: string,
   countFiles: FileCounter = projectFileCount,
-): number {
+): MemoryEstimate {
   const scale = sizeScaleOf(analyzer, 'memoryScale', 'perThousandFilesMegabytes');
   if (scale === undefined) {
-    return 0;
+    return { total: 0, ownProcess: 0 };
   }
   const memoryScale = fieldOf(analyzer, 'memoryScale');
+  const base = megabytesOf(memoryScale, 'baseMegabytes');
   const files = scaledFileCount(scale, liveProjectRoot, countFiles);
-  return Math.round(
-    megabytesOf(memoryScale, 'baseMegabytes') +
-      programMegabytes(memoryScale, liveProjectRoot) +
-      (files / FILES_PER_STEP) * scale.perThousandFiles,
-  );
+  const program = programMegabytes(memoryScale, liveProjectRoot);
+  const ownProgram = fieldOf(memoryScale, 'programInChildren') === true ? 0 : program;
+  const ownFiles = ownProgram > 0 ? files : countFiles(liveProjectRoot, scale.extensions);
+  return {
+    total: Math.round(base + (files / FILES_PER_STEP) * scale.perThousandFiles + program),
+    ownProcess: Math.round(
+      base + (ownFiles / FILES_PER_STEP) * scale.perThousandFiles + ownProgram,
+    ),
+  };
 }
 
 export function scaledFileCount(
@@ -122,7 +130,7 @@ export function memoizedFileCounter(): FileCounter {
   };
 }
 
-function listedFileCount(root: string, patterns: readonly string[]): number {
+function gitFileCount(root: string, patterns: readonly string[]): number {
   const listed = spawnSync(
     'git',
     ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...patterns],
@@ -167,7 +175,7 @@ function countedFiles(
   patterns: readonly string[],
   matches: (name: string) => boolean,
 ) {
-  const listed = listedFileCount(root, patterns);
+  const listed = countListedFiles(root, matches) ?? gitFileCount(root, patterns);
   return listed > 0 ? listed : walkedFileCount(root, matches);
 }
 
@@ -175,7 +183,8 @@ export function projectFileCount(root: string, extensions: readonly string[]): n
   return countedFiles(
     root,
     extensions.map((extension) => `*.${extension}`),
-    (name) => extensions.some((extension) => name.endsWith(`.${extension}`)),
+    (name) =>
+      extensions.length === 0 || extensions.some((extension) => name.endsWith(`.${extension}`)),
   );
 }
 

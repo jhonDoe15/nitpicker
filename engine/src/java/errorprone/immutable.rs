@@ -1,6 +1,7 @@
 //! ImmutableEnumChecker: an enum, or the body of an enum constant, with a field that can change or that holds
 //! something that can. The check is off when `@Immutable` is not among the classes of the project, as it is for
 //! Error Prone. It runs the analysis shared with `ImmutableAnnotationChecker`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use crate::java::types::model::flag;
 use tree_sitter::Node;
@@ -17,7 +18,7 @@ const NAME: &str = "ImmutableEnumChecker";
 
 pub fn immutable_enum_checker(context: &Context, node: Node) {
     let index = context.resolver.index;
-    let body = match node.kind() {
+    let body = match node.tag() {
         "enum_declaration" | "enum_constant" => node.child_by_field_name("body"),
         _ => return,
     };

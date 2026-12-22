@@ -11,9 +11,9 @@ import {
   linkSentence,
   useGitFixtures,
   writeFiles,
-} from './test-support/git-fixtures.mts';
+} from '../../../core/fix/test-support/git-fixtures.mts';
 import type { FakePythonTools } from './test-support/fake-python-fix.mts';
-import type { GitRepository } from './test-support/git-fixtures.mts';
+import type { GitRepository } from '../../../core/fix/test-support/git-fixtures.mts';
 import { loadLanguages } from '../../../core/languages/language-table.mts';
 
 await loadLanguages(['python']);
@@ -68,7 +68,7 @@ function topic(base: Record<string, string>, changes: Record<string, string>) {
 
 type FixSettings = { headPolicy?: object; config?: object };
 
-function fix(
+async function fix(
   repository: GitRepository,
   tools: FakePythonTools,
   { headPolicy = {}, config = {} }: FixSettings = {},
@@ -91,14 +91,14 @@ function read(repository: GitRepository, name: string) {
 const PROBES = ['python-probe', 'python-probe', 'python-probe'];
 
 describe('--fix for Python', () => {
-  it('formats the changed Python files with ruff and leaves the other files alone', () => {
+  it('formats the changed Python files with ruff and leaves the other files alone', async () => {
     const repository = topic(
       { 'a.py': 'a = 1\n', 'unchanged.py': 'u  =  1\n', 'notes.md': 'n  m\n' },
       { 'a.py': 'a  =  2\n', 'new.py': 'n  =  1\n', 'notes.md': 'n  m  o\n', 'data.json': '{ }\n' },
     );
     const tools = fakePythonTools();
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     expect(result).toEqual({
       fixedFiles: ['a.py', 'new.py'],
@@ -119,11 +119,11 @@ describe('--fix for Python', () => {
       'ruff-format-fix',
     ]);
   });
-  it('runs ruff check with the gate rules, only safe fixes and only on the changed files', () => {
+  it('runs ruff check with the gate rules, only safe fixes and only on the changed files', async () => {
     const repository = topic({ 'a.py': 'a = 1\n' }, { 'a.py': 'a  =  2\n', 'pkg/b.py': 'b = 1\n' });
     const tools = fakePythonTools();
 
-    fix(repository, tools);
+    await fix(repository, tools);
 
     expect(
       tools.callsOf('ruff-fix').map(({ command, args, cwd, acceptedStatuses, input }) => ({
@@ -150,7 +150,7 @@ describe('--fix for Python', () => {
       })),
     );
   });
-  it('lists a file ruff check rewrote and does not format a file that was unformatted before the change', () => {
+  it('lists a file ruff check rewrote and does not format a file that was unformatted before the change', async () => {
     const repository = topic(
       { 'legacy.py': 'l  =  1\n', 'clean.py': 'c = 1\n' },
       { 'legacy.py': 'l  =  2\n', 'clean.py': 'c = 1\nimport os\n' },
@@ -160,7 +160,7 @@ describe('--fix for Python', () => {
         file === 'clean.py' ? source.replace('import os\n', '') : undefined,
     });
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     expect(result).toEqual({
       fixedFiles: ['clean.py'],
@@ -172,14 +172,14 @@ describe('--fix for Python', () => {
     });
     expect(read(repository, 'legacy.py')).toBe('l  =  2\n');
   });
-  it('formats with Black when the project uses Black, in the same environment', () => {
+  it('formats with Black when the project uses Black, in the same environment', async () => {
     const repository = topic(
       { 'pyproject.toml': BLACK_PYPROJECT, 'a.py': 'a = 1\n' },
       { 'a.py': 'a  =  2\n' },
     );
     const tools = fakePythonTools();
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     expect(result.notes).toEqual(['black rewrote a.py']);
     const [format] = tools.callsOf('black-fix');
@@ -208,15 +208,15 @@ describe('--fix for Python', () => {
     });
     expect(tools.operations()).toEqual([...PROBES, 'ruff-fix', 'black-fix', 'black-fix']);
   });
-  it('honours the formatter named in the python settings', () => {
+  it('honours the formatter named in the python settings', async () => {
     const repository = topic({ 'a.py': 'a = 1\n' }, { 'a.py': 'a  =  2\n' });
     const tools = fakePythonTools();
 
-    fix(repository, tools, { config: { python: { formatter: 'black' } } });
+    await fix(repository, tools, { config: { python: { formatter: 'black' } } });
 
     expect(tools.operations()).toEqual([...PROBES, 'ruff-fix', 'black-fix', 'black-fix']);
   });
-  it('skips excluded paths and paths outside the Python sources', () => {
+  it('skips excluded paths and paths outside the Python sources', async () => {
     const repository = topic(
       {},
       {
@@ -228,7 +228,7 @@ describe('--fix for Python', () => {
     );
     const tools = fakePythonTools();
 
-    const result = fix(repository, tools, { headPolicy: { exclude: ['gen/**'] } });
+    const result = await fix(repository, tools, { headPolicy: { exclude: ['gen/**'] } });
 
     expect(result.fixedFiles).toEqual(['src/a.py', 'stubs/s.pyi']);
     expect(read(repository, 'gen/api.py')).toBe('g  =  1\n');
@@ -245,18 +245,18 @@ describe('--fix for Python', () => {
       ]),
     );
   });
-  it('does nothing when no Python file changed', () => {
+  it('does nothing when no Python file changed', async () => {
     const repository = topic({ 'a.py': 'a  =  1\n' }, { 'x.txt': 'x\n' });
     const tools = fakePythonTools();
 
-    expect(fix(repository, tools)).toEqual({ fixedFiles: [], toolErrors: [], notes: [] });
+    expect(await fix(repository, tools)).toEqual({ fixedFiles: [], toolErrors: [], notes: [] });
     expect(tools.calls).toEqual([]);
   });
-  it('reports files the formatter cannot parse without failing', () => {
+  it('reports files the formatter cannot parse without failing', async () => {
     const repository = topic({}, { 'broken.py': 'BROKEN  \n', 'ok.py': 'ok  =  1\n' });
     const tools = fakePythonTools();
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     expect(result).toEqual({
       fixedFiles: ['ok.py'],
@@ -264,11 +264,11 @@ describe('--fix for Python', () => {
       notes: ['ruff format rewrote ok.py', 'ruff format could not parse broken.py'],
     });
   });
-  it('reports a ruff check failure as a tool error and still formats', () => {
+  it('reports a ruff check failure as a tool error and still formats', async () => {
     const repository = topic({}, { 'a.py': 'a  =  1\n' });
     const tools = fakePythonTools({ lintStatus: 2 });
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     expect(result.fixedFiles).toEqual(['a.py']);
     expect(result.toolErrors).toEqual([
@@ -280,11 +280,11 @@ describe('--fix for Python', () => {
       },
     ]);
   });
-  it('reports a formatter failure other than a parse error as a tool error', () => {
+  it('reports a formatter failure other than a parse error as a tool error', async () => {
     const repository = topic({}, { 'a.py': 'a  =  1\n' });
     const tools = fakePythonTools({ formatFailure: 'error: invalid value for --line-length' });
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     expect(result.fixedFiles).toEqual([]);
     expect(result.toolErrors).toEqual([
@@ -296,11 +296,13 @@ describe('--fix for Python', () => {
       },
     ]);
   });
-  it('reports a missing environment as one tool error before running anything', () => {
+  it('reports a missing environment as one tool error before running anything', async () => {
     const repository = topic({}, { 'a.py': 'a  =  1\n' });
     const tools = fakePythonTools();
 
-    const result = fix(repository, tools, { config: { python: { environment: 'missing-venv' } } });
+    const result = await fix(repository, tools, {
+      config: { python: { environment: 'missing-venv' } },
+    });
 
     expect(result.fixedFiles).toEqual([]);
     const missing = path.join(repository.root, 'missing-venv');
@@ -314,7 +316,7 @@ describe('--fix for Python', () => {
     ]);
     expect(tools.operations()).toEqual([]);
   });
-  it('formats with the ruff config of the project only when the tool precedence says so', () => {
+  it('formats with the ruff config of the project only when the tool precedence says so', async () => {
     const repository = topic(
       { 'ruff.toml': 'line-length = 100\n', 'a.py': 'a = 1\n' },
       { 'a.py': 'a  =  2\n' },
@@ -322,8 +324,10 @@ describe('--fix for Python', () => {
     const isolated = fakePythonTools();
     const layered = fakePythonTools();
 
-    fix(repository, isolated);
-    fix(repository, layered, { headPolicy: { tools: { ruff: { precedence: ['project'] } } } });
+    await fix(repository, isolated);
+    await fix(repository, layered, {
+      headPolicy: { tools: { ruff: { precedence: ['project'] } } },
+    });
 
     expect(isolated.callsOf('ruff-format-fix')[0]?.args).toEqual(ISOLATED_FORMAT('88'));
     expect(layered.callsOf('ruff-format-fix')[0]?.args).toEqual([
@@ -336,19 +340,19 @@ describe('--fix for Python', () => {
       ...FORMAT_STYLE,
     ]);
   });
-  it('follows the measured conventions of the project', () => {
+  it('follows the measured conventions of the project', async () => {
     const repository = topic({ 'a.py': 'a = 1\n' }, { 'a.py': 'a  =  2\n' });
     const tools = fakePythonTools();
 
-    fix(repository, tools, { headPolicy: { conventions: { 'python.lineLength': '100' } } });
+    await fix(repository, tools, { headPolicy: { conventions: { 'python.lineLength': '100' } } });
 
     expect(tools.callsOf('ruff-format-fix')[0]?.args).toEqual(ISOLATED_FORMAT('100'));
   });
-  it('fixes and formats notebooks with ruff, as the gate checks them', () => {
+  it('fixes and formats notebooks with ruff, as the gate checks them', async () => {
     const repository = topic({}, { 'nb.ipynb': '{  "cells": []}\n' });
     const tools = fakePythonTools();
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     expect(result.notes).toEqual(['ruff format rewrote nb.ipynb']);
     expect([
@@ -356,14 +360,14 @@ describe('--fix for Python', () => {
       tools.callsOf('ruff-format-fix')[0]?.args.at(-2),
     ]).toEqual(['--stdin-filename=nb.ipynb', '--stdin-filename=nb.ipynb']);
   });
-  it('hands notebooks to Black too, which formats them only when its jupyter extra is installed', () => {
+  it('hands notebooks to Black too, which formats them only when its jupyter extra is installed', async () => {
     const repository = topic(
       { 'pyproject.toml': BLACK_PYPROJECT },
       { 'nb.ipynb': '{  "cells": []}\n', 'a.py': 'a  =  1\n' },
     );
     const tools = fakePythonTools();
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     expect(result.notes).toEqual(['black rewrote a.py, nb.ipynb']);
     expect(
@@ -373,13 +377,13 @@ describe('--fix for Python', () => {
       [false, '--stdin-filename=nb.ipynb'],
     ]);
   });
-  it('names the notebooks Black skipped because its jupyter extra is missing', () => {
+  it('names the notebooks Black skipped because its jupyter extra is missing', async () => {
     const repository = topic(
       { 'pyproject.toml': BLACK_PYPROJECT },
       { 'nb.ipynb': '{  "cells": []}\n', 'a.py': 'a  =  1\n' },
     );
 
-    const result = fix(repository, fakePythonTools({ jupyterMissing: true }));
+    const result = await fix(repository, fakePythonTools({ jupyterMissing: true }));
 
     expect(result).toEqual({
       fixedFiles: ['a.py'],
@@ -391,11 +395,11 @@ describe('--fix for Python', () => {
     });
     expect(read(repository, 'nb.ipynb')).toBe('{  "cells": []}\n');
   });
-  it('names the binary a fixer could not find, in a line the console prints whole', () => {
+  it('names the binary a fixer could not find, in a line the console prints whole', async () => {
     const repository = topic({}, { 'a.py': 'a  =  1\n' });
     const tools = fakePythonTools({ missingFormatter: true });
 
-    expect(fix(repository, tools).toolErrors).toEqual([
+    expect((await fix(repository, tools)).toolErrors).toEqual([
       {
         tool: 'ruff-format-fix',
         snapshot: 'fix',
@@ -404,22 +408,22 @@ describe('--fix for Python', () => {
       },
     ]);
   });
-  it('names changed Python paths that are symbolic links instead of following them', () => {
+  it('names changed Python paths that are symbolic links instead of following them', async () => {
     const repository = topic({}, { 'a.py': 'a  =  1\n' });
     symlinkSync('a.py', path.join(repository.root, 'link.py'));
 
-    expect(fix(repository, fakePythonTools()).notes).toEqual([
+    expect((await fix(repository, fakePythonTools())).notes).toEqual([
       'ruff format rewrote a.py',
       '--fix left link.py as is: symbolic links are not followed',
     ]);
   });
-  it('leaves a file that is not UTF-8 text to both tools and says so', () => {
+  it('leaves a file that is not UTF-8 text to both tools and says so', async () => {
     const repository = topic({}, { 'a.py': 'a  =  1\n' });
     const latin1 = Buffer.from('s  =  "caf\u00e9"\n', 'latin1');
     writeFileSync(path.join(repository.root, 'latin.py'), latin1);
     const tools = fakePythonTools();
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     expect(result).toEqual({
       fixedFiles: ['a.py'],
@@ -431,11 +435,11 @@ describe('--fix for Python', () => {
     ]);
     expect(readFileSync(path.join(repository.root, 'latin.py'))).toEqual(latin1);
   });
-  it('runs the tools through uv run in a uv project', () => {
+  it('runs the tools through uv run in a uv project', async () => {
     const repository = topic({ 'uv.lock': '', '.venv/bin/.keep': '' }, { 'a.py': 'a  =  1\n' });
     const tools = fakePythonTools();
 
-    fix(repository, tools);
+    await fix(repository, tools);
 
     const [lint] = tools.callsOf('ruff-fix');
     expect([lint?.command, lint?.args.slice(0, 7)]).toEqual([
@@ -443,12 +447,12 @@ describe('--fix for Python', () => {
       ['run', '--project', repository.root, '--no-sync', '--', 'ruff', 'check'],
     ]);
   });
-  it('runs the tools from the environment poetry reports in a poetry project', () => {
+  it('runs the tools from the environment poetry reports in a poetry project', async () => {
     const repository = topic({ 'poetry.lock': '', 'env/bin/ruff': '' }, { 'a.py': 'a  =  1\n' });
     const environment = path.join(repository.root, 'env');
     const tools = fakePythonTools({ poetryEnvironment: environment });
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     const [poetry] = tools.callsOf('python-probe');
     const [lint] = tools.callsOf('ruff-fix');
@@ -462,11 +466,11 @@ describe('--fix for Python', () => {
       lint: [path.join(environment, 'bin', 'ruff'), environment],
     });
   });
-  it('reports a poetry project without an environment as one tool error', () => {
+  it('reports a poetry project without an environment as one tool error', async () => {
     const repository = topic({ 'poetry.lock': '' }, { 'a.py': 'a  =  1\n' });
     const tools = fakePythonTools();
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     expect({
       errors: result.toolErrors.map((error) => fieldOf(error, 'tool')),
@@ -476,11 +480,11 @@ describe('--fix for Python', () => {
       operations: ['python-probe'],
     });
   });
-  it('never touches the index or the base commit', () => {
+  it('never touches the index or the base commit', async () => {
     const repository = topic({ 'a.py': 'a = 1\n' }, { 'a.py': 'a  =  2\n' });
     const indexBefore = fixtureGit(repository.root, ['ls-files', '--stage']);
 
-    fix(repository, fakePythonTools());
+    await fix(repository, fakePythonTools());
 
     expect(fixtureGit(repository.root, ['ls-files', '--stage'])).toBe(indexBefore);
     expect(fixtureGit(repository.root, ['show', 'base:a.py'])).toBe('a = 1\n');

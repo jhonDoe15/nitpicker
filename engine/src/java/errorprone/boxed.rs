@@ -1,4 +1,5 @@
 //! UnnecessaryBoxedVariable: a variable of a wrapper type that is only ever used as its primitive.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::boxed_fixes::{Edit, assignment_edits, cast_call_edit, null_check_edit, primitive_name, simple_call_edit, variable_fix};
@@ -274,20 +275,28 @@ impl<'t> Usages<'_, '_, 't> {
     }
 
     fn scan(&mut self, node: Node<'t>) {
-        match node.kind() {
+        match node.tag() {
             "assignment_expression" => {
                 let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
                 if node.child_by_field_name("operator").is_none_or(|operator| self.context.text(operator) != "=") {
                     return self.scan(right);
                 }
+                let kind = kind_of(self.context, right);
+                let made = self.value_of(right) || right.kind() == "object_creation_expression";
+                let plain = primitive(&kind) || (kind.is_some() && made);
                 if let Some(symbol) = self.symbol(left) {
                     self.edits.entry(symbol).or_default().push(Pending::Assignment(right));
-                    let kind = kind_of(self.context, right);
-                    let plain = primitive(&kind) || (kind.is_some() && (self.value_of(right) || right.kind() == "object_creation_expression"));
                     if plain {
                         return self.scan(right);
                     }
                     self.boxed.insert(symbol);
+                    return;
+                }
+                // Error Prone skips the boxed value written into any variable of a wrapper type, a field of another
+                // object or a parameter too: `bin.height = height` is no use that needs `height` boxed. An array
+                // element has no variable symbol, so `slots[0] = height` still scans the value as a use.
+                let variable = matches!(left.kind(), "identifier" | "field_access");
+                if !plain && variable && wrapper(&kind_of(self.context, left)) {
                     return;
                 }
             }
@@ -390,7 +399,7 @@ pub fn unnecessary_boxed_variable(context: &Context, root: Node) {
     }
     let mut bodies = std::collections::HashMap::new();
     walk(root, |part| {
-        if TYPES.contains(&part.kind()) {
+        if TYPES.contains(&part.tag()) {
             if let (Some(name), Some(body)) = (part.child_by_field_name("name"), part.child_by_field_name("body")) {
                 bodies.entry(context.text(name).to_string()).or_insert(body);
             }
@@ -399,7 +408,7 @@ pub fn unnecessary_boxed_variable(context: &Context, root: Node) {
     let mut usages = Usages { context, boxed: HashSet::new(), dereferenced: HashSet::new(), bodies, inferred: Default::default(), edits: Default::default() };
     usages.scan(root);
     let resolver = context.resolver;
-    walk(root, |node| match node.kind() {
+    walk(root, |node| match node.tag() {
         "local_variable_declaration" | "field_declaration" | "constant_declaration" => {
             let field = node.kind() != "local_variable_declaration";
             for declarator in declarators(node) {

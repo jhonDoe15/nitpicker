@@ -83,15 +83,29 @@ function leftoverWarning(temporaryRoot: string, error: unknown): string {
   return `could not remove the temporary worktree ${temporaryRoot} (${firstLine(error)}); delete it and run git worktree prune once the build has stopped`;
 }
 
+type BaseWorktreeRequest = {
+  readonly commitSha: string;
+  readonly warn: ((message: string) => void) | undefined;
+};
+
 export function withTemporaryWorktree<T>(
   repositoryRoot: string,
-  {
-    commitSha,
-    warn,
-  }: { readonly commitSha: string; readonly warn: ((message: string) => void) | undefined },
+  { commitSha, warn }: BaseWorktreeRequest,
   operation: (worktreeRoot: string) => T,
 ): T {
   return withNamedTemporaryWorktree(
+    repositoryRoot,
+    { commitSha, directoryName: 'base', warn },
+    operation,
+  );
+}
+
+export function withTemporaryWorktreeAsync<T>(
+  repositoryRoot: string,
+  { commitSha, warn }: BaseWorktreeRequest,
+  operation: (worktreeRoot: string) => Promise<T>,
+): Promise<T> {
+  return withNamedTemporaryWorktreeAsync(
     repositoryRoot,
     { commitSha, directoryName: 'base', warn },
     operation,
@@ -140,7 +154,8 @@ function checkOutCone(
     DETACH,
     commitSha,
   ]);
-  if (coneBreaksLinks(worktreeRoot, { commitSha, cone })) {
+  const linksChecked = attempt(() => coneBreaksLinks(worktreeRoot, { commitSha, cone }));
+  if (!linksChecked.ok || linksChecked.value) {
     unregisterWorktree(repositoryRoot, worktreeRoot);
     runGit(repositoryRoot, [WORKTREE, 'add', DETACH, worktreeRoot, commitSha]);
   }
@@ -178,8 +193,8 @@ function addWorktree(
  * With a `cone` of repository-relative folders, checks out only them and the files beside their
  * parents, with the sparse settings on the command line (`git sparse-checkout set` would turn on
  * extensions.worktreeConfig in the user's repository). A link in the checked-out cone that points
- * out of it, or at a file the cone left out, redoes the worktree as a full checkout, so no caller
- * depends on the cone being predicted right.
+ * at a path the cone left out or filled only in part, or a failure while checking the links,
+ * redoes the worktree as a full checkout, so no caller depends on the cone being predicted right.
  */
 export function addTemporaryWorktree(repositoryRoot: string, request: WorktreeRequest): Worktree {
   const worktree = addWorktree(repositoryRoot, request);
@@ -190,18 +205,15 @@ export function addTemporaryWorktree(repositoryRoot: string, request: WorktreeRe
   return worktree;
 }
 
-export function withNamedTemporaryWorktree<T>(
-  repositoryRoot: string,
-  {
-    warn,
-    ...request
-  }: WorktreeRequest & { readonly warn: ((message: string) => void) | undefined },
-  operation: (worktreeRoot: string) => T,
+type WarnedRequest = WorktreeRequest & {
+  readonly warn: ((message: string) => void) | undefined;
+};
+
+function settledWorktree<T>(
+  worktree: Worktree,
+  outcome: Attempt<T>,
+  warn: WarnedRequest['warn'],
 ): T {
-  const worktree = addWorktree(repositoryRoot, request);
-  const outcome = worktree.added.ok
-    ? attempt(() => operation(worktree.worktreeRoot))
-    : worktree.added;
   const warning = worktree.remove();
   if (!outcome.ok) {
     attempt(() => {
@@ -215,4 +227,36 @@ export function withNamedTemporaryWorktree<T>(
     warn?.(warning);
   }
   return outcome.value;
+}
+
+export function withNamedTemporaryWorktree<T>(
+  repositoryRoot: string,
+  { warn, ...request }: WarnedRequest,
+  operation: (worktreeRoot: string) => T,
+): T {
+  const worktree = addWorktree(repositoryRoot, request);
+  const outcome = worktree.added.ok
+    ? attempt(() => operation(worktree.worktreeRoot))
+    : worktree.added;
+  return settledWorktree(worktree, outcome, warn);
+}
+
+async function attemptAsync<T>(operation: () => Promise<T>): Promise<Attempt<T>> {
+  try {
+    return { ok: true, value: await operation() };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
+export async function withNamedTemporaryWorktreeAsync<T>(
+  repositoryRoot: string,
+  { warn, ...request }: WarnedRequest,
+  operation: (worktreeRoot: string) => Promise<T>,
+): Promise<T> {
+  const worktree = addWorktree(repositoryRoot, request);
+  const outcome = worktree.added.ok
+    ? await attemptAsync(() => operation(worktree.worktreeRoot))
+    : worktree.added;
+  return settledWorktree(worktree, outcome, warn);
 }

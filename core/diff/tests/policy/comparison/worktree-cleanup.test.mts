@@ -38,7 +38,7 @@ const { createRepository } = useQualityDiffRepositories();
 const looseDiff: {
   run(
     options: Omit<DiffOptions, 'analyzers'> & { readonly analyzers: readonly unknown[] },
-  ): DiffReport;
+  ): Promise<DiffReport>;
 } = { run: runQualityDiff };
 const { rmSync: actualRmSync } = await vi.importActual<typeof import('node:fs')>('node:fs');
 const leftovers: string[] = [];
@@ -64,7 +64,7 @@ function keepWritingIntoWorktrees() {
 describe('quality diff temporary worktrees and reports', () => {
   it.each(['crash', 'malformed'])(
     'returns exit 2, writes tool errors, and removes worktrees after analyzer %s',
-    (mode) => {
+    async (mode) => {
       const repository = createRepository({
         'quality-policy.json': policy(),
         'src/main/source.ts': 'export const source = true;\n',
@@ -76,7 +76,7 @@ describe('quality diff temporary worktrees and reports', () => {
       );
       const output = captureOutput();
 
-      const exitCode = runCli({
+      const exitCode = await runCli({
         ...IN_PROCESS_TASKS,
         arguments_: ['--base', repository.baseRef, '--output', 'reports/quality/diff'],
         environment: {},
@@ -92,7 +92,7 @@ describe('quality diff temporary worktrees and reports', () => {
       expect(worktreePaths(repository.root)).toEqual([repository.root]);
     },
   );
-  it('times out a hanging analyzer and removes both temporary worktrees', () => {
+  it('times out a hanging analyzer and removes both temporary worktrees', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/source.ts': 'export const source = true;\n',
@@ -100,7 +100,7 @@ describe('quality diff temporary worktrees and reports', () => {
     commitFiles(repository.root, { 'quality-policy.json': policy({ mode: 'hang' }) }, 'hang');
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       ...IN_PROCESS_TASKS,
       arguments_: ['--base', repository.baseRef, '--output', 'reports/quality/diff'],
       environment: {},
@@ -126,7 +126,7 @@ describe('quality diff temporary worktrees and reports', () => {
     ]);
     expect(worktreePaths(repository.root)).toEqual([repository.root]);
   });
-  it('keeps the report and the timeout when a killed build still writes into the worktree', () => {
+  it('keeps the report and the timeout when a killed build still writes into the worktree', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/source.ts': 'export const source = true;\n',
@@ -136,7 +136,7 @@ describe('quality diff temporary worktrees and reports', () => {
     const progress = captureOutput();
     keepWritingIntoWorktrees();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       ...IN_PROCESS_TASKS,
       arguments_: ['--base', repository.baseRef, '--output', 'reports/quality/diff'],
       environment: {},
@@ -165,7 +165,7 @@ describe('quality diff temporary worktrees and reports', () => {
     );
     expect(leftovers).toHaveLength(2);
   });
-  it('removes stale reports before an invalid-ref failure', () => {
+  it('removes stale reports before an invalid-ref failure', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/source.ts': 'export const source = true;\n',
@@ -181,7 +181,7 @@ describe('quality diff temporary worktrees and reports', () => {
     );
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       ...IN_PROCESS_TASKS,
       arguments_: ['--base', 'missing-ref'],
       environment: {},
@@ -197,14 +197,14 @@ describe('quality diff temporary worktrees and reports', () => {
       REPORT_FILE_NAMES.map((name) => existsSync(path.join(repository.outputRoot, name))),
     ).toEqual(REPORT_FILE_NAMES.map(() => false));
   });
-  it('reports malformed analyzer configuration without leaking worktrees', () => {
+  it('reports malformed analyzer configuration without leaking worktrees', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/source.ts': 'export const source = true;\n',
     });
     commitFiles(repository.root, { 'head.txt': 'head\n' }, 'head');
 
-    const report = looseDiff.run({
+    const report = await looseDiff.run({
       ...IN_PROCESS_TASKS,
       repositoryRoot: repository.root,
       projectRelativePath: '.',
@@ -229,14 +229,14 @@ describe('quality diff temporary worktrees and reports', () => {
     ]);
     expect(worktreePaths(repository.root)).toEqual([repository.root]);
   });
-  it('removes temporary worktrees and writes every report after success', () => {
+  it('removes temporary worktrees and writes every report after success', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/stable.ts': findingLine(finding({ identity: 'stable' })),
     });
     commitFiles(repository.root, { 'head.txt': 'head\n' }, 'head');
 
-    const report = runQualityDiff(comparisonOptions(repository));
+    const report = await runQualityDiff(comparisonOptions(repository));
 
     expect(fieldAt(report.summary, 'overallStatus')).toBe('completed');
     expect(worktreePaths(repository.root)).toEqual([repository.root]);

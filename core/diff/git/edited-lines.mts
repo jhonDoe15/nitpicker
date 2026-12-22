@@ -1,3 +1,5 @@
+import { occurrenceCounts } from '../../../shared/values/counting/occurrence-counts.mts';
+
 export function beyondReplacedOffsets(removedCount: number, count: number): number[] {
   return Array.from(
     { length: Math.max(count - removedCount, 0) },
@@ -35,21 +37,13 @@ function wordsOf(line: string): string[] {
   return line.match(/[\p{L}\p{N}_$]+/gu) ?? [];
 }
 
-function wordCounts(words: readonly string[]): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const word of words) {
-    counts.set(word, (counts.get(word) ?? 0) + 1);
-  }
-  return counts;
-}
-
 function similarity(before: readonly string[], after: readonly string[]): number {
   const total = before.length + after.length;
   if (total === 0) {
     return 1;
   }
-  const beforeCounts = wordCounts(before);
-  const shared = [...wordCounts(after)].reduce(
+  const beforeCounts = occurrenceCounts(before);
+  const shared = [...occurrenceCounts(after)].reduce(
     (sum, [word, count]) => sum + Math.min(count, beforeCounts.get(word) ?? 0),
     0,
   );

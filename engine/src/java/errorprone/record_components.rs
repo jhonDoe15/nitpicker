@@ -1,6 +1,8 @@
 //! RecordComponentAccessorAnnotationConflict: an annotation on a record component whose `@Target` is only `METHOD`
 //! (or only `PARAMETER`) is dropped when the record declares the accessor (or a constructor) itself, unless that
-//! declaration carries the annotation too.
+//! declaration carries the annotation too. Only the canonical constructor counts: a secondary constructor, which
+//! delegates to the canonical one, never drops the annotations, and a compact constructor keeps them on its parameters.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::javac_print::annotation_printed;
@@ -21,6 +23,23 @@ fn parameters(declaration: Node) -> Vec<Node> {
         .into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
         .collect()
+}
+
+fn parameter_type(context: &Context, parameter: Node) -> String {
+    let name = parameter.child_by_field_name("name");
+    let parts: Vec<Node> = children(parameter).into_iter().filter(|part| !matches!(part.kind(), "modifiers" | "variable_declarator") && Some(*part) != name).collect();
+    parts.into_iter().map(|part| context.text(part)).collect::<String>().split_whitespace().collect()
+}
+
+fn same_type(context: &Context, parameter: Node, component: Node) -> bool {
+    let resolved = |node: Node| context.resolver.declared_type(node, None).map(|kind| kind.erased().name());
+    parameter_type(context, parameter) == parameter_type(context, component) || resolved(parameter).is_some_and(|kind| Some(kind) == resolved(component))
+}
+
+fn is_canonical(context: &Context, constructor: Node, components: &[Node]) -> bool {
+    let own = parameters(constructor);
+    own.len() == components.len()
+        && own.iter().zip(components).all(|(parameter, component)| name_of(context, *parameter) == name_of(context, *component) && same_type(context, *parameter, *component))
 }
 
 fn name_of<'t>(context: &'t Context, declaration: Node) -> &'t str {
@@ -57,14 +76,14 @@ fn check(context: &Context, declaration: Node, only: &str, components: &[Node]) 
 }
 
 pub fn record_component_accessor_annotation_conflict(context: &Context, record: Node) {
-    if record.kind() != "record_declaration" {
+    if record.tag() != "record_declaration" {
         return;
     }
     let components = parameters(record);
     let Some(body) = record.child_by_field_name("body") else { return };
     for member in children(body) {
         match member.kind() {
-            "constructor_declaration" => {
+            "constructor_declaration" if is_canonical(context, member, &components) => {
                 for parameter in parameters(member) {
                     check(context, parameter, "PARAMETER", &components);
                 }

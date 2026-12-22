@@ -60,7 +60,7 @@ edited file keeps matching the base and stays baselined. That is the behavior to
 
 Recommendation: line-hunk promotion, implemented in the diff engine (folded into S13 and
 implemented there: `readChangedLines` in `core/diff/git/repository/git.mts`, applied by `compareFindings` in
-`core/diff/comparison/compare.mts`, with the rule set from `languages/typescript/preset/strict-rules.mjs`).
+`core/diff/comparison/compare.mts`, with the rule set from `core/diff/comparison/snapshots/strict-rules.mjs`, which joins the rules of each language).
 
 - Compute the changed line ranges of each file on the head side from
   `git diff --unified=0 --find-renames <base>...HEAD` (the engine already shells out to git in
@@ -83,7 +83,7 @@ on a line the change edited but did not add (the first lines of a hunk, up to th
 replaced), it is not promoted: it stays baselined while the function has no more of that violation
 than on the base, and fails once the count rises. Lines the change added, and every line of a new
 file, stay fully strict. Formatting is the exception: `prettier/prettier` is strict on every edited
-line (`mustMeetOnEditedLines` in `strict-rules.mjs`).
+line (`mustMeetOnEditedLines` in `languages/typescript/preset/strict-rules.mjs`).
 A finding that fails in a function whose base already had findings of the same rule and kind can carry
 `ratchet.growthAdvice` and `ratchet.growthAllowedForm`, the part of the advice that names the allowed
 form; the report puts the advice in the message before its exception sentence, with `{base}` replaced

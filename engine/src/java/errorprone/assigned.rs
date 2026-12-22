@@ -1,11 +1,13 @@
 //! Checks on the value given to a variable or returned from a method.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
-use crate::engine::source::{children, named_children, parent};
+use crate::engine::source::{children, parent};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 const BLOCKS: &[&str] = &["block", "constructor_body", "switch_block_statement_group"];
 const BOXES: &[(&str, &str)] = &[
@@ -19,17 +21,10 @@ const BOXES: &[(&str, &str)] = &[
     ("java.lang.Double", "double"),
 ];
 
-fn parts(node: Node) -> Vec<Node> {
-    named_children(node)
-        .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .collect()
-}
-
 /// The expression a return statement, a plain assignment or a declarator hands on.
 fn handed<'t>(context: &Context, node: Node<'t>) -> Option<Node<'t>> {
-    match node.kind() {
-        "return_statement" => parts(node).into_iter().next(),
+    match node.tag() {
+        "return_statement" => code_children(node).into_iter().next(),
         "assignment_expression" => node
             .child_by_field_name("operator")
             .filter(|operator| context.text(*operator) == "=")
@@ -53,7 +48,7 @@ pub fn unnecessary_boxed_assignment(context: &Context, node: Node) {
     let Some(list) = call.child_by_field_name("arguments") else {
         return;
     };
-    let arguments = parts(list);
+    let arguments = code_children(list);
     if arguments.len() != 1 {
         return;
     }
@@ -169,7 +164,7 @@ fn constant(context: &Context, expression: Node) -> bool {
         "parenthesized_expression"
         | "binary_expression"
         | "ternary_expression"
-        | "unary_expression" => parts(expression)
+        | "unary_expression" => code_children(expression)
             .into_iter()
             .all(|part| constant(context, part)),
         "cast_expression" => {
@@ -236,7 +231,7 @@ pub fn int_long_math(context: &Context, node: Node) {
     let mut nested = value;
     loop {
         while nested.kind() == "parenthesized_expression" {
-            let Some(inner) = parts(nested).into_iter().next() else {
+            let Some(inner) = code_children(nested).into_iter().next() else {
                 return;
             };
             nested = inner;
@@ -277,7 +272,7 @@ fn target_name<'f>(context: &'f Context, node: Node) -> Option<&'f str> {
     let field = match node.kind() {
         "assignment_expression" => "left",
         "update_expression" => {
-            return parts(node)
+            return code_children(node)
                 .into_iter()
                 .next()
                 .filter(|operand| operand.kind() == "identifier")
@@ -303,7 +298,7 @@ fn inline_fix(context: &Context, declaration: Node, declarator: Node, assignment
 }
 
 pub fn initialize_inline(context: &Context, node: Node) {
-    if node.kind() != "local_variable_declaration" {
+    if node.tag() != "local_variable_declaration" {
         return;
     }
     let Some(holder) = parent(node).filter(|holder| BLOCKS.contains(&holder.kind())) else {

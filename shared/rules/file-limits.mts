@@ -13,6 +13,7 @@ import {
 import { allowedFormField, definedField, type MessageValues } from '../messages/messages.mts';
 import { containedPath } from '../paths/contained-path.mts';
 import { exceptionMatcher } from './exceptions.mts';
+import { isGeneratedOutput } from './output/generated.mts';
 import type { Finding } from '../values/findings.mts';
 import { fieldOf, fieldsOf, optionalText, textOf } from '../values/readers.mts';
 import { hash, occurrenceCounter } from './finding-parts.mts';
@@ -112,7 +113,8 @@ export function evaluateFileLimits(files: readonly LimitFile[], options: LimitOp
     isExcepted: exceptionMatcher(options.exceptions ?? []),
   };
   const checked = [...new Map(files.map((file) => [file.path, file])).values()].filter(
-    (file) => file.kind !== 'test' || !TEST_DATA_FOLDER.test(file.path),
+    (file) =>
+      (file.kind !== 'test' || !TEST_DATA_FOLDER.test(file.path)) && !isGeneratedOutput(file.path),
   );
   const checks = options.checks ?? FILE_LIMIT_CHECKS;
   return [

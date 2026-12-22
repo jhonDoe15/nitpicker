@@ -1,13 +1,15 @@
 //! Checks on single expressions and statements that ask what a name or a call stands for.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
+use super::vars::{Named, named};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 pub fn assert_false(context: &Context, node: Node) {
-    if node.kind() != "assert_statement" {
+    if node.tag() != "assert_statement" {
         return;
     }
     let condition = children(node).into_iter().find(|part| part.is_named() && !part.kind().ends_with("comment"));
@@ -25,7 +27,7 @@ fn enum_type(context: &Context, kind: &Type) -> bool {
 const ORDINAL: &str = "You should almost never invoke the Enum.ordinal() method or depend on the enum values by index.";
 
 pub fn enum_ordinal(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => {
             let name = node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
             if name != "ordinal" || node.child_by_field_name("arguments").is_some_and(|list| list.named_child_count() > 0) {
@@ -72,7 +74,7 @@ pub fn value_name(node: Node) -> bool {
 }
 
 pub fn void_used(context: &Context, node: Node) {
-    let at = match node.kind() {
+    let at = match node.tag() {
         "identifier" => {
             if !value_name(node) || !context.resolver.is_variable(node, context.text(node)) {
                 return;
@@ -97,7 +99,7 @@ pub fn void_used(context: &Context, node: Node) {
 }
 
 pub fn object_equals_for_primitives(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let name = node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
@@ -142,7 +144,7 @@ fn inside_parentheses(mut node: Node) -> Node {
 const PARENTHESES: &str = "These parentheses are unnecessary; it is unlikely the code will be misinterpreted without them";
 
 pub fn unnecessary_parentheses(context: &Context, node: Node) {
-    if node.kind() == "annotation" {
+    if node.tag() == "annotation" {
         if context.text(node).ends_with("()") {
             let name = node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
             let fix = Fix::replace(node.start_byte(), node.end_byte(), format!("@{name}"));
@@ -150,7 +152,7 @@ pub fn unnecessary_parentheses(context: &Context, node: Node) {
         }
         return;
     }
-    if node.kind() != "parenthesized_expression" {
+    if node.tag() != "parenthesized_expression" {
         return;
     }
     let Some(holder) = parent(node) else { return };
@@ -194,7 +196,7 @@ pub fn unnecessary_parentheses(context: &Context, node: Node) {
 const UNUSED_EXCEPTION: &str = "This catch block catches an exception and re-throws another, but swallows the caught exception rather than setting it as a cause. This can make debugging harder.";
 
 pub fn unused_exception(context: &Context, node: Node) {
-    if node.kind() != "catch_clause" {
+    if node.tag() != "catch_clause" {
         return;
     }
     let Some(parameter) = children(node).into_iter().find(|part| part.kind() == "catch_formal_parameter") else { return };
@@ -227,7 +229,7 @@ fn throws_outside_try(node: Node) -> bool {
 }
 
 pub fn string_splitter(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || node.child_by_field_name("name").map(|name| context.text(name)) != Some("split") {
+    if node.tag() != "method_invocation" || node.child_by_field_name("name").map(|name| context.text(name)) != Some("split") {
         return;
     }
     let known = context.resolver.matches_sig(node, "java.lang.String#split(java.lang.String)")
@@ -259,6 +261,11 @@ fn split_variable(context: &Context, declarator: Node) -> bool {
     let mut fine = true;
     crate::engine::source::walk(around, |part| {
         if part.kind() != "identifier" || context.text(part) != name || !value_name(part) {
+            return;
+        }
+        // Only the uses of this local count: a field of the same name, read before the local or through `this`, is
+        // another variable.
+        if !matches!(named(context, part), Some(Named::Variable(found)) if found.id() == declarator.id()) {
             return;
         }
         let Some(mut holder) = parent(part) else { return };

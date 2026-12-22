@@ -4,16 +4,19 @@
 //! follow exactly hands the workspace back to knip.
 mod collect;
 mod explore;
+mod imports;
 mod refs;
 
+#[cfg(test)]
+mod package_tests;
 #[cfg(test)]
 mod tests;
 
 use super::files::paths;
-use super::unused_files::{Hand, analysed, hand, ignore_matchers, is_ignored};
+use super::unused_files::{Analysed, Hand, analysed, hand, ignore_matchers, is_ignored};
 use crate::typescript::resolve::Modules;
 use collect::{Facts, Kind, Maps, Spot};
-use explore::{Graph, has_strictly_ns_references, is_referenced};
+use explore::{Graph, has_strictly_enum_references, has_strictly_ns_references, is_member_referenced, is_referenced};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -22,18 +25,20 @@ use std::path::{Path, PathBuf};
 const ALWAYS_IGNORED: [&str; 3] = ["@public", "@beta", "@alias"];
 
 /// The issue types this command answers.
-const TYPES: [&str; 3] = ["exports", "types", "duplicates"];
+const TYPES: [&str; 4] = ["exports", "types", "enumMembers", "duplicates"];
 
 /// `typescript-knip-unused-exports --dir <workspace> [--config <knip config JSON file>]`: one JSON object,
-/// `{"issues": [{"file", "exports", "types", "duplicates"}], "handBack": null}` with knip's issues per
+/// `{"issues": [{"file", "exports", "types", "enumMembers", "duplicates"}], "handBack": null}` with knip's issues per
 /// workspace-relative file, as its JSON reporter writes them, or `{"handBack": [reasons]}` when knip has to answer.
 pub fn run(args: &[String]) {
     let mut arguments = crate::cli::Args::new("typescript-knip-unused-exports", args);
     let mut dir = None;
+    let mut imports = false;
     let mut config = Value::Object(Default::default());
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--dir" => dir = Some(arguments.value("--dir")),
+            "--imports" => imports = true,
             "--config" => {
                 let file = arguments.value("--config");
                 config = serde_json::from_str(&crate::cli::args::read(&file)).unwrap_or_else(|problem| {
@@ -44,7 +49,8 @@ pub fn run(args: &[String]) {
         }
     }
     let dir = arguments.required(dir, "--dir");
-    println!("{}", unused_exports(Path::new(&dir), &config));
+    let answer = if imports { packages(Path::new(&dir), &config) } else { unused_exports(Path::new(&dir), &config) };
+    println!("{answer}");
 }
 
 /// knip's export issues for the workspace `dir` (knip's only workspace) with the knip `config`, or the reasons it
@@ -61,13 +67,12 @@ fn issue(spot: &Spot) -> Value {
     json!({ "name": spot.name, "line": spot.line, "col": spot.col, "pos": spot.pos })
 }
 
-fn find(dir: &Path, config: &Value) -> Result<Vec<Value>, Hand> {
-    for key in ["ignoreExportsUsedInFile", "include", "exclude", "tags", "ignoreMembers"] {
-        if config.get(key).is_some() {
-            return hand(format!("config {key}"));
-        }
-    }
-    let include_entry = config.get("includeEntryExports").and_then(Value::as_bool).unwrap_or(false);
+fn member_issue(parent: &str, spot: &Spot) -> Value {
+    json!({ "namespace": parent, "name": spot.name, "line": spot.line, "col": spot.col, "pos": spot.pos })
+}
+
+/// What `getImportsAndExports` reads from every project file the entries reach.
+fn read_facts(dir: &Path, config: &Value) -> Result<(Analysed, BTreeMap<PathBuf, Facts>), Hand> {
     let analysed = analysed(dir, config, false)?;
     let modules = Modules::shared();
     let mut facts: BTreeMap<PathBuf, Facts> = BTreeMap::new();
@@ -78,6 +83,31 @@ fn find(dir: &Path, config: &Value) -> Result<Vec<Value>, Hand> {
             facts.insert(path.clone(), collect::facts(&path, skip, modules).map_err(|reason| vec![reason])?);
         }
     }
+    Ok((analysed, facts))
+}
+
+/// `typescript-knip-unused-exports --imports`: knip's `imports.external` and `imports.unresolved` of every project
+/// file, in knip's order.
+pub fn packages(dir: &Path, config: &Value) -> Value {
+    match read_facts(dir, config) {
+        Ok((analysed, facts)) => {
+            let files: Vec<Value> = facts.iter().map(|(path, found)| {
+                json!({ "file": path.to_string_lossy(), "imports": imports::to_json(&found.packages), "unclassified": found.unclassified })
+            }).collect();
+            json!({ "files": files, "cwd": analysed.cwd, "handBack": null })
+        }
+        Err(reasons) => json!({ "handBack": reasons }),
+    }
+}
+
+fn find(dir: &Path, config: &Value) -> Result<Vec<Value>, Hand> {
+    for key in ["ignoreExportsUsedInFile", "include", "exclude", "tags", "ignoreMembers"] {
+        if config.get(key).is_some() {
+            return hand(format!("config {key}"));
+        }
+    }
+    let include_entry = config.get("includeEntryExports").and_then(Value::as_bool).unwrap_or(false);
+    let (analysed, facts) = read_facts(dir, config)?;
     let mut imported_by: HashMap<PathBuf, Maps> = HashMap::new();
     for found in facts.values() {
         for (target, maps) in &found.internal {
@@ -98,9 +128,13 @@ fn find(dir: &Path, config: &Value) -> Result<Vec<Value>, Hand> {
         }
         let mut by_type: BTreeMap<&str, Vec<Value>> = BTreeMap::new();
         if include_entry || !entries.contains(path) {
-            for item in unused_in(&graph, &facts, path, found, include_entry)? {
+            let unused = unused_in(&graph, &facts, path, found, include_entry)?;
+            for item in unused.exports {
                 let kind = if item.kind.is_type() { "types" } else { "exports" };
                 by_type.entry(kind).or_default().push(issue(&item.spot));
+            }
+            for (parent, member) in unused.members {
+                by_type.entry("enumMembers").or_default().push(member_issue(&parent.spot.name, &member.spot));
             }
         }
         let duplicates = found.duplicates.iter().filter(|spots| spots.len() > 1);
@@ -126,6 +160,33 @@ fn names(found: &Facts) -> BTreeSet<String> {
     found.exports.iter().map(|item| item.spot.name.clone()).collect()
 }
 
+/// What `analyzeGraph` finds unused in one file: its exports and the members of its referenced enums.
+struct Unused<'f> {
+    exports: Vec<&'f collect::Export>,
+    members: Vec<(&'f collect::Export, &'f collect::Member)>,
+}
+
+/// The `enumMembers` loop of `analyzeGraph` for a referenced enum: nothing is reported when the enum is enumerated
+/// (`Object.keys` and the like) or only used whole, and a member is unused when the file does not use it and no file
+/// reaches it as `Enum.Member`.
+fn unused_members<'f>(
+    graph: &Graph,
+    path: &Path,
+    item: &'f collect::Export,
+    imports: &Maps,
+) -> Vec<(&'f collect::Export, &'f collect::Member)> {
+    let name = item.spot.name.as_str();
+    if imports.enumerated.contains(name) || imports.refs.contains(name) || has_strictly_enum_references(imports, name) {
+        return Vec::new();
+    }
+    let used = |member: &&collect::Member| {
+        always_ignored(&member.tags)
+            || member.refs_in_file
+            || is_member_referenced(graph, path, &format!("{name}.{}", member.spot.name))
+    };
+    item.members.iter().filter(|member| !used(member)).map(|member| (item, member)).collect()
+}
+
 fn always_ignored(tags: &BTreeSet<String>) -> bool {
     ALWAYS_IGNORED.iter().any(|tag| tags.contains(*tag))
 }
@@ -138,8 +199,8 @@ fn unused_in<'f>(
     path: &Path,
     found: &'f Facts,
     include_entry: bool,
-) -> Result<Vec<&'f collect::Export>, Hand> {
-    let mut unused = Vec::new();
+) -> Result<Unused<'f>, Hand> {
+    let mut unused = Unused { exports: Vec::new(), members: Vec::new() };
     let imports = graph.imported_by.get(path);
     for item in &found.exports {
         let name = item.spot.name.as_str();
@@ -158,8 +219,8 @@ fn unused_in<'f>(
                 }
             }
             if referenced {
-                if item.kind == Kind::Enum && item.members && !imports.refs.contains(name) {
-                    return hand(format!("members of enum {name} in {}", path.display()));
+                if item.kind == Kind::Enum && !item.members.is_empty() {
+                    unused.members.extend(unused_members(graph, path, item, imports));
                 }
                 continue;
             }
@@ -168,7 +229,7 @@ fn unused_in<'f>(
         if item.refs_in_file || strictly_ns || used_in_used_export(graph, path, found, item, include_entry, &mut None) {
             continue;
         }
-        unused.push(item);
+        unused.exports.push(item);
     }
     Ok(unused)
 }

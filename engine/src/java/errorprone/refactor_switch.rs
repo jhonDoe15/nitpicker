@@ -6,13 +6,14 @@
 //! The message shows the first changed line of each fix: `return ` or the assignment put before the switch, or the line of
 //! the variable declared just before it that the assignment switch declares instead, with the rewritten cases where they
 //! share that line. The engine hands the file back where it cannot tell.
+use crate::engine::nodes::java_kinds::Tag;
 use super::reach::{can_complete_normally, cases, continues_out_of, is_default, is_rule, is_statement_switch, rule_body};
 use super::switch_cases::{default_removable, label_names, labels, statements_of, Removable};
 use super::fixes::Fix;
 use super::refactor_switch_fix::with_cases;
 use super::switch_fixes::{assignment_of, combinable, parenthesized_target, rendered_declaration, same_symbol, value_of, written_type, Answer};
 use super::Context;
-use crate::engine::source::{children, named_children, parent};
+use crate::engine::source::{ancestor, children, named_children, parent};
 use tree_sitter::Node;
 
 const CHECK: &str = "RefactorSwitch";
@@ -82,18 +83,10 @@ fn has_pattern(case: Node) -> bool {
 
 /// Whether the switch is inside another switch, a statement or an expression: Error Prone leaves those alone.
 fn inside_switch(node: Node) -> bool {
-    let mut above = parent(node);
-    while let Some(outer) = above {
-        if outer.kind() == "switch_expression" {
-            return true;
-        }
-        above = parent(outer);
-    }
-    false
+    ancestor(node, &["switch_expression"]).is_some()
 }
-
 pub fn refactor_switch(context: &Context, node: Node) {
-    if node.kind() != "switch_expression" || !is_statement_switch(node) || context.resolver.index.source_level < FIRST_LEVEL || inside_switch(node) {
+    if node.tag() != "switch_expression" || !is_statement_switch(node) || context.resolver.index.source_level < FIRST_LEVEL || inside_switch(node) {
         return;
     }
     let all = cases(node);

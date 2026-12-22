@@ -7,7 +7,7 @@ export const COUPLING_CHECK_FILES = [
   'shared/graph/explained-cycles.mjs',
   'shared/graph/strongly-connected.mjs',
   'shared/rules/features/feature-cycles.mjs',
-  'shared/rules/coupling.mjs',
+  'shared/rules/coupling/coupling.mjs',
   'shared/history/co-change/dependencies/module-imports.mjs',
   'shared/rules/features/shared-usage.mjs',
   'languages/typescript/preset/coupling/shared-usage.mjs',

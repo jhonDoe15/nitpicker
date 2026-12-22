@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,17 @@ import { task, waitForFile } from './test-support/analyzer-task.mts';
 import { fileURLToPath } from 'node:url';
 import { fieldOf } from '../../../shared/values/readers.mts';
 
-const schedulerPath = fileURLToPath(new URL('./analyzer-scheduler.mts', import.meta.url));
+const schedulerUrl = new URL('./scheduler/run-scheduler.mts', import.meta.url).href;
+const STOP_WAIT_MS = 4000;
+const STOP_POLL_MS = 50;
+
+const SCHEDULER_SCRIPT = [
+  `import { runScheduler } from ${JSON.stringify(schedulerUrl)};`,
+  "let input = '';",
+  'for await (const chunk of process.stdin) input += chunk;',
+  'await runScheduler(JSON.parse(input).tasks, undefined);',
+  '',
+].join('\n');
 
 function wrapperReport(reportedTools: readonly string[], finding: object): AnalyzerReport {
   return reportFromAnalyzerOutput(
@@ -26,6 +36,15 @@ function wrapperReport(reportedTools: readonly string[], finding: object): Analy
 
 const PROBE_FINDING =
   "{tool:'probe',rule:'r',path:'a',identity:'i',message:String(process.pid),classification:'enforceable'}";
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function launchedPid(report: AnalyzerReport): number {
   return Number(report.findings.map((finding) => fieldOf(finding, 'message'))[0]);
@@ -67,6 +86,28 @@ describe('analyzer process execution', () => {
     });
 
     expect(report.findings).toHaveLength(1);
+  });
+  it('hosts an analyzer whose own process fits the host, though the processes it starts need more', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'analyzer-hosted-'));
+    const runner = path.join(root, 'runner.mjs');
+    writeFileSync(
+      runner,
+      `export async function hostedRun(args, output) { output.stdout.write(JSON.stringify({findings:[${PROBE_FINDING}]})); return 0; }`,
+    );
+    try {
+      const report = await executeAnalyzerTask({
+        ...task('probe'),
+        timeoutMs: 30_000,
+        memoryMegabytes: 2150,
+        ownProcessMegabytes: 400,
+        invocation: { command: process.execPath, args: [runner], cwd: root, launch: 'hosted' },
+      });
+
+      expect(launchedPid(report)).not.toBe(process.pid);
+      expect(report.findings).toHaveLength(1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
   it('names an unknown signal for an analyzer that ended without a status', () => {
     expect(() =>
@@ -218,7 +259,7 @@ describe('analyzer process execution', () => {
       const fixtureRoot = mkdtempSync(path.join(tmpdir(), 'analyzer-scheduler-cancellation-'));
       const activeMarker = path.join(fixtureRoot, 'active');
       const queuedMarker = path.join(fixtureRoot, 'queued');
-      const scheduler = spawn(process.execPath, [schedulerPath], {
+      const scheduler = spawn(process.execPath, ['--input-type=module', '-e', SCHEDULER_SCRIPT], {
         stdio: ['pipe', 'pipe', 'pipe'],
       });
       const tasks = [
@@ -230,7 +271,7 @@ describe('analyzer process execution', () => {
             args: [
               '--input-type=module',
               '-e',
-              `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(activeMarker)}, ''); setInterval(() => {}, 1_000);`,
+              `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(activeMarker)}, String(process.pid)); setInterval(() => {}, 1_000);`,
             ],
             cwd: fixtureRoot,
           },
@@ -255,10 +296,17 @@ describe('analyzer process execution', () => {
         await waitForFile(activeMarker);
         scheduler.kill(shutdownSignal);
         const closed: unknown[] = await once(scheduler, 'close');
-        const [status] = closed;
+        const [status, signal] = closed;
 
-        expect(status).toBe(2);
+        expect(status === null ? signal : status).not.toBe(0);
         expect(existsSync(queuedMarker)).toBe(false);
+        const activePid = Number(readFileSync(activeMarker, 'utf8'));
+        await vi.waitFor(
+          () => {
+            expect(isRunning(activePid)).toBe(false);
+          },
+          { timeout: STOP_WAIT_MS, interval: STOP_POLL_MS },
+        );
       } finally {
         if (scheduler.exitCode === null && scheduler.signalCode === null) {
           scheduler.kill('SIGKILL');

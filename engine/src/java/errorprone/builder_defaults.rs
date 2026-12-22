@@ -1,4 +1,5 @@
 //! AutoValueBuilderDefaultsInConstructor: defaults of an AutoValue builder are set in its constructor.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::guice::annotations;
@@ -19,7 +20,7 @@ fn invocation_source(context: &Context, class: &str, statement: Node) -> Option<
 }
 
 pub fn auto_value_builder_defaults_in_constructor(context: &Context, constructor: Node) {
-    if constructor.kind() != "constructor_declaration" {
+    if constructor.tag() != "constructor_declaration" {
         return;
     }
     let Some(class) = enclosing_class(constructor).filter(|class| class.kind() != "object_creation_expression") else { return };

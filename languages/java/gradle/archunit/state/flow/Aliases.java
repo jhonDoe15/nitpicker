@@ -18,6 +18,8 @@ final class Aliases {
         fields.add(Flow.HELD + id.substring(Flow.OUTER.length()) + "#" + name);
       } else if (!self && !id.startsWith(Flow.NEW) && !id.startsWith(Flow.LAMBDA) && stateful.test(owner)) {
         fields.add(Flow.HELD + owner + "#" + name);
+      } else if (!self && id.startsWith(Flow.STATIC)) {
+        fields.add(Flow.SINGLETON + id.substring(Flow.STATIC.length()));
       } else if (!self) {
         fields.add(id);
       }
@@ -29,7 +31,7 @@ final class Aliases {
       Set<String> returns, List<? extends Flow> values, boolean instance, String owner, Predicate<String> stateful) {
     Set<String> held = new TreeSet<>();
     for (String id : returns) {
-      if (id.startsWith(Flow.STATIC) || id.startsWith(Flow.HELD)) {
+      if (id.startsWith(Flow.STATIC) || id.startsWith(Flow.HELD) || id.startsWith(Flow.SINGLETON)) {
         held.add(id);
       } else if (id.startsWith(Flow.ARG)) {
         int index = Integer.parseInt(id.substring(Flow.ARG.length()));
@@ -45,7 +47,7 @@ final class Aliases {
 
   static boolean returnable(String id) {
     return id.startsWith(Flow.STATIC) || id.startsWith(Flow.FIELD) || id.startsWith(Flow.HELD)
-        || id.startsWith(Flow.ARG);
+        || id.startsWith(Flow.SINGLETON) || id.startsWith(Flow.ARG);
   }
 
   static Set<String> taintOf(List<? extends Flow> values, int from) {

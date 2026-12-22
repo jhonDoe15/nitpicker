@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../typed/typescript-program.mts';
+import { baseIdentifier } from '../../typescript-api/syntax/base-identifier.mts';
 import type { Kind } from './kinds.mts';
 import { kindOfTypeName } from './types.mts';
 
@@ -59,13 +60,7 @@ export function kindOfExpression(expression: Expression): Kind | undefined {
   return ts.isCallExpression(unwrapped) ? kindOfCall(unwrapped) : undefined;
 }
 
-function kindOfCall(call: TypeScript.CallExpression): Kind | undefined {
-  const callee = call.expression;
-  if (!ts.isPropertyAccessExpression(callee)) {
-    return undefined;
-  }
-  const method = callee.name.text;
-  const callText = `${callee.expression.getText()}.${method}`;
+function kindOfNamedCall(callText: string, method: string): Kind | undefined {
   if (callText === 'Map.groupBy') {
     return 'map';
   }
@@ -78,16 +73,20 @@ function kindOfCall(call: TypeScript.CallExpression): Kind | undefined {
   if (ARRAY_PRODUCING_STATICS.has(callText) || ARRAY_PRODUCING_METHODS.has(method)) {
     return 'array';
   }
-  return rootIdentifier(callee) === 'z' ? 'schema' : undefined;
+  return undefined;
 }
 
-function rootIdentifier(expression: Expression): string | undefined {
-  const chain = [expression];
-  for (const current of chain) {
-    if (ts.isPropertyAccessExpression(current) || ts.isCallExpression(current)) {
-      chain.push(current.expression);
-    }
+function kindOfCall(call: TypeScript.CallExpression): Kind | undefined {
+  const callee = call.expression;
+  if (!ts.isPropertyAccessExpression(callee)) {
+    return undefined;
   }
-  const root = chain.at(-1);
-  return root !== undefined && ts.isIdentifier(root) ? root.text : undefined;
+  const named = kindOfNamedCall(
+    `${callee.expression.getText()}.${callee.name.text}`,
+    callee.name.text,
+  );
+  if (named !== undefined) {
+    return named;
+  }
+  return baseIdentifier(callee)?.text === 'z' ? 'schema' : undefined;
 }

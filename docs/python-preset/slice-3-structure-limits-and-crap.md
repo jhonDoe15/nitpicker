@@ -9,7 +9,7 @@ Part of the [Python preset guide](../python-preset.md).
   file or folder already over a limit fails only when it grows, and a folder moved to a new path is
   matched to its old path.
 - **Rules.** The shared structure rule (`shared/rules/structure.mts`) and CRAP rule
-  (`shared/rules/crap.mts`) run on Python with the TypeScript and Java ids, limits and messages:
+  (`shared/rules/test-quality/crap.mts`) run on Python with the TypeScript and Java ids, limits and messages:
   `function-lines-limit` (50), `function-statements-limit` (15), `function-control-nesting-limit`
   (2), `function-parameters-limit` (3), `crap-score-limit` (9, `thresholds.crapLimit` overrides it)
   and `crap-coverage-unknown`. `shared/policy.mts` marks them enforced for Python and

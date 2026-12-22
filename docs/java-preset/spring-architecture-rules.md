@@ -6,13 +6,12 @@ Spring projects (same detection as the Spring ruleset: `spring-context` or `spri
 compile classpath, `spring: true` in the manifest) also get nitpicker's own ArchUnit rules, and so
 does a module with `jmolecules-ddd` on its main compile classpath (for the aggregate rules below). They are
 separate from the project's own `*ArchTest` classes of slice 4 and need nothing from the project:
-the init script's `nitpickerSpringArch` task resolves ArchUnit 1.5.1 (Apache-2.0) and ASM's
-`asm-analysis` 9.9 (BSD-3-Clause), both pinned in the `pinned` map, into its own configuration, compiles the rule classes in
-[`languages/java/gradle/archunit/`](../../languages/java/gradle/archunit/) with the JDK that runs Gradle
-and runs them once, in one separate JVM, over the compiled main and test classes. That is one extra
-JVM per side (base and head), a few seconds. The compiled rule classes are cached in the Gradle
-user home (`caches/nitpicker/spring-arch/<hash>`, keyed by the rule sources, the ArchUnit version
-and the JDK), so `javac` runs only the first time. The report is `build/nitpicker/spring-arch.json`
+the init script's `nitpickerSpringArch` task runs them on nitpicker's Rust engine (`spring-arch`), which reads
+the compiled main and test classes and the compile class path without a JVM. The rules were written first as
+ArchUnit classes in [`languages/java/gradle/archunit/`](../../languages/java/gradle/archunit/), which stay as the
+reference the engine is compared with. When the engine is off, missing, cannot read the JDK or fails, the rules do
+not run: the report stays empty and the run says so in one notice (see
+[troubleshooting](../troubleshooting.md#a-step-did-not-run-because-the-engine-is-off-missing-or-failed)). The report is `build/nitpicker/spring-arch.json`
 (format in [internals.md](../internals.md)); the manifest then says `springArch: true`, and a
 manifest that says so without the report is a tool error. Maven builds run these rules too (see
 [Maven builds](maven-builds.md)) and write the report to `target/nitpicker/spring-arch.json`.
@@ -45,8 +44,8 @@ run (the maintainers decided this in #3900).
 
 | Rule                      | Fails when                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `spring-layout`           | a class sits directly in the root package (only `@SpringBootApplication`, `@Configuration` and `@ConfigurationProperties` classes and a `SpringBootServletInitializer` subclass may), or in a root sub-package named by layer: `controller(s)`, `service(s)`, `repository`/`repositories`, `entity`/`entities`, `model(s)`, `dto(s)`, `dao(s)`, `util(s)`, `common`, `web`, `api`, `rest`, `resource(s)`, `persistence`, `domain`, `mapper(s)`, `exception(s)`, `adapter(s)`, `application`, `infrastructure`, `infra`, `port(s)`, `usecase(s)`, `helper(s)` |
-| `spring-feature-boundary` | a class uses a class from a sub-package of another root package (`orders.internal.X` from `billing`); the classes directly in the other package are fine                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `spring-layout`           | a class sits directly in the root package (only `@SpringBootApplication`, `@Configuration` and `@ConfigurationProperties` classes and a `SpringBootServletInitializer` subclass may), or in a root sub-package named by layer: `controller(s)`, `service(s)`, `repository`/`repositories`, `entity`/`entities`, `model(s)`, `dto(s)`, `dao(s)`, `util(s)`, `common`, `web`, `api`, `rest`, `resource(s)`, `persistence`, `domain`, `mapper(s)`, `exception(s)`, `adapter(s)`, `application`, `infrastructure`, `infra`, `port(s)`, `usecase(s)`, `helper(s)`, `db`, `database` |
+| `spring-feature-boundary` | a class uses a class from a sub-package of another root package (`orders.internal.X` from `billing`); the classes directly in the other package are fine; not reported: a top-level `config` or `configuration` wiring class (and its nested and anonymous classes) in a package named `config` or `configuration`, and a target that resolves to a generated source path (see [Generated sources](generated-sources.md)); a generated target needs a resolved path, since no marker-header check runs on it                                                 |
 | `spring-shared-pure`      | a `shared` class is a Spring bean (`@Component` and its stereotypes, `@Configuration`) or an `@Entity`, or depends on a class in any other root package                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 **Layering.**
@@ -97,8 +96,7 @@ instance per injection point, often meant), a custom scope it cannot model (`@Sc
 `spring-request-state` follows request data through the compiled code (bytecode dataflow with
 [ASM](https://asm.ow2.io), BSD-3-Clause, added to the rule runner only). Request data is every
 parameter of a handler method (`@RequestMapping` and its shortcuts, `@MessageMapping`,
-`@SubscribeMapping`, `@SchemaMapping`, `@BatchMapping`, `@KafkaListener`, `@KafkaHandler`,
-`@RabbitListener`, `@RabbitHandler`, `@JmsListener`, `@ModelAttribute`, `@InitBinder`,
+`@SubscribeMapping`, `@SchemaMapping`, `@BatchMapping`, `@ModelAttribute`, `@InitBinder`,
 `@ExceptionHandler`, also when the annotation sits on the interface or superclass method the handler
 overrides, as in a generated `XApi` interface), any parameter annotated `@RequestParam`,
 `@PathVariable`, `@RequestBody`, `@RequestHeader`, `@CookieValue`, `@RequestPart`,
@@ -122,13 +120,29 @@ field, an array element or a collection, map (also `MultiValueMap`, `HttpHeaders
 `Map.Entry`, `ListIterator`, `AtomicReference` or `StringBuilder` mutator. A call on a static field
 whose value is an instance of one of the project's own classes (`Services.audit.record(id)`) is not a
 store into that field, even when that object keeps the value; a static collection or map that is
-filled, or a static field that is assigned, is.
+filled, or a static field that is assigned, is. A map that such a static singleton holds, reached
+through its field or a getter (`Services.registry.rows().put(key, status)`), reports only when request
+data picks the key of a keyed write (`put`, `putAll`, `putIfAbsent`, `compute`, `computeIfAbsent`,
+`computeIfPresent`, `merge`, `replace`, `setProperty`): a constant key is process-wide state the
+singleton shares on purpose, a request-derived key can serve one caller's value to another. Other
+writes into what such a singleton holds (a list it keeps, a field of it) do not report.
 
 Constructors, static initializers, `@PostConstruct`, `afterPropertiesSet`, `@Bean` methods and
 injection methods (`@Autowired`, `@Inject`, `@Resource`) are set-up and never report. In set-up methods
 other than constructors, and in the start-up hooks `ApplicationRunner.run`, `CommandLineRunner.run` and
 `SmartInitializingSingleton.afterSingletonsInstantiated`, what the code reads from `RequestContextHolder` or
-`SecurityContextHolder` is not request data either. An injected field never reports (a Kotlin `@Autowired lateinit var` set through its setter). Also fine: a
+`SecurityContextHolder` is not request data either.
+The start-up hooks are matched by name and parameter count on an instance method of a class of that
+type. A message listener (`@KafkaListener`, `@RabbitListener`, `@JmsListener` and the other broker
+listeners) is not a request, so its parameters are not request data unless they carry one of the
+request annotations above. A method whose mapping path, written on its own mapping annotation or its
+class's, has a whole segment `admin` or `management` in any case (`@RequestMapping("/admin/settings")`,
+not `/administrators`) is an operator's endpoint, and what it writes (reloaded configuration) is not
+request data; a composed mapping annotation's default path does not count. An injected field never
+reports (a Kotlin `@Autowired lateinit var` set through its setter). Also fine: a map field whose value
+type is a meter or throttle (a Micrometer meter, a Bucket4j `Bucket`, a Guava or Resilience4j
+`RateLimiter`, a `Semaphore`, an `AtomicInteger`, `AtomicLong` or `LongAdder`), where request data only
+picks the key; a
 local collection, a counter that only counts (`AtomicLong.incrementAndGet()`), a cache call
 (`Cache.put`, `@Cacheable`), a `ThreadLocal`, a field of a primitive, boxed or enum type (a flag or a
 running total), a field whose type only a per-use bean (`@RequestScope`, prototype, also declared
@@ -137,7 +151,9 @@ of a bean class that a handler builds and uses locally, and an element a predica
 `anyMatch`, ...) only compared with request data. A Kotlin `suspend` handler's `Continuation`
 parameter is not request data, and locals the coroutine state machine saves keep their own data.
 Shared classes are the classes `spring-scope-capture` treats as singletons, the types a singleton
-`@Bean` method returns and the project classes it constructs (for a project return type also its
+`@Bean` method returns and the project classes of that type it constructs (an object of another type
+that the method or its lambdas build, such as a principal made per request, is not shared, and a helper
+it hands the bean is reached through the bean's field; for a project return type also its
 subclasses that are not components themselves), classes named in `@Import`, `@WebFilter`,
 `@WebServlet` and `@WebListener` classes, enums, Kotlin `object`s, and every superclass of these.
 A registry keyed by request data (in-flight keys, per-key locks, pending replies, an unbounded memo

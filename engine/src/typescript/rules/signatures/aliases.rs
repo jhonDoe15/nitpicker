@@ -3,7 +3,8 @@
 use super::copies::{is_object_assign, is_reassigned_from_call, writes};
 use super::mutations::{Mutation, mutation_at};
 use super::owners::{changed_parameter, is_internal_function};
-use super::{ASSERTION_FORMS, Scope, is_function, name_of, unwrap};
+use super::{Scope, is_function, name_of};
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 use crate::typescript::rules::support::scope::{Def, DefKind};
 use crate::typescript::rules::support::view::Node;
 use std::collections::{HashMap, HashSet};

@@ -1,11 +1,13 @@
 //! Checks on calls into APIs that are unsafe or easy to misuse: Locale, serialization, interrupts, identity maps.
+use crate::engine::nodes::java_kinds::Tag;
 use super::consts::{Const, constant};
 use super::fixes::Fix;
-use super::parts::{arguments, class_of, only_argument, enclosing_class, enclosing_method, name_text, new_keyword, open_paren};
+use super::parts::{arguments, class_of, only_argument, enclosing_class, name_text, new_keyword, open_paren};
 use super::qualify::qualify_type;
 use super::Context;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::java::helpers::enclosing_method;
 
 const LOCALE: &str = "java.util.Locale";
 const WELL_FORMED: &str = " They do not check their arguments for well-formedness. Prefer using Locale.forLanguageTag(String) (which takes in an IETF BCP 47-formatted string) or a Locale.Builder (which throws exceptions when the input is not well-formed).";
@@ -24,7 +26,7 @@ fn locale_fix(context: &Context, node: Node, arguments: &[Node]) -> Vec<Fix> {
 }
 
 pub fn unsafe_locale_usage(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "object_creation_expression" => {
             if node.child_by_field_name("type").is_none() || class_of(context, node).is_none_or(|name| name != LOCALE) {
                 return;
@@ -68,7 +70,7 @@ fn enclosing_exempt(context: &Context, call: Node) -> bool {
 }
 
 pub fn ban_serializable_read(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let name = name_text(context, node);
@@ -109,7 +111,7 @@ fn delegating_cancel(context: &Context, argument: Node) -> bool {
 }
 
 pub fn interruption(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let name = name_text(context, node);
@@ -159,7 +161,7 @@ fn is_identity_map(context: &Context, expression: Node) -> Option<bool> {
 }
 
 pub fn identity_hash_map_usage(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => {
             if !matches!(name_text(context, node), "equals" | "putAll") || node.child_by_field_name("object").is_none() {
                 return;

@@ -1,4 +1,5 @@
 //! CollectionUndefinedEquality: a collection looked up with a type whose `equals` says nothing useful.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::positions::arguments;
 use crate::java::types::model::Type;
@@ -78,7 +79,7 @@ fn match_types(context: &Context, call: Node) -> Option<(Type, Type)> {
 }
 
 pub fn collection_undefined_equality(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let named = call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();

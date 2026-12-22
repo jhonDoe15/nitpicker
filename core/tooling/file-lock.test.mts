@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { temporaryRootMaker } from '../../languages/java/__tests__/temporary-roots.mts';
+import { temporaryRootMaker } from '../test-support/temporary-roots.mts';
 import { acquireFileLock, withWaitedLock } from './file-lock.mts';
 
 const makeRoot = temporaryRootMaker('nitpicker-lock-');

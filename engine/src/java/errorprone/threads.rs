@@ -1,13 +1,16 @@
 //! Checks about threads and the locks around them.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::inference::created_arguments;
-use super::nodes::{enclosing, name_position, position, statements, token};
+use super::nodes::{name_position, position, token};
 use super::Context;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::helpers::{has_modifier, in_interface_or_annotation, modifiers};
 use crate::java::types::expr::Call;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
+use crate::engine::source::ancestor;
 
 /// The type javac calls the receiver of a call: the expression's type, or the declaring class when none is written.
 fn owner_type(call: Node, resolved: &Call) -> String {
@@ -43,7 +46,7 @@ fn is_singleton(context: &Context, class: Node) -> bool {
 }
 
 pub fn thread_local_usage(context: &Context, node: Node) {
-    if node.kind() != "object_creation_expression" {
+    if node.tag() != "object_creation_expression" {
         return;
     }
     let Some(Type::Class(created, _)) = node.child_by_field_name("type").and_then(|kind| context.resolver.type_node(kind)) else { return };
@@ -69,7 +72,7 @@ pub fn thread_local_usage(context: &Context, node: Node) {
 }
 
 pub fn thread_priority_check(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let name = call_name(context, node);
@@ -141,7 +144,7 @@ fn in_loop(node: Node) -> bool {
 }
 
 pub fn wait_not_in_loop(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let name = call_name(context, node);
@@ -156,7 +159,7 @@ pub fn wait_not_in_loop(context: &Context, node: Node) {
     let message = format!("Because of spurious wakeups, {}({}) must always be called in a loop", call.method.name, call.method.shown);
     let mut fixes = Vec::new();
     if !waits_with_timeout(context, &call, &owner) {
-        if let Some(conditional) = enclosing(node, &["if_statement"]).filter(|found| found.child_by_field_name("alternative").is_none()) {
+        if let Some(conditional) = ancestor(node, &["if_statement"]).filter(|found| found.child_by_field_name("alternative").is_none()) {
             let source = context.text(conditional);
             fixes.push(Fix::replace(conditional.start_byte(), conditional.end_byte(), source.replacen("if", "while", 1)));
         }
@@ -182,7 +185,7 @@ fn is_constant(context: &Context, expression: Node) -> bool {
 
 fn returns_constant(context: &Context, method: Node) -> bool {
     let Some(body) = method.child_by_field_name("body") else { return false };
-    let all = statements(body);
+    let all = code_children(body);
     let [only] = all.as_slice() else { return false };
     only.kind() == "return_statement" && named_children(*only).into_iter().find(|part| !part.kind().ends_with("comment")).is_some_and(|value| is_constant(context, value))
 }
@@ -194,7 +197,7 @@ fn is_test_class(context: &Context, class: Node) -> bool {
 }
 
 pub fn input_stream_slow_multibyte_read(context: &Context, node: Node) {
-    if !matches!(node.kind(), "class_declaration" | "object_creation_expression") || (node.kind() == "object_creation_expression" && token(node, "class_body").is_none()) {
+    if !matches!(node.tag(), "class_declaration" | "object_creation_expression") || (node.tag() == "object_creation_expression" && token(node, "class_body").is_none()) {
         return;
     }
     let Some(class) = context.resolver.scope.names.get(&node.id()) else { return };

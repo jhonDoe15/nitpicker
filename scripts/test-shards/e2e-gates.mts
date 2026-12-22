@@ -182,7 +182,9 @@ export function workflowProblems(workflow: unknown, language: string): string[] 
   const shard = `${language}-shard`;
   const plan = `${language}-shard-plan`;
   const jobs = fieldsOf(fieldsOf(workflow)?.['jobs']) ?? {};
-  const others = Object.keys(jobs).filter((name) => ![shard, plan, 'changes'].includes(name));
+  const others = Object.keys(jobs).filter(
+    (name) => ![shard, plan, 'changes', 'engine'].includes(name),
+  );
   const aggregate =
     others.length === 1 && others[0] !== undefined ? jobNamed(jobs, others[0]) : undefined;
   return [

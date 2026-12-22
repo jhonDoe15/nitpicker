@@ -91,32 +91,37 @@ pub struct XPathRules {
     recording: Option<(String, Mutex<Facts>)>,
     /// Per rule: files it ran on, nanoseconds, findings, and the first trouble it met.
     totals: Mutex<BTreeMap<String, (usize, u128, usize, Option<String>)>>,
-    /// Whether `--rules` named `_XPath`; the project's custom Java rules run on the same tree either way.
+    /// Whether `--rules` named `_XPath`; the request's custom Java rules (`custom`) run on the same tree either way.
     named: std::sync::OnceLock<bool>,
+    custom: Option<std::sync::Arc<crate::custom::java::Active>>,
+    /// The comment that suppresses the findings on its line.
+    marker: String,
+    /// Tells the compiled copies of two requests' rules apart.
+    id: u64,
 }
 
 thread_local! {
-    static COMPILED: RefCell<Option<Rc<Vec<Compiled>>>> = const { RefCell::new(None) };
+    static COMPILED: RefCell<crate::engine::request::cache::Kept<Option<Rc<Vec<Compiled>>>>> = const { RefCell::new(crate::engine::request::cache::Kept::new()) };
 }
 
-/// The rules of the `--xpath-rules` file, none without one.
-fn written() -> Option<(&'static str, Vec<Written>)> {
-    let path = crate::engine::settings::text("--xpath-rules")?;
-    let text = std::fs::read_to_string(path).unwrap_or_else(|problem| refuse(&format!("cannot read {path}: {problem}")));
-    Some((path, serde_json::from_str(&text).unwrap_or_else(|problem| refuse(&format!("{path} is no rule list: {problem}")))))
+/// The rules of the request's `--xpath-rules` file, none without one.
+fn written(request: &crate::engine::request::Request) -> Option<(&str, std::sync::Arc<Vec<Written>>)> {
+    let path = request.text("--xpath-rules")?;
+    Some((path, super::rule_file::read(path).unwrap_or_else(|problem| refuse(&problem))))
 }
 
-/// The name and message of each rule of the `--xpath-rules` file.
-pub fn listed() -> Vec<(String, String)> {
-    written().map(|(_, written)| written.into_iter().map(|rule| (rule.name, rule.message)).collect()).unwrap_or_default()
+/// The name and message of each rule of the request's `--xpath-rules` file.
+pub fn listed(request: &crate::engine::request::Request) -> Vec<(String, String)> {
+    written(request).map(|(_, written)| written.iter().map(|rule| (rule.name.clone(), rule.message.clone())).collect()).unwrap_or_default()
 }
 
 impl XPathRules {
     /// The rules of `--xpath-rules` (a JSON list of name, xpath and message), narrowed by `--xpath-only` and the
     /// rule names `--rules` gives.
-    pub fn from_env() -> Option<XPathRules> {
-        let (path, mut written) = written()?;
-        if let Some(only) = crate::java::selection::of("_XPath") {
+    pub fn from_env(request: &crate::engine::request::Request) -> Option<XPathRules> {
+        let (path, parsed) = written(request)?;
+        let mut written = parsed.to_vec();
+        if let Some(only) = crate::java::selection::of(request, "_XPath") {
             if let Some(unknown) = only.iter().find(|name| !written.iter().any(|rule| rule.name == **name)) {
                 refuse(&format!("--xpath-only names {unknown}, which {path} does not list"));
             }
@@ -126,6 +131,9 @@ impl XPathRules {
             if super::coded::port(&rule.port).is_none() {
                 refuse(&format!("rule {} names {}, which has no port", rule.name, rule.port));
             }
+        }
+        for rule in &written {
+            shared_concept(rule);
         }
         let mut held = Vec::new();
         let mut recorded = Facts::default();
@@ -167,18 +175,22 @@ impl XPathRules {
             held.push(reason.filter(|_| rule.vouch));
         }
         let recording = crate::engine::settings::debug_value("xpath-vouched-out").map(|path| (path.to_string(), Mutex::new(recorded)));
-        Some(XPathRules { written, scopes, held, recording, totals: Mutex::new(BTreeMap::new()), named: Default::default() })
+        Some(XPathRules::made((written, scopes, held), recording, request))
     }
 
     /// No XPath rules: the tree is built for the custom Java rules alone.
-    pub fn none() -> XPathRules {
-        let (written, scopes, held) = (Vec::new(), Vec::new(), Vec::new());
-        XPathRules { written, scopes, held, recording: None, totals: Mutex::new(BTreeMap::new()), named: Default::default() }
+    pub fn none(request: &crate::engine::request::Request) -> XPathRules {
+        XPathRules::made((Vec::new(), Vec::new(), Vec::new()), None, request)
+    }
+
+    fn made((written, scopes, held): (Vec<Written>, Vec<Scope>, Vec<Option<String>>), recording: Option<(String, Mutex<Facts>)>, request: &crate::engine::request::Request) -> XPathRules {
+        let (totals, custom, id) = (Mutex::new(BTreeMap::new()), request.custom_java.clone(), crate::engine::request::cache::next_number());
+        XPathRules { written, scopes, held, recording, totals, named: Default::default(), custom, marker: super::suppress::marker_of(request), id }
     }
 
     fn compiled(&self) -> Rc<Vec<Compiled>> {
         COMPILED.with(|slot| {
-            slot.borrow_mut()
+            crate::engine::request::cache::for_request(slot, self.id)
                 .get_or_insert_with(|| {
                     Rc::new(
                         self.written
@@ -186,7 +198,7 @@ impl XPathRules {
                             .map(|rule| Compiled {
                                 name: rule.name.clone(),
                                 message: rule.message.clone(),
-                                port: super::coded::port(&rule.port),
+                                port: super::coded::port(&rule.port).or_else(|| shared_concept(rule)),
                                 last: rule.port == super::coded::suppressions::CLASS,
                                 values: rule.properties.iter().map(|(name, property)| (name.clone(), property.value.clone())).collect(),
                                 query: Parser::parse(&rule.xpath, rule.properties.keys().cloned().collect()).map(|(query, _)| query),
@@ -246,7 +258,7 @@ impl FileRule for XPathRules {
     }
     fn selected(&self, only: Option<&[String]>) -> bool {
         let named = *self.named.get_or_init(|| only.is_some_and(|ids| ids.iter().any(|id| id == self.id())));
-        named || crate::custom::java::active()
+        named || crate::custom::java::active(self.custom.as_deref())
     }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
@@ -259,7 +271,7 @@ impl FileRule for XPathRules {
         if tree.nodes.is_empty() {
             return;
         }
-        let quiet = super::suppress::Suppressions::of(file);
+        let quiet = super::suppress::Suppressions::of(file, &self.marker);
         let machine = Machine::new(&tree, file, &resolver);
         let root = Item::Node(0);
         let mut local: Vec<(usize, u128, usize, Option<String>)> = Vec::new();
@@ -267,7 +279,7 @@ impl FileRule for XPathRules {
         let usages = std::cell::OnceCell::new();
         let flow = std::cell::OnceCell::new();
         let mut last = None;
-        crate::custom::java::run(&machine, out);
+        crate::custom::java::run(self.custom.as_deref(), &machine, out);
         for (at, (rule, scope)) in rules.iter().zip(&self.scopes).enumerate().filter(|_| named) {
             if !scope.covers(&file.path) || rule.last {
                 last = last.or(rule.last.then_some(at).filter(|_| scope.covers(&file.path)));
@@ -396,6 +408,13 @@ impl FileRule for XPathRules {
     }
 }
 
+/// The shared concept that answers a rule of nitpicker's own in place of its query. A vouched rule, one of the
+/// project's own rulesets or one the project overrides, keeps its query: only a query can be vouched for.
+fn shared_concept(rule: &Written) -> Option<super::coded::Port> {
+    let named = rule.properties.get(crate::java::context::concepts::PROPERTY).filter(|_| !rule.vouch)?;
+    crate::java::context::concepts::port(&named.value).or_else(|| refuse(&format!("rule {} names the unknown concept {}", rule.name, named.value)))
+}
+
 /// Whether `violationSuppressXPath` drops a finding on `item`. PMD drops the finding as well when the query fails
 /// (it records a processing error and keeps the rule's other findings), so a failure counts as a hit here:
 /// an error, or an item that is not a node (`string(...) = 'x'` is a boolean, which PMD refuses).
@@ -448,6 +467,5 @@ fn formatted(pattern: &str, image: Option<&str>) -> String {
 }
 
 fn refuse(problem: &str) -> ! {
-    eprintln!("nitpicker-engine: {problem}");
-    std::process::exit(2)
+    crate::engine::stop::stop(2, &format!("nitpicker-engine: {problem}"))
 }

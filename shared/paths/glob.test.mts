@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { containedPath } from './contained-path.mts';
+import { containedPath, insideFolder } from './contained-path.mts';
 import { globMatcher, globToRegExpSource, literalPrefix } from './glob.mts';
 
 const CASES = [
@@ -133,5 +133,16 @@ describe('literal glob prefixes', () => {
 
     expect(misses).toEqual([]);
     expect(values.every((value) => globs.some((glob) => globMatcher(glob).test(value)))).toBe(true);
+  });
+});
+
+describe('insideFolder', () => {
+  it('resolves a name under the folder and names the file and folder when it leaves it', () => {
+    expect(insideFolder('project-root', 'a.txt', 'The report')).toBe(
+      path.resolve('project-root', 'a.txt'),
+    );
+    expect(() => insideFolder('project-root', '../a.txt', 'The report')).toThrow(
+      'The report ../a.txt is outside project-root',
+    );
   });
 });

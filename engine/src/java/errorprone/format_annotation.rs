@@ -1,4 +1,5 @@
 //! FormatStringAnnotation, with `StrictFormatStringValidation`: what may be passed as the `@FormatString` argument.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::consts::{Const, constant};
@@ -12,6 +13,7 @@ use crate::engine::source::{children, named_children, parent};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::{Method, Type};
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::ancestor_until;
 
 const FORMAT_METHOD: &str = "com.google.errorprone.annotations.FormatMethod";
 const FORMAT_STRING: &str = "com.google.errorprone.annotations.FormatString";
@@ -27,18 +29,6 @@ fn marked(names: Option<&Vec<String>>) -> bool {
 
 fn is_format_method(method: &Method) -> bool {
     method.detail.annotations.iter().any(|name| name == FORMAT_METHOD)
-}
-
-fn enclosing_method(node: Node) -> Option<Node> {
-    let mut current = parent(node);
-    while let Some(at) = current {
-        match at.kind() {
-            "method_declaration" | "constructor_declaration" => return Some(at),
-            "lambda_expression" | "class_body" => return None,
-            _ => current = parent(at),
-        }
-    }
-    None
 }
 
 /// `isFormatStringParameter`: a `String` parameter of a `@FormatMethod` that is marked, or is its first `String`
@@ -64,7 +54,7 @@ fn shown_types(types: &[Type]) -> String {
 
 fn parameter_rule(context: &Context, format: Node, name: Node, arguments: &[Node]) -> Option<String> {
     let invalid = || Some(format!("Format strings must be compile time constants or parameters annotated @FormatString: {}", printed(context.file, format)));
-    let Some(method) = enclosing_method(name) else { return invalid() };
+    let Some(method) = ancestor_until(name, &["method_declaration", "constructor_declaration"], &["lambda_expression", "class_body"]) else { return invalid() };
     let Some((_, declared)) = declared_method(context, method) else { return None };
     let position = super::hierarchy::formals(method).iter().position(|formal| formal.child_by_field_name("name").is_some_and(|written| written.id() == name.id()))?;
     if !is_format_string_parameter(declared, position) {
@@ -343,7 +333,7 @@ fn preferred_name(node: Node) -> usize {
 }
 
 pub fn format_string_annotation(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => {
             if let Some(resolved) = context.resolver.resolve_call(node) {
                 invocation(context, node, &resolved.method);

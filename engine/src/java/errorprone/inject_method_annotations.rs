@@ -1,4 +1,5 @@
 //! QualifierOrScopeOnInjectMethod and QualifierWithTypeUse.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::inject_checks::{annotations_of, is_one_of, is_qualifier, is_scope, INJECT, PROVIDES, QUALIFIERS};
 use super::inject_more::{listed_targets, TARGET};
@@ -9,7 +10,7 @@ use crate::java::types::model::target;
 use tree_sitter::Node;
 
 pub fn qualifier_or_scope_on_inject_method(context: &Context, method: Node) {
-    if !matches!(method.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") {
+    if !matches!(method.tag(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") {
         return;
     }
     let annotations = annotations_of(method);
@@ -45,7 +46,7 @@ pub fn qualifier_or_scope_on_inject_method(context: &Context, method: Node) {
 }
 
 pub fn qualifier_with_type_use(context: &Context, class: Node) {
-    if class.kind() != "annotation_type_declaration" {
+    if class.tag() != "annotation_type_declaration" {
         return;
     }
     let annotations = annotations_of(class);

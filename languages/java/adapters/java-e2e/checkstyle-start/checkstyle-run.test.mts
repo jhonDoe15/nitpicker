@@ -71,6 +71,7 @@ describe('a Checkstyle run', () => {
         { name: 'checkstyle-config', ran: 'checkstyle' },
       ],
       rows: [`${NAMING} A.java:2:5 a`, `${NAMING} B.java:4:0 b`],
+      notices: [],
       folders: [project, reportDirectory],
     });
   });

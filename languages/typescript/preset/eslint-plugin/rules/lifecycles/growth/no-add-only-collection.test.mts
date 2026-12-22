@@ -12,6 +12,7 @@ const bad = (build: Build, body: string) => ({ ...build(body), errors: [{ messag
 tester.run('no-add-only-collection', rule, {
   valid: [
     { filename, code: 'class Collector { parts = []; add(x) { this.parts.push(x); } }' },
+    { filename, code: 'export default class { parts = []; add(x) { this.parts.push(x); } }' },
     inClass(
       'map = new Map(); open(id) { this.map.set(id, 1); } reset() { const { map } = this; map.clear(); }',
     ),

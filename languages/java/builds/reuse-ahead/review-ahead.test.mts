@@ -14,8 +14,11 @@ import {
   stopReuseAhead,
 } from './reuse-ahead.mts';
 import { REQUEST_FILE, RESULT_FILE, SILENCE_LIMIT_MS, STATUS_FILE } from './reuse-files.mts';
-import { reuseRequest, reviewRequest, sourceStamps } from './reuse-request.mts';
-import { startGradleReuse } from './reuse-start.mts';
+import { REVIEW_PART, reuseRequest, reviewRequest, sourceStamps } from './reuse-request.mts';
+import { startGradleReuse, startMavenReview } from './reuse-start.mts';
+import { mavenReportProjects } from '../java-modules.mts';
+import { MAVEN_REPORT_DIRECTORY } from '../../maven/typed/maven-values.mts';
+import { readOptions } from '../../adapters/options/java-read-options.mts';
 import {
   createReuseProjects,
   JAVA_ROOT,
@@ -211,7 +214,7 @@ describe('policy options that do not survive JSON', () => {
     const projects = [{ ...PROJECTS[0], bare }];
 
     expect(JSON.parse(reviewRequest(root, { projects, kotlin: true, policy }) ?? '{}')).toEqual({
-      part: 'review',
+      part: REVIEW_PART,
       projectRoot: root,
       kotlin: true,
       projects: [{ ...PROJECTS[0], bare: { depth: 2, parent: null } }],
@@ -246,6 +249,32 @@ describe('starting the review child from a Gradle report', () => {
     expect(calls).toEqual([]);
     expect(findings).toHaveLength(50);
   });
+
+  it('leaves the review to the process that asks for it when its policy cannot go to a child process', () => {
+    const files = Object.fromEntries(
+      Array.from({ length: 50 }, (_, index) => [
+        `${JAVA_ROOT}/shop/Walker${String(index)}.java`,
+        WALKER.replace('class Walker', `class Walker${String(index)}`),
+      ]),
+    );
+    const root = project(files);
+    mkdirSync(path.join(root, TEST_ROOT), { recursive: true });
+    const report = {
+      modules: [{ key: 'root', dir: '', reportRoot: '', manifest: { sourceRoots: [JAVA_ROOT] } }],
+    };
+    const projects = [{ ...PROJECTS[0], testSourceRoots: [] }];
+    const calls: Inputs[] = [];
+
+    startGradleReuse(root, report, { policy: { exclude: [undefined] } });
+
+    const findings = reviewRulesAhead(
+      root,
+      { projects, kotlin: false, policy: { neverReturns: [] } },
+      inProcess(calls),
+    );
+    expect(calls).toHaveLength(1);
+    expect(findings).toHaveLength(50);
+  });
 });
 
 describe('the part an ahead run computes', () => {
@@ -258,5 +287,64 @@ describe('the part an ahead run computes', () => {
       reviewPart(reviewRuleFindings(root, { ...inputsWith(), projects: PROJECTS })),
     );
     expect(computeAheadPart(reuse)).toEqual(computeReusePart(reuse));
+  });
+});
+
+describe('starting the review child from the Maven module reports', () => {
+  function mavenProject(modules: readonly string[]): string {
+    const files = Object.fromEntries(
+      Array.from({ length: 50 }, (_, index) => [
+        path.join(
+          modules[index % modules.length] ?? '',
+          `${JAVA_ROOT}/shop/Walker${String(index)}.java`,
+        ),
+        WALKER.replace('class Walker', `class Walker${String(index)}`),
+      ]),
+    );
+    const manifests = Object.fromEntries(
+      modules.map((module) => [
+        path.join(module, MAVEN_REPORT_DIRECTORY, 'manifest.json'),
+        JSON.stringify({
+          sourceRoots: [JAVA_ROOT],
+          testSourceRoots: [TEST_ROOT],
+          published: false,
+        }),
+      ]),
+    );
+    return project({ ...files, ...manifests });
+  }
+
+  it.each([
+    ['a reactor of two modules', ['shop-a', 'shop-b']],
+    ['a single module at the root', ['']],
+  ])('takes the child result for the projects the report reads, in %s', (_, modules) => {
+    const root = mavenProject(modules);
+    const moduleDirs = modules.map((module) => path.join(root, module));
+    const calls: Inputs[] = [];
+    const policy = { exclude: ['**/Walker7.java'], completeBuild: true };
+
+    startMavenReview(root, moduleDirs, policy);
+
+    const findings = reviewRulesAhead(
+      root,
+      {
+        projects: mavenReportProjects(root, moduleDirs, MAVEN_REPORT_DIRECTORY),
+        kotlin: false,
+        policy: { ...readOptions(policy), reportDirectory: MAVEN_REPORT_DIRECTORY },
+      },
+      inProcess(calls),
+    );
+    expect(calls).toEqual([]);
+    expect(findings).toHaveLength(49);
+  });
+
+  it('starts nothing when the module reports cannot be read', () => {
+    const root = project({ [`${JAVA_ROOT}/shop/A.java`]: 'package shop;\nclass A {}\n' });
+    const calls: Inputs[] = [];
+
+    startMavenReview(root, [path.join(root, 'missing')]);
+
+    expect(reviewRulesAhead(root, inputsWith(), inProcess(calls))).toEqual([]);
+    expect(calls).toEqual([inputsWith()]);
   });
 });

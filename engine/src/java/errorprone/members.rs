@@ -1,10 +1,12 @@
 //! Class members in the order javac keeps them, and checks on that order.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::fix_helpers::{add_modifiers, qualify_type, remove_modifiers};
 use crate::engine::source::{children, named_children};
 use std::collections::HashMap;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::ancestors;
 
 pub const BODIES: &[&str] = &["class_body", "interface_body", "enum_body", "annotation_type_body"];
 
@@ -27,7 +29,7 @@ pub fn members<'t>(body: Node<'t>) -> Vec<Node<'t>> {
 
 pub fn is_method(member: Node) -> bool {
     matches!(
-        member.kind(),
+        member.tag(),
         "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "annotation_type_element_declaration"
     )
 }
@@ -41,7 +43,7 @@ fn method_key<'f>(context: &'f Context, method: Node) -> &'f str {
 }
 
 pub fn ungrouped_overloads(context: &Context, node: Node) {
-    if !BODIES.contains(&node.kind()) {
+    if !BODIES.contains(&node.tag()) {
         return;
     }
     let list = members(node);
@@ -122,22 +124,15 @@ fn grouping_fix(context: &Context, list: &[Node], indices: &[usize]) -> Fix {
 }
 
 fn in_generated_class(context: &Context, node: Node) -> bool {
-    let mut current = crate::engine::source::parent(node);
-    while let Some(at) = current {
-        if matches!(at.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration")
+    ancestors(node).any(|at| {
+        matches!(at.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration")
             && super::hierarchy::has_annotation(context, at, "Generated")
-        {
-            return true;
-        }
-        current = crate::engine::source::parent(at);
-    }
-    false
+    })
 }
-
 pub fn missing_override(context: &Context, node: Node) {
     use super::hierarchy::{declared_method, formals, has_annotation, simple_name, super_method};
     use crate::java::types::model::flag;
-    if node.kind() != "method_declaration" || crate::java::helpers::has_modifier(node, "static") || has_annotation(context, node, "Override") {
+    if node.tag() != "method_declaration" || crate::java::helpers::has_modifier(node, "static") || has_annotation(context, node, "Override") {
         return;
     }
     let Some(name) = node.child_by_field_name("name") else { return };
@@ -165,7 +160,7 @@ const UTILITY: &str = "Classes which are not intended to be instantiated should 
 
 pub fn private_constructor_for_utility_class(context: &Context, node: Node) {
     use crate::java::helpers::has_modifier;
-    if node.kind() != "class_declaration" || has_modifier(node, "abstract") {
+    if node.tag() != "class_declaration" || has_modifier(node, "abstract") {
         return;
     }
     if node.child_by_field_name("superclass").is_some() || node.child_by_field_name("interfaces").is_some() {
@@ -359,7 +354,7 @@ fn lombok_canonical(context: &Context, record: Node) -> bool {
 }
 
 pub fn inconsistent_overloads(context: &Context, node: Node) {
-    if !BODIES.contains(&node.kind()) {
+    if !BODIES.contains(&node.tag()) {
         return;
     }
     let mut order: Vec<&str> = Vec::new();
@@ -446,7 +441,7 @@ fn other_return(context: &Context, node: Node) -> bool {
 }
 
 pub fn builder_return_this(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" || crate::java::helpers::has_modifier(node, "static") {
+    if node.tag() != "method_declaration" || crate::java::helpers::has_modifier(node, "static") {
         return;
     }
     let (Some(body), Some(name)) = (node.child_by_field_name("body"), node.child_by_field_name("name")) else { return };
@@ -536,7 +531,7 @@ pub(super) fn hidden(node: Node) -> bool {
 const EFFECTIVELY_PRIVATE: &str = "This declaration has public or protected modifiers, but is effectively private.";
 
 pub fn effectively_private(context: &Context, node: Node) {
-    let kind = node.kind();
+    let kind = node.tag();
     let method = matches!(kind, "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "annotation_type_element_declaration");
     let field = matches!(kind, "field_declaration" | "constant_declaration");
     if !method && !field && !TYPES.contains(&kind) {

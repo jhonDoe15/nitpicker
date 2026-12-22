@@ -6,14 +6,14 @@ import {
   commitBranch,
   gate,
   createWorkspace,
-  goRepository,
+  committedRepository,
   newFindings,
   newMessages,
   removeWorkspace,
   temporaryDirectory,
   toolErrorMessages,
   toolErrors,
-} from './test-support/go-e2e-support.mts';
+} from '../../../../core/test-support/gate-repository.mts';
 import {
   BASE_FILES,
   DISCOUNT,
@@ -53,7 +53,7 @@ describe.skipIf(!goE2eEnabled)('Go preset project setups end to end', () => {
   let project: string;
   beforeAll(() => {
     workspace = createWorkspace();
-    project = goRepository(workspace, {
+    project = committedRepository(workspace, {
       ...BASE_FILES,
       'shop/padded.go': GOFUMPT_ONLY.replace('Rounded', 'Padded'),
     });
@@ -84,8 +84,8 @@ describe.skipIf(!goE2eEnabled)('Go preset project setups end to end', () => {
     vi.unstubAllEnvs();
   });
 
-  it('fails a new unit test slower than the unit budget', () => {
-    const result = gate(project, 'slow');
+  it('fails a new unit test slower than the unit budget', async () => {
+    const result = await gate(project, 'slow');
     expect(newFindings(result)).toEqual(['test-runtime/slow-test shop/slow_test.go']);
     expect(
       newMessages(result).map((message) => message.replace(/took \d+\.\d s/u, 'took N s')),
@@ -101,28 +101,28 @@ describe.skipIf(!goE2eEnabled)('Go preset project setups end to end', () => {
       'checks the merge base with the formatter the change adopts, so untouched files stay quiet',
       'adopt-gofumpt',
     ],
-  ])('%s', (_title, branch) => {
-    expect(newFindings(gate(project, branch))).toEqual([]);
+  ])('%s', async (_title, branch) => {
+    expect(newFindings(await gate(project, branch))).toEqual([]);
   });
 
-  it('keeps the unit budget for a test that reads testing.Short() without skipping', () => {
-    expect(newFindings(gate(project, 'short-no-skip'))).toEqual([
+  it('keeps the unit budget for a test that reads testing.Short() without skipping', async () => {
+    expect(newFindings(await gate(project, 'short-no-skip'))).toEqual([
       'test-runtime/slow-test shop/discarded_test.go',
       'test-runtime/slow-test shop/logged_test.go',
     ]);
   });
 
-  it('follows gofumpt when the golangci-lint config enables it', () => {
-    const result = gate(project, 'gofumpt');
+  it('follows gofumpt when the golangci-lint config enables it', async () => {
+    const result = await gate(project, 'gofumpt');
     expect(newFindings(result)).toEqual(['gofumpt/format shop/rounded.go']);
     expect(newMessages(result)).toEqual([
       "File is not formatted with gofumpt (the project's formatter, from .golangci.yml). Run `nitpicker --fix`, or format the file with `gofumpt -w <file>`.",
     ]);
   });
 
-  it('reports a missing Go toolchain as a tool error', () => {
+  it('reports a missing Go toolchain as a tool error', async () => {
     vi.stubEnv('PATH', pathWithoutGo(workspace));
-    const result = gate(project, 'no-go');
+    const result = await gate(project, 'no-go');
     expect(toolErrors(result)).toEqual(['go/go-missing .', 'go/go-missing .']);
     expect(toolErrorMessages(result)).toEqual([GO_NOT_FOUND, GO_NOT_FOUND]);
   });

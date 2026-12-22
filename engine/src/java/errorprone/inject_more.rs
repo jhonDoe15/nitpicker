@@ -1,7 +1,9 @@
 //! More checks on `@Inject` and scope annotations: JavaxInjectOnFinalField, InjectOnConstructorOfAbstractClass,
 //! InjectedConstructorAnnotations, InjectScopeAnnotationOnInterfaceOrAbstractClass and InjectInvalidTargetingOnScopingAnnotation.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
-use super::inject_checks::{annotation_class, annotations_of};
+use super::gradle_managed::in_gradle_managed_type;
+use super::inject_checks::{annotation_class, annotations_of, is_one_of};
 use super::nodes::name_position;
 use super::shape::is_class;
 use super::Context;
@@ -16,11 +18,7 @@ const COMPONENTS: [&str; 5] = ["dagger.Component", "dagger.Subcomponent", "dagge
 pub(super) const TARGET: &str = "java.lang.annotation.Target";
 
 fn is_annotation(node: Node) -> bool {
-    matches!(node.kind(), "annotation" | "marker_annotation")
-}
-
-fn is_one_of(context: &Context, annotation: Node, names: &[&str]) -> bool {
-    annotation_class(context, annotation).is_some_and(|class| names.contains(&class.as_str()))
+    matches!(node.tag(), "annotation" | "marker_annotation")
 }
 
 /// The declaration an annotation is written on: javac's `getParentPath().getParentPath()` of the annotation.
@@ -50,11 +48,11 @@ pub fn javax_inject_on_final_field(context: &Context, annotation: Node) {
 }
 
 pub fn inject_on_constructor_of_abstract_class(context: &Context, method: Node) {
-    if method.kind() != "constructor_declaration" {
+    if method.tag() != "constructor_declaration" {
         return;
     }
     let Some(class) = parent(method).and_then(parent).filter(|class| is_class(*class)) else { return };
-    if !has_modifier(class, "abstract") {
+    if !has_modifier(class, "abstract") || in_gradle_managed_type(context, method) {
         return;
     }
     let Some(annotation) = annotations_of(method).into_iter().find(|annotation| is_one_of(context, *annotation, &INJECT)) else { return };
@@ -80,7 +78,7 @@ fn is_binding_annotation(context: &Context, annotation: Node) -> bool {
 }
 
 pub fn injected_constructor_annotations(context: &Context, method: Node) {
-    if method.kind() != "constructor_declaration" {
+    if method.tag() != "constructor_declaration" {
         return;
     }
     let annotations = annotations_of(method);
@@ -126,7 +124,7 @@ pub(super) fn listed_targets(context: &Context, value: Node, found: &mut Vec<Str
 }
 
 pub fn invalid_targeting_on_scoping_annotation(context: &Context, class: Node) {
-    if class.kind() != "annotation_type_declaration" {
+    if class.tag() != "annotation_type_declaration" {
         return;
     }
     let annotations = annotations_of(class);

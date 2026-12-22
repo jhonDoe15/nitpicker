@@ -85,6 +85,7 @@ public class Case {
     let expected: BTreeSet<Row> = [
         row("NP_ALWAYS_NULL", 4, "Null pointer dereference of e in p.Case$Nested.m()", 2),
         row("NP_ALWAYS_NULL", 5, "Null pointer dereference of s in p.Case$Nested.n()", 1),
+        row("THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION", 4, "Method lists Exception in its throws clause, but it could be more specific.", 3),
     ]
     .into_iter()
     .collect();

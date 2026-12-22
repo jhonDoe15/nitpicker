@@ -30,7 +30,7 @@ const CLONE_SOURCE = [
 
 describe('nitpicker with "preset": "python" and function structure', () => {
   describe('function structure and CRAP', () => {
-    it('gates new structure and CRAP findings, and holds a touched legacy function at its limit unless it grows', () => {
+    it('gates new structure and CRAP findings, and holds a touched legacy function at its limit unless it grows', async () => {
       const root = pythonRepository({
         'structure-data.json': JSON.stringify([fn('value', 4, { complexity: 5 })]),
       });
@@ -45,14 +45,14 @@ describe('nitpicker with "preset": "python" and function structure', () => {
         'coverage-data.json': coverageOf('value', 'fresh'),
       });
       commit(root, 'add new functions, touch the legacy one');
-      const added = run(root);
+      const added = await run(root);
 
       writeFiles(root, {
         'nitpicker.config.json': '{ "preset": "python", "thresholds": { "crapLimit": 40 } }\n',
         'structure-data.json': JSON.stringify([fn('value', 5, { complexity: 5 })]),
       });
       commit(root, 'raise the CRAP limit, grow the legacy function');
-      const grown = run(root);
+      const grown = await run(root);
 
       expect(added.exitCode, added.text).toBe(1);
       expect(enforceable(added)).toEqual([
@@ -90,12 +90,12 @@ describe('nitpicker with "preset": "python" and function structure', () => {
       ]);
     });
   });
-  it('fails on a new duplicate and keeps a moved legacy duplicate baselined', () => {
+  it('fails on a new duplicate and keeps a moved legacy duplicate baselined', async () => {
     const root = pythonRepository({ 'src/demo/a.py': CLONE_SOURCE });
     writeFiles(root, { 'src/demo/b.py': CLONE_SOURCE });
     commit(root, 'copy a module');
 
-    const failed = run(root);
+    const failed = await run(root);
 
     expect(failed.exitCode, failed.text).toBe(1);
     expect(newFindings(failed, 'duplicate-clone')).toEqual([
@@ -129,6 +129,6 @@ describe('nitpicker with "preset": "python" and function structure', () => {
     writeFiles(legacy, { 'src/demo/a.py': `import os\n\n\n${CLONE_SOURCE}` });
     commit(legacy, 'move the legacy duplicate');
 
-    expect(run(legacy).exitCode).toBe(0);
+    expect((await run(legacy)).exitCode).toBe(0);
   });
 });

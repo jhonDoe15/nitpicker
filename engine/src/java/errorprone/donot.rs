@@ -1,4 +1,6 @@
 //! DoNotCall.
+use crate::engine::nodes::java_kinds::Tag;
+use crate::engine::request::cache::for_request;
 use super::fix_helpers::add_modifiers;
 use super::fixes::Fix;
 use super::hierarchy::{closure, declared_method, super_methods};
@@ -45,22 +47,22 @@ fn has_constant_body(_context: &Context, method: Node) -> bool {
 }
 
 thread_local! {
-    static INHERITS: std::cell::RefCell<std::collections::HashMap<String, bool>> = std::cell::RefCell::new(std::collections::HashMap::new());
+    static INHERITS: std::cell::RefCell<crate::engine::request::cache::Kept<std::collections::HashMap<String, bool>>> = const { std::cell::RefCell::new(crate::engine::request::cache::Kept::new()) };
 }
 
 /// Whether a class or one of its supertypes declares a method annotated `@DoNotCall`.
 fn inherits_annotated(context: &Context, class: &str) -> bool {
-    if let Some(known) = INHERITS.with(|cache| cache.borrow().get(class).copied()) {
+    if let Some(known) = INHERITS.with(|cache| for_request(cache, context.project.run).get(class).copied()) {
         return known;
     }
     let index = context.resolver.index;
     let found = index.get(class).is_some_and(|info| info.methods.iter().any(annotated)) || closure(index, class).iter().any(|parent| index.get(parent).is_some_and(|info| info.methods.iter().any(annotated)));
-    INHERITS.with(|cache| cache.borrow_mut().insert(class.to_string(), found));
+    INHERITS.with(|cache| for_request(cache, context.project.run).insert(class.to_string(), found));
     found
 }
 
 pub fn do_not_call_method(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" {
+    if node.tag() != "method_declaration" {
         return;
     }
     let Some(owner) = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, node) else { return };
@@ -313,11 +315,11 @@ fn reference_call(context: &Context, node: Node) -> Option<Call> {
 }
 
 pub fn do_not_call_use(context: &Context, node: Node) {
-    if node.kind() == "variable_declarator" {
+    if node.tag() == "variable_declarator" {
         through_declaration(context, node);
         return;
     }
-    let call = match node.kind() {
+    let call = match node.tag() {
         "method_invocation" => context.resolver.resolve_call(node),
         "method_reference" => reference_call(context, node),
         _ => None,

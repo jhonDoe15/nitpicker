@@ -47,12 +47,25 @@ function relative(module: MavenModule, roots: readonly string[]): unknown {
   return relativeRoots(module, roots);
 }
 
+function outsideRootsOf(module: MavenModule): Readonly<Record<string, unknown>> {
+  const outside = rootsOf(module, 'outsideSourceRoots');
+  return outside.length === 0 ? {} : { outsideSourceRoots: relative(module, outside) };
+}
+
 export function moduleSourceRoots(module: MavenModule): Readonly<Record<string, unknown>> {
   return {
     sourceRoots: relative(module, rootsOf(module, 'sourceRoots')),
     kotlinSourceRoots: relative(module, kotlinOnly(module, 'sourceRoots')),
     testSourceRoots: relative(module, rootsOf(module, 'testSourceRoots')),
     kotlinTestSourceRoots: relative(module, kotlinOnly(module, 'testSourceRoots')),
+  };
+}
+
+/** The roots of a module that its manifest lists and the source-only review rules read. */
+export function moduleReviewRoots(module: MavenModule): Readonly<Record<string, unknown>> {
+  return {
+    ...moduleSourceRoots(module),
+    resourceRoots: relative(module, rootsOf(module, 'resourceRoots')),
   };
 }
 
@@ -64,8 +77,8 @@ export function moduleManifest({
   return {
     versions: pinned,
     build: 'maven',
-    ...moduleSourceRoots(module),
-    resourceRoots: relative(module, rootsOf(module, 'resourceRoots')),
+    ...moduleReviewRoots(module),
+    ...outsideRootsOf(module),
     ...fieldsOf(springFacts(classpaths)),
     springClasspath: springClasspath(classpaths),
     effects: true,

@@ -8,6 +8,15 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
+#[path = "class_scan.rs"]
+mod class_scan;
+#[path = "entries.rs"]
+pub mod entries;
+use entries::{Kind, Stored};
+#[cfg(test)]
+#[path = "class_scan_tests.rs"]
+mod class_scan_tests;
+
 /// Where the bytes of a class not read yet are.
 enum Origin {
     Archive(Arc<Mutex<Archive>>, usize),
@@ -22,7 +31,7 @@ type Archive = zip::ZipArchive<std::io::BufReader<std::fs::File>>;
 /// a run touches a small part of its class path.
 enum Slot {
     Ready(ClassInfo),
-    Later(Origin, OnceLock<Option<ClassInfo>>),
+    Later(Arc<Stored>),
 }
 
 #[derive(Default)]
@@ -40,18 +49,15 @@ pub struct TypeIndex {
     checked: std::sync::RwLock<HashMap<String, bool>>,
     /// Per method name and number of parameters: the source classes that declare such an instance method.
     declaring: OnceLock<HashMap<(String, usize), Vec<String>>>,
-    /// The names of the fields and methods that carry `@GuardedBy`.
-    guarded: OnceLock<HashSet<String>>,
-    /// The names that calls to methods with annotations some checks look for spell.
-    marked: OnceLock<Marked>,
-    /// The names through which the `? super` arguments of the class files of the run, the JDK's included, that can
-    /// break a bound reach the sources; `None` when one cannot be placed. See `super_wildcards`. Read once, on the
-    /// first ask.
-    class_super_wildcards: OnceLock<Option<std::sync::Arc<ClassFileNames>>>,
+    /// The one read of the class files for the marks, the guards and the wildcard names; see `class_scan`.
+    scan: OnceLock<class_scan::ClassScan>,
+    /// The request's narrowing of `_ErrorProne` (`None`: every check): the scan reads wildcard names only for
+    /// `UnsafeWildcard`. Set by `project::build`.
+    pub errorprone_checks: Option<Vec<String>>,
     /// The archives of the JDK's own classes.
     jdk_archives: HashSet<usize>,
     /// The class files under `META-INF/versions` of the class path's multi-release jars.
-    versioned: Vec<Origin>,
+    versioned: Vec<Arc<Stored>>,
     /// A class path jar's manifest names more entries with `Class-Path` that exist, which javac reads and the index
     /// does not.
     pub manifest_paths: bool,
@@ -77,6 +83,7 @@ pub struct TypeIndex {
     pub android_compatible: bool,
     /// The sources are test code only: see `Options::test_only`.
     pub test_only: bool,
+    pub reflective_writes: HashSet<String>,
     /// The packages of the modules on the module path whose `module-info` carries an annotation named `NullMarked`.
     null_marked_packages: HashSet<String>,
     /// The `NullMarked` and `NullUnmarked` bits of the `module-info.java` among the sources.
@@ -115,8 +122,8 @@ fn archive_classes(path: &Path) -> Archived {
     });
     let shared = Arc::new(Mutex::new(archive));
     Archived {
-        versioned: versioned.into_iter().map(|position| Origin::Archive(shared.clone(), position)).collect(),
-        classes: named.into_iter().map(|(name, position)| (name, Origin::Archive(shared.clone(), position))).collect(),
+        versioned: versioned.into_iter().map(|position| Stored::new(Origin::Archive(shared.clone(), position))).collect(),
+        classes: named.into_iter().map(|(name, position)| (name, Stored::new(Origin::Archive(shared.clone(), position)))).collect(),
         manifest_path,
     }
 }
@@ -124,7 +131,7 @@ fn archive_classes(path: &Path) -> Archived {
 /// The class files of a JDK's `lib/modules`; none when it cannot be read.
 fn image_classes(path: &Path) -> Archived {
     let Some(opened) = super::jimage::classes(path) else { return Archived::default() };
-    let classes = opened.entries.iter().map(|entry| (classfile::dotted(&entry.name), Origin::Image(opened.image.clone(), entry.offset, entry.size))).collect();
+    let classes = opened.entries.iter().map(|entry| (classfile::dotted(&entry.name), Stored::new(Origin::Image(opened.image.clone(), entry.offset, entry.size)))).collect();
     Archived { classes, ..Archived::default() }
 }
 
@@ -132,14 +139,14 @@ fn image_classes(path: &Path) -> Archived {
 /// and whether its manifest names more entries with `Class-Path`. The index reads neither of the last two.
 #[derive(Default)]
 struct Archived {
-    classes: Vec<(String, Origin)>,
-    versioned: Vec<Origin>,
+    classes: Vec<(String, Arc<Stored>)>,
+    versioned: Vec<Arc<Stored>>,
     manifest_path: bool,
 }
 
 /// The classes `ct.sym` keeps for one release: `<releases>/<module>/<package path>/<Class>.sig`, where the
 /// first folder is named by one character per release it holds for (`8`, `9`, `A` for 10, `B` for 11 and on).
-fn release_classes(path: &Path, release: u32) -> Vec<(String, Origin)> {
+fn release_classes(path: &Path, release: u32) -> Vec<(String, Arc<Stored>)> {
     let Some(letter) = char::from_digit(release, 36).map(|letter| letter.to_ascii_uppercase()) else { return Vec::new() };
     let Ok(file) = std::fs::File::open(path) else { return Vec::new() };
     let Ok(archive) = zip::ZipArchive::new(std::io::BufReader::new(file)) else { return Vec::new() };
@@ -153,7 +160,7 @@ fn release_classes(path: &Path, release: u32) -> Vec<(String, Origin)> {
         })
         .collect();
     let shared = Arc::new(Mutex::new(archive));
-    named.into_iter().map(|(name, position)| (name, Origin::Archive(shared.clone(), position))).collect()
+    named.into_iter().map(|(name, position)| (name, Stored::new(Origin::Archive(shared.clone(), position)))).collect()
 }
 
 /// The packages that hold the class files of a folder or an archive, versioned entries left out.
@@ -192,7 +199,7 @@ fn module_declaration(path: &Path, release: u32) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-fn folder_classes(path: &Path) -> Vec<(String, Origin)> {
+fn folder_classes(path: &Path) -> Vec<(String, Arc<Stored>)> {
     walkdir::WalkDir::new(path)
         .into_iter()
         .filter_map(Result::ok)
@@ -201,13 +208,14 @@ fn folder_classes(path: &Path) -> Vec<(String, Origin)> {
         .filter_map(|file| {
             let inner = file.strip_prefix(path).ok()?.with_extension("");
             let name = classfile::dotted(&inner.to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/"));
-            (!name.ends_with("module-info")).then_some((name, Origin::File(file)))
+            (!name.ends_with("module-info")).then_some((name, Stored::new(Origin::File(file))))
         })
         .collect()
 }
 
-fn read(origin: &Origin) -> Option<ClassInfo> {
-    classfile::parse(&read_bytes(origin)?)
+/// A listing to take apart: moved out when no store keeps it, else copied.
+fn owned(listed: Arc<Archived>) -> Archived {
+    Arc::try_unwrap(listed).unwrap_or_else(|kept| Archived { classes: kept.classes.clone(), versioned: kept.versioned.clone(), manifest_path: kept.manifest_path })
 }
 
 fn read_bytes(origin: &Origin) -> Option<Vec<u8>> {
@@ -332,21 +340,22 @@ impl TypeIndex {
         let loaded: Vec<Archived> = entries
             .par_iter()
             .map(|entry| match () {
-                _ if entry.is_dir() => Archived { classes: folder_classes(entry), ..Archived::default() },
-                _ if jdk && entry.file_name().is_some_and(|name| name == "modules") => image_classes(entry),
-                _ => archive_classes(entry),
+                _ if entry.is_dir() => entries::listed(entry, Kind::Folder, jdk, || Archived { classes: folder_classes(entry), ..Archived::default() }),
+                _ if jdk && entry.file_name().is_some_and(|name| name == "modules") => entries::listed(entry, Kind::Image, jdk, || image_classes(entry)),
+                _ => entries::listed(entry, Kind::Archive, jdk, || archive_classes(entry)),
             })
+            .map(owned)
             .collect();
         let mut classes = Vec::new();
         for (archived, entry) in loaded.into_iter().zip(entries) {
             let visible = jdk || self.in_view(entry);
             if jdk {
-                self.jdk_archives.extend(archived.classes.first().and_then(|(_, origin)| archive_key(origin)));
+                self.jdk_archives.extend(archived.classes.first().and_then(|(_, stored)| archive_key(&stored.origin)));
             } else {
                 self.versioned.extend(archived.versioned);
                 self.manifest_paths |= archived.manifest_path;
             }
-            classes.extend(archived.classes.into_iter().map(|(name, origin)| (name, origin, visible)));
+            classes.extend(archived.classes.into_iter().map(|(name, stored)| (name, stored, visible)));
         }
         for (name, origin, visible) in classes {
             if anonymous(&name) {
@@ -356,14 +365,14 @@ impl TypeIndex {
                 // SpotBugs loads the name from the first entry it can see (or the JDK), so that declaration replaces
                 // a hidden one that won on the compile class path.
                 if visible && self.hidden.remove(&name) {
-                    self.classes.insert(name.clone(), Slot::Later(origin, OnceLock::new()));
+                    self.classes.insert(name.clone(), Slot::Later(origin));
                 }
                 self.compiled.insert(name);
             } else {
                 if !visible {
                     self.hidden.insert(name.clone());
                 }
-                self.classes.insert(name, Slot::Later(origin, OnceLock::new()));
+                self.classes.insert(name, Slot::Later(origin));
                 self.binary_classes += 1;
             }
         }
@@ -383,9 +392,10 @@ impl TypeIndex {
 
     /// Loads the JDK library as one older release had it. False when the file does not hold that release.
     pub fn load_release(&mut self, signatures: &Path, release: u32) -> bool {
-        let loaded = release_classes(signatures, release);
+        let listed = entries::listed(signatures, Kind::Release(release), true, || Archived { classes: release_classes(signatures, release), ..Archived::default() });
+        let loaded = owned(listed).classes;
         let found = !loaded.is_empty();
-        self.jdk_archives.extend(loaded.first().and_then(|(_, origin)| archive_key(origin)));
+        self.jdk_archives.extend(loaded.first().and_then(|(_, stored)| archive_key(&stored.origin)));
         for (name, origin) in loaded {
             if anonymous(&name) {
                 continue;
@@ -394,7 +404,7 @@ impl TypeIndex {
             let fresh = !self.classes.contains_key(&name);
             if fresh || self.hidden.remove(&name) {
                 self.binary_classes += usize::from(fresh);
-                self.classes.insert(name, Slot::Later(origin, OnceLock::new()));
+                self.classes.insert(name, Slot::Later(origin));
             }
         }
         found
@@ -439,6 +449,11 @@ impl TypeIndex {
         matches!(self.classes.get(name), Some(Slot::Ready(_)))
     }
 
+    /// Whether a class from the run's sources names `class` as its superclass.
+    pub fn extended_in_sources(&self, class: &str) -> bool {
+        self.classes.values().any(|slot| matches!(slot, Slot::Ready(info) if info.superclass.as_deref() == Some(class)))
+    }
+
     /// The names of the member classes declared directly in a class, in no particular order.
     pub fn nested(&self, outer: &str) -> Vec<String> {
         let prefix = format!("{outer}.");
@@ -448,7 +463,7 @@ impl TypeIndex {
     /// The class file the index would read for a binary name with dots, from its jar or folder.
     pub fn class_bytes(&self, name: &str) -> Option<Vec<u8>> {
         match self.classes.get(name)? {
-            Slot::Later(origin, _) => read_bytes(origin),
+            Slot::Later(stored) => read_bytes(&stored.origin),
             Slot::Ready(_) => None,
         }
     }
@@ -456,7 +471,7 @@ impl TypeIndex {
     pub fn get(&self, name: &str) -> Option<&ClassInfo> {
         match self.classes.get(name)? {
             Slot::Ready(class) => Some(class),
-            Slot::Later(origin, cell) => cell.get_or_init(|| read(origin)).as_ref(),
+            Slot::Later(stored) => stored.parse(|| read_bytes(&stored.origin)),
         }
     }
 
@@ -873,37 +888,10 @@ impl TypeIndex {
         found
     }
 
-    /// The names of the fields and methods, in the sources and on the class path, that carry `@GuardedBy`. Read once:
-    /// the class files that mention the annotation are the only ones parsed.
+    /// The names of the fields and methods, in the sources and on the class path, that carry `@GuardedBy`. Empty when
+    /// no `GuardedBy` annotation is known; else the class files that mention the annotation are the only ones parsed.
     pub fn guarded_names(&self) -> &HashSet<String> {
-        self.guarded.get_or_init(|| {
-            let mut found = HashSet::new();
-            if !super::guards::GUARDED_BY.iter().any(|name| self.has(name)) {
-                return found;
-            }
-            let add = |class: &ClassInfo, found: &mut HashSet<String>| {
-                found.extend(class.fields.iter().filter(|field| !field.guards.is_empty()).map(|field| field.name.clone()));
-                found.extend(class.methods.iter().filter(|method| !method.detail.guards.is_empty()).map(|method| method.name.clone()));
-            };
-            let later: Vec<(&String, &Origin)> = self
-                .classes
-                .iter()
-                .filter_map(|(name, slot)| match slot {
-                    Slot::Ready(class) => {
-                        add(class, &mut found);
-                        None
-                    }
-                    Slot::Later(origin, _) => (!jdk_class(name)).then_some((name, origin)),
-                })
-                .collect();
-            let names: Vec<&String> = later.iter().filter(|(_, origin)| read_bytes(origin).is_some_and(|bytes| mentions_guard(&bytes))).map(|(name, _)| *name).collect();
-            for name in names {
-                if let Some(class) = self.get(name) {
-                    add(class, &mut found);
-                }
-            }
-            found
-        })
+        &self.class_scan().guarded
     }
 
     /// The names that a call, `new`, or method reference to a method or constructor carrying an annotation named
@@ -913,29 +901,17 @@ impl TypeIndex {
     }
 
     /// Whether Error Prone's `UnsafeWildcard` can report in any file of the run: a source site or a class file's can
-    /// break a bound, or the class path names more entries the index does not read. The class files are read once, and
-    /// only when the sources and the manifests leave it open.
+    /// break a bound, or the class path names more entries the index does not read. The class files' part comes from the
+    /// class scan, which reads it only when the sources, the manifests and the selected checks leave it open.
     pub fn super_wildcards_may_report(&self) -> bool {
         self.manifest_paths || self.source_super_wildcards || self.class_wildcard_names().is_none_or(|names| !names.is_empty())
     }
 
-    /// The first ask comes from a file's checks on a worker of the global pool, which must not steal another file's
-    /// checks while it waits for the read: those would wait for the same lock. So the class files are read on a pool
-    /// of their own, from a thread outside both pools. Both get the workers' stack, since the read walks the signatures
-    /// of class files. When a thread or the pool cannot start, every file goes back to Error Prone.
+    /// The names through which the `? super` arguments of the class files of the run, the JDK's included, that can
+    /// break a bound reach the sources; see `super_wildcards`. `None` when one cannot be placed, or when the class scan
+    /// did not read them: `UnsafeWildcard` asks only when they were read.
     fn class_wildcard_names(&self) -> Option<&std::sync::Arc<ClassFileNames>> {
-        self.class_super_wildcards
-            .get_or_init(|| {
-                let read = || super::super_wildcards::class_file_names(self).map(std::sync::Arc::new);
-                let threads = rayon::current_num_threads();
-                let stack = crate::engine::guard::STACK;
-                std::thread::scope(|scope| {
-                    let pool = || rayon::ThreadPoolBuilder::new().num_threads(threads).stack_size(stack).build().ok();
-                    let reader = std::thread::Builder::new().stack_size(stack).spawn_scoped(scope, move || pool()?.install(read));
-                    reader.ok()?.join().ok().flatten()
-                })
-            })
-            .as_ref()
+        self.class_scan().wildcards.as_ref()?.as_ref()
     }
 
     /// The names through which an unsafe `? super` argument of another file or a class file can reach a file: those of
@@ -948,22 +924,15 @@ impl TypeIndex {
     }
 
     /// Runs `scan` over the bytes of every class file the index holds that is not a source class, the JDK's and the
-    /// class path's, and the versioned entries of multi-release jars. The entries of one archive are read together and
-    /// archives in parallel.
+    /// class path's, and the versioned entries of multi-release jars, in the groups of the class scan. The tests' read
+    /// of the wildcard names on its own, which the class scan must match.
+    #[cfg(test)]
     pub(super) fn scan_class_files<T: Send>(&self, scan: impl Fn(&[u8]) -> Vec<T> + Sync) -> Vec<T> {
-        let mut archives: HashMap<usize, Vec<&Origin>> = HashMap::new();
-        let mut files: Vec<&Origin> = Vec::new();
         let later = self.classes.values().filter_map(|slot| match slot {
-            Slot::Later(origin, _) => Some(origin),
+            Slot::Later(stored) => Some(&stored.origin),
             Slot::Ready(_) => None,
         });
-        for origin in later.chain(&self.versioned) {
-            match archive_key(origin) {
-                Some(key) => archives.entry(key).or_default().push(origin),
-                None => files.push(origin),
-            }
-        }
-        let groups: Vec<Vec<&Origin>> = archives.into_values().chain(files.chunks(256).map(<[&Origin]>::to_vec)).collect();
+        let groups = class_scan::grouped(later.chain(self.versioned.iter().map(|stored| &stored.origin)), |origin| origin);
         groups.par_iter().flat_map_iter(|group| group.iter().filter_map(|origin| read_bytes(origin)).flat_map(|bytes| scan(&bytes)).collect::<Vec<_>>()).collect()
     }
 
@@ -984,32 +953,7 @@ impl TypeIndex {
 
     /// Every class of the sources and every class file outside the JDK whose bytes mention a marking annotation.
     fn marked(&self) -> &Marked {
-        self.marked.get_or_init(|| {
-            let mut found = Marked::default();
-            let from_jdk = |origin: &Origin| archive_key(origin).is_some_and(|key| self.jdk_archives.contains(&key));
-            let later: Vec<&String> = self
-                .classes
-                .iter()
-                .filter_map(|(name, slot)| match slot {
-                    Slot::Ready(class) => {
-                        found.add(class);
-                        None
-                    }
-                    Slot::Later(origin, _) => (!from_jdk(origin) && read_bytes(origin).is_some_and(|bytes| mentions_marks(&bytes))).then_some(name),
-                })
-                .collect();
-            for name in later {
-                if let Some(class) = self.get(name) {
-                    found.add(class);
-                }
-            }
-            for bytes in self.versioned.iter().filter_map(read_bytes).filter(|bytes| mentions_marks(bytes)) {
-                if let Some(class) = classfile::parse(&bytes) {
-                    found.add(&class);
-                }
-            }
-            found
-        })
+        &self.class_scan().marked
     }
 
     /// Whether every supertype up to the roots is known, so a negative subtype answer can be trusted.

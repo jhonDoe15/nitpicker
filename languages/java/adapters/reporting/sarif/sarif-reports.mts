@@ -33,6 +33,7 @@ import { withInverseOneToOneAdvice } from '../../jpa/inverse-one-to-one.mts';
 import { withoutMysqlSequenceIds } from '../../jpa/sequence-ids.mts';
 import { withoutSpringCoveredReads } from '../../spring/configuration/covered-reads.mts';
 import { withPmdLevels } from './pmd-levels.mts';
+import { withGenericPackagesOnce } from './grouped-findings/generic-packages.mts';
 import { withRenderedPlaceholders } from '../../../messages/pmd-placeholders/pmd-placeholders.mts';
 import { withoutRuntimeCryptoKeys } from './crypto-keys/crypto-key-filter.mts';
 import { cutOffSarifReport } from './processing/cut-off-report.mts';
@@ -41,9 +42,10 @@ import { pmdLogRuleCrashes, pmdLoggedCrashFiles } from './processing/pmd-rule-cr
 import { readPmdReport } from './engine/pmd-engine-findings.mts';
 import { readSpotbugsReport } from './engine/spotbugs-engine-findings.mts';
 import { withoutLineReferences } from '../../../../../shared/ingest/line-references.mts';
+import { withSpotbugsSourceContext } from './spotbugs-context.mts';
 import { withoutClassesWithoutSource } from './spotbugs-sources.mts';
 import { withTracedLogForging } from '../../security/log-forging/log-forging.mts';
-import { withInitCyclesGrouped } from './init-cycles.mts';
+import { withInitCyclesGrouped } from './grouped-findings/init-cycles.mts';
 import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
 import { callUntyped, findingsOf, type JavaFinding } from '../../typed/java-values.mts';
 import {
@@ -166,7 +168,11 @@ function pmdFindings(raw: SarifLog, context: SarifContext): unknown {
   });
   const pmd = withOneAliasRule(
     withLockEvidence(
-      withPrintedRules(withLoadEffectSubjects(withPmdLevels(prepared), { projectRoot })),
+      withPrintedRules(
+        withLoadEffectSubjects(withGenericPackagesOnce(withPmdLevels(prepared), sourceText), {
+          projectRoot,
+        }),
+      ),
       { projectRoot },
     ),
   );
@@ -231,9 +237,11 @@ export function sarifFindings(context: SarifContext): unknown[] {
     (result) => securitySubject(result, spotbugsSubject(result)),
   );
   const spotbugsFilter = context['spotbugsFilter'];
-  const withSources = withInitCyclesGrouped(
-    withoutClassesWithoutSource(dropEntityAssociations(spotbugs, projectRoot), projectRoot),
+  const sourced = withoutClassesWithoutSource(
+    dropEntityAssociations(spotbugs, projectRoot),
+    projectRoot,
   );
+  const withSources = withInitCyclesGrouped(withSpotbugsSourceContext(sourced.log, projectRoot));
   const filtered: unknown =
     typeof spotbugsFilter === 'function' ? callUntyped(spotbugsFilter, withSources) : withSources;
   const secured = withTracedLogForging(
@@ -248,6 +256,7 @@ export function sarifFindings(context: SarifContext): unknown[] {
     }),
     ...pmdLogRuleCrashes(context.reportRoot, projectRoot),
     ...ingestSarif(fieldsOf(secured), { tool: 'spotbugs' }).findings,
+    ...sourced.unplaced,
   ];
 }
 

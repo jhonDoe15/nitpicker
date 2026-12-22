@@ -1,3 +1,4 @@
+import { PRESET_IDS, type PresetId } from './languages/presets.mts';
 import { FILE_RULE_IDS, SIZE_RULE_IDS, sizeRules } from './project-rules/size-rules.mts';
 import { UNUSED_API_RULES, UNUSED_API_RULE_IDS } from './unused-api/unused-api-policy.mts';
 import { couplingRules, entryPointRule, reuseRules } from './project-rules/reuse-rules.mts';
@@ -18,6 +19,7 @@ import {
 import { sharedFactExceptionRules, withLanguageColumns } from './project-rules/fact-rules.mts';
 import type { Enforcement, LanguageColumns, RuleEntry } from './project-rules/typed/rule-types.mts';
 import { DESIGN_RULE_IDS, designRules } from './project-rules/design/design-rules.mts';
+import { FAMILY_RULE_IDS, familyRules } from './project-rules/families/family-rules.mts';
 
 export {
   EXCEPTION_HINT,
@@ -31,15 +33,7 @@ export {
 
 export { FILE_LIMIT_DEFAULTS } from './project-rules/size-rules.mts';
 
-export const LANGUAGES: readonly string[] = [
-  'typescript',
-  'javascript',
-  'java',
-  'python',
-  'kotlin',
-  'go',
-  'rust',
-];
+export const LANGUAGES: readonly PresetId[] = PRESET_IDS;
 
 export const RULE_IDS = {
   functionLines: 'function-lines-limit',
@@ -75,6 +69,7 @@ export const RULE_IDS = {
   docCommentContent: 'doc-comment-content',
   ...SOURCE_RULE_IDS,
   ...DESIGN_RULE_IDS,
+  ...FAMILY_RULE_IDS,
 };
 
 export const FUNCTION_STRUCTURE_LIMITS = {
@@ -165,31 +160,38 @@ const CATALOG: RuleEntry[] = [
     id: RULE_IDS.functionLines,
     check: STRUCTURE_CHECK,
     limit: `more than ${String(FUNCTION_STRUCTURE_LIMITS.lines.limit)} lines`,
-    enforcedBy: withGo(withKotlin(ALL, true)),
+    enforcedBy: { ...withGo(withKotlin(ALL, true)), rust: true },
   },
   {
     id: RULE_IDS.functionStatements,
     check: STRUCTURE_CHECK,
     limit: `more than ${String(FUNCTION_STRUCTURE_LIMITS.statements.limit)} statements`,
-    enforcedBy: withGo(withKotlin(ALL, true)),
+    enforcedBy: { ...withGo(withKotlin(ALL, true)), rust: true },
   },
   {
     id: RULE_IDS.functionControlNesting,
     check: STRUCTURE_CHECK,
     limit: `control nesting deeper than ${String(FUNCTION_STRUCTURE_LIMITS.maxControlNesting.limit)}`,
-    enforcedBy: withGo(withKotlin(ALL, true)),
+    enforcedBy: { ...withGo(withKotlin(ALL, true)), rust: true },
   },
   {
     id: RULE_IDS.functionParameters,
     check: STRUCTURE_CHECK,
     limit: `more than ${String(FUNCTION_STRUCTURE_LIMITS.parameters.limit)} parameters (not on a Java \`@Override\` method)`,
-    enforcedBy: withGo(withKotlin(ALL, true)),
+    enforcedBy: { ...withGo(withKotlin(ALL, true)), rust: true },
   },
   {
     id: RULE_IDS.functionComplexity,
     check: STRUCTURE_CHECK,
     limit: `cyclomatic complexity above ${String(FUNCTION_STRUCTURE_LIMITS.complexity.limit)}`,
-    enforcedBy: { typescript: false, java: true, python: true, kotlin: true, go: true },
+    enforcedBy: {
+      typescript: false,
+      java: true,
+      python: true,
+      kotlin: true,
+      go: true,
+      rust: true,
+    },
   },
   {
     id: RULE_IDS.crapScoreLimit,
@@ -264,6 +266,7 @@ const CATALOG: RuleEntry[] = [
   testConsoleRule(RULE_IDS),
   docCommentRule(RULE_IDS),
   ...designRules(DESIGN_RULE_IDS),
+  ...familyRules(FAMILY_RULE_IDS),
 ];
 
 function isEnforced(column: Enforcement | undefined): boolean {

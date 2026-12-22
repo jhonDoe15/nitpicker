@@ -30,7 +30,7 @@ function recordingAnalyzer(seen: unknown[]) {
 }
 
 describe('quality diff moves handed to the head analyzers', () => {
-  it('gives the head run the renamed paths and the base run none', () => {
+  it('gives the head run the renamed paths and the base run none', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/old-name.ts': 'export const source = true;\n',
@@ -39,7 +39,10 @@ describe('quality diff moves handed to the head analyzers', () => {
     commit(repository.root, 'rename source');
     const seen: unknown[] = [];
 
-    runQualityDiff({ ...comparisonOptions(repository), analyzers: [recordingAnalyzer(seen)] });
+    await runQualityDiff({
+      ...comparisonOptions(repository),
+      analyzers: [recordingAnalyzer(seen)],
+    });
 
     expect(seen.toSorted((a, b) => String(a).localeCompare(String(b)))).toEqual([
       ['base', []],
@@ -47,7 +50,7 @@ describe('quality diff moves handed to the head analyzers', () => {
     ]);
   });
 
-  it('gives the head run no moves file when nothing was renamed', () => {
+  it('gives the head run no moves file when nothing was renamed', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/source.ts': 'export const source = true;\n',
@@ -56,7 +59,10 @@ describe('quality diff moves handed to the head analyzers', () => {
     commit(repository.root, 'edit source');
     const seen: unknown[] = [];
 
-    runQualityDiff({ ...comparisonOptions(repository), analyzers: [recordingAnalyzer(seen)] });
+    await runQualityDiff({
+      ...comparisonOptions(repository),
+      analyzers: [recordingAnalyzer(seen)],
+    });
 
     expect(seen.toSorted((a, b) => String(a).localeCompare(String(b)))).toEqual([
       ['base', []],

@@ -42,6 +42,10 @@ tester.run('no-cleanup-skipped-on-failure', rule, {
     },
     {
       filename,
+      code: 'hooks()(async () => { await a.close(); await b.close(); });',
+    },
+    {
+      filename,
       code: 'process.on("message", async () => { await a.close(); await b.close(); });',
     },
   ],

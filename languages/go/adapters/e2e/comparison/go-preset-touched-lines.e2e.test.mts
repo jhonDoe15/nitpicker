@@ -3,11 +3,11 @@ import {
   commitBranch,
   createWorkspace,
   gate,
-  goRepository,
+  committedRepository,
   removeWorkspace,
   toolErrors,
-} from '../test-support/go-e2e-support.mts';
-import type { GateResult } from '../test-support/go-e2e-support.mts';
+} from '../../../../../core/test-support/gate-repository.mts';
+import type { GateResult } from '../../../../../core/test-support/gate-repository.mts';
 import { BASE_FILES } from '../test-support/go-fixtures.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
 
@@ -46,7 +46,7 @@ describe.skipIf(!goE2eEnabled)('Go findings on lines gofmt only re-spaced', () =
   let project: string;
   beforeAll(() => {
     workspace = createWorkspace();
-    project = goRepository(workspace, {
+    project = committedRepository(workspace, {
       ...BASE_FILES,
       'shop/fee.go': fee('if(weight>10){'),
       'shop/cleanup.go': cleanup('os.Remove( path )'),
@@ -60,8 +60,8 @@ describe.skipIf(!goE2eEnabled)('Go findings on lines gofmt only re-spaced', () =
     removeWorkspace(workspace);
   });
 
-  it('keeps legacy findings baselined when gofmt only re-spaces their lines', () => {
-    const result = gate(project, 'reformatted');
+  it('keeps legacy findings baselined when gofmt only re-spaces their lines', async () => {
+    const result = await gate(project, 'reformatted');
     expect(toolErrors(result)).toEqual([]);
     expect(newLines(result, 'changed-branch-coverage')).toEqual([]);
     expect(newLines(result, 'errcheck/unchecked')).toEqual([]);

@@ -6,6 +6,7 @@ import { PAGES } from '../../shared/reference/pages.mts';
 import { buildReference } from './build.mts';
 import { renderReference } from './render.mts';
 import type { FixSources, ReferenceEntry } from './build.mts';
+import { REFERENCE_SOURCES } from '../languages/reference-sources.mts';
 
 const containedPath: (
   root: string,
@@ -17,24 +18,19 @@ const dataDirectory: string = REFERENCE_DATA_DIRECTORY;
 const pageIds: readonly { readonly id: string }[] = PAGES;
 const parseJson: (text: string) => unknown = JSON.parse;
 
-export {
-  installedRuffRules,
-  isOlderVersion,
-  withSelectedNewerRules,
-} from '../../languages/python/reference/ruff-selection.mts';
-export {
-  readRuffSnapshot,
-  RUFF_RULES_FILE,
-} from '../../languages/python/reference/ruff-entries.mts';
-export {
-  liveToolText,
-  TOOL_TEXT_TOOLS,
-  toolTextFile,
-} from '../../languages/java/reference/tool-text/tool-text.mts';
-export {
-  liveEslintInventory,
-  writeEslintInventory,
-} from '../../languages/typescript/reference/eslint-inventory.mts';
+const { ruff } = REFERENCE_SOURCES.python;
+const { toolText } = REFERENCE_SOURCES.java;
+const { eslintInventory } = REFERENCE_SOURCES.typescript;
+
+export const installedRuffRules = ruff.installedRules;
+export const { isOlderVersion, withSelectedNewerRules } = ruff;
+export const readRuffSnapshot = ruff.readSnapshot;
+export const RUFF_RULES_FILE = ruff.rulesFile;
+export const liveToolText = toolText.live;
+export const TOOL_TEXT_TOOLS = toolText.tools;
+export const toolTextFile = toolText.file;
+export const liveEslintInventory = eslintInventory.live;
+export const writeEslintInventory = eslintInventory.write;
 
 const JSON_FILE = /\.json$/u;
 
@@ -77,8 +73,7 @@ export function referenceFiles(
   return new Map([...dataFiles(entries), ...renderReference(entries)]);
 }
 
-function committedText(target: string, file: string): string {
-  const text = readFileSync(target, 'utf8');
+function comparedText(file: string, text: string): string {
   return JSON_FILE.test(file) ? JSON.stringify(parseJson(text)) : text;
 }
 
@@ -89,7 +84,10 @@ export function staleReferenceFiles(
   return [...generated]
     .filter(([file, text]) => {
       const target = insideRepository(repositoryRoot, file);
-      return !existsSync(target) || committedText(target, file) !== text;
+      return (
+        !existsSync(target) ||
+        comparedText(file, readFileSync(target, 'utf8')) !== comparedText(file, text)
+      );
     })
     .map(([file]) => file);
 }

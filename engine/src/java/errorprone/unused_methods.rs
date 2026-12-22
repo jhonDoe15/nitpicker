@@ -1,5 +1,5 @@
 //! UnusedMethod: a method or constructor that nothing outside its file can reach and nothing inside it uses.
-use crate::engine::source::Up;
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fix_helpers::replace_including_comments;
 use super::fixes::{Fix, sentence};
@@ -7,7 +7,7 @@ use super::boxed::effectively_private;
 use super::hierarchy::{declared_method, formals, overrides};
 use super::keep::{METHODS, should_keep};
 use super::returns::referenced;
-use crate::engine::source::{children, named_children, walk};
+use crate::engine::source::{ancestor, children, named_children, walk};
 use crate::java::helpers::{has_modifier, modifiers};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -133,10 +133,10 @@ fn candidates<'t>(context: &Context, root: Node<'t>) -> Option<Vec<Candidate<'t>
     let mut visible = Vec::new();
     let mut methods = Vec::new();
     walk(root, |node| {
-        if TYPES.contains(&node.kind()) && !effectively_private(node) {
+        if TYPES.contains(&node.tag()) && !effectively_private(node) {
             visible.extend(class_of(context, node));
         }
-        if METHODS_KINDS.contains(&node.kind()) {
+        if METHODS_KINDS.contains(&node.tag()) {
             native |= has_modifier(node, "native");
             methods.push(node);
         }
@@ -337,16 +337,8 @@ fn usages(context: &Context, root: Node, found: &mut [Candidate]) {
 
 /// The class a constructor belongs to.
 fn owner_of(constructor: Node) -> Option<Node> {
-    let mut at = constructor.up();
-    while let Some(node) = at {
-        if TYPES.contains(&node.kind()) {
-            return Some(node);
-        }
-        at = node.up();
-    }
-    None
+    ancestor(constructor, &TYPES)
 }
-
 fn members_of<'t>(class: Node<'t>) -> Vec<Node<'t>> {
     let Some(body) = class.child_by_field_name("body") else { return Vec::new() };
     let mut members = Vec::new();

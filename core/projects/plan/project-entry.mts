@@ -11,7 +11,9 @@ import { sharedConfigFiles } from '../../configuration/layers/shared-files.mts';
 import { isInside as untypedIsInside } from '../discovery/repository-files.mts';
 import { containedPath as untypedContainedPath } from '../../../shared/paths/contained-path.mts';
 import { derivedSourceRoots } from './layout/derived-roots.mts';
-import { configuredJavaBuildTool } from '../../../languages/java/catalog/discovery/head-cone.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
+
+const { configuredJavaBuildTool } = DESCRIPTORS.java.discovery;
 
 const presetToDeclare: (
   config: NitpickerConfig,

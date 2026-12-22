@@ -1,14 +1,14 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { ancestorDirectories } from '../../../../shared/filesystem.mts';
-import { zipEntryOf } from '../../../../shared/archives/zip-entry.mts';
+import { factOrThrow, jarFacts, scanOrThrow } from '../jar-facts/jar-facts.mts';
+import { PROCESSOR_SERVICE } from '../jar-facts/jar-scan.mts';
 import { javacSkips } from './processors/processor-entries.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import { LOMBOK_WITHOUT_CLASSES, LOMBOK_WRITES } from './spotbugs-patterns.mts';
 
 export type ProcessorKind = 'none' | 'lombok' | 'other';
 
-const PROCESSOR_SERVICE = 'META-INF/services/javax.annotation.processing.Processor';
 const CONFIG = 'lombok.config';
 const LOMBOK_PROCESSOR = 'lombok.';
 const FILE_WRITERS: readonly string[] = [
@@ -86,8 +86,8 @@ function readProcessors(entry: string): string[] {
     const service = path.join(entry, PROCESSOR_SERVICE);
     return existsSync(service) ? meaningfulLines(readFileSync(service, 'utf8')) : [];
   }
-  const service = zipEntryOf(entry, PROCESSOR_SERVICE);
-  return service === undefined ? [] : meaningfulLines(service);
+  const processors = factOrThrow(scanOrThrow(jarFacts.scanOf(entry)).processors);
+  return processors === undefined ? [] : meaningfulLines(processors);
 }
 
 function readable(read: () => string[]): string[] | Unreadable {

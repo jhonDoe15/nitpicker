@@ -5,7 +5,7 @@ import { writeDiffReports } from '../reporters.mts';
 import { renderConsoleSummary } from '../summary.mts';
 import { finding, report } from '../test-support/report-builders.mts';
 import { compareFindings } from '../../comparison/test-support/typed-compare.mts';
-import { isStrictRule } from '../../../../languages/typescript/preset/strict-rules.mts';
+import { isStrictRule } from '../../comparison/snapshots/strict-rules.mts';
 import { writeSnapshotReports } from '../../../snapshot/reporters.mts';
 import { runQualitySnapshot } from '../../../snapshot/run-snapshot.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
@@ -49,7 +49,7 @@ describe('runs with more findings than one function call can take as arguments',
     expect(summary.split('\n').length).toBeGreaterThan(MORE_THAN_A_CALL_TAKES);
   });
 
-  it('collects the findings of an --all run and writes its reports', () => {
+  it('collects the findings of an --all run and writes its reports', async () => {
     const findings = manyFindings('all');
     const analyzer = {
       name: 'house-rules',
@@ -58,7 +58,7 @@ describe('runs with more findings than one function call can take as arguments',
       exclusions: [],
       createInvocation: () => ({ command: process.execPath, args: ['--version'] }),
     };
-    const snapshot = runQualitySnapshot({
+    const snapshot = await runQualitySnapshot({
       analyzers: [analyzer],
       projectRoot: outputRoot(),
       scope: undefined,

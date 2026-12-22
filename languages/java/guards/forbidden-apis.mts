@@ -4,7 +4,9 @@ import { createLineIdentity, projectFile } from '../../../shared/ingest/report-r
 import { placeDeclarations } from './forbidden/declarations.mts';
 import { blanked } from '../ingest/source-text.mts';
 import { textOf } from '../../../shared/values/readers.mts';
+import { cachedSources } from '../../../shared/values/caching/cached-sources.mts';
 import type { ForbiddenUse } from './forbidden/forbidden-types.mts';
+import { readContextMarks } from '../builds/rulesets/engine/marks/context-marks.mts';
 
 type Pending = Pick<ForbiddenUse, 'signature' | 'rule' | 'text'>;
 type ParsedUse = Omit<ForbiddenUse, 'file'>;
@@ -168,18 +170,6 @@ function withoutConvertedDates(
   });
 }
 
-function sourceReader(projectRoot: string): (file: string) => string | undefined {
-  const sources = new Map<string, string | undefined>();
-  return (file) => {
-    if (!sources.has(file)) {
-      const absolute = projectFileOf(projectRoot, file);
-      const exists = absolute !== undefined && existsSync(absolute);
-      sources.set(file, exists ? sourceBlanked(readFileSync(absolute, 'utf8')) : undefined);
-    }
-    return sources.get(file);
-  };
-}
-
 function lineOf(use: ForbiddenUse, member = ''): string {
   return [use.rule, use.file, use.signature, use.line, member].join('\0');
 }
@@ -209,7 +199,7 @@ export function readForbiddenApiFindings(
     return [];
   }
   const identity = lineIdentity('forbidden', projectRoot);
-  const source = sourceReader(projectRoot);
+  const source = cachedSources((file) => projectFileOf(projectRoot, file), sourceBlanked);
   const located: ForbiddenUse[] = parseForbiddenApiUses(readFileSync(report, 'utf8')).flatMap(
     (use) => {
       const packageDirectory = use.className.split('.').slice(0, -1).join('/');
@@ -217,7 +207,11 @@ export function readForbiddenApiFindings(
       return file === undefined ? [] : [{ ...use, file }];
     },
   );
-  const kept = withoutConvertedDates(located, source);
+  const marked = readContextMarks(reportRoot);
+  const cleared = located.filter(
+    (use) => !marked(use.rule, path.resolve(projectRoot, use.file), use.line),
+  );
+  const kept = withoutConvertedDates(cleared, source);
   return withoutRepeatedDeclarations(placeDeclarations(kept, source)).map((use) =>
     useFinding(use, use.file, identity),
   );

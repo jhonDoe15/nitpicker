@@ -2,16 +2,13 @@
 //! `if (import.meta.main)` or `if (require.main === module)` guard, so tests can import the script's function.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::is_identifier;
 
 const RULE: &str = "no-process-globals-outside-main-guard";
 const MEMBERS: [&str; 3] = ["argv", "exit", "exitCode"];
 
-fn is_named(node: Option<Node>, name: &str) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && node.name().as_deref() == Some(name))
-}
-
 pub(crate) fn is_entry_point(node: Node) -> bool {
-    node.is("MetaProperty") || (node.is("MemberExpression") && is_named(node.node("object"), "require") && is_named(node.node("property"), "main"))
+    node.is("MetaProperty") || (node.is("MemberExpression") && is_identifier(node.node("object"), "require") && is_identifier(node.node("property"), "main"))
 }
 
 /// `mentionsEntryPoint`: the node or anything under it is `import.meta` or `require.main`.
@@ -34,7 +31,7 @@ pub fn check(context: &mut Context) {
     for node in view.nodes().filter(|node| node.is("MemberExpression") && !node.flag("computed")) {
         let member = node.node("property").filter(|property| property.is("Identifier")).and_then(|property| property.name());
         let Some(member) = member.filter(|member| MEMBERS.contains(&member.as_ref())) else { continue };
-        if is_named(node.node("object"), "process") && !inside_main_guard(node) {
+        if is_identifier(node.node("object"), "process") && !inside_main_guard(node) {
             found.push((node.start(), node.end(), member.into_owned()));
         }
     }

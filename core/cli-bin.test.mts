@@ -7,6 +7,9 @@ import { projectUsageText } from './command/information/printed-information.mts'
 import { checkoutModulePath as untypedCheckoutModulePath } from '../shared/paths/checkout-module.mts';
 import { fieldAt } from '../scripts/json/fields.mts';
 import { parseJson, textOf } from '../shared/values/readers.mts';
+import { loadLanguages, DEFAULT_PRESET } from './languages/language-table.mts';
+
+await loadLanguages([DEFAULT_PRESET]);
 
 const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
 const temporaryRoots: string[] = [];

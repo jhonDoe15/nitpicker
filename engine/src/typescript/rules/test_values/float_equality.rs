@@ -1,9 +1,9 @@
 //! `no-float-equality-in-tests`: an exact equality assertion against a non-integral float literal.
 use crate::typescript::rules::Context;
-use crate::typescript::rules::signatures::{ASSERTIONS, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, module_bindings};
 use crate::typescript::rules::test_quality::test_calls::chain_of;
+use crate::typescript::rules::support::nodes::{ASSERTIONS, is_identifier, unwrap};
 
 const RULE: &str = "no-float-equality-in-tests";
 const MESSAGE: &str = "A float literal compared for exact equality fails on rounding error. Use `toBeCloseTo(0.1)`, `expect.closeTo(0.1)` inside the expected value, chai `closeTo`, or `assert.ok(Math.abs(actual - 0.1) < tolerance)`. An exception fits only when the value is exact by construction.";
@@ -100,17 +100,13 @@ fn member_property(node: Option<Node>) -> Option<String> {
     node.node("property").filter(|property| property.is("Identifier")).and_then(|property| property.name()).map(|name| name.into_owned())
 }
 
-fn is_named(node: Option<Node>, wanted: &str) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && node.name().as_deref() == Some(wanted))
-}
-
 fn is_expect_call(node: Option<Node>) -> bool {
     let Some(callee) = node.filter(|node| node.is("CallExpression")).and_then(|node| node.node("callee")) else { return false };
-    if is_named(Some(callee), "expect") {
+    if is_identifier(Some(callee), "expect") {
         return true;
     }
     member_property(Some(callee)).is_some_and(|property| {
-        (is_named(callee.node("object"), "expect") && EXPECT_VARIANTS.contains(&property.as_str())) || property == "expect"
+        (is_identifier(callee.node("object"), "expect") && EXPECT_VARIANTS.contains(&property.as_str())) || property == "expect"
     })
 }
 

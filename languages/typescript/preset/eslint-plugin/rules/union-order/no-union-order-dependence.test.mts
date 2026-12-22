@@ -97,6 +97,7 @@ tester.run('no-union-order-dependence', rule, {
     .concat(
       [
         "use(checker.typeToString(type) !== 'string | undefined');",
+        "use(checker?.typeToString(type) === 'a | b');",
         `use(\`A | \${String(1)}\` === checker.typeToString(type));`,
       ].map((body) => ({
         ...typed(source(body)),

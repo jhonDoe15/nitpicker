@@ -119,8 +119,8 @@ object`. Instance methods are left to the duplicates check, as class methods are
   tree-sitter-java into one tree per method, constructor, accessor and field lambda;
   `adapters/near-duplicates/jvm-trees.mts` does the same for `.kt` files, for `.java` files the
   engine hands back, and for every file when the engine is off or fails, with tree-sitter
-  (`web-tree-sitter` and the vendored `tree-sitter-java` and `tree-sitter-kotlin` grammars, in a
-  child process; the `--fix` modes always use it). The shared engine (`shared/near-duplicates/`)
+  (`web-tree-sitter` and the vendored `tree-sitter-java` and `tree-sitter-kotlin` grammars in
+  `core/tooling/tree-sitter/grammar/`, in a child process; the `--fix` modes always use it). The shared engine (`shared/near-duplicates/`)
   proves which pairs of those trees are copies,
   also when one copy is a loop and the other its stream call, one calls a `private`, `static` or
   `final` helper of the same file that the other spells out, or a solver proves their guards and

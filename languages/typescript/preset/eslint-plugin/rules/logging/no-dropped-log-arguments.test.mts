@@ -195,3 +195,10 @@ tester.run('no-dropped-log-arguments for winston', withWinston, {
     },
   ].map((test) => ({ filename, ...test })),
 });
+
+const withoutLogger = noDroppedLogArgumentsRule(undefined);
+
+tester.run('no-dropped-log-arguments without a logger library', withoutLogger, {
+  valid: [{ filename, code: `${PINO}log.info('loaded config', config);` }],
+  invalid: [],
+});

@@ -1,6 +1,6 @@
 //! `memo-key-inputs.mts`: the calls on a cache, and whether the cache outlives the function that fills it.
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in};
-use super::scope_names::{preorder, within_function};
+use super::scope_names::within_function;
 use super::writes::write_exprs;
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
@@ -86,8 +86,8 @@ pub fn outlives_call(scopes: &Scopes, function: Node, call: Node) -> bool {
 pub fn returns_cached(scopes: &Scopes, function: Node, readers: &[Node]) -> bool {
     let is_reader = |node: Node| node.is("CallExpression") && readers.contains(&node);
     let Some(body) = function.node("body") else { return false };
-    preorder(body).into_iter().filter(|node| node.is("ReturnStatement") && node.node("argument").is_some()).any(|statement| {
-        preorder(statement).into_iter().any(|node| {
+    body.descendants().into_iter().filter(|node| node.is("ReturnStatement") && node.node("argument").is_some()).any(|statement| {
+        statement.descendants().into_iter().any(|node| {
             if is_reader(node) {
                 return true;
             }

@@ -1,4 +1,5 @@
 //! Where javac puts the position of a tree, and small questions about the nodes around a check's match.
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, parent};
 use tree_sitter::Node;
 
@@ -17,7 +18,7 @@ pub fn name_position(declaration: Node) -> usize {
 
 /// The first child of that kind.
 pub fn token<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
-    children(node).into_iter().find(|part| part.kind() == kind)
+    children(node).into_iter().find(|part| part.tag() == kind)
 }
 
 /// The position javac gives an expression: an operator for binary and assignment, the `(` of a call, the `.` of a
@@ -50,23 +51,6 @@ pub fn unparenthesized(mut node: Node) -> Node {
         }
     }
     node
-}
-
-/// The nearest enclosing node of those kinds, stopping at a class so a method of an outer class is not found.
-pub fn enclosing<'t>(node: Node<'t>, kinds: &[&str]) -> Option<Node<'t>> {
-    let mut current = parent(node);
-    while let Some(above) = current {
-        if kinds.contains(&above.kind()) {
-            return Some(above);
-        }
-        current = parent(above);
-    }
-    None
-}
-
-/// The statements of a block, comments left out.
-pub fn statements<'t>(block: Node<'t>) -> Vec<Node<'t>> {
-    children(block).into_iter().filter(|part| part.is_named() && !part.kind().ends_with("comment")).collect()
 }
 
 /// Whether the node is an anonymous class body or a class declaration of kind class.

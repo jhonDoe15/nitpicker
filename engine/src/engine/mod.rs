@@ -2,11 +2,15 @@
 pub mod encoding;
 pub mod finding;
 pub mod guard;
+pub mod nodes;
 pub mod report;
+pub mod request;
 pub mod run_file;
 pub mod runner;
+pub mod session;
 pub mod settings;
 pub mod source;
+pub mod stop;
 
 use finding::Finding;
 use source::SourceFile;
@@ -33,33 +37,31 @@ pub trait FileRule: Sync + Send {
 /// Whatever a language knows about the whole project; rules of that language downcast it.
 pub type Project = dyn std::any::Any + Send + Sync;
 
+/// What a run asks of every language. The settings only one language reads (Java's class path, for instance) are that
+/// language's own: it parses them from its flags and reads them back with `language`.
 #[derive(Default)]
 pub struct Options {
-    pub classpath: Vec<std::path::PathBuf>,
-    /// The entries of `--classpath` that SpotBugs can load (`--spotbugs-classpath`). `None`: all of them. Classes of the
-    /// other entries are hidden from the `_seen` lookups of the type index. An empty list hides every entry.
-    pub spotbugs_classpath: Option<Vec<std::path::PathBuf>>,
-    /// The module path of the compile (`--module-path`): looked up before the class path, and each module's declaration is read.
-    pub module_path: Vec<std::path::PathBuf>,
-    /// The Java release the sources are compiled for (`--release`), when it is older than the JDK: the library of that release is used.
-    pub release: Option<u32>,
-    /// The Java language level of the sources (`-source`), when no `--release` gives it.
-    pub source: Option<u32>,
-    /// javac ran Lombok over the sources: source classes have the members Lombok writes, and `val` infers a local's type.
-    pub lombok: bool,
-    /// The Lombok version of the processor path (`--lombok-version`, the `Lombok-Version` line of the jar's manifest).
-    pub lombok_version: Option<String>,
-    /// The build's class directories for the sources: with `lombok`, the members Lombok wrote are read from them.
-    pub classes: Vec<std::path::PathBuf>,
-    /// `--audit-calls`: class directories whose invoke instructions the `_CallAudit` rule compares with the methods the
-    /// engine resolves, line by line. A development mode; not part of a normal run.
-    pub audit_calls: Vec<std::path::PathBuf>,
-    /// The compile runs with `-XDandroidCompatible=true`.
-    pub android_compatible: bool,
     /// The sources are test code only: Error Prone's `-XepCompilingTestOnlyCode`.
     pub test_only: bool,
     /// The character set of the sources (`--encoding`, javac's `-encoding`), when it is not UTF-8.
     pub encoding: Option<encoding::Charset>,
+    /// The settings that differ between the source sets of a build.
+    pub request: request::Request,
+    /// The settings of the run's language.
+    pub language: Option<Box<dyn std::any::Any + Send + Sync>>,
+}
+
+impl Options {
+    /// The language settings of the run, when they are of type `T`.
+    pub fn language<T: 'static>(&self) -> Option<&T> {
+        self.language.as_deref()?.downcast_ref()
+    }
+
+    /// The language settings of the run, set to `T`'s defaults first when there are none yet.
+    pub fn language_mut<T: Default + Send + Sync + 'static>(&mut self) -> &mut T {
+        let settings = self.language.get_or_insert_with(|| Box::new(T::default()));
+        settings.downcast_mut().expect("the settings of another language")
+    }
 }
 
 /// Facts a language extracts from one file for whole-project passes (duplicates, metrics).
@@ -85,7 +87,7 @@ pub trait Language: Sync + Send {
     fn id(&self) -> &'static str;
     fn extensions(&self) -> &'static [&'static str];
     fn grammar(&self) -> tree_sitter::Language;
-    fn rules(&self) -> Vec<Box<dyn FileRule>>;
+    fn rules(&self, options: &Options) -> Vec<Box<dyn FileRule>>;
     fn facts(&self, file: &SourceFile) -> FileFacts;
     /// The text to hand to the grammar when it cannot take the file as written. Byte offsets must stay the same.
     fn grammar_text(&self, _text: &str) -> Option<String> {

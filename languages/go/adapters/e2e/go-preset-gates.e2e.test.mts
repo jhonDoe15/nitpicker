@@ -3,13 +3,13 @@ import {
   commitBranch,
   createWorkspace,
   gate,
-  goRepository,
+  committedRepository,
   newFindings,
   newMessages,
   removeWorkspace,
   toolErrorMessages,
   toolErrors,
-} from './test-support/go-e2e-support.mts';
+} from '../../../../core/test-support/gate-repository.mts';
 import {
   BASE_FILES,
   BROKEN,
@@ -46,7 +46,7 @@ describe.skipIf(!goE2eEnabled)('Go preset gates end to end', () => {
   let project: string;
   beforeAll(() => {
     workspace = createWorkspace();
-    project = goRepository(workspace, BASE_FILES);
+    project = committedRepository(workspace, BASE_FILES);
     commitBranch(project, 'clean', {
       'shop/discount.go': DISCOUNT,
       'shop/discount_test.go': DISCOUNT_TEST,
@@ -71,15 +71,15 @@ describe.skipIf(!goE2eEnabled)('Go preset gates end to end', () => {
     removeWorkspace(workspace);
   });
 
-  it('passes a change that adds tested, formatted code', () => {
-    const result = gate(project, 'clean');
+  it('passes a change that adds tested, formatted code', async () => {
+    const result = await gate(project, 'clean');
     expect(toolErrors(result)).toEqual([]);
     expect(newFindings(result)).toEqual([]);
     expect(result.exitCode).toBe(0);
   });
 
-  it('fails a file gofmt would change, naming the fix', () => {
-    const result = gate(project, 'unformatted');
+  it('fails a file gofmt would change, naming the fix', async () => {
+    const result = await gate(project, 'unformatted');
     expect(newFindings(result)).toEqual(['gofmt/format shop/shipping.go']);
     expect(newMessages(result)).toEqual([
       'File is not formatted with gofmt. Run `nitpicker --fix`, or format the file with `gofmt -w <file>`.',
@@ -87,34 +87,34 @@ describe.skipIf(!goE2eEnabled)('Go preset gates end to end', () => {
     expect(result.exitCode).toBe(1);
   });
 
-  it('fails a go vet diagnostic with its exception route', () => {
-    const result = gate(project, 'printf');
+  it('fails a go vet diagnostic with its exception route', async () => {
+    const result = await gate(project, 'printf');
     expect(newFindings(result)).toEqual(['vet/printf shop/label.go']);
     expect(newMessages(result)).toEqual([
       'fmt.Sprintf format %s has arg count of wrong type int. If this is intended, add {"rule":"vet/printf","paths":["shop/label.go"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
     ]);
   });
 
-  it('fails code that does not compile, and does not blame the tests it stopped', () => {
-    const result = gate(project, 'broken');
+  it('fails code that does not compile, and does not blame the tests it stopped', async () => {
+    const result = await gate(project, 'broken');
     expect(newFindings(result)).toEqual(['build/compile-error shop/broken.go']);
     expect(toolErrors(result)).toEqual([]);
   });
 
-  it('fails new structure violations but not a legacy function the change did not make worse', () => {
-    const result = gate(project, 'nested');
+  it('fails new structure violations but not a legacy async function the change did not make worse', async () => {
+    const result = await gate(project, 'nested');
     expect(newFindings(result)).toEqual(['structure/function-control-nesting-limit shop/grade.go']);
     expect(newMessages(result)).toEqual([
       'Grade nests control flow 3 deep (limit 2). Return early instead of nesting. An else-if chain counts as one level; return early, use a switch, or move what nests inside a branch into a helper function. If this is intended, add {"rule":"function-control-nesting-limit","paths":["shop/grade.go"],"function":"Grade","reason":"..."} to "exceptions" in nitpicker.config.json.',
     ]);
   });
 
-  it('lifts findings with top-level exceptions', () => {
-    expect(newFindings(gate(project, 'excepted'))).toEqual([]);
+  it('lifts findings with top-level exceptions', async () => {
+    expect(newFindings(await gate(project, 'excepted'))).toEqual([]);
   });
 
-  it('reports failing tests as a tool error that quotes the failure', () => {
-    const result = gate(project, 'failing');
+  it('reports failing tests as a tool error that quotes the failure', async () => {
+    const result = await gate(project, 'failing');
     expect(result.exitCode).toBe(1);
     expect(toolErrors(result)).toEqual(['tests/tests-failed .']);
     expect(toolErrorMessages(result)).toEqual([

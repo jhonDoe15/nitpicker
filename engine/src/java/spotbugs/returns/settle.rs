@@ -23,6 +23,11 @@ pub enum Wait {
     /// FindSelfComparison2: calls made a value read from the field out of date. It counts when the run stores into
     /// the field outside constructors and initializers, and a call surely has an effect or one of the run has.
     Stale { field: (String, String), calls: Vec<Key>, certain: bool },
+    /// FindUselessObjects: the constructor that made an object of the run has no side effect, and the methods called
+    /// on it change nothing but that object (`effects::selfish_summaries`).
+    /// `changed`: the caller stores into the object's fields or changes what they hold; otherwise one of the calls
+    /// has to change the object.
+    Useless { made: Key, calls: Vec<Key>, changed: bool },
 }
 
 #[derive(Default)]
@@ -34,6 +39,8 @@ pub struct Effects {
     quiet: Mutex<Vec<Summary>>,
     /// The fields of the run stored into outside constructors and initializers.
     written: Mutex<HashSet<(String, String)>>,
+    /// The summaries with methods that may change their own object (`effects::selfish_summaries`).
+    selfish: Mutex<Vec<Summary>>,
 }
 
 /// The methods each class of the run declares, by name and parameters (also those of a method above it that it
@@ -291,6 +298,10 @@ impl Effects {
         self.quiet.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).extend(summaries);
     }
 
+    pub fn note_selfish(&self, summaries: Vec<Summary>) {
+        self.selfish.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).extend(summaries);
+    }
+
     pub fn write(&self, fields: HashSet<(String, String)>) {
         self.written.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).extend(fields);
     }
@@ -320,6 +331,15 @@ impl Effects {
         let clean = quiet.values().filter(|summary| summary.clean && !summary.empty_void).map(|summary| summary.key.clone()).collect();
         let mut kills = Judge { index: &project.index, declared: &declared, clean, summaries: &quiet, overrides: HashMap::new(), open_world: false };
         kills.settle();
+        let selfish: HashMap<Key, Summary> = std::mem::take(&mut *self.selfish.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
+            .into_iter()
+            .map(|summary| (summary.key.clone(), summary))
+            .collect();
+        let clean = selfish.values().filter(|summary| summary.clean).map(|summary| summary.key.clone()).collect();
+        let mut changes = Judge { index: &project.index, declared: &declared, clean, summaries: &selfish, overrides: HashMap::new(), open_world: super::super::hardened() };
+        if waiting.iter().any(|(wait, _)| matches!(wait, Wait::Useless { .. })) {
+            changes.settle();
+        }
         let written = std::mem::take(&mut *self.written.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
         let referenced = std::mem::take(&mut *self.referenced.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
         let kept = waiting.into_iter().filter(|(wait, _)| match wait {
@@ -328,6 +348,10 @@ impl Effects {
             Wait::Stale { field, calls, certain } => {
                 let stored = !project.index.from_source(&field.0) || written.contains(field);
                 stored && (*certain || calls.iter().any(|key| !(kills.dispatched(key) && kills.initializes_clean(key))))
+            }
+            Wait::Useless { made, calls, changed } => {
+                let quiet = judge.dispatched(made) && judge.initializes_clean(made) && calls.iter().all(|key| changes.dispatched(key));
+                quiet && (*changed || calls.iter().any(|key| !judge.dispatched(key)))
             }
         });
         out.extend(kept.map(|(_, finding)| finding));

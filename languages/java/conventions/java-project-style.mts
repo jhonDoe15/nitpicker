@@ -12,7 +12,7 @@ import {
 } from '../../../shared/values/readers.mts';
 import { appendAll } from '../../../shared/lists/items.mjs';
 import { callUntyped } from '../adapters/typed/java-values.mts';
-import { PROJECT_TOOL_CONFIGS } from '../catalog/gradle-presets.mts';
+import { PROJECT_TOOL_CONFIGS } from '../../../core/tooling/runner-language/precedence-tools.mts';
 import { checkstyleLineLength } from './build-style/checkstyle-width.mts';
 import { declaredJavaFormatter } from './build-style/java-formatter-detection.mts';
 import type { Declared } from './build-style/java-formatter-detection.mts';

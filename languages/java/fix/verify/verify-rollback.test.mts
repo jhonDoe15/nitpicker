@@ -25,7 +25,7 @@ const NAMES = [GOOD, 'Adds', 'Breaks', 'Stays'];
 
 type Files = Readonly<Record<string, string>>;
 type Run = {
-  readonly result: ReturnType<typeof fixWorkingTree>;
+  readonly result: Awaited<ReturnType<typeof fixWorkingTree>>;
   readonly read: (name: string) => string;
 };
 
@@ -92,7 +92,7 @@ function sources(directory: string, extension: string): Files {
   );
 }
 
-function fixTopic({
+async function fixTopic({
   base,
   changes,
   config,
@@ -100,9 +100,9 @@ function fixTopic({
   readonly base: Files;
   readonly changes: Files;
   readonly config: object;
-}): Run {
+}): Promise<Run> {
   const repository = topic(base, changes);
-  const result = fixWorkingTree(
+  const result = await fixWorkingTree(
     javaFixOptions({
       root: repository.root,
       cacheHome: fixCache(),
@@ -151,8 +151,8 @@ function expectedOutcome(directory: string, extension: string) {
 describe('--fix verifies the recipes it applied', () => {
   it.each(Object.entries(BUILDS))(
     'rolls back the recipes that make Java worse on %s and keeps the others',
-    (_, build) => {
-      const run = fixTopic({
+    async (_, build) => {
+      const run = await fixTopic({
         base: build,
         changes: sources(JAVA, 'java'),
         config: { preset: 'java' },
@@ -161,8 +161,8 @@ describe('--fix verifies the recipes it applied', () => {
       expect(outcomeOf(run, JAVA, 'java')).toEqual(expectedOutcome(JAVA, 'java'));
     },
   );
-  it('rolls back the recipes that make Kotlin worse and keeps the others', () => {
-    const run = fixTopic({
+  it('rolls back the recipes that make Kotlin worse and keeps the others', async () => {
+    const run = await fixTopic({
       base: BUILDS.gradle,
       changes: sources(KT, 'kt'),
       config: { preset: 'kotlin' },
@@ -170,13 +170,13 @@ describe('--fix verifies the recipes it applied', () => {
 
     expect(outcomeOf(run, KT, 'kt')).toEqual(expectedOutcome(KT, 'kt'));
   });
-  it('verifies nothing when no recipe applied', () => {
+  it('verifies nothing when no recipe applied', async () => {
     const analyze = vi.fn();
     const repository = topic(BUILDS.gradle, {
       [`${JAVA}/Plain.java`]: 'class Plain {}\n',
     });
 
-    fixWorkingTree(
+    await fixWorkingTree(
       javaFixOptions({
         root: repository.root,
         cacheHome: fixCache(),

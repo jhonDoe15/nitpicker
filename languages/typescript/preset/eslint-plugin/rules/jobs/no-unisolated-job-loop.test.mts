@@ -21,6 +21,7 @@ typescriptRuleTester().run('no-unisolated-job-loop', rule, {
     `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await Promise.allSettled([this.workspaceRepository.update(workspace.id, {})]); } } }`,
     `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { this.count += workspace.size; } } }`,
     `class J { async run(workspaces) { ${unisolatedLoop} } }`,
+    `new Worker('sync', async () => { ${unisolatedLoop} });`,
     `${nest}class J { async run(workspaces) { ${unisolatedLoop} } }`,
     `${nest}class J { @Cron("* * * * *") async run(workspaces) { await Promise.all(workspaces.map(async (workspace) => { await this.workspaceRepository.update(workspace.id, {}); })); } }`,
     `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { const handlers = () => this.workspaceRepository.update(workspace.id, {}); handlers; } } }`,

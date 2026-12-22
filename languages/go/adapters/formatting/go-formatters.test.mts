@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { registerTemporaryRoots } from '../../../java/__tests__/temporary-roots.mts';
+import { registerTemporaryRoots } from '../../../../core/test-support/temporary-roots.mts';
 import { detectFormatters, formatterChoiceFiles, formatterOptions } from './go-formatters.mts';
 
 const roots = registerTemporaryRoots();

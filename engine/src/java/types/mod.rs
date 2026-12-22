@@ -14,6 +14,7 @@ mod manifest;
 pub mod model;
 pub mod project;
 pub mod scope;
+pub mod serialized;
 pub mod super_wildcards;
 pub mod wildcard_names;
 pub mod lombok;
@@ -21,6 +22,8 @@ pub mod lombok_locks;
 pub mod typemarks;
 #[cfg(test)]
 mod order_tests;
+#[cfg(test)]
+mod resolution_tests;
 #[cfg(test)]
 mod view_tests;
 #[cfg(test)]

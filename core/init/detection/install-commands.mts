@@ -1,13 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { detectPackageManager as detectManager } from '../../../languages/typescript/adapters/dependency-graph/package-managers/detect.mts';
-import { readManifest } from '../../../languages/typescript/preset/eslint-config/scope-support.mts';
 import { repositoryDirectories as untypedRepositoryDirectories } from '../../../shared/filesystem.mts';
 import { globMatcher } from '../../../shared/paths/glob.mts';
 import { hasProjectFile, insideProject } from '../support/inside-project.mts';
 import type { NodeManager } from '../init-types.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
 type Manager = {
   readonly name: string | undefined;
@@ -19,8 +18,8 @@ type Declaration = { readonly directory: string; readonly field: unknown };
 
 type Commands = { readonly add: string; readonly install: string; readonly run: string };
 
-const managerIn: (projectRoot: string) => Manager = detectManager;
-const manifestOf: (projectRoot: string) => unknown = readManifest;
+const managerIn: (projectRoot: string) => Manager = typescriptRuntime.detectPackageManager;
+const manifestOf: (projectRoot: string) => unknown = typescriptRuntime.readManifest;
 const repositoryDirectories: (directory: string) => string[] = untypedRepositoryDirectories;
 const matcherOf: (glob: string) => { readonly test: (relative: string) => boolean } = globMatcher;
 const loadModule: (id: string) => { readonly parse: (text: string) => unknown } = createRequire(

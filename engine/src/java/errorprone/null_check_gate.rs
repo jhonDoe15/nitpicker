@@ -18,6 +18,7 @@
 //! not model the answer (a local the walk does not find, a pattern binding whose scope the gate does not prove, a call
 //! it cannot resolve whose candidates disagree, a member Lombok writes, an annotation class it does not know on an
 //! array, a `NullMarked` name it cannot resolve): the check then leaves the file to Error Prone.
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{SourceFile, children, named_children, parent, walk};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::expr::{Binding, Receiver, unwrap};
@@ -71,7 +72,7 @@ enum Mark {
 
 /// The expression a `==` or `!=` null check tests, and the offset of its operator (javac's position of a binary).
 pub fn null_check<'t>(file: &SourceFile, node: Node<'t>) -> Option<(usize, Node<'t>)> {
-    if node.kind() != "binary_expression" {
+    if node.tag() != "binary_expression" {
         return None;
     }
     let operator = node.child_by_field_name("operator").filter(|operator| matches!(file.text_of(*operator), "==" | "!="))?;
@@ -101,8 +102,8 @@ pub struct Gate<'a> {
     resolver: Resolver<'a>,
     /// Set when an answer was given without the engine modelling it.
     unsure: Cell<bool>,
-    /// The source file that declares each class of the run.
-    sources: Option<&'a HashMap<String, String>>,
+    /// The source file that declares each class of the run, and the run's number (`JavaProject::run`).
+    sources: Option<(&'a HashMap<String, String>, u64)>,
 }
 
 impl<'a> Gate<'a> {
@@ -111,12 +112,16 @@ impl<'a> Gate<'a> {
     }
 
     /// Lets the gate read the declarations of other source files of the run.
-    pub fn with_sources(self, sources: Option<&'a HashMap<String, String>>) -> Self {
+    pub fn with_sources(self, sources: Option<(&'a HashMap<String, String>, u64)>) -> Self {
         Gate { sources, ..self }
     }
 
     pub(super) fn sources(&self) -> Option<&'a HashMap<String, String>> {
-        self.sources
+        self.sources.map(|(sources, _)| sources)
+    }
+
+    pub(super) fn run(&self) -> u64 {
+        self.sources.map_or(u64::MAX, |(_, run)| run)
     }
 
     pub(super) fn file_path(&self) -> &'a str {

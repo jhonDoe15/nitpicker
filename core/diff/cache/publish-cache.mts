@@ -1,10 +1,5 @@
 import path from 'node:path';
 import { PACKAGE_ROOT } from '../../tooling/tool-resolution.mts';
-import {
-  prepareSnapshotDependencies,
-  removeSnapshotDependencies,
-} from '../../../languages/typescript/adapters/static-checks/dependencies.mts';
-import { withHeadPolicyFile } from '../../../languages/typescript/preset/head-policy.mts';
 import { type FindingsCache, createFindingsCache } from './findings-cache.mts';
 import { isCacheable } from './entries/run-with-cache.mts';
 import type { CacheStore } from './cache-stores.mts';
@@ -12,13 +7,16 @@ import { withComparisonKeys } from './keys/comparison-keys.mts';
 import { runGit } from '../git/repository/command.mts';
 import { analyzerName } from '../reporting/report-model.mts';
 import { type AnalyzerRun, runAnalyzers } from '../execution/run-analyzers.mts';
-import { withTemporaryWorktree } from '../git/repository/worktree.mts';
+import { withTemporaryWorktreeAsync } from '../git/repository/worktree.mts';
 import type { Analyzer } from '../../../shared/values/analyzers.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 import { appendAll } from '../../../shared/lists/lists.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
-const withPolicyFile: <T>(policy: unknown, operation: (headPolicyFile: unknown) => T) => T =
-  withHeadPolicyFile;
+const withPolicyFile: <T>(
+  policy: unknown,
+  operation: (headPolicyFile: unknown) => Promise<T>,
+) => Promise<T> = typescriptRuntime.withHeadPolicyFileAsync;
 
 export const WITHOUT_CHANGED_TESTS = ' (without changed tests)';
 
@@ -47,7 +45,7 @@ type Publication = {
   readonly skipped: string[];
 };
 
-export function publishBaseSnapshot({
+export async function publishBaseSnapshot({
   repositoryRoot,
   projectRelativePath,
   liveProjectRoot,
@@ -57,7 +55,7 @@ export function publishBaseSnapshot({
   headPolicy = {},
   runTasks,
   warn,
-}: PublishRequest): PublishOutcome {
+}: PublishRequest): Promise<PublishOutcome> {
   const commitSha = runGit(repositoryRoot, ['rev-parse', 'HEAD^{commit}']).trim();
   const cache = createFindingsCache({
     store,
@@ -69,25 +67,30 @@ export function publishBaseSnapshot({
   });
   const published: string[] = [];
   const skipped: string[] = [];
-  withTemporaryWorktree(repositoryRoot, { commitSha, warn }, (worktreeRoot: string) => {
-    const projectRoot = path.join(worktreeRoot, projectRelativePath);
-    const dependencies = snapshotDependencies(analyzers, { projectRoot, liveProjectRoot });
-    try {
-      const run = runBaseAnalyzers(
-        { analyzers, liveProjectRoot, headPolicy, runTasks },
-        projectRoot,
-      );
-      for (const [index, analyzer] of analyzers.entries()) {
-        publishAnalyzer(analyzer, index, { run, cache, published, skipped });
+  await withTemporaryWorktreeAsync(
+    repositoryRoot,
+    { commitSha, warn },
+    async (worktreeRoot: string) => {
+      const projectRoot = path.join(worktreeRoot, projectRelativePath);
+      const dependencies = snapshotDependencies(analyzers, { projectRoot, liveProjectRoot });
+      try {
+        const run = await runBaseAnalyzers(
+          { analyzers, liveProjectRoot, headPolicy, runTasks },
+          projectRoot,
+        );
+        for (const [index, analyzer] of analyzers.entries()) {
+          publishAnalyzer(analyzer, index, { run, cache, published, skipped });
+        }
+        await publishUnmutated(
+          { analyzers, liveProjectRoot, headPolicy, runTasks, warn },
+          projectRoot,
+          { cache, published },
+        );
+      } finally {
+        typescriptRuntime.removeSnapshotDependencies(dependencies);
       }
-      publishUnmutated({ analyzers, liveProjectRoot, headPolicy, runTasks, warn }, projectRoot, {
-        cache,
-        published,
-      });
-    } finally {
-      removeSnapshotDependencies(dependencies);
-    }
-  });
+    },
+  );
   return { commitSha, published, skipped };
 }
 
@@ -103,7 +106,7 @@ function runBaseAnalyzers(
     readonly mutationScope?: readonly string[];
   },
   projectRoot: string,
-): AnalyzerRun {
+): Promise<AnalyzerRun> {
   return withPolicyFile(headPolicy, (headPolicyFile: unknown) =>
     runAnalyzers({
       analyzers,
@@ -140,7 +143,7 @@ function keyedAnalyzers(candidates: readonly Analyzer[], headRoot: string): Anal
   return keyed;
 }
 
-function publishUnmutated(
+async function publishUnmutated(
   {
     analyzers,
     liveProjectRoot,
@@ -152,7 +155,7 @@ function publishUnmutated(
   },
   projectRoot: string,
   { cache, published }: Pick<Publication, 'cache' | 'published'>,
-): void {
+): Promise<void> {
   const candidates = analyzers.filter(
     (analyzer) => typeof analyzer['comparisonKey'] === 'function',
   );
@@ -163,7 +166,7 @@ function publishUnmutated(
   }
   const labels: { published: string[]; skipped: string[] } = { published: [], skipped: [] };
   try {
-    const run = runBaseAnalyzers(
+    const run = await runBaseAnalyzers(
       { analyzers: unmutated, liveProjectRoot, headPolicy, runTasks, mutationScope: [] },
       projectRoot,
     );
@@ -187,7 +190,7 @@ function snapshotDependencies(
   roots: { readonly projectRoot: string; readonly liveProjectRoot: string },
 ): unknown {
   return analyzers.some((analyzer) => analyzer['requiresDependencies'] === true)
-    ? prepareSnapshotDependencies({ ...roots, toolRoot: PACKAGE_ROOT })
+    ? typescriptRuntime.prepareSnapshotDependencies({ ...roots, toolRoot: PACKAGE_ROOT })
     : undefined;
 }
 

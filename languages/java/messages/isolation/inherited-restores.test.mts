@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dropRestoredBySuperclass } from './inherited-restores.mts';
-import { temporaryProjectMaker } from '../../__tests__/temporary-roots.mts';
+import { temporaryProjectMaker } from '../../../../core/test-support/temporary-roots.mts';
 
 const ROOTS = ['src/test/java', 'src/main/java'];
 const RULE = 'GlobalStateLeakInTest';

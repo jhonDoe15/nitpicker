@@ -71,6 +71,21 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     std::fs::write(&design_files, "src/main/java/sale/Basket.java\nsrc/main/java/sale/Label.java\nsrc/main/java/sale/Receipt.java\nsrc/main/java/sale/Till.java\n").expect("list");
     engine(&["java-design-facts", "--out", path(&design), "--project", "../languages/java/adapters/design/fixtures/lombok", "--files", path(&design_files)]);
     found.push(("java-design-facts", false, read(&design)));
+    let context = folder.join("context.json");
+    let context_files = folder.join("context-files.txt");
+    let shop = "src/main/java/shop";
+    let listed = ["api/Shop.java", "broken/Broken.java", "model/Customer.java", "service/OrderServiceImpl.java"];
+    let listed: Vec<String> = listed.iter().map(|file| format!("{shop}/{file}")).collect();
+    std::fs::write(&context_files, listed.join("\n")).expect("list");
+    let project = "tests/fixtures/code-model";
+    engine(&["context", "--language", "java", "--out", path(&context), "--project", project, "--files", path(&context_files)]);
+    found.push(("context", false, read(&context)));
+    let rust_context = folder.join("rust-context.json");
+    let rust_context_files = folder.join("rust-context-files.txt");
+    std::fs::write(&rust_context_files, "sample.rs\n").expect("list");
+    let rust_project = "tests/fixtures/rust/rules";
+    engine(&["context", "--language", "rust", "--out", path(&rust_context), "--project", rust_project, "--files", path(&rust_context_files)]);
+    found.push(("context", false, read(&rust_context)));
     let effects_classes = Path::new(ROOT).join("tests/fixtures/effects/classes");
     let input = folder.join("effects-input.txt");
     let unreadable = folder.join("unreadable");
@@ -87,6 +102,11 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     let folders = ["main", "unit", "other"].map(|name| spring.join(name).display().to_string());
     engine(&["spring-arch", path(&spring_arch), &folders[0], &folders[1], &folders[2], "--classpath", path(&spring.join("stubs"))]);
     found.push(("spring-arch", false, read(&spring_arch)));
+    let (module_request, module_hand_back) = (folder.join("module.json"), folder.join("module-hand-back.json"));
+    let families = serde_json::json!([{ "name": "wrong", "command": "java-structure", "arguments": ["--no-such-flag"] }]);
+    std::fs::write(&module_request, serde_json::json!({ "handBack": path(&module_hand_back), "families": families }).to_string()).expect("request");
+    engine(&["java-module", path(&module_request)]);
+    found.push(("java-module", false, read(&module_hand_back)));
     if let Some(compiler) = compiler() {
         let project = "tests/fixtures/typescript-typed/contracts/tsconfig.json";
         found.push(("typescript-typed", false, engine(&["typescript-typed", "--compiler", path(&compiler), "--project", project, "--checks", "public-contracts"])));

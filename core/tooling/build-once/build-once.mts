@@ -1,19 +1,12 @@
-import {
-  linkSync,
-  mkdtempSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { linkSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import { trackTemporaryPath, untrackTemporaryPath } from '../temporary-files.mts';
 
-type BuildFiles = { result: string; failure: string; lock: string };
-type Settled = { text: string; failure?: undefined } | { failure: string; text?: undefined };
+export type BuildFiles = { result: string; failure: string; lock: string };
+export type Settled = { text: string; failure?: undefined } | { failure: string; text?: undefined };
 type Build = () => string;
 type Pause = (milliseconds: number) => void;
 type BuildOnceOptions = { directory?: string | undefined; pause?: Pause };
@@ -28,18 +21,37 @@ const MISSING_FILE = 'ENOENT';
 const SEMAPHORE_BYTES = 4;
 const POLL_STEP_MS = 25;
 const MAX_POLL_INTERVAL_MS = 250;
-const POLL_ATTEMPTS = Array.from({ length: 3000 }, (_, attempt) => attempt);
+
+export function pollInterval(attempt: number): number {
+  return Math.min(MAX_POLL_INTERVAL_MS, POLL_STEP_MS * (attempt + 1));
+}
+
+export function sharedBuildFiles(
+  directory: string | undefined,
+  key: string,
+): BuildFiles | undefined {
+  if (directory === undefined || directory.length === 0) {
+    return undefined;
+  }
+  return {
+    result: path.join(directory, `${key}.result`),
+    failure: path.join(directory, `${key}.failure`),
+    lock: path.join(directory, `${key}.lock`),
+  };
+}
+
+export const POLL_ATTEMPTS = Array.from({ length: 3000 }, (_, attempt) => attempt);
 
 export class TransientBuildError extends Error {}
 
-export function withSharedBuildDirectory<T>(
-  operation: (environment: Record<string, string>) => T,
-): T {
-  const directory = trackPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-shared-')));
+export async function withSharedBuildDirectory<T>(
+  operation: (environment: Record<string, string>) => Promise<T>,
+): Promise<T> {
+  const directory = trackPath(await mkdtemp(path.join(tmpdir(), 'nitpicker-shared-')));
   try {
-    return operation({ [SHARED_BUILD_DIRECTORY_ENVIRONMENT]: directory });
+    return await operation({ [SHARED_BUILD_DIRECTORY_ENVIRONMENT]: directory });
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    await rm(directory, { recursive: true, force: true });
     untrackPath(directory);
   }
 }
@@ -52,41 +64,43 @@ export function buildOnce(
     pause = sleep,
   }: BuildOnceOptions = {},
 ): string {
-  if (directory === undefined || directory.length === 0) {
-    return build();
-  }
-  return buildOrWait(
-    {
-      result: path.join(directory, `${key}.result`),
-      failure: path.join(directory, `${key}.failure`),
-      lock: path.join(directory, `${key}.lock`),
-    },
-    { build, pause },
-  );
+  const files = sharedBuildFiles(directory, key);
+  return files === undefined ? build() : buildOrWait(files, { build, pause });
 }
 
 function buildOrWait(files: BuildFiles, { build, pause }: { build: Build; pause: Pause }): string {
   for (const attempt of POLL_ATTEMPTS) {
-    const settled = readSettled(files);
-    if (settled !== undefined) {
-      return unwrap(settled);
+    const poll = pollOnce(files);
+    if (poll.kind === 'waiting') {
+      pause(pollInterval(attempt));
+      continue;
     }
-    if (acquireLock(files.lock)) {
-      return buildLocked(files, build);
-    }
-    pause(Math.min(MAX_POLL_INTERVAL_MS, POLL_STEP_MS * (attempt + 1)));
+    return poll.kind === 'locked' ? buildLocked(files, build) : poll.text;
   }
   throw new Error(`Timed out waiting for the shared build ${files.result}`);
 }
 
-function unwrap({ text, failure }: Settled): string {
+type Poll =
+  | { readonly kind: 'settled'; readonly text: string }
+  | { readonly kind: 'locked' }
+  | { readonly kind: 'waiting' };
+
+export function pollOnce(files: BuildFiles): Poll {
+  const settled = readSettled(files);
+  if (settled !== undefined) {
+    return { kind: 'settled', text: unwrap(settled) };
+  }
+  return acquireLock(files.lock) ? { kind: 'locked' } : { kind: 'waiting' };
+}
+
+export function unwrap({ text, failure }: Settled): string {
   if (failure !== undefined) {
     throw new Error(failure);
   }
   return text;
 }
 
-function readSettled({ result, failure }: BuildFiles): Settled | undefined {
+export function readSettled({ result, failure }: BuildFiles): Settled | undefined {
   const text = readIfPresent(result);
   if (text !== undefined) {
     return { text };
@@ -104,16 +118,23 @@ function buildLocked(files: BuildFiles, build: Build): string {
   }
 }
 
-function buildAndRecord({ result, failure }: BuildFiles, build: Build): string {
+function buildAndRecord(files: BuildFiles, build: Build): string {
   try {
-    const text = build();
-    writeAtomically(result, text);
-    return text;
+    return recordBuilt(files, build());
   } catch (error) {
-    if (!(error instanceof TransientBuildError)) {
-      writeAtomically(failure, error instanceof Error ? error.message : String(error));
-    }
+    recordFailure(files, error);
     throw error;
+  }
+}
+
+export function recordBuilt({ result }: BuildFiles, text: string): string {
+  writeAtomically(result, text);
+  return text;
+}
+
+export function recordFailure({ failure }: BuildFiles, error: unknown): void {
+  if (!(error instanceof TransientBuildError)) {
+    writeAtomically(failure, error instanceof Error ? error.message : String(error));
   }
 }
 

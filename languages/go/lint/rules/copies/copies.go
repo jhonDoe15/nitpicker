@@ -5,7 +5,6 @@ import (
 	"go/ast"
 	"go/constant"
 	"go/token"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -13,6 +12,8 @@ import (
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/ast/inspector"
 )
+
+const smallCount = 10
 
 var Analyzer = &analysis.Analyzer{
 	Name:      "copied_constant_in_test",
@@ -104,7 +105,10 @@ func trivial(value constant.Value) bool {
 		text := constant.StringVal(value)
 		return len([]rune(text)) < 3 || strings.TrimSpace(text) == ""
 	}
-	return slices.ContainsFunc([]int64{-1, 0, 1, 2}, func(small int64) bool {
-		return constant.Compare(value, token.EQL, constant.MakeInt64(small))
-	})
+	whole := constant.ToInt(value)
+	if whole.Kind() != constant.Int {
+		return false
+	}
+	return constant.Compare(whole, token.GEQ, constant.MakeInt64(-smallCount)) &&
+		constant.Compare(whole, token.LEQ, constant.MakeInt64(smallCount))
 }

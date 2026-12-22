@@ -6,11 +6,16 @@ import { withDeclaredSpring, withFeatureFolders } from '../spring/arch-rules-gat
 import { moduleManifest, usesReactor, writeManifest } from '../manifest/maven-manifest.mts';
 import { ownSourceRoots } from '../../adapters/red-base/tests-failed.mts';
 import { runErrorProne } from '../errorprone/maven-errorprone.mts';
-import { parserJava, sourceLevel } from '../errorprone/maven-jdk.mts';
+import { parserJava, sourceLevel } from '../jdk/maven-jdk.mts';
 import { analyzeKotlinModule } from '../kotlin/kotlin-module.mts';
 import { runToolsConcurrently } from '../parallel/concurrent-tools.mts';
 import { runJdeps, runStructure } from '../parallel/module-metrics.mts';
 import { runModuleChecks, runModuleCoverage } from '../parallel/module-tasks.mts';
+import {
+  ENGINE_FAMILIES,
+  engineFamiliesOn,
+  runEngineFamilies,
+} from '../parallel/families/engine-families.mts';
 import { jacocoExecFiles, readTestRuns } from '../quick/maven-test-phase.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
@@ -44,6 +49,9 @@ const ERRORPRONE_URL = textOf(
 );
 const METRICS_URL = textOf(
   checkoutModuleUrl(new URL('../parallel/module-metrics.mjs', import.meta.url)).href,
+);
+const FAMILIES_URL = textOf(
+  checkoutModuleUrl(new URL('../parallel/families/engine-families.mjs', import.meta.url)).href,
 );
 const TASKS_URL = textOf(
   checkoutModuleUrl(new URL('../parallel/module-tasks.mjs', import.meta.url)).href,
@@ -102,6 +110,33 @@ function spotbugsEngineInput(
   };
 }
 
+export function familyTasks(request: {
+  readonly together: boolean;
+  readonly structure: ModuleOptions;
+  readonly checkstyle: ModuleOptions;
+  readonly checks: ModuleOptions;
+  readonly errorProne: ModuleOptions;
+  readonly pmd: ModuleOptions;
+}): SourceTask[] {
+  const { together, structure, checkstyle, checks, errorProne, pmd } = request;
+  return together
+    ? [
+        sourceTask(runEngineFamilies, FAMILIES_URL, {
+          structure,
+          checkstyle,
+          checks,
+          errorProne,
+          pmd,
+        }),
+      ]
+    : [
+        sourceTask(runErrorProne, ERRORPRONE_URL, errorProne),
+        sourceTask(runPmd, LINT_URL, pmd),
+        sourceTask(runCheckstyle, LINT_URL, checkstyle),
+        sourceTask(runStructure, METRICS_URL, structure),
+      ];
+}
+
 function runSourceTools(options: ModuleOptions): void {
   const { module, reportDir, tools, classpaths, configs, pinned, kotlin, style } = options;
   const base = {
@@ -113,17 +148,26 @@ function runSourceTools(options: ModuleOptions): void {
     environment: options['environment'],
   };
   const coverageModule = fieldOf(kotlin, 'coverageModule');
-  const tasks = [
-    ...coverageTasks(options, coverageModule),
-    sourceTask(runErrorProne, ERRORPRONE_URL, { ...base, classpaths }),
-    sourceTask(runPmd, LINT_URL, {
+  const checks = withoutFunctions({ ...options, coverageModule });
+  const checkstyle = { ...base, pinned, style };
+  const together = engineFamiliesOn(options['environment']);
+  const families = familyTasks({
+    together,
+    structure: base,
+    checkstyle,
+    checks,
+    errorProne: { ...base, classpaths },
+    pmd: {
       ...base,
       classpaths,
       spring: fieldOf(kotlin, 'spring'),
       springRules: options['springRules'],
       reactor: options['reactor'],
-    }),
-    sourceTask(runCheckstyle, LINT_URL, { ...base, pinned, style }),
+    },
+  });
+  const tasks = [
+    ...coverageTasks(options, coverageModule),
+    ...families,
     sourceTask(runSpotbugs, LINT_URL, {
       ...base,
       module: fieldOf(kotlin, 'spotbugsModule'),
@@ -132,13 +176,12 @@ function runSourceTools(options: ModuleOptions): void {
         insideBuild(textsOf(fieldOf(classpaths, 'mainCompile')), textOf(options['projectRoot'])),
       engine: spotbugsEngineInput(options, kotlin),
     }),
-    sourceTask(runModuleChecks, TASKS_URL, withoutFunctions({ ...options, coverageModule })),
+    sourceTask(runModuleChecks, TASKS_URL, { ...checks, [ENGINE_FAMILIES]: together }),
     sourceTask(runFormat, FORMAT_URL, {
       ...base,
       javaStyle: fieldOf(style, 'javaStyle'),
       formatterFlags: fieldOf(style, 'formatterFlags'),
     }),
-    sourceTask(runStructure, METRICS_URL, base),
     sourceTask(runJdeps, METRICS_URL, base),
   ];
   callUntyped(runToolsConcurrently, tasks, { spawn: options['spawn'] });

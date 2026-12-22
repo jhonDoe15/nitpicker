@@ -1,4 +1,5 @@
 //! EqualsIncompatibleType: `equals` called on types that can never be equal.
+use crate::engine::nodes::java_kinds::Tag;
 use super::compat::{compatibility, pretty, qualified};
 use super::parts::{arguments, enclosing_class, open_paren};
 use super::target::target_type;
@@ -62,7 +63,7 @@ fn message(call: Node, context: &Context, receiver: &Type, argument: &Type, lhs:
 }
 
 pub fn equals_incompatible_type(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else { return };

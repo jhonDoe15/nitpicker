@@ -1,5 +1,5 @@
 import type { Finding } from '../../../adapters/static-checks/shared.mts';
-import { evaluateCoupling as untypedEvaluateCoupling } from '../../../../../shared/rules/coupling.mts';
+import { evaluateCoupling as untypedEvaluateCoupling } from '../../../../../shared/rules/coupling/coupling.mts';
 import { exceptionMatcher as untypedExceptionMatcher } from '../../../../../shared/rules/exceptions.mts';
 import { sharedUsageFindings as untypedSharedUsageFindings } from '../../../../../shared/rules/features/shared-usage.mts';
 import type { resolveLayout } from '../../layout.mts';

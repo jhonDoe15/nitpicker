@@ -52,7 +52,10 @@ directly or through test helpers and base classes, reference a main class of any
   `@QuarkusIntegrationTest`, `@MicronautTest` or ArchUnit's `@AnalyzeClasses` (or one that imports
   classes with `ClassFileImporter`), or one whose helper or base class carries one, runs production
   code through the framework and is not reported. So does a test that drives a build with Gradle's
-  `GradleRunner`.
+  `GradleRunner`. A test that loads auto-configurations (`AutoConfigurations.of(...)` for an
+  `ApplicationContextRunner`, or `@ImportAutoConfiguration`)
+  also runs the production auto-configurations of the class path and is not reported; a context runner built
+  only from test configuration classes still is.
 - **Code outside the analysed modules.** jdeps runs without the build's classpath, so a class of a
   project the analysed modules depend on but nitpicker does not analyse (an included sibling Gradle
   project, say) is not in `jdeps-classes.txt`. A referenced class that no analysed module holds still
@@ -65,17 +68,30 @@ directly or through test helpers and base classes, reference a main class of any
   `"com.acme"`, but not `"com"`) or class (`"com.acme.app.Cart"`, `"com.acme.app.Cart$Line"`) hands
   production code to a helper that loads it by name or scans the package, so it is not judged; it
   is counted as excluded.
+- **Main resources named in strings.** A test whose source has a string literal naming a
+  resource by path (`"classpath:db/changelog/root.xml"`, `"classpath*:/templates/mail.html"` or a bare
+  path with a `/` or a dot) is not judged when that file exists under a main resource root of its
+  module (`src/main/resources` on Gradle; the module's `resources` entries on Maven) and under no test
+  resource root (`src/test/resources`, or the `resources` folder beside a test source root). A test
+  copy shadows the main resource on the test classpath, so that test is still judged. Literals in
+  comments, wildcards, trailing slashes and `..` never match. It is counted as excluded. The rule
+  does not check that the literal reaches a loader, so a test that only names such a path (an
+  assertion, say) is not judged either.
 - **No type-only case.** The JVM has no import that exists only for the type checker, so
   `type-only-production-dependency` does not apply; a production type that a test names only as an
   erased generic argument leaves no reference in the bytecode and is reported as `no-production-runtime`.
 - **Exception.** The message ends with the shared sentence naming
   `{ "rule": "no-production-runtime", "paths": ["<test file>"], "reason": "..." }`; `test-runtime/no-production-runtime`
   is accepted as the same rule and lifts the finding for the matching paths.
-- **Limits.** The check reads class references, so a test that reaches production only by reflection
-  through a name it does not spell out (a name built at run time, a service listed in a file) is
-  reported; lift it with an exception. A
-  production type used only in a field or parameter signature counts as reached. An annotation or
-  base class that comes from a library jar (not from a module of the build) and starts a framework
-  context is not seen, so such a test is reported. A test that extends a base class which declares
-  the tests, and declares none itself, is not judged. Tests:
-  `adapters/test-runtime/test-runtime-findings.test.mts`.
+- **Limits.** The check reads class references and main-resource paths spelled out in string
+  literals. A test that reaches production only by reflection through a name it does not spell out
+  (a name built at run time, a service listed in a file) is reported; lift it with an exception. A
+  main resource that a module of the build does not declare as a resource root, or that a build
+  generates, is not seen, so such a test is reported. On Maven, a module without a `<resources>`
+  element has no main resource root here yet, so the default `src/main/resources` is not read. A production type used only in a field or
+  parameter signature counts as reached. An annotation or base class that comes from a library jar
+  (not from a module of the build) and starts a framework context is not seen, so such a test is
+  reported. A test that extends a base class which declares the tests, and declares none itself, is
+  not judged. Tests: `adapters/test-runtime/test-runtime-findings.test.mts`,
+  `adapters/test-runtime/main-resources/main-resource-findings.test.mts` and
+  `adapters/test-runtime/test-sources.test.mts`.

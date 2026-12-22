@@ -1,10 +1,10 @@
 //! `no-module-level-mutable-state`: a module-level `const` collection or object that the module mutates, or an
 //! exported mutable collection without a readonly type. Composition roots are left alone.
 use crate::typescript::rules::Context;
-use crate::typescript::rules::signatures::{ASSERTION_FORMS, unwrap};
 use crate::typescript::rules::support::composition_root::is_composition_root;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 const RULE: &str = "no-module-level-mutable-state";
 const COLLECTIONS: [&str; 15] = [

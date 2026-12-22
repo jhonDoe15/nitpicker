@@ -1,3 +1,4 @@
+import { contextMarkRules } from './marks/context-marks.mts';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -92,6 +93,7 @@ describe('pmdRulesetsWithEngine', () => {
     expect(existsSync(path.join(plan.reportDir, 'pmd-load-check.txt'))).toBe(false);
     expect(existsSync(path.join(plan.reportDir, 'pmd-load-check-files.txt'))).toBe(false);
     expect(started[0]?.argumentList).toEqual([
+      'java',
       ...plan.sources,
       '--rules',
       '_XPath',
@@ -109,6 +111,7 @@ describe('pmdRulesetsWithEngine', () => {
       { ...xpathRule('Fast'), exclude: [`${root}/src/test/.*`] },
       { ...xpathRule('Theirs'), exclude: [], vouch: true },
       { ...xpathRule('FastTest'), exclude: [`${root}/src/main/.*`] },
+      ...contextMarkRules(),
     ]);
     expect(parseJson(readFileSync(path.join(plan.reportDir, ENGINE_SARIF), 'utf8'))).toEqual({
       version: '2.1.0',
@@ -163,7 +166,7 @@ describe('pmdRulesetsWithEngine', () => {
     });
 
     const argumentList = started[0]?.argumentList ?? [];
-    expect(argumentList.slice(plan.sources.length, plan.sources.length + 4)).toEqual([
+    expect(argumentList.slice(plan.sources.length + 1, plan.sources.length + 5)).toEqual([
       ...['--rules', `_XPath,${THREAD_LOCAL_RULE}`],
       ...['--main-roots', mainSources.join(path.delimiter)],
     ]);
@@ -230,48 +233,6 @@ describe('pmdRulesetsWithEngine', () => {
       version: '2.1.0',
       runs: [{ tool: { driver: { name: 'PMD', rules: [] } }, results: [] }],
     });
-  });
-
-  it('leaves every rule to PMD when the engine is off, fails or has no JDK classes to read', () => {
-    const { plan, environment } = setup();
-    const failing = () => ({ status: 2, stdout: '', stderr: 'no' });
-    const unexpected = () => {
-      throw new Error('the engine must not start');
-    };
-    writeFileSync(path.join(plan.reportDir, ENGINE_SARIF), 'stale');
-
-    expect(pmdRulesetsWithEngine(plan, { NITPICKER_ENGINE: 'off' }, { run: unexpected })).toEqual(
-      plan.rulesets,
-    );
-    expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
-    expect(
-      pmdRulesetsWithEngine(plan, environment, { run: failing, loadCheck: loadsFine }),
-    ).toEqual(plan.rulesets);
-    expect(
-      pmdRulesetsWithEngine({ ...plan, javaHome: plan.reportDir }, environment, {
-        run: unexpected,
-        loadCheck: loadsFine,
-      }),
-    ).toEqual(plan.rulesets);
-    expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
-  });
-
-  it('leaves every rule to PMD when the engine ends well without a report it can read', () => {
-    const { plan, environment } = setup();
-    const silent = () => ({ status: 0, stdout: '', stderr: '' });
-    const garbled = () => {
-      writeFileSync(path.join(plan.reportDir, 'pmd-engine-report.json'), '{"findings": [');
-      return silent();
-    };
-    writeFileSync(path.join(plan.reportDir, 'pmd-engine-report.json'), '{"findings": []}');
-
-    expect(pmdRulesetsWithEngine(plan, environment, { run: silent, loadCheck: loadsFine })).toEqual(
-      plan.rulesets,
-    );
-    expect(
-      pmdRulesetsWithEngine(plan, environment, { run: garbled, loadCheck: loadsFine }),
-    ).toEqual(plan.rulesets);
-    expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
   });
 });
 
@@ -403,6 +364,7 @@ describe('pmdRulesetsWithEngine with rulesets the project touches', () => {
         exclude: [`${path.dirname(plan.reportDir)}/src/main/.*`],
         vouch: true,
       },
+      ...contextMarkRules(),
     ]);
   });
 

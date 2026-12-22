@@ -1,11 +1,11 @@
 //! `path-operands.mts`: whether a compared value is a file system path or a URI authority, how sure the name makes
 //! that, and whether it was case folded.
 use super::{PATH_CALLS, PATH_OBJECTS};
-use crate::typescript::rules::signatures::{ASSERTION_FORMS, unwrap};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::{CONSTANT_NAME, quasi_raw};
 use regex::Regex;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {

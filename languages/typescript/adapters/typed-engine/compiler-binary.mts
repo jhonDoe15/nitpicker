@@ -11,6 +11,10 @@ import { isFile } from '../../../../shared/filesystem.mts';
 import { readHeadPolicyFile } from '../../../../shared/head-policy.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { runningLibc } from '../../../../core/tooling/native-binary/libc.mts';
+import { fetchedBuild } from '../../../../core/tooling/native-binary/static-build.mts';
+import { noteTsrsReplacedByTsgo, resolveTsrs, tsrsPackages } from './tsrs/tsrs-build.mts';
+import type { TsrsResolution } from './tsrs/tsrs-build.mts';
 
 export type TypeScriptCompiler = 'tsgo' | 'tsrs';
 
@@ -41,7 +45,12 @@ export function compilerOf(policy: unknown, environment: Environment): TypeScrip
   if (named !== undefined) {
     return named;
   }
-  return tsrsCompilerPath(PACKAGE_ROOT, environment) === undefined ? 'tsgo' : 'tsrs';
+  const resolution = tsrsResolution(PACKAGE_ROOT, environment);
+  if (resolution.file !== undefined) {
+    return 'tsrs';
+  }
+  noteTsrsReplacedByTsgo(resolution);
+  return 'tsgo';
 }
 
 export function configuredCompiler(environment: Environment): TypeScriptCompiler {
@@ -59,20 +68,8 @@ function installedIn(searchFrom: string, name: string, file: string): string | u
     .find(isFile);
 }
 
-function hasGlibc(): boolean {
-  const header = fieldOf(process.report.getReport(), 'header');
-  return fieldOf(header, 'glibcVersionRuntime') !== undefined;
-}
-
-function libcSuffix(platform: string): string {
-  if (platform !== 'linux') {
-    return '';
-  }
-  return hasGlibc() ? '-gnu' : '-musl';
-}
-
 export function tsrsPlatformPackage(platform: string = process.platform): string {
-  return `@tsrs/${platform}-${process.arch}${libcSuffix(platform)}`;
+  return tsrsPackages(platform, process.arch, runningLibc())[0];
 }
 
 function overrideOf(environment: Environment): string | undefined {
@@ -80,15 +77,36 @@ function overrideOf(environment: Environment): string | undefined {
   return override === undefined || override === '' ? undefined : override;
 }
 
-function tsrsCompilerPath(searchFrom: string, environment: Environment): string | undefined {
+function tsrsResolution(searchFrom: string, environment: Environment): TsrsResolution {
   const override = overrideOf(environment);
   if (override !== undefined) {
-    return isFile(override) ? override : undefined;
+    return resolveTsrs([TSRS_OVERRIDE], () => (isFile(override) ? override : undefined), 'tsrs');
   }
   const manifest = installedIn(searchFrom, TSRS_PACKAGE, PACKAGE_MANIFEST);
-  return manifest === undefined
-    ? undefined
-    : installedIn(path.dirname(realpathSync(manifest)), tsrsPlatformPackage(), TSRS_EXECUTABLE);
+  if (manifest === undefined) {
+    return { file: undefined, failure: undefined };
+  }
+  const packageRoot = path.dirname(realpathSync(manifest));
+  return resolveTsrs(
+    tsrsPackages(process.platform, process.arch, runningLibc()),
+    locatedTsrs(packageRoot, environment),
+  );
+}
+
+export function locatedTsrs(
+  packageRoot: string,
+  environment: Environment,
+  fetch: typeof fetchedBuild = fetchedBuild,
+): (name: string) => string | undefined {
+  return (name) =>
+    installedIn(packageRoot, name, TSRS_EXECUTABLE) ??
+    (name.endsWith('-musl')
+      ? fetch({ name, version: TSRS_VERSION, executable: TSRS_EXECUTABLE }, environment)
+      : undefined);
+}
+
+function tsrsCompilerPath(searchFrom: string, environment: Environment): string | undefined {
+  return tsrsResolution(searchFrom, environment).file;
 }
 
 export function tsrsBuild(environment: Environment, searchFrom: string = PACKAGE_ROOT): string {

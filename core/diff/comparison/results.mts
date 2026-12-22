@@ -13,7 +13,6 @@ import {
 import { withoutSharedCrossToolOverlaps } from '../../../shared/findings/overlaps/cross-tool.mts';
 import { type MetadataMap, mergeMetadata } from '../execution/report/analyzer-metadata.mts';
 import { withCoChangeDependencies } from '../../../shared/history/co-change/dependencies/join.mts';
-import { withSharedUnusedDirectives } from '../../../languages/typescript/adapters/eslint/merge/unused-directives.mts';
 import { runProfileSummary } from '../../quick/summary.mts';
 import { skippedSummary } from '../skipping/lines.mts';
 import {
@@ -28,6 +27,7 @@ import { labeledFindings, labeledOutcomes, labelRun } from '../../labels/label-f
 import type { LabelFilter } from '../../labels/taxonomy.mts';
 import { fieldOf, objectOf } from '../../../shared/values/readers.mts';
 import { areaOf } from '../reporting/format/rule-groups/finding-areas.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
 type ScopedOutcome = AnalyzerOutcome & { readonly outside?: number };
 
@@ -89,7 +89,7 @@ const skippedFields: (context: {
   readonly skippedAnalyzers?: readonly string[] | undefined;
 }) => object = skippedSummary;
 const withSharedDirectives: (run: ComparisonRun, analyzers: readonly unknown[]) => ComparisonRun =
-  withSharedUnusedDirectives;
+  typescriptRuntime.withSharedUnusedDirectives;
 const profileSummary: (context: { readonly quick: unknown; readonly staged: unknown }) => object =
   runProfileSummary;
 

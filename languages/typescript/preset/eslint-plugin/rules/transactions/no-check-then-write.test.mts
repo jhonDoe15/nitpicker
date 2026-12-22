@@ -18,6 +18,9 @@ function invalid(code: string) {
 typescriptRuleTester().run('no-check-then-write', rule, {
   valid: [
     valid(
+      'new Promise(async (resolve) => { const n = await this.projectRepository.count(); if (n >= 3) throw new Error("limit"); await this.projectRepository.insert(o); resolve(n); });',
+    ),
+    valid(
       'class S { async add(o) { const n = await this.projectRepository.count(); if (n >= 3) throw new Error("limit"); await this.projectRepository.insert(o); } }',
       ALL,
       false,

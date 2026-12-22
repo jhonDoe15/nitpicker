@@ -2,7 +2,7 @@ import type { QualityCheck, QualityChecks } from '../checks/typed/check-types.mt
 import type { HeadPolicyFile } from '../typed/head-policy-types.mts';
 import type { ResolvedLayout } from '../typed/layout-types.mts';
 import type { AnalyzerBody, PackageAnalyzer, ThresholdRequest } from './typed/analyzer-types.mts';
-import { DEFAULT_LEGACY_INVENTORY } from '../../../../shared/legacy-inventory.mts';
+import { DEFAULT_LEGACY_INVENTORY } from '../../../../shared/inventory/legacy-inventory.mts';
 import { resolveAnalyzerVersion, testRunnerAnalyzerVersion } from '../analyzer-versions.mts';
 import {
   createEntryPointAnalyzer,
@@ -28,7 +28,7 @@ const QUALITY_CHECKS_FILE = 'languages/typescript/preset/quality-checks.mjs';
 const TEST_RUNNER_ANALYZERS = new Set(['coverage', 'mutation', 'test-console']);
 const EXECUTION_ANALYZERS = new Set([...TEST_RUNNER_ANALYZERS, 'test-runtime', 'crap']);
 const ANALYZER_RUNTIME_FILES = [
-  'core/diff/execution/analyzer-scheduler.mjs',
+  'core/diff/execution/scheduler/schedule.mjs',
   'core/diff/execution/run-analyzers.mjs',
   'languages/typescript/preset/syntax/children.mjs',
   'shared/filesystem.mjs',

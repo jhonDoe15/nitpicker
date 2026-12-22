@@ -12,6 +12,7 @@ import {
 import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import { loadTypeScript, preEmitResult } from '../typescript-program.mts';
 import { servedCollected } from './served-diagnostics.mts';
+import { projectFiles } from '../reported/reported-files.mts';
 
 const SOURCES = {
   'src/assign.ts': "const total: number = 'a';\nexport const other: string = 2;\n",
@@ -70,7 +71,11 @@ afterAll(async () => {
 
 type Seen = readonly (string | number | undefined)[];
 
-async function seen(config: string, environment: Record<string, string>): Promise<unknown> {
+async function seen(
+  config: string,
+  environment: Record<string, string>,
+  reported = true,
+): Promise<unknown> {
   let result: Awaited<ReturnType<typeof preEmitResult>>;
   try {
     result = await preEmitResult({
@@ -83,6 +88,7 @@ async function seen(config: string, environment: Record<string, string>): Promis
       scopedConfigPath:
         config === 'tsconfig.json' ? path.join(root, 'tsconfig.scoped.json') : undefined,
       environment,
+      ...(reported ? { reportsFile: projectFiles(path.join(root, 'src')) } : {}),
     });
   } catch (error) {
     return { error: String(error) };
@@ -104,6 +110,7 @@ describe.runIf(runnable)('the type check on the run shared compiler server', () 
     const environment = server?.environment ?? {};
     const served = await seen(config, environment);
     expect(served).toEqual(alone);
+    expect(await seen(config, environment, false)).toEqual(await seen(config, {}, false));
     const configPath = path.join(root, config);
     const answered = await servedCollected({
       configPath,
@@ -131,6 +138,27 @@ describe.runIf(runnable)('the type check on the run shared compiler server', () 
     expect(reported).toEqual([
       ['src/syntax.ts', 1109],
       ['lib/helper.ts', 2322],
+      ['src/assign.ts', 2322],
+      ['src/assign.ts', 2322],
+      ['src/chain.ts', 2322],
+      ['src/module.ts', 2307],
+    ]);
+  });
+
+  it('asks only for the diagnostics of the files in the reported folder', async () => {
+    const answered = await servedCollected({
+      configPath: path.join(root, 'tsconfig.json'),
+      scopedConfigPath: undefined,
+      compiler: 'tsgo',
+      environment: server?.environment ?? {},
+      reportedRoot: path.join(root, 'src'),
+    });
+    const reported = answered?.diagnostics.map(({ fileName, code }) => [
+      path.relative(root, fileName ?? ''),
+      code,
+    ]);
+    expect(reported).toEqual([
+      ['src/syntax.ts', 1109],
       ['src/assign.ts', 2322],
       ['src/assign.ts', 2322],
       ['src/chain.ts', 2322],

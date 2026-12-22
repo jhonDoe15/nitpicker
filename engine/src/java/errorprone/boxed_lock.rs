@@ -1,4 +1,5 @@
 //! LockOnBoxedPrimitive: `synchronized` on, or `wait`/`notify` called on, a boxed primitive.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::lookup::{field_declarator, field_of};
 use super::parts::arguments;
@@ -40,7 +41,7 @@ fn fix_for(context: &Context, locked: Node) -> Fix {
 }
 
 pub fn lock_on_boxed_primitive(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "synchronized_statement" => {
             let Some(locked) = node.named_child(0).map(stripped) else { return };
             if is_boxed(context, locked) {

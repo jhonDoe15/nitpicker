@@ -1,9 +1,10 @@
 //! Builds the type index for one run: JDK and class path first, then every source class in passes.
 use crate::engine::source::Up;
 use super::index::TypeIndex;
-use super::model::ClassInfo;
+use super::model::{ClassInfo, Type};
 use super::scope::{FileScope, Resolver, declared_name};
 use crate::engine::source::{SourceFile, walk};
+use crate::java::javac::classes;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -16,6 +17,10 @@ pub struct JavaProject {
     pub sources: std::collections::HashMap<String, String>,
     /// Classes whose `Class` object the code names: a class literal, or an `assert`, which reads the top class's.
     pub literals: HashSet<String>,
+    /// Classes whose member names are the form they are written in elsewhere (see `serialized`).
+    pub serialized: std::sync::OnceLock<HashSet<String>>,
+    /// The encoding the run reads its sources in, `None` for the default.
+    pub encoding: Option<crate::engine::encoding::Charset>,
     /// The project's `volatile` fields, as the class that declares them and their name.
     pub volatiles: HashSet<(String, String)>,
     /// The project's final fields initialized to `null`.
@@ -36,6 +41,9 @@ pub struct JavaProject {
     pub binaries: HashMap<String, String>,
     /// `--audit-calls`: the class directories `_CallAudit` reads.
     pub audit_classes: Vec<PathBuf>,
+    /// The settings of the request the project was built for, and a number no other project of the process has.
+    pub request: crate::engine::request::Request,
+    pub run: u64,
     /// How the code uses the fields some Error Prone fixes change (see `field_uses`).
     pub field_uses: HashMap<(String, String), u8>,
 }
@@ -68,8 +76,8 @@ pub(crate) fn jdk_modules() -> Vec<PathBuf> {
     if modules.is_empty() && image.is_file() {
         if super::jimage::classes(&image).is_none() {
             // A run that cannot see the JDK's classes would report wrongly: the caller runs the tools instead.
-            eprintln!("nitpicker-engine: cannot read the class files of {} (compressed, or an unknown version)", image.display());
-            std::process::exit(2);
+            let line = format!("nitpicker-engine: cannot read the class files of {} (compressed, or an unknown version)", image.display());
+            crate::engine::stop::stop(2, &line);
         }
         return vec![image];
     }
@@ -118,7 +126,7 @@ fn stub(name: String) -> ClassInfo {
 
 /// The modules of a module path: a folder without `module-info.class` holds modules, as javac reads it, each a jar
 /// or a folder of its own.
-fn module_entries(path: &[PathBuf]) -> Vec<PathBuf> {
+pub(crate) fn module_entries(path: &[PathBuf]) -> Vec<PathBuf> {
     path.iter()
         .flat_map(|entry| {
             if !entry.is_dir() || entry.join("module-info.class").exists() {
@@ -134,17 +142,20 @@ fn module_entries(path: &[PathBuf]) -> Vec<PathBuf> {
 }
 
 pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProject {
-    let (classpath, release) = (&options.classpath, options.release);
+    let java = crate::java::settings::Settings::of(options);
+    let (classpath, release) = (&java.classpath, java.release);
     let started = std::time::Instant::now();
     let mut index = TypeIndex::default();
-    index.lombok = options.lombok;
-    index.lombok_shares_annotations = options.lombok && options.lombok_version.as_deref().is_some_and(super::lombok::shares_annotations);
-    index.android_compatible = options.android_compatible;
+    index.lombok = java.lombok;
+    index.lombok_shares_annotations = java.lombok && java.lombok_version.as_deref().is_some_and(super::lombok::shares_annotations);
+    index.android_compatible = java.android_compatible;
     index.test_only = options.test_only;
-    index.source_level = release.or(options.source).unwrap_or_else(jdk_major);
-    let modules = module_entries(&options.module_path);
+    index.reflective_writes = crate::java::context::role::test_writes(files);
+    index.errorprone_checks = crate::java::selection::of(&options.request, "_ErrorProne");
+    index.source_level = release.or(java.source).unwrap_or_else(jdk_major);
+    let modules = module_entries(&java.module_path);
     let mut entries = [modules.as_slice(), classpath].concat();
-    if let Some(view) = &options.spotbugs_classpath {
+    if let Some(view) = &java.spotbugs_classpath {
         // Modules stay visible: the flag names class path entries only.
         index.set_view(&[view.as_slice(), modules.as_slice()].concat());
     }
@@ -179,7 +190,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     }
     // The member classes Lombok wrote whole go into the index before the source classes resolve their supertypes and
     // members: a written class can extend a builder Lombok wrote (a customized `@SuperBuilder`).
-    let compiled = (options.lombok && !options.classes.is_empty()).then(|| super::compiled::read(&options.classes));
+    let compiled = (java.lombok && !java.classes.is_empty()).then(|| super::compiled::read(&java.classes));
     let mut written: HashMap<String, String> = HashMap::new();
     if let Some(compiled) = &compiled {
         for ((_, scope), found) in files.iter().zip(&scopes).zip(&declared) {
@@ -219,6 +230,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
             index.put(info);
         }
     }
+    diamond_supertypes(files, &scopes, &declared, &mut index);
     // A constant read from another constant is known once that one is: each round settles one more step.
     for _ in 0..8 {
         let later: Vec<(String, Vec<(String, String)>)> = files
@@ -270,7 +282,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     let mut packages: Vec<&String> = scopes.iter().map(|scope| &scope.package).filter(|package| !package.is_empty()).collect();
     packages.sort();
     packages.dedup();
-    index.checked_packages = crate::engine::settings::names("--checkreturnvalue-packages").unwrap_or_else(|| {
+    index.checked_packages = options.request.names("--checkreturnvalue-packages").unwrap_or_else(|| {
         packages.iter().filter(|name| !packages.iter().any(|other| name.starts_with(&format!("{other}.")))).map(|name| (*name).clone()).collect()
     });
     eprintln!(
@@ -298,6 +310,8 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
         index,
         sources,
         literals,
+        serialized: Default::default(),
+        encoding: options.encoding,
         volatiles,
         null_finals,
         numbers,
@@ -305,10 +319,46 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
         compiled,
         binaries,
         field_uses,
-        audit_classes: options.audit_calls.clone(),
+        audit_classes: java.audit_calls.clone(),
+        request: options.request.clone(),
+        run: crate::engine::request::cache::next_number(),
         rewritten: Default::default(),
         writers: Default::default(),
         string_fields: Default::default(),
+    }
+}
+
+/// `new Base<>() { .. }` takes its type arguments from the place it stands in (JLS 15.9.3), so its supertype is
+/// `Base<A, B>` and not `Base<K, V>`: every check that matches an override sees `fetch(Key)` implement `fetch(K)`.
+/// Inferring them needs the members of every source class, so it runs once those are in the index.
+fn diamond_supertypes(
+    files: &[SourceFile],
+    scopes: &[FileScope],
+    declared: &[Vec<(Node, String)>],
+    index: &mut TypeIndex,
+) {
+    let inferred: Vec<(String, Type)> = files
+        .par_iter()
+        .zip(scopes)
+        .zip(declared)
+        .flat_map_iter(|((file, scope), declarations)| {
+            let resolver = Resolver::new(index, file, scope);
+            let anonymous = |node: &Node| node.kind() == "object_creation_expression" && classes::diamond(file, *node);
+            declarations
+                .iter()
+                .filter(|(node, _)| anonymous(node))
+                .filter_map(|(node, name)| {
+                    let kind = resolver.type_of(*node)?;
+                    let given = matches!(&kind, Type::Class(_, given) if !given.is_empty());
+                    (given && !kind.open()).then(|| (name.clone(), kind))
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    for (name, kind) in inferred {
+        let Some(mut info) = index.get(&name).cloned() else { continue };
+        info.generic_supers = vec![kind];
+        index.put(info);
     }
 }
 

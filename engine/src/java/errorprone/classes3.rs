@@ -1,4 +1,5 @@
 //! Checks on classes, methods and updates of variables that need their types and members.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fix_helpers::add_modifiers;
 use super::finals::{considered_final, rename_variable};
 use super::fixes::Fix;
@@ -7,11 +8,12 @@ use super::qualify::qualify;
 use super::Context;
 use super::symbol_key::same_symbol as same_variable;
 use crate::engine::source::{ancestor, children, named_children, parent, walk};
-use crate::java::helpers::has_modifier;
+use crate::java::helpers::{has_modifier, is_anonymous_body};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::type_parameter;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::ancestors;
 
 fn type_parameter_name<'t>(context: &Context, object: Node<'t>) -> Option<Type> {
     if !matches!(object.kind(), "identifier" | "type_identifier") {
@@ -27,7 +29,7 @@ fn type_parameter_name<'t>(context: &Context, object: Node<'t>) -> Option<Type> 
 
 pub fn type_parameter_qualifier(context: &Context, node: Node) {
     let message = "Type parameter used as type qualifier";
-    match node.kind() {
+    match node.tag() {
         "field_access" | "method_invocation" => {
             let (Some(object), Some(member)) = (node.child_by_field_name("object"), node.child_by_field_name(if node.kind() == "field_access" { "field" } else { "name" })) else { return };
             let Some(Type::Class(bound, _)) = type_parameter_name(context, object) else { return };
@@ -58,7 +60,7 @@ pub fn type_parameter_qualifier(context: &Context, node: Node) {
 }
 
 pub fn override_throwable_to_string(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" {
+    if node.tag() != "method_declaration" {
         return;
     }
     let Some(name) = node.child_by_field_name("name").filter(|name| context.text(*name) == "toString") else { return };
@@ -81,7 +83,7 @@ pub fn override_throwable_to_string(context: &Context, node: Node) {
 }
 
 pub fn try_with_resources_variable(context: &Context, node: Node) {
-    if node.kind() != "try_with_resources_statement" {
+    if node.tag() != "try_with_resources_statement" {
         return;
     }
     let resources = node.child_by_field_name("resources").map(named_children).unwrap_or_default();
@@ -137,7 +139,7 @@ fn in_synchronized(node: Node) -> bool {
 
 pub fn non_atomic_volatile_update(context: &Context, node: Node) {
     let message = "This update of a volatile variable is non-atomic";
-    match node.kind() {
+    match node.tag() {
         "update_expression" => {
             let Some(operand) = node.named_child(0) else { return };
             if volatile(context, operand) && !in_synchronized(node) {
@@ -213,17 +215,8 @@ fn member_of_enclosing(context: &Context, own: &str, inner: &str) -> bool {
 
 /// The class a `this` belongs to: the nearest class declaration, or the body of an anonymous class or enum constant.
 fn holder(node: Node) -> Option<Node> {
-    let mut at = parent(node);
-    while let Some(up) = at {
-        let body = up.kind() == "class_body" && parent(up).is_some_and(|holder| matches!(holder.kind(), "object_creation_expression" | "enum_constant"));
-        if body || matches!(up.kind(), "class_declaration" | "enum_declaration" | "record_declaration" | "interface_declaration") {
-            return Some(up);
-        }
-        at = parent(up);
-    }
-    None
+    ancestors(node).find(|up| is_anonymous_body(*up) || matches!(up.kind(), "class_declaration" | "enum_declaration" | "record_declaration" | "interface_declaration"))
 }
-
 pub(super) fn references_outer(context: &Context, class: Node, own: &str) -> bool {
     let index = context.resolver.index;
     let owned = |declaring: &str| declaring == own || index.is_subtype(own, declaring);
@@ -332,7 +325,7 @@ fn inner_or_local(class: Node) -> bool {
 }
 
 pub fn class_can_be_static(context: &Context, node: Node) {
-    if node.kind() != "class_declaration" {
+    if node.tag() != "class_declaration" {
         return;
     }
     let Some(mut body) = parent(node).filter(|body| matches!(body.kind(), "class_body" | "enum_body_declarations")) else { return };

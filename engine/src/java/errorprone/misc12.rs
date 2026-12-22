@@ -1,4 +1,5 @@
 //! PackageInfo, RecordAccessorInCompactConstructor and ShouldHaveEvenArgs.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::parts::{arguments, preferred};
 use super::shape::{class_keyword, is_class};
@@ -19,7 +20,7 @@ pub fn package_info(context: &Context, root: Node) {
 }
 
 pub fn record_accessor_in_compact_constructor(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !arguments(node).is_empty() {
+    if node.tag() != "method_invocation" || !arguments(node).is_empty() {
         return;
     }
     let Some(method) = ancestor(node, &["method_declaration", "constructor_declaration", "compact_constructor_declaration"]) else { return };
@@ -57,7 +58,7 @@ const EVEN_OWNERS: [&str; 4] = [
 ];
 
 pub fn should_have_even_args(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "containsExactly") {
+    if node.tag() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "containsExactly") {
         return;
     }
     let args = arguments(node);
