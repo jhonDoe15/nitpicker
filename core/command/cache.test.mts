@@ -216,7 +216,7 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     writeFiles(repository.root, { 'node_modules/demo/index.js': '' });
     try {
       const published = await execute(['cache', 'publish'], remote.url, {
-        analyzer: { ...fakeAnalyzer(), requiresDependencies: true },
+        analyzer: Object.assign(fakeAnalyzer(), { requiresDependencies: true }),
       });
 
       expect(published.output.stderrText).toBe('');
