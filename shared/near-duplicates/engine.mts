@@ -248,23 +248,46 @@ function variantFindings(
     .map((pair) => attempted(pair, onSkipped, () => provedInlined(pair, proof)));
 }
 
+type PairSets = {
+  readonly variants: ReadonlyMap<string, PreparedUnit>;
+  readonly pairs: Pair[];
+  readonly mixedPairs: Pair[];
+};
+
+function localPairSets(
+  units: readonly NearUnit[],
+  changed: ReadonlySet<string> | undefined,
+): PairSets {
+  const { originals, mixed, variants } = preparedSets(units, createVocabulary());
+  return {
+    variants,
+    pairs: pairsIn(originals, changed),
+    mixedPairs: variants.size === 0 ? [] : pairsIn(mixed, changed),
+  };
+}
+
+function pairSetsOf(units: readonly NearUnit[], options: SearchOptions): PairSets {
+  const changed = options.changed === undefined ? undefined : new Set(options.changed);
+  const searched = changed === undefined ? searchedSets(units, options) : undefined;
+  if (searched === undefined) {
+    return localPairSets(units, changed);
+  }
+  const { variants, originalPairs, mixedPairs } = searched;
+  return { variants, pairs: originalPairs, mixedPairs: variants.size === 0 ? [] : mixedPairs };
+}
+
 export function findNearDuplicates(
   units: readonly NearUnit[],
   options: SearchOptions = {},
 ): NearFinding[] {
-  const tokensOf = createVocabulary();
   const proof: Proving = {
     cachedKey: createKeyCache(),
     refuted: options.refuted ?? [],
     proveLogic: options.proveLogic ?? proveSameLogic,
   };
-  const changed = options.changed === undefined ? undefined : new Set(options.changed);
-  const searched = changed === undefined ? searchedSets(units, options) : undefined;
-  const { originals, mixed, variants } = searched ?? preparedSets(units, tokensOf);
-  const pairs = searched?.originalPairs ?? pairsIn(originals, changed);
+  const { variants, pairs, mixedPairs } = pairSetsOf(units, options);
   const seen = new Set(pairs.map(idsOf));
   const context = { variants, proof, onSkipped: options.onSkipped ?? ignored };
-  const mixedPairs = variants.size === 0 ? [] : (searched?.mixedPairs ?? pairsIn(mixed, changed));
   return [
     ...directFindings(pairs, context),
     ...variantFindings(
