@@ -152,6 +152,7 @@ function runConfigured(configured: ConfiguredCli): ExitCode {
       ? realpathSync(cli.workingDirectory ?? process.cwd())
       : undefined;
   const scoped: ConfiguredCli = { ...cli, scope: target.scope, currentFolder };
+  writeNotes(cli.stderr, misnamedConfigNotes(currentProjectRoot));
   const monorepo: { readonly exitCode?: ExitCode; readonly extraCli?: object } = runMonorepo({
     cli: scoped,
     currentProjectRoot,
@@ -170,7 +171,6 @@ async function runLoaded(
   { currentProjectRoot, config }: Pick<ConfiguredRun, 'currentProjectRoot' | 'config'>,
 ): Promise<number> {
   const { options } = cli;
-  writeNotes(cli.stderr, misnamedConfigNotes(currentProjectRoot));
   writePresetHint(cli.stderr, config, currentProjectRoot);
   const { presetSet, headPolicy, analyzers } = configuredWithTestFiles(cli, {
     config,

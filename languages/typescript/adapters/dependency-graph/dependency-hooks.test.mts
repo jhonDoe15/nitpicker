@@ -293,6 +293,15 @@ describe('dependency hook install', () => {
     );
   });
 
+  it('keeps the failure npm gave when it is not about the lockfile', () => {
+    useFakeManagers();
+    const projectRoot = projectWith({ 'fake-failure.txt': 'npm error code ECONNREFUSED\n' });
+
+    const installed = installDependencies({ name: 'npm', root: projectRoot }, 'linux');
+
+    expect(installed.detail).toBe('npm error code ECONNREFUSED');
+  });
+
   it('does not install on native Windows', () => {
     expect(() => installDependencies({ name: 'npm', root: '/project' }, 'win32')).toThrow(
       new Error(

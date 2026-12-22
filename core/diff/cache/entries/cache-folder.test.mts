@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { resolveCacheStore } from '../cache-stores.mts';
 import { cacheFolderProblem } from './cache-folder.mts';
 import { createFindingsCache } from '../findings-cache.mts';
+import { snapshotResume } from '../resume/snapshot-resume.mts';
 import { checkpointed } from '../../execution/graph/checkpoints.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-cache-folder-'));
@@ -42,6 +43,25 @@ describe('a findings cache folder that cannot be written', () => {
 
     expect(store?.directory).toBe(path.join(root, 'new', 'cache'));
     expect(warnings).toEqual([]);
+  });
+
+  it('is warned about on a run of the whole project', () => {
+    const lines: string[] = [];
+
+    snapshotResume({
+      options: { cache: true },
+      currentProjectRoot: root,
+      environment: { NITPICKER_CACHE_DIR: path.join(file, 'cache') },
+      repositoryRoot: process.cwd(),
+      relativeProjectPath: '',
+      capturedSha: 'HEAD',
+      headPolicy: {},
+      scope: {},
+      analyzers: [],
+      stderr: { write: (line) => lines.push(line) },
+    });
+
+    expect(lines).toEqual([expect.stringContaining('NITPICKER_CACHE_DIR')]);
   });
 
   it('never ends an analyzer that saves its report', () => {

@@ -17,6 +17,7 @@ const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
 const INSTALL_TIMEOUT_MINUTES = 4;
 const MINUTE_MS = 60 * 1000;
 const COMMAND_NOT_FOUND_STATUS = 127;
+const NPM_CI_USAGE_ERROR = 'EUSAGE';
 const PLUGINS_KEY = /^plugins\s*:/mu;
 const FAILURE_PREFIX = 'Failed to install merge-base dependencies';
 
@@ -81,15 +82,18 @@ export function installDependencies(
       `${FAILURE_PREFIX}: this project uses ${packageManager.name}, which is not installed. ${installHint}`,
     );
   }
-  if (result.error === undefined && result.status === 0) {
-    return { ok: true, detail: failureDetail(result) };
-  }
-  return { ok: false, detail: missingLockfileDetail(packageManager) ?? failureDetail(result) };
+  const detail = failureDetail(result);
+  const ok = result.error === undefined && result.status === 0;
+  return { ok, detail: ok ? detail : (missingLockfileDetail(packageManager, detail) ?? detail) };
 }
 
-function missingLockfileDetail({ name, root }: ManagerAtRoot): string | undefined {
+function missingLockfileDetail({ name, root }: ManagerAtRoot, detail: string): string | undefined {
   const files = lockfilesOf(name);
-  if (files.length === 0 || files.some((file) => existsSync(containedPath(root, file)))) {
+  if (
+    name !== 'npm' ||
+    !detail.includes(NPM_CI_USAGE_ERROR) ||
+    files.some((file) => existsSync(containedPath(root, file)))
+  ) {
     return undefined;
   }
   return (

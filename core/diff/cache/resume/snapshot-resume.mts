@@ -29,10 +29,18 @@ type ResumeRequest = {
 
 const gitOutput: (root: string, args: readonly string[]) => string = runGit;
 
-function cacheStoreOf({ options, currentProjectRoot, environment }: ResumeRequest) {
-  return options.cache
-    ? resolveCacheStore({ projectRoot: currentProjectRoot, environment }).store
-    : undefined;
+function cacheStoreOf({ options, currentProjectRoot, environment, stderr }: ResumeRequest) {
+  if (!options.cache) {
+    return undefined;
+  }
+  const { store, warnings } = resolveCacheStore({
+    projectRoot: currentProjectRoot,
+    environment,
+  });
+  for (const warning of warnings) {
+    stderr.write(`nitpicker: ${warning}\n`);
+  }
+  return store;
 }
 
 export function snapshotResume(request: ResumeRequest): SnapshotResume | undefined {
