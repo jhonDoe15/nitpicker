@@ -9,6 +9,7 @@ import { isFile } from '../../../shared/filesystem.mts';
 
 const TOOL = 'jscpd';
 const EXECUTABLE = executableOf(process.platform);
+const LATER_BUILDS: ReadonlyMap<string, string> = new Map([['jscpd-linux-arm64-musl', '5.1.2']]);
 
 export function executableOf(platform: string): string {
   return platform === 'win32' ? 'jscpd.exe' : 'jscpd';
@@ -50,11 +51,19 @@ export function usableJscpdBinary(
 export function locatedJscpd(
   { root, version }: { readonly root: string; readonly version: string },
   fetch: typeof fetchedBuild = fetchedBuild,
+  environment: Readonly<Record<string, string | undefined>> = process.env,
 ): (name: string) => string | undefined {
   return (name) =>
     installedBinary(root, name) ??
     (name.endsWith('-musl')
-      ? fetch({ name, version, executable: `bin/${EXECUTABLE}` })
+      ? fetch(
+          {
+            name,
+            version: LATER_BUILDS.get(name) ?? version,
+            executable: `bin/${EXECUTABLE}`,
+          },
+          environment,
+        )
       : undefined);
 }
 

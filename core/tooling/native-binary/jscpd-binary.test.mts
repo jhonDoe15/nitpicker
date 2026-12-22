@@ -109,4 +109,14 @@ describe('the jscpd build an installed package gives', () => {
     expect(locate('jscpd-linux-arm64-musl')).toBe('/fetched/jscpd-linux-arm64-musl');
     expect(locate('jscpd-linux-arm64-gnu')).toBeUndefined();
   });
+
+  it('is a later version where the installed one publishes none', () => {
+    const versions = (build: { readonly name: string; readonly version: string }) => build.version;
+    const locate = locatedJscpd({ root: holder, version: '1.0.0' }, versions);
+
+    expect([locate('jscpd-linux-arm64-musl'), locate('jscpd-linux-riscv64-musl')]).toEqual([
+      '5.1.2',
+      '1.0.0',
+    ]);
+  });
 });

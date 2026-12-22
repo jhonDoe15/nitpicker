@@ -1,10 +1,13 @@
-import { spawnSync } from 'node:child_process';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { isText, textOf } from '../../../shared/values/readers.mts';
+import { isText, messageOf, textOf } from '../../../shared/values/readers.mts';
 import { cachedValue } from '../../../shared/values/caching/cached-value.mts';
 import { insideFolder } from '../../../shared/paths/contained-path.mts';
+import { attempt } from '../../../shared/values/attempt/attempt.mts';
+import { temporaryCacheFolder, writableFolder } from '../cache-folder/writable-folder.mts';
+import { noteFailedDownload } from './replaced-tool-notice.mts';
 
 const FETCH_TIMEOUT_MS = 5 * 60 * 1000;
 const EXECUTABLE_MODE = 0o755;
@@ -18,7 +21,7 @@ export type NativeBuild = {
   readonly executable: string;
 };
 
-function cacheRoot(environment: Environment): string {
+function preferredRoot(environment: Environment): string {
   const roots = [
     environment['NITPICKER_NATIVE_CACHE'],
     path.join(homedir(), '.cache', 'nitpicker', 'native'),
@@ -26,69 +29,118 @@ function cacheRoot(environment: Environment): string {
   return textOf(roots.find((root) => isText(root) && root !== ''));
 }
 
-function unpacked(pack: string, folder: string): boolean {
+function unpacked(pack: string, folder: string): void {
   const extract = spawnSync('tar', ['-xzf', pack, '-C', folder, '--strip-components=1'], {
     encoding: 'utf8',
     timeout: FETCH_TIMEOUT_MS,
   });
-  return extract.status === 0;
+  if (extract.status !== 0) {
+    throw new Error(failureOf('tar', extract));
+  }
 }
 
-function npmPack(build: NativeBuild, work: string, npm: string): string | undefined {
-  const pack = spawnSync(
+function failureOf(command: string, result: SpawnSyncReturns<string>): string {
+  const lines = result.stderr?.split('\n').filter((line) => line.trim() !== '') ?? [];
+  const said = lines.find((line) => line.startsWith('npm error')) ?? lines[0];
+  return `${command}: ${result.error?.message ?? said?.trim() ?? `status ${String(result.status)}`}`;
+}
+
+function packed(
+  build: NativeBuild,
+  work: string,
+  npm: string,
+  flags: readonly string[],
+): SpawnSyncReturns<string> {
+  return spawnSync(
     npm,
     [
       'pack',
       `${build.name}@${build.version}`,
       '--pack-destination',
       work,
-      '--silent',
+      '--loglevel=error',
       '--ignore-scripts',
+      ...flags,
     ],
     { encoding: 'utf8', timeout: FETCH_TIMEOUT_MS },
   );
-  return pack.status === 0 ? pack.stdout.trim().split('\n').pop() : undefined;
 }
 
-function unpackedBuild(build: NativeBuild, work: string, npm: string): string | undefined {
+function npmPack(build: NativeBuild, work: string, npm: string): string {
+  const first = packed(build, work, npm, []);
+  const pack =
+    first.status === 0
+      ? first
+      : packed(build, work, npm, ['--cache', path.join(work, 'npm-cache')]);
+  const tarball = pack.status === 0 ? pack.stdout.trim().split('\n').pop() : undefined;
+  if (tarball === undefined) {
+    throw new Error(failureOf('npm pack', pack));
+  }
+  return tarball;
+}
+
+function unpackedBuild(build: NativeBuild, work: string, npm: string): string {
   const tarball = npmPack(build, work, npm);
   const folder = insideFolder(work, 'unpacked', 'unpack folder');
   mkdirSync(folder);
-  if (tarball === undefined || !unpacked(insideFolder(work, tarball, 'tarball'), folder)) {
-    return undefined;
-  }
+  unpacked(insideFolder(work, tarball, 'tarball'), folder);
   chmodSync(insideFolder(folder, build.executable, 'executable'), EXECUTABLE_MODE);
   return folder;
 }
 
-function fetchInto(target: string, build: NativeBuild, npm: string): string | undefined {
-  mkdirSync(path.dirname(target), { recursive: true });
+function publish(folder: string, target: string, file: string): void {
+  const renamed = attempt(() => {
+    renameSync(folder, target);
+  });
+  if (!renamed.ok && !existsSync(file)) {
+    throw renamed.error;
+  }
+}
+
+function fetchInto(target: string, build: NativeBuild, npm: string): string {
+  const file = insideFolder(target, build.executable, 'native executable');
   const work = mkdtempSync(`${target}.tmp-`);
   try {
-    const folder = unpackedBuild(build, work, npm);
-    if (folder === undefined) {
-      return undefined;
-    }
-    renameSync(folder, target);
-    return insideFolder(target, build.executable, 'native executable');
+    publish(unpackedBuild(build, work, npm), target, file);
+    return file;
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
 }
 
+function downloadedBuild(target: string, build: NativeBuild, npm: string): string | undefined {
+  const fetched = attempt(() => fetchInto(target, build, npm));
+  if (fetched.ok) {
+    return fetched.value;
+  }
+  noteFailedDownload(`${build.name}@${build.version}`, messageOf(fetched.error));
+  return undefined;
+}
+
+function buildFolder(root: string, build: NativeBuild): string {
+  return insideFolder(root, `${build.name.replaceAll('/', '+')}@${build.version}`, 'native build');
+}
+
 export function fetchedBuild(
   build: NativeBuild,
   environment: Environment = {},
+  fallback: string = temporaryCacheFolder(),
 ): string | undefined {
-  const target = insideFolder(
-    cacheRoot(environment),
-    `${build.name.replaceAll('/', '+')}@${build.version}`,
-    'native build',
-  );
+  const preferred = preferredRoot(environment);
+  const cached = insideFolder(buildFolder(preferred, build), build.executable, 'native executable');
+  if (existsSync(cached)) {
+    return cached;
+  }
+  const root = writableFolder(preferred, { fallback });
+  if (root === undefined) {
+    noteFailedDownload(`${build.name}@${build.version}`, `${preferred} cannot be written`);
+    return undefined;
+  }
+  const target = buildFolder(root, build);
   const file = insideFolder(target, build.executable, 'native executable');
   if (existsSync(file)) {
     return file;
   }
   const npm = textOf([environment['NITPICKER_NPM'], 'npm'].find(isText));
-  return cachedValue(fetches, file, () => ({ file: fetchInto(target, build, npm) })).file;
+  return cachedValue(fetches, file, () => ({ file: downloadedBuild(target, build, npm) })).file;
 }

@@ -17,6 +17,10 @@ import type {
   ToolEntry,
   ToolSetRequest,
 } from './typed/maven-values.mts';
+import {
+  privateCacheFolder,
+  temporaryCacheFolder,
+} from '../../../core/tooling/cache-folder/writable-folder.mts';
 
 const explained: (message: string) => Error = explainedError;
 
@@ -173,8 +177,12 @@ export function cacheDirectory(name: string, environment: JavaEnvironment): stri
   const configured = environment['XDG_CACHE_HOME'];
   const home =
     configured === undefined || configured === '' ? path.join(homedir(), '.cache') : configured;
-  const root = path.join(home, 'nitpicker');
-  mkdirSync(root, { recursive: true, mode: 0o700 });
+  const root = privateCacheFolder(path.join(home, 'nitpicker'), name);
+  if (root === undefined) {
+    throw new Error(
+      `neither ${path.join(home, 'nitpicker')} nor ${temporaryCacheFolder()} can be written; set XDG_CACHE_HOME`,
+    );
+  }
   return path.join(root, name);
 }
 

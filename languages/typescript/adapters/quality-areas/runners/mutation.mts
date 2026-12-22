@@ -11,6 +11,7 @@ import {
   strykerRunConfig,
   writeTemporaryFile,
 } from './stryker/stryker-config.mts';
+import { withProcessListing } from './stryker/ps-stand-in.mts';
 import { readHeadPolicy, readLayout } from '../../typed/head-policy.mts';
 import {
   fieldOf,
@@ -247,7 +248,7 @@ function runStryker(options: QualityAreaOptions, configPath: string, command: Ru
     options,
     relativeToolPath: '@stryker-mutator/core/bin/stryker.js',
     arguments_: ['run', configPath],
-    environment: command.environment,
+    environment: withProcessListing(command.environment ?? {}),
     acceptedStatuses: [0],
   });
 }

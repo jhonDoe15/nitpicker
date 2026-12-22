@@ -31,6 +31,7 @@ import type {
   Spawn,
   ToolFailure,
 } from './rust-types.mts';
+import { privateCacheFolder } from '../../../core/tooling/cache-folder/writable-folder.mts';
 
 const TOOL_TIMEOUT_MS = 25 * 60 * 1000;
 const HASH_LENGTH = 16;
@@ -46,7 +47,9 @@ function targetRoot(environment: Environment, { projectRoot, liveRoot }: Roots):
   }
   const cache = environment['XDG_CACHE_HOME'] ?? path.join(homedir(), '.cache');
   const key = createHash('sha256').update(path.resolve(liveRoot)).digest('hex');
-  return path.join(cache, 'nitpicker', 'cargo-target', key.slice(0, HASH_LENGTH));
+  const preferred = path.join(cache, 'nitpicker');
+  const root = privateCacheFolder(preferred) ?? preferred;
+  return path.join(root, 'cargo-target', key.slice(0, HASH_LENGTH));
 }
 
 type Roots = { readonly projectRoot: string; readonly liveRoot: string };
