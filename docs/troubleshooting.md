@@ -590,6 +590,11 @@ refused too, because Yarn would run the repository's own code during the install
 them from the base, or make the base's `package.json` and lockfile equal to the head's so that no
 install is needed.
 
+With Yarn older than 4.18, `yarn add -D nitpicker` can fail with
+`ENOENT ... lstat '/node_modules/typescript/lib/_tsc.js'`: that Yarn cannot apply its built-in patch
+to TypeScript 7.1, which one of nitpicker's dependencies accepts. Upgrade Yarn to 4.18 or newer, or
+add `"resolutions": { "typescript": "6.0.3" }` to `package.json`.
+
 ### The lint or type-check engine cannot run
 
 **Symptom.** `The type-aware lint rules need @oxlint-tsgolint/linux-x64, which is not installed`, or a
@@ -880,6 +885,9 @@ output reads `exited with 137 (killed, usually by the out-of-memory killer; ...)
 give the job more memory or run fewer jobs at once. A killed Maven or Java tool reads `was killed by
 SIGKILL`, with the same remedy.
 
+`nitpicker needs Gradle 7.5 or newer`: upgrade the wrapper (`distributionUrl` in
+`gradle/wrapper/gradle-wrapper.properties`) or point `NITPICKER_GRADLE` at a newer Gradle.
+
 ### The Maven build fails
 
 **Symptom.** A `maven-failure` tool error of the `java` analyzer holding Maven's `[ERROR]` lines (up to
@@ -913,6 +921,10 @@ has none even when the head does.
 `NITPICKER_MAVEN` to the command to run. Install a JDK (the Java preset needs Java 21) and set
 `JAVA_HOME` or put it on the `PATH`. When only the base lacks a wrapper, rebasing onto a base with the
 wrapper helps.
+
+A `gradlew` or `mvnw` with Windows line endings (CRLF) cannot start on Linux or macOS, and nitpicker
+says so. Convert the file to LF, add `gradlew text eol=lf` or `mvnw text eol=lf` to `.gitattributes`
+and commit both.
 
 ### Gradle or Maven times out
 
