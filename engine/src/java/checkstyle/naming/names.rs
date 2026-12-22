@@ -1,5 +1,5 @@
 use crate::engine::source::Up;
-use super::NAMING;
+use super::{NAMING, jooq};
 use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::checkstyle::report::Report;
 use crate::java::helpers::{declarators, has_modifier, in_interface_or_annotation};
@@ -198,7 +198,7 @@ fn fields(file: &SourceFile, node: Node, report: &mut Report) {
         .filter_map(|declarator| declarator.child_by_field_name("name"))
     {
         let text = file.text_of(name);
-        if !is_static && !google_lower_camel(text) {
+        if !is_static && !google_lower_camel(text) && !jooq::column(file, node) {
             let message = GOOGLE.replace("{}", text);
             report.node(
                 name,
