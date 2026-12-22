@@ -4,7 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 export const POLL_MS = 25;
 
-export function rounds(windowMs: number): readonly number[] {
+function rounds(windowMs: number): readonly number[] {
   return Array.from(
     { length: Math.max(1, Math.ceil(windowMs / POLL_MS)) + 1 },
     (_, index) => index,
