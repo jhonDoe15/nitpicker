@@ -1084,6 +1084,8 @@ new language is in [CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-language).
   `src/cli/help.rs`, and the language in the `STRUCTURE` and `REUSE` tables of `src/cli/facts.rs`, so that
   `structure --language` and `reuse --language` take it.
 - **Units.** A `Grammar` table and, for what a table cannot describe, `Hooks` (see "Near-duplicate units").
+- **Code model** (optional): for the design rules that read it, fill the model of "Code model" from the language's tree,
+  as `src/java/context/units.rs` does. Only Java fills it today.
 - **Rules.** `rules` returns them. `list-rules` lists the built-in rules of Java and TypeScript only, not Rust's. To
   list a language's rules, add its entries and descriptions in `src/cli/rules/`, include them in `built_in()` of its
   tests and add the `--language` value; nothing fails otherwise.
