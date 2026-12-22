@@ -1,6 +1,7 @@
 //! Error Prone checks hardened against the false positives of #4076, #4077 and #4082: each fixture pairs the shapes no
 //! longer reported with the nearest real defects, which still are. These depart from Error Prone on purpose (see the
-//! known differences in docs/java-preset/error-prone-and-nullaway.md). The #4065 fixture pins what stays reported.
+//! known differences in docs/java-preset/error-prone-and-nullaway.md). The #4065 fixtures pair the stored test
+//! timestamps no longer reported with what stays reported.
 use std::path::Path;
 use std::process::Command;
 
@@ -142,6 +143,14 @@ fn value_safe_boxes_are_skipped_by_every_rule() {
     let identity = [14, 18, 23, 24, 29, 43];
     assert_eq!(rules_on("identity", &identity, false), rows(&identity, &[pmd]));
     assert_eq!(rules_on("identity", &identity, true), rows(&identity, &[pmd]));
+}
+
+/// In a test, a `now()` that is only stored in a Lombok builder property or a record component is not reported. A class
+/// with logic, a derived value, a method that also names an offset, a local, a property the file reads back and the
+/// same shape in main code still are.
+#[test]
+fn java_time_default_time_zone_skips_timestamps_tests_only_store() {
+    assert_eq!(lines("JavaTimeDefaultTimeZone", "test-payloads", &[]), [7, 7, 20, 24, 28, 32]);
 }
 
 /// `==` on a type that compares by value is not reported when `this` meets each element of a scan, when the same
