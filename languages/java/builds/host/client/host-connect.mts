@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, statSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
 import { text } from 'node:stream/consumers';
 import { removeQuietly } from '../../cleanup/remove-quietly.mts';
@@ -26,7 +26,7 @@ type Launch = {
   readonly owner: number;
   readonly maxHosts: number;
 };
-type Job = {
+export type Job = {
   readonly dir: string;
   readonly key: string;
   readonly launch: Launch;
@@ -97,7 +97,7 @@ async function startHost(job: Job): Promise<boolean> {
   return ready;
 }
 
-async function ensureHost(job: Job): Promise<boolean> {
+export async function ensureHost(job: Job): Promise<boolean> {
   const ready = hostFile(job.dir, job.key, READY);
   if (isHostProcess(hostPid(job.dir, job.key))) {
     return true;
@@ -221,7 +221,7 @@ async function converse(job: Job): Promise<Outcome> {
     : { kind: 'unavailable', reason: 'the host did not start' };
 }
 
-async function converseWhenFree(job: Job): Promise<Outcome> {
+export async function converseWhenFree(job: Job): Promise<Outcome> {
   const deadline = job.endsAt - job.timeoutMs / 2;
   const polls = Array.from({ length: Math.max(0, Math.ceil((deadline - Date.now()) / POLL_MS)) });
   return await polls.reduce<Promise<Outcome>>(async (pending) => {
@@ -270,10 +270,16 @@ function jobOf(input: string): Job {
   };
 }
 
-const job = jobOf(await text(process.stdin));
-const lease = takeLease(job.dir, job.key);
-try {
-  process.stdout.write(JSON.stringify(await exchange(job)));
-} finally {
-  removeQuietly(lease);
+async function main(): Promise<void> {
+  const job = jobOf(await text(process.stdin));
+  const lease = takeLease(job.dir, job.key);
+  try {
+    process.stdout.write(JSON.stringify(await exchange(job)));
+  } finally {
+    removeQuietly(lease);
+  }
+}
+
+if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === import.meta.filename) {
+  await main();
 }
