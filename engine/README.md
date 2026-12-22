@@ -1741,7 +1741,8 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   JDK comparison, or any other call.
 - `AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE`, `AT_STALE_THREAD_WRITE_OF_PRIMITIVE`, `AT_NONATOMIC_64BIT_PRIMITIVE`
   (#4057, #4058): a read does not count against a write when both run under one job entry, `run()` of a
-  `Runnable` (a `Thread` is one) or `call()` of a `Callable`, found by type, and nothing else can touch the field:
+  `Runnable` (a `Thread` is one), `call()` of a `Callable` or `doJob()`/`doJobWithResult()` of a Play `Job`, found by
+  type, and nothing else can touch the field:
   - the entry itself or private methods only it calls, which no other code of the top-level class names;
   - no code of the top-level class calls the entry directly, on the class, a supertype or an unresolved receiver
     (not `super`), since that runs it on the caller's thread too;
@@ -1755,6 +1756,13 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   Any other public method of a shared object may run on several threads, so it still counts. Missed on purpose:
   one job instance handed to several threads at once. A field read by a public getter is still reported, since the
   analyzer cannot see which thread calls it.
+
+  A read of an instance field through a local the method set to `new` of the class itself (`copy.done` after
+  `copy.doJob()`) does not count either: it can only see that thread's own write. The local is used for nothing but
+  its fields and the class's own methods, and the class never lets an instance out (no `this` other than as the object
+  of a field or call or in `this(...)`, no lambda, method reference, inner, anonymous or local class, no unqualified,
+  `this` or `super` call to anything but its own or a static method). Missed on purpose: a superclass whose
+  constructor hands the new object to another thread.
 
 By default a run whose module the engine covers starts no SpotBugs at all, even though some detectors are not
 rebuilt yet (#4499): the engine's patterns are the SpotBugs findings, and the patterns of the detectors in
