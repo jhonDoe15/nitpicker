@@ -2,7 +2,9 @@
 //! with `javac --release 17 -d spotbugs-audit-classes shelf/*.java` from the same sources: no class was rewritten, so
 //! the engine must name none. The shapes are subclasses of JDK maps that name a member type they inherit (`Entry`
 //! is `java.util.Map.Entry`, not the package-private `LinkedHashMap.Entry` or `TreeMap.Entry`), overrides that javac
-//! gives bridge methods, and a package-private member class a subclass of the same package does inherit.
+//! gives bridge methods, a package-private member class a subclass of the same package does inherit, anonymous classes
+//! in a chain of calls (javac numbers the last call's first), and a class `bridge-method-injector` marked after the
+//! compile (`Bridged.class` alone was built with that annotation on it).
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
