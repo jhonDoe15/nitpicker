@@ -81,6 +81,7 @@
   "structure/repeated-key-table": ["maintainability", "bug"],
   "structure/repeated-policy-decision": ["maintainability"],
   "structure/result-slip": ["bug"],
+  "structure/shallow-module": ["maintainability"],
   "structure/shorter-condition": ["simplification"],
   "structure/sibling-copy-edit": ["maintainability", "bug"],
   "structure/unused-option": ["simplification"],

@@ -1,7 +1,7 @@
 import { enforcementOf } from '../../project-rules/fact-rules.mts';
 import { describe, expect, it } from 'vitest';
 import { LANGUAGES, RULES } from '../../policy.mts';
-import { DESIGN_RULES } from '../../project-rules/design/design-rules.mts';
+import { DESIGN_RULES, MODEL_DESIGN_RULES } from '../../project-rules/design/design-rules.mts';
 import { exceptionHint } from '../exceptions.mts';
 import { sharedFactFindings } from './evaluate.mts';
 import {
@@ -242,9 +242,10 @@ describe('the shared fact rules', () => {
       ...DESIGN_RULES,
     ]);
     withLanguageRegistered('public-alternative-bypass', 'go', () => {
-      expect(sharedFactExceptionRules()).toEqual(
-        python.toSpliced(python.indexOf('result-slip') + 1, 0, 'integer-slip'),
-      );
+      expect(sharedFactExceptionRules()).toEqual([
+        ...python.toSpliced(python.indexOf('result-slip') + 1, 0, 'integer-slip'),
+        ...MODEL_DESIGN_RULES,
+      ]);
       expect(registeredFactRules('go').includes('public-alternative-bypass')).toBe(true);
       expect(registeredFactRules('python')).toEqual(python);
     });

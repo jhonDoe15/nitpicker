@@ -14,6 +14,7 @@ import { contextThreadingFindings } from './state/context-threading.mts';
 import { mutableStateEscapeFindings } from './state/mutable-state-escape.mts';
 import { dataClumpFindings } from './surface/data-clump.mts';
 import { disjointConsumerGroupFindings } from './surface/disjoint-consumer-groups.mts';
+import { shallowModuleFindings } from './surface/shallow-module.mts';
 
 type DesignRule = (index: DesignIndex, finding: DesignFinding, policy: FactPolicy) => Finding[];
 
@@ -34,10 +35,14 @@ const RULES: Readonly<Record<string, DesignRule>> = {
   [DESIGN_RULE_IDS.foreignStateDecision]: foreignStateDecisionFindings,
 };
 
-export const DESIGN_EVALUATORS: Readonly<Record<string, FactEvaluator>> = Object.fromEntries(
-  Object.entries(RULES).map(([rule, findings]) => [
-    rule,
-    ({ facts, context, options }: EvaluatorInput) =>
-      findings(designIndex(facts), designFindingFactory(context), options.policy),
-  ]),
-);
+export const DESIGN_EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
+  ...Object.fromEntries(
+    Object.entries(RULES).map(([rule, findings]) => [
+      rule,
+      ({ facts, context, options }: EvaluatorInput) =>
+        findings(designIndex(facts), designFindingFactory(context), options.policy),
+    ]),
+  ),
+  [DESIGN_RULE_IDS.shallowModule]: ({ facts, context }: EvaluatorInput) =>
+    shallowModuleFindings(facts, designFindingFactory(context)),
+};

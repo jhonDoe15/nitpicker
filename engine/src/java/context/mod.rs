@@ -2,8 +2,12 @@
 //! a health probe) and, for a field, whether only set-up code writes it. Every rule front-end asks these questions
 //! here instead of keeping its own list of annotations and method names: the engine's own rules through this
 //! module, the XPath rules through the `nitpicker:` functions (`pmd/xpath/facts/`, described in `README.md`).
+//! `units.rs` fills the language-neutral code model (`crate::context`) from a Java file.
 pub mod lifecycle;
+mod members;
 pub mod role;
+mod shapes;
+pub mod units;
 
 /// A moment at which framework code runs a method.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

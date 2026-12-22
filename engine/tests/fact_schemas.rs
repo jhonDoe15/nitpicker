@@ -71,6 +71,15 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     std::fs::write(&design_files, "src/main/java/sale/Basket.java\nsrc/main/java/sale/Label.java\nsrc/main/java/sale/Receipt.java\nsrc/main/java/sale/Till.java\n").expect("list");
     engine(&["java-design-facts", "--out", path(&design), "--project", "../languages/java/adapters/design/fixtures/lombok", "--files", path(&design_files)]);
     found.push(("java-design-facts", false, read(&design)));
+    let context = folder.join("context.json");
+    let context_files = folder.join("context-files.txt");
+    let shop = "src/main/java/shop";
+    let listed = ["api/Shop.java", "broken/Broken.java", "model/Customer.java", "service/OrderServiceImpl.java"];
+    let listed: Vec<String> = listed.iter().map(|file| format!("{shop}/{file}")).collect();
+    std::fs::write(&context_files, listed.join("\n")).expect("list");
+    let project = "tests/fixtures/code-model";
+    engine(&["context", "--language", "java", "--out", path(&context), "--project", project, "--files", path(&context_files)]);
+    found.push(("context", false, read(&context)));
     let effects_classes = Path::new(ROOT).join("tests/fixtures/effects/classes");
     let input = folder.join("effects-input.txt");
     let unreadable = folder.join("unreadable");
