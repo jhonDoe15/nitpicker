@@ -1,5 +1,6 @@
 //! HardCodedSdCardPath, ICCProfileGetInstance, IncorrectMainMethod, IncrementInForLoopAndHeader, InstanceOfAndCastMatchWrongType
 //! and IntFloatConversion.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::static_on_class;
 use super::compat::castable;
 use super::consts::constant;
@@ -63,7 +64,7 @@ fn report_path(context: &Context, run: &[Node]) {
 }
 
 pub fn hard_coded_sd_card_path(context: &Context, node: Node) {
-    if !matches!(node.kind(), "string_literal" | "binary_expression") || !context.resolver.index.android_compatible {
+    if !matches!(node.tag(), "string_literal" | "binary_expression") || !context.resolver.index.android_compatible {
         return;
     }
     let inside_chain = parent(node).is_some_and(|up| is_plus(context, up));
@@ -87,7 +88,7 @@ pub fn hard_coded_sd_card_path(context: &Context, node: Node) {
 }
 
 pub fn icc_profile_get_instance(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !static_on_class(context, call, "java.awt.color.ICC_Profile", &["getInstance"]) {
+    if call.tag() != "method_invocation" || !static_on_class(context, call, "java.awt.color.ICC_Profile", &["getInstance"]) {
         return;
     }
     if !context.resolver.resolve_call(call).is_some_and(|resolved| resolved.method.parameters == [Type::class("java.lang.String")]) {
@@ -100,7 +101,7 @@ pub fn icc_profile_get_instance(context: &Context, call: Node) {
 }
 
 pub fn incorrect_main_method(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" || method.child_by_field_name("name").is_none_or(|name| context.text(name) != "main") {
+    if method.tag() != "method_declaration" || method.child_by_field_name("name").is_none_or(|name| context.text(name) != "main") {
         return;
     }
     let (_, generic, _) = context.resolver.parameters(method.child_by_field_name("parameters"));
@@ -135,7 +136,7 @@ fn increment_operand<'t>(statement: Node<'t>) -> Option<Node<'t>> {
 }
 
 pub fn increment_in_for_loop_and_header(context: &Context, node: Node) {
-    if node.kind() != "for_statement" {
+    if node.tag() != "for_statement" {
         return;
     }
     let incremented: Vec<Node> = children_with_field(node, "update").into_iter().filter_map(increment_operand).collect();
@@ -219,7 +220,7 @@ fn earliest_assignment(context: &Context, statement: Node, expression: Node) -> 
 }
 
 pub fn instance_of_and_cast_match_wrong_type(context: &Context, cast: Node) {
-    if cast.kind() != "cast_expression" {
+    if cast.tag() != "cast_expression" {
         return;
     }
     let (Some(operand), Some(cast_type)) = (cast.child_by_field_name("value"), context.resolver.type_of(cast)) else { return };
@@ -260,7 +261,7 @@ fn ancestor_or_self(node: Node, of: Node) -> bool {
 }
 
 pub fn int_float_conversion(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !static_on_class(context, call, "java.lang.Math", &["scalb"]) {
+    if call.tag() != "method_invocation" || !static_on_class(context, call, "java.lang.Math", &["scalb"]) {
         return;
     }
     if !context.resolver.resolve_call(call).is_some_and(|resolved| resolved.method.parameters == [Type::Primitive("float"), Type::Primitive("int")]) {

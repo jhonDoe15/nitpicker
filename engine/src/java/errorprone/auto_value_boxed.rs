@@ -1,6 +1,7 @@
 //! AutoValueBoxedValues: an abstract getter of an `@AutoValue` class that returns a boxed primitive and is not
 //! `@Nullable`. The fix unboxes the getter, and with it the matching setter and getter of the `@AutoValue.Builder`, or
 //! else the matching parameter of a trivial factory method; one row per fixed getter, each with the whole class's fix.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::hierarchy::{declared_method, formals, super_methods};
@@ -177,7 +178,7 @@ fn factory_methods(context: &Context, class: Node, getters: &mut [Getter]) {
 }
 
 pub fn auto_value_boxed_values(context: &Context, class: Node) {
-    if !CLASS_KINDS.contains(&class.kind()) || !context.resolver.annotation_names(class).iter().any(|name| name == AUTO_VALUE) {
+    if !CLASS_KINDS.contains(&class.tag()) || !context.resolver.annotation_names(class).iter().any(|name| name == AUTO_VALUE) {
         return;
     }
     let body = class.child_by_field_name("body");

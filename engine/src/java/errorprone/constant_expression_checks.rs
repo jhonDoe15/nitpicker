@@ -1,4 +1,5 @@
 //! SelfSet, TruthConstantAsserts, DuplicateAssertion and OptionalNotPresent: the checks built on `ConstantExpressions`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::already_checked::{Truthiness, truthiness};
 use super::already_pure::{Ce, Constants};
@@ -18,7 +19,7 @@ const SUBJECT: &str = "com.google.common.truth.Subject";
 const JUNIT_ASSERTS: [&str; 3] = ["org.junit.Assert", "junit.framework.Assert", "junit.framework.TestCase"];
 
 fn is_instance_call_on(context: &Context, call: Node, owner: &str) -> Option<crate::java::types::expr::Call> {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return None;
     }
     let resolved = context.resolver.resolve_call(call)?;
@@ -47,7 +48,7 @@ pub fn self_set(context: &Context, node: Node) {
 }
 
 pub fn truth_constant_asserts(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| !matches!(context.text(name), "isEqualTo" | "isNotEqualTo")) {
+    if node.tag() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| !matches!(context.text(name), "isEqualTo" | "isNotEqualTo")) {
         return;
     }
     let list = arguments(node);
@@ -151,7 +152,7 @@ fn assertion_lines(context: &Context, block: Node) -> Vec<Assertion> {
 }
 
 pub fn duplicate_assertion(context: &Context, node: Node) {
-    if !matches!(node.kind(), "block" | "constructor_body") {
+    if !matches!(node.tag(), "block" | "constructor_body") {
         return;
     }
     let lines = assertion_lines(context, node);
@@ -231,13 +232,13 @@ impl<'c, 'a> Scanner<'c, 'a> {
     }
 
     fn visit(&mut self, node: Node<'c>) {
-        match node.kind() {
+        match node.tag() {
             "if_statement" | "ternary_expression" => return self.branches(node),
             "method_invocation" => self.check(node),
             _ => {}
         }
         for child in children(node) {
-            if child.is_named() && !child.kind().ends_with("comment") {
+            if child.is_named() && !child.tag().ends_with("comment") {
                 self.visit(child);
             }
         }

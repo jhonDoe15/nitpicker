@@ -1,5 +1,6 @@
 //! MislabeledAndroidString: `android.R.string.yes` and `android.R.string.no`, whose texts are "OK" and "Cancel". Error
 //! Prone 2.50.0 reports a field read written as a member select, only in a compile for Android.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use crate::java::types::model::{Type, flag};
@@ -30,7 +31,7 @@ fn qualifier_class(context: &Context, object: Node) -> Option<String> {
 }
 
 pub fn mislabeled_android_string(context: &Context, node: Node) {
-    if node.kind() != "field_access" || !context.resolver.index.android_compatible {
+    if node.tag() != "field_access" || !context.resolver.index.android_compatible {
         return;
     }
     let (Some(object), Some(field)) = (node.child_by_field_name("object"), node.child_by_field_name("field")) else { return };

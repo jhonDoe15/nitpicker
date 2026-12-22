@@ -1,4 +1,5 @@
 //! AssertionFailureIgnored: a JUnit assertion in a `try` whose `catch` swallows the `AssertionError`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::assert_throws::javac_statements;
 use super::call_match::static_on_class;
@@ -111,7 +112,7 @@ fn build_fix(context: &Context, tried: Node, call: Node) -> Option<Fix> {
 }
 
 pub fn assertion_failure_ignored(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !is_assertion(context, call) {
+    if call.tag() != "method_invocation" || !is_assertion(context, call) {
         return;
     }
     let Some(tried) = enclosing_try(call) else {

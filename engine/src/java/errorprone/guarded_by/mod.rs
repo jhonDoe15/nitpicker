@@ -6,6 +6,7 @@ mod lock;
 mod release;
 mod scan;
 
+use crate::engine::nodes::java_kinds::Tag;
 use self::bind::tree_env::TreeEnv;
 use self::check::{Shared, field_env, invalid, method_env};
 use self::lock::Held;
@@ -78,7 +79,7 @@ fn validate_components<'t>(context: &Context<'t>, shared: &Shared<'t>, record: N
 
 pub fn guarded_by(context: &Context, root: Node) {
     let shared = Shared::new();
-    walk(root, |node| match node.kind() {
+    walk(root, |node| match node.tag() {
         "method_declaration" | "annotation_type_element_declaration" => {
             analyze(context, &shared, node, node);
             validate_method(context, &shared, node);

@@ -1,4 +1,5 @@
 //! ByteBufferBackingArray: `ByteBuffer.array()` on a buffer that may not be backed by an array from its start.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use crate::engine::source::{ancestor, children, parent, walk};
 use crate::java::types::expr::Binding;
@@ -139,7 +140,7 @@ fn valid_in(context: &Context, root: Node, wanted: &Symbol) -> bool {
 }
 
 pub fn byte_buffer_backing_array(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "array") || !call_named(context, node, "array") {
+    if node.tag() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "array") || !call_named(context, node, "array") {
         return;
     }
     let mut receiver = node;

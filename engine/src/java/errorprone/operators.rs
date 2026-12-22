@@ -1,4 +1,5 @@
 //! Checks on operators.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::parent;
@@ -39,7 +40,7 @@ fn arithmetic(operator: &str) -> bool {
 const PRECEDENCE: &str = "Use grouping parenthesis to make the operator precedence explicit";
 
 pub fn operator_precedence(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "binary_expression" => {
             let Some(above) = parent(node).filter(|above| above.kind() == "binary_expression") else { return };
             let (Some(own), Some(outer)) = (operator(node), operator(above)) else { return };
@@ -193,7 +194,7 @@ fn excludes_self(context: &Context, node: Node) -> bool {
 }
 
 pub fn reference_equality(context: &Context, node: Node) {
-    if node.kind() != "binary_expression" {
+    if node.tag() != "binary_expression" {
         return;
     }
     let Some(own) = operator(node).filter(|own| matches!(context.text(*own), "==" | "!=")) else { return };
@@ -246,7 +247,7 @@ const MEMORY_SEGMENT: &str = "java.lang.foreign.MemorySegment";
 /// `MemorySegment` (a parenthesized `null` has the null type, a subtype of everything, as in javac). The check stays
 /// quiet when the JDK on the class path does not have the class.
 pub fn memory_segment_reference_equality(context: &Context, node: Node) {
-    if node.kind() != "binary_expression" {
+    if node.tag() != "binary_expression" {
         return;
     }
     let Some(own) = operator(node).filter(|own| matches!(context.text(*own), "==" | "!=")) else { return };

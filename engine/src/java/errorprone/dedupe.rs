@@ -1,4 +1,5 @@
 //! DeduplicateConstants: a string literal equal to a constant that is in scope.
+use crate::engine::nodes::java_kinds::Tag;
 use super::consts::{constant, Const};
 use super::finals::assignments;
 use super::fixes::Fix;
@@ -105,7 +106,7 @@ impl Scanner<'_, '_> {
     }
 
     fn scan(&mut self, node: Node) {
-        match node.kind() {
+        match node.tag() {
             "string_literal" => self.literal(node),
             "binary_expression" if node.child_by_field_name("operator").is_some_and(|operator| self.context.text(operator) == "+") => self.concatenation(node),
             "line_comment" | "block_comment" => {}

@@ -1,4 +1,5 @@
 //! FragmentNotInstantiable and FragmentInjection: Android fragment classes that cannot be created or that accept any fragment.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::consts::{Const, constant};
 use super::hierarchy::formals;
@@ -12,7 +13,7 @@ use tree_sitter::Node;
 const FRAGMENTS: [&str; 2] = ["android.app.Fragment", "android.support.v4.app.Fragment"];
 
 fn anonymous(node: Node) -> bool {
-    node.kind() == "object_creation_expression" && children(node).iter().any(|part| part.kind() == "class_body")
+    node.tag() == "object_creation_expression" && children(node).iter().any(|part| part.tag() == "class_body")
 }
 
 fn class_members<'t>(class: Node<'t>) -> Vec<Node<'t>> {
@@ -47,7 +48,7 @@ fn member_class_is_static(class: Node) -> Option<bool> {
 }
 
 pub fn fragment_not_instantiable(context: &Context, class: Node) {
-    if (class.kind() != "class_declaration" && !anonymous(class)) || !context.resolver.index.android_compatible {
+    if (class.tag() != "class_declaration" && !anonymous(class)) || !context.resolver.index.android_compatible {
         return;
     }
     let Some(name) = class_name(context, class) else { return };
@@ -101,7 +102,7 @@ fn always_returns_true(context: &Context, method: Node) -> bool {
 }
 
 pub fn fragment_injection(context: &Context, class: Node) {
-    let declaration = matches!(class.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration");
+    let declaration = matches!(class.tag(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration");
     if !(declaration || anonymous(class)) || !context.resolver.index.android_compatible {
         return;
     }

@@ -1,4 +1,5 @@
 //! FloatingPointLiteralPrecision: a `float` or `double` literal that cannot hold the digits written.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::java_text::java_scientific;
@@ -86,7 +87,7 @@ fn big_decimal_string(java: &str) -> String {
 }
 
 pub fn floating_point_literal_precision(context: &Context, node: Node) {
-    if node.kind() != "decimal_floating_point_literal" {
+    if node.tag() != "decimal_floating_point_literal" {
         return;
     }
     let source = context.text(node);

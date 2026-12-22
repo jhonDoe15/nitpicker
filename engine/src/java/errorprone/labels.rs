@@ -1,4 +1,5 @@
 //! UnusedLabel and UnnecessaryBreakInSwitch.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::Context;
 use crate::engine::source::walk;
@@ -10,7 +11,7 @@ pub fn unused_label(context: &Context, root: Node) {
     let mut labels: HashMap<&str, Node> = HashMap::new();
     let mut order: Vec<&str> = Vec::new();
     walk(root, |node| {
-        if node.kind() != "labeled_statement" || context.suppressed("UnusedLabel", node) {
+        if node.tag() != "labeled_statement" || context.suppressed("UnusedLabel", node) {
             return;
         }
         if let Some(label) = code_children(node).first().filter(|label| label.kind() == "identifier") {
@@ -21,7 +22,7 @@ pub fn unused_label(context: &Context, root: Node) {
         }
     });
     walk(root, |node| {
-        if matches!(node.kind(), "break_statement" | "continue_statement") {
+        if matches!(node.tag(), "break_statement" | "continue_statement") {
             if let Some(label) = code_children(node).into_iter().find(|part| part.kind() == "identifier") {
                 labels.remove(context.text(label));
             }
@@ -59,7 +60,7 @@ fn unnecessary_breaks<'t>(node: Node<'t>, found: &mut Vec<Node<'t>>) {
 }
 
 pub fn unnecessary_break_in_switch(context: &Context, node: Node) {
-    if node.kind() != "switch_rule" {
+    if node.tag() != "switch_rule" {
         return;
     }
     let Some(body) = code_children(node).into_iter().find(|part| !matches!(part.kind(), "switch_label")) else { return };

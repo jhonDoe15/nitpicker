@@ -1,4 +1,5 @@
 //! SelfComparison and SelfEquals: an object compared to or tested for equality with itself.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::lookup::field_of;
 use super::symbol_key::same_symbol;
@@ -33,7 +34,7 @@ fn receiver_same_as_argument(context: &Context, call: Node, args: &[Node]) -> bo
 }
 
 pub fn self_comparison(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "compareTo") {
+    if node.tag() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "compareTo") {
         return;
     }
     let args = arguments(node);
@@ -180,7 +181,7 @@ fn field_fix(context: &Context, call: Node, to_replace: Node) -> Option<Fix> {
 }
 
 pub fn self_equals(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else { return };

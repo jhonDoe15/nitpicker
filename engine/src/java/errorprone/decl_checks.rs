@@ -1,4 +1,5 @@
 //! IntLiteralCast, PublicApiNamedStreamShouldReturnStream, StaticAssignmentInConstructor and EqualsUnsafeCast.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::lookup::field_of;
@@ -30,7 +31,7 @@ fn int_literal_tree<'t>(context: &Context, node: Node<'t>) -> Option<Node<'t>> {
 }
 
 pub fn int_literal_cast(context: &Context, cast: Node) {
-    if cast.kind() != "cast_expression" {
+    if cast.tag() != "cast_expression" {
         return;
     }
     let (Some(kind), Some(value)) = (cast.child_by_field_name("type"), cast.child_by_field_name("value")) else { return };
@@ -59,7 +60,7 @@ fn type_symbol_name<'f>(context: &'f Context, written: Node) -> &'f str {
 }
 
 pub fn public_api_named_stream(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" || method.child_by_field_name("name").is_none_or(|name| context.text(name) != "stream") {
+    if method.tag() != "method_declaration" || method.child_by_field_name("name").is_none_or(|name| context.text(name) != "stream") {
         return;
     }
     let interface = parent(method).and_then(parent).is_some_and(|owner| owner.kind() == "interface_declaration" || owner.kind() == "annotation_type_declaration");
@@ -100,7 +101,7 @@ fn check_assignment(context: &Context, assignment: Node) {
 }
 
 pub fn static_assignment_in_constructor(context: &Context, node: Node) {
-    if !matches!(node.kind(), "constructor_declaration" | "compact_constructor_declaration") {
+    if !matches!(node.tag(), "constructor_declaration" | "compact_constructor_declaration") {
         return;
     }
     if let Some(body) = node.child_by_field_name("body").or_else(|| children(node).into_iter().find(|part| part.kind() == "constructor_body" || part.kind() == "block")) {
@@ -164,7 +165,7 @@ impl Unsafe<'_, '_> {
 }
 
 pub fn equals_unsafe_cast(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" || !is_equals_declaration(context, method) {
+    if method.tag() != "method_declaration" || !is_equals_declaration(context, method) {
         return;
     }
     let formals = super::hierarchy::formals(method);

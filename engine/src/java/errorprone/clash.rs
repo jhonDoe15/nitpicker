@@ -1,4 +1,5 @@
 //! FunctionalInterfaceClash: overloads that take different functional interfaces with the same shape.
+use crate::engine::nodes::java_kinds::Tag;
 use super::hierarchy::{closure, declared_method, sub_signature, super_methods};
 use super::shape::suppressed_any;
 use super::Context;
@@ -130,7 +131,7 @@ fn non_interface_super(index: &TypeIndex, entry: &Entry) -> bool {
 const MESSAGE: &str = "When passing lambda arguments to this function, callers will need a cast to disambiguate with: ";
 
 pub fn functional_interface_clash(context: &Context, node: Node) {
-    if !matches!(node.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "object_creation_expression") {
+    if !matches!(node.tag(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "object_creation_expression") {
         return;
     }
     let members = class_members(node);

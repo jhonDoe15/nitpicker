@@ -1,4 +1,5 @@
 //! CheckReturnValue: a call, constructor call or method reference drops a result that must be used.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::ignored_fix::{declaration_fix, report_dropped};
@@ -257,7 +258,7 @@ fn declaration(context: &Context, node: Node) {
 }
 
 pub fn check_return_value(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" | "object_creation_expression" => call(context, node),
         "method_reference" => reference(context, node),
         "method_declaration" | "constructor_declaration" | "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration"

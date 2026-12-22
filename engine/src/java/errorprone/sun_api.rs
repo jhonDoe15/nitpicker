@@ -1,6 +1,7 @@
 //! SunApi: a name that stands for a package of the `jdk.unsupported` module, a class in one, or a member of such a
 //! class, outside imports. javac gives a name the symbol of what it stands for: a package, a class, or a field or
 //! method, whose package is the package of its class.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::lookup::field_of;
 use crate::engine::source::{ancestor, children, named_children, parent};
@@ -93,7 +94,7 @@ fn report(context: &Context, matched: Node, offset: usize, named: Option<Named>)
 }
 
 pub fn sun_api(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "identifier" | "type_identifier" | "field_access" | "scoped_type_identifier" | "scoped_identifier" => {
             if part_of_name(node) || in_import(node) || context.text(node) == "var" {
                 return;

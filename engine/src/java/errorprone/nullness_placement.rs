@@ -1,5 +1,6 @@
 //! MultipleNullnessAnnotations, NullablePrimitive, NullableTypeParameter and NullableWildcard on annotated types: where
 //! nullness annotations are written, as Error Prone's `NullnessAnnotations` reads their simple names.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{children, named_children, parent};
@@ -164,7 +165,7 @@ pub(super) fn element(node: Node) -> Node {
 
 fn annotated_types<'t>(context: &Context, node: Node<'t>) -> Vec<Annotated<'t>> {
     let mut found = Vec::new();
-    match node.kind() {
+    match node.tag() {
         "annotated_type" => {
             let annotations = annotations_in(context, node);
             if let Some(kind) = named_children(node).into_iter().find(|part| !is_annotation(*part)) {
@@ -282,7 +283,7 @@ fn nullable_wildcard(context: &Context, annotated: &Annotated, wildcard: Node) {
 }
 
 pub fn nullable_type_parameter(context: &Context, node: Node) {
-    if node.kind() != "type_parameter" {
+    if node.tag() != "type_parameter" {
         return;
     }
     let relevant = relevant_ones(&annotations_in(context, node));

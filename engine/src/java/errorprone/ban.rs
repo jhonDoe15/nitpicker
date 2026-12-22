@@ -1,4 +1,5 @@
 //! Checks for calls and classes Error Prone bans or flags by name: class loaders, JNDI, `System.exit`, `T extends Object`.
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::Up;
 use super::Context;
 use super::fix_helpers::qualify_type;
@@ -59,7 +60,7 @@ fn pointed_at(node: Node) -> usize {
 }
 
 pub fn ban_class_loader(context: &Context, node: Node) {
-    let found = match node.kind() {
+    let found = match node.tag() {
         "method_invocation" => scan_calls(context, node, CLASS_LOADER_CALLS).then(|| pointed_at(node)),
         "object_creation_expression" => {
             let created = context.resolver.type_of(node);
@@ -87,7 +88,7 @@ pub fn ban_class_loader(context: &Context, node: Node) {
 }
 
 pub fn ban_jndi(context: &Context, node: Node) {
-    if node.kind() == "method_invocation" && any_call(context, node, JNDI_CALLS) {
+    if node.tag() == "method_invocation" && any_call(context, node, JNDI_CALLS) {
         context.report_fixed("BanJNDI", node, pointed_at(node), JNDI, &[]);
     }
 }
@@ -118,7 +119,7 @@ const CLASS_KINDS: &[&str] = &[
 ];
 
 pub fn system_exit_outside_main(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "exit") {
+    if node.tag() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "exit") {
         return;
     }
     if !context.resolver.matches_sig(node, "java.lang.System#exit(_*)") {
@@ -136,7 +137,7 @@ pub fn system_exit_outside_main(context: &Context, node: Node) {
 }
 
 pub fn extends_object(context: &Context, node: Node) {
-    if node.kind() != "type_parameter" {
+    if node.tag() != "type_parameter" {
         return;
     }
     let Some(list) = children(node).into_iter().find(|part| part.kind() == "type_bound") else { return };

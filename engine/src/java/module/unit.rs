@@ -1,7 +1,9 @@
 //! `java-module` requests as the units of a build session: `<id>.java-module.json` in the inbox holds what a
-//! `java-module` request file holds. The estimate counts each source file the families name once, the way the shared
-//! visit reads it once (`--files` lists and source folders given as they are), and the class path entries they name;
-//! a class folder counts no bytes. The flags read here are those `cli::java::call_argument` reads paths from.
+//! `java-module` request file holds. The estimate counts the source files of the families once each, and the class
+//! path entries they name; a class folder counts no bytes. It runs on the session's admission thread, so a source
+//! folder is read only when no `--files` list of the request names a file under it: a folder that a list covers in
+//! part counts as that part. The flags read here are those `cli::java::call_argument` reads paths from, and `FOLDER_VALUES`, whose
+//! folders are no source folders.
 use crate::cli::args;
 use crate::engine::session::{Estimate, Served, Units};
 use crate::java::types::index::entries;
@@ -9,6 +11,9 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 pub const SUFFIX: &str = "java-module.json";
+
+/// The flags of a family whose value can name a folder that holds none of the call's sources.
+const FOLDER_VALUES: [&str; 5] = ["--classes", "--custom-rules", "--custom-rules-root", "--jdk", "--project"];
 
 pub struct JavaModules;
 
@@ -30,7 +35,7 @@ impl Units for JavaModules {
         for family in &module.families {
             counted.arguments(&family.arguments);
         }
-        counted.estimate
+        counted.total()
     }
 
     fn serve(&self, request: &Path) -> Served {
@@ -73,6 +78,8 @@ impl Units for JavaModules {
 struct Counted {
     estimate: Estimate,
     sources: HashSet<PathBuf>,
+    listed: HashSet<PathBuf>,
+    folders: HashSet<PathBuf>,
 }
 
 impl Counted {
@@ -82,24 +89,44 @@ impl Counted {
             match argument.as_str() {
                 "--files" => {
                     let listed = items.next().and_then(|list| std::fs::read_to_string(list).ok()).unwrap_or_default();
-                    listed.lines().filter(|line| !line.is_empty()).for_each(|file| self.source(PathBuf::from(file)));
+                    for file in listed.lines().filter(|line| !line.is_empty()).map(PathBuf::from) {
+                        let above = file.ancestors().skip(1);
+                        self.listed.extend(above.take_while(|folder| !self.listed.contains(*folder)).map(Path::to_path_buf).collect::<Vec<_>>());
+                        self.source(file);
+                    }
                 }
                 "--classpath" | "--module-path" | "--spotbugs-classpath" => {
                     for entry in args::path_list(items.next().cloned().unwrap_or_default()) {
                         self.entry(&entry);
                     }
                 }
-                folder if !folder.starts_with('-') && Path::new(folder).is_dir() => self.folder(Path::new(folder)),
+                flag if FOLDER_VALUES.contains(&flag) => {
+                    items.next();
+                }
+                folder if !folder.starts_with('-') && Path::new(folder).is_dir() => {
+                    self.folders.insert(PathBuf::from(folder));
+                }
                 _ => {}
             }
         }
     }
 
+    /// The estimate, after the source folders no `--files` list covers are read.
+    fn total(mut self) -> Estimate {
+        for folder in std::mem::take(&mut self.folders) {
+            if !self.listed.contains(&folder) {
+                self.folder(&folder);
+            }
+        }
+        self.estimate
+    }
+
     fn source(&mut self, file: PathBuf) {
-        if let Ok(metadata) = std::fs::metadata(&file)
-            && self.sources.insert(file)
+        if !self.sources.contains(&file)
+            && let Ok(metadata) = std::fs::metadata(&file)
         {
             self.estimate.source_bytes += metadata.len();
+            self.sources.insert(file);
         }
     }
 
@@ -108,7 +135,8 @@ impl Counted {
         while let Some(folder) = pending.pop() {
             for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
                 let path = entry.path();
-                if path.is_dir() {
+                let kind = entry.file_type();
+                if kind.as_ref().is_ok_and(|kind| kind.is_dir()) || (kind.is_ok_and(|kind| kind.is_symlink()) && path.is_dir()) {
                     pending.push(path);
                 } else if path.extension().is_some_and(|extension| extension == "java") {
                     self.source(path);
@@ -124,3 +152,7 @@ impl Counted {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "unit_tests.rs"]
+mod tests;

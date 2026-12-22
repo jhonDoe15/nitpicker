@@ -7,6 +7,7 @@ mod exprs;
 mod tree;
 mod types;
 
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use tree_sitter::Node;
 
@@ -83,7 +84,7 @@ fn last_hit<'t>(slots: &[Slot<'t>], max: usize) -> (Hit, Option<usize>) {
 fn brackets(node: Node) -> usize {
     let mut cursor = node.walk();
     node.children(&mut cursor)
-        .map(|child| match child.kind() {
+        .map(|child| match child.tag() {
             "dimensions" => child.child_count() as usize,
             "variable_declarator" => {
                 let mut inner = child.walk();

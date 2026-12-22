@@ -34,6 +34,8 @@ import { ON_ENGINE } from './spotbugs-patterns.mts';
 import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
 import {
   failed,
+  handedBack,
+  leftToSpotbugs,
   notChecked,
   SPOTBUGS_ENGINE_SARIF,
   unavailableReason,
@@ -178,14 +180,12 @@ function preparedFor(
   log: EngineHooks['log'],
 ): Prepared | undefined {
   withoutSpotbugsEngineReport(plan.reportDir);
-  if (reportedSources(plan).length === 0) {
-    return undefined;
-  }
-  const reason = spotbugsWholeReason(plan);
+  const reason =
+    plan.sources.length === 0 ? 'the module has no Java source' : spotbugsWholeReason(plan);
   if (reason !== undefined) {
-    log?.write(
-      `nitpicker: the engine does not run its SpotBugs patterns, SpotBugs runs them: ${reason}\n`,
-    );
+    leftToSpotbugs(plan.reportDir, reason, log);
+  }
+  if (reason !== undefined || reportedSources(plan).length === 0) {
     return undefined;
   }
   const lombok = lombokVersionIn(plan) !== undefined;
@@ -214,10 +214,8 @@ function reported(
     return true;
   } catch (error) {
     if (error instanceof HandBackError) {
-      log?.write(
-        `nitpicker: the engine handed its SpotBugs patterns back, SpotBugs runs them: the engine ${error.message}\n`,
-      );
       withoutSpotbugsEngineReport(plan.reportDir);
+      handedBack(plan.reportDir, `the engine ${error.message}`, log);
       return false;
     }
     return failed(plan, error, log);

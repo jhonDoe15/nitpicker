@@ -1,4 +1,5 @@
 //! What a block can throw, as Error Prone's `ScanThrownTypes` counts it, and the check that uses it.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::doc::{Comment, Kind, parse};
 use super::fixes::Fix;
@@ -316,7 +317,7 @@ fn implicit_super_throws(context: &Context, constructor: Node, body: Node) -> Op
 }
 
 pub fn checked_exception_not_thrown(context: &Context, node: Node) {
-    if !matches!(node.kind(), "method_declaration" | "constructor_declaration") {
+    if !matches!(node.tag(), "method_declaration" | "constructor_declaration") {
         return;
     }
     let Some(clause) = children(node).into_iter().find(|part| part.kind() == "throws") else { return };

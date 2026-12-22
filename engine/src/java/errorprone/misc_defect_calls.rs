@@ -1,5 +1,6 @@
 //! BareDotMetacharacter, InvalidPatternSyntax, CharacterGetNumericValue and GetClassOnEnum: calls recognised by owner, name
 //! and arguments.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::consts::{Const, constant};
@@ -58,7 +59,7 @@ fn regex_usage(context: &Context, call: Node) -> Option<bool> {
 }
 
 pub fn bare_dot_metacharacter(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let Some(flags) = regex_usage(context, call) else { return };
@@ -77,7 +78,7 @@ pub fn bare_dot_metacharacter(context: &Context, call: Node) {
 
 /// What `Pattern.compile` throws for a constant regular expression, from the engine's model of `Pattern`.
 pub fn invalid_pattern_syntax(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let Some(with_flags) = regex_usage(context, call) else { return };
@@ -99,7 +100,7 @@ pub fn invalid_pattern_syntax(context: &Context, call: Node) {
 }
 
 pub fn character_get_numeric_value(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || name_of(context, call) != "getNumericValue" {
+    if call.tag() != "method_invocation" || name_of(context, call) != "getNumericValue" {
         return;
     }
     if static_on_class(context, call, "com.ibm.icu.lang.UCharacter", &["getNumericValue"]) || static_on_class(context, call, "java.lang.Character", &["getNumericValue"]) {
@@ -109,7 +110,7 @@ pub fn character_get_numeric_value(context: &Context, call: Node) {
 }
 
 pub fn get_class_on_enum(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || name_of(context, call) != "getClass" || !arguments(call).is_empty() {
+    if call.tag() != "method_invocation" || name_of(context, call) != "getClass" || !arguments(call).is_empty() {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(call) else { return };
@@ -136,7 +137,7 @@ fn is_big_decimal(context: &Context, node: Option<Node>) -> bool {
 }
 
 pub fn big_decimal_equals(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !matches!(name_of(context, call), "equals" | "equal") {
+    if call.tag() != "method_invocation" || !matches!(name_of(context, call), "equals" | "equal") {
         return;
     }
     let list = arguments(call);
@@ -163,7 +164,7 @@ pub fn big_decimal_equals(context: &Context, call: Node) {
 }
 
 pub fn collector_should_not_use_state(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !static_on_class(context, call, "java.util.stream.Collector", &["of"]) {
+    if call.tag() != "method_invocation" || !static_on_class(context, call, "java.util.stream.Collector", &["of"]) {
         return;
     }
     let mut stateful = false;
@@ -199,7 +200,7 @@ fn simple_type(kind: &Type) -> bool {
 }
 
 pub fn binding_to_unqualified_common_type(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_declaration" => {
             let annotations = super::inject_checks::annotations_of(node);
             if !annotations.iter().any(|annotation| super::inject_checks::is_one_of(context, *annotation, &["com.google.inject.Provides"]))

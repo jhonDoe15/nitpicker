@@ -2,6 +2,7 @@
 //! (or only `PARAMETER`) is dropped when the record declares the accessor (or a constructor) itself, unless that
 //! declaration carries the annotation too. Only the canonical constructor counts: a secondary constructor, which
 //! delegates to the canonical one, never drops the annotations, and a compact constructor keeps them on its parameters.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::javac_print::annotation_printed;
@@ -75,7 +76,7 @@ fn check(context: &Context, declaration: Node, only: &str, components: &[Node]) 
 }
 
 pub fn record_component_accessor_annotation_conflict(context: &Context, record: Node) {
-    if record.kind() != "record_declaration" {
+    if record.tag() != "record_declaration" {
         return;
     }
     let components = parameters(record);

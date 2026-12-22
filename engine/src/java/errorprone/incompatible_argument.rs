@@ -3,6 +3,7 @@
 //! A type parameter of the method itself stands for what javac infers at the call (`inferred`). Where the engine
 //! cannot infer it, or the name is a type parameter of an enclosing class of an inner class (the engine's types do
 //! not carry the outer instance's type arguments), the engine hands the file back to Error Prone.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::capture::Captures;
 use super::compat::compatibility;
@@ -150,7 +151,7 @@ fn open_free(kind: &Type) -> bool {
 
 pub fn incompatible_argument_type(context: &Context, node: Node) {
     let list = arguments(node);
-    if node.kind() != "method_invocation" || list.is_empty() {
+    if node.tag() != "method_invocation" || list.is_empty() {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(node) else { return };

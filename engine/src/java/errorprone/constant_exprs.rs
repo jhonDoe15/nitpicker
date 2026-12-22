@@ -1,4 +1,5 @@
 //! AttemptedNegativeZero, ErroneousBitwiseExpression, ComplexBooleanConstant and NarrowingCompoundAssignment.
+use crate::engine::nodes::java_kinds::Tag;
 use super::consts::{constant, Const};
 use super::fixes::Fix;
 use super::nodes::position;
@@ -17,7 +18,7 @@ fn is_zero(value: &Option<Const>) -> bool {
 }
 
 pub fn attempted_negative_zero(context: &Context, node: Node) {
-    if node.kind() != "unary_expression" || operator_of(context, node) != "-" {
+    if node.tag() != "unary_expression" || operator_of(context, node) != "-" {
         return;
     }
     let Some(operand) = node.child_by_field_name("operand") else { return };
@@ -34,7 +35,7 @@ pub fn attempted_negative_zero(context: &Context, node: Node) {
 }
 
 pub fn erroneous_bitwise_expression(context: &Context, node: Node) {
-    if node.kind() != "binary_expression" || operator_of(context, node) != "&" {
+    if node.tag() != "binary_expression" || operator_of(context, node) != "&" {
         return;
     }
     let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
@@ -98,7 +99,7 @@ fn complex_value(context: &Context, node: Node) -> Option<bool> {
 }
 
 pub fn complex_boolean_constant(context: &Context, node: Node) {
-    if node.kind() != "binary_expression" {
+    if node.tag() != "binary_expression" {
         return;
     }
     let Some(value) = complex_value(context, node) else { return };
@@ -181,7 +182,7 @@ fn expression_type(context: &Context, node: Node) -> Option<Type> {
 }
 
 pub fn narrowing_compound_assignment(context: &Context, node: Node) {
-    if node.kind() != "assignment_expression" {
+    if node.tag() != "assignment_expression" {
         return;
     }
     let operator = operator_of(context, node);
