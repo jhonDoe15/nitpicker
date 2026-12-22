@@ -67,6 +67,11 @@ file Y, continuing with next rule` and checks the file with the other rules. Bot
   constructor cannot leave a half-built object for a finalizer attack. A nested class is matched by
   its full chain (`Outer$Inner`), so an annotated `A.Cfg` does not hide `B$Cfg`. A custom
   meta-annotation that carries a Spring stereotype is not followed and still reports.
+- **SpotBugs throws clauses a contract fixes (#4198).** Known difference from SpotBugs.
+  `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION` and `_THROWABLE` are dropped for an `@Override` method (a
+  supertype declares the exception, whether or not SpotBugs can load it, or the override does not compile), for
+  Spring Retry's `@Recover`, and for an AspectJ `@Around` advice that calls `proceed()`. An `@Override` of a
+  generic `throws E` whose type argument the author chose is dropped too. `--spotbugs-exact` reports them.
 - **SpotBugs Kotlin read-only collections (#4231).** Known difference from SpotBugs. For a `.kt`
   file, `EI_EXPOSE_REP` on a getter and `EI_EXPOSE_REP2` on a setter are dropped when the property
   is declared as a Kotlin `List`, `Set` or `Map`, which the compiler exposes read-only, matched by the
