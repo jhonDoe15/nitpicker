@@ -1,5 +1,6 @@
 //! PeriodTimeMath, ArrayFillIncompatibleType, IsInstanceOfClass, FuturesGetCheckedIllegalExceptionType and MixedDescriptors:
 //! calls whose arguments cannot work for the method they are passed to.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::compat::{pretty, qualified};
@@ -9,7 +10,7 @@ use crate::java::types::model::{OBJECT, Type, flag};
 use tree_sitter::Node;
 
 pub fn period_time_math(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !instance_on_exact_class(context, call, "java.time.Period", &["plus", "minus"]) {
+    if call.tag() != "method_invocation" || !instance_on_exact_class(context, call, "java.time.Period", &["plus", "minus"]) {
         return;
     }
     let Some(first) = arguments(call).first().copied() else { return };
@@ -157,7 +158,7 @@ fn replacement(context: &Context, receiver: Node, argument: Node) -> String {
 }
 
 pub fn is_instance_of_class(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !instance_on_exact_class(context, call, "java.lang.Class", &["isInstance"]) {
+    if call.tag() != "method_invocation" || !instance_on_exact_class(context, call, "java.lang.Class", &["isInstance"]) {
         return;
     }
     let list = arguments(call);

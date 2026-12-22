@@ -1,4 +1,5 @@
 //! Checks on imports: static imports of types, and imports of names that read badly without their class.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::qualify::qualify;
 use super::Context;
@@ -72,7 +73,7 @@ pub(super) fn static_import<'t>(context: &Context, declaration: Node<'t>) -> Opt
 }
 
 pub fn unnecessary_static_import(context: &Context, node: Node) {
-    if node.kind() != "import_declaration" {
+    if node.tag() != "import_declaration" {
         return;
     }
     let Some(found) = static_import(context, node) else { return };
@@ -142,7 +143,7 @@ fn in_imports_or_declaring(node: Node) -> bool {
 }
 
 pub fn bad_import(context: &Context, node: Node) {
-    if node.kind() != "import_declaration" {
+    if node.tag() != "import_declaration" {
         return;
     }
     let parts = children(node);

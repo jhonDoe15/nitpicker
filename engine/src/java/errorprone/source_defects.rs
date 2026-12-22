@@ -1,5 +1,6 @@
 //! Checks on tokens and statements: LongLiteralLowerCaseSuffix, LoopConditionChecker, NullTernary,
 //! NonFinalCompileTimeConstant and NonCanonicalStaticImport.
+use crate::engine::nodes::java_kinds::Tag;
 use super::finals::{assignments, local_of};
 use super::fixes::Fix;
 use super::imports::static_import;
@@ -24,7 +25,7 @@ fn folds_minus<'t>(context: &Context, literal: Node<'t>) -> Option<Node<'t>> {
 }
 
 pub fn long_literal_lower_case_suffix(context: &Context, node: Node) {
-    if !INTEGER_LITERALS.contains(&node.kind()) || !context.text(node).ends_with('l') {
+    if !INTEGER_LITERALS.contains(&node.tag()) || !context.text(node).ends_with('l') {
         return;
     }
     let start = folds_minus(context, node).map_or(node.start_byte(), |unary| unary.start_byte());
@@ -92,7 +93,7 @@ fn updates(context: &Context, tree: Node, variables: &[(usize, String)]) -> bool
 }
 
 pub fn loop_condition_checker(context: &Context, node: Node) {
-    if node.kind() != "for_statement" {
+    if node.tag() != "for_statement" {
         return;
     }
     let Some(condition) = node.child_by_field_name("condition") else { return };
@@ -182,7 +183,7 @@ fn conditional_type(context: &Context, conditional: Node) -> Option<Type> {
 }
 
 pub fn null_ternary(context: &Context, node: Node) {
-    if node.kind() != "ternary_expression" {
+    if node.tag() != "ternary_expression" {
         return;
     }
     let null = |side: &str| node.child_by_field_name(side).is_some_and(|part| part.kind() == "null_literal");
@@ -196,7 +197,7 @@ pub fn null_ternary(context: &Context, node: Node) {
 }
 
 pub fn non_final_compile_time_constant(context: &Context, node: Node) {
-    if !matches!(node.kind(), "method_declaration" | "constructor_declaration") {
+    if !matches!(node.tag(), "method_declaration" | "constructor_declaration") {
         return;
     }
     let (Some(body), Some(parameters)) = (node.child_by_field_name("body"), node.child_by_field_name("parameters")) else { return };
@@ -213,7 +214,7 @@ pub fn non_final_compile_time_constant(context: &Context, node: Node) {
 }
 
 pub fn non_canonical_static_import(context: &Context, node: Node) {
-    if node.kind() != "import_declaration" {
+    if node.tag() != "import_declaration" {
         return;
     }
     let Some(found) = static_import(context, node) else { return };

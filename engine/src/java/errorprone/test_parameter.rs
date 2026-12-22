@@ -1,4 +1,5 @@
 //! PreferTestParameter: `@TestParameters` that lists every constant of an enum or both booleans of the only parameter.
+use crate::engine::nodes::java_kinds::Tag;
 use super::annotation_args::annotation_value;
 use super::consts::{constant, Const};
 use super::fix_helpers::qualify_type;
@@ -51,7 +52,7 @@ fn expected_constants(context: &Context, kind: &Type) -> Vec<String> {
 }
 
 pub fn prefer_test_parameter(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" {
+    if method.tag() != "method_declaration" {
         return;
     }
     let parameters = formals(method);

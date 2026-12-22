@@ -1,4 +1,5 @@
 //! NullNeedsCastForVarargs: a bare `null` passed as the whole varargs array.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::owners::{is_descendant, receiver_name};
 use super::parts::arguments;
@@ -117,7 +118,7 @@ fn from_target(context: &Context, call: Node, resolved: &crate::java::types::exp
 }
 
 pub fn null_needs_cast_for_varargs(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || node.child_by_field_name("name").is_none() {
+    if node.tag() != "method_invocation" || node.child_by_field_name("name").is_none() {
         return;
     }
     let args = arguments(node);

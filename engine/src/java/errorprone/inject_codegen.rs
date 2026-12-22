@@ -1,4 +1,5 @@
 //! OverridesJavaxInjectableMethod and RefersToDaggerCodegen.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::hierarchy::{declared_method, super_methods};
 use super::inject_checks::{annotation_class, annotations_of};
@@ -14,7 +15,7 @@ const GUICE_INJECT: &str = "com.google.inject.Inject";
 const JAVAX_INJECT: &str = "javax.inject.Inject";
 
 pub fn overrides_javax_injectable_method(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" {
+    if node.tag() != "method_declaration" {
         return;
     }
     let injected = ["com.google.inject.Inject", "javax.inject.Inject", "jakarta.inject.Inject"];
@@ -101,7 +102,7 @@ fn allowed_to_refer(context: &Context, node: Node) -> bool {
 }
 
 pub fn refers_to_dagger_codegen(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(node) else { return };

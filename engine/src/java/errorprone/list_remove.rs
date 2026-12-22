@@ -1,4 +1,5 @@
 //! ListRemoveAmbiguous: `List.remove` on a list of `Integer` where the reader cannot tell index from element.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::comments::{find_comments, text_of_comment};
@@ -59,7 +60,7 @@ fn sequenced_fix(context: &Context, call: Node, argument: Node) -> Option<Fix> {
 }
 
 pub fn list_remove_ambiguous(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "remove") {
+    if node.tag() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "remove") {
         return;
     }
     if node.child_by_field_name("object").is_none() {

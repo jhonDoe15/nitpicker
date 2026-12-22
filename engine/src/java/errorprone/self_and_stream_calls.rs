@@ -1,4 +1,5 @@
 //! RethrowReflectiveOperationExceptionAsLinkageError, SuperCallToObjectMethod and StreamToIterable.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::finals::local_of;
 use super::locale_fix::qualify_static_import;
@@ -23,7 +24,7 @@ fn is_reflective_exception_parameter(context: &Context, argument: Node) -> bool 
 }
 
 pub fn rethrow_reflective_operation_exception(context: &Context, node: Node) {
-    if node.kind() != "throw_statement" {
+    if node.tag() != "throw_statement" {
         return;
     }
     let Some(creation) = node.named_child(0).filter(|part| part.kind() == "object_creation_expression") else { return };
@@ -42,7 +43,7 @@ pub fn rethrow_reflective_operation_exception(context: &Context, node: Node) {
 }
 
 pub fn super_call_to_object_method(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || call.child_by_field_name("object").is_none_or(|object| object.kind() != "super") {
+    if call.tag() != "method_invocation" || call.child_by_field_name("object").is_none_or(|object| object.tag() != "super") {
         return;
     }
     let equals = match call.child_by_field_name("name").map(|name| context.text(name)) {
@@ -98,7 +99,7 @@ fn report_iterable(context: &Context, tree: Node, receiver: Node, at: usize) {
 }
 
 pub fn stream_to_iterable(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "lambda_expression" => {
             let Some(body) = node.child_by_field_name("body").filter(|body| body.kind() == "method_invocation") else { return };
             if body.child_by_field_name("name").is_none_or(|name| context.text(name) != "iterator") || !is_iterable_target(context, node) {
@@ -201,7 +202,7 @@ impl<'t> Returns<'_, '_, 't> {
 }
 
 pub fn self_always_returns_this(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" {
+    if method.tag() != "method_declaration" {
         return;
     }
     let (Some(name), Some(parameters), Some(body), Some(kind)) =

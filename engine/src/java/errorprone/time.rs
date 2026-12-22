@@ -1,5 +1,6 @@
 //! PreferJavaTimeOverload: a call passes a number, a number with a time unit or a Joda value where the same
 //! method also takes a `java.time` value.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::fix_helpers::qualify_type;
@@ -147,7 +148,7 @@ fn unwrapped<'t>(context: &Context, arg: Node<'t>, name: &str) -> Option<Node<'t
 
 /// Calls, `this(...)` and `super(...)` among them.
 pub fn prefer_java_time_overload(context: &Context, node: Node) {
-    if !matches!(node.kind(), "method_invocation" | "explicit_constructor_invocation") {
+    if !matches!(node.tag(), "method_invocation" | "explicit_constructor_invocation") {
         return;
     }
     let Some(list) = node.child_by_field_name("arguments") else { return };

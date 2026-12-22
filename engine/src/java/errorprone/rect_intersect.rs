@@ -2,6 +2,7 @@
 //! rectangles overlap and leaves the receiver alone when they do not. Error Prone 2.50.0 reports a dropped call only in
 //! a compile for Android; a method reference to it where a function without a result is expected is reported in a plain
 //! run too (only the call path asks `isAndroidCompatible`), and the message is the same for both.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::instance_on_exact_class;
 use super::positions::preferred;
@@ -54,7 +55,7 @@ fn reference(context: &Context, node: Node) {
 }
 
 pub fn rect_intersect_return_value_ignored(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => call(context, node),
         "method_reference" => reference(context, node),
         _ => {}

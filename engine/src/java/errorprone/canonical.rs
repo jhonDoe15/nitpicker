@@ -1,4 +1,5 @@
 //! NonCanonicalType: a member type written through a subclass of the class that declares it.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::shape::qualify_type;
 use super::Context;
@@ -177,11 +178,11 @@ fn unnamed_package(context: &Context, node: Node, owner: &str, name: &str) {
 }
 
 pub fn non_canonical_type(context: &Context, node: Node) {
-    if node.kind() == "type_identifier" {
+    if node.tag() == "type_identifier" {
         qualified_anonymous(context, node);
         return;
     }
-    if node.kind() != "scoped_type_identifier" || parent(node).is_some_and(|holder| matches!(holder.kind(), "scoped_type_identifier" | "class_literal")) {
+    if node.tag() != "scoped_type_identifier" || parent(node).is_some_and(|holder| matches!(holder.tag(), "scoped_type_identifier" | "class_literal")) {
         return;
     }
     let text = context.text(node);

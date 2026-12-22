@@ -1,4 +1,5 @@
 //! UnnecessaryCheckNotNull.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::namefixes::qualify_type;
 use super::nodes::{position, unparenthesized};
@@ -107,7 +108,7 @@ fn primitive_fix(context: &Context, call: Node, first: Node) -> Vec<Fix> {
 }
 
 pub fn unnecessary_check_not_null(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let name = node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();

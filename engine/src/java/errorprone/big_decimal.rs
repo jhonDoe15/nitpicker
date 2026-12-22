@@ -1,4 +1,5 @@
 //! BigDecimalLiteralDouble: `new BigDecimal(0.1)` and the exact value it stands for.
+use crate::engine::nodes::java_kinds::Tag;
 use super::consts::{constant, Const};
 use super::fixes::Fix;
 use super::parts::{arguments, class_of};
@@ -132,7 +133,7 @@ fn floating_argument(argument: Node) -> bool {
 }
 
 pub fn big_decimal_literal_double(context: &Context, creation: Node) {
-    if creation.kind() != "object_creation_expression" || class_of(context, creation).is_none_or(|class| class != "java.math.BigDecimal") {
+    if creation.tag() != "object_creation_expression" || class_of(context, creation).is_none_or(|class| class != "java.math.BigDecimal") {
         return;
     }
     let Some(argument) = arguments(creation).first().copied().filter(|_| arguments(creation).len() == 1) else { return };

@@ -1,4 +1,5 @@
 //! Checks on `@Inject`, scope and qualifier annotations: misplaced scopes, repeated qualifiers, missing runtime retention.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::gradle_managed::in_gradle_managed_type;
 use super::shape::{class_keyword, suppressed_any};
@@ -62,7 +63,7 @@ fn is_abstract_or_default(node: Node) -> bool {
 }
 
 pub fn javax_inject_on_abstract_method(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" || !is_abstract_or_default(node) || in_gradle_managed_type(context, node) {
+    if node.tag() != "method_declaration" || !is_abstract_or_default(node) || in_gradle_managed_type(context, node) {
         return;
     }
     let found = annotations_of(node).into_iter().find(|annotation| is_one_of(context, *annotation, &["javax.inject.Inject", "jakarta.inject.Inject"]));
@@ -85,7 +86,7 @@ fn misplaced_scopes<'t>(context: &Context, annotations: Vec<Node<'t>>) -> Vec<No
 }
 
 pub fn misplaced_scope_annotations(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_declaration" | "constructor_declaration" => {
             let marked = annotations_of(node).into_iter().any(|annotation| is_one_of(context, annotation, &INJECT) || is_one_of(context, annotation, &PROVIDES));
             let Some(parameters) = node.child_by_field_name("parameters").filter(|_| marked) else { return };
@@ -131,7 +132,7 @@ fn in_component(context: &Context, declaration: Node) -> bool {
 }
 
 pub fn missing_runtime_retention(context: &Context, node: Node) {
-    if node.kind() != "annotation_type_declaration" {
+    if node.tag() != "annotation_type_declaration" {
         return;
     }
     let annotations = annotations_of(node);
@@ -163,7 +164,7 @@ pub fn missing_runtime_retention(context: &Context, node: Node) {
 }
 
 pub fn more_than_one_injectable_constructor(context: &Context, node: Node) {
-    if !matches!(node.kind(), "annotation" | "marker_annotation") || !is_one_of(context, node, &INJECT) {
+    if !matches!(node.tag(), "annotation" | "marker_annotation") || !is_one_of(context, node, &INJECT) {
         return;
     }
     let Some(constructor) = parent(node).and_then(parent).filter(|member| member.kind() == "constructor_declaration") else { return };
@@ -182,7 +183,7 @@ pub fn more_than_one_injectable_constructor(context: &Context, node: Node) {
 }
 
 pub fn more_than_one_qualifier(context: &Context, node: Node) {
-    if !matches!(node.kind(), "annotation" | "marker_annotation") || !is_qualifier(context, node) {
+    if !matches!(node.tag(), "annotation" | "marker_annotation") || !is_qualifier(context, node) {
         return;
     }
     let Some(holder) = parent(node).filter(|holder| holder.kind() == "modifiers") else { return };

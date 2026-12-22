@@ -1,4 +1,5 @@
 //! AssertSameIncompatible: `assertSame` and `isSameInstanceAs` on types that cannot be the same object.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::argsel::{ASSERT_CLASSES, Invocation, argument_name, find_changes_with};
@@ -21,7 +22,7 @@ fn name_of<'f>(context: &'f Context, call: Node) -> &'f str {
 }
 
 pub fn assert_same_incompatible(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let name = name_of(context, call);
@@ -88,7 +89,7 @@ fn assert_call(context: &Context, node: Node, call: &Call) -> bool {
 }
 
 pub fn assert_equals_argument_order(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !node.child_by_field_name("name").is_some_and(|name| context.text(name).starts_with("assert")) {
+    if node.tag() != "method_invocation" || !node.child_by_field_name("name").is_some_and(|name| context.text(name).starts_with("assert")) {
         return;
     }
     let Some(call) = context.resolver.resolve_call(node) else { return };

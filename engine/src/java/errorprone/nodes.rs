@@ -1,4 +1,5 @@
 //! Where javac puts the position of a tree, and small questions about the nodes around a check's match.
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, parent};
 use tree_sitter::Node;
 
@@ -17,7 +18,7 @@ pub fn name_position(declaration: Node) -> usize {
 
 /// The first child of that kind.
 pub fn token<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
-    children(node).into_iter().find(|part| part.kind() == kind)
+    children(node).into_iter().find(|part| part.tag() == kind)
 }
 
 /// The position javac gives an expression: an operator for binary and assignment, the `(` of a call, the `.` of a
