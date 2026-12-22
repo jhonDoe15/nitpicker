@@ -4,7 +4,7 @@ import { errorWrappingPolicy } from './error-wrapping-policy.mts';
 import { applyMatchingRuleExceptions, readHeadPolicy, readLayout } from '../typed/policy-views.mts';
 import { tseslint, nitpickerRules } from '../registry/policy-plugins.mts';
 
-export function codingStandardsConfig() {
+export function codingStandardsConfig(): ReturnType<typeof linterConfigs> {
   const { sourceGlobs, testGlobs, lintIgnoredGlobs, unitTestGlobs } = readLayout();
 
   const config = linterConfigs([

@@ -1,6 +1,6 @@
 import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { createProject } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
 import { withEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
@@ -30,6 +30,10 @@ const REJECTED_BY_TYPESCRIPT: Readonly<Record<string, string>> = {
 const HEAD_POLICY_VARIABLE = Object.keys(headPolicyEnvironment(''))[0] ?? '';
 
 const roots: string[] = [];
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 afterAll(() => {
   for (const root of roots) {
