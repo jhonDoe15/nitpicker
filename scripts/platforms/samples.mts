@@ -169,7 +169,9 @@ export function sampleNamed(name: string): Sample {
 
 export function createSampleRepository(name: string): SampleRepository {
   const sample = sampleNamed(name);
-  const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), `nitpicker-platform-${name}-`)));
+  const root = realpathSync.native(
+    mkdtempSync(path.join(tmpdir(), `nitpicker platform é ${name}-`)),
+  );
   copySample(root, sample);
   runGit(['init', '-q'], root);
   runGit(['symbolic-ref', 'HEAD', 'refs/heads/main'], root);
