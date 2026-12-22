@@ -1,4 +1,5 @@
 //! ImmutableSetForContains: a private static `ImmutableList` that is only asked `contains`, `containsAll` or `isEmpty`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::fixes::Fix;
@@ -150,7 +151,7 @@ fn conversion(context: &Context, declaration: Node, declarator: Node) -> Option<
 }
 
 pub fn immutable_set_for_contains(context: &Context, node: Node) {
-    if !matches!(node.kind(), "class_declaration" | "enum_declaration" | "record_declaration") {
+    if !matches!(node.tag(), "class_declaration" | "enum_declaration" | "record_declaration") {
         return;
     }
     let Some(body) = node.child_by_field_name("body") else { return };

@@ -1,4 +1,5 @@
 //! AsyncCallableReturnsNull, AsyncFunctionReturnsNull, DaggerProvidesNull and DangerousLiteralNull.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::hierarchy::{declared_method, super_methods};
@@ -33,7 +34,7 @@ fn returned_expression(node: Node) -> Option<Node> {
 }
 
 fn async_returns(context: &Context, node: Node, check: &'static str, async_class: &str, message: &str) {
-    match node.kind() {
+    match node.tag() {
         "lambda_expression" => {
             let Some(body) = node.child_by_field_name("body").filter(|body| body.kind() != "block") else { return };
             if definitely_null(context, body, &[]) && lambda_overrides(context, node, async_class) {
@@ -95,7 +96,7 @@ fn nullable_method(context: &Context, method: Node) -> bool {
 }
 
 pub fn dagger_provides_null(context: &Context, node: Node) {
-    if node.kind() != "return_statement" || returned_expression(node).is_none_or(|expression| expression.kind() != "null_literal") {
+    if node.tag() != "return_statement" || returned_expression(node).is_none_or(|expression| expression.tag() != "null_literal") {
         return;
     }
     let mut current = parent(node);
@@ -123,7 +124,7 @@ pub fn dagger_provides_null(context: &Context, node: Node) {
 }
 
 pub fn dangerous_literal_null(context: &Context, node: Node) {
-    if node.kind() != "null_literal" {
+    if node.tag() != "null_literal" {
         return;
     }
     let Some(list) = parent(node).filter(|list| list.kind() == "argument_list") else { return };

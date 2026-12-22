@@ -1,4 +1,5 @@
 //! TruthGetOrDefault: `assertThat(map.getOrDefault(k, d)).isEqualTo(v)`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_consts::key_of;
 use super::call_match::static_on_class;
@@ -11,7 +12,7 @@ use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 pub(super) fn on_descendant(context: &Context, call: Node, owner: &str, name: &str) -> bool {
-    if call.kind() != "method_invocation" || call.child_by_field_name("name").is_none_or(|found| context.text(found) != name) {
+    if call.tag() != "method_invocation" || call.child_by_field_name("name").is_none_or(|found| context.text(found) != name) {
         return false;
     }
     let instance = context.resolver.resolve_call(call).is_some_and(|resolved| !resolved.method.is_static);
@@ -40,7 +41,7 @@ fn values_same(context: &Context, default: Node, expected: Node) -> Match {
 }
 
 pub fn truth_get_or_default(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !on_descendant(context, call, "com.google.common.truth.Subject", "isEqualTo") {
+    if call.tag() != "method_invocation" || !on_descendant(context, call, "com.google.common.truth.Subject", "isEqualTo") {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(call) else { return };

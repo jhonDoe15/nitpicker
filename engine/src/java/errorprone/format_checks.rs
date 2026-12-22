@@ -1,4 +1,5 @@
 //! ExpensiveLenientFormatString and FormatStringShouldUsePlaceholders.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_consts::lenient_position;
 use super::call_match::{instance_on_exact_class, static_on_class};
@@ -27,7 +28,7 @@ fn has_invalid_format_character(text: &str) -> bool {
 }
 
 pub fn expensive_lenient_format_string(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let list = arguments(call);
@@ -122,7 +123,7 @@ fn concatenations<'t>(node: Node<'t>, found: &mut Vec<Node<'t>>) {
 }
 
 pub fn format_string_should_use_placeholders(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let mut formatted = format_method_arguments(context, call);

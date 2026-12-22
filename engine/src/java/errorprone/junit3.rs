@@ -1,4 +1,5 @@
 //! JUnit3TestNotRun and DeadException, with the JUnit 3 matchers they share.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fix_helpers::{add_modifiers, remove_modifiers};
 use super::fixes::Fix;
@@ -125,7 +126,7 @@ fn upper_first(name: &str) -> String {
 }
 
 pub fn junit3_test_not_run(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" {
+    if method.tag() != "method_declaration" {
         return;
     }
     let Some(name) = method.child_by_field_name("name").map(|name| context.text(name).to_string()) else { return };
@@ -174,7 +175,7 @@ fn last_statement(creation: Node, statement: Node) -> bool {
 }
 
 pub fn dead_exception(context: &Context, creation: Node) {
-    if creation.kind() != "object_creation_expression" {
+    if creation.tag() != "object_creation_expression" {
         return;
     }
     let Some(statement) = parent(creation).filter(|up| up.kind() == "expression_statement") else { return };

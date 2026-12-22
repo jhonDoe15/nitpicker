@@ -1,4 +1,5 @@
 //! FloggerLogString: `log(String)` with an argument that is no compile-time constant.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::odd_calls::receiver_class;
 use super::positions::{arguments, preferred};
@@ -11,7 +12,7 @@ const MESSAGE: &str = "Arguments to log(String) must be compile-time constants o
 const CONSTANT_ANNOTATION: &str = "com.google.errorprone.annotations.CompileTimeConstant";
 
 pub fn flogger_log_string(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| context.text(name) != "log") {
+    if call.tag() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| context.text(name) != "log") {
         return;
     }
     let list = arguments(call);

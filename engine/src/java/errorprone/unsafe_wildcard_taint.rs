@@ -5,6 +5,7 @@
 //! statement. The unit is the outermost statement of a body, or a field or an enum constant, with the lambdas and
 //! classes inside it; a unit that spells none of these, inside no class that inherits such a type and no method that
 //! returns one, cannot meet one.
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::Up;
 use super::Context;
 use crate::engine::source::{children, parent, walk};
@@ -62,7 +63,7 @@ impl<'c> Taint<'c> {
         let file = self.context.file;
         let mut declared: Vec<(Node, Vec<String>)> = Vec::new();
         walk(file.tree.root_node(), |node| {
-            if TYPED.contains(&node.kind()) || matches!(node.kind(), "lambda_expression") {
+            if TYPED.contains(&node.tag()) || matches!(node.tag(), "lambda_expression") {
                 declared.push((node, declared_names(file, node)));
             }
         });
@@ -96,7 +97,7 @@ impl<'c> Taint<'c> {
         }
         let mut found = false;
         walk(node, |part| {
-            found |= matches!(part.kind(), "identifier" | "type_identifier") && self.names.contains(self.context.file.text_of(part));
+            found |= matches!(part.tag(), "identifier" | "type_identifier") && self.names.contains(self.context.file.text_of(part));
         });
         found
     }

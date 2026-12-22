@@ -1,4 +1,5 @@
 //! ExtendingJUnitAssert, JUnit4EmptyMethods and AssertThrowsBlockToExpression.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::fixes::Fix;
@@ -21,7 +22,7 @@ pub fn type_position(node: Node) -> usize {
 }
 
 pub fn extending_junit_assert(context: &Context, node: Node) {
-    if node.kind() != "class_declaration" {
+    if node.tag() != "class_declaration" {
         return;
     }
     let Some(clause) = node.child_by_field_name("superclass") else { return };
@@ -60,7 +61,7 @@ fn contains_comments(node: Node) -> bool {
 }
 
 pub fn junit4_empty_methods(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" {
+    if node.tag() != "method_declaration" {
         return;
     }
     let Some(body) = node.child_by_field_name("body") else { return };
@@ -87,7 +88,7 @@ fn kept_comments(context: &Context, within: Node, start: usize, end: usize) -> S
 }
 
 pub fn assert_throws_block_to_expression(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !static_on_class(context, node, ASSERT, &["assertThrows"]) {
+    if node.tag() != "method_invocation" || !static_on_class(context, node, ASSERT, &["assertThrows"]) {
         return;
     }
     let Some(lambda) = super::positions::arguments(node).last().copied().filter(|last| last.kind() == "lambda_expression") else { return };

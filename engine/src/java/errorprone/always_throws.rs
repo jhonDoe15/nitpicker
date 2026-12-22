@@ -1,5 +1,6 @@
 //! AlwaysThrows and NewFileSystem: calls that fail at runtime whatever happens before them. AlwaysThrows asks the
 //! engine's models of the JDK parsers (`jdk_parse`) what the call with a constant argument throws.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::already_pure::Constants;
 use super::consts::{Const, constant};
@@ -31,7 +32,7 @@ fn parameters(method: &Method) -> Vec<String> {
 
 /// The method of the call when its name is one of the names and its receiver class passes the test.
 fn matched(context: &Context, call: Node, is_static: bool, names: &[&str], class: impl Fn(&str) -> bool) -> Option<Method> {
-    if call.kind() != "method_invocation" || !names.contains(&name(context, call)) {
+    if call.tag() != "method_invocation" || !names.contains(&name(context, call)) {
         return None;
     }
     let owner = receiver_name(context, call, is_static)?;
@@ -203,7 +204,7 @@ fn thrown(context: &Context, call: Node) -> Option<String> {
 }
 
 pub fn always_throws(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || duplicates(context, call) {
+    if call.tag() != "method_invocation" || duplicates(context, call) {
         return;
     }
     if let Some(thrown) = thrown(context, call) {

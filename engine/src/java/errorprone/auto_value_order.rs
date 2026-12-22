@@ -1,4 +1,5 @@
 //! AutoValueConstructorOrderChecker: arguments of an AutoValue constructor that come in another order than its parameters.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::argsel::{Changes, NOT_PRESENT, argument_name, fits, invocation};
 use super::argsel_algo::Hungarian;
@@ -16,7 +17,7 @@ fn distance(formal: &str, formal_index: usize, actual: &str, actual_index: usize
 }
 
 pub fn auto_value_constructor_order(context: &Context, node: Node) {
-    if node.kind() != "object_creation_expression" {
+    if node.tag() != "object_creation_expression" {
         return;
     }
     let Some(inv) = invocation(context, node, true) else { return };

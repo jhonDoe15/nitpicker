@@ -1,4 +1,5 @@
 //! JUnitMethodInvoked, ThrowIfUncheckedKnownUnchecked, GuiceNestedCombine and TypeEquals: checks on a method call or a comparison.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::array_calls::variable_bound;
 use super::call_match::static_on_class;
@@ -36,7 +37,7 @@ pub(super) fn expression_subtype(context: &Context, expression: Node, of: &str) 
 const JUNIT_ANNOTATIONS: [&str; 4] = ["org.junit.Ignore", "org.junit.Test", "org.junit.jupiter.api.Disabled", "org.junit.jupiter.api.Test"];
 
 pub fn junit_method_invoked(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(call) else { return };
@@ -183,7 +184,7 @@ fn describe_type_equals(context: &Context, tree: Node, left: Node, right: Node, 
 }
 
 pub fn type_equals(context: &Context, tree: Node) {
-    match tree.kind() {
+    match tree.tag() {
         "binary_expression" => {
             let operator = tree.child_by_field_name("operator").map(|operator| context.text(operator));
             if !matches!(operator, Some("==" | "!=")) {

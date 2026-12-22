@@ -1,4 +1,5 @@
 //! ArrayToString and ArrayHashCode: array values used where their contents were meant.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
@@ -117,7 +118,7 @@ fn report_array_value(context: &Context, argument: Node) {
 }
 
 pub fn array_to_string(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => array_to_string_call(context, node),
         "binary_expression" => {
             let plus = node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "+");
@@ -214,7 +215,7 @@ fn rewrite(context: &Context, argument: Node) -> Option<String> {
 }
 
 pub fn array_hash_code(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let Some(kind) = hash_call_kind(context, call) else { return };

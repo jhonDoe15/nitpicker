@@ -5,6 +5,7 @@ mod enclosing;
 mod pattern;
 mod uri;
 
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::hierarchy::super_methods;
 use super::nodes::position;
@@ -166,14 +167,14 @@ fn unparsed(context: &Context, root: Node) {
 }
 
 pub fn restricted_api(context: &Context, node: Node) {
-    if node.kind() == "program" {
+    if node.tag() == "program" {
         if node.has_error() && !context.resolver.index.restricted_names().is_empty() && context.resolver.index.has(ANNOTATION) {
             unparsed(context, node);
         }
         return;
     }
     let kinds = ["method_invocation", "explicit_constructor_invocation", "object_creation_expression", "method_reference", "enum_constant", "constructor_declaration"];
-    if !kinds.contains(&node.kind()) || context.resolver.index.restricted_names().is_empty() || !context.resolver.index.has(ANNOTATION) || !named(context, node) {
+    if !kinds.contains(&node.tag()) || context.resolver.index.restricted_names().is_empty() || !context.resolver.index.has(ANNOTATION) || !named(context, node) {
         return;
     }
     let resolver = context.resolver;

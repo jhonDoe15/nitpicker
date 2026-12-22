@@ -1,4 +1,5 @@
 //! DuplicateBranches and IdentityBinaryExpression: code whose two sides are written the same.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::positions::preferred;
@@ -95,7 +96,7 @@ fn same_branches(context: &Context, tree: Node, then_tree: Node, else_tree: Node
 }
 
 pub fn duplicate_branches(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "if_statement" => {
             if let (Some(then_tree), Some(else_tree)) = (node.child_by_field_name("consequence"), node.child_by_field_name("alternative")) {
                 same_branches(context, node, then_tree, else_tree);
@@ -150,7 +151,7 @@ fn nan_replacement(context: &Context, left: Node) -> Option<String> {
 }
 
 pub fn identity_binary_expression(context: &Context, node: Node) {
-    if node.kind() != "binary_expression" {
+    if node.tag() != "binary_expression" {
         return;
     }
     let (Some(left), Some(right), Some(operator)) = (node.child_by_field_name("left"), node.child_by_field_name("right"), node.child_by_field_name("operator")) else { return };

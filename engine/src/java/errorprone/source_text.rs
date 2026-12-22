@@ -1,4 +1,5 @@
 //! Checks on the characters of a source file: MisleadingEscapedSpace and UnicodeInCode.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use crate::engine::source::{parent, walk};
 use tree_sitter::Node;
@@ -69,7 +70,7 @@ fn misleading(literal: &str) -> bool {
 
 pub fn misleading_escaped_space(context: &Context, node: Node) {
     let message = "Using \\s anywhere except at the end of a line in a text block is potentially misleading.";
-    match node.kind() {
+    match node.tag() {
         "character_literal" if context.text(node) == "'\\s'" => {
             context.report_fixed("MisleadingEscapedSpace", node, node.start_byte(), message, &[]);
         }

@@ -1,4 +1,5 @@
 //! MissingCasesInEnumSwitch: a switch on an enum that neither handles every constant nor has a default.
+use crate::engine::nodes::java_kinds::Tag;
 use super::tokens::tokens;
 use super::Context;
 use crate::engine::source::{children, named_children, parent};
@@ -103,7 +104,7 @@ fn describe(unhandled: &[String], prefix: &str) -> String {
 }
 
 pub fn missing_cases_in_enum_switch(context: &Context, node: Node) {
-    if node.kind() != "switch_expression" {
+    if node.tag() != "switch_expression" {
         return;
     }
     let (Some(condition), Some(block)) = (node.child_by_field_name("condition"), node.child_by_field_name("body")) else { return };

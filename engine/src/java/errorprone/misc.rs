@@ -1,4 +1,5 @@
 //! ObjectsHashCodePrimitive, LogicalAssignment, ArrayAsKeyOfSetOrMap and ComputeIfAbsentAmbiguousReference.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::inference::created_arguments;
 use super::nodes::{position, token};
@@ -30,7 +31,7 @@ fn boxed_simple(kind: &Type) -> Option<&'static str> {
 }
 
 pub fn objects_hash_code_primitive(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || call_name(context, node) != "hashCode" {
+    if node.tag() != "method_invocation" || call_name(context, node) != "hashCode" {
         return;
     }
     let Some(call) = context.resolver.resolve_call(node) else { return };
@@ -57,7 +58,7 @@ fn checked_condition(statement: Node) -> Option<Node> {
 const LOGICAL_ASSIGNMENT: &str = "Assignment where a boolean expression was expected; use == if this assignment wasn't expected or add parentheses for clarity.";
 
 pub fn logical_assignment(context: &Context, node: Node) {
-    if !matches!(node.kind(), "if_statement" | "while_statement" | "do_statement" | "for_statement") {
+    if !matches!(node.tag(), "if_statement" | "while_statement" | "do_statement" | "for_statement") {
         return;
     }
     let Some(assign) = checked_condition(node).filter(|condition| condition.kind() == "assignment_expression") else { return };
@@ -93,7 +94,7 @@ fn first_is_array(arguments: &[Type]) -> bool {
 }
 
 pub fn array_as_key_of_set_or_map(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "object_creation_expression" => {
             if token(node, "class_body").is_some() {
                 return;
@@ -135,7 +136,7 @@ fn constructors(context: &Context, class: &str) -> Option<Vec<Vec<String>>> {
 }
 
 pub fn compute_if_absent_ambiguous_reference(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || call_name(context, node) != "computeIfAbsent" {
+    if node.tag() != "method_invocation" || call_name(context, node) != "computeIfAbsent" {
         return;
     }
     let all = arguments(node);

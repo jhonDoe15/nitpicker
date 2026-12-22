@@ -1,4 +1,5 @@
 //! ParametersButNotParameterized, TestParametersNotInitialized and TestExceptionChecker: JUnit 4 runners and `@Test(expected = ...)`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::annotation_args::{annotation_arguments, annotation_value};
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
@@ -124,7 +125,7 @@ fn delete_expected<'t>(context: &Context, method: Node<'t>, fix: &mut Fix) -> Op
 }
 
 pub fn test_exception_checker(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" {
+    if node.tag() != "method_declaration" {
         return;
     }
     let Some(body) = node.child_by_field_name("body") else { return };

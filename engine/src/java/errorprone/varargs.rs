@@ -1,4 +1,5 @@
 //! Checks on call arguments: arrays written out for varargs, comparators that box.
+use crate::engine::nodes::java_kinds::Tag;
 use super::consts::{Const, constant};
 use super::fixes::Fix;
 use super::parts::{arguments, name_text, new_keyword, open_paren};
@@ -52,7 +53,7 @@ fn unrolled_changes_the_call(context: &Context, array: Node, elements: &[Node]) 
 }
 
 pub fn explicit_array_for_varargs(context: &Context, node: Node) {
-    if !matches!(node.kind(), "method_invocation" | "object_creation_expression") {
+    if !matches!(node.tag(), "method_invocation" | "object_creation_expression") {
         return;
     }
     let args = arguments(node);
@@ -138,7 +139,7 @@ fn result_type(context: &Context, key: Node) -> Option<Type> {
 const COMPARATOR: &str = "java.util.Comparator";
 
 pub fn boxing_comparator(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let name = name_text(context, node);

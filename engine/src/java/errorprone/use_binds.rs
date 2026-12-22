@@ -3,6 +3,7 @@
 //!
 //! Error Prone writes the method's remaining modifiers from a `HashSet` of `Modifier`, whose order changes between
 //! runs of the JVM when two or more are left; the engine writes them in the order of the `Modifier` enum.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::guice::{annotations, has_annotation};
@@ -143,7 +144,7 @@ fn abstract_class(context: &Context, class: Node) -> Fix {
 }
 
 pub fn use_binds(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" || !can_bind(context, method) {
+    if method.tag() != "method_declaration" || !can_bind(context, method) {
         return;
     }
     let Some(class) = crate::engine::source::ancestor(method, &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration", "object_creation_expression"]) else { return };

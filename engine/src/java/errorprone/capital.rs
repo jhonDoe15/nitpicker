@@ -1,4 +1,5 @@
 //! InconsistentCapitalization: a parameter named like a field but for its capitalization.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::finals::{rename_variable, Local};
 use super::Context;
@@ -10,7 +11,7 @@ use tree_sitter::Node;
 const CLASSES: [&str; 4] = ["class_declaration", "interface_declaration", "enum_declaration", "record_declaration"];
 
 fn is_class(node: Node) -> bool {
-    CLASSES.contains(&node.kind()) || node.kind() == "class_body" && parent(node).is_some_and(|up| matches!(up.kind(), "object_creation_expression" | "enum_constant"))
+    CLASSES.contains(&node.tag()) || node.tag() == "class_body" && parent(node).is_some_and(|up| matches!(up.tag(), "object_creation_expression" | "enum_constant"))
 }
 
 fn members<'t>(class: Node<'t>) -> Vec<Node<'t>> {
@@ -69,7 +70,7 @@ fn parameter_names<'t>(list: Node<'t>) -> Vec<Node<'t>> {
 fn parameters<'t>(class: Node<'t>) -> Vec<(Node<'t>, Node<'t>)> {
     let mut found = Vec::new();
     walk(class, |node| {
-        if !matches!(node.kind(), "method_declaration" | "constructor_declaration" | "lambda_expression") {
+        if !matches!(node.tag(), "method_declaration" | "constructor_declaration" | "lambda_expression") {
             return;
         }
         let Some(list) = node.child_by_field_name("parameters") else { return };

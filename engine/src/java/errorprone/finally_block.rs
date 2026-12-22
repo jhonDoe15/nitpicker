@@ -1,4 +1,5 @@
 //! Finally: a `return`, `throw`, `break` or `continue` that leaves a `finally` block.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use crate::engine::source::{children, named_children, parent};
 use tree_sitter::Node;
@@ -48,7 +49,7 @@ fn ancestor_result(context: &Context, statement: Node, leaf: Node, previous: Opt
 }
 
 pub fn finally(context: &Context, node: Node) {
-    if !matches!(node.kind(), "return_statement" | "throw_statement" | "break_statement" | "continue_statement") {
+    if !matches!(node.tag(), "return_statement" | "throw_statement" | "break_statement" | "continue_statement") {
         return;
     }
     let mut previous: Option<Node> = None;

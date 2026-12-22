@@ -1,4 +1,5 @@
 //! UnusedNestedClass: a private or local class that nothing outside its own body uses.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::boxed::effectively_private;
 use super::fix_helpers::replace_including_comments;
@@ -34,7 +35,7 @@ fn ignored(context: &Context, class: Node) -> bool {
 
 fn candidates<'t>(context: &Context, node: Node<'t>, found: &mut Vec<Node<'t>>) {
     for part in children(node) {
-        if TYPES.contains(&part.kind()) {
+        if TYPES.contains(&part.tag()) {
             if ignored(context, part) {
                 continue;
             }

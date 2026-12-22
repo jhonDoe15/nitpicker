@@ -1,4 +1,5 @@
 //! The two checks that look at whole classes: `Immutable` and `ImmutableAnnotationChecker`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::super::Context;
 use super::super::fixes::Fix;
 use super::classes::{Reporter, annotation_node, declaration_name, for_type, keyword, own_type};
@@ -27,9 +28,9 @@ pub fn report_annotated(context: &Context, reporter: &Reporter, node: Node, mess
 }
 
 pub fn immutable_annotation_checker(context: &Context, node: Node) {
-    let anonymous = matches!(node.kind(), "object_creation_expression" | "enum_constant");
-    let named = matches!(node.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration");
-    if !named && !(anonymous && node.child_by_field_name("body").is_some() || children(node).iter().any(|part| part.kind() == "class_body")) {
+    let anonymous = matches!(node.tag(), "object_creation_expression" | "enum_constant");
+    let named = matches!(node.tag(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration");
+    if !named && !(anonymous && node.child_by_field_name("body").is_some() || children(node).iter().any(|part| part.tag() == "class_body")) {
         return;
     }
     let index = context.resolver.index;
