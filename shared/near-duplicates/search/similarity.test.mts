@@ -4,7 +4,7 @@ import { javascriptUnits } from '../test-support/javascript.mts';
 import { similarityPairs } from './similarity.mts';
 import { createVocabulary } from './tokens.mts';
 
-const LONG_ARGUMENTS = Array.from({ length: 60 }, (_, index) => `part${index}`).join(', ');
+const LONG_ARGUMENTS = Array.from({ length: 60 }, (_, index) => `part${String(index)}`).join(', ');
 
 function sourceOf(first: string, second: string): string {
   return `

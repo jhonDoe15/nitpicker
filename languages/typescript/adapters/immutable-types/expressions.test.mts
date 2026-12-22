@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { typescriptApi } from '../typed/typescript-program.mts';
+import { initializerOf } from '../../typescript-api/test-support/initializer-of.mts';
 import { kindOfExpression } from './expressions.mts';
 
 const ts = typescriptApi();
 
 function kindOf(code: string) {
-  const file = ts.createSourceFile('x.ts', `const value = ${code};`, ts.ScriptTarget.Latest, true);
-  const [statement] = file.statements;
-  if (statement === undefined || !ts.isVariableStatement(statement)) {
-    return undefined;
-  }
-  const initializer = statement.declarationList.declarations[0]?.initializer;
+  const initializer = initializerOf(ts, code);
   return initializer === undefined ? undefined : kindOfExpression(initializer);
 }
 

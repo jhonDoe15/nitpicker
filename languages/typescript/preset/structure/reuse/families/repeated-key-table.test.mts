@@ -125,7 +125,7 @@ function headGap(files: ProjectFiles): string | undefined {
   const found = /in (?<others>\d+) other modules.*but has no `(?<missing>[^`]+)`\./u.exec(
     message ?? '',
   );
-  return `${found?.groups?.['others']}|${found?.groups?.['missing']}`;
+  return `${String(found?.groups?.['others'])}|${String(found?.groups?.['missing'])}`;
 }
 
 describe('repeated-key-table with several sets of keys', () => {
