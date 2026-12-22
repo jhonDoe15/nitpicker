@@ -1,6 +1,5 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import { access, stat } from 'node:fs/promises';
 import { connect, type Socket } from 'node:net';
 import { text } from 'node:stream/consumers';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -8,6 +7,7 @@ import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quiet
 import { HOST_MAIN_CLASS } from '../config/host-config.mts';
 import { decode, encode } from './wire/host-wire.mts';
 import { evictIdle } from './host-eviction.mts';
+import { POLL_MS, hasFile, modifiedAt, rounds, until } from './host-polling.mts';
 import {
   READY,
   SOCKET,
@@ -28,6 +28,7 @@ type Launch = {
   readonly owner: number;
   readonly maxHosts: number;
 };
+type Output = { write(text: string): void };
 export type Job = {
   readonly dir: string;
   readonly key: string;
@@ -48,32 +49,9 @@ type Outcome =
   | { readonly kind: 'unavailable'; readonly reason: string };
 
 const START_TIMEOUT_MS = 60_000;
-const POLL_MS = 25;
 const STALE_LOCK_MS = 120_000;
 const LOCK = '.lock';
 const HOST_FLAGS = ['-XX:+UseG1GC', '-XX:MaxHeapFreeRatio=30', '-XX:MinHeapFreeRatio=10'];
-
-async function until(done: () => Promise<boolean>, timeoutMs: number): Promise<boolean> {
-  const started = Date.now();
-  async function poll(): Promise<boolean> {
-    if (await done()) {
-      return true;
-    }
-    if (Date.now() - started >= timeoutMs) {
-      return false;
-    }
-    await sleep(POLL_MS);
-    return await poll();
-  }
-  return await poll();
-}
-
-async function hasFile(file: string): Promise<boolean> {
-  return await access(file).then(
-    () => true,
-    () => false,
-  );
-}
 
 async function awaitReady(job: Job, exited: () => boolean): Promise<boolean> {
   const ready = hostFile(job.dir, job.key, READY);
@@ -125,7 +103,7 @@ export async function ensureHost(job: Job): Promise<boolean> {
 }
 
 async function lockReleased(lock: string): Promise<boolean> {
-  const info = await stat(lock).catch(() => undefined);
+  const info = await modifiedAt(lock);
   const age = Date.now() - (info?.mtimeMs ?? Date.now());
   if (age > STALE_LOCK_MS) {
     removeQuietly(lock);
@@ -233,12 +211,15 @@ function waitsForFreeHost(job: Job, outcome: Outcome): boolean {
 }
 
 async function converseBefore(job: Job, deadline: number): Promise<Outcome> {
-  const outcome = await converse(job);
-  if (!waitsForFreeHost(job, outcome) || Date.now() >= deadline) {
-    return outcome;
+  let outcome = await converse(job);
+  for (const _round of rounds(deadline - Date.now())) {
+    if (!waitsForFreeHost(job, outcome) || Date.now() >= deadline) {
+      break;
+    }
+    await sleep(POLL_MS);
+    outcome = await converse(job);
   }
-  await sleep(POLL_MS);
-  return await converseBefore(job, deadline);
+  return outcome;
 }
 
 export async function converseWhenFree(job: Job): Promise<Outcome> {
@@ -280,11 +261,11 @@ function jobOf(input: string): Job {
   };
 }
 
-export async function main(): Promise<void> {
+export async function main(output: Output): Promise<void> {
   const job = jobOf(await text(process.stdin));
   const lease = takeLease(job.dir, job.key);
   try {
-    process.stdout.write(JSON.stringify(await exchange(job)));
+    output.write(JSON.stringify(await exchange(job)));
   } finally {
     removeQuietly(lease);
   }
