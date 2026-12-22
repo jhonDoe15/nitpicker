@@ -276,9 +276,10 @@ npm run check
 
 The tests and the self-gate need the engine binary in `engine/target/release/` (or `NITPICKER_ENGINE` set to its
 path), built with the Rust toolchain that `engine/rust-toolchain.toml` names (turning off link-time optimisation, as
-above, builds it several times faster than the shipped binaries): without it, the steps that run on the engine report
+above, builds it several times faster than the release profile does): without it, the steps that run on the engine report
 an engine notice instead of their findings, and the tests that expect those findings fail or skip. The `typescript`
-workflow builds it once per run in its `engine` job.
+workflow builds it once per run in its `engine` job. The shipped binaries are built with the `dist` profile of
+`engine/Cargo.toml` (thin LTO), which `engine-binaries.yml` uses because fat LTO takes about three times as long.
 
 `npm run check` runs the full test suite with coverage, recording its results in
 `reports/test-results`, and then the self-gate (nitpicker checks your change against the remote's

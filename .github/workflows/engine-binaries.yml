@@ -59,9 +59,9 @@ jobs:
         run: |
           set -euo pipefail
           rustup target add "$TARGET"
-          cargo build --release --locked --target "$TARGET"
+          cargo build --profile dist --locked --target "$TARGET"
           mkdir -p "bin/$NAME"
-          cp "target/$TARGET/release/nitpicker-engine${{ runner.os == 'Windows' && '.exe' || '' }}" "bin/$NAME/"
+          cp "target/$TARGET/dist/nitpicker-engine${{ runner.os == 'Windows' && '.exe' || '' }}" "bin/$NAME/"
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: engine-${{ matrix.name }}
