@@ -10,6 +10,7 @@ export type Analyzer = {
 type Invocation = {
   readonly args: readonly string[];
   readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly launch?: 'hosted' | 'spawned' | undefined;
 };
 
 export function analyzerNameOf(analyzer: unknown): string {
