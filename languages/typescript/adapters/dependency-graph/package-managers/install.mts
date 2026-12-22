@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { containedPath } from './contained-path.mts';
 import { installInvocation, isBerry } from './commands.mts';
+import { lockfilesOf } from './detect.mts';
 import type { ManagerAtRoot } from './commands.mts';
 import { TROUBLESHOOTING_ANCHORS } from '../../../../../shared/messages/troubleshooting.mts';
 import {
@@ -80,7 +81,21 @@ export function installDependencies(
       `${FAILURE_PREFIX}: this project uses ${packageManager.name}, which is not installed. ${installHint}`,
     );
   }
-  return { ok: result.error === undefined && result.status === 0, detail: failureDetail(result) };
+  if (result.error === undefined && result.status === 0) {
+    return { ok: true, detail: failureDetail(result) };
+  }
+  return { ok: false, detail: missingLockfileDetail(packageManager) ?? failureDetail(result) };
+}
+
+function missingLockfileDetail({ name, root }: ManagerAtRoot): string | undefined {
+  const files = lockfilesOf(name);
+  if (files.length === 0 || files.some((file) => existsSync(containedPath(root, file)))) {
+    return undefined;
+  }
+  return (
+    `the base has no lockfile (${files.join(' or ')}), and the base is installed from its lockfile only. ` +
+    'Commit the lockfile to the base branch, or compare with a base that has one.'
+  );
 }
 
 const NPM_10_PEER_CRASH = "reading 'edgesOut'";

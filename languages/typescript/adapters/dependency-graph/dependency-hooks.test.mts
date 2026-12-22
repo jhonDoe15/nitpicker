@@ -281,6 +281,18 @@ describe('dependency hook install', () => {
     expect(existsSync(path.join(projectRoot, 'fake-install-call.json'))).toBe(false);
   });
 
+  it('says a base without a lockfile cannot be installed', () => {
+    useFakeManagers();
+    const projectRoot = projectWith({ 'fake-failure.txt': 'npm error code EUSAGE\n' });
+
+    const installed = installDependencies({ name: 'npm', root: projectRoot }, 'linux');
+
+    expect(installed.ok).toBe(false);
+    expect(installed.detail).toContain(
+      'the base has no lockfile (package-lock.json or npm-shrinkwrap.json)',
+    );
+  });
+
   it('does not install on native Windows', () => {
     expect(() => installDependencies({ name: 'npm', root: '/project' }, 'win32')).toThrow(
       new Error(

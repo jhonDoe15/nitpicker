@@ -573,6 +573,9 @@ match its `package.json` on the base, the registry is unreachable or needs crede
 out of its 4 minute budget (`timed out after 4 minutes`), or it printed more output than nitpicker
 keeps. Nothing from your checkout is installed on the base.
 
+`the base has no lockfile (...)` means the base commit does not carry the lockfile of its package
+manager: commit it to the base branch.
+
 **Fix.** Read the package manager's message after the colon. A lockfile mismatch or an unknown version
 is a problem of the base commit; registry, proxy and credential settings are those of your environment
 and of the base's own `.npmrc`. No install is needed when the base's `package.json`, lockfile and
