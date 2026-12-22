@@ -1,4 +1,6 @@
 //! Runs PMD XPath rules, read from a rule list, on the PMD-shaped tree of each file.
+mod scope;
+
 use super::tree::{PmdTree, Value};
 use super::xpath::eval::{Focus, Machine, Seen};
 use super::xpath::parse::{Expr, Parser};
@@ -8,6 +10,7 @@ use crate::engine::source::SourceFile;
 use crate::engine::{FileRule, Project, finding::Finding};
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::Resolver;
+use scope::Scopes;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -41,28 +44,6 @@ pub struct Written {
     pub vouch: bool,
 }
 
-struct Scope {
-    include: Vec<regex::Regex>,
-    exclude: Vec<regex::Regex>,
-}
-
-impl Scope {
-    fn of(rule: &Written) -> Result<Scope, regex::Error> {
-        let whole = |patterns: &[String]| patterns.iter().map(|pattern| regex::Regex::new(&format!("^(?:{pattern})$"))).collect::<Result<Vec<_>, _>>();
-        Ok(Scope { include: whole(&rule.include)?, exclude: whole(&rule.exclude)? })
-    }
-
-    /// A scope that covers every path, for a rule whose patterns cannot be read: PMD applies its own patterns
-    /// to the rule it is handed back, so covering more files than needed is safe.
-    fn everywhere() -> Scope {
-        Scope { include: Vec::new(), exclude: Vec::new() }
-    }
-
-    fn covers(&self, path: &str) -> bool {
-        !self.exclude.iter().any(|pattern| pattern.is_match(path)) || self.include.iter().any(|pattern| pattern.is_match(path))
-    }
-}
-
 #[derive(serde::Deserialize, Clone)]
 pub struct Property {
     #[serde(rename = "type", default)]
@@ -84,7 +65,7 @@ struct Compiled {
 
 pub struct XPathRules {
     written: Vec<Written>,
-    scopes: Vec<Scope>,
+    scopes: Scopes,
     /// Per rule: why a vouched rule is handed back whatever the file is, found when the list is read.
     held: Vec<Option<String>>,
     /// With `NP_XPATH_VOUCHED_OUT`: where to write what the rules used, and what they have used so far.
@@ -137,7 +118,7 @@ impl XPathRules {
         }
         let mut held = Vec::new();
         let mut recorded = Facts::default();
-        let mut scopes = Vec::new();
+        let mut scopes = Scopes::default();
         for rule in &written {
             let mut reason = None;
             let mut facts = Facts::default();
@@ -160,14 +141,14 @@ impl XPathRules {
                     }
                 }
             }
-            scopes.push(match Scope::of(rule) {
-                Ok(scope) => scope,
+            match scopes.add(rule) {
+                Ok(()) => {}
                 Err(problem) if rule.vouch => {
                     reason = reason.or(Some(format!("path pattern cannot be read: {problem}")));
-                    Scope::everywhere()
+                    scopes.add_everywhere();
                 }
                 Err(problem) => refuse(&format!("rule {} has a path pattern that cannot be read: {problem}", rule.name)),
-            });
+            }
             if rule.vouch && reason.is_none() {
                 reason = vouched::outside(&facts);
             }
@@ -180,10 +161,10 @@ impl XPathRules {
 
     /// No XPath rules: the tree is built for the custom Java rules alone.
     pub fn none(request: &crate::engine::request::Request) -> XPathRules {
-        XPathRules::made((Vec::new(), Vec::new(), Vec::new()), None, request)
+        XPathRules::made((Vec::new(), Scopes::default(), Vec::new()), None, request)
     }
 
-    fn made((written, scopes, held): (Vec<Written>, Vec<Scope>, Vec<Option<String>>), recording: Option<(String, Mutex<Facts>)>, request: &crate::engine::request::Request) -> XPathRules {
+    fn made((written, scopes, held): (Vec<Written>, Scopes, Vec<Option<String>>), recording: Option<(String, Mutex<Facts>)>, request: &crate::engine::request::Request) -> XPathRules {
         let (totals, custom, id) = (Mutex::new(BTreeMap::new()), request.custom_java.clone(), crate::engine::request::cache::next_number());
         XPathRules { written, scopes, held, recording, totals, named: Default::default(), custom, marker: super::suppress::marker_of(request), id }
     }
@@ -279,10 +260,11 @@ impl FileRule for XPathRules {
         let usages = std::cell::OnceCell::new();
         let flow = std::cell::OnceCell::new();
         let mut last = None;
+        let covering = self.scopes.covering(&file.path);
         crate::custom::java::run(self.custom.as_deref(), &machine, out);
-        for (at, (rule, scope)) in rules.iter().zip(&self.scopes).enumerate().filter(|_| named) {
-            if !scope.covers(&file.path) || rule.last {
-                last = last.or(rule.last.then_some(at).filter(|_| scope.covers(&file.path)));
+        for (at, (rule, covered)) in rules.iter().zip(covering).enumerate().filter(|_| named) {
+            if !covered || rule.last {
+                last = last.or(rule.last.then_some(at).filter(|_| covered));
                 local.push((0, 0, 0, None));
                 continue;
             }
