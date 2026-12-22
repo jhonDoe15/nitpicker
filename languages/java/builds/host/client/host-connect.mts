@@ -7,7 +7,7 @@ import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quiet
 import { HOST_MAIN_CLASS } from '../config/host-config.mts';
 import { decode, encode } from './wire/host-wire.mts';
 import { evictIdle } from './host-eviction.mts';
-import { POLL_MS, hasFile, modifiedAt, rounds, until } from './host-polling.mts';
+import { POLL_MS, hasFile, modifiedAt, until } from './host-polling.mts';
 import {
   READY,
   SOCKET,
