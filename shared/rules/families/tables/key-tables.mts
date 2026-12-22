@@ -32,6 +32,17 @@ function isGroup(item: Item | undefined): item is Group {
   return typeof item === 'object';
 }
 
+function closeGroup(group: Group, parent: Group, index: number): Group {
+  group.end = index;
+  return parent;
+}
+
+function openGroup(parent: Group, token: string, index: number): Group {
+  const group: Group = { open: token, items: [], start: index, end: parent.end };
+  parent.items.push(group);
+  return group;
+}
+
 function groupTree(tokens: readonly string[]): Group {
   const root: Group = { open: '', items: [], start: 0, end: tokens.length };
   const parents: Group[] = [];
@@ -39,14 +50,11 @@ function groupTree(tokens: readonly string[]): Group {
   for (const [index, token] of tokens.entries()) {
     const parent = parents.at(-1);
     if (PAIRS[token] !== undefined) {
-      const group: Group = { open: token, items: [], start: index, end: tokens.length };
-      current.items.push(group);
       parents.push(current);
-      current = group;
+      current = openGroup(current, token, index);
     } else if (CLOSERS.has(token) && parent !== undefined) {
-      current.end = index;
+      current = closeGroup(current, parent, index);
       parents.pop();
-      current = parent;
     } else {
       current.items.push(token);
     }
