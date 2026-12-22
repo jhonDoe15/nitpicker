@@ -1012,14 +1012,7 @@
                 "type": "string"
               },
               "command": {
-                "enum": [
-                  "java",
-                  "cpd",
-                  "java-structure",
-                  "java-reuse",
-                  "java-design-facts",
-                  "spring-arch"
-                ]
+                "enum": ["java", "cpd", "java-structure", "java-reuse", "java-design-facts", "spring-arch"]
               },
               "status": {
                 "type": "integer",
