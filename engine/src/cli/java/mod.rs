@@ -28,21 +28,9 @@ pub fn call_argument(arguments: &mut Args, argument: &str, call: &mut Call) -> b
         "--custom-rules-root" => call.custom_root = Some(PathBuf::from(arguments.value("--custom-rules-root"))),
         "--duplicates" => call.min_tokens = arguments.number("--duplicates"),
         "--files" => call.file_list = Some(arguments.value("--files")),
-        "--classpath" => options.classpath.extend(arguments.paths("--classpath")),
-        "--module-path" => options.module_path.extend(arguments.paths("--module-path")),
-        "--spotbugs-classpath" => options.spotbugs_classpath.get_or_insert_with(Vec::new).extend(arguments.paths("--spotbugs-classpath")),
-        "--classes" => options.classes.extend(arguments.paths("--classes")),
-        "--audit-calls" => options.audit_calls.extend(arguments.paths("--audit-calls")),
-        "--lombok" => options.lombok = true,
-        "--lombok-version" => options.lombok_version = Some(arguments.value("--lombok-version")),
-        "--android-compatible" => options.android_compatible = true,
         "--test-only" => options.test_only = true,
         "--encoding" => options.encoding = engine::encoding::named(&arguments.value("--encoding")).unwrap_or_else(|problem| args::fail(&problem)),
-        "--release" => options.release = Some(arguments.number("--release")),
-        "--source" => {
-            let level = arguments.value("--source");
-            options.source = Some(level.trim_start_matches("1.").parse().unwrap_or_else(|_| args::fail(&format!("java: --source needs a Java level, not {level:?}"))));
-        }
+        _ if java::settings::argument(arguments, argument, options) => {}
         _ => return false,
     }
     true
@@ -72,10 +60,10 @@ pub fn prepare(rest: &[String], request: engine::request::Request) -> Option<(Ca
             _ => call.roots.push(PathBuf::from(arguments.positional(argument))),
         }
     }
-    if !call.options.audit_calls.is_empty() {
+    if !java::settings::Settings::of(&call.options).audit_calls.is_empty() {
         only = Some(vec!["_CallAudit".into()]);
     }
-    if !custom_paths.is_empty() && !call.options.audit_calls.is_empty() {
+    if !custom_paths.is_empty() && !java::settings::Settings::of(&call.options).audit_calls.is_empty() {
         args::fail("--custom-rules does not go with --audit-calls");
     }
     let only = selected(only, &custom_paths, call.custom_root.as_deref(), &mut call.options.request);
@@ -135,7 +123,7 @@ pub fn write_report(call: &Call, result: &engine::runner::RunResult, format: rep
     let options = &call.options;
     let analyzed = started.elapsed();
     custom::java::write_stats(options.request.custom_java.as_deref());
-    let call_audit = (!options.audit_calls.is_empty()).then(java::errorprone::call_audit::counts);
+    let call_audit = (!java::settings::Settings::of(options).audit_calls.is_empty()).then(java::errorprone::call_audit::counts);
     args::emit(call.out.as_deref(), &serde_json::to_string(&java_report(result, call_audit, format)).expect("json"));
     eprintln!(
         "{} files, {} lines, {} findings, {} functions, {} duplicates; list {:.0} ms, analyze {:.0} ms, total {:.0} ms",

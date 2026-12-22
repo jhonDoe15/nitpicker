@@ -55,6 +55,12 @@ nitpicker-engine rust <folder or file>... [flags]
   --out <file>
   --format json|sarif         the findings report (default) or SARIF 2.1.0
   folders named `target`, `node_modules` and hidden folders are not walked"),
+    public("structure", "the structure facts of one language's files", "\
+nitpicker-engine structure --language java|rust|typescript <the flags of that language's structure command>
+  the same run as java-structure, rust-structure or typescript-structure"),
+    public("reuse", "the reuse facts (near-duplicate units, and definitions and imports where the language has them) of one language's files", "\
+nitpicker-engine reuse --language java|rust|typescript <the flags of that language's reuse command>
+  the same run as java-reuse, rust-reuse or typescript-reuse"),
     public("rust-structure", "the structure facts of each Rust fn", "\
 nitpicker-engine rust-structure <folder>... | --files <list> [--out <file>]
   {summary, functions: [{source, function, start, end, lines, parameters, statements, maxControlNesting,

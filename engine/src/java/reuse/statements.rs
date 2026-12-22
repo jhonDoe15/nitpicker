@@ -1,7 +1,7 @@
 //! The statement converters: port of `tree/statements.mts`, one arm per node kind.
 use super::context::{Context, Converted};
 use super::nodes::{at, code_children, field, fields, grouped, maybe_valued, present, required, text};
-use crate::typescript::structure::reuse::trees::{TreeNode, none};
+use crate::near::units::{TreeNode, none};
 use tree_sitter::Node;
 
 impl Context<'_> {

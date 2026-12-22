@@ -50,6 +50,8 @@ fn run(command: &str, rest: &[String]) {
     match command {
         "java" => cli::java::run(rest),
         "rust" => rust::cli::run(rest),
+        "structure" => cli::facts::structure(rest),
+        "reuse" => cli::facts::reuse(rest),
         "rust-structure" => rust::cli::structure(rest),
         "rust-reuse" => rust::cli::reuse(rest),
         "typescript-lint" => cli::typescript::lint(rest),

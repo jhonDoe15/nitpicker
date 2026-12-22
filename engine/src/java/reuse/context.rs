@@ -3,10 +3,8 @@
 //! the same). A node without a converter stays an opaque statement or expression.
 use super::names::Names;
 use super::nodes::{at, code_children, is_comment, is_statement_node, opaque, text, type_node};
-use crate::typescript::structure::reuse::trees::{SNIPPET_KINDS, SNIPPET_LENGTH, TreeNode, flat};
+use crate::near::units::{SNIPPET_KINDS, SNIPPET_LENGTH, TreeNode, none, short_text};
 use tree_sitter::Node;
-
-const ELLIPSIS: &str = "...";
 
 /// What converting one node gives: a tree node, or the several statements one declaration stands for.
 pub enum Converted {
@@ -17,25 +15,6 @@ pub enum Converted {
 pub struct Context<'a> {
     pub src: &'a str,
     pub names: Names<'a>,
-}
-
-/// The text with white space runs folded, cut to `limit` UTF-16 code units with an ellipsis.
-fn short_text(source: &str, limit: usize) -> String {
-    let folded = flat(source);
-    if folded.encode_utf16().count() <= limit {
-        return folded;
-    }
-    let mut out = String::new();
-    let mut units = 0;
-    for character in folded.chars() {
-        units += character.len_utf16();
-        if units > limit - ELLIPSIS.len() {
-            break;
-        }
-        out.push(character);
-    }
-    out.push_str(ELLIPSIS);
-    out
 }
 
 impl<'a> Context<'a> {
@@ -113,7 +92,7 @@ impl<'a> Context<'a> {
     /// `node` as a block: a block converts as itself, any other statement becomes a block of its own statements.
     pub fn block_of(&self, node: Option<Node>) -> TreeNode {
         match node {
-            None => crate::typescript::structure::reuse::trees::none(),
+            None => none(),
             Some(node) if node.kind() == "block" => self.get(node),
             Some(node) => at("block", node, self.statements(node)),
         }
