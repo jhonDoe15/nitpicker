@@ -1,4 +1,5 @@
 //! TruthIncompatibleType: a Truth assertion compares values whose types can never be equal.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::compat::{castable, compatibility};
@@ -322,7 +323,7 @@ impl<'t> Pieces<'t> {
 }
 
 pub fn truth_incompatible_type(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || call.child_by_field_name("object").is_none() {
+    if call.tag() != "method_invocation" || call.child_by_field_name("object").is_none() {
         return;
     }
     let pieces = Pieces { context, printing: context.resolver.printing(), call };

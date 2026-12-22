@@ -1,4 +1,5 @@
 //! Checks on annotations: overlapping scope and qualifier annotations, `@Provides` outside a module, `@SuppressWarnings("deprecated")`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::annotation_args::annotation_value;
 use super::fixes::Fix;
 use super::inject_checks::{annotation_class, annotations_of};
@@ -14,7 +15,7 @@ const SCOPES: [&str; 3] = ["com.google.inject.ScopeAnnotation", "javax.inject.Sc
 const QUALIFIERS: [&str; 3] = ["com.google.inject.BindingAnnotation", "javax.inject.Qualifier", "jakarta.inject.Qualifier"];
 
 pub fn overlapping_qualifier_and_scope_annotation(context: &Context, node: Node) {
-    if node.kind() != "annotation_type_declaration" {
+    if node.tag() != "annotation_type_declaration" {
         return;
     }
     let found: Vec<String> = annotations_of(node).into_iter().filter_map(|annotation| annotation_class(context, annotation)).collect();
@@ -25,7 +26,7 @@ pub fn overlapping_qualifier_and_scope_annotation(context: &Context, node: Node)
 }
 
 pub fn provides_method_outside_of_module(context: &Context, node: Node) {
-    if !matches!(node.kind(), "annotation" | "marker_annotation") || annotation_class(context, node).as_deref() != Some("com.google.inject.Provides") {
+    if !matches!(node.tag(), "annotation" | "marker_annotation") || annotation_class(context, node).as_deref() != Some("com.google.inject.Provides") {
         return;
     }
     let inside = enclosing_type(context.file, context.resolver.scope, node).is_some_and(|class| context.resolver.index.is_subtype(&class, "com.google.inject.Module"));
@@ -62,7 +63,7 @@ fn unescape_quotes(escaped: &str) -> String {
 }
 
 pub fn suppress_warnings_deprecated(context: &Context, node: Node) {
-    if node.kind() != "annotation" || annotation_class(context, node).as_deref() != Some("java.lang.SuppressWarnings") {
+    if node.tag() != "annotation" || annotation_class(context, node).as_deref() != Some("java.lang.SuppressWarnings") {
         return;
     }
     let Some(value) = annotation_value(&context.file.text, node, "value") else { return };

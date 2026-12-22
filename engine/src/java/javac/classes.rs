@@ -29,8 +29,9 @@ pub(crate) fn diamond(file: &SourceFile, creation: Node) -> bool {
 }
 
 /// Numbers local and anonymous classes in the order the compiler meets them, which decides `Outer$1`, `Outer$2`.
-/// Inside a call that is source order, except that the arguments in `decided_late` come after the others, and
-/// that an anonymous class gets its number between the two groups, or after both when it is written with `<>`.
+/// That is source order, except inside a call: its plain arguments, then its receiver, then the arguments in
+/// `decided_late`. An anonymous class gets its number between the two argument groups, or after both when it is
+/// written with `<>`.
 struct ClassNamer<'f, 'n> {
     file: &'f SourceFile,
     counters: HashMap<(String, String), u32>,
@@ -70,6 +71,21 @@ impl ClassNamer<'_, '_> {
         }
         for (creation, parts) in last {
             self.anonymous(creation, &parts, enclosing);
+        }
+    }
+
+    /// The plain arguments of a call are looked at before its receiver, so in `a.f(x).f(y)` the classes in `y`
+    /// come before those in `x`. The arguments in `decided_late` wait until the method is chosen.
+    fn invocation(&mut self, call: Node, enclosing: &str, top: bool) {
+        let list = call.child_by_field_name("arguments");
+        if let Some(list) = list {
+            self.arguments(list, false, enclosing, top);
+        }
+        for part in children(call).into_iter().filter(|part| list.is_none_or(|list| list.id() != part.id())) {
+            self.visit(call, part, enclosing, top);
+        }
+        if let Some(list) = list {
+            self.arguments(list, true, enclosing, top);
         }
     }
 
@@ -114,6 +130,8 @@ impl ClassNamer<'_, '_> {
             if inferred {
                 self.anonymous(child, &parts, enclosing);
             }
+        } else if kind == "method_invocation" {
+            self.invocation(child, enclosing, top);
         } else if kind == "argument_list" {
             self.arguments(child, false, enclosing, top);
             self.arguments(child, true, enclosing, top);

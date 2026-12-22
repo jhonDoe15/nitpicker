@@ -1,4 +1,5 @@
 //! ComparableAndComparator and BadComparable.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::hierarchy::formals;
@@ -39,7 +40,7 @@ pub(super) fn written_supertypes<'t>(class: Node<'t>) -> Vec<Node<'t>> {
 }
 
 pub fn comparable_and_comparator(context: &Context, class: Node) {
-    if !CLASSES.contains(&class.kind()) || class.kind() == "enum_declaration" {
+    if !CLASSES.contains(&class.tag()) || class.tag() == "enum_declaration" {
         return;
     }
     let Some(name) = context.resolver.scope.names.get(&class.id()) else { return };
@@ -76,7 +77,7 @@ fn return_type_is_int(context: &Context, method: Node) -> bool {
 }
 
 pub fn bad_comparable(context: &Context, cast: Node) {
-    if cast.kind() != "cast_expression" {
+    if cast.tag() != "cast_expression" {
         return;
     }
     let (Some(kind), Some(value)) = (cast.child_by_field_name("type"), cast.child_by_field_name("value")) else { return };

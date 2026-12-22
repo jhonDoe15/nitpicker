@@ -1,4 +1,5 @@
 //! ScopeOnModule and PrivateConstructorForNoninstantiableModule.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::guice::{annotations, has_annotation};
@@ -12,7 +13,7 @@ const BINDING_DECLARATIONS: [&str; 2] = ["dagger.Binds", "dagger.multibindings.M
 const SCOPE: &str = "javax.inject.Scope";
 
 fn is_type_declaration(node: Node) -> bool {
-    matches!(node.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration")
+    matches!(node.tag(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration")
 }
 
 pub fn scope_on_module(context: &Context, node: Node) {
@@ -43,7 +44,7 @@ fn is_static_member(member: Node) -> bool {
 }
 
 pub fn private_constructor_for_noninstantiable_module(context: &Context, node: Node) {
-    if node.kind() != "class_declaration" || !has_annotation(context, node, &MODULES) {
+    if node.tag() != "class_declaration" || !has_annotation(context, node, &MODULES) {
         return;
     }
     let Some(body) = node.child_by_field_name("body") else { return };

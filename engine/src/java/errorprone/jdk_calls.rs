@@ -1,4 +1,5 @@
 //! AddressSelection, ScannerUseDelimiter, ErroneousThreadPoolConstructorChecker and DateChecker.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::consts::{constant, Const};
 use super::fix_helpers::qualify_type;
@@ -59,7 +60,7 @@ fn handle_address(context: &Context, argument: Node, replacement: Node, fix: imp
 }
 
 pub fn address_selection(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "object_creation_expression" => {
             if anonymous(node) || class_of(context, node).is_none_or(|class| class != "java.net.Socket" && class != "java.net.InetSocketAddress") {
                 return;
@@ -119,7 +120,7 @@ fn unbounded_queue(context: &Context, creation: Node) -> bool {
 }
 
 pub fn erroneous_thread_pool_constructor(context: &Context, node: Node) {
-    if node.kind() != "object_creation_expression" || anonymous(node) {
+    if node.tag() != "object_creation_expression" || anonymous(node) {
         return;
     }
     if class_of(context, node).is_none_or(|class| class != "java.util.concurrent.ThreadPoolExecutor") {
@@ -168,7 +169,7 @@ fn date_report(context: &Context, node: Node, errors: Vec<String>) {
 
 pub fn date_checker(context: &Context, node: Node) {
     let mut errors = Vec::new();
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => {
             let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else { return };
             let Some(argument) = only_argument(node).filter(|_| matches!(name, "setYear" | "setMonth" | "setDate" | "setHours" | "setMinutes" | "setSeconds")) else { return };

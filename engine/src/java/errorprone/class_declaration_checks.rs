@@ -1,4 +1,5 @@
 //! MissingImplementsComparable, IterableAndIterator, Overrides and InjectOnBugCheckers: checks on a class or method declaration.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::auto_value::parents;
 use super::fix_helpers::qualify_type;
@@ -19,7 +20,7 @@ fn enclosing_class_name(context: &Context, node: Node) -> Option<String> {
 }
 
 pub fn missing_implements_comparable(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" || method.child_by_field_name("name").is_none_or(|name| context.text(name) != "compareTo") {
+    if method.tag() != "method_declaration" || method.child_by_field_name("name").is_none_or(|name| context.text(name) != "compareTo") {
         return;
     }
     let Some((_, declared)) = declared_method(context, method) else { return };
@@ -44,7 +45,7 @@ fn both(context: &Context, name: &str) -> bool {
 }
 
 pub fn iterable_and_iterator(context: &Context, class: Node) {
-    if !matches!(class.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration") {
+    if !matches!(class.tag(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration") {
         return;
     }
     let Some(name) = class_of(context, class) else { return };
@@ -63,7 +64,7 @@ pub fn iterable_and_iterator(context: &Context, class: Node) {
 }
 
 pub fn overrides(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" {
+    if method.tag() != "method_declaration" {
         return;
     }
     let Some((origin, declared)) = declared_method(context, method) else { return };
@@ -97,7 +98,7 @@ pub fn overrides(context: &Context, method: Node) {
 }
 
 pub fn inject_on_bug_checkers(context: &Context, constructor: Node) {
-    if constructor.kind() != "constructor_declaration" {
+    if constructor.tag() != "constructor_declaration" {
         return;
     }
     if super::hierarchy::has_annotation(context, constructor, "Inject") {
@@ -121,7 +122,7 @@ pub fn inject_on_bug_checkers(context: &Context, constructor: Node) {
 }
 
 pub fn overrides_guice_injectable_method(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" || super::guice::has_annotation(context, method, &super::inject_checks::INJECT) {
+    if method.tag() != "method_declaration" || super::guice::has_annotation(context, method, &super::inject_checks::INJECT) {
         return;
     }
     let Some((origin, declared)) = declared_method(context, method) else { return };
@@ -147,7 +148,7 @@ fn parameter_names(method: &Method) -> Vec<String> {
 }
 
 pub fn overriding_method_inconsistent_argument_names(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" {
+    if method.tag() != "method_declaration" {
         return;
     }
     let Some((origin, declared)) = declared_method(context, method) else { return };

@@ -1,4 +1,5 @@
 //! TruthContainsExactlyElementsInUsage: `containsExactlyElementsIn` on an iterable made right there.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::static_on_class;
 use super::fixes::Fix;
 use super::owners::{is_descendant, receiver_name};
@@ -29,7 +30,7 @@ fn new_iterable_elements<'t>(context: &Context, expression: Node<'t>) -> Option<
 }
 
 pub fn truth_contains_exactly_elements_in_usage(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| context.text(name) != "containsExactlyElementsIn") {
+    if call.tag() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| context.text(name) != "containsExactlyElementsIn") {
         return;
     }
     if !receiver_name(context, call, false).is_some_and(|owner| is_descendant(context, &owner, &["com.google.common.truth.IterableSubject"])) {

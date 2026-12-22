@@ -1,4 +1,5 @@
 //! FloggerPerWithoutRateLimit, FloggerLogWithCause and FloggerRedundantIsEnabled.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::odd_calls::receiver_class;
@@ -19,7 +20,7 @@ fn name_of<'f>(context: &'f Context, call: Node) -> &'f str {
 
 /// `instanceMethod().onDescendantOf(owner).namedAnyOf(names)`, with no parameters when asked.
 pub(super) fn on_descendant(context: &Context, tree: Node, owner: &str, names: &[&str], no_parameters: bool) -> bool {
-    if tree.kind() != "method_invocation" || !names.contains(&name_of(context, tree)) || (no_parameters && !arguments(tree).is_empty()) {
+    if tree.tag() != "method_invocation" || !names.contains(&name_of(context, tree)) || (no_parameters && !arguments(tree).is_empty()) {
         return false;
     }
     let Some(resolved) = context.resolver.resolve_call(tree) else { return false };
@@ -55,7 +56,7 @@ pub fn flogger_per_without_rate_limit(context: &Context, tree: Node) {
 }
 
 pub fn flogger_log_with_cause(context: &Context, clause: Node) {
-    if clause.kind() != "catch_clause" {
+    if clause.tag() != "catch_clause" {
         return;
     }
     let Some(parameter) = children(clause).into_iter().find(|part| part.kind() == "catch_formal_parameter") else { return };
@@ -182,7 +183,7 @@ fn binary_fix(context: &Context, node: Node, log: Node, found: &mut Option<(usiz
 }
 
 pub fn flogger_redundant_is_enabled(context: &Context, tree: Node) {
-    if tree.kind() != "if_statement" || tree.child_by_field_name("alternative").is_some() {
+    if tree.tag() != "if_statement" || tree.child_by_field_name("alternative").is_some() {
         return;
     }
     let (Some(then), Some(condition)) = (tree.child_by_field_name("consequence"), tree.child_by_field_name("condition")) else { return };

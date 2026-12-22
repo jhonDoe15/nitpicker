@@ -122,3 +122,19 @@ describe('an engine that fails beside SpotBugs', () => {
     expect(messages).toHaveLength(1);
   });
 });
+
+describe('a module without Java sources', () => {
+  it('is left to SpotBugs, with the reason', () => {
+    const plan = { ...spotbugsPlanIn(projectWith({})), sources: [] };
+    const said: string[] = [];
+
+    const started = startSpotbugsOnEngine(plan, environment, {
+      log: { write: (line: string) => said.push(line) },
+    });
+
+    expect(started).toBeUndefined();
+    expect(said).toStrictEqual([
+      'nitpicker: the engine does not run its SpotBugs patterns, SpotBugs runs them: the module has no Java source\n',
+    ]);
+  });
+});

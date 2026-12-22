@@ -1,4 +1,5 @@
 //! ArgumentSelectionDefectChecker: arguments whose names fit the parameters of another position better than their own.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::argsel_algo::{Hungarian, convert_to_lower_underscore, normalized_edit_distance, split_to_lowercase_terms};
 use super::argsel_heuristics::{creates_no_duplicate, improves_enough, names_say_enough, not_in_reverse, not_named_by_comment};
@@ -321,7 +322,7 @@ fn report(context: &Context, inv: &Invocation, changes: &Changes) {
 }
 
 pub fn argument_selection_defect(context: &Context, node: Node) {
-    if !matches!(node.kind(), "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation" | "enum_constant" | "record_pattern") {
+    if !matches!(node.tag(), "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation" | "enum_constant" | "record_pattern") {
         return;
     }
     let Some(inv) = invocation(context, node, false) else { return };

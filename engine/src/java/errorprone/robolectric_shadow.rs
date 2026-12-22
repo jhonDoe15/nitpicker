@@ -1,4 +1,5 @@
 //! RobolectricShadowDirectlyOn: the two-argument `Shadow.directlyOn(object, Class).method(...)`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::static_on_class;
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
@@ -20,7 +21,7 @@ fn qualified(context: &Context, at: Node, kind: &Type, fix: &mut Fix) -> String 
 }
 
 pub fn robolectric_shadow_directly_on(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !static_on_class(context, call, "org.robolectric.shadow.api.Shadow", &["directlyOn"]) {
+    if call.tag() != "method_invocation" || !static_on_class(context, call, "org.robolectric.shadow.api.Shadow", &["directlyOn"]) {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(call) else { return };

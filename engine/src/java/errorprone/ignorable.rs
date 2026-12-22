@@ -1,4 +1,5 @@
 //! UnnecessarilyUsedValue: the result of an ignorable API captured into an `unused` variable.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use tree_sitter::Node;
@@ -18,7 +19,7 @@ fn ignorable(context: &Context, call: Node) -> bool {
 }
 
 pub fn unnecessarily_used_value(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "assignment_expression" => {
             let (Some(left), Some(operator), Some(value)) = (node.child_by_field_name("left"), node.child_by_field_name("operator"), node.child_by_field_name("right")) else { return };
             if context.text(operator) != "=" || left.kind() != "identifier" || !unused_name(context.text(left)) || !ignorable(context, value) {

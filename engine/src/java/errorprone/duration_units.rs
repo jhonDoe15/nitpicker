@@ -1,4 +1,5 @@
 //! DurationFrom, DurationGetTemporalUnit, DurationTemporalUnit and DurationToLongTimeUnit.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::fixes::Fix;
@@ -67,7 +68,7 @@ pub fn duration_get_temporal_unit(context: &Context, call: Node) {
 const ESTIMATED: [&str; 8] = ["WEEKS", "MONTHS", "YEARS", "DECADES", "CENTURIES", "MILLENNIA", "ERAS", "FOREVER"];
 
 pub fn duration_temporal_unit(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| !matches!(context.text(name), "of" | "plus" | "minus")) {
+    if call.tag() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| !matches!(context.text(name), "of" | "plus" | "minus")) {
         return;
     }
     let parameters = [Type::Primitive("long"), Type::class(TEMPORAL_UNIT)];
@@ -159,7 +160,7 @@ fn mismatch(context: &Context, first: Node, unit: &str) -> Option<String> {
 }
 
 pub fn duration_to_long_time_unit(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let list = arguments(call);

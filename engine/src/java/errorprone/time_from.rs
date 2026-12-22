@@ -1,4 +1,5 @@
 //! FromTemporalAccessor and InstantTemporalUnit: `java.time` calls that cannot work or do nothing.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::odd_calls::receiver_class;
@@ -37,7 +38,7 @@ fn static_from(context: &Context, call: Node) -> bool {
 }
 
 pub fn from_temporal_accessor(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !static_from(context, call) {
+    if call.tag() != "method_invocation" || !static_from(context, call) {
         return;
     }
     let package = context.resolver.scope.package.as_str();
@@ -79,7 +80,7 @@ fn invalid_unit(context: &Context, argument: Node) -> bool {
 }
 
 pub fn instant_temporal_unit(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !matches!(call.child_by_field_name("name").map(|name| context.text(name)), Some("minus" | "plus" | "until")) {
+    if call.tag() != "method_invocation" || !matches!(call.child_by_field_name("name").map(|name| context.text(name)), Some("minus" | "plus" | "until")) {
         return;
     }
     let list = arguments(call);

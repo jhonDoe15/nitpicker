@@ -36,6 +36,35 @@ export function withoutSpotbugsEngineReport(reportDir: string): void {
   clearEngineNotice(reportDir, SPOTBUGS_STEP.step);
 }
 
+function moduleOf(reportDir: string): string | undefined {
+  const folders = path.resolve(reportDir).split(path.sep);
+  const build = Math.max(folders.lastIndexOf('target'), folders.lastIndexOf('build'));
+  return build > 0 ? folders[build - 1] : undefined;
+}
+
+function noticeLeftToSpotbugs(reportDir: string, reason: string): void {
+  const module = moduleOf(reportDir);
+  const where = module === undefined ? '' : `in module ${module}, `;
+  writeEngineNotice(reportDir, {
+    ...noticeFor(SPOTBUGS_STEP, `${where}${reason}`),
+    ranInstead: true,
+  });
+}
+
+export function handedBack(reportDir: string, reason: string, log: EngineHooks['log']): void {
+  noticeLeftToSpotbugs(reportDir, reason);
+  log?.write(
+    `nitpicker: the engine handed its SpotBugs patterns back, SpotBugs runs them: ${reason}\n`,
+  );
+}
+
+export function leftToSpotbugs(reportDir: string, reason: string, log: EngineHooks['log']): void {
+  noticeLeftToSpotbugs(reportDir, reason);
+  log?.write(
+    `nitpicker: the engine does not run its SpotBugs patterns, SpotBugs runs them: ${reason}\n`,
+  );
+}
+
 export function notChecked(
   plan: { readonly reportDir: string; readonly javaHome: string },
   { reason, failed }: { readonly reason: string; readonly failed: boolean },

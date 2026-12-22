@@ -1,4 +1,5 @@
 //! Checks on date patterns and Joda-Time: MisusedDayOfYear, MisusedWeekYear, JodaToSelf and LocalDateTemporalAmount.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::fixes::Fix;
 use super::lookup::{field_declarator, field_of};
@@ -100,7 +101,7 @@ fn rewritten(context: &Context, check: &'static str, rewrite: fn(&str) -> Option
 
 /// The pattern argument of a `SimpleDateFormat` constructor or pattern method call, as `MisusedDateFormat` matches it.
 pub fn pattern_argument<'t>(context: &Context, node: Node<'t>) -> Option<Node<'t>> {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => {
             let name = node.child_by_field_name("name").map(|name| context.text(name))?;
             let matches = match name {
@@ -189,7 +190,7 @@ fn joda_message(symbol: &str) -> String {
 }
 
 pub fn joda_to_self(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => {
             let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else { return };
             let Some(kind) = JODA_TYPES.iter().find(|kind| name == format!("to{kind}")) else { return };
@@ -226,7 +227,7 @@ pub fn joda_to_self(context: &Context, node: Node) {
 }
 
 pub fn local_date_temporal_amount(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !instance_on_exact_class(context, node, "java.time.LocalDate", &["plus", "minus"]) {
+    if node.tag() != "method_invocation" || !instance_on_exact_class(context, node, "java.time.LocalDate", &["plus", "minus"]) {
         return;
     }
     let Some(call) = context.resolver.resolve_call(node) else { return };

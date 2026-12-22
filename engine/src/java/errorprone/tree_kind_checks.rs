@@ -1,4 +1,5 @@
 //! PreferInstanceofOverGetKind: `tree.getKind() == Tree.Kind.X` where one tree interface stands for the kind.
+use crate::engine::nodes::java_kinds::Tag;
 use super::equals_methods::instance_equals_call;
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
@@ -104,7 +105,7 @@ fn describe(context: &Context, tree: Node, left: Node, right: Node, negated: boo
 }
 
 pub fn prefer_instanceof_over_get_kind(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "binary_expression" => {
             let (Some(operator), Some(left), Some(right)) = (node.child_by_field_name("operator"), node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
             let operator = context.text(operator);

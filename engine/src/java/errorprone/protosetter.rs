@@ -1,4 +1,5 @@
 //! AvoidValueSetter.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::nodes::position;
 use super::statics::qualify_class;
@@ -22,7 +23,7 @@ fn upper_underscore(name: &str) -> String {
 }
 
 pub fn avoid_value_setter(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !node.child_by_field_name("name").is_some_and(|name| context.text(name).ends_with("Value")) {
+    if node.tag() != "method_invocation" || !node.child_by_field_name("name").is_some_and(|name| context.text(name).ends_with("Value")) {
         return;
     }
     let Some(call) = context.resolver.resolve_call(node) else { return };

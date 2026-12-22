@@ -1,6 +1,7 @@
 //! MisformattedTestData: Error Prone 2.50.0 formats the Java source of a test helper's single literal argument with
 //! google-java-format and reports the literal when the result differs. The engine has no port of that formatter, so it
 //! leaves each file with such a call to Error Prone; a file without one cannot have a row.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::instance_on_exact_class;
 use crate::engine::source::named_children;
@@ -27,7 +28,7 @@ fn literal(node: Node) -> bool {
 }
 
 pub fn misformatted_test_data(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || context.resolver.index.source_level < 15 {
+    if call.tag() != "method_invocation" || context.resolver.index.source_level < 15 {
         return;
     }
     let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else { return };

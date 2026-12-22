@@ -1,4 +1,5 @@
 //! BadShiftAmount, ComparingThisWithNull, EqualsNaN, DiscardedPostfixExpression, DeadThread and EqualsReference.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::equals_methods::equals_declaration;
 use super::fixes::Fix;
@@ -35,7 +36,7 @@ fn integer_value(context: &Context, node: Node) -> Option<(i64, bool)> {
 }
 
 pub fn bad_shift_amount(context: &Context, node: Node) {
-    if node.kind() != "binary_expression" {
+    if node.tag() != "binary_expression" {
         return;
     }
     let Some(operator) = node.child_by_field_name("operator").map(|operator| context.text(operator)) else { return };
@@ -61,7 +62,7 @@ pub fn bad_shift_amount(context: &Context, node: Node) {
 }
 
 pub fn comparing_this_with_null(context: &Context, node: Node) {
-    if node.kind() != "binary_expression" {
+    if node.tag() != "binary_expression" {
         return;
     }
     let Some(operator) = node.child_by_field_name("operator").map(|operator| context.text(operator)) else { return };
@@ -101,7 +102,7 @@ fn imported_nan(context: &Context, identifier: Node) -> Option<String> {
 }
 
 pub fn equals_nan(context: &Context, node: Node) {
-    if node.kind() != "binary_expression" {
+    if node.tag() != "binary_expression" {
         return;
     }
     let Some(operator) = node.child_by_field_name("operator").map(|operator| context.text(operator)) else { return };
@@ -131,7 +132,7 @@ fn lambda_parameters(context: &Context, lambda: Node) -> Vec<String> {
 }
 
 pub fn discarded_postfix_expression(context: &Context, node: Node) {
-    if node.kind() != "update_expression" {
+    if node.tag() != "update_expression" {
         return;
     }
     let parts = children(node);
@@ -150,7 +151,7 @@ pub fn discarded_postfix_expression(context: &Context, node: Node) {
 }
 
 pub fn dead_thread(context: &Context, node: Node) {
-    if node.kind() != "object_creation_expression" || parent(node).is_none_or(|statement| statement.kind() != "expression_statement") {
+    if node.tag() != "object_creation_expression" || parent(node).is_none_or(|statement| statement.tag() != "expression_statement") {
         return;
     }
     if children(node).iter().any(|part| part.kind() == "class_body") || node.child_by_field_name("type").is_none_or(|kind| !context.text(kind).ends_with("Thread")) {
@@ -172,7 +173,7 @@ fn is_parameter(argument: Node, text: &str, parameter: &str, method: Node) -> bo
 }
 
 pub fn equals_reference(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" || !equals_declaration(context, method) {
+    if method.tag() != "method_declaration" || !equals_declaration(context, method) {
         return;
     }
     let Some(body) = method.child_by_field_name("body") else { return };

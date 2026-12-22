@@ -1,4 +1,5 @@
 //! CompareToZero: the result of `compareTo` or `compare` tested against something other than zero.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{named_children, parent};
@@ -160,7 +161,7 @@ fn visit_binary(context: &Context, binary: Node, child: Node) {
 }
 
 pub fn compare_to_zero(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !is_compare(context, node) {
+    if node.tag() != "method_invocation" || !is_compare(context, node) {
         return;
     }
     let mut child = node;

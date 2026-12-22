@@ -1,4 +1,5 @@
 //! StringConcatToTextBlock: a concatenation of lines that reads better as a text block.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{named_children, parent, walk};
@@ -227,7 +228,7 @@ pub fn string_concat_to_text_block(context: &Context, node: Node) {
     if context.resolver.index.source_level < TEXT_BLOCKS_FROM {
         return;
     }
-    match node.kind() {
+    match node.tag() {
         "binary_expression" => literal_chain(context, node),
         "method_invocation" => {
             let name = node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();

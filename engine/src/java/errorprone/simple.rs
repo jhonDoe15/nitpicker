@@ -1,4 +1,5 @@
 //! Checks that look at one statement or expression and, at most, the types around it.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::boxed::effectively_private;
 use super::fixes::Fix;
@@ -12,7 +13,7 @@ use tree_sitter::Node;
 const BRACES: &str = "The Google Java Style Guide requires braces to be used with if, else, for, do and while statements, even when the body is empty or contains only a single statement.";
 
 pub fn missing_braces(context: &Context, node: Node) {
-    let bodies: Vec<Node> = match node.kind() {
+    let bodies: Vec<Node> = match node.tag() {
         "if_statement" => {
             let other = node.child_by_field_name("alternative").filter(|other| other.kind() != "if_statement");
             node.child_by_field_name("consequence").into_iter().chain(other).collect()
@@ -31,7 +32,7 @@ pub fn missing_braces(context: &Context, node: Node) {
 }
 
 pub fn empty_catch(context: &Context, node: Node) {
-    if node.kind() != "catch_clause" {
+    if node.tag() != "catch_clause" {
         return;
     }
     let Some(block) = node.child_by_field_name("body") else { return };
@@ -57,7 +58,7 @@ fn is_before_all(context: &Context, method: Node) -> bool {
 }
 
 fn mutates<'t>(context: &Context<'t>, inner: Node<'t>, declarator: Node<'t>, name: &str) -> bool {
-    let target = match inner.kind() {
+    let target = match inner.tag() {
         "assignment_expression" => inner.child_by_field_name("left"),
         "update_expression" => named_children(inner).into_iter().next(),
         _ => None,
@@ -90,7 +91,7 @@ fn mutations<'t>(context: &Context<'t>, declarator: Node<'t>, name: &str) -> (bo
 }
 
 pub fn non_final_static_field(context: &Context, node: Node) {
-    if node.kind() != "field_declaration" {
+    if node.tag() != "field_declaration" {
         return;
     }
     let class = parent(node).and_then(parent);
@@ -151,7 +152,7 @@ fn created_class(context: &Context, creation: Node) -> Option<String> {
 }
 
 pub fn throw_specific_exceptions(context: &Context, node: Node) {
-    if node.kind() != "object_creation_expression" || parent(node).is_none_or(|above| above.kind() != "throw_statement") {
+    if node.tag() != "object_creation_expression" || parent(node).is_none_or(|above| above.tag() != "throw_statement") {
         return;
     }
     if children(node).iter().any(|part| part.kind() == "class_body") {
@@ -181,7 +182,7 @@ fn open_parenthesis(call: Node) -> usize {
 const SYSTEM_OUT: &str = "Production code should not print to standard out or standard error. Standard out and standard error should only be used for debugging.";
 
 pub fn system_out(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "field_access" => {
             let (Some(object), Some(field)) = (node.child_by_field_name("object"), node.child_by_field_name("field")) else { return };
             if !matches!(context.text(field), "out" | "err") {
@@ -245,7 +246,7 @@ fn jdk_owned(declaring: &str) -> bool {
 }
 
 pub fn java_util_date(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "object_creation_expression" => {
             if created_class(context, node).is_some_and(|name| name == DATE) && !date_parameter(context, node) {
                 let at = children(node).into_iter().find(|part| part.kind() == "new").map_or(node.start_byte(), |new| new.start_byte());
@@ -273,7 +274,7 @@ pub fn java_util_date(context: &Context, node: Node) {
 const LOCALE: &str = "Specify a `Locale` when calling `String#to{Lower,Upper}Case`. (Note: there are multiple suggested fixes; the third may be most appropriate if you're dealing with ASCII Strings.)";
 
 pub fn string_case_locale_usage(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let name = node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();

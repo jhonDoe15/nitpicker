@@ -6,6 +6,7 @@
 //! The message shows the first changed line of each fix: `return ` or the assignment put before the switch, or the line of
 //! the variable declared just before it that the assignment switch declares instead, with the rewritten cases where they
 //! share that line. The engine hands the file back where it cannot tell.
+use crate::engine::nodes::java_kinds::Tag;
 use super::reach::{can_complete_normally, cases, continues_out_of, is_default, is_rule, is_statement_switch, rule_body};
 use super::switch_cases::{default_removable, label_names, labels, statements_of, Removable};
 use super::fixes::Fix;
@@ -85,7 +86,7 @@ fn inside_switch(node: Node) -> bool {
     ancestor(node, &["switch_expression"]).is_some()
 }
 pub fn refactor_switch(context: &Context, node: Node) {
-    if node.kind() != "switch_expression" || !is_statement_switch(node) || context.resolver.index.source_level < FIRST_LEVEL || inside_switch(node) {
+    if node.tag() != "switch_expression" || !is_statement_switch(node) || context.resolver.index.source_level < FIRST_LEVEL || inside_switch(node) {
         return;
     }
     let all = cases(node);

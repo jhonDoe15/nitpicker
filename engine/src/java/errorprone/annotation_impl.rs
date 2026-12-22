@@ -1,4 +1,5 @@
 //! BadAnnotationImplementation: a class that implements `Annotation` without its own `equals` and `hashCode`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::hierarchy::closure;
 use super::shape::class_keyword;
@@ -22,9 +23,9 @@ fn defines_hash_code(context: &Context, class: &str) -> bool {
 }
 
 pub fn bad_annotation_implementation(context: &Context, node: Node) {
-    let anonymous = node.kind() == "object_creation_expression" && children(node).iter().any(|part| part.kind() == "class_body");
-    let constant = node.kind() == "enum_constant" && node.child_by_field_name("body").is_some();
-    if !matches!(node.kind(), "class_declaration" | "enum_declaration") && !anonymous && !constant {
+    let anonymous = node.tag() == "object_creation_expression" && children(node).iter().any(|part| part.tag() == "class_body");
+    let constant = node.tag() == "enum_constant" && node.child_by_field_name("body").is_some();
+    if !matches!(node.tag(), "class_declaration" | "enum_declaration") && !anonymous && !constant {
         return;
     }
     let Some(name) = context.resolver.scope.names.get(&node.id()) else { return };

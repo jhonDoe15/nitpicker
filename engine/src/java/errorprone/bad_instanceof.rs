@@ -2,6 +2,7 @@
 //!
 //! Error Prone words the finding by whether its nullness dataflow knows the operand is non-null; where the engine's
 //! port of that analysis is not sure, the file goes back to Error Prone.
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::Up;
 use super::fixes::Fix;
 use super::Context;
@@ -35,7 +36,7 @@ fn subtype(context: &Context, from: &Type, to: &Type) -> bool {
 }
 
 pub fn bad_instanceof(context: &Context, node: Node) {
-    if node.kind() != "instanceof_expression" {
+    if node.tag() != "instanceof_expression" {
         return;
     }
     let (Some(left), Some(written)) = (node.child_by_field_name("left"), tested_node(node)) else { return };
