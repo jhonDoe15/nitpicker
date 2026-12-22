@@ -434,6 +434,7 @@ engine is found.
 | effects (Java bytecode: scopes, locks, retries, async, jobs, data rules) | every rule of the tool, read from the class files | never: with the engine off, no binary for the platform or no JDK it can read, each module gets one `effects/effects-unavailable` notice and nothing else runs; an engine that crashes or writes no report is a tool error | none left |
 | forbiddenapis | the whole check of the signature file (`forbidden-apis.txt`), read from the class files | the engine is off, has no binary or no JDK it can read, hands the module back (exit status 3: a glob class pattern, `@includeBundled`, or a signature class or member it cannot find) or fails; the reason is written to `forbidden-apis-engine-log.txt` | none left |
 | jdeps (class dependency graph) | `java-class-edges`: the edges of `jdeps -verbose:class -filter:none`, read from the class files | the engine is off, has no binary, hands a class file or a missing folder back (exit status 3) or fails; the reason goes to stderr | none left |
+| annotation facts of class path jars (test-only classes, unbound Spring keys) | `java-jar-annotations`: meta-annotations and the Spring property keys, read from the class files | the engine is off, has no binary, leaves a jar out (it cannot read the archive or a class) or fails | none left |
 | the formatter, detekt, Kotlin PSI | nothing | always | not moved |
 
 ## In a Java run
