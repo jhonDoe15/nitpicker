@@ -26,6 +26,13 @@ One npm package (`nitpicker`) serves every language; the package root is the rep
   (`metrics/`); it reuses the generic ingesters in `shared/ingest/`.
 - `languages/go/`: the Go analyzer (`adapters/`) and the `go/ast` metrics program (`inspect/`, a Go
   module on the standard library only).
+- `languages/rust/`: the Rust preset, whose checks run on the engine, and its lint catalogs.
+- `core/languages/`: the only way `core/` and `shared/` reach `languages/`. Each language exports a
+  cheap `descriptor.mts` (validation, conventions, labels and the settings core reads), a lazy
+  `entry.mts` (analyzers, fixer, notices, recipes) that `language-table.mts` loads with `import()`
+  only when a project of its presets runs, and a `reference-source.mts` for the reference
+  generator. `core/languages/typescript-runtime.mts` holds the TypeScript services core still
+  calls for every preset. `core/languages/language-imports.test.mts` enforces the boundary.
 - A language folder imports its own folder, `shared/` and `core/`, never another language folder:
   code two languages use moves to `shared/` or `core/tooling/`. The TypeScript and JavaScript
   folders may import each other, because the JavaScript preset is a dialect of the TypeScript one.

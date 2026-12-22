@@ -7,6 +7,9 @@ import {
   topicRepository,
   type useGitFixtures,
 } from '../../test-support/fix-test-support.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['typescript']);
 
 type Texts = Readonly<Record<string, string>>;
 

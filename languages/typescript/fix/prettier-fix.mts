@@ -40,7 +40,7 @@ function prettierCheck(): { readonly config: string; readonly ignore: string } {
 const prettierPolicy = prettierCheck();
 
 const RUNNER = fileURLToPath(
-  checkoutModuleUrl(new URL('../../../core/fix/prettier-base-runner.mjs', import.meta.url)),
+  checkoutModuleUrl(new URL('./prettier-base/prettier-base-runner.mjs', import.meta.url)),
 );
 
 const REPORT_EXCERPT_LENGTH = 200;

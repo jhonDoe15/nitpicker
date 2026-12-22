@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { hasProjectFile, insideProject } from '../../support/inside-project.mts';
-import { MINIMUM_PYTHON } from '../../../../languages/python/catalog/python-config.mts';
 import { type StepSettings, repositoryPath } from './yaml-steps.mts';
+import { DESCRIPTORS } from '../../../languages/descriptors.mts';
+
+const MINIMUM_PYTHON = DESCRIPTORS.python.init.minimumPython;
 
 type VersionChoice = { readonly settings: StepSettings; readonly notes: readonly string[] };
 

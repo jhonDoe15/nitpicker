@@ -9,7 +9,7 @@ import { readReferenceEntries } from '../../../shared/reference/store.mts';
 import { presetAnalyzers } from '../../configuration/preset-analyzers.mts';
 import { loadLanguages } from '../../languages/language-table.mts';
 
-await loadLanguages(['java', 'python', 'go']);
+await loadLanguages(['typescript', 'java', 'python', 'go']);
 
 const { makeTemporaryRoot, runCli } = useCliFixtures(nitpickerCli);
 

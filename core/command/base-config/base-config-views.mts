@@ -1,7 +1,3 @@
-import {
-  builtInExcludedGlobs as untypedBuiltInExcludedGlobs,
-  defaultResolvedLayout as untypedDefaultResolvedLayout,
-} from '../../../languages/typescript/preset/layout.mts';
 import { canonicalRule as untypedCanonicalRule } from '../../../shared/exceptions/rule-names.mts';
 import { sameJson as untypedSameJson } from '../../../shared/config.mts';
 import {
@@ -11,6 +7,7 @@ import {
 } from '../../../shared/policy.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
 export type ExceptionEntry = {
   readonly rule: string;
@@ -36,12 +33,12 @@ type DefaultLayout = {
   readonly executedTestRoots: readonly string[];
 };
 
-const defaultResolvedLayout: DefaultLayout = untypedDefaultResolvedLayout;
+const defaultResolvedLayout: DefaultLayout = typescriptRuntime.defaultResolvedLayout;
 
 export const sourceRoots = defaultResolvedLayout.sourceRoots;
 export const testRoots = defaultResolvedLayout.testRoots;
 export const executedTestRoots = defaultResolvedLayout.executedTestRoots;
-export const builtInExcludedGlobs: readonly string[] = untypedBuiltInExcludedGlobs;
+export const builtInExcludedGlobs: readonly string[] = typescriptRuntime.builtInExcludedGlobs;
 export const canonicalRule: (rule: string) => string = untypedCanonicalRule;
 export const sameJson: (left: unknown, right: unknown) => boolean = untypedSameJson;
 

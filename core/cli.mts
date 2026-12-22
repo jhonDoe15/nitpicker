@@ -29,7 +29,6 @@ import { runMonorepo } from './projects/run/monorepo.mts';
 import { checkCommandOf } from './command/checks/check-cli.mts';
 import { runScoped } from './projects/run/refusal.mts';
 import { noProjectAdvice } from './projects/plan/suggested-projects.mts';
-import { redirectToBundledTypeScriptApi } from '../languages/typescript/typescript-api/api-selection.mts';
 import { fieldOf, numberOr, optionalText, textOf } from '../shared/values/readers.mts';
 import {
   type ConfiguredCli,
@@ -45,10 +44,10 @@ import type {
   RunSetup,
 } from './cli-context.mts';
 import type { NitpickerConfig } from '../shared/values/config-types.mts';
-import { emptySourcesErrors } from '../languages/typescript/preset/notices/empty-sources.mts';
 import { describeFailure } from '../shared/messages/crashes/internal-error.mts';
-import { withLanguages } from './languages/language-table.mts';
+import { withRunLanguages } from './languages/language-table.mts';
 import { withProjectLanguage } from './configuration/project-language/project-languages.mts';
+import { typescriptRuntime } from './languages/typescript-runtime.mts';
 
 export function runCli(options: CliInput = {}): ExitCode {
   const detached = detachLocalGitVariables(process.env);
@@ -79,7 +78,10 @@ export function runCli(options: CliInput = {}): ExitCode {
   }
   try {
     if (name !== 'changelog') {
-      Object.assign(cli.environment, redirectToBundledTypeScriptApi(cli.environment));
+      Object.assign(
+        cli.environment,
+        typescriptRuntime.redirectToBundledTypeScriptApi(cli.environment),
+      );
     }
     const exitCode = runCommand(cli);
     return exitCode instanceof Promise ? reportedAfterLoading(cli, exitCode) : exitCode;
@@ -157,7 +159,7 @@ function runConfigured(configured: ConfiguredCli): ExitCode {
 
 function runSingle(cli: ConfiguredCli, currentProjectRoot: string): ExitCode {
   const config: NitpickerConfig = loadConfig(currentProjectRoot, { overlay: cli.configOverlay });
-  return withLanguages([config.preset], () => runLoaded(cli, { currentProjectRoot, config }));
+  return withRunLanguages([config.preset], () => runLoaded(cli, { currentProjectRoot, config }));
 }
 
 async function runLoaded(
@@ -174,7 +176,10 @@ async function runLoaded(
   const setup: RunSetup = {
     ...labeledRun(profile, { ...options, preset: config.preset, stderr: cli.stderr }),
     captureHead: sharedCapture(cli) ?? stagedCapture(cli, currentProjectRoot),
-    setupErrors: emptySourcesErrors(config, currentProjectRoot, { headPolicy, ...options }),
+    setupErrors: typescriptRuntime.emptySourcesErrors(config, currentProjectRoot, {
+      headPolicy,
+      ...options,
+    }),
   };
   writeNotes(cli.stderr, describeDisableCascade(presetSet, config));
   writeNotes(cli.stderr, ignoredRulesNotes(config.preset, currentProjectRoot));

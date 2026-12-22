@@ -1,7 +1,5 @@
 import { SCHEMA_KEY, THRESHOLD_KEYS, TYPESCRIPT_ONLY_KEYS } from '../../../shared/config.mts';
 import { factRuleSettings } from '../../../shared/project-rules/fact-rules.mts';
-import { GRADLE_PRESETS } from '../../../languages/java/catalog/gradle-presets.mts';
-import { NATIVE_LINE_LENGTH } from '../../../languages/java/catalog/java-config.mts';
 import { conventionDefinitions } from '../../conventions/definitions.mts';
 import { KEYS, NITPICKER_RULES, SUPPORTED_PRESETS } from '../validate.mts';
 import { HEAD_NAMES } from '../project-checks/project-config.mts';
@@ -33,6 +31,10 @@ import {
 import { THRESHOLD_PRESETS, type SchemaTable } from '../views/schema-views.mts';
 import { toolKeysByPreset, tools, toolsByPreset } from './tools-schema.mts';
 import { MAX_TIMER_MS, MINUTE_MS } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
+
+const GRADLE_PRESETS: readonly string[] = DESCRIPTORS.java.settings.presets;
+const NATIVE_LINE_LENGTH = DESCRIPTORS.java.settings.nativeLineLength;
 
 export const SCHEMA_URL =
   'https://raw.githubusercontent.com/jhonDoe15/nitpicker/main/spec/config.schema.json';

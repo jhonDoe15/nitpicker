@@ -1,7 +1,11 @@
 import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fallbackLabels, findingLabeler, labelCounts, withLabels } from './finding-labels.mts';
-import { GOCRITIC_CHECKERS, GO_RULE_NAMES, goLabels } from './go-labels.mts';
+import {
+  GOCRITIC_CHECKERS,
+  GO_RULE_NAMES,
+  goLabels,
+} from '../../languages/go/catalog/go-labels.mts';
 import { LABELS } from './taxonomy.mts';
 import { ruleEntry } from '../../shared/reference/entry.mts';
 import { indexEntries } from '../../shared/reference/store.mts';

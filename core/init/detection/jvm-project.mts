@@ -1,9 +1,11 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { buildRunsPreset, describeJavaBuild } from '../../../languages/java/catalog/java-build.mts';
 import type { InitProject } from '../init-types.mts';
 import { existingConfig } from '../files/config-file.mts';
 import { fieldsOf, textOf } from '../../../shared/values/readers.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
+
+const { buildRunsPreset, describeJavaBuild } = DESCRIPTORS.java.init;
 
 export type Detected = {
   readonly preset: string;

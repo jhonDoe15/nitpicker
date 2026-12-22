@@ -1,15 +1,16 @@
-import { isJavaTouchedRule } from '../../../../languages/java/catalog/touched-rules.mts';
-import { isPythonTouchedRule } from '../../../../languages/python/catalog/rules/touched-rules.mts';
-import { isTypescriptStrictRule } from '../../../../languages/typescript/preset/strict-rules.mts';
+import { DESCRIPTORS } from '../../../languages/descriptors.mts';
+import type { LanguageDescriptor } from '../../../languages/language-entry.mts';
+import { typescriptRuntime } from '../../../languages/typescript-runtime.mts';
 
-export { mustMeetOnEditedLines } from '../../../../languages/typescript/preset/strict-rules.mts';
+export const { mustMeetOnEditedLines } = typescriptRuntime;
+
+const LANGUAGES: readonly LanguageDescriptor[] = Object.values(DESCRIPTORS);
 
 type FindingFacts = { readonly tool?: string; readonly message?: string };
 
 export function isStrictRule(rule: string, finding?: FindingFacts): boolean {
   return (
-    isTypescriptStrictRule(rule, finding) ||
-    isJavaTouchedRule(rule, finding) ||
-    isPythonTouchedRule(rule, finding)
+    typescriptRuntime.isTypescriptStrictRule(rule, finding) ||
+    LANGUAGES.some((descriptor) => descriptor.isTouchedRule?.(rule, finding) === true)
   );
 }

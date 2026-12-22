@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { languageEntry, loadedEntries, presetReady, withLanguages } from './language-table.mts';
 
 describe('the language table', () => {
-  it('runs a preset of core at once and loads nothing for it', () => {
+  it('runs a name that is no preset at once and loads nothing for it', () => {
     expect([
-      presetReady('typescript'),
-      languageEntry('typescript'),
-      withLanguages([undefined], () => 1),
+      presetReady('cobol'),
+      languageEntry('cobol'),
+      withLanguages(['cobol'], () => 1),
     ]).toEqual([true, undefined, 1]);
   });
 
@@ -24,5 +24,17 @@ describe('the language table', () => {
     expect(await first).toBe('loaded');
     expect(withLanguages(['go'], () => 'again')).toBe('again');
     expect(loadedEntries()).toEqual([languageEntry('go')]);
+  });
+
+  it('serves no preset, typescript and javascript from the one TypeScript entry', async () => {
+    expect(presetReady(undefined)).toBe(false);
+
+    await withLanguages([undefined], () => undefined);
+
+    expect([languageEntry('typescript'), languageEntry('javascript')]).toEqual([
+      languageEntry(undefined),
+      languageEntry(undefined),
+    ]);
+    expect(languageEntry(undefined)?.recipes?.length).toBeGreaterThan(0);
   });
 });

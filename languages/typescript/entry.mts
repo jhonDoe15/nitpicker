@@ -1,0 +1,28 @@
+import type { LanguageEntry } from '../../core/languages/language-entry.mts';
+import { analyzersOf } from '../../shared/values/analyzers.mts';
+import { SCRIPT_STYLES } from './conventions/styles/script-styles.mts';
+import { descriptor } from './descriptor.mts';
+import { TYPESCRIPT_RECIPES } from './fix/recipes/typescript-recipes.mts';
+import { fixTypeScript } from './fix/typescript-fix.mts';
+import { configuredAnalyzers, javascriptAnalyzers } from './preset/diff/configured-analyzers.mts';
+import { outsideRootsNotices } from './preset/notices/outside-roots-notice.mts';
+
+const JAVASCRIPT = 'javascript';
+
+export const entry: LanguageEntry = {
+  analyzers: (config, environment) =>
+    analyzersOf(
+      config.preset === JAVASCRIPT
+        ? javascriptAnalyzers(environment)
+        : configuredAnalyzers(environment),
+    ),
+  configureAnalyzer: (analyzer) => analyzer,
+  fix: fixTypeScript,
+  notices: (config, headPolicy) => (changedFiles) =>
+    config.preset === JAVASCRIPT ? [] : outsideRootsNotices(changedFiles, headPolicy),
+  recipes: TYPESCRIPT_RECIPES,
+  conventions: (preset) => ({
+    definitions: descriptor.conventions(preset),
+    styles: SCRIPT_STYLES,
+  }),
+};

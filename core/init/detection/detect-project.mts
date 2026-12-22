@@ -4,16 +4,6 @@ import {
   detectedPreset,
   scriptProjectPreset,
 } from '../../configuration/project-checks/preset-detection.mts';
-import {
-  sourceRoots as defaultSourceRoots,
-  resolveLayoutFor,
-} from '../../../languages/typescript/preset/layout.mts';
-import {
-  type CodeFolders,
-  codeFolders,
-  emptySourcesMessage,
-  sourcesElsewhere,
-} from '../../../languages/typescript/preset/notices/empty-sources.mts';
 import { type ExistingConfig, existingConfig } from '../files/config-file.mts';
 import { type Detected, describeJvmProject } from './jvm-project.mts';
 import { describeNodeProject } from './node-project.mts';
@@ -21,8 +11,8 @@ import { PROJECT_ROOT, isRootLevelPackage } from './root-level/root-level-packag
 import { languageEntry } from '../../languages/language-table.mts';
 import { entryDescriber } from '../../languages/language-commands.mts';
 import type { InitProject } from '../init-types.mts';
-import type { Layout } from '../../../languages/typescript/adapters/typed/head-policy.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
 type DetectionConfig = {
   readonly layout: { readonly sourceRoots: readonly string[]; readonly testRoots?: string[] };
@@ -32,7 +22,7 @@ type DetectionConfig = {
 const presetMarker: (projectRoot: string) => Detected | undefined = detectedPreset;
 const scriptPresetOf: (config: DetectionConfig, projectRoot: string) => string | undefined =
   scriptProjectPreset;
-const shippedRoots: unknown = defaultSourceRoots;
+const shippedRoots: unknown = typescriptRuntime.sourceRoots;
 const DEFAULT_PRESET = 'typescript';
 const PYTHON = 'python';
 
@@ -40,11 +30,15 @@ function defaultRoots(): string[] {
   return stringList(shippedRoots) ?? [];
 }
 
-const layoutOf: (policy: object) => Layout = resolveLayoutFor;
-const elsewhereOf: (projectRoot: string, layout: Layout) => string = sourcesElsewhere;
-const foldersOf: (projectRoot: string, layout: Layout) => CodeFolders = codeFolders;
+const layoutOf: (policy: object) => typescriptRuntime.Layout = typescriptRuntime.resolveLayoutFor;
+const elsewhereOf: (projectRoot: string, layout: typescriptRuntime.Layout) => string =
+  typescriptRuntime.sourcesElsewhere;
+const foldersOf: (
+  projectRoot: string,
+  layout: typescriptRuntime.Layout,
+) => typescriptRuntime.CodeFolders = typescriptRuntime.codeFolders;
 const emptyMessage: (config: object, projectRoot: string, policy: object) => string | undefined =
-  emptySourcesMessage;
+  typescriptRuntime.emptySourcesMessage;
 
 function policyOf(config: DetectionConfig): object {
   return { layout: config.layout, exclude: config.exclude };
@@ -89,14 +83,21 @@ function topCode(files: readonly string[]): string {
   return `the folder top (${count} ${files.length === 1 ? 'file' : 'files'})`;
 }
 
-function rootsNote(folders: readonly string[], { topFiles }: CodeFolders, roots: string): string {
+function rootsNote(
+  folders: readonly string[],
+  { topFiles }: typescriptRuntime.CodeFolders,
+  roots: string,
+): string {
   const setting = `"layout.sourceRoots" to ${JSON.stringify(folders)}`;
   const top =
     topFiles.length === 0 ? '' : ` The code at ${topCode(topFiles)} stays out of the checks.`;
   return `Its code is under ${folders.join(', ')}, not ${roots}, so init sets ${setting}.${top}`;
 }
 
-function rootLevelProject(projectRoot: string, found: CodeFolders): InitProject | undefined {
+function rootLevelProject(
+  projectRoot: string,
+  found: typescriptRuntime.CodeFolders,
+): InitProject | undefined {
   if (!isRootLevelPackage(projectRoot, found)) {
     return undefined;
   }

@@ -1,12 +1,10 @@
-import { KOTLIN_EXCEPTION_RULES } from '../../../languages/java/catalog/kotlin/rules/kotlin-rule-list.mts';
-import { JAVA_TOOLS } from '../../../languages/java/catalog/gradle-presets.mts';
-import { JAVA_EXCEPTION_RULES } from '../../../languages/java/catalog/java-config.mts';
 import { joinedWords } from '../../../shared/reference/entry.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
 
 const wordsJoined: (words: readonly string[]) => string = joinedWords;
-const javaTools: readonly string[] = JAVA_TOOLS;
-const javaExceptionRules: readonly string[] = JAVA_EXCEPTION_RULES;
-const kotlinExceptionRules: readonly string[] = KOTLIN_EXCEPTION_RULES;
+const javaTools: readonly string[] = DESCRIPTORS.java.settings.tools;
+const javaExceptionRules: readonly string[] = DESCRIPTORS.java.settings.exceptionRules;
+const kotlinExceptionRules: readonly string[] = DESCRIPTORS.java.kotlin.exceptionRules;
 
 const JAVA_PAGES = [
   'java-pmd',

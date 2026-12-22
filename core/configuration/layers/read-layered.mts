@@ -2,7 +2,6 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { CONFIG_FILE_NAME, SCHEMA_KEY, configError } from '../../../shared/config.mts';
 import { withCanonicalRules as untypedCanonicalRules } from '../../../shared/exceptions/validation.mts';
-import { withKotlinRuleAliases as untypedKotlinAliases } from '../../../languages/java/catalog/kotlin/kotlin-settings.mts';
 import type {
   ConfigLayer,
   ConfigSettings,
@@ -15,9 +14,10 @@ import { inheritedLayers } from './inherited.mts';
 import { readLayers as untypedReadLayers } from './layers.mts';
 import { mergeLayers as untypedMergeLayers, settingsOf as untypedSettingsOf } from './merge.mts';
 import { validateProjects as untypedValidateProjects } from './settings.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
 
 const withCanonicalRules: (config: unknown) => unknown = untypedCanonicalRules;
-const withKotlinRuleAliases: (config: unknown) => unknown = untypedKotlinAliases;
+const withKotlinRuleAliases: (config: unknown) => unknown = DESCRIPTORS.java.kotlin.withRuleAliases;
 const readLayers: (
   configPath: string,
   options?: { readonly repositoryRoot?: string | undefined },
