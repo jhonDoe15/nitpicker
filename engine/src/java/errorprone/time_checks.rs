@@ -119,7 +119,7 @@ pub fn java_time_default_time_zone(context: &Context, call: Node) {
         "dateNow" => !resolved.method.is_static && DATE_NOW_INSTANCE.contains(&owner),
         _ => resolved.method.is_static && owner == "java.time.Clock",
     };
-    if !listed || name == "now" && time_payload::opaque(context, call) {
+    if !listed || name == "now" && time_payload::opaque(context, call, owner) {
         return;
     }
     let mut fix = Fix::new();

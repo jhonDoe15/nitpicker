@@ -2,6 +2,7 @@ package e;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 
@@ -12,12 +13,12 @@ class EventTest {
   }
 
   void recordPayload() {
-    Stamp stamp = new Stamp(LocalDateTime.now(), "/x");
+    Stamp stamp = new Stamp(OffsetDateTime.now(), "/x");
     stamp.path();
   }
 
   void classWithLogic() {
-    Deadline.builder().due(LocalDateTime.now()).build();
+    Deadline.builder().due(ZonedDateTime.now()).build();
   }
 
   void derived() {

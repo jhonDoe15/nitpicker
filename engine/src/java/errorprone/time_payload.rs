@@ -1,6 +1,7 @@
-//! A default-zone `now()` that a test only stores: the whole argument of a Lombok builder setter or of a record
-//! component, on a class that holds no logic, in a test that never reads the property back and names no zone, offset or
-//! instant. Error Prone reports it; nitpicker does not, as the zone cannot change what such a test sees.
+//! A default-zone `ZonedDateTime` or `OffsetDateTime` that a test only stores: the whole argument of a Lombok builder
+//! setter or of a record component, on a class that holds no logic of its own, in a test that never reads the property
+//! back and names no zone, offset or instant. Error Prone reports it; nitpicker does not. Only these two types keep the
+//! instant, so comparing them gives the same answer in every zone.
 use super::Context;
 use super::positions::arguments;
 use super::testcode::{is_junit_test_code, is_testng_test_code};
@@ -9,10 +10,10 @@ use crate::java::serial_fixtures::is_test_source;
 use crate::java::types::model::ClassInfo;
 use tree_sitter::Node;
 
-const LOMBOK_DATA: &[&str] = &["lombok.Builder", "lombok.experimental.SuperBuilder", "lombok.Value", "lombok.Data"];
+const KEEPS_INSTANT: &[&str] = &["java.time.ZonedDateTime", "java.time.OffsetDateTime"];
 const LOMBOK_BUILDERS: &[&str] = &["lombok.Builder", "lombok.experimental.SuperBuilder"];
 const PLAIN: &[&str] = &["<init>", "<clinit>", "equals", "hashCode", "toString", "canEqual", "builder", "toBuilder"];
-const ZONED: &[&str] = &["ZoneId", "ZoneOffset", "UTC", "Instant", "atZone", "atOffset"];
+const ZONED: &[&str] = &["ZoneId", "ZoneOffset", "UTC", "Instant", "Clock", "atZone", "atOffset"];
 
 /// The property `name` a field has, under the names its accessors can take.
 fn accessors(name: &str) -> [String; 3] {
@@ -20,16 +21,33 @@ fn accessors(name: &str) -> [String; 3] {
     [name.to_string(), format!("get{capital}"), format!("is{capital}")]
 }
 
+/// The names of the class's state. A class file read from the class path keeps no private field, so the setters of the
+/// nested builder name them.
+fn properties(context: &Context, info: &ClassInfo) -> Vec<String> {
+    let builder = info.methods.iter().find(|method| method.name == "builder" && method.is_static).and_then(|method| class(context, &method.returns.erased().name()));
+    let set = builder.into_iter().flat_map(|builder| &builder.methods).filter(|method| method.parameters.len() == 1 && method.name != "<init>");
+    info.fields.iter().map(|field| field.name.clone()).chain(set.map(|method| method.name.clone())).collect()
+}
+
 /// Whether the class declares nothing but state and what reads and writes it.
-fn holds_data(info: &ClassInfo) -> bool {
-    let record = info.record_components.is_some();
-    let lombok = info.class_annotations.iter().any(|name| LOMBOK_DATA.contains(&name.as_str()));
-    (record || lombok)
+fn holds_data(context: &Context, info: &ClassInfo) -> bool {
+    let properties = properties(context, info);
+    (info.record_components.is_some() || lombok_built(info))
         && info.methods.iter().all(|method| {
             method.detail.generated
                 || method.name.starts_with('$')
                 || PLAIN.contains(&method.name.as_str())
-                || info.fields.iter().any(|field| accessors(&field.name).contains(&method.name) || method.name == accessors(&field.name)[1].replacen("get", "set", 1))
+                || properties.iter().any(|property| accessors(property).contains(&method.name) || method.name == accessors(property)[1].replacen("get", "set", 1))
+        })
+}
+
+/// Whether Lombok writes the class a builder: the source says so, and a class file, which keeps no `@Builder`, has
+/// the static `builder()` that returns the nested builder.
+fn lombok_built(info: &ClassInfo) -> bool {
+    info.class_annotations.iter().any(|name| LOMBOK_BUILDERS.contains(&name.as_str()))
+        || info.methods.iter().any(|method| {
+            let returned = method.returns.erased().name();
+            method.name == "builder" && method.is_static && method.parameters.is_empty() && returned.starts_with(&format!("{}.", info.name)) && returned.ends_with("Builder")
         })
 }
 
@@ -48,7 +66,7 @@ fn built<'c>(context: &'c Context, receiver: Node) -> Option<&'c ClassInfo> {
         let object = at.child_by_field_name("object")?;
         if name == "builder" && arguments(at).is_empty() {
             let found = class(context, &context.resolver.class_name(object, context.text(object))?)?;
-            return found.class_annotations.iter().any(|name| LOMBOK_BUILDERS.contains(&name.as_str())).then_some(found);
+            return lombok_built(found).then_some(found);
         }
         at = object;
     }
@@ -63,7 +81,7 @@ fn stored<'c>(context: &'c Context, value: Node) -> Option<(&'c ClassInfo, Strin
         "method_invocation" if values.len() == 1 => {
             let property = context.text(call.child_by_field_name("name")?).to_string();
             let info = built(context, call.child_by_field_name("object")?)?;
-            info.fields.iter().any(|field| field.name == property).then_some((info, property))
+            properties(context, info).contains(&property).then_some((info, property))
         }
         "object_creation_expression" => {
             let written = context.resolver.type_node(call.child_by_field_name("type")?)?;
@@ -77,13 +95,14 @@ fn stored<'c>(context: &'c Context, value: Node) -> Option<(&'c ClassInfo, Strin
     }
 }
 
-/// Whether the file reads the property, by a call without arguments or a method reference.
+/// Whether the file reads the property, by a call without arguments, a field access or a method reference.
 fn read_back(context: &Context, property: &str) -> bool {
     let names = accessors(property);
     let mut found = false;
     walk(context.file.tree.root_node(), |node| {
         let read = match node.kind() {
             "method_invocation" if arguments(node).is_empty() => node.child_by_field_name("name"),
+            "field_access" => node.child_by_field_name("field"),
             "method_reference" => node.named_child(node.named_child_count().saturating_sub(1) as u32),
             _ => None,
         };
@@ -112,9 +131,9 @@ fn in_test(context: &Context, node: Node) -> bool {
     context.test_only() || is_test_source(&context.file.path) || is_junit_test_code(context, node) || is_testng_test_code(context, node)
 }
 
-pub fn opaque(context: &Context, call: Node) -> bool {
-    if !in_test(context, call) {
+pub fn opaque(context: &Context, call: Node, owner: &str) -> bool {
+    if !KEEPS_INSTANT.contains(&owner) || !in_test(context, call) {
         return false;
     }
-    stored(context, call).is_some_and(|(info, property)| holds_data(info) && !read_back(context, &property) && !zoned(context, call))
+    stored(context, call).is_some_and(|(info, property)| holds_data(context, info) && !read_back(context, &property) && !zoned(context, call))
 }

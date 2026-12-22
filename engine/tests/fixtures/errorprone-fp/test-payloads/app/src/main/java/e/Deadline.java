@@ -1,12 +1,13 @@
 package e;
 
-import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import lombok.Builder;
 
 @Builder
 class Deadline {
-  private LocalDateTime due;
+  private ZonedDateTime due;
 
-  boolean late() { return LocalDateTime.now(ZoneOffset.UTC).isAfter(due); }
+  boolean late() { return due.toLocalDate().isBefore(LocalDate.now(ZoneOffset.UTC)); }
 }

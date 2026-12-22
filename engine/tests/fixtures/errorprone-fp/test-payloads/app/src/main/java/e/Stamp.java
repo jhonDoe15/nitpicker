@@ -1,5 +1,5 @@
 package e;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
-record Stamp(LocalDateTime at, String path) {}
+record Stamp(OffsetDateTime at, String path) {}

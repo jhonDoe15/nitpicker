@@ -145,12 +145,12 @@ fn value_safe_boxes_are_skipped_by_every_rule() {
     assert_eq!(rules_on("identity", &identity, true), rows(&identity, &[pmd]));
 }
 
-/// In a test, a `now()` that is only stored in a Lombok builder property or a record component is not reported. A class
-/// with logic, a derived value, a method that also names an offset, a local, a property the file reads back and the
-/// same shape in main code still are.
+/// In a test, a `ZonedDateTime` or `OffsetDateTime` `now()` that is only stored in a Lombok builder property or a record
+/// component is not reported. A class with logic, a derived value, a method that also names an offset, a local, a
+/// property the file reads back, a `LocalDate` and the same shape in main code still are.
 #[test]
 fn java_time_default_time_zone_skips_timestamps_tests_only_store() {
-    assert_eq!(lines("JavaTimeDefaultTimeZone", "test-payloads", &[]), [7, 7, 20, 24, 28, 32]);
+    assert_eq!(lines("JavaTimeDefaultTimeZone", "test-payloads", &[]), [7, 7, 7, 21, 25, 29, 33]);
 }
 
 /// `==` on a type that compares by value is not reported when `this` meets each element of a scan, when the same
