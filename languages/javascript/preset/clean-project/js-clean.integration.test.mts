@@ -202,26 +202,15 @@ describe('the js-clean fixture project', () => {
     FIXTURE_TIMEOUT_MS,
   );
 
-  it(
-    'passes `nitpicker --all` on the project once `nitpicker init` has written its config',
-    async () => {
-      const root = createProject();
-      rmSync(path.join(root, 'nitpicker.config.json'));
+  it('has `nitpicker init` write exactly the config the run above used', async () => {
+    const root = createProject();
+    rmSync(path.join(root, 'nitpicker.config.json'));
 
-      const init = await runNitpicker(root, ['init']);
-      const { exitCode, stderrText, summary, toolErrors } = await runSnapshot(root);
+    const init = await runNitpicker(root, ['init']);
 
-      expect(init.exitCode).toBe(0);
-      expect(readFileSync(path.join(root, 'nitpicker.config.json'), 'utf8')).toBe(
-        '{ "preset": "javascript" }\n',
-      );
-      expect(stderrText).toBe('');
-      expect(toolErrors).toEqual([]);
-      expect(fieldOf(summary, 'overallStatus')).toBe('clean');
-      expect(exitCode).toBe(0);
-    },
-    FIXTURE_TIMEOUT_MS,
-  );
+    expect(init.exitCode).toBe(0);
+    expect(git(root, process.env, 'status', '--porcelain').toString()).toBe('');
+  });
 
   describe('the analyzers that could not read JavaScript', () => {
     it('each report a problem planted in .js and .cjs files', async () => {
