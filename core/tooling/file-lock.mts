@@ -101,7 +101,8 @@ export function isSameLiveProcess(
 function readLiveHolder(lockPath: string, owner: Required<LockOwner>): number | undefined {
   try {
     const holder = readHolder(lockPath);
-    const held = holder !== undefined && holder.pid !== owner.pid && isSameLiveProcess(holder, owner);
+    const held =
+      holder !== undefined && holder.pid !== owner.pid && isSameLiveProcess(holder, owner);
     return held ? holder.pid : undefined;
   } catch (error) {
     if (fieldOf(error, 'code') === 'ENOENT') {
@@ -155,11 +156,7 @@ function removeStaleLock(lockPath: string, owner: Required<LockOwner>): void {
 
 export function acquireFileLock(
   lockPath: string,
-  {
-    pid = process.pid,
-    isAlive = isProcessAlive,
-    identityOf = processIdentity,
-  }: LockOwner = {},
+  { pid = process.pid, isAlive = isProcessAlive, identityOf = processIdentity }: LockOwner = {},
 ): FileLock {
   const owner = { pid, isAlive, identityOf };
   for (const attempt of attempts(LOCK_ATTEMPTS)) {

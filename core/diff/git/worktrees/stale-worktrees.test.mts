@@ -56,7 +56,9 @@ describe('removeStaleWorktrees', () => {
       true,
       true,
     ]);
-    expect(runGit(root, ['worktree', 'list'])).not.toContain(path.basename(path.dirname(abandoned)));
+    expect(runGit(root, ['worktree', 'list'])).not.toContain(
+      path.basename(path.dirname(abandoned)),
+    );
   });
 
   it('removes a worktree git still holds locked from an unfinished checkout', () => {
@@ -77,7 +79,10 @@ describe('removeStaleWorktrees', () => {
     const worktreeRoot = worktreeOf(root, process.pid);
     const file = path.join(path.dirname(worktreeRoot), 'owner');
     const [pid, , namespace] = readFileSync(file, 'utf8').split('\n');
-    writeFileSync(file, record === 'reused' ? `${String(pid)}\nboot:0\n${String(namespace)}` : record);
+    writeFileSync(
+      file,
+      record === 'reused' ? `${String(pid)}\nboot:0\n${String(namespace)}` : record,
+    );
 
     removeStaleWorktrees(root, PREFIX);
 
