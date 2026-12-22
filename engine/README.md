@@ -232,8 +232,10 @@ does not come up run as before; `NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions 
 (`--synthetic-parameter-names`, #4478) get their own session until that setting is per request.
 
 **Budget.** `--memory-budget-mb` defaults to half the machine's memory (4 GB where it is unknown). A unit's footprint
-is estimated as 48 MB plus 40 times the bytes of its source files (each counted once: `--files` lists and source
-folders given as they are) plus an eighth of the bytes of the jars on its class path (a class folder counts none), scaled by what earlier units that ran alone added to the resident memory. A waiting unit is admitted
+is estimated as 48 MB plus 40 times the bytes of its source files (each counted once: the files of its `--files`
+lists, and the files of a source folder only when no list names a file under it, so a folder that a list covers in
+part counts as that part) plus an eighth of the bytes of the jars on its class path (a class folder counts none),
+scaled by what earlier units that ran alone added to the resident memory. A waiting unit is admitted
 while the resident memory, what the running units may still add to it and its footprint fit the budget, and at most
 one unit per core runs; one unit always runs, so a budget below two units runs them one at a time. Before admitting
 under pressure, the session drops the class path entries used longest ago that no waiting or running unit names (the
