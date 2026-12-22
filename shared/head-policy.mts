@@ -55,9 +55,14 @@ function writtenPolicyFile(policy: unknown): {
 } {
   const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-policy-'));
   const policyFile = path.join(directory, 'policy.json');
-  function remove(): void {
+  function discard(): void {
     rmSync(directory, { recursive: true, force: true });
   }
+  function remove(): void {
+    process.off('exit', discard);
+    discard();
+  }
+  process.once('exit', discard);
   try {
     writeFileSync(policyFile, `${JSON.stringify(policy)}\n`);
   } catch (error) {
