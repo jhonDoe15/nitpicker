@@ -9,6 +9,7 @@ import type {
 } from './project-files-types.mts';
 import { cachedTree, storeFreshListing } from './listing-cache.mts';
 import { ignoredFolders, listFolder, loadTree } from './repository-listing.mts';
+import { filesUnderFolder } from './folders/files-under.mts';
 import { writeTreeSeed } from './seeded/seeded-trees.mts';
 import { hasRepositoryMarker, inheritedRule, posixRelative, walkedPaths } from './tree-walk.mts';
 
@@ -56,13 +57,10 @@ function listedPaths(
   }: { skipDirectory: SkipDirectory; keepFile: (file: string) => boolean; includeLinks: boolean },
 ): string[] {
   const prefix = posixRelative(top, directory);
-  const kept = tree.files.filter((file) => includeLinks || !tree.links.has(file));
+  const listed = prefix === ROOT_DIRECTORY ? tree.files : filesUnderFolder(tree.files, prefix);
+  const kept = listed.filter((file) => includeLinks || !tree.links.has(file));
   const inside =
-    prefix === ROOT_DIRECTORY
-      ? kept
-      : kept
-          .filter((file) => file.startsWith(`${prefix}/`))
-          .map((file) => file.slice(prefix.length + 1));
+    prefix === ROOT_DIRECTORY ? kept : kept.map((file) => file.slice(prefix.length + 1));
   const isSkipped = inheritedRule((relative) =>
     skipDirectory(path.join(directory, ...relative.split('/')), {
       name: path.posix.basename(relative),
