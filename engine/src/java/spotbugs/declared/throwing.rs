@@ -13,10 +13,13 @@
 //!   matches any type, a type without type arguments the erased type here, a type with type arguments nothing.
 //!   Not reported either when the method's own code calls a method whose `throws` clause names the type (a type
 //!   variable counts as its bound), a resource's `close()` included (and that of a Lombok `@Cleanup` local), other than through `super.`, `this(...)`,
-//!   `super(...)` or `new` and outside a branch a constant condition rules out.
+//!   `super(...)` or `new` and outside a branch a constant condition rules out. Unless `--spotbugs-exact`, a method
+//!   whose signature a contract fixes is not reported either (`contract`).
 use super::super::classes::lines;
 use super::super::idioms::Compiled;
 use super::super::{Context, folds, lombok, place};
+mod contract;
+
 use crate::engine::source::{children, named_children, parent};
 use crate::java::types::expr::unwrap;
 use crate::java::javac::locals as javac_locals;
@@ -145,7 +148,7 @@ fn listed(context: &Context, declaration: Node) -> Option<(&'static str, &'stati
 fn clause(context: &Context, own: &str, method: &Compiled) {
     let declaration = method.member;
     let Some((pattern, class)) = listed(context, declaration) else { return };
-    if inherited(context, own, declaration, class) || calls_throwing(context, method, class) {
+    if inherited(context, own, declaration, class) || calls_throwing(context, method, class) || super::super::hardened() && contract::fixed(context, method) {
         return;
     }
     let line = if declaration.kind() == "constructor_declaration" { lines::constructor_start(context, declaration) } else { lines::method_start(context, declaration) };

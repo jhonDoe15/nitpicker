@@ -1,4 +1,5 @@
 mod abbreviation;
+mod jooq;
 mod names;
 mod types;
 
