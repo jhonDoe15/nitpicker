@@ -1,7 +1,7 @@
 import { accessSync, constants, existsSync, lstatSync, mkdirSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
 import path from 'node:path';
-import { containedPath } from '../../../shared/paths/contained-path.mts';
+import { insideFolder } from '../../../shared/paths/contained-path.mts';
 import { attempt } from '../../../shared/values/attempt/attempt.mts';
 
 const OWNER_ONLY = 0o700;
@@ -52,7 +52,7 @@ export function writableFolder(
 }
 
 export function privateCacheFolder(preferred: string, entry?: string): string | undefined {
-  const held = entry === undefined ? undefined : containedPath(preferred, entry);
+  const held = entry === undefined ? undefined : insideFolder(preferred, entry, 'cache entry');
   if (held !== undefined && existsSync(held)) {
     return preferred;
   }
