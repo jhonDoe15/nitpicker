@@ -66,6 +66,22 @@ describe('nitpicker progress and run lock', () => {
       'nitpicker: head: running 1 analyzer',
     ]);
   });
+  it('says what to free when the disk is full', async () => {
+    const { run } = setup();
+    const full = Object.assign(new Error('ENOSPC: no space left on device, open'), {
+      path: '/full/report.json',
+    });
+    const { exitCode, output } = await run({
+      stdout: {
+        write: () => {
+          throw full;
+        },
+      },
+    });
+
+    expect(exitCode).toBe(2);
+    expect(output.stderrText).toContain('No space is left for /full/report.json.');
+  });
   it('refuses to start while a live process holds the run lock', async () => {
     const { run, lockPath } = setup();
     writeFileSync(lockPath, `${String(process.ppid)}\n`);
