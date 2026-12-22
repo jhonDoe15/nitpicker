@@ -4,13 +4,16 @@
 //! follow exactly hands the workspace back to knip.
 mod collect;
 mod explore;
+mod imports;
 mod refs;
 
+#[cfg(test)]
+mod package_tests;
 #[cfg(test)]
 mod tests;
 
 use super::files::paths;
-use super::unused_files::{Hand, analysed, hand, ignore_matchers, is_ignored};
+use super::unused_files::{Analysed, Hand, analysed, hand, ignore_matchers, is_ignored};
 use crate::typescript::resolve::Modules;
 use collect::{Facts, Kind, Maps, Spot};
 use explore::{Graph, has_strictly_enum_references, has_strictly_ns_references, is_member_referenced, is_referenced};
@@ -30,10 +33,12 @@ const TYPES: [&str; 4] = ["exports", "types", "enumMembers", "duplicates"];
 pub fn run(args: &[String]) {
     let mut arguments = crate::cli::Args::new("typescript-knip-unused-exports", args);
     let mut dir = None;
+    let mut imports = false;
     let mut config = Value::Object(Default::default());
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--dir" => dir = Some(arguments.value("--dir")),
+            "--imports" => imports = true,
             "--config" => {
                 let file = arguments.value("--config");
                 config = serde_json::from_str(&crate::cli::args::read(&file)).unwrap_or_else(|problem| {
@@ -44,7 +49,8 @@ pub fn run(args: &[String]) {
         }
     }
     let dir = arguments.required(dir, "--dir");
-    println!("{}", unused_exports(Path::new(&dir), &config));
+    let answer = if imports { packages(Path::new(&dir), &config) } else { unused_exports(Path::new(&dir), &config) };
+    println!("{answer}");
 }
 
 /// knip's export issues for the workspace `dir` (knip's only workspace) with the knip `config`, or the reasons it
@@ -65,13 +71,8 @@ fn member_issue(parent: &str, spot: &Spot) -> Value {
     json!({ "namespace": parent, "name": spot.name, "line": spot.line, "col": spot.col, "pos": spot.pos })
 }
 
-fn find(dir: &Path, config: &Value) -> Result<Vec<Value>, Hand> {
-    for key in ["ignoreExportsUsedInFile", "include", "exclude", "tags", "ignoreMembers"] {
-        if config.get(key).is_some() {
-            return hand(format!("config {key}"));
-        }
-    }
-    let include_entry = config.get("includeEntryExports").and_then(Value::as_bool).unwrap_or(false);
+/// What `getImportsAndExports` reads from every project file the entries reach.
+fn read_facts(dir: &Path, config: &Value) -> Result<(Analysed, BTreeMap<PathBuf, Facts>), Hand> {
     let analysed = analysed(dir, config, false)?;
     let modules = Modules::shared();
     let mut facts: BTreeMap<PathBuf, Facts> = BTreeMap::new();
@@ -82,6 +83,31 @@ fn find(dir: &Path, config: &Value) -> Result<Vec<Value>, Hand> {
             facts.insert(path.clone(), collect::facts(&path, skip, modules).map_err(|reason| vec![reason])?);
         }
     }
+    Ok((analysed, facts))
+}
+
+/// `typescript-knip-unused-exports --imports`: knip's `imports.external` and `imports.unresolved` of every project
+/// file, in knip's order.
+pub fn packages(dir: &Path, config: &Value) -> Value {
+    match read_facts(dir, config) {
+        Ok((analysed, facts)) => {
+            let files: Vec<Value> = facts.iter().map(|(path, found)| {
+                json!({ "file": path.to_string_lossy(), "imports": imports::to_json(&found.packages), "unclassified": found.unclassified })
+            }).collect();
+            json!({ "files": files, "cwd": analysed.cwd, "handBack": null })
+        }
+        Err(reasons) => json!({ "handBack": reasons }),
+    }
+}
+
+fn find(dir: &Path, config: &Value) -> Result<Vec<Value>, Hand> {
+    for key in ["ignoreExportsUsedInFile", "include", "exclude", "tags", "ignoreMembers"] {
+        if config.get(key).is_some() {
+            return hand(format!("config {key}"));
+        }
+    }
+    let include_entry = config.get("includeEntryExports").and_then(Value::as_bool).unwrap_or(false);
+    let (analysed, facts) = read_facts(dir, config)?;
     let mut imported_by: HashMap<PathBuf, Maps> = HashMap::new();
     for found in facts.values() {
         for (target, maps) in &found.internal {
