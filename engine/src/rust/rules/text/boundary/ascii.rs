@@ -1,0 +1,61 @@
+use crate::rust::rules::support::View;
+
+fn quoted(text: &str, quote: char) -> Option<&str> {
+    text.strip_prefix(quote)?.strip_suffix(quote)
+}
+
+fn character(text: &str) -> bool {
+    let escaped = |inner: &str| matches!(inner, "\\n" | "\\r" | "\\t" | "\\0" | "\\\\" | "\\'" | "\\\"");
+    let literal = quoted(text.strip_prefix('b').unwrap_or(text), '\'');
+    literal.is_some_and(|inner| escaped(inner) || (inner.len() == 1 && inner.is_ascii()))
+}
+
+pub fn width(text: &str) -> Option<usize> {
+    let text = text.trim().trim_start_matches('&');
+    if character(text) {
+        return Some(1);
+    }
+    if let Some(inner) = quoted(text, '"') {
+        return (inner.is_ascii() && !inner.contains('\\') && !inner.is_empty()).then_some(inner.len());
+    }
+    let listed = text.strip_prefix('[')?.strip_suffix(']')?;
+    let mut items = listed.split(',').map(str::trim).filter(|item| !item.is_empty()).peekable();
+    (items.peek().is_some() && items.all(character)).then_some(1)
+}
+
+pub fn tests(view: &View, condition: u32, element: &str) -> bool {
+    let is_element = |node: u32| view.text(node).trim_start_matches('*') == element;
+    match view.kind(condition) {
+        "parenthesized_expression" | "block" => {
+            let inner = view.children(condition);
+            inner.len() == 1 && tests(view, inner[0], element)
+        }
+        "binary_expression" => {
+            let (Some(left), Some(right)) = (view.field(condition, "left"), view.field(condition, "right")) else {
+                return false;
+            };
+            match view.marks(condition) {
+                "&&" => tests(view, left, element) || tests(view, right, element),
+                "||" => tests(view, left, element) && tests(view, right, element),
+                "==" => {
+                    (is_element(left) && character(view.text(right))) || (is_element(right) && character(view.text(left)))
+                }
+                _ => false,
+            }
+        }
+        "macro_invocation" => matched(view.text(condition), element),
+        _ => false,
+    }
+}
+
+fn matched(text: &str, element: &str) -> bool {
+    let inner = text.strip_prefix("matches!(").and_then(|rest| rest.strip_suffix(')'));
+    let parts = inner.and_then(|inner| inner.split_once(','));
+    parts.is_some_and(|(on, pattern)| {
+        on.trim().trim_start_matches('*') == element && alternatives(pattern.trim().trim_end_matches(','))
+    })
+}
+
+pub fn alternatives(pattern: &str) -> bool {
+    pattern.split('|').map(str::trim).all(character)
+}

@@ -134,3 +134,107 @@ fn findings_inside_macro_arguments_point_at_their_place_in_the_file() {
     assert_eq!(places(&SkippedPoolSettings, IN_MACROS), [(8, 16)]);
     assert_eq!(places(&IgnoredGlobalInit, IN_MACROS), [(11, 27)]);
 }
+
+const BOUNDARIES: &str = r#"
+fn filtered(text: &str) {
+    for (at, _) in text.char_indices().filter(|(_, c)| matches!(c, '<' | ',')) {
+        let _ = &text[at + 1..];
+    }
+}
+fn array(text: &str) -> &str {
+    match text.find(['e', 'E']) {
+        Some(at) => &text[at + 1..],
+        None => text,
+    }
+}
+fn compared(to: &str, index: usize) -> &str {
+    let bytes = to.as_bytes();
+    if bytes[1 + index] == b'/' { &to[2 + index..] } else { to }
+}
+fn shadowed(to: &str, index: usize) -> &[u8] {
+    let (to, other) = (to.as_bytes(), 1);
+    &to[2 + index..]
+}
+fn searched(path: &str, index: usize) -> &str {
+    let bytes = path.as_bytes();
+    let end = bytes.iter().skip(index + 1).position(|byte| *byte == b'/').map_or(bytes.len(), |found| found + index + 1);
+    &path[..end]
+}
+fn whole(path: &str) -> &str {
+    let end = path.bytes().position(|byte| byte == b'/').unwrap_or(0);
+    &path[end + 1..]
+}
+fn inside(body: &str) {
+    let from = body.find('(').unwrap_or(0);
+    for (at, c) in body[from..].char_indices() {
+        let _ = body.get(from..).map(|_| &body[..from + at]);
+    }
+}
+fn resumed(text: &str) -> Option<&str> {
+    let rest = text.find(':').unwrap_or(0);
+    let open = text[rest..].find('{').map(|at| rest + at)?;
+    Some(&text[open + 1..])
+}
+fn looped(text: &str) {
+    for (at, c) in text.char_indices() {
+        if c == '.' {
+            let _ = &text[at + 1..];
+        }
+        match c {
+            '(' | ')' => drop(&text[at + 1..]),
+            _ => {}
+        }
+    }
+    for (at, byte) in text.bytes().enumerate() {
+        if byte == b':' && at > 0 {
+            let _ = &text[at + 1..];
+        }
+    }
+}
+fn accent(text: &str) -> &str {
+    let at = text.find('é').unwrap_or(0);
+    &text[at + 1..]
+}
+fn unrelated(text: &str, other: &str) -> &str {
+    let at = other.len();
+    &text[at + 1..]
+}
+fn unfiltered(text: &str) {
+    for (at, c) in text.char_indices() {
+        if c == 'é' || c == '.' {
+            let _ = &text[at + 1..];
+        }
+    }
+}
+fn too_far(text: &str) -> &str {
+    let at = text.find(':').unwrap_or(0);
+    &text[at + 2..]
+}
+fn moved(text: &str) -> &str {
+    let at = text.find(':').map_or(0, |i| i + 1);
+    &text[at + 1..]
+}
+fn relative(path: &str, index: usize) -> &str {
+    let end = path.bytes().skip(index).position(|byte| byte == b'/').unwrap_or(0);
+    &path[end + 1..]
+}
+"#;
+
+#[test]
+fn offsets_anchored_on_an_ascii_match_are_boundaries() {
+    let reported: Vec<&str> = lines(&UncheckedByteSlice, "src/a.rs", BOUNDARIES)
+        .into_iter()
+        .map(|line| BOUNDARIES.lines().nth(line - 1).unwrap_or_default().trim())
+        .collect();
+    assert_eq!(
+        reported,
+        [
+            "&text[at + 1..]",
+            "&text[at + 1..]",
+            "let _ = &text[at + 1..];",
+            "&text[at + 2..]",
+            "&text[at + 1..]",
+            "&path[end + 1..]",
+        ]
+    );
+}
