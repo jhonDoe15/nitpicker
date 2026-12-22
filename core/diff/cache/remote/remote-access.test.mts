@@ -9,7 +9,7 @@ describe('workerEnvironment', () => {
   it.each(['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy'])(
     'tells Node to use %s',
     (name) => {
-      expect(workerEnvironment({ [name]: 'http://proxy:3128' }, 'a: b')).toEqual({
+      expect(workerEnvironment('a: b', { [name]: 'http://proxy:3128' })).toEqual({
         [name]: 'http://proxy:3128',
         NODE_USE_ENV_PROXY: '1',
         NITPICKER_CACHE_AUTH_HEADER_VALUE: 'a: b',
@@ -18,7 +18,7 @@ describe('workerEnvironment', () => {
   );
 
   it('asks for no proxy without one', () => {
-    expect(workerEnvironment({ HTTP_PROXY: '' }, undefined)).toEqual({
+    expect(workerEnvironment(undefined, { HTTP_PROXY: '' })).toEqual({
       HTTP_PROXY: '',
       NITPICKER_CACHE_AUTH_HEADER_VALUE: '',
     });

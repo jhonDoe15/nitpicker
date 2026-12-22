@@ -167,7 +167,7 @@ function addWorktree(
   repositoryRoot: string,
   { commitSha, directoryName, cone = [] }: WorktreeRequest,
 ): Worktree {
-  removeStaleWorktrees(repositoryRoot, TEMPORARY_WORKTREE_PREFIX);
+  removeStaleWorktrees((args) => runGit(repositoryRoot, args), TEMPORARY_WORKTREE_PREFIX);
   const temporaryRoot = mkdtempSync(path.join(realTemporaryDirectory(), TEMPORARY_WORKTREE_PREFIX));
   recordOwner(temporaryRoot);
   const worktreeRoot = path.join(temporaryRoot, directoryName);

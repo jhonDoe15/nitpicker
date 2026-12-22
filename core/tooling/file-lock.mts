@@ -50,7 +50,7 @@ function readHolder(lockPath: string): Holder | undefined {
     if (attempt > 0) {
       pause(PARTIAL_READ_WAIT_MS);
     }
-    const [first = '', identity] = readFileSync(lockPath, 'utf8').split('\n');
+    const [first = '', identity] = readFileSync(lockPath, 'utf8').split(/\r?\n/u);
     const pid = parsePid(first);
     if (pid !== undefined) {
       return { pid, identity };
@@ -74,8 +74,8 @@ function createLockFile(lockPath: string, { pid, identityOf }: Required<LockOwne
     `${String(pid)}-${randomBytes(SUFFIX_BYTES).toString('hex')}`,
   );
   const identity = identityOf(pid);
-  const lines = identity === undefined ? [String(pid)] : [String(pid), identity];
-  writeFileSync(written, `${lines.join('\n')}\n`, { flag: 'wx' });
+  const second = identity === undefined ? '' : `${identity}\n`;
+  writeFileSync(written, `${String(pid)}\n${second}`, { flag: 'wx' });
   try {
     linkSync(written, lockPath);
     return true;

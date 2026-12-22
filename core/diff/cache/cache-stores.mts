@@ -180,7 +180,7 @@ export function createHttpStore({
       [WORKER, method, `${root}/${key}.json`, String(timeoutMs)],
       {
         input,
-        env: workerEnvironment(process.env, authHeader),
+        env: workerEnvironment(authHeader),
         maxBuffer: MAX_ENTRY_BYTES,
         timeout: timeoutMs + 3000,
       },

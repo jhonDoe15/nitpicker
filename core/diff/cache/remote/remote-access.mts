@@ -4,8 +4,8 @@ type Environment = Readonly<Record<string, string | undefined>>;
 
 /** The environment of the cache request: Node's `fetch` reads the proxy variables only when told to. */
 export function workerEnvironment(
-  environment: Environment,
   authHeader: string | undefined,
+  environment: Environment = process.env,
 ): Environment {
   const proxied = PROXY_VARIABLES.some((name) => (environment[name] ?? '') !== '');
   return {

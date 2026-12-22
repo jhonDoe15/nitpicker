@@ -193,7 +193,6 @@ type Parallel = {
   readonly stop: AbortSignal;
 };
 
-/** A signal ends the workers first, so no shared checkout is removed while one still uses it. */
 async function runRowsInParallel(
   rows: readonly ProjectRow[],
   { context, capacity, stop }: Parallel,

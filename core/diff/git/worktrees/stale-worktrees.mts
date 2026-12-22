@@ -1,6 +1,5 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { runGit } from '../repository/command.mts';
 import { isProcessAlive, isSameLiveProcess } from '../../../tooling/file-lock.mts';
 import {
   processIdentity,
@@ -11,17 +10,16 @@ import { attempt } from '../../../../shared/values/attempt/attempt.mts';
 const OWNER_FILE = 'owner';
 const LISTED = 'worktree ';
 
-const swept = new Set<string>();
+type Git = (args: readonly string[]) => string;
 
 export function recordOwner(temporaryRoot: string, pid: number = process.pid): void {
-  const lines = [String(pid), processIdentity(pid) ?? '', processNamespace() ?? ''];
-  writeFileSync(path.join(temporaryRoot, OWNER_FILE), lines.join('\n'));
+  const record = `${String(pid)}\n${processIdentity(pid) ?? ''}\n${processNamespace() ?? ''}`;
+  writeFileSync(path.join(temporaryRoot, OWNER_FILE), record);
 }
 
-/** True only when the owner is recorded, ran among these process ids and has ended. */
 function isAbandoned(temporaryRoot: string): boolean {
   const read = attempt(() => readFileSync(path.join(temporaryRoot, OWNER_FILE), 'utf8'));
-  const [first, identity, namespace] = read.ok ? read.value.split('\n') : [];
+  const [first, identity, namespace] = read.ok ? read.value.split(/\r?\n/u) : [];
   const pid = Number(first);
   if (!Number.isInteger(pid) || pid < 1 || namespace !== (processNamespace() ?? '')) {
     return false;
@@ -30,34 +28,29 @@ function isAbandoned(temporaryRoot: string): boolean {
   return !isSameLiveProcess({ pid, identity }, probes);
 }
 
-function removeIfAbandoned(repositoryRoot: string, worktreeRoot: string): void {
+function removeIfAbandoned(git: Git, worktreeRoot: string): void {
   const temporaryRoot = path.dirname(worktreeRoot);
   if (!isAbandoned(temporaryRoot)) {
     return;
   }
   attempt(() => {
-    runGit(repositoryRoot, ['worktree', 'remove', '--force', '--force', worktreeRoot]);
+    git(['worktree', 'remove', '--force', '--force', worktreeRoot]);
     rmSync(temporaryRoot, { recursive: true, force: true });
   });
 }
 
-function removeListed(repositoryRoot: string, prefix: string): void {
-  const listing = runGit(repositoryRoot, ['worktree', 'list', '--porcelain']);
-  for (const line of listing.split('\n')) {
+function removeListed(git: Git, prefix: string): void {
+  for (const line of git(['worktree', 'list', '--porcelain']).split(/\r?\n/u)) {
     const worktreeRoot = line.startsWith(LISTED) ? line.slice(LISTED.length).trim() : '';
     if (path.basename(path.dirname(worktreeRoot)).startsWith(prefix)) {
-      removeIfAbandoned(repositoryRoot, path.normalize(worktreeRoot));
+      removeIfAbandoned(git, path.normalize(worktreeRoot));
     }
   }
 }
 
-/** Removes the temporary worktrees that runs which were killed left registered; once per repository. */
-export function removeStaleWorktrees(repositoryRoot: string, prefix: string): void {
-  if (swept.has(repositoryRoot)) {
-    return;
-  }
-  swept.add(repositoryRoot);
+/** Removes the temporary worktrees that runs which were killed left registered. */
+export function removeStaleWorktrees(git: Git, prefix: string): void {
   attempt(() => {
-    removeListed(repositoryRoot, prefix);
+    removeListed(git, prefix);
   });
 }
