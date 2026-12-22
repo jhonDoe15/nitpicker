@@ -211,6 +211,21 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
       await remote.close();
     }
   });
+  it('publishes the base snapshot of an analyzer that reads the dependencies of the project', async () => {
+    const { remote, execute, repository } = await setup();
+    writeFiles(repository.root, { 'node_modules/demo/index.js': '' });
+    try {
+      const published = await execute(['cache', 'publish'], remote.url, {
+        analyzer: Object.assign(fakeAnalyzer(), { requiresDependencies: true }),
+      });
+
+      expect(published.output.stderrText).toBe('');
+      expect(published.exitCode).toBe(0);
+      expect(await remote.keys()).toHaveLength(1);
+    } finally {
+      await remote.close();
+    }
+  });
   it('publishes the base snapshot of the project the current folder belongs to', async () => {
     const { remote, execute, repository } = await setup();
     const previous = process.cwd();

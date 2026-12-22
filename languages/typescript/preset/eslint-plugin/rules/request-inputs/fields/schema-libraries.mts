@@ -1,6 +1,7 @@
 import type TypeScript from 'typescript';
 import { ts } from '../../typed/typescript-views.mts';
-import { baseIdentifier, importOf, isFromPackage } from '../bindings/ts-nodes.mts';
+import { importOf, isFromPackage } from '../bindings/ts-nodes.mts';
+import { baseIdentifier } from '../../../../../typescript-api/syntax/base-identifier.mts';
 import type { Kind } from '../problem-types.mts';
 
 type SchemaLibrary = {

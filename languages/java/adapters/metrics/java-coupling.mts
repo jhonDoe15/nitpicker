@@ -1,7 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { outerClass as untypedOuterClass } from '../../ingest/class-names.mts';
-import { buildCouplingReport, evaluateCoupling } from '../../../../shared/rules/coupling.mts';
+import {
+  buildCouplingReport,
+  evaluateCoupling,
+} from '../../../../shared/rules/coupling/coupling.mts';
 import {
   featureRoleContract,
   PUBLIC_FACES,

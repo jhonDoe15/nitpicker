@@ -1,6 +1,7 @@
 import { applyFindingExceptions as sharedApplyFindingExceptions } from '../../shared/exceptions/finding-exceptions.mts';
 import { withCanonicalRules } from '../../shared/exceptions/validation.mts';
 import type { ExceptionEntry } from '../../shared/hygiene/check-types.mts';
+import { isExceptionEntry } from '../../shared/hygiene/rules.mts';
 import type { OpenFinding } from '../../shared/values/findings.mts';
 import { fieldOf, listOf, textOf } from '../../shared/values/readers.mts';
 
@@ -25,10 +26,6 @@ export function routable(finding: OpenFinding): RoutableFinding {
     path: textOf(finding['path']),
     identity: textOf(finding['identity']),
   };
-}
-
-function isExceptionEntry(value: unknown): value is ExceptionEntry {
-  return typeof fieldOf(value, 'rule') === 'string' && Array.isArray(fieldOf(value, 'paths'));
 }
 
 export function canonicalExceptions(config: object, key: string | undefined): ExceptionEntry[] {

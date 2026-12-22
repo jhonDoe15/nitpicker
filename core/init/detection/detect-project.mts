@@ -8,7 +8,7 @@ import { type ExistingConfig, existingConfig } from '../files/config-file.mts';
 import { type Detected, describeJvmProject } from './jvm-project.mts';
 import { describeNodeProject } from './node-project.mts';
 import { PROJECT_ROOT, isRootLevelPackage } from './root-level/root-level-package.mts';
-import { languageEntry } from '../../languages/language-table.mts';
+import { DEFAULT_PRESET, languageEntry } from '../../languages/language-table.mts';
 import { entryDescriber } from '../../languages/language-commands.mts';
 import type { InitProject } from '../init-types.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
@@ -22,12 +22,10 @@ type DetectionConfig = {
 const presetMarker: (projectRoot: string) => Detected | undefined = detectedPreset;
 const scriptPresetOf: (config: DetectionConfig, projectRoot: string) => string | undefined =
   scriptProjectPreset;
-const shippedRoots: unknown = typescriptRuntime.sourceRoots;
-const DEFAULT_PRESET = 'typescript';
 const PYTHON = 'python';
 
 function defaultRoots(): string[] {
-  return stringList(shippedRoots) ?? [];
+  return [...typescriptRuntime.sourceRoots];
 }
 
 const layoutOf: (policy: object) => typescriptRuntime.Layout = typescriptRuntime.resolveLayoutFor;

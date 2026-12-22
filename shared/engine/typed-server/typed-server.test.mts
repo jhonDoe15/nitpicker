@@ -172,6 +172,16 @@ describe('typed server', () => {
     expect(memory.events).toEqual(['lease 3072', 'lease 1280', 'release']);
   });
 
+  it('leases its own processes as lasting and the room of a further call as temporary', async () => {
+    const memory = ledger();
+    const lasting = ledger();
+    const marked = { ...memory, acquireLasting: lasting.acquire };
+    const address = await started({ memoryMegabytes: 2560, memory: marked, calls: 4 });
+    await Promise.all([call(address, 'slow'), call(address, 'b')]);
+    expect(lasting.events).toEqual(['lease 3072']);
+    expect(memory.events).toEqual(['lease 1280', 'release']);
+  });
+
   it('runs calls one after another while the ledger has no room for another program', async () => {
     const full: Semaphore = { acquire: () => new Promise(() => undefined) };
     const address = await started({ memory: full, calls: 4 });

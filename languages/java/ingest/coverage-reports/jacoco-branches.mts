@@ -1,5 +1,5 @@
 import { MINIMUM_BRANCH_COVERAGE } from '../../../../shared/policy.mts';
-import { branchCoverageFindings } from '../../../../shared/rules/branch-coverage.mts';
+import { branchCoverageFindings } from '../../../../shared/rules/test-quality/branch-coverage.mts';
 import { enclosingFunctionName } from '../../../../shared/rules/finding-parts.mts';
 import {
   hashIdentity,

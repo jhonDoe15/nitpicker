@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../test-support/fix-test-support.mts';
 import { GUARDED_SAMPLES } from './test-support/guarded-samples.mts';
 import { fixedSamples } from './test-support/sample-project.mts';
+import { DEFAULT_PRESET, loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages([DEFAULT_PRESET]);
 
 const { createGitRepository } = useGitFixtures();
 

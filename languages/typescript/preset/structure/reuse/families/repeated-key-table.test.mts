@@ -109,6 +109,64 @@ describe('repeated-key-table limits', () => {
   });
 });
 
+function setModules(prefix: string, keys: readonly string[], count: number): ProjectFiles {
+  return Object.fromEntries(
+    Array.from({ length: count }, (_, index): [string, string] => [
+      `src/${prefix}${String(index)}/t.ts`,
+      plain(`${prefix.toUpperCase()}${String(index)}`, keys),
+    ]),
+  );
+}
+
+function headGap(files: ProjectFiles): string | undefined {
+  const [message] = keyTables({ 'src/head/head.ts': plain('HEAD', KEYS.slice(0, 3)), ...files })
+    .filter(({ symbol }) => symbol === 'HEAD')
+    .map(({ message: text }) => text);
+  const found = /in (?<others>\d+) other modules.*but has no `(?<missing>[^`]+)`\./u.exec(
+    message ?? '',
+  );
+  return `${found?.groups?.['others']}|${found?.groups?.['missing']}`;
+}
+
+describe('repeated-key-table with several sets of keys', () => {
+  const FOUR = [...KEYS];
+  const FIVE = [...KEYS, 'epsilon'];
+  const OTHER = [...KEYS.slice(0, 3), 'omega'];
+
+  it.each([
+    [
+      'a later set with more modules',
+      setModules('a', FOUR, 4),
+      setModules('b', OTHER, 5),
+      '5',
+      'omega',
+    ],
+    [
+      'an earlier set with more modules',
+      setModules('a', OTHER, 5),
+      setModules('b', FOUR, 4),
+      '5',
+      'omega',
+    ],
+    [
+      'a later set that misses fewer keys',
+      setModules('a', FIVE, 4),
+      setModules('b', FOUR, 4),
+      '4',
+      'delta',
+    ],
+    [
+      'an earlier set that misses fewer keys',
+      setModules('a', FOUR, 4),
+      setModules('b', FIVE, 4),
+      '4',
+      'delta',
+    ],
+  ])('prefers %s', (_, first, second, others, missing) => {
+    expect(headGap({ ...first, ...second })).toBe(`${others}|${missing}`);
+  });
+});
+
 describe('repeated-key-table', () => {
   it('reports the tables that miss a key the other tables spell out', () => {
     const findings = keyTables(fixture('key-tables'));

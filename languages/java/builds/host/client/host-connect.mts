@@ -1,20 +1,18 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, statSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
 import { text } from 'node:stream/consumers';
 import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quietly.mts';
 import { HOST_MAIN_CLASS } from '../config/host-config.mts';
 import { decode, encode } from './wire/host-wire.mts';
+import { evictIdle } from './host-eviction.mts';
 import {
-  BUSY,
   READY,
   SOCKET,
   forgetHost,
   hostFile,
   hostPid,
   isHostProcess,
-  isLeased,
-  readyAge,
   stopHost,
   takeLease,
 } from '../config/host-files.mts';
@@ -28,7 +26,7 @@ type Launch = {
   readonly owner: number;
   readonly maxHosts: number;
 };
-type Job = {
+export type Job = {
   readonly dir: string;
   readonly key: string;
   readonly launch: Launch;
@@ -53,32 +51,6 @@ const STALE_LOCK_MS = 120_000;
 const LOCK = '.lock';
 const HOST_FLAGS = ['-XX:+UseG1GC', '-XX:MaxHeapFreeRatio=30', '-XX:MinHeapFreeRatio=10'];
 
-function liveHosts(job: Job): string[] {
-  const keys = readdirSync(job.dir)
-    .filter((name) => name.endsWith(READY))
-    .map((name) => name.slice(0, -READY.length));
-  const live = keys.filter((key) => isHostProcess(hostPid(job.dir, key)));
-  for (const key of keys.filter((candidate) => !live.includes(candidate))) {
-    forgetHost(job.dir, key);
-  }
-  return live.filter((key) => key !== job.key);
-}
-
-function evictIdle(job: Job): void {
-  const hosts = liveHosts(job);
-  const idle = hosts
-    .filter((key) => !(existsSync(hostFile(job.dir, key, BUSY)) || isLeased(job.dir, key)))
-    .toSorted((left, right) => readyAge(job.dir, left) - readyAge(job.dir, right));
-  let live = hosts.length;
-  for (const key of idle) {
-    if (live < job.launch.maxHosts) {
-      return;
-    }
-    stopHost(job.dir, key);
-    live -= 1;
-  }
-}
-
 function until(done: () => boolean, timeoutMs: number): Promise<boolean> {
   if (done()) {
     return Promise.resolve(true);
@@ -95,10 +67,14 @@ function until(done: () => boolean, timeoutMs: number): Promise<boolean> {
   });
 }
 
+function hasFile(file: string): boolean {
+  return existsSync(file);
+}
+
 async function awaitReady(job: Job, exited: () => boolean): Promise<boolean> {
   const ready = hostFile(job.dir, job.key, READY);
-  await until(() => exited() || existsSync(ready), START_TIMEOUT_MS);
-  return existsSync(ready);
+  await until(() => exited() || hasFile(ready), START_TIMEOUT_MS);
+  return hasFile(ready);
 }
 
 async function startHost(job: Job): Promise<boolean> {
@@ -121,12 +97,12 @@ async function startHost(job: Job): Promise<boolean> {
   return ready;
 }
 
-async function ensureHost(job: Job): Promise<boolean> {
+export async function ensureHost(job: Job): Promise<boolean> {
   const ready = hostFile(job.dir, job.key, READY);
   if (isHostProcess(hostPid(job.dir, job.key))) {
     return true;
   }
-  if (existsSync(ready)) {
+  if (hasFile(ready)) {
     forgetHost(job.dir, job.key);
   }
   const lock = hostFile(job.dir, job.key, LOCK);
@@ -155,7 +131,7 @@ function lockReleased(lock: string): boolean {
 
 async function waitForOther(job: Job, lock: string): Promise<boolean> {
   await until(() => lockReleased(lock), START_TIMEOUT_MS);
-  return existsSync(hostFile(job.dir, job.key, READY)) && isHostProcess(hostPid(job.dir, job.key));
+  return hasFile(hostFile(job.dir, job.key, READY)) && isHostProcess(hostPid(job.dir, job.key));
 }
 
 type Conversation = {
@@ -245,16 +221,18 @@ async function converse(job: Job): Promise<Outcome> {
     : { kind: 'unavailable', reason: 'the host did not start' };
 }
 
-async function converseWhenFree(job: Job): Promise<Outcome> {
+export async function converseWhenFree(job: Job): Promise<Outcome> {
   const deadline = job.endsAt - job.timeoutMs / 2;
-  let outcome = await converse(job);
-  const busy = (): boolean =>
-    job.waitWhenBusy && outcome.kind === 'unavailable' && outcome.reason === 'busy';
-  while (busy() && Date.now() < deadline) {
+  const polls = Array.from({ length: Math.max(0, Math.ceil((deadline - Date.now()) / POLL_MS)) });
+  return await polls.reduce<Promise<Outcome>>(async (pending) => {
+    const outcome = await pending;
+    const busy = job.waitWhenBusy && outcome.kind === 'unavailable' && outcome.reason === 'busy';
+    if (!busy || Date.now() >= deadline) {
+      return outcome;
+    }
     await until(() => false, POLL_MS);
-    outcome = await converse(job);
-  }
-  return outcome;
+    return await converse(job);
+  }, converse(job));
 }
 
 async function exchange(job: Job): Promise<Outcome> {
@@ -274,6 +252,7 @@ async function exchange(job: Job): Promise<Outcome> {
 function jobOf(input: string): Job {
   const value: unknown = JSON.parse(input);
   const launch = fieldOf(value, 'launch');
+  const timeoutMs = numberOr(fieldOf(value, 'timeoutMs'), START_TIMEOUT_MS);
   return {
     dir: textOf(fieldOf(value, 'dir')),
     key: textOf(fieldOf(value, 'key')),
@@ -285,16 +264,22 @@ function jobOf(input: string): Job {
       maxHosts: numberOr(fieldOf(launch, 'maxHosts'), 1),
     },
     request: textsOf(fieldOf(value, 'request')),
-    timeoutMs: numberOr(fieldOf(value, 'timeoutMs'), START_TIMEOUT_MS),
+    timeoutMs,
     waitWhenBusy: fieldOf(value, 'waitWhenBusy') === true,
-    endsAt: Date.now() + numberOr(fieldOf(value, 'timeoutMs'), START_TIMEOUT_MS),
+    endsAt: Date.now() + timeoutMs,
   };
 }
 
-const job = jobOf(await text(process.stdin));
-const lease = takeLease(job.dir, job.key);
-try {
-  process.stdout.write(JSON.stringify(await exchange(job)));
-} finally {
-  removeQuietly(lease);
+async function main(): Promise<void> {
+  const job = jobOf(await text(process.stdin));
+  const lease = takeLease(job.dir, job.key);
+  try {
+    process.stdout.write(JSON.stringify(await exchange(job)));
+  } finally {
+    removeQuietly(lease);
+  }
+}
+
+if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === import.meta.filename) {
+  await main();
 }

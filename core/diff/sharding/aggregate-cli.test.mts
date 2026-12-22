@@ -9,9 +9,9 @@ import { captureOutput } from '../reporting/test-support/output-capture.mts';
 import { analyzer, useShardFixtures, writeShard } from './test-support/shard-fixtures.mts';
 import { fieldOf, parseJson } from '../../../shared/values/readers.mts';
 import { checkoutModuleUrl } from '../../../shared/paths/checkout-module.mts';
-import { loadLanguages } from '../../languages/language-table.mts';
+import { loadLanguages, DEFAULT_PRESET } from '../../languages/language-table.mts';
 
-await loadLanguages(['typescript']);
+await loadLanguages([DEFAULT_PRESET]);
 
 const { createFixture } = useShardFixtures();
 

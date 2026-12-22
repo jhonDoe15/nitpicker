@@ -1144,7 +1144,8 @@ run's server adds, runs each on a thread of its own and writes each answer with 
 of them ask one compiler, started in its JSON-RPC mode (`--api --async`), which takes a question while it still
 works on others; each call has its own channel to it and waits only for its own answers. The first call starts the
 compiler, and later calls wait only for the start; a call that leaves the compiler unfit (a type check that failed
-part way) retires it, and the next call starts another. A call's first snapshot is built from the latest one any
+part way) retires it, and the next call starts another. A compiler that sends nothing for 10 minutes while a question waits is
+stopped, and the call's error says so. A call's first snapshot is built from the latest one any
 call made (`src/typescript/types/shared/`), so the files both programs hold are parsed once, and a snapshot is
 released once no call uses it and a newer one is the latest. When no call has run or waited for 2 s, the server
 asks the compiler to close the project the latest snapshot holds and replaces that snapshot with one that holds none,

@@ -10,6 +10,9 @@ import {
   useGitFixtures,
   writeFiles,
 } from './test-support/fix-test-support.mts';
+import { DEFAULT_PRESET, loadLanguages } from '../../../core/languages/language-table.mts';
+
+await loadLanguages([DEFAULT_PRESET]);
 
 const { createGitRepository } = useGitFixtures();
 const NAME = 'src/a.ts';
@@ -55,7 +58,7 @@ async function fixWith(
   const result = await fixWorkingTree(
     fixOptions(repository.root, {
       headPolicy: { exclude: [], conventions: {} },
-      config: { preset: 'typescript' },
+      config: { preset: DEFAULT_PRESET },
       selectedRules: rules,
       executeFixCommand: (invocation: FixInvocation) => {
         if (operationOf(invocation) !== 'eslint-fix') {

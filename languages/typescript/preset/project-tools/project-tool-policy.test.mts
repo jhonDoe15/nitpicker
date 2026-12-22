@@ -16,6 +16,9 @@ import {
 } from './project-config-files.mts';
 import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
+import { DEFAULT_PRESET, loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages([DEFAULT_PRESET]);
 
 type Settings = {
   precedence?: string[];

@@ -1,3 +1,4 @@
+import { DEFAULT_PRESET, loadLanguages } from '../languages/language-table.mts';
 import { runCli } from '../cli.mts';
 import { PACKAGE_ROOT } from '../tooling/tool-resolution.mts';
 import { captureOutput } from '../diff/reporting/test-support/output-capture.mts';
@@ -134,7 +135,11 @@ export async function checkoutOutput(
     .replaceAll(`${links.repositoryUrl}/blob/${LATEST_RELEASE_TAG}/`, `${links.tagRoot}/`);
 }
 
-export function installedHelpText(links: InstalledLinks, projectRoot: string): string {
+export async function installedHelpText(
+  links: InstalledLinks,
+  projectRoot: string,
+): Promise<string> {
+  await loadLanguages([DEFAULT_PRESET]);
   return usageText({
     analyzers: projectAnalyzers({ options: {}, environment: {}, currentProjectRoot: projectRoot }),
     referenceUrl: `${links.tagRoot}/docs/usage.md`,

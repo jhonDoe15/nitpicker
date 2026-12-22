@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { applySkillSection, applySnippetSections } from '../core/skills/fix-loop.mts';
 import { SLOTS } from '../core/skills/fix-loop-slots.mts';
-import { applyGeneratedBlock, applyJscpdMode } from '../shared/checks-catalog.mts';
+import { applyGeneratedBlock, applyJscpdMode } from '../shared/reference/build/checks-catalog.mts';
 import { applyExamples } from './docs-examples/render.mts';
 import { applyActionReference } from './action-inputs.mts';
 import { applySupportMatrix } from './platforms/support-matrix.mts';

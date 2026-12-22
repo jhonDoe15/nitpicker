@@ -6,7 +6,7 @@ import { packageVersion } from '../../help/package-version.mts';
 import { inspectRepository } from '../../projects/plan/inspect.mts';
 import * as expected from '../test-support/monorepo-expected.mts';
 import { init, readText, useProjects } from '../test-support/projects.mts';
-import { loadAllLanguages } from '../../languages/language-table.mts';
+import { loadAllLanguages, DEFAULT_PRESET } from '../../languages/language-table.mts';
 
 await loadAllLanguages();
 
@@ -56,7 +56,7 @@ describe('init at the top of a repository with several projects', () => {
       projects: [
         { path: 'api', preset: 'python' },
         { path: 'service', preset: 'java' },
-        { path: 'web', preset: 'typescript' },
+        { path: 'web', preset: DEFAULT_PRESET },
       ],
     });
     expect(
@@ -67,7 +67,7 @@ describe('init at the top of a repository with several projects', () => {
     expect(presetsOf(root)).toEqual([
       { folder: 'api', preset: 'python', configError: undefined },
       { folder: 'service', preset: 'java', configError: undefined },
-      { folder: 'web', preset: 'typescript', configError: undefined },
+      { folder: 'web', preset: DEFAULT_PRESET, configError: undefined },
     ]);
     expect(normalized(readText(root, WORKFLOW))).toBe(lines(expected.POLYGLOT_WORKFLOW));
     expect(normalized(result.stdoutText)).toBe(lines(expected.POLYGLOT_OUTPUT));
@@ -151,7 +151,7 @@ describe('init at the top of a repository with several projects', () => {
     const result = await init(root);
 
     expect(JSON.parse(readText(root, 'examples/app/nitpicker.config.json'))).toEqual({
-      preset: 'typescript',
+      preset: DEFAULT_PRESET,
       layout: { sourceRoots: ['components'] },
     });
     expect(JSON.parse(readText(root, 'examples/top/nitpicker.config.json'))).toEqual({
@@ -177,10 +177,10 @@ describe('init at the top of a repository with several projects', () => {
     expect(JSON.parse(readText(root, 'nitpicker.config.json'))).toEqual({
       projects: [
         { path: '.', preset: 'java' },
-        { path: '.', preset: 'typescript' },
+        { path: '.', preset: DEFAULT_PRESET },
       ],
     });
-    expect(presetsOf(root).map(({ preset }) => preset)).toEqual(['java', 'typescript']);
+    expect(presetsOf(root).map(({ preset }) => preset)).toEqual(['java', DEFAULT_PRESET]);
     expect([result.exitCode, again.exitCode]).toEqual([0, 0]);
     expect(result.stdoutText.split('\n').filter((line) => line.startsWith('.@'))).toEqual([
       '.@java: Java, Maven (preset "java")',

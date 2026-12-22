@@ -1,5 +1,5 @@
 import { DEFAULT_CRAP_SCORE_LIMIT } from '../policy.mts';
-import { crapFindings } from '../rules/crap.mts';
+import { crapFindings } from '../rules/test-quality/crap.mts';
 import {
   type OccurrenceCounter,
   declarationLine,

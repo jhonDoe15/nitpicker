@@ -1,11 +1,11 @@
-import { RULE_IDS } from '../policy.mts';
-import { metricFindings, summaryMetrics } from './finding-parts.mts';
-import type { Finding } from '../values/findings.mts';
-import { fieldOf, fieldsOf, listOf, textOf } from '../values/readers.mts';
-import type { CouplingReport, ReportedPackage } from './typed/coupling-report-types.mts';
-import { reportedDirection } from './coupling/reported-direction.mts';
-import { connectedComponentSizes } from './coupling/components.mts';
-import { rounded, stabilityDirections } from './stability/stability-direction.mts';
+import { RULE_IDS } from '../../policy.mts';
+import { metricFindings, summaryMetrics } from '../finding-parts.mts';
+import type { Finding } from '../../values/findings.mts';
+import { fieldOf, fieldsOf, listOf, textOf } from '../../values/readers.mts';
+import type { CouplingReport, ReportedPackage } from '../typed/coupling-report-types.mts';
+import { reportedDirection } from './reported-direction.mts';
+import { connectedComponentSizes } from './components.mts';
+import { rounded, stabilityDirections } from '../stability/stability-direction.mts';
 
 type StabilityInput = Parameters<typeof stabilityDirections>[0];
 type Edge = {

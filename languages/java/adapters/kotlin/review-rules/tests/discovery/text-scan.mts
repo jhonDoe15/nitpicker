@@ -53,6 +53,14 @@ export function remembered(scanned: TextSource, key: string, build: () => unknow
   return memo.get(key);
 }
 
+export function rememberedMatches<Found>(
+  scanned: TextSource,
+  { key, keyword }: { readonly key: string; readonly keyword: RegExp },
+  found: (match: RegExpExecArray) => Found[],
+): Found[] {
+  return remembered(scanned, key, () => [...scanned.code.matchAll(keyword)].flatMap(found));
+}
+
 export function execAt(code: string, pattern: RegExp, at: number): RegExpExecArray | undefined {
   const sticky = new RegExp(pattern.source, 'y');
   sticky.lastIndex = at;

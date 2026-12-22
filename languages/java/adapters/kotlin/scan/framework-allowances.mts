@@ -1,6 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathInside } from '../../../../../shared/filesystem.mts';
+import { cachedSources } from '../../../../../shared/values/caching/cached-sources.mts';
 import { listEntriesOf, MERGED_LISTS } from '../detekt/detekt-lists.mts';
 import { ONE_WAY_RULES } from '../rules/kotlin-rules.mts';
 import { lineText, scanKotlinSource } from './kotlin-source.mts';
@@ -67,18 +68,6 @@ function isMainOnlyInTest(finding: FrameworkFinding, testRoots: string[]): boole
   return isMainOnly(finding) && testRoots.some((root) => finding.path.startsWith(`${root}/`));
 }
 
-function sourceReader(projectRoot: string): SourceOf {
-  const scans = new Map<string, Scanned | undefined>();
-  return (file: string) => {
-    if (!scans.has(file)) {
-      const absolute = pathInside(projectRoot, file);
-      const exists = absolute !== undefined && existsSync(absolute);
-      scans.set(file, exists ? scanKotlinSource(readFileSync(absolute, 'utf8')) : undefined);
-    }
-    return scans.get(file);
-  };
-}
-
 function isAllowed(finding: FrameworkFinding, source: SourceOf, spring: boolean): boolean {
   if (finding.rule === FORBIDDEN_CALL && finding.message.includes(ENVIRONMENT)) {
     const scanned = source(finding.path);
@@ -115,7 +104,7 @@ export function withFrameworkAllowances<Finding extends FrameworkFinding>(
   findings: Finding[],
   { projectRoot, spring, testRoots = [] }: AllowanceOptions,
 ): Finding[] {
-  const source = sourceReader(projectRoot);
+  const source = cachedSources((file) => pathInside(projectRoot, file), scanKotlinSource);
   const sleepLines = sleepLinesIn(findings);
   return findings.filter(
     (finding) =>

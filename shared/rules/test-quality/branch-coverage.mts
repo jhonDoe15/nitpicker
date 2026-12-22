@@ -1,8 +1,8 @@
-import { MESSAGES, MINIMUM_BRANCH_COVERAGE, RULE_IDS, renderMessage } from '../policy.mts';
-import type { Finding } from '../values/findings.mts';
-import { numberOr, textOf, textsOf } from '../values/readers.mts';
-import { positiveInteger } from './finding-parts.mts';
-import { exceptionRoute } from '../exceptions/rule-names.mts';
+import { MESSAGES, MINIMUM_BRANCH_COVERAGE, RULE_IDS, renderMessage } from '../../policy.mts';
+import type { Finding } from '../../values/findings.mts';
+import { numberOr, textOf, textsOf } from '../../values/readers.mts';
+import { positiveInteger } from '../finding-parts.mts';
+import { exceptionRoute } from '../../exceptions/rule-names.mts';
 
 type Branch = {
   readonly path?: unknown;

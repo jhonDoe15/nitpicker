@@ -34,7 +34,7 @@ const CATALOG_FILES: readonly string[] = [
 ];
 const NON_EMITTING_FILES: readonly RegExp[] = [
   /^shared\/policy\.mts$/u,
-  /^shared\/checks-catalog\.mts$/u,
+  /^shared\/reference\/build\/checks-catalog\.mts$/u,
   /^shared\/project-rules\//u,
   /^shared\/config\.mts$/u,
   /^shared\/messages\//u,

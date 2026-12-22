@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { readOptional } from '../../../../shared/filesystem.mts';
 import { RULE_IDS } from '../../../../shared/policy.mts';
 import {
   type TestRunTime,
@@ -31,13 +31,6 @@ type Retime = (
 ) => Promise<ReadonlyMap<string, number>>;
 
 const SLOW_TEST_TOOL = 'test-runtime';
-
-function readOptional(root: string | undefined, file: string): string | undefined {
-  const absolute = root === undefined ? undefined : path.join(root, file);
-  return absolute !== undefined && existsSync(absolute)
-    ? readFileSync(absolute, 'utf8')
-    : undefined;
-}
 
 function matchedCalls(file: string, text: string, name: string): TestCall[] {
   const matched = testCallsOf(file, text).filter((call) => call.matcher.test(name));

@@ -119,3 +119,9 @@ describe('clones of declarations only', () => {
     expect(isBoilerplate(['', '  '], 'python')).toBe(false);
   });
 });
+
+describe('a syntax without patterns', () => {
+  it.each(['cobol', ''])('is refused for %j', (syntax) => {
+    expect(() => isBoilerplate(['x'], syntax)).toThrow(new TypeError(`Unknown syntax ${syntax}`));
+  });
+});

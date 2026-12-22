@@ -27,11 +27,6 @@ const VALUE_STARTS: Readonly<Record<string, string>> = {
   async: FUNCTION,
   function: FUNCTION,
 };
-const GROUP_KINDS: Readonly<Record<string, string>> = {
-  '(': FUNCTION,
-  '[': 'array',
-  '{': 'object',
-};
 
 function isGroup(item: Item | undefined): item is Group {
   return typeof item === 'object';
@@ -39,16 +34,19 @@ function isGroup(item: Item | undefined): item is Group {
 
 function groupTree(tokens: readonly string[]): Group {
   const root: Group = { open: '', items: [], start: 0, end: tokens.length };
-  const stack = [root];
+  const parents: Group[] = [];
+  let current = root;
   for (const [index, token] of tokens.entries()) {
-    const current = stack.at(-1) ?? root;
+    const parent = parents.at(-1);
     if (PAIRS[token] !== undefined) {
       const group: Group = { open: token, items: [], start: index, end: tokens.length };
       current.items.push(group);
-      stack.push(group);
-    } else if (CLOSERS.has(token) && stack.length > 1) {
+      parents.push(current);
+      current = group;
+    } else if (CLOSERS.has(token) && parent !== undefined) {
       current.end = index;
-      stack.pop();
+      parents.pop();
+      current = parent;
     } else {
       current.items.push(token);
     }
@@ -95,12 +93,19 @@ function keyText(item: Item | undefined): string | undefined {
   return NAME_KEY.test(text) ? text : undefined;
 }
 
-function valueKind(value: Item | undefined): string {
-  if (isGroup(value)) {
-    return GROUP_KINDS[value.open] ?? NAME;
+function groupKind(open: string): string {
+  if (open === '(') {
+    return FUNCTION;
   }
+  return open === '[' ? 'array' : 'object';
+}
+
+function valueKind(value: Item | undefined): string {
   if (value === undefined) {
     return NAME;
+  }
+  if (isGroup(value)) {
+    return groupKind(value.open);
   }
   if (STRING_TOKEN.test(value)) {
     return 'string';
@@ -108,12 +113,18 @@ function valueKind(value: Item | undefined): string {
   return NUMBER_TOKEN.test(value) ? 'number' : (VALUE_STARTS[value] ?? NAME);
 }
 
-function entryOf(parts: readonly Item[]): Entry {
+function keyAndRest(parts: readonly Item[]): {
+  readonly key: string | undefined;
+  readonly rest: readonly Item[];
+} {
   const [first, second] = parts;
   const isAccessor =
     typeof first === 'string' && ACCESSORS.has(first) && typeof second === 'string';
-  const rest = parts.slice(isAccessor ? 2 : 1);
-  const key = keyText(isAccessor ? second : first);
+  return { key: keyText(isAccessor ? second : first), rest: parts.slice(isAccessor ? 2 : 1) };
+}
+
+function entryOf(parts: readonly Item[]): Entry {
+  const { key, rest } = keyAndRest(parts);
   if (rest[0] !== ':') {
     return { key, kind: isGroup(rest[0]) ? FUNCTION : NAME };
   }

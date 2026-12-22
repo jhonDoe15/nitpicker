@@ -9,7 +9,7 @@ import {
   type MonorepoRun,
 } from '../../test-support/monorepo-harness.mts';
 import { manifest } from '../../test-support/package-manifest.mts';
-import { loadLanguages } from '../../../../languages/language-table.mts';
+import { loadLanguages, DEFAULT_PRESET } from '../../../../languages/language-table.mts';
 
 await loadLanguages(['java', 'python', 'go']);
 
@@ -201,7 +201,7 @@ describe('one folder gated by two presets', () => {
       'nitpicker.config.json': JSON.stringify({
         projects: [
           { path: '.', preset: 'java' },
-          { path: '.', preset: 'typescript' },
+          { path: '.', preset: DEFAULT_PRESET },
         ],
       }),
       ...projectFiles('.', {

@@ -15,7 +15,7 @@ import { analyzerNamed } from './test-support/analyzer-access.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
 import { describeConfigOverrides } from './config.mts';
 import { validateConfig } from './validate.mts';
-import { loadAllLanguages } from '../languages/language-table.mts';
+import { loadAllLanguages, DEFAULT_PRESET } from '../languages/language-table.mts';
 
 await loadAllLanguages();
 
@@ -109,7 +109,7 @@ describe('configureAnalyzers', () => {
   });
 
   it('leaves the mutation analyzer of another preset alone', () => {
-    const config = { preset: 'typescript', exclude: ['gen/**'] };
+    const config = { preset: DEFAULT_PRESET, exclude: ['gen/**'] };
 
     const configured = configureAnalyzers(packageAnalyzers, config, {
       headPolicy: resolveHeadPolicy(config),
@@ -162,7 +162,7 @@ describe('the baseline moves file', () => {
   }
 
   it('reaches the TypeScript structure analyzer, whose sibling-copy-edit reads the base', () => {
-    const args = configuredArguments('typescript', packageAnalyzers, 'structure');
+    const args = configuredArguments(DEFAULT_PRESET, packageAnalyzers, 'structure');
 
     expect(args.slice(-4)).toEqual([
       '--baseline-root',

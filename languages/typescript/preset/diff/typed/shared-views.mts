@@ -1,4 +1,4 @@
-import { withLegacyInventory as untypedWithLegacyInventory } from '../../../../../shared/legacy-inventory.mts';
+import { withLegacyInventory as untypedWithLegacyInventory } from '../../../../../shared/inventory/legacy-inventory.mts';
 import { sourceInputs as untypedSourceInputs } from '../../../../../shared/input-sets/inputs.mts';
 import type { PackageAnalyzer } from './analyzer-types.mts';
 

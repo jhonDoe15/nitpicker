@@ -1,7 +1,7 @@
-import { DUPLICATES_MODE, LANGUAGES, RULES } from './policy.mts';
-import { presetTitle, type PresetId } from './languages/presets.mts';
-import { largest } from './lists/lists.mts';
-import type { ColumnedRule } from './project-rules/typed/rule-types.mts';
+import { DUPLICATES_MODE, LANGUAGES, RULES } from '../../policy.mts';
+import { presetTitle, type PresetId } from '../../languages/presets.mts';
+import { largest } from '../../lists/lists.mts';
+import type { ColumnedRule } from '../../project-rules/typed/rule-types.mts';
 
 const ENFORCEMENT_TEXT: Readonly<Record<string, string>> = {
   true: 'enforced',
@@ -39,6 +39,10 @@ function notApplicableNotes(): string {
 export const GENERATED_BLOCK_START = '<!-- generated:custom-rules begin (npm run gen:checks) -->';
 export const GENERATED_BLOCK_END = '<!-- generated:custom-rules end -->';
 
+function escapedPipes(text: string): string {
+  return text.replaceAll('|', '\\|');
+}
+
 export function renderCustomRulesTable(): string {
   const header = [
     'Rule',
@@ -49,8 +53,8 @@ export function renderCustomRulesTable(): string {
   const body = RULES.map((rule): string[] => [
     `\`${rule.id}\``,
     `\`${rule.check}\``,
-    rule.limit,
-    ...LANGUAGES.map((language) => cellText(rule, language)),
+    escapedPipes(rule.limit),
+    ...LANGUAGES.map((language) => escapedPipes(cellText(rule, language))),
   ]);
   const widths = header.map((title, column) =>
     largest([title.length, ...body.map((row) => (row[column] ?? '').length)]),

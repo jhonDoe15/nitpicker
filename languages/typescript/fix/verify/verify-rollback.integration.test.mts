@@ -9,6 +9,9 @@ import {
   useGitFixtures,
   writeFiles,
 } from '../test-support/fix-test-support.mts';
+import { DEFAULT_PRESET, loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages([DEFAULT_PRESET]);
 
 const { createGitRepository } = useGitFixtures();
 const SOURCE = "/** Gets the user name. */\nexport function getUserName() {\n  return 'a';\n}\n";
@@ -21,7 +24,7 @@ async function fixTopic(analyzeFixes: (request: unknown, root: string) => unknow
   const result = await fixWorkingTree(
     fixOptions(repository.root, {
       headPolicy: { exclude: [], conventions: {} },
-      config: { preset: 'typescript' },
+      config: { preset: DEFAULT_PRESET },
       executeFixCommand: (invocation) =>
         operationOf(invocation) === 'knip-fix' ? { status: 0, stdout: '', stderr: '' } : undefined,
       analyzeFixes: (request: unknown) => analyzeFixes(request, repository.root),
