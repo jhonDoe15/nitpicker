@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { modelDepth } from '../../../../../shared/engine/model/model-depth.mts';
 import { globMatcher, toPosix } from '../../unused-api/test-only/typed/layout-views.mts';
 import { publicEntryGlobs } from '../../unused-api/workspace/entries.mts';
@@ -13,6 +14,27 @@ type Request = {
   readonly environment: NodeJS.ProcessEnv;
 };
 
+const LIBRARY_FIELDS = ['exports', 'types', 'typings', 'module'];
+
+type Listed = { readonly files: readonly string[]; readonly projectRoot: string };
+
+function filesNamed(globs: readonly string[], { files, projectRoot }: Listed): string[] {
+  const matchers = globs.map((glob) => globMatcher(toPosix(glob)));
+  return files.filter((file) =>
+    matchers.some((matcher) => matcher.test(toPosix(path.join(projectRoot, file)))),
+  );
+}
+
+function entriesOf(entry: PackagesInfo['packages'][number], listed: Listed, layout: DesignLayout) {
+  const declared = filesNamed(publicEntryGlobs(entry, layout), listed);
+  if (declared.length > 0) {
+    return { entries: declared, unmapped: false };
+  }
+  const index = filesNamed(publicEntryGlobs({ ...entry, manifest: {} }, layout), listed);
+  const library = LIBRARY_FIELDS.some((field) => fieldOf(entry.manifest, field) !== undefined);
+  return { entries: index, unmapped: index.length === 0 && library };
+}
+
 function workspacePackages(
   files: readonly string[],
   { projectRoot, packagesInfo, layout }: Request,
@@ -25,11 +47,7 @@ function workspacePackages(
     if (dir === '..' || dir.startsWith('../')) {
       return [];
     }
-    const matchers = publicEntryGlobs(entry, layout).map((glob) => globMatcher(toPosix(glob)));
-    const entries = files.filter((file) =>
-      matchers.some((matcher) => matcher.test(toPosix(path.join(projectRoot, file)))),
-    );
-    return [{ name: entry.name, dir, entries }];
+    return [{ name: entry.name, dir, ...entriesOf(entry, { files, projectRoot }, layout) }];
   });
 }
 

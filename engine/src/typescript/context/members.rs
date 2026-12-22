@@ -3,6 +3,7 @@ use crate::context::{Member, MemberKind, Shape, Type, TypeKind, Visibility};
 use crate::typescript::ParsedFile;
 use oxc_ast::ast::{Class, ClassElement, Expression, Function, MethodDefinition, MethodDefinitionKind};
 use oxc_ast::ast::{MethodDefinitionType, ObjectExpression, ObjectPropertyKind, PropertyDefinition, PropertyKey};
+use oxc_ast::ast::PropertyDefinitionType;
 use oxc_ast::ast::{PropertyKind, Statement, TSAccessibility, TSTypeName};
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::GetSpan;
@@ -30,6 +31,12 @@ impl<'a> Visit<'a> for Count {
         self.0 += u32::from(!silent);
         walk::walk_statement(self, it);
     }
+}
+
+pub fn statements_within(value: &Expression) -> u32 {
+    let mut count = Count(0);
+    count.visit_expression(value);
+    count.0
 }
 
 pub fn statements_in(statement: &Statement) -> u32 {
@@ -85,9 +92,7 @@ pub fn variable(reader: &Reader, name: &str, value: Option<&Expression>, constan
     }
     let mut member = unit(name, MemberKind::Field, reader.line(start));
     if let Some(value) = value {
-        let mut count = Count(0);
-        count.visit_expression(value);
-        member.statements = 1 + count.0;
+        member.statements = 1 + statements_within(value);
     }
     member.shape = if constant { Shape::Constant } else { Shape::Body };
     member
@@ -170,6 +175,7 @@ fn property(reader: &Reader, property: &PropertyDefinition) -> Member {
     let name = key_name(&property.key);
     let constant = property.readonly;
     let mut member = variable(reader, &name, property.value.as_ref(), constant, property.span.start);
+    member.is_abstract = property.r#type == PropertyDefinitionType::TSAbstractPropertyDefinition;
     if property.value.is_none() && constant {
         member.shape = Shape::Constant;
     }

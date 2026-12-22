@@ -19,6 +19,8 @@ pub struct Package {
     pub dir: String,
     #[serde(default)]
     pub entries: Vec<String>,
+    #[serde(default)]
+    pub unmapped: bool,
 }
 
 type Read = Result<module::Module, (Value, String)>;
@@ -31,19 +33,31 @@ fn folder(file: &str) -> String {
     file.rsplit_once('/').map_or_else(|| "./".to_string(), |(folder, _)| format!("{folder}/"))
 }
 
-fn published<'p>(file: &str, packages: &'p [Package]) -> Option<&'p Package> {
-    let owner = packages.iter().filter(|package| under(file, &package.dir)).max_by_key(|package| package.dir.len());
-    owner.filter(|package| !package.entries.is_empty())
+fn owner<'p>(file: &str, packages: &'p [Package]) -> Option<&'p Package> {
+    packages.iter().filter(|package| under(file, &package.dir)).max_by_key(|package| package.dir.len())
 }
 
-fn package_of(file: &str, packages: &[Package]) -> String {
-    published(file, packages).map_or_else(|| folder(file), |package| package.name.clone())
+fn unit<'p>(file: &str, packages: &'p [Package], published: &HashSet<&str>) -> Option<&'p Package> {
+    owner(file, packages).filter(|package| published.contains(package.name.as_str()))
 }
 
-fn read(project: &Path, relative: &str, packages: &[Package]) -> Read {
-    let package = package_of(relative, packages);
+fn published<'p>(packages: &'p [Package], modules: &[module::Module], lost: &[String]) -> HashSet<&'p str> {
+    let exporting: HashSet<&str> = modules
+        .iter()
+        .filter(|module| !module.exports.is_empty())
+        .map(|module| module.units.file.as_str())
+        .chain(lost.iter().map(String::as_str))
+        .collect();
+    packages
+        .iter()
+        .filter(|package| package.unmapped || package.entries.iter().any(|entry| exporting.contains(entry.as_str())))
+        .map(|package| package.name.as_str())
+        .collect()
+}
+
+fn read(project: &Path, relative: &str) -> Read {
     let lost = |detail: &str| {
-        Err((report::fact_hand_back(relative, Reason::Unparsed, Some(detail)), package.clone()))
+        Err((report::fact_hand_back(relative, Reason::Unparsed, Some(detail)), relative.to_string()))
     };
     if !crate::context::command::inside(relative) {
         return lost("outside the project");
@@ -55,7 +69,7 @@ fn read(project: &Path, relative: &str, packages: &[Package]) -> Read {
             if file.panicked || !file.errors.is_empty() {
                 return Err(file.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));
             }
-            Ok(module::of(file, relative, package.clone()))
+            Ok(module::of(file, relative))
         })
     });
     match parsed.and_then(|module| module) {
@@ -65,28 +79,35 @@ fn read(project: &Path, relative: &str, packages: &[Package]) -> Read {
 }
 
 pub fn model(project: &Path, names: &[String], packages: &[Package]) -> Model {
-    let read: Vec<Read> = names.par_iter().map(|relative| read(project, relative, packages)).collect();
+    let read: Vec<Read> = names.par_iter().map(|relative| read(project, relative)).collect();
     let mut modules = Vec::new();
     let mut hand_backs = Vec::new();
-    let mut incomplete = HashSet::new();
+    let mut lost = Vec::new();
     for result in read {
         match result {
             Ok(module) => modules.push(module),
-            Err((hand_back, package)) => {
+            Err((hand_back, file)) => {
                 hand_backs.push(hand_back);
-                incomplete.insert(package);
+                lost.push(file);
             }
         }
     }
-    let entries = modules
-        .iter()
-        .filter_map(|module| published(&module.units.file, packages))
-        .flat_map(|package| package.entries.iter().cloned())
-        .collect();
+    let published = published(packages, &modules, &lost);
+    let name = |file: &str| unit(file, packages, &published).map_or_else(|| folder(file), |found| found.name.clone());
+    let mut incomplete: HashSet<String> = lost.iter().map(|file| name(file)).collect();
+    incomplete.extend(packages.iter().filter(|package| package.unmapped).map(|package| package.name.clone()));
+    for module in &mut modules {
+        module.units.package = name(&module.units.file);
+    }
     let folders: HashSet<String> = modules
         .iter()
-        .filter(|module| published(&module.units.file, packages).is_none())
+        .filter(|module| unit(&module.units.file, packages, &published).is_none())
         .map(|module| module.units.file.clone())
+        .collect();
+    let entries = packages
+        .iter()
+        .filter(|package| published.contains(package.name.as_str()))
+        .flat_map(|package| package.entries.iter().cloned())
         .collect();
     surface::publish(project, &mut modules, &entries, &folders);
     Model { units: modules.into_iter().map(|module| module.units).collect(), hand_backs, incomplete }

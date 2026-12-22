@@ -1,15 +1,16 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { EngineHooks } from '../engine-run.mts';
 import { fieldOf, listOf } from '../../values/readers.mts';
+import { removeQuietly } from '../../values/cleanup/remove-quietly.mts';
 import { type EngineFactsRequest, engineFacts } from './engine-facts.mts';
 
-/** A workspace package and the files its entries name, both relative to the analyzed project. */
 export type ModelPackage = {
   readonly name: string;
   readonly dir: string;
   readonly entries: readonly string[];
+  readonly unmapped?: boolean;
 };
 
 export type ModelDepthRequest = EngineFactsRequest & {
@@ -35,6 +36,6 @@ export function modelDepth(
     }
     return listOf(fieldOf(engineFacts(command, { ...request, files }, hooks), 'depth'));
   } finally {
-    rmSync(work, { recursive: true, force: true });
+    removeQuietly(work);
   }
 }

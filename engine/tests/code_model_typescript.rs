@@ -109,6 +109,26 @@ fn reads_the_shape_of_each_member() {
 }
 
 #[test]
+fn judges_a_package_whose_entry_exports_nothing_by_folder() {
+    let model = model();
+    assert_eq!(row(&model, "packages/app/src/jobs/")["interfaceMembers"], 1);
+    assert!(model["depth"].as_array().expect("depth").iter().all(|row| row["package"] != "app"));
+}
+
+#[test]
+fn leaves_a_package_with_unknown_entries_unjudged() {
+    let model = model();
+    let rows = model["depth"].as_array().expect("depth");
+    assert!(rows.iter().all(|row| row["package"] != "built" && row["package"] != "packages/built/src/"));
+}
+
+#[test]
+fn counts_the_statements_inside_a_curried_function() {
+    let model = model();
+    assert_eq!(member(&model, "src/curried/guards.ts", "guard")["statements"], 5);
+}
+
+#[test]
 fn hands_back_a_file_the_parser_rejects() {
     let model = model();
     assert_eq!(model["handBacks"][0]["file"], "src/broken/broken.ts");

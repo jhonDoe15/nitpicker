@@ -665,7 +665,7 @@ project-relative files (one per line) and writes the header every engine output 
   providers). The members, shapes and visibility below are Java's; [TypeScript](#typescript-in-the-code-model)
   says where it differs.
 - `units`: one entry per file, `{ file, package, types }`. A type is `{ name, kind, line, visibility, data,
-supertypes, members }`: `kind` is `class`, `interface`, `enum`, `record` or `annotation`; `data` is true for
+supertypes, members }`: `kind` is `class`, `interface`, `enum`, `record`, `annotation` or `module` (TypeScript only); `data` is true for
   records, enums, annotations and classes that extend a type named `*Exception`, `*Error` or `*Throwable`;
   `supertypes` holds the simple names of the `extends` and `implements` clauses, without type arguments. Nested
   member types are types of their own, after their owner; local and anonymous classes, lambdas and the bodies of
@@ -718,15 +718,20 @@ row.
   project, with `dir` and the `entries` files relative to it. A file belongs to the package of the longest `dir` that
   holds it. A package is one unit, named `name`, when one of its entry files has an export; every other file belongs
   to its folder, named with a trailing `/` (`./` for the project root). Node sends the list only for a workspace (two
-  or more packages), with the entries `publicEntryGlobs` names.
+  or more packages), with the entries `publicEntryGlobs` names, or else the `index` source. A package that declares
+  `exports`, `types`, `typings` or `module` and has neither (its entries are build output) is sent as `unmapped`: it
+  stays one unit and gets no row, since what it shows is unknown.
 - **Visibility.** In a folder, every export of its files is `exported`. In a package, what the entry files export is,
   followed through `export ... from`, `export *` and re-exported imports, resolved as the TypeScript compiler does;
-  a re-export that leaves the listed files is not followed. `private` and `#` members are `hidden`; `protected`
+  a re-export that leaves the listed files is not followed, nor is one written with a `package.json` `imports`
+  name (`#...`) or the package's own name. `private` and `#` members are `hidden`; `protected`
   ones count as public. CommonJS `module.exports` is not read, so such files export nothing.
 - **Types and members.** A class is a `class`; so is an object literal that holds functions. The top-level
   functions and variables of a file are the members of one `module` type with an empty name; its other statements
-  are one `initializer`. Interfaces and type aliases are left out. `statements` counts an arrow function's
-  expression body as 1. `overrides` is the `override` keyword and `entry` is a decorator. A class that extends a
+  are one `initializer`. Interfaces, type aliases, enums and namespaces are left out. `statements` counts an arrow function's
+  expression body as 1 plus the statements of the functions inside it. Without interfaces in the model, a member
+  with `override` never counts in the interface, and a member that implements an interface without the keyword
+  does. `overrides` is the `override` keyword and `entry` is a decorator. A class that extends a
   class named `*Error` or `*Exception` is `data`. Overload signatures are not members.
 - **Shapes.** As above, with these differences: a field is `this.<name>` or a name the module binds (an import or a
   top-level declaration) that no parameter hides; a `pass-through` calls such a name, a member of one, `this` or

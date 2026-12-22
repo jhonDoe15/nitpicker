@@ -1,4 +1,4 @@
-use super::members::{Reader, statements_in};
+use super::members::{Reader, statements_in, statements_within};
 use crate::context::Shape;
 use oxc_ast::ast::{Argument, ArrowFunctionBody, AssignmentTarget, BindingPattern, CallExpression};
 use oxc_ast::ast::{Expression, FormalParameters, Function, Statement};
@@ -57,7 +57,7 @@ impl<'b, 'a> Callable<'b, 'a> {
     pub fn statements(&self) -> u32 {
         match &self.body {
             Body::None => 0,
-            Body::Value(_) => 1,
+            Body::Value(value) => 1 + statements_within(value),
             Body::Statements(statements) => statements
                 .iter()
                 .map(|statement| {
@@ -173,6 +173,12 @@ pub fn method(reader: &Reader, callable: &Callable) -> Shape {
     }
 }
 
+fn calls_super(statement: &Statement) -> bool {
+    let Statement::ExpressionStatement(only) = statement else { return false };
+    let Expression::CallExpression(call) = &only.expression else { return false };
+    matches!(call.callee, Expression::Super(_))
+}
+
 fn stored_value(callable: &Callable, value: &Expression) -> bool {
     let value = value.without_parentheses();
     if callable.holds(value) || value.is_literal() {
@@ -187,9 +193,7 @@ fn stored_value(callable: &Callable, value: &Expression) -> bool {
 pub fn constructor(reader: &Reader, callable: &Callable) -> Shape {
     let Body::Statements(statements) = &callable.body else { return Shape::Accessor };
     let wiring = statements.iter().all(|statement| {
-        let up = matches!(statement, Statement::ExpressionStatement(only)
-            if matches!(&only.expression, Expression::CallExpression(call) if matches!(call.callee, Expression::Super(_))));
-        up || assigned(reader, callable, statement).is_some_and(|value| stored_value(callable, value))
+        calls_super(statement) || assigned(reader, callable, statement).is_some_and(|value| stored_value(callable, value))
     });
     if wiring { Shape::Accessor } else { Shape::Body }
 }

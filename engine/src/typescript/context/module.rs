@@ -33,6 +33,14 @@ struct Builder<'r, 'a> {
     loose: u32,
 }
 
+fn default_name(declaration: &ExportDefaultDeclarationKind) -> Option<String> {
+    match declaration {
+        ExportDefaultDeclarationKind::FunctionDeclaration(function) => function.id.as_ref().map(|id| id.name.to_string()),
+        ExportDefaultDeclarationKind::ClassDeclaration(class) => class.id.as_ref().map(|id| id.name.to_string()),
+        _ => None,
+    }
+}
+
 fn bound<'a>(program: &[Statement<'a>]) -> HashSet<String> {
     let mut names = HashSet::new();
     for statement in program {
@@ -42,6 +50,10 @@ fn bound<'a>(program: &[Statement<'a>]) -> HashSet<String> {
                 continue;
             }
             Statement::ExportDeclaration(export) => Some(&export.declaration),
+            Statement::ExportDefaultDeclaration(export) => {
+                names.extend(default_name(&export.declaration));
+                continue;
+            }
             _ => statement.as_declaration(),
         };
         match declaration {
@@ -50,6 +62,9 @@ fn bound<'a>(program: &[Statement<'a>]) -> HashSet<String> {
             }
             Some(Declaration::ClassDeclaration(class)) => {
                 names.extend(class.id.iter().map(|id| id.name.to_string()));
+            }
+            Some(Declaration::TSEnumDeclaration(listed)) => {
+                names.insert(listed.id.name.to_string());
             }
             Some(Declaration::VariableDeclaration(variables)) => {
                 for declarator in &variables.declarations {
@@ -226,7 +241,7 @@ fn through_imports(program: &[Statement], exports: &mut [Export]) {
     }
 }
 
-pub fn of(file: &ParsedFile, relative: &str, package: String) -> Module {
+pub fn of(file: &ParsedFile, relative: &str) -> Module {
     let program = &file.program.body;
     let names = bound(program);
     let mut builder = Builder {
@@ -273,6 +288,6 @@ pub fn of(file: &ParsedFile, relative: &str, package: String) -> Module {
             members: functions,
         });
     }
-    let units = FileUnits { file: relative.to_string(), package, types };
+    let units = FileUnits { file: relative.to_string(), package: String::new(), types };
     Module { units, exports, declared }
 }
