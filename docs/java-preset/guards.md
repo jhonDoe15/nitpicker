@@ -85,7 +85,8 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   `SignatureDeclareThrowsException` skips overriding
   methods, a method that takes Spring Security's `HttpSecurity`, `WebSecurity`,
   `AuthenticationConfiguration` or `AuthenticationManagerBuilder` (whose methods declare
-  `Exception`), `getObject()` of a `FactoryBean`, `main(String[])` and the methods of a
+  `Exception`), Spring Retry's `@Recover` methods, `@Around` advice that takes a `ProceedingJoinPoint` and calls
+  `proceed()`, `getObject()` of a `FactoryBean`, `main(String[])` and the methods of a
   `@FunctionalInterface` (a `Callable`-like type whose lambdas may throw anything).
   `MutableStaticCollection` skips a private static concurrent collection used as a cache, a blocking queue included.
   It also skips a private static collection that only startup code changes and that every other use only

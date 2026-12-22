@@ -262,6 +262,10 @@ return //MethodCall[
   [not(@Name = 'getObject' and ancestor::ClassDeclaration[1]/ImplementsList/ClassType[@SimpleName = 'FactoryBean'])]
   [not(@MainMethod = true())]
   [not(ancestor::ClassDeclaration[1]/ModifierList/Annotation[@SimpleName = 'FunctionalInterface'])]
+  [not(ModifierList/Annotation[@SimpleName = 'Recover'])]
+  [not(ModifierList/Annotation[@SimpleName = 'Around']
+    and FormalParameters/FormalParameter/ClassType[@SimpleName = 'ProceedingJoinPoint']
+    and .//MethodCall[@MethodName = 'proceed'])]
 ]]></value></property></properties>
   </rule>
   <rule ref="category/java/design.xml/AvoidThrowingRawExceptionTypes"

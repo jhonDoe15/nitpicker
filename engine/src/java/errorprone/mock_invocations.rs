@@ -18,6 +18,7 @@ use tree_sitter::Node;
 
 const NAME: &str = "DirectInvocationOnMock";
 const MOCKITO: &str = "org.mockito.Mockito";
+const MOCK: &str = "org.mockito.Mock";
 
 type Symbol = (String, String, Vec<Type>);
 
@@ -176,6 +177,15 @@ impl<'a> Scan<'_, 'a> {
         matches!(declaration(context.resolver, scopes, receiver, context.text(receiver)), Some(Found::Local(declared)) if local_has_mock(context, declared))
     }
 
+    fn calls_a_mock(&self, root: Node) -> bool {
+        let mut found = false;
+        crate::engine::source::walk(root, |node| {
+            let receiver = node.child_by_field_name("object").filter(|_| node.tag() == "method_invocation");
+            found = found || receiver.is_some_and(|receiver| self.is_mock(receiver));
+        });
+        found
+    }
+
     fn visit(&mut self, node: Node) {
         let context = self.context;
         if node.tag() == "method_invocation" && !self.visit_call(node) {
@@ -210,7 +220,6 @@ impl<'a> Scan<'_, 'a> {
             }
             return true;
         }
-        // One resolution answers all three questions; resolving a call is the cost of this check on a file with no mock.
         let Some(resolved) = context.resolver.resolve_call(call) else { return true };
         if self.real.iter().any(|(declaring, name, parameters)| *declaring == resolved.declaring && *name == resolved.method.name && *parameters == resolved.method.parameters) {
             return true;
@@ -238,6 +247,13 @@ impl<'a> Scan<'_, 'a> {
 }
 
 pub fn direct_invocation_on_mock(context: &Context, root: Node) {
+    let may_hand_back = context.spelled.1 && context.quiet_in_generated(NAME);
+    let has_mockito = [MOCKITO, MOCK].iter().any(|class| context.resolver.index.has(class));
+    if !may_hand_back && !has_mockito {
+        return;
+    }
     let mut scan = Scan { context, mocks: find_mocks(context), real: Vec::new(), scopes: OnceCell::new() };
-    scan.visit(root);
+    if may_hand_back || scan.calls_a_mock(root) {
+        scan.visit(root);
+    }
 }

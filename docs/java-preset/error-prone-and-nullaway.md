@@ -889,6 +889,14 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
 whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tested in
 `engine/tests/errorprone_concurrency_false_positives.rs`.
 
+- `JavaTimeDefaultTimeZone` (#4065): in test code, `ZonedDateTime.now()` and `OffsetDateTime.now()` are not
+  reported when the value is only stored: it is the whole argument of a Lombok builder setter or of a record
+  component, the class has no method of its own besides accessors, `equals`, `hashCode`, `toString` and builders (a
+  constructor body is not read), the test file never reads the property by a call without arguments, a field access
+  or a method reference, and the method names no `ZoneId`, `ZoneOffset`, `UTC`, `Instant`, `Clock`, `atZone` or
+  `atOffset`. These two types keep the instant, but code under test that takes a date or a clock time out of the
+  stored value is not seen. Still reported: `LocalDate`, `LocalDateTime` and every other type, derived values
+  (`now().plusDays(1)`), locals, a class with logic of its own, and the same shape in main code.
 - `DefaultCharset` (#4202): `getBytes()` on a string literal or a compile-time constant whose value is 7-bit ASCII
   is not reported, wherever the call sits, for example as the argument of `ByteString.copyFrom(...)` or
   `new ByteArrayInputStream(...)`. A constant is a literal, a `final` field whose initializer is one (a `+`
