@@ -4977,7 +4977,7 @@ npx nitpicker aggregate --input-root shards --shard-count 3
   `--all` checks several workspace projects at once, they share that one budget. An analyzer whose
   estimate is larger than the shared heap gets a heap of its estimate, up to three quarters of the
   memory, so one that runs alone can use the machine. A light analyzer runs in a shared Node host
-  when its own process needs at most 600 MB. For the lint pass, the type check and the structure
-  checks, whose programs child processes compile, the coding standards and a project without a
-  `tsconfig.json`, this counts the base and the project's own source files, not those of the folders
-  and packages the program reaches.
+  when its own process needs at most 600 MB. The count is the
+  base and the project's own source files, not those of the folders and packages the program reaches,
+  for the lint pass, the coding standards, a project without a `tsconfig.json`, and the type check and
+  structure checks, whose programs child processes normally compile.
