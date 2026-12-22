@@ -75,6 +75,7 @@ describe('scopeToTouchedFiles', () => {
 
     expect(invocation).toEqual({
       command: 'node',
+      launch: 'spawned',
       args: [
         '--input-type=module',
         '--eval',
