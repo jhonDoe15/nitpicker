@@ -100,7 +100,7 @@ jobs:
           key: engine-cargo-v1-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
           restore-keys: |
             engine-cargo-v1-${{ runner.os }}-
-      # Shipped binaries use fat LTO with one codegen unit (engine-binaries.yml). Building every test binary that way
+      # The release profile uses fat LTO with one codegen unit. Building every test binary that way
       # runs several whole-crate compiles at once near the runner's memory limit, so tests skip cross-crate LTO.
       - run: cargo test --release --locked
         working-directory: engine

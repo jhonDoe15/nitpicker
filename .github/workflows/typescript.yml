@@ -11,6 +11,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'vitest.config.mts'
+      - 'tsconfig.json'
       - 'nitpicker.config.json'
       - '.npmrc'
       - 'spec/**'
@@ -443,6 +444,10 @@ jobs:
         with:
           name: nitpicker-report
           path: reports/nitpicker
+      # The gate type-checks the source roots only; this covers every `.mts` file of tsconfig.json.
+      - name: Type check
+        if: ${{ !cancelled() }}
+        run: npm run typecheck
 
   # Packs the tarball and installs it into consumer projects (hoisted, nested and linked layouts, and
   # one on TypeScript 7), then runs the gate from node_modules the way a user does. It catches what the
