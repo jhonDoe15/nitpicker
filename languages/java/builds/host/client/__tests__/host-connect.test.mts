@@ -96,7 +96,7 @@ afterAll(() => {
 });
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.useFakeTimers({ toFake: ['Date', 'performance'], shouldAdvanceTime: true });
   vi.setSystemTime(NOW);
   answers = [];
   served = [];
@@ -148,7 +148,7 @@ describe('ensureHost', () => {
     const root = temporary();
     mkdirSync(path.join(root, `${KEY}.lock`));
     setTimeout(() => {
-      vi.setSystemTime(NOW + START_TIMEOUT_PASSED_MS);
+      vi.advanceTimersByTime(START_TIMEOUT_PASSED_MS);
     }, CLOCK_JUMP_DELAY_MS);
 
     expect(await ensureHost(jobIn(root))).toBe(false);

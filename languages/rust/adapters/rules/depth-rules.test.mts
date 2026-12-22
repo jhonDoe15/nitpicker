@@ -19,19 +19,30 @@ const ROW = {
   shallow: true,
 };
 
+const MESSAGE =
+  'Module `shop::service` is a shallow module: its exported interface has 6 members (a cost ' +
+  'of 14, one per member plus one per parameter) and only 7 statements stand behind it (0.5 ' +
+  'per unit of cost). 6 of its 6 method bodies are one statement or less, and 5 hand their ' +
+  'parameters on unchanged, so callers learn an interface as large as the code it hides. ' +
+  'Merge the layer into the one it forwards to, or move the work its callers do around these ' +
+  'calls behind it. If this is intended, add ' +
+  '{"rule":"shallow-module","paths":["src/service.rs"],"reason":"..."} to "exceptions" in ' +
+  'nitpicker.config.json.';
+
 describe('rustDepthFindings', () => {
   it('reports a shallow Rust module as a report-only structure finding', () => {
     const [finding, ...rest] = rustDepthFindings({ depth: [ROW] }, [SERVICE], {});
     expect(rest).toEqual([]);
-    expect(finding).toMatchObject({
+    expect(finding).toEqual({
       tool: 'structure',
       rule: 'shallow-module',
       path: 'src/service.rs',
       identity: 'shallow-module:shop::service',
+      message: MESSAGE,
       classification: 'descriptive',
+      symbol: 'shop::service',
       location: { line: 3 },
     });
-    expect(finding?.message).toContain('Module `shop::service` is a shallow module');
   });
 
   it('leaves out a module the project lists as an exception, and a report without rows', () => {
