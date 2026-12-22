@@ -9,7 +9,8 @@ import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/re
 import { RUST_RULES_TOOL } from '../../catalog/rust-config.mts';
 import { RUST_RULE_IDS } from '../../reference/rule-entries.mts';
 import { isTestLine } from '../structure/rust-sources.mts';
-import type { FindingRow, RustContext, RustSource } from '../rust-types.mts';
+import { rustDepthFindings } from './depth-rules.mts';
+import type { FindingRow, RustContext, RustPolicy, RustSource } from '../rust-types.mts';
 
 const RULES_FOLDER = 'rust-rules';
 const LINE_REFERENCE = /\d+/gu;
@@ -124,7 +125,7 @@ function ruleReport(
   const out = path.join(folder, 'findings.json');
   rmSync(out, { force: true });
   const rules = ['--rules', RUST_RULE_IDS.join(',')];
-  const { status, stderr } = run(['rust', '--files', list, ...rules, '--out', out], {
+  const { status, stderr } = run(['rust', '--files', list, ...rules, '--depth', '--out', out], {
     binary,
     cwd: context.projectRoot,
     timeoutMs: context.timeoutMs,
@@ -146,15 +147,16 @@ function ruleReport(
 export function rustRuleFindings(
   context: RustContext,
   sources: readonly RustSource[],
-  run: EngineRun = defaultRun,
+  { policy = {}, run = defaultRun }: { policy?: RustPolicy; run?: EngineRun },
 ): FindingRow[] {
   const binary = findEngine(context.environment);
   const checked = sources.filter((source) => !source.test);
   if (binary === undefined || checked.length === 0) {
     return [];
   }
-  return rows(
-    engineFindings(ruleReport(context, checked, { binary, run })),
-    new Map(sources.map((source) => [source.path, source])),
-  );
+  const report = ruleReport(context, checked, { binary, run });
+  return [
+    ...rows(engineFindings(report), new Map(sources.map((source) => [source.path, source]))),
+    ...rustDepthFindings(report, checked, policy),
+  ];
 }

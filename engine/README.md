@@ -628,11 +628,12 @@ no JDK.
 
 ## Code model (`src/context/`)
 
-`nitpicker-engine context --language java --out <file> --project <folder> --files <list>` writes the engine's code
+`nitpicker-engine context --language java|rust --out <file> --project <folder> --files <list>` writes the engine's code
 model of the listed files: each file's package, types and members, with their visibility, parameters, the statements
 behind each member and its shape (accessor, factory, pass-through, constant or a body of its own), and one `depth`
 row per package that the `shallow-module` design rule reads. The model is language-neutral (`src/context/mod.rs`);
-Java fills it from the tree-sitter tree (`src/java/context/units.rs`), and other languages follow (#4771). A file
+Java fills it from the tree-sitter tree (`src/java/context/units.rs`) and Rust from its own
+(`src/rust/context/`); other languages follow (#4771). A file
 the grammar rejects is handed back and left out of every row. The format and the thresholds are in
 `docs/internals.md` (Engine code model); `tests/code_model.rs` pins them on `tests/fixtures/code-model/`.
 
@@ -1040,7 +1041,8 @@ analyzer's web-tree-sitter converters one for one, and TypeScript builds its tre
 `src/rust/` reads `.rs` files with tree-sitter-rust (MIT) for what clippy does not do; type-aware Rust checks stay
 with clippy. A walk of folders leaves out `target`, `node_modules` and hidden folders.
 
-- `rust <folders> | --files <list>`: the findings report of the custom Rust rules (above), each function's metrics
+- `rust <folders> | --files <list>`: the findings report of the custom Rust rules (above; `--depth` adds the code
+  model's row of each module), each function's metrics
   (`functions`) and, with `--duplicates <tokens>`, the token-window duplicates of the Java run: imports, attributes
   and comments are left out, and names count by their text, so renamed copies are the near-duplicate rules' job.
   A file the grammar cannot read is handed back as `unparsed`.
@@ -1085,7 +1087,7 @@ new language is in [CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-language).
   `structure --language` and `reuse --language` take it.
 - **Units.** A `Grammar` table and, for what a table cannot describe, `Hooks` (see "Near-duplicate units").
 - **Code model** (optional): for the design rules that read it, fill the model of "Code model" from the language's tree,
-  as `src/java/context/units.rs` does. Only Java fills it today.
+  as `src/java/context/units.rs` does. Java and Rust fill it today.
 - **Rules.** `rules` returns them. `list-rules` lists the built-in rules of Java and TypeScript only, not Rust's. To
   list a language's rules, add its entries and descriptions in `src/cli/rules/`, include them in `built_in()` of its
   tests and add the `--language` value; nothing fails otherwise.

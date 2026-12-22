@@ -1,0 +1,33 @@
+import { sharedFactFindings as untypedSharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
+import { DESIGN_RULE_IDS } from '../../../../shared/project-rules/design/design-rules.mts';
+import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
+import type { FindingRow, RustPolicy, RustSource } from '../rust-types.mts';
+
+const STRUCTURE_TOOL = 'structure';
+const LANGUAGE = 'rust';
+
+const sharedFactFindings: (
+  facts: unknown,
+  options: Readonly<Record<string, unknown>>,
+) => FindingRow[] = untypedSharedFactFindings;
+
+export function rustDepthFindings(
+  report: unknown,
+  checked: readonly RustSource[],
+  policy: RustPolicy,
+): FindingRow[] {
+  const depth = listOf(fieldOf(report, 'depth'));
+  if (depth.length === 0) {
+    return [];
+  }
+  const modules = checked.map((source) => ({ file: source.path, role: 'production' }));
+  return sharedFactFindings(
+    { modules, types: [], callables: [], depth },
+    {
+      language: LANGUAGE,
+      analyzerName: STRUCTURE_TOOL,
+      rules: [DESIGN_RULE_IDS.shallowModule],
+      policy: { exceptions: policy.exceptions ?? [] },
+    },
+  );
+}

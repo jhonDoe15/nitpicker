@@ -19,6 +19,7 @@ pub enum TypeKind {
     Enum,
     Record,
     Annotation,
+    Module,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

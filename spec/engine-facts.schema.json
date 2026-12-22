@@ -707,7 +707,7 @@
           }
         },
         "language": {
-          "enum": ["java"]
+          "enum": ["java", "rust"]
         },
         "units": {
           "type": "array",
@@ -739,7 +739,7 @@
                       "type": "string"
                     },
                     "kind": {
-                      "enum": ["class", "interface", "enum", "record", "annotation"]
+                      "enum": ["class", "interface", "enum", "record", "annotation", "module"]
                     },
                     "line": {
                       "type": "integer",

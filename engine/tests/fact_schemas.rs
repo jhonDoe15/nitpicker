@@ -80,6 +80,12 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     let project = "tests/fixtures/code-model";
     engine(&["context", "--language", "java", "--out", path(&context), "--project", project, "--files", path(&context_files)]);
     found.push(("context", false, read(&context)));
+    let rust_context = folder.join("rust-context.json");
+    let rust_context_files = folder.join("rust-context-files.txt");
+    std::fs::write(&rust_context_files, "sample.rs\n").expect("list");
+    let rust_project = "tests/fixtures/rust/rules";
+    engine(&["context", "--language", "rust", "--out", path(&rust_context), "--project", rust_project, "--files", path(&rust_context_files)]);
+    found.push(("context", false, read(&rust_context)));
     let effects_classes = Path::new(ROOT).join("tests/fixtures/effects/classes");
     let input = folder.join("effects-input.txt");
     let unreadable = folder.join("unreadable");

@@ -146,7 +146,7 @@ function sourceFindings(context: RustContext, { sources, policy, failures }: Ste
   return [
     ...rustStructureFindings(sources, policy),
     ...(attempt(() => engineFindings(context, sources, policy), failures) ?? []),
-    ...(attempt(() => rustRuleFindings(context, sources), failures) ?? []),
+    ...(attempt(() => rustRuleFindings(context, sources, { policy }), failures) ?? []),
   ];
 }
 
