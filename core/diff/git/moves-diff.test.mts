@@ -16,9 +16,9 @@ import {
   probeAnalyzer,
   write,
 } from './test-support/moves/move-repositories.mts';
-import { loadLanguages } from '../../languages/language-table.mts';
+import { loadLanguages, DEFAULT_PRESET } from '../../languages/language-table.mts';
 
-await loadLanguages(['typescript']);
+await loadLanguages([DEFAULT_PRESET]);
 
 const createRepository = createMoveRepositories();
 
@@ -135,7 +135,7 @@ describe('a project whose root moved', () => {
     move(root, 'src/a.mjs', 'typescript/src/a.mjs');
     commitHead(root);
 
-    const report = await compare(root, { projectRelativePath: 'typescript' });
+    const report = await compare(root, { projectRelativePath: DEFAULT_PRESET });
 
     expect(identities(report.newFindings)).toEqual([]);
     expect(report.unchangedFindings).toHaveLength(1);

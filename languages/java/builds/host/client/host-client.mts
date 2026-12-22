@@ -164,7 +164,7 @@ export type Dispatch = {
   readonly checked: readonly string[] | undefined;
   readonly timeout: number | undefined;
   readonly label: string;
-  readonly waitWhenBusy?: boolean;
+  readonly waitWhenBusy: boolean;
 };
 
 function hostKey(job: Dispatch): string {
@@ -215,7 +215,7 @@ export function dispatchToHost(job: Dispatch): SpawnSyncReturns<string> | undefi
     launch,
     request: job.request,
     timeoutMs,
-    waitWhenBusy: job.waitWhenBusy === true,
+    waitWhenBusy: job.waitWhenBusy,
   });
   const reply = exchange({ dir, key, input }, timeoutMs, job.java);
   traceHosting(reply === undefined ? 'fallback' : 'hosted', job.label);
@@ -248,6 +248,7 @@ export function hostedRun(
     checked: tool.paths === 'resolved' ? undefined : run.args,
     timeout,
     label: run.mainClass,
+    waitWhenBusy: false,
   });
 }
 

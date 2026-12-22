@@ -10,6 +10,9 @@ import {
   useGitFixtures,
   writeFiles,
 } from './test-support/fix-test-support.mts';
+import { DEFAULT_PRESET, loadLanguages } from '../../../core/languages/language-table.mts';
+
+await loadLanguages([DEFAULT_PRESET]);
 
 const { createGitRepository } = useGitFixtures();
 const NAME = 'src/a.ts';

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { languageEntry, loadedEntries, presetReady, withLanguages } from './language-table.mts';
+import { TYPESCRIPT_RECIPES } from '../../languages/typescript/fix/recipes/typescript-recipes.mts';
+import {
+  languageEntry,
+  loadedEntries,
+  presetReady,
+  withLanguages,
+  DEFAULT_PRESET,
+} from './language-table.mts';
 
 describe('the language table', () => {
   it('runs a name that is no preset at once and loads nothing for it', () => {
@@ -31,10 +38,10 @@ describe('the language table', () => {
 
     await withLanguages([undefined], () => undefined);
 
-    expect([languageEntry('typescript'), languageEntry('javascript')]).toEqual([
+    expect([languageEntry(DEFAULT_PRESET), languageEntry('javascript')]).toEqual([
       languageEntry(undefined),
       languageEntry(undefined),
     ]);
-    expect(languageEntry(undefined)?.recipes?.length).toBeGreaterThan(0);
+    expect(languageEntry(undefined)?.recipes).toBe(TYPESCRIPT_RECIPES);
   });
 });

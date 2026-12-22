@@ -177,8 +177,7 @@ function isUnitSource(file: string): boolean {
   return sourceSet === undefined || sourceSet === 'test' || sourceSet === 'main';
 }
 
-function keepsPlacement(violation: ArchViolation, filePath: string): boolean {
-  const { rule, className } = violation;
+function keepsPlacement({ rule, className }: ArchViolation, filePath: string): boolean {
   return !(
     rule === PLACEMENT && isIntegrationTest({ className, unitSource: isUnitSource(filePath) })
   );

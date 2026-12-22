@@ -6,7 +6,7 @@ import {
   useHistoryRepositories,
 } from '../../diff/git/test-support/history-repository.mts';
 import { fixtureGit, useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
-import { loadAllLanguages } from '../../languages/language-table.mts';
+import { loadAllLanguages, DEFAULT_PRESET } from '../../languages/language-table.mts';
 
 await loadAllLanguages();
 
@@ -25,7 +25,7 @@ describe('noticeDescriber', () => {
 
     expect(expected).toHaveLength(1);
     expect(noticeDescriber({}, {}, PROJECT_ROOT)?.(changed)).toEqual(expected);
-    expect(noticeDescriber({ preset: 'typescript' }, {}, PROJECT_ROOT)?.(changed)).toEqual(
+    expect(noticeDescriber({ preset: DEFAULT_PRESET }, {}, PROJECT_ROOT)?.(changed)).toEqual(
       expected,
     );
   });

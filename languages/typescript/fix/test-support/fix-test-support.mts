@@ -10,9 +10,6 @@ import { linkSentence as untypedLinkSentence } from '../../../../shared/messages
 import type { FixOptions } from '../../../../core/fix/run-fix.mts';
 import type { FixInvocation, FixWriter } from '../../../../core/fix/typed/fix-types.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
-import { loadLanguages } from '../../../../core/languages/language-table.mts';
-
-await loadLanguages(['typescript']);
 
 type Files = Readonly<Record<string, string>>;
 

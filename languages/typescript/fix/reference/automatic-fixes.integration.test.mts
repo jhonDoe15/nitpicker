@@ -4,6 +4,9 @@ import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { useGitFixtures } from '../test-support/fix-test-support.mts';
 import { AUTOMATIC_SAMPLES } from './test-support/automatic-samples.mts';
 import { fixedSamples } from './test-support/sample-project.mts';
+import { DEFAULT_PRESET, loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages([DEFAULT_PRESET]);
 
 const { createGitRepository } = useGitFixtures();
 

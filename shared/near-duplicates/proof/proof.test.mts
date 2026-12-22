@@ -261,7 +261,9 @@ describe('copies proved equal after inlining same-file helpers', () => {
       return { ...unit, tree: { ...unit.tree, children } };
     });
 
-    const proofs = findNearDuplicates(units, { failed }).map(({ proof }) => proof);
+    const proofs = findNearDuplicates(units, { onSkipped: (skipped) => failed.push(skipped) }).map(
+      ({ proof }) => proof,
+    );
 
     expect(failed).toEqual([]);
     expect(proofs).not.toContain('logic');

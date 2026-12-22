@@ -1,7 +1,7 @@
 import { isPythonTouchedRule } from './catalog/rules/touched-rules.mts';
 import type { ConventionDefinition } from '../../core/conventions/typed/convention-types.mts';
 import { existsSync } from 'node:fs';
-import path from 'node:path';
+import { insideFolder } from '../../shared/paths/contained-path.mts';
 import { TYPESCRIPT_ONLY_KEYS } from '../../shared/config.mts';
 import { liftsOnlyRules } from '../../shared/exceptions/validation.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
@@ -34,7 +34,9 @@ function validate(config: NitpickerConfig): void {
 }
 
 function layoutRoots({ headProjectRoot }: { readonly headProjectRoot: string }): string[] {
-  return PYTHON_MARKERS.some((marker) => existsSync(path.join(headProjectRoot, marker)))
+  return PYTHON_MARKERS.some((marker) =>
+    existsSync(insideFolder(headProjectRoot, marker, 'Python marker')),
+  )
     ? detectSourceRoots(headProjectRoot)
     : [];
 }

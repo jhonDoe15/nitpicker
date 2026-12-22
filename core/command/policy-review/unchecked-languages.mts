@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs';
 import {
   checkedLanguages,
-  DEFAULT_PRESET,
   LANGUAGES,
   type Language,
 } from '../../projects/plan/preset-languages.mts';
+import { DEFAULT_PRESET } from '../../languages/language-table.mts';
 import { globMatcher } from '../../../shared/paths/glob.mts';
 import { containedPath } from '../../../shared/paths/contained-path.mts';
 

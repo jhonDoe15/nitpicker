@@ -245,12 +245,18 @@ async function converse(job: Job): Promise<Outcome> {
     : { kind: 'unavailable', reason: 'the host did not start' };
 }
 
+function isBusy(job: Job, outcome: Outcome): boolean {
+  return job.waitWhenBusy && outcome.kind === 'unavailable' && outcome.reason === 'busy';
+}
+
 async function converseWhenFree(job: Job): Promise<Outcome> {
   const deadline = job.endsAt - job.timeoutMs / 2;
+  const polls = Array.from({ length: Math.max(0, Math.ceil((deadline - Date.now()) / POLL_MS)) });
   let outcome = await converse(job);
-  const busy = (): boolean =>
-    job.waitWhenBusy && outcome.kind === 'unavailable' && outcome.reason === 'busy';
-  while (busy() && Date.now() < deadline) {
+  for (const _poll of polls) {
+    if (!isBusy(job, outcome) || Date.now() >= deadline) {
+      break;
+    }
     await until(() => false, POLL_MS);
     outcome = await converse(job);
   }

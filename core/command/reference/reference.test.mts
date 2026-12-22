@@ -7,9 +7,9 @@ import { useCliFixtures } from '../test-support/cli-harness.mts';
 import { docsUrl } from '../../../shared/messages/docs-url.mts';
 import { readReferenceEntries } from '../../../shared/reference/store.mts';
 import { presetAnalyzers } from '../../configuration/preset-analyzers.mts';
-import { loadLanguages } from '../../languages/language-table.mts';
+import { loadLanguages, DEFAULT_PRESET } from '../../languages/language-table.mts';
 
-await loadLanguages(['typescript', 'java', 'python', 'go']);
+await loadLanguages([DEFAULT_PRESET, 'java', 'python', 'go']);
 
 const { makeTemporaryRoot, runCli } = useCliFixtures(nitpickerCli);
 
@@ -247,7 +247,7 @@ describe('nitpicker explain, fix line', () => {
 describe('nitpicker rules', () => {
   it('lists the rules of the TypeScript preset by default, one line each with the first sentence', () => {
     const { exitCode, stdout } = run(['rules']);
-    const expected = idsReportedBy('typescript');
+    const expected = idsReportedBy(DEFAULT_PRESET);
 
     expect(exitCode).toBe(0);
     expect(stdout.split('\n')[0]).toBe(
@@ -347,15 +347,15 @@ describe('nitpicker rules', () => {
 
   it('leaves out the rules of the analyzers the project disables', () => {
     const disable = ['crap', 'eslint-lint'];
-    const ids = listedIds(run(['rules'], config({ preset: 'typescript', disable })).stdout);
+    const ids = listedIds(run(['rules'], config({ preset: DEFAULT_PRESET, disable })).stdout);
 
-    expect(ids).toEqual(idsReportedBy('typescript', disable));
+    expect(ids).toEqual(idsReportedBy(DEFAULT_PRESET, disable));
     expect(samplesIn(ids)).toEqual(['structure/function-lines-limit']);
   });
 
   it('does not apply the config disable list to another preset', () => {
     const ids = listedIds(
-      run(['rules', '--preset', 'python'], config({ preset: 'typescript', disable: ['python'] }))
+      run(['rules', '--preset', 'python'], config({ preset: DEFAULT_PRESET, disable: ['python'] }))
         .stdout,
     );
 

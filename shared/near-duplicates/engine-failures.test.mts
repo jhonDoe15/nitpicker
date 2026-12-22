@@ -22,7 +22,10 @@ describe('a pair of functions that cannot be compared', () => {
   it('costs that pair and keeps every other finding', () => {
     const failed: SkippedPair[] = [];
     const units = javascriptUnits(COPIES, { file: 'copies.js' });
-    const findings = findNearDuplicates(units, { failed, proveLogic: failingOn(UNREADABLE) });
+    const findings = findNearDuplicates(units, {
+      onSkipped: (skipped) => failed.push(skipped),
+      proveLogic: failingOn(UNREADABLE),
+    });
 
     expect(findings.map(({ units: pair }) => pair)).toEqual([
       ['copies.js#addWeights', 'copies.js#sumWeights'],

@@ -3,9 +3,9 @@ import { conventionDefinitions } from './definitions.mts';
 import { followedPolicy } from '../diff/git/test-support/followed-policy.mts';
 import { fieldOf } from '../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
-import { loadLanguages } from '../languages/language-table.mts';
+import { loadLanguages, DEFAULT_PRESET } from '../languages/language-table.mts';
 
-await loadLanguages(['typescript']);
+await loadLanguages([DEFAULT_PRESET]);
 
 const BIG_COMMENT = `// ${'x'.repeat(600 * 1024)}\n`;
 
@@ -62,7 +62,7 @@ describe('file name casing in the head policy', () => {
           'lib/snake_two.ts': code,
           'src/kebab-one.ts': code,
         },
-        { preset: 'typescript', layout: { sourceRoots: ['lib'] } },
+        { preset: DEFAULT_PRESET, layout: { sourceRoots: ['lib'] } },
       ),
     ).toEqual({ 'typescript.fileNames': 'snake_case' });
   });
@@ -74,7 +74,7 @@ describe('pinned conventions in the head policy', () => {
 
   it('records a pin even when it equals the default, so the rule can skip the folder majority', () => {
     const policy = policyFor({
-      preset: 'typescript',
+      preset: DEFAULT_PRESET,
       conventions: { 'typescript.fileNames': 'kebab-case' },
     });
 
@@ -83,7 +83,7 @@ describe('pinned conventions in the head policy', () => {
   });
 
   it('leaves the pins out of the policy when nothing is pinned', () => {
-    expect(fieldOf(policyFor({ preset: 'typescript' }), 'conventionPins')).toBeUndefined();
+    expect(fieldOf(policyFor({ preset: DEFAULT_PRESET }), 'conventionPins')).toBeUndefined();
   });
 });
 
@@ -94,7 +94,7 @@ describe('conventions per preset', () => {
       .filter((id) => !id.startsWith('prettier.'));
 
   it('offers type import style to the typescript preset only', () => {
-    expect(nonPrettierIds('typescript')).toEqual([
+    expect(nonPrettierIds(DEFAULT_PRESET)).toEqual([
       'typescript.fileNames',
       'typescript.assertionHelpers',
       'typescript.detachedWorkRunners',
@@ -121,7 +121,7 @@ describe('conventions per preset', () => {
         .map(({ id }) => id)
         .filter((id) => id.startsWith('prettier.jsx') || id === 'prettier.bracketSameLine');
 
-    expect(jsxIds('typescript')).toEqual(['prettier.jsxQuotes', 'prettier.bracketSameLine']);
+    expect(jsxIds(DEFAULT_PRESET)).toEqual(['prettier.jsxQuotes', 'prettier.bracketSameLine']);
     expect(jsxIds('javascript')).toEqual([]);
   });
 });
