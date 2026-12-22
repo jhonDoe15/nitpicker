@@ -35,7 +35,7 @@ fn cache(file: &SourceFile) -> Rc<Cache> {
     })
 }
 
-fn model_of(file: &SourceFile) -> Model<'_> {
+pub(in crate::rust) fn model_of(file: &SourceFile) -> Model<'_> {
     Model::with_cache(file, cache(file))
 }
 

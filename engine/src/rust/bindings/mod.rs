@@ -1,10 +1,11 @@
 //! Binding facts a Rust rule asks about, built once per file next to its `RustTree` and reached
 //! through `View::bindings`: the type the source gives each binding, where the value of a `let`
 //! binding is surely alive, the guards no binding holds, which body runs a node (async or sync),
-//! and the loop around it. They answer from the source alone; where it does not say, a hint is
-//! `Unknown` or a fact is absent, and a rule does not report.
+//! and the loop around it. They answer from the source and the crate model; where neither says, a
+//! hint is `Unknown` or a fact is absent, and a rule does not report.
 mod context;
 mod hints;
+mod paths;
 mod scopes;
 mod temporaries;
 #[cfg(test)]
@@ -14,6 +15,7 @@ pub use context::{Body, BodyKind, LoopContext};
 pub use hints::{Guard, Hint};
 pub use temporaries::Temporary;
 
+use crate::rust::rules::crates::model_of;
 use crate::rust::rules::support::View;
 use crate::rust::tree::RustTree;
 use std::cell::RefCell;
@@ -79,9 +81,8 @@ pub enum Edition {
     E2024,
 }
 
-/// The edition every file gets until the crate model (#3986, PR #4031) reads it from the crate's
-/// `Cargo.toml`. SEAM: 2024 gives `if let` temporaries the shorter life, so no rule reports a guard
-/// that is alive only under 2021's rules.
+/// The edition of a file no manifest covers: 2024 gives `if let` temporaries the shorter life, so
+/// no rule reports a guard that is alive only under 2021's rules.
 pub const UNRESOLVED_EDITION: Edition = Edition::E2024;
 
 /// The binding facts of one file.
@@ -99,11 +100,12 @@ impl Bindings {
     pub fn shared(view: &View, tree: &Rc<RustTree>) -> Rc<Bindings> {
         LAST.with(|last| {
             let mut last = last.borrow_mut();
-            if let Some((_, facts)) = last.as_ref().filter(|(built, _)| Rc::ptr_eq(built, tree)) {
+            let kept = last.as_ref().filter(|(built, path, _)| Rc::ptr_eq(built, tree) && *path == view.file.path);
+            if let Some((_, _, facts)) = kept {
                 return facts.clone();
             }
-            let facts = Rc::new(Bindings::of(view, tree.clone(), UNRESOLVED_EDITION));
-            *last = Some((tree.clone(), facts.clone()));
+            let facts = Rc::new(Bindings::of(view, tree.clone(), edition_of(view)));
+            *last = Some((tree.clone(), view.file.path.clone(), facts.clone()));
             facts
         })
     }
@@ -169,7 +171,17 @@ impl Bindings {
     }
 }
 
+/// The edition of the file's package.
+fn edition_of(view: &View) -> Edition {
+    match model_of(view.file).edition() {
+        Some("2024") | None => UNRESOLVED_EDITION,
+        Some(_) => Edition::E2021,
+    }
+}
+
+/// The facts built last on a thread, with the tree and path they were built for.
+type Built = (Rc<RustTree>, String, Rc<Bindings>);
+
 thread_local! {
-    /// The tree the facts were built for last on this thread, with those facts.
-    static LAST: RefCell<Option<(Rc<RustTree>, Rc<Bindings>)>> = const { RefCell::new(None) };
+    static LAST: RefCell<Option<Built>> = const { RefCell::new(None) };
 }

@@ -2,6 +2,7 @@
 //! struct field, a static, a function's return type, a constructor (`Vec::new()`,
 //! `HashMap::with_capacity(..)`), a macro (`vec![..]`) or a lock or borrow method called on a
 //! value whose type is known (`self.state.lock()` on a field declared `Mutex<T>`).
+use super::paths::written_path;
 use crate::rust::rules::support::{View, callee, receiver};
 use std::collections::HashMap;
 
@@ -22,10 +23,10 @@ pub enum Guard {
 /// What the source says about the type of a value.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Hint {
-    /// A type as written: an annotation, parameter, field, static or return type, or the type a
-    /// constructor call or macro names.
+    /// A type the source names: an annotation, parameter, field, static or return type, or the type a
+    /// constructor call or macro names. Its paths are resolved by the crate model where it can.
     Written(String),
-    /// A guard a lock or borrow method returned, with the written type of what it was taken from.
+    /// A guard a lock or borrow method returned, with the type of what it was taken from.
     Guard(Guard, String),
     /// The source does not say.
     Unknown,
@@ -104,20 +105,12 @@ const CONSTRUCTORS: &[&str] = &["new", "with_capacity", "default", "from", "from
 const WRAPPERS: &[&str] = &["Arc", "Rc", "Box", "LazyLock"];
 
 /// Macros whose expansion has a fixed type.
-const MACROS: &[(&str, &str)] = &[("vec", "Vec"), ("format", "String")];
-
-/// The path a type or call names. SEAM for the crate model (#3986, PR #4031): it will resolve the
-/// path through the file's `use` items and the crate's dependencies; until then this is the text
-/// as written, so a bare `Mutex` may be std's, Tokio's or parking_lot's, and only a written
-/// `tokio::sync::Mutex` says which.
-pub fn written_path(text: &str) -> &str {
-    text.trim()
-}
+const MACROS: &[(&str, &str)] = &[("vec", "std::vec::Vec"), ("format", "std::string::String")];
 
 /// The name a type's text ends in, references, lifetimes and `Arc`/`Rc`/`Box` taken off: `Mutex`
 /// for `&'a Arc<std::sync::Mutex<Vec<u8>>>`.
 pub fn base(text: &str) -> &str {
-    let mut at = written_path(text);
+    let mut at = text.trim();
     loop {
         at = at.trim_start_matches('&').trim_start();
         if at.starts_with('\'') {
@@ -137,7 +130,7 @@ pub fn base(text: &str) -> &str {
 fn written_guard(text: &str) -> Option<Guard> {
     let name = base(text);
     let guard = GUARD_TYPES.iter().find(|(written, _)| *written == name).map(|(_, guard)| *guard)?;
-    let watched = guard == Guard::Ref && written_path(text).contains(WATCH);
+    let watched = guard == Guard::Ref && text.contains(WATCH);
     Some(if watched { Guard::WatchRef } else { guard })
 }
 
@@ -184,9 +177,8 @@ impl<'v, 'f> Typer<'v, 'f> {
 
     /// A written type, `Self` read as the type of the `impl` around it.
     pub fn written(&self, ty: u32) -> Hint {
-        let text = self.view.text(ty);
-        let text = if text == "Self" { self.impl_type(ty) } else { Some(text) };
-        text.map_or(Hint::Unknown, |text| Hint::Written(text.to_string()))
+        let ty = if self.view.text(ty) == "Self" { self.impl_type_node(ty) } else { Some(ty) };
+        ty.map_or(Hint::Unknown, |ty| Hint::Written(written_path(self.view, ty)))
     }
 
     /// The hint of a value; `known` gives the hint of the binding an identifier reads.
@@ -352,8 +344,7 @@ impl<'v, 'f> Typer<'v, 'f> {
         ty.map_or(Hint::Unknown, |ty| self.written(ty))
     }
 
-    /// The type node of a field of a struct of the file, named or by position. SEAM: structs of
-    /// other files of the crate come through the crate model (#3986, PR #4031).
+    /// The type node of a field of a struct of the file, named or by position.
     fn declared_field(&self, owner: &str, field: &str) -> Option<u32> {
         let view = self.view;
         let body = view.field(*self.structs.get(owner)?, "body")?;
@@ -369,11 +360,15 @@ impl<'v, 'f> Typer<'v, 'f> {
 
     /// The written type of the `impl` around a node.
     fn impl_type(&self, node: u32) -> Option<&'f str> {
+        self.impl_type_node(node).map(|ty| self.view.text(ty))
+    }
+
+    fn impl_type_node(&self, node: u32) -> Option<u32> {
         let view = self.view;
         let mut at = view.parent(node);
         while let Some(outer) = at {
             if view.kind(outer) == "impl_item" {
-                return view.field(outer, "type").map(|ty| view.text(ty));
+                return view.field(outer, "type");
             }
             at = view.parent(outer);
         }

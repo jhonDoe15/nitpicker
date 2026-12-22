@@ -37,9 +37,9 @@ pub fn tests(view: &View, condition: u32, element: &str) -> bool {
             match view.marks(condition) {
                 "&&" => tests(view, left, element) || tests(view, right, element),
                 "||" => tests(view, left, element) && tests(view, right, element),
-                "==" => {
-                    (is_element(left) && character(view.text(right))) || (is_element(right) && character(view.text(left)))
-                }
+                "==" => [(left, right), (right, left)]
+                    .into_iter()
+                    .any(|(on, literal)| is_element(on) && character(view.text(literal))),
                 _ => false,
             }
         }

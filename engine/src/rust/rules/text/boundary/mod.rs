@@ -156,7 +156,8 @@ fn restores_skip(view: &View, map: u32, search: u32, base: &str) -> bool {
     let skipped = receiver(view, search).filter(|_| searches && ascii_closure(view, search));
     let Some(Skipped::By(skip)) = skipped.and_then(|on| byte_iterator(view, on, base)) else { return false };
     closure_of(view, map).is_some_and(|(parameters, body)| {
-        names(view, parameters).first().is_some_and(|found| view.text(body) == format!("{} + {skip}", view.text(*found)))
+        let restored = |found: &u32| view.text(body) == format!("{} + {skip}", view.text(*found));
+        names(view, parameters).first().is_some_and(restored)
     })
 }
 

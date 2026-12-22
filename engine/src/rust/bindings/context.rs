@@ -1,6 +1,6 @@
 //! Which body runs a node, async or sync, its `.await` points, and the loop around a node with
 //! whether the branch holding the node leaves it.
-use super::hints::written_path;
+use super::paths::written_path;
 use crate::rust::rules::support::{LOOPS, View, callee, receiver};
 use crate::rust::tree::ROOT;
 use std::collections::{HashMap, HashSet};
@@ -241,15 +241,17 @@ pub fn is_async(view: &View, node: u32) -> bool {
 }
 
 /// Whether a closure is an argument of a call that runs it on another thread or where blocking is
-/// allowed. SEAM for the crate model (#3986, PR #4031): the call's path is read as written, so an
-/// imported bare `spawn(..)` is not known to be `std::thread::spawn`.
+/// allowed.
 fn handed_off(view: &View, closure: u32) -> bool {
     let list = view.parent(closure).filter(|list| view.kind(*list) == "arguments");
     let Some(call) = list.and_then(|list| view.parent(list)) else { return false };
     let Some(function) = view.field(call, "function") else { return false };
-    let path = written_path(view.text(function));
+    let function = view.field(function, "function").unwrap_or(function);
+    let path = written_path(view, function);
+    let named = path.rsplit("::").next().unwrap_or_default();
     let threaded = |on: u32| THREAD_RECEIVERS.iter().any(|held| view.text(on).contains(held));
     callee(view, call).is_some_and(|name| BLOCKING_CALLS.contains(&name))
+        || BLOCKING_CALLS.contains(&named)
         || THREAD_CALLS.iter().any(|ending| path.ends_with(ending))
         || path.starts_with(RAYON)
         || receiver(view, call).is_some_and(threaded)
