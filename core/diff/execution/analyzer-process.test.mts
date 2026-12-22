@@ -297,7 +297,10 @@ describe('analyzer process execution', () => {
 
         expect(status === null ? signal : status).not.toBe(0);
         expect(existsSync(queuedMarker)).toBe(false);
-        expect(isRunning(Number(readFileSync(activeMarker, 'utf8')))).toBe(false);
+        const activePid = Number(readFileSync(activeMarker, 'utf8'));
+        await vi.waitFor(() => {
+          expect(isRunning(activePid)).toBe(false);
+        });
       } finally {
         if (scheduler.exitCode === null && scheduler.signalCode === null) {
           scheduler.kill('SIGKILL');

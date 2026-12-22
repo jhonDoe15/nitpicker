@@ -40,7 +40,7 @@ describe('runRustCli', () => {
 
     expect(code).toBe(2);
     expect(errors).toMatch(
-      /^Rust analyzer failed: Usage: nitpicker rust-analysis --project-root <directory> /u,
+      /^Rust analyzer failed: Usage: nitpicker rust-analysis --project-root <directory> .*$/su,
     );
   });
 });
