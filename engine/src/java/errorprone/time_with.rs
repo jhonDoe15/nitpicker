@@ -1,4 +1,5 @@
 //! Calls and constructors of `java.time` and Joda-Time that do not do what they look like: `withNanos`, `new Instant()` and the like.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::instance_on_exact_class;
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
@@ -27,7 +28,7 @@ fn receiver_text<'f>(context: &'f Context, call: Node) -> Option<&'f str> {
 }
 
 pub fn java_duration_with_nanos(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !instance_on_exact_class(context, call, "java.time.Duration", &["withNanos"]) {
+    if call.tag() != "method_invocation" || !instance_on_exact_class(context, call, "java.time.Duration", &["withNanos"]) {
         return;
     }
     if !single_parameter(context, call, "int") || package_starts_with(context, "java.time") {
@@ -41,7 +42,7 @@ pub fn java_duration_with_nanos(context: &Context, call: Node) {
 }
 
 pub fn java_duration_with_seconds(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !instance_on_exact_class(context, call, "java.time.Duration", &["withSeconds"]) {
+    if call.tag() != "method_invocation" || !instance_on_exact_class(context, call, "java.time.Duration", &["withSeconds"]) {
         return;
     }
     if !single_parameter(context, call, "long") || package_starts_with(context, "java.time") {
@@ -55,7 +56,7 @@ pub fn java_duration_with_seconds(context: &Context, call: Node) {
 }
 
 pub fn joda_duration_with_millis(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !instance_on_exact_class(context, call, "org.joda.time.Duration", &["withMillis"]) {
+    if call.tag() != "method_invocation" || !instance_on_exact_class(context, call, "org.joda.time.Duration", &["withMillis"]) {
         return;
     }
     if !single_parameter(context, call, "long") || package_starts_with(context, "org.joda.time") {
@@ -92,7 +93,7 @@ fn scan(context: &Context, node: Node, primary: Option<Node>, class: &str, names
 }
 
 fn get_nano(context: &Context, call: Node, check: &'static str, class: &str, name: &str, others: &[&str], message: &str) {
-    if call.kind() != "method_invocation" || !instance_on_exact_class(context, call, class, &[name]) || same_receiver_nearby(context, call, class, others) {
+    if call.tag() != "method_invocation" || !instance_on_exact_class(context, call, class, &[name]) || same_receiver_nearby(context, call, class, others) {
         return;
     }
     context.report_fixed(check, call, preferred_at(context, call), message, &[]);
@@ -119,7 +120,7 @@ pub fn java_period_get_days(context: &Context, call: Node) {
 }
 
 pub fn joda_constructors(context: &Context, creation: Node) {
-    if creation.kind() != "object_creation_expression" || package_starts_with(context, "org.joda.time") {
+    if creation.tag() != "object_creation_expression" || package_starts_with(context, "org.joda.time") {
         return;
     }
     if children(creation).into_iter().any(|part| part.kind() == "class_body") {
@@ -165,7 +166,7 @@ pub(super) fn names_variable(node: Node) -> bool {
 }
 
 pub fn joda_date_time_constants(context: &Context, node: Node) {
-    let name = match node.kind() {
+    let name = match node.tag() {
         "identifier" if names_variable(node) => context.text(node),
         "field_access" => node.child_by_field_name("field").map(|field| context.text(field)).unwrap_or_default(),
         _ => return,

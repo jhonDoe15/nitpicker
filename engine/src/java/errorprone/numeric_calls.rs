@@ -1,4 +1,5 @@
 //! LongFloatConversion, MathAbsoluteNegative, MultipleUnaryOperatorsInMethodCall and NegativeCharLiteral.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::static_on_class;
 use super::fixes::Fix;
 use super::owners::{is_descendant, receiver_name};
@@ -10,7 +11,7 @@ use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 fn is_call(node: Node) -> bool {
-    matches!(node.kind(), "method_invocation" | "explicit_constructor_invocation")
+    matches!(node.tag(), "method_invocation" | "explicit_constructor_invocation")
 }
 
 pub fn long_float_conversion(context: &Context, node: Node) {
@@ -52,7 +53,7 @@ fn static_on_class_any(context: &Context, call: Node, owners: &[&str], name: &st
 }
 
 pub fn math_absolute_negative(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !static_on_class(context, node, "java.lang.Math", &["abs"]) {
+    if node.tag() != "method_invocation" || !static_on_class(context, node, "java.lang.Math", &["abs"]) {
         return;
     }
     let Some(first) = arguments(node).first().copied() else { return };
@@ -106,7 +107,7 @@ fn literal_value(context: &Context, expression: Node) -> Option<i64> {
 }
 
 pub fn negative_char_literal(context: &Context, node: Node) {
-    if node.kind() != "cast_expression" || node.child_by_field_name("type").is_none_or(|kind| context.resolver.type_node(kind) != Some(Type::Primitive("char"))) {
+    if node.tag() != "cast_expression" || node.child_by_field_name("type").is_none_or(|kind| context.resolver.type_node(kind) != Some(Type::Primitive("char"))) {
         return;
     }
     let Some(value) = node.child_by_field_name("value") else { return };

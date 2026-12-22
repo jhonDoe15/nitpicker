@@ -1,4 +1,5 @@
 //! PatternMatchingInstanceof: an `instanceof` followed by casts of the same value that a pattern variable can replace.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::already_pure::Constants;
 use super::fixes::Fix;
@@ -205,7 +206,7 @@ fn variable_name(context: &Context, instanceof: Node, target: &Type) -> String {
 }
 
 pub fn pattern_matching_instanceof(context: &Context, node: Node) {
-    if node.kind() != "instanceof_expression" || context.resolver.index.source_level < 16 {
+    if node.tag() != "instanceof_expression" || context.resolver.index.source_level < 16 {
         return;
     }
     if node.child_by_field_name("name").is_some() || node.child_by_field_name("pattern").is_some() {

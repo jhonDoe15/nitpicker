@@ -1,4 +1,5 @@
 //! DirectInvocationOnMock: methods called on a mock outside of `when` and `verify`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::annotation_args::annotation_value;
@@ -76,7 +77,7 @@ fn find_mocks(context: &Context) -> Vec<Key> {
     let mut real = Vec::new();
     let mut initialized = Vec::new();
     let mut set_up = Vec::new();
-    crate::engine::source::walk(context.file.tree.root_node(), |node| match node.kind() {
+    crate::engine::source::walk(context.file.tree.root_node(), |node| match node.tag() {
         "local_variable_declaration" | "field_declaration" => {
             for declarator in declarators(node) {
                 let Some(value) = declarator.child_by_field_name("value") else { continue };
@@ -177,11 +178,11 @@ impl<'a> Scan<'_, 'a> {
 
     fn visit(&mut self, node: Node) {
         let context = self.context;
-        if node.kind() == "method_invocation" && !self.visit_call(node) {
+        if node.tag() == "method_invocation" && !self.visit_call(node) {
             return;
         }
         for part in children(node) {
-            if super::DECLARATIONS.contains(&part.kind()) && context.suppressed(NAME, part) {
+            if super::DECLARATIONS.contains(&part.tag()) && context.suppressed(NAME, part) {
                 continue;
             }
             self.visit(part);

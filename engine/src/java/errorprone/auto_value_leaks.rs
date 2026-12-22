@@ -1,4 +1,5 @@
 //! AutoValueSubclassLeaked: a use of an `AutoValue_` class outside the file with the `@AutoValue` base class.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::inject_checks::{annotation_class, annotations_of};
 use crate::engine::source::{children, parent, walk};
@@ -71,7 +72,7 @@ fn last_dot(node: Node) -> Option<usize> {
 }
 
 fn name_of<'t>(node: Node<'t>) -> Option<Node<'t>> {
-    match node.kind() {
+    match node.tag() {
         "identifier" | "type_identifier" => Some(node),
         "field_access" => node.child_by_field_name("field"),
         "scoped_type_identifier" => children(node).into_iter().rev().find(|part| part.kind() == "type_identifier"),

@@ -1,4 +1,5 @@
 //! ReturnValueIgnored: the result of a call to one of a fixed set of side-effect-free methods is dropped.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::ignored_fix::report_dropped;
 use super::ignored_matchers::expected;
@@ -133,7 +134,7 @@ fn reference(context: &Context, node: Node) {
 }
 
 pub fn return_value_ignored(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => call(context, node),
         "object_creation_expression" => new_class(context, node),
         "method_reference" => reference(context, node),

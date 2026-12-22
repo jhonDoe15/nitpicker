@@ -1,4 +1,5 @@
 //! BoxedPrimitiveConstructor: `new Integer(x)` and friends, with the fixes Error Prone builds around the creation.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::consts::{Const, constant};
 use super::fixes::Fix;
@@ -181,7 +182,7 @@ fn build_fix(context: &Context, creation: Node, unboxed: &Type, type_name: &str)
 }
 
 pub fn boxed_primitive_constructor(context: &Context, creation: Node) {
-    if creation.kind() != "object_creation_expression" || creation.child_by_field_name("arguments").is_none() {
+    if creation.tag() != "object_creation_expression" || creation.child_by_field_name("arguments").is_none() {
         return;
     }
     let Some(written) = creation.child_by_field_name("type") else { return };

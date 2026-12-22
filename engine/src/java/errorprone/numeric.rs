@@ -1,4 +1,5 @@
 //! Checks on numeric conversions: a long passed where a double is expected, a calculation narrower than its target.
+use crate::engine::nodes::java_kinds::Tag;
 use super::consts::{Const, constant};
 use super::fixes::Fix;
 use super::parts::{arguments, preferred};
@@ -15,7 +16,7 @@ pub fn cast_tree(context: &Context, expression: Node, to: &str) -> String {
 }
 
 pub fn long_double_conversion(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     for argument in arguments(node) {
@@ -80,7 +81,7 @@ fn whole(value: &Const) -> Option<i64> {
 }
 
 pub fn narrow_calculation(context: &Context, node: Node) {
-    if node.kind() != "binary_expression" {
+    if node.tag() != "binary_expression" {
         return;
     }
     let Some(operator) = node.child_by_field_name("operator") else { return };

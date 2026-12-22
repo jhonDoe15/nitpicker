@@ -1,4 +1,5 @@
 //! ComparisonOutOfRange, ConstantOverflow and XorPower: checks on the constant values of operands.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::consts::{Const, constant};
 use super::fixes::Fix;
@@ -110,7 +111,7 @@ fn describe(context: &Context, tree: Node, constant_node: Node, primitive: &str,
 }
 
 pub fn comparison_out_of_range(context: &Context, tree: Node) {
-    if tree.kind() != "binary_expression" {
+    if tree.tag() != "binary_expression" {
         return;
     }
     let kind = operator(context, tree);
@@ -364,7 +365,7 @@ fn long_fix(context: &Context, tree: Node) -> Option<Fix> {
 }
 
 pub fn constant_overflow(context: &Context, tree: Node) {
-    if tree.kind() != "binary_expression" || inside_binary(tree) || visit(context, tree).is_ok() {
+    if tree.tag() != "binary_expression" || inside_binary(tree) || visit(context, tree).is_ok() {
         return;
     }
     let fixes: Vec<Fix> = long_fix(context, tree).into_iter().collect();
@@ -380,7 +381,7 @@ fn whole_value(value: Option<Const>) -> Option<(i64, bool)> {
 }
 
 pub fn xor_power(context: &Context, tree: Node) {
-    if tree.kind() != "binary_expression" || operator(context, tree) != "^" {
+    if tree.tag() != "binary_expression" || operator(context, tree) != "^" {
         return;
     }
     let Some(mut base) = tree.child_by_field_name("left") else { return };

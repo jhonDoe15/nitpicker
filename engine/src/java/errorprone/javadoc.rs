@@ -1,4 +1,5 @@
 //! The checks that read doc comments: EmptyBlockTag, MissingSummary, InvalidBlockTag, UnescapedEntity; more in `doctagged`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::doc::{Comment, DocComment, Kind, Tree, parse};
@@ -82,7 +83,7 @@ pub(super) fn doc_of(context: &Context, declaration: Node) -> Option<(Comment, D
 }
 
 pub fn javadoc(context: &Context, node: Node) {
-    let (declaration, element) = match node.kind() {
+    let (declaration, element) = match node.tag() {
         kind if TYPES.contains(&kind) => (node, Element::Class),
         kind if METHODS.contains(&kind) => (node, Element::Method),
         "enum_constant" => (node, Element::Variable),

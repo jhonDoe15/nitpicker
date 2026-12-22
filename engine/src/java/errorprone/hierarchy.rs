@@ -1,4 +1,5 @@
 //! Questions about supertypes and overriding, answered the way javac orders and decides them.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use crate::engine::source::{children, named_children};
 use crate::java::types::index::TypeIndex;
@@ -55,7 +56,7 @@ pub fn own_type(index: &TypeIndex, name: &str) -> Type {
 
 /// The parameters of a method or constructor; a compact constructor has the components of its record.
 pub fn formals<'t>(method: Node<'t>) -> Vec<Node<'t>> {
-    let header = if method.kind() == "compact_constructor_declaration" {
+    let header = if method.tag() == "compact_constructor_declaration" {
         crate::engine::source::parent(method).and_then(crate::engine::source::parent).unwrap_or(method)
     } else {
         method
@@ -65,7 +66,7 @@ pub fn formals<'t>(method: Node<'t>) -> Vec<Node<'t>> {
         .map(named_children)
         .unwrap_or_default()
         .into_iter()
-        .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
+        .filter(|part| matches!(part.tag(), "formal_parameter" | "spread_parameter"))
         .collect()
 }
 
@@ -73,7 +74,7 @@ pub fn formals<'t>(method: Node<'t>) -> Vec<Node<'t>> {
 pub fn declared_method<'c>(context: &'c Context, method: Node) -> Option<(&'c ClassInfo, &'c Method)> {
     let owner = enclosing_type(context.file, context.resolver.scope, method)?;
     let info = context.resolver.index.get(&owner)?;
-    let name = match method.kind() {
+    let name = match method.tag() {
         "method_declaration" | "annotation_type_element_declaration" => context.text(method.child_by_field_name("name")?),
         _ => "<init>",
     };
@@ -86,7 +87,7 @@ pub fn declared_method<'c>(context: &'c Context, method: Node) -> Option<(&'c Cl
     }
     let written: Vec<Option<String>> = parameters
         .iter()
-        .map(|parameter| match parameter.kind() {
+        .map(|parameter| match parameter.tag() {
             "spread_parameter" => named_children(*parameter)
                 .into_iter()
                 .find_map(|part| context.resolver.type_node(part))

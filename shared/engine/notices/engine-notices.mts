@@ -10,6 +10,7 @@ export type EngineNotice = {
   readonly unchecked: string;
   readonly reason: string;
   readonly failed: boolean;
+  readonly ranInstead?: boolean;
 };
 
 const ENGINE_UNAVAILABLE_RULE = 'engine-unavailable';
@@ -73,6 +74,7 @@ function noticeOf(file: string): EngineNotice | undefined {
         unchecked: textOf(fieldOf(value, 'unchecked')),
         reason: textOf(fieldOf(value, 'reason')),
         failed: fieldOf(value, 'failed') === true,
+        ...(fieldOf(value, 'ranInstead') === true ? { ranInstead: true } : {}),
       };
 }
 
@@ -91,18 +93,24 @@ function noticeFilesUnder(root: string): string[] {
 export function engineNoticesUnder(roots: readonly string[]): EngineNotice[] {
   const files = [...new Set(roots.map((root) => path.resolve(root)))].flatMap(noticeFilesUnder);
   const byStep = new Map<string, EngineNotice>();
+  const keyOf = ({ step, reason, ranInstead }: EngineNotice): string =>
+    ranInstead === true ? `${step} ${reason}` : step;
   for (const file of [...new Set(files)].toSorted()) {
     const notice = noticeOf(file);
-    const known = notice === undefined ? undefined : byStep.get(notice.step);
+    const known = notice === undefined ? undefined : byStep.get(keyOf(notice));
     if (notice !== undefined && (known === undefined || (notice.failed && !known.failed))) {
-      byStep.set(notice.step, notice);
+      byStep.set(keyOf(notice), notice);
     }
   }
   return [...byStep.values()].toSorted((left, right) => left.step.localeCompare(right.step));
 }
 
-export function engineNoticeMessage({ unchecked, reason, label }: EngineNotice): string {
+export function engineNoticeMessage(notice: EngineNotice): string {
+  const { unchecked, reason, label } = notice;
   const why = reason.replace(/\.$/u, '');
+  if (notice.ranInstead === true) {
+    return `${unchecked} ran in ${label} instead: ${why}.`;
+  }
   const instead = `nitpicker does not start ${label} in their place`;
   return `${unchecked} did not run: ${why}. ${instead}; install or fix the engine to check them.`;
 }

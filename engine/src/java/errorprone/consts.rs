@@ -1,4 +1,5 @@
 //! Compile-time constant values of expressions, as far as literals, operators and constant fields of the same file give them.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::java_text::{double_to_string, float_to_string};
 use crate::engine::source::{children, walk};
@@ -335,7 +336,7 @@ fn field_initializer<'a>(context: &Context<'a>, class: &str, name: &str) -> Opti
     let root = context.file.tree.root_node();
     let mut found = None;
     walk(root, |node| {
-        if found.is_some() || !matches!(node.kind(), "field_declaration" | "constant_declaration") {
+        if found.is_some() || !matches!(node.tag(), "field_declaration" | "constant_declaration") {
             return;
         }
         let owner = crate::engine::source::parent(node).and_then(crate::engine::source::parent);

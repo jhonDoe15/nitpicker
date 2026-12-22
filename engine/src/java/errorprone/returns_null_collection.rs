@@ -1,4 +1,5 @@
 //! ReturnsNullCollection: a method with a collection return type that returns `null` without being `@Nullable`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::nullness_placement::method_nullness;
 use crate::engine::source::named_children;
@@ -9,7 +10,7 @@ use crate::engine::nodes::sitter::ancestor_until;
 const COLLECTIONS: [&str; 4] = ["java.util.Collection", "java.util.Map", "com.google.common.collect.Multimap", "com.google.common.collect.Table"];
 
 pub fn returns_null_collection(context: &Context, node: Node) {
-    if node.kind() != "return_statement" || !named_children(node).into_iter().find(|value| !value.kind().ends_with("comment")).is_some_and(|value| value.kind() == "null_literal") {
+    if node.tag() != "return_statement" || !named_children(node).into_iter().find(|value| !value.tag().ends_with("comment")).is_some_and(|value| value.tag() == "null_literal") {
         return;
     }
     let Some(method) = ancestor_until(node, &["method_declaration"], &["catch_clause", "lambda_expression", "constructor_declaration", "class_body", "program"]) else { return };

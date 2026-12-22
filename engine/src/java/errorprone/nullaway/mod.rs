@@ -1,6 +1,7 @@
 //! NullAway's dereference check on the engine's own control-flow graph: which expressions may be null where
 //! they are dereferenced. Follows NullAway 0.14.2 (MIT licence, Copyright (c) 2017 Uber Technologies, Inc.):
 //! facts are kept per access path (a local, a field chain, a call without arguments), joined where paths meet.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 mod contracts;
 mod fields;
@@ -114,7 +115,7 @@ fn annotated(context: &Context, class: &str) -> bool {
 fn strip(mut node: Node) -> Node {
     loop {
         let inner = unwrap(node);
-        match inner.kind() {
+        match inner.tag() {
             "cast_expression" => match inner.child_by_field_name("value") {
                 Some(value) => node = value,
                 None => return inner,
@@ -1030,7 +1031,7 @@ fn guard(context: &Context, call: Node) -> Vec<Guard> {
 
 /// The body to analyse for a node that starts one, and where its parameters are.
 fn unit<'t>(node: Node<'t>) -> Option<(Node<'t>, Option<Node<'t>>)> {
-    match node.kind() {
+    match node.tag() {
         "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "lambda_expression" => {
             Some((node.child_by_field_name("body")?, node.child_by_field_name("parameters")))
         }
@@ -1089,7 +1090,7 @@ fn unmarked(context: &Context, node: Node) -> bool {
 }
 
 pub fn null_away(context: &Context, root: Node) {
-    if root.kind() != "program" {
+    if root.tag() != "program" {
         return;
     }
     let mut inner: HashMap<usize, Vec<(String, u8)>> = HashMap::new();
@@ -1097,10 +1098,10 @@ pub fn null_away(context: &Context, root: Node) {
     let mut streamed: HashMap<usize, Vec<String>> = HashMap::new();
     let mut summary = fields::Summary::default();
     walk(root, |node| {
-        if node.kind() == "method_declaration" && !unmarked(context, node) {
+        if node.tag() == "method_declaration" && !unmarked(context, node) {
             sites::overriding(context, node);
         }
-        if matches!(node.kind(), "lambda_expression" | "method_reference") && !unmarked(context, node) {
+        if matches!(node.tag(), "lambda_expression" | "method_reference") && !unmarked(context, node) {
             functional::standing_in(context, node);
         }
         let Some((body, parameters)) = unit(node) else { return };

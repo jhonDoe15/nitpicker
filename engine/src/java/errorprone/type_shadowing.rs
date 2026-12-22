@@ -2,6 +2,7 @@
 //! javac's scopes from the class around the declaration outwards: the member types of each enclosing class, the
 //! top-level classes of the file, the single-type imports, every class file of `java.lang`, and the classes of the
 //! package.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::nodes::{class_position, name_position};
@@ -122,8 +123,8 @@ fn is_member(class: Node) -> bool {
 }
 
 pub fn type_name_shadowing(context: &Context, node: Node) {
-    let is_class = CLASS_LIKE.contains(&node.kind());
-    if !is_class && !METHOD_LIKE.contains(&node.kind()) {
+    let is_class = CLASS_LIKE.contains(&node.tag());
+    if !is_class && !METHOD_LIKE.contains(&node.tag()) {
         return;
     }
     let parameters = parameters_of(context, node);

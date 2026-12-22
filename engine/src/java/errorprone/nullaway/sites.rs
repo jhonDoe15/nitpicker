@@ -1,4 +1,5 @@
 //! The places NullAway reports besides a dereference: an argument, a returned value, a value stored in a field.
+use crate::engine::nodes::java_kinds::Tag;
 use super::*;
 
 /// Where javac puts a diagnostic for an expression: the operator of a binary expression or an assignment, the
@@ -149,7 +150,7 @@ impl<'t> Flow<'_, 't> {
     }
 
     fn maybe(&self, node: Node) -> bool {
-        strip(node).kind() == "null_literal" || matches!(self.known(strip(node)), Some(NULL | NULLABLE))
+        strip(node).tag() == "null_literal" || matches!(self.known(strip(node)), Some(NULL | NULLABLE))
     }
 
     pub(super) fn boxed(&self, node: Node) -> bool {

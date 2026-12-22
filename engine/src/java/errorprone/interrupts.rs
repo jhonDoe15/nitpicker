@@ -4,6 +4,7 @@
 //! neither is a catch where losing the interrupt costs nothing: it cancels the work itself, `get()` runs on the very
 //! future a completion callback was handed, or the interrupt ends the loop of a `Thread`'s `run()`. A catch that stays
 //! in a loop says what losing the interrupt costs there, a loop on a stop flag of its own included.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::interrupt_cancels::{LOOPS, called, cancels};
@@ -266,7 +267,7 @@ fn attempt(context: &Context, node: Node) {
 }
 
 pub fn interrupted_exception_swallowed(context: &Context, node: Node) {
-    if matches!(node.kind(), "try_statement" | "try_with_resources_statement") {
+    if matches!(node.tag(), "try_statement" | "try_with_resources_statement") {
         attempt(context, node);
     }
 }
