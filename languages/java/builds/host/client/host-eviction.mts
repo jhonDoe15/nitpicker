@@ -22,7 +22,8 @@ function liveHosts(job: EvictionJob): string[] {
     .filter((name) => name.endsWith(READY))
     .map((name) => name.slice(0, -READY.length));
   const live = keys.filter((key) => isHostProcess(hostPid(job.dir, key)));
-  for (const key of keys.filter((candidate) => !live.includes(candidate))) {
+  const liveKeys = new Set(live);
+  for (const key of keys.filter((candidate) => !liveKeys.has(candidate))) {
     forgetHost(job.dir, key);
   }
   return live.filter((key) => key !== job.key);

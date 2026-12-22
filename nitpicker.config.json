@@ -620,6 +620,11 @@
       "reason": "Iterative Tarjan search: the loop works a stack whose top changes while it runs, which for...of cannot follow, and recursion would run as deep as the longest import chain."
     },
     {
+      "rule": "nitpicker/no-io-in-loop",
+      "paths": ["languages/java/builds/host/client/host-connect.mts"],
+      "reason": "A call that finds the shared host busy waits and asks again: each request depends on the answer to the one before, so they cannot run together."
+    },
+    {
       "rule": "no-restricted-syntax",
       "paths": ["core/languages/typescript-runtime.mts"],
       "reason": "The runtime is one namespace of about fifty functions that core calls for every preset; a namespace export keeps one door into the TypeScript package, and a list of names would repeat that package's exports."
