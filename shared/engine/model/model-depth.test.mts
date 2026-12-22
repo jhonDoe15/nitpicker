@@ -61,7 +61,7 @@ describe('the code model depth rows of the design facts', () => {
   });
 
   it('tells the engine which packages publish their entries', () => {
-    const packages = [{ name: 'shop', dir: '', entries: ['src/index.ts'] }];
+    const packages = [{ name: 'shop', dir: '', entries: ['src/index.ts'], unmapped: false }];
     let listed: unknown;
     modelDepth(
       {

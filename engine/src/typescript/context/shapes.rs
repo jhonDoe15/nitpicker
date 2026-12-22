@@ -193,7 +193,8 @@ fn stored_value(callable: &Callable, value: &Expression) -> bool {
 pub fn constructor(reader: &Reader, callable: &Callable) -> Shape {
     let Body::Statements(statements) = &callable.body else { return Shape::Accessor };
     let wiring = statements.iter().all(|statement| {
-        calls_super(statement) || assigned(reader, callable, statement).is_some_and(|value| stored_value(callable, value))
+        let stored = assigned(reader, callable, statement).is_some_and(|value| stored_value(callable, value));
+        calls_super(statement) || stored
     });
     if wiring { Shape::Accessor } else { Shape::Body }
 }

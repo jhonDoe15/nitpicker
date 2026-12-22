@@ -35,10 +35,11 @@ struct Builder<'r, 'a> {
 
 fn default_name(declaration: &ExportDefaultDeclarationKind) -> Option<String> {
     match declaration {
-        ExportDefaultDeclarationKind::FunctionDeclaration(function) => function.id.as_ref().map(|id| id.name.to_string()),
-        ExportDefaultDeclarationKind::ClassDeclaration(class) => class.id.as_ref().map(|id| id.name.to_string()),
+        ExportDefaultDeclarationKind::FunctionDeclaration(function) => function.id.as_ref(),
+        ExportDefaultDeclarationKind::ClassDeclaration(class) => class.id.as_ref(),
         _ => None,
     }
+    .map(|id| id.name.to_string())
 }
 
 fn bound<'a>(program: &[Statement<'a>]) -> HashSet<String> {

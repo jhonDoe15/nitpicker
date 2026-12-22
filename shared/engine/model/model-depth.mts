@@ -6,11 +6,11 @@ import { fieldOf, listOf } from '../../values/readers.mts';
 import { removeQuietly } from '../../values/cleanup/remove-quietly.mts';
 import { type EngineFactsRequest, engineFacts } from './engine-facts.mts';
 
-export type ModelPackage = {
+type ModelPackage = {
   readonly name: string;
   readonly dir: string;
   readonly entries: readonly string[];
-  readonly unmapped?: boolean;
+  readonly unmapped: boolean;
 };
 
 export type ModelDepthRequest = EngineFactsRequest & {
