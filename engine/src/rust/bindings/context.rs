@@ -1,6 +1,6 @@
 //! Which body runs a node, async or sync, its `.await` points, and the loop around a node with
 //! whether the branch holding the node leaves it.
-use super::paths::written_path;
+use crate::rust::rules::crates::resolved;
 use crate::rust::rules::support::{LOOPS, View, callee, receiver};
 use crate::rust::tree::ROOT;
 use std::collections::{HashMap, HashSet};
@@ -247,7 +247,7 @@ fn handed_off(view: &View, closure: u32) -> bool {
     let Some(call) = list.and_then(|list| view.parent(list)) else { return false };
     let Some(function) = view.field(call, "function") else { return false };
     let function = view.field(function, "function").unwrap_or(function);
-    let path = written_path(view, function);
+    let path = resolved(view, function).unwrap_or_else(|| view.text(function).to_string());
     let named = path.rsplit("::").next().unwrap_or_default();
     let threaded = |on: u32| THREAD_RECEIVERS.iter().any(|held| view.text(on).contains(held));
     callee(view, call).is_some_and(|name| BLOCKING_CALLS.contains(&name))

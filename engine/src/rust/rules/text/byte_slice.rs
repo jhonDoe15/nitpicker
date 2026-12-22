@@ -50,7 +50,7 @@ fn found_on<'f>(view: &View<'f>, value: u32) -> Vec<&'f str> {
 fn name_reason(view: &View, name: u32, base: &str) -> Option<&'static str> {
     match origin(view, name, view.text(name)) {
         Origin::Parameter => Some("an offset passed in"),
-        Origin::Value(value) if boundary::anchor(view, value, base).is_some() => None,
+        Origin::Value(_) if boundary::of_name(view, name, base).is_some() => None,
         Origin::Value(value) => {
             let on = found_on(view, value);
             (!on.is_empty() && !on.contains(&base)).then_some("an offset taken from a different string")
@@ -73,7 +73,8 @@ fn sum_reason(view: &View, end: u32, base: &str) -> Option<&'static str> {
         "+" => {
             let step = view.text(right).parse::<usize>().ok();
             let width = boundary::width(view, left, base);
-            if step.zip(width).is_some_and(|(step, width)| step <= width) { None } else { Some("an offset plus a count") }
+            let within = step.zip(width).is_some_and(|(step, width)| step <= width);
+            (!within).then_some("an offset plus a count")
         }
         _ => None,
     }
@@ -95,7 +96,8 @@ fn reason(view: &View, index: u32, end: u32, base: &str) -> Option<&'static str>
 fn is_text(view: &View, base: u32, fields: &HashSet<String>) -> bool {
     match view.kind(base) {
         "identifier" => {
-            let named = outer_function(view, base).is_some_and(|function| text_names(view, function).contains(view.text(base)));
+            let named = outer_function(view, base)
+                .is_some_and(|function| text_names(view, function).contains(view.text(base)));
             named && !boundary::holds_bytes(view, base, view.text(base))
         }
         "field_expression" => view.field(base, "field").is_some_and(|field| fields.contains(view.text(field))),
@@ -113,7 +115,8 @@ fn check_slice(view: &View, index: u32, fields: &HashSet<String>, out: &mut Vec<
     if function_checks(view, index, base_text, GUARDS) {
         return;
     }
-    let Some((end, why)) = view.children(range).iter().find_map(|end| reason(view, index, *end, base_text).map(|why| (*end, why))) else { return };
+    let reported = |end: &u32| reason(view, index, *end, base_text).map(|why| (*end, why));
+    let Some((end, why)) = view.children(range).iter().find_map(reported) else { return };
     let message = format!(
         "`{}` slices a string at `{}` ({why}), which is not known to be a char boundary: it panics on multi-byte text. Use `{base_text}.get(..)`, `char_indices` or `floor_char_boundary`.",
         view.text(index),

@@ -171,7 +171,6 @@ impl Bindings {
     }
 }
 
-/// The edition of the file's package.
 fn edition_of(view: &View) -> Edition {
     match model_of(view.file).edition() {
         Some("2024") | None => UNRESOLVED_EDITION,
@@ -179,7 +178,6 @@ fn edition_of(view: &View) -> Edition {
     }
 }
 
-/// The facts built last on a thread, with the tree and path they were built for.
 type Built = (Rc<RustTree>, String, Rc<Bindings>);
 
 thread_local! {

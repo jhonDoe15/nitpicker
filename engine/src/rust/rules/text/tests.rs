@@ -175,6 +175,18 @@ fn resumed(text: &str) -> Option<&str> {
     let open = text[rest..].find('{').map(|at| rest + at)?;
     Some(&text[open + 1..])
 }
+fn quoted(text: &str) {
+    let at = text.find([',', ';']).unwrap_or(0);
+    let _ = &text[at + 1..];
+    for (at, _) in text.char_indices().filter(|(_, c)| matches!(c, '|' | ':')) {
+        let _ = &text[at + 1..];
+    }
+}
+fn diverging(text: &str) -> Option<&str> {
+    let at = match text.find(':') { Some(at) => at, None => return None };
+    let end = text.find('x').map_or(text.len(), |i| i);
+    Some(&text[at + 1..end])
+}
 fn looped(text: &str) {
     for (at, c) in text.char_indices() {
         if c == '.' {
@@ -237,4 +249,48 @@ fn offsets_anchored_on_an_ascii_match_are_boundaries() {
             "&path[end + 1..]",
         ]
     );
+}
+
+const UNSOUND: &str = r#"
+fn skipped(text: &str) {
+    for (at, b) in text.bytes().skip(3).enumerate() {
+        if b == b':' { drop(&text[at + 1..]); }
+    }
+}
+fn fallback(text: &str, other: &str) {
+    let at = text.find(':').unwrap_or(other.len());
+    drop(&text[at + 1..]);
+}
+fn fallback_arm(text: &str) {
+    let at = match text.find(':') { Some(i) => i, None => 1 };
+    drop(&text[at + 1..]);
+}
+fn mapped(text: &str) {
+    let at = text.char_indices().map(|(i, c)| (i + 1, c)).find(|(_, c)| *c == 'a').map_or(0, |(i, _)| i);
+    drop(&text[at + 1..]);
+}
+fn counted(body: &str) {
+    let from = body.find('(').unwrap_or(0);
+    let n = body[from..].char_indices().count();
+    drop(body.get(from..)); drop(&body[..from + n]);
+}
+fn advanced(text: &str) {
+    for (mut at, c) in text.char_indices() {
+        if c == '.' { at += 2; drop(&text[at + 1..]); }
+    }
+}
+fn bumped(text: &str) {
+    let mut at = text.find(':').unwrap_or(0);
+    at += 1;
+    drop(&text[at + 1..]);
+}
+fn shadowed(text: &str, n: usize) {
+    { let text = text.as_bytes(); drop(text); }
+    drop(&text[..n + 1]);
+}
+"#;
+
+#[test]
+fn offsets_that_can_fall_inside_a_character_stay_reported() {
+    assert_eq!(lines(&UncheckedByteSlice, "src/a.rs", UNSOUND), [4, 9, 13, 17, 22, 26, 32, 36]);
 }

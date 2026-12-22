@@ -3,28 +3,16 @@ mod guard;
 
 pub use guard::guarded;
 
-use crate::rust::rules::support::{Origin, View, arguments, callee, declaration, origin, receiver};
+use crate::rust::rules::support::{Origin, View, arguments, callee, declaration, origin, outer_function, receiver};
 
 const SEARCHES: &[&str] = &["find", "rfind", "match_indices", "rmatch_indices"];
 const BYTE_SEARCHES: &[&str] = &["position", "rposition"];
 const HANDS_ON: &[&str] = &[
-    "unwrap",
-    "expect",
-    "unwrap_or",
-    "unwrap_or_else",
-    "unwrap_or_default",
-    "ok_or",
-    "ok_or_else",
-    "context",
-    "filter",
-    "next",
-    "next_back",
-    "last",
-    "nth",
-    "rev",
-    "skip",
-    "take",
+    "unwrap", "expect", "ok_or", "ok_or_else", "context",
+    "filter", "next", "next_back", "last", "nth", "rev", "skip", "take",
 ];
+const KEEPS_ITEMS: &[&str] = &["filter", "rev", "skip", "take", "take_while", "skip_while", "peekable"];
+const DIVERGES: &[&str] = &["return_expression", "break_expression", "continue_expression"];
 
 fn inside(view: &View, node: u32) -> Option<u32> {
     match view.kind(node) {
@@ -55,15 +43,45 @@ fn keeps_offset(view: &View, call: u32) -> bool {
     })
 }
 
-fn matched_offset(view: &View, node: u32) -> Option<u32> {
+fn is_length(view: &View, node: u32, base: &str) -> bool {
+    let value = match view.kind(node) {
+        "identifier" => bound_value(view, node, view.text(node)),
+        _ => Some(node),
+    };
+    value.is_some_and(|value| {
+        let measures = view.kind(value) == "call_expression" && callee(view, value) == Some("len");
+        measures && receiver(view, value).is_some_and(|on| is_base(view, on, base) || is_bytes_of(view, on, base))
+    })
+}
+
+fn fallback(view: &View, other: u32, width: usize, base: &str) -> Option<usize> {
+    if view.text(other) == "0" || DIVERGES.contains(&view.kind(other)) {
+        return Some(width);
+    }
+    match view.kind(other) {
+        "closure_expression" => fallback(view, view.field(other, "body")?, width, base),
+        "macro_invocation" => {
+            let name = view.text(view.field(other, "macro")?);
+            matches!(name, "panic" | "unreachable").then_some(width)
+        }
+        _ => is_length(view, other, base).then_some(0),
+    }
+}
+
+fn matched_offset(view: &View, node: u32, base: &str) -> Option<usize> {
     let block = view.field(node, "body")?;
-    let identity = view.children(block).iter().any(|arm| {
-        let (Some(pattern), Some(value)) = (view.field(*arm, "pattern"), view.field(*arm, "value")) else {
-            return false;
-        };
-        names(view, pattern).iter().any(|name| view.text(*name) == view.text(value))
-    });
-    identity.then(|| view.field(node, "value")).flatten()
+    let searched = view.field(node, "value")?;
+    let mut width = anchor(view, searched, base)?;
+    let mut kept = false;
+    for arm in view.children(block) {
+        let (pattern, value) = (view.field(*arm, "pattern")?, view.field(*arm, "value")?);
+        if names(view, pattern).iter().any(|name| view.text(*name) == view.text(value)) {
+            kept = true;
+        } else {
+            width = width.min(fallback(view, value, width, base)?);
+        }
+    }
+    kept.then_some(width)
 }
 
 fn is_base(view: &View, searched: u32, base: &str) -> bool {
@@ -72,15 +90,19 @@ fn is_base(view: &View, searched: u32, base: &str) -> bool {
     text == base || prefix
 }
 
-fn char_offsets(view: &View, chain: u32) -> Option<u32> {
+fn char_offsets(view: &View, chain: u32, base: &str) -> bool {
     let mut at = chain;
     while view.kind(at) == "call_expression" {
-        if callee(view, at) == Some("char_indices") {
-            return receiver(view, at);
+        let (Some(name), Some(on)) = (callee(view, at), receiver(view, at)) else { return false };
+        if name == "char_indices" {
+            return is_base(view, on, base);
         }
-        at = receiver(view, at)?;
+        if !KEEPS_ITEMS.contains(&name) {
+            return false;
+        }
+        at = on;
     }
-    None
+    false
 }
 
 pub fn anchor(view: &View, value: u32, base: &str) -> Option<usize> {
@@ -88,34 +110,52 @@ pub fn anchor(view: &View, value: u32, base: &str) -> Option<usize> {
         return anchor(view, inner, base);
     }
     if view.kind(value) == "match_expression" {
-        return anchor(view, matched_offset(view, value)?, base);
+        return matched_offset(view, value, base);
     }
     if view.kind(value) != "call_expression" {
         return None;
     }
     let (name, on) = (callee(view, value)?, receiver(view, value)?);
-    let filtered = matches!(name, "filter" | "find" | "rfind") && ascii_closure(view, value);
-    if filtered && char_offsets(view, on).is_some_and(|searched| is_base(view, searched, base)) {
-        return Some(1);
+    if name == "char_indices" {
+        return is_base(view, on, base).then_some(0);
+    }
+    if matches!(name, "filter" | "find" | "rfind") && char_offsets(view, on, base) {
+        return Some(usize::from(ascii_closure(view, value)));
     }
     if SEARCHES.contains(&name) && is_base(view, on, base) {
         let pattern = *arguments(view, value).first()?;
-        return ascii::width(view.text(pattern)).or_else(|| ascii_closure(view, value).then_some(1));
+        let width = ascii::width(view.text(pattern)).unwrap_or(usize::from(ascii_closure(view, value)));
+        return Some(width);
     }
     if BYTE_SEARCHES.contains(&name) {
         let found = byte_iterator(view, on, base)? == Skipped::No && ascii_closure(view, value);
         return found.then_some(1);
     }
     if matches!(name, "map" | "map_or" | "map_or_else") {
-        if let Some(width) = rebased(view, value, on, base) {
-            return Some(width);
-        }
-        if keeps_offset(view, value) {
-            return anchor(view, on, base);
-        }
-        return restores_skip(view, value, on, base).then_some(1);
+        let width = mapped(view, value, on, base)?;
+        return match name {
+            "map" => Some(width),
+            _ => fallback(view, *arguments(view, value).first()?, width, base),
+        };
     }
-    HANDS_ON.contains(&name).then(|| anchor(view, on, base)).flatten()
+    match name {
+        "unwrap_or" | "unwrap_or_else" => {
+            fallback(view, *arguments(view, value).first()?, anchor(view, on, base)?, base)
+        }
+        "unwrap_or_default" => anchor(view, on, base),
+        _ if HANDS_ON.contains(&name) => anchor(view, on, base),
+        _ => None,
+    }
+}
+
+fn mapped(view: &View, map: u32, on: u32, base: &str) -> Option<usize> {
+    if let Some(width) = rebased(view, map, on, base) {
+        return Some(width);
+    }
+    if keeps_offset(view, map) {
+        return anchor(view, on, base);
+    }
+    restores_skip(view, map, on, base).then_some(1)
 }
 
 fn rebased(view: &View, map: u32, search: u32, base: &str) -> Option<usize> {
@@ -161,8 +201,25 @@ fn restores_skip(view: &View, map: u32, search: u32, base: &str) -> bool {
     })
 }
 
+fn visible(view: &View, holder: u32, used: u32) -> bool {
+    view.kind(holder) != "let_declaration"
+        || view.parent(holder).is_some_and(|block| view.below(block).contains(&used))
+}
+
+pub fn assigned(view: &View, scope: u32, name: &str, before: usize) -> bool {
+    view.below(scope).any(|node| {
+        let writes = matches!(view.kind(node), "assignment_expression" | "compound_assignment_expr");
+        let target = writes.then(|| view.field(node, "left")).flatten();
+        view.nodes[node as usize].start < before && target.is_some_and(|left| view.text(left) == name)
+    })
+}
+
+fn reassigned(view: &View, used: u32, name: &str) -> bool {
+    outer_function(view, used).is_some_and(|function| assigned(view, function, name, usize::MAX))
+}
+
 pub fn bound_value(view: &View, used: u32, name: &str) -> Option<u32> {
-    let holder = declaration(view, used, name)?;
+    let holder = declaration(view, used, name).filter(|holder| visible(view, *holder, used))?;
     let (pattern, value) = (view.field(holder, "pattern")?, view.field(holder, "value")?);
     if view.kind(pattern) != "tuple_pattern" || view.kind(value) != "tuple_expression" {
         return Some(value);
@@ -188,24 +245,22 @@ fn is_bytes_of(view: &View, node: u32, base: &str) -> bool {
     })
 }
 
+pub fn of_name(view: &View, name: u32, base: &str) -> Option<usize> {
+    let text = view.text(name);
+    match origin(view, name, text) {
+        Origin::Value(value) if !reassigned(view, name, text) => anchor(view, value, base),
+        _ => None,
+    }
+}
+
 pub fn width(view: &View, offset: u32, base: &str) -> Option<usize> {
     match view.kind(offset) {
-        "identifier" => match origin(view, offset, view.text(offset)) {
-            Origin::Value(value) => anchor(view, value, base),
-            _ => None,
-        },
+        "identifier" => of_name(view, offset, base),
         _ => anchor(view, offset, base),
     }
 }
 
 pub fn offset_within(view: &View, from: u32, offset: u32, base: &str) -> bool {
-    if view.kind(offset) != "identifier" {
-        return false;
-    }
-    let Origin::Value(value) = origin(view, offset, view.text(offset)) else { return false };
     let rest = format!("{base}[{}..]", view.text(from));
-    view.below(value).filter(|inner| view.kind(*inner) == "call_expression").any(|call| {
-        let offsets = callee(view, call).is_some_and(|name| name == "char_indices" || SEARCHES.contains(&name));
-        offsets && receiver(view, call).is_some_and(|on| view.text(on).trim_start_matches('&') == rest)
-    })
+    view.kind(offset) == "identifier" && of_name(view, offset, &rest).is_some()
 }

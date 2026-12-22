@@ -69,3 +69,14 @@ fn the_edition_of_the_crate_decides_how_long_if_let_temporaries_live() {
     assert_eq!(ends("tests/fixtures/rust/crates/workspace/crates/old/src/lib.rs"), whole);
     assert_eq!(ends("src/a.rs"), block);
 }
+
+#[test]
+fn a_field_is_not_read_from_a_local_struct_another_crate_shadows_by_name() {
+    let text = "use elsewhere::State as Remote;\nstruct State { m: std::sync::Mutex<u8> }\n\
+        fn f(r: &Remote, own: &State) { let other = r.m.lock(); let mine = own.m.lock(); }\n";
+    let source = in_package("src/a.rs", text);
+    let view = View::of(&source);
+    let facts = view.bindings();
+    assert_eq!(binding(&facts, "other", 0).hint, Hint::Unknown);
+    assert_eq!(binding(&facts, "mine", 0).hint.guard(), Some(Guard::Mutex));
+}

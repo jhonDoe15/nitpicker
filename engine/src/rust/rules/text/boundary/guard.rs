@@ -1,5 +1,5 @@
-use super::{ascii, is_base, is_bytes_of, names};
-use crate::rust::rules::support::{View, arguments, callee, declaration, receiver};
+use super::{ascii, assigned, is_base, is_bytes_of, names};
+use crate::rust::rules::support::{View, callee, declaration, receiver};
 
 fn split<'f>(view: &View<'f>, offset: u32) -> Option<(&'f str, usize)> {
     match view.kind(offset) {
@@ -27,7 +27,7 @@ fn element_of<'f>(view: &View<'f>, at: u32, name: &str, base: &str) -> Option<&'
             "enumerate" => enumerated = true,
             "bytes" if enumerated && is_base(view, on, base) => return Some(view.text(element)),
             "iter" if enumerated && is_bytes_of(view, on, base) => return Some(view.text(element)),
-            "skip" if enumerated && arguments(view, chain).len() == 1 => {}
+            "skip" | "rev" if !enumerated => {}
             _ => return None,
         }
         chain = on;
@@ -66,7 +66,9 @@ pub fn guarded(view: &View, slice: u32, offset: u32, base: &str) -> bool {
             _ => false,
         };
         if held {
-            return true;
+            let before = view.nodes[slice as usize].start;
+            return !assigned(view, outer, name, before)
+                && element.is_none_or(|element| !assigned(view, outer, element, before));
         }
         at = outer;
     }

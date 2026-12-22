@@ -10,6 +10,24 @@ fn character(text: &str) -> bool {
     literal.is_some_and(|inner| escaped(inner) || (inner.len() == 1 && inner.is_ascii()))
 }
 
+fn split(text: &str, separator: char) -> Vec<&str> {
+    let (mut parts, mut start, mut quoted, mut escaped) = (Vec::new(), 0, false, false);
+    for (at, letter) in text.char_indices() {
+        match letter {
+            _ if escaped => escaped = false,
+            '\\' => escaped = true,
+            '\'' => quoted = !quoted,
+            _ if letter == separator && !quoted => {
+                parts.push(text[start..at].trim());
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(text[start..].trim());
+    parts
+}
+
 pub fn width(text: &str) -> Option<usize> {
     let text = text.trim().trim_start_matches('&');
     if character(text) {
@@ -19,8 +37,8 @@ pub fn width(text: &str) -> Option<usize> {
         return (inner.is_ascii() && !inner.contains('\\') && !inner.is_empty()).then_some(inner.len());
     }
     let listed = text.strip_prefix('[')?.strip_suffix(']')?;
-    let mut items = listed.split(',').map(str::trim).filter(|item| !item.is_empty()).peekable();
-    (items.peek().is_some() && items.all(character)).then_some(1)
+    let items: Vec<&str> = split(listed, ',').into_iter().filter(|item| !item.is_empty()).collect();
+    (!items.is_empty() && items.into_iter().all(character)).then_some(1)
 }
 
 pub fn tests(view: &View, condition: u32, element: &str) -> bool {
@@ -57,5 +75,5 @@ fn matched(text: &str, element: &str) -> bool {
 }
 
 pub fn alternatives(pattern: &str) -> bool {
-    pattern.split('|').map(str::trim).all(character)
+    split(pattern, '|').into_iter().all(character)
 }
