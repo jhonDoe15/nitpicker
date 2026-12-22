@@ -7,6 +7,9 @@ import {
   withLanguages,
   DEFAULT_PRESET,
 } from './language-table.mts';
+import { DESCRIPTORS, descriptorOf } from './descriptors.mts';
+import { checkedLanguages, presetChecksFile } from '../projects/plan/preset-languages.mts';
+import { languageFixer } from '../fix/language-fixers.mts';
 
 describe('the language table', () => {
   it('runs a name that is no preset at once and loads nothing for it', () => {
@@ -43,5 +46,33 @@ describe('the language table', () => {
       languageEntry(undefined),
     ]);
     expect(languageEntry(undefined)?.recipes).toBe(TYPESCRIPT_RECIPES);
+  });
+});
+
+describe('the descriptor and fixer lookups', () => {
+  it('names no descriptor for a name that is no preset', () => {
+    expect([descriptorOf('cobol'), descriptorOf(DEFAULT_PRESET)]).toEqual([
+      undefined,
+      DESCRIPTORS.typescript,
+    ]);
+  });
+
+  it('names no checked language for a name that is no preset, and the default one for none', () => {
+    expect([checkedLanguages('cobol'), checkedLanguages(undefined)]).toEqual([
+      [],
+      checkedLanguages(DEFAULT_PRESET),
+    ]);
+  });
+
+  it('matches a file against the default preset when none is named', () => {
+    expect([
+      presetChecksFile(undefined, 'src/app.ts'),
+      presetChecksFile(undefined, 'src/App.java'),
+      presetChecksFile('cobol', 'src/app.ts'),
+    ]).toEqual([true, false, false]);
+  });
+
+  it('refuses to fix a preset that has no language', () => {
+    expect(() => languageFixer('cobol')).toThrow('no language fixes the cobol preset');
   });
 });

@@ -27,4 +27,21 @@ describe('createBaseSetupResolver without the base preset language loaded', () =
       ],
     });
   });
+
+  it('names the default preset when the base config names none', () => {
+    const { root } = createGitRepository({ 'nitpicker.config.json': '{}\n', 'main.ts': '' });
+    const warnings: string[] = [];
+    const resolve = createBaseSetupResolver({
+      environment: {},
+      headConfig: {},
+      injectedAnalyzers: [],
+      warn: (message) => warnings.push(message),
+    });
+
+    resolve({ baseProjectRoot: root, liveProjectRoot: root, analyzers: [] });
+
+    expect(warnings).toEqual([
+      "The base's nitpicker.config.json names the typescript preset, which this run does not load; the base is analysed with the head config.",
+    ]);
+  });
 });

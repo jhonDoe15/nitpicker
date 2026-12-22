@@ -18,10 +18,6 @@ const LOADERS: Readonly<Partial<Record<LanguageId, Loader>>> = {
 /** The preset a config that names none runs. */
 export const DEFAULT_PRESET = 'typescript';
 
-function hasLoader(language: string): language is LanguageId {
-  return Object.hasOwn(LOADERS, language);
-}
-
 const loaded = new Map<string, LanguageEntry>();
 
 function languageOfPreset(requested: string | undefined): string | undefined {
@@ -29,8 +25,7 @@ function languageOfPreset(requested: string | undefined): string | undefined {
   if (!isPresetId(preset)) {
     return undefined;
   }
-  const { language } = PRESET_DESCRIPTORS[preset];
-  return hasLoader(language) ? language : undefined;
+  return PRESET_DESCRIPTORS[preset].language;
 }
 
 function missingLanguages(presets: readonly (string | undefined)[]): string[] {

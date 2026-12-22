@@ -67,10 +67,14 @@ function until(done: () => boolean, timeoutMs: number): Promise<boolean> {
   });
 }
 
+function hasFile(file: string): boolean {
+  return existsSync(file);
+}
+
 async function awaitReady(job: Job, exited: () => boolean): Promise<boolean> {
   const ready = hostFile(job.dir, job.key, READY);
-  await until(() => exited() || existsSync(ready), START_TIMEOUT_MS);
-  return existsSync(ready);
+  await until(() => exited() || hasFile(ready), START_TIMEOUT_MS);
+  return hasFile(ready);
 }
 
 async function startHost(job: Job): Promise<boolean> {
@@ -98,7 +102,7 @@ async function ensureHost(job: Job): Promise<boolean> {
   if (isHostProcess(hostPid(job.dir, job.key))) {
     return true;
   }
-  if (existsSync(ready)) {
+  if (hasFile(ready)) {
     forgetHost(job.dir, job.key);
   }
   const lock = hostFile(job.dir, job.key, LOCK);
@@ -127,7 +131,7 @@ function lockReleased(lock: string): boolean {
 
 async function waitForOther(job: Job, lock: string): Promise<boolean> {
   await until(() => lockReleased(lock), START_TIMEOUT_MS);
-  return existsSync(hostFile(job.dir, job.key, READY)) && isHostProcess(hostPid(job.dir, job.key));
+  return hasFile(hostFile(job.dir, job.key, READY)) && isHostProcess(hostPid(job.dir, job.key));
 }
 
 type Conversation = {

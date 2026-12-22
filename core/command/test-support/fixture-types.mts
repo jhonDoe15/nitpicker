@@ -35,6 +35,7 @@ type FixtureAnalyzer = {
   configurationHash: string;
   readonly exclusions: readonly string[];
   readonly findingExitCodes: readonly number[];
+  readonly requiresDependencies?: boolean;
   createInvocation: (context: FixtureInvocationContext) => FixtureInvocation;
 };
 
