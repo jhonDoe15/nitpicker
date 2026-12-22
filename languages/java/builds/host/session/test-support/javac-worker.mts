@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import path from 'node:path';
+import { insideFolder } from '../../../../../../shared/paths/contained-path.mts';
 import { parentPort, workerData } from 'node:worker_threads';
 import { hostedToolSpawn } from '../../client/host-tools.mts';
 import { fieldOf, numberOr, textOf } from '../../../../../../shared/values/readers.mts';
@@ -10,7 +10,7 @@ const output = textOf(fieldOf(job, 'output'));
 
 function compile(index: number): number | undefined {
   const name = `C${String(index)}`;
-  const file = path.join(sources, `${name}.java`);
+  const file = insideFolder(sources, `${name}.java`, 'Source');
   writeFileSync(file, `class ${name} { int x = ${String(index)}; }\n`);
   return (
     hostedToolSpawn(textOf(fieldOf(job, 'javac')), ['-d', output, file], {

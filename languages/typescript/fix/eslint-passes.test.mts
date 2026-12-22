@@ -58,7 +58,7 @@ async function fixWith(
   const result = await fixWorkingTree(
     fixOptions(repository.root, {
       headPolicy: { exclude: [], conventions: {} },
-      config: { preset: 'typescript' },
+      config: { preset: DEFAULT_PRESET },
       selectedRules: rules,
       executeFixCommand: (invocation: FixInvocation) => {
         if (operationOf(invocation) !== 'eslint-fix') {
