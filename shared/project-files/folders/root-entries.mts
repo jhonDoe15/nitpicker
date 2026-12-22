@@ -15,7 +15,7 @@ function listedNames(tree: TreeListing, folders: readonly string[]): Set<string>
 }
 
 function isIgnoredFolder(top: string, name: string, ignored: TreeSources['ignored']): boolean {
-  return ignored?.(top, name)?.includes(name) === true;
+  return ignored?.(top, [name])?.includes(name) === true;
 }
 
 export function rootAddsOnlyIgnored(

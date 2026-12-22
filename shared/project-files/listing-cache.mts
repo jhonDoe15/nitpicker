@@ -65,11 +65,11 @@ function walkedFolders(
   ignored: TreeSources['ignored'],
   starts: readonly string[],
 ): string[] {
-  if (ignored === undefined) {
+  if (ignored === undefined || starts.length === 0) {
     return [];
   }
+  const skipped = new Set(ignored(top, starts.includes(ROOT_DIRECTORY) ? undefined : starts));
   return starts.flatMap((start) => {
-    const skipped = new Set(ignored(top, start === ROOT_DIRECTORY ? undefined : start));
     if (isWithin(start, [...skipped])) {
       return [start];
     }
@@ -130,16 +130,14 @@ function patched(
   if (folders.length === 0) {
     return tree;
   }
-  const relisted = folders.map((folder) => relist(top, folder));
-  const listed = relisted.filter((found) => found !== undefined);
-  if (listed.length !== relisted.length) {
+  const entries = relist(top, folders);
+  if (entries === undefined) {
     return undefined;
   }
   const prefixes = folders.map((folder) => `${folder}/`);
   function outside(file: string): boolean {
     return !prefixes.some((prefix) => file.startsWith(prefix));
   }
-  const entries = listed.flat();
   return {
     ...tree,
     files: [...tree.files.filter(outside), ...entries.map(({ file }) => file)].toSorted(byText),

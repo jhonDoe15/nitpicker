@@ -8,7 +8,7 @@ import type {
   TreeSources,
 } from './project-files-types.mts';
 import { cachedTree, storeFreshListing } from './listing-cache.mts';
-import { ignoredFolders, listFolder, loadTree } from './repository-listing.mts';
+import { ignoredFolders, listFolders, loadTree } from './repository-listing.mts';
 import { filesUnderFolder } from './folders/files-under.mts';
 import { writeTreeSeed } from './seeded/seeded-trees.mts';
 import { hasRepositoryMarker, inheritedRule, posixRelative, walkedPaths } from './tree-walk.mts';
@@ -21,7 +21,7 @@ function repositoryTop(directory: string): string | undefined {
 
 type RepositoryLookup = (directory: string) => Repository | undefined;
 
-const GIT_SOURCES: TreeSources = { load: loadTree, relist: listFolder, ignored: ignoredFolders };
+const GIT_SOURCES: TreeSources = { load: loadTree, relist: listFolders, ignored: ignoredFolders };
 
 function repositoryAt(top: string): Repository | undefined {
   const tree = cachedTree(top, GIT_SOURCES);
