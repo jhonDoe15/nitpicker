@@ -58,9 +58,9 @@ describe('memory scales', () => {
     expect(estimate('eslint-lint', SERVED)).toBe(2150);
   });
 
-  it('marks the lint program as held by the processes the lint runner starts', () => {
+  it('marks the lint, structure and type check programs as held by processes their runners start', () => {
     expect(memoryScaleOf('eslint-lint', {})?.programInChildren).toBe(true);
-    expect(memoryScaleOf('structure', {})?.programInChildren).toBeUndefined();
-    expect(memoryScaleOf('typescript-typecheck', {})?.programInChildren).toBeUndefined();
+    expect(memoryScaleOf('structure', {})?.programInChildren).toBe(true);
+    expect(memoryScaleOf('typescript-typecheck', {})?.programInChildren).toBe(true);
   });
 });
