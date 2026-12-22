@@ -1,27 +1,11 @@
+use super::declarations::{entry, exposed, head_name, visibility, wrappers};
 use super::shapes::{Signature, parameter_names};
 use crate::context::{Member, MemberKind, Shape, Type, TypeKind, Visibility};
 use crate::engine::source::{SourceFile, named_children};
 use crate::rust::structure::{Function, functions};
 use crate::rust::{attributes, is_test};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
-
-const ENTRY_ATTRIBUTES: &[&str] = &[
-    "no_mangle",
-    "export_name",
-    "proc_macro",
-    "proc_macro_derive",
-    "proc_macro_attribute",
-    "wasm_bindgen",
-    "pyfunction",
-    "command",
-    "get",
-    "post",
-    "put",
-    "delete",
-    "patch",
-    "main",
-];
 
 pub struct Collected {
     pub file: String,
@@ -41,44 +25,8 @@ struct Reader<'f> {
     file: &'f SourceFile,
     shown: &'f str,
     functions: HashMap<usize, Function>,
+    wrappers: HashMap<String, HashSet<String>>,
     out: Vec<Collected>,
-}
-
-pub fn visibility(file: &SourceFile, item: Node) -> Visibility {
-    let written = named_children(item).into_iter().find(|child| child.kind() == "visibility_modifier");
-    let text: String = written.map(|node| file.text_of(node).split_whitespace().collect()).unwrap_or_default();
-    match text.as_str() {
-        "" | "pub(self)" => Visibility::Hidden,
-        "pub" => Visibility::Exported,
-        _ => Visibility::Module,
-    }
-}
-
-pub fn head_name(file: &SourceFile, node: Node) -> Option<String> {
-    match node.kind() {
-        "type_identifier" | "primitive_type" => Some(file.text_of(node).to_string()),
-        "generic_type" => node.child_by_field_name("type").and_then(|base| head_name(file, base)),
-        "scoped_type_identifier" => node.child_by_field_name("name").and_then(|name| head_name(file, name)),
-        "reference_type" => node.child_by_field_name("type").and_then(|base| head_name(file, base)),
-        _ => None,
-    }
-}
-
-fn attribute_name(attribute: &str) -> &str {
-    let inner = attribute.trim_start_matches('#').trim_start_matches('!').trim_start_matches('[').trim_start();
-    let inner = inner.strip_prefix("unsafe(").unwrap_or(inner);
-    let path = inner.split(['(', '=', ']', ')']).next().unwrap_or_default().trim();
-    path.rsplit("::").next().unwrap_or(path)
-}
-
-fn entry(file: &SourceFile, item: Node) -> bool {
-    let marked = attributes(file, item).iter().any(|found| ENTRY_ATTRIBUTES.contains(&attribute_name(found)));
-    let foreign = named_children(item)
-        .into_iter()
-        .filter(|child| child.kind() == "function_modifiers")
-        .any(|modifiers| file.text_of(modifiers).contains("extern"));
-    let main = item.child_by_field_name("name").is_some_and(|name| file.text_of(name) == "main");
-    marked || foreign || main
 }
 
 fn blank(name: String, kind: MemberKind, line: usize, visibility: Visibility) -> Member {
@@ -101,7 +49,7 @@ impl Reader<'_> {
         item.child_by_field_name("name").map_or_else(String::new, |name| self.file.text_of(name).to_string())
     }
 
-    fn callable(&self, item: Node, visibility: Visibility) -> Member {
+    fn callable(&self, item: Node, visibility: Visibility, wrapped: Option<&HashSet<String>>) -> Member {
         let mut member = blank(self.name(item), MemberKind::Method, self.file.line(item), visibility);
         let (parameters, plain) = parameter_names(self.file, item);
         member.parameters = parameters.len() as u32;
@@ -110,7 +58,7 @@ impl Reader<'_> {
             None => member.is_abstract = true,
             Some(body) => {
                 let counted = self.functions.get(&item.start_byte()).map_or(0, |found| found.statements);
-                let signature = Signature { file: self.file, parameters: &parameters, plain };
+                let signature = Signature { file: self.file, parameters: &parameters, plain, wrapped };
                 member.statements = counted + signature.arms(body);
                 member.shape = signature.shape(body);
             }
@@ -122,12 +70,17 @@ impl Reader<'_> {
         is_test(&attributes(self.file, item))
     }
 
-    fn callables(&self, body: Node, visibility: impl Fn(Node) -> Visibility) -> Vec<Member> {
+    fn callables(
+        &self,
+        body: Node,
+        wrapped: Option<&HashSet<String>>,
+        visibility: impl Fn(Node) -> Visibility,
+    ) -> Vec<Member> {
         named_children(body)
             .into_iter()
             .filter(|item| matches!(item.kind(), "function_item" | "function_signature_item"))
             .filter(|item| !self.tested(*item))
-            .map(|item| self.callable(item, visibility(item)))
+            .map(|item| self.callable(item, visibility(item), wrapped))
             .collect()
     }
 
@@ -135,7 +88,7 @@ impl Reader<'_> {
         let Some(body) = item.child_by_field_name("body") else { return Vec::new() };
         named_children(body)
             .into_iter()
-            .filter(|field| field.kind() == "field_declaration")
+            .filter(|field| field.kind() == "field_declaration" && !self.tested(*field))
             .map(|field| {
                 let seen = visibility(self.file, field);
                 blank(self.name(field), MemberKind::Field, self.file.line(field), seen)
@@ -159,7 +112,7 @@ impl Reader<'_> {
                 unit.supertypes = named_children(bounds).into_iter().filter_map(|b| head_name(self.file, b)).collect();
             }
             if let Some(body) = item.child_by_field_name("body") {
-                unit.members = self.callables(body, |_| visibility);
+                unit.members = self.callables(body, None, |_| visibility);
             }
         } else {
             unit.members = self.fields(item);
@@ -171,13 +124,17 @@ impl Reader<'_> {
         let name = head_name(self.file, item.child_by_field_name("type")?)?;
         let implements = item.child_by_field_name("trait").and_then(|node| head_name(self.file, node));
         let body = item.child_by_field_name("body")?;
-        let members = if implements.is_some() {
-            let mut members = self.callables(body, |_| Visibility::Exported);
+        let wrapped = self.wrappers.get(&name);
+        let mut members = if implements.is_some() {
+            let mut members = self.callables(body, wrapped, |_| Visibility::Exported);
             members.iter_mut().for_each(|member| member.overrides = true);
             members
         } else {
-            self.callables(body, |method| visibility(self.file, method))
+            self.callables(body, wrapped, |method| visibility(self.file, method))
         };
+        if exposed(self.file, item) {
+            members.iter_mut().for_each(|member| member.entry = true);
+        }
         Some(Implementation { name, line: self.file.line(item), implements, members })
     }
 
@@ -189,6 +146,8 @@ impl Reader<'_> {
             implemented: Vec::new(),
         };
         let mut free = Vec::new();
+        self.wrappers = wrappers(self.file, holder);
+        let mut nested = Vec::new();
         for item in named_children(holder) {
             if self.tested(item) {
                 continue;
@@ -197,7 +156,7 @@ impl Reader<'_> {
                 "struct_item" | "enum_item" | "union_item" => found.declared.push(self.declared(item, TypeKind::Class)),
                 "trait_item" => found.declared.push(self.declared(item, TypeKind::Interface)),
                 "impl_item" => found.implemented.extend(self.implementation(item)),
-                "function_item" => free.push(self.callable(item, visibility(self.file, item))),
+                "function_item" => free.push(self.callable(item, visibility(self.file, item), None)),
                 "const_item" | "static_item" => {
                     let seen = visibility(self.file, item);
                     let mut constant = blank(self.name(item), MemberKind::Field, self.file.line(item), seen);
@@ -206,7 +165,7 @@ impl Reader<'_> {
                 }
                 "mod_item" => {
                     if let Some(body) = item.child_by_field_name("body") {
-                        self.module(body, format!("{package}::{}", self.name(item)));
+                        nested.push((body, format!("{package}::{}", self.name(item))));
                     }
                 }
                 _ => {}
@@ -223,7 +182,13 @@ impl Reader<'_> {
                 members: free,
             });
         }
-        self.out.push(found);
+        match self.out.iter_mut().find(|known| known.package == found.package) {
+            Some(known) => known.absorb(found),
+            None => self.out.push(found),
+        }
+        for (body, package) in nested {
+            self.module(body, package);
+        }
     }
 }
 
@@ -238,7 +203,7 @@ pub fn of(file: &SourceFile, shown: &str, package: &str) -> Vec<Collected> {
         return Vec::new();
     }
     let functions = functions(file).into_iter().map(|function| (function.at, function)).collect();
-    let mut reader = Reader { file, shown, functions, out: Vec::new() };
+    let mut reader = Reader { file, shown, functions, wrappers: HashMap::new(), out: Vec::new() };
     reader.module(root, package.to_string());
     reader.out
 }

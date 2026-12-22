@@ -1,10 +1,19 @@
 use crate::context::Shape;
 use crate::engine::source::{SourceFile, named_children, walk};
+use std::collections::HashSet;
 use tree_sitter::Node;
 
 const SKIPPED: &[&str] = &["line_comment", "block_comment", "attribute_item", "inner_attribute_item"];
 const VIEWS: &[&str] = &["clone", "as_ref", "as_mut", "as_str", "as_slice", "as_deref", "to_string", "to_owned"];
+const CONTAINERS: &[&str] = &[
+    "Vec", "VecDeque", "HashMap", "BTreeMap", "HashSet", "BTreeSet", "BinaryHeap", "LinkedList", "String",
+    "IndexMap", "IndexSet", "SmallVec",
+];
 const BUILDERS: &[&str] = &["new", "default", "from"];
+
+pub fn container(name: &str) -> bool {
+    CONTAINERS.contains(&name)
+}
 
 pub fn parameter_names<'f>(file: &'f SourceFile, item: Node) -> (Vec<&'f str>, bool) {
     let Some(list) = item.child_by_field_name("parameters") else { return (Vec::new(), true) };
@@ -55,6 +64,7 @@ pub struct Signature<'s> {
     pub file: &'s SourceFile,
     pub parameters: &'s [&'s str],
     pub plain: bool,
+    pub wrapped: Option<&'s HashSet<String>>,
 }
 
 impl Signature<'_> {
@@ -81,7 +91,8 @@ impl Signature<'_> {
             return true;
         }
         let Some(function) = value.child_by_field_name("function") else { return false };
-        let path: Vec<&str> = self.file.text_of(function).split("::").map(str::trim).collect();
+        let written = self.file.text_of(function).split("::").map(str::trim);
+        let path: Vec<&str> = written.filter(|part| !part.starts_with('<')).collect();
         let upper = |part: &str| part.starts_with(|letter: char| letter.is_ascii_uppercase());
         let last = path.last().copied().unwrap_or_default();
         let associated = path.len() > 1 && upper(path[path.len() - 2]);
@@ -129,12 +140,22 @@ impl Signature<'_> {
         }
     }
 
+    fn delegates(&self, value: Node) -> bool {
+        let object = value
+            .child_by_field_name("function")
+            .filter(|function| function.kind() == "field_expression")
+            .and_then(|function| function.child_by_field_name("value"));
+        let Some(object) = object.filter(|object| self.field(*object)) else { return false };
+        let field = object.child_by_field_name("field").map_or("", |field| self.file.text_of(field));
+        self.wrapped.is_some_and(|wrapped| wrapped.contains(field))
+    }
+
     pub fn shape(&self, body: Node) -> Shape {
         match statements(body).as_slice() {
             [only] if self.stores(*only) => Shape::Accessor,
             [only] => {
                 let value = self.rewrapped(peeled(*only));
-                if self.parameters.is_empty() && (self.field(value) || self.view(value)) {
+                if self.delegates(value) || self.parameters.is_empty() && (self.field(value) || self.view(value)) {
                     Shape::Accessor
                 } else if self.builds(value) {
                     Shape::Factory

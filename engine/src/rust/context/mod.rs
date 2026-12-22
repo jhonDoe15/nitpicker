@@ -1,3 +1,4 @@
+mod declarations;
 mod items;
 mod join;
 mod shapes;

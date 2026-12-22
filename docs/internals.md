@@ -645,7 +645,7 @@ defect, and their thresholds are explicit here.
 | `data-clump`               | `modules`, `types`, `callables` | 3 or more typed parameters (same names and types) appear together in 3 or more exported callables in 2 or more modules                                                                            |
 | `repeated-policy-decision` | `modules`, `types`, `callables` | two decisions in different modules over the same subject group its constants the same way, with at least one arm covering 2 or more constants                                                     |
 | `foreign-state-decision`   | `modules`, `types`, `callables` | 2 or more callables outside a `class` (one with behaviour) branch on the same 2 or more of its fields                                                                                             |
-| `shallow-module`           | `modules`, `depth`              | Java only: the engine's `depth` row of the package says `shallow` ([engine code model](#engine-code-model-enginesrccontext))                                                                      |
+| `shallow-module`           | `modules`, `depth`              | Java and Rust: the engine's `depth` row of the package says `shallow` ([engine code model](#engine-code-model-enginesrccontext))                                                                  |
 
 **Protocol contracts.** `protocols` in `nitpicker.config.json` lists the lifecycles a project wants enforced: `[{ "type": "Session", "open": ["begin"], "close": ["commit", "rollback"], "steps": ["write"] }]`. `type` is a `types[].name` (or id); `open` and `close` are required member names, `steps` optional. Calls are grouped by receiver alone, and a contract governs a receiver when its `type` is the owner of one of the receiver's call targets or a transitive `supertypes` entry of that owner, so a lifecycle split across a class hierarchy (an inherited `open`, an overriding `close`, a contract on an interface the class implements) is one lifecycle. A callable that calls an `open` member on a receiver must call a `close` member on the same receiver with `cleanup: true` (in `finally`, `with`, `use`, try-with-resources or a `using` disposal), and must not call a `steps` member on that receiver before its first `open`. Violations are enforceable `protocol-contract` findings at the `open` (or the early step); the sequences `caller-protocol` discovers stay report-only, so the catalog marks each rule with one flag. A contract is a reviewed decision, so the rule never infers a mandatory lifecycle from names. An open is not reported unclosed when the receiver is a field of the caller's owner (`this.<field>`, `self.<field>`: the object owns the lifecycle across its methods) or when the caller returns the contract type or a subtype of it (it hands the opened resource over), so `returns` must be the project type id like a parameter type. Each `type` appears once in `protocols` (config validation).
 
@@ -654,15 +654,15 @@ defect, and their thresholds are explicit here.
 ## Engine code model (`engine/src/context/`)
 
 One model of the code that every language fills from its own parse, so rules that judge a design ask one place.
-`nitpicker-engine context --language java --out <file> --project <folder> --files <list>` reads the listed
+`nitpicker-engine context --language java|rust --out <file> --project <folder> --files <list>` reads the listed
 project-relative files (one per line) and writes the header every engine output starts with, then:
 
 - `handBacks`: `{ file, reason: "unparsed", detail }` for a file it cannot read, that the grammar rejects, that
   nests too deeply or whose path is absolute or leaves the project. Such a file is in no unit, and the package its
-  `package` line names gets no `depth` row, so a package is never judged from part of its files.
-- `language`: the `--language` value (only `java` for now; #4771 lists the next providers).
+  `package` line names (in Rust, the module the file is) gets no `depth` row, so a package is never judged from part of its files.
+- `language`: the `--language` value, `java` or `rust` (#4771 lists the next providers).
 - `units`: one entry per file, `{ file, package, types }`. A type is `{ name, kind, line, visibility, data,
-supertypes, members }`: `kind` is `class`, `interface`, `enum`, `record` or `annotation`; `data` is true for
+supertypes, members }`: `kind` is `class`, `interface`, `enum`, `record`, `annotation` or `module` (Rust); `data` is true for
   records, enums, annotations and classes that extend a type named `*Exception`, `*Error` or `*Throwable`;
   `supertypes` holds the simple names of the `extends` and `implements` clauses, without type arguments. Nested
   member types are types of their own, after their owner; local and anonymous classes, lambdas and the bodies of
@@ -689,6 +689,17 @@ supertypes, members }`: `kind` is `class`, `interface`, `enum`, `record` or `ann
     parameters in order, returned or not. A call on a class name or a parameter is a `body`.
   - `constant`: a `static final` field or an interface field.
   - `body`: everything else.
+- Rust: a package is a module, named by its crate (`crate::a::b`; `crate[src/bin/x/main]::..` for a second crate
+  root), inline modules included, and `#[cfg]` variants of one module are one. Test files and items are left out.
+  Structs, enums and unions are `class` types, traits `interface` types, and the free functions and constants of a
+  module the members of a `module` type with an empty name. The methods of an `impl` block are members of its type;
+  those of `impl Trait for` are `overrides`, and `supertypes` keeps a trait only when one type of the module
+  implements it, so a family of implementations adds no interface. `visibility`: `pub` is `exported`, `pub(..)` is
+  `module`, none is `hidden`, capped by the type's. `data` marks a struct with fields and no inherent methods, and a
+  type that implements `Error`. `entry`: `main`, `extern` functions, and functions or `impl` blocks marked
+  `no_mangle`, `export_name`, `proc_macro*`, `wasm_bindgen`, `pymethods`, `pyfunction`, `napi`, `command` or
+  `get`, `post`, `put`, `delete`, `patch`. A method that only forwards to a field holding a standard collection
+  (`Vec`, `HashMap`, `String`...) is an `accessor`: a newtype, not a layer.
 - `depth`: one row per package, `{ package, file, line, files, interfaceMembers, interface, implementation, bodies,
 thinBodies, passThroughs, depth, shallow }`.
   - Interface members: members of exported, non-`data` types that are exported, not initializers, not `entry`, of

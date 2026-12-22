@@ -2128,7 +2128,7 @@ remove it. The same rules run on every preset whose column in the
   the same fields of it, a question the class could answer.
 - `caller-protocol`: three or more callers that repeat the same steps on one class, which could
   own the whole operation.
-- `shallow-module` (Java): a package whose exported interface is about as large as the code behind
+- `shallow-module` (Java and Rust): a Java package or Rust module whose exported interface is about as large as the code behind
   it, because most of its methods hand their parameters on unchanged to another layer (a service
   that repeats its repository). Read from the engine's code model.
 - `parallel-modules` (TypeScript and JavaScript): three or more modules in different folders that

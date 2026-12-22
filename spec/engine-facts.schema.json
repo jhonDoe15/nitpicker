@@ -707,7 +707,7 @@
           }
         },
         "language": {
-          "enum": ["java"]
+          "enum": ["java", "rust"]
         },
         "units": {
           "type": "array",
@@ -739,7 +739,7 @@
                       "type": "string"
                     },
                     "kind": {
-                      "enum": ["class", "interface", "enum", "record", "annotation"]
+                      "enum": ["class", "interface", "enum", "record", "annotation", "module"]
                     },
                     "line": {
                       "type": "integer",
@@ -1012,7 +1012,14 @@
                 "type": "string"
               },
               "command": {
-                "enum": ["java", "cpd", "java-structure", "java-reuse", "java-design-facts", "spring-arch"]
+                "enum": [
+                  "java",
+                  "cpd",
+                  "java-structure",
+                  "java-reuse",
+                  "java-design-facts",
+                  "spring-arch"
+                ]
               },
               "status": {
                 "type": "integer",

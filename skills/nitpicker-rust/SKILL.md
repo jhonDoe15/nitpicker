@@ -92,6 +92,8 @@ To learn why a rule is on and what form it allows before you write or change cod
 - An `#[allow(...)]` needs `reason = "..."`, and only a human may add one.
 - Files: at most 300 production lines (tests in the same file count separately, 500 in total), 120
   characters a line, 6 `.rs` files directly in a folder. Split a long file into a module folder.
+- `structure/shallow-module` (report-only) names a module whose `pub` items mostly hand their
+  arguments on to another layer. Do not add such a forwarding module.
 - A compile error is a finding (`build/compile-error`): the gate never passes a crate that does not
   build.
 - Test what you change: a function no test runs, or a line of it no test reaches, is a

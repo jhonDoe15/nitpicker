@@ -188,7 +188,7 @@ impl Held {
         .collect();
     use Shape::{Accessor, Body, Factory, PassThrough};
     let expected =
-        [Accessor, Accessor, Accessor, Accessor, Factory, Factory, PassThrough, Body, Body, Body];
+        [Accessor, Accessor, Accessor, Accessor, Factory, Factory, Accessor, Body, Body, Body];
     assert_eq!(shapes, expected);
 }
 
@@ -220,4 +220,78 @@ impl crate::port::Sink for Right {
     let (units, _, _) = read("family", &[("src/lib.rs", text)]);
     assert_eq!(unit(&units, "One").supertypes, ["Store"]);
     assert!(unit(&units, "Left").supertypes.is_empty() && unit(&units, "Right").supertypes.is_empty());
+}
+
+fn forwards(owner: &str) -> String {
+    let method = |at| format!("pub fn m{at}(&self, x: u32) -> u32 {{ self.inner.m{at}(x) }}\n");
+    let methods: String = (0..6).map(method).collect();
+    format!("impl {owner} {{\n{methods}}}\n")
+}
+
+#[test]
+fn an_impl_in_another_file_takes_the_visibility_of_its_type() {
+    let lib = "mod held;\nmod other;\nstruct Secret;\n";
+    let held = format!("{}pub struct Gateway {{ inner: Remote }}\n", forwards("Gateway"));
+    let other = "
+struct Gateway;
+impl std::error::Error for Gateway {}
+impl crate::Secret { pub fn open(&self) {} }
+";
+    let sources = [("src/lib.rs", lib), ("src/held.rs", held.as_str()), ("src/other.rs", other)];
+    let (units, rows, _) = read("apart", &sources);
+    assert!(package(&rows, "shop_app::held").shallow, "{rows:?}");
+    assert_eq!(unit(&units, "Secret").visibility, Visibility::Hidden);
+}
+
+#[test]
+fn a_newtype_over_a_collection_is_not_a_layer() {
+    let text = "
+use std::collections::BTreeMap;
+type Inner = BTreeMap<u32, u32>;
+pub struct Map { inner: Inner }
+impl Map {
+    pub fn get(&self, key: &u32) -> Option<&u32> { self.inner.get(key) }
+    pub fn len(&self) -> usize { self.inner.len() }
+}
+pub struct Stack(Vec<u32>);
+impl Stack {
+    pub fn push(&mut self, item: u32) { self.0.push(item) }
+}
+";
+    let (units, _, _) = read("newtype", &[("src/lib.rs", text)]);
+    for name in ["Map", "Stack"] {
+        let members = unit(&units, name).members.iter();
+        let methods = members.filter(|member| member.kind == crate::context::MemberKind::Method);
+        assert!(methods.map(|member| member.shape).all(|shape| shape == Shape::Accessor), "{name}");
+    }
+}
+
+#[test]
+fn entry_blocks_platform_variants_and_test_fields_are_not_counted_twice() {
+    let text = "
+pub struct Api { c: Remote, #[cfg(test)] pub probe: u32 }
+#[wasm_bindgen]
+impl Api { pub fn a(&self, x: u32) -> u32 { self.c.a(x) } }
+#[cfg(unix)]
+pub mod imp { pub fn open(a: u32, b: u32) -> u32 { join(a, b) } }
+#[cfg(windows)]
+pub mod imp { pub fn open(a: u32, b: u32) -> u32 { join(a, b) } }
+pub fn bytes() -> Vec<u8> { Vec::<u8>::new() }
+";
+    let (units, rows, _) = read("variants", &[("src/lib.rs", text)]);
+    let api = unit(&units, "Api");
+    assert!(api.members.iter().any(|member| member.entry));
+    assert!(api.members.iter().all(|member| member.name != "probe"));
+    let imp = package(&rows, "shop_app::imp");
+    assert_eq!((imp.files, imp.interface_members, imp.interface), (1, 1, 3));
+    let free = units.iter().flat_map(|file| &file.types).flat_map(|unit| &unit.members);
+    assert!(free.filter(|member| member.name == "bytes").all(|member| member.shape == Shape::Factory));
+}
+
+#[test]
+fn every_binary_is_its_own_module() {
+    let main = "pub fn run(a: u32) -> u32 { a }\n";
+    let (_, rows, _) = read("bins", &[("src/lib.rs", ""), ("src/bin/a/main.rs", main), ("src/bin/b/main.rs", main)]);
+    let names: Vec<&str> = rows.iter().map(|row| row.package.as_str()).collect();
+    assert_eq!(names, ["shop_app[src/bin/a/main]", "shop_app[src/bin/b/main]"]);
 }

@@ -147,7 +147,7 @@ function ruleReport(
 export function rustRuleFindings(
   context: RustContext,
   sources: readonly RustSource[],
-  { policy = {}, run = defaultRun }: { policy?: RustPolicy; run?: EngineRun } = {},
+  { policy = {}, run = defaultRun }: { policy?: RustPolicy; run?: EngineRun },
 ): FindingRow[] {
   const binary = findEngine(context.environment);
   const checked = sources.filter((source) => !source.test);

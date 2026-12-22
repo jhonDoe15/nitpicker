@@ -29,7 +29,10 @@
       "description": "Files, or rules on files, the engine did not check: the caller runs another tool on them or reports them as not checked.",
       "items": { "$ref": "#/definitions/handBack" }
     },
-    "language": { "enum": ["java", "rust"], "description": "Java and Rust runs: the language of the run." },
+    "language": {
+      "enum": ["java", "rust"],
+      "description": "Java and Rust runs: the language of the run."
+    },
     "files": { "type": "integer", "minimum": 0, "description": "Java and Rust runs: files read." },
     "lines": { "type": "integer", "minimum": 0, "description": "Java and Rust runs: lines read." },
     "functions": {
@@ -42,6 +45,11 @@
       "description": "Java and Rust runs with --duplicates: token duplicates.",
       "items": { "type": "object" }
     },
+    "depth": {
+      "type": "array",
+      "description": "Rust runs with --depth: one row per module of the code model, with its interface and shallow verdict.",
+      "items": { "type": "object" }
+    },
     "callAudit": { "description": "Java runs with --audit-calls: the counts of the audit." }
   },
   "definitions": {
@@ -50,16 +58,31 @@
       "type": "object",
       "required": ["file", "rule", "line", "column", "message"],
       "properties": {
-        "file": { "type": "string", "description": "The path as the caller gave it (Java) or as the file list names it for reports (TypeScript)." },
+        "file": {
+          "type": "string",
+          "description": "The path as the caller gave it (Java) or as the file list names it for reports (TypeScript)."
+        },
         "rule": {
           "type": "string",
           "minLength": 1,
           "description": "The rule, check or pattern id (`list-rules`), `custom/<id>` for a custom rule. An id that starts with `_` is a note for the caller, not a finding (SARIF leaves it out)."
         },
-        "line": { "$ref": "#/definitions/position", "description": "1-based; 0 when the finding is about the whole file." },
-        "column": { "$ref": "#/definitions/position", "description": "1-based; 0 when the finding is about the whole file." },
-        "endLine": { "$ref": "#/definitions/position", "description": "Present when the engine knows where the finding ends." },
-        "endColumn": { "$ref": "#/definitions/position", "description": "Present with endLine: the column just after the end." },
+        "line": {
+          "$ref": "#/definitions/position",
+          "description": "1-based; 0 when the finding is about the whole file."
+        },
+        "column": {
+          "$ref": "#/definitions/position",
+          "description": "1-based; 0 when the finding is about the whole file."
+        },
+        "endLine": {
+          "$ref": "#/definitions/position",
+          "description": "Present when the engine knows where the finding ends."
+        },
+        "endColumn": {
+          "$ref": "#/definitions/position",
+          "description": "Present with endLine: the column just after the end."
+        },
         "message": { "type": "string" },
         "data": {
           "type": "object",
@@ -70,7 +93,12 @@
             "arguments": { "type": "array", "items": { "type": "string" } },
             "conditions": {
               "type": "array",
-              "items": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 2 }
+              "items": {
+                "type": "array",
+                "items": { "type": "string" },
+                "minItems": 2,
+                "maxItems": 2
+              }
             },
             "fix": {},
             "suggestions": { "type": "array" }
