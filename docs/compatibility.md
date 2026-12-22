@@ -13,7 +13,9 @@ date, so it shows what CI runs, not what someone remembered to write down.
   `kotlin-e2e` and `python-e2e` workflows).
 - **Sample run**: the `platforms` workflow runs the CLI the way a user does on a small sample
   project (`scripts/platforms/samples.mts`). It runs `--all` once, then again after a change that
-  adds one violation. The findings, tool errors and exit codes must match the Linux run under
+  adds one violation, in a folder whose path has spaces and a non-ASCII letter. On Linux, macOS and
+  Windows the engine is built there, no report may say an engine step did not run, and the native tools must start.
+  The findings, tool errors and exit codes must match the Linux run under
   Node.js, apart from the differences in the second table, and the Linux run itself must have no
   tool errors. The samples are the TypeScript strict-clean fixture, a Gradle and
   a Maven Java project, and a Python project.

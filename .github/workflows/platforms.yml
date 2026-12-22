@@ -1,18 +1,20 @@
 name: platforms
 
 # The CLI as a user runs it, on small sample projects (scripts/platforms/samples.mts): the TypeScript strict-clean
-# fixture, a Gradle and a Maven Java project and a Python project, each with `--all` and then with a change that adds
-# one violation. The samples run on Linux, macOS and Windows, and the TypeScript sample also under Deno; every
-# run must give the same findings as the Linux run under Node, except the differences listed in
-# scripts/platforms/compare-runs.mts, which docs/compatibility.md shows. The logic solver's tests run on Linux x64
-# and arm64. Not a required check. It runs on a push to
-# main that touches the paths below, by hand from the Actions tab, and on a pull request when a label is added
-# while it carries `run-ci` and it changes a file in the paths below, like the language end-to-end workflows.
+# fixture, a Gradle and a Maven Java project and a Python project, each with `--all` and then with a change that
+# adds one violation. The samples run on Linux, macOS and Windows, with the engine built on each, and the
+# TypeScript sample also under Deno; every run must give the same findings as the Linux run under Node, except the
+# differences listed in scripts/platforms/compare-runs.mts, which docs/compatibility.md shows. The logic solver's
+# tests run on Linux x64 and arm64. Not a required check. It runs on a push to main that touches the paths below,
+# by hand from the Actions tab, and on a pull request when a label is added while it carries `run-ci` and it
+# changes a file in the paths below, like the language end-to-end workflows.
+
 on:
   push:
     branches: [main, integration]
     paths:
       - 'core/**'
+      - 'engine/**'
       - 'shared/**'
       - 'languages/**'
       - 'scripts/platforms/**'
@@ -67,8 +69,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
-    # Each Java sample builds twice with every Java tool; the job takes about five minutes.
-    timeout-minutes: 30
+    # Each Java sample builds twice with every Java tool; the samples take about five minutes, and an engine build
+    # without a cache another fifteen.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -122,6 +125,34 @@ jobs:
       # The Python sample builds its own environment with uv from its development dependencies.
       - run: pip install -c .github/python-e2e-constraints.txt uv
       - run: npm ci
+      # Without the engine, its rules are skipped with a notice and the run still passes, so each system builds it.
+      - id: engine-cache
+        uses: actions/cache/restore@v5.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engine/target
+          key: platforms-engine-v1-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+          restore-keys: |
+            platforms-engine-v1-${{ runner.os }}-
+      - run: cargo build --release --locked
+        working-directory: engine
+        env:
+          CARGO_PROFILE_RELEASE_LTO: 'false'
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+      # Saved right after the build, so a failing sample does not cost the next run a full build; pull requests
+      # never add entries.
+      - uses: actions/cache/save@v5.1.0
+        if: ${{ github.event_name != 'pull_request' && steps.engine-cache.outputs.cache-hit != 'true' }}
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engine/target
+          key: platforms-engine-v1-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+      - name: Native tools start
+        run: node scripts/platforms/native-tools.mts
       # The PMD ruleset load check starts `<JAVA_HOME>/bin/java` without an extension; on Windows the system must
       # find java.exe for it.
       - run: npx vitest run --config vitest.config.mts languages/java/builds/rulesets/engine/pmd-load-check.test.mts
@@ -135,6 +166,9 @@ jobs:
         run: >-
           node scripts/platforms/smoke.mts typescript gradle maven python
           --output "reports/platforms/${{ runner.os }}"
+      - name: Every engine step ran
+        run: |
+          if grep -rIlE "did not run: |the engine failed" "reports/platforms/${{ runner.os }}"; then exit 1; fi
       - uses: actions/cache/save@v5.1.0
         if: ${{ success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true' }}
         with:
