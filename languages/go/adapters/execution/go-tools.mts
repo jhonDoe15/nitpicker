@@ -15,6 +15,7 @@ import { readGoModule } from './go-module.mts';
 import { run } from './go-process.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import type { GoContext } from '../go-types.mts';
+import { privateCacheFolder } from '../../../../core/tooling/cache-folder/writable-folder.mts';
 
 type GoTool = { readonly module: string; readonly version: string };
 type Program = {
@@ -37,12 +38,11 @@ const NEUTRAL_ENV = { GOWORK: 'off', GOFLAGS: '', GOOS: '', GOARCH: '', CGO_ENAB
 const HASH_LENGTH = 16;
 
 function cacheRoot(environment: Environment) {
-  const root = path.join(
+  const preferred = path.join(
     environment['XDG_CACHE_HOME'] ?? path.join(homedir(), '.cache'),
     'nitpicker',
   );
-  mkdirSync(root, { recursive: true, mode: 0o700 });
-  return root;
+  return privateCacheFolder(preferred) ?? preferred;
 }
 
 function installInto(binary: string, build: (staging: string) => void) {
