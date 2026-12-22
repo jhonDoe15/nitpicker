@@ -18,6 +18,7 @@ import {
 import { runGit } from '../git/repository/command.mts';
 import { checkoutModuleUrl } from '../../../shared/paths/checkout-module.mts';
 import { textOf } from '../../../shared/values/readers.mts';
+import { warnUnreachable, workerEnvironment } from './remote/remote-access.mts';
 
 export type CacheStore = {
   readonly get: (key: string) => string | undefined;
@@ -179,7 +180,7 @@ export function createHttpStore({
       [WORKER, method, `${root}/${key}.json`, String(timeoutMs)],
       {
         input,
-        env: { ...process.env, NITPICKER_CACHE_AUTH_HEADER_VALUE: authHeader ?? '' },
+        env: workerEnvironment(process.env, authHeader),
         maxBuffer: MAX_ENTRY_BYTES,
         timeout: timeoutMs + 3000,
       },
@@ -187,6 +188,7 @@ export function createHttpStore({
     const status = result.error === undefined && result.status !== null ? result.status : 1;
     if (status !== 0 && status !== 3) {
       broken = true;
+      warnUnreachable(root);
     }
     return { status, stdout: result.stdout };
   }
