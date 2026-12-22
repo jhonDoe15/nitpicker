@@ -12,15 +12,17 @@ export function rounds(windowMs: number): readonly number[] {
 }
 
 export async function until(done: () => Promise<boolean>, timeoutMs: number): Promise<boolean> {
-  const started = Date.now();
-  for (const _round of rounds(timeoutMs)) {
+  const started = performance.now();
+  for (const round of rounds(timeoutMs)) {
+    if (round > 0) {
+      await sleep(POLL_MS);
+    }
     if (await done()) {
       return true;
     }
-    if (Date.now() - started >= timeoutMs) {
+    if (performance.now() - started >= timeoutMs) {
       break;
     }
-    await sleep(POLL_MS);
   }
   return false;
 }
@@ -35,9 +37,6 @@ export async function hasFile(file: string): Promise<boolean> {
 }
 
 export async function modifiedAt(file: string): Promise<Stats | undefined> {
-  try {
-    return await stat(file);
-  } catch {
-    return undefined;
-  }
+  const [result] = await Promise.allSettled([stat(file)]);
+  return result.status === 'fulfilled' ? result.value : undefined;
 }
