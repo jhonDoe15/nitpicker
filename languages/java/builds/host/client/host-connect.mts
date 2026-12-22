@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
 import { text } from 'node:stream/consumers';
 import { removeQuietly } from '../../cleanup/remove-quietly.mts';
@@ -235,7 +235,7 @@ export async function converseWhenFree(job: Job): Promise<Outcome> {
   }, converse(job));
 }
 
-async function exchange(job: Job): Promise<Outcome> {
+export async function exchange(job: Job): Promise<Outcome> {
   const first = await converseWhenFree(job);
   if (first.kind !== 'stale') {
     return first;
@@ -270,7 +270,7 @@ function jobOf(input: string): Job {
   };
 }
 
-async function main(): Promise<void> {
+export async function main(): Promise<void> {
   const job = jobOf(await text(process.stdin));
   const lease = takeLease(job.dir, job.key);
   try {
@@ -278,8 +278,4 @@ async function main(): Promise<void> {
   } finally {
     removeQuietly(lease);
   }
-}
-
-if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === import.meta.filename) {
-  await main();
 }

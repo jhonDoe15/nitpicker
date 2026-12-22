@@ -37,20 +37,10 @@ function exceptionArgument({ rule, paths, function: functionName }: ExceptionEnt
   });
 }
 
-export function runnerArguments<Options extends ConfigureOptions>(
-  options: Options,
-  language: LanguageConfiguration<Options>,
+function limitArguments(
+  thresholds: Readonly<Record<string, unknown>>,
+  exclude: readonly string[],
 ): string[] {
-  const {
-    thresholds = {},
-    exclude = [],
-    exceptions = [],
-    mutationOff = false,
-    buildOff = false,
-    duplicates = {},
-    tools = {},
-    testConsole = {},
-  } = options;
   const fileLimits = chosenThresholds(thresholds, FILE_LIMIT_THRESHOLDS);
   const testSeconds = chosenThresholds(thresholds, TEST_TIME_THRESHOLDS);
   return [
@@ -60,14 +50,24 @@ export function runnerArguments<Options extends ConfigureOptions>(
     ...exclude.flatMap((glob) => ['--exclude', glob]),
     ...(fileLimits === undefined ? [] : ['--file-limits', JSON.stringify(fileLimits)]),
     ...(testSeconds === undefined ? [] : ['--test-seconds', JSON.stringify(testSeconds)]),
+  ];
+}
+
+function consoleArguments({ testConsole = {}, exceptions = [] }: ConfigureOptions): string[] {
+  return [
     ...(testConsole.allow === undefined
       ? []
       : ['--test-console-allow', JSON.stringify(testConsole.allow)]),
     ...exceptions.flatMap((exception) => ['--exception', exceptionArgument(exception)]),
-    ...(language.formatterArguments?.(options) ?? []),
-    ...(mutationOff ? ['--mutation', 'off'] : []),
-    ...(buildOff ? ['--build', 'off'] : []),
-    ...(language.buildArguments?.(options) ?? []),
+  ];
+}
+
+function switchArguments({ mutationOff = false, buildOff = false }: ConfigureOptions): string[] {
+  return [...(mutationOff ? ['--mutation', 'off'] : []), ...(buildOff ? ['--build', 'off'] : [])];
+}
+
+function precedenceArguments({ duplicates = {}, tools = {} }: ConfigureOptions): string[] {
+  return [
     ...(duplicates.skippedFolders === undefined
       ? []
       : ['--duplicate-skipped-folders', JSON.stringify(duplicates.skippedFolders)]),
@@ -75,5 +75,20 @@ export function runnerArguments<Options extends ConfigureOptions>(
       const setting = tools[tool];
       return setting === undefined ? [] : [`--${tool}-precedence`, setting.precedence.join(',')];
     }),
+  ];
+}
+
+export function runnerArguments<Options extends ConfigureOptions>(
+  options: Options,
+  language: LanguageConfiguration<Options>,
+): string[] {
+  const { thresholds = {}, exclude = [] } = options;
+  return [
+    ...limitArguments(thresholds, exclude),
+    ...consoleArguments(options),
+    ...(language.formatterArguments?.(options) ?? []),
+    ...switchArguments(options),
+    ...(language.buildArguments?.(options) ?? []),
+    ...precedenceArguments(options),
   ];
 }
