@@ -1,3 +1,5 @@
+import { isPresetId, type PresetId } from '../languages/presets.mts';
+
 const STRING = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/gu;
 const LEADING_DECORATORS = /^(?:@\w+(?:\([^)]*\))?\s+)+(?=\S)/u;
 const BRACKETS_ONLY = /^[{}()[\],;]*$/u;
@@ -12,7 +14,7 @@ const JAVA_TYPE = String.raw`[\w<>?.[\]]+(?:, ?[\w<>?.[\]]+)*`;
 const GO_TYPE = String.raw`[\w.*[\]]+`;
 const GO_RECEIVER = String.raw`(?:\(\w+ \*?\w+(?:\[[\w, ]+\])?\) )?`;
 
-const PATTERNS: Readonly<Record<string, readonly RegExp[]>> = {
+const PATTERNS: Readonly<Partial<Record<PresetId, readonly RegExp[]>>> = {
   typescript: [
     BRACKETS_ONLY,
     /^@\w+(?:\(.*\))?$/u,
@@ -80,7 +82,7 @@ const PATTERNS: Readonly<Record<string, readonly RegExp[]>> = {
 };
 
 function patternsFor(syntax: string): readonly RegExp[] {
-  const patterns = PATTERNS[syntax];
+  const patterns = isPresetId(syntax) ? PATTERNS[syntax] : undefined;
   if (patterns === undefined) {
     throw new TypeError(`Unknown syntax ${syntax}`);
   }

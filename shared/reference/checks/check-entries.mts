@@ -1,3 +1,4 @@
+import { enforcementOf } from '../../project-rules/fact-rules.mts';
 import {
   COMMON_EXCEPTION_RULES,
   FUNCTION_EXCEPTION_RULES,
@@ -156,7 +157,7 @@ function analyzerOf(preset: string, check: string): string {
 }
 
 function analyzersOf(check: string, enforcedBy: LanguageColumns): Record<string, string[]> {
-  const enforcing = PRESETS.filter((preset) => enforcedBy[preset] !== false);
+  const enforcing = PRESETS.filter((preset) => enforcementOf(enforcedBy, preset) !== false);
   return Object.fromEntries(enforcing.map((preset) => [preset, [analyzerOf(preset, check)]]));
 }
 

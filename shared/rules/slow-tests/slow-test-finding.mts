@@ -8,7 +8,7 @@ import {
 import { exceptionText } from '../exceptions.mts';
 import type { Finding } from '../../values/findings.mts';
 import { fieldOf, fieldsOf, numberOr } from '../../values/readers.mts';
-import { SLOW_TEST_FIXES, SLOW_TEST_MOVES } from './slow-test-fixes.mts';
+import { SLOW_TEST_MOVES, slowTestFix } from './slow-test-fixes.mts';
 
 const TEST_TIME_KEYS = ['unitTestSeconds', 'integrationTestSeconds'];
 
@@ -81,7 +81,7 @@ export function slowTestFindings({
   if (test.seconds <= limit) {
     return [];
   }
-  const fixTemplate = SLOW_TEST_FIXES[language];
+  const fixTemplate = slowTestFix(language);
   if (fixTemplate === undefined) {
     throw new TypeError(`No slow test advice for ${language}`);
   }

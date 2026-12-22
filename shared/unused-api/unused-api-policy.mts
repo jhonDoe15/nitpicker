@@ -1,3 +1,4 @@
+import type { PresetId } from '../languages/presets.mts';
 import type { LanguageColumns, RuleEntry } from '../project-rules/typed/rule-types.mts';
 
 export const UNUSED_API_RULE_IDS = {
@@ -20,7 +21,7 @@ export const UNUSED_OPTION_SCOPES = {
     local: 'private or internal, so calls in tests count',
   },
   go: { private: TESTS_DO_NOT_COUNT, published: "this module's own tests count" },
-};
+} satisfies Partial<Record<PresetId, Readonly<Record<string, string>>>>;
 
 const NO_OPTIONAL_INPUTS =
   'the language has no default parameter values or optional properties: an input a caller may leave out is a separate overload or builder method, not an option of one function';

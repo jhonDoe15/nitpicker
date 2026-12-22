@@ -5,7 +5,7 @@ import {
   exceptionAdvice,
   exceptionFor,
   exceptionSnippet,
-  PRESET_TITLES,
+  presetTitle,
   PRESETS,
   ruleEntry,
 } from './entry.mts';
@@ -43,7 +43,7 @@ describe('ruleEntry', () => {
 describe('the presets', () => {
   it('lists each preset with a title', () => {
     expect(PRESETS).toEqual(['typescript', 'javascript', 'java', 'kotlin', 'python', 'rust']);
-    expect(PRESET_TITLES['typescript']).toBe('TypeScript');
+    expect(presetTitle('typescript')).toBe('TypeScript');
   });
 });
 
