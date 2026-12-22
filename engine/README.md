@@ -1074,10 +1074,14 @@ new language is in [CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-language).
   `src/cli/help.rs`, and the language in the `STRUCTURE` and `REUSE` tables of `src/cli/facts.rs`, so that
   `structure --language` and `reuse --language` take it.
 - **Units.** A `Grammar` table and, for what a table cannot describe, `Hooks` (see "Near-duplicate units").
-- **Rules.** `rules` returns them. Add them, with a description for each built-in rule, to `list-rules`
-  (`src/cli/rules/`), and the language to its `--language` values.
+- **Rules.** `rules` returns them. `list-rules` lists the built-in rules of Java and TypeScript only, not Rust's. To
+  list a language's rules, add its entries and descriptions in `src/cli/rules/`, include them in `built_in()` of its
+  tests and add the `--language` value; nothing fails otherwise.
 - **Custom rules** (optional): the variant in `custom::language::Language` and its `NAMES`, the node kinds and
-  pattern reading under `src/custom/`, and `spec/custom-rule.schema.json`.
+  pattern reading under `src/custom/`, and `spec/custom-rule.schema.json`. Also the `tree` command
+  (`custom/printer.rs`), `test-rules` (`custom/examples.rs`), the keys refused per language (`custom/matcher.rs`)
+  and the custom entries of `list-rules` (`cli/rules/mod.rs`). All but `matcher.rs` fall back to TypeScript in
+  places.
 - **Outputs.** Findings use the shared report and facts the shared header; update `spec/engine-report.schema.json`
   and `spec/engine-facts.schema.json` where they name languages or commands.
 - **Tests.** Fixtures under `tests/fixtures/<language>/` with hand-checked answers.

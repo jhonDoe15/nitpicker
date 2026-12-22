@@ -83,10 +83,13 @@ language; a new preset of an existing language needs the preset, its per-preset 
 ### 1. Name the preset
 
 Add the preset to `shared/languages/presets.mts`: `PRESET_IDS`, `LanguageId` and `PRESET_DESCRIPTORS` (title, the
-file pattern, and the presets whose files it checks). `npm run typecheck` then fails on each table that must name it:
-the descriptor and reference-source registries, the project markers in `core/projects/plan/preset-languages.mts`,
-`PRESET_TOOLS` in `shared/exceptions/rule-tools.mts`, `shared/rules/slow-tests/slow-test-fixes.mts` and the CI
-selector (`scripts/ci/selector/areas.mts` and the tests that build its per-language objects).
+file pattern, and the presets whose files it checks). `npm run typecheck` then fails on the
+tables typed by preset or language: the descriptor and reference-source registries, the markers in
+`core/projects/plan/preset-languages.mts`, `PRESET_TOOLS` in `shared/exceptions/rule-tools.mts`,
+`shared/rules/slow-tests/slow-test-fixes.mts` and the CI selector (`scripts/ci/selector/areas.mts` and the tests that
+build its per-language objects). Other lists of presets and file extensions are not type-checked, such as
+`THRESHOLD_PRESETS` in `shared/config.mts` and the file patterns in `shared/hygiene/`, so search the code for how
+`rust` and `.rs` are named.
 
 ### 2. Plug the language into core
 
@@ -106,7 +109,8 @@ reads as `DESCRIPTORS.<language>`; #4827 tracks replacing that with hooks, so do
 
 The entry holds the code. `analyzers`, `configureAnalyzer` and `fix` are required. `notices`, `conventions`,
 `commands`, `recipes`, `describeProject` and `headFacts` are for languages that need them. A command also needs its
-preset in `core/languages/language-commands.mts`.
+preset in `core/languages/language-commands.mts`. `nitpicker init` does not find `describeProject` by itself:
+`core/init/detection/detect-project.mts` names the languages it describes.
 
 Keep the descriptor light: what it imports loads on every run. Add the language to `LAZY_LANGUAGE` in
 `core/languages/closure/language-closure.mts`, so that a test fails when core starts to import the rest of it
@@ -138,16 +142,26 @@ is a tool error of its own part, so the other parts still report. Static checks 
 
 - **Shared rules.** Say for each rule whether the preset enforces it: `enforcedBy` in `shared/policy.mts` and the
   columns in `shared/project-rules/`. Add the preset to `OWN_COLUMN_LANGUAGES` in
-  `shared/project-rules/fact-rules.mts` first. A preset that is not listed there silently copies the TypeScript
-  column, and so claims rules it does not run.
-- **Configuration.** `core/configuration/project-checks/project-markers.mts` (files that show a project of the
-  language), `core/configuration/tool-settings.mts` (which `"tools"` entries it takes), the rule restrictions in
-  `core/configuration/schema/config-schema.mts`, and a precedence or an exemption reason for every tool in
-  `core/configuration/precedence/precedence-exempt-tools.mts`. Then run `npm run gen:schema`.
+  `shared/project-rules/fact-rules.mts` first: a preset that is not listed there copies the TypeScript column, and so
+  claims rules it does not run. Add its folder to `LANGUAGE_SOURCES` in
+  `shared/test-support/rules/rule-emitters.mts`, where `enforced-by.test.mts` looks for the adapters that emit each
+  claimed rule.
+- **Configuration.**
+  - `core/configuration/project-checks/project-markers.mts`: the files that show a project of the language.
+  - `toolSettingKeysOf` in `core/configuration/tool-settings.mts`: which `"tools"` entries the preset takes. A preset
+    it does not name takes TypeScript's.
+  - Exceptions: a restriction in `core/configuration/schema/exception-schema.mts`, mapped in `RULE_RESTRICTIONS` of
+    `config-schema.mts`. It reads `settings.exceptionRules` and `settings.lintTools` of the descriptor, so follow
+    that until #4827.
+  - Precedence: a precedence or an exemption reason for every tool, in
+    `core/configuration/precedence/precedence-exempt-tools.mts`. List the preset's outside tools in `EXTERNAL_TOOLS`
+    of `precedence-coverage.test.mts`, and name every exempt tool in `docs/usage.md`.
+  - Then run `npm run gen:schema`.
 - **Reports.** New formatter, type and lint tool names go into
   `core/diff/reporting/format/rule-groups/finding-areas.mts`.
-- **Labels.** Every rule needs labels: nitpicker's own rules in `core/reference/labels/tables/<language>/*.json`,
-  outside tools' findings through the descriptor's `labels`.
+- **Labels.** Every rule needs labels. Findings of outside tools get them from the descriptor's `labels`. Reference
+  entries get them from `core/reference/labels/tables/<language>/*.json` or
+  `core/reference/labels/upstream-labels.mts`.
 - **Reference.** The rule entries come from `reference-source.mts`. Add the preset to `REFERENCE_PRESETS` in
   `shared/reference/entry.mts`, a page to `shared/reference/pages.mts`, and, for rules that other languages have too,
   the page key to `shared/reference/counterparts.mts` and the rule to `shared/reference/groups/`.
@@ -163,25 +177,25 @@ with:
 - a `test:<language>` script in `package.json`;
 - the language in `SUITES` (`scripts/test-shards/e2e-gates.mts`) and in the list of
   `scripts/test-shards/duration-profile.mts`, and a `scripts/test-shards/<language>-e2e.json` timing file;
-- a `.github/workflows/<language>-e2e.yml` workflow;
+- a `.github/workflows/<language>-e2e.yml` workflow, listed in `SUITE_SHARDS` of `scripts/ci/affected-jobs.test.mts`;
 - a `languageGates` entry in `scripts/ci/test-areas.json`, so that only that suite follows the lazy import of the
   entry.
 
 ### What fails when something is missing
 
-| Missing                                                                                | What fails                                   |
-| -------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Descriptor, reference source, markers, preset tools, slow-test fix, CI selector column | `npm run typecheck`                          |
-| Fix-loop slot or skill                                                                 | `core/skills/` tests                         |
-| Precedence or exemption reason for a listed tool                                       | `core/configuration/precedence/` tests       |
-| Stale `spec/config.schema.json`                                                        | `core/configuration/schema/` tests           |
-| Stale generated block                                                                  | `npm run gen:checks -- --check` and its test |
-| Labels for a reference entry                                                           | `npm run gen:rules`                          |
-| An import of another language folder                                                   | the self-gate's `no-cross-language-imports`  |
-| A `languages/` import in `core/` or `shared/` outside `core/languages/`                | `core/languages/language-imports.test.mts`   |
+| Missing                                                                                                       | What fails                                       |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Descriptor, reference source, `preset-languages.mts` markers, preset tools, slow-test fix, CI selector column | `npm run typecheck`                              |
+| `OWN_COLUMN_LANGUAGES` or `LANGUAGE_SOURCES` entry                                                            | `shared/test-support/rules/enforced-by.test.mts` |
+| Fix-loop slot or skill                                                                                        | `core/skills/` tests                             |
+| Precedence or exemption reason for a listed tool                                                              | `core/configuration/precedence/` tests           |
+| Stale `spec/config.schema.json`                                                                               | `core/configuration/schema/` tests               |
+| Stale generated block                                                                                         | `npm run gen:checks -- --check` and its test     |
+| Labels for a reference entry                                                                                  | `npm run gen:rules`                              |
+| An import of another language folder                                                                          | the self-gate's `no-cross-language-imports`      |
+| A `languages/` import in `core/` or `shared/` outside `core/languages/`                                       | `core/languages/language-imports.test.mts`       |
 
-Nothing fails for a missing `LOADERS` entry, `LAZY_LANGUAGE` name or `OWN_COLUMN_LANGUAGES` entry, so check those
-three by hand.
+Nothing fails for a missing `LOADERS` entry or `LAZY_LANGUAGE` name, so check those two by hand.
 
 ## Batching issues into pull requests
 
