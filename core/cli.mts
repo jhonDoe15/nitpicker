@@ -48,6 +48,8 @@ import { describeFailure } from '../shared/messages/crashes/internal-error.mts';
 import { withRunLanguages } from './languages/language-table.mts';
 import { withProjectLanguage } from './configuration/project-language/project-languages.mts';
 import { typescriptRuntime } from './languages/typescript-runtime.mts';
+import { assertEnvironmentSettings } from './configuration/environment/environment-settings.mts';
+import { misnamedConfigNotes } from './configuration/environment/misnamed-config.mts';
 
 export function runCli(options: CliInput = {}): ExitCode {
   const detached = detachLocalGitVariables(process.env);
@@ -141,6 +143,7 @@ export function runProjectOf(
 }
 
 function runConfigured(configured: ConfiguredCli): ExitCode {
+  assertEnvironmentSettings(configured.environment);
   const cli = withRunListings(configured);
   const target = resolveRunTarget({ ...cli, missingPathHint, noProjectAdvice });
   const currentProjectRoot = textOf(target.currentProjectRoot);

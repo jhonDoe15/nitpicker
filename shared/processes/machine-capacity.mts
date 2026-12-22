@@ -19,7 +19,7 @@ export function resolveMaxParallel(
   }
   const value = Number(configured);
   if (!Number.isInteger(value) || value < 1) {
-    throw new TypeError('NITPICKER_MAX_PARALLEL must be a positive integer');
+    throw new TypeError(`NITPICKER_MAX_PARALLEL must be a positive integer, not "${configured}"`);
   }
   return value;
 }

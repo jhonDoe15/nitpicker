@@ -53,6 +53,7 @@ checkout and `base` is the merge base.
 
 **Symptom.** `nitpicker failed: Unknown argument: --foo`, `--base requires a value`,
 `--fix --all rewrites the whole project, so it needs the rule to fix`, `--all cannot be combined with --base`,
+`NITPICKER_ENGINE is "...", which is not a file`, `The temporary folder "..." is not a folder`,
 `--shard-count and --shard-index must be provided together`,
 `NITPICKER_MAX_PARALLEL must be a positive integer`, `Unknown cache command`, and similar. Exit code 2.
 
@@ -67,6 +68,8 @@ Nothing was analyzed.
 - `--shard-count` cannot exceed the number of independent analyzer groups, and `--shard-index` must be
   a whole number from 0 to `--shard-count` minus 1.
 - `NITPICKER_MAX_PARALLEL` is a positive whole number.
+- `NITPICKER_ENGINE` is the path of an engine binary, `off`, or unset.
+- `TMPDIR` (`TEMP` on Windows), when set, is a folder that exists.
 
 ### Invalid configuration
 
