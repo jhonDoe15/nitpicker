@@ -309,6 +309,16 @@ is not contacted again in that run, so it cannot change the result of the gate, 
   that `NITPICKER_CACHE_AUTH_HEADER` is a whole header line such as `Authorization: Bearer <token>`.
   `NITPICKER_CACHE_TIMEOUT_MS` raises the 5 second request limit for a slow store.
 
+### The cache folder cannot be written
+
+**Symptom.** `the findings cache folder <folder> cannot be written (...), so results are not saved in it`.
+
+**Cause.** The cache folder, by default `node_modules/.cache/nitpicker`, is read-only, belongs to
+another user, or has a file in its path. The run is complete and its findings are unaffected, but the
+next run analyzes again.
+
+**Fix.** Set `NITPICKER_CACHE_DIR` to a folder the run can write, or fix the folder's permissions.
+
 ### Cache publish fails
 
 **Symptom.** `nitpicker cache publish requires NITPICKER_CACHE_URL`, or the command prints

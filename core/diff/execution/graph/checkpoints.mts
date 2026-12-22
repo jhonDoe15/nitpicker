@@ -26,8 +26,17 @@ function writeAtomically(file: string, text: () => string): Written {
     renameSync(temporary, file);
     return { written: true };
   } catch (error) {
-    rmSync(temporary, { force: true });
+    discard(temporary);
     return { written: false, error };
+  }
+}
+
+function discard(file: string): { readonly discarded: boolean; readonly error?: unknown } {
+  try {
+    rmSync(file, { force: true });
+    return { discarded: true };
+  } catch (error) {
+    return { discarded: false, error };
   }
 }
 

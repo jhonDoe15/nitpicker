@@ -18,6 +18,7 @@ import {
 import { runGit } from '../git/repository/command.mts';
 import { checkoutModuleUrl } from '../../../shared/paths/checkout-module.mts';
 import { textOf } from '../../../shared/values/readers.mts';
+import { cacheFolderProblem } from './entries/cache-folder.mts';
 
 export type CacheStore = {
   readonly get: (key: string) => string | undefined;
@@ -244,13 +245,18 @@ export function resolveCacheStore({
 } {
   const warnings: string[] = [];
   const directory = resolveCacheDirectory({ projectRoot, environment });
-  const local = directory === undefined ? undefined : createDirectoryStore(directory);
+  const problem = directory === undefined ? undefined : cacheFolderProblem(directory);
+  if (problem !== undefined) {
+    warnings.push(problem.warning);
+  }
+  const usable = problem?.blocked === true ? undefined : directory;
+  const local = usable === undefined ? undefined : createDirectoryStore(usable);
   const remote = resolveRemoteStore(environment, warnings);
   if (local === undefined && remote === undefined) {
-    warnings.push(NO_CACHE_WARNING);
+    warnings.push(...(problem === undefined ? [NO_CACHE_WARNING] : []));
     return { store: undefined, remote, warnings };
   }
-  const store = { ...createLayeredStore({ local, remote, writeRemote: false }), directory };
+  const store = { ...createLayeredStore({ local, remote, writeRemote: false }), directory: usable };
   return { store, remote, warnings };
 }
 
