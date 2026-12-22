@@ -2,7 +2,7 @@ import type { QualityCheck, QualityChecks } from '../checks/typed/check-types.mt
 import type { HeadPolicyFile } from '../typed/head-policy-types.mts';
 import type { ResolvedLayout } from '../typed/layout-types.mts';
 import type { AnalyzerBody, PackageAnalyzer, ThresholdRequest } from './typed/analyzer-types.mts';
-import { DEFAULT_LEGACY_INVENTORY } from '../../../../shared/legacy-inventory.mts';
+import { DEFAULT_LEGACY_INVENTORY } from '../../../../shared/inventory/legacy-inventory.mts';
 import { resolveAnalyzerVersion, testRunnerAnalyzerVersion } from '../analyzer-versions.mts';
 import {
   createEntryPointAnalyzer,

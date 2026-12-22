@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { readOptional } from '../../../../shared/filesystem.mts';
 import { childrenNamed, parseXml } from '../../../../shared/ingest/report-records.mts';
 import { fieldOf, listOf, parseJson, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { type InheritedMethod, inheritedMethod, superclassOf } from './inherited-tests.mts';
@@ -95,11 +96,6 @@ function withContainerPath(testCase: TestCase, locate: Locate, projectRoot: stri
   return text !== undefined && DECLARES_KOTEST_SPEC.test(text)
     ? { ...plain, name: [...containers, testCase.name].join('/') }
     : plain;
-}
-
-function readOptional(root: string, relative: string | undefined): string | undefined {
-  const file = relative === undefined ? undefined : path.join(root, relative);
-  return file !== undefined && existsSync(file) ? readFileSync(file, 'utf8') : undefined;
 }
 
 function isIntegration(

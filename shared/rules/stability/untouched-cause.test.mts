@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MatchedCode } from '../../../core/diff/comparison/model/finding-types.mts';
 import { compareFindings } from '../../../core/diff/comparison/compare.mts';
-import { buildCouplingReport, evaluateCoupling } from '../coupling.mts';
+import { buildCouplingReport, evaluateCoupling } from '../coupling/coupling.mts';
 import { firstOf } from '../facts/test-support/fact-fixtures.mts';
 import type { Cause } from './stability-types.mts';
 import { withUntouchedCause } from './untouched-cause.mts';

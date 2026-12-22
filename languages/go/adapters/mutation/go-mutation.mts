@@ -2,7 +2,7 @@ import { appendAll } from '../../../../shared/lists/lists.mts';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { hash, metricFindings } from '../../../../shared/rules/finding-parts.mts';
-import { mutantFindings } from '../../../../shared/rules/mutation.mts';
+import { mutantFindings } from '../../../../shared/rules/test-quality/mutation.mts';
 import { readGoModule } from '../execution/go-module.mts';
 import { GO_MUTATION_ANALYZER_NAME } from '../go-analyzer.mts';
 import {

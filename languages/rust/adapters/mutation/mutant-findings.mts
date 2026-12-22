@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { hash, metricFindings } from '../../../../shared/rules/finding-parts.mts';
-import { mutantFindings } from '../../../../shared/rules/mutation.mts';
+import { mutantFindings } from '../../../../shared/rules/test-quality/mutation.mts';
 import { RUST_MUTATION_ANALYZER_NAME } from '../../catalog/rust-config.mts';
 import { projectRelative } from '../execution/project-paths.mts';
 import type { MutantOutcome, MutationRun } from './cargo-mutants.mts';

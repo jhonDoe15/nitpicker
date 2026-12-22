@@ -1,7 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { RULE_IDS } from '../../../../shared/policy.mts';
-import { buildCouplingReport, evaluateCoupling } from '../../../../shared/rules/coupling.mts';
+import {
+  buildCouplingReport,
+  evaluateCoupling,
+} from '../../../../shared/rules/coupling/coupling.mts';
 import {
   featureRoleContract,
   PUBLIC_FACES,

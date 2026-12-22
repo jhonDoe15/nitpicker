@@ -68,10 +68,10 @@ const PROJECT_FILES: readonly CoverageProjectFile[] = [
 ];
 const WILDCARD_START = /^[*?]/;
 
-function listValue(value: unknown): string[] {
+function listValue(value: unknown, separator: string | RegExp = /[,\n]/): string[] {
   return [value]
     .flat()
-    .flatMap((entry) => textOf(entry).split(/[,\n]/))
+    .flatMap((entry) => textOf(entry).split(separator))
     .map((entry) => entry.trim())
     .filter((entry) => entry !== '');
 }
@@ -164,14 +164,6 @@ export function readProjectCoverage(configRoot: string): Record<string, string[]
   return carriedOf(readCoverageSettings(configRoot) ?? {});
 }
 
-function regexList(value: unknown): string[] {
-  return [value]
-    .flat()
-    .flatMap((entry) => textOf(entry).split('\n'))
-    .map((entry) => entry.trim())
-    .filter((entry) => entry !== '');
-}
-
 function runValue(file: string, key: string, value: unknown): string | string[] {
   return LIST_RUN_KEYS.has(key)
     ? warningNames(file, listValue(value))
@@ -224,7 +216,7 @@ function optedSettings(
   }
   const { file, run, report } = found;
   function listed(keys: readonly string[]): string[] {
-    return layers.nitpickerFirst ? [] : keys.flatMap((key) => regexList(report[key] ?? []));
+    return layers.nitpickerFirst ? [] : keys.flatMap((key) => listValue(report[key] ?? [], '\n'));
   }
   function omits(value: unknown): string[] {
     return layers.nitpickerFirst ? [] : absoluteOmits(projectRoot, value);

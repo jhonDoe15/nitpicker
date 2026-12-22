@@ -53,3 +53,9 @@ it('starts a convention of another kind than a choice with no counts', () => {
     files: 1,
   });
 });
+
+it('refuses to measure conventions without a source', () => {
+  expect(() => detectConventions({ definitions: [choice], source: undefined })).toThrow(
+    new TypeError('detectConventions needs a source to measure conventions'),
+  );
+});

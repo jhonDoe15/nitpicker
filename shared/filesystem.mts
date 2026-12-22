@@ -23,6 +23,14 @@ export function pathInside(root: string, relative: string): string | undefined {
   return full;
 }
 
+export function readOptional(
+  root: string | undefined,
+  relative: string | undefined,
+): string | undefined {
+  const file = root === undefined || relative === undefined ? undefined : path.join(root, relative);
+  return file !== undefined && existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+}
+
 export function readBoundedText(root: string, file: string, maxBytes: number): string | undefined {
   const full = pathInside(root, file);
   if (full === undefined) {

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { branchCoverageFindings } from './branch-coverage.mts';
 import { crapFindings } from './crap.mts';
 import { mutantFindings } from './mutation.mts';
-import type { Finding } from '../values/findings.mts';
-import { fieldOf, textOf } from '../values/readers.mts';
+import type { Finding } from '../../values/findings.mts';
+import { fieldOf, textOf } from '../../values/readers.mts';
 
 function pick(finding: Finding | undefined, keys: readonly string[]): { [key: string]: unknown } {
   return Object.fromEntries(keys.map((key) => [key, fieldOf(finding, key)]));

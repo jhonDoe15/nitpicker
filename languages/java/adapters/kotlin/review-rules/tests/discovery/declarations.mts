@@ -16,7 +16,7 @@ import {
   matchingOpen,
   nextSignificant,
   previousSignificant,
-  remembered,
+  rememberedMatches,
   repeatUntil,
   trimmedEnd,
 } from './text-scan.mts';
@@ -188,8 +188,8 @@ function classAt(scanned: TestScanned, match: RegExpExecArray): ClassInfo[] {
 }
 
 export function classesOf(scanned: TestScanned): ClassInfo[] {
-  return remembered(scanned, 'classes', () =>
-    [...scanned.code.matchAll(CLASS_KEYWORD)].flatMap((match) => classAt(scanned, match)),
+  return rememberedMatches(scanned, { key: 'classes', keyword: CLASS_KEYWORD }, (match) =>
+    classAt(scanned, match),
   );
 }
 

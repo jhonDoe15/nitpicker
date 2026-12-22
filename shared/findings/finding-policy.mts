@@ -2,7 +2,7 @@ import { globMatcher } from '../paths/glob.mts';
 import { applyFindingExceptions } from '../exceptions/finding-exceptions.mts';
 import { findingPaths } from '../exceptions/matching.mts';
 import { sharedRouteRule, withExceptionRoutes } from '../exceptions/routes.mts';
-import { applyInventoryToFindings, readOptionalInventory } from '../legacy-inventory.mts';
+import { applyInventoryToFindings, readOptionalInventory } from '../inventory/legacy-inventory.mts';
 import { evaluateBaselineExpansions } from '../rules/baseline-expansion.mts';
 import type { MatchedFinding } from '../exceptions/matching.mts';
 import type { RoutedFinding } from '../exceptions/routes.mts';

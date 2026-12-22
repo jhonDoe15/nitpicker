@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { verdictOf } from '../test-support/prove.mts';
 import { NONE, make } from '../tree/nodes.mts';
+import { KEY_MODES } from '../tree/keys.mts';
 import type { TreeNode } from '../tree/tree-types.mts';
 import {
   booleanOf,
@@ -17,6 +18,7 @@ import {
   loopMatch,
   sameReference,
 } from './library.mts';
+import { rewriteExpression } from './expressions.mts';
 import { rewriteStatements } from './statements.mts';
 
 const TAIL = `
@@ -380,5 +382,31 @@ describe('a negation of a negated any', () => {
     const twice = make('unary', [make('unary', [any], { value: '!' })], { value: '!' });
 
     expect([collapsedNegation(twice), collapsedNegation(any)]).toEqual([any, undefined]);
+  });
+});
+
+describe('a library match inside an expression rewrite', () => {
+  it('is returned in its canonical form', () => {
+    const some = callOf(memberOf(ITEMS, 'some'), lambdaOver('x', OK));
+
+    expect(outline(rewriteExpression(some, KEY_MODES.exact))).toBe(
+      matchOutline('name:items', 'name:ok'),
+    );
+  });
+});
+
+describe('a logical test inside a library match', () => {
+  const bodyOf = (found: TreeNode | undefined) =>
+    found?.children[1]?.children[1]?.children[0]?.children[0];
+
+  it.each([
+    ['&&', true],
+    ['||', true],
+    ['+', undefined],
+  ])('marks the operator %s as commutative: %s', (operator, commutes) => {
+    const test = make('binary', [OK, ITEMS], { value: operator });
+    const found = libraryMatch(callOf(memberOf(ITEMS, 'some'), lambdaOver('x', test)));
+
+    expect(bodyOf(found)?.commutes).toBe(commutes);
   });
 });

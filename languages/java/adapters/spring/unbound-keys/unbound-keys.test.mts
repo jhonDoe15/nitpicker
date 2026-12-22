@@ -263,6 +263,55 @@ describe('known keys from the project', () => {
     ).toEqual([]);
   });
 
+  it('exempts a key that code checks for by name, with or without a test configuration that writes it', () => {
+    const main = {
+      'src/main/java/shop/Reader.java':
+        'class Reader { boolean has(Environment e) { return e.containsProperty("server.prot"); } }',
+      [PROPERTIES]: 'server.prot=8080\n',
+    };
+    const test = { 'src/test/resources/application-test.properties': 'server.prot=1\n' };
+
+    expect(problemsIn({ ...main, ...test })).toEqual([]);
+    expect(problemsIn(main)).toEqual([]);
+    expect(problemsIn({ ...main, 'src/main/java/shop/Reader.java': 'class Reader { }' })).toEqual([
+      `${PROPERTIES}:1 server.prot binds to no property, so Spring ignores it; did you mean server.port?`,
+    ]);
+  });
+
+  it('treats a read with a partly known key as open under its prefix', () => {
+    const files = (read: string) => ({
+      'src/main/java/shop/Store.java': [
+        'class Store {',
+        '  static final String PREFIX = "server.";',
+        `  Object read(Environment environment, String name) { return ${read}; }`,
+        '}',
+      ].join('\n'),
+      [PROPERTIES]: 'server.prot=8080\n',
+    });
+
+    expect(problemsIn(files('environment.getProperty(PREFIX + name)'))).toEqual([]);
+    expect(problemsIn(files('environment.getProperty(name)'))).toEqual([
+      `${PROPERTIES}:1 server.prot binds to no property, so Spring ignores it; did you mean server.port?`,
+    ]);
+  });
+
+  it('treats a bind with a partly known key as open under its prefix and a fully dynamic one as nothing', () => {
+    const files = (bind: string) => ({
+      'src/main/java/shop/Store.java': [
+        'class Store {',
+        '  static final String PREFIX = "server.";',
+        `  Settings bound(Binder binder, String name) { return ${bind}; }`,
+        '}',
+      ].join('\n'),
+      [PROPERTIES]: 'server.prot=8080\n',
+    });
+
+    expect(problemsIn(files('binder.bind(PREFIX + name, Settings.class).get()'))).toEqual([]);
+    expect(problemsIn(files('binder.bind(name, Settings.class).get()'))).toEqual([
+      `${PROPERTIES}:1 server.prot binds to no property, so Spring ignores it; did you mean server.port?`,
+    ]);
+  });
+
   it('keeps reads that follow a non-ASCII literal, and ignores a constant inside a text block', () => {
     expect(
       problemsIn({

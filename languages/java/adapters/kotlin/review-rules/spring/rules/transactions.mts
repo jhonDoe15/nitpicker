@@ -1,4 +1,4 @@
-import { annotationIn, argumentOf, isTrue, typeName } from '../spring-names.mts';
+import { annotationIn, argumentOf, isTrue, resolvesAmong, typeName } from '../spring-names.mts';
 import { acceptsArguments, entriesOf, isSelfCall, ownerOf, symbolOf } from '../spring-scopes.mts';
 import { PERSISTENCE_EXCEPTIONS } from '../spring-types.mts';
 import { transactionOf } from '../transactions/scope.mts';
@@ -80,14 +80,6 @@ function directlyIn(view: SpringView, scopeId: number | undefined): boolean {
   return false;
 }
 
-function broadCatch(view: SpringView, type: string): boolean {
-  return view
-    .resolve(typeName(type))
-    .some(
-      (name) => BROAD.has(name) || PERSISTENCE_EXCEPTIONS.some((pattern) => pattern.test(name)),
-    );
-}
-
 function rethrows(invocation: InvocationFact): boolean {
   return (
     invocation.name === 'getOrThrow' ||
@@ -119,7 +111,13 @@ function swallowed(view: SpringView): Reported[] {
   }
   const catches = view.file.catches
     .filter(
-      (clause) => !clause.throws && inTransaction(clause.scope) && broadCatch(view, clause.type),
+      (clause) =>
+        !clause.throws &&
+        inTransaction(clause.scope) &&
+        resolvesAmong(view.resolve, clause.type, {
+          names: BROAD,
+          patterns: PERSISTENCE_EXCEPTIONS,
+        }),
     )
     .map((clause) => ({ line: clause.line, symbol: symbolOf(view, clause.scope, clause.name) }));
   const results = view.file.invocations

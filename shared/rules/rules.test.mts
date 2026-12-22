@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateBaselineExpansions } from './baseline-expansion.mts';
-import { computeCoupling, evaluateCoupling } from './coupling.mts';
+import { computeCoupling, evaluateCoupling } from './coupling/coupling.mts';
 import { declarationLine, nameFreeHash, testsFailOnBase } from './finding-parts.mts';
 import { evaluateStructure } from './structure.mts';
 import { evaluateTestRuntime } from './test-runtime/evaluate.mts';

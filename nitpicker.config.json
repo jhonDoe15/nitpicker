@@ -449,9 +449,10 @@
         "scripts/reference/registry-files.mjs",
         "scripts/reference/rule-meta/run-mode.mjs",
         "shared/lists/items.mjs",
-        "languages/typescript/adapters/test-runners/node-test/restore-mocks.cjs"
+        "languages/typescript/adapters/test-runners/node-test/restore-mocks.cjs",
+        "languages/typescript/adapters/test-runners/v8-coverage/loaded-sources.cjs"
       ],
-      "reason": "The npm pack and the Docker build run scripts/typescript/emit.mjs and the scripts/reference modules, with shared/lists/items.mjs that they import, on Node.js 22.14, which cannot strip types, so they stay JavaScript. restore-mocks.cjs is preloaded with --require into the project's own Node.js, so it stays CommonJS JavaScript."
+      "reason": "The npm pack and the Docker build run scripts/typescript/emit.mjs and the scripts/reference modules, with shared/lists/items.mjs that they import, on Node.js 22.14, which cannot strip types, so they stay JavaScript. restore-mocks.cjs and loaded-sources.cjs are preloaded with --require into the project's own Node.js, so they stay CommonJS JavaScript."
     },
     {
       "rule": "nitpicker/no-default-export",
@@ -617,6 +618,11 @@
       "rule": "no-restricted-syntax",
       "paths": ["languages/typescript/adapters/dependency-graph/engine-rules/components.mts"],
       "reason": "Iterative Tarjan search: the loop works a stack whose top changes while it runs, which for...of cannot follow, and recursion would run as deep as the longest import chain."
+    },
+    {
+      "rule": "nitpicker/no-io-in-loop",
+      "paths": ["languages/java/builds/host/client/host-connect.mts"],
+      "reason": "A call that finds the shared host busy waits and asks again: each request depends on the answer to the one before, so they cannot run together."
     },
     {
       "rule": "no-restricted-syntax",

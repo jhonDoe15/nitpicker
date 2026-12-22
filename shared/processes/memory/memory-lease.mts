@@ -22,6 +22,11 @@ export type ImmediateLease = {
   readonly tryAcquire: (weight: number, onRevoke: () => void) => Promise<Release | undefined>;
 };
 
+/** A lease that lasts as long as the process that takes it, so a ledger never counts on getting it back. */
+export type LastingLease = {
+  readonly acquireLasting: (weight: number, signal?: AbortSignal) => Promise<Release>;
+};
+
 export function withdrawn(): Error {
   return new Error('The memory lease request was withdrawn');
 }

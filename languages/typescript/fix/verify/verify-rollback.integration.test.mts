@@ -24,7 +24,7 @@ async function fixTopic(analyzeFixes: (request: unknown, root: string) => unknow
   const result = await fixWorkingTree(
     fixOptions(repository.root, {
       headPolicy: { exclude: [], conventions: {} },
-      config: { preset: 'typescript' },
+      config: { preset: DEFAULT_PRESET },
       executeFixCommand: (invocation) =>
         operationOf(invocation) === 'knip-fix' ? { status: 0, stdout: '', stderr: '' } : undefined,
       analyzeFixes: (request: unknown) => analyzeFixes(request, repository.root),

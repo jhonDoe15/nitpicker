@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mutantFindings, mutantMessage } from './mutation.mts';
-import { textOf } from '../values/readers.mts';
+import { textOf } from '../../values/readers.mts';
 
 describe('mutantMessage', () => {
   it('shows the replacement that no test caught', () => {

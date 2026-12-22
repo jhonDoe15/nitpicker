@@ -1,6 +1,6 @@
 import { appendAll, sharedPrefixLength } from '../../../shared/lists/lists.mts';
 import { hash, metricFindings } from '../../../shared/rules/finding-parts.mts';
-import { mutantFindings } from '../../../shared/rules/mutation.mts';
+import { mutantFindings } from '../../../shared/rules/test-quality/mutation.mts';
 import { assertNeverArmLines } from './coverage-reports/exhaustive-match.mts';
 import type { FindingsResult, IngestedFinding } from './typed/ingest-types.mts';
 import { isMutmutRun } from './typed/mutmut-types.mts';

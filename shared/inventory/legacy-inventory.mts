@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { insideFolder } from './paths/contained-path.mts';
-import { fieldOf, isPlainObject, listOf } from './values/readers.mts';
+import { insideFolder } from '../paths/contained-path.mts';
+import { fieldOf, isPlainObject, listOf } from '../values/readers.mts';
 
 const LEGACY_INVENTORY = 'Legacy inventory';
 

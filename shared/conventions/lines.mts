@@ -8,6 +8,20 @@ export function indentOf(line: string): number {
   return line.trim().length === 0 ? Infinity : leadingSpaces(line);
 }
 
+export function withoutMultilineStrings(
+  lines: readonly string[],
+  quotes: RegExp,
+  placeholder: string,
+): string[] {
+  let open = false;
+  return lines.map((line) => {
+    const count = (line.match(quotes) ?? []).length;
+    const inside = open || count > 0;
+    open = count % 2 === 1 ? !open : open;
+    return inside ? `${' '.repeat(Math.min(indentOf(line), line.length))}${placeholder}` : line;
+  });
+}
+
 const NARROW_STEP = 2;
 const WIDE_STEP = 4;
 

@@ -1,6 +1,7 @@
 import {
   bracketGroups as untypedBracketGroups,
   indentOf as untypedIndentOf,
+  withoutMultilineStrings,
 } from '../../../../shared/conventions/lines.mts';
 import type { Optional } from '../typed/optional.mts';
 import { smallest as untypedSmallest } from '../../../../shared/lists/items.mjs';
@@ -32,13 +33,7 @@ const TRAILING_COMMA = /,$/;
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/;
 
 export function withoutRawStrings(lines: string[]): string[] {
-  let open = false;
-  return lines.map((line) => {
-    const quotes = (line.match(RAW_STRING) ?? []).length;
-    const inside = open || quotes > 0;
-    open = quotes % 2 === 1 ? !open : open;
-    return inside ? `${' '.repeat(Math.min(indentOf(line), line.length))}//` : line;
-  });
+  return withoutMultilineStrings(lines, RAW_STRING, '//');
 }
 
 function joinLength({ opener, inner, closer }: BracketGroup): number {

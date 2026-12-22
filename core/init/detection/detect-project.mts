@@ -25,7 +25,7 @@ const scriptPresetOf: (config: DetectionConfig, projectRoot: string) => string |
 const PYTHON = 'python';
 
 function defaultRoots(): string[] {
-  return stringList(typescriptRuntime.sourceRoots) ?? [];
+  return [...typescriptRuntime.sourceRoots];
 }
 
 const layoutOf: (policy: object) => typescriptRuntime.Layout = typescriptRuntime.resolveLayoutFor;

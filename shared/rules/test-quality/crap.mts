@@ -6,12 +6,12 @@ import {
   RULE_IDS,
   messageFields,
   renderMessage,
-} from '../policy.mts';
-import { allowedFormField, definedField } from '../messages/messages.mts';
-import type { Finding } from '../values/findings.mts';
-import { textOf } from '../values/readers.mts';
-import { locationFrom } from './finding-parts.mts';
-import { exceptionRoute, normalizeFunctionName } from '../exceptions/rule-names.mts';
+} from '../../policy.mts';
+import { allowedFormField, definedField } from '../../messages/messages.mts';
+import type { Finding } from '../../values/findings.mts';
+import { textOf } from '../../values/readers.mts';
+import { locationFrom } from '../finding-parts.mts';
+import { exceptionRoute, normalizeFunctionName } from '../../exceptions/rule-names.mts';
 
 type CrapFunction = {
   readonly name?: unknown;

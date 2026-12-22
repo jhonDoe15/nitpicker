@@ -210,10 +210,11 @@ fn shared_answers(shared: &Shared, method: &str, payloads: &[&[u8]]) -> std::io:
     let receivers = shared.ask(method, payloads)?;
     receivers
         .into_iter()
-        .map(|receiver| match receiver.recv() {
-            Ok(Ok(body)) => Ok((RESPONSE, body)),
-            Ok(Err(message)) => Ok((ERROR, message.into_bytes())),
-            Err(_) => Err(std::io::Error::other("the compiler stopped answering")),
+        .map(|receiver| {
+            shared.wait(&receiver).map(|reply| match reply {
+                Ok(body) => (RESPONSE, body),
+                Err(message) => (ERROR, message.into_bytes()),
+            })
         })
         .collect()
 }

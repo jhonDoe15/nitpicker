@@ -12,8 +12,11 @@ use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+const SILENCE_LIMIT: Duration = Duration::from_secs(600);
 
 /// A question's answer as the channel reads it: the JSON of the result, the bytes of a binary one, or the error.
 pub type Reply = Result<Vec<u8>, String>;
@@ -29,6 +32,8 @@ pub struct Shared {
     input: Mutex<BufWriter<ChildStdin>>,
     waiting: Arc<Mutex<Waiting>>,
     next: AtomicU64,
+    heard: Arc<Mutex<Instant>>,
+    silence_limit: Duration,
     pub snapshots: snapshots::Snapshots,
     pub changes: changes::Changes,
 }
@@ -48,6 +53,10 @@ struct Binary {
 
 impl Shared {
     pub fn start(executable: &Path, directory: &Path, collector: Option<(&str, &str)>) -> std::io::Result<Arc<Shared>> {
+        Shared::start_within(SILENCE_LIMIT, executable, directory, collector)
+    }
+
+    fn start_within(silence_limit: Duration, executable: &Path, directory: &Path, collector: Option<(&str, &str)>) -> std::io::Result<Arc<Shared>> {
         let mut command = Command::new(executable);
         if let Some((name, value)) = collector {
             command.env(name, value);
@@ -57,8 +66,10 @@ impl Shared {
         let output = BufReader::with_capacity(1 << 16, child.stdout.take().expect("stdout"));
         let waiting = Arc::new(Mutex::new(Waiting { open: true, calls: HashMap::new() }));
         let reader = Arc::clone(&waiting);
-        std::thread::spawn(move || read_answers(output, &reader));
-        let shared = Shared { child: Mutex::new(child), input: Mutex::new(input), waiting, next: AtomicU64::new(1), snapshots: snapshots::Snapshots::default(), changes: changes::Changes::default() };
+        let heard = Arc::new(Mutex::new(Instant::now()));
+        let hearing = Arc::clone(&heard);
+        std::thread::spawn(move || read_answers(output, &reader, &hearing));
+        let shared = Shared { child: Mutex::new(child), input: Mutex::new(input), waiting, next: AtomicU64::new(1), heard, silence_limit, snapshots: snapshots::Snapshots::default(), changes: changes::Changes::default() };
         Ok(Arc::new(shared))
     }
 
@@ -99,6 +110,25 @@ impl Shared {
         written.map(|()| receivers)
     }
 
+    pub fn wait(&self, receiver: &Receiver<Reply>) -> std::io::Result<Reply> {
+        let asked = Instant::now();
+        loop {
+            let heard = self.heard.lock().map(|at| *at).unwrap_or(asked).max(asked);
+            let left = self.silence_limit.saturating_sub(heard.elapsed());
+            if left.is_zero() {
+                if let Ok(mut child) = self.child.lock() {
+                    let _ = child.kill();
+                }
+                return Err(std::io::Error::other(format!("the compiler has not answered for {} seconds", self.silence_limit.as_secs_f64())));
+            }
+            match receiver.recv_timeout(left) {
+                Ok(reply) => return Ok(reply),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return Err(std::io::Error::other("the compiler stopped answering")),
+            }
+        }
+    }
+
     fn write(&self, method: &str, ids: &[u64], payloads: &[&[u8]]) -> std::io::Result<()> {
         let mut input = self.input.lock().map_err(|_| std::io::Error::other("the compiler's input stopped"))?;
         for (id, payload) in ids.iter().zip(payloads) {
@@ -124,8 +154,11 @@ impl Drop for Shared {
     }
 }
 
-fn read_answers(mut output: BufReader<ChildStdout>, waiting: &Mutex<Waiting>) {
+fn read_answers(mut output: BufReader<ChildStdout>, waiting: &Mutex<Waiting>, heard: &Mutex<Instant>) {
     while let Ok(Some(body)) = read_frame(&mut output) {
+        if let Ok(mut heard) = heard.lock() {
+            *heard = Instant::now();
+        }
         let Ok(message) = serde_json::from_slice::<Message>(&body) else { break };
         let Some(id) = message.id else { continue };
         let Some((binary, sender)) = waiting.lock().ok().and_then(|mut waiting| waiting.calls.remove(&id)) else { continue };

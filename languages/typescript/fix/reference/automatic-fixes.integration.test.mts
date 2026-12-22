@@ -19,7 +19,7 @@ function automaticRules(): string[] {
     .filter(
       (entry) =>
         fieldOf(entry, 'tool') === 'eslint' &&
-        fieldOf(fieldOf(entry, 'fix'), 'typescript') === 'automatic' &&
+        fieldOf(fieldOf(entry, 'fix'), DEFAULT_PRESET) === 'automatic' &&
         listOf(fieldOf(entry, 'labels')).some((label) => LABELS.has(textOf(label))),
     )
     .map((entry) => textOf(fieldOf(entry, 'rule')))
