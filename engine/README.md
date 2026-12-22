@@ -1060,6 +1060,28 @@ with clippy. A walk of folders leaves out `target`, `node_modules` and hidden fo
 On the engine's own source (2,221 files, 318k lines) `rust-structure` takes about 1.2 s and `rust
 --duplicates 100` about 1.7 s (release build, 4 cores).
 
+## Adding a language to the engine
+
+A language is a folder `src/<language>/` with these pieces; `src/rust/` is the small example. The TypeScript side of a
+new language is in [CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-language).
+
+- **`Language`** (`src/engine/mod.rs`): `id`, `extensions`, the tree-sitter `grammar`, `rules` (each a `FileRule`)
+  and `facts` (tokens for duplicates, metrics per function). The defaults cover the rest: override `grammar_text`,
+  `names` or `broken` where the grammar falls short, and `outline` and `project` for rules that need the whole
+  project. Settings only this language reads go in `Options::language`. TypeScript is the exception: it parses with
+  oxc and does not implement the trait.
+- **Commands.** A `cli` module for the language's subcommands, their dispatch in `src/main.rs`, their help in
+  `src/cli/help.rs`, and the language in the `STRUCTURE` and `REUSE` tables of `src/cli/facts.rs`, so that
+  `structure --language` and `reuse --language` take it.
+- **Units.** A `Grammar` table and, for what a table cannot describe, `Hooks` (see "Near-duplicate units").
+- **Rules.** `rules` returns them. Add them, with a description for each built-in rule, to `list-rules`
+  (`src/cli/rules/`), and the language to its `--language` values.
+- **Custom rules** (optional): the variant in `custom::language::Language` and its `NAMES`, the node kinds and
+  pattern reading under `src/custom/`, and `spec/custom-rule.schema.json`.
+- **Outputs.** Findings use the shared report and facts the shared header; update `spec/engine-report.schema.json`
+  and `spec/engine-facts.schema.json` where they name languages or commands.
+- **Tests.** Fixtures under `tests/fixtures/<language>/` with hand-checked answers.
+
 ## TypeScript checks that need types
 
 The engine has no TypeScript type system. A check that needs types reads the tree the TypeScript compiler's

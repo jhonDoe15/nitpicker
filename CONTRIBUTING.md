@@ -72,6 +72,117 @@ plain JavaScript.
   scripts, `scripts/typescript/emit.mjs` and `scripts/reference/gen-rules.mjs` with the
   `scripts/reference/` modules it imports and `shared/lists/items.mjs`, stay JavaScript.
 
+## Adding a language
+
+A **language** is a folder under `languages/` with one pipeline. A **preset** is what a user names in the config, and
+one language can serve several: `javascript` is a preset of `typescript`, `kotlin` of `java`. The steps below add a
+language; a new preset of an existing language needs the preset, its per-preset tables, its skill and its tests.
+`languages/rust/` is the smallest complete example. The engine part is in
+[engine/README.md](engine/README.md#adding-a-language-to-the-engine).
+
+### 1. Name the preset
+
+Add the preset to `shared/languages/presets.mts`: `PRESET_IDS`, `LanguageId` and `PRESET_DESCRIPTORS` (title, the
+file pattern, and the presets whose files it checks). `npm run typecheck` then fails on each table that must name it:
+the descriptor and reference-source registries, the project markers in `core/projects/plan/preset-languages.mts`,
+`PRESET_TOOLS` in `shared/exceptions/rule-tools.mts`, `shared/rules/slow-tests/slow-test-fixes.mts` and the CI
+selector (`scripts/ci/selector/areas.mts` and the tests that build its per-language objects).
+
+### 2. Plug the language into core
+
+`core/` and `shared/` reach a language only through `core/languages/`. The types are in
+`core/languages/language-entry.mts`.
+
+| File in `languages/<language>/`                 | Exports                          | Register it in                                   |
+| ----------------------------------------------- | -------------------------------- | ------------------------------------------------ |
+| `descriptor.mts`, loaded with core              | `descriptor: LanguageDescriptor` | `core/languages/descriptors.mts`                 |
+| `entry.mts`, loaded when its preset runs        | `entry: LanguageEntry`           | `LOADERS` in `core/languages/language-table.mts` |
+| `reference-source.mts`, loaded by the generator | `reference: ReferenceSource`     | `core/languages/reference-sources.mts`           |
+
+The descriptor holds static data and cheap functions. All fields are optional: `validate` (checks of the config),
+`conventions`, `labels` (of findings from the language's own tools), `isTouchedRule`, `isBroadRule`, `lintTools`,
+`fixers` and `layoutRoots`. Existing descriptors also carry named data, such as `settings.exceptionRules`, that core
+reads as `DESCRIPTORS.<language>`; #4827 tracks replacing that with hooks, so don't add more of it.
+
+The entry holds the code. `analyzers`, `configureAnalyzer` and `fix` are required. `notices`, `conventions`,
+`commands`, `recipes`, `describeProject` and `headFacts` are for languages that need them. A command also needs its
+preset in `core/languages/language-commands.mts`.
+
+Keep the descriptor light: what it imports loads on every run. Add the language to `LAZY_LANGUAGE` in
+`core/languages/closure/language-closure.mts`, so that a test fails when core starts to import the rest of it
+eagerly. `LOADERS` is a partial table and that pattern is a list, so neither the type check nor a test notices when
+you leave the language out.
+
+A language folder never imports another language folder. Move code that two languages need to `shared/` or
+`core/tooling/`.
+
+### 3. Run the analyzers
+
+A language that runs its checks in its own subprocess uses the runner kit in `core/tooling/runner-language/`, as Go,
+Python and Rust do:
+
+- `analyzers/runner-analyzer.mts`: the `RunnerLanguageAnalyzer` shape, the timeouts and `mutationRun` for a mutation
+  analyzer that runs after the tests.
+- `analyzers/language-files.mts`: `configurationHash` (over the language folder and everything the runner imports),
+  `probeVersion` and `PACKAGE_CLI`.
+- `configured-analyzer.mts`: `configuredRunnerAnalyzer` passes the config to the runner as arguments and hash inputs.
+  Call it from `configureAnalyzer`.
+- `runner/runner-parts.mts`: tool-error rows, temporary report folders and the runner's own options.
+- `precedence-tools.mts`: add the project tools the language can follow to `STYLE_TOOLS`.
+
+The runner reads its arguments with `core/tooling/runner-arguments.mts` and applies `exclude`, exceptions and the
+legacy inventory with `applyFindingPolicy` from `shared/findings/finding-policy.mts`. A tool that is missing or fails
+is a tool error of its own part, so the other parts still report. Static checks belong on the engine.
+
+### 4. Extend the tables the compiler does not check
+
+- **Shared rules.** Say for each rule whether the preset enforces it: `enforcedBy` in `shared/policy.mts` and the
+  columns in `shared/project-rules/`. Add the preset to `OWN_COLUMN_LANGUAGES` in
+  `shared/project-rules/fact-rules.mts` first. A preset that is not listed there silently copies the TypeScript
+  column, and so claims rules it does not run.
+- **Configuration.** `core/configuration/project-checks/project-markers.mts` (files that show a project of the
+  language), `core/configuration/tool-settings.mts` (which `"tools"` entries it takes), the rule restrictions in
+  `core/configuration/schema/config-schema.mts`, and a precedence or an exemption reason for every tool in
+  `core/configuration/precedence/precedence-exempt-tools.mts`. Then run `npm run gen:schema`.
+- **Reports.** New formatter, type and lint tool names go into
+  `core/diff/reporting/format/rule-groups/finding-areas.mts`.
+- **Labels.** Every rule needs labels: nitpicker's own rules in `core/reference/labels/tables/<language>/*.json`,
+  outside tools' findings through the descriptor's `labels`.
+- **Reference.** The rule entries come from `reference-source.mts`. Add the preset to `REFERENCE_PRESETS` in
+  `shared/reference/entry.mts`, a page to `shared/reference/pages.mts`, and, for rules that other languages have too,
+  the page key to `shared/reference/counterparts.mts` and the rule to `shared/reference/groups/`.
+- **Agents and docs.** Add the preset to `SLOTS` in `core/skills/fix-loop-slots.mts`, write
+  `skills/nitpicker-<preset>/SKILL.md` with its generated block, run `npm run gen:checks`, and write
+  `docs/<preset>-preset.md`.
+
+### 5. Test it and wire CI
+
+Unit tests sit next to the code. End-to-end tests are `*.e2e.test.mts` files gated by `NITPICKER_<LANGUAGE>_E2E`,
+with:
+
+- a `test:<language>` script in `package.json`;
+- the language in `SUITES` (`scripts/test-shards/e2e-gates.mts`) and in the list of
+  `scripts/test-shards/duration-profile.mts`, and a `scripts/test-shards/<language>-e2e.json` timing file;
+- a `.github/workflows/<language>-e2e.yml` workflow;
+- a `languageGates` entry in `scripts/ci/test-areas.json`, so that only that suite follows the lazy import of the
+  entry.
+
+### What fails when something is missing
+
+| Missing                                                                                | What fails                                   |
+| -------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Descriptor, reference source, markers, preset tools, slow-test fix, CI selector column | `npm run typecheck`                          |
+| Fix-loop slot or skill                                                                 | `core/skills/` tests                         |
+| Precedence or exemption reason for a listed tool                                       | `core/configuration/precedence/` tests       |
+| Stale `spec/config.schema.json`                                                        | `core/configuration/schema/` tests           |
+| Stale generated block                                                                  | `npm run gen:checks -- --check` and its test |
+| Labels for a reference entry                                                           | `npm run gen:rules`                          |
+| An import of another language folder                                                   | the self-gate's `no-cross-language-imports`  |
+| A `languages/` import in `core/` or `shared/` outside `core/languages/`                | `core/languages/language-imports.test.mts`   |
+
+Nothing fails for a missing `LOADERS` entry, `LAZY_LANGUAGE` name or `OWN_COLUMN_LANGUAGES` entry, so check those
+three by hand.
+
 ## Batching issues into pull requests
 
 CI time, not review size, limits how fast changes land, so related issues ship together: fewer pull
