@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withDefaultAnalyzerParallelism as untypedParallelism } from '../../../../core/diff/execution/test-support/analyzer-parallelism.mts';
 import { runAnalyzers } from '../../../../core/diff/execution/run-analyzers.mts';
 import { configuredAnalyzers as untypedConfiguredAnalyzers } from '../diff/configured-analyzers.mts';
@@ -24,6 +24,7 @@ const withHeadPolicyFileAsync: <T>(
 ) => Promise<T> = untypedWithHeadPolicyFileAsync;
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../..');
+const WARM_UP_TIMEOUT_MS = 60_000;
 const roots: string[] = [];
 const dependencyModes: Dependencies[] = ['installed', 'symlinked', 'absent'];
 
@@ -54,6 +55,10 @@ afterAll(() => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+beforeAll(async () => {
+  await architectureFindings({ 'package.json': JSON.stringify({ name: 'warm-up' }) }, 'absent');
+}, WARM_UP_TIMEOUT_MS);
 
 function describeFinding({ rule, path: file }: FindingView): string {
   return `${rule} ${file}`;

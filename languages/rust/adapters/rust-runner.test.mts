@@ -427,6 +427,31 @@ describe('the Rust rules and parts', () => {
     ]);
   });
 
+  it('reports a structure answer it cannot read as a tool error and keeps the other findings', () => {
+    const root = project();
+    const engine = path.join(root, 'engine');
+    writeFileSync(
+      engine,
+      [
+        `#!${process.execPath}`,
+        "const { writeFileSync } = require('node:fs');",
+        "const out = process.argv[process.argv.indexOf('--out') + 1];",
+        "writeFileSync(out, process.argv[2] === 'rust-structure' ? '{\"functions\":[{}]}' : '{}');",
+        '',
+      ].join('\n'),
+    );
+    chmodSync(engine, 0o755);
+    const cargo = fakeCargo(root, { metadata: result(metadataJson(root)) });
+
+    const { findings } = analyzeRustSnapshot({
+      projectRoot: root,
+      spawn: cargo.spawn,
+      environment: { ...cargo.environment, NITPICKER_ENGINE: engine },
+    });
+
+    expect(findings.map(({ rule }) => rule)).toContain('rust-failed');
+  });
+
   it('refuses a part that has no analysis', () => {
     const root = project();
     const cargo = fakeCargo(root, { metadata: result(metadataJson(root)) });
