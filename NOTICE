@@ -232,3 +232,10 @@ Licensed under the Mozilla Public License 2.0; no axe-core code is included.
   The autocomplete-valid rule in engine/src/typescript/rules/jsx_a11y/checks/forms.rs gives the answers of the
   axe-core check the plugin runs; it was written from that check's behaviour and the autofill tokens of the HTML
   standard, not from axe-core's code.
+
+gosec (https://github.com/securego/gosec)
+Copyright (c) gosec authors.
+Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apache-2.0.txt.
+
+  languages/go/reference/lint-rules.json holds the rule descriptions of gosec 2.30.0, which the rule
+  reference shows as the summaries of the gosec rules.

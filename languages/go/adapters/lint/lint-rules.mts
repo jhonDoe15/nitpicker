@@ -193,7 +193,7 @@ function sentence(message: string) {
   return /[.?!]$/u.test(text) ? text : `${text}.`;
 }
 
-function hintOf(tool: string, rule: string, message: string) {
+export function lintHint(tool: string, rule: string, message = ''): string | undefined {
   if (tool === 'revive') {
     return reviveHint(rule, message);
   }
@@ -235,7 +235,7 @@ export function lintMessage({ tool, rule, message }: LintEntry): string {
   if (tool === 'go-rules' && rule === 'copied-constant-in-test') {
     return copiedConstant(message);
   }
-  const hint = hintOf(tool, rule, message);
+  const hint = lintHint(tool, rule, message);
   const own = tool === 'gosec' ? gosecMessage(rule, message) : message;
   const text = sentence(stable(tool, rule, own));
   return hint === undefined ? text : `${text} ${hint}`;

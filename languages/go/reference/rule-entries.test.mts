@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { buildReference } from '../../../core/reference/build.mts';
+import { labelTable } from '../../../core/reference/labels/entry-labels.mts';
+import { selectByLabels } from '../../../core/labels/analyzer-labels.mts';
+import { GO_LINT_TOOLS } from '../catalog/go-config.mts';
+import { ownRuleTable } from './own-rule-table.mts';
+import { goRuleEntries, lintListing } from './rule-entries.mts';
+
+const entries = goRuleEntries();
+const ids = new Set(entries.map(({ id }) => id));
+const reference = buildReference(process.cwd());
+const goEntries = reference.filter((entry) => 'go' in Object(entry['analyzers']));
+
+describe('the Go rules of the reference', () => {
+  it('has an entry for every linter a Go finding can name', () => {
+    const tools = new Set(entries.map(({ tool }) => tool));
+
+    expect(GO_LINT_TOOLS.filter((tool) => !tools.has(tool))).toEqual([]);
+  });
+
+  it('names the rules the way findings print them', () => {
+    expect(ids).toContain('errcheck/unchecked');
+    expect(ids).toContain('go-rules/panic-for-failure');
+    expect(ids).toContain('vet/printf');
+    expect(ids).not.toContain('go-rules/unused-option');
+  });
+
+  it('takes the allowed form of every own rule from the guide', () => {
+    const rows = ownRuleTable();
+    const own = Object.keys(lintListing()['go-rules'] ?? {});
+
+    expect(own.filter((rule) => !rows.get(rule)?.allowed)).toEqual([]);
+  });
+
+  it('gives every Go rule labels from the Go tables', () => {
+    const table = labelTable();
+
+    expect(entries.map(({ id }) => id).filter((id) => !table.has(id))).toEqual([]);
+    expect([...(table.get('go-rules/unindexed-foreign-key') ?? [])]).toEqual([
+      'performance',
+      'persistence',
+    ]);
+  });
+
+  it('marks the broad rules', () => {
+    const broad = entries.filter(({ tier }) => tier === 'broad').map(({ id }) => id);
+
+    expect(broad.toSorted()).toEqual(['exhaustive/exhaustive', 'go-rules/repeated-string-literal']);
+  });
+
+  it('keeps the Go analyzer for a label it can report and skips it for one it cannot', () => {
+    const analyzers = [{ name: 'go', createInvocation: () => ({ command: 'go', args: [] }) }];
+    const kept = (label: string) =>
+      selectByLabels(analyzers, {
+        labelNames: [label],
+        analyzerNames: [],
+        preset: 'go',
+        entries: goEntries,
+      }).analyzers.map(({ name }) => name);
+
+    expect(kept('maintainability')).toEqual(['go']);
+    expect(kept('security')).toEqual(['go']);
+    expect(kept('react')).toEqual([]);
+  });
+});
