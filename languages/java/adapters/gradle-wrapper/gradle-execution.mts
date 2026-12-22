@@ -133,7 +133,7 @@ function stopTree(child: GradleChild, state: ExecutionState, finish: Finish): vo
 }
 
 function shutdownHandlers(terminate: Terminate): [NodeJS.Signals, () => void][] {
-  return (['SIGINT', 'SIGTERM'] as const).map((signal): [NodeJS.Signals, () => void] => {
+  return (['SIGINT', 'SIGTERM', 'SIGHUP'] as const).map((signal): [NodeJS.Signals, () => void] => {
     function handler(): void {
       terminate({ message: `Gradle interrupted by ${signal}`, code: 'EINTR' });
     }

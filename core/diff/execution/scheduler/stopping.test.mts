@@ -57,6 +57,20 @@ describe('untilShutdown', () => {
     expect(process.listenerCount('SIGTERM')).toBe(before);
   });
 
+  it('stops the run when its terminal closes', async () => {
+    const raised: unknown[] = [];
+    vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
+      raised.push([pid, signal]);
+      return true;
+    });
+
+    const run = untilShutdown(untilAborted);
+    process.emit('SIGHUP');
+
+    await expect(run).rejects.toThrow('Analyzer scheduler stopped by SIGHUP');
+    expect(raised).toEqual([[process.pid, 'SIGHUP']]);
+  });
+
   it('returns the result and leaves no listener behind when no signal comes', async () => {
     const before = [process.listenerCount('SIGINT'), process.listenerCount('SIGTERM')];
 
