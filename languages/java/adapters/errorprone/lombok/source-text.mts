@@ -45,8 +45,7 @@ export function compiledSources(reportRoot: string): string[] {
   return [...sourceEncodings(reportRoot).keys()];
 }
 
-export function sourceReader(reportRoot: string): (file: unknown) => string {
-  const encodings = sourceEncodings(reportRoot);
+function readerOf(encodings: ReadonlyMap<string, string>): (file: unknown) => string {
   const decoders = new Map<string, TextDecoder>();
   return (file: unknown) => {
     if (typeof file !== 'string' || !existsSync(file)) {
@@ -56,5 +55,22 @@ export function sourceReader(reportRoot: string): (file: unknown) => string {
     const decoder = decoders.get(encoding) ?? decoderFor(encoding).decoder;
     decoders.set(encoding, decoder);
     return decoder.decode(readFileSync(file));
+  };
+}
+
+export function sourceReader(reportRoot: string): (file: unknown) => string {
+  return readerOf(sourceEncodings(reportRoot));
+}
+
+export function projectSources(reportRoots: readonly string[]): {
+  readonly sources: string[];
+  readonly readSource: (file: string) => string;
+  readonly keyOf: (file: string) => string;
+} {
+  const encodings = new Map(reportRoots.toReversed().flatMap((root) => [...sourceEncodings(root)]));
+  return {
+    sources: [...encodings.keys()],
+    readSource: readerOf(encodings),
+    keyOf: (file) => `${encodings.get(file) ?? ''}\0${file}`,
   };
 }
