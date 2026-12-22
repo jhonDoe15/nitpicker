@@ -1670,7 +1670,23 @@ some (16 files from 1.18.36 to 1.18.38, 32 files, most of them `@SuperBuilder`, 
 `--rules _SpotBugs` runs bug patterns rebuilt after SpotBugs 4.9.8 (`src/java/spotbugs/`). SpotBugs is LGPL: each
 pattern is rebuilt from its documented meaning and from what SpotBugs reports on test code written for the
 purpose, and its source is not read. A finding carries the SpotBugs pattern name, line and message;
-`@SuppressFBWarnings` with the pattern name, or without a value, hides it. `--rules <pattern,...>` runs some (`--spotbugs-only` narrows `_SpotBugs`).
+`@SuppressFBWarnings` hides it, as below. `--rules <pattern,...>` runs some (`--spotbugs-only` narrows `_SpotBugs`).
+
+### Suppression
+
+`src/java/spotbugs/suppression/` reads the annotation as SpotBugs does. Without a `value`, or with `{}`, it hides
+every pattern. A value hides the pattern it starts, so `HSM_` and `H` both hide `HSM_HIDING_METHOD`, and the pattern
+whose abbreviation (`HSM`) or category (`CORRECTNESS`) it is, in any case (`names.txt`). With `matchType` `EXACT`
+a value is a whole name, abbreviation or category in the same case, and with `REGEX` a regular expression one of the
+three matches whole.
+
+An annotation hides the findings inside its declaration. On a member or local class it also reaches the classes of
+the file whose binary name starts with that class's name: `Outer$Item` covers `Outer$Items`. A method or constructor
+annotation hides the field patterns below, and `SE_COMPARATOR_SHOULD_BE_SERIALIZABLE`, for the whole class, with the
+same reach. #4919 lists the declarations the engine does not yet treat as SpotBugs does.
+
+Known upstream bug: SpotBugs 4.9.8 throws on a `REGEX` value Java cannot compile and loses the finding it was
+matching. The engine reports the finding (`tests/spotbugs_suppression.rs`).
 
 ### Known differences from SpotBugs
 
@@ -3519,7 +3535,7 @@ Guava 0 / 0 / 0, jackson-databind 5 / 1 / 1, javaparser-core 13 / 0 / 0, Nacos 3
 difference is the line of `PotentialCreators.propertiesBased`: SpotBugs visits `PotentialCreators` before
 `POJOPropertiesCollector`, the visiting order model puts both off and visits them the other way round.
 A `@SuppressFBWarnings` on a method also covers these patterns for the fields of its class and of the classes
-nested in it; #2493 lists the suppression cases the engine does not match yet.
+nested in it (see "Suppression").
 `UnreadFields` still runs in SpotBugs for its other patterns; `FindPublicAttributes` (#3914) and
 `MutableStaticFields` are omitted from SpotBugs.
 

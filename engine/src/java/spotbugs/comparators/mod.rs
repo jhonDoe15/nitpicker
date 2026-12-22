@@ -32,7 +32,7 @@ pub fn check(context: &Context, shape: &Shape) {
     let binary = names::binary(context, &shape.own);
     let numbered = binary.rsplit('$').next().is_some_and(|last| last.starts_with(|first: char| first.is_ascii_digit()));
     let Some(first) = shape.first_line.filter(|_| !numbered) else { return };
-    if suppressed_by_methods(context, shape.class) || super::idioms::outer_this::keeps_outer(context, &shape.own, shape.class) {
+    if context.suppressed_by_methods(PATTERNS[0], shape.class) || super::idioms::outer_this::keeps_outer(context, &shape.own, shape.class) {
         return;
     }
     let mut held = Vec::new();
@@ -88,10 +88,4 @@ pub fn comparators<'a>(context: &Context<'a>, class: Node<'a>) {
             context.report_listed(minimum::PATTERN, found, line, message, place::function(&label), 2, vec![label.clone()]);
         }
     }
-}
-
-/// Whether a method declared in the class carries `@SuppressFBWarnings` naming the pattern.
-fn suppressed_by_methods(context: &Context, class: Node) -> bool {
-    let body = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
-    body.is_some_and(|body| place::members(body).into_iter().any(|member| member.kind() == "method_declaration" && context.suppresses(member, PATTERNS[0])))
 }
