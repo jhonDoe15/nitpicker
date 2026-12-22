@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { statSync } from 'node:fs';
+import { cachedValue } from '../../../shared/values/caching/cached-value.mts';
 
 export type BinaryProbe =
   { readonly usable: true } | { readonly usable: false; readonly reason: string };
@@ -39,12 +40,29 @@ function runProbe(file: string, args: readonly string[]): BinaryProbe {
 }
 
 export function probeBinary(file: string, args: readonly string[] = ['--version']): BinaryProbe {
-  const key = identityOf(file, args);
-  const known = probes.get(key);
-  if (known !== undefined) {
-    return known;
+  return cachedValue(probes, identityOf(file, args), () => runProbe(file, args));
+}
+
+export type ProbeFailure = { readonly name: string; readonly reason: string };
+
+export function firstUsableBinary(
+  packages: readonly string[],
+  locate: (name: string) => string | undefined,
+): {
+  readonly file: string | undefined;
+  readonly name: string;
+  readonly failures: readonly ProbeFailure[];
+} {
+  const failures: ProbeFailure[] = [];
+  for (const name of packages) {
+    const file = locate(name);
+    const probe = file === undefined ? undefined : probeBinary(file);
+    if (file !== undefined && probe?.usable === true) {
+      return { file, name, failures };
+    }
+    if (probe !== undefined && !probe.usable) {
+      failures.push({ name, reason: probe.reason });
+    }
   }
-  const probe = runProbe(file, args);
-  probes.set(key, probe);
-  return probe;
+  return { file: undefined, name: '', failures };
 }

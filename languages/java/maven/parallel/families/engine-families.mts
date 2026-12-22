@@ -72,7 +72,10 @@ function safely(make: () => unknown): { families: EngineSteps<unknown>[]; finish
   }
 }
 
-function familiesFrom(value: unknown): { families: EngineSteps<unknown>[]; finish: () => void } {
+export function familiesFrom(value: unknown): {
+  families: EngineSteps<unknown>[];
+  finish: () => void;
+} {
   if (Array.isArray(value) && value.every(isSteps)) {
     return { families: value, finish: () => undefined };
   }

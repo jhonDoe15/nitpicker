@@ -1,27 +1,31 @@
-import { FORMATTERS as GO_FORMATTERS } from '../../../../languages/go/catalog/go-formatter-names.mts';
-import { BINARY_NAME } from '../../../../languages/java/catalog/settings/spring-roles.mts';
-import { JAVA_KEYS } from '../../../../languages/java/catalog/settings/build-tool-setting.mts';
-import { JAVA_BUILD_TOOLS } from '../../../../languages/java/catalog/java-build.mts';
-import {
-  KOTLIN_FORMATTERS,
-  KOTLIN_KEYS,
-} from '../../../../languages/java/catalog/kotlin/kotlin-settings.mts';
-import {
-  ENVIRONMENTS,
-  FORMATTERS as PYTHON_FORMATTERS,
-  PYTHON_TEST_RUNNERS,
-  SETTING_KEYS,
-  TYPE_CHECKERS,
-  WINDOWS_ABSOLUTE,
-} from '../../../../languages/python/catalog/python-config.mts';
-import { BUILD_TAG, GO_SETTING_KEYS } from '../../../../languages/go/catalog/go-config.mts';
-
 import { enumeration, nonEmptyString, projectPath, scope, stringArray } from '../schema-parts.mts';
 import {
   exceptionList,
   pathProblemRestriction,
   pythonOwnRestriction,
 } from '../exception-schema.mts';
+import { DESCRIPTORS } from '../../../languages/descriptors.mts';
+
+const { java: javaLanguage, python: pythonLanguage, go: goLanguage } = DESCRIPTORS;
+const {
+  formatters: GO_FORMATTERS,
+  buildTag: BUILD_TAG,
+  keys: GO_SETTING_KEYS,
+} = goLanguage.settings;
+const {
+  binaryName: BINARY_NAME,
+  javaKeys: JAVA_KEYS,
+  buildTools: JAVA_BUILD_TOOLS,
+} = javaLanguage.settings;
+const { formatters: KOTLIN_FORMATTERS, keys: KOTLIN_KEYS } = javaLanguage.kotlin;
+const {
+  environments: ENVIRONMENTS,
+  formatters: PYTHON_FORMATTERS,
+  testRunners: PYTHON_TEST_RUNNERS,
+  keys: SETTING_KEYS,
+  typeCheckers: TYPE_CHECKERS,
+  windowsAbsolute: WINDOWS_ABSOLUTE,
+} = pythonLanguage.settings;
 
 const pythonProperties = {
   environment: {

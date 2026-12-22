@@ -135,19 +135,19 @@ function grownWiring(candidates: readonly CouplingEdge[]): Set<string> {
 
 function metaWiring(metas: ReadonlyMap<string, readonly string[]>): Set<string> {
   const wiring = new Set<string>();
-  let grown = true;
-  while (grown) {
-    grown = false;
-    for (const [annotation, parents] of metas) {
-      if (
-        !wiring.has(annotation) &&
-        parents.some((parent) => isWiring(parent) || wiring.has(parent))
-      ) {
-        wiring.add(annotation);
-        grown = true;
-      }
+  Array.from(metas.keys()).some(() => {
+    const grown = [...metas]
+      .filter(
+        ([annotation, parents]) =>
+          !wiring.has(annotation) &&
+          parents.some((parent) => isWiring(parent) || wiring.has(parent)),
+      )
+      .map(([annotation]) => annotation);
+    for (const annotation of grown) {
+      wiring.add(annotation);
     }
-  }
+    return grown.length === 0;
+  });
   return wiring;
 }
 

@@ -66,4 +66,31 @@ describe('errorProneFamilies', () => {
     );
     expect(existsSync(path.join(plan.reportDir, ENGINE_REPORT))).toBe(false);
   });
+
+  it('answers a source set without sources with no diagnostics and records that nothing ran', () => {
+    const root = projectWith({});
+    const plan = twoSets(root);
+    const { binary } = fakeEngine(root);
+    const [file] = plan.argumentFiles;
+    const emptied = readFileSync(file ?? '', 'utf8').replace(/--sources\n.*/su, '--sources\n');
+    writeFileSync(file ?? '', emptied);
+
+    const { families, finish } = errorProneFamilies(
+      { ...plan, argumentFiles: [file ?? ''] },
+      { NITPICKER_ENGINE: binary, PATH: process.env['PATH'] },
+    );
+    runStepsTogether(families, { launch: moduleLaunch(engineLaunch({}, 'detached')) });
+    finish();
+
+    expect(JSON.parse(readFileSync(path.join(plan.reportDir, PLAN_RECORD), 'utf8'))).toStrictEqual([
+      {
+        set: 'main',
+        plan: 'none',
+        files: 0,
+        of: 0,
+        checks: [],
+        reason: 'the engine ran every check that can report there',
+      },
+    ]);
+  });
 });

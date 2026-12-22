@@ -11,7 +11,7 @@ import type { TrackedFinding } from '../../../core/diff/comparison/model/finding
 import { findingsOf, trackedFindingsOf, type JavaFinding } from '../adapters/typed/java-values.mts';
 import { defined } from './test-support/defined.mts';
 import { prefixedFinding, readModuleFindings, readModuleReport } from './java-modules.mts';
-import { registerTemporaryRoots } from '../__tests__/temporary-roots.mts';
+import { registerTemporaryRoots } from '../../../core/test-support/temporary-roots.mts';
 
 const ROUTE =
   'If this is intended, add {"rule":"function-lines-limit","paths":["src/main/java/demo/Big.java"],"function":"Big.big","reason":"..."} to "exceptions" in nitpicker.config.json.';

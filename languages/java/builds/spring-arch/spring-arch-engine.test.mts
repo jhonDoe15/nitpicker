@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
@@ -7,7 +7,7 @@ import {
   NO_ENGINE_REASON,
   noJdkReason,
 } from '../../../../shared/engine/notices/engine-notices.mts';
-import { engineSandbox } from '../test-support/engine-writing.mts';
+import { engineSandbox, staleReport } from '../test-support/engine-writing.mts';
 import type { EngineStart } from '../../../../shared/engine/engine-run.mts';
 import {
   SPRING_ARCH_ENGINE_LOG,
@@ -24,12 +24,10 @@ const SPRING_ARCH_NOTICE = {
   unchecked: 'The Spring architecture rules',
 };
 
-function setup({ jmods = true }: { jmods?: boolean } = {}) {
+function setup(options: { withoutJmods?: true } = {}) {
   const root = projectWith({});
-  const { javaHome, environment } = engineSandbox(root, { jmods });
-  const output = path.join(root, 'report', 'spring-arch.json');
-  mkdirSync(path.dirname(output), { recursive: true });
-  writeFileSync(output, 'stale');
+  const { javaHome, environment } = engineSandbox(root, options);
+  const output = staleReport(root, 'spring-arch.json');
   return {
     plan: {
       output,
@@ -113,7 +111,7 @@ describe('springArchOnEngine', () => {
   });
 
   it('writes a notice, not an ArchUnit run, when the JDK has no class files the engine reads', () => {
-    const { plan, environment } = setup({ jmods: false });
+    const { plan, environment } = setup({ withoutJmods: true });
     const written: string[] = [];
 
     expect(

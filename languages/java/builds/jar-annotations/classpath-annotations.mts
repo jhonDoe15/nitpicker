@@ -1,8 +1,7 @@
 import { statSync } from 'node:fs';
-import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../core/tooling/build-once/build-once.mts';
 import { valueOr } from '../../../../shared/values/attempt/attempt.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
-import { jarKey, storedText, storeText } from '../jar-facts/jar-store.mts';
+import { jarKey, sharedDirectory, storedText, storeText } from '../jar-facts/jar-store.mts';
 import { EMPTY_ANNOTATIONS, scanJarAnnotations, type JarAnnotations } from './jar-annotations.mts';
 
 const SUFFIX = '.annotations.json';
@@ -18,6 +17,10 @@ function isTexts(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
+function isTextTable(value: unknown): value is Record<string, string[]> {
+  return typeof value === 'object' && value !== null && Object.values(value).every(isTexts);
+}
+
 function isCondition(value: unknown): value is [string, string[]] {
   return Array.isArray(value) && typeof value[0] === 'string' && isTexts(value[1]);
 }
@@ -28,22 +31,13 @@ function fromStored(text: string): JarAnnotations | undefined {
   const conditions = fieldOf(document, 'conditions');
   const values = fieldOf(document, 'values');
   const prefixes = fieldOf(document, 'prefixes');
-  const valid =
-    typeof metas === 'object' &&
-    metas !== null &&
-    Object.values(metas).every(isTexts) &&
+  return isTextTable(metas) &&
     Array.isArray(conditions) &&
     conditions.every(isCondition) &&
     isTexts(values) &&
-    isTexts(prefixes);
-  return valid
-    ? { metas: metas as Record<string, string[]>, conditions, values, prefixes }
+    isTexts(prefixes)
+    ? { metas, conditions, values, prefixes }
     : undefined;
-}
-
-function sharedDirectory(): string | undefined {
-  const directory = process.env[SHARED_BUILD_DIRECTORY_ENVIRONMENT];
-  return directory === undefined || directory.length === 0 ? undefined : directory;
 }
 
 /**
@@ -66,7 +60,7 @@ export function jarAnnotationsOf(
     return EMPTY_ANNOTATIONS;
   }
   if (key !== undefined && directory !== undefined) {
-    storeText(directory, key, SUFFIX, JSON.stringify(scanned));
+    storeText({ directory, key, suffix: SUFFIX }, JSON.stringify(scanned));
   }
   return scanned;
 }

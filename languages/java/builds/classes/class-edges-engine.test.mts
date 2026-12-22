@@ -69,7 +69,24 @@ describe('classEdgesOnEngine', () => {
       classEdgesOnEngine(plan, environment, { run, log: { write: (text) => written.push(text) } }),
     ).toBe(false);
     expect(existsSync(plan.out)).toBe(false);
-    expect(written.join('')).toContain('cannot read the class file A.class');
+    expect(written).toEqual([
+      'nitpicker: the engine did not build the class graph, jdeps does: cannot read the class file A.class\n',
+    ]);
+  });
+});
+
+describe('classEdgesOnEngine without engine output', () => {
+  it('names the exit status when the engine failed without saying why', () => {
+    const { plan, environment } = setup();
+    const written: string[] = [];
+    const run: EngineStart = () => ({ status: 5, stdout: '', stderr: '  \n' });
+
+    expect(
+      classEdgesOnEngine(plan, environment, { run, log: { write: (text) => written.push(text) } }),
+    ).toBe(false);
+    expect(written).toEqual([
+      'nitpicker: the engine did not build the class graph, jdeps does: exit status 5\n',
+    ]);
   });
 });
 

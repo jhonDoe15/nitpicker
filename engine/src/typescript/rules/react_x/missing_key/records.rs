@@ -3,6 +3,7 @@
 use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::unparenthesized_type;
 
 const LABEL_ITEMS: [&str; 5] = ["Literal", "TemplateLiteral", "CallExpression", "MemberExpression", "Identifier"];
 const APPENDING: [&str; 2] = ["push", "unshift"];
@@ -128,20 +129,11 @@ fn unwrapped<'v>(program: Node<'v>, kind: Node<'v>) -> Option<Node<'v>> {
     declaration.node("typeAnnotation").filter(|_| declaration.is("TSTypeAliasDeclaration"))
 }
 
-/// Under the parentheses oxc keeps in types, which typescript-estree drops.
-fn bare(kind: Node) -> Node {
-    let mut current = kind;
-    while let Some(inner) = current.node("typeAnnotation").filter(|_| current.is("TSParenthesizedType")) {
-        current = inner;
-    }
-    current
-}
-
 /// `resolved`: the last step, a step met again included.
 fn resolved<'v>(program: Node<'v>, kind: Node<'v>) -> Node<'v> {
-    let start = bare(kind);
+    let start = unparenthesized_type(kind);
     let (mut current, mut seen) = (start, vec![start]);
-    while let Some(next) = unwrapped(program, current).map(bare) {
+    while let Some(next) = unwrapped(program, current).map(unparenthesized_type) {
         current = next;
         if seen.contains(&next) {
             break;

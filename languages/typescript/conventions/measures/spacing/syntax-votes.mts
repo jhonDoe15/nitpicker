@@ -1,5 +1,9 @@
 import type TypeScript from 'typescript';
-import { type Boundary, boundaryBetween, shapeOf, type Statement } from './statement-shapes.mts';
+import { boundaryBetween, shapeOf, type Statement } from './statement-shapes.mts';
+import {
+  hasBlankLine,
+  type Boundary,
+} from '../../../../../shared/conventions/spacing/spacing-boundary.mts';
 
 type Source = TypeScript.SourceFile;
 
@@ -32,9 +36,15 @@ function statementView(
   };
 }
 
+type VoteContext = {
+  readonly ts: typeof TypeScript;
+  readonly source: Source;
+  readonly lines: readonly string[];
+  readonly topLevel: boolean;
+};
+
 function hasOwnLineComment(
-  ts: typeof TypeScript,
-  source: Source,
+  { ts, source }: Pick<VoteContext, 'ts' | 'source'>,
   previous: TypeScript.Statement,
   next: TypeScript.Statement,
 ): boolean {
@@ -44,11 +54,36 @@ function hasOwnLineComment(
   );
 }
 
-function hasBlankLine(lines: readonly string[], from: number, to: number): boolean {
-  return lines.slice(from, to - 1).some((line) => line.trim() === '');
+export type Vote = { readonly boundary: Boundary; readonly blank: boolean };
+
+function voteBetween(
+  { ts, source, lines, topLevel }: VoteContext,
+  previous: TypeScript.Statement,
+  next: TypeScript.Statement,
+): Vote | undefined {
+  const previousEnd = lineOf(source, previous.end);
+  const nextStart = lineOf(source, next.getStart(source));
+  if (nextStart === previousEnd) {
+    return undefined;
+  }
+  const boundary = boundaryBetween(
+    statementView(ts, source, previous),
+    statementView(ts, source, next),
+    { topLevel, commented: hasOwnLineComment({ ts, source }, previous, next) },
+  );
+  return boundary === undefined
+    ? undefined
+    : { boundary, blank: hasBlankLine(lines, previousEnd, nextStart) };
 }
 
-export type Vote = { readonly boundary: Boundary; readonly blank: boolean };
+function votesOf(context: VoteContext, node: TypeScript.Node): readonly Vote[] {
+  const statements = statementsOf(context.ts, node);
+  return statements.flatMap((next, index) => {
+    const previous = statements[index - 1];
+    const vote = previous === undefined ? undefined : voteBetween(context, previous, next);
+    return vote === undefined ? [] : [vote];
+  });
+}
 
 export function spacingVotes(
   ts: typeof TypeScript,
@@ -61,29 +96,9 @@ export function spacingVotes(
     ts.forEachChild(node, (child) => {
       nodes.push(child);
     });
-    const statements = statementsOf(ts, node);
-    for (let index = 1; index < statements.length; index += 1) {
-      const previous = statements[index - 1];
-      const next = statements[index];
-      if (previous === undefined || next === undefined) {
-        continue;
-      }
-      const previousEnd = lineOf(source, previous.end);
-      const nextStart = lineOf(source, next.getStart(source));
-      if (nextStart === previousEnd) {
-        continue;
-      }
-      const boundary = boundaryBetween(
-        statementView(ts, source, previous),
-        statementView(ts, source, next),
-        {
-          topLevel: ts.isSourceFile(node),
-          commented: hasOwnLineComment(ts, source, previous, next),
-        },
-      );
-      if (boundary !== undefined) {
-        votes.push({ boundary, blank: hasBlankLine(lines, previousEnd, nextStart) });
-      }
+    const context = { ts, source, lines, topLevel: ts.isSourceFile(node) };
+    for (const vote of votesOf(context, node)) {
+      votes.push(vote);
     }
   }
   return votes;

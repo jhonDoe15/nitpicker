@@ -47,6 +47,8 @@ const REUSE_RULES = [
   'near-duplicate',
   'duplicate-branch',
   'result-slip',
+  'parallel-modules',
+  'repeated-key-table',
 ];
 const FEATURE_RULES = ['foreign-feature-persistence'];
 

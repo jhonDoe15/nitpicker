@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
-import { temporaryRootMaker } from '../../__tests__/temporary-roots.mts';
+import { temporaryRootMaker } from '../../../../core/test-support/temporary-roots.mts';
 
 const JAVAC = process.env['JAVA_HOME']
   ? path.join(process.env['JAVA_HOME'], 'bin', 'javac')

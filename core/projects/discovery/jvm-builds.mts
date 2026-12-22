@@ -1,19 +1,21 @@
 import path from 'node:path';
 import type { WorkspaceDeclaration, WorkspaceMember } from '../project-types.mts';
 import {
-  hasGradleSettings,
-  hasJvmSources,
-  includedSourceBuilds,
-  includesSubprojects,
-} from '../../../languages/java/catalog/discovery/included-builds.mts';
-import { BUILD_LOGIC_FOLDERS } from '../../../languages/java/catalog/discovery/kotlin-plugin.mts';
-import {
   isInside,
   isSkippedLocation,
   outermost,
   readTextInside,
   statInside,
 } from './repository-files.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
+
+const {
+  buildLogicFolders: BUILD_LOGIC_FOLDERS,
+  hasGradleSettings,
+  hasJvmSources,
+  includedSourceBuilds,
+  includesSubprojects,
+} = DESCRIPTORS.java.discovery;
 
 export const JVM_MARKERS = [
   'settings.gradle',

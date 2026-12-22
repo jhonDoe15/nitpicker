@@ -8,13 +8,10 @@ use super::Context;
 use crate::engine::source::parent;
 use crate::java::types::model::{flag, Type};
 use tree_sitter::Node;
-
-fn named(context: &Context, call: Node, names: &[&str]) -> bool {
-    call.kind() == "method_invocation" && call.child_by_field_name("name").is_some_and(|name| names.contains(&context.text(name)))
-}
+use crate::java::helpers::is_call_named;
 
 pub fn junit_assert_same(context: &Context, node: Node) {
-    if !named(context, node, &["assertSame"]) || !["org.junit.Assert", "junit.framework.Assert"].iter().any(|class| static_on_class(context, node, class, &["assertSame"])) {
+    if !is_call_named(context.file, node, &["assertSame"]) || !["org.junit.Assert", "junit.framework.Assert"].iter().any(|class| static_on_class(context, node, class, &["assertSame"])) {
         return;
     }
     let args = arguments(node);
@@ -45,7 +42,7 @@ fn convertible(kinds: &[Type], to: &str) -> bool {
 }
 
 pub fn lossy_primitive_compare(context: &Context, node: Node) {
-    if !named(context, node, &["compare"]) || !["java.lang.Float", "java.lang.Double"].iter().any(|class| static_on_class(context, node, class, &["compare"])) {
+    if !is_call_named(context.file, node, &["compare"]) || !["java.lang.Float", "java.lang.Double"].iter().any(|class| static_on_class(context, node, class, &["compare"])) {
         return;
     }
     let kinds: Option<Vec<Type>> = arguments(node).into_iter().map(|argument| context.resolver.type_of(argument)).collect();
@@ -83,7 +80,7 @@ fn requires_parentheses(context: &Context, argument: Node, call: Node) -> bool {
 }
 
 pub fn math_round_int_long(context: &Context, node: Node) {
-    if !named(context, node, &["round"]) || !static_on_class(context, node, "java.lang.Math", &["round"]) {
+    if !is_call_named(context.file, node, &["round"]) || !static_on_class(context, node, "java.lang.Math", &["round"]) {
         return;
     }
     let Some(argument) = arguments(node).first().copied() else { return };
@@ -105,7 +102,7 @@ pub fn math_round_int_long(context: &Context, node: Node) {
 }
 
 pub fn misleading_empty_varargs(context: &Context, node: Node) {
-    if !named(context, node, &["thenThrow", "doThrow"]) || !arguments(node).is_empty() {
+    if !is_call_named(context.file, node, &["thenThrow", "doThrow"]) || !arguments(node).is_empty() {
         return;
     }
     if context.resolver.matches_sig(node, "org.mockito.stubbing.OngoingStubbing#thenThrow(_*)") || static_on_class(context, node, "org.mockito.Mockito", &["doThrow"]) {
@@ -115,7 +112,7 @@ pub fn misleading_empty_varargs(context: &Context, node: Node) {
 }
 
 pub fn mockito_usage(context: &Context, node: Node) {
-    if !named(context, node, &["when", "verify"]) || !static_on_class(context, node, "org.mockito.Mockito", &["when", "verify"]) {
+    if !is_call_named(context.file, node, &["when", "verify"]) || !static_on_class(context, node, "org.mockito.Mockito", &["when", "verify"]) {
         return;
     }
     let Some(statement) = parent(node).filter(|up| up.kind() == "expression_statement") else { return };
@@ -130,7 +127,7 @@ pub fn mockito_usage(context: &Context, node: Node) {
         let call = &context.text(mock)[context.text(receiver).len()..];
         fixes.push(Fix::replace(node.start_byte(), node.end_byte(), format!("{select}({}{mode}){call}", context.text(receiver))));
     }
-    if verify && args.get(1).is_some_and(|mode| named(context, *mode, &["never"]) && static_on_class(context, *mode, "org.mockito.Mockito", &["never"]) && arguments(*mode).is_empty()) {
+    if verify && args.get(1).is_some_and(|mode| is_call_named(context.file, *mode, &["never"]) && static_on_class(context, *mode, "org.mockito.Mockito", &["never"]) && arguments(*mode).is_empty()) {
         fixes.push(Fix::replace(node.start_byte(), node.end_byte(), format!("verifyZeroInteractions({})", context.text(mock))).with_imports());
     }
     fixes.push(Fix::replace(statement.start_byte(), statement.end_byte(), ""));
@@ -139,7 +136,7 @@ pub fn mockito_usage(context: &Context, node: Node) {
 }
 
 pub fn n_copies_of_char(context: &Context, node: Node) {
-    if !named(context, node, &["nCopies"]) || !static_on_class(context, node, "java.util.Collections", &["nCopies"]) {
+    if !is_call_named(context.file, node, &["nCopies"]) || !static_on_class(context, node, "java.util.Collections", &["nCopies"]) {
         return;
     }
     let args = arguments(node);
@@ -153,7 +150,7 @@ pub fn n_copies_of_char(context: &Context, node: Node) {
 }
 
 pub fn non_runtime_annotation(context: &Context, node: Node) {
-    if !named(context, node, &["getAnnotation"]) || !instance_on_exact_class(context, node, "java.lang.Class", &["getAnnotation"]) {
+    if !is_call_named(context.file, node, &["getAnnotation"]) || !instance_on_exact_class(context, node, "java.lang.Class", &["getAnnotation"]) {
         return;
     }
     if context.resolver.resolve_call(node).is_none_or(|call| call.method.parameters.len() != 1 || call.method.parameters[0].name() != "java.lang.Class") {

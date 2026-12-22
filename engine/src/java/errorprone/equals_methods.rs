@@ -1,12 +1,14 @@
 //! EqualsHashCode, EqualsUsingHashCode, ThrowableEqualsHashCode and NonOverridingEquals.
 use super::fixes::Fix;
-use super::nodes::{enclosing, is_variable_use, name_position, position, statements, token};
+use super::nodes::{is_variable_use, name_position, position, token};
 use super::Context;
 use crate::engine::source::{children, named_children, walk};
 use crate::java::helpers::{has_modifier, in_interface_or_annotation, modifiers};
 use crate::java::types::model::{OBJECT, Type};
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
+use crate::engine::source::ancestor;
 
 pub(super) fn is_public(method: Node) -> bool {
     has_modifier(method, "public") || in_interface_or_annotation(method)
@@ -62,7 +64,7 @@ pub(super) fn instance_equals_call(context: &Context, expression: Node) -> bool 
 
 fn single_return_of_equals(context: &Context, method: Node) -> bool {
     let Some(body) = method.child_by_field_name("body") else { return false };
-    let all = statements(body);
+    let all = code_children(body);
     let [only] = all.as_slice() else { return false };
     only.kind() == "return_statement" && named_children(*only).into_iter().find(|part| !part.kind().ends_with("comment")).is_some_and(|value| instance_equals_call(context, value))
 }
@@ -104,11 +106,11 @@ pub fn equals_using_hash_code(context: &Context, node: Node) {
     if node.kind() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "hashCode") {
         return;
     }
-    let Some(method) = enclosing(node, &["method_declaration", "constructor_declaration", "compact_constructor_declaration"]) else { return };
+    let Some(method) = ancestor(node, &["method_declaration", "constructor_declaration", "compact_constructor_declaration"]) else { return };
     if !equals_declaration(context, method) || !context.resolver.resolve_call(node).is_some_and(|call| !call.method.is_static) {
         return;
     }
-    let Some(statement) = enclosing(node, &["return_statement"]) else { return };
+    let Some(statement) = ancestor(node, &["return_statement"]) else { return };
     if named_children(statement).into_iter().find(|part| !part.kind().ends_with("comment")).is_some_and(|value| reaches(value, node)) {
         context.report_fixed("EqualsUsingHashCode", node, position(node), EQUALS_USING_HASH_CODE, &[]);
     }
@@ -159,7 +161,7 @@ fn covariant_fix(context: &Context, method: Node, parameter: Node) -> Fix {
     let variable = context.text(name).to_string();
     fix = fix.and(kind.start_byte(), kind.end_byte(), "Object");
     let Some(body) = method.child_by_field_name("body") else { return fix };
-    if let Some(first) = statements(body).first() {
+    if let Some(first) = code_children(body).first() {
         fix = fix.insert(first.start_byte(), format!("if (!({variable} instanceof {written})) {{\n  return false;\n}}\n"));
     }
     walk(body, |part| {
@@ -180,7 +182,7 @@ pub fn non_overriding_equals(context: &Context, node: Node) {
         return;
     }
     let at = name_position(node);
-    let Some(class) = enclosing(node, &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration", "object_creation_expression"]) else { return };
+    let Some(class) = ancestor(node, &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration", "object_creation_expression"]) else { return };
     if overrides_equals(context, class) {
         let helper = format!("{NON_OVERRIDING}; if this is a type-specific helper for a method that does override Object.equals, either inline it into the callers or rename it to avoid ambiguity");
         context.report_fixed("NonOverridingEquals", node, at, &helper, &[]);

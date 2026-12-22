@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { followedPolicy } from '../diff/git/test-support/followed-policy.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
+import { loadLanguages } from '../languages/language-table.mts';
+
+await loadLanguages(['typescript']);
 
 const test = (helper: string) => `it('t', () => {\n  run();\n  ${helper}(value);\n});\n`;
 const helper = (name: string) =>

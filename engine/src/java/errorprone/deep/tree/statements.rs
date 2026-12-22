@@ -1,12 +1,13 @@
 //! Statements, in the slot order of javac's `TreeScanner`.
 use super::members::is_class;
-use super::{Build, Typed, parts, statements};
+use super::{Build, Typed, statements};
 use crate::engine::source::children;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 /// The `case` labels of a switch label: constants, patterns, `null` and `default`.
 pub fn labels(label: Node) -> Vec<Node> {
-    parts(label).into_iter().filter(|part| part.kind() != "guard").collect()
+    code_children(label).into_iter().filter(|part| part.kind() != "guard").collect()
 }
 
 pub fn is_default(part: Node, text: &str) -> bool {
@@ -48,7 +49,7 @@ impl<'c, 't> Build<'c, 't> {
             }
             "expression_statement" => {
                 self.push(level, "EXPRESSION_STATEMENT", at, Some(node));
-                for expression in parts(node) {
+                for expression in code_children(node) {
                     self.expr(expression, level + 1);
                 }
             }
@@ -94,7 +95,7 @@ impl<'c, 't> Build<'c, 't> {
                     _ => "YIELD",
                 };
                 self.push(level, kind, at, Some(node));
-                let value = parts(node).into_iter().next();
+                let value = code_children(node).into_iter().next();
                 match value {
                     Some(value) => self.expr(value, level + 1),
                     None if kind == "RETURN" => self.null(level + 1),
@@ -106,13 +107,13 @@ impl<'c, 't> Build<'c, 't> {
             ";" => self.push(level, "EMPTY_STATEMENT", at, Some(node)),
             "assert_statement" => {
                 self.push(level, "ASSERT", at, Some(node));
-                let mut values = parts(node).into_iter();
+                let mut values = code_children(node).into_iter();
                 self.optional_expr(values.next(), level + 1);
                 self.optional_expr(values.next(), level + 1);
             }
             "synchronized_statement" => {
                 self.push(level, "SYNCHRONIZED", at, Some(node));
-                let lock = parts(node).into_iter().find(|part| part.kind() == "parenthesized_expression");
+                let lock = code_children(node).into_iter().find(|part| part.kind() == "parenthesized_expression");
                 self.optional_expr(lock, level + 1);
                 self.optional(field("body"), level + 1);
             }
@@ -145,7 +146,7 @@ impl<'c, 't> Build<'c, 't> {
 
     pub fn try_statement(&mut self, node: Node<'t>, level: usize) {
         self.push(level, "TRY", Some(node.start_byte()), Some(node));
-        for resource in node.child_by_field_name("resources").map(parts).unwrap_or_default() {
+        for resource in node.child_by_field_name("resources").map(code_children).unwrap_or_default() {
             match resource.child_by_field_name("type") {
                 Some(written) => {
                     let name = resource.child_by_field_name("name").map(|name| name.start_byte());
@@ -157,23 +158,23 @@ impl<'c, 't> Build<'c, 't> {
                     self.variable(resource, name, level + 1, typed, resource.child_by_field_name("value"));
                 }
                 None => {
-                    for expression in parts(resource) {
+                    for expression in code_children(resource) {
                         self.expr(expression, level + 1);
                     }
                 }
             }
         }
         self.optional(node.child_by_field_name("body"), level + 1);
-        let clauses = parts(node);
+        let clauses = code_children(node);
         for clause in clauses.iter().filter(|part| part.kind() == "catch_clause") {
             self.push(level + 1, "CATCH", Some(clause.start_byte()), Some(*clause));
-            match parts(*clause).into_iter().find(|part| part.kind() == "catch_formal_parameter") {
+            match code_children(*clause).into_iter().find(|part| part.kind() == "catch_formal_parameter") {
                 Some(parameter) => self.catch_parameter(parameter, level + 2),
                 None => self.give_up(line!()),
             }
             self.optional(clause.child_by_field_name("body"), level + 2);
         }
-        let finally = clauses.iter().find(|part| part.kind() == "finally_clause").and_then(|clause| parts(*clause).into_iter().next());
+        let finally = clauses.iter().find(|part| part.kind() == "finally_clause").and_then(|clause| code_children(*clause).into_iter().next());
         self.optional(finally, level + 1);
     }
 
@@ -184,11 +185,11 @@ impl<'c, 't> Build<'c, 't> {
             return;
         }
         self.modifiers(parameter, level + 1, None, &[]);
-        let caught = parts(parameter).into_iter().find(|part| part.kind() == "catch_type");
+        let caught = code_children(parameter).into_iter().find(|part| part.kind() == "catch_type");
         if caught.is_some_and(|caught| self.masked(caught, caught.start_byte(), caught.end_byte())) {
             self.give_up(line!());
         }
-        let types = caught.map(parts).unwrap_or_default();
+        let types = caught.map(code_children).unwrap_or_default();
         if types.len() > 1 {
             self.push(level + 1, "UNION_TYPE", Some(types[0].start_byte()), None);
             for one in types {
@@ -206,7 +207,7 @@ impl<'c, 't> Build<'c, 't> {
         self.push(level, kind, Some(node.start_byte()), Some(node));
         self.optional_expr(node.child_by_field_name("condition"), level + 1);
         let expression = kind == "SWITCH_EXPRESSION";
-        for group in node.child_by_field_name("body").map(parts).unwrap_or_default() {
+        for group in node.child_by_field_name("body").map(code_children).unwrap_or_default() {
             let items = statements(group);
             let labels: Vec<Node<'t>> = items.iter().copied().filter(|part| part.kind() == "switch_label").collect();
             let rest: Vec<Node<'t>> = items.iter().copied().filter(|part| part.kind() != "switch_label").collect();
@@ -239,18 +240,18 @@ impl<'c, 't> Build<'c, 't> {
             let at = children(label).into_iter().find(|part| is_default(*part, text)).map(|part| part.start_byte());
             self.push(inner, "DEFAULT_CASE_LABEL", at, None);
         }
-        let guard = parts(label).into_iter().find(|part| part.kind() == "guard").and_then(|guard| parts(guard).into_iter().next());
+        let guard = code_children(label).into_iter().find(|part| part.kind() == "guard").and_then(|guard| code_children(guard).into_iter().next());
         self.optional_expr(guard, inner);
         for statement in body {
             match statement.kind() {
                 "expression_statement" if rule && expression => {
-                    for value in parts(*statement) {
+                    for value in code_children(*statement) {
                         self.expr(value, inner);
                     }
                 }
                 "expression_statement" if rule => {
                     self.push(inner, "EXPRESSION_STATEMENT", Some(statement.start_byte()), Some(*statement));
-                    for value in parts(*statement) {
+                    for value in code_children(*statement) {
                         self.expr(value, inner + 1);
                     }
                 }

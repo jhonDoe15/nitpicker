@@ -1,12 +1,13 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { pause, serving, SESSIONS_VARIABLE } from './session-launch.mts';
+import { serving, SESSIONS_VARIABLE, waitUntil } from './session-launch.mts';
+import { insideFolder } from '../../../paths/contained-path.mts';
 
-export const SESSIONS_OFF_VARIABLE = 'NITPICKER_NO_ENGINE_SESSIONS';
+const SESSIONS_OFF_VARIABLE = 'NITPICKER_NO_ENGINE_SESSIONS';
 const FINISH_FILE = 'finish';
 const FINISH_WAIT_MS = 30_000;
-const POLL_MS = 50;
+const PRIVATE_MODE = 0o700;
 
 export type BuildSessions = {
   readonly directory: string;
@@ -18,15 +19,12 @@ export function stopSessions(directory: string): void {
     ? readdirSync(directory, { withFileTypes: true }).filter((entry) => entry.isDirectory())
     : [];
   for (const folder of folders) {
-    writeFileSync(path.join(directory, folder.name, FINISH_FILE), '');
+    writeFileSync(insideFolder(directory, `${folder.name}/${FINISH_FILE}`, 'session file'), '');
   }
-  const deadline = Date.now() + FINISH_WAIT_MS;
-  while (
-    Date.now() < deadline &&
-    folders.some((folder) => serving(path.join(directory, folder.name)))
-  ) {
-    pause(POLL_MS);
-  }
+  waitUntil(
+    () => !folders.some((folder) => serving(insideFolder(directory, folder.name, 'session'))),
+    FINISH_WAIT_MS,
+  );
   rmSync(directory, { recursive: true, force: true });
 }
 
@@ -40,7 +38,7 @@ export function openBuildSessions(
     return undefined;
   }
   const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-sessions-'));
-  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  mkdirSync(directory, { recursive: true, mode: PRIVATE_MODE });
   variables[SESSIONS_VARIABLE] = directory;
   return {
     directory,

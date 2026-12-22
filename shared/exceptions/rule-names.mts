@@ -1,3 +1,4 @@
+import { isPresetId } from '../languages/presets.mts';
 import { PRESET_TOOLS, toolsOf } from './rule-tools.mts';
 import { exceptionEntryText, exceptionSentence } from '../messages/exception-sentence.mts';
 
@@ -70,7 +71,7 @@ export function toolPrefixError(rule: string, preset: string | undefined): strin
   if (printed === undefined) {
     return undefined;
   }
-  const presetTools = preset === undefined ? undefined : PRESET_TOOLS[preset];
+  const presetTools = isPresetId(preset) ? PRESET_TOOLS[preset] : undefined;
   const valid = printed.tools.filter((tool) =>
     (presetTools ?? Object.values(PRESET_TOOLS).flat()).includes(tool),
   );

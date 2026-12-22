@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { textOf } from '../../../../shared/values/readers.mts';
+import { numberOr, textOf } from '../../../../shared/values/readers.mts';
 
 const WARNING_HEAD_LINES = 3;
 const WARNING = /^(.+\.java):\d+: warning: \[/u;
@@ -97,7 +97,7 @@ function keptWarnings(
   const printed = new Set<string>();
   return blocks(log)
     .filter((block) => {
-      const warning = WARNING.exec(block[0] ?? '');
+      const warning = WARNING.exec(textOf(block[0]));
       if (warning === null) {
         return true;
       }
@@ -128,13 +128,14 @@ export function capturedWarnings(
 ): string {
   const order = new Map(sources.map((file, index) => [file, index]));
   const kept = keptWarnings(log, (file, block) => {
-    const category = CATEGORY.exec(block[0] ?? '')?.[1];
+    const category = CATEGORY.exec(textOf(block[0]))?.[1];
     return order.has(file) && category !== undefined && categories.has(category);
   });
-  const fileOf = (block: readonly string[]): number =>
-    order.get(posixPath(WARNING.exec(block[0] ?? '')?.[1] ?? '')) ?? 0;
+  function fileOf(block: readonly string[]): number {
+    return numberOr(order.get(posixPath(textOf(WARNING.exec(textOf(block[0]))?.[1]))), 0);
+  }
   return blocks(kept)
-    .filter((block) => WARNING.test(block[0] ?? ''))
+    .filter((block) => WARNING.test(textOf(block[0])))
     .sort((left, right) => fileOf(left) - fileOf(right))
     .flat()
     .join('');

@@ -1,7 +1,5 @@
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { SpawnSyncReturns } from 'node:child_process';
 import { pathInside as untypedPathInside } from '../../../shared/filesystem.mts';
 import { globMatcher } from '../../../shared/paths/glob.mts';
 import { DUPLICATES_MODE } from '../../../shared/policy.mts';
@@ -15,8 +13,8 @@ import type { JscpdSettings } from './config.mts';
 import { trackTemporaryPath, untrackTemporaryPath } from '../temporary-files.mts';
 import { resolveTool } from '../tool-resolution.mts';
 import { jscpdBinary } from '../native-binary/jscpd-binary.mts';
+import { spawnJscpd } from '../native-binary/spawn-jscpd.mts';
 import { rootsPattern } from './skipped-folders.mts';
-import { describeProcessEnd as untypedDescribeProcessEnd } from '../../../shared/processes/process-failure.mts';
 
 type RenamedInput = { readonly syntax: string; readonly files: readonly string[] };
 type Run = { readonly root: string | undefined; readonly report: unknown };
@@ -31,11 +29,6 @@ type GroupOptions = ToolOptions & {
 };
 
 const pathInside: (root: string, relative: string) => string | undefined = untypedPathInside;
-const describeProcessEnd: (
-  name: string,
-  result: SpawnSyncReturns<string>,
-  options: { where: string; detail?: string },
-) => string = untypedDescribeProcessEnd;
 const withNormalizedTree: (
   options: {
     readonly projectRoot: string;
@@ -53,8 +46,6 @@ const withNormalizedTree: (
 export const DUPLICATES_TOOL = 'duplicates';
 export const DUPLICATES_REPORT = 'duplicates.json';
 const TOOL = 'jscpd';
-const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
-const JSCPD_TIMEOUT_MS = 10 * 60 * 1000;
 const JSCPD_CONFIG = 'jscpd-config.json';
 const RENAMED_CONFIG = 'jscpd-renamed-config.json';
 const JSCPD_SETTINGS = { minTokens: 50, minLines: 5, threshold: 100, mode: DUPLICATES_MODE };
@@ -114,18 +105,7 @@ function runJscpdOnce({
 }): unknown {
   rmSync(output, { recursive: true, force: true });
   mkdirSync(output, { recursive: true });
-  const result = spawnSync(binary, [...args], {
-    cwd,
-    encoding: 'utf8',
-    maxBuffer: MAX_OUTPUT_BYTES,
-    timeout: JSCPD_TIMEOUT_MS,
-  });
-  if (result.error !== undefined) {
-    throw result.error;
-  }
-  if (result.status !== 0) {
-    throw new Error(describeProcessEnd(TOOL, result, { where: cwd }));
-  }
+  spawnJscpd({ binary, args, cwd, name: TOOL, where: cwd });
   return parseJson(readFileSync(path.join(output, 'jscpd-report.json'), 'utf8'));
 }
 

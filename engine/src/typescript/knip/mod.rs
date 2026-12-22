@@ -7,6 +7,7 @@ pub mod files;
 mod follow;
 mod glob;
 mod inputs;
+pub mod installed;
 pub mod picomatch;
 pub mod scripts;
 mod table;

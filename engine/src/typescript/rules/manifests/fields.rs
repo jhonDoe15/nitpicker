@@ -2,9 +2,9 @@
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::{NULLISH_WRAPPERS, unwrap};
 
 const LIST_METHODS: [&str; 13] = ["includes", "indexOf", "map", "filter", "forEach", "some", "every", "find", "reduce", "flatMap", "join", "push", "length"];
-const NULLISH_WRAPPERS: [&str; 3] = ["ChainExpression", "TSNonNullExpression", "TSAsExpression"];
 
 static MANIFEST_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(?:manifest|pkg|pkgJson|packageJson|packageJsonContent)$|(?:Manifest|PackageJson)$").expect("pattern"));
@@ -30,16 +30,8 @@ pub fn name_of(node: Option<Node>) -> Option<String> {
 
 /// `unwrapped`: looks through `?.`, `!` and `as`.
 pub fn unwrapped(node: Node) -> Node {
-    let mut current = node;
-    while NULLISH_WRAPPERS.contains(&current.kind()) {
-        match current.node("expression") {
-            Some(inner) => current = inner,
-            None => break,
-        }
-    }
-    current
+    unwrap(node, NULLISH_WRAPPERS)
 }
-
 pub fn field_name_of(member: Node) -> Option<String> {
     let property = member.node("property");
     if !member.flag("computed") {

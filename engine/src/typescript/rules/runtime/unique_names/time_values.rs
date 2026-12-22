@@ -1,8 +1,8 @@
 //! `time-values.mts`: whether a text is made from the clock alone, followed through constants.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::walk::name_of;
-use crate::typescript::rules::signatures::{unwrap, ASSERTION_FORMS};
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 const PATH_JOINS: [&str; 2] = ["join", "resolve"];
 const WRAPPERS: [&str; 3] = ["String", "Number", "BigInt"];

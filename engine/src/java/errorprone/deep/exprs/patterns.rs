@@ -1,7 +1,8 @@
 //! `instanceof`, patterns and lambdas.
-use super::super::tree::{Build, parts, token};
+use super::super::tree::{Build, token};
 use crate::engine::source::children;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 impl<'c, 't> Build<'c, 't> {
     pub fn instance_of(&mut self, node: Node<'t>, level: usize) {
@@ -24,7 +25,7 @@ impl<'c, 't> Build<'c, 't> {
     pub fn binding(&mut self, holder: Node<'t>, written: Node<'t>, name: Option<Node<'t>>, level: usize) {
         let keyword = children(holder).into_iter().find(|part| part.kind() == "final").map(|part| part.start_byte());
         let (annotations, base) = if written.kind() == "annotated_type" {
-            let found = parts(written);
+            let found = code_children(written);
             let base = found.iter().copied().find(|part| !part.kind().ends_with("annotation"));
             (found.into_iter().filter(|part| part.kind().ends_with("annotation")).collect(), base)
         } else {
@@ -52,12 +53,12 @@ impl<'c, 't> Build<'c, 't> {
     pub fn pattern(&mut self, pattern: Node<'t>, level: usize) {
         match pattern.kind() {
             "pattern" => {
-                for inner in parts(pattern) {
+                for inner in code_children(pattern) {
                     self.pattern(inner, level);
                 }
             }
             "type_pattern" | "record_pattern_component" => {
-                let found = parts(pattern);
+                let found = code_children(pattern);
                 let name = found.iter().rev().find(|part| part.kind() == "identifier").copied();
                 let written = found.iter().find(|part| !matches!(part.kind(), "identifier" | "modifiers")).copied();
                 if found.iter().any(|part| matches!(part.kind(), "underscore_pattern" | "record_pattern")) {
@@ -73,10 +74,10 @@ impl<'c, 't> Build<'c, 't> {
             }
             "record_pattern" => {
                 self.push(level, "DECONSTRUCTION_PATTERN", Some(pattern.start_byte()), Some(pattern));
-                for part in parts(pattern) {
+                for part in code_children(pattern) {
                     match part.kind() {
                         "record_pattern_body" => {
-                            for inner in parts(part) {
+                            for inner in code_children(part) {
                                 self.pattern(inner, level + 1);
                             }
                         }
@@ -97,13 +98,13 @@ impl<'c, 't> Build<'c, 't> {
                     self.variable(parameters, Some(parameters.start_byte()), level + 1, typed, None);
                 }
                 "inferred_parameters" => {
-                    for (index, name) in parts(parameters).into_iter().enumerate() {
+                    for (index, name) in code_children(parameters).into_iter().enumerate() {
                         let typed = self.implicit_type(node, index);
                         self.variable(name, Some(name.start_byte()), level + 1, typed, None);
                     }
                 }
                 _ => {
-                    for parameter in parts(parameters) {
+                    for parameter in code_children(parameters) {
                         self.parameter(parameter, level + 1);
                     }
                 }

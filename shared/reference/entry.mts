@@ -1,3 +1,4 @@
+import { presetTitle, type PresetId } from '../languages/presets.mts';
 import { exceptionEntryText, exceptionSentence } from '../messages/exception-sentence.mts';
 import type {
   EntryDefaults,
@@ -15,16 +16,18 @@ export function asSentence(text: string): string {
   return SENTENCE_END.test(capitalized) ? capitalized : `${capitalized}.`;
 }
 
-export const PRESET_TITLES: Readonly<Record<string, string>> = {
-  typescript: 'TypeScript',
-  javascript: 'JavaScript',
-  java: 'Java',
-  kotlin: 'Kotlin',
-  python: 'Python',
-  rust: 'Rust',
-};
+const REFERENCE_PRESETS: readonly PresetId[] = [
+  'typescript',
+  'javascript',
+  'java',
+  'kotlin',
+  'python',
+  'rust',
+];
 
-export const PRESETS: string[] = Object.keys(PRESET_TITLES);
+export const PRESETS: string[] = [...REFERENCE_PRESETS];
+
+export { presetTitle } from '../languages/presets.mts';
 
 const PATH_PLACEHOLDER = '<path>';
 const NOT_ANCHOR = /[^a-z0-9]+/gu;
@@ -51,10 +54,6 @@ export function exceptionSnippet({
     ...(functionName === undefined ? {} : { function: '<function>' }),
     ...(name === undefined ? {} : { name: '<name>' }),
   });
-}
-
-export function presetTitle(preset: string): string {
-  return PRESET_TITLES[preset] ?? preset;
 }
 
 export function joinedWords(words: readonly string[]): string {

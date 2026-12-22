@@ -5,10 +5,10 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::react::effects::argument;
 use crate::typescript::rules::react::{enclosing_function, is_effect_callback, own_nodes};
 use crate::typescript::rules::security_values::variable_of;
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, View};
 use oxc_semantic::SymbolId;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const RULE: &str = "react-no-stale-state-update";
 const AFTER_AWAIT: &str = "`{state}` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `{setter}((current) => ...)`.";

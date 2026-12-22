@@ -1,7 +1,7 @@
 //! The syntax questions of `no-falsy-default`: the operands of a `||` chain, member reads, the literal a
 //! default falls back to, and whether the expression is a condition.
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::unwrap;
 
 const NULLISH_WRAPPERS: &[&str] = &["ChainExpression", "TSNonNullExpression", "TSAsExpression"];
 const TEST_PARENTS: &[&str] = &["IfStatement", "WhileStatement", "DoWhileStatement", "ForStatement", "ConditionalExpression"];

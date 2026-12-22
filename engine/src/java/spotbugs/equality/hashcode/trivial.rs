@@ -7,6 +7,7 @@ use super::falsy::always_false;
 use crate::engine::source::named_children;
 use crate::java::types::expr::unwrap;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 fn written(node: Node) -> Option<bool> {
     match unwrap(node).kind() {
@@ -58,9 +59,8 @@ fn only(block: Node) -> Option<Node> {
 }
 
 fn statements(block: Node) -> Vec<Node> {
-    named_children(block).into_iter().filter(|part| !part.kind().ends_with("comment") && part.kind() != ";").collect()
+    code_children(block).into_iter().filter(|part| part.kind() != ";").collect()
 }
-
 fn returns_trivially(context: &Context, value: Node, parameter: &str) -> bool {
     let value = unwrap(value);
     let instance = value.kind() == "instanceof_expression"

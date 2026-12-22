@@ -3,10 +3,10 @@ use super::messages::Kind;
 use super::shapes::LOOPS;
 use crate::typescript::rules::Context;
 use crate::typescript::strings::is_space;
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const WRAPPERS: &[&str] =
     &["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion", "TSNonNullExpression", "TSInstantiationExpression"];

@@ -249,6 +249,32 @@ describe('starting the review child from a Gradle report', () => {
     expect(calls).toEqual([]);
     expect(findings).toHaveLength(50);
   });
+
+  it('leaves the review to the process that asks for it when its policy cannot go to a child process', () => {
+    const files = Object.fromEntries(
+      Array.from({ length: 50 }, (_, index) => [
+        `${JAVA_ROOT}/shop/Walker${String(index)}.java`,
+        WALKER.replace('class Walker', `class Walker${String(index)}`),
+      ]),
+    );
+    const root = project(files);
+    mkdirSync(path.join(root, TEST_ROOT), { recursive: true });
+    const report = {
+      modules: [{ key: 'root', dir: '', reportRoot: '', manifest: { sourceRoots: [JAVA_ROOT] } }],
+    };
+    const projects = [{ ...PROJECTS[0], testSourceRoots: [] }];
+    const calls: Inputs[] = [];
+
+    startGradleReuse(root, report, { policy: { exclude: [undefined] } });
+
+    const findings = reviewRulesAhead(
+      root,
+      { projects, kotlin: false, policy: { neverReturns: [] } },
+      inProcess(calls),
+    );
+    expect(calls).toHaveLength(1);
+    expect(findings).toHaveLength(50);
+  });
 });
 
 describe('the part an ahead run computes', () => {

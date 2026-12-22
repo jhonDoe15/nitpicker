@@ -96,6 +96,11 @@ impl MethodFlow {
         self.insn(index).is_some_and(|insn| insn.opcode == opcode)
     }
 
+    /// Whether the instruction calls a method of one of these names.
+    pub fn calls_one_of(&self, index: usize, names: &[&str]) -> bool {
+        self.call(index).is_some_and(|call| names.contains(&&*call.name))
+    }
+
     /// The method of a `MethodInsnNode`.
     pub fn call(&self, index: usize) -> Option<&Arc<Member>> {
         match &self.insn(index)?.operand {

@@ -1,5 +1,5 @@
 import { compareFindings as untypedCompareFindings } from '../../../../../core/diff/comparison/compare.mts';
-import { isStrictRule as untypedIsStrictRule } from '../../../preset/strict-rules.mts';
+import { isTypescriptStrictRule as untypedIsStrictRule } from '../../../preset/strict-rules.mts';
 import type { CompareRequest } from '../../../../../core/diff/comparison/compare.mts';
 import type { TrackedFinding } from '../../../../../core/diff/comparison/model/finding-types.mts';
 
@@ -14,7 +14,7 @@ export function compareFindings(input: CompareRequest): Comparison {
   return { newFindings, resolvedFindings, unchangedFindings };
 }
 
-export const isStrictRule: (rule: string) => boolean = untypedIsStrictRule;
+export const isTypescriptStrictRule: (rule: string) => boolean = untypedIsStrictRule;
 
 export function firstOf<Item>(items: readonly Item[]): Item {
   const [first] = items;

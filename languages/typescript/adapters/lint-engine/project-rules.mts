@@ -1,4 +1,4 @@
-import { sameJson } from '../../../../core/command/base-config/base-config-views.mts';
+import { sameJson } from '../../../../shared/config.mts';
 import { isPlainObject } from '../../../../shared/values/readers.mts';
 import { listField, recordField } from './typed/flat-config.mts';
 import type { FlatEntry, OwnedPolicy } from './typed/flat-config.mts';

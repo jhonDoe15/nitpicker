@@ -13,9 +13,9 @@ pub mod visited_walks;
 
 use crate::typescript::rules::repeated_runs::{member_chain, some_node};
 use crate::typescript::rules::security_values::defs;
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const NULLISH_WRAPPERS: &[&str] = &["ChainExpression", "TSNonNullExpression", "TSAsExpression"];
 const MEMO_READS: &[&str] = &["get", "has"];

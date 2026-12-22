@@ -1,11 +1,12 @@
 //! TimeUnitMismatch.
 use super::fixes::Fix;
-use super::nodes::{enclosing, position};
+use super::nodes::position;
 use super::Context;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::types::expr::{Binding, Receiver};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::source::ancestor;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Unit {
@@ -208,7 +209,7 @@ fn factor(context: &Context, node: Node) -> Option<i64> {
 }
 
 fn class_simple_name(context: &Context, node: Node) -> Option<String> {
-    let class = enclosing(node, &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"])?;
+    let class = ancestor(node, &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"])?;
     Some(context.text(class.child_by_field_name("name")?).to_string())
 }
 

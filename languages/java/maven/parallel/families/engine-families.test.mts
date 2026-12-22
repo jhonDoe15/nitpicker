@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { zipOf } from '../../../../../shared/test-support/archives/zip-writer.mts';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { engineFamilyCalls, fakeEngine } from '../../../builds/test-support/fake-module-engine.mts';
-import { runEngineFamilies } from './engine-families.mts';
+import { familiesFrom, runEngineFamilies } from './engine-families.mts';
 import { javaCommand } from '../../maven-command.mts';
 
 const projectWith = useTempProjects('nitpicker-engine-families-');
@@ -199,5 +199,25 @@ describe('runEngineFamilies with Error Prone, PMD and custom rules', () => {
     expect(existsSync(path.join(reportDir, 'custom-rules-run.json'))).toBe(true);
     expect(existsSync(path.join(reportDir, 'errorprone-engine.json'))).toBe(true);
     expect(existsSync(path.join(reportDir, 'errorprone-plan.json'))).toBe(true);
+  });
+});
+
+describe('familiesFrom', () => {
+  function* steps(): Generator<never, void, never> {
+    yield* [];
+  }
+
+  it('takes a list of engine steps whole, and a list with a finisher as it is', () => {
+    const own = steps();
+    const finish = vi.fn();
+
+    expect(familiesFrom([own]).families).toEqual([own]);
+    familiesFrom({ families: [own], finish }).finish();
+    expect(finish).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a value that is not engine steps', () => {
+    expect(() => familiesFrom({ families: [1], finish: () => undefined })).toThrow(TypeError);
+    expect(() => familiesFrom('steps')).toThrow(/did not come back as engine steps/u);
   });
 });

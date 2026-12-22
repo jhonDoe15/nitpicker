@@ -7,8 +7,6 @@ import {
 } from '../snapshot/reporters.mts';
 import { analyzerRunOptions, selectAnalyzers } from '../diff/execution/run-analyzers.mts';
 import { headReport } from './all-snapshot/head-checkout.mts';
-import type { HeadBuild } from '../../languages/java/catalog/discovery/head-cone.mts';
-import { removeSnapshotDependencies } from '../../languages/typescript/adapters/static-checks/dependencies.mts';
 import { prepareShared } from '../diff/comparison/snapshots/dependencies.mts';
 import type { SharedWorktree } from '../diff/comparison/snapshots/run-types.mts';
 import { PACKAGE_ROOT } from '../tooling/tool-resolution.mts';
@@ -36,6 +34,8 @@ import { projectHeader } from './comparison/outcome.mts';
 import { finishSnapshotResume, snapshotResume } from '../diff/cache/resume/snapshot-resume.mts';
 import type { Scope } from '../scope/scope-findings.mts';
 import type { LabelFilter } from '../labels/taxonomy.mts';
+import { type HeadBuild } from '../languages/descriptors.mts';
+import { typescriptRuntime } from '../languages/typescript-runtime.mts';
 
 const displayPath: (absolutePath: string) => string = untypedDisplayPath;
 const colorEnabled: (stream: unknown, environment: NodeJS.ProcessEnv) => boolean =
@@ -274,7 +274,7 @@ async function runInSnapshotWorktree(
       ...execution,
     });
   } finally {
-    removeSnapshotDependencies(dependencies);
+    typescriptRuntime.removeSnapshotDependencies(dependencies);
   }
 }
 

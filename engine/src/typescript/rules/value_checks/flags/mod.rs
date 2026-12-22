@@ -4,22 +4,12 @@ mod usage;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::unparenthesized_type;
 
 const RULE: &str = "no-boolean-flag-parameter";
 
 fn is_boolean_literal(node: Node) -> bool {
     node.is("Literal") && matches!(node.get("value"), Value::Bool(_))
-}
-
-fn unparenthesized(node: Node) -> Node {
-    let mut node = node;
-    while node.is("TSParenthesizedType") {
-        match node.node("typeAnnotation") {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
 }
 
 /// The identifier of a parameter typed `boolean` or defaulted to a boolean literal without a type, and whether it is optional.
@@ -30,7 +20,7 @@ fn as_parameter(parameter: Node) -> Option<(Node, bool)> {
         return None;
     }
     let annotation = target.node("typeAnnotation");
-    let annotated = annotation.and_then(|found| found.node("typeAnnotation")).is_some_and(|kind| unparenthesized(kind).is("TSBooleanKeyword"));
+    let annotated = annotation.and_then(|found| found.node("typeAnnotation")).is_some_and(|kind| unparenthesized_type(kind).is("TSBooleanKeyword"));
     let defaulted = is_default && parameter.node("right").is_some_and(is_boolean_literal);
     (annotated || (defaulted && annotation.is_none())).then(|| (target, target.flag("optional")))
 }

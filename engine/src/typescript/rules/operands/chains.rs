@@ -6,6 +6,7 @@ use crate::typescript::rules::logic_terms::estree::text_of;
 use crate::typescript::rules::logic_terms::print::print;
 use crate::typescript::rules::logic_terms::{key, Term};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const ASSERTION_WRAPPERS: [&str; 4] = ["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion", "TSNonNullExpression"];
 
@@ -25,16 +26,8 @@ pub enum Slip {
 }
 
 fn unwrapped(node: Node) -> Node {
-    let mut current = node;
-    while ASSERTION_WRAPPERS.contains(&current.kind()) {
-        match current.node("expression") {
-            Some(inner) => current = inner,
-            None => break,
-        }
-    }
-    current
+    unwrap(node, &ASSERTION_WRAPPERS)
 }
-
 fn is_same_chain(node: Node, operator: &str) -> bool {
     node.is("LogicalExpression") && node.text("operator").as_deref() == Some(operator)
 }

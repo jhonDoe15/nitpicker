@@ -1,13 +1,13 @@
 import { configureAll, presetAnalyzers } from '../../configuration/preset-analyzers.mts';
 import { resolveProjectHeadPolicy } from '../../conventions/project-head-policy.mts';
 import { requestedAnalyzers } from './analyzers.mts';
-import { withProjectTestFiles } from '../../../languages/typescript/preset/test-runner/test-files/project-test-files.mts';
 import type { Analyzer, ProfiledAnalyzer } from '../../../shared/values/analyzers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import type { ConfiguredCli } from './run-context.mts';
 import { selectAnalyzers } from '../../diff/execution/run-analyzers.mts';
 import { withSelectedJavaAnalyzer } from '../../../shared/custom-rules/rule-files.mts';
 import { fieldsOf } from '../../../shared/values/readers.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
 type ConfiguredProject = {
   readonly config: NitpickerConfig;
@@ -36,7 +36,7 @@ export function configuredWithTestFiles(
   });
   const configured = configureAll(presetSet, config, { headPolicy: detectedPolicy, environment });
   const headPolicy = withSelectedJavaAnalyzer(
-    withProjectTestFiles(fieldsOf(detectedPolicy), {
+    typescriptRuntime.withProjectTestFiles(fieldsOf(detectedPolicy), {
       projectRoot: currentProjectRoot,
       liveProjectRoot: currentProjectRoot,
       analyzers: requestedAnalyzers(options, configured),

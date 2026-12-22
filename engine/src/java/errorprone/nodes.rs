@@ -52,23 +52,6 @@ pub fn unparenthesized(mut node: Node) -> Node {
     node
 }
 
-/// The nearest enclosing node of those kinds, stopping at a class so a method of an outer class is not found.
-pub fn enclosing<'t>(node: Node<'t>, kinds: &[&str]) -> Option<Node<'t>> {
-    let mut current = parent(node);
-    while let Some(above) = current {
-        if kinds.contains(&above.kind()) {
-            return Some(above);
-        }
-        current = parent(above);
-    }
-    None
-}
-
-/// The statements of a block, comments left out.
-pub fn statements<'t>(block: Node<'t>) -> Vec<Node<'t>> {
-    children(block).into_iter().filter(|part| part.is_named() && !part.kind().ends_with("comment")).collect()
-}
-
 /// Whether the node is an anonymous class body or a class declaration of kind class.
 pub fn is_plain_class(node: Node) -> bool {
     node.kind() == "class_declaration" || (node.kind() == "object_creation_expression" && token(node, "class_body").is_some())

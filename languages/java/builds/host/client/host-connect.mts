@@ -34,6 +34,8 @@ type Job = {
   readonly launch: Launch;
   readonly request: readonly string[];
   readonly timeoutMs: number;
+  readonly waitWhenBusy: boolean;
+  readonly endsAt: number;
 };
 type Outcome =
   | {
@@ -210,7 +212,7 @@ function sendRequest(job: Job, conversation: Conversation): void {
   conversation.timer = setTimeout(() => {
     stopHost(job.dir, job.key);
     finish(conversation, { kind: 'timeout' });
-  }, job.timeoutMs);
+  }, job.endsAt - Date.now());
 }
 
 function talk(job: Job): Promise<Outcome> {
@@ -243,13 +245,25 @@ async function converse(job: Job): Promise<Outcome> {
     : { kind: 'unavailable', reason: 'the host did not start' };
 }
 
+async function converseWhenFree(job: Job): Promise<Outcome> {
+  const deadline = job.endsAt - job.timeoutMs / 2;
+  let outcome = await converse(job);
+  const busy = (): boolean =>
+    job.waitWhenBusy && outcome.kind === 'unavailable' && outcome.reason === 'busy';
+  while (busy() && Date.now() < deadline) {
+    await until(() => false, POLL_MS);
+    outcome = await converse(job);
+  }
+  return outcome;
+}
+
 async function exchange(job: Job): Promise<Outcome> {
-  const first = await converse(job);
+  const first = await converseWhenFree(job);
   if (first.kind !== 'stale') {
     return first;
   }
   stopHost(job.dir, job.key);
-  const second = await converse(job);
+  const second = await converseWhenFree(job);
   if (second.kind !== 'stale') {
     return second;
   }
@@ -272,6 +286,8 @@ function jobOf(input: string): Job {
     },
     request: textsOf(fieldOf(value, 'request')),
     timeoutMs: numberOr(fieldOf(value, 'timeoutMs'), START_TIMEOUT_MS),
+    waitWhenBusy: fieldOf(value, 'waitWhenBusy') === true,
+    endsAt: Date.now() + numberOr(fieldOf(value, 'timeoutMs'), START_TIMEOUT_MS),
   };
 }
 

@@ -2,19 +2,23 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { cachedValue } from '../../../values/caching/cached-value.mts';
+import { fieldOf, parseJson, textOf } from '../../../values/readers.mts';
 import type { EngineEnvironment, EngineLaunch } from '../../engine-run.mts';
 
 export const SESSIONS_VARIABLE = 'NITPICKER_ENGINE_SESSIONS';
-export const READY_FILE = 'session.json';
-export const FAILED_FILE = 'failed';
+const READY_FILE = 'session.json';
+const FAILED_FILE = 'failed';
 const ALIVE_FILE = 'alive';
 const STALE_MS = 10_000;
 const READY_WAIT_MS = 5000;
 const POLL_MS = 25;
-const known = new Map<string, string | undefined>();
+const known = new Map<string, { readonly folder: string | undefined }>();
+const KEY_LENGTH = 16;
 const MODULE_COMMAND = 'java-module';
 
 type SessionOptions = { readonly binary: string; readonly environment: EngineEnvironment };
+type WaitingOptions = SessionOptions & { readonly readyWaitMs: number };
 
 export function pause(milliseconds: number): void {
   Atomics.wait(
@@ -33,15 +37,15 @@ function folderOf(
   const key = createHash('sha256')
     .update(JSON.stringify([settings, process.cwd(), environment['JAVA_HOME']]))
     .digest('hex')
-    .slice(0, 16);
+    .slice(0, KEY_LENGTH);
   return path.join(root, key);
 }
 
 function markFailed(folder: string): void {
   try {
     writeFileSync(path.join(folder, FAILED_FILE), '');
-  } catch {
-    return;
+  } catch (error) {
+    process.emitWarning(`engine session marker not written: ${String(error)}`);
   }
 }
 
@@ -67,8 +71,7 @@ function start(folder: string, settings: readonly string[], options: SessionOpti
 
 function pidOf(folder: string): number | undefined {
   try {
-    const value: unknown = JSON.parse(readFileSync(path.join(folder, READY_FILE), 'utf8'));
-    const pid = (value as { pid?: unknown }).pid;
+    const pid = fieldOf(parseJson(readFileSync(path.join(folder, READY_FILE), 'utf8')), 'pid');
     return typeof pid === 'number' ? pid : undefined;
   } catch {
     return undefined;
@@ -89,17 +92,28 @@ export function serving(folder: string): boolean {
   }
 }
 
-function ready(folder: string): boolean {
-  const deadline = Date.now() + READY_WAIT_MS;
-  while (!existsSync(path.join(folder, READY_FILE))) {
-    if (existsSync(path.join(folder, FAILED_FILE))) {
+export function waitUntil(done: () => boolean, timeoutMs: number): boolean {
+  const polls = Math.ceil(timeoutMs / POLL_MS);
+  return (
+    Array.from({ length: polls }).some(() => {
+      if (done()) {
+        return true;
+      }
+      pause(POLL_MS);
       return false;
-    }
-    if (Date.now() >= deadline) {
+    }) || done()
+  );
+}
+
+function ready(folder: string, readyWaitMs: number): boolean {
+  const readyFile = path.join(folder, READY_FILE);
+  const failedFile = path.join(folder, FAILED_FILE);
+  waitUntil(() => existsSync(readyFile) || existsSync(failedFile), readyWaitMs);
+  if (!existsSync(readyFile)) {
+    if (!existsSync(failedFile)) {
       markFailed(folder);
-      return false;
     }
-    pause(POLL_MS);
+    return false;
   }
   return serving(folder);
 }
@@ -113,21 +127,22 @@ function created(folder: string): boolean {
   }
 }
 
-export function sessionFolder(
+function sessionFolder(
   root: string,
   settings: readonly string[],
-  options: SessionOptions,
+  options: WaitingOptions,
 ): string | undefined {
   const folder = folderOf(root, settings, options.environment);
   if (created(folder)) {
     start(folder, settings, options);
   }
-  return ready(folder) ? folder : undefined;
+  return ready(folder, options.readyWaitMs) ? folder : undefined;
 }
 
 export function sessionLaunch(
   launch: EngineLaunch,
   variables: NodeJS.ProcessEnv = process.env,
+  readyWaitMs: number = READY_WAIT_MS,
 ): EngineLaunch {
   const root = variables[SESSIONS_VARIABLE];
   if (root === undefined || root === '') {
@@ -140,14 +155,13 @@ export function sessionLaunch(
     }
     const settings = argumentList.slice(0, at);
     const key = folderOf(root, settings, options.environment);
-    if (!known.has(key)) {
-      known.set(key, sessionFolder(root, settings, options));
-    }
-    const folder = known.get(key);
+    const { folder } = cachedValue(known, key, () => ({
+      folder: sessionFolder(root, settings, { ...options, readyWaitMs }),
+    }));
     return folder === undefined
       ? launch(argumentList, options)
       : launch(
-          [...settings, MODULE_COMMAND, '--session', folder, argumentList[at + 1] ?? ''],
+          [...settings, MODULE_COMMAND, '--session', folder, textOf(argumentList[at + 1])],
           options,
         );
   };

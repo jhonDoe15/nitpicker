@@ -7,6 +7,9 @@ import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { defaultTestFiles } from '../test-runner/test-files/test-file-patterns.mts';
 import { withBaseTestRunner } from './base-runner.mts';
 import type { BaseContext, BaseSetup } from './typed/analyzer-types.mts';
+import { loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages(['typescript']);
 
 const projectWith = useTempProjects('nitpicker-base-runner-');
 

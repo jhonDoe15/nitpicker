@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dropSleepsInFakes } from './latency-fakes.mts';
-import { temporaryProjectMaker } from '../__tests__/temporary-roots.mts';
+import { temporaryProjectMaker } from '../../../core/test-support/temporary-roots.mts';
 
 const RULE = 'FixedSleepInTest';
 type Sleep = {

@@ -1,8 +1,8 @@
 //! `missing-checks.mts`: tests that treat a missing left side and a missing right side alike.
 use super::outcomes::{Comparator, is_non_zero_number, leaves};
-use crate::typescript::rules::signatures::{ASSERTION_FORMS, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use std::collections::HashSet;
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 fn names_in(node: Node) -> HashSet<String> {
     let mut names = HashSet::new();

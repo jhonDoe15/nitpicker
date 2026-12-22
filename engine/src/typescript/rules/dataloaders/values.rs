@@ -4,6 +4,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_quality::test_calls::resolve_function;
 use std::collections::HashSet;
+use crate::engine::nodes::breadth_first;
 
 #[derive(Clone, Copy)]
 pub enum Kind {
@@ -63,16 +64,8 @@ fn is_row_query(call: Node) -> bool {
 
 /// The node and everything under it, breadth first, like `descendants` of the ESLint rule.
 fn descendants(root: Node) -> Vec<Node> {
-    let mut all = vec![root];
-    let mut index = 0;
-    while index < all.len() {
-        let children = all[index].children();
-        all.extend(children);
-        index += 1;
-    }
-    all
+    breadth_first(root, Node::children)
 }
-
 fn uses_name(node: Node, names: &HashSet<String>) -> bool {
     !names.is_empty() && descendants(node).into_iter().any(|item| item.is("Identifier") && item.name().is_some_and(|name| names.contains(name.as_ref())))
 }

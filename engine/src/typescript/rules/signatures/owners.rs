@@ -1,7 +1,8 @@
 //! Which parameter a changed value belongs to: through member chains, assertions and local aliases, and
 //! whether that parameter is one a caller expects to see changed.
 use super::copies::{is_context_parameter, is_fresh_container, is_off_path, is_reassigned_to_copy, writes};
-use super::{ASSERTIONS, Scope, callee_name, is_function, name_of, unwrap, wrapped};
+use super::{Scope, callee_name, is_function, name_of};
+use crate::typescript::rules::support::nodes::{ASSERTIONS, unwrap, wrapped};
 use crate::typescript::rules::support::scope::{Def, DefKind};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::caller_objects::is_caller_object;

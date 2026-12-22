@@ -6,14 +6,14 @@ import {
   commitBranch,
   gate,
   createWorkspace,
-  goRepository,
+  committedRepository,
   newFindings,
   newMessages,
   removeWorkspace,
   temporaryDirectory,
   toolErrorMessages,
   toolErrors,
-} from './test-support/go-e2e-support.mts';
+} from '../../../../core/test-support/gate-repository.mts';
 import {
   BASE_FILES,
   DISCOUNT,
@@ -53,7 +53,7 @@ describe.skipIf(!goE2eEnabled)('Go preset project setups end to end', () => {
   let project: string;
   beforeAll(() => {
     workspace = createWorkspace();
-    project = goRepository(workspace, {
+    project = committedRepository(workspace, {
       ...BASE_FILES,
       'shop/padded.go': GOFUMPT_ONLY.replace('Rounded', 'Padded'),
     });

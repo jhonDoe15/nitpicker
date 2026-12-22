@@ -1,15 +1,7 @@
 import { DUPLICATES_MODE, LANGUAGES, RULES } from './policy.mts';
+import { presetTitle, type PresetId } from './languages/presets.mts';
 import { largest } from './lists/lists.mts';
 import type { ColumnedRule } from './project-rules/typed/rule-types.mts';
-
-const LANGUAGE_TITLES: Readonly<Record<string, string>> = {
-  typescript: 'TypeScript',
-  javascript: 'JavaScript',
-  java: 'Java',
-  python: 'Python',
-  kotlin: 'Kotlin',
-  go: 'Go',
-};
 
 const ENFORCEMENT_TEXT: Readonly<Record<string, string>> = {
   true: 'enforced',
@@ -24,7 +16,7 @@ const REPORT_ONLY_TEXT: Readonly<Record<string, string>> = {
 };
 const NOT_APPLICABLE = 'does not apply';
 
-function cellText(rule: ColumnedRule, language: string): string {
+function cellText(rule: ColumnedRule, language: PresetId): string {
   if (rule.notApplicable?.[language] !== undefined) {
     return NOT_APPLICABLE;
   }
@@ -38,8 +30,7 @@ function cellText(rule: ColumnedRule, language: string): string {
 function notApplicableNotes(): string {
   const notes = RULES.flatMap((rule) =>
     Object.entries(rule.notApplicable ?? {}).map(
-      ([language, reason]) =>
-        `- \`${rule.id}\`, ${LANGUAGE_TITLES[language] ?? language}: ${reason}`,
+      ([language, reason]) => `- \`${rule.id}\`, ${presetTitle(language)}: ${reason}`,
     ),
   );
   return notes.length === 0 ? '' : `\nWhere a rule does not apply:\n\n${notes.join('\n')}\n`;
@@ -53,7 +44,7 @@ export function renderCustomRulesTable(): string {
     'Rule',
     'Check',
     'Default limit',
-    ...LANGUAGES.map((language) => LANGUAGE_TITLES[language] ?? language),
+    ...LANGUAGES.map((language) => presetTitle(language)),
   ];
   const body = RULES.map((rule): string[] => [
     `\`${rule.id}\``,

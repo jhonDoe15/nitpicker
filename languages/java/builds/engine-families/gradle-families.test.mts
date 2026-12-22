@@ -199,4 +199,23 @@ describe('runGradleFamilies', () => {
       '/project/pmd.xml',
     );
   });
+
+  it('answers a PMD family that has no engine plan without any engine call, and logs through the given log', () => {
+    const { root, report, outcome } = projectFamilies();
+    const plan = written(path.join(root, 'pmd-plan.json'), {
+      reportDir: report,
+      testDirectories: [],
+      compiler: { release: null, source: '11', target: '11', encoding: null, args: [] },
+    });
+    const lines: string[] = [];
+
+    runGradleFamilies(
+      { outcome, families: [{ name: 'pmd', kind: 'pmd', plan }] },
+      { NITPICKER_ENGINE: 'off' },
+      { log: { write: (text) => lines.push(text) } },
+    );
+
+    expect(JSON.parse(readFileSync(outcome, 'utf8'))).toEqual({ answered: ['pmd'] });
+    expect(lines).toEqual([]);
+  });
 });

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { LintPlan } from '../../typed/lint-plan.mts';
 import { runJavacLint } from '../javac-lint-runner.mts';
 import { JAVAC, createTemporaries, javaPlan, writeFiles } from '../test-support/lint-project.mts';
-import { capturedLint } from './capture-lint.mts';
+import { answeredWith, capturedLint } from './capture-lint.mts';
 
 const temporaries = createTemporaries();
 const STAMP = 'stamp-of-this-build';
@@ -22,6 +22,7 @@ const NAMED = sourceOf(
   '@SuppressWarnings(K.RAW)',
 );
 const JOINED = sourceOf('Joined', '@SuppressWarnings("raw" + "types")');
+const JAVAC_TIMEOUT_MS = 60_000;
 const ESCAPED = sourceOf('Escaped', '@SuppressWarnings("\\u0072awtypes")');
 const UNRELATED = sourceOf('Other', '@SuppressWarnings({"serial", "value = x"})');
 
@@ -42,7 +43,7 @@ function compiled(root: string, plan: LintPlan, args: readonly string[] = []): s
       ...args,
       ...plan.sources,
     ],
-    { encoding: 'utf8' },
+    { encoding: 'utf8', timeout: JAVAC_TIMEOUT_MS },
   );
   writeFiles(root, { 'capture/compileJava.log': result.stderr + result.stdout });
   return log;
@@ -63,7 +64,7 @@ function captured(files: Readonly<Record<string, string>>, args: readonly string
   return {
     root,
     marker,
-    plan: { ...plan, capture: { stamp: STAMP, logs: [{ log, marker }] } } as LintPlan,
+    plan: { ...plan, capture: { stamp: STAMP, logs: [{ log, marker }] } },
   };
 }
 
@@ -122,9 +123,10 @@ describe('capturedLint', () => {
     const { capture: _capture, ...bare } = plan;
     const raw = { ...plan, compiler: { ...plan.compiler, args: ['-XDrawDiagnostics'] } };
 
-    expect([capturedLint(bare as LintPlan, plan.sources), capturedLint(raw, plan.sources)]).toEqual(
-      [undefined, undefined],
-    );
+    expect([capturedLint(bare, plan.sources), capturedLint(raw, plan.sources)]).toEqual([
+      undefined,
+      undefined,
+    ]);
   });
 
   it('answers nothing when the log holds a warning it cannot read', () => {
@@ -147,7 +149,7 @@ describe('the lint run with a capture', () => {
       if (args.some((arg) => arg.startsWith('@'))) {
         calls.push(args);
       }
-      return spawnSync(JAVAC, args, { encoding: 'utf8' });
+      return spawnSync(JAVAC, args, { encoding: 'utf8', timeout: JAVAC_TIMEOUT_MS });
     };
     const reportDir = path.join(root, 'target/nitpicker');
     mkdirSync(reportDir, { recursive: true });
@@ -164,7 +166,7 @@ describe('the lint run with a capture', () => {
     expect(
       headers(report)
         .map((line) => line.split(':')[0])
-        .sort(),
+        .toSorted((left, right) => (left ?? '').localeCompare(right ?? '')),
     ).toEqual(['src/main/java/demo/Plain.java', 'src/main/java/demo/Quiet.java']);
     expect(calls).toHaveLength(1);
   });
@@ -175,7 +177,7 @@ describe('the lint run with a capture', () => {
       if (args.some((arg) => arg.startsWith('@'))) {
         throw new Error('javac must not compile');
       }
-      return spawnSync(JAVAC, args, { encoding: 'utf8' });
+      return spawnSync(JAVAC, args, { encoding: 'utf8', timeout: JAVAC_TIMEOUT_MS });
     };
     const reportDir = path.join(root, 'target/nitpicker');
     mkdirSync(reportDir, { recursive: true });
@@ -189,5 +191,43 @@ describe('the lint run with a capture', () => {
     );
 
     expect(headers(readFileSync(path.join(reportDir, 'javac-lint.txt'), 'utf8'))).toHaveLength(1);
+  });
+});
+
+describe('answeredWith', () => {
+  const asked: string[][] = [];
+  function capturedAs(files: readonly string[]) {
+    asked.push([...files]);
+    return { warnings: 'captured\n', handed: ['Left.java'] };
+  }
+
+  it('asks the capture for every source when the engine answered nothing', () => {
+    asked.length = 0;
+    expect(answeredWith(undefined, ['A.java', 'B.java'], capturedAs)).toEqual({
+      warnings: 'captured\n',
+      handed: ['Left.java'],
+    });
+    expect(asked).toEqual([['A.java', 'B.java']]);
+  });
+
+  it('keeps the engine answer when it handed nothing back or the capture cannot answer', () => {
+    asked.length = 0;
+    const whole = { warnings: 'engine\n', handed: [] };
+    const partial = { warnings: 'engine\n', handed: ['A.java'] };
+
+    expect(answeredWith(whole, ['A.java'], capturedAs)).toBe(whole);
+    expect(answeredWith(partial, ['A.java'], () => undefined)).toBe(partial);
+    expect(asked).toEqual([]);
+  });
+
+  it('adds the capture warnings for the files the engine handed back', () => {
+    asked.length = 0;
+    const partial = { warnings: 'engine\n', handed: ['A.java'] };
+
+    expect(answeredWith(partial, ['A.java', 'B.java'], capturedAs)).toEqual({
+      warnings: 'engine\ncaptured\n',
+      handed: ['Left.java'],
+    });
+    expect(asked).toEqual([['A.java']]);
   });
 });

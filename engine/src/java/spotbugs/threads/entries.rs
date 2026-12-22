@@ -19,6 +19,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::below_root;
 
 pub struct Entries {
     /// Each method by its position in the class's methods: the positions of the entries it runs under.
@@ -62,7 +63,7 @@ pub fn of<'a>(context: &Context<'a>, own: &str, body: Node<'a>, methods: &[Metho
     if candidates.is_empty() || spawns(body) || subclassed(context, own) {
         return alone(methods);
     }
-    let scan = Scan::of(context, top_level(body));
+    let scan = Scan::of(context, below_root(body, "program"));
     let index = context.resolver.index;
     let reaching = |declaring: &Option<String>| declaring.as_ref().is_none_or(|declaring| declaring == own || index.is_subtype(own, declaring));
     let jobs: HashSet<usize> = candidates
@@ -129,15 +130,6 @@ fn confined(context: &Context, own: &str, body: Node, scan: &Scan) -> HashSet<(S
     let declared: Vec<String> = fields.flat_map(declarators).filter_map(|declarator| declarator.child_by_field_name("name").map(|name| context.text(name).to_string())).collect();
     let reached = |field: &String| scan.named.get(field).is_some_and(|uses| uses.iter().any(|(within, plain)| *within != body.id() || !plain));
     declared.into_iter().filter(|field| !reached(field)).map(|field| (own.to_string(), field)).collect()
-}
-
-/// The outermost class around `node`: every class nested in it may call a nested class's private methods.
-fn top_level(node: Node) -> Node {
-    let mut at = node;
-    while let Some(parent) = at.parent().filter(|parent| parent.kind() != "program") {
-        at = parent;
-    }
-    at
 }
 
 /// What the entry checks need from a whole top-level class, read in one walk.

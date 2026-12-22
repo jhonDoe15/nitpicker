@@ -6,12 +6,12 @@ mod subtests;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::resolve_constant;
-use crate::typescript::rules::signatures::{ASSERTION_FORMS, unwrap};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::hosts::file_bindings;
 use loops::{Construct, loops_around};
 use sites::{LoopEnv, Site, facts_of, site_kind};
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 const RULE: &str = "no-assertion-in-loop";
 const ALLOWED_FORMS: &str = "Assert the whole collection at once (`expect(orders).toEqual([...])`, `assert.deepStrictEqual(orders, [...])`), put a table of cases in a parameterized test (`it.each`/`test.each`, or node:test subtests registered from a literal table), or use the loop only to build data before an unconditional assertion.";

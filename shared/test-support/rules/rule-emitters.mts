@@ -80,6 +80,11 @@ const LANGUAGE_SOURCES: Readonly<Record<string, readonly string[]>> = {
 };
 const EVERY_LANGUAGE_SOURCES: readonly string[] = ['shared/hygiene', 'shared/history'];
 const FACT_EVALUATOR = 'shared/rules/facts/evaluate.mts';
+const LANGUAGE_REGISTRIES: readonly string[] = [
+  'core/languages/descriptors.mts',
+  'core/languages/reference-sources.mts',
+  'core/languages/typescript-runtime.mts',
+];
 const SHARED_RULE_LISTS: Readonly<Record<string, readonly (string | undefined)[] | undefined>> = {
   DESIGN_RULES,
   JAVA_DESIGN_RULES,
@@ -188,11 +193,12 @@ function emittingFiles(language: string): {
   readonly callSites: CallSite[];
 } {
   const entries = sourceFiles([...(LANGUAGE_SOURCES[language] ?? []), ...EVERY_LANGUAGE_SOURCES]);
-  const stopAt = new Set([FACT_EVALUATOR]);
+  const stopAt = new Set([FACT_EVALUATOR, ...LANGUAGE_REGISTRIES]);
   const direct = importClosure(entries, repositoryRoot, { stopAt });
   const callSites = evaluatorCallSites(direct, language);
   if (callSites.some(({ rules }) => rules === undefined)) {
-    return { files: importClosure(entries, repositoryRoot), callSites: [] };
+    const files = importClosure(entries, repositoryRoot, { stopAt: new Set(LANGUAGE_REGISTRIES) });
+    return { files, callSites: [] };
   }
   direct.delete(FACT_EVALUATOR);
   return { files: direct, callSites };

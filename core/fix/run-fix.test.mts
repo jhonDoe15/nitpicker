@@ -9,7 +9,7 @@ import { fieldOf, textOf } from '../../shared/values/readers.mts';
 import type { FixInvocation } from './typed/fix-types.mts';
 import { loadLanguages } from '../languages/language-table.mts';
 
-await loadLanguages(['java', 'python', 'go']);
+await loadLanguages(['typescript', 'java', 'python', 'go']);
 
 const { createGitRepository, temporaryRoot } = useGitFixtures();
 

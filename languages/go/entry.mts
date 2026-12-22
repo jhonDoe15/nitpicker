@@ -1,6 +1,6 @@
 import type { LanguageEntry } from '../../core/languages/language-entry.mts';
 import { analyzersOf } from '../../shared/values/analyzers.mts';
-import { configuredRunnerAnalyzer } from '../java/adapters/configured-analyzer.mts';
+import { configuredRunnerAnalyzer } from '../../core/tooling/runner-language/configured-analyzer.mts';
 import {
   createGoAnalyzers,
   GO_ANALYZER_NAME,

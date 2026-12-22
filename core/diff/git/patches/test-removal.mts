@@ -3,8 +3,8 @@ import { repositoryPath } from '../paths.mts';
 import { readBlobTexts } from '../repository/blobs.mts';
 import { runGit } from '../repository/command.mts';
 import { RENAME_DETECTION, RENAME_LIMIT_SETTING } from './changes.mts';
-import { testCallsOf } from '../../../../languages/typescript/adapters/slow-tests/test-calls.mts';
 import { removedTestTargetsOf } from './test-removal/targets.mts';
+import { typescriptRuntime } from '../../../languages/typescript-runtime.mts';
 
 const NUL = String.fromCodePoint(0);
 const NUMSTAT_ENTRY = new RegExp(
@@ -117,8 +117,8 @@ function caseCountsOf(
     return undefined;
   }
   return {
-    base: testCallsOf(entry.file, base).length,
-    head: testCallsOf(entry.file, head).length,
+    base: typescriptRuntime.testCallsOf(entry.file, base).length,
+    head: typescriptRuntime.testCallsOf(entry.file, head).length,
   };
 }
 

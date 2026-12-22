@@ -1,9 +1,12 @@
-import { probeBinary } from '../../../../../core/tooling/native-binary/probe.mts';
+import { type Libc } from '../../../../../core/tooling/native-binary/libc.mts';
+import { firstUsableBinary } from '../../../../../core/tooling/native-binary/probe.mts';
 import { noteReplacedTool } from '../../../../../core/tooling/native-binary/replaced-tool-notice.mts';
+
+type Failure = { readonly tool: string; readonly reason: string };
 
 export type TsrsResolution = {
   readonly file: string | undefined;
-  readonly failure: { readonly tool: string; readonly reason: string } | undefined;
+  readonly failure: Failure | undefined;
 };
 
 export type TsrsLocator = (name: string) => string | undefined;
@@ -11,13 +14,13 @@ export type TsrsLocator = (name: string) => string | undefined;
 export function tsrsPackages(
   platform: string,
   arch: string,
-  glibc: boolean,
+  libc: Libc,
 ): readonly [string, ...string[]] {
   if (platform !== 'linux') {
     return [`@tsrs/${platform}-${arch}`];
   }
   const musl = `@tsrs/linux-${arch}-musl`;
-  return glibc ? [`@tsrs/linux-${arch}-gnu`, musl] : [musl];
+  return libc === 'glibc' ? [`@tsrs/linux-${arch}-gnu`, musl] : [musl];
 }
 
 export function resolveTsrs(
@@ -25,22 +28,15 @@ export function resolveTsrs(
   locate: TsrsLocator,
   tool = 'tsrs',
 ): TsrsResolution {
-  const failures: { readonly tool: string; readonly reason: string }[] = [];
-  for (const name of packages) {
-    const file = locate(name);
-    if (file === undefined) {
-      continue;
-    }
-    const probe = probeBinary(file);
-    if (probe.usable) {
-      for (const failure of failures) {
-        noteReplacedTool(failure.tool, failure.reason, name);
-      }
-      return { file, failure: undefined };
-    }
-    failures.push({ tool: `${tool} (${name})`, reason: probe.reason });
+  const { file, name, failures } = firstUsableBinary(packages, locate);
+  const named = failures.map(({ name, reason }) => ({ tool: `${tool} (${name})`, reason }));
+  if (file === undefined) {
+    return { file, failure: named[0] };
   }
-  return { file: undefined, failure: failures[0] };
+  for (const failure of named) {
+    noteReplacedTool(failure.tool, failure.reason, name);
+  }
+  return { file, failure: undefined };
 }
 
 export function noteTsrsReplacedByTsgo(resolution: TsrsResolution): void {

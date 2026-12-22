@@ -8,7 +8,8 @@ One npm package (`nitpicker`) serves every language; the package root is the rep
 
 - `core/`: the engine (base/head comparison, fingerprinting, scheduling, reports, the CLI) and the
   tool helpers every language shares (`core/tooling/`: jscpd, the git base diff, the runner
-  arguments).
+  arguments, the tree-sitter grammars and the runner-language kit in `runner-language/`, which
+  hands the config to a language's runner analyzers).
 - `shared/`: language-neutral policy and custom rules (`rules/`), the finding policy that applies
   `exclude`, exceptions and the legacy inventory (`findings/`) and the report readers every
   language shares (`ingest/`: SARIF, format checks, lizard CRAP, structure reports). It imports
@@ -25,6 +26,18 @@ One npm package (`nitpicker`) serves every language; the package root is the rep
   (`metrics/`); it reuses the generic ingesters in `shared/ingest/`.
 - `languages/go/`: the Go analyzer (`adapters/`) and the `go/ast` metrics program (`inspect/`, a Go
   module on the standard library only).
+- `languages/rust/`: the Rust preset, whose checks run on the engine, and its lint catalogs.
+- `core/languages/`: the only way `core/` and `shared/` reach `languages/`. Each language exports a
+  cheap `descriptor.mts` (validation, conventions, labels and the settings core reads), a lazy
+  `entry.mts` (analyzers, fixer, notices, recipes) that `language-table.mts` loads with `import()`
+  only when a project of its presets runs, and a `reference-source.mts` for the reference
+  generator. `core/languages/typescript-runtime.mts` holds the TypeScript services core still
+  calls for every preset. `core/languages/language-imports.test.mts` enforces the boundary.
+- A language folder imports its own folder, `shared/` and `core/`, never another language folder:
+  code two languages use moves to `shared/` or `core/tooling/`. The TypeScript and JavaScript
+  folders may import each other, because the JavaScript preset is a dialect of the TypeScript one.
+  The `no-cross-language-imports` rules in `.dependency-cruiser.json` fail the self-gate on any
+  other such import outside test files.
 - `engine/`: nitpicker's own analysis engine, a Rust program with its own
   [README](engine/README.md) and its own conventions. The npm package ships one binary per platform.
 - `spec/`, `docs/`, `evals/` and `scripts/`: the language-neutral contract, documentation,

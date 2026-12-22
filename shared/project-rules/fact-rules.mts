@@ -1,8 +1,10 @@
+import { isPresetId, type PresetId } from '../languages/presets.mts';
 import {
   DESIGN_RULE_LANGUAGES,
   DESIGN_RULE_LISTS,
   DESIGN_RULE_SETTINGS,
 } from './design/design-rules.mts';
+import { FAMILY_RULE_LANGUAGES, FAMILY_RULE_LISTS } from './families/family-rules.mts';
 import type { ColumnedRule, Enforcement, LanguageColumns, RuleEntry } from './typed/rule-types.mts';
 
 const MODULES = 'modules';
@@ -136,6 +138,7 @@ export const FACT_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = {
   ...Object.fromEntries(
     Object.entries(DESIGN_RULE_LANGUAGES).map(([rule, languages]) => [rule, { ...languages }]),
   ),
+  ...FAMILY_RULE_LANGUAGES,
 };
 
 export const FACT_RULE_LISTS: Readonly<Record<string, readonly string[]>> = {
@@ -158,6 +161,7 @@ export const FACT_RULE_LISTS: Readonly<Record<string, readonly string[]>> = {
   'doc-comment-content': ['docComments'],
   'test-console-output': ['console'],
   ...DESIGN_RULE_LISTS,
+  ...FAMILY_RULE_LISTS,
 };
 
 export const FACT_RULE_SETTINGS: Readonly<Record<string, readonly string[]>> = {
@@ -170,20 +174,23 @@ export const FACT_RULE_SETTINGS: Readonly<Record<string, readonly string[]>> = {
   ...DESIGN_RULE_SETTINGS,
 };
 
-const NATIVE_LANGUAGES = new Set(['typescript', 'javascript']);
+const NATIVE_LANGUAGES = new Set<string>(['typescript', 'javascript']);
 
 function enforces(value: Enforcement | undefined): boolean {
   return value === true || value === PARTIAL;
 }
 
 export function registeredFactRules(language: string): string[] {
+  if (!isPresetId(language)) {
+    return [];
+  }
   return Object.entries(FACT_RULE_LANGUAGES)
     .filter(([, languages]) => enforces(languages[language]))
     .map(([rule]) => rule);
 }
 
 const OWN_RULE_SETTINGS: Readonly<
-  Record<string, { readonly languages: readonly string[]; readonly settings: readonly string[] }>
+  Record<string, { readonly languages: readonly PresetId[]; readonly settings: readonly string[] }>
 > = {
   'contract-infrastructure-type': {
     languages: ['java', 'kotlin', 'python'],
@@ -191,7 +198,7 @@ const OWN_RULE_SETTINGS: Readonly<
   },
 };
 
-function ownRuleSettings(language: string): string[] {
+function ownRuleSettings(language: PresetId): string[] {
   return Object.values(OWN_RULE_SETTINGS)
     .filter(({ languages }) => languages.includes(language))
     .flatMap(({ settings }) => settings);
@@ -201,7 +208,7 @@ export function factRuleSettings(language: string): string[] {
   return [
     ...new Set([
       ...registeredFactRules(language).flatMap((rule) => FACT_RULE_SETTINGS[rule] ?? []),
-      ...ownRuleSettings(language),
+      ...(isPresetId(language) ? ownRuleSettings(language) : []),
     ]),
   ];
 }
@@ -210,16 +217,16 @@ function column(value: Enforcement | undefined): Enforcement | undefined {
   return value === OWN_TOOL ? true : value;
 }
 
-const OWN_COLUMN_LANGUAGES = new Set(['go', 'rust']);
+const OWN_COLUMN_LANGUAGES = new Set<PresetId>(['go', 'rust']);
 
 function defaultEnforcement(
   enforcedBy: LanguageColumns | undefined,
-  language: string,
+  language: PresetId,
 ): Enforcement | undefined {
   return OWN_COLUMN_LANGUAGES.has(language) ? false : enforcedBy?.['typescript'];
 }
 
-export function withLanguageColumns(rule: RuleEntry, languages: readonly string[]): ColumnedRule {
+export function withLanguageColumns(rule: RuleEntry, languages: readonly PresetId[]): ColumnedRule {
   const registered = FACT_RULE_LANGUAGES[rule.id];
   const enforcedBy = Object.fromEntries(
     languages.map((language) => [
@@ -240,4 +247,11 @@ export function sharedFactExceptionRules(): string[] {
       ),
     )
     .map(([rule]) => rule);
+}
+
+export function enforcementOf(
+  columns: LanguageColumns | undefined,
+  language: string,
+): Enforcement | undefined {
+  return isPresetId(language) ? columns?.[language] : undefined;
 }

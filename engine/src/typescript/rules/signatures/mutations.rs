@@ -1,7 +1,8 @@
 //! Changes made in place: a mutating method call, a write to an index or a property, `delete`, and
 //! `Object.assign` or `Object.defineProperty` on an object that exists.
 use super::copies::{is_object_assign, is_object_define};
-use super::{ASSERTIONS, Scope, name_of, unwrap};
+use super::{Scope, name_of};
+use crate::typescript::rules::support::nodes::{ASSERTIONS, unwrap};
 use crate::typescript::rules::domain::mutating_methods::{mutated_owner, static_name};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::caller_objects::is_caller_object;

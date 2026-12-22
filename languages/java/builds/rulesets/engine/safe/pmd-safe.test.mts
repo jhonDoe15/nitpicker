@@ -51,6 +51,27 @@ describe('pmdSafeRulesets', () => {
     );
   });
 
+  it('reads a field written only at set-up as written in a constructor or injected, and only at start-up as neither', () => {
+    const initial = 'VariableDeclarator/*[2]';
+    const injected = (text: string) => text.includes('@Autowired') || text.includes('Inject');
+    const setup = pmdMoments("nitpicker:writtenOnlyAt('setup')");
+    const construction = pmdMoments("nitpicker:writtenOnlyAt('construction')");
+    const startup = pmdMoments("nitpicker:writtenOnlyAt('startup')");
+
+    expect([setup, construction, startup].map((text) => text.includes(initial))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect([setup, construction, startup].map(injected)).toEqual([true, false, false]);
+  });
+
+  it('answers a call it does not know, or names no moment, with a test that never holds', () => {
+    expect(pmdMoments("nitpicker:other('startup')")).toBe(
+      pmdMoments("nitpicker:runsAt('nowhere')"),
+    );
+  });
+
   it('hands back a ruleset with no fact call, and a name it cannot find, as they are', () => {
     const root = projectWith({ 'plain.xml': `${HEAD}</ruleset>` });
     const plain = path.join(root, 'plain.xml');

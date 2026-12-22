@@ -1,8 +1,5 @@
 import path from 'node:path';
-import {
-  isStrictRule,
-  mustMeetOnEditedLines,
-} from '../../../../languages/typescript/preset/strict-rules.mts';
+import { isStrictRule, mustMeetOnEditedLines } from './strict-rules.mts';
 import { readRepositoryChanges } from '../../git/patches/changes.mts';
 import {
   resolveBaseProjectPath,

@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { temporaryRootMaker } from '../../../java/__tests__/temporary-roots.mts';
+import { temporaryRootMaker } from '../../../../core/test-support/temporary-roots.mts';
 import { runTests } from './cargo-tests.mts';
 import type { ProcessResult, RustContext, Spawn } from '../rust-types.mts';
 

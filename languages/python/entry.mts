@@ -3,7 +3,7 @@ import type { FixSettings } from '../../core/fix/typed/fix-types.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
 import { analyzersOf } from '../../shared/values/analyzers.mts';
 import { isPlainObject } from '../../shared/values/readers.mts';
-import { configuredRunnerAnalyzer } from '../java/adapters/configured-analyzer.mts';
+import { configuredRunnerAnalyzer } from '../../core/tooling/runner-language/configured-analyzer.mts';
 import {
   createPythonAnalyzers,
   MUTATION_ANALYZER_NAME,

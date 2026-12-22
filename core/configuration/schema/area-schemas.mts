@@ -13,8 +13,6 @@ import {
   CLASS_LIMIT_DEFAULTS,
   FOLDER_DEPTH_DEFAULTS,
 } from '../../../shared/project-rules/size-rules.mts';
-import { sourceRoots, testRoots } from '../../../languages/typescript/preset/layout.mts';
-import { stylingApproaches } from '../../../languages/typescript/preset/eslint-config/react/react-rules.mts';
 import { ALLOW_KEYS, TEST_CONSOLE_KEYS } from '../scopes/scope-settings.mts';
 import { LAYOUT_KEYS } from '../scopes/layout-settings.mts';
 import { CUSTOM_ANALYZER_KEYS, I18N_KEYS, REACT_KEYS } from '../validate.mts';
@@ -29,6 +27,8 @@ import {
   type JsonSchema,
 } from './schema-parts.mts';
 import type { SchemaTable, TextTable } from '../views/schema-views.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
 
 const FILES = FILE_LIMIT_DEFAULTS;
 const CLASSES = CLASS_LIMIT_DEFAULTS;
@@ -49,8 +49,8 @@ const THRESHOLD_DESCRIPTIONS: TextTable = {
 };
 
 const LAYOUT_DESCRIPTIONS: TextTable = {
-  sourceRoots: `Directories with the production code (TypeScript, JavaScript; default ${JSON.stringify(sourceRoots)}).`,
-  testRoots: `Directories with the tests (TypeScript, JavaScript; default ${JSON.stringify(testRoots)}).`,
+  sourceRoots: `Directories with the production code (TypeScript, JavaScript; default ${JSON.stringify(typescriptRuntime.sourceRoots)}).`,
+  testRoots: `Directories with the tests (TypeScript, JavaScript; default ${JSON.stringify(typescriptRuntime.testRoots)}).`,
   excludedGlobs: 'Globs that replace the built-in exclusions (TypeScript, JavaScript).',
   entryPoints:
     'Globs of files that are started or loaded by path and so are never imported (TypeScript, JavaScript).',
@@ -115,7 +115,7 @@ export const react = scope(
     enabled: enabled('React rules'),
     styling: enumeration(
       'The one styling approach the project uses; inferred from the sources when unset.',
-      stylingApproaches,
+      DESCRIPTORS.typescript.settings.stylingApproaches,
     ),
   },
 );

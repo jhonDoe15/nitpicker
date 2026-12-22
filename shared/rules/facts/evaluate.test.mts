@@ -1,3 +1,4 @@
+import { enforcementOf } from '../../project-rules/fact-rules.mts';
 import { describe, expect, it } from 'vitest';
 import { LANGUAGES, RULES } from '../../policy.mts';
 import { DESIGN_RULES, MODEL_DESIGN_RULES } from '../../project-rules/design/design-rules.mts';
@@ -25,7 +26,7 @@ const PERSISTENCE = 'foreign-feature-persistence';
 function factRulesOf(language: string): string[] {
   return Object.entries(FACT_RULE_LANGUAGES)
     .filter(([, languages]) => {
-      const column = languages[language];
+      const column = enforcementOf(languages, language);
       return column === true || column === 'partial';
     })
     .map(([rule]) => rule);

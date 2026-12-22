@@ -1,11 +1,10 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import {
-  readFileEntries,
-  requirementFiles,
-} from '../../../languages/python/catalog/python-project.mts';
 import { escapeRegExp } from '../../../shared/paths/glob.mts';
 import { textOf } from '../../../shared/values/readers.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
+
+const { readFileEntries, requirementFiles } = DESCRIPTORS.python.init;
 
 type PythonTools = { readonly testRunner?: string; readonly typeChecker?: string };
 

@@ -1,11 +1,6 @@
 import { FUNCTION_NAME } from '../../../shared/conventions/settings.mts';
 import { CO_CHANGE_DEFAULTS } from '../views/schema-views.mts';
 import {
-  BINARY_NAME,
-  SPRING_KEYS,
-  SPRING_ROLES,
-} from '../../../languages/java/catalog/settings/spring-roles.mts';
-import {
   HISTORY_KEYS,
   HISTORY_THRESHOLD_KEYS,
   WHOLE_NUMBER_BOUNDS,
@@ -17,6 +12,13 @@ import type {
 } from '../../../shared/values/config-types.mts';
 import type { JsonSchema } from './schema-parts.mts';
 import type { SchemaTable, TextTable } from '../views/schema-views.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
+
+const {
+  binaryName: BINARY_NAME,
+  springKeys: SPRING_KEYS,
+  springRoles: SPRING_ROLES,
+} = DESCRIPTORS.java.settings;
 
 function optionText(definition: ChoiceConvention, option: string): string {
   const unit = definition.unit === undefined ? '' : ` ${definition.unit}`;

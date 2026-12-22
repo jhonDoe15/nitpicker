@@ -9,7 +9,7 @@ import { readReferenceEntries } from '../../../shared/reference/store.mts';
 import { presetAnalyzers } from '../../configuration/preset-analyzers.mts';
 import { loadLanguages } from '../../languages/language-table.mts';
 
-await loadLanguages(['java', 'python', 'go']);
+await loadLanguages(['typescript', 'java', 'python', 'go']);
 
 const { makeTemporaryRoot, runCli } = useCliFixtures(nitpickerCli);
 
@@ -80,8 +80,8 @@ describe('nitpicker explain', () => {
         '',
         'Labels: maintainability',
         'Order: a broad pattern rule: reports list its findings after those of targeted rules, before style',
-        'Presets: TypeScript, JavaScript, Java, Kotlin and Python',
-        'Analyzers: structure (TypeScript and JavaScript); java (Java); kotlin (Kotlin); python (Python)',
+        'Presets: TypeScript, JavaScript, Java, Kotlin, Python and Rust',
+        'Analyzers: structure (TypeScript, JavaScript and Rust); java (Java); kotlin (Kotlin); python (Python)',
         'Why it is on: Long functions hide several jobs in one place; agents grow them instead of splitting them.',
         'Allowed form: Split it into functions named for what each part does and put new code in a new function. A function, file or class already over its limit may be edited as long as the change does not make it worse.',
         'Fix: None: fix it by hand.',

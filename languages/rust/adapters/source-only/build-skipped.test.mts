@@ -3,8 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { applyDisable, describeDisableCascade } from '../../../../core/configuration/config.mts';
 import { parseRunnerArguments } from '../../../../core/tooling/runner-arguments.mts';
-import { temporaryRootMaker, writeFiles } from '../../../java/__tests__/temporary-roots.mts';
-import { configureJavaAnalyzer } from '../../../java/adapters/java-policy.mts';
+import { temporaryRootMaker, writeFiles } from '../../../../core/test-support/temporary-roots.mts';
+import { configureRunnerAnalyzer } from '../../../../core/tooling/runner-language/configure/configure-runner.mts';
 import { createRustAnalyzers } from '../rust-analyzer.mts';
 import { analyzeRustSnapshot } from '../rust-runner.mts';
 import { metadataJson } from '../test-support/cargo-messages.mts';
@@ -166,7 +166,7 @@ describe('"disable": ["build"] with the rust preset', () => {
     const analyzers = createRustAnalyzers();
 
     const configured = analyzers.map((analyzer) => {
-      const off = configureJavaAnalyzer(analyzer, { buildOff: true });
+      const off = configureRunnerAnalyzer(analyzer, { buildOff: true });
       const { args } = off.createInvocation({ projectRoot: '/work', toolRoot: '/tool' });
       return [off.configurationHash === analyzer.configurationHash, ...args.slice(-4)];
     });

@@ -3,13 +3,13 @@ import {
   commitBranch,
   createWorkspace,
   gate,
-  goRepository,
+  committedRepository,
   newFindings,
   newMessages,
   removeWorkspace,
   toolErrors,
-} from '../test-support/go-e2e-support.mts';
-import type { GateResult } from '../test-support/go-e2e-support.mts';
+} from '../../../../../core/test-support/gate-repository.mts';
+import type { GateResult } from '../../../../../core/test-support/gate-repository.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import {
   LABEL,
@@ -36,7 +36,7 @@ describe.skipIf(!goE2eEnabled)('Go preset race detector end to end', () => {
   let project: string;
   beforeAll(() => {
     workspace = createWorkspace();
-    project = goRepository(workspace, RACE_BASE_FILES);
+    project = committedRepository(workspace, RACE_BASE_FILES);
     commitBranch(project, 'new-race', { 'shop/stock.go': STOCK, 'shop/stock_test.go': STOCK_TEST });
     commitBranch(project, 'other-change', {
       'shop/label.go': LABEL,

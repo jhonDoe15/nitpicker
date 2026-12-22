@@ -1,9 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
+import { errorProneFamilies } from './errorprone-families.mts';
+import { writeArguments } from './errorprone-arguments.mts';
 import { processorOutput, runErrorProne, runnerFlags } from './maven-errorprone.mts';
 
 const NOW = 1_000_000;
@@ -64,6 +66,16 @@ describe('runErrorProne', () => {
     expect(modular.probes).toHaveLength(2 * plain.probes.length);
   });
 
+  it('writes an empty report for a module without Java sources', () => {
+    const { context, probes } = contextFor({}, UNREADABLE);
+    mkdirSync(context.reportDir, { recursive: true });
+
+    runErrorProne(context);
+
+    expect(probes).toEqual([]);
+    expect(readFileSync(path.join(context.reportDir, 'errorprone.json'), 'utf8')).toBe('[]\n');
+  });
+
   it('skips a modular project without trying again when no JDK fits', () => {
     const { context, probes } = contextFor(
       { ...MODULAR, 'project-jdk/bin/java': '', 'installed-jdk/bin/java': '' },
@@ -82,6 +94,30 @@ describe('runErrorProne', () => {
     expect(probes.filter((command) => command === projectJava)).toEqual([projectJava]);
     expect(probes).toContain(path.join(installedJdk, 'bin', 'java'));
     expect(existsSync(path.join(context.reportDir, 'errorprone-skipped.txt'))).toBe(true);
+    expect(readFileSync(path.join(context.reportDir, 'errorprone.json'), 'utf8')).toBe('[]\n');
+  });
+});
+
+describe('errorProneFamilies', () => {
+  it('tries a modular project again on the class path once, and a plain one only once', () => {
+    const modular = contextFor(MODULAR, UNREADABLE);
+    const plain = contextFor(
+      { 'src/main/java/demo/A.java': 'package demo; class A {}' },
+      UNREADABLE,
+    );
+
+    expect(() => errorProneFamilies(modular.context)).toThrow(/could not read the version/u);
+    expect(() => errorProneFamilies(plain.context)).toThrow(/could not read the version/u);
+    expect(modular.probes).toHaveLength(2 * plain.probes.length);
+  });
+
+  it('has no families and an empty report for a module without Java sources', () => {
+    const { context } = contextFor({}, UNREADABLE);
+    mkdirSync(context.reportDir, { recursive: true });
+    const { families, finish } = errorProneFamilies(context);
+    finish();
+
+    expect(families).toEqual([]);
     expect(readFileSync(path.join(context.reportDir, 'errorprone.json'), 'utf8')).toBe('[]\n');
   });
 });
@@ -130,5 +166,138 @@ describe('processorOutput', () => {
     expect(processorOutput(module, { test: undefined }, 'test')).toBe(
       path.join(basedir, 'target', 'generated-test-sources', 'test-annotations'),
     );
+  });
+});
+
+describe('writeArguments', () => {
+  const compiler = {
+    compilerArgs: ['-parameters'],
+    ...LEVEL,
+    encoding: undefined,
+    proc: undefined,
+    processorPaths: undefined,
+    test: undefined,
+  };
+
+  function written(
+    files: Readonly<Record<string, string>>,
+    options: (root: string) => Record<string, unknown>,
+  ): string[] {
+    const root = projectWith(files);
+    const [file] = writeArguments(path.join(root, 'work'), {
+      name: 'main-1',
+      roots: [],
+      sources: ['A.java'],
+      compiler,
+      classpath: [],
+      own: [],
+      test: false,
+      modular: false,
+      processors: [],
+      flags: [],
+      skipRoots: undefined,
+      processorOutput: 'out',
+      ...options(root),
+    });
+    return readFileSync(file ?? '', 'utf8').split('\n');
+  }
+
+  it('writes nothing for a set without sources', () => {
+    const root = projectWith({});
+    const set = {
+      name: 'main-1',
+      roots: [],
+      sources: [],
+      compiler,
+      classpath: [],
+      own: [],
+      test: false,
+      modular: false,
+      processors: [],
+      flags: [],
+      skipRoots: undefined,
+      processorOutput: 'out',
+    };
+
+    expect(writeArguments(path.join(root, 'work'), set)).toEqual([]);
+  });
+
+  it('writes the release, encoding, flags, generated roots and test mark of the set', () => {
+    const lines = written({}, () => ({
+      compiler: { ...compiler, release: '17', encoding: 'UTF-8' },
+      flags: ['-Xep:Foo:OFF'],
+      skipRoots: ['gen'],
+      test: true,
+    }));
+
+    expect(lines.slice(lines.indexOf('--project-arg=-parameters'))).toEqual([
+      '--project-arg=-parameters',
+      '--release=17',
+      '-encoding',
+      'UTF-8',
+      '--errorprone-flag=-Xep:Foo:OFF',
+      '--skip-generated',
+      '--generated-root=gen',
+      '--processor-output=out',
+      '--test-only',
+      '--sources',
+      'A.java',
+      '',
+    ]);
+  });
+
+  it('writes the source and target levels when there is no release', () => {
+    const lines = written({}, () => ({ compiler: { ...compiler, source: '11', target: '17' } }));
+
+    expect(lines.slice(lines.indexOf('--project-arg=-parameters'), -4)).toEqual([
+      '--project-arg=-parameters',
+      '--source=11',
+      '--target=17',
+    ]);
+    expect(lines.filter((line) => line.startsWith('--release'))).toEqual([]);
+  });
+
+  it('leaves out the levels, encoding and generated roots the set does not name', () => {
+    const lines = written({}, () => ({}));
+
+    expect(
+      lines.filter((line) => /^(--source=|--target=|--release|-encoding|--skip)/u.test(line)),
+    ).toEqual([]);
+  });
+
+  it('puts the libraries that are Java modules on the module path and the rest on the class path', () => {
+    const lines = written(
+      { 'lib-module/module-info.class': '', 'lib-plain/A.class': '', 'own/B.class': '' },
+      (root) => ({
+        modular: true,
+        classpath: [
+          path.join(root, 'lib-module'),
+          path.join(root, 'lib-plain'),
+          path.join(root, 'own'),
+          path.join(root, 'absent'),
+        ],
+        compiled: [path.join(root, 'lib-plain')],
+        own: [path.join(root, 'own')],
+      }),
+    );
+    const at = lines.indexOf('--module-path');
+
+    expect(lines[at + 1]).toMatch(/^.*lib-module$/u);
+    expect(lines[lines.indexOf('-classpath') + 1]).toMatch(/^.*lib-plain.*own.*absent.*$/u);
+  });
+
+  it('puts every existing library on the module path when the set is lookup-all, none when it is not modular', () => {
+    const files = { 'lib-plain/A.class': '' };
+    const all = written(files, (root) => ({
+      modular: 'all',
+      classpath: [path.join(root, 'lib-plain')],
+    }));
+    const none = written(files, (root) => ({
+      modular: false,
+      classpath: [path.join(root, 'lib-plain')],
+    }));
+
+    expect(all.filter((line) => line === '--module-path')).toEqual(['--module-path']);
+    expect(none.filter((line) => line === '--module-path')).toEqual([]);
   });
 });

@@ -1,31 +1,28 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fetchedBuild } from './static-build.mts';
-import { probeBinary } from './probe.mts';
+import { firstUsableBinary, type ProbeFailure } from './probe.mts';
+import { type Libc, runningLibc } from './libc.mts';
 import { noteReplacedTool } from './replaced-tool-notice.mts';
 import { resolveTool } from '../tool-resolution.mts';
 import { isFile } from '../../../shared/filesystem.mts';
-import { fieldOf } from '../../../shared/values/readers.mts';
 
 const TOOL = 'jscpd';
-const WINDOWS = process.platform === 'win32';
-const EXECUTABLE = WINDOWS ? 'jscpd.exe' : 'jscpd';
+const EXECUTABLE = executableOf(process.platform);
 
-export function jscpdPackages(platform: string, arch: string, glibc: boolean): readonly string[] {
+export function executableOf(platform: string): string {
+  return platform === 'win32' ? 'jscpd.exe' : 'jscpd';
+}
+
+export function jscpdPackages(platform: string, arch: string, libc: Libc): readonly string[] {
   if (platform === 'linux') {
     const musl = `jscpd-linux-${arch}-musl`;
-    return glibc ? [`jscpd-linux-${arch}-gnu`, musl] : [musl];
+    return libc === 'glibc' ? [`jscpd-linux-${arch}-gnu`, musl] : [musl];
   }
   return [platform === 'win32' ? `jscpd-windows-${arch}-msvc` : `jscpd-${platform}-${arch}`];
 }
 
-function hasGlibc(): boolean {
-  const report: unknown = process.report.getReport();
-  const header = fieldOf(report, 'header');
-  return fieldOf(header, 'glibcVersionRuntime') !== undefined;
-}
-
-function installedBinary(root: string, name: string): string | undefined {
+export function installedBinary(root: string, name: string): string | undefined {
   try {
     const manifest = createRequire(path.join(root, 'package.json')).resolve(`${name}/package.json`);
     const file = path.join(path.dirname(manifest), 'bin', EXECUTABLE);
@@ -35,23 +32,13 @@ function installedBinary(root: string, name: string): string | undefined {
   }
 }
 
-type Failure = { readonly name: string; readonly reason: string };
-
 export function usableJscpdBinary(
   packages: readonly string[],
   locate: (name: string) => string | undefined,
-): { readonly file: string; readonly failures: readonly Failure[] } {
-  const failures: Failure[] = [];
-  for (const name of packages) {
-    const file = locate(name);
-    if (file === undefined) {
-      continue;
-    }
-    const probe = probeBinary(file);
-    if (probe.usable) {
-      return { file, failures };
-    }
-    failures.push({ name, reason: probe.reason });
+): { readonly file: string; readonly failures: readonly ProbeFailure[] } {
+  const { file, failures } = firstUsableBinary(packages, locate);
+  if (file !== undefined) {
+    return { file, failures };
   }
   const named =
     failures.length === 0
@@ -60,15 +47,21 @@ export function usableJscpdBinary(
   throw new Error(`jscpd cannot start (${named})`);
 }
 
+export function locatedJscpd(
+  { root, version }: { readonly root: string; readonly version: string },
+  fetch: typeof fetchedBuild = fetchedBuild,
+): (name: string) => string | undefined {
+  return (name) =>
+    installedBinary(root, name) ??
+    (name.endsWith('-musl')
+      ? fetch({ name, version, executable: `bin/${EXECUTABLE}` })
+      : undefined);
+}
+
 export function jscpdBinary(): string {
   const { root, version } = resolveTool(TOOL);
-  const packages = jscpdPackages(process.platform, process.arch, hasGlibc());
-  const { file, failures } = usableJscpdBinary(
-    packages,
-    (name) =>
-      installedBinary(root, name) ??
-      (name.endsWith('-musl') ? fetchedBuild(name, version, `bin/${EXECUTABLE}`) : undefined),
-  );
+  const packages = jscpdPackages(process.platform, process.arch, runningLibc());
+  const { file, failures } = usableJscpdBinary(packages, locatedJscpd({ root, version }));
   for (const { name, reason } of failures) {
     noteReplacedTool(`jscpd (${name})`, reason, 'the static musl build');
   }

@@ -1,3 +1,4 @@
+import type { PresetId } from '../languages/presets.mts';
 import { DEAD_CODE_RULES, FUNCTION_STRUCTURE_LIMITS, RULE_IDS } from '../policy.mts';
 import {
   CHANGE_HISTORY_TOOL,
@@ -91,6 +92,8 @@ const RULE_TOOLS = new Map<string, string[]>([
   [RULE_IDS.integerSlip, [STRUCTURE_TOOL, FACTS_TOOL]],
   [RULE_IDS.shorterCondition, [STRUCTURE_TOOL, FACTS_TOOL]],
   [RULE_IDS.exportedNameCollision, [STRUCTURE_TOOL, FACTS_TOOL]],
+  [RULE_IDS.parallelModules, [STRUCTURE_TOOL, FACTS_TOOL]],
+  [RULE_IDS.repeatedKeyTable, [STRUCTURE_TOOL, FACTS_TOOL]],
   [RULE_IDS.redefinedLibraryComponent, [STRUCTURE_TOOL]],
   [RULE_IDS.newIconAsset, [STRUCTURE_TOOL]],
   [RULE_IDS.componentStoryMissing, [STRUCTURE_TOOL]],
@@ -142,7 +145,7 @@ const JVM_ANALYZER_TOOLS = [
   FACTS_TOOL,
 ];
 
-export const PRESET_TOOLS: Readonly<Record<string, readonly string[]>> = {
+export const PRESET_TOOLS: Readonly<Record<PresetId, readonly string[]>> = {
   typescript: TYPESCRIPT_TOOLS,
   javascript: TYPESCRIPT_TOOLS,
   java: JVM_ANALYZER_TOOLS,

@@ -2,7 +2,6 @@ import {
   analyzerMetadata as metadataOf,
   analyzerName as nameOf,
 } from '../diff/reporting/report-model.mts';
-import { withHeadPolicyFileAsync } from '../../languages/typescript/preset/head-policy.mts';
 import type { MetadataMap } from '../diff/execution/report/analyzer-metadata.mts';
 import { resumedAnalyzerRun } from '../diff/cache/resume/snapshot-resume.mts';
 import { type Scope as ScopeValue, scopeSummary } from '../scope/scope-findings.mts';
@@ -11,9 +10,9 @@ import { type ReportEntry, entriesOf } from '../../shared/values/findings.mts';
 import { inFocus, isEnforceable, labelSummary } from './snapshot-labels.mts';
 import type { LabelFilter } from '../labels/taxonomy.mts';
 import { withoutCrossToolOverlaps } from '../../shared/findings/overlaps/cross-tool.mts';
-import { withSharedUnusedDirectives } from '../../languages/typescript/adapters/eslint/merge/unused-directives.mts';
 import { appendAll } from '../../shared/lists/lists.mts';
 import { type RunNote, runNoteEntries } from '../diff/comparison/run-notes/run-notes.mts';
+import { typescriptRuntime } from '../languages/typescript-runtime.mts';
 
 type Finding = ReportEntry;
 
@@ -67,7 +66,7 @@ export type QualitySnapshot = {
 const withPolicyFile: <Run>(
   headPolicy: object,
   run: (headPolicyFile: unknown) => Promise<Run>,
-) => Promise<Run> = withHeadPolicyFileAsync;
+) => Promise<Run> = typescriptRuntime.withHeadPolicyFileAsync;
 
 function sortKey(value: unknown): string {
   return typeof value === 'string' ? value : '';
@@ -86,7 +85,7 @@ type HeadRunRequest = {
 
 async function headRun({ analyzers, headPolicy, scope, execution, ...roots }: HeadRunRequest) {
   return withoutCrossToolOverlaps(
-    withSharedUnusedDirectives(
+    typescriptRuntime.withSharedUnusedDirectives(
       await withPolicyFile(headPolicy, (headPolicyFile) =>
         resumedAnalyzerRun(execution['resume'], {
           analyzers,

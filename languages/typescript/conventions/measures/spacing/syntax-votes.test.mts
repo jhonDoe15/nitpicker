@@ -7,6 +7,9 @@ import { estreeSites } from '../test-support/estree-blank-line-votes.mts';
 import { parsedSource } from '../typescript-syntax.mts';
 import { spacingVotes } from './syntax-votes.mts';
 
+const HERMETIC_GIT = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+const GIT_TIMEOUT_MS = 30_000;
+
 function sorted(sites: readonly object[]): string[] {
   return sites.map((site) => JSON.stringify(site)).toSorted();
 }
@@ -34,6 +37,7 @@ const CASES: Record<string, string> = {
   exports:
     "export * from 'a';\nexport { b };\nexport = c;\nimport d = require('d');\nexport import e = f.g;\n@dec\nclass H {\n}\nexport default 1;\n",
   tsx: 'const a = <div>\n  {b}\n</div>;\nif (a) {\n  run();\n}\n',
+  sameLine: 'const a = 1; const b = 2;\nrun();\n',
   crlf: 'const a = 1;\r\nif (a) {\r\n  run();\r\n}\r\n\r\nrun();\r\n',
 };
 
@@ -49,9 +53,11 @@ describe('spacing votes read from the TypeScript tree', () => {
       cwd: PACKAGE_ROOT,
       encoding: 'utf8',
       maxBuffer: 1 << 28,
+      env: HERMETIC_GIT,
+      timeout: GIT_TIMEOUT_MS,
     })
       .split('\n')
-      .filter((file) => file !== '' && !file.endsWith('.d.ts'))
+      .filter((file) => file !== '' && !file.endsWith('.d.ts') && !file.includes('/fixtures/'))
       .filter((_file, index) => index % 7 === 0);
     const mismatches = files.filter((file) => {
       const text = readFileSync(path.join(PACKAGE_ROOT, file), 'utf8');

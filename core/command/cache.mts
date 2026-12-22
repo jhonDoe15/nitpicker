@@ -2,7 +2,6 @@ import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { resolveProjectRoot } from '../configuration/project-checks/project-root.mts';
 import { publishHeadPolicy } from '../conventions/resolve.mts';
-import { withProjectTestFiles } from '../../languages/typescript/preset/test-runner/test-files/project-test-files.mts';
 import {
   configureAll,
   presetAnalyzers,
@@ -38,6 +37,7 @@ import {
   troubleshootingError,
   troubleshootingSentence,
 } from '../../shared/messages/troubleshooting.mts';
+import { typescriptRuntime } from '../languages/typescript-runtime.mts';
 
 type CacheCli = {
   readonly arguments_: readonly string[];
@@ -179,7 +179,7 @@ function publishedAnalyzers(
   const detectedPolicy = publishHeadPolicy(config, projectRoot, {
     maven: cli.environment['NITPICKER_MAVEN'],
   });
-  const headPolicy: unknown = withProjectTestFiles(detectedPolicy, {
+  const headPolicy: unknown = typescriptRuntime.withProjectTestFiles(detectedPolicy, {
     projectRoot,
     liveProjectRoot: projectRoot,
     analyzers: selectedAnalyzers(configuredAnalyzers(cli, config, detectedPolicy), options),

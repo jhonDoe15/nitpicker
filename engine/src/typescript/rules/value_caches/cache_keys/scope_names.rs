@@ -18,17 +18,6 @@ pub fn is_auth_name(name: &str) -> bool {
     lower.ends_with("token") || lower.ends_with("credential") || lower.ends_with("credentials")
 }
 
-/// `depthFirst(node, nodeChildren)`: the node and everything under it, parents first, in key order.
-pub fn preorder(node: Node) -> Vec<Node> {
-    let mut found = Vec::new();
-    let mut pending = vec![node];
-    while let Some(current) = pending.pop() {
-        found.push(current);
-        pending.extend(current.children().into_iter().rev());
-    }
-    found
-}
-
 fn is_read_position(identifier: Node) -> bool {
     let Some(parent) = identifier.parent() else { return true };
     if parent.is("MemberExpression") && parent.node("property") == Some(identifier) {
@@ -42,7 +31,7 @@ fn is_read_position(identifier: Node) -> bool {
 
 /// `identifiersIn`.
 pub fn identifiers_in(node: Node) -> Vec<Node> {
-    preorder(node)
+    node.descendants()
         .into_iter()
         .filter(|inner| inner.is("Identifier") && is_read_position(*inner) && !inner.ancestors().any(|ancestor| TYPE_CONTEXTS.contains(&ancestor.kind())))
         .collect()

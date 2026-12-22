@@ -40,15 +40,25 @@ function passOf(context: ErrorProneContext, modular: Modular): ErrorProneFamilie
   };
 }
 
+function retriedOnClassPath<T>(error: unknown, modular: boolean, retry: () => T): T {
+  if (!modular || isNoFittingJdk(error)) {
+    throw error;
+  }
+  return retry();
+}
+
 function created(context: ErrorProneContext, modular: boolean): ErrorProneFamilies {
   try {
     return passOf(context, modular);
   } catch (error) {
-    if (!modular || isNoFittingJdk(error)) {
-      throw error;
-    }
-    return passOf(context, 'all');
+    return retriedOnClassPath(error, modular, () => passOf(context, 'all'));
   }
+}
+
+function finishedAgain(context: ErrorProneContext): void {
+  const again = passOf(context, 'all');
+  runStepsTogether(again.families, { launch: moduleLaunch(engineLaunch({}, 'detached')) });
+  again.finish();
 }
 
 /**
@@ -75,12 +85,9 @@ export function errorProneFamilies(context: ErrorProneContext): ErrorProneFamili
         try {
           pass.finish();
         } catch (error) {
-          if (!modular || isNoFittingJdk(error)) {
-            throw error;
-          }
-          const again = passOf(context, 'all');
-          runStepsTogether(again.families, { launch: moduleLaunch(engineLaunch({}, 'detached')) });
-          again.finish();
+          retriedOnClassPath(error, modular, () => {
+            finishedAgain(context);
+          });
         }
       });
     },

@@ -1,11 +1,12 @@
 //! The questions `no-shadowed-spread-key` asks about a spread and the keys written beside it.
-use crate::typescript::rules::signatures::{Scope, unwrap};
+use crate::typescript::rules::signatures::Scope;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::types::tables::type_flags;
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const OPTIONS_SUFFIXES: [&str; 4] = ["Options", "Config", "Settings", "Props"];
 const NULLISH_WRAPPERS: &[&str] = &["ChainExpression", "TSNonNullExpression", "TSAsExpression"];

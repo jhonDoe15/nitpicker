@@ -1,11 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ancestorDirectories } from '../../../shared/filesystem.mts';
-import { readManifest } from '../../../languages/typescript/preset/eslint-config/scope-support.mts';
-import {
-  MINIMUM_NODE,
-  supportsRedirect,
-} from '../../../languages/typescript/typescript-api/api-redirect.mts';
 import { packageVersion } from '../../help/package-version.mts';
 import { PACKAGE_ROOT } from '../../tooling/tool-resolution.mts';
 import { describePackageManager } from '../detection/install-commands.mts';
@@ -19,6 +14,7 @@ import {
 } from './peer-pins.mts';
 import type { FoundVersion, VitestPeerTable } from './peer-pins.mts';
 import { satisfiesRange } from './version-range.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
 const PEER_DEPENDENCIES = 'peerDependencies';
 
@@ -34,9 +30,9 @@ type PeerOptions = {
 type ProjectTypeScript = { readonly version: unknown; readonly source: string };
 
 const ancestorsOf: (directory: string) => string[] = ancestorDirectories;
-const manifestOf: (projectRoot: string) => unknown = readManifest;
-const redirects: (versions: NodeJS.ProcessVersions) => boolean = supportsRedirect;
-const minimumNode: readonly number[] = MINIMUM_NODE;
+const manifestOf: (projectRoot: string) => unknown = typescriptRuntime.readManifest;
+const redirects: (versions: NodeJS.ProcessVersions) => boolean = typescriptRuntime.supportsRedirect;
+const minimumNode: readonly number[] = typescriptRuntime.MINIMUM_NODE;
 
 export type PeerNeeds = {
   readonly add: string[];

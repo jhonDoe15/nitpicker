@@ -44,7 +44,7 @@ export type ClasspathMetadata = {
   readonly groups: string[];
 };
 
-export type KeyLists = { readonly exact: string[]; readonly open: string[] };
+type KeyLists = { readonly exact: string[]; readonly open: string[] };
 
 export type ReferenceKeys = KeyLists & { readonly presence: string[] };
 

@@ -3,12 +3,12 @@
 use super::values::{is_url_constructor, quasi_text, source, string_value};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::{defs, is_function_node, resolve_constant};
-use crate::typescript::rules::signatures::{ASSERTION_FORMS, unwrap};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_runtime::production_runtime::first_token;
 use regex::Regex;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 const RULE: &str = "no-unresolved-relative-url";
 const LOCATION: &str = "A `Location` header may be a path (`/v2/file`). Resolve it against the request URL first: `new URL(location, requestUrl)`.";

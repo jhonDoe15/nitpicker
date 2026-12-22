@@ -233,7 +233,7 @@ jobs:
           mkdir -p reports/old-libc
           docker run --rm -v "$PWD:/work" -w /work \
             -v "$(dirname "$(dirname "$(command -v node)")"):/host-node:ro" \
-            -e "PATH=/usr/local/bin:/host-node/bin:/usr/bin:/bin" \
+            -e "PATH=/usr/local/bin:/host-node/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
             -e NO_COLOR=1 \
             "${{ matrix.image }}" sh -ec '
               ${{ matrix.prepare }}

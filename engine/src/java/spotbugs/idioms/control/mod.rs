@@ -10,15 +10,12 @@ use crate::engine::source::{named_children, parent};
 use crate::java::types::{expr::unwrap, scope::TYPE_DECLARATIONS};
 use lines::{jump_line, table};
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 mod lines;
 
 pub const USELESS: &str = "UCF_USELESS_CONTROL_FLOW";
 pub const NEXT_LINE: &str = "UCF_USELESS_CONTROL_FLOW_NEXT_LINE";
-
-fn parts(node: Node) -> Vec<Node> {
-    named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
 
 /// Whether javac writes no instruction for a statement, or only a jump to where the code after `statement`
 /// goes anyway (`allowed` is the switch, loop or labeled block a `break` may leave).
@@ -26,7 +23,7 @@ fn empty(context: &Context, statement: Option<Node>, allowed: Option<Node>, cont
     let Some(statement) = statement else { return true };
     match statement.kind() {
         ";" | "empty_statement" => true,
-        "block" => parts(statement).into_iter().all(|part| empty(context, Some(part), allowed, continued)),
+        "block" => code_children(statement).into_iter().all(|part| empty(context, Some(part), allowed, continued)),
         "local_variable_declaration" => crate::java::helpers::declarators(statement).iter().all(|declarator| declarator.child_by_field_name("value").is_none()),
         "if_statement" => match folds::fixed(context, statement.child_by_field_name("condition")) {
             Some(true) => empty(context, statement.child_by_field_name("consequence"), allowed, continued),
@@ -34,7 +31,7 @@ fn empty(context: &Context, statement: Option<Node>, allowed: Option<Node>, cont
             None => false,
         },
         "break_statement" => allowed.is_some_and(|target| break_reaches(context, statement, target)),
-        "continue_statement" => continued.is_some() && parts(statement).is_empty() && innermost_loop(statement) == continued,
+        "continue_statement" => continued.is_some() && code_children(statement).is_empty() && innermost_loop(statement) == continued,
         kind => TYPE_DECLARATIONS.contains(&kind),
     }
 }
@@ -45,9 +42,9 @@ pub fn writes_nothing(context: &Context, statement: Node) -> bool {
 }
 
 fn break_reaches(context: &Context, statement: Node, target: Node) -> bool {
-    match parts(statement).first() {
+    match code_children(statement).first() {
         Some(name) => target.kind() == "labeled_statement"
-            && parts(target).first().is_some_and(|label| context.text(*label) == context.text(*name)),
+            && code_children(target).first().is_some_and(|label| context.text(*label) == context.text(*name)),
         None => innermost_breakable(statement) == Some(target),
     }
 }
@@ -93,7 +90,7 @@ fn continuing_loop<'a>(context: &Context, statement: Node<'a>) -> Option<Node<'a
     if !fits || looped.child_by_field_name("body").is_none_or(|body| body.id() != holder.id() && body.id() != statement.id()) {
         return None;
     }
-    let after = holder.kind() == "block" && parts(holder).into_iter().skip_while(|part| part.id() != statement.id()).skip(1).any(|part| statement_start(context, part).is_some());
+    let after = holder.kind() == "block" && code_children(holder).into_iter().skip_while(|part| part.id() != statement.id()).skip(1).any(|part| statement_start(context, part).is_some());
     (!after).then_some(looped)
 }
 
@@ -101,8 +98,8 @@ fn continuing_loop<'a>(context: &Context, statement: Node<'a>) -> Option<Node<'a
 fn ending_switch<'a>(context: &Context, statement: Node<'a>) -> Option<Node<'a>> {
     let group = parent(statement).filter(|group| group.kind() == "switch_block_statement_group")?;
     let block = parent(group)?;
-    let last_group = parts(block).into_iter().filter(|part| part.kind() == "switch_block_statement_group").last()?;
-    let after = parts(group).into_iter().skip_while(|part| part.id() != statement.id()).skip(1).any(|part| statement_start(context, part).is_some());
+    let last_group = code_children(block).into_iter().filter(|part| part.kind() == "switch_block_statement_group").last()?;
+    let after = code_children(group).into_iter().skip_while(|part| part.id() != statement.id()).skip(1).any(|part| statement_start(context, part).is_some());
     (last_group.id() == group.id() && !after).then(|| parent(block)).flatten().filter(|switch| switched(*switch))
 }
 
@@ -121,7 +118,7 @@ fn exiting_loop<'a>(context: &Context, statement: Node<'a>) -> Option<Node<'a>> 
         holder
     } else {
         let looped = parent(holder).filter(|looped| holder.kind() == "block" && LOOPS.contains(&looped.kind()))?;
-        let after = parts(holder).into_iter().skip_while(|part| part.id() != statement.id()).skip(1).any(|part| statement_start(context, part).is_some());
+        let after = code_children(holder).into_iter().skip_while(|part| part.id() != statement.id()).skip(1).any(|part| statement_start(context, part).is_some());
         if after {
             return None;
         }
@@ -134,9 +131,9 @@ fn exiting_loop<'a>(context: &Context, statement: Node<'a>) -> Option<Node<'a>> 
 
 fn leaves_to(branch: Node, looped: Node) -> bool {
     match branch.kind() {
-        "break_statement" => parts(branch).is_empty() && innermost_breakable(branch) == Some(looped),
+        "break_statement" => code_children(branch).is_empty() && innermost_breakable(branch) == Some(looped),
         "block" => {
-            let inner = parts(branch);
+            let inner = code_children(branch);
             inner.len() == 1 && leaves_to(inner[0], looped)
         }
         _ => false,
@@ -150,7 +147,7 @@ fn away(context: &Context, statement: Node) -> bool {
     let Some(holder) = parent(statement) else { return false };
     match holder.kind() {
         "block" | "switch_block_statement_group" | "constructor_body" => {
-            let next = parts(holder).into_iter().skip_while(|part| part.id() != statement.id()).skip(1).filter(|part| part.kind() != "switch_label").find(|part| statement_start(context, *part).is_some() || matches!(part.kind(), "break_statement" | "continue_statement"));
+            let next = code_children(holder).into_iter().skip_while(|part| part.id() != statement.id()).skip(1).filter(|part| part.kind() != "switch_label").find(|part| statement_start(context, *part).is_some() || matches!(part.kind(), "break_statement" | "continue_statement"));
             match next {
                 Some(next) => matches!(next.kind(), "break_statement" | "continue_statement"),
                 None if holder.kind() == "block" => away(context, holder),
@@ -163,7 +160,7 @@ fn away(context: &Context, statement: Node) -> bool {
         }
         "labeled_statement" => away(context, holder),
         "switch_rule" => {
-            let last = parent(holder).and_then(|rules| parts(rules).into_iter().filter(|part| part.kind() == "switch_rule").last());
+            let last = parent(holder).and_then(|rules| code_children(rules).into_iter().filter(|part| part.kind() == "switch_rule").last());
             match last {
                 Some(last) if last.id() == holder.id() => parent(holder).and_then(parent).is_some_and(|switch| away(context, switch)),
                 _ => true,

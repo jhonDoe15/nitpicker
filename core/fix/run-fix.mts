@@ -1,6 +1,5 @@
 import { spawnSyncWithOutputFile } from '../tooling/output-file/output-file.mts';
 import { TOOL_TIMEOUT_MS } from '../../shared/processes/deadlines.mts';
-import { fixTypeScript } from '../../languages/typescript/fix/typescript-fix.mts';
 import { dryRun as untypedDryRun } from './dry-run/dry-run.mts';
 import {
   createJournal as untypedCreateJournal,
@@ -137,8 +136,7 @@ function fixOnce(options: RunOptions, writer: FixWriter): FixOutcome {
       options.executeFixCommand?.(invocation) ??
       spawnInvocation(invocation, options.spawnEnvironment),
   };
-  const fixer = languageFixer(presetOf(options.config));
-  return fixer === undefined ? fixTypeScript(settings) : fixer(settings);
+  return languageFixer(presetOf(options.config))(settings);
 }
 
 function rewroteAny(note: string, names: ReadonlySet<string>): boolean {

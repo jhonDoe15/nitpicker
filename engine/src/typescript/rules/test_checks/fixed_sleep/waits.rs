@@ -6,15 +6,12 @@ use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, imported_callee_name, property_name};
 use regex::Regex;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::is_identifier_in;
 
 const SET_TIMEOUT: &str = "setTimeout";
 const VITEST_OBJECTS: [&str; 2] = ["vi", "vitest"];
 static FIND_QUERY: LazyLock<Regex> = LazyLock::new(|| Regex::new("^find(?:All)?By[A-Z]").expect("find query"));
 static RENDER_CALL: LazyLock<Regex> = LazyLock::new(|| Regex::new("^(?:render|within$)").expect("render call"));
-
-fn is_identifier(node: Option<Node>, names: &[&str]) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && node.name().is_some_and(|name| names.contains(&name.as_ref())))
-}
 
 /// `isTickFlush`: no delay, or the literal `0`, only lets the callbacks already scheduled run.
 fn is_tick_flush(delay: Option<Node>) -> bool {
@@ -27,14 +24,14 @@ fn is_set_timeout(callee: Node) -> bool {
     }
     callee.is("MemberExpression")
         && !callee.flag("computed")
-        && is_identifier(callee.node("object"), &["globalThis", "window", "global"])
-        && is_identifier(callee.node("property"), &[SET_TIMEOUT])
+        && is_identifier_in(callee.node("object"), &["globalThis", "window", "global"])
+        && is_identifier_in(callee.node("property"), &[SET_TIMEOUT])
 }
 
 fn is_scheduler_wait(callee: Node, timer_promises: &ModuleBindings) -> bool {
     callee.is("MemberExpression")
         && !callee.flag("computed")
-        && is_identifier(callee.node("property"), &["wait"])
+        && is_identifier_in(callee.node("property"), &["wait"])
         && callee.node("object").and_then(|object| imported_callee_name(object, timer_promises)).as_deref() == Some("scheduler")
 }
 
@@ -54,11 +51,11 @@ fn single_expression(callback: Node) -> Option<Node> {
 
 fn resolves_later(argument: Option<Node>, resolve: &str) -> bool {
     let Some(argument) = argument else { return false };
-    if is_identifier(Some(argument), &[resolve]) {
+    if is_identifier_in(Some(argument), &[resolve]) {
         return true;
     }
     let body = single_expression(argument).filter(|body| body.is("CallExpression"));
-    body.is_some_and(|body| is_identifier(body.node("callee"), &[resolve]))
+    body.is_some_and(|body| is_identifier_in(body.node("callee"), &[resolve]))
 }
 
 fn calls_resolve_timeout(body: Node, resolve: &str) -> bool {
@@ -78,7 +75,7 @@ pub fn is_promise_executor_sleep(argument: Node, timer_promises: &ModuleBindings
         let Some(executor) = executor else { return false };
         let resolve = executor.list("params").first().copied().flatten().filter(|param| param.is("Identifier")).and_then(|param| param.name());
         let Some(resolve) = resolve else { return false };
-        return is_identifier(Some(callee), &["Promise"]) && executor.node("body").is_some_and(|body| calls_resolve_timeout(body, &resolve));
+        return is_identifier_in(Some(callee), &["Promise"]) && executor.node("body").is_some_and(|body| calls_resolve_timeout(body, &resolve));
     }
     if !argument.is("CallExpression") {
         return false;
@@ -86,7 +83,7 @@ pub fn is_promise_executor_sleep(argument: Node, timer_promises: &ModuleBindings
     if is_tick_flush(argument.list("arguments").first().copied().flatten()) {
         return false;
     }
-    is_identifier(Some(callee), &["sleep", "delay", "wait"])
+    is_identifier_in(Some(callee), &["sleep", "delay", "wait"])
         || imported_callee_name(callee, timer_promises).as_deref() == Some(SET_TIMEOUT)
         || is_scheduler_wait(callee, timer_promises)
 }
@@ -112,7 +109,7 @@ fn is_query_receiver(scopes: &Scopes, object: Node) -> bool {
     if object.is("Identifier") {
         return object.name().as_deref() == Some("screen") || is_render_result(scopes, object);
     }
-    object.is("CallExpression") && is_identifier(object.node("callee"), &["within"])
+    object.is("CallExpression") && is_identifier_in(object.node("callee"), &["within"])
 }
 
 /// `isUiWait`: `waitFor(...)` or a `find*By*` query of Testing Library.
@@ -121,7 +118,7 @@ pub fn is_ui_wait(scopes: &Scopes, call: Option<Node>) -> bool {
     let name = if callee.is("Identifier") { callee.name().map(|name| name.into_owned()) } else { property_name(Some(callee)) };
     let Some(name) = name else { return false };
     if name == "waitFor" {
-        let vitest = callee.is("MemberExpression") && is_identifier(callee.node("object"), &VITEST_OBJECTS);
+        let vitest = callee.is("MemberExpression") && is_identifier_in(callee.node("object"), &VITEST_OBJECTS);
         return callee.is("Identifier") || vitest;
     }
     if !FIND_QUERY.is_match(&name) {

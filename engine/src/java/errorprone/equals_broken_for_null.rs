@@ -12,6 +12,7 @@ use crate::engine::source::{children, named_children};
 use crate::java::types::expr::unwrap;
 use std::collections::HashSet;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 const MESSAGE: &str = "equals() implementation may throw NullPointerException when given null";
 
@@ -111,7 +112,7 @@ pub fn equals_broken_for_null(context: &Context, node: Node) {
         (false, true) => context.hand_back("EqualsBrokenForNull", node),
         (true, _) => {
             let name = parameter.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
-            let first = node.child_by_field_name("body").and_then(|body| super::nodes::statements(body).into_iter().next());
+            let first = node.child_by_field_name("body").and_then(|body| code_children(body).into_iter().next());
             let fixes: Vec<Fix> = first.map(|first| Fix::new().insert(first.start_byte(), format!("if ({name} == null) {{ return false; }}\n"))).into_iter().collect();
             context.report_fixed("EqualsBrokenForNull", node, name_position(node), MESSAGE, &fixes);
         }

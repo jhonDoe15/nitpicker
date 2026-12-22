@@ -1,8 +1,8 @@
 //! `secret-nodes.mts`: the dotted names of expressions, the keys of members and properties, the string parts an
 //! expression is built from, and the environment variable a value reads.
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const WRAPPERS: &[&str] =
     &["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion", "TSNonNullExpression", "ChainExpression", "AwaitExpression"];

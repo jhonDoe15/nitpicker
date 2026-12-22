@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isStrictRule } from '../../../typescript/preset/strict-rules.mts';
+import { isStrictRule } from '../../../../core/diff/comparison/snapshots/strict-rules.mts';
 import { PYTHON_RULES_IDS, RULES_TOOL } from '../../rules/rule-hints.mts';
 import { isPythonTouchedRule } from './touched-rules.mts';
 

@@ -1,9 +1,11 @@
 //! Module resolution as the TypeScript compiler does it for a bundler, the modules a file names, and a bounded walk
 //! over the files reachable from one. Shared by every check that follows imports.
+mod classify;
 mod compiler;
 mod named;
 mod side;
 
+pub use classify::{Resolution, is_builtin};
 pub use side::{note_unread, take_unread, with_side_parsed};
 
 use compiler::config::{self, Options};

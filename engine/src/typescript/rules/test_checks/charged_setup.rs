@@ -7,13 +7,10 @@ use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::root_name;
 use crate::typescript::rules::test_quality::runner_words::runner_word;
 use crate::typescript::rules::test_runtime::per_test::per_test_reports;
+use crate::typescript::rules::support::nodes::is_identifier;
 
 const RULE: &str = "no-first-test-charged-setup";
 const CHEAP_CALL_ROOTS: [&str; 12] = ["path", "Math", "Object", "JSON", "Array", "String", "Number", "Boolean", "Symbol", "BigInt", "Date", "URL"];
-
-fn is_named(node: Option<Node>, name: &str) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && node.name().as_deref() == Some(name))
-}
 
 fn operator(node: Node) -> Option<String> {
     node.text("operator").map(|operator| operator.into_owned())
@@ -31,7 +28,7 @@ fn is_module_level_mutable(scopes: &Scopes, identifier: Node) -> bool {
 
 fn is_nullish(node: Option<Node>) -> bool {
     let null = node.is_some_and(|node| node.is("Literal") && node.get("value") == Value::Null && node.text("raw").as_deref() == Some("null"));
-    null || is_named(node, "undefined")
+    null || is_identifier(node, "undefined")
 }
 
 fn compares_to_nullish(test: Node, name: &str, operators: &[&str]) -> bool {
@@ -39,18 +36,18 @@ fn compares_to_nullish(test: Node, name: &str, operators: &[&str]) -> bool {
         return false;
     }
     let (left, right) = (test.node("left"), test.node("right"));
-    (is_named(left, name) && is_nullish(right)) || (is_named(right, name) && is_nullish(left))
+    (is_identifier(left, name) && is_nullish(right)) || (is_identifier(right, name) && is_nullish(left))
 }
 
 fn is_empty_check(test: Node, name: &str) -> bool {
     if test.is("UnaryExpression") && operator(test).as_deref() == Some("!") {
-        return is_named(test.node("argument"), name);
+        return is_identifier(test.node("argument"), name);
     }
     compares_to_nullish(test, name, &["==", "==="])
 }
 
 fn is_present_check(test: Node, name: &str) -> bool {
-    is_named(Some(test), name) || compares_to_nullish(test, name, &["!=", "!=="])
+    is_identifier(Some(test), name) || compares_to_nullish(test, name, &["!=", "!=="])
 }
 
 fn returns(statement: Option<Node>) -> bool {
@@ -83,7 +80,7 @@ fn logical_memo_target(parent: Node) -> Option<Node> {
     let left = assignment.node("left").filter(|left| left.is("Identifier"))?;
     let memo = operator(assignment).as_deref() == Some("=")
         && matches!(operator(parent).as_deref(), Some("??" | "||"))
-        && is_named(parent.node("left"), &left.name()?);
+        && is_identifier(parent.node("left"), &left.name()?);
     memo.then_some(left)
 }
 

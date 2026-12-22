@@ -7,13 +7,13 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::handlers::walk::enclosing_function;
 use crate::typescript::rules::patterns::syntax::PickedOperands;
 use crate::typescript::rules::security_values::resolve_constant;
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_runtime::production_runtime::first_token;
 use crate::typescript::rules::urls::values::{last_name_of, source};
 use regex::Regex;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const RULE: &str = "no-slash-only-redirect-guard";
 const SLASH_ONLY: &str = "A target that starts with `/` can still be `//host` or `/\\host`, which browsers treat as another site. Resolve it against a fixed origin and compare the origin back (`new URL(value, base).origin === base`), or allow only exact paths.";

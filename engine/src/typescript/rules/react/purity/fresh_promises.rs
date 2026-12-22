@@ -4,10 +4,10 @@ use super::async_exports::export_is_async_function;
 use crate::typescript::resolve::Modules;
 use crate::typescript::rules::react::{is_function, name_of, references_of, string_of};
 use crate::typescript::rules::security_values::{defs, variable_of};
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use std::path::Path;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const TYPE_ASSERTIONS: [&str; 3] = ["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion"];
 const COMBINATORS: [&str; 4] = ["all", "allSettled", "race", "any"];

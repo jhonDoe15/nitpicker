@@ -1,22 +1,24 @@
 import type TypeScript from 'typescript';
+import { cachedValue } from '../../../../../shared/values/caching/cached-value.mts';
+import { type Boundary } from '../../../../../shared/conventions/spacing/spacing-boundary.mts';
 
-export type Shape =
-  | 'block'
-  | 'class'
-  | 'controlFlow'
-  | 'declareFunction'
-  | 'enum'
-  | 'function'
-  | 'if'
-  | 'import'
-  | 'interface'
-  | 'module'
-  | 'other'
-  | 'typeAlias'
-  | 'variable';
+const SHAPE = {
+  block: 'block',
+  class: 'class',
+  controlFlow: 'controlFlow',
+  declareFunction: 'declareFunction',
+  enum: 'enum',
+  function: 'function',
+  if: 'if',
+  import: 'import',
+  interface: 'interface',
+  module: 'module',
+  other: 'other',
+  typeAlias: 'typeAlias',
+  variable: 'variable',
+} as const;
 
-export type Boundary =
-  'afterBlock' | 'afterImports' | 'controlFlow' | 'declaration' | 'multilineBinding';
+export type Shape = (typeof SHAPE)[keyof typeof SHAPE];
 
 export type Statement = {
   readonly shape: Shape;
@@ -25,26 +27,28 @@ export type Statement = {
 };
 
 const DECLARATIONS = new Set<Shape>([
-  'class',
-  'function',
-  'declareFunction',
-  'enum',
-  'interface',
-  'module',
-  'typeAlias',
-  'variable',
+  SHAPE.class,
+  SHAPE.function,
+  SHAPE.declareFunction,
+  SHAPE.enum,
+  SHAPE.interface,
+  SHAPE.module,
+  SHAPE.typeAlias,
+  SHAPE.variable,
 ]);
 const BLOCK_ENDED = new Set<Shape>([
-  'block',
-  'class',
-  'controlFlow',
-  'enum',
-  'function',
-  'if',
-  'interface',
-  'module',
+  SHAPE.block,
+  SHAPE.class,
+  SHAPE.controlFlow,
+  SHAPE.enum,
+  SHAPE.function,
+  SHAPE.if,
+  SHAPE.interface,
+  SHAPE.module,
 ]);
-const COMPACT = new Set<Shape>(['typeAlias', 'variable']);
+const FUNCTIONS = new Set<Shape>([SHAPE.function, SHAPE.declareFunction]);
+const CONTROL_FLOW = new Set<Shape>([SHAPE.controlFlow, SHAPE.if]);
+const COMPACT = new Set<Shape>([SHAPE.typeAlias, SHAPE.variable]);
 
 type ShapeKinds = ReadonlyMap<TypeScript.SyntaxKind, Shape>;
 
@@ -53,40 +57,38 @@ const tables = new WeakMap<typeof TypeScript, ShapeKinds>();
 function shapeKinds(ts: typeof TypeScript): ShapeKinds {
   const { SyntaxKind: kind } = ts;
   return new Map<TypeScript.SyntaxKind, Shape>([
-    [kind.ClassDeclaration, 'class'],
-    [kind.EnumDeclaration, 'enum'],
-    [kind.InterfaceDeclaration, 'interface'],
-    [kind.ModuleDeclaration, 'module'],
-    [kind.TypeAliasDeclaration, 'typeAlias'],
-    [kind.VariableStatement, 'variable'],
-    [kind.ImportDeclaration, 'import'],
-    [kind.Block, 'block'],
-    [kind.IfStatement, 'if'],
-    [kind.DoStatement, 'controlFlow'],
-    [kind.ForInStatement, 'controlFlow'],
-    [kind.ForOfStatement, 'controlFlow'],
-    [kind.ForStatement, 'controlFlow'],
-    [kind.ReturnStatement, 'controlFlow'],
-    [kind.SwitchStatement, 'controlFlow'],
-    [kind.TryStatement, 'controlFlow'],
-    [kind.WhileStatement, 'controlFlow'],
+    [kind.ClassDeclaration, SHAPE.class],
+    [kind.EnumDeclaration, SHAPE.enum],
+    [kind.InterfaceDeclaration, SHAPE.interface],
+    [kind.ModuleDeclaration, SHAPE.module],
+    [kind.TypeAliasDeclaration, SHAPE.typeAlias],
+    [kind.VariableStatement, SHAPE.variable],
+    [kind.ImportDeclaration, SHAPE.import],
+    [kind.Block, SHAPE.block],
+    [kind.IfStatement, SHAPE.if],
+    [kind.DoStatement, SHAPE.controlFlow],
+    [kind.ForInStatement, SHAPE.controlFlow],
+    [kind.ForOfStatement, SHAPE.controlFlow],
+    [kind.ForStatement, SHAPE.controlFlow],
+    [kind.ReturnStatement, SHAPE.controlFlow],
+    [kind.SwitchStatement, SHAPE.controlFlow],
+    [kind.TryStatement, SHAPE.controlFlow],
+    [kind.WhileStatement, SHAPE.controlFlow],
   ]);
 }
 
 export function shapeOf(ts: typeof TypeScript, node: TypeScript.Node): Shape {
   if (ts.isFunctionDeclaration(node)) {
-    return node.body === undefined ? 'declareFunction' : 'function';
+    return node.body === undefined ? SHAPE.declareFunction : SHAPE.function;
   }
-  const known = tables.get(ts) ?? shapeKinds(ts);
-  tables.set(ts, known);
-  return known.get(node.kind) ?? 'other';
+  return cachedValue(tables, ts, shapeKinds).get(node.kind) ?? SHAPE.other;
 }
 
 function isOverloadPair(previous: Statement, next: Statement): boolean {
   return (
-    previous.shape === 'declareFunction' &&
+    previous.shape === SHAPE.declareFunction &&
     previous.name !== undefined &&
-    (next.shape === 'function' || next.shape === 'declareFunction') &&
+    FUNCTIONS.has(next.shape) &&
     next.name === previous.name
   );
 }
@@ -100,9 +102,14 @@ function declarationBoundary(
   next: Statement,
   commented: boolean,
 ): Boundary | undefined {
-  const declared = DECLARATIONS.has(previous.shape) || DECLARATIONS.has(next.shape);
-  const compact = isCompact(previous) && isCompact(next) && !commented;
-  return declared && !compact && !isOverloadPair(previous, next) ? 'declaration' : undefined;
+  const pair = [previous, next];
+  const bothCompact = pair.every(isCompact) && !commented;
+  const declared = pair.some(({ shape }) => DECLARATIONS.has(shape));
+  return declared && !bothCompact && !isOverloadPair(previous, next) ? 'declaration' : undefined;
+}
+
+function isImport({ shape }: Statement): boolean {
+  return shape === SHAPE.import;
 }
 
 function topLevelBoundary(
@@ -110,31 +117,33 @@ function topLevelBoundary(
   next: Statement,
   commented: boolean,
 ): Boundary | undefined {
-  if (previous.shape === 'import' || next.shape === 'import') {
-    return previous.shape === 'import' && next.shape !== 'import' ? 'afterImports' : undefined;
+  if ([previous, next].some(isImport)) {
+    return isImport(previous) && !isImport(next) ? 'afterImports' : undefined;
   }
   return declarationBoundary(previous, next, commented);
 }
 
 function isControlFlow({ shape }: Statement): boolean {
-  return shape === 'controlFlow' || shape === 'if';
+  return CONTROL_FLOW.has(shape);
 }
 
 function flowBoundary(previous: Statement, next: Statement): Boundary | undefined {
-  const guard = previous.shape === 'if' && !previous.multiline;
+  const guard = previous.shape === SHAPE.if && !previous.multiline;
   if (isControlFlow(next) && !guard) {
     return 'controlFlow';
   }
   return BLOCK_ENDED.has(previous.shape) && previous.multiline ? 'afterBlock' : undefined;
 }
 
+function isBinding({ shape, multiline }: Statement): boolean {
+  return shape === SHAPE.variable && multiline;
+}
+
 function nestedBoundary(previous: Statement, next: Statement): Boundary | undefined {
   if (isOverloadPair(previous, next)) {
     return undefined;
   }
-  const binding = (statement: Statement): boolean =>
-    statement.shape === 'variable' && statement.multiline;
-  return binding(previous) || binding(next) ? 'multilineBinding' : flowBoundary(previous, next);
+  return [previous, next].some(isBinding) ? 'multilineBinding' : flowBoundary(previous, next);
 }
 
 export function boundaryBetween(
@@ -142,9 +151,9 @@ export function boundaryBetween(
   next: Statement,
   { topLevel, commented }: { readonly topLevel: boolean; readonly commented: boolean },
 ): Boundary | undefined {
-  const top = topLevel ? topLevelBoundary(previous, next, commented) : undefined;
-  if (top !== undefined || (topLevel && previous.shape === 'import')) {
-    return top;
+  if (!topLevel) {
+    return nestedBoundary(previous, next);
   }
-  return nestedBoundary(previous, next);
+  const top = topLevelBoundary(previous, next, commented);
+  return top === undefined && !isImport(previous) ? nestedBoundary(previous, next) : top;
 }

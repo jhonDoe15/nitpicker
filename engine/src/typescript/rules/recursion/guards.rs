@@ -1,6 +1,6 @@
 //! `recursion/guards/guard-uses.mts`: the shared collections a recursion uses as re-entry guards, and the
 //! two rules built on them.
-use super::file_calls::{descendants, file_calls, is_module_level, is_recursive, method_call, FileFunction};
+use super::file_calls::{file_calls, is_module_level, is_recursive, method_call, FileFunction};
 use crate::typescript::rules::support::view::Node;
 use std::collections::{HashMap, HashSet};
 
@@ -35,7 +35,7 @@ fn field_name(node: Node) -> Option<String> {
 
 /// Names of module-level, class-field and `this.x = new ...` Set/Map guards.
 pub fn shared_guards(program: Node) -> HashSet<String> {
-    descendants(program).into_iter().filter_map(field_name).collect()
+    program.descendants().into_iter().filter_map(field_name).collect()
 }
 
 fn member_root(start: Node) -> Node {
@@ -51,7 +51,7 @@ fn member_root(start: Node) -> Node {
 pub fn keyed_uses<'v>(function: &FileFunction<'v>) -> Vec<GuardUse<'v>> {
     let Some(body) = function.node.node("body") else { return Vec::new() };
     let mut uses = Vec::new();
-    for node in descendants(body) {
+    for node in body.descendants() {
         let Some((receiver, method)) = method_call(node) else { continue };
         let first = node.list("arguments").into_iter().next().flatten();
         let root = first.and_then(|first| member_root(first).name());
@@ -64,7 +64,7 @@ pub fn keyed_uses<'v>(function: &FileFunction<'v>) -> Vec<GuardUse<'v>> {
 /// Names a function reads or writes through `name.x` or `this.name`.
 pub fn touched(function: &FileFunction) -> HashSet<String> {
     let Some(body) = function.node.node("body") else { return HashSet::new() };
-    descendants(body)
+    body.descendants()
         .into_iter()
         .filter(|node| node.is("MemberExpression") && !node.flag("computed"))
         .filter_map(|node| {
@@ -85,13 +85,13 @@ pub mod cache_after_guard_fallback {
     /// The nearest `if` whose test holds the call and whose consequent returns.
     fn returns_early<'v>(guard: &GuardUse<'v>) -> Option<Node<'v>> {
         let branch = guard.call.ancestors().find(|node| node.is("IfStatement"))?;
-        let in_test = branch.node("test").is_some_and(|test| descendants(test).contains(&guard.call));
-        let returns = branch.node("consequent").is_some_and(|consequent| descendants(consequent).iter().any(|node| node.is("ReturnStatement")));
+        let in_test = branch.node("test").is_some_and(|test| test.descendants().contains(&guard.call));
+        let returns = branch.node("consequent").is_some_and(|consequent| consequent.descendants().iter().any(|node| node.is("ReturnStatement")));
         (in_test && returns).then_some(branch)
     }
 
     fn marks_partial(function: &FileFunction) -> bool {
-        descendants(function.node).iter().any(|node| node.is("Identifier") && node.name().is_some_and(|name| {
+        function.node.descendants().iter().any(|node| node.is("Identifier") && node.name().is_some_and(|name| {
             let lowered = name.to_lowercase();
             PARTIAL_MARKS.iter().any(|mark| lowered.contains(mark))
         }))

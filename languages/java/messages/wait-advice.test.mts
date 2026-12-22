@@ -4,7 +4,7 @@ import { withWaitAdvice } from './wait-advice.mts';
 import { applyRuleMessages } from './rule-messages.mts';
 import { exceptionHint } from '../../../shared/rules/exceptions.mts';
 import { defined } from '../builds/test-support/defined.mts';
-import { temporaryProjectMaker } from '../__tests__/temporary-roots.mts';
+import { temporaryProjectMaker } from '../../../core/test-support/temporary-roots.mts';
 
 const hintFor: (rule: string, path: string) => string = exceptionHint;
 

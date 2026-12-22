@@ -3,6 +3,7 @@ use super::{is_costly_pure_looking, is_fs_call, is_settled, Tokens};
 use crate::typescript::rules::repeated_work::plain;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use crate::engine::nodes::highest;
 
 const SPINE_UNARY: &[&str] = &["!", "typeof", "-", "+", "void"];
 const EQUALITY: &[&str] = &["===", "!==", "==", "!="];
@@ -79,13 +80,8 @@ fn is_nullish(node: Node) -> bool {
 }
 
 fn wrapped(call: Node) -> Node {
-    let mut current = call;
-    while let Some(parent) = current.parent().filter(|parent| WRAPPERS.contains(&parent.kind())) {
-        current = parent;
-    }
-    current
+    highest(call, Node::parent, |parent, _| WRAPPERS.contains(&parent.kind()))
 }
-
 fn compares_itself(node: Node, call: Node) -> bool {
     let outer = wrapped(call);
     if node.is("BinaryExpression") {

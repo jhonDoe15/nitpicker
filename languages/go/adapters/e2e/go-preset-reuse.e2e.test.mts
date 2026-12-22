@@ -3,11 +3,11 @@ import {
   commitBranch,
   createWorkspace,
   gate,
-  goRepository,
+  committedRepository,
   newFindings,
   removeWorkspace,
   toolErrors,
-} from './test-support/go-e2e-support.mts';
+} from '../../../../core/test-support/gate-repository.mts';
 import { BILLING_EDITED, COPIED_FILES, REUSE_FILES } from './test-support/go-reuse-fixtures.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
 
@@ -21,9 +21,9 @@ describe.skipIf(!goE2eEnabled)('Go preset copies across packages end to end', ()
   let copied: string;
   beforeAll(() => {
     workspace = createWorkspace();
-    single = goRepository(workspace, REUSE_FILES);
+    single = committedRepository(workspace, REUSE_FILES);
     commitBranch(single, 'copied', COPIED_FILES);
-    copied = goRepository(workspace, { ...REUSE_FILES, ...COPIED_FILES });
+    copied = committedRepository(workspace, { ...REUSE_FILES, ...COPIED_FILES });
     commitBranch(copied, 'drifted', { 'internal/billing/total.go': BILLING_EDITED });
   });
   afterAll(() => {

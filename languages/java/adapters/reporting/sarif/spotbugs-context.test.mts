@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { findingsOf } from '../../typed/java-values.mts';
 import { sarifFindings } from './sarif-reports.mts';
+import type { SarifResult } from '../../jpa/jpa-types.mts';
+import { withSpotbugsSourceContext } from './spotbugs-context.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-context-');
 const THROW = 'CT_CONSTRUCTOR_THROW';
+const GONE_KOTLIN = 'src/Gone.kt';
 
 type Site = readonly [string, string, string];
 
@@ -152,4 +155,49 @@ describe('SpotBugs source context', () => {
       ).toStrictEqual(['Data.names']);
     },
   );
+
+  it('keeps findings whose source file is missing', () => {
+    const projectRoot = projectWith({ 'README.md': '' });
+    const result = (uri: string, ruleId: string, subject: string, field: string): SarifResult => ({
+      ruleId,
+      message: { arguments: [subject, field] },
+      locations: [{ physicalLocation: { artifactLocation: { uri } } }],
+    });
+    const log = {
+      runs: [
+        {
+          results: [
+            result('src/Gone.java', THROW, 'p.Gone', 'new p.Gone()'),
+            result(GONE_KOTLIN, 'EI_EXPOSE_REP', 'p.Gone.getItems()', 'Gone.items'),
+            result(GONE_KOTLIN, 'EI_EXPOSE_REP', 'p.Gone.getItems()', 'Gone.'),
+            {
+              ...result(GONE_KOTLIN, 'EI_EXPOSE_REP', 'p.Gone.getItems()', ''),
+              message: { arguments: ['p.Gone.getItems()'] },
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(withSpotbugsSourceContext(log, projectRoot)).toStrictEqual(log);
+  });
+
+  it('keeps Kotlin properties without a declared type', () => {
+    const source = 'class Holder { val items = listOf("a")\n val tags: Set<String> = setOf() }';
+
+    expect(
+      reported('src/Holder.kt', source, [
+        ['EI_EXPOSE_REP', 'p.Holder.getItems()', 'Holder.items'],
+        ['EI_EXPOSE_REP', 'p.Holder.getTags()', 'Holder.tags'],
+      ]),
+    ).toStrictEqual(['Holder.items']);
+  });
+
+  it('names a managed class after its own name when no nesting chain was recorded', () => {
+    const source = 'import org.springframework.stereotype.Component;\n@Component Odd.class Hidden';
+
+    expect(reported('src/Odd.java', source, [[THROW, 'p.Hidden', 'new p.Hidden()']])).toStrictEqual(
+      [],
+    );
+  });
 });

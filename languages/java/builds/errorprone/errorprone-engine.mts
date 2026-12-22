@@ -132,7 +132,7 @@ function startDiagnostics(file: string, setting: Setting): () => EngineDiagnosti
   return () => diagnosticsFrom(collect(), chosen, setting);
 }
 
-export function recordedWhole(
+function recordedWhole(
   plan: ErrorProneEnginePlan,
   { reason, planFile }: { reason: string; planFile: string },
   log: ErrorProneHooks['log'],

@@ -4,6 +4,7 @@ use super::{Found, Place};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::{accessor, string_literal};
 use serde_json::Value as Json;
+use crate::engine::nodes::highest;
 
 const PROMISE_CHAIN_METHODS: [&str; 3] = ["catch", "finally", "then"];
 /// Jest's `getParentIfThenified` knows `then` and `catch` only.
@@ -30,13 +31,8 @@ fn plural(value: f64) -> &'static str {
 }
 
 fn top_most_member(node: Node) -> Node {
-    let mut top = node;
-    while let Some(parent) = top.parent().filter(|parent| parent.is("MemberExpression")) {
-        top = parent;
-    }
-    top
+    highest(node, Node::parent, |parent, _| parent.is("MemberExpression"))
 }
-
 /// `findTopMostMatcherCallExpression`.
 fn top_most_matcher_call(node: Node) -> Node {
     let mut current = node;

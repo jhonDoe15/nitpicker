@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { readZipOrFailure } from '../../../../shared/archives/zip-entries.mts';
-import { classFiles, constantPoolStrings } from './class-file.mts';
+import { classFiles, constantPoolStrings } from '../class-file/class-file.mts';
 
 const CLASS_NAME = /[A-Za-z_$][\w$]*(?:\/[\w$]+)+/gu;
 const DESCRIPTOR_TYPE = 'L';

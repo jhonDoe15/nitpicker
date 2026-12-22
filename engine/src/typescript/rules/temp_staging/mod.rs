@@ -7,7 +7,6 @@ mod type_roots;
 
 use crate::typescript::rules::handlers::walk::enclosing_function;
 use crate::typescript::rules::patterns::syntax::callee_name_of;
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
@@ -15,6 +14,7 @@ use std::collections::HashSet;
 
 pub use staged_modules::check as require_staged_parent_node_modules;
 pub use type_roots::check as require_moved_tsconfig_type_roots;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const MAX_DEPTH: usize = 8;
 const MAX_RESOLVE_DEPTH: usize = 8;

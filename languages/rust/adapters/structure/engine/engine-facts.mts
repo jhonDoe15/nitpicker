@@ -122,7 +122,7 @@ export function engineUnits(
     return source === undefined
       ? []
       : nearDuplicateUnits.filter(
-          (unit) => !isTestLine(source, unit.start) && !inTestFunction(functions, file, unit),
+          (unit) => !(isTestLine(source, unit.start) || inTestFunction(functions, file, unit)),
         );
   });
 }

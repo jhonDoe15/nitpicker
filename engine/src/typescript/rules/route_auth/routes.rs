@@ -6,6 +6,7 @@ use crate::typescript::rules::writes::imports::ImportedBinding;
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const HTTP_METHODS: [&str; 8] = ["get", "post", "put", "patch", "delete", "all", "options", "head"];
 const ROUTER_MODULES: [&str; 6] = ["express", "fastify", "koa-router", "@koa/router", "restify", "hono"];
@@ -71,16 +72,8 @@ fn middleware_in(argument: Node) -> Vec<String> {
 }
 
 fn unwrap_expression(node: Node) -> Node {
-    let mut current = node;
-    while WRAPPERS.contains(&current.kind()) {
-        match current.node("expression") {
-            Some(inner) => current = inner,
-            None => break,
-        }
-    }
-    current
+    unwrap(node, &WRAPPERS)
 }
-
 fn root_identifier(expression: Node) -> Option<Node> {
     let mut current = unwrap_expression(expression);
     while let Some(object) = Some(unwrap_expression(current)).filter(|inner| inner.is("MemberExpression")).and_then(|inner| inner.node("object")) {

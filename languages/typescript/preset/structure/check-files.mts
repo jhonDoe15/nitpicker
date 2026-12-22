@@ -70,5 +70,11 @@ export const STRUCTURE_CHECK_FILES = [
   'shared/rules/reuse/reuse-finding.mjs',
   'shared/rules/reuse/sibling-copy-edits.mjs',
   'shared/rules/reuse/token-similarity.mjs',
+  'shared/project-rules/families/family-rules.mjs',
+  'shared/rules/families/family-findings.mjs',
+  'shared/rules/families/parallel/member-keys.mjs',
+  'shared/rules/families/parallel/parallel-modules.mjs',
+  'shared/rules/families/tables/key-tables.mjs',
+  'shared/rules/families/tables/repeated-key-tables.mjs',
   'shared/paths/glob.mjs',
 ];

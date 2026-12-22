@@ -27,5 +27,5 @@ function presetAt({ currentProjectRoot, configOverlay }: ProjectAt): ProjectPres
  */
 export function withProjectLanguage<T>(project: ProjectAt, run: () => T): T | Promise<Awaited<T>> {
   const found = presetAt(project);
-  return withLanguages(['preset' in found ? found.preset : undefined], run);
+  return withLanguages('preset' in found ? [found.preset] : [], run);
 }

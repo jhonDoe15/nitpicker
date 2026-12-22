@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { type Dirent, lstatSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { insideFolder } from '../../paths/contained-path.mts';
 import { byText } from '../../text-order/by-text.mts';
 
 export const RUN_FILE_PREFIX = '.nitpicker-diff-';
@@ -20,11 +21,7 @@ type Listed = { readonly entries: string[] } | { readonly kind: 'unreadable' };
 
 function kindOf(base: string, entry: Dirent): string {
   if (entry.isDirectory()) {
-    const full = path.resolve(base, entry.name);
-    if (!full.startsWith(base + path.sep)) {
-      return 'o';
-    }
-    return `d${String(lstatSync(full, { bigint: true }).ino)}:`;
+    return `d${String(lstatSync(insideFolder(base, entry.name, 'folder entry'), { bigint: true }).ino)}:`;
   }
   if (entry.isSymbolicLink()) {
     return 'l';

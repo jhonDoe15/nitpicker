@@ -5,7 +5,7 @@ import type { Analyzer } from '../../../shared/values/analyzers.mts';
 import { fieldOf, listOf } from '../../../shared/values/readers.mts';
 import { loadLanguages } from '../../languages/language-table.mts';
 
-await loadLanguages(['java', 'python', 'go']);
+await loadLanguages(['typescript', 'java', 'python', 'go']);
 
 const { createGitRepository } = useGitFixtures();
 

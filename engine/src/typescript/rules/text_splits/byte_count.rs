@@ -8,6 +8,7 @@ use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::SPACE;
 use regex::Regex;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::unparenthesized_type;
 
 const RULE: &str = "no-string-length-as-byte-count";
 const MESSAGE: &str = "`string.length` counts UTF-16 code units, not bytes, so non-ASCII text passes this byte limit or a chunk splits a multi-byte character. Measure with `Buffer.byteLength(text, \"utf8\")` and slice the encoded bytes instead of the string.";
@@ -63,19 +64,11 @@ fn is_text_literal(node: Node) -> bool {
     plain.is("TemplateLiteral") || (plain.is("Literal") && matches!(plain.get("value"), Value::Text(..)))
 }
 
-/// typescript-estree drops the parentheses around a type; the engine's view keeps them.
-fn unparenthesized(mut node: Node) -> Node {
-    while let Some(inner) = node.node("typeAnnotation").filter(|_| node.is("TSParenthesizedType")) {
-        node = inner;
-    }
-    node
-}
-
 fn annotated_as_string<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> bool {
     let definitions = defs(scopes, identifier);
     let Some(definition) = definitions.first() else { return false };
     let name = definition.name;
-    let annotation = name.node("typeAnnotation").filter(|_| name.is("Identifier")).and_then(|annotation| annotation.node("typeAnnotation")).map(unparenthesized);
+    let annotation = name.node("typeAnnotation").filter(|_| name.is("Identifier")).and_then(|annotation| annotation.node("typeAnnotation")).map(unparenthesized_type);
     if let Some(annotation) = annotation {
         return annotation.is("TSStringKeyword");
     }

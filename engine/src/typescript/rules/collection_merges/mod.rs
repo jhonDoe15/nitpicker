@@ -2,10 +2,10 @@
 //! plugin, whether a variable is declared as a map or record of collections.
 pub mod replacing_merge;
 
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const COLLECTIONS: &[&str] = &["Array", "Map", "ReadonlyArray", "ReadonlyMap", "ReadonlySet", "Record", "Set"];
 const KEYED: &[&str] = &["Map", "ReadonlyMap", "Record"];

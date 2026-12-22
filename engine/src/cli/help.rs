@@ -55,6 +55,12 @@ nitpicker-engine rust <folder or file>... [flags]
   --out <file>
   --format json|sarif         the findings report (default) or SARIF 2.1.0
   folders named `target`, `node_modules` and hidden folders are not walked"),
+    public("structure", "the structure facts of one language's files", "\
+nitpicker-engine structure --language java|rust|typescript <the flags of that language's structure command>
+  the same run as java-structure, rust-structure or typescript-structure"),
+    public("reuse", "the reuse facts (near-duplicate units, and definitions and imports where the language has them) of one language's files", "\
+nitpicker-engine reuse --language java|rust|typescript <the flags of that language's reuse command>
+  the same run as java-reuse, rust-reuse or typescript-reuse"),
     public("rust-structure", "the structure facts of each Rust fn", "\
 nitpicker-engine rust-structure <folder>... | --files <list> [--out <file>]
   {summary, functions: [{source, function, start, end, lines, parameters, statements, maxControlNesting,
@@ -133,10 +139,12 @@ nitpicker-engine java-design-facts --out <file> --project <folder> --files <list
 nitpicker-engine typescript-gather-sources --request <file> --out <file>"),
     internal("typescript-knip-plugins", "knip's plugin inputs of a workspace", "\
 nitpicker-engine typescript-knip-plugins --dir <workspace> [--config <file>] [--production]"),
+    internal("typescript-knip-installed", "knip's host dependencies, installed binaries and bundled types of a workspace", "\
+nitpicker-engine typescript-knip-installed --dir <workspace> [--production]"),
     internal("typescript-knip-unused-files", "knip's unused files of a workspace", "\
 nitpicker-engine typescript-knip-unused-files --dir <workspace> [--config <file>] [--production]"),
     internal("typescript-knip-unused-exports", "knip's unused exports, types, enum members and duplicates of a workspace", "\
-nitpicker-engine typescript-knip-unused-exports --dir <workspace> [--config <file>]"),
+nitpicker-engine typescript-knip-unused-exports --dir <workspace> [--config <file>] [--imports]"),
     internal("typescript-knip-script-inputs", "knip's inputs of manifest scripts, one request per stdin line", "\
 nitpicker-engine typescript-knip-script-inputs < requests"),
     internal("typescript-knip-load", "knip's load of config files, one path per stdin line", "\

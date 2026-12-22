@@ -4,7 +4,7 @@ import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { javaCommand } from '../maven-command.mts';
 import { runJava } from '../programs/java-command.mts';
 import { javaFiles } from '../maven-lint.mts';
-import { classFiles } from '../../builds/classes/class-file.mts';
+import { classFiles } from '../../builds/class-file/class-file.mts';
 import { runPermits } from '../../builds/classes/class-permits.mts';
 import { runJavacLint } from '../../builds/lint/javac-lint-runner.mts';
 import { runDependencies } from './maven-dependencies.mts';

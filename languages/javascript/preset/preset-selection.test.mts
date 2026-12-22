@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../shared/paths/checkout-module.mts';
 import { loadLanguages } from '../../../core/languages/language-table.mts';
 
-await loadLanguages(['java', 'python', 'go']);
+await loadLanguages(['typescript', 'java', 'python', 'go']);
 
 type Layout = ProjectLayout & {
   readonly unitTestGlobs: readonly string[];

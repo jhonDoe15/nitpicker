@@ -1,5 +1,4 @@
 //! Where javac puts lines in a method's line table, for the jumps of useless control flow.
-use super::parts;
 use crate::engine::source::{named_children, parent};
 use crate::java::spotbugs::Context;
 use crate::java::spotbugs::classes::lines::statement_start;
@@ -8,6 +7,7 @@ use crate::java::types::expr::Binding;
 use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::enclosing_types;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 /// The line table of the method as (place in code order, line): each statement's first instruction, each call
 /// at its `(`, loop tests, catch clauses, and the code javac writes after a body: a `for` update, the jump back of
@@ -40,10 +40,10 @@ pub fn table(context: &Context, method: &Compiled) -> Vec<(usize, usize)> {
             "synchronized_statement" => lines.extend(body.map(|body| (body.end_byte(), end_line(body)))),
             "try_statement" | "try_with_resources_statement" => {
                 let Some(body) = body else { continue };
-                let finally = parts(node).into_iter().find(|part| part.kind() == "finally_clause").and_then(|clause| parts(clause).into_iter().find(|part| part.kind() == "block"));
-                let catches: Vec<Node> = parts(node).into_iter().filter(|part| part.kind() == "catch_clause").collect();
+                let finally = code_children(node).into_iter().find(|part| part.kind() == "finally_clause").and_then(|clause| code_children(clause).into_iter().find(|part| part.kind() == "block"));
+                let catches: Vec<Node> = code_children(node).into_iter().filter(|part| part.kind() == "catch_clause").collect();
                 if let Some(finally) = finally {
-                    let first = parts(finally).into_iter().find_map(|part| statement_start(context, part));
+                    let first = code_children(finally).into_iter().find_map(|part| statement_start(context, part));
                     lines.extend(first.map(|line| (body.end_byte(), line)));
                     lines.push((finally.end_byte(), end_line(finally)));
                 } else if kind == "try_with_resources_statement" || !catches.is_empty() {
@@ -65,7 +65,7 @@ pub fn table(context: &Context, method: &Compiled) -> Vec<(usize, usize)> {
         _ => None,
     };
     if let Some(body) = body {
-        let ends = parts(body).last().is_some_and(|last| matches!(last.kind(), "return_statement" | "throw_statement"));
+        let ends = code_children(body).last().is_some_and(|last| matches!(last.kind(), "return_statement" | "throw_statement"));
         if !ends {
             lines.push((body.end_byte(), end_line(body)));
         }

@@ -1,5 +1,5 @@
 import { readSlowTestFindings } from '../slow-tests.mts';
-import { temporaryProjectMaker } from '../../../__tests__/temporary-roots.mts';
+import { temporaryProjectMaker } from '../../../../../core/test-support/temporary-roots.mts';
 
 export type Files = Readonly<Record<string, string>>;
 

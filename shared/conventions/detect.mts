@@ -13,6 +13,25 @@ function isPinned(pinned: Readonly<Record<string, unknown>>, id: string): boolea
   return Object.hasOwn(pinned, id) && pinned[id] !== undefined;
 }
 
+type Candidates = {
+  readonly measured: readonly Convention[];
+  readonly source: ConventionSource | undefined;
+  readonly excluded: readonly { test(file: string): boolean }[];
+};
+
+function candidatesOf(
+  { measured, source, excluded }: Candidates,
+  options: { readonly unreadable?: true },
+): string[] {
+  if (measured.length === 0) {
+    return [];
+  }
+  if (source === undefined) {
+    throw new TypeError('detectConventions needs a source to measure conventions');
+  }
+  return source.paths(options).filter((file) => !excluded.some((glob) => glob.test(file)));
+}
+
 export function detectConventions({
   definitions,
   source,
@@ -28,18 +47,10 @@ export function detectConventions({
 }): Record<string, DetectedEntry> {
   const measured = definitions.filter((definition) => !isPinned(pinned, definition.id));
   const excluded = exclude.map((glob) => globMatcher(glob));
-  function candidatesOf(options: { readonly unreadable?: true }): string[] {
-    if (measured.length === 0) {
-      return [];
-    }
-    if (source === undefined) {
-      throw new TypeError('detectConventions needs a source to measure conventions');
-    }
-    return source.paths(options).filter((file) => !excluded.some((glob) => glob.test(file)));
-  }
-  const readable = candidatesOf({});
+  const pool = { measured, source, excluded };
+  const readable = candidatesOf(pool, {});
   const named = measured.some(({ nameOnly }) => nameOnly === true)
-    ? candidatesOf({ unreadable: true })
+    ? candidatesOf(pool, { unreadable: true })
     : [];
   const samples = new Map(
     measured.map((definition): [string, string[]] => [
@@ -59,7 +70,11 @@ export function detectConventions({
       definition.id,
       isPinned(pinned, definition.id)
         ? { choice: pinned[definition.id], source: 'pinned', counts: {} }
-        : detectedEntry(definition, samples.get(definition.id) ?? [], counted.get(definition.id)),
+        : detectedEntry(
+            definition,
+            textsOf(samples.get(definition.id)),
+            counted.get(definition.id),
+          ),
     ]),
   );
 }
@@ -119,14 +134,18 @@ function countOption({ definition, counts }: Tally, { file, text, times }: Count
       ? undefined
       : definition.measure?.(text, file);
   if (typeof option === 'string' && option in counts) {
-    counts[option] = (counts[option] ?? 0) + times;
+    addTimes(counts, option, times);
   }
+}
+
+function addTimes(counts: Counts, name: string, times: number): void {
+  counts[name] = (counts[name] ?? 0) + times;
 }
 
 function countNames({ definition, counts }: Tally, { file, text, times }: Counted): void {
   const names = text === undefined ? [] : textsOf(definition.measure?.(text, file));
   for (const name of new Set(names)) {
-    counts[name] = (counts[name] ?? 0) + times;
+    addTimes(counts, name, times);
   }
 }
 
@@ -150,7 +169,7 @@ function countedConventions(
 ): Map<string, Counts> {
   const tallies = measured.map((definition): Tally => ({
     definition,
-    occurrences: occurrenceCounts(samples.get(definition.id) ?? []),
+    occurrences: occurrenceCounts(textsOf(samples.get(definition.id))),
     counts: startingCounts(definition),
   }));
   const files = [

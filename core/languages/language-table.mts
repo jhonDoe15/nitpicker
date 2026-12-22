@@ -1,28 +1,36 @@
+import {
+  PRESET_DESCRIPTORS,
+  isPresetId,
+  type LanguageId,
+} from '../../shared/languages/presets.mts';
 import type { LanguageEntry, LanguageModule } from './language-entry.mts';
 
 type Loader = () => Promise<LanguageModule>;
 
-const LOADERS: Readonly<Record<string, Loader>> = {
+const LOADERS: Readonly<Partial<Record<LanguageId, Loader>>> = {
   java: () => import('../../languages/java/entry.mts'),
   python: () => import('../../languages/python/entry.mts'),
   go: () => import('../../languages/go/entry.mts'),
   rust: () => import('../../languages/rust/entry.mts'),
+  typescript: () => import('../../languages/typescript/entry.mts'),
 };
 
-const LANGUAGE_OF_PRESET: Readonly<Record<string, string>> = {
-  java: 'java',
-  kotlin: 'java',
-  python: 'python',
-  go: 'go',
-  rust: 'rust',
-};
+/** The preset a config that names none runs. */
+export const DEFAULT_PRESET = 'typescript';
+
+function hasLoader(language: string): language is LanguageId {
+  return Object.hasOwn(LOADERS, language);
+}
 
 const loaded = new Map<string, LanguageEntry>();
 
-function languageOfPreset(preset: string | undefined): string | undefined {
-  return preset !== undefined && Object.hasOwn(LANGUAGE_OF_PRESET, preset)
-    ? LANGUAGE_OF_PRESET[preset]
-    : undefined;
+function languageOfPreset(requested: string | undefined): string | undefined {
+  const preset = requested ?? DEFAULT_PRESET;
+  if (!isPresetId(preset)) {
+    return undefined;
+  }
+  const { language } = PRESET_DESCRIPTORS[preset];
+  return hasLoader(language) ? language : undefined;
 }
 
 function missingLanguages(presets: readonly (string | undefined)[]): string[] {
@@ -30,7 +38,7 @@ function missingLanguages(presets: readonly (string | undefined)[]): string[] {
   return [...new Set(languages)].filter((language) => !loaded.has(language));
 }
 
-/** Whether a preset can run now: core runs it, or its language is loaded. */
+/** Whether a preset can run now: its language is loaded, or it names no language. */
 export function presetReady(preset: string | undefined): boolean {
   return missingLanguages([preset]).length === 0;
 }
@@ -46,8 +54,9 @@ export async function loadLanguages(presets: readonly (string | undefined)[]): P
 }
 
 /**
- * The entry of a preset's language, or undefined for a preset that core runs itself. A language
- * that was not loaded first (withLanguages, loadLanguages) throws, as its code is not imported.
+ * The entry of a preset's language (no preset means typescript), or undefined for a name that is no
+ * preset. A language that was not loaded first (withLanguages, loadLanguages) throws, as its code is
+ * not imported.
  */
 export function languageEntry(preset: string | undefined): LanguageEntry | undefined {
   const language = languageOfPreset(preset);
@@ -78,6 +87,17 @@ export function withLanguages<T>(
   return missingLanguages(presets).length === 0 ? run() : afterLoading(presets, run);
 }
 
+/**
+ * Runs a diff run once its presets' languages are loaded, and the default preset's too: a base
+ * config that names no preset falls back to it.
+ */
+export function withRunLanguages<T>(
+  presets: readonly (string | undefined)[],
+  run: () => T,
+): T | Promise<Awaited<T>> {
+  return withLanguages([...presets, DEFAULT_PRESET], run);
+}
+
 /** The entries of the loaded languages, in a fixed order. */
 export function loadedEntries(): LanguageEntry[] {
   return Object.keys(LOADERS).flatMap((language) => {
@@ -86,7 +106,7 @@ export function loadedEntries(): LanguageEntry[] {
   });
 }
 
-/** Loads every language that core loads lazily, for tools and tests that run any preset. */
+/** Loads every language, for tools and tests that run any preset. */
 export async function loadAllLanguages(): Promise<void> {
   await loadLanguages(Object.keys(LOADERS));
 }

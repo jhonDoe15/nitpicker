@@ -1,9 +1,9 @@
 //! The source forms that list some members of a union: `===` comparisons, `includes` on a literal list,
 //! `has` on a new `Set` of literals, and a `switch` that returns a boolean.
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::view::{Node, Value};
 
 pub use crate::typescript::rules::typed::unions::Literal;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const MINIMUM_ELEMENTS: usize = 2;
 const TYPE_ASSERTIONS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion"];

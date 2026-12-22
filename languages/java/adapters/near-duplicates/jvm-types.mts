@@ -1,23 +1,15 @@
 import type { Node } from 'web-tree-sitter';
+import type {
+  Converted,
+  PlacedNode,
+  ShapeNode,
+} from '../../../../shared/near-duplicates/tree-sitter/shape-types.mts';
 
-export type ShapeFields = {
-  readonly kind: string;
-  readonly value?: string | undefined;
-  readonly binding?: string;
-  readonly literal?: string;
-  readonly text?: string;
-  readonly unstable?: true;
-};
-
-export type ShapeNode = ShapeFields & {
-  readonly children: readonly ShapeNode[];
-  readonly start?: number;
-  readonly end?: number;
-};
-
-export type PlacedNode = ShapeNode & { readonly start: number; readonly end: number };
-
-export type Converted = ShapeNode | readonly ShapeNode[];
+export type {
+  Converted,
+  PlacedNode,
+  ShapeNode,
+} from '../../../../shared/near-duplicates/tree-sitter/shape-types.mts';
 
 export type FileScope = {
   readonly imported: ReadonlyMap<string, string>;

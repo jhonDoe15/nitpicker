@@ -66,6 +66,7 @@
   "files": [
     "core/**/*.mjs",
     "shared/**/*.mjs",
+    "core/tooling/tree-sitter/grammar/*",
     "shared/reference/rules/*.json",
     "languages/**",
     "engine/bin/**",
@@ -82,6 +83,8 @@
     "!shared/reference/build/**",
     "!shared/reference/checks/**",
     "!languages/*/reference/**",
+    "!languages/*/reference-source.mjs",
+    "!core/languages/reference-sources.mjs",
     "!languages/python/ruff/ruff-rules.json",
     "core/init/templates/*.yml",
     "docs/agents-snippet.md",

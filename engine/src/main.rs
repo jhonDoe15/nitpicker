@@ -51,6 +51,8 @@ fn run(command: &str, rest: &[String]) {
     match command {
         "java" => cli::java::run(rest),
         "rust" => rust::cli::run(rest),
+        "structure" => cli::facts::structure(rest),
+        "reuse" => cli::facts::reuse(rest),
         "rust-structure" => rust::cli::structure(rest),
         "rust-reuse" => rust::cli::reuse(rest),
         "typescript-lint" => cli::typescript::lint(rest),
@@ -82,6 +84,7 @@ fn run(command: &str, rest: &[String]) {
         "typescript-estree" => cli::typescript::estree(rest),
         "typescript-gather-sources" => typescript::imports::gather::run(rest),
         "typescript-knip-plugins" => typescript::knip::run(rest),
+        "typescript-knip-installed" => typescript::knip::installed::run(rest),
         "typescript-knip-unused-files" => typescript::knip::unused_files::run(rest),
         "typescript-knip-unused-exports" => typescript::knip::unused_exports::run(rest),
         "typescript-knip-script-inputs" => typescript::knip::scripts::run_lines(),

@@ -193,9 +193,10 @@ describe('empty-project onlyIf skips across Gradle analysis tasks', () => {
     expect(linesWith(errorProneEngine, 'onlyIf')).toEqual([
       'onlyIf { errorProne().enabled && hasSources() }',
     ]);
-    expect(linesWith(errorProneScript, "'errorprone-skipped.txt'", 'report.text = ')).toContain(
+    expect(linesWith(errorProneScript, "'errorprone-skipped.txt'")).toEqual([
       "def skipped = new File(report.parentFile, 'errorprone-skipped.txt')",
-    );
+      "new File(report.parentFile, 'errorprone-skipped.txt').delete()",
+    ]);
     const errorProne = taskBody('nitpickerErrorProne', errorProneScript);
     expect(
       linesWith(errorProne, 'onlyIf', 'hasSources()', 'emptyReport()', 'report.text = '),

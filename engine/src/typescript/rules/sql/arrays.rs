@@ -4,6 +4,7 @@ use crate::typescript::rules::security_values::leaves::assigned_writes;
 use crate::typescript::rules::security_values::{defs, is_function_node, member_name, resolved_value, unwrapped, variable_of};
 use crate::typescript::rules::support::scope::{DefKind, Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::is_identifier_in;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
@@ -33,17 +34,13 @@ pub fn array_of(node: Option<Node>) -> Obligation {
     Obligation { kind: Kind::Array, node }
 }
 
-fn is_named(node: Option<Node>, names: &[&str]) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && node.name().is_some_and(|name| names.contains(&name.as_ref())))
-}
-
 fn has_name(name: &Option<String>, names: &[&str]) -> bool {
     name.as_deref().is_some_and(|name| names.contains(&name))
 }
 
 fn is_array_from(call: Node) -> bool {
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"));
-    callee.is_some_and(|callee| is_named(callee.node("object"), &["Array"]) && member_name(callee).as_deref() == Some("from"))
+    callee.is_some_and(|callee| is_identifier_in(callee.node("object"), &["Array"]) && member_name(callee).as_deref() == Some("from"))
 }
 
 /// `isIndexParameter`: the second parameter of an array callback, the index.
@@ -75,7 +72,7 @@ fn returns_of(body: Node) -> Vec<Node> {
 
 fn callback_obligations(callback: Option<Node>) -> Obligations {
     let Some(callback) = callback.filter(|callback| is_function_node(*callback)) else {
-        return is_named(callback, &NUMERIC_MAPPERS).then(Vec::new);
+        return is_identifier_in(callback, &NUMERIC_MAPPERS).then(Vec::new);
     };
     let body = callback.node("body")?;
     if !body.is("BlockStatement") {

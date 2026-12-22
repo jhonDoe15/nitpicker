@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { javaCommand } from '../../../maven/programs/java-command.mts';
 import { hostedToolSpawn } from '../client/host-tools.mts';
+import { TRACE_VARIABLE } from '../config/host-environment.config.mts';
 import { READY, BUSY, hostPid, isAlive, hostFile } from '../config/host-files.mts';
 import { startProbeHost, type ProbeHost } from './test-support/probe-host.mts';
 
@@ -180,6 +181,31 @@ describe.skipIf(!enabled)('the shared tool JVMs of a run', () => {
     expect(bad.stderr.replaceAll(sources, '<sources>')).toBe(EXPECTED_ERROR);
     expect(readFileSync(report, 'utf8').replaceAll(path.basename(output), '<output>')).toBe(
       EXPECTED_EDGES,
+    );
+  });
+
+  it('makes a javac call wait for the busy host instead of starting a JVM of its own', async () => {
+    const trace = path.join(host().temporary('nitpicker-tool-trace-'), 'trace.txt');
+    process.env[TRACE_VARIABLE] = trace;
+    const calls = 6;
+    const runs = ['a', 'b'].map((name) => {
+      const sources = host().temporary(`nitpicker-wait-src-${name}-`);
+      const output = host().temporary(`nitpicker-wait-out-${name}-`);
+      const worker = new Worker(new URL('./test-support/javac-worker.mts', import.meta.url), {
+        workerData: { javac: javaCommand('javac'), cwd: host().work, sources, output, calls },
+      });
+      return new Promise<unknown>((resolve, reject) => {
+        worker.once('message', resolve);
+        worker.once('error', reject);
+      });
+    });
+    const statuses = await Promise.all(runs).finally(() => {
+      delete process.env[TRACE_VARIABLE];
+    });
+
+    expect(statuses).toEqual([Array(calls).fill(0), Array(calls).fill(0)]);
+    expect(readFileSync(trace, 'utf8').split('\n').filter(Boolean)).toEqual(
+      Array(calls * 2).fill('hosted javac'),
     );
   });
 

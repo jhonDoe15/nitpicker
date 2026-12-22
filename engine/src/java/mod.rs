@@ -25,6 +25,7 @@ mod magic_number;
 mod naming;
 mod pmd_sample;
 mod serial_fixtures;
+pub mod settings;
 mod statements;
 pub(crate) mod pmd;
 mod thread_local_setters;

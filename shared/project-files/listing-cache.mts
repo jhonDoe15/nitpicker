@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { chainOf } from '../traversal.mts';
+import { numberOr } from '../values/readers.mts';
 import { byText } from '../text-order/by-text.mts';
 import type { TreeListing, TreeSources } from './project-files-types.mts';
 import { seededTree } from './seeded/seeded-trees.mts';
@@ -28,7 +29,7 @@ type Listed = {
   readonly startedAt: number;
   readonly walked: readonly string[];
   readonly known?: ReadonlyMap<string, number>;
-  readonly digests?: ReadonlyMap<string, string>;
+  readonly digests?: ReadonlyMap<string, string | undefined>;
 };
 
 const trees = new Map<string, Stamped>();
@@ -91,7 +92,7 @@ function stamped(top: string, listed: Listed): Stamped {
   const paths = stampedPaths(top, tree, folders);
   const times = paths.map((file) => known.get(file) ?? timeOf(file));
   const digests = folders.map((folder, index) => {
-    const time = times[index] ?? -1;
+    const time = numberOr(times[index], -1);
     return (
       listed.digests?.get(folder) ??
       stampedDigest({
@@ -173,8 +174,8 @@ function relisted(
       ([file]) => !prefixes.some((prefix) => `${file}${path.sep}`.startsWith(prefix)),
     ),
   );
-  const kept = entry.folders.flatMap((folder, index): [string, string][] =>
-    isWithin(folder, folders) ? [] : [[folder, entry.digests[index] ?? '']],
+  const kept = entry.folders.flatMap((folder, index): [string, string | undefined][] =>
+    isWithin(folder, folders) ? [] : [[folder, entry.digests[index]]],
   );
   const walked = [
     ...kept.map(([folder]) => folder),

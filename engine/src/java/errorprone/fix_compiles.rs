@@ -8,6 +8,7 @@ use crate::engine::source::{named_children, parent};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::field_uses::{OUTSIDE_WRITE, STATIC_USE, UNKNOWN};
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 const MOCK_MESSAGE: &str = "@Mock members of test classes shouldn't share state between tests and preferably be non-static";
 
@@ -21,10 +22,6 @@ fn owner(context: &Context, field: Node) -> Option<String> {
 
 fn uses(context: &Context, class: &str, name: &str) -> u8 {
     context.project.field_uses.get(&(class.to_string(), name.to_string())).copied().unwrap_or_default()
-}
-
-fn statements(block: Node) -> Vec<Node> {
-    named_children(block).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
 }
 
 fn body_kind<'t>(field: Node<'t>) -> &'t str {
@@ -72,7 +69,7 @@ fn assigned_once(context: &Context, field: Node, class_body: Node, name: &str) -
     for member in named_children(class_body) {
         match member.kind() {
             "block" => {
-                let own = statements(member).into_iter().filter(|statement| assigns(*statement)).count();
+                let own = code_children(member).into_iter().filter(|statement| assigns(*statement)).count();
                 if mentions(member) != own {
                     return None;
                 }
@@ -94,7 +91,7 @@ fn assigned_once(context: &Context, field: Node, class_body: Node, name: &str) -
     let mut answer = Some(true);
     for constructor in constructors {
         let body = constructor.child_by_field_name("body")?;
-        let parts = statements(body);
+        let parts = code_children(body);
         if parts.first().is_some_and(|first| first.kind() == "explicit_constructor_invocation" && context.text(*first).starts_with("this")) {
             if mentions(body) > 0 {
                 return None;

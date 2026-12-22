@@ -5,7 +5,8 @@ import { parsedJsonc } from '../../../../../shared/jsonc/jsonc.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { callUntyped } from '../../../adapters/typed/java-values.mts';
 import { reportModuleProjects } from '../../project-wide.mts';
-import { GRADLE_PLAN_FILE, PLANNED_FILE, pause, pollsWhile } from '../reuse-files.mts';
+import { pause } from '../../../../../shared/engine/module/session/session-launch.mts';
+import { GRADLE_PLAN_FILE, PLANNED_FILE, pollsWhile } from '../reuse-files.mts';
 import { reviewRequest } from '../reuse-request.mts';
 import { hasManySources } from '../reuse-start.mts';
 

@@ -1,7 +1,6 @@
-import { spawnSync } from 'node:child_process';
+import { spawnJscpd } from '../../../../../../core/tooling/native-binary/spawn-jscpd.mts';
 import path from 'node:path';
 import { jscpdBinary } from '../../../../../../core/tooling/native-binary/jscpd-binary.mts';
-import { describeProcessEnd } from '../../../../../../shared/processes/process-failure.mts';
 import { readFileSync, writeFileSync, realpathSync, unlinkSync } from 'node:fs';
 import type { Finding } from '../../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
@@ -22,9 +21,6 @@ import {
   rootsPattern,
 } from '../../typed/repository.mts';
 
-const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
-const JSCPD_TIMEOUT_MS = 10 * 60 * 1000;
-
 function duplicatesJscpdConfig(options: QualityAreaOptions): JscpdConfig {
   const config = layoutJscpdConfig(
     jscpdConfigOf(
@@ -42,20 +38,8 @@ function duplicatesJscpdConfig(options: QualityAreaOptions): JscpdConfig {
 }
 
 function jscpdRunner(options: QualityAreaOptions): JscpdRun {
-  return function runJscpd({ configPath, cwd = options.projectRoot }): unknown {
-    const result = spawnSync(jscpdBinary(), ['--config', configPath], {
-      cwd,
-      encoding: 'utf8',
-      maxBuffer: MAX_OUTPUT_BYTES,
-      timeout: JSCPD_TIMEOUT_MS,
-    });
-    if (result.error !== undefined) {
-      throw result.error;
-    }
-    if (result.status !== 0) {
-      throw new Error(describeProcessEnd(options.kind, result));
-    }
-    return result;
+  return function runJscpd({ configPath, cwd = options.projectRoot }): void {
+    spawnJscpd({ binary: jscpdBinary(), args: ['--config', configPath], cwd, name: options.kind });
   };
 }
 

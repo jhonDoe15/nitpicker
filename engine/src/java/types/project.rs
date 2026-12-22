@@ -142,19 +142,20 @@ pub(crate) fn module_entries(path: &[PathBuf]) -> Vec<PathBuf> {
 }
 
 pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProject {
-    let (classpath, release) = (&options.classpath, options.release);
+    let java = crate::java::settings::Settings::of(options);
+    let (classpath, release) = (&java.classpath, java.release);
     let started = std::time::Instant::now();
     let mut index = TypeIndex::default();
-    index.lombok = options.lombok;
-    index.lombok_shares_annotations = options.lombok && options.lombok_version.as_deref().is_some_and(super::lombok::shares_annotations);
-    index.android_compatible = options.android_compatible;
+    index.lombok = java.lombok;
+    index.lombok_shares_annotations = java.lombok && java.lombok_version.as_deref().is_some_and(super::lombok::shares_annotations);
+    index.android_compatible = java.android_compatible;
     index.test_only = options.test_only;
     index.reflective_writes = crate::java::context::role::test_writes(files);
     index.errorprone_checks = crate::java::selection::of(&options.request, "_ErrorProne");
-    index.source_level = release.or(options.source).unwrap_or_else(jdk_major);
-    let modules = module_entries(&options.module_path);
+    index.source_level = release.or(java.source).unwrap_or_else(jdk_major);
+    let modules = module_entries(&java.module_path);
     let mut entries = [modules.as_slice(), classpath].concat();
-    if let Some(view) = &options.spotbugs_classpath {
+    if let Some(view) = &java.spotbugs_classpath {
         // Modules stay visible: the flag names class path entries only.
         index.set_view(&[view.as_slice(), modules.as_slice()].concat());
     }
@@ -189,7 +190,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     }
     // The member classes Lombok wrote whole go into the index before the source classes resolve their supertypes and
     // members: a written class can extend a builder Lombok wrote (a customized `@SuperBuilder`).
-    let compiled = (options.lombok && !options.classes.is_empty()).then(|| super::compiled::read(&options.classes));
+    let compiled = (java.lombok && !java.classes.is_empty()).then(|| super::compiled::read(&java.classes));
     let mut written: HashMap<String, String> = HashMap::new();
     if let Some(compiled) = &compiled {
         for ((_, scope), found) in files.iter().zip(&scopes).zip(&declared) {
@@ -318,7 +319,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
         compiled,
         binaries,
         field_uses,
-        audit_classes: options.audit_calls.clone(),
+        audit_classes: java.audit_calls.clone(),
         request: options.request.clone(),
         run: crate::engine::request::cache::next_number(),
         rewritten: Default::default(),

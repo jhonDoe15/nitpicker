@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { temporaryRootMaker, writeFiles } from '../../../java/__tests__/temporary-roots.mts';
+import { temporaryRootMaker, writeFiles } from '../../../../core/test-support/temporary-roots.mts';
 import { cargoMachete, unusedDependencyFindings } from './cargo-machete.mts';
 import { replyingContext } from '../test-support/cargo-messages.mts';
 

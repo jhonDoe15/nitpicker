@@ -407,7 +407,11 @@ describe('the tsrs compiler', () => {
 
   it('falls back to the project TypeScript when the tsrs server does not start', async () => {
     const server = path.join(root, 'tsrs-server');
-    writeFileSync(server, `#!${process.execPath}\nprocess.exit(1);\n`, { mode: 0o755 });
+    writeFileSync(
+      server,
+      `#!${process.execPath}\nprocess.exit(process.argv.includes('--version') ? 0 : 1);\n`,
+      { mode: 0o755 },
+    );
 
     const diagnostics = await checkedWith({ TSRS_BINARY: server });
 

@@ -3,13 +3,12 @@ import {
   isSparseWorktree,
   withNamedTemporaryWorktreeAsync,
 } from '../../diff/git/repository/worktree.mts';
-import {
-  type HeadBuild,
-  gradleHeadCone,
-} from '../../../languages/java/catalog/discovery/head-cone.mts';
 import type { SharedWorktree } from '../../diff/comparison/snapshots/run-types.mts';
 import type { QualitySnapshot } from '../../snapshot/run-snapshot.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import { DESCRIPTORS, type HeadBuild } from '../../languages/descriptors.mts';
+
+const { gradleHeadCone } = DESCRIPTORS.java.discovery;
 
 type HeadCheckout = {
   readonly repositoryRoot: string;

@@ -336,7 +336,8 @@ describe.skipIf(!enabled)('Java guards on a fixture project', () => {
     const capture = path.join(modesRoot, 'captured', 'build', 'nitpicker-lint', 'capture');
 
     expect(existsSync(path.join(capture, 'compileJava.executed'))).toBe(true);
-    expect(readFileSync(path.join(capture, 'compileJava.log'), 'utf8')).toContain('Names.java:7');
+    const log = readFileSync(path.join(capture, 'compileJava.log'), 'utf8');
+    expect(log.split('\n').some((line) => line.includes('Names.java:7'))).toBe(true);
   });
 
   it('reads the coupling of a module whose descriptor requires a jar module', () => {
