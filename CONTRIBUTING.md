@@ -349,6 +349,8 @@ The self-gate runs as three parallel `self-gate shard` jobs, each with its share
 ([Sharding in CI](docs/usage.md#sharding-in-ci)); the required `self-gate` check combines their
 reports with `nitpicker aggregate` and lists the findings of all shards. A shard fails on its own
 findings too.
+The `self-gate` job also runs `npm run typecheck`, which covers the `.mts` files outside the source
+roots that the gate's own type check does not read.
 Coverage and CRAP are not in the shards: each test shard records its results and coverage in a
 Vitest blob report, and the `self-gate-tests` job merges them and runs those two analyzers on the
 merged results, so the suite runs once per run. The base tests are not run, so a coverage or CRAP
