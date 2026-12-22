@@ -11,13 +11,7 @@ use super::positions::{arguments, preferred};
 use crate::java::types::model::Type;
 use std::collections::HashSet;
 use tree_sitter::Node;
-
-fn call_name<'f>(context: &'f Context, call: Node) -> &'f str {
-    if call.kind() != "method_invocation" {
-        return "";
-    }
-    call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
-}
+use crate::java::helpers::call_name;
 
 fn string_constant(context: &Context, node: Node) -> Option<String> {
     match constant(context, node)? {
@@ -93,7 +87,7 @@ fn cipher_transformation(context: &Context, call: Node, transformation: &str) {
 }
 
 pub fn insecure_crypto_usage(context: &Context, call: Node) {
-    if call_name(context, call) != "getInstance" || arguments(call).is_empty() {
+    if call_name(context.file, call) != "getInstance" || arguments(call).is_empty() {
         return;
     }
     let cipher = static_on_class(context, call, "javax.crypto.Cipher", &["getInstance"]);
@@ -119,7 +113,7 @@ pub fn insecure_crypto_usage(context: &Context, call: Node) {
 }
 
 pub fn substring_of_zero(context: &Context, call: Node) {
-    if call_name(context, call) != "substring" || !instance_on_exact_class(context, call, "java.lang.String", &["substring"]) {
+    if call_name(context.file, call) != "substring" || !instance_on_exact_class(context, call, "java.lang.String", &["substring"]) {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(call) else { return };
@@ -133,7 +127,7 @@ pub fn substring_of_zero(context: &Context, call: Node) {
 }
 
 pub fn thread_builder_name_with_placeholder(context: &Context, call: Node) {
-    if call_name(context, call) != "name" {
+    if call_name(context.file, call) != "name" {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(call) else { return };
@@ -148,7 +142,7 @@ pub fn thread_builder_name_with_placeholder(context: &Context, call: Node) {
 }
 
 pub fn flogger_log_varargs(context: &Context, call: Node) {
-    if call_name(context, call) != "log" {
+    if call_name(context.file, call) != "log" {
         return;
     }
     let list = arguments(call);
@@ -161,7 +155,7 @@ pub fn flogger_log_varargs(context: &Context, call: Node) {
     }
     let string = context.resolver.type_of(list[0]).is_some_and(|kind| kind.erased() == Type::class("java.lang.String"));
     let objects = context.resolver.type_of(list[1]).is_some_and(|kind| kind.erased() == Type::Array(Box::new(Type::class("java.lang.Object"))));
-    if !string || !objects || super::parts::enclosing_method(call).is_none() || constant(context, list[0]).is_some() {
+    if !string || !objects || crate::java::helpers::enclosing_method(call).is_none() || constant(context, list[0]).is_some() {
         return;
     }
     let Some(name) = call.child_by_field_name("name") else { return };
@@ -190,7 +184,7 @@ pub fn zone_id_of_z(context: &Context, call: Node) {
 }
 
 pub(super) fn lenient_position(context: &Context, call: Node, count: usize) -> Option<usize> {
-    let name = call_name(context, call);
+    let name = call_name(context.file, call);
     let (position, matched) = if name.starts_with("check") && !name["check".len()..].starts_with("ElementIndex") && !name["check".len()..].starts_with("PositionIndex") && static_on_class(context, call, "com.google.common.base.Preconditions", &[name]) {
         (1, true)
     } else if name.starts_with("verify") && static_on_class(context, call, "com.google.common.base.Verify", &[name]) {

@@ -10,6 +10,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use options::{Config, SELECTORS, for_selector, modifier, selector_bit};
 use std::collections::HashSet;
+use crate::typescript::rules::support::nodes::unparenthesized_type;
 
 const RULE: &str = "naming-convention";
 const FUNCTIONS: [&str; 5] = ["FunctionDeclaration", "TSDeclareFunction", "TSEmptyBodyFunctionExpression", "FunctionExpression", "ArrowFunctionExpression"];
@@ -95,16 +96,8 @@ fn async_value(node: Node) -> u32 {
     if node.node("value").is_some_and(|value| value.flag("async")) { modifier("async") } else { 0 }
 }
 
-/// The type inside any parentheses, which typescript-estree drops and oxc keeps as nodes.
-fn unparenthesized(mut node: Node) -> Node {
-    while let Some(inner) = node.node("typeAnnotation").filter(|_| node.is("TSParenthesizedType")) {
-        node = inner;
-    }
-    node
-}
-
 fn function_type_annotation(node: Node) -> bool {
-    node.node("typeAnnotation").and_then(|annotation| annotation.node("typeAnnotation")).map(unparenthesized).is_some_and(|annotation| annotation.is("TSFunctionType"))
+    node.node("typeAnnotation").and_then(|annotation| annotation.node("typeAnnotation")).map(unparenthesized_type).is_some_and(|annotation| annotation.is("TSFunctionType"))
 }
 
 fn declared<'v>(run: &mut Run<'_, 'v>, selector: &str, node: Node<'v>, id: Node<'v>, block: Option<u32>, mut modifiers: u32) {

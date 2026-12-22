@@ -9,9 +9,10 @@ use super::nodes::{name_position, token};
 use super::parts::class_of;
 use super::positions::arguments;
 use crate::engine::source::{children, named_children, parent};
-use crate::java::helpers::modifiers;
+use crate::java::helpers::{is_anonymous_body, modifiers};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::ancestors;
 
 pub fn closeable_provides(context: &Context, node: Node) {
     if node.kind() != "method_declaration" {
@@ -98,17 +99,8 @@ const CLASSES: [&str; 5] = ["class_declaration", "interface_declaration", "enum_
 
 /// The nearest class around a node: a declared class, an anonymous class body, or the body of an enum constant.
 fn enclosing_class(node: Node) -> Option<Node> {
-    let mut current = parent(node);
-    while let Some(at) = current {
-        let anonymous = at.kind() == "class_body" && parent(at).is_some_and(|holder| matches!(holder.kind(), "object_creation_expression" | "enum_constant"));
-        if CLASSES.contains(&at.kind()) || anonymous {
-            return Some(at);
-        }
-        current = parent(at);
-    }
-    None
+    ancestors(node).find(|at| CLASSES.contains(&at.kind()) || is_anonymous_body(*at))
 }
-
 fn dagger_one_module(context: &Context, class: Node) -> bool {
     annotations_of(class).into_iter().any(|annotation| {
         annotation_class(context, annotation).as_deref() == Some("dagger.Module")

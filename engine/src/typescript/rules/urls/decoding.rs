@@ -3,9 +3,9 @@
 use super::relative::NULLISH_WRAPPERS;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::defs;
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const RULE: &str = "no-double-decode";
 const MESSAGE: &str = "This value is already percent-decoded by the framework. Decoding it again changes text with a literal `%41` and throws a URIError on a bare `%`. Use the value as it is; decode only raw text such as `location.search` or `request.url`.";

@@ -1,11 +1,12 @@
 //! UnnecessaryCheckNotNull.
 use super::fixes::Fix;
 use super::namefixes::qualify_type;
-use super::nodes::{enclosing, position, unparenthesized};
+use super::nodes::{position, unparenthesized};
 use super::Context;
 use crate::engine::source::{named_children, parent, walk};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::source::ancestor;
 
 const MESSAGE: &str = "This null check is unnecessary; the expression can never be null";
 
@@ -40,7 +41,7 @@ fn replace_node(node: Node, text: &str) -> Fix {
 
 /// Whether the expression mentions a parameter of the method around it.
 fn uses_parameter(context: &Context, call: Node, expression: Node) -> bool {
-    let Some(method) = enclosing(call, &["method_declaration", "constructor_declaration", "compact_constructor_declaration"]) else { return false };
+    let Some(method) = ancestor(call, &["method_declaration", "constructor_declaration", "compact_constructor_declaration"]) else { return false };
     let parameters: Vec<String> = method
         .child_by_field_name("parameters")
         .map(named_children)

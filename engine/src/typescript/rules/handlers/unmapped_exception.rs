@@ -11,6 +11,7 @@ use crate::typescript::types::server::Symbol;
 use crate::typescript::types::tables::kind as k;
 use std::collections::HashSet;
 use std::rc::Rc;
+use crate::typescript::rules::program_index::nodes::breadth_first;
 
 const RULE: &str = "no-unmapped-exception";
 const MESSAGE: &str = "`{{handler}}` can throw `{{error}}`{{path}}, which no exception filter in scope maps, so the client gets a 500 and the error tracker is paged. Give the class a status once: extend `HttpException` or one of its subclasses (`NotFoundException`, `ForbiddenException`, `BadRequestException`), or catch it in the shared filter with `@Catch({{error}})` registered through `APP_FILTER`. An exception fits only when this class is a server error.";
@@ -43,17 +44,6 @@ fn is_project(node: &At) -> bool {
 
 fn class_label(class: &At) -> String {
     class.child("name").and_then(|name| name.text()).unwrap_or_else(|| "anonymous class".to_string())
-}
-
-fn descendants(root: &At) -> Vec<At> {
-    let mut nodes = vec![root.clone()];
-    let mut next = 0;
-    while next < nodes.len() {
-        let children = nodes[next].children();
-        nodes.extend(children);
-        next += 1;
-    }
-    nodes
 }
 
 fn decorators(node: &At) -> Vec<At> {
@@ -149,7 +139,7 @@ fn has_opaque_base(chain: &[At]) -> bool {
 
 fn instance_checks(types: &mut Types, filter: &At) -> Vec<At> {
     let mut classes = Vec::new();
-    for node in descendants(filter) {
+    for node in breadth_first(filter) {
         let checks = node.is(k::BINARY_EXPRESSION) && node.child("operatorToken").is_some_and(|operator| operator.is(k::INSTANCE_OF_KEYWORD));
         if checks {
             classes.extend(class_declaration_of(types, node.child("right").as_ref()));
@@ -226,7 +216,7 @@ fn global_filters(types: &mut Types) -> Vec<At> {
         let registers = std::fs::read_to_string(&file).is_ok_and(|text| REGISTRATIONS.iter().any(|name| text.contains(name)));
         let Some(table) = types.table_of(&file).filter(|_| registers) else { continue };
         let root = At { table, path: Rc::from(file.as_str()), index: ROOT };
-        for node in descendants(&root) {
+        for node in breadth_first(&root) {
             found.extend(registered_filters(types, &node));
         }
     }

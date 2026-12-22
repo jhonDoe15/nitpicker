@@ -1,13 +1,15 @@
 //! Checks about threads and the locks around them.
 use super::fixes::Fix;
 use super::inference::created_arguments;
-use super::nodes::{enclosing, name_position, position, statements, token};
+use super::nodes::{name_position, position, token};
 use super::Context;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::helpers::{has_modifier, in_interface_or_annotation, modifiers};
 use crate::java::types::expr::Call;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
+use crate::engine::source::ancestor;
 
 /// The type javac calls the receiver of a call: the expression's type, or the declaring class when none is written.
 fn owner_type(call: Node, resolved: &Call) -> String {
@@ -156,7 +158,7 @@ pub fn wait_not_in_loop(context: &Context, node: Node) {
     let message = format!("Because of spurious wakeups, {}({}) must always be called in a loop", call.method.name, call.method.shown);
     let mut fixes = Vec::new();
     if !waits_with_timeout(context, &call, &owner) {
-        if let Some(conditional) = enclosing(node, &["if_statement"]).filter(|found| found.child_by_field_name("alternative").is_none()) {
+        if let Some(conditional) = ancestor(node, &["if_statement"]).filter(|found| found.child_by_field_name("alternative").is_none()) {
             let source = context.text(conditional);
             fixes.push(Fix::replace(conditional.start_byte(), conditional.end_byte(), source.replacen("if", "while", 1)));
         }
@@ -182,7 +184,7 @@ fn is_constant(context: &Context, expression: Node) -> bool {
 
 fn returns_constant(context: &Context, method: Node) -> bool {
     let Some(body) = method.child_by_field_name("body") else { return false };
-    let all = statements(body);
+    let all = code_children(body);
     let [only] = all.as_slice() else { return false };
     only.kind() == "return_statement" && named_children(*only).into_iter().find(|part| !part.kind().ends_with("comment")).is_some_and(|value| is_constant(context, value))
 }

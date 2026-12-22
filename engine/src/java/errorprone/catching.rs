@@ -2,11 +2,11 @@
 use super::Context;
 use super::call_match::static_on_class;
 use super::fixes::Fix;
-use super::unused::statements;
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::helpers::has_modifier;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 const CATCH_AND_PRINT: &str = "Logging or rethrowing exceptions should usually be preferred to catching and calling printStackTrace";
 const INTERRUPTED: &str = "Did you mean to call Thread.currentThread().interrupt() instead of Thread.interrupted()?";
@@ -16,7 +16,7 @@ pub fn catch_and_print_stack_trace(context: &Context, node: Node) {
         return;
     }
     let Some(body) = node.child_by_field_name("body") else { return };
-    let [only] = statements(body)[..] else { return };
+    let [only] = code_children(body)[..] else { return };
     if only.kind() != "expression_statement" {
         return;
     }

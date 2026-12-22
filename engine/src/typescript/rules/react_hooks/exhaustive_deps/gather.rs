@@ -9,6 +9,7 @@ use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::view::Node;
 use std::cmp::Reverse;
 use std::collections::HashMap;
+use crate::typescript::rules::support::nodes::is_identifier;
 
 const ASYNC: &str = "Effect callbacks are synchronous to prevent race conditions. Put the async function inside:\n\nuseEffect(() => {\n  async function fetchData() {\n    // You can await here\n    const response = await MyAPI.getData(someId);\n    // ...\n  }\n  fetchData();\n}, [someId]); // Or [] if effect doesn't need props or state\n\nLearn more about data fetching with Hooks: https://react.dev/link/hooks-data-fetching";
 
@@ -37,10 +38,6 @@ fn is_member(node: Option<Node>) -> bool {
     node.is_some_and(|node| node.is("MemberExpression") || node.is("OptionalMemberExpression"))
 }
 
-fn named(node: Option<Node>, name: &str) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && node.name().as_deref() == Some(name))
-}
-
 /// `getDependency`.
 fn dependency_of(node: Node) -> Node {
     let parent = node.parent();
@@ -48,7 +45,7 @@ fn dependency_of(node: Node) -> Node {
         let property = parent.node("property");
         let has_name = property.is_some_and(|property| property.name().is_some());
         let called = parent.parent().is_some_and(|call| (call.is("CallExpression") || call.is("OptionalCallExpression")) && call.node("callee") == Some(parent));
-        if has_name && !named(property, "current") && !parent.flag("computed") && !called {
+        if has_name && !is_identifier(property, "current") && !parent.flag("computed") && !called {
             return dependency_of(parent);
         }
     }
@@ -168,7 +165,7 @@ impl<'s> Lint<'_, '_, 's> {
             let found = dependency_of(reference.identifier);
             let dependency = chain(found, Some(&mut hook.optional_chains))?;
             let parent = found.parent();
-            let current = parent.filter(|parent| is_member(Some(*parent)) && !parent.flag("computed") && named(parent.node("property"), "current"));
+            let current = parent.filter(|parent| is_member(Some(*parent)) && !parent.flag("computed") && is_identifier(parent.node("property"), "current"));
             if call.effect && found.is("Identifier") && current.is_some() && self.inside_cleanup(&reference, node) {
                 match cleanups.iter_mut().find(|(seen, ..)| *seen == dependency) {
                     Some(entry) => *entry = (dependency.clone(), reference, key, found),
@@ -197,7 +194,7 @@ impl<'s> Lint<'_, '_, 's> {
             let assigned = self.variables.var(key).references.iter().any(|reference| {
                 let parent = reference.identifier.parent().filter(|parent| parent.is("MemberExpression") && !parent.flag("computed"));
                 let assignment = parent.and_then(|parent| parent.parent()).filter(|outer| outer.is("AssignmentExpression"));
-                parent.is_some_and(|parent| named(parent.node("property"), "current") && assignment.is_some_and(|outer| outer.node("left") == Some(parent)))
+                parent.is_some_and(|parent| is_identifier(parent.node("property"), "current") && assignment.is_some_and(|outer| outer.node("left") == Some(parent)))
             });
             if assigned {
                 continue;

@@ -98,7 +98,7 @@ impl Repeat<'_> {
     /// statement run once per slice); any other element the loop takes makes it per item.
     pub(super) fn slices(&self, index: usize, query: &[usize]) -> bool {
         let (flow, origins) = (self.flow, self.origins);
-        let sliced = |value: Option<Sources<'_>>| origins.depends_on(value, |at| named(flow, at, SLICES));
+        let sliced = |value: Option<Sources<'_>>| origins.depends_on(value, |at| flow.calls_one_of(at, SLICES));
         let apart = |at: usize| self.loops.iter().any(|other| other.contains(at) && !other.contains(index));
         let only_slices = |at: usize| {
             !self.program.element(flow, at)
@@ -126,10 +126,10 @@ impl Repeat<'_> {
     fn part(&self, at: usize) -> bool {
         let (flow, origins) = (self.flow, self.origins);
         let made_by = |value: Option<Sources<'_>>, names: &[&str]| {
-            origins.identity(value).terminals.items().iter().any(|made| named(flow, *made as usize, names))
+            origins.identity(value).terminals.items().iter().any(|made| flow.calls_one_of(*made as usize, names))
         };
         let iterator = |made: &u32| {
-            named(flow, *made as usize, &["iterator"]) && made_by(flow.receiver(*made as usize), PARTS)
+            flow.calls_one_of(*made as usize, &["iterator"]) && made_by(flow.receiver(*made as usize), PARTS)
         };
         let receiver = flow.receiver(at);
         self.own(at) && (made_by(receiver, PARTS) || origins.identity(receiver).terminals.items().iter().any(iterator))
@@ -160,7 +160,7 @@ impl Repeat<'_> {
         match &*call.name {
             "next" => (self.found.start..=self.found.end).any(|test| {
                 let tested = origins.identity(flow.receiver(test)).terminals;
-                named(flow, test, &["hasNext"]) && tested.items() == iterator.items()
+                flow.calls_one_of(test, &["hasNext"]) && tested.items() == iterator.items()
             }),
             "get" => self.counted(flow.argument(at, 0)),
             _ => iterator.items().iter().any(|entry| self.taken(*entry as usize, through)),
@@ -182,7 +182,7 @@ impl Repeat<'_> {
     /// `from = from + span` where `span` is the width of the slice.
     fn strided(&self, at: usize) -> bool {
         let flow = self.flow;
-        if !named(flow, at, &["subList"]) {
+        if !flow.calls_one_of(at, &["subList"]) {
             return false;
         }
         let width = flow.argument(at, 1);
@@ -269,11 +269,6 @@ impl Repeat<'_> {
     }
 }
 
-/// Whether the node calls a method of one of the names.
-fn named(flow: &MethodFlow, at: usize, names: &[&str]) -> bool {
-    flow.call(at).is_some_and(|call| names.contains(&&*call.name))
-}
-
 /// Whether the value, or what a chain of copies or streams copies it from, passes the test.
 fn copied(
     flow: &MethodFlow,
@@ -288,7 +283,7 @@ fn copied(
     let terminals = origins.identity(value).terminals;
     let copy = |at: &u32| {
         let at = *at as usize;
-        let source = flow.operands(at).first().copied().filter(|_| depth < 6 && named(flow, at, COPIES));
+        let source = flow.operands(at).first().copied().filter(|_| depth < 6 && flow.calls_one_of(at, COPIES));
         source.is_some_and(|source| copied(flow, origins, Some(source), depth + 1, test))
     };
     terminals.items().iter().any(copy)

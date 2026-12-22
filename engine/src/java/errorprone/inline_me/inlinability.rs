@@ -7,6 +7,7 @@ use crate::engine::source::{children, named_children, parent};
 use crate::java::helpers::has_modifier;
 use crate::java::javac::locals::{Found, Scopes, declaration};
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::ancestors;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Reason {
@@ -100,16 +101,8 @@ pub fn parameter_of(context: &Context, scopes: &Scopes, method: Node, node: Node
 
 /// The class declaration, `new` with a body or enum constant whose body declares the member.
 pub fn owner_class(member: Node) -> Option<Node> {
-    let mut current = parent(member);
-    while let Some(node) = current {
-        if !matches!(node.kind(), "class_body" | "interface_body" | "enum_body" | "enum_body_declarations" | "annotation_type_body") {
-            return Some(node);
-        }
-        current = parent(node);
-    }
-    None
+    ancestors(member).find(|node| !matches!(node.kind(), "class_body" | "interface_body" | "enum_body" | "enum_body_declarations" | "annotation_type_body"))
 }
-
 fn in_interface(method: Node) -> bool {
     owner_class(method).is_some_and(|holder| matches!(holder.kind(), "interface_declaration" | "annotation_type_declaration"))
 }

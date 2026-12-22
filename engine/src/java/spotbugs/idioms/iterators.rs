@@ -7,12 +7,9 @@ use crate::engine::source::named_children;
 use crate::java::helpers::has_modifier;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 pub const PATTERN: &str = "IT_NO_SUCH_ELEMENT";
-
-fn statements(body: Node) -> Vec<Node> {
-    named_children(body).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
 
 fn no_parameters(method: Node) -> bool {
     method.child_by_field_name("parameters").is_some_and(|list| named_children(list).iter().all(|part| part.kind().ends_with("comment")))
@@ -25,7 +22,7 @@ fn named(context: &Context, method: Node, name: &str) -> bool {
 /// `hasNext()` that only returns `true`, with no test on the way.
 fn always_true(context: &Context, method: Node) -> bool {
     let Some(body) = method.child_by_field_name("body") else { return false };
-    let parts = statements(body);
+    let parts = code_children(body);
     let Some((last, before)) = parts.split_last() else { return false };
     let straight = before.iter().all(|part| matches!(part.kind(), "local_variable_declaration" | "expression_statement" | "empty_statement") && !branches(*part));
     straight && last.kind() == "return_statement" && last.named_child(0).is_some_and(|value| matches!(constant(context, body, value), Some(Value::Bool(true))))
@@ -135,7 +132,7 @@ fn field_value(field: &crate::java::types::model::Field) -> Option<Value> {
 /// The value of a `final` local declared earlier in the method with a constant initializer.
 fn local_constant(context: &Context, body: Node, name: Node) -> Option<Value> {
     let wanted = context.text(name);
-    for statement in statements(body) {
+    for statement in code_children(body) {
         if statement.start_byte() >= name.start_byte() || statement.kind() != "local_variable_declaration" {
             continue;
         }
@@ -180,7 +177,7 @@ fn calls(context: &Context, node: Node) -> bool {
 /// The line of the last instruction javac writes for a statement.
 fn last_line(context: &Context, statement: Node) -> usize {
     match statement.kind() {
-        "block" => statements(statement).last().map_or_else(|| context.line(statement), |last| last_line(context, *last)),
+        "block" => code_children(statement).last().map_or_else(|| context.line(statement), |last| last_line(context, *last)),
         "if_statement" => match statement.child_by_field_name("alternative").or(statement.child_by_field_name("consequence")) {
             Some(branch) => last_line(context, branch),
             None => context.line(statement),
@@ -217,7 +214,7 @@ pub fn check(context: &Context, own: &str, class: Node, methods: &[Compiled]) {
         if method.nodes.iter().any(|node| calls(context, *node)) {
             continue;
         }
-        let line = statements(body).last().map_or_else(|| context.line_at(body.end_byte().saturating_sub(1)), |last| last_line(context, *last));
+        let line = code_children(body).last().map_or_else(|| context.line_at(body.end_byte().saturating_sub(1)), |last| last_line(context, *last));
         let message = format!("{} cannot throw NoSuchElementException", method.label);
         context.report_listed(PATTERN, member, line, message, place::function(&method.label), 2, vec![method.label.clone()]);
     }

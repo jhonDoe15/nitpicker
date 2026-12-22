@@ -3,6 +3,9 @@ use crate::engine::finding::Finding;
 use crate::engine::source::{SourceFile, children};
 use tree_sitter::Node;
 
+/// The declarations that own a method body: methods, constructors and compact record constructors.
+pub const METHODS: &[&str] = &["method_declaration", "constructor_declaration", "compact_constructor_declaration"];
+
 pub const TYPE_SCOPES: &[&str] = &[
     "class_declaration",
     "interface_declaration",
@@ -126,4 +129,29 @@ pub fn marked_nullable(file: &SourceFile, declaration: Node) -> bool {
 /// Whether `path` is one of `roots` or inside one.
 pub(crate) fn under_any(path: &str, roots: &[std::path::PathBuf]) -> bool {
     roots.iter().any(|root| std::path::Path::new(path).starts_with(root))
+}
+
+/// The method or constructor around a node, crossing class bodies.
+pub fn enclosing_method(node: Node) -> Option<Node> {
+    crate::engine::source::ancestor(node, METHODS)
+}
+
+/// Whether the node is the body of an anonymous class: of a `new` expression or of an enum constant.
+pub fn is_anonymous_body(node: Node) -> bool {
+    let holder = crate::engine::source::parent(node);
+    node.kind() == "class_body"
+        && holder.is_some_and(|holder| matches!(holder.kind(), "object_creation_expression" | "enum_constant"))
+}
+
+/// The name a method call calls, or nothing for a node that is not a call.
+pub fn call_name<'f>(file: &'f SourceFile, call: Node) -> &'f str {
+    if call.kind() != "method_invocation" {
+        return "";
+    }
+    call.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default()
+}
+
+/// Whether the node is a method call of one of these names.
+pub fn is_call_named(file: &SourceFile, call: Node, names: &[&str]) -> bool {
+    call.kind() == "method_invocation" && names.contains(&call_name(file, call))
 }

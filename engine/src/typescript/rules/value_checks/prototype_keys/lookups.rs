@@ -1,8 +1,8 @@
 //! `key in table` on a plain object literal. Ported from `in-lookups.mts`.
 use crate::typescript::rules::patterns::syntax::resolve_constant;
-use crate::typescript::rules::signatures::{unwrap, ASSERTION_FORMS};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 const ARRAY_CALLBACKS: [&str; 7] = ["map", "filter", "forEach", "some", "every", "find", "flatMap"];
 

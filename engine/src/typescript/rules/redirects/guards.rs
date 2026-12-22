@@ -1,10 +1,10 @@
 //! The slash checks of `no-slash-only-redirect-guard`: a target tested with `startsWith('/')`, a bare `^/` regular
 //! expression, or a first character compared with `'/'`, and the calls that redirect to a target.
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::{last_name_of, string_value};
 use regex::Regex;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const NULLISH_WRAPPERS: [&str; 3] = ["ChainExpression", "TSNonNullExpression", "TSAsExpression"];
 const BARE_SLASH_PATTERNS: [&str; 7] = [r"^\/", r"^\/.*", r"^\/.+", r"^\/\S*", r"^\/\S+", r"^\/.*$", r"^\/\S*$"];

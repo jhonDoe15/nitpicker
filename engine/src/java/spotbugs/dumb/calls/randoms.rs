@@ -20,6 +20,7 @@ use crate::java::spotbugs::taint::lines::after;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::java::helpers::call_name;
 
 pub const ABS_HASH: &str = "RV_ABSOLUTE_VALUE_OF_HASHCODE";
 pub const ABS_RANDOM: &str = "RV_ABSOLUTE_VALUE_OF_RANDOM_INT";
@@ -34,13 +35,6 @@ const LISTS: &[&str] = &["java.util.List", "java.util.ArrayList", "java.util.Lin
 
 pub fn arguments(node: Node) -> Vec<Node> {
     node.child_by_field_name("arguments").map(|list| named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()).unwrap_or_default()
-}
-
-fn named<'a>(context: &'a Context, node: Node) -> &'a str {
-    if node.kind() != "method_invocation" {
-        return "";
-    }
-    node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
 }
 
 pub fn call_line(context: &Context, node: Node) -> usize {
@@ -102,7 +96,7 @@ fn signed(context: &Context, own: &str, node: Node, depth: usize) -> Option<Sign
         return None;
     }
     let bare = arguments(node).is_empty();
-    match named(context, node) {
+    match call_name(context.file, node) {
         "hashCode" if bare && class_hash(context, own, node) => return Some(Signed::Hash),
         "identityHashCode" if static_of(context, node).as_deref() == Some("java.lang.System") => return Some(Signed::Hash),
         "nextInt" | "nextLong" if bare => {
@@ -143,7 +137,7 @@ fn first_value<'t>(context: &Context, node: Node<'t>) -> Option<Node<'t>> {
 fn unit(context: &Context, own: &str, node: Node, floats: bool) -> bool {
     let node = unwrap(node);
     let bare = arguments(node).is_empty();
-    match named(context, node) {
+    match call_name(context.file, node) {
         "random" => bare && static_of(context, node).as_deref() == Some("java.lang.Math"),
         "nextDouble" => bare && written_owner(context, own, node).as_deref() == Some(RANDOM),
         "nextFloat" => floats && bare && written_owner(context, own, node).as_deref() == Some(RANDOM),
@@ -174,7 +168,7 @@ fn indexes(context: &Context, own: &str, value: Node) -> bool {
     }
     let Some(call) = parent(above).filter(|call| above.kind() == "argument_list" && call.kind() == "method_invocation") else { return false };
     let listed = arguments(call);
-    let fits = match (named(context, call), listed.len()) {
+    let fits = match (call_name(context.file, call), listed.len()) {
         ("get" | "remove", 1) | ("set" | "add", 2) => listed.first().is_some_and(|first| first.id() == inner.id()),
         _ => false,
     };
@@ -252,7 +246,7 @@ pub fn check<'a>(context: &Context<'a>, own: &str, node: Node<'a>, label: &str, 
         found.add(Found { pattern, node, line, priority, message, place: None, arguments: vec![label.to_string()] });
     };
     match node.kind() {
-        "method_invocation" if named(context, node) == "abs" => {
+        "method_invocation" if call_name(context.file, node) == "abs" => {
             let math = static_of(context, node).is_some_and(|class| matches!(class.as_str(), "java.lang.Math" | "java.lang.StrictMath"));
             let [argument] = arguments(node)[..] else { return };
             let parameter = context.resolver.resolve_call(node).and_then(|call| call.method.parameters.first().cloned());
@@ -278,12 +272,12 @@ pub fn check<'a>(context: &Context<'a>, own: &str, node: Node<'a>, label: &str, 
             let product = value.kind() == "binary_expression" && operator(context, value) == "*" && primitive(context, value) == Some("double");
             let sides: Vec<Node> = [value.child_by_field_name("left"), value.child_by_field_name("right")].into_iter().flatten().collect();
             let doubles = |side: Node| unit(context, own, side, false) || held_unit(context, own, side, false);
-            let calls = sides.iter().filter(|side| named(context, unwrap(**side)) == "nextDouble").count();
+            let calls = sides.iter().filter(|side| call_name(context.file, unwrap(**side)) == "nextDouble").count();
             if to == "int" && product && calls < 2 && sides.iter().any(|side| doubles(*side)) {
                 add(NEXT_INT, 2, format!("{label} uses the nextDouble method of Random to generate a random integer; using nextInt is more efficient"));
             }
             let inner = through_floats(context, value);
-            let long_random = to == "int" && named(context, inner) == "nextLong" && signed(context, own, inner, 0) == Some(Signed::Random);
+            let long_random = to == "int" && call_name(context.file, inner) == "nextLong" && signed(context, own, inner, 0) == Some(Signed::Random);
             let random = unit(context, own, inner, true) || held_unit(context, own, inner, false) || long_random;
             if matches!(to, "int" | "short" | "byte" | "char") && random {
                 add(ZERO_TO_INT, 1, format!("{label} uses generates a random value from 0 to 1 and then coerces that value to the integer 0"));

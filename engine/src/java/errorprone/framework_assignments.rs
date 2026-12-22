@@ -6,11 +6,12 @@ use super::guice::annotations;
 use super::junit_init::runner_annotation;
 use super::nodes::position;
 use super::vars::{Named, named};
-use crate::engine::source::{children, parent, walk};
+use crate::engine::source::{ancestor, children, parent, walk};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::java::types::scope::TYPE_DECLARATIONS;
 
 const MOCK: &str = "org.mockito.Mock";
 const GUICE_INJECT: &str = "com.google.inject.Inject";
@@ -108,10 +109,6 @@ fn remove_initializer(declarator: Node, value: Node) -> Option<Fix> {
     Some(Fix::new().delete(equals.start_byte(), value.end_byte()))
 }
 
-fn enclosing_class(node: Node) -> Option<Node> {
-    std::iter::successors(parent(node), |at| parent(*at)).find(|at| matches!(at.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration"))
-}
-
 fn variable(context: &Context, declaration: Node, declarator: Node, names: &[String]) {
     let optional = names.iter().any(|name| name == OPTIONAL);
     let mock = names.iter().any(|name| name == MOCK);
@@ -123,7 +120,7 @@ fn variable(context: &Context, declaration: Node, declarator: Node, names: &[Str
     }
     let Some(value) = declarator.child_by_field_name("value") else { return };
     if mock {
-        let initialized = enclosing_class(declaration).is_some_and(|class| contains_initializer(context, class));
+        let initialized = ancestor(declaration, TYPE_DECLARATIONS).is_some_and(|class| contains_initializer(context, class));
         let factory = static_on_class(context, value, "org.mockito.Mockito", &["mock"]);
         let annotation = annotations(context, declaration).into_iter().find(|(_, name)| name.rsplit('.').next() == Some("Mock")).map(|(annotation, _)| annotation);
         let fix = if factory && !initialized {

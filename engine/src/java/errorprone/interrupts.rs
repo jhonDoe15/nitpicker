@@ -7,12 +7,12 @@
 use super::Context;
 use super::fixes::Fix;
 use super::interrupt_cancels::{LOOPS, called, cancels};
-use super::unused::statements;
 use super::throws::thrown_in_try;
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::helpers::has_modifier;
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::code_children;
 
 const NAME: &str = "InterruptedExceptionSwallowed";
 const INTERRUPTED: &str = "java.lang.InterruptedException";
@@ -34,7 +34,7 @@ fn listed(context: &Context, method: Node) -> Vec<Option<String>> {
 fn restoring(clause: Node, name: &str) -> Fix {
     let text = format!("if ({name} instanceof InterruptedException) {{\nThread.currentThread().interrupt();\n}}\n");
     let Some(block) = clause.child_by_field_name("body") else { return Fix::new() };
-    match statements(block).first() {
+    match code_children(block).first() {
         Some(first) => Fix::new().insert(first.start_byte(), text),
         None => Fix::replace(block.start_byte(), block.end_byte(), format!("{{{text}}}")),
     }
@@ -203,8 +203,8 @@ fn ends_run_loop(context: &Context, attempt: Node, block: Node) -> bool {
         walk(body, |part| looped |= LOOPS.contains(&part.kind()));
     }
     let body = method.child_by_field_name("body");
-    let ends_body = |node: Node| body.and_then(|body| statements(body).last().copied()).is_some_and(|last| last.id() == node.id());
-    let handler = statements(block).last().copied();
+    let ends_body = |node: Node| body.and_then(|body| code_children(body).last().copied()).is_some_and(|last| last.id() == node.id());
+    let handler = code_children(block).last().copied();
     let returns = handler.is_some_and(|last| last.kind() == "return_statement");
     let breaks = handler.is_some_and(|last| last.kind() == "break_statement" && named_children(last).is_empty());
     // The usual idiom: the `try` inside the loop of `run()`, and the catch returns or breaks out of a loop that ends it.
@@ -215,7 +215,7 @@ fn ends_run_loop(context: &Context, attempt: Node, block: Node) -> bool {
 
 /// The catch block ends by leaving the loop it sits in, so no loop runs on after it.
 fn leaves(block: Node) -> bool {
-    statements(block).last().is_some_and(|last| matches!(last.kind(), "return_statement" | "break_statement" | "throw_statement"))
+    code_children(block).last().is_some_and(|last| matches!(last.kind(), "return_statement" | "break_statement" | "throw_statement"))
 }
 
 /// Why losing the interrupt here costs nothing, or what it costs, as a sentence to add.

@@ -6,8 +6,9 @@ use super::owners::is_descendant;
 use super::parts::preferred;
 use super::shape::is_class;
 use super::Context;
-use crate::engine::source::{named_children, parent};
+use crate::engine::source::named_children;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::outermost_ancestor;
 
 const GUICE_INJECT: &str = "com.google.inject.Inject";
 const JAVAX_INJECT: &str = "javax.inject.Inject";
@@ -84,15 +85,7 @@ pub(super) fn generated_by(context: &Context, class: Node) -> Vec<String> {
 }
 
 fn allowed_to_refer(context: &Context, node: Node) -> bool {
-    let mut top = None;
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if is_class(at) {
-            top = Some(at);
-        }
-        current = parent(at);
-    }
-    let Some(top) = top else { return false };
+    let Some(top) = outermost_ancestor(node, is_class) else { return false };
     let Some(name) = context.resolver.scope.names.get(&top.id()) else { return false };
     if name.starts_with("dagger.") {
         return true;

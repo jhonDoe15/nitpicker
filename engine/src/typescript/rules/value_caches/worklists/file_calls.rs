@@ -1,6 +1,6 @@
 //! The part of `file-calls.mts` that `no-shrinking-worklist-join` uses: the functions a file declares at module level
 //! or as class members, and the key a call is looked up by.
-use super::loops::{descendants, name_of};
+use super::loops::name_of;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashMap;
 
@@ -41,7 +41,7 @@ fn module_entry(node: Node) -> Option<(Key, Node)> {
 /// `fileCalls(program).functions`.
 pub fn file_functions(program: Node) -> HashMap<Key, Node> {
     let mut functions = HashMap::new();
-    for node in descendants(program) {
+    for node in program.descendants() {
         if node.is("ClassBody") {
             let owner = node.parent().map_or(MODULE, |class| class.index);
             for member in node.nodes("body") {

@@ -1,6 +1,6 @@
 //! `picksAtMostOne`: a `find` callback that can match one member of a union only.
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::unwrap;
 
 const SINGLETON_FLAGS: [&str; 11] = ["Any", "Unknown", "String", "Number", "BigInt", "ESSymbol", "Void", "Undefined", "Null", "Never", "NonPrimitive"];
 const UNWRAPPED: [&str; 2] = ["TSAsExpression", "TSNonNullExpression"];

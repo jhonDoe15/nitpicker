@@ -2,25 +2,18 @@
 use crate::typescript::rules::support::view::{Node, Value};
 use std::collections::HashSet;
 use std::sync::LazyLock;
+use crate::typescript::rules::support::nodes::{NULLISH_WRAPPERS, unwrap};
 
 const DIRECTORY: &[&str] = &["path", "pathname", "dir", "dirname", "directory", "folder", "root", "base", "route", "pkg", "cwd", "home", "homedir", "tmpdir"];
 const HOST: &[&str] = &["domain", "host", "hostname", "origin"];
 const LOCATION_EXTRA: &[&str] = &["url", "href", "uri", "specifier", "importer", "filename"];
-const NULLISH_WRAPPERS: &[&str] = &["ChainExpression", "TSNonNullExpression", "TSAsExpression"];
 
 static LOCATION: LazyLock<HashSet<&str>> = LazyLock::new(|| DIRECTORY.iter().chain(HOST).chain(LOCATION_EXTRA).copied().collect());
 
 /// `unwrapped` of syntax-views: through optional chains, `!` and `as`.
-pub fn unwrapped(mut node: Node) -> Node {
-    while NULLISH_WRAPPERS.contains(&node.kind()) {
-        match node.node("expression") {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
+pub fn unwrapped(node: Node) -> Node {
+    unwrap(node, NULLISH_WRAPPERS)
 }
-
 /// A template element's cooked text; `None` when the escape is invalid.
 pub fn cooked(quasi: Node) -> Option<String> {
     match quasi.get("value") {

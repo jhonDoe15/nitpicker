@@ -5,12 +5,12 @@ mod lookups;
 mod loops;
 
 use crate::typescript::rules::patterns::syntax::resolve_constant;
-use crate::typescript::rules::signatures::{unwrap, ASSERTION_FORMS};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::Context;
 use loops::{is_function, loop_of, name_is, KeyLoop};
 use oxc_span::Span;
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 const RULE: &str = "no-prototype-key-access";
 const WRITE_MESSAGE: &str = "This loop writes `target[key]` for every input key, so `__proto__`, `constructor` or `prototype` reaches `Object.prototype`. Skip those keys, check `Object.hasOwn(target, key)`, or merge into a `Map` or an `Object.create(null)` object.";

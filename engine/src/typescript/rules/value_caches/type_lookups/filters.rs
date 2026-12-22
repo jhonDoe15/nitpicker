@@ -4,8 +4,9 @@ use super::syntax_tests::{TestScope, is_kind_test};
 use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
 use super::walks::is_function;
+use crate::engine::nodes::highest;
+use crate::typescript::rules::support::nodes::NULLISH_WRAPPERS;
 
-const WRAPPERS: [&str; 3] = ["ChainExpression", "TSNonNullExpression", "TSAsExpression"];
 const EQUALITY: [&str; 4] = ["===", "!==", "==", "!="];
 const LOOPS: [&str; 6] = ["ForStatement", "ForInStatement", "ForOfStatement", "WhileStatement", "DoWhileStatement", "SwitchStatement"];
 const COLLECTION_READS: [&str; 2] = ["has", "get"];
@@ -14,17 +15,12 @@ const NAME_PROPERTIES: [&str; 2] = ["name", "property"];
 const SAFE_PARENTS: [&str; 5] = ["VariableDeclarator", "VariableDeclaration", "ExpressionStatement", "CallExpression", "ReturnStatement"];
 
 fn is_wrapper(node: Node) -> bool {
-    WRAPPERS.contains(&node.kind())
+    NULLISH_WRAPPERS.contains(&node.kind())
 }
 
 fn outermost(node: Node) -> Node {
-    let mut current = node;
-    while let Some(parent) = current.parent().filter(|parent| is_wrapper(*parent)) {
-        current = parent;
-    }
-    current
+    highest(node, Node::parent, |parent, _| is_wrapper(*parent))
 }
-
 pub fn declared_name(lookup: Node) -> Option<Node> {
     let value = outermost(lookup);
     let parent = value.parent().filter(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(value))?;

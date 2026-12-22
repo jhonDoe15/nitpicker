@@ -1,7 +1,7 @@
 //! `link-sinks.mts` of the ESLint plugin: the attributes, calls and assignments that make a value a link, a frame
 //! source or a navigation target.
-use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::nodes::unwrap;
 
 const ANCHOR_ELEMENTS: [&str; 2] = ["a", "area"];
 const EMBED_ELEMENTS: [&str; 4] = ["iframe", "embed", "object", "frame"];

@@ -9,6 +9,7 @@ use crate::java::helpers::has_modifier;
 use crate::java::types::model::{ClassInfo, Method, Type, flag};
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::outermost_ancestor;
 
 const FOR_OVERRIDE: &str = "com.google.errorprone.annotations.ForOverride";
 const MESSAGE_BASE: &str = "Method annotated @ForOverride ";
@@ -27,7 +28,8 @@ fn overridden<'c>(context: &'c Context, origin: &'c ClassInfo, method: &'c Metho
     found
 }
 
-fn outermost_name(index: &crate::java::types::index::TypeIndex, class: &str) -> String {
+/// The top-level class that holds a class, by binary name.
+pub(super) fn outermost_name(index: &crate::java::types::index::TypeIndex, class: &str) -> String {
     let package = index.get(class).map(|info| info.package.clone()).unwrap_or_default();
     let rest = if package.is_empty() { class } else { class.strip_prefix(&package).map_or(class, |rest| rest.trim_start_matches('.')) };
     let first = rest.split('.').next().unwrap_or(rest);
@@ -45,17 +47,8 @@ fn declared_text(context: &Context, class: &str) -> String {
 }
 
 fn outermost_type(node: Node) -> Option<Node> {
-    let mut found = None;
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if TYPE_DECLARATIONS.contains(&at.kind()) {
-            found = Some(at);
-        }
-        current = parent(at);
-    }
-    found
+    outermost_ancestor(node, |at| TYPE_DECLARATIONS.contains(&at.kind()))
 }
-
 /// `super.m()` gives `Some(None)`, `Outer.super.m()` gives `Some(Some(Outer))`.
 fn super_qualifier(call: Node) -> Option<Option<Node>> {
     let object = call.child_by_field_name("object")?;

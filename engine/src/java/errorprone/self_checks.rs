@@ -9,6 +9,7 @@ use crate::java::helpers::declarators;
 use crate::java::types::model::{flag, Type};
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::ancestors;
 
 const STATIC_EQUALS: [&str; 4] = [
     "android.support.v4.util.ObjectsCompat#equals(java.lang.Object,java.lang.Object)",
@@ -150,18 +151,12 @@ fn member_of(context: &Context, class: &str, symbol: &Symbol) -> bool {
 
 /// The nearest block, or the body of the nearest class (`Kind.CLASS`), that holds the call.
 fn container<'t>(call: Node<'t>) -> Option<Node<'t>> {
-    let mut current = parent(call);
-    while let Some(node) = current {
-        match node.kind() {
-            "block" | "constructor_body" => return Some(node),
-            "class_body" if parent(node).is_some_and(|owner| matches!(owner.kind(), "class_declaration" | "object_creation_expression" | "enum_constant")) => return Some(node),
-            _ => {}
-        }
-        current = parent(node);
-    }
-    None
+    ancestors(call).find(|node| match node.kind() {
+        "block" | "constructor_body" => true,
+        "class_body" => parent(*node).is_some_and(|owner| matches!(owner.kind(), "class_declaration" | "object_creation_expression" | "enum_constant")),
+        _ => false,
+    })
 }
-
 /// `SelfEquals.fieldFix`: name the variable of a fitting type that is declared beside the call.
 fn field_fix(context: &Context, call: Node, to_replace: Node) -> Option<Fix> {
     let holder = container(call)?;

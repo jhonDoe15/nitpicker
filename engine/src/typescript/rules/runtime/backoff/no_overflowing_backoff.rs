@@ -1,9 +1,9 @@
 //! `no-overflowing-backoff`: an exponential delay that wraps around or grows without limit for a large attempt
 //! count. Ported from `no-overflowing-backoff.mts`.
 use super::text_forms::{bounds_exponent, min_with_word};
-use crate::typescript::rules::signatures::{unwrap, ASSERTION_FORMS};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 const RULE: &str = "no-overflowing-backoff";
 const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];

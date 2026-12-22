@@ -260,16 +260,7 @@ fn class_variable(kind: &Type, own: &[String]) -> bool {
 fn wildcards_where_written(context: &Context, receiver: Node, written: &[Written]) -> bool {
     let Some(Type::Class(_, arguments)) = context.resolver.wildcards().type_of(receiver) else { return true };
     arguments.len() != written.len()
-        || written.iter().zip(&arguments).all(|(how, argument)| *how != Written::ExactWildcard || has_wildcard(argument))
-}
-
-fn has_wildcard(kind: &Type) -> bool {
-    match kind {
-        Type::Wildcard | Type::Bounded(..) => true,
-        Type::Class(_, arguments) => arguments.iter().any(has_wildcard),
-        Type::Array(element) => has_wildcard(element),
-        _ => false,
-    }
+        || written.iter().zip(&arguments).all(|(how, argument)| *how != Written::ExactWildcard || argument.has_wildcard())
 }
 
 /// Splits at commas outside any `<...>`.

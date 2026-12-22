@@ -5,6 +5,7 @@ use crate::typescript::rules::security_values::{resolve_constant, string_value, 
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use std::collections::BTreeSet;
+use crate::engine::nodes::highest;
 
 const RULE: &str = "no-aggregate-package-for-one-member";
 const WRAPPERS: [&str; 2] = ["AwaitExpression", "TSAsExpression"];
@@ -40,13 +41,8 @@ fn wrapped(node: Node) -> Option<Node> {
 }
 
 fn outermost(node: Node) -> Node {
-    let mut current = node;
-    while let Some(parent) = current.parent().filter(|parent| wrapped(*parent) == Some(current)) {
-        current = parent;
-    }
-    current
+    highest(node, Node::parent, |parent, current| wrapped(*parent) == Some(*current))
 }
-
 fn member_of(identifier: Node) -> Option<String> {
     let parent = identifier.parent()?;
     let assigned = parent.parent().is_some_and(|holder| holder.is("AssignmentExpression") && holder.node("left") == Some(parent));

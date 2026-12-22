@@ -18,6 +18,7 @@ use crate::java::thread_local_setters::arguments_of;
 use crate::java::types::expr::{Binding, Receiver};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+use crate::engine::nodes::sitter::below_root;
 
 /// The field this declarator declares is safe as an instance field.
 pub fn spared(context: &Context, declaration: Node, declarator: Node) -> bool {
@@ -77,15 +78,6 @@ fn jdk_thread_local(context: &Context, declarator: Node) -> bool {
         named && matches!(on, Some(Receiver::Static(name)) if name == "java.lang.ThreadLocal")
     });
     initial || created_as(context, declarator, &["java.lang.ThreadLocal", "java.lang.InheritableThreadLocal"])
-}
-
-/// The class declared at the top of the file around a node: the code that can see a private field.
-fn top_level(node: Node) -> Node {
-    let mut top = node;
-    while let Some(above) = parent(top).filter(|above| above.kind() != "program") {
-        top = above;
-    }
-    top
 }
 
 struct Field<'a, 't> {
@@ -271,7 +263,7 @@ fn paired(context: &Context, field: &Field, set: Node) -> bool {
 
 fn cleared_after_every_set(context: &Context, field: &Field) -> bool {
     let (mut sets, mut safe) = (0, true);
-    walk(top_level(field.class), |node| {
+    walk(below_root(field.class, "program"), |node| {
         if !safe || !matches!(node.kind(), "identifier" | "field_access") {
             return;
         }

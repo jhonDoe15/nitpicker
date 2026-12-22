@@ -12,7 +12,7 @@ use super::fixes::Fix;
 use super::refactor_switch_fix::with_cases;
 use super::switch_fixes::{assignment_of, combinable, parenthesized_target, rendered_declaration, same_symbol, value_of, written_type, Answer};
 use super::Context;
-use crate::engine::source::{children, named_children, parent};
+use crate::engine::source::{ancestor, children, named_children, parent};
 use tree_sitter::Node;
 
 const CHECK: &str = "RefactorSwitch";
@@ -82,16 +82,8 @@ fn has_pattern(case: Node) -> bool {
 
 /// Whether the switch is inside another switch, a statement or an expression: Error Prone leaves those alone.
 fn inside_switch(node: Node) -> bool {
-    let mut above = parent(node);
-    while let Some(outer) = above {
-        if outer.kind() == "switch_expression" {
-            return true;
-        }
-        above = parent(outer);
-    }
-    false
+    ancestor(node, &["switch_expression"]).is_some()
 }
-
 pub fn refactor_switch(context: &Context, node: Node) {
     if node.kind() != "switch_expression" || !is_statement_switch(node) || context.resolver.index.source_level < FIRST_LEVEL || inside_switch(node) {
         return;

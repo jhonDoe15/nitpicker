@@ -5,6 +5,7 @@ use super::names::Env;
 use super::names::resolve::{is_call, member_name, static_key};
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
+use crate::engine::nodes::highest;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Outcome {
@@ -121,13 +122,8 @@ fn is_container(node: Node) -> bool {
 }
 
 fn container_root(node: Node) -> Node {
-    let mut current = node;
-    while let Some(parent) = current.parent().filter(|parent| is_container(*parent)) {
-        current = parent;
-    }
-    current
+    highest(node, Node::parent, |parent, _| is_container(*parent))
 }
-
 fn is_reader_input<'a, 'v>(env: &Env<'a, 'v>, property: Node<'v>) -> bool {
     let Some(object) = property.parent() else { return false };
     let Some(call) = object.parent() else { return false };
