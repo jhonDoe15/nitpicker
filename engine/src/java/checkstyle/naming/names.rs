@@ -198,7 +198,7 @@ fn fields(file: &SourceFile, node: Node, report: &mut Report) {
         .filter_map(|declarator| declarator.child_by_field_name("name"))
     {
         let text = file.text_of(name);
-        if !is_static && !google_lower_camel(text) && !jooq::column(file, node) {
+        if !is_static && !google_lower_camel(text) && !jooq::column(file, node, text) {
             let message = GOOGLE.replace("{}", text);
             report.node(
                 name,

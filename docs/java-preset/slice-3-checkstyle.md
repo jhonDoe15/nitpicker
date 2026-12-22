@@ -99,7 +99,7 @@ differs from the original tool's:
   comment that matches its lowercase relief pattern. Nitpicker matches the pattern case-insensitively, so `// FALL THROUGH`
   and `// Fall through` also excuse it (#4241). A comment that names no fall-through still reports.
 - **Columns of hand-written jOOQ tables.** `GoogleNonConstantFieldName` skips an UPPER_CASE instance `TableField`
-  of a class that extends `TableImpl` or `CustomTable` in a file that imports jOOQ, the form jOOQ's generator writes,
+  of a class that extends `TableImpl` or `CustomTable` in a file that names `org.jooq`, the form jOOQ's generator writes,
   in Checkstyle and on the engine (#4100). Static fields, other types, other classes (a table reached through a
   base class of the project's own included) and mixed-case names are still reported.
 - **Serialized test fixtures are not named.** A type declared in a test source (a path under `src/test/`) that a
