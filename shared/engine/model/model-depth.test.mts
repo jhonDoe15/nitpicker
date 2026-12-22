@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { modelDepth } from '../../producer/model-depth.mts';
+import { modelDepth } from './model-depth.mts';
 
 const FILES = ['src/main/java/shop/Shop.java'];
 const ROW = { package: 'shop', file: FILES[0], shallow: true };
@@ -10,11 +10,11 @@ function out(argumentList: readonly string[]): string {
   return argumentList[argumentList.indexOf('--out') + 1] ?? '';
 }
 
-describe('the code model depth rows of the Java design facts', () => {
+describe('the code model depth rows of the design facts', () => {
   it('asks the engine for the model of the listed files and keeps its depth rows', () => {
     const calls: string[][] = [];
     const rows = modelDepth(
-      { projectRoot: '/project', files: FILES, environment: ENGINE },
+      { language: 'java', projectRoot: '/project', files: FILES, environment: ENGINE },
       {
         run: (argumentList) => {
           calls.push([...argumentList]);
@@ -36,10 +36,16 @@ describe('the code model depth rows of the Java design facts', () => {
     const off = { NITPICKER_ENGINE: 'off' };
 
     expect(
-      modelDepth({ projectRoot: '/project', files: FILES, environment: off }, { run }),
+      modelDepth(
+        { language: 'java', projectRoot: '/project', files: FILES, environment: off },
+        { run },
+      ),
     ).toEqual([]);
     expect(
-      modelDepth({ projectRoot: '/project', files: [], environment: ENGINE }, { run }),
+      modelDepth(
+        { language: 'java', projectRoot: '/project', files: [], environment: ENGINE },
+        { run },
+      ),
     ).toEqual([]);
   });
 
@@ -47,14 +53,45 @@ describe('the code model depth rows of the Java design facts', () => {
     const run = () => ({ status: 101, stdout: '', stderr: 'panicked' });
 
     expect(
-      modelDepth({ projectRoot: '/project', files: FILES, environment: ENGINE }, { run }),
+      modelDepth(
+        { language: 'java', projectRoot: '/project', files: FILES, environment: ENGINE },
+        { run },
+      ),
     ).toEqual([]);
+  });
+
+  it('tells the engine which packages publish their entries', () => {
+    const packages = [{ name: 'shop', dir: '', entries: ['src/index.ts'] }];
+    let listed: unknown;
+    modelDepth(
+      {
+        language: 'typescript',
+        projectRoot: '/project',
+        files: FILES,
+        packages,
+        environment: ENGINE,
+      },
+      {
+        run: (argumentList) => {
+          const file = argumentList[argumentList.indexOf('--packages') + 1] ?? '';
+          listed = JSON.parse(readFileSync(file, 'utf8'));
+          return { status: 1, stdout: '', stderr: '' };
+        },
+      },
+    );
+
+    expect(listed).toEqual(packages);
   });
 
   it('hands the engine normalized paths, as the design program writes them', () => {
     const listed: string[] = [];
     modelDepth(
-      { projectRoot: '/project', files: ['./src/main/java//shop/Shop.java'], environment: ENGINE },
+      {
+        language: 'java',
+        projectRoot: '/project',
+        files: ['./src/main/java//shop/Shop.java'],
+        environment: ENGINE,
+      },
       {
         run: (argumentList) => {
           const list = argumentList[argumentList.indexOf('--files') + 1] ?? '';

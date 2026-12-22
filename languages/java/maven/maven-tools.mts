@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } 
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { JAVA_FORMATTERS } from '../adapters/style/jvm-formatters.mts';
-import { removeQuietly } from '../builds/cleanup/remove-quietly.mts';
+import { removeQuietly } from '../../../shared/values/cleanup/remove-quietly.mts';
 import { runMaven } from './maven-command.mts';
 import { explainedError } from '../../../shared/messages/troubleshooting.mts';
 import { fieldOf, fieldsOf, textOf, textsOf } from '../../../shared/values/readers.mts';

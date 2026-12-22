@@ -1,15 +1,11 @@
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { removeQuietly } from '../../../builds/cleanup/remove-quietly.mts';
-import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
-import {
-  type EngineEnvironment,
-  type EngineHooks,
-  runEngineSync,
-} from '../../../../../shared/engine/engine-run.mts';
-import { readJson } from '../../../../../shared/hygiene/files/known-files.mts';
-import { writeLines } from '../../../../../shared/filesystem.mts';
+import { findEngine } from '../engine-binary.mts';
+import { type EngineEnvironment, type EngineHooks, runEngineSync } from '../engine-run.mts';
+import { readJson } from '../../hygiene/files/known-files.mts';
+import { writeLines } from '../../filesystem.mts';
+import { removeQuietly } from '../../values/cleanup/remove-quietly.mts';
 
 export type EngineFactsRequest = {
   readonly projectRoot: string;

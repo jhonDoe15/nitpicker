@@ -19,7 +19,7 @@ export const DESIGN_RULES: string[] = Object.values(DESIGN_RULE_IDS).filter(
   (rule) => !MODEL_DESIGN_RULES.includes(rule),
 );
 
-export const JAVA_DESIGN_RULES: string[] = [...DESIGN_RULES, ...MODEL_DESIGN_RULES];
+export const MODELLED_DESIGN_RULES: string[] = [...DESIGN_RULES, ...MODEL_DESIGN_RULES];
 
 const ALL_DESIGN_RULES: string[] = Object.values(DESIGN_RULE_IDS);
 
@@ -44,9 +44,9 @@ const GO_DESIGN_RULES = new Set<string>([
   DESIGN_RULE_IDS.foreignStateDecision,
 ]);
 
-const JAVA_ONLY: LanguageColumns = {
-  typescript: false,
-  javascript: false,
+const CODE_MODEL: LanguageColumns = {
+  typescript: true,
+  javascript: 'partial',
   java: true,
   python: false,
   kotlin: false,
@@ -55,7 +55,7 @@ const JAVA_ONLY: LanguageColumns = {
 };
 
 const MODEL_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = {
-  [DESIGN_RULE_IDS.shallowModule]: JAVA_ONLY,
+  [DESIGN_RULE_IDS.shallowModule]: CODE_MODEL,
 };
 
 export const DESIGN_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = Object.fromEntries(
@@ -106,7 +106,7 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
   foreignStateDecision:
     'report-only: 2 or more functions outside a class with behaviour that branch on the same 2 or more of its fields',
   shallowModule:
-    'report-only: a package whose exported interface (4 or more members, a cost of 12 or more counting each parameter) has under 2 statements of implementation behind each unit of cost, with 4 or more method and constructor bodies of which half are one statement or less and 3 in 10 hand their parameters on unchanged',
+    'report-only: a package whose exported interface (4 or more members, a cost of 12 or more counting each parameter) has under 2 statements of implementation behind each unit of cost, with 4 or more method, function and constructor bodies of which half are one statement or less and 3 in 10 hand their parameters on unchanged',
 };
 
 export function designRules(ids: RuleKeys<typeof DESIGN_RULE_IDS>): RuleEntry[] {

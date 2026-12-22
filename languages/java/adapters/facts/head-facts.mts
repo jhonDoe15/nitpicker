@@ -4,7 +4,7 @@ import path from 'node:path';
 import { readInside as readInsideUntyped } from '../../../../shared/conventions/read-inside.mts';
 import { projectFilePaths as projectFilePathsUntyped } from '../../../../shared/project-files/project-files.mts';
 import { messageOf, optionalText } from '../../../../shared/values/readers.mts';
-import { removeQuietly } from '../../builds/cleanup/remove-quietly.mts';
+import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
 import { detectJavaBuild as detectJavaBuildUntyped } from '../../catalog/java-build.mts';
 import { readEffectivePom as readEffectivePomUntyped } from '../../maven/configuration/effective-pom.mts';
 import {

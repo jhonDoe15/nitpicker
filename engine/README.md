@@ -628,13 +628,16 @@ no JDK.
 
 ## Code model (`src/context/`)
 
-`nitpicker-engine context --language java --out <file> --project <folder> --files <list>` writes the engine's code
+`nitpicker-engine context --language <java|typescript> --out <file> --project <folder> --files <list>
+[--packages <file>]` writes the engine's code
 model of the listed files: each file's package, types and members, with their visibility, parameters, the statements
 behind each member and its shape (accessor, factory, pass-through, constant or a body of its own), and one `depth`
 row per package that the `shallow-module` design rule reads. The model is language-neutral (`src/context/mod.rs`);
-Java fills it from the tree-sitter tree (`src/java/context/units.rs`), and other languages follow (#4771). A file
+Java fills it from the tree-sitter tree (`src/java/context/units.rs`), TypeScript and JavaScript from the oxc tree
+(`src/typescript/context/`), and other languages follow (#4771). A file
 the grammar rejects is handed back and left out of every row. The format and the thresholds are in
-`docs/internals.md` (Engine code model); `tests/code_model.rs` pins them on `tests/fixtures/code-model/`.
+`docs/internals.md` (Engine code model); `tests/code_model.rs` and
+`tests/code_model_typescript.rs` pin them on `tests/fixtures/code-model*/`.
 
 ## Forbidden APIs (`src/java/forbidden_apis/`)
 

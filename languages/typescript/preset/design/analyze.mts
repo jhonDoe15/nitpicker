@@ -4,7 +4,7 @@ import { takeProjectProgram } from '../unused-api/program.mts';
 import { type TypedPlan, engineAnswer, runTypedPlan } from '../unused-api/engine/typed-plans.mts';
 import { isUnanswered } from '../../../../shared/engine/notices/notice-scope.mts';
 import {
-  DESIGN_RULES,
+  MODELLED_DESIGN_RULES,
   createContext,
   loadPackages,
   readHeadPolicy,
@@ -13,6 +13,7 @@ import {
 } from './typed/views.mts';
 import { engineDesignPart } from './engine/engine-facts.mts';
 import { designFacts } from './facts.mts';
+import { withModelDepth } from './model/model-facts.mts';
 
 type Request = { projectRoot: string; configPath: string; environment: NodeJS.ProcessEnv };
 
@@ -50,15 +51,19 @@ export function projectDesignFacts(request: Request): DesignFacts {
 export function designPlan(request: Request & { analyzerName: string }): TypedPlan<Finding[]> {
   const facts = designFactsPlan(request);
   const layout = readLayout(request.environment);
+  const packagesInfo = loadPackages(request.projectRoot, layout);
   return {
     part: facts.part,
     finish: (result) =>
-      sharedFactFindings(facts.finish(result), {
-        language: layout.javascript ? 'javascript' : 'typescript',
-        analyzerName: request.analyzerName,
-        policy: readHeadPolicy(request.environment),
-        rules: DESIGN_RULES,
-      }),
+      sharedFactFindings(
+        withModelDepth(facts.finish(result), { ...request, layout, packagesInfo }),
+        {
+          language: layout.javascript ? 'javascript' : 'typescript',
+          analyzerName: request.analyzerName,
+          policy: readHeadPolicy(request.environment),
+          rules: MODELLED_DESIGN_RULES,
+        },
+      ),
   };
 }
 

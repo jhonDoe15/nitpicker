@@ -1,0 +1,1 @@
+[{ "name": "shop", "dir": "packages/shop", "entries": ["packages/shop/src/index.ts"] }]

@@ -46,6 +46,10 @@ function checksOf(call: string): string | undefined {
   return /--checks (?<checks>\S+)/u.exec(call)?.groups?.['checks'];
 }
 
+function checksAsked(calls: readonly string[]): string[] {
+  return calls.map(checksOf).filter((checks) => checks !== undefined);
+}
+
 it.runIf(hasEngine)(
   'asks one engine call for unused API and design signals and reports what the Node checks report',
   () => {
@@ -68,7 +72,7 @@ it.runIf(hasEngine)(
     });
     const viaNode = withJavascriptOracle(() => typedStructureOf(root, {}));
 
-    expect(counted.calls().map(checksOf)).toEqual(['unused-api,design']);
+    expect(checksAsked(counted.calls())).toEqual(['unused-api,design']);
     expect(viaEngine).toEqual(viaNode);
     expect(
       Object.values(viaEngine).map((findings) => Array.isArray(findings) && findings.length > 0),
@@ -104,7 +108,7 @@ it.runIf(hasEngine)(
       NITPICKER_TYPED_ENGINE: 'required',
     });
 
-    expect(logged.calls().map(checksOf)).toEqual(['unused-api,design']);
+    expect(checksAsked(logged.calls())).toEqual(['unused-api,design']);
     expect(viaEngine).toEqual(withJavascriptOracle(() => typedStructureOf(root, {})));
   },
 );
@@ -120,7 +124,7 @@ it.runIf(hasEngine)(
       NITPICKER_TYPED_ENGINE: 'required',
     });
 
-    expect(logged.calls().map(checksOf)).toEqual(['unused-api,design']);
+    expect(checksAsked(logged.calls())).toEqual(['unused-api,design']);
     expect(viaEngine).toEqual(withJavascriptOracle(() => typedStructureOf(root, {})));
   },
 );

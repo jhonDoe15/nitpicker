@@ -2,14 +2,15 @@ use super::FileUnits;
 use crate::engine::report::{self, Reason};
 use crate::engine::Language;
 use crate::java::Java;
+use crate::typescript::context::Package;
 use rayon::prelude::*;
 use serde_json::{Value, json};
 use std::collections::HashSet;
 
 const PASS: &str = "context";
-const LANGUAGES: &[&str] = &["java"];
+const LANGUAGES: &[&str] = &["java", "typescript"];
 
-type Read = Result<FileUnits, (Value, Option<String>)>;
+type Read = Result<Vec<FileUnits>, (Value, Option<String>)>;
 
 fn declared_package(text: &str) -> String {
     text.lines()
@@ -19,7 +20,7 @@ fn declared_package(text: &str) -> String {
         .unwrap_or_default()
 }
 
-fn inside(relative: &str) -> bool {
+pub fn inside(relative: &str) -> bool {
     let path = std::path::Path::new(relative);
     !path.is_absolute()
         && !relative.starts_with('/')
@@ -42,7 +43,7 @@ fn read_java(project: &std::path::Path, relative: &str) -> Read {
         return lost(crate::engine::guard::TOO_DEEP);
     }
     match crate::engine::guard::file(PASS, relative, || crate::java::context::units::of(&file, relative)) {
-        Ok(units) => Ok(units),
+        Ok(units) => Ok(vec![units]),
         Err(reason) => lost(&reason),
     }
 }
@@ -53,12 +54,12 @@ pub struct Model {
     pub incomplete: HashSet<String>,
 }
 
-pub fn model(project: &std::path::Path, names: &[String]) -> Model {
+fn java_model(project: &std::path::Path, names: &[String]) -> Model {
     let read: Vec<Read> = names.par_iter().map(|relative| read_java(project, relative)).collect();
     let mut model = Model { units: Vec::new(), hand_backs: Vec::new(), incomplete: HashSet::new() };
     for result in read {
         match result {
-            Ok(file) => model.units.push(file),
+            Ok(files) => model.units.extend(files),
             Err((hand_back, package)) => {
                 model.hand_backs.push(hand_back);
                 model.incomplete.extend(package);
@@ -68,19 +69,27 @@ pub fn model(project: &std::path::Path, names: &[String]) -> Model {
     model
 }
 
+pub fn model(project: &std::path::Path, language: &str, names: &[String], packages: &[Package]) -> Model {
+    match language {
+        "typescript" => crate::typescript::context::model(project, names, packages),
+        _ => java_model(project, names),
+    }
+}
+
 fn usage(reason: &str) -> ! {
     crate::engine::stop::stop(2, &format!("nitpicker-engine {PASS}: {reason}"))
 }
 
 pub fn run(args: &[String]) {
     let mut arguments = crate::cli::Args::new(PASS, args);
-    let (mut out, mut project, mut files, mut language) = (None, None, None, None);
+    let (mut out, mut project, mut files, mut language, mut packages) = (None, None, None, None, None);
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--out" => out = Some(arguments.value("--out")),
             "--project" => project = Some(arguments.value("--project")),
             "--files" => files = Some(arguments.value("--files")),
             "--language" => language = Some(arguments.value("--language")),
+            "--packages" => packages = Some(arguments.value("--packages")),
             _ => arguments.unknown(&argument),
         }
     }
@@ -95,7 +104,11 @@ pub fn run(args: &[String]) {
     let listed = crate::cli::args::read(&list);
     let names: Vec<String> =
         listed.lines().filter(|line| !line.trim().is_empty()).map(|line| line.replace('\\', "/")).collect();
-    let Model { units, hand_backs, incomplete } = model(&project, &names);
+    let packages: Vec<Package> = packages.map_or_else(Vec::new, |file| {
+        let request = crate::cli::args::read(&file);
+        serde_json::from_str(&request).unwrap_or_else(|problem| usage(&format!("{file}: {problem}")))
+    });
+    let Model { units, hand_backs, incomplete } = model(&project, &language, &names, &packages);
     let depth = super::depth::depths(&units, &incomplete);
     let output = report::facts(PASS, hand_backs, json!({ "language": language, "units": units, "depth": depth }));
     crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));

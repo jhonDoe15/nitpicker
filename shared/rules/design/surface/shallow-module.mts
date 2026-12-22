@@ -10,14 +10,21 @@ function count(row: unknown, field: string): string {
   return String(numberOr(fieldOf(row, field), 0));
 }
 
+function shownName(name: string): string {
+  if (name === '') {
+    return 'The default package';
+  }
+  return name.endsWith('/') ? `Folder \`${name.slice(0, -1)}\`` : `Package \`${name}\``;
+}
+
 function shallowMessage(row: unknown): string {
   const name = textOf(fieldOf(row, 'package'));
-  const shown = name === '' ? 'The default package' : `Package \`${name}\``;
+  const body = textOf(fieldOf(row, 'file')).endsWith('.java') ? 'method' : 'function';
   return (
-    `${shown} is a shallow module: its exported interface has ${count(row, 'interfaceMembers')} members ` +
+    `${shownName(name)} is a shallow module: its exported interface has ${count(row, 'interfaceMembers')} members ` +
     `(a cost of ${count(row, 'interface')}, one per member plus one per parameter) and only ` +
     `${count(row, 'implementation')} statements stand behind it (${count(row, 'depth')} per unit of cost). ` +
-    `${count(row, 'thinBodies')} of its ${count(row, 'bodies')} method bodies are one statement or less, and ` +
+    `${count(row, 'thinBodies')} of its ${count(row, 'bodies')} ${body} bodies are one statement or less, and ` +
     `${count(row, 'passThroughs')} hand their parameters on unchanged, so callers learn an interface as large ` +
     'as the code it hides. Merge the layer into the one it forwards to, or move the work its callers do ' +
     'around these calls behind it.'
