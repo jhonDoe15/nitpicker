@@ -78,32 +78,41 @@ function contextArguments(context: InvocationContext): string[] {
   ];
 }
 
+function configurationResolver<Options extends ConfigureOptions>(
+  configurationHash: string,
+  { tools = {}, styleFiles }: Options,
+  language: LanguageConfiguration<Options>,
+): Pick<RunnerAnalyzer, 'resolveConfigurationHash'> {
+  const directories = language.projectConfigDirectories?.(tools) ?? [];
+  const declared = language.declaredDigest?.(tools);
+  if (directories.length === 0 && styleFiles === undefined && declared === undefined) {
+    return {};
+  }
+  return {
+    resolveConfigurationHash: (policyRoot: string) =>
+      hashWithProjectConfigs(configurationHash, policyRoot, {
+        directories,
+        files: styleFiles?.(policyRoot) ?? [],
+        declared: declared?.(policyRoot),
+      }),
+  };
+}
+
 export function configureRunnerAnalyzer<Options extends ConfigureOptions>(
   analyzer: RunnerAnalyzer,
   options: Options,
   language: LanguageConfiguration<Options> = {},
 ): RunnerAnalyzer {
-  const { legacyInventory, tools = {}, styleFiles } = options;
+  const { legacyInventory } = options;
   const adapterArguments = runnerArguments(options, language);
   if (adapterArguments.length === 0 && legacyInventory === undefined) {
     return analyzer;
   }
   const configurationHash = hashWithArguments(analyzer.configurationHash, adapterArguments);
-  const directories = language.projectConfigDirectories?.(tools) ?? [];
-  const declared = language.declaredDigest?.(tools);
   const configured: RunnerAnalyzer = {
     ...analyzer,
     configurationHash,
-    ...(directories.length === 0 && styleFiles === undefined && declared === undefined
-      ? {}
-      : {
-          resolveConfigurationHash: (policyRoot: string) =>
-            hashWithProjectConfigs(configurationHash, policyRoot, {
-              directories,
-              files: styleFiles?.(policyRoot) ?? [],
-              declared: declared?.(policyRoot),
-            }),
-        }),
+    ...configurationResolver(configurationHash, options, language),
     createInvocation: (context: InvocationContext) => {
       const invocation = analyzer.createInvocation(context);
       return {

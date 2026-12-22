@@ -33,7 +33,7 @@ export type HostedRun = {
 };
 
 const CONNECT_SCRIPT = fileURLToPath(
-  checkoutModuleUrl(new URL('host-connect.mjs', import.meta.url)),
+  checkoutModuleUrl(new URL('host-connect-main.mjs', import.meta.url)),
 );
 const KEY_LENGTH = 12;
 const CONNECT_GRACE_MS = 60_000;

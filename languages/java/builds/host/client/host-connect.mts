@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdirSync, realpathSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
 import { connect, type Socket } from 'node:net';
 import { text } from 'node:stream/consumers';
@@ -245,7 +245,7 @@ export async function converseWhenFree(job: Job): Promise<Outcome> {
   return await converseBefore(job, job.endsAt - job.timeoutMs / 2);
 }
 
-async function exchange(job: Job): Promise<Outcome> {
+export async function exchange(job: Job): Promise<Outcome> {
   const first = await converseWhenFree(job);
   if (first.kind !== 'stale') {
     return first;
@@ -280,7 +280,7 @@ function jobOf(input: string): Job {
   };
 }
 
-async function main(): Promise<void> {
+export async function main(): Promise<void> {
   const job = jobOf(await text(process.stdin));
   const lease = takeLease(job.dir, job.key);
   try {
@@ -288,8 +288,4 @@ async function main(): Promise<void> {
   } finally {
     removeQuietly(lease);
   }
-}
-
-if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === import.meta.filename) {
-  await main();
 }
