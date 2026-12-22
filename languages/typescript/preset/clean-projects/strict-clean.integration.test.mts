@@ -31,6 +31,7 @@ const BANNED_FORM_OUTPUT = [
 ].join('\n');
 const FIXTURE_TIMEOUT_MS = 300_000;
 const SCHEMA_ANALYZERS = ['eslint-lint', 'prettier-format', 'structure', 'dead-code', 'duplicates'];
+const STATIC_ANALYZERS = [...SCHEMA_ANALYZERS, 'typescript-typecheck', 'entry-points'];
 const STATEMENTS = Array.from({ length: 20 }, (_, index) => `  total += ${String(index + 3)};`);
 const REFUSED_CODE = [
   '',
@@ -98,10 +99,10 @@ describe('the strict-clean fixture project', () => {
     const root = createProject();
 
     const init = await runNitpicker(root, ['init']);
-    const { exitCode, stderrText, summary, toolErrors } = await runSnapshot(root, [
-      '--analyzer',
-      'eslint-lint',
-    ]);
+    const { exitCode, stderrText, summary, toolErrors } = await runSnapshot(
+      root,
+      STATIC_ANALYZERS.flatMap((name) => ['--analyzer', name]),
+    );
 
     expect(init.exitCode).toBe(0);
     expect(readFileSync(path.join(root, 'nitpicker.config.json'), 'utf8')).toBe(
