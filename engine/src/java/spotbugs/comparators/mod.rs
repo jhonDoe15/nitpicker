@@ -32,7 +32,8 @@ pub fn check(context: &Context, shape: &Shape) {
     let binary = names::binary(context, &shape.own);
     let numbered = binary.rsplit('$').next().is_some_and(|last| last.starts_with(|first: char| first.is_ascii_digit()));
     let Some(first) = shape.first_line.filter(|_| !numbered) else { return };
-    if context.suppressed_by_methods(PATTERNS[0], shape.class) || super::idioms::outer_this::keeps_outer(context, &shape.own, shape.class) {
+    let outer = super::idioms::outer_this::keeps_outer;
+    if context.suppressed_by_methods(PATTERNS[0], shape.class) || outer(context, &shape.own, shape.class) {
         return;
     }
     let mut held = Vec::new();

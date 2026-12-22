@@ -19,6 +19,8 @@ static NAMES: LazyLock<HashMap<&str, (&str, &str)>> = LazyLock::new(|| {
         .collect()
 });
 
+const DEPRECATED: &str = "edu.umd.cs.findbugs.annotations.SuppressWarnings";
+
 const METHODS: &[&str] = &["method_declaration", "constructor_declaration", "compact_constructor_declaration"];
 
 /// An annotated member or local class, or a method of one, under the binary name of that class.
@@ -85,16 +87,21 @@ impl<'a> Context<'a> {
         children(modifiers)
             .into_iter()
             .filter(|annotation| matches!(annotation.kind(), "annotation" | "marker_annotation"))
-            .filter(|annotation| annotation.child_by_field_name("name").is_some_and(|name| self.suppressing(self.text(name))))
+            .filter(|annotation| {
+                annotation.child_by_field_name("name").is_some_and(|name| self.suppressing(self.text(name)))
+            })
             .collect()
     }
 
     /// Any `SuppressFBWarnings`, and the deprecated `SuppressWarnings` of the SpotBugs annotations.
     fn suppressing(&self, name: &str) -> bool {
-        const DEPRECATED: &str = "edu.umd.cs.findbugs.annotations.SuppressWarnings";
         name.rsplit('.').next() == Some("SuppressFBWarnings")
             || name == DEPRECATED
-            || name == "SuppressWarnings" && self.file.text.contains(&format!("import {DEPRECATED};"))
+            || name == "SuppressWarnings" && self.imports_deprecated()
+    }
+
+    fn imports_deprecated(&self) -> bool {
+        *self.deprecated_import.get_or_init(|| self.file.text.contains(&format!("import {DEPRECATED};")))
     }
 
     fn annotated(&self, declaration: Node) -> bool {
@@ -111,26 +118,34 @@ impl<'a> Context<'a> {
         for argument in annotation.child_by_field_name("arguments").map(named_children).unwrap_or_default() {
             let pair = argument.kind() == "element_value_pair";
             let key = argument.child_by_field_name("key").map_or("value", |key| self.text(key));
-            let Some(written) = (if pair { argument.child_by_field_name("value") } else { Some(argument) }) else { continue };
+            let written = if pair { argument.child_by_field_name("value") } else { Some(argument) };
+            let Some(written) = written else { continue };
             match key {
-                "value" if written.kind() == "element_value_array_initializer" => values.extend(named_children(written)),
+                "value" if written.kind() == "element_value_array_initializer" => {
+                    values.extend(named_children(written));
+                }
                 "value" => values.push(written),
-                "matchType" => match_type = self.text(written).rsplit('.').next().unwrap_or_default(),
+                "matchType" => match_type = self.text(written).rsplit('.').next().unwrap_or_default().trim(),
                 _ => {}
             }
         }
         values.retain(|value| !value.kind().ends_with("comment"));
-        values.is_empty()
-            || values.into_iter().any(|value| {
-                self.resolver.constant_string(value).is_none_or(|value| matches(match_type, &value, pattern))
-            })
+        values.is_empty() || values.into_iter().any(|value| self.value_hides(value, match_type, pattern))
+    }
+
+    /// A constant the engine cannot resolve, such as one of a library it did not read, may name any pattern. Another
+    /// expression it cannot fold names none.
+    fn value_hides(&self, value: Node, match_type: &str, pattern: &str) -> bool {
+        let unresolved = || matches!(value.kind(), "identifier" | "field_access");
+        self.resolver.constant_string(value).map_or_else(unresolved, |value| matches(match_type, &value, pattern))
     }
 }
 
 fn methods(class: Node) -> Vec<Node> {
-    let body = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
-    let Some(body) = body else { return Vec::new() };
-    super::place::members(body).into_iter().filter(|member| METHODS.contains(&member.kind())).collect()
+    let anonymous = || children(class).into_iter().find(|part| part.kind() == "class_body");
+    let Some(body) = class.child_by_field_name("body").or_else(anonymous) else { return Vec::new() };
+    let members = super::place::members(body);
+    members.into_iter().filter(|member| METHODS.contains(&member.kind())).collect()
 }
 
 /// A regular expression the engine cannot compile hides nothing.
@@ -139,7 +154,13 @@ fn matches(match_type: &str, value: &str, pattern: &str) -> bool {
     let names = [pattern, abbreviation, category];
     match match_type {
         "EXACT" => names.contains(&value),
-        "REGEX" => regex::Regex::new(&format!("^(?:{value})$")).is_ok_and(|whole| names.iter().any(|name| whole.is_match(name))),
+        "REGEX" => whole(value).is_some_and(|regex| names.iter().any(|name| regex.is_match(name).unwrap_or(false))),
         _ => pattern.starts_with(value) || [abbreviation, category].iter().any(|name| name.eq_ignore_ascii_case(value)),
     }
+}
+
+/// The expression matching only what `value` matches whole, if `value` is one on its own.
+fn whole(value: &str) -> Option<fancy_regex::Regex> {
+    fancy_regex::Regex::new(value).ok()?;
+    fancy_regex::Regex::new(&format!("^(?:{value})$")).ok()
 }

@@ -1678,15 +1678,17 @@ purpose, and its source is not read. A finding carries the SpotBugs pattern name
 every pattern. A value hides the pattern it starts, so `HSM_` and `H` both hide `HSM_HIDING_METHOD`, and the pattern
 whose abbreviation (`HSM`) or category (`CORRECTNESS`) it is, in any case (`names.txt`). With `matchType` `EXACT`
 a value is a whole name, abbreviation or category in the same case, and with `REGEX` a regular expression one of the
-three matches whole.
+three matches whole. The deprecated `edu.umd.cs.findbugs.annotations.SuppressWarnings` reads the same, written in
+full or imported by name. A constant the engine cannot resolve hides every pattern, and any other expression it cannot
+fold hides none. A `REGEX` value is read with `fancy-regex`, so Java's own constructs (`\Q`, `\h`,
+`\p{javaUpperCase}`, a comment under `(?x)`) and POSIX-like brackets can read differently.
 
 An annotation hides the findings inside its declaration. On a member or local class it also reaches the classes of
 the file whose binary name starts with that class's name: `Outer$Item` covers `Outer$Items`. A method or constructor
-annotation hides the field patterns below, and `SE_COMPARATOR_SHOULD_BE_SERIALIZABLE`, for the whole class, with the
-same reach. #4919 lists the declarations the engine does not yet treat as SpotBugs does.
+annotation hides `SS_SHOULD_BE_STATIC`, the `MS_*` and `PA_*` field patterns and
+`SE_COMPARATOR_SHOULD_BE_SERIALIZABLE` for the whole class, with the same reach. #4919 lists the declarations the engine does not yet treat as SpotBugs does.
 
-Known upstream bug: SpotBugs 4.9.8 throws on a `REGEX` value Java cannot compile and loses the finding it was
-matching. The engine reports the finding (`tests/spotbugs_suppression.rs`).
+Known upstream bug: SpotBugs 4.9.8 throws on a `REGEX` value Java cannot compile and loses findings. The engine reports the finding (`tests/spotbugs_suppression.rs`).
 
 ### Known differences from SpotBugs
 

@@ -92,6 +92,7 @@ pub struct Context<'a> {
     out: RefCell<Vec<Finding>>,
     /// The annotated member and local classes of the file and their methods (`suppression`).
     reaches: std::cell::OnceCell<Vec<suppression::Reach<'a>>>,
+    deprecated_import: std::cell::OnceCell<bool>,
     /// The names the compiler makes up for lambdas and anonymous classes, worked out once.
     compiled: std::cell::OnceCell<crate::java::javac::Names<'a>>,
     /// The values the file stores into each field, `None` for a value no one can follow, worked out once.
@@ -140,6 +141,7 @@ impl<'a> Context<'a> {
             selected,
             out: RefCell::new(Vec::new()),
             reaches: std::cell::OnceCell::new(),
+            deprecated_import: std::cell::OnceCell::new(),
             compiled: std::cell::OnceCell::new(),
             field_stores: std::cell::OnceCell::new(),
             scopes: std::cell::OnceCell::new(),

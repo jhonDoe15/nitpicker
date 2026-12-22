@@ -24989,5 +24989,9 @@
 ["suppression_scopes/p/Values.java", "SS_SHOULD_BE_STATIC", 44, "Unread field: p.Values$Y.size; should this field be static?"],
 ["suppression_scopes/p/Values.java", "HSM_HIDING_METHOD", 47, "The method 's()' in class 'Y' hides a method in class 'Base'. Declare the respective methods non-static or private to eradicate the problem."],
 ["suppression_scopes/p/Values.java", "URF_UNREAD_FIELD", 54, "Unread field: p.Values$Y.unread"],
-["suppression_scopes/p/Values.java", "DLS_DEAD_LOCAL_STORE", 55, "Dead store to length in p.Values$Y.store(String)"]
+["suppression_scopes/p/Values.java", "DLS_DEAD_LOCAL_STORE", 55, "Dead store to length in p.Values$Y.store(String)"],
+["suppression_names/p/Cast.java", "HSM_HIDING_METHOD", 8, "The method 's()' in class 'Cast' hides a method in class 'Base'. Declare the respective methods non-static or private to eradicate the problem."],
+["suppression_names/p/Numbered.java", "HSM_HIDING_METHOD", 8, "The method 's()' in class 'Numbered' hides a method in class 'Base'. Declare the respective methods non-static or private to eradicate the problem."],
+["suppression_names/p/RegexPossessive.java", "HSM_HIDING_METHOD", 8, "The method 's()' in class 'RegexPossessive' hides a method in class 'Base'. Declare the respective methods non-static or private to eradicate the problem."],
+["suppression_names/p/SpacedExact.java", "HSM_HIDING_METHOD", 8, "The method 's()' in class 'SpacedExact' hides a method in class 'Base'. Declare the respective methods non-static or private to eradicate the problem."]
 ]
