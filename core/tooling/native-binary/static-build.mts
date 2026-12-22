@@ -41,8 +41,9 @@ function unpacked(pack: string, folder: string): void {
 }
 
 function failureOf(command: string, result: SpawnSyncReturns<string>): string {
-  const stderr: unknown = result.stderr;
-  const lines = isText(stderr) ? stderr.split('\n').filter((line) => line.trim() !== '') : [];
+  const lines = isText(result.stderr)
+    ? result.stderr.split('\n').filter((line) => line.trim() !== '')
+    : [];
   const said = lines.find((line) => line.startsWith('npm error')) ?? lines[0];
   return `${command}: ${result.error?.message ?? said?.trim() ?? `status ${String(result.status)}`}`;
 }

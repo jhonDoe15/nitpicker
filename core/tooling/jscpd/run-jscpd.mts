@@ -211,9 +211,8 @@ export function runJscpd({
     headJscpdSettings(environment),
   );
   const ignores = [...new Set([...ignore, ...projectIgnore])];
-  const binary = jscpdBinary(environment);
-  const runs = runGroups({
-    binary,
+  const shared = {
+    binary: jscpdBinary(environment),
     cwd,
     roots,
     format,
@@ -221,21 +220,10 @@ export function runJscpd({
     together,
     reportRoot,
     settings,
-    names: { config: JSCPD_CONFIG, output: 'jscpd' },
-  });
+  };
+  const runs = runGroups({ ...shared, names: { config: JSCPD_CONFIG, output: 'jscpd' } });
   writeFileSync(insideReportRoot(reportRoot, reportFile), `${JSON.stringify({ runs })}\n`);
   if (renamed !== undefined) {
-    runRenamedJscpd({
-      binary,
-      cwd,
-      roots,
-      renamed,
-      reportFile,
-      format,
-      ignore: ignores,
-      together,
-      reportRoot,
-      settings,
-    });
+    runRenamedJscpd({ ...shared, renamed, reportFile });
   }
 }
