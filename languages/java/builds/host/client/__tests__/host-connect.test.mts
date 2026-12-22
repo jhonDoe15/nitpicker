@@ -7,32 +7,40 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
+import type { ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encode } from '../wire/host-wire.mts';
 import { READY, SOCKET } from '../../config/host-files.mts';
+import { converseWhenFree, ensureHost } from '../host-connect.mts';
+import { pidOf, spawnFakeHost } from './fake-host.mts';
 
-const LIVE_PID = 4_000_000;
 const DEAD_PID = 4_000_001;
 const KEY = 'tools';
 const STALE_SECONDS = 1000;
+const NOW = Date.UTC(2020, 0, 1);
+const MS_PER_SECOND = 1000;
+const START_TIMEOUT_PASSED_MS = 61_000;
+const CLOCK_JUMP_DELAY_MS = 80;
 
-vi.mock('../../config/host-files.mts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../config/host-files.mts')>()),
-  isHostProcess: (pid: number | undefined) => pid === LIVE_PID,
-}));
+type Starter = 'none' | 'dead' | 'live';
 
-const { converseWhenFree, ensureHost } = await import('../host-connect.mts');
-
-const roots: string[] = [];
-const answers: string[] = [];
-const served: string[] = [];
+let livePid: number;
+let liveHost: ChildProcess;
+let roots: string[];
+let answers: string[];
+let served: string[];
 
 function temporary(): string {
   const root = mkdtempSync(path.join('/tmp', 'nph-'));
   roots.push(root);
   return root;
+}
+
+function pidFor(starter: Starter): number | undefined {
+  if (starter === 'none') return undefined;
+  return starter === 'live' ? livePid : DEAD_PID;
 }
 
 function fakeJava(body: string): string {
@@ -51,7 +59,7 @@ function jobIn(directory: string, java = 'java') {
     request: ['run'],
     timeoutMs,
     waitWhenBusy: false,
-    endsAt: Date.now() + timeoutMs,
+    endsAt: NOW + timeoutMs,
   };
 }
 
@@ -61,8 +69,8 @@ function readyFile(directory: string, pid: number): string {
   return file;
 }
 
-const dir = temporary();
-readyFile(dir, LIVE_PID);
+let dir: string;
+
 const server = createServer((socket) => {
   socket.on('data', () => {
     const answer = answers.shift() ?? 'busy';
@@ -73,20 +81,29 @@ const server = createServer((socket) => {
 });
 
 beforeAll(async () => {
+  roots = [];
+  liveHost = await spawnFakeHost();
+  livePid = pidOf(liveHost);
+  dir = temporary();
+  readyFile(dir, livePid);
   await new Promise<void>((resolve) => server.listen(path.join(dir, `${KEY}${SOCKET}`), resolve));
 });
 
 afterAll(() => {
   server.close();
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  liveHost.kill('SIGKILL');
+  for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
 
 beforeEach(() => {
-  answers.length = 0;
-  served.length = 0;
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.setSystemTime(NOW);
+  answers = [];
+  served = [];
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
 });
 
@@ -111,10 +128,11 @@ describe('ensureHost', () => {
   });
 
   it.each([
-    ['the other starter leaves no host behind', undefined, false],
-    ['the host it left is not a running one', DEAD_PID, false],
-    ['the host it left is running', LIVE_PID, true],
-  ])('waits for another starter: %s', async (_name, pid, expected) => {
+    ['the other starter leaves no host behind', 'none', false],
+    ['the host it left is not a running one', 'dead', false],
+    ['the host it left is running', 'live', true],
+  ] as const)('waits for another starter: %s', async (_name, starter, expected) => {
+    const pid = pidFor(starter);
     const root = temporary();
     const lock = path.join(root, `${KEY}.lock`);
     mkdirSync(lock);
@@ -126,11 +144,21 @@ describe('ensureHost', () => {
     expect(await ensureHost(jobIn(root))).toBe(expected);
   });
 
+  it('gives up on another starter that holds the lock past the start timeout', async () => {
+    const root = temporary();
+    mkdirSync(path.join(root, `${KEY}.lock`));
+    setTimeout(() => {
+      vi.setSystemTime(NOW + START_TIMEOUT_PASSED_MS);
+    }, CLOCK_JUMP_DELAY_MS);
+
+    expect(await ensureHost(jobIn(root))).toBe(false);
+  });
+
   it('removes a lock that has been held for too long and reports no host', async () => {
     const root = temporary();
     const lock = path.join(root, `${KEY}.lock`);
     mkdirSync(lock);
-    utimesSync(lock, Date.now() / 1000 - STALE_SECONDS, Date.now() / 1000 - STALE_SECONDS);
+    utimesSync(lock, NOW / MS_PER_SECOND - STALE_SECONDS, NOW / MS_PER_SECOND - STALE_SECONDS);
 
     expect(await ensureHost(jobIn(root))).toBe(false);
     expect(existsSync(lock)).toBe(false);
@@ -157,7 +185,7 @@ describe('converseWhenFree', () => {
 
   it('stops asking when half of the time is gone and the host is still busy', async () => {
     const timeoutMs = 200;
-    const job = { ...jobIn(dir), waitWhenBusy: true, timeoutMs, endsAt: Date.now() + timeoutMs };
+    const job = { ...jobIn(dir), waitWhenBusy: true, timeoutMs, endsAt: NOW + timeoutMs };
 
     expect(await converseWhenFree(job)).toEqual({ kind: 'unavailable', reason: 'busy' });
     expect(served.length).toBeGreaterThan(1);

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { writeFileSync } from 'node:fs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { HEAD_POLICY_ENV } from '../../../../../shared/head-policy.mts';
 import { runQualityDiff } from '../../../comparison/run-diff.mts';
 import { parseArguments } from '../../../../../languages/typescript/adapters/static-checks/arguments.mts';
@@ -51,6 +51,9 @@ describe('static differential adapters: Prettier', () => {
         ],
       });
     }
+    beforeAll(async () => {
+      await prettierDiff({}, { 'src/main/warm.ts': 'export const warm = 1;\n' });
+    });
     it('keeps a legacy unformatted region baselined when the edit is far away', async () => {
       const report = await prettierDiff(
         { 'src/main/legacy.ts': legacy },

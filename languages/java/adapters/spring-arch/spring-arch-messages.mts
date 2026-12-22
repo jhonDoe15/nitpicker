@@ -1,6 +1,7 @@
 import type { ArchMessage } from './spring-arch-types.mts';
 
 const ANY_SETTER = 'any-setter';
+const SCOPE_AND_BEAN = 2;
 
 function storing(op: string, where: string): string {
   if (op === '=') {
@@ -37,8 +38,8 @@ export const SPRING_ARCH_MESSAGES: Readonly<Record<string, ArchMessage | undefin
     `Have the service call ${simple} and pass it what it needs from ${detail}: a repository only reads and writes data and depends on no service.`,
   'spring-scope-capture': ({ simple, detail }) => {
     const parts = detail.split(':');
-    const [scope = '', bean = ''] = parts.slice(parts.length - 2);
-    const method = parts.slice(0, -2).join(':');
+    const [scope = '', bean = ''] = parts.slice(-SCOPE_AND_BEAN);
+    const method = parts.slice(0, -SCOPE_AND_BEAN).join(':');
     const consumer = method === '' ? simple : `the bean ${simple}.${method}`;
     return `Inject ObjectProvider<${bean}> into ${consumer} and call getObject() per use, or give ${bean} a scoped proxy (proxyMode = ScopedProxyMode.TARGET_CLASS): a singleton gets one ${bean} when it is created, which fails outside a ${scope} and otherwise keeps the first ${scope}'s bean.`;
   },
