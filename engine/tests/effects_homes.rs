@@ -178,3 +178,20 @@ fn an_unknown_view_is_a_usage_error() {
     assert_eq!(run.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&run.stderr).contains("effects-view takes consumer"));
 }
+
+#[test]
+fn classes_and_summaries_are_dropped_after_their_last_reader() {
+    let folder = work("stats");
+    let stats = folder.join("stats.json");
+    let debug = format!("effects-stats={}", stats.display());
+    rows(&folder, &three(&folder, &classes("homes/helper")), &["--debug", &debug]);
+    let stats: Value = serde_json::from_str(&std::fs::read_to_string(stats).expect("stats")).expect("json");
+    let held = |key: &str| -> Vec<u64> {
+        let modules = stats["modules"].as_array().expect("modules");
+        modules.iter().map(|module| module[key].as_u64().expect("count")).collect()
+    };
+    assert_eq!(held("summaries"), vec![1, 1, 0]);
+    let decoded = held("classes");
+    assert!(decoded[0] > 0 && decoded[1] > 0 && decoded[2] == 0, "{decoded:?}");
+    assert_eq!(stats["decodedAgain"], json!(0));
+}
