@@ -1,19 +1,17 @@
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import type { ChildProcess } from 'node:child_process';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { READY, SOCKET } from '../../config/host-files.mts';
+import { exchange } from '../host-connect.mts';
+import { pidOf, spawnFakeHost } from './fake-host.mts';
 
-const LIVE_PID = 4_000_000;
+const NOW = Date.UTC(2020, 0, 1);
 const KEY = 'tools';
 const WIRE = pathToFileURL(path.join(import.meta.dirname, '../wire/host-wire.mts')).href;
 
-vi.mock('../../config/host-files.mts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../config/host-files.mts')>()),
-  isHostProcess: (pid: number | undefined) => pid === LIVE_PID,
-}));
-
-const { exchange } = await import('../host-connect.mts');
+let liveHost: ChildProcess;
 
 const roots: string[] = [];
 
@@ -23,7 +21,8 @@ function temporary(): string {
   return root;
 }
 
-const serverSource = `
+function serverSource(pid: number): string {
+  return `
 import { createServer } from 'node:net';
 import { writeFileSync } from 'node:fs';
 import { encode } from '${WIRE}';
@@ -40,14 +39,15 @@ const server = createServer((socket) => {
   });
 });
 server.listen(dir + '/' + key + '${SOCKET}', () => {
-  writeFileSync(dir + '/' + key + '${READY}', '${String(LIVE_PID)}');
+  writeFileSync(dir + '/' + key + '${READY}', '${String(pid)}');
 });
 `;
+}
 
 function fakeJava(root: string, guard: string): string {
   const script = path.join(root, 'host.mjs');
   const java = path.join(root, 'java');
-  writeFileSync(script, serverSource);
+  writeFileSync(script, serverSource(pidOf(liveHost)));
   writeFileSync(java, `#!/bin/sh\n${guard}\nexec "${process.execPath}" "${script}" "$@"\n`);
   chmodSync(java, 0o755);
   return java;
@@ -62,11 +62,19 @@ function jobIn(root: string, java: string) {
     request: ['run'],
     timeoutMs,
     waitWhenBusy: false,
-    endsAt: Date.now() + timeoutMs,
+    endsAt: NOW + timeoutMs,
   };
 }
 
+beforeEach(async () => {
+  liveHost = await spawnFakeHost();
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.setSystemTime(NOW);
+});
+
 afterEach(() => {
+  liveHost.kill('SIGKILL');
+  vi.useRealTimers();
   vi.unstubAllEnvs();
 });
 

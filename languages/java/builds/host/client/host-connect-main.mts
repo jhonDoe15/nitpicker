@@ -1,3 +1,3 @@
 import { main } from './host-connect.mts';
 
-await main();
+await main(process.stdout);
