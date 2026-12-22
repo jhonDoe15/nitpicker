@@ -40,3 +40,45 @@ fn answers_questions_of_several_threads_on_one_compiler() {
     assert!(answers.iter().all(Result::is_err), "{answers:?}");
     assert!(shared.is_open());
 }
+
+#[cfg(unix)]
+fn scripted_compiler(name: &str, script: &str, limit: Duration) -> (std::path::PathBuf, Arc<Shared>) {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = std::env::temp_dir().join(format!("nitpicker-{name}-compiler-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let compiler = folder.join("compiler");
+    std::fs::write(&compiler, format!("#!/bin/sh\n{script}\n")).unwrap();
+    std::fs::set_permissions(&compiler, std::fs::Permissions::from_mode(0o755)).unwrap();
+    loop {
+        match Shared::start_within(limit, &compiler, &folder, None) {
+            Ok(shared) => return (folder, shared),
+            Err(error) if error.kind() == std::io::ErrorKind::ExecutableFileBusy => std::thread::sleep(Duration::from_millis(10)),
+            Err(error) => panic!("{error}"),
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn waits_on_while_a_compiler_answers_other_questions() {
+    let frame = |body: &str| format!("printf 'Content-Length: {}\\r\\n\\r\\n{body}'", body.len());
+    let busy = frame(r#"{"id":9}"#);
+    let answer = frame(r#"{"id":1,"result":1}"#);
+    let script = format!("for beat in 1 2 3 4 5 6 7 8 9 10; do sleep 0.2; {busy}; done\n{answer}\nexec sleep 30");
+    let (folder, shared) = scripted_compiler("busy", &script, Duration::from_millis(1500));
+    let asked = shared.ask("initialize", &[b"null"]).unwrap().remove(0);
+    assert_eq!(shared.wait(&asked).unwrap(), Ok(b"1".to_vec()));
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn stops_a_compiler_that_stays_silent_and_says_why() {
+    let (folder, shared) = scripted_compiler("silent", "exec sleep 30", Duration::from_millis(200));
+    let asked = shared.ask("initialize", &[b"null"]).unwrap().remove(0);
+    let error = shared.wait(&asked).unwrap_err();
+    assert_eq!(error.to_string(), "the compiler has not answered for 0.2 seconds");
+    assert!(asked.recv_timeout(Duration::from_secs(10)).unwrap().is_err());
+    assert!(!shared.is_open());
+    std::fs::remove_dir_all(folder).unwrap();
+}

@@ -126,6 +126,80 @@ describe('immediate leases', () => {
     idle?.();
   });
 
+  it('takes an immediate lease back when a resident lease holds what the waiting request lacks', async () => {
+    const started = await startMemoryBroker(1000);
+    const memory = brokerSemaphore(addressOf(started));
+    const releaseResident = await started.resident?.acquireLasting(200);
+    const revoked: string[] = [];
+    const held = { release: keep };
+    const idle = await memory.tryAcquire(200, () => {
+      revoked.push('idle');
+      held.release();
+    });
+    held.release = idle ?? keep;
+
+    (await memory.acquire(800))();
+    expect(revoked).toEqual(['idle']);
+    releaseResident?.();
+  });
+
+  it('refuses an immediate lease that would keep a waiting request out for good', async () => {
+    const started = await startMemoryBroker(1000);
+    const memory = brokerSemaphore(addressOf(started));
+    const releaseResident = await started.resident?.acquireLasting(200);
+    const releaseRunning = await memory.acquire(300);
+    const waiting = memory.acquire(700);
+    await settle();
+
+    expect(await memory.tryAcquire(200, keep)).toBeUndefined();
+    const fits = await memory.tryAcquire(100, keep);
+    expect(fits).toBeTypeOf('function');
+    fits?.();
+    releaseRunning();
+    (await waiting)();
+    releaseResident?.();
+  });
+
+  it('counts on getting back a job lease and a resident lease that has ended', async () => {
+    const started = await startMemoryBroker(1000);
+    const memory = brokerSemaphore(addressOf(started));
+    (await started.resident?.acquireLasting(200))?.();
+    const releaseJob = await started.resident?.acquire(200);
+    const releaseRunning = await memory.acquire(300);
+    const revoked: string[] = [];
+    const idle = await memory.tryAcquire(200, () => revoked.push('idle'));
+    const waiting = memory.acquire(700);
+    await settle();
+
+    expect(revoked).toEqual([]);
+    releaseJob?.();
+    releaseRunning();
+    (await waiting)();
+    expect(revoked).toEqual([]);
+    idle?.();
+  });
+
+  it('writes a grant before the revocation a release in the same read causes', async () => {
+    const written: string[] = [];
+    const socket = { destroyed: false, write: (text: string) => written.push(text) };
+    const semaphore = createWeightedSemaphore(1000);
+    const requests = leaseRequests(socket, { semaphore, capacity: 1000 });
+    requests.handle('{"id":1,"acquire":200,"now":true}');
+    await settle();
+    const releaseRunning = await semaphore.acquire(500);
+    requests.handle('{"id":2,"acquire":400}');
+    void semaphore.acquire(950);
+
+    requests.handle('{"id":3,"acquire":100,"now":true}');
+    requests.handle('{"id":1,"release":true}');
+    await settle();
+
+    const aboutLast = written.filter((line) => line.startsWith('{"id":3'));
+    expect(aboutLast).toEqual(['{"id":3}\n', '{"id":3,"revoke":true}\n']);
+    releaseRunning();
+    requests.close();
+  });
+
   it('does not tell a closed socket about a revoked immediate lease', async () => {
     const written: string[] = [];
     const socket = { destroyed: false, write: (text: string) => written.push(text) };
