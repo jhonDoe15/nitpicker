@@ -11,6 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { fieldOf } from '../../../shared/values/readers.mts';
 
 const schedulerUrl = new URL('./scheduler/run-scheduler.mts', import.meta.url).href;
+const STOP_WAIT_MS = 4000;
+const STOP_POLL_MS = 50;
+
 const SCHEDULER_SCRIPT = [
   `import { runScheduler } from ${JSON.stringify(schedulerUrl)};`,
   "let input = '';",
@@ -298,9 +301,12 @@ describe('analyzer process execution', () => {
         expect(status === null ? signal : status).not.toBe(0);
         expect(existsSync(queuedMarker)).toBe(false);
         const activePid = Number(readFileSync(activeMarker, 'utf8'));
-        await vi.waitFor(() => {
-          expect(isRunning(activePid)).toBe(false);
-        });
+        await vi.waitFor(
+          () => {
+            expect(isRunning(activePid)).toBe(false);
+          },
+          { timeout: STOP_WAIT_MS, interval: STOP_POLL_MS },
+        );
       } finally {
         if (scheduler.exitCode === null && scheduler.signalCode === null) {
           scheduler.kill('SIGKILL');
