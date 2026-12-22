@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bunMessage,
   minimumNodeVersion,
   unloadableNodeMessage,
   unsupportedNodeMessage,
@@ -26,6 +27,15 @@ describe('unsupportedNodeMessage', () => {
     expect(unsupportedNodeMessage(version, range)).toBe(
       `nitpicker needs Node.js 22.14 or newer, and this is Node.js ${shown}. Install a newer Node.js (for example with nvm install 22).`,
     );
+  });
+});
+
+describe('bunMessage', () => {
+  it('refuses Bun and nothing else', () => {
+    expect([bunMessage('1.4.2', '>=22.14'), bunMessage(undefined, '>=22.14')]).toEqual([
+      "nitpicker does not run on Bun 1.4.2. Run it with Node.js 22.14 or newer (for example npx nitpicker); installing your project's packages with Bun is supported.",
+      undefined,
+    ]);
   });
 });
 
