@@ -1,9 +1,9 @@
 //! A message sent to a destination that a listener of the same code reads: the listener runs after the send is
 //! done. Only destinations written in the code are matched, as a text or as the same `@Value` placeholder.
-use super::{Start, started};
+use super::{Start, started, values};
 use crate::java::bytecode::class::Method;
 use crate::java::bytecode::code::Operand;
-use crate::java::bytecode::code::opcodes::{GETFIELD, GETSTATIC, NEW};
+use crate::java::bytecode::code::opcodes::{GETFIELD, GETSTATIC, NEW, PUTFIELD};
 use crate::java::bytecode::descriptor::{self, object_name};
 use crate::java::bytecode::pool::{Const, Member};
 use crate::java::effects::classes::annotations::{self, Annotated};
@@ -89,14 +89,24 @@ pub struct Messages {
     exchange_set: bool,
 }
 
-/// `${key:fallback}` as `${key}`; `None` for a text decided when the program runs.
+/// `${key:fallback}` as `${key}`; `None` for a text decided when the program runs, or one that only holds
+/// placeholders among other text.
 fn destination(text: &str) -> Option<String> {
     if text.is_empty() || text.contains("#{") {
         return None;
     }
-    let placeholder = text.strip_prefix("${").and_then(|rest| rest.strip_suffix('}'));
-    let key = placeholder.map(|inner| inner.split(':').next().unwrap_or(inner));
-    Some(key.map_or_else(|| text.to_string(), |key| format!("${{{key}}}")))
+    if !text.contains("${") {
+        return Some(text.to_string());
+    }
+    let inner = text.strip_prefix("${")?.strip_suffix('}')?;
+    let mut depth = 0i32;
+    for part in inner.chars() {
+        depth += i32::from(part == '{') - i32::from(part == '}');
+        if depth < 0 {
+            return None;
+        }
+    }
+    Some(format!("${{{}}}", inner.split(':').next().unwrap_or(inner)))
 }
 
 fn destinations(annotation: &crate::java::bytecode::annotations::Annotation, kind: &Kind) -> Vec<String> {
@@ -139,49 +149,51 @@ fn listeners(node: &Arc<Loaded>, found: &mut Vec<Listener>) {
     }
 }
 
-/// The `@Value` placeholder a field is set to, on itself or on the constructor parameter it is stored from.
+/// The `@Value` placeholder a field is set to, on itself or on the constructor parameter it is stored from, when
+/// nothing else is stored in it.
 fn placeholder(program: &Program, field: &Member) -> Option<String> {
     let node = program.index.node(&field.owner)?;
     let declared = node.class.fields.iter().find(|one| one.name == field.name)?;
     let written = |annotation: Option<&crate::java::bytecode::annotations::Annotation>| {
         annotations::strings(annotation, "value").into_iter().next()
     };
-    if let Some(text) = written(declared.annotation(VALUE)) {
-        return destination(&text);
-    }
-    let constructors = (0..node.class.methods.len()).filter(|at| &*node.class.methods[*at].name == "<init>");
-    for at in constructors {
-        let method = program.flow(node, at);
+    let mut text = written(declared.annotation(VALUE));
+    let annotated = text.is_some();
+    for at in 0..node.class.methods.len() {
+        let method = program.flow(&node, at);
         if !method.analyzed() {
             continue;
         }
-        let origins = Origins::new(&method);
-        for index in (0..method.len()).filter(|index| method.field(*index).is_some_and(|put| **put == *field)) {
-            let identity = origins.identity(method.operands(index).last().copied());
-            let [slot] = identity.parameters.items() else {
+        for index in 0..method.len() {
+            let store = method.is(index, PUTFIELD) && method.field(index).is_some_and(|put| **put == *field);
+            if !store {
                 continue;
-            };
-            let def = method.def();
-            let count = descriptor::argument_count(&def.desc);
-            let position = (0..count).find(|position| method.parameter_slot(*position) == *slot)?;
-            let mut annotations = def.visible_parameter_annotations.get(position).into_iter().flatten();
-            let text = written(annotations.find(|annotation| &*annotation.desc == VALUE))?;
-            return destination(&text);
+            }
+            if annotated || &*method.def().name != "<init>" {
+                return None;
+            }
+            let position = values::parameter(&method, method.operands(index).last().copied())?;
+            let mut found = values::annotations(&method, position);
+            let given = written(found.find(|annotation| &*annotation.desc == VALUE))?;
+            if text.replace(given.clone()).is_some_and(|other| other != given) {
+                return None;
+            }
         }
     }
-    None
+    text.filter(|text| text.starts_with("${")).and_then(|text| destination(&text))
 }
 
-/// The one text a value is.
+/// The one text a value is, as a destination; `None` when a caller may have given it instead.
 fn text(program: &Program, flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<String> {
     let identity = Origins::new(flow).identity(value);
-    if !identity.parameters.is_empty() && identity.terminals.is_empty() {
+    if values::may_be_given(flow, &identity) {
         return None;
     }
     let one = |at: &u32| {
         let at = *at as usize;
         match &flow.insn(at)?.operand {
-            Operand::Ldc(Const::Text(text)) => Some(text.to_string()),
+            // A placeholder written where the text is used is not resolved.
+            Operand::Ldc(Const::Text(text)) if !text.contains("${") => destination(text),
             Operand::Field(field) if flow.is(at, GETFIELD) || flow.is(at, GETSTATIC) => placeholder(program, field),
             _ => None,
         }
@@ -238,7 +250,7 @@ impl Messages {
         }
         let first = || text(program, flow, flow.argument(at, 0));
         if broker != Broker::Rabbit {
-            return first().and_then(|found| destination(&found));
+            return first();
         }
         if string(1) {
             let exchange = flow.argument(at, 0);
@@ -248,9 +260,9 @@ impl Messages {
             };
             let empty = matches!(&flow.insn(*constant as usize)?.operand,
                 Operand::Ldc(Const::Text(text)) if text.is_empty());
-            return text(program, flow, flow.argument(at, 1)).filter(|_| empty).and_then(|key| destination(&key));
+            return text(program, flow, flow.argument(at, 1)).filter(|_| empty);
         }
-        first().filter(|_| !self.exchange_set).and_then(|found| destination(&found))
+        first().filter(|_| !self.exchange_set)
     }
 
     /// The listeners a send starts, `None` when the call sends nothing that one of them reads.

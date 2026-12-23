@@ -10,7 +10,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
 
+@Service
 public class Pooled {
     private final ExecutorService four = Executors.newFixedThreadPool(4);
     private final ExecutorService one = Executors.newSingleThreadExecutor();

@@ -14,6 +14,7 @@ use std::rc::Rc;
 
 const STAGE: &str = "java/util/concurrent/CompletionStage";
 const EXECUTOR: &str = "java/util/concurrent/Executor";
+const RUNNING: &[&str] = &[EXECUTOR, "org/springframework/scheduling/TaskScheduler", "java/util/Timer"];
 const SYNCHRONOUS: &str = "org/springframework/core/task/SyncTaskExecutor";
 const EXECUTORS: Calls = &[
     (EXECUTOR, &["execute"]),
@@ -125,13 +126,15 @@ pub fn direct(program: &Program, pools: &Pools, call: &Call) -> Option<Vec<Start
         return Some(Vec::new());
     }
     let (position, value) = runner(flow, at, target);
+    // A stage without an executor runs on its default one, not on the object it is called on.
+    let value = value.filter(|_| via != "stage" || position.is_some());
     let synchronous = handles::holds_made(program, flow, value, Made::Synchronous);
+    let runs = RUNNING.iter().any(|kind| program.index.is_subtype(&target.owner, kind));
     let pool = match value {
-        Some(_) if via == "thread" => Pool { size: Size::Open, ..Pool::default() },
-        Some(value) => pools.of(program, flow, Some(value)),
-        None if via == "thread" => Pool { size: Size::Open, ..Pool::default() },
+        _ if via == "thread" => Pool { size: Size::Open, ..Pool::default() },
         None if target.name.ends_with("Async") => Pool { id: "common".to_string(), size: Size::Unknown },
-        None => Pool::default(),
+        Some(value) if position.is_some() || runs => pools.of(program, flow, Some(value)),
+        _ => Pool::default(),
     };
     if synchronous || pool.size == Size::Inline || program.index.is_subtype(&target.owner, SYNCHRONOUS) {
         return Some(Vec::new());

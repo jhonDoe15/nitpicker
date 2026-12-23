@@ -19,7 +19,7 @@ public class Config {
     public Executor reportPool() {
         ThreadPoolTaskExecutor pool = new ThreadPoolTaskExecutor();
         pool.setCorePoolSize(2);
-        pool.setMaxPoolSize(8);
+        pool.setMaxPoolSize(2);
         pool.setQueueCapacity(500);
         return pool;
     }

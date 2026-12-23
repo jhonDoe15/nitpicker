@@ -2,7 +2,7 @@
 use super::Size;
 use crate::java::bytecode::code::Operand;
 use crate::java::bytecode::code::opcodes::{ICONST_0, ICONST_5, ICONST_M1, NEW};
-use crate::java::bytecode::descriptor::object_name;
+use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Const;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
@@ -11,6 +11,7 @@ const FACTORIES: &str = "java/util/concurrent/Executors";
 const POOL: &str = "java/util/concurrent/ThreadPoolExecutor";
 const SPRING_POOL: &str = "org/springframework/scheduling/concurrent/ThreadPoolTaskExecutor";
 const HANDOFF: &str = "java/util/concurrent/SynchronousQueue";
+const UNBOUNDED: &[&str] = &["java/util/concurrent/LinkedBlockingQueue", "java/util/concurrent/LinkedBlockingDeque"];
 const SIMPLE: &str = "org/springframework/core/task/SimpleAsyncTaskExecutor";
 const SYNCHRONOUS: &str = "org/springframework/core/task/SyncTaskExecutor";
 
@@ -72,11 +73,9 @@ fn uses(flow: &MethodFlow, at: usize) -> (Vec<usize>, bool) {
     let is_it = |value: Option<Sources<'_>>| origins.identity(value).terminals.contains(at as u32);
     let (mut own, mut handed) = (Vec::new(), false);
     for index in 0..flow.len() {
-        let Some(call) = flow.call(index) else {
-            continue;
-        };
+        let Some(call) = flow.call(index) else { continue };
         let operands = flow.operands(index);
-        let receiver = usize::from(operands.len() > crate::java::bytecode::descriptor::argument_count(&call.desc));
+        let receiver = usize::from(operands.len() > descriptor::argument_count(&call.desc));
         if receiver == 1 && is_it(operands.first().copied()) {
             own.push(index);
         }
@@ -85,50 +84,56 @@ fn uses(flow: &MethodFlow, at: usize) -> (Vec<usize>, bool) {
     (own, handed)
 }
 
-/// A `ThreadPoolExecutor`: work waits behind its core threads unless the queue only hands it over.
+/// The one constant a sizing call passes, or `default` without a call. A call on only some paths shows no size.
+fn set(flow: &MethodFlow, at: usize, calls: &[usize], name: &str, default: i32) -> Option<i32> {
+    let mut found = calls.iter().copied().filter(|index| flow.call(*index).is_some_and(|call| &*call.name == name));
+    let Some(index) = found.next() else { return Some(default) };
+    let branches = (at..index).any(|between| flow.jump(between).is_some());
+    (found.next().is_none() && !branches).then(|| number(flow, flow.argument(index, 0))).flatten()
+}
+
+/// Whether the queue never fills, so that no thread beyond the core ones is ever started.
+fn endless(flow: &MethodFlow, queue: usize) -> bool {
+    let unbounded = class_of(flow, queue).is_some_and(|class| UNBOUNDED.contains(&class));
+    let (calls, _) = uses(flow, queue);
+    let no_capacity =
+        |index: &usize| flow.call(*index).is_some_and(|call| &*call.name == "<init>" && &*call.desc == "()V");
+    unbounded && calls.iter().any(no_capacity)
+}
+
+/// A `ThreadPoolExecutor`: work waits behind its core threads unless the queue only hands it over. A queue that can
+/// fill lets it grow to its maximum, so then both must agree.
 fn pool(flow: &MethodFlow, at: usize) -> Size {
     let (calls, _) = uses(flow, at);
     let named = |index: &usize, name: &str| flow.call(*index).is_some_and(|call| &*call.name == name);
-    if calls.iter().any(|index| named(index, "setCorePoolSize")) {
+    let resized = |index: &usize| named(index, "setCorePoolSize") || named(index, "setMaximumPoolSize");
+    if calls.iter().any(resized) {
         return Size::Unknown;
     }
-    let Some(constructor) = calls.iter().copied().find(|index| named(index, "<init>")) else {
-        return Size::Unknown;
-    };
+    let Some(constructor) = calls.iter().copied().find(|index| named(index, "<init>")) else { return Size::Unknown };
     let queue = Origins::new(flow).identity(flow.argument(constructor, 4)).terminals;
-    let [queue] = queue.items() else {
-        return Size::Unknown;
-    };
-    match class_of(flow, *queue as usize) {
+    let [queue] = queue.items() else { return Size::Unknown };
+    let queue = *queue as usize;
+    let core = number(flow, flow.argument(constructor, 0));
+    match class_of(flow, queue) {
         Some(HANDOFF) => Size::Open,
-        Some(_) => threads(number(flow, flow.argument(constructor, 0))),
-        None => Size::Unknown,
+        Some(_) if endless(flow, queue) || core == number(flow, flow.argument(constructor, 1)) => threads(core),
+        _ => Size::Unknown,
     }
 }
 
-/// A `ThreadPoolTaskExecutor`: one core thread and an unbounded queue unless its setters say otherwise.
+/// A `ThreadPoolTaskExecutor`: one core thread, no maximum and an endless queue unless its setters say otherwise.
 fn spring(flow: &MethodFlow, at: usize) -> Size {
     let (calls, handed) = uses(flow, at);
-    let set = |name: &str| {
-        let found = calls.iter().copied().filter(|index| flow.call(*index).is_some_and(|call| &*call.name == name));
-        found.collect::<Vec<_>>()
-    };
-    let one = |name: &str, default: i32| match set(name).as_slice() {
-        [] => Some(default),
-        [index] => number(flow, flow.argument(*index, 0)),
-        _ => None,
-    };
-    if handed || !set("setVirtualThreads").is_empty() {
+    if handed || calls.iter().any(|index| flow.call(*index).is_some_and(|call| &*call.name == "setVirtualThreads")) {
         return Size::Unknown;
     }
-    match one("setQueueCapacity", i32::MAX) {
+    let capacity = set(flow, at, &calls, "setQueueCapacity", i32::MAX);
+    let core = set(flow, at, &calls, "setCorePoolSize", 1);
+    match capacity {
         Some(capacity) if capacity <= 0 => Size::Open,
-        Some(_) => threads(one("setCorePoolSize", 1)),
-        None => Size::Unknown,
+        Some(i32::MAX) => threads(core),
+        Some(_) if core == set(flow, at, &calls, "setMaxPoolSize", i32::MAX) => threads(core),
+        _ => Size::Unknown,
     }
-}
-
-/// The class name a field or return type descriptor gives.
-pub(super) fn named_class(desc: &str) -> Option<&str> {
-    object_name(desc)
 }

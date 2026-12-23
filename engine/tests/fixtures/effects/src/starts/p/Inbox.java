@@ -1,5 +1,6 @@
 package p;
 
+import io.awspring.cloud.sqs.annotation.SqsListener;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.jms.annotation.JmsListener;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -18,6 +19,9 @@ public class Inbox {
 
     @JmsListener(destination = "mailbox")
     public void mail(String body) {}
+
+    @SqsListener("uploads")
+    public void upload(String body) {}
 
     @RabbitListener(queues = "jobs")
     public void job(String body) {}

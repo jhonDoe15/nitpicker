@@ -59,6 +59,7 @@ fn a_send_starts_the_listener_that_reads_its_destination() {
         ("queue", "jobs", "Inbox.job"),
         ("defaultExchange", "jobs", "Inbox.job"),
         ("handled", "handled", "Handled.text"),
+        ("upload", "uploads", "Inbox.upload"),
     ];
     for (method, destination, listener) in expected {
         let found = of("_LeftoverWork", &format!("Sends.{method}"));
@@ -139,12 +140,36 @@ fn work_waited_for_on_a_bounded_pool_is_still_listed_as_bounded() {
 }
 
 #[test]
-fn an_async_call_with_no_name_runs_on_the_task_executor_bean() {
+fn a_size_the_code_can_change_or_does_not_show_is_not_given() {
+    let unsized_ones = [
+        ("Tricky.filling", "field:p/Tricky.filling"),
+        ("Tricky.capped", "field:p/Tricky.capped"),
+        ("Tricky.later", "field:p/Tricky.later"),
+        ("Tricky.either", "field:p/Tricky.either"),
+        ("Tricky.orGiven", ""),
+        ("Tricky.conditionally", ""),
+        ("Tricky.replaced", "field:p/Tricky.replaced"),
+        ("Tricky.onStage", "common"),
+    ];
+    for (method, pool) in unsized_ones {
+        let found = of("_LeftoverWork", method);
+        assert_eq!(found.len(), 1, "{method}: {found:#?}");
+        assert_eq!((text(found[0], "pool"), text(found[0], "threads")), (pool.into(), String::new()), "{method}");
+    }
+}
+
+#[test]
+fn a_field_of_a_parent_class_is_one_pool() {
+    for method in ["Tricky.shared", "Tricky.Sub.inherited"] {
+        let found = of("_LeftoverWork", method);
+        assert_eq!((text(found[0], "pool"), text(found[0], "threads")), ("field:p/Tricky.shared".into(), "2".into()));
+    }
+}
+
+#[test]
+fn an_unnamed_async_call_has_no_known_pool_when_other_executor_beans_exist() {
     let found = of("_LeftoverWork", "Service.register");
-    assert_eq!(
-        (text(found[0], "pool"), text(found[0], "threads")),
-        ("bean:taskExecutor".into(), "6".into())
-    );
+    assert_eq!((text(found[0], "pool"), text(found[0], "threads")), ("default".into(), String::new()));
 }
 
 #[test]
