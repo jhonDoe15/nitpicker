@@ -8,6 +8,7 @@ import { projectPathOf } from './reuse-paths.mts';
 import { typescriptFeatureLayout } from '../../coupling/feature-layout.mts';
 import { iconAssetFindings } from './rules/icon-assets.mts';
 import { redefinedLibraryComponentFindings } from './rules/library-components.mts';
+import { statedValueFindings } from '../../../../../shared/engine/stated-values/stated-values.mts';
 import {
   exceptionMatcher,
   hasScopePackage,
@@ -170,6 +171,13 @@ export function reuseFindings(
       analyzerName,
       rules: FEATURE_RULES,
       policy: { exceptions, layout: featureLayout },
+    }),
+    ...statedValueFindings({
+      projectRoot,
+      files: facts.map((fact) => fact.path),
+      environment,
+      analyzerName,
+      exceptions,
     }),
     ...(isReactInScope(projectRoot, react.enabled)
       ? reactFindings({ facts, context, projectRoot, layout, react })

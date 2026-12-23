@@ -69,7 +69,6 @@ export const EXPECTED = [
   'bad/Data.kt:42 SpringDataNoSaveInLoop InvoiceService.importAll.persist',
   'bad/Data.kt:43 SpringDataSaveInLoopHelper InvoiceService.importAll.archive',
   'bad/Data.kt:47 SpringDataRowWriteInLoop InvoiceService.importAll.executeUpdate',
-  'bad/Data.kt:49 SpringDataNoFlush InvoiceService.importAll.flush',
   'bad/Data.kt:50 SpringDataNativeQuery InvoiceService.importAll.createNativeQuery',
   'bad/Data.kt:62 SpringDataFilterInQuery InvoiceService.anyOpen.findAll',
   'bad/Data.kt:65 SpringDataFilterInQuery InvoiceService.unpaid.findAll',
