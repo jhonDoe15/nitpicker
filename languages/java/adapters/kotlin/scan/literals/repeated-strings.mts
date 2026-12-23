@@ -153,7 +153,10 @@ function isCountable({ text, template }: Literal): boolean {
 
 function shown(text: string): string {
   const oneLine = text.replaceAll(/\s+/g, ' ');
-  return oneLine.length > SHOWN_LENGTH ? `${oneLine.slice(0, SHOWN_LENGTH)}...` : oneLine;
+  const characters = Array.from(oneLine);
+  return characters.length > SHOWN_LENGTH
+    ? `${characters.slice(0, SHOWN_LENGTH).join('')}...`
+    : oneLine;
 }
 
 export function repeatedStringLiterals(scanned: Scanned): (Subjected & Messaged)[] {

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import {
   failedCaseEntries,
@@ -7,6 +7,7 @@ import {
   type TestFailure,
 } from '../../builds/test-failures.mts';
 import { fieldOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { jsonFile } from '../../../../shared/values/json/json-file.mts';
 
 type ResultsRequest = {
   readonly reportBase: string;
@@ -33,8 +34,7 @@ export function failingTestsOf({ reportBase, since, retriesPass }: ResultsReques
   if (!existsSync(file)) {
     return [];
   }
-  const modules: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  return listOf(modules)
+  return listOf(jsonFile(file))
     .map((entry) => failingModule(entry, since, retriesPass))
     .filter(({ tests }) => tests.length > 0);
 }

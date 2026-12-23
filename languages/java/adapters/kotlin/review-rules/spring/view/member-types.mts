@@ -109,8 +109,9 @@ function mapView(ownerType: string, member: string): string | undefined {
 }
 
 export function memberOf(view: SpringView, ownerType: string, member: string): string | undefined {
-  if (isMapType(ownerType) && mapView(ownerType, member) !== undefined) {
-    return mapView(ownerType, member);
+  const mapped = isMapType(ownerType) ? mapView(ownerType, member) : undefined;
+  if (mapped !== undefined) {
+    return mapped;
   }
   if (componentNames(ownerType)?.includes(member)) {
     return fieldType(ownerType, member);

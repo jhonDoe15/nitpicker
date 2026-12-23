@@ -75,8 +75,8 @@ export function gradleOptions(
 
 function headFactProperties(projectRoot: string, policy: JavaPolicy, directory: string): string[] {
   mkdirSync(directory, { recursive: true });
-  const roles: unknown = writeSpringRoles(policy['springRoles'], directory);
-  const springRules: unknown = writeSpringRuleset(projectRoot, directory);
+  const roles = writeSpringRoles(policy['springRoles'], directory);
+  const springRules = writeSpringRuleset(projectRoot, directory);
   return [
     ...styleProperties(policy),
     ...textsOf(callUntyped(effectsProperties, projectRoot)),
@@ -123,7 +123,7 @@ export function gradleStages(
     '--build-cache',
   ];
   const checkstyleBase = path.join(directory, CHECKSTYLE_EXPORT);
-  const choices: unknown = toolConfigChoices(projectRoot, policy);
+  const choices = toolConfigChoices(projectRoot, policy);
   const layersCheckstyle = fieldOf(fieldOf(choices, 'checkstyle'), 'project') !== undefined;
   return [
     ...(layersCheckstyle ? [() => exportArguments(common, { initScript, directory, policy })] : []),

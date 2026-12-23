@@ -76,9 +76,17 @@ function isMetrics(value: unknown): value is Metrics {
 
 const DEFAULT_ARGUMENTS_SUFFIX = '$default';
 
+function parsedReport(report: string): unknown {
+  try {
+    return JSON.parse(readFileSync(report, 'utf8'));
+  } catch (error) {
+    throw new Error(`Could not read the Kotlin metrics report ${report}`, { cause: error });
+  }
+}
+
 export function readKotlinMetrics(reportRoot: string): Metrics {
   const report = path.join(reportRoot, KOTLIN_REPORTS.metrics);
-  const parsed: unknown = existsSync(report) ? JSON.parse(readFileSync(report, 'utf8')) : undefined;
+  const parsed = existsSync(report) ? parsedReport(report) : undefined;
   return isMetrics(parsed) ? parsed : { functions: [], files: [] };
 }
 

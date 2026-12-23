@@ -46,7 +46,10 @@ import {
   troubleshootingError,
 } from './typed/kotlin-tool-views.mts';
 
-const DETEKT_CONFIGS = ['config/detekt/detekt', 'config/detekt', 'detekt'].flatMap((base) => [
+const KTLINT = 'ktlint';
+const KTFMT = 'ktfmt';
+const DETEKT = 'detekt';
+const DETEKT_CONFIGS = ['config/detekt/detekt', 'config/detekt', DETEKT].flatMap((base) => [
   `${base}.yml`,
   `${base}.yaml`,
 ]);
@@ -84,17 +87,17 @@ function projectStyle(
 ): ProjectStyle {
   const layers = layersOf(toolPrecedence, chosen);
   const hasEditorconfig = projectEditorconfig(configRoot) !== undefined;
-  const ktfmtEditorconfig = chosen === 'ktfmt' && layers.usesProject;
-  if (chosen === 'ktlint' && !layers.usesProject) {
+  const ktfmtEditorconfig = chosen === KTFMT && layers.usesProject;
+  if (chosen === KTLINT && !layers.usesProject) {
     return {
       workspace: isolatedWorkspace(),
       editorconfigIgnored: hasEditorconfig,
       ktfmtEditorconfig,
     };
   }
-  if (chosen === 'ktlint' || ktfmtEditorconfig) {
+  if (chosen === KTLINT || ktfmtEditorconfig) {
     const found =
-      chosen === 'ktlint' ? ktlintWorkspace(configRoot) : projectEditorconfigs(configRoot);
+      chosen === KTLINT ? ktlintWorkspace(configRoot) : projectEditorconfigs(configRoot);
     return {
       workspace: mirroredWorkspace(found),
       editorconfigFiles: found.files,
@@ -102,7 +105,7 @@ function projectStyle(
       ktfmtEditorconfig,
     };
   }
-  return { editorconfigIgnored: chosen === 'ktfmt' && hasEditorconfig, ktfmtEditorconfig };
+  return { editorconfigIgnored: chosen === KTFMT && hasEditorconfig, ktfmtEditorconfig };
 }
 
 function detektLayerSettings({
@@ -111,7 +114,7 @@ function detektLayerSettings({
   snapshot,
   toolPrecedence,
 }: DetektRequest): DetektSettings {
-  const layers = layersOf(toolPrecedence, 'detekt');
+  const layers = layersOf(toolPrecedence, DETEKT);
   if (!layers.usesProject && detektConfig === undefined) {
     return {
       detektConfig: undefined,
@@ -121,9 +124,7 @@ function detektLayerSettings({
   }
   const found = detektConfigOf(configRoot, detektConfig, snapshot);
   if (layers.usesProject && detektConfig === undefined && found === undefined) {
-    throw new Error(
-      missingProjectConfig('detekt', `a detekt config (${DETEKT_CONFIGS.join(', ')})`),
-    );
+    throw new Error(missingProjectConfig(DETEKT, `a detekt config (${DETEKT_CONFIGS.join(', ')})`));
   }
   return { detektConfig: found, detektNitpickerFirst: layers.nitpickerFirst };
 }
@@ -177,7 +178,7 @@ export function resolveKotlinTools(
   return {
     formatter: chosen,
     ktfmtStyle: ktfmtStyle({ declared, conventions }),
-    ktfmtMaxWidth: chosen === 'ktfmt' ? conventions[KOTLIN_LINE_LENGTH] : undefined,
+    ktfmtMaxWidth: chosen === KTFMT ? conventions[KOTLIN_LINE_LENGTH] : undefined,
     ...projectStyle(chosen, configRoot, toolPrecedence),
     ...detektLayerSettings({ configRoot, detektConfig, snapshot, toolPrecedence }),
   };
@@ -193,7 +194,7 @@ export function kotlinStyleFile(
   tools: KotlinTools,
   conventions: Conventions,
 ): StyleFile | undefined {
-  const defaults = tools.formatter === 'ktlint' ? ktlintDefaults(conventions) : undefined;
+  const defaults = tools.formatter === KTLINT ? ktlintDefaults(conventions) : undefined;
   const detekt = detektConventionLayer(conventions, {
     nitpickerFirst: tools.detektNitpickerFirst,
     always: false,
@@ -276,14 +277,13 @@ export function kotlinStyleFiles(
     Object.entries(tools).map(([tool, { precedence }]) => [tool, precedence]),
   );
   const formatter = kotlinFormatterOf(policyRoot, kotlin.formatter);
-  const editorconfigs =
-    ['ktlint', 'ktfmt'].includes(formatter) && optedIn(toolPrecedence, formatter);
+  const editorconfigs = [KTLINT, KTFMT].includes(formatter) && optedIn(toolPrecedence, formatter);
   return [
     ...(editorconfigs ? projectEditorconfigs(policyRoot).files : []),
-    ...(formatter === 'ktfmt' && editorconfigs
+    ...(formatter === KTFMT && editorconfigs
       ? existingInside(policyRoot, [...BUILD_FILES, POM])
       : []),
-    ...(optedIn(toolPrecedence, 'detekt') ? existingInside(policyRoot, DETEKT_CONFIGS) : []),
+    ...(optedIn(toolPrecedence, DETEKT) ? existingInside(policyRoot, DETEKT_CONFIGS) : []),
     ...(kotlin.detektConfig === undefined ? [] : existingInside(policyRoot, [kotlin.detektConfig])),
   ];
 }

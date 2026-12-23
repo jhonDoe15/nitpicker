@@ -131,10 +131,11 @@ export function pmdProcessingErrors(
       withoutRoots(firstLine(messageText(notification)), [...roots, projectRoot]),
     );
     const identity = `${RULE}:${filePath}:${cause.replaceAll(/\d+/gu, '#')}`;
-    if (identities.has(identity)) {
+    const seen = JSON.stringify([filePath, cause.replaceAll(/\d+/gu, '#')]);
+    if (identities.has(seen)) {
       return [];
     }
-    identities.add(identity);
+    identities.add(seen);
     return [
       {
         tool: 'pmd',

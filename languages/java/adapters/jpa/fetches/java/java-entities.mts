@@ -7,6 +7,7 @@ import {
 import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import type { Declaration, Relation, RelationOf, Steps } from '../fetch-types.mts';
 import { fieldRelation } from '../fetch-paths.mts';
+import { addToGroup } from '../../../../../../shared/lists/lists.mts';
 
 const CLASS = /\bclass\s+([\w$]+)/gu;
 const EXTENDS = /\bextends\s+([\w$.]+)/u;
@@ -118,7 +119,7 @@ function indexOf(projectRoot: string, sourceRoots: readonly string[]): Map<strin
         (found): found is string => found !== undefined && found !== '',
       ),
     )) {
-      index.set(name, [...(index.get(name) ?? []), declaration]);
+      addToGroup(index, name, declaration);
     }
   }
   return index;

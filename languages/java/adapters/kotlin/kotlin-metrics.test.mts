@@ -9,6 +9,7 @@ import {
   readKotlinMetrics,
   readKotlinStructureFindings,
 } from './test-support/kotlin-metrics-views.mts';
+import { KOTLIN_REPORTS } from './report-names/kotlin-report-names.mts';
 import type { Metrics } from './test-support/kotlin-metrics-views.mts';
 
 const temporaryRoots: string[] = [];
@@ -156,6 +157,18 @@ describe('readKotlinMetrics', () => {
     temporaryRoots.push(root);
 
     expect(readKotlinMetrics(root)).toEqual({ functions: [], files: [] });
+  });
+
+  it('names the report that was cut off', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-kotlin-metrics-'));
+    temporaryRoots.push(root);
+    const report = path.join(root, KOTLIN_REPORTS.metrics);
+    mkdirSync(path.dirname(report), { recursive: true });
+    writeFileSync(report, '{"functions": [');
+
+    expect(() => readKotlinMetrics(root)).toThrow(
+      `Could not read the Kotlin metrics report ${report}`,
+    );
   });
 });
 

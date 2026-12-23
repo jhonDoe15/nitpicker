@@ -177,7 +177,11 @@ function timeoutMessage({ build, minutes }: TimedOut, snapshot: Snapshot): strin
 }
 
 function cutMessage(message: string, limit = MAX_MESSAGE_LENGTH): string {
-  return message.length > limit ? `${message.slice(0, limit)}...` : message;
+  if (message.length <= limit) {
+    return message;
+  }
+  const end = /[\uD800-\uDBFF]$/u.test(message.slice(0, limit)) ? limit - 1 : limit;
+  return `${message.slice(0, end)}...`;
 }
 
 function failureMessage(failure: TestsFailure, snapshot: Snapshot): string {

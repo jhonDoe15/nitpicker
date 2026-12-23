@@ -10,6 +10,7 @@ import type {
   MemberContext,
   SqlPiece,
 } from './sql-types.mts';
+import { addToGroup } from '../../../../../../shared/lists/lists.mts';
 
 export { templatePieces } from './sql-templates.mts';
 
@@ -63,7 +64,7 @@ export function kotlinDeclarations(scannedFiles: Scanned[]): KotlinDeclarations 
       enums.add(name);
     }
     for (const [, name = '', type = ''] of code.matchAll(PROPERTY)) {
-      properties.set(name, [...(properties.get(name) ?? []), simpleName(type)]);
+      addToGroup(properties, name, simpleName(type));
     }
   }
   return { enums, properties };

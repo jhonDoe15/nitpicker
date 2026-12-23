@@ -21,6 +21,7 @@ import type {
   SpringView,
 } from '../../typed/spring-shapes.mts';
 
+const SECRET_DEFAULT_RULE = 'SpringValueSecretDefault';
 const secretKey: (key: string) => boolean = isSecretKey;
 
 const JVM_KEY = /^(?:java|user|os|file|line|path|javax|jdk|sun|com\.sun|http|https|ftp)\.|^socks/u;
@@ -139,7 +140,7 @@ function secretDefaults(view: SpringView): Reported[] {
     const literal = stringValue(defaulted?.arguments[0]?.text ?? '');
     return (placeholder !== null && secretFallback(placeholder[1], placeholder[2])) ||
       (defaulted !== undefined && secretFallback(entry.name, literal))
-      ? [{ rule: 'SpringValueSecretDefault', line: entry.line, symbol: `${owner}.${entry.name}` }]
+      ? [{ rule: SECRET_DEFAULT_RULE, line: entry.line, symbol: `${owner}.${entry.name}` }]
       : [];
   });
   const reads = view.file.invocations.filter(
@@ -155,7 +156,7 @@ function secretDefaults(view: SpringView): Reported[] {
     ...annotated,
     ...propertiesDefaults(view),
     ...reads.map((invocation) => ({
-      rule: 'SpringValueSecretDefault',
+      rule: SECRET_DEFAULT_RULE,
       line: invocation.line,
       symbol: symbolOf(view, invocation.scope, invocation.name),
     })),
@@ -179,7 +180,7 @@ function propertiesDefaults(view: SpringView): Reported[] {
         ),
       )
       .map((parameter) => ({
-        rule: 'SpringValueSecretDefault',
+        rule: SECRET_DEFAULT_RULE,
         line: parameter.line,
         symbol: `${declared.qualified}.${parameter.name}`,
       }));
