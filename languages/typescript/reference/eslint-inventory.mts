@@ -24,7 +24,7 @@ import {
   type ConfigEntry,
 } from './typed/active-rules.mts';
 
-import { readJsonFile } from '../../../shared/jsonc/json-file.mts';
+import { jsonFile } from '../../../shared/values/json/json-file.mts';
 
 const run = promisify(execFile);
 const INVENTORY_FILE = new URL('./eslint-inventory.json', import.meta.url);
@@ -210,7 +210,7 @@ async function liveInventoryOf(variant: string): Promise<VariantInventory> {
       env: variantEnvironment(root),
       timeout: TOOL_TIMEOUT_MS,
     });
-    const inventory = readJsonFile(path.join(root, INVENTORY_OUTPUT));
+    const inventory = jsonFile(path.join(root, INVENTORY_OUTPUT));
     return variantInventoryOf(inventory);
   } finally {
     await rm(root, { recursive: true, force: true });

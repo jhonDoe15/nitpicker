@@ -7,7 +7,7 @@ import type { EncodedSourceMap } from '@jridgewell/trace-mapping';
 import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
 import { largest, addToGroup } from '../../../../../shared/lists/lists.mts';
 
-import { readJsonFile } from '../../../../../shared/jsonc/json-file.mts';
+import { jsonFile } from '../../../../../shared/values/json/json-file.mts';
 
 export type FunctionCoverage = Profiler.FunctionCoverage;
 
@@ -104,7 +104,7 @@ export function readLoadedSources(directory: string | undefined): Map<string, st
   }
   for (const name of readdirSync(directory).filter((entry) => entry.endsWith('.json'))) {
     const recorded = path.join(directory, path.basename(name));
-    const parsed = readJsonFile(recorded);
+    const parsed = jsonFile(recorded);
     const url = fieldOf(parsed, 'url');
     const source = fieldOf(parsed, 'source');
     const file = typeof url === 'string' ? scriptFile(url) : undefined;

@@ -16,7 +16,7 @@ import { unmappedNodeFilter } from './mapped-nodes.mts';
 import { type Coverage, mergedCoverage } from './merge-coverage.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 
-import { readJsonFile } from '../../../../../shared/jsonc/json-file.mts';
+import { jsonFile } from '../../../../../shared/values/json/json-file.mts';
 
 type SourceType = 'script' | 'module';
 
@@ -122,9 +122,7 @@ function loadedScripts(
   const loaded = readLoadedSources(sourcesDirectory);
   return readdirSync(coverageDirectory)
     .filter((name) => name.endsWith('.json'))
-    .flatMap((name) =>
-      coverageScripts(readJsonFile(path.join(coverageDirectory, path.basename(name)))),
-    )
+    .flatMap((name) => coverageScripts(jsonFile(path.join(coverageDirectory, path.basename(name)))))
     .filter(({ file }) => isCovered(file))
     .map((script) => ({ ...script, loaded: loaded.get(script.file) }));
 }

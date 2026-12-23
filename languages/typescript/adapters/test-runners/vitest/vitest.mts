@@ -16,7 +16,7 @@ import { consoleProducerPath, startTestConsole } from '../test-console-run.mts';
 import { FAILURE_DETAILS_VARIABLE } from '../../../preset/test-failures/vitest-failure-details.config.mts';
 import { MOCK_PIN_ENVIRONMENT_VARIABLE } from './mock-pin-variable.mts';
 
-import { readJsonFile } from '../../../../../shared/jsonc/json-file.mts';
+import { jsonFile } from '../../../../../shared/values/json/json-file.mts';
 
 const REPORTER_OPTION = '--reporter';
 
@@ -63,7 +63,7 @@ function withFailureDetails(run: TestRun, detailsPath: string): TestRun {
   if (!(run.failed && existsSync(detailsPath))) {
     return run;
   }
-  const details: RecordedDetail[] = listOf(readJsonFile(detailsPath)).map((detail) => ({
+  const details: RecordedDetail[] = listOf(jsonFile(detailsPath)).map((detail) => ({
     file: fieldOf(detail, 'file'),
     name: fieldOf(detail, 'name'),
     expected: fieldOf(detail, 'expected'),
