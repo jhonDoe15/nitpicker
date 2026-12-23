@@ -157,7 +157,7 @@ describe('the project Stryker config', () => {
     });
     expect(layered({}, lowered)).toEqual({
       timeoutMS: 5000,
-      timeoutFactor: 1.5,
+      timeoutFactor: expect.closeTo(1.5),
       dryRunTimeoutMinutes: 5,
       ignorePatterns: [],
     });

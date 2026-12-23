@@ -139,7 +139,12 @@ describe('strict test rules', () => {
       Object.keys(entry.rules ?? {}),
     );
     const testRules = Object.keys({ ...strictTestRules, ...strictTestHelperRules });
-    expect(testRules).not.toHaveLength(0);
+    expect(testRules).toEqual(
+      expect.arrayContaining([
+        'nitpicker/hermetic-git-in-tests',
+        'nitpicker/no-process-globals-outside-main-guard',
+      ]),
+    );
     expect(testRules.filter((rule) => !presetRules.includes(rule))).toEqual([]);
     expect(testRules.filter((rule) => !isTypescriptStrictRule(rule))).toEqual([]);
   });

@@ -29,7 +29,7 @@ function readPolicy(file: string | undefined): NitpickerPolicy {
   const parsed: unknown = file ? JSON.parse(readFileSync(file, 'utf8')) : {};
   return isPolicy(parsed) ? parsed : {};
 }
-const policy = readPolicy(process.env.NITPICKER_POLICY);
+const policy = readPolicy(process.env['NITPICKER_POLICY']);
 const PROJECT_ROOT = /^\.?(?:[/\\]\.?)*$/u;
 function under(root: string, glob: string): string {
   return PROJECT_ROOT.test(root) ? glob : `${root}/${glob}`;
@@ -236,7 +236,7 @@ async function layeredOnProjectConfig(projectConfigFile: string, root: string) {
   };
 }
 function timeoutLimits() {
-  const parsed: unknown = JSON.parse(process.env.NITPICKER_TEST_TIMEOUT_LIMITS ?? '{}');
+  const parsed: unknown = JSON.parse(process.env['NITPICKER_TEST_TIMEOUT_LIMITS'] || '{}');
   const limits = new Map<string, unknown>(Object.entries(isPolicy(parsed) ? parsed : {}));
   const testTimeout = limits.get('testTimeoutMs');
   const hookTimeout = limits.get('hookTimeoutMs');
@@ -251,8 +251,8 @@ function setupFilesOf(value: unknown): string[] {
 }
 
 function timeoutSettings<T extends object>(test: T) {
-  const setup = process.env.NITPICKER_TEST_TIMEOUT_SETUP;
-  if (setup === undefined) {
+  const setup = process.env['NITPICKER_TEST_TIMEOUT_SETUP'];
+  if (!setup) {
     return test;
   }
   const existing = 'setupFiles' in test ? test.setupFiles : [];

@@ -1,4 +1,4 @@
-import tseslint from 'typescript-eslint';
+import * as typescriptParser from '@typescript-eslint/parser';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -28,7 +28,7 @@ const strictCompositionRootConfig = productionPolicyConfig({
 const cognitiveComplexityConfig = [
   {
     files: ['**/*.ts'],
-    languageOptions: { parser: tseslint.parser },
+    languageOptions: { parser: typescriptParser },
     plugins: { nitpicker: nitpickerRules },
     rules: { 'nitpicker/cognitive-complexity': ['error', 0] },
   },

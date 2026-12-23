@@ -17,8 +17,9 @@ import {
 import type { Policy } from '../test-support/policy-views.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
 import { typescriptIgnoredNotices } from '../ignored-notices.mts';
-import { typescriptVersion } from '../../modules/tsconfig-files.mts';
+import { PROJECT_TSCONFIG, typescriptVersion } from '../../modules/tsconfig-files.mts';
 import {
+  TYPESCRIPT_TOOL,
   projectStrictOverrides,
   projectStrictValues,
   readTypescriptProjectConfig,
@@ -96,7 +97,7 @@ async function errorCodes(engine: string, configPath: string, root: string) {
     projectRoot: root,
     projectNative: undefined,
   });
-  return [...new Set(diagnostics.map(({ code }) => code))].toSorted();
+  return [...new Set(diagnostics.map(({ code }) => code))].toSorted((left, right) => left - right);
 }
 
 const STRICT_ERRORS = [2532, 7006, 7030];
@@ -194,7 +195,7 @@ describe('the project tsconfig compiler options', () => {
   it('are a tool error when the tsconfig is a link that leaves the project', () => {
     const outside = projectWith({ 'shared.json': '{}' });
     const root = projectWith({ 'src/a.ts': SOURCE });
-    symlinkSync(path.join(outside, 'shared.json'), path.join(root, 'tsconfig.json'));
+    symlinkSync(path.join(outside, 'shared.json'), path.join(root, PROJECT_TSCONFIG));
 
     expect(policyFor(['project'], root).tools?.typescript?.['projectConfigError']).toBe(
       'tsconfig.json must stay inside the project',
@@ -217,7 +218,7 @@ describe('the strict overrides of a head policy', () => {
 });
 
 describe('the TypeScript precedence setting', () => {
-  const PRESETS = [undefined, 'typescript', 'javascript'];
+  const PRESETS = [undefined, TYPESCRIPT_TOOL, 'javascript'];
   const PRESET_ORDERINGS = PRESETS.flatMap((preset) =>
     ORDERINGS.map((precedence) => [preset, precedence]),
   );
@@ -251,7 +252,7 @@ describe('the TypeScript precedence setting', () => {
     expect(notices({ tools: { typescript: { precedence: ['nitpicker', 'project'] } } })).toEqual(
       [],
     );
-    expect(notices({ tools: { typescript: { project: 'tsconfig.json' } } })).toEqual([]);
+    expect(notices({ tools: { typescript: { project: PROJECT_TSCONFIG } } })).toEqual([]);
     expect(typescriptIgnoredNotices({ config: {}, projectRoot: relaxedProject('{}') })).toEqual([]);
   });
 

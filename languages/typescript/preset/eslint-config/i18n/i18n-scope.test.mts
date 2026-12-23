@@ -133,8 +133,8 @@ describe('the rule decisions', () => {
   });
 
   it('holds every enabled rule to the strict gate without listing it among the always-on rules', () => {
-    expect(i18nRuleIds).not.toHaveLength(0);
-    expect(i18nOffRules).not.toHaveLength(0);
+    expect(i18nRuleIds).toEqual(expect.arrayContaining(['formatjs/no-offset']));
+    expect(i18nOffRules).toEqual(expect.arrayContaining(['no-emoji']));
     expect(i18nRuleIds.filter((id) => !isTypescriptStrictRule(id))).toEqual([]);
     expect(i18nRuleIds.filter((id) => strictEslintRuleIds.includes(id))).toEqual([]);
     expect(i18nOffRules.filter((name) => isTypescriptStrictRule(`formatjs/${name}`))).toEqual([]);
@@ -142,7 +142,7 @@ describe('the rule decisions', () => {
 
   it('runs every rule as an error', () => {
     const names = Object.keys(i18nRules);
-    expect(names).not.toHaveLength(0);
+    expect(names).toEqual(expect.arrayContaining(['no-offset']));
     expect(names.map((name) => [name, [settingOf(name)].flat()[0]])).toEqual(
       names.map((name) => [name, 'error']),
     );
@@ -264,7 +264,7 @@ describe('the preset config', () => {
   it('turns the i18n scope on when package.json lists react-intl', async () => {
     const config = await presetConfigFor({ manifest: intlManifest });
 
-    expect(i18nRuleIds).not.toHaveLength(0);
+    expect(i18nRuleIds).toEqual(expect.arrayContaining(['formatjs/no-offset']));
     expect(i18nRuleIds.filter((id) => !ruleIdsOf(config).has(id))).toEqual([]);
   });
 
