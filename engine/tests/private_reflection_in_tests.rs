@@ -20,5 +20,5 @@ fn a_test_that_reaches_a_private_member_by_reflection_is_reported() {
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let lines: Vec<u64> = report["findings"].as_array().expect("findings").iter().map(|finding| finding["line"].as_u64().expect("line")).collect();
-    assert_eq!(lines, vec![11, 12, 13]);
+    assert_eq!(lines, vec![11, 12, 13, 22]);
 }

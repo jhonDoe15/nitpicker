@@ -56,9 +56,48 @@ fn access(resolver: &Resolver, call: Node) -> Option<Access> {
     };
     let of_utility = match call.field("object") {
         Some(object) => resolver.class_name(call, resolver.file.text_of(object)).is_some_and(|name| name == UTILITY),
-        None => resolver.file.text.contains(STATIC_IMPORT),
+        None => imported_alone(resolver.file, resolver.file.text_of(call.field("name")?)),
     };
     of_utility.then_some(access)
+}
+
+/// Whether an unqualified call of the name can only be the utility's: it is imported, and the file declares no
+/// method of that name.
+fn imported_alone(file: &SourceFile, name: &str) -> bool {
+    let imported = [name, "*"].iter().any(|member| file.text.contains(&format!("{STATIC_IMPORT}{member};")));
+    let mut declared = false;
+    walk(file.tree.root_node(), |node| {
+        declared |= node.kind() == "method_declaration" && node.field("name").is_some_and(|own| file.text_of(own) == name);
+    });
+    imported && !declared
+}
+
+fn class_named(resolver: &Resolver, expression: Node) -> Option<String> {
+    match resolver.type_of(expression)? {
+        Type::Class(name, arguments) if name == "java.lang.Class" => arguments.first().map(|of| of.name().to_string()),
+        _ => None,
+    }
+}
+
+/// The class and the constant member name, at the positions the utility's overloads give them: `(target, name)` or
+/// `(target, class, name)`.
+fn named_member<'t>(resolver: &Resolver, arguments: &[Node<'t>]) -> Option<(String, Node<'t>, String)> {
+    let (target, second) = (*arguments.first()?, *arguments.get(1)?);
+    let (class, at) = match class_named(resolver, second) {
+        Some(class) => (class, *arguments.get(2)?),
+        None => (target_class(resolver, target)?, second),
+    };
+    Some((class, at, resolver.constant_string(at)?))
+}
+
+/// Whether the file declares the class, as a test does its own fixtures.
+fn declared_here(file: &SourceFile, simple: &str) -> bool {
+    let mut declared = false;
+    walk(file.tree.root_node(), |node| {
+        let kind = matches!(node.kind(), "class_declaration" | "record_declaration" | "enum_declaration");
+        declared |= kind && node.field("name").is_some_and(|name| file.text_of(name) == simple);
+    });
+    declared
 }
 
 fn target_class(resolver: &Resolver, target: Node) -> Option<String> {
@@ -95,10 +134,9 @@ fn check_call(resolver: &Resolver, node: Node, out: &mut Vec<Finding>) {
     let Some(list) = node.field("arguments") else { return };
     let mut cursor = list.walk();
     let arguments: Vec<Node> = list.named_children(&mut cursor).filter(|child| !child.kind().ends_with("comment")).map(unwrap).collect();
-    let Some(class) = arguments.first().and_then(|target| target_class(resolver, *target)) else { return };
-    let Some((at, member)) = arguments.iter().skip(1).find_map(|argument| Some((*argument, resolver.constant_string(*argument)?))) else { return };
-    if is_private(resolver.index, &class, &member, access) {
-        let simple = class.rsplit('.').next().unwrap_or(&class);
+    let Some((class, at, member)) = named_member(resolver, &arguments) else { return };
+    let simple = class.rsplit('.').next().unwrap_or(&class);
+    if !declared_here(resolver.file, simple) && is_private(resolver.index, &class, &member, access) {
         let message = format!(
             "This test reaches the private `{member}` of {simple} by reflection, so {simple} cannot change behind its interface. \
              Test it through a method callers use, or move the hidden logic into a class of its own with its own interface."

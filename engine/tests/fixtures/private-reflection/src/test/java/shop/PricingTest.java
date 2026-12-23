@@ -16,5 +16,13 @@ class PricingTest {
         ReflectionTestUtils.setField(pricing, "rate", 2);
         ReflectionTestUtils.invokeMethod(pricing, member);
         ReflectionTestUtils.getField(library, "size");
+        ReflectionTestUtils.invokeMethod(pricing, member, "rate");
+        ReflectionTestUtils.getField(pricing, Base.class, "rate");
+        ReflectionTestUtils.getField(new Fixture(), "hidden");
+        ReflectionTestUtils.getField(null, Pricing.class, "rate");
+    }
+
+    static class Fixture {
+        private int hidden;
     }
 }
