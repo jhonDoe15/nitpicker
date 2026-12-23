@@ -45,15 +45,10 @@ export function typeIndex({ projectRoot, roots, readText }: TypeIndexInput): Typ
 }
 
 function listFiles({ projectRoot, roots }: TypeIndexInput): Map<string, string[]> {
-  const files = new Map<string, string[]>();
   const listed = [...new Set(roots)].flatMap((root) =>
     sourceFilesUnder(pathInside(projectRoot, root), ['.java']),
   );
-  for (const file of listed) {
-    const base = path.basename(file, '.java');
-    files.set(base, [...(files.get(base) ?? []), file]);
-  }
-  return files;
+  return Map.groupBy(listed, (file) => path.basename(file, '.java'));
 }
 
 function filesNamed(index: TypeIndex, name: string): string[] {

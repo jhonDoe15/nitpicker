@@ -1,3 +1,4 @@
+import { addToGroup } from '../../lists/lists.mts';
 import { CROSS_TOOL_OVERLAPS, type Overlap } from './pairs.mts';
 
 type CrossFinding = {
@@ -41,7 +42,7 @@ function primaryStarts(
     const key = finding.rule === rule ? lineKey(finding) : undefined;
     const column = finding.location?.column;
     if (key !== undefined && column !== undefined && Number.isInteger(column)) {
-      starts.set(key, [...(starts.get(key) ?? []), column]);
+      addToGroup(starts, key, column);
     }
   }
   return starts;

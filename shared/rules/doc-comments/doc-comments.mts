@@ -52,27 +52,27 @@ export type DocCommentProblem =
 type TagPatterns = { readonly blockTag: RegExp; readonly marker?: RegExp };
 type Reading = { fenced: boolean; example: boolean; code: boolean };
 
+const SPLIT_PARTS = '$1 $2';
+
 function wordsOf(text: string): string[] {
   return text
-    .replace(/([a-z])([A-Z])/gu, '$1 $2')
-    .replace(/([A-Z]+)([A-Z][a-z])/gu, '$1 $2')
-    .replace(/([A-Za-z])(\d)/gu, '$1 $2')
-    .replace(/(\d)([A-Za-z])/gu, '$1 $2')
+    .replace(/([a-z])([A-Z])/gu, SPLIT_PARTS)
+    .replace(/([A-Z]+)([A-Z][a-z])/gu, SPLIT_PARTS)
+    .replace(/([A-Za-z])(\d)/gu, SPLIT_PARTS)
+    .replace(/(\d)([A-Za-z])/gu, SPLIT_PARTS)
     .split(/[^A-Za-z0-9]+/u)
     .filter((word) => word !== '')
     .map((word) => word.toLowerCase());
 }
 
 function stemVariants(word: string): string[] {
-  return SUFFIXES.filter(
+  const stems = SUFFIXES.filter(
     ([suffix = '']) => word.endsWith(suffix) && word.length - suffix.length >= MIN_STEM_LENGTH,
-  ).reduce(
-    (variants: string[], [suffix = '', extra = '']) => {
-      const stem = word.slice(0, -suffix.length);
-      return [...variants, stem, ...(extra === '' ? [] : [stem + extra])];
-    },
-    [word],
-  );
+  ).flatMap(([suffix = '', extra = '']) => {
+    const stem = word.slice(0, -suffix.length);
+    return extra === '' ? [stem] : [stem, stem + extra];
+  });
+  return [word, ...stems];
 }
 
 function pairedFences(lines: readonly string[]): Set<number> {

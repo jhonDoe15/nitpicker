@@ -215,7 +215,7 @@ function collectFilters(project: XmlElement, runsFailsafe: boolean): MavenFilter
   const found = new Map<string, MavenFilter>();
   function add(action: string, kind: string, patterns: readonly string[]): void {
     if (patterns.length > 0) {
-      const key = `${action}:${kind}`;
+      const key = JSON.stringify([action, kind]);
       found.set(key, {
         action,
         kind,

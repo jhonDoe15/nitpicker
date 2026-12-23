@@ -6,6 +6,7 @@ import { escapeRegExp } from '../typed/typed-scan.mts';
 import { inImport, literalAt, splitArguments } from '../kotlin-source.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
 import type { Reported, Span } from '../typed/rule-shapes.mts';
+import { derivesStableKey } from './stable/stable-key.mts';
 
 const ALGORITHM_CALL =
   /\b(MessageDigest|Mac|Signature|KeyGenerator)\s*\.\s*getInstance\s*\(|\bDigestUtils\s*\(/g;
@@ -112,12 +113,14 @@ function helperCalls(scanned: Scanned): { offset: number; subject: string; hmac:
 }
 
 export function weakHashes(scanned: Scanned): Reported[] {
-  return [...algorithmCalls(scanned), ...helperCalls(scanned)].map(({ offset, subject, hmac }) => ({
-    rule: WEAK_HASH,
-    offset,
-    subject,
-    ...(hmac ? { message: WEAK_HMAC_MESSAGE } : {}),
-  }));
+  return [...algorithmCalls(scanned), ...helperCalls(scanned)]
+    .filter(({ offset, hmac }) => hmac || !derivesStableKey(scanned, offset))
+    .map(({ offset, subject, hmac }) => ({
+      rule: WEAK_HASH,
+      offset,
+      subject,
+      ...(hmac ? { message: WEAK_HMAC_MESSAGE } : {}),
+    }));
 }
 
 export function disabledTlsVerification(scanned: Scanned): Ruled[] {

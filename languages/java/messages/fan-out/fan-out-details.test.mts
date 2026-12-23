@@ -179,7 +179,7 @@ function between(text: string, from: string, to: string): string {
 }
 
 describe('pmd/UnboundedReactiveFanOut', () => {
-  const fanOut = ruleText('UnboundedFanOut');
+  const fanOut = ruleText(FAN_OUT_RULE);
   const reactive = ruleText('UnboundedReactiveFanOut');
 
   it.each(SHARED)(

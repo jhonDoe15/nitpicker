@@ -20,7 +20,7 @@ function isSourceLanguage(value: unknown): value is SourceLanguage {
 }
 
 export function languageOfPath(filePath: string): SourceLanguage | undefined {
-  const found: unknown = sourceLanguage(filePath);
+  const found = sourceLanguage(filePath);
   return isSourceLanguage(found) ? found : undefined;
 }
 

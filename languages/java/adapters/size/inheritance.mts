@@ -29,14 +29,14 @@ function depthOf(
   entry: ClassEntry,
   parentOf: (child: ClassEntry) => ClassEntry | undefined,
 ): number {
-  const chain = [entry];
+  const chain = new Set([entry]);
   for (const current of chain) {
     const parent = current.extends === undefined ? undefined : parentOf(current);
-    if (parent !== undefined && !chain.includes(parent)) {
-      chain.push(parent);
+    if (parent !== undefined) {
+      chain.add(parent);
     }
   }
-  return chain.filter((link) => link.extends !== undefined).length;
+  return [...chain].filter((link) => link.extends !== undefined).length;
 }
 
 function fileOf(report: ClassReport, entry: ClassEntry): FileEntry {

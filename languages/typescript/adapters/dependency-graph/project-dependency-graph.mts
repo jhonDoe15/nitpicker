@@ -30,6 +30,8 @@ import {
 } from '../../../../shared/processes/run-hosts/fresh-modules.mts';
 import { type GraphHost, builtGraphText } from './shared-graph/graph-build.mts';
 
+const GRAPH_KEY_LENGTH = 32;
+
 export type CruiseViolation = {
   readonly rule?: unknown;
   readonly from?: unknown;
@@ -143,7 +145,10 @@ function graphKey(cruise: Cruise): string {
     cruise.tool,
     cruise.projectLayer,
   ];
-  return createHash('sha256').update(JSON.stringify(identity)).digest('hex').slice(0, 32);
+  return createHash('sha256')
+    .update(JSON.stringify(identity))
+    .digest('hex')
+    .slice(0, GRAPH_KEY_LENGTH);
 }
 
 async function runCruise(cruise: Cruise, host: GraphHost | undefined): Promise<string> {
