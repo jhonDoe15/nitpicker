@@ -45,7 +45,7 @@ const ALLOWED: Record<string, string> = {
   [springRules.SPRING_NO_TRANSACTIONAL_CONTROLLER]:
     'Put @Transactional on a service function, not on a controller; a controller transaction spans the whole request and response serialization.',
   [springRules.SPRING_NO_REQUIRES_NEW]:
-    'Keep the default REQUIRED propagation and drop Propagation.REQUIRES_NEW: each nested transaction holds a second connection and can exhaust the pool under load.',
+    'Keep the default REQUIRED propagation and drop Propagation.REQUIRES_NEW: each nested transaction holds a second connection and can exhaust the pool under load. It is right for a write that must survive the rollback of the caller, such as recording a failure status: keep that one with an exception, after checking that the caller holds no lock on the same row.',
   [springRules.SPRING_NO_SWALLOWED_TRANSACTION_EXCEPTION]:
     'Rethrow a broad or persistence exception caught inside a @Transactional function (throw, error(), getOrThrow(), or a getOrElse, onFailure or fold that throws), or catch it in the caller. Swallowed there, by a catch without throw or a runCatching that never rethrows, it leaves the transaction rollback-only, so the commit fails anyway.',
   [springRules.SPRING_TRANSACTIONAL_CHECKED_ROLLBACK]:

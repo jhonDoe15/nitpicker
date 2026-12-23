@@ -101,3 +101,9 @@ fn the_async_message_says_where_a_void_failure_goes() {
     let message = rule("SpringAsyncExecutor", &[])["message"].to_string();
     assert!(message.contains("AsyncUncaughtExceptionHandler, which logs it by default"), "{message}");
 }
+
+#[test]
+fn the_requires_new_message_names_the_write_it_is_right_for() {
+    let message = rule("SpringNoRequiresNew", &[])["message"].to_string();
+    assert!(message.contains("such as recording a failure status"), "{message}");
+}
