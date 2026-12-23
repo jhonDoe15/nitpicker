@@ -2,7 +2,7 @@
 //! superclass) and EQ_COMPARETO_USE_OBJECT_EQUALS (a class defines `compareTo` and no `equals(Object)` at all).
 //! Outside `--spotbugs-exact`, an inherited `equals` that `identity.rs` finds identity by design is not reported.
 use super::super::{Context, names, place};
-use super::identity;
+use super::{added, identity};
 use super::super::classes::{Shape, lines};
 use crate::java::helpers::has_modifier;
 use crate::java::types::index::TypeIndex;
@@ -96,7 +96,8 @@ fn doesnt_override(context: &Context, shape: &Shape, binary: &str) {
         let skipped = has_modifier(**member, "static") || has_modifier(**member, "transient");
         member.kind() == "field_declaration" && !skipped
     };
-    if !plain(shape) || has_modifier(shape.class, "abstract") || !shape.members.iter().any(|member| instance(&member)) {
+    let fields: Vec<Node> = shape.members.iter().filter(instance).copied().collect();
+    if !plain(shape) || has_modifier(shape.class, "abstract") || fields.is_empty() {
         return;
     }
     let typed = |(method, parameters): &(Node, Vec<Type>)| {
@@ -109,7 +110,7 @@ fn doesnt_override(context: &Context, shape: &Shape, binary: &str) {
     if info.flags & flag::ABSTRACT != 0 || method.is_abstract || method.detail.access & 0x10 != 0 {
         return;
     }
-    if super::super::hardened() && identity::by_design(context, &shape.own, declaring) {
+    if super::super::hardened() && (identity::by_design(context, &shape.own, declaring) || added::harmless(context, shape, &fields, declaring)) {
         return;
     }
     let owner = names::binary(context, &info.name);

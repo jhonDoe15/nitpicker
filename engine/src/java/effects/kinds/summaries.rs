@@ -171,9 +171,16 @@ impl Summaries {
         Summaries::with(Which::Kinds, Box::new(by_kind))
     }
 
-    /// The kinds of I/O with the branches literal arguments rule out left out, for the loop rule.
-    pub fn pruning() -> Summaries {
-        Summaries { pruning: true, ..Summaries::new() }
+    /// The same summaries in the pruning view: without catch-only calls, function objects kept for later and the
+    /// branches literal arguments rule out.
+    pub fn sparing(self) -> Summaries {
+        Summaries { pruning: true, ..self }
+    }
+
+    /// The kinds of I/O as `classifier` sees them, with the branches literal arguments rule out left out, for the
+    /// loop rule.
+    pub fn pruning(classifier: Classifier) -> Summaries {
+        Summaries { pruning: true, ..Summaries::with(Which::Kinds, classifier) }
     }
 
     pub fn with(which: Which, classifier: Classifier) -> Summaries {

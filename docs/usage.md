@@ -2138,6 +2138,8 @@ remove it. The same rules run on every preset whose column in the
   way (`card` and `paypal` as one case), a rule that belongs in one place.
 - `foreign-state-decision`: two or more functions outside a class with behaviour that branch on
   the same fields of it, a question the class could answer.
+- `refused-member` (Java, TypeScript and JavaScript): a member of a project interface that two or
+  more implementations only refuse by throwing that it is not supported.
 - `caller-protocol`: three or more callers that repeat the same steps on one class, which could
   own the whole operation.
 - `shallow-module` (Java, Rust, TypeScript and JavaScript): a package (in Rust, a module) whose
