@@ -25,7 +25,7 @@ fn old_missing_or_replaced_libraries_ask() {
 #[test]
 fn full_libraries_with_no_using_declaration_do_not_ask() {
     let plain = source("plain.ts", "// written using the helper\nexport const using = 1;\n");
-    let declared = source("types.d.ts", "using ignored = 1;\n");
+    let declared = source("types.d.ts", "using a: any;\n");
     for options in [
         json!({}),
         json!({ "target": 5 }),
@@ -41,10 +41,14 @@ fn full_libraries_with_no_using_declaration_do_not_ask() {
 fn a_using_declaration_asks_unless_the_libraries_have_the_disposable_types() {
     let forms = [
         "using a = open();",
-        "await using a: Disposable = open();",
-        "using /* c */ a = open();",
+        "async function f() { await using a: Disposable = open(); }",
+        "{ using a /* c */ = open(); }",
+        "{ using a // c\n = open(); }",
+        "{ using \\u0061 = open(); }",
+        "{ using a, b = open(); }",
+        "{ using\u{feff}a = open(); }",
         "for (using a of all()) {}",
-        "for await (await using a of all()) {}",
+        "{ using a!: any = open(); }",
     ];
     for (index, form) in forms.iter().enumerate() {
         let file = source(&format!("using-{index}.ts"), form);
@@ -63,4 +67,15 @@ fn a_using_declaration_asks_unless_the_libraries_have_the_disposable_types() {
 #[test]
 fn a_source_that_cannot_be_read_asks() {
     assert!(needed(&json!({}), &["/nonexistent/nitpicker/a.ts".to_string()]));
+}
+
+#[test]
+fn a_using_declaration_is_found_in_utf16_and_javascript() {
+    let options = json!({ "lib": ["lib.es2024.d.ts"] });
+    let units = "{ using a = b(); }".encode_utf16().flat_map(u16::to_le_bytes);
+    let wide: Vec<u8> = [0xff, 0xfe].into_iter().chain(units).collect();
+    let file = source("wide.ts", "");
+    std::fs::write(&file, wide).unwrap();
+    assert!(needed(&options, &[file]));
+    assert!(needed(&options, &[source("typed.js", "{ using a /** @type {any} */ = null; }")]));
 }
