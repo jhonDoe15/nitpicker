@@ -86,8 +86,7 @@ function masked(piece: string): string {
 }
 
 function blockEnd(clean: string, from: number): number {
-  const open = clean.indexOf('{', from);
-  return open === -1 ? clean.length : matchingClose(clean, open, '{}');
+  return matchingClose(clean, clean.indexOf('{', from), '{}');
 }
 
 /** Whether the catch at an offset belongs to the chain that follows the block ending at `end`. */
@@ -129,7 +128,7 @@ function caughtMessage({ view, offset }: Site, name: string): Logged | undefined
   }
   const types = String(clause[1])
     .split('|')
-    .map((type) => type.trim().split('.').at(-1) ?? '');
+    .map((type) => type.trim().replace(/^.*\./su, ''));
   const tried = triedBy(view.clean, clause.index);
   const echoes = types.some(
     (type) => ECHOING.test(type) || (BROAD.has(type) && PARSING.test(tried)),

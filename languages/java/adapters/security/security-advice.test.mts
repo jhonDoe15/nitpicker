@@ -493,6 +493,13 @@ describe('duplicate sites', () => {
     ]);
   });
 
+  it('keeps a row that names no rule or location, next to a PMD run without results', () => {
+    const log = withoutDuplicateSites({ runs: [{ results: [{}] }] }, { runs: [{}] });
+
+    expect(log.runs?.[0]?.results).toEqual([{}]);
+    expect(securitySubject({}, 'message')).toBe('message');
+  });
+
   it('tolerates a log without runs', () => {
     expect(withoutDuplicateSites({}, {})).toEqual({ runs: [] });
   });
