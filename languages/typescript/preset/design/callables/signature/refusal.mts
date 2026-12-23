@@ -15,8 +15,8 @@ function thrownRefusal(thrown: TypeScript.Expression): boolean {
   return (
     thrown.expression.text === 'Error' &&
     message !== undefined &&
-    ts.isStringLiteralLike(message) &&
-    REFUSING_MESSAGE.test(message.text)
+    (ts.isStringLiteralLike(message) || ts.isTemplateExpression(message)) &&
+    REFUSING_MESSAGE.test(message.getText())
   );
 }
 

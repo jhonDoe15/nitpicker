@@ -179,6 +179,29 @@ describe('refused-member', () => {
     expect(run(implementers, ['src/store/Fake.ts'])).toEqual([]);
   });
 
+  it('counts classes, not the overloads one class refuses', () => {
+    const archive = implementer('Archive', true);
+    const overload = { ...archive.member, id: `${archive.member.id}(number)` };
+    const facts = designFacts({
+      types: [storage, archive.type],
+      callables: [write, archive.member, overload],
+    });
+
+    expect(designRun(facts, 'refused-member')).toEqual([]);
+  });
+
+  it('passes a refusal that a subclass overrides', () => {
+    const bases = [implementer('Archive', true), implementer('Snapshot', true)];
+    const supertypes = bases.slice(0, 1).map(({ type }) => type.id);
+    const child = owner('src/store/Child.ts', 'Child', { supertypes });
+    const facts = designFacts({
+      types: [storage, child, ...bases.map(({ type }) => type)],
+      callables: [write, fn(child, 'write'), ...bases.map(({ member }) => member)],
+    });
+
+    expect(designRun(facts, 'refused-member')).toEqual([]);
+  });
+
   it('passes a member of a base class, which is not an interface', () => {
     const refusing = [implementer('Archive', true), implementer('Snapshot', true)];
     const facts = designFacts({

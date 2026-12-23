@@ -55,9 +55,17 @@ const MODEL_LANGUAGES: LanguageColumns = {
   rust: true,
 };
 
-const TYPESCRIPT_AND_JAVA: LanguageColumns = { ...MODEL_LANGUAGES, rust: false };
+const TYPESCRIPT_AND_JAVA: LanguageColumns = {
+  typescript: true,
+  javascript: 'partial',
+  java: true,
+  python: false,
+  kotlin: false,
+  go: false,
+  rust: false,
+};
 
-const MODEL_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = {
+const OWN_LANGUAGE_COLUMNS: Readonly<Record<string, LanguageColumns>> = {
   [DESIGN_RULE_IDS.shallowModule]: MODEL_LANGUAGES,
   [DESIGN_RULE_IDS.refusedMember]: TYPESCRIPT_AND_JAVA,
 };
@@ -65,7 +73,7 @@ const MODEL_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = {
 export const DESIGN_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = Object.fromEntries(
   ALL_DESIGN_RULES.map((rule) => [
     rule,
-    MODEL_RULE_LANGUAGES[rule] ?? {
+    OWN_LANGUAGE_COLUMNS[rule] ?? {
       typescript: true,
       javascript: 'partial',
       java: true,
