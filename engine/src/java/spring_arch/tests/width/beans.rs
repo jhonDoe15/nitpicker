@@ -1,129 +1,67 @@
+use super::app::App;
 use crate::java::spring_arch::signature::JType;
 use crate::java::spring_arch::{world, Classes};
-use crate::java::types::compiled::{Annotation, CompiledClass, CompiledMethod, Value};
+use crate::java::types::compiled::{CompiledClass, CompiledMethod};
 use std::collections::BTreeSet;
 
-const COMPONENT: &str = "org.springframework.stereotype.Component";
-const REPOSITORY: &str = "org.springframework.stereotype.Repository";
-const ASPECT: &str = "org.aspectj.lang.annotation.Aspect";
-const POST_PROCESSOR: &str = "PostProcessor";
-const CONTEXT_AWARE: &str = "org.springframework.context.ApplicationContextAware";
-const BEAN: &str = "org.springframework.context.annotation.Bean";
-const ADVICE: &str = "org.aspectj.lang.annotation.";
-const OUTSIDE_VALUES: [&str; 8] = [
-    "org.springframework.beans.factory.annotation.Value",
-    "org.springframework.beans.factory.annotation.Qualifier",
-    "org.springframework.boot.context.properties.ConfigurationProperties",
-    "org.springframework.context.event.EventListener",
-    "org.springframework.scheduling.annotation.Scheduled",
-    "jakarta.annotation.",
-    "javax.annotation.PostConstruct",
-    "javax.annotation.Resource",
-];
 const AUTOWIRED: [&str; 3] = [
     "org.springframework.beans.factory.annotation.Autowired",
     "jakarta.inject.Inject",
     "javax.inject.Inject",
 ];
-const ACC_INTERFACE: u16 = 0x0200;
-const ACC_ABSTRACT: u16 = 0x0400;
+const INERT: [&str; 11] = [
+    "java.",
+    "kotlin.",
+    "lombok.",
+    "io.swagger.",
+    "jakarta.validation.",
+    "javax.validation.",
+    "org.jspecify.",
+    "org.jetbrains.annotations.",
+    "org.springframework.lang.",
+    "org.springframework.stereotype.",
+    "org.springframework.web.bind.annotation.",
+];
+const SECURED: [&str; 3] = [
+    "org.springframework.security.access.prepost.",
+    "org.springframework.security.access.annotation.",
+    "jakarta.annotation.security.",
+];
+pub(super) const VALIDATED: &str = "org.springframework.validation.annotation.Validated";
+const TRANSACTIONAL: [&str; 2] = [
+    "org.springframework.transaction.annotation.Transactional",
+    "jakarta.transaction.Transactional",
+];
+const TRANSACTION_APIS: [&str; 2] = ["org.springframework.transaction.", "jakarta.transaction."];
+const ACC_STATIC: u16 = 0x0008;
+const ACC_FINAL: u16 = 0x0010;
 const ACC_SYNTHETIC: u16 = 0x1000;
 
-pub(super) fn advised(classes: &Classes) -> Option<Vec<String>> {
-    let mut found = Vec::new();
-    for class in classes.main.values() {
-        if class
-            .interfaces
-            .iter()
-            .any(|interface| interface.ends_with(POST_PROCESSOR) || interface == CONTEXT_AWARE)
-        {
-            return None;
-        }
-        if !class
-            .annotations
-            .iter()
-            .any(|annotation| annotation == ASPECT)
-        {
-            continue;
-        }
-        for annotation in class
-            .methods
-            .iter()
-            .flat_map(|method| &method.annotation_values)
-        {
-            if annotation.name.starts_with(ADVICE) {
-                found.push(stereotype(annotation)?);
-            }
-        }
-    }
-    Some(found)
-}
-
-fn stereotype(advice: &Annotation) -> Option<String> {
-    let text = advice
-        .elements
-        .iter()
-        .find_map(|(element, value)| match value {
-            Value::Text(text) if element == "value" || element == "pointcut" => Some(text),
-            _ => None,
-        })?;
-    let name = text.strip_prefix("within(@")?.strip_suffix(" *)")?;
-    name.chars()
-        .all(|letter| letter.is_alphanumeric() || "._$".contains(letter))
-        .then(|| name.to_string())
-}
-
 pub(super) fn closure(
-    classes: &Classes,
+    app: &App,
     injected: &[String],
     mocked: &[String],
 ) -> Option<BTreeSet<String>> {
     let mut found = BTreeSet::new();
     let mut pending: Vec<String> = injected.to_vec();
     while let Some(wanted) = pending.pop() {
-        if mocked.iter().any(|mock| classes.assignable(mock, &wanted)) {
+        if mocked
+            .iter()
+            .any(|mock| app.classes.assignable(mock, &wanted))
+        {
             continue;
         }
-        if declared_by_method(classes, &wanted) {
-            return None;
-        }
-        let name = component(classes, &wanted)?;
+        let name = app.only_component(&wanted)?;
         if found.contains(&name) {
             continue;
         }
-        pending.extend(dependencies(classes, &name)?);
+        pending.extend(dependencies(app, &name)?);
         found.insert(name);
     }
     (!found.is_empty()).then_some(found)
 }
 
-fn declared_by_method(classes: &Classes, wanted: &str) -> bool {
-    classes.main.values().flat_map(|class| &class.methods).any(|method| {
-        method.annotations.iter().any(|annotation| annotation == BEAN)
-            && matches!(world::method_types(method).2, JType::Class(returned, _) if classes.assignable(&returned, wanted))
-    })
-}
-
-fn is_component(classes: &Classes, class: &CompiledClass) -> bool {
-    class.access & (ACC_INTERFACE | ACC_ABSTRACT) == 0
-        && classes.meta_in(&class.annotations, COMPONENT)
-        && !classes.meta_in(&class.annotations, REPOSITORY)
-}
-
-fn component(classes: &Classes, wanted: &str) -> Option<String> {
-    let own = classes.main.get(wanted)?;
-    if own.access & (ACC_INTERFACE | ACC_ABSTRACT) == 0 {
-        return is_component(classes, own).then(|| wanted.to_string());
-    }
-    let mut implementers = classes
-        .main
-        .iter()
-        .filter(|(name, class)| is_component(classes, class) && classes.assignable(name, wanted));
-    let only = implementers.next()?.0.clone();
-    implementers.next().is_none().then_some(only)
-}
-
-fn dependencies(classes: &Classes, name: &str) -> Option<Vec<String>> {
+fn dependencies(app: &App, name: &str) -> Option<Vec<String>> {
     let mut found = Vec::new();
     let mut current = name.to_string();
     let mut seen = BTreeSet::new();
@@ -132,55 +70,88 @@ fn dependencies(classes: &Classes, name: &str) -> Option<Vec<String>> {
         if !seen.insert(current.clone()) {
             return None;
         }
-        let class = classes.main.get(&current)?;
-        if reads_outside(&class.annotations)
-            || class.interfaces.iter().any(|interface| {
-                interface.starts_with("org.springframework.")
-                    && !classes.main.contains_key(interface)
-            })
-        {
+        let class = app.classes.main.get(&current)?;
+        if !inert_type(app, class) || !contracts_inert(app, class) {
             return None;
+        }
+        let mut injected = Vec::new();
+        if !constructor_read {
+            injected.extend(constructor_parameters(class)?);
+            constructor_read = true;
         }
         for field in &class.fields {
             if field
                 .annotations
                 .iter()
-                .any(|annotation| reads_outside(std::slice::from_ref(annotation)))
-            {
-                return None;
-            }
-            if field
-                .annotations
-                .iter()
                 .any(|annotation| AUTOWIRED.contains(&annotation.as_str()))
             {
-                found.push(plain(world::field_type(field))?);
+                injected.push(plain(world::field_type(field))?);
             }
         }
-        for method in &class.methods {
-            let injects = method
-                .annotations
-                .iter()
-                .any(|annotation| AUTOWIRED.contains(&annotation.as_str()));
-            if reads_outside(&method.annotations) || (injects && method.name != "<init>") {
-                return None;
-            }
+        if !stateless(class, &injected) {
+            return None;
         }
-        if !constructor_read {
-            found.extend(constructor_parameters(class)?);
-            constructor_read = true;
-        }
+        found.extend(injected);
         current = class.superclass.clone()?;
     }
     Some(found)
 }
 
-fn reads_outside(annotations: &[String]) -> bool {
-    annotations.iter().any(|annotation| {
-        OUTSIDE_VALUES
+fn stateless(class: &CompiledClass, injected: &[String]) -> bool {
+    class.fields.iter().all(|field| {
+        if field.access & ACC_STATIC != 0 {
+            return field.access & ACC_FINAL != 0;
+        }
+        field
+            .annotations
             .iter()
-            .any(|outside| annotation.starts_with(outside))
+            .any(|annotation| AUTOWIRED.contains(&annotation.as_str()))
+            || (field.access & ACC_FINAL != 0
+                && plain(world::field_type(field)).is_some_and(|kind| injected.contains(&kind)))
     })
+}
+
+fn contracts_inert(app: &App, class: &CompiledClass) -> bool {
+    let mut pending = class.interfaces.clone();
+    let mut seen = BTreeSet::new();
+    while let Some(name) = pending.pop() {
+        if !seen.insert(name.clone()) {
+            continue;
+        }
+        match app.classes.main.get(&name) {
+            Some(own) if inert_type(app, own) => pending.extend(own.interfaces.clone()),
+            Some(_) => return false,
+            None if name.starts_with("java.") || name.starts_with("kotlin.") => {}
+            None => return false,
+        }
+    }
+    true
+}
+
+fn inert_type(app: &App, class: &CompiledClass) -> bool {
+    let inert = |annotation: &String| {
+        AUTOWIRED.contains(&annotation.as_str())
+            || annotation == VALIDATED
+            || TRANSACTIONAL.contains(&annotation.as_str())
+            || INERT.iter().any(|prefix| annotation.starts_with(prefix))
+            || (app.method_security_off
+                && SECURED.iter().any(|prefix| annotation.starts_with(prefix)))
+    };
+    class.annotations.iter().all(inert)
+        && class
+            .fields
+            .iter()
+            .flat_map(|field| &field.annotations)
+            .all(inert)
+        && class.methods.iter().all(|method| {
+            method.annotations.iter().all(inert)
+                && method
+                    .parameter_attributes
+                    .iter()
+                    .flatten()
+                    .flatten()
+                    .all(|annotation| inert(&annotation.name))
+        })
 }
 
 fn constructor_parameters(class: &CompiledClass) -> Option<Vec<String>> {
@@ -192,15 +163,6 @@ fn constructor_parameters(class: &CompiledClass) -> Option<Vec<String>> {
     let [only] = declared.as_slice() else {
         return None;
     };
-    if only
-        .parameter_attributes
-        .iter()
-        .flatten()
-        .flatten()
-        .any(|annotation| reads_outside(std::slice::from_ref(&annotation.name)))
-    {
-        return None;
-    }
     world::method_types(only).1.into_iter().map(plain).collect()
 }
 
@@ -209,4 +171,50 @@ fn plain(kind: JType) -> Option<String> {
         JType::Class(name, arguments) if arguments.is_empty() => Some(name),
         _ => None,
     }
+}
+
+pub(super) fn is_component(classes: &Classes, class: &CompiledClass) -> bool {
+    class.access & 0x0600 == 0
+        && classes.meta_in(
+            &class.annotations,
+            "org.springframework.stereotype.Component",
+        )
+        && !classes.meta_in(
+            &class.annotations,
+            "org.springframework.stereotype.Repository",
+        )
+}
+
+pub(super) fn asks_for_validation(app: &App, names: &BTreeSet<String>) -> bool {
+    names.iter().any(|name| {
+        let mut current = Some(name.clone());
+        while let Some(class) = current.and_then(|name| app.classes.main.get(&name)) {
+            let types = class
+                .interfaces
+                .iter()
+                .filter_map(|name| app.classes.main.get(name));
+            if std::iter::once(class).chain(types).any(|found| {
+                found
+                    .annotations
+                    .iter()
+                    .any(|annotation| annotation == VALIDATED)
+            }) {
+                return true;
+            }
+            current = class.superclass.clone();
+        }
+        false
+    })
+}
+
+pub(super) fn reads_transactions(class: &CompiledClass) -> bool {
+    class
+        .methods
+        .iter()
+        .flat_map(|method| &method.calls)
+        .any(|call| {
+            TRANSACTION_APIS
+                .iter()
+                .any(|api| call.owner.starts_with(api))
+        })
 }

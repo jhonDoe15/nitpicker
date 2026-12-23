@@ -1,10 +1,13 @@
+mod app;
 mod beans;
 
 use super::{is_concrete_class, lookup, TestClasses, REPLACED_BEANS, TEST_ANNOTATIONS};
-use crate::java::spring_arch::signature::JType;
+use crate::java::spring_arch::signature::{self, JType};
 use crate::java::spring_arch::{world, Classes, Found};
 use crate::java::types::compiled::{Annotation, CompiledClass, Value};
+use app::App;
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 const RULE: &str = "spring-test-context-too-wide";
 const BOOT_TEST: &str = "org.springframework.boot.test.context.SpringBootTest";
@@ -17,25 +20,38 @@ const AUTOWIRED: [&str; 3] = [
     "javax.inject.Inject",
 ];
 const PLAIN: [&str; 4] = ["org.junit.", "org.mockito.", "kotlin.", "java.lang."];
+const EXTENSIONS: &str = "org.junit.jupiter.api.extension.";
 const SECURITY_USERS: &str = "org.springframework.security.test.context.support.With";
 const SERVERLESS: [&str; 2] = ["MOCK", "NONE"];
 
-pub(super) fn check(classes: &Classes, tests: &TestClasses, sink: &mut Vec<Found>) {
-    let Some(advised) = beans::advised(classes) else {
+pub(super) fn check(
+    classes: &Classes,
+    unit: &TestClasses,
+    other: &TestClasses,
+    test_dirs: &[PathBuf],
+    sink: &mut Vec<Found>,
+) {
+    let Some(app) = App::read(classes, [unit, other], test_dirs) else {
         return;
     };
-    for (name, class) in tests {
-        if !is_concrete_class(class) || class.outer.is_some() {
-            continue;
-        }
-        if let Some(named) = needed(classes, tests, name, &advised) {
-            let file_name = class.source_file.clone().unwrap_or_default();
-            sink.push(Found {
-                rule: RULE,
-                class_name: name.clone(),
-                file_name,
-                detail: named,
-            });
+    for tests in [unit, other] {
+        for (name, class) in tests {
+            let extended = [unit, other]
+                .into_iter()
+                .flat_map(|group| group.values())
+                .any(|sub| sub.superclass.as_deref() == Some(name));
+            if !is_concrete_class(class) || class.outer.is_some() || extended {
+                continue;
+            }
+            if let Some(named) = needed(&app, tests, name) {
+                let file_name = class.source_file.clone().unwrap_or_default();
+                sink.push(Found {
+                    rule: RULE,
+                    class_name: name.clone(),
+                    file_name,
+                    detail: named,
+                });
+            }
         }
     }
 }
@@ -47,12 +63,8 @@ struct Asked {
     mocked: Vec<String>,
 }
 
-fn needed(
-    classes: &Classes,
-    tests: &TestClasses,
-    name: &str,
-    advised: &[String],
-) -> Option<String> {
+fn needed(app: &App, tests: &TestClasses, name: &str) -> Option<String> {
+    let classes = app.classes;
     if tests
         .values()
         .any(|nested| nested.outer.as_deref() == Some(name))
@@ -73,18 +85,24 @@ fn needed(
     if !asked.boot || asked.injected.is_empty() {
         return None;
     }
-    let closure = beans::closure(classes, &asked.injected, &asked.mocked)?;
-    if closure.iter().any(|bean| {
-        advised
-            .iter()
-            .any(|stereotype| classes.meta_annotated(bean, stereotype))
-    }) {
+    let closure = beans::closure(app, &asked.injected, &asked.mocked)?;
+    if closure.iter().any(|bean| app.advises(bean)) {
         return None;
     }
-    let simple: Vec<&str> = closure
+    let observed = closure.iter().filter_map(|bean| classes.main.get(bean));
+    if observed
+        .chain(lookup(classes, tests, name))
+        .any(beans::reads_transactions)
+    {
+        return None;
+    }
+    let mut simple: Vec<String> = closure
         .iter()
-        .map(|bean| bean.rsplit('.').next().unwrap_or(bean))
+        .map(|bean| bean.rsplit('.').next().unwrap_or(bean).replace('$', "."))
         .collect();
+    if beans::asks_for_validation(app, &closure) {
+        simple.push("ValidationAutoConfiguration".to_string());
+    }
     Some(simple.join(", "))
 }
 
@@ -116,7 +134,7 @@ fn read(
                 && annotation.elements.is_empty()
             {
                 mocked = true;
-            } else if !is_plain(name) {
+            } else if !is_plain(name) || name.starts_with(EXTENSIONS) {
                 return None;
             }
         }
@@ -159,8 +177,22 @@ fn read(
     Some(())
 }
 
+fn takes_only_values(descriptor: &str) -> bool {
+    signature::method(descriptor).is_some_and(|method| {
+        method.arguments.iter().all(|kind| match kind {
+            JType::Primitive(_) => true,
+            JType::Class(name, _) => name.starts_with("java."),
+            _ => false,
+        })
+    })
+}
+
 fn is_plain(annotation: &str) -> bool {
-    PLAIN.iter().any(|prefix| annotation.starts_with(prefix))
+    PLAIN.iter().any(|prefix| annotation.starts_with(prefix)) && !is_extension(annotation)
+}
+
+fn is_extension(annotation: &str) -> bool {
+    annotation.starts_with(EXTENSIONS)
 }
 
 fn extends_without_context(annotation: &Annotation) -> bool {
