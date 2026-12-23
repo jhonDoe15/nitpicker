@@ -281,6 +281,22 @@ describe('Java file limits', () => {
     expect(found({ 'java.lineLength': '120' })).toEqual([]);
   });
 
+  it('leaves pure forwarding methods out of the file line count', () => {
+    const forwarder = (name: string, called = name) =>
+      `  @Override\n  public void ${name}(int a) {\n    inner.${called}(a);\n  }\n`;
+    const decorator = (body: string) => `class D implements Client {\n${body}}\n`;
+    const folder = 'src/main/java/demo';
+    writeClasses(folder, 1, decorator(forwarder('a') + forwarder('b')));
+    writeFileSync(
+      path.join(projectRoot, folder, 'Slip.java'),
+      decorator(forwarder('a', 'b') + forwarder('b', 'a')),
+    );
+
+    expect(rulePathsOf({ thresholds: { fileLines: 6 } })).toEqual([
+      [RULE_IDS.fileLines, 'src/main/java/demo/Slip.java'],
+    ]);
+  });
+
   it('applies the configured thresholds, exceptions and exclude globs', () => {
     writeClasses('src/main/java/demo', 3, 'a\nb\nc\n');
     writeClasses('src/main/java/gen', 3);

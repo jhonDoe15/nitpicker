@@ -31,3 +31,16 @@ export function forwarderCounts(): (entry: unknown, projectRoot: unknown) => obj
     return { methods: methods - forwardersAt(outline, line) };
   };
 }
+
+export function withoutForwarderLines(text: string): string {
+  const forwarders = javaOutline(text).members.filter(
+    (member) => member.kind === 'method' && isForwarder(member),
+  );
+  return text
+    .split('\n')
+    .filter(
+      (_line, index) =>
+        !forwarders.some(({ start, end }) => index + 1 >= start && index + 1 <= end),
+    )
+    .join('\n');
+}
