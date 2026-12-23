@@ -125,4 +125,17 @@ describe('spotbugsResultOf for null handed to a parameter', () => {
       fullyQualifiedName: 'p.M.f',
     });
   });
+
+  it('writes a documented tri-state Boolean as a note', () => {
+    const finding = {
+      file: '/src/p/q/A.java',
+      rule: 'NP_BOOLEAN_RETURN_NULL',
+      line: 7,
+      message: 'p.q.A.flag() has Boolean return type and returns explicit null',
+      symbol: 'function:p.q.A.flag()',
+    };
+
+    expect(spotbugsResultOf({ ...finding, priority: 2 }).level).toBe('warning');
+    expect(spotbugsResultOf({ ...finding, priority: 3 }).level).toBe('note');
+  });
 });

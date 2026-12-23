@@ -202,3 +202,39 @@ class T {
 fn a_maximum_that_starts_at_a_negative_sentinel_is_not_a_bad_comparison() {
     assert_eq!(lines("INT_BAD_COMPARISON_WITH_NONNEGATIVE_VALUE", SENTINEL, &[]), [9]);
 }
+
+const BOOLEANS: &str = "package e;
+class T {
+  /** @return null when the input is blank, meaning \"leave unchanged\" */
+  Boolean documented(String s) { if (s.isBlank()) return null; return true; }
+  @org.jspecify.annotations.Nullable Boolean annotated(String s) { if (s.isBlank()) return null; return true; }
+  /** @return the flag, never {@code null} */
+  Boolean denied(String s) { if (s.isBlank()) return null; return true; }
+  /** @return true if the input is null */
+  Boolean aboutInput(String s) { if (s.isBlank()) return null; return true; }
+  Boolean silent(String s) { if (s.isBlank()) return null; return true; }
+  /** @return the flag or {@code null} */
+  Boolean tested(String s) { if (s.isBlank()) return null; return true; }
+  /** @return null when unknown */
+  Boolean assigned(String s) { if (s.isBlank()) return null; return true; }
+  /** @return null when unknown */
+  Boolean passed(String s) { if (s.isBlank()) return null; return true; }
+  /** @return null when unknown */
+  Boolean unwrapped(String s) { if (s.isBlank()) return null; return true; }
+  void take(boolean flag) {}
+  void use(String s, boolean b) {
+    if (tested(s)) { Boolean held = documented(s); documented(s); }
+    b = assigned(s);
+    take(passed(s));
+    unwrapped(s).booleanValue();
+  }
+}
+";
+
+#[test]
+fn a_documented_tri_state_boolean_is_reported_at_low_priority() {
+    let mut found: Vec<(u64, u64)> =
+        findings(BOOLEANS, &[]).into_iter().filter(|(rule, ..)| rule == "NP_BOOLEAN_RETURN_NULL").map(|(_, line, priority)| (line, priority)).collect();
+    found.sort_unstable();
+    assert_eq!(found, [(4, 3), (5, 3), (7, 2), (9, 2), (10, 2), (12, 2), (14, 2), (16, 2), (18, 2)]);
+}

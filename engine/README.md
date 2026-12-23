@@ -1730,6 +1730,9 @@ fixture and a still-reported twin for each.
 - `NP_NULL_ON_SOME_PATH` (#4171): not reported where the `if` / `else if` chain around the dereference cannot be
   taken with the variable null, as long as each condition is made of null tests, boolean variables, record accessors
   and `has...()` methods of classes outside the run's sources and the JDK, on variables nothing in the chain assigns.
+- `NP_BOOLEAN_RETURN_NULL` (#4166): priority 3 (a SARIF note, which does not fail a run) when the method's `@return`
+  names null as a result or it is marked `@Nullable` or `@CheckForNull`, unless a call in the same file uses the
+  result as anything but an object. Callers in other files are not looked at.
 - `CT_CONSTRUCTOR_THROW` (#3880): a class whose declared constructors are all private, and that has no Lombok
   annotation writing one, is not reported unless a class or anonymous class of the same file extends it: nothing
   else can subclass it to catch the half-built object.
