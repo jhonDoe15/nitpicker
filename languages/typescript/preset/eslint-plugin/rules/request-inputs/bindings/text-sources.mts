@@ -221,7 +221,7 @@ function leaf(field: string, node: TypeScript.Node, checker: Checker): Finding[]
 }
 
 function sectionFields(section: TypeScript.ObjectLiteralElementLike, checker: Checker): Finding[] {
-  if (!ts.isPropertyAssignment(section) || !ENV_SECTIONS.has(nameOf(section.name))) {
+  if (!(ts.isPropertyAssignment(section) && ENV_SECTIONS.has(nameOf(section.name)))) {
     return [];
   }
   const fields = section.initializer;

@@ -2,10 +2,15 @@ import type TypeScript from 'typescript';
 import { ts } from '../../typed/typescript-views.mts';
 
 function binds(name: TypeScript.BindingName, text: string): boolean {
-  if (ts.isIdentifier(name)) {
-    return name.text === text;
+  const pending = [name];
+  for (const each of pending) {
+    if (!ts.isIdentifier(each)) {
+      pending.push(
+        ...each.elements.flatMap((element) => (ts.isBindingElement(element) ? [element.name] : [])),
+      );
+    }
   }
-  return name.elements.some((each) => ts.isBindingElement(each) && binds(each.name, text));
+  return pending.some((each) => ts.isIdentifier(each) && each.text === text);
 }
 
 function declares(list: TypeScript.Node | undefined, text: string): boolean {
