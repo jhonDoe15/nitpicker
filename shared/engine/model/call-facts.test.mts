@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { unusedResults } from './call-facts.mts';
+import { callRows } from './call-facts.mts';
 
 const ENGINE = { NITPICKER_ENGINE: process.execPath };
 const ROW = { file: 'src/a.ts', line: 1, name: 'save', calls: 1, failure: null };
@@ -9,10 +9,10 @@ function after(argumentList: readonly string[], flag: string): string {
   return argumentList[argumentList.indexOf(flag) + 1] ?? '';
 }
 
-describe('the unused results of the call facts', () => {
+describe('the rows of the call facts', () => {
   it('sends the tests, entries and packages and keeps the rows', () => {
     const sent: Record<string, string> = {};
-    const rows = unusedResults(
+    const rows = callRows(
       {
         projectRoot: '/project',
         files: ['src/a.ts', 'src/a.test.ts'],
@@ -32,7 +32,7 @@ describe('the unused results of the call facts', () => {
       },
     );
 
-    expect(rows).toEqual([ROW]);
+    expect(rows).toEqual({ unused: [ROW], needless: [] });
     expect(sent).toEqual({
       '--tests': 'src/a.test.ts',
       '--entries': 'src/a.ts',
@@ -46,6 +46,9 @@ describe('the unused results of the call facts', () => {
     };
     const request = { projectRoot: '/project', files: [], tests: [], entries: [], packages: [] };
 
-    expect(unusedResults({ ...request, environment: ENGINE }, { run })).toEqual([]);
+    expect(callRows({ ...request, environment: ENGINE }, { run })).toEqual({
+      unused: [],
+      needless: [],
+    });
   });
 });
