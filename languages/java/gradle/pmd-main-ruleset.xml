@@ -5570,7 +5570,25 @@ return //MethodCall[@MethodName = ('toMap', 'toUnmodifiableMap', 'toConcurrentMa
       <property name="xpath">
         <value><![CDATA[
 let $mapped := ('RequestParam', 'RequestBody', 'RequestHeader', 'PathVariable', 'JsonProperty', 'Column', 'Field'),
-    $mappedClass := ('Entity', 'Embeddable', 'MappedSuperclass', 'Document')
+    $mappedClass := ('Entity', 'Embeddable', 'MappedSuperclass', 'Document'),
+    $bound := function($annotations) {
+  exists($annotations[pmd-java:typeIs('org.springframework.boot.context.properties.ConfigurationProperties')])
+},
+    $validated := function($type) {
+  let $owner := $type/ancestor::*[self::ClassDeclaration or self::RecordDeclaration][1]
+  return exists($type/(parent::FieldDeclaration | parent::RecordComponent))
+    and $bound($owner/ModifierList/Annotation)
+    and exists($owner/ModifierList/Annotation[pmd-java:typeIs('org.springframework.validation.annotation.Validated')])
+    and exists($type/../ModifierList/Annotation[pmd-java:typeIs('jakarta.validation.constraints.NotNull')
+      or pmd-java:typeIs('javax.validation.constraints.NotNull')][not(.//MemberValuePair[@Name = 'groups'])])
+},
+    $defaulted := function($type) {
+  $bound($type/ancestor::*[self::ClassDeclaration or self::RecordDeclaration]/ModifierList/Annotation)
+  and ((exists($type/parent::FieldDeclaration) and (every $declared in $type/parent::FieldDeclaration/VariableDeclarator
+      satisfies exists($declared/(BooleanLiteral | FieldAccess[@Name = ('TRUE', 'FALSE')]))))
+    or exists($type/../ModifierList/Annotation[pmd-java:typeIs('org.springframework.boot.context.properties.bind.DefaultValue')]
+      [AnnotationMemberList]))
+}
 return (
   //MethodDeclaration[not(ModifierList/Annotation[@SimpleName = 'Override'])]/ClassType
   | //MethodDeclaration[not(ModifierList/Annotation[@SimpleName = 'Override'])]
@@ -5579,7 +5597,7 @@ return (
   | //FieldDeclaration[not(ModifierList/Annotation[@SimpleName = $mapped])]
       [not(ancestor::ClassDeclaration[1]/ModifierList/Annotation[@SimpleName = $mappedClass])]/ClassType
   | //RecordComponent[not(ModifierList/Annotation[@SimpleName = $mapped])]/ClassType
-)[@SimpleName = 'Boolean'][not(TypeArguments)]
+)[@SimpleName = 'Boolean'][not(TypeArguments)][not($validated(.) or $defaulted(.))]
 ]]></value>
       </property>
     </properties>

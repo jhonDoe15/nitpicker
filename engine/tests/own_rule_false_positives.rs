@@ -399,3 +399,7 @@ fn jooq_writes_through_the_transaction_configuration_are_transactional() {
     assert_eq!(lines_of("SpringMultiWriteWithoutTransaction", "jooq-transaction"), [27, 34, 41]);
 }
 
+#[test]
+fn tri_state_skips_validated_and_defaulted_properties() {
+    assert_eq!(lines_of("TriStateBoolean", "tri-state-validated"), [12, 15, 20, 24, 25, 33, 34]);
+}

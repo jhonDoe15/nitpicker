@@ -27,6 +27,7 @@ import {
   withSpringTransactionFilters,
 } from '../../spring/transactions/transaction-filters.mts';
 import { withoutUnconstrainedBodies } from '../../spring/web/request-body-constraints.mts';
+import { withoutValidatedBodies } from '../../spring/web/validated-bodies.mts';
 import { withCrossedFetches } from '../../jpa/fetches/fetch-filter.mts';
 import { withUnindexedForeignKeys } from '../../jpa/foreign-keys/key-filter.mts';
 import { withInverseOneToOneAdvice } from '../../jpa/inverse-one-to-one.mts';
@@ -206,6 +207,7 @@ function withProjectFilters(findings: unknown, context: SarifContext): unknown {
   const steps: readonly (readonly [unknown, unknown])[] = [
     [withSpringTransactionFilters, context],
     [dropComputedReads, { projectRoot, roots: callUntyped(springRoots, context) }],
+    [withoutValidatedBodies, { projectRoot, roots: callUntyped(springRoots, context) }],
     [withGeneratedMembers, { projectRoot }],
     [
       withJpaFilters,
