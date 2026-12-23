@@ -689,6 +689,114 @@
       "rule": "nitpicker/no-null",
       "paths": ["languages/typescript/adapters/dependency-graph/graph-entry/cli-steps.mts"],
       "reason": "dependency-cruiser's CLI passes null for a missing webpack env and arguments, and a project's webpack config function receives those values as they are."
+    },
+    {
+      "rule": "nitpicker/no-unanchored-affix-replace",
+      "paths": [
+        "languages/typescript/preset/eslint-config/test-honesty/setup-files.mts",
+        "languages/typescript/preset/dependency-graph/workspace-imports.mts"
+      ],
+      "reason": "Each pattern is a regular expression anchored with ^ and held in a constant; the rule reads it as a string (#5147)."
+    },
+    {
+      "rule": "nitpicker/no-prefix-without-boundary",
+      "paths": ["languages/typescript/preset/notices/outside-roots-notice.mts"],
+      "reason": "Every root is either empty or ends in a slash, so the check compares whole segments (#5176)."
+    },
+    {
+      "rule": "nitpicker/no-prefix-without-boundary",
+      "paths": ["languages/typescript/preset/unused-api/references/module-loads.mts"],
+      "reason": "The prefix is the head of a template literal import and may stop inside a file name on purpose: every file that starts with it may be loaded."
+    },
+    {
+      "rule": "nitpicker/no-pattern-compiled-in-loop",
+      "paths": [
+        "languages/typescript/preset/eslint-config/test-honesty/stub-restores.mts",
+        "languages/typescript/preset/structure/workspace-tests.mts"
+      ],
+      "reason": "path.matchesGlob has no compiled form, and another matcher would change which files a project's glob selects."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": [
+        "languages/typescript/preset/head-policy.mts",
+        "languages/typescript/preset/eslint-config/react/react-scope.mts",
+        "languages/typescript/preset/structure/project-findings.mts"
+      ],
+      "reason": "Config loaders called from presets that the analyzed tool imports, with no composition root above them; the environment is a default parameter, so callers and tests pass their own."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/typescript/preset/dependency-graph/cruise.mts"],
+      "reason": "The dependency-cruiser child process must inherit the caller's environment with the run's variables added."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/typescript/preset/dependency-graph/test-support/in-process-cruise.mts"],
+      "reason": "Test support: the config under test reads its tsconfig path from the environment while it is imported."
+    },
+    {
+      "rule": "nitpicker/require-atomic-updates",
+      "paths": ["languages/typescript/preset/dependency-graph/test-support/in-process-cruise.mts"],
+      "reason": "Test support: it restores the variable it set around one awaited import, and nothing else in the test writes it."
+    },
+    {
+      "rule": "nitpicker/no-buffered-growing-output",
+      "paths": ["languages/typescript/preset/eslint-config/policy/security-facts.mts"],
+      "reason": "git grep -l prints only the names of files that set a client default, not their lines, so the output stays far below the limit."
+    },
+    {
+      "rule": "nitpicker/no-ambiguous-lookup-key",
+      "paths": ["languages/typescript/preset/design/types/declarations.mts"],
+      "reason": "The id is shown to users and looked up by the same text; a type name cannot hold '#', so it splits only one way (#5150)."
+    },
+    {
+      "rule": "nitpicker/no-known-value-widening",
+      "paths": ["languages/typescript/preset/architecture/test-support/strict-cruise.mts"],
+      "reason": "Without the annotation the cloned fixture rules do not type check as the argument of cruise (#5177)."
+    },
+    {
+      "rule": "nitpicker/no-tri-state-boolean",
+      "paths": ["languages/typescript/preset/defaults/vitest.quality.config.ts"],
+      "reason": "The type describes the optional field of the policy JSON that the diff run passes in; absent means the preset default."
+    },
+    {
+      "rule": "nitpicker/no-aggregate-package-for-one-member",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/wrapped/naming-convention.mts",
+        "languages/typescript/preset/eslint-plugin/rules/wrapped/no-magic-numbers.mts",
+        "languages/typescript/preset/eslint-plugin/rules/wrapped/strict-boolean-expressions.mts"
+      ],
+      "reason": "typescript-eslint is the declared dependency that carries the wrapped rules, and the preset already loads it."
+    },
+    {
+      "rule": "nitpicker/no-copied-constant",
+      "paths": [
+        "languages/typescript/preset/project-configs/typescript/typescript-project-options.test.mts"
+      ],
+      "reason": "The preset name 'typescript' only happens to equal the tool name constant (#5144)."
+    },
+    {
+      "rule": "nitpicker/no-weak-assertion",
+      "paths": ["languages/typescript/preset/diff/configured-analyzers.test.mts"],
+      "reason": "A guard on a list that differs for every analyzer in the table; the next assertion compares the whole of what was loaded."
+    },
+    {
+      "rule": "no-template-curly-in-string",
+      "paths": [
+        "languages/typescript/preset/failure-messages/test-support/policy/policy-cases.mts"
+      ],
+      "reason": "The strings are source code under test that holds a template literal."
+    },
+    {
+      "rule": "slow-test",
+      "paths": ["languages/typescript/preset/clean-projects/jest-dom-project.integration.test.mts"],
+      "reason": "Each test runs nitpicker on a fresh fixture project, which is the thing under test; a cold run takes longer than the 30-second limit in CI."
+    },
+    {
+      "rule": "nitpicker/report-module-load-effects",
+      "paths": ["languages/typescript/preset/eslint-config/i18n/test-support/i18n-cases.mts"],
+      "reason": "Test cases need the loaded i18n config while the test file is collected."
     }
   ],
   "analyzerTimeoutMinutes": {

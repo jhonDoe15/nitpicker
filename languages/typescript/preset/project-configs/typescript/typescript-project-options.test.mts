@@ -19,7 +19,6 @@ import { useTemporaryProjects } from '../../test-support/temporary-projects.mts'
 import { typescriptIgnoredNotices } from '../ignored-notices.mts';
 import { PROJECT_TSCONFIG, typescriptVersion } from '../../modules/tsconfig-files.mts';
 import {
-  TYPESCRIPT_TOOL,
   projectStrictOverrides,
   projectStrictValues,
   readTypescriptProjectConfig,
@@ -218,7 +217,7 @@ describe('the strict overrides of a head policy', () => {
 });
 
 describe('the TypeScript precedence setting', () => {
-  const PRESETS = [undefined, TYPESCRIPT_TOOL, 'javascript'];
+  const PRESETS = [undefined, 'typescript', 'javascript'];
   const PRESET_ORDERINGS = PRESETS.flatMap((preset) =>
     ORDERINGS.map((precedence) => [preset, precedence]),
   );
