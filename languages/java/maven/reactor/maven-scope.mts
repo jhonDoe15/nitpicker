@@ -98,3 +98,22 @@ export function holdsWholeReactor<T extends { readonly packaging: string }>(run:
     .filter((module) => module.packaging !== 'pom')
     .every((module) => run.checked.includes(module));
 }
+
+/**
+ * Whether a module that could use the reported classes was not checked: one failed, or lies
+ * outside the project folder. An affected-module scope keeps every dependent, so it does not count.
+ */
+export function missesUsers({
+  reactor,
+  failed,
+  projectRoot,
+}: {
+  readonly reactor: readonly { readonly packaging: string; readonly basedir: string }[];
+  readonly failed: number;
+  readonly projectRoot: string;
+}): boolean {
+  return (
+    failed > 0 ||
+    reactor.some((module) => module.packaging !== 'pom' && !isInside(projectRoot, module.basedir))
+  );
+}

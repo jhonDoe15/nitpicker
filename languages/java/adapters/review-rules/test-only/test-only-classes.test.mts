@@ -47,6 +47,16 @@ describe('readTestOnlyClassFindings', () => {
     );
   });
 
+  it('reports nothing when a module that could use the class was not analysed', () => {
+    const root = project({ 'src/main/java/shop/Fixtures.java': source('Fixtures') });
+    const projects = [
+      module(root, '', { classes: ['shop.Fixtures'], tests: [['shop.CartTest', 'shop.Fixtures']] }),
+    ];
+
+    expect(readTestOnlyClassFindings(root, { projects })).toHaveLength(1);
+    expect(readTestOnlyClassFindings(root, { projects, unseenModules: true })).toEqual([]);
+  });
+
   it('counts production use from another module and resolves a class to its own module first', () => {
     const root = project({
       'core/src/main/java/shop/Money.java': source('Money'),

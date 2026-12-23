@@ -33,7 +33,7 @@ import {
   keptModuleFindings,
   skippedModuleFindings,
 } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
-import { checkedModules, isWholeBuild } from './checked-modules.mts';
+import { checkedModules, isWholeBuild, missesModules } from './checked-modules.mts';
 import { startGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
 import { javaEngineFailures, javaRunNotes } from '../../builds/paths/outside-roots.mts';
@@ -166,6 +166,7 @@ function reportsAfterGradleExited(
       reportBase,
       report,
       completeBuild: isWholeBuild(report, failedTools, projectRoot),
+      unseenModules: missesModules(report, failedTools, projectRoot),
       awaitEffects,
     });
     const design = gradleDesignFindings({ projectRoot, report, options, reportBase });
@@ -252,6 +253,7 @@ function reportsAfterMavenExited(
     formatAdvice: run.formatAdvice,
     reportDirectory: MAVEN_REPORT_DIRECTORY,
     completeBuild: run.complete,
+    unseenModules: run.unseenModules,
   });
   const design = mavenDesignFindings(projectRoot, moduleDirs, options);
   const reported = moduleDirs.map((moduleDir) => ({

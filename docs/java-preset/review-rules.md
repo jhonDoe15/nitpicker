@@ -824,8 +824,9 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   numeric literal, so `x * MILLIS_PER_SECOND` leaves the unit unknown and is never reported.
 - `test-only-export` (`adapters/review-rules/test-only/test-only-classes.mts`, run project-wide) reads
   `jdeps.txt`, `jdeps-classes.txt` and `jdeps-test.txt` of every module and resolves a class to its
-  own module first. A main class is reported when test classes use it and no other main class
-  does, unless:
+  own module first. Nothing is reported when a module that could use a class was not analysed (a
+  failed or skipped module, a stopped run, or a run from a folder inside a larger build). A main
+  class is otherwise reported when test classes use it and no other main class does, unless:
   - it carries a wiring annotation, directly or through a project annotation that carries one
     (`adapters/review-rules/test-only/test-only-usage.mts`): Spring stereotypes, `@Configuration`,
     `@SpringBootApplication`, `@AutoConfiguration`, `@ConfigurationProperties`, actuator
