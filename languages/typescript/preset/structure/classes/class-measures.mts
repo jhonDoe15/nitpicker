@@ -50,6 +50,55 @@ function countsAsMethod(
   );
 }
 
+function forwardedCall(member: TypeScript.MethodDeclaration): TypeScript.Expression | undefined {
+  const [statement, ...rest] = member.body?.statements ?? [];
+  if (statement === undefined || rest.length > 0) {
+    return undefined;
+  }
+  return ts.isReturnStatement(statement) || ts.isExpressionStatement(statement)
+    ? statement.expression
+    : undefined;
+}
+
+function isForwarder(member: TypeScript.ClassElement): boolean {
+  if (
+    !ts.isMethodDeclaration(member) ||
+    hasModifier(member, ts.SyntaxKind.StaticKeyword) ||
+    !member.parameters.every(({ name }) => ts.isIdentifier(name))
+  ) {
+    return false;
+  }
+  const call = forwardedCall(member);
+  if (call === undefined || !ts.isCallExpression(call)) {
+    return false;
+  }
+  const called = call.expression;
+  if (!ts.isPropertyAccessExpression(called) || !ts.isPropertyAccessExpression(called.expression)) {
+    return false;
+  }
+  const passed = call.arguments.map((argument) => argument.getText()).join();
+  return (
+    called.name.text === member.name.getText() &&
+    called.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
+    passed === member.parameters.map(({ name }) => name.getText()).join()
+  );
+}
+
+function implementsContract(node: ClassNode): boolean {
+  return (node.heritageClauses ?? []).some(
+    (clause) => clause.token === ts.SyntaxKind.ImplementsKeyword,
+  );
+}
+
+function methodCount(node: ClassNode): number {
+  const members = [...node.members];
+  const skips = implementsContract(node);
+  return members.filter(
+    (member, index) =>
+      countsAsMethod(member, members[index + 1]) && !(skips && isForwarder(member)),
+  ).length;
+}
+
 function isParameterProperty(parameter: TypeScript.ParameterDeclaration): boolean {
   return (ts.getModifiers(parameter) ?? []).some(
     (modifier) =>
@@ -109,7 +158,7 @@ function measure(
     local,
     start: sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1,
     kind: 'class',
-    methods: members.filter((member, index) => countsAsMethod(member, members[index + 1])).length,
+    methods: methodCount(node),
     fields: instanceFields(members),
     extends: base?.getText(sourceFile),
     base:
