@@ -142,3 +142,6 @@ differs from the original tool's:
 - **Lambdas as switch branches, on the engine.** In `case RED -> s -> ...` the case constant is not a lambda
   parameter, so `LambdaParameterName` does not report it (#4151). The engine still checks the lambda the branch holds
   (`case RED -> Bad -> ...` reports `Bad`), which Checkstyle does not.
+- **Stray semicolons.** `OneStatementPerLine` does not report a line that holds only an empty declaration's `;`
+  (`;` below `A, B;` or below a field), in Checkstyle and on the engine (#4183). A `;` that closes a statement
+  from an earlier line is still reported.
