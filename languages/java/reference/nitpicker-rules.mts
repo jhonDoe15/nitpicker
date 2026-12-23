@@ -55,7 +55,11 @@ const JMOLECULES_ONLY =
   'A module with jMolecules (`org.jmolecules:jmolecules-ddd`) on its main compile classpath, with or without Spring.';
 const ARCHUNIT_WHY =
   "One of nitpicker's own architecture rules, run with ArchUnit over the compiled classes: it keeps the package-by-feature layout, the layering and the aggregate boundaries that the TypeScript preset keeps with its import rules.";
-const TEST_RULES = new Set(['spring-test-placement', 'spring-no-dirties-context']);
+const TEST_RULES = new Set([
+  'spring-test-placement',
+  'spring-test-context-too-wide',
+  'spring-no-dirties-context',
+]);
 const DDD_PREFIX = 'ddd-';
 
 function archunitAdvice(rule: string): string {

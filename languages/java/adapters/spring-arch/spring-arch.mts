@@ -35,7 +35,8 @@ const DEMO_SKIPPED = new Set(['spring-layout', PLACEMENT]);
 const REQUEST_STATE = 'spring-request-state';
 const TYPED_FIELD = 'spring-typed-request-field';
 const UNMAPPED = 'spring-unmapped-exception';
-const VERBATIM_DETAILS = new Set([REQUEST_STATE, TYPED_FIELD, UNMAPPED]);
+const TOO_WIDE = 'spring-test-context-too-wide';
+const VERBATIM_DETAILS = new Set([REQUEST_STATE, TYPED_FIELD, UNMAPPED, TOO_WIDE]);
 const BOUNDARY = 'spring-feature-boundary';
 const DEPENDENCY_RULES = new Set([
   'spring-controller-repository',

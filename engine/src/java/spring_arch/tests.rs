@@ -1,6 +1,8 @@
 //! `tests/TestRules.java`: rule `spring-test-placement` (a concrete unit-test class that starts a Spring context
 //! through its own annotations or a superclass's) and rule `spring-no-dirties-context` (`@DirtiesContext` on a test
 //! method, or on a test class that does not both close its context once and own that context).
+mod width;
+
 use super::world::{self, ACC_ANNOTATION};
 use super::{Classes, Found};
 use crate::java::types::compiled::{CompiledClass, Value};
@@ -49,6 +51,7 @@ pub fn check(classes: &Classes, unit: &TestClasses, other: &TestClasses, sink: &
         }
     }
     for tests in [unit, other] {
+        width::check(classes, tests, sink);
         for (name, class) in tests {
             if dirties_context(classes, tests, name, class) {
                 add(sink, classes, tests, DIRTIES_CONTEXT, name);

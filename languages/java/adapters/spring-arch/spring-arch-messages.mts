@@ -3,6 +3,13 @@ import type { ArchMessage } from './spring-arch-types.mts';
 const ANY_SETTER = 'any-setter';
 const SCOPE_AND_BEAN = 2;
 
+function classLiterals(names: string): string {
+  return names
+    .split(', ')
+    .map((name) => `${name}.class`)
+    .join(', ');
+}
+
 function storing(op: string, where: string): string {
   if (op === '=') {
     return `assigning it to ${where}`;
@@ -74,6 +81,8 @@ export const SPRING_ARCH_MESSAGES: Readonly<Record<string, ArchMessage | undefin
   },
   'spring-test-placement': ({ simple }) =>
     `Run ${simple} as an integration test. Move it to an integration test source set or rename it ${simple.replace(/Tests?$/u, '')}IT for Maven Failsafe. Both options preserve package-private access. A package named integration, it or e2e also counts.`,
+  'spring-test-context-too-wide': ({ simple, detail }) =>
+    `Start ${simple} with @SpringJUnitConfig(classes = {${classLiterals(detail)}}) instead of @SpringBootTest, or create these classes with new: it takes nothing else from the application. Add to classes the configuration that turns on method security, transactions or caching if the test relies on it.`,
   'spring-no-dirties-context': ({ simple }) =>
     `Reset state in ${simple} itself, or test the class without a Spring context: @DirtiesContext rebuilds the context and slows the suite.`,
 };

@@ -1,0 +1,15 @@
+{
+  "issue": 5155,
+  "language": "java",
+  "rules": ["spring-test-context-too-wide"],
+  "expect": "Reports a @SpringBootTest class that only needs named classes of the application. The narrow context passes the same tests and gives every mutant the same result. No wrong reports.",
+  "cases": [
+    {
+      "name": "controller-tests-with-standalone-mockmvc",
+      "kind": "sample",
+      "repo": "https://github.com/spring-petclinic/spring-petclinic-rest",
+      "commit": "476026ae8bc519b197bc70d55f936b3c6449972d",
+      "files": ["src/test/java/org/springframework/samples/petclinic/rest/controller"]
+    }
+  ]
+}
