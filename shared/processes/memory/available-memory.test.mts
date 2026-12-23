@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   availableMemory,
   ledgerMegabytes,
+  plannedMemory,
+  runMemoryEnvironment,
   runMemoryMegabytes,
+  runMemoryShare,
   serverLeaseCap,
 } from './available-memory.mts';
 import { admissionMemoryMegabytes } from './node-heap.mts';
@@ -95,6 +98,28 @@ describe('runMemoryMegabytes', () => {
 
     expect(runMemoryMegabytes(measure)).toBe(runMemoryMegabytes(measure));
     expect(measured).toBe(1);
+  });
+});
+
+describe('the run memory handed to children', () => {
+  const total = 16 * GIB;
+  const whole = admissionMemoryMegabytes(total);
+
+  it('is kept as handed down', () => {
+    const environment = { NITPICKER_RUN_MEMORY_MB: '9000' };
+
+    expect(runMemoryMegabytes(() => GIB, environment)).toBe(9000);
+    expect(runMemoryEnvironment(environment, () => GIB)).toEqual(environment);
+  });
+
+  it('gives the share of the machine, between half and all of it', () => {
+    const share = (handed: number) =>
+      runMemoryShare({ NITPICKER_RUN_MEMORY_MB: String(handed) }, total);
+
+    expect(runMemoryShare({}, total)).toBe(1);
+    expect(share(whole * 2)).toBe(1);
+    expect(share(1)).toBe(0.5);
+    expect(plannedMemory({ NITPICKER_RUN_MEMORY_MB: '1' }, total)).toBe(total / 2);
   });
 });
 

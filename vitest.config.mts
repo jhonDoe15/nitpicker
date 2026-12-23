@@ -42,6 +42,7 @@ export default defineConfig({
       NITPICKER_GITHUB_OUTPUT: 'off',
       NITPICKER_SHARED_BUILD_DIRECTORY: '',
       NITPICKER_PROJECT_LISTINGS: 'off',
+      NITPICKER_RUN_MEMORY_MB: '',
       ...(jvmEndToEnd
         ? {
             MAVEN_OPTS: [process.env['MAVEN_OPTS'], ...mavenCentralRetries]

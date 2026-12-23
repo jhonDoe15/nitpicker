@@ -1,18 +1,22 @@
 import { availableParallelism } from 'node:os';
-import { machineMemory } from '../../../../../shared/processes/machine-capacity.mts';
+import {
+  plannedMemory,
+  runMemoryShare,
+} from '../../../../../shared/processes/memory/available-memory.mts';
 
 const GIB = 1024 ** 3;
 const MEMORY_PER_SLOT = 1.5 * GIB;
 const TOOL_MEMORY_PERCENT = 75;
 const HEAP_GOAL = '-XX:GCTimeRatio=4';
 
-export function toolSlots(cpus = availableParallelism(), memory = machineMemory()): number {
+export function toolSlots(cpus = availableParallelism(), memory = plannedMemory()): number {
   const byMemory = Math.floor((memory * TOOL_MEMORY_PERCENT) / 100 / MEMORY_PER_SLOT);
   return Math.max(1, Math.min(cpus, byMemory));
 }
 
-export function toolHeapFlags(slots = toolSlots()): string[] {
-  return [`-XX:MaxRAMPercentage=${(TOOL_MEMORY_PERCENT / slots).toFixed(1)}`, HEAP_GOAL];
+export function toolHeapFlags(slots = toolSlots(), share = runMemoryShare()): string[] {
+  const percentage = ((TOOL_MEMORY_PERCENT * share) / slots).toFixed(1);
+  return [`-XX:MaxRAMPercentage=${percentage}`, HEAP_GOAL];
 }
 
 export function withToolHeap(jvmArgs: readonly string[], slots = toolSlots()): string[] {
