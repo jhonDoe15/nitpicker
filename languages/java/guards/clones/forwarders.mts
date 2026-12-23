@@ -9,15 +9,21 @@ const FORWARDER = new RegExp(
     String.raw`(?<called>[\w$]+) ?\((?<arguments>[\w$, ]*)\) ?; ?\}$`,
   ].join(''),
 );
-const GENERIC = /<[^<>]*>/g;
 const OVERRIDE = /@Override\b/;
 const SELF = new Set(['this', 'super']);
 
-function parameterNames(parameters: string): string[] {
-  let flat = parameters;
-  while (flat.search(GENERIC) !== -1) {
-    flat = flat.replace(GENERIC, '');
+function withoutTypeArguments(parameters: string): string {
+  let depth = 0;
+  let flat = '';
+  for (const character of parameters) {
+    depth += Number(character === '<') - Number(character === '>');
+    flat += depth === 0 && character !== '>' ? character : '';
   }
+  return flat;
+}
+
+function parameterNames(parameters: string): string[] {
+  const flat = withoutTypeArguments(parameters);
   return flat
     .split(',')
     .map((parameter) => /[\w$]+(?=\s*(?:\[\s*\]\s*)*$)/.exec(parameter)?.[0] ?? '')
@@ -37,12 +43,8 @@ export function isForwarder({ kind, annotations, code }: Member): boolean {
     .split(',')
     .map((argument) => argument.trim())
     .filter((argument) => argument !== '');
-  return (
-    !SELF.has(found['delegate'] ?? '') &&
-    !names.includes(found['delegate'] ?? '') &&
-    names.length === passed.length &&
-    names.every((name, index) => name === passed[index])
-  );
+  const delegate = found['delegate'] ?? '';
+  return !SELF.has(delegate) && !names.includes(delegate) && names.join() === passed.join();
 }
 
 export function isForwardingOnly(side: OutlinedWindow): boolean {

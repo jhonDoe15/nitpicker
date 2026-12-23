@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { temporaryTrees } from '../../test-support/temporary-trees.mts';
-import { readClassLimitFindings } from './class-limits.mts';
+import { readClassLimitFindings } from '../../adapters/size/class-limits.mts';
 
 const trees = temporaryTrees('nitpicker-forwarders-');
 afterEach(trees.cleanup);

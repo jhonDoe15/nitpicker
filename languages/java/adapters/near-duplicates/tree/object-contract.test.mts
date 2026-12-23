@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { nearDuplicateFindings } from './test-support/engine-views.mts';
-import { javaParser, type JvmParser } from './test-support/parse-jvm.mts';
-import { present } from './tree/nodes.mts';
+import { javaParser, type JvmParser } from '../test-support/parse-jvm.mts';
+import { reportedSymbols } from './test-support/reported-symbols.mts';
+import { present } from './nodes.mts';
 
 let parse: JvmParser | undefined;
 
@@ -9,8 +9,10 @@ beforeAll(async () => {
   parse = await javaParser();
 });
 
-function stamp(name: string, method: (name: string) => string): string {
-  return `package demo;\n\npublic final class ${name} {\n${method(name)}}\n`;
+type Method = () => string;
+
+function stamp(name: string, method: Method): string {
+  return `package demo;\n\npublic final class ${name} {\n${method()}}\n`;
 }
 
 function hashOf(first: string, second: string, offset = 1, name = 'hashCode') {
@@ -21,22 +23,16 @@ function hashOf(first: string, second: string, offset = 1, name = 'hashCode') {
     int result = 17;
     result = 31 * result + Long.hashCode(${first});
     result = 31 * result + Long.hashCode(${second});
-    return result + ${offset};
+    return result + ${String(offset)};
   }
 `;
 }
 
-function reported(
-  left: (name: string) => string,
-  right: (name: string) => string,
-): (string | undefined)[] {
-  const files = { 'src/demo/StampA.java': 'StampA', 'src/demo/StampB.java': 'StampB' };
-  const units = Object.entries(files).flatMap(([file, name], index) =>
-    present(parse)(stamp(name, index === 0 ? left : right), file),
-  );
-  return nearDuplicateFindings(units, { analyzerName: 'structure', isExcepted: () => false }).map(
-    ({ symbol }) => symbol,
-  );
+function reported(left: Method, right: Method): (string | undefined)[] {
+  return reportedSymbols(present(parse), {
+    'src/demo/StampA.java': stamp('StampA', left),
+    'src/demo/StampB.java': stamp('StampB', right),
+  });
 }
 
 describe('Object contract methods that differ only in names', () => {

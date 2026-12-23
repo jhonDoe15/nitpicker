@@ -23,6 +23,10 @@ const MIN_BLOCK_NODES = 3;
 const SHORT_KEY = 12;
 const CONSTRUCTS: Readonly<Record<string, string>> = { if: '`if`', when: '`when`' };
 
+function isJava(file: string): boolean {
+  return file.endsWith('.java');
+}
+
 function isEnteredFromAbove(group: BranchGroup, index: number): boolean {
   const before = group.arms[index - 1];
   return before?.fallsThrough === true && sizeOf(before.body) > 1;
@@ -52,7 +56,7 @@ function consecutive(group: BranchGroup, arms: readonly Arm[]): boolean {
 }
 
 function isLeftToTool(file: string, group: BranchGroup, arms: readonly Arm[]): boolean {
-  if (file.endsWith('.java')) {
+  if (isJava(file)) {
     return group.kind === 'ternary' || (group.kind === 'if' && group.arms.length === 2);
   }
   if (file.endsWith('.go')) {
@@ -102,7 +106,7 @@ function duplicateText(
     return {
       subject: `The cases on lines ${listNames(arms.map(({ start }) => String(start)))} have the same body`,
       fix:
-        file.endsWith('.java') && arms.some(needsSeparateLabel)
+        isJava(file) && arms.some(needsSeparateLabel)
           ? 'Check whether these cases should behave alike and change any that should differ.'
           : 'Merge their labels into one case, or change the case that was meant to differ.',
     };
@@ -110,7 +114,7 @@ function duplicateText(
   return {
     subject: `The arms for ${listNames(arms.map(armName))} have the same body`,
     fix:
-      file.endsWith('.java') && !consecutive(group, arms)
+      isJava(file) && !consecutive(group, arms)
         ? 'Keep the conditions in order and extract the shared behavior, or change the arm that should differ.'
         : 'Merge them into one arm, or change the arm that was meant to differ.',
   };
@@ -148,9 +152,9 @@ function groupFindings(
     const duplicates = equal
       .filter(([, arms]) => !isLeftToTool(unit.file, group, arms))
       .flatMap(([key, arms]) =>
-        unit.file.endsWith('.java') && group.kind === 'if'
+        isJava(unit.file) && group.kind === 'if'
           ? unguardedRuns(group.arms, arms).map((run): ArmClass => [key, run])
-          : [[key, arms] as ArmClass],
+          : [[key, arms] satisfies ArmClass],
       );
     if (equal.length > 0) {
       return duplicates.map(([armKey, arms]) =>

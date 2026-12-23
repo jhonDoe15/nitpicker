@@ -1,5 +1,6 @@
 import type { Member } from './members.mts';
-import { codeLineNumbers, MINIMUM_LINES, touched, type OutlinedWindow } from './windows.mts';
+import { linesOfMember, codeLineNumbers, MINIMUM_LINES, touched } from './windows.mts';
+import type { OutlinedWindow } from './windows.mts';
 
 const PUNCTUATION_ONLY = /^[\s{}()[\];,]*$/;
 const ARGUMENT = String.raw`\s*(?:"(?:[^"\\]|\\.)*"|[\w$.]+)\s*`;
@@ -9,21 +10,20 @@ const REGISTRATION = new RegExp(
 const BLOCK_BODY = /(?:->|\))\s*\{/;
 
 function isRowMember({ kind, code }: Member): boolean {
-  if (kind === 'constant') {
-    return !code.includes('{');
+  switch (kind) {
+    case 'constant':
+      return !code.includes('{');
+    case 'field':
+      return !BLOCK_BODY.test(code);
+    case 'header':
+    case 'method':
+      return false;
   }
-  return kind === 'field' && !BLOCK_BODY.test(code);
 }
 
 function linesOfMembers(side: OutlinedWindow, isWanted: (member: Member) => boolean): Set<number> {
-  const lines = new Set<number>();
-  for (const member of touched(side).filter(isWanted)) {
-    const last = Math.min(member.end, side.window.endLine);
-    for (let line = Math.max(member.start, side.window.line); line <= last; line += 1) {
-      lines.add(line);
-    }
-  }
-  return lines;
+  const members = touched(side).filter(isWanted);
+  return new Set(members.flatMap((member) => linesOfMember(member, side.window)));
 }
 
 function declarationRows(side: OutlinedWindow): string[] | undefined {

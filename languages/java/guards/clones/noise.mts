@@ -1,20 +1,11 @@
 import { isForwardingOnly } from './forwarders.mts';
 import type { Member } from './members.mts';
 import { isDistinctRows } from './rows.mts';
-import { codeLineNumbers, MINIMUM_LINES, touched } from './windows.mts';
+import { codeLineNumbers, linesOfMember, MINIMUM_LINES, touched } from './windows.mts';
 import type { OutlinedWindow, Window } from './windows.mts';
 
 function holds(member: Member, { line, endLine }: Window): boolean {
   return member.start <= line && endLine <= member.end;
-}
-
-function linesWithin(member: Member, window: Window, code: ReadonlySet<number>): number {
-  let count = 0;
-  const last = Math.min(member.end, window.endLine);
-  for (let line = Math.max(member.start, window.line); line <= last; line += 1) {
-    count += Number(code.has(line));
-  }
-  return count;
 }
 
 function isBelowMemberMinimum(side: OutlinedWindow): boolean {
@@ -30,7 +21,7 @@ function isBelowMemberMinimum(side: OutlinedWindow): boolean {
   let whole = 0;
   let largest = 0;
   for (const member of members) {
-    const inside = linesWithin(member, side.window, code);
+    const inside = linesOfMember(member, side.window).filter((line) => code.has(line)).length;
     largest = Math.max(largest, inside);
     const isWhole = member.kind !== 'header' && member.start >= side.window.line;
     whole += isWhole && member.end <= side.window.endLine ? inside : 0;

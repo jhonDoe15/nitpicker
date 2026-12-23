@@ -54,24 +54,14 @@ const STORE = `class Store {
 `;
 
 describe('clone windows that span member boundaries', () => {
-  it('drops a method tail with Javadoc and the next header', () => {
-    expect(isNoise([STORE, range(STORE, 'return run', 'public void scan')])).toBe(true);
-  });
-
-  it('drops a window of Javadoc text only', () => {
-    expect(isNoise([STORE, range(STORE, '/**', '*/')])).toBe(true);
-  });
-
-  it('drops a Javadoc tail with annotations and a class header', () => {
-    expect(isNoise([STORE, range(STORE, '@Builder', 'static class Part')])).toBe(true);
-  });
-
-  it('keeps statements repeated inside one member', () => {
-    expect(isNoise([STORE, range(STORE, 'var cursor', 'cursor.close')])).toBe(false);
-  });
-
-  it('keeps a window that holds enough of one member past the boundary', () => {
-    expect(isNoise([STORE, range(STORE, 'return run', 'cursor.close')])).toBe(false);
+  it.each([
+    ['a method tail with Javadoc and the next header', 'return run', 'public void scan', true],
+    ['a window of Javadoc text only', '/**', '*/', true],
+    ['a Javadoc tail with annotations and a class header', '@Builder', 'static class Part', true],
+    ['statements repeated inside one member', 'var cursor', 'cursor.close', false],
+    ['enough of one member past the boundary', 'return run', 'cursor.close', false],
+  ])('judges %s', (_shape, from, to, expected) => {
+    expect(isNoise([STORE, range(STORE, from, to)])).toBe(expected);
   });
 
   it('keeps adjacent whole one-statement overloads', () => {

@@ -1,4 +1,5 @@
-import { blanked, LITERAL_OR_COMMENT } from '../../ingest/source-text.mts';
+import { matchingClose } from '../../../../shared/source-text/brackets/matching-close.mts';
+import { blanked, LITERAL_OR_COMMENT, spaces } from '../../ingest/source-text.mts';
 
 export type Member = {
   readonly kind: 'header' | 'method' | 'field' | 'constant';
@@ -9,7 +10,7 @@ export type Member = {
   readonly code: string;
 };
 
-export type TypeSpan = { readonly start: number; readonly brace: number };
+type TypeSpan = { readonly start: number; readonly brace: number };
 
 export type JavaOutline = {
   readonly lines: readonly string[];
@@ -17,27 +18,31 @@ export type JavaOutline = {
   readonly types: readonly TypeSpan[];
 };
 
-type Scan = {
+type Masks = {
   readonly source: string;
   readonly skeleton: string;
   readonly code: string;
   readonly newlines: readonly number[];
-  readonly members: Member[];
-  readonly types: TypeSpan[];
 };
 
-type Span = { readonly from: number; readonly first: number };
-type Stop = { readonly at: number; readonly character: string };
+type Frame = { readonly owner: number; constants: boolean };
+
+type Scan = Masks & {
+  readonly members: Member[];
+  readonly types: TypeSpan[];
+  readonly frames: Frame[];
+  from: number;
+  parentheses: number;
+  braces: number;
+  opened: number;
+};
 
 const ANNOTATION = /@(?!interface\b)[\w.]+(?:\s*\()?/g;
+const PUNCTUATION = /[(){};,]/g;
 const TYPE_KEYWORD = /(?<![\w.$])(?:class|interface|enum|record)\s+[\w$]/;
 const ENUM_KEYWORD = /(?<![\w.$])enum\s+[\w$]/;
 const NON_BLANK = /\S/g;
 const LONG_ANNOTATION_LINES = 5;
-
-function spaces(text: string): string {
-  return text.replaceAll(/[^\n]/g, ' ');
-}
 
 function withoutComments(source: string): string {
   return source.replace(LITERAL_OR_COMMENT, (match) =>
@@ -45,29 +50,15 @@ function withoutComments(source: string): string {
   );
 }
 
-function closing(text: string, open: number): number {
-  const opener = text.charAt(open);
-  const closer = opener === '(' ? ')' : '}';
-  let depth = 0;
-  for (let at = open; at < text.length; at += 1) {
-    const character = text.charAt(at);
-    depth += Number(character === opener) - Number(character === closer);
-    if (depth === 0) {
-      return at;
-    }
-  }
-  return text.length - 1;
-}
-
 function annotationSpans(skeleton: string): [number, number][] {
   const spans: [number, number][] = [];
   let covered = 0;
   for (const match of skeleton.matchAll(ANNOTATION)) {
-    const last = match.index + match[0].length - 1;
-    const end = match[0].endsWith('(') ? closing(skeleton, last) + 1 : last + 1;
-    if (match.index >= covered) {
-      spans.push([match.index, end]);
-      covered = end;
+    const after = match.index + match[0].length;
+    const close = match[0].endsWith('(') ? matchingClose(skeleton, after - 1, '()') : after - 1;
+    if (match.index >= covered && close >= 0) {
+      spans.push([match.index, close + 1]);
+      covered = close + 1;
     }
   }
   return spans;
@@ -87,16 +78,14 @@ function isShortAnnotation(text: string): boolean {
   return text.split('\n').length < LONG_ANNOTATION_LINES;
 }
 
-function lineAt({ newlines }: Scan, offset: number): number {
+function lineAt({ newlines }: Masks, offset: number): number {
   let low = 0;
-  let high = newlines.length;
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2);
-    if ((newlines[middle] ?? offset) < offset) {
-      low = middle + 1;
-    } else {
-      high = middle;
-    }
+  let span = newlines.length;
+  for (const _halving of newlines.length.toString(2)) {
+    const middle = low + Math.floor(span / 2);
+    const isAfter = (newlines[middle] ?? offset) < offset;
+    low = isAfter ? middle + 1 : low;
+    span = isAfter ? span - Math.floor(span / 2) - 1 : Math.floor(span / 2);
   }
   return low + 1;
 }
@@ -106,113 +95,105 @@ function firstCode(text: string, from: number): number {
   return NON_BLANK.exec(text)?.index ?? text.length;
 }
 
-function nextStop(skeleton: string, from: number, stops: string): Stop {
-  let depth = 0;
-  for (let at = from; at < skeleton.length; at += 1) {
-    const character = skeleton.charAt(at);
-    depth += Number(character === '(') - Number(character === ')');
-    if (depth <= 0 && stops.includes(character)) {
-      return { at, character };
-    }
-  }
-  return { at: skeleton.length, character: '' };
+function headerBefore(scan: Scan, at: number): string {
+  return scan.skeleton.slice(firstCode(scan.skeleton, scan.from), at);
 }
 
-function addMember(
-  scan: Scan,
-  { from, first }: Span,
-  { kind, end, owner }: Pick<Member, 'kind' | 'owner'> & { readonly end: number },
-): void {
-  const written = Math.min(first, firstCode(scan.code, from));
+function addMember(scan: Scan, kind: Member['kind'], end: number): void {
+  const first = firstCode(scan.skeleton, scan.from);
+  const written = Math.min(first, firstCode(scan.code, scan.from));
+  if (first > end) {
+    return;
+  }
   scan.members.push({
     kind,
-    owner,
+    owner: scan.frames.at(-1)?.owner ?? 0,
     start: lineAt(scan, written),
     end: lineAt(scan, end),
-    annotations: scan.source.slice(from, written),
+    annotations: scan.source.slice(scan.from, written),
     code: scan.code.slice(written, end + 1),
   });
 }
 
-function addType(scan: Scan, span: Span, brace: number): number {
+function openType(scan: Scan, brace: number): void {
   const owner = scan.types.length;
   scan.types.push({
-    start: lineAt(scan, firstCode(scan.source, span.from)),
+    start: lineAt(scan, firstCode(scan.source, scan.from)),
     brace: lineAt(scan, brace),
   });
-  addMember(scan, span, { kind: 'header', end: brace, owner });
-  const header = scan.skeleton.slice(span.first, brace);
-  const body = ENUM_KEYWORD.test(header) ? readConstants(scan, brace + 1, owner) : brace + 1;
-  return readBody(scan, body, owner);
+  scan.frames.push({ owner, constants: ENUM_KEYWORD.test(headerBefore(scan, brace)) });
+  addMember(scan, 'header', brace);
+  scan.from = brace + 1;
 }
 
-function readConstants(scan: Scan, start: number, owner: number): number {
-  let from = start;
-  for (;;) {
-    const first = firstCode(scan.skeleton, from);
-    let stop = nextStop(scan.skeleton, first, '{,;}');
-    if (stop.character === '{') {
-      stop = nextStop(scan.skeleton, closing(scan.skeleton, stop.at) + 1, ',;}');
-    }
-    if (stop.at > first) {
-      const end = stop.character === '}' ? stop.at - 1 : stop.at;
-      addMember(scan, { from, first }, { kind: 'constant', end, owner });
-    }
-    if (stop.character !== ',') {
-      return stop.character === ';' ? stop.at + 1 : stop.at;
-    }
-    from = stop.at + 1;
+function openBrace(scan: Scan, at: number): void {
+  const header = headerBefore(scan, at);
+  const inConstants = scan.frames.at(-1)?.constants === true;
+  if (!inConstants && TYPE_KEYWORD.test(header) && !header.includes('=')) {
+    openType(scan, at);
+  } else if (scan.frames.length === 0) {
+    scan.from = at + 1;
+  } else {
+    scan.braces = 1;
+    scan.opened = at;
   }
 }
 
-function isDeclaredValue(header: string): boolean {
-  return header.includes('=') || !header.includes('(');
-}
-
-function readPastBraces(scan: Scan, span: Span, stop: Stop): { at: number; isField: boolean } {
-  let found = stop;
-  let isField = false;
-  while (found.character === '{') {
-    const header = scan.skeleton.slice(span.first, found.at);
-    const close = closing(scan.skeleton, found.at);
-    if (!header.includes('=')) {
-      return { at: close, isField };
-    }
-    isField = true;
-    found = nextStop(scan.skeleton, close + 1, '{;');
-  }
-  return {
-    at: found.at,
-    isField: isField || isDeclaredValue(scan.skeleton.slice(span.first, found.at)),
-  };
-}
-
-function readBody(scan: Scan, start: number, owner: number): number {
-  let from = start;
-  for (;;) {
-    const first = firstCode(scan.skeleton, from);
-    if (first >= scan.skeleton.length || scan.skeleton.charAt(first) === '}') {
-      return first + 1;
-    }
-    const stop = nextStop(scan.skeleton, first, '{;');
-    const header = scan.skeleton.slice(first, stop.at);
-    if (stop.character === '{' && TYPE_KEYWORD.test(header) && !header.includes('=')) {
-      from = addType(scan, { from, first }, stop.at);
-      continue;
-    }
-    const { at, isField } = readPastBraces(scan, { from, first }, stop);
-    addMember(scan, { from, first }, { kind: isField ? 'field' : 'method', end: at, owner });
-    from = at + 1;
+function closeBody(scan: Scan, at: number): void {
+  const isValue = headerBefore(scan, scan.opened).includes('=');
+  if (!isValue && scan.frames.at(-1)?.constants !== true) {
+    addMember(scan, 'method', at);
+    scan.from = at + 1;
   }
 }
 
-function readTopLevel(scan: Scan): void {
-  let from = 0;
-  while (from < scan.skeleton.length) {
-    const first = firstCode(scan.skeleton, from);
-    const stop = nextStop(scan.skeleton, first, '{;');
-    const isType = stop.character === '{' && TYPE_KEYWORD.test(scan.skeleton.slice(first, stop.at));
-    from = isType ? addType(scan, { from, first }, stop.at) : stop.at + 1;
+function closeType(scan: Scan, at: number): void {
+  if (scan.frames.at(-1)?.constants === true) {
+    addMember(scan, 'constant', at - 1);
+  }
+  scan.frames.pop();
+  scan.from = at + 1;
+}
+
+function endStatement(scan: Scan, at: number): void {
+  const frame = scan.frames.at(-1);
+  if (frame?.constants === true) {
+    addMember(scan, 'constant', at);
+    frame.constants = false;
+  } else if (frame !== undefined) {
+    const header = headerBefore(scan, at);
+    const isValue = header.includes('=') || !header.includes('(');
+    addMember(scan, isValue ? 'field' : 'method', at);
+  }
+  scan.from = at + 1;
+}
+
+function readInsideBody(scan: Scan, character: string, at: number): void {
+  scan.braces += Number(character === '{') - Number(character === '}');
+  if (scan.braces === 0) {
+    closeBody(scan, at);
+  }
+}
+
+function readInType(scan: Scan, character: string, at: number): void {
+  if (character === '{') {
+    openBrace(scan, at);
+  } else if (character === '}') {
+    closeType(scan, at);
+  } else if (character === ';') {
+    endStatement(scan, at);
+  } else if (scan.frames.at(-1)?.constants === true) {
+    addMember(scan, 'constant', at);
+    scan.from = at + 1;
+  }
+}
+
+function readPunctuation(scan: Scan, character: string, at: number): void {
+  if (character === '(' || character === ')') {
+    scan.parentheses += character === '(' ? 1 : -1;
+  } else if (scan.parentheses <= 0) {
+    const read = scan.braces > 0 ? readInsideBody : readInType;
+    read(scan, character, at);
   }
 }
 
@@ -225,7 +206,19 @@ export function javaOutline(source: string): JavaOutline {
     annotations.filter(([from, to]) => isShortAnnotation(source.slice(from, to))),
   );
   const newlines = [...source.matchAll(/\n/g)].map((match) => match.index);
-  const scan: Scan = { source, skeleton, code, newlines, members: [], types: [] };
-  readTopLevel(scan);
+  const masks = { source, skeleton, code, newlines };
+  const scan: Scan = {
+    ...masks,
+    members: [],
+    types: [],
+    frames: [],
+    from: 0,
+    parentheses: 0,
+    braces: 0,
+    opened: 0,
+  };
+  for (const match of skeleton.matchAll(PUNCTUATION)) {
+    readPunctuation(scan, match[0], match.index);
+  }
   return { lines: code.split('\n'), members: scan.members, types: scan.types };
 }
