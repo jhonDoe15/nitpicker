@@ -13,7 +13,7 @@ function isProgram(value: unknown): value is TSESTree.Program {
 }
 
 export function programOf(code: string): TSESTree.Program {
-  const result = parseForESLint(code);
+  const result: unknown = parseForESLint(code);
   if (typeof result === 'object' && result !== null && 'ast' in result && isProgram(result.ast)) {
     return result.ast;
   }

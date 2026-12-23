@@ -103,7 +103,7 @@ describe('production rule classification', () => {
       productionPolicyConfigFor(layout, { react: react ? true : undefined }),
     );
 
-    expect(ruleIds).toEqual(expect.arrayContaining(['curly']));
+    expect(ruleIds).toContain('curly');
     expect(ruleIds.filter((rule) => !isTypescriptStrictRule(rule, PARAMETER_FINDING))).toEqual([]);
   });
 

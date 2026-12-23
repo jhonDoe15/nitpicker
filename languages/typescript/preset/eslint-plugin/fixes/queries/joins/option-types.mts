@@ -31,9 +31,8 @@ export function optionAccepts(
   if (typeof accepts !== 'function' || typeof literalType !== 'function') {
     return true;
   }
-  return Boolean(
-    Reflect.apply(accepts, checker, [Reflect.apply(literalType, checker, [literal]), type]),
-  );
+  const literalOfText: unknown = Reflect.apply(literalType, checker, [literal]);
+  return Object.is(Reflect.apply(accepts, checker, [literalOfText, type]), true);
 }
 
 export function hasOnlyKeys(

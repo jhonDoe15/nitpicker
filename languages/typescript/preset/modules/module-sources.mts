@@ -66,8 +66,7 @@ export function scriptKindOf(file: string): TypeScript.ScriptKind {
 }
 
 function isTypeOnlyClause(clause: TypeScript.ImportClause): boolean {
-  const typeOnly = Reflect.get(clause, 'isTypeOnly');
-  return typeOnly === true;
+  return Object.is(Reflect.get(clause, 'isTypeOnly'), true);
 }
 
 function importsAtRuntime(clause: TypeScript.ImportClause | undefined): boolean {

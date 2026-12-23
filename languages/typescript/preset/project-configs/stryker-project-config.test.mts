@@ -155,12 +155,9 @@ describe('the project Stryker config', () => {
       dryRunTimeoutMinutes: 5,
       ignorePatterns: [],
     });
-    expect(layered({}, lowered)).toEqual({
-      timeoutMS: 5000,
-      timeoutFactor: expect.closeTo(1.5),
-      dryRunTimeoutMinutes: 5,
-      ignorePatterns: [],
-    });
+    const { timeoutFactor, ...defaulted } = layered({}, lowered);
+    expect(timeoutFactor).toBeCloseTo(1.5);
+    expect(defaulted).toEqual({ timeoutMS: 5000, dryRunTimeoutMinutes: 5, ignorePatterns: [] });
     expect(layered({ timeoutMS: 10_000 }, raised)).toEqual({ ...raised, ignorePatterns: [] });
     expect(layered({ timeoutMS: 10_000 }, {})).toEqual({ timeoutMS: 10_000, ignorePatterns: [] });
   });

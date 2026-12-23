@@ -167,6 +167,16 @@ export function createRunnerApis(): RunnerApis {
   return { kinds: new Map(GLOBAL_KINDS), functions: new Map() };
 }
 
+function remember(apis: RunnerApis, bindings: readonly Binding[]): void {
+  for (const { local, kind, method } of bindings) {
+    if (method === undefined) {
+      apis.kinds.set(local, kind);
+    } else {
+      apis.functions.set(local, { kind, method });
+    }
+  }
+}
+
 function importedFunction(
   apis: RunnerApis,
   callee: TSESTree.Node,
@@ -246,26 +256,17 @@ function rememberProduced(
 }
 
 export function runnerApiVisitors(apis: RunnerApis): Visitors {
-  function remember(bindings: readonly Binding[]): void {
-    for (const { local, kind, method } of bindings) {
-      if (method === undefined) {
-        apis.kinds.set(local, kind);
-      } else {
-        apis.functions.set(local, { kind, method });
-      }
-    }
-  }
   return {
     ImportDeclaration(node) {
       const spec = specFor(node.source.value);
       if (spec !== undefined && node.importKind !== 'type') {
-        remember(importBindings(node, spec));
+        remember(apis, importBindings(node, spec));
       }
     },
     VariableDeclarator(node) {
       const spec = requiredSpec(node.init ?? undefined);
       if (spec !== undefined) {
-        remember(requireBindings(node, spec));
+        remember(apis, requireBindings(node, spec));
       }
       rememberProduced(apis, node.id, node.init ?? undefined);
     },

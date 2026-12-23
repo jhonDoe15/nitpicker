@@ -184,9 +184,7 @@ describe('the plugin wrapper', () => {
     expect(rules.map(({ name, texts }) => [name, texts.length > 0])).toEqual(
       rules.map(({ name }) => [name, true]),
     );
-    expect(messages).toEqual(
-      expect.arrayContaining([expect.objectContaining({ name: 'no-offset' })]),
-    );
+    expect(messages.map(({ name }) => name)).toContain('no-offset');
     expect(messages.filter(({ text, hint }) => !text.endsWith(hint))).toEqual([]);
     expect(
       messages.filter(({ text, hint }) => !/[^\s.]\.?$/u.test(text.slice(0, -hint.length))),
@@ -196,7 +194,7 @@ describe('the plugin wrapper', () => {
 
   it('keeps each hint to one sentence and one example', () => {
     const hints = Object.entries(i18nRules);
-    expect(hints).toEqual(expect.arrayContaining([expect.arrayContaining(['no-offset'])]));
+    expect(hints.map(([name]) => name)).toContain('no-offset');
     expect(hints.filter(([, { hint }]) => hint.length >= 200).map(([name]) => name)).toEqual([]);
   });
 });

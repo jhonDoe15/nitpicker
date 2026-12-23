@@ -315,6 +315,26 @@
       "reason": "Test support writes fixture files into a temporary folder; the names are literals in the tests (#5108)."
     },
     {
+      "rule": "nitpicker/no-parameter-mutation",
+      "paths": ["languages/typescript/preset/eslint-plugin/rules/deleted-items/including-deleted.mts", "languages/typescript/preset/eslint-plugin/rules/runner-apis/runner-apis.mts"],
+      "reason": "Each fills a collector that the caller creates for this purpose and reads after the walk."
+    },
+    {
+      "rule": "nitpicker/no-prefix-without-boundary",
+      "paths": ["languages/typescript/preset/test-runner/test-files/jest-test-files.mts"],
+      "reason": "The character after the prefix is checked against path name characters, so a sibling such as /foobar is not accepted; a slash is not the only valid boundary in a regex source."
+    },
+    {
+      "rule": "nitpicker/no-known-value-widening",
+      "paths": ["languages/typescript/preset/eslint-plugin/test-support/parser-program.mts"],
+      "reason": "The parser package types its tree with its own copy of the AST types, which does not assign to ours; the unknown value is narrowed by a guard."
+    },
+    {
+      "rule": "nitpicker/no-known-value-widening",
+      "paths": ["languages/typescript/preset/eslint-plugin/rules/analysis/mutation/mutating-methods.mts"],
+      "reason": "TypeScript types parent as always present, but a declaration built by the checker has none; the unknown value is narrowed by a guard."
+    },
+    {
       "rule": "nitpicker/no-unsafe-path-join",
       "paths": ["languages/java/builds/spotbugs/spotbugs-lombok.mts"],
       "reason": "Follows lombok.config import lines the way Lombok does; an import may point outside the project, and the joined part is the fixed name lombok.config."

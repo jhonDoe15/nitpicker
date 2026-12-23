@@ -88,23 +88,25 @@ function boundaryStep(context: SourceContext, resolved: TSESTree.Node): Step {
   return resolved.type === AST_NODE_TYPES.Identifier ? assignedStep(context, resolved) : PLAIN_STEP;
 }
 
+function levelBelow(
+  context: SourceContext,
+  level: ReadonlySet<TSESTree.Node>,
+): ReadonlySet<TSESTree.Node> | undefined {
+  const steps = [...level].map((item) => boundaryStep(context, resolveConstant(context, item)));
+  return steps.some(({ ends }) => ends) ? undefined : new Set(steps.flatMap(({ next }) => next));
+}
+
 export function endsWithBoundary(context: SourceContext, node: TSESTree.Node): boolean {
-  let level = new Set([node]);
-  for (let depth = 0; depth <= MAX_DEPTH; depth += 1) {
-    const below = new Set<TSESTree.Node>();
-    for (const item of level) {
-      const step = boundaryStep(context, resolveConstant(context, item));
-      if (step.ends) {
-        return true;
-      }
-      for (const next of step.next) {
-        below.add(next);
-      }
+  const levels: ReadonlySet<TSESTree.Node>[] = [new Set([node])];
+  for (const level of levels) {
+    const below = levelBelow(context, level);
+    if (below === undefined || below.size === 0) {
+      return below === undefined;
     }
-    if (below.size === 0) {
-      return false;
+    if (levels.length > MAX_DEPTH) {
+      break;
     }
-    level = below;
+    levels.push(below);
   }
   return true;
 }

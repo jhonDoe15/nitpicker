@@ -1,6 +1,7 @@
 import type TypeScript from 'typescript';
 import { chainOf, typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import type { Passes } from '../typed/context-types.mts';
+import { appendAll } from '../../../../../shared/lists/lists.mts';
 
 const ts = typescriptApi();
 
@@ -51,6 +52,18 @@ function addKey(property: TypeScript.ObjectLiteralElement, passes: Passes): void
   }
 }
 
+function addProperties(
+  value: TypeScript.ObjectLiteralExpression,
+  passes: Passes,
+): TypeScript.Expression[] {
+  for (const property of value.properties) {
+    if (!ts.isSpreadAssignment(property)) {
+      addKey(property, passes);
+    }
+  }
+  return value.properties.filter(ts.isSpreadAssignment).map(({ expression }) => expression);
+}
+
 function addExpression(expression: TypeScript.Expression, passes: Passes): void {
   const pending = [expression];
   for (const next of pending) {
@@ -59,13 +72,7 @@ function addExpression(expression: TypeScript.Expression, passes: Passes): void 
       passes.all = true;
       continue;
     }
-    for (const property of value.properties) {
-      if (ts.isSpreadAssignment(property)) {
-        pending.push(property.expression);
-      } else {
-        addKey(property, passes);
-      }
-    }
+    appendAll(pending, addProperties(value, passes));
   }
 }
 
