@@ -318,7 +318,7 @@ describe('spotbugsEnginePlan', () => {
 
     expect(
       startSpotbugsEngine(
-        { module, reportDir: '/nonexistent', auxiliary: [], analyzeGenerated: false },
+        { module, reportDir: REPORTS, auxiliary: [], analyzeGenerated: false },
         undefined,
       ),
     ).toBeUndefined();
@@ -330,7 +330,7 @@ describe('spotbugsEnginePlan', () => {
 
     expect(
       startSpotbugsEngine(
-        { module, reportDir: '/nonexistent', auxiliary: [], analyzeGenerated: false },
+        { module, reportDir: REPORTS, auxiliary: [], analyzeGenerated: false },
         engine,
       ),
     ).toBeUndefined();
