@@ -15,15 +15,25 @@ const FORMAT = new RegExp(
 const NAME_OF = /^(?:this\.)?([\w$]+)(\.[A-Z][A-Z0-9_]*)?\.name\(\)$/u;
 const NEUTRAL_LOCALE = /^Locale\.(?:ROOT|ENGLISH|US)$/u;
 const WORD = /[A-Z]?[a-z]+|[A-Z]+(?![a-z])/gu;
-const DECIDING =
-  /^(?:access|account|admin|allow|authenticat|authori|black|block|credential|den[iy]|forbid|grant|ip$|key|login|origin|owner|pass|path|permi|prefix|principal|privileg|role|root|scope|secret|secur|session|signature|super|tenant|token|uri|url|user|white|host)/u;
+const DECIDING_STEMS = [
+  'access account admin allow authenticat authori black block credential deny deni forbid grant key login',
+  'origin owner pass path permi prefix principal privileg role root scope secret secur session signature',
+  'super tenant token uri url user white host',
+]
+  .join(' ')
+  .split(' ');
+const DECIDING_WORDS = new Set(['ip']);
 
 export type Folding = { readonly view: SourceView; readonly isEnum: (name: string) => boolean };
 type Site = Folding & { readonly offset: number };
 
 function namesDecision(text: string): boolean {
   const words = text.replaceAll(/\bLocale\.[A-Z]+/gu, '').match(WORD) ?? [];
-  return words.some((word) => DECIDING.test(word.toLowerCase()));
+  return words
+    .map((word) => word.toLowerCase())
+    .some(
+      (word) => DECIDING_WORDS.has(word) || DECIDING_STEMS.some((stem) => word.startsWith(stem)),
+    );
 }
 
 /** Whether the value is the name of a constant of one of the project's enums. */

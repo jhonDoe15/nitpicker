@@ -38,11 +38,22 @@ const STATUS_CALL =
   /^([\w$]+)\.(?:getStatusCode|statusCode|getRawStatusCode|getStatusCodeValue)\(\)(?:\.value\(\))?$/u;
 const TEXT_CALL = /^(?:String\.valueOf\((.+)\)|([\w$.]+)\.(?:toString|name)\(\))$/u;
 const MESSAGE_CALL = /^([\w$]+)\.(?:getMessage|getLocalizedMessage)\(\)$/u;
-const ECHOING =
-  /Parse|Json|Jackson|Xml|Yaml|Valid|Malformed|DateTime|Format|Argument|Binding|Readable|Convers|Deserial|Mapping|Unmarshal|Syntax|Databind/u;
+const ECHOING = new RegExp(
+  [
+    'Parse|Json|Jackson|Xml|Yaml|Valid|Malformed|DateTime|Format|Argument|Binding|Readable|Convers',
+    'Deserial|Mapping|Unmarshal|Syntax|Databind',
+  ].join('|'),
+  'u',
+);
 const BROAD = new Set(['Throwable', 'Exception', 'RuntimeException', 'IOException']);
-const PARSING =
-  /(?<![\w$])(?:parse\w*|readValue|readTree|valueOf|fromString|decode|validate\w*|deserialize|convert\w*)\s*\(|\bnew\s+(?:BigDecimal|BigInteger|URL|URI)\s*\(/u;
+const PARSING = new RegExp(
+  [
+    String.raw`(?<![\w$])(?:parse\w*|readValue|readTree|valueOf|fromString|decode|validate\w*)\s*\(`,
+    String.raw`(?<![\w$])(?:deserialize|convert\w*)\s*\(`,
+    String.raw`\bnew\s+(?:BigDecimal|BigInteger|URL|URI)\s*\(`,
+  ].join('|'),
+  'u',
+);
 const QUOTED = /"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//gu;
 
 function topLevel(text: string, separator: string): [number, number][] {
