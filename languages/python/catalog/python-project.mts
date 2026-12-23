@@ -77,7 +77,9 @@ export const NON_SOURCE_FILES: ReadonlySet<string> = new Set(['conftest.py']);
 
 export function readFileEntries(projectRoot: string, names: readonly string[]): FileEntry[] {
   return names
-    .filter((name) => isFile(path.join(projectRoot, name)))
+    .filter(
+      (name) => existsSync(path.join(projectRoot, name)) && isFile(path.join(projectRoot, name)),
+    )
     .map((name) => [name, readFileSync(path.join(projectRoot, name), 'utf8')]);
 }
 
@@ -212,5 +214,5 @@ export function importRoots(projectRoot: string, sourceRoots: readonly string[])
 }
 
 export function readOptional(file: string): string {
-  return isFile(file) ? readFileSync(file, 'utf8') : '';
+  return existsSync(file) && isFile(file) ? readFileSync(file, 'utf8') : '';
 }

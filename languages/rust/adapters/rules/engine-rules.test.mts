@@ -189,7 +189,8 @@ describe('rustRuleFindings', () => {
 
 describe('the rules the preset runs', () => {
   it('leaves out the query-per-item rule until it has no debatable findings', () => {
-    expect(RUST_PRESET_RULE_IDS).not.toContain('no-io-in-loop');
-    expect(RUST_PRESET_RULE_IDS).toContain('no-regex-compiled-per-call');
+    const rules = ['no-io-in-loop', 'no-regex-compiled-per-call'];
+
+    expect(rules.map((rule) => RUST_PRESET_RULE_IDS.includes(rule))).toEqual([false, true]);
   });
 });

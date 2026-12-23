@@ -24,8 +24,11 @@ describe('every banned form has a banned and an allowed fixture', () => {
     }).filter((file) => file.endsWith('.py'));
 
   it.each(RULE_CASES.map((testCase) => [testCase.name, testCase]))('%s', (_name, testCase) => {
-    expect(pythonFiles(testCase.fixture, 'banned').length).toBeGreaterThan(0);
-    expect(pythonFiles(testCase.fixture, 'allowed').length).toBeGreaterThan(0);
+    const empty = ['banned', 'allowed'].filter(
+      (side) => pythonFiles(testCase.fixture, side).length === 0,
+    );
+
+    expect(empty).toEqual([]);
   });
 
   it('covers every rule that has a hint', () => {
@@ -125,9 +128,9 @@ describe('hints', () => {
   });
 
   it('do not double a final period', () => {
-    expect(
-      withHint({ ...sample({ tool: 'ruff', rule: 'T201' }), message: 'Found' }).message,
-    ).toMatch(/^Found\. Use/);
+    expect(withHint({ ...sample({ tool: 'ruff', rule: 'T201' }), message: 'Found' }).message).toBe(
+      'Found. Use `logging`: `logger = logging.getLogger(__name__)`, then `logger.info(...)`. For program output, take a `TextIO` parameter and write with `out.write(...)` or `print(..., file=out)`; the entry point passes `sys.stdout`. If this is intended, add {"rule":"T201","paths":["src/a.py"],"reason":"..."} to "python.exceptions" in nitpicker.config.json.',
+    );
   });
 
   it('match a rule family by its prefix, and nothing else', () => {
