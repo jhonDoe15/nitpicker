@@ -43,6 +43,18 @@ const PINNED_MAVEN_PLUGINS = `<build><plugins>${MAVEN_PLUGINS.map(
     `<plugin><artifactId>${artifact}</artifactId><version>${version}</version></plugin>`,
 ).join('')}</plugins></build>
 </project>`;
+const SWALLOWED_KOTLIN = `package demo
+
+class Parser {
+    fun parse(text: String): Int {
+        try {
+            return text.toInt()
+        } catch (e: NumberFormatException) {
+        }
+        return 0
+    }
+}
+`;
 const RUST_CRATE = {
   ...CRATE_FILES,
   'nitpicker.config.json': '{"preset":"rust","disable":["mutation","rust-dependencies"]}\n',
@@ -117,6 +129,16 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
     sources: [GRADLE_PROJECT],
     files: { '.gitignore': 'build/\n.gradle/\nreports/\n', 'nitpicker.config.json': JAVA_CONFIG },
     change: { files: { 'src/main/java/demo/Parser.java': SWALLOWED_JAVA } },
+  },
+  kotlin: {
+    allExitCode: 1,
+    linkNodeModules: false,
+    sources: ['languages/java/adapters/fixtures/kotlin-project'],
+    files: {
+      '.gitignore': 'build/\n.gradle/\n.kotlin/\nreports/\n',
+      'nitpicker.config.json': '{"preset":"kotlin"}\n',
+    },
+    change: { files: { 'src/main/kotlin/demo/Parser.kt': SWALLOWED_KOTLIN } },
   },
   rust: {
     allExitCode: 0,
