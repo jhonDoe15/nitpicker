@@ -30,7 +30,6 @@ describe('tool context', () => {
     expect(context.env).toEqual({
       PYTHONPATH: `${path.join(root, 'src')}${path.delimiter}/existing`,
       PYTHONDONTWRITEBYTECODE: '1',
-      PYTHONIOENCODING: 'utf-8',
       COVERAGE_FILE: path.join(reportRoot, '.coverage'),
     });
     expect(context.project).toEqual({
@@ -59,7 +58,6 @@ describe('tool context', () => {
     expect(context.env).toEqual({
       PYTHONPATH: path.join(snapshot, 'src'),
       PYTHONDONTWRITEBYTECODE: '1',
-      PYTHONIOENCODING: 'utf-8',
     });
     expect(fieldOf(launchEnv(context, 'ruff'), 'VIRTUAL_ENV')).toBe(path.join(live, '.venv'));
     expect(context.project).toEqual({
