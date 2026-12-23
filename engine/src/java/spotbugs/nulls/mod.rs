@@ -22,6 +22,7 @@
 //! - In a lambda body only the redundant tests and reads of known nulls are reported; an anonymous class inside one
 //!   is looked at as any class.
 //! - A `switch` statement of the old form without `default`: the way past every case counts as not taken.
+mod chain;
 mod checked;
 mod copies;
 mod effects;
@@ -359,7 +360,7 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
                 context.report_listed(EXCEPTION_PATH, first.at, at, message, place, 2, vec![name, label.to_string()]);
                 continue;
             }
-            if never {
+            if never || (super::hardened() && chain::excluded(context, first.at, &name)) {
                 continue;
             }
             let level = priority::of(unit, flow, first);

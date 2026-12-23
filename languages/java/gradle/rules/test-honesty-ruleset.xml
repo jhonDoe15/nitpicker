@@ -98,6 +98,8 @@ return $controls[not(ancestor::* intersect $controls)][exists($asserts(.))]
 //TryStatement[CatchClause]
   [ancestor::*[self::MethodDeclaration or self::LambdaExpression or self::AnonymousClassDeclaration][1]
     [self::MethodDeclaration][ModifierList/Annotation[@SimpleName = ('Test', 'ParameterizedTest', 'RepeatedTest', 'TestFactory', 'TestTemplate')]]]
+  [not(every $clause in CatchClause satisfies $clause/Block[count(*) = 1]/ThrowStatement
+     [not(.//ClassType[@SimpleName = ('TestAbortedException', 'AssumptionViolatedException', 'SkipException')])])]
 ]]></value></property></properties>
   </rule>
 
