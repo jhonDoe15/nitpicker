@@ -10,7 +10,7 @@ One npm package (`nitpicker`) serves every language; the package root is the rep
   tool helpers every language shares (`core/tooling/`: jscpd, the git base diff, the runner
   arguments, the tree-sitter grammars and the runner-language kit in `runner-language/`, which
   hands the config to a language's runner analyzers).
-- `shared/`: language-neutral policy and custom rules (`rules/`), the finding policy that applies
+- `shared/`: language-neutral policy and custom rules (`rules/`), the table of oldest supported versions (`support/`), the finding policy that applies
   `exclude`, exceptions and the legacy inventory (`findings/`) and the report readers every
   language shares (`ingest/`: SARIF, format checks, lizard CRAP, structure reports). It imports
   neither `core/` nor `languages/`.
@@ -319,7 +319,8 @@ the Stryker report is read.
 
 The `platforms` workflow runs the CLI on the sample projects in `scripts/platforms/samples.mts` on Linux,
 macOS and Windows, and the TypeScript sample under Deno. It fails when a run's findings differ from the
-Linux run under Node, except for the differences listed in `scripts/platforms/compare-runs.mts`.
+Linux run under Node, except for the differences listed in `scripts/platforms/compare-runs.mts`. Its `floors`
+job compares the oldest supported Node.js and Gradle with newer ones on Linux.
 Reproduce one sample with `node scripts/platforms/smoke.mts typescript --output reports/platforms/local`
 (add `--runtime deno` for Deno), then compare two such directories with
 `node scripts/platforms/compare-runs.mts <reference> <other>`. After changing a workflow's versions or the

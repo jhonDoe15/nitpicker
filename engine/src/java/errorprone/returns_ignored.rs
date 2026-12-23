@@ -12,10 +12,81 @@ use tree_sitter::Node;
 
 const NAME: &str = "ReturnValueIgnored";
 const VOID: Type = Type::Primitive("void");
+const THROW_ASSERTIONS: [&str; 12] = [
+    "assertThrows",
+    "assertThrowsExactly",
+    "assertThatThrownBy",
+    "assertThatCode",
+    "isThrownBy",
+    "catchThrowable",
+    "catchThrowableOfType",
+    "catchException",
+    "catchRuntimeException",
+    "catchIllegalArgumentException",
+    "catchIllegalStateException",
+    "expectThrows",
+];
 
 fn call_named<'t>(context: &Context, node: Option<Node<'t>>, wanted: &str) -> Option<Node<'t>> {
     let node = node.filter(|node| node.kind() == "method_invocation")?;
     node.child_by_field_name("name").filter(|name| context.text(*name) == wanted).map(|_| node)
+}
+
+/// The assertion chain says that nothing is thrown: it starts at `assertThatNoException()` or goes on to
+/// `doesNotThrowAnyException()`.
+fn expects_no_exception(context: &Context, call: Node) -> bool {
+    let named = |at: Node, wanted: &str| at.child_by_field_name("name").is_some_and(|name| context.text(name) == wanted);
+    let below = std::iter::successors(Some(call), |at| at.child_by_field_name("object").filter(|object| object.kind() == "method_invocation"));
+    let above = std::iter::successors(Some(call), |at| {
+        parent(*at).filter(|up| up.kind() == "method_invocation" && up.child_by_field_name("object").is_some_and(|object| object.id() == at.id()))
+    });
+    below.into_iter().any(|at| named(at, "assertThatNoException")) || above.into_iter().any(|at| named(at, "doesNotThrowAnyException"))
+}
+
+/// The call resolves to a test library, or does not resolve at all: a project method of the same name is no assertion.
+fn test_library(context: &Context, call: Node) -> bool {
+    const LIBRARIES: [&str; 5] = ["org.junit.", "junit.", "org.assertj.", "org.testng.", "com.googlecode.catchexception."];
+    context.resolver.call_formals(call).is_none_or(|(resolved, _)| LIBRARIES.iter().any(|library| resolved.declaring.starts_with(library)))
+}
+
+/// Any call or method reference lexically inside a lambda or anonymous class passed to an exception-expecting
+/// assertion (`assertThrows`, `assertThatThrownBy`, `assertThatCode`, etc., or a throwing callback type other than
+/// `assertDoesNotThrow` / `assertThatCode(...).doesNotThrowAnyException()`), including calls inside nested lambdas or
+/// followed by cleanup/`return null`.
+fn inside_throw_assertion(context: &Context, node: Node) -> bool {
+    let mut at = Some(node);
+    while let Some(current) = at {
+        if matches!(current.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration") {
+            break;
+        }
+        let expr = match current.kind() {
+            "lambda_expression" | "method_reference" => Some(current),
+            "class_body" => parent(current).filter(|up| up.kind() == "object_creation_expression"),
+            _ => None,
+        };
+        if let Some(mut arg) = expr {
+            let target_node = arg;
+            while let Some(up) = parent(arg).filter(|up| matches!(up.kind(), "parenthesized_expression" | "cast_expression")) {
+                arg = up;
+            }
+            let call = parent(arg)
+                .filter(|up| up.kind() == "argument_list")
+                .and_then(parent)
+                .filter(|up| up.kind() == "method_invocation");
+            let call_name = call.and_then(|call| call.child_by_field_name("name")).map(|name| context.text(name));
+            let does_not_throw = call_name == Some("assertDoesNotThrow") || call.is_some_and(|call| expects_no_exception(context, call));
+            if !does_not_throw {
+                if call.is_some_and(|call| call_name.is_some_and(|name| THROW_ASSERTIONS.contains(&name)) && test_library(context, call)) {
+                    return true;
+                }
+                if context.resolver.type_of(target_node).is_some_and(|kind| throwing_type(context, &kind.name())) {
+                    return true;
+                }
+            }
+        }
+        at = parent(current);
+    }
+    false
 }
 
 /// `then(mock).should().m(...)`: BDDMockito's form of `verify(mock).m(...)`, which records a call, not a value.
@@ -78,7 +149,7 @@ fn call(context: &Context, node: Node) {
     if !expected(index, &receiver, &resolved.declaring, &declaring.package, method, &context.resolver.scope.package) {
         return;
     }
-    if mocking(context, node) || exception_testing(context, node) || bdd_verification(context, node) {
+    if mocking(context, node) || exception_testing(context, node) || inside_throw_assertion(context, node) || bdd_verification(context, node) {
         return;
     }
     if place.id() == node.id() && (probe(node, &resolved.declaring) || lazy_load(context, node, name)) {
@@ -95,7 +166,11 @@ fn new_class(context: &Context, node: Node) {
     }
     let Some(created) = node.child_by_field_name("type") else { return };
     let Some(kind) = context.resolver.type_node(created).filter(|kind| matches!(kind, Type::Class(..))) else { return };
-    if !context.resolver.index.is_subtype(&kind.name(), "com.google.inject.Module") || mocking(context, node) || exception_testing(context, node) {
+    if !context.resolver.index.is_subtype(&kind.name(), "com.google.inject.Module")
+        || mocking(context, node)
+        || exception_testing(context, node)
+        || inside_throw_assertion(context, node)
+    {
         return;
     }
     let start = children(node).into_iter().find(|part| part.kind() == "new").map_or(node.start_byte(), |word| word.start_byte());
@@ -117,7 +192,7 @@ fn reference(context: &Context, node: Node) {
     let index = context.resolver.index;
     let Some(target) = context.resolver.type_of(node) else { return };
     let Some((_, function)) = index.functional_method(&target.name()) else { return };
-    if function.returns != VOID || throwing_type(context, &target.name()) {
+    if function.returns != VOID || throwing_type(context, &target.name()) || mocking(context, node) || inside_throw_assertion(context, node) {
         return;
     }
     let name = if constructor { "<init>" } else { context.text(last) };

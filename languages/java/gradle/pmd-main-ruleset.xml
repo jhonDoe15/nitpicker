@@ -1212,6 +1212,39 @@ return
       </property>
     </properties>
   </rule>
+  <rule name="ConfiguredRegexDelimiter" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This delimiter comes from configuration and split compiles it as a regex. If it is meant as plain text, wrap it in Pattern.quote(delimiter); if a regex is meant, say so where the setting is documented. A configured . or | otherwise splits at every character.">
+    <priority>4</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+//MethodCall[pmd-java:matchesSig('java.lang.String#split(_*)')
+             or pmd-java:matchesSig('java.lang.String#splitWithDelimiters(_*)')]
+  /ArgumentList/*[1][pmd-java:typeIs('java.lang.String')]
+  [let $value := .,
+          $configuration := '(Properties|Configuration|Config)$'
+      return exists($value[self::MethodCall[ArgumentList[not(*)]][matches(@MethodName, 'delimiter|separator', 'i')]
+             /*[1][self::VariableAccess or self::FieldAccess]
+             [let $holder := @Name return
+              exists(ancestor::ClassDeclaration[1]/ClassBody/FieldDeclaration
+                       [ClassType[matches(@SimpleName, $configuration)]]/VariableDeclarator/VariableId[@Name = $holder])
+              or exists(ancestor::MethodDeclaration[1]
+                       [empty(ModifierList/Annotation[matches(@SimpleName, 'Mapping$')])]
+                       /FormalParameters/FormalParameter
+                       [empty(ModifierList/Annotation[matches(@SimpleName, '^(Request|PathVariable|ModelAttribute)')])]
+                       [ClassType[matches(@SimpleName, $configuration)]]/VariableId[@Name = $holder])]]
+        | $value[self::VariableAccess or self::FieldAccess]
+             [let $name := @Name return
+              exists(ancestor::ClassDeclaration[1]/ClassBody/FieldDeclaration
+                       [ModifierList/Annotation[@SimpleName = 'Value']]/VariableDeclarator/VariableId[@Name = $name])
+              and empty(ancestor::MethodDeclaration[1]//VariableId[@Name = $name])
+              and empty(ancestor::ClassBody[1]//AssignmentExpression
+                          [*[1][(self::VariableAccess or self::FieldAccess) and @Name = $name]])])
+]
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <rule name="ConstantIndexBeyondGuard" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="This literal index is larger than the length the guard around it has proved. The guard lets through exactly the length at which the access throws ArrayIndexOutOfBoundsException or IndexOutOfBoundsException (params.length > 1 ? params[2] : null, if (parts.length &lt; 1) return; then parts[1]). Raise the guard to the index used (params.length > 2, parts.length &lt; 2) or lower the index. Right code is not reported: a guard that admits the index (params.length > 2 ? params[2] : null), a receiver that is reassigned in the method, a variable index, and a receiver whose length is read in any other way before the access.">
     <priority>3</priority>
@@ -1515,6 +1548,24 @@ let $keyCalls := ('get', 'put', 'containsKey', 'remove', 'getOrDefault', 'putIfA
         [not(matches(string-join(descendant-or-self::*/(@Name, @MethodName), ' '), '(?:^|[a-z0-9])(?:id|Id|ID|uuid|Uuid|hash|Hash|index|Index|idx)( |$)', ''))]
         [not(matches(string-join(descendant-or-self::*/(@Name, @MethodName), ' '), '(?:^|[a-z0-9])(?:owner|Owner|class|Class|method|Method|bean|Bean)( |$)', ''))])
     },
+    $safeText := function($e) {
+      exists($e[self::MethodCall[@MethodName = 'name'][ArgumentList[not(*)]][*[1][pmd-java:typeIs('java.lang.Enum')]]
+        or self::MethodCall[@MethodName = 'toString'][ArgumentList[not(*)]]
+             [*[1][pmd-java:typeIs('java.lang.Enum') or pmd-java:typeIs('java.util.UUID')
+                   or pmd-java:typeIs('java.lang.Integer') or pmd-java:typeIs('java.lang.Long')]]
+        or self::MethodCall[@MethodName = ('valueOf', 'toString')]
+             [pmd-java:matchesSig('java.lang.String#valueOf(int)') or pmd-java:matchesSig('java.lang.String#valueOf(long)')
+              or pmd-java:matchesSig('java.lang.Integer#toString(int)') or pmd-java:matchesSig('java.lang.Long#toString(long)')]])
+    },
+    $holdsSafeText := function($e) {
+      exists($e[self::VariableAccess][let $use := ., $name := @Name,
+                   $within := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer][1],
+                   $declared := ($use/ancestor::Block/LocalVariableDeclaration[. << $use]
+                                   /VariableDeclarator[VariableId/@Name = $name])[last()]
+               return exists($declared) and $safeText($declared/*[2])
+                 and empty($use/ancestor::LambdaExpression/LambdaParameterList//VariableId[@Name = $name])
+                 and empty($within//AssignmentExpression[*[1][@Name = $name]])])
+    },
     $generated := function($e) {
       exists($e/descendant-or-self::MethodCall[@MethodName = ('getAndIncrement', 'incrementAndGet', 'nanoTime', 'currentTimeMillis', 'randomUUID', 'nextLong', 'nextInt')])
     },
@@ -1524,8 +1575,9 @@ let $keyCalls := ('get', 'put', 'containsKey', 'remove', 'getOrDefault', 'putIfA
       not($generated($e)) and
       exists($e/descendant-or-self::InfixExpression[@Operator = '+'][not(ancestor::ArgumentList[(.. is $e) or ancestor::*[. is $e]])]
                [*[1][self::InfixExpression[@Operator = '+'][$delimiter(*[2])][$dynamic(*[1])]]][$plain(*[2])][$plain(*[1]/*[1])]
+               [not($holdsSafeText(*[2]) or $holdsSafeText(*[1]/*[1]))]
              | $e[self::MethodCall][@MethodName = 'join'][pmd-java:matchesSig('java.lang.String#join(_*)')]
-                 [$delimiter(ArgumentList/*[1])][count(ArgumentList/*[position() > 1][$plain(.)]) >= 2])
+                 [$delimiter(ArgumentList/*[1])][count(ArgumentList/*[position() > 1][$plain(.)][not($holdsSafeText(.))]) >= 2])
     },
     $joined := function($key) {
       $joinedExpr($key)
@@ -2189,6 +2241,13 @@ return (
          [not(ancestor::LambdaExpression[1]/parent::ArgumentList/parent::MethodCall
                 [@MethodName = ('schedule', 'scheduleAtFixedRate', 'scheduleWithFixedDelay')])]
        | $scope//MethodReference[@MethodName = 'complete'][*[1][self::VariableAccess[@Name = $name]]])
+     and not(every $complete in
+         $scope//(MethodCall[@MethodName = 'complete'][*[1][self::VariableAccess[@Name = $name]]]
+                  | MethodReference[@MethodName = 'complete'][*[1][self::VariableAccess[@Name = $name]]])
+       satisfies $complete[self::MethodCall][ArgumentList[count(*) = 1]/NullLiteral]
+         /ancestor::LambdaExpression[1][LambdaParameterList[not(*)]]
+         [not(Block) or Block[count(*) = 1]]
+         /parent::ArgumentList[count(*) = 1]/parent::MethodCall[@MethodName = 'stop'])
      and not(
        $scope//MethodCall
          [@MethodName = ('completeExceptionally', 'cancel', 'obtrudeException', 'orTimeout', 'completeOnTimeout')]
@@ -3109,7 +3168,7 @@ return
             or pmd-java:typeIs('java.net.http.HttpClient')]]
     or self::MethodCall[not(@MethodName = $batches)][matches(@MethodName, '^(find|load|read|query|select|insert|update|delete|exists|count|execute|fetch|list|write)([A-Z0-9_]|$)|^(get|send|post|put|patch|exchange|retrieve|save)$')]
          [*[1][matches(@Name, '^(repo|repository|dao|jdbc|jdbcTemplate|restTemplate|client|webClient|httpClient|connection|statement|entityManager|gateway|api)$|(Repo|Repository|Dao|DAO|Client|Connection|Statement|EntityManager|Gateway|Api|API|Template)$')]]
-  ]
+  ][not(nitpicker:callKind() = 'none')]
   |
   //MethodCall[@MethodName = ('forEach', 'forEachOrdered', 'map', 'flatMap', 'filter', 'peek')]
     [not(*[1][pmd-java:typeIs('java.util.Optional') or pmd-java:typeIs('reactor.core.publisher.Mono')])]
@@ -4162,6 +4221,11 @@ return (
                      [*[1][self::FieldAccess or self::VariableAccess][@Name = $name]]
                      [*[2][self::VariableAccess[@Name = $params]]]))
     and not(some $kind in $shared satisfies pmd-java:typeIs($kind))
+    and not($method/ModifierList/Annotation[@SimpleName = ('RequestMapping', 'GetMapping', 'PostMapping',
+                                                          'PutMapping', 'DeleteMapping', 'PatchMapping',
+                                                          'ModelAttribute', 'ExceptionHandler')]
+            and $method/FormalParameters/FormalParameter[not(ModifierList/Annotation)]
+                  [ClassType[@SimpleName = ('Map', 'ModelMap')]]/VariableId[@Name = $name])
     and not($method//AssignmentExpression[@Operator = '=']
               [*[1][self::VariableAccess[@Name = $name]]]
               [*[2][self::ConstructorCall or self::ArrayAllocation or self::MethodCall[@MethodName = $copies]]]
@@ -5427,7 +5491,9 @@ return //ClassDeclaration/ClassBody/FieldDeclaration[@Static = false()]
          or exists($body//AssignmentExpression[*[1][(self::VariableAccess or self::FieldAccess) and @Name = $name]]
                                                [*[2][self::ConstructorCall or self::MethodCall]])
    return $created and exists($closing)
-     and empty($reachable//*[self::MethodCall or self::Resource or self::VariableDeclarator]
+     and empty($reachable[ancestor::ClassBody[1] is $body
+                          or not(ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator/VariableId/@Name = $name)]
+                //*[self::MethodCall or self::Resource or self::VariableDeclarator]
                 [.//*[(self::VariableAccess or self::FieldAccess) and @Name = $name]]
                 [self::Resource or self::VariableDeclarator
                  or @MethodName = $releasing
@@ -5551,6 +5617,14 @@ return //ClassDeclaration[ModifierList/Annotation[pmd-java:typeIs('org.springfra
   /ClassBody/FieldDeclaration[@Static = false()]
   [ClassType[pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Collection')]]
   [not(ClassType[pmd-java:typeIs('java.util.WeakHashMap')])]
+  [not(let $field := VariableDeclarator/VariableId/@Name return
+       (ClassType[(pmd-java:typeIs('java.util.Map') and TypeArguments/*[1][pmd-java:typeIs('java.lang.Enum')]
+                    and TypeArguments/*[2][not(pmd-java:typeIs('java.util.Collection') or pmd-java:typeIs('java.util.Map'))])
+                  or (pmd-java:typeIs('java.util.Set') and TypeArguments/*[1][pmd-java:typeIs('java.lang.Enum')])]
+        or VariableDeclarator/MethodCall[pmd-java:matchesSig('java.util.EnumSet#_(_*)')])
+       and empty(ancestor::ClassBody[1]//MethodCall[@MethodName = $adding]/*[1]
+         /descendant-or-self::MethodCall[@MethodName = ('get', 'getOrDefault', 'computeIfAbsent', 'compute', 'merge')]
+         [*[1][(self::VariableAccess or self::FieldAccess) and @Name = $field]]))]
   [not(pmd-java:modifiers() = 'final'
        and ancestor::ClassDeclaration[1]/ModifierList/Annotation[some $t in $springBean satisfies pmd-java:typeIs($t)]
        and VariableDeclarator/ConstructorCall/ClassType[some $t in $plain satisfies pmd-java:typeIsExactly($t)])]
@@ -6047,6 +6121,8 @@ let $timeouts := ('orTimeout', 'completeOnTimeout'),
              satisfies (every $later in $stages[. << $limit] satisfies $later/@MethodName = $sends) },
     $scope := function($e) { $e/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1] },
     $reassigned := function($e, $name) { exists($scope($e)//AssignmentExpression/*[1][self::VariableAccess][@Name = $name]) },
+    $operands := function($e, $operator, $self) {
+      if ($e[self::InfixExpression][@Operator = $operator]) then $e/* ! $self(., $operator, $self) else $e },
     $reaches := function($statement, $call) {
       some $block in $call/ancestor::Block satisfies $block is $statement/parent::Block }
 return //MethodCall[ArgumentList[@Size = 0]
@@ -6073,6 +6149,20 @@ return //MethodCall[ArgumentList[@Size = 0]
    return not(exists($name) and exists(ancestor::ForeachStatement[LocalVariableDeclaration//VariableId/@Name = $name]
      [*[2]/descendant-or-self::MethodCall[@MethodName = 'invokeAll']]))]
   [not($bounded(*[1]))]
+  [let $call := ., $name := *[1][self::VariableAccess]/@Name,
+       $checks := ('isDone', 'isCompletedExceptionally', 'isCancelled'),
+       $holds := function($condition) {
+         exists($operands($condition, '&&', $operands)[self::MethodCall][@MethodName = $checks]
+           [*[1][self::VariableAccess][@Name = $name]]) },
+       $guards := function($guarded) { some $node in $guarded/descendant-or-self::* satisfies $node is $call }
+   return not(exists($name) and not($reassigned(., $name))
+     and (exists(ancestor::*[self::IfStatement or self::ConditionalExpression][$holds(*[1])][$guards(*[2])])
+       or exists(ancestor::InfixExpression[@Operator = '&&'][$holds(*[1])][$guards(*[2])])
+       or exists(ancestor::*[parent::Block]/preceding-sibling::IfStatement
+                 [$operands(*[1], '||', $operands)/self::UnaryExpression[@Operator = '!']
+                    /MethodCall[@MethodName = 'isDone'][*[1][self::VariableAccess][@Name = $name]]]
+                 [*[2]/(self::Block/* | self::*)[self::ReturnStatement or self::ThrowStatement
+                    or self::ContinueStatement or self::BreakStatement]])))]
   [let $call := ., $name := *[1][self::VariableAccess]/@Name,
        $declared := $scope(.)//VariableDeclarator[VariableId/@Name = $name]
    return not(exists($name) and count($declared) = 1 and not($reassigned(., $name))
@@ -6451,7 +6541,28 @@ return (
   | //MethodCall[pmd-java:matchesSig('java.util.regex.Pattern#compile(_*)')
                  or pmd-java:matchesSig('java.util.regex.Pattern#matches(java.lang.String,java.lang.CharSequence)')]
     /ArgumentList/*[1][self::InfixExpression[@Operator = '+']]
-)[let $argument := .
+)[not(parent::ArgumentList/parent::MethodCall[@MethodName = ('split', 'splitWithDelimiters')]
+      and (let $value := .,
+          $configuration := '(Properties|Configuration|Config)$'
+      return exists($value[self::MethodCall[ArgumentList[not(*)]][matches(@MethodName, 'delimiter|separator', 'i')]
+             /*[1][self::VariableAccess or self::FieldAccess]
+             [let $holder := @Name return
+              exists(ancestor::ClassDeclaration[1]/ClassBody/FieldDeclaration
+                       [ClassType[matches(@SimpleName, $configuration)]]/VariableDeclarator/VariableId[@Name = $holder])
+              or exists(ancestor::MethodDeclaration[1]
+                       [empty(ModifierList/Annotation[matches(@SimpleName, 'Mapping$')])]
+                       /FormalParameters/FormalParameter
+                       [empty(ModifierList/Annotation[matches(@SimpleName, '^(Request|PathVariable|ModelAttribute)')])]
+                       [ClassType[matches(@SimpleName, $configuration)]]/VariableId[@Name = $holder])]]
+        | $value[self::VariableAccess or self::FieldAccess]
+             [let $name := @Name return
+              exists(ancestor::ClassDeclaration[1]/ClassBody/FieldDeclaration
+                       [ModifierList/Annotation[@SimpleName = 'Value']]/VariableDeclarator/VariableId[@Name = $name])
+              and empty(ancestor::MethodDeclaration[1]//VariableId[@Name = $name])
+              and empty(ancestor::ClassBody[1]//AssignmentExpression
+                          [*[1][(self::VariableAccess or self::FieldAccess) and @Name = $name]])])
+))]
+ [let $argument := .
   return descendant-or-self::*
     [not(self::InfixExpression[@Operator = '+'])]
     [ancestor::*[not(self::InfixExpression[@Operator = '+'])][1] is $argument/..]
@@ -6843,8 +6954,16 @@ return
      or @MethodName = 'getLong' and *[1][pmd-java:typeIs('java.lang.Long')]
      or @MethodName = 'getBoolean' and *[1][pmd-java:typeIs('java.lang.Boolean')]]
 )
-[not(ArgumentList/*[1][self::StringLiteral]
-  [matches(@ConstValue, '^(java|user|os|file|line|path|javax|jdk|sun|com\.sun|http|https|ftp)\.|^socks')])]
+[not((let $key := ArgumentList/*[1]
+      return ($key[self::StringLiteral],
+              $key[self::VariableAccess]
+                [empty(ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer
+                   or self::LambdaExpression]//VariableId[@Name = $key/@Name][not(ancestor::FieldDeclaration)])]
+                /ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody or self::InterfaceBody]
+                  [FieldDeclaration/VariableDeclarator/VariableId/@Name = $key/@Name][1]
+                /FieldDeclaration[pmd-java:modifiers() = 'final']/VariableDeclarator
+                  [VariableId/@Name = $key/@Name]/StringLiteral))
+     [matches(@ConstValue, '^(java|user|os|file|line|path|javax|jdk|sun|com\.sun|http|https|ftp)\.|^socks')])]
 [empty($mainMethods)]
 [not(ancestor::*/ModifierList/Annotation[
   pmd-java:typeIs('org.springframework.context.annotation.Configuration')
@@ -7330,6 +7449,21 @@ let $iterations := ('forEach', 'forEachOrdered', 'forEachRemaining', 'map', 'fla
             [@MethodName = ('map', 'mapToObj')][*[1][pmd-java:typeIs('java.util.stream.BaseStream') or pmd-java:typeIs('java.lang.Iterable')
           or pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Iterator')]]]])
     },
+    $leaving := function($copy, $pass) {
+      let $loops := $pass/ancestor::*[self::ForeachStatement or self::ForStatement or self::WhileStatement or self::DoStatement],
+          $callbacks := $pass/ancestor::LambdaExpression[parent::ArgumentList/parent::MethodCall[@MethodName = $iterations]]
+      return exists($pass/self::*[not(self::LambdaExpression)])
+      and empty($copy/ancestor::TryStatement[CatchClause][ancestor::* intersect $pass])
+      and empty($callbacks)
+      and (exists($copy/ancestor::ReturnStatement[ancestor::* intersect $pass]
+             [empty(ancestor::LambdaExpression[ancestor::* intersect $pass])])
+        or (empty($loops) and exists($copy/ancestor::Block[ancestor-or-self::* intersect $pass]
+             [empty(ancestor-or-self::LambdaExpression[ancestor::* intersect $pass])]
+             [empty(.//ContinueStatement)]
+             [*[last()][self::ReturnStatement or self::BreakStatement[not(@Label != '')][
+                ancestor::*[self::ForeachStatement or self::ForStatement or self::WhileStatement or self::DoStatement
+                  or self::SwitchStatement][1] is $pass]]])))
+    },
     $small := function($pass) {
       exists($pass/self::ForeachStatement/*[2][self::MethodCall[@MethodName = ('of', 'asList')] or self::ArrayAllocation])
         or exists($pass/self::ForStatement/*[2][self::InfixExpression]/*[2][self::NumericLiteral])
@@ -7344,7 +7478,7 @@ return
        $scope := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer][1],
        $declared := ($scope//VariableDeclarator[VariableId/@Name = $name]
          | ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator[VariableId/@Name = $name])[1]
-   return exists($from) and exists($pass) and not($small($pass))
+   return exists($from) and exists($pass) and not($small($pass)) and not($leaving($copy, $pass))
      and empty($pass//VariableId[@Name = $name])
      and empty($pass//AssignmentExpression[*[1]/descendant-or-self::*[self::VariableAccess or self::FieldAccess][@Name = $name]])
      and empty($pass//MethodCall[@MethodName = $changes][*[1][self::VariableAccess or self::FieldAccess][@Name = $name]])
