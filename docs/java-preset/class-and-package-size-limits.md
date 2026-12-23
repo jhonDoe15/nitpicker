@@ -30,7 +30,9 @@ the allowed form and the `exceptions` entry that lifts it.
   the head run reads the root from the base snapshot, and a project with no base code uses its
   own. A package with code in it that lies more than four levels below the root fails once per
   kind of file (source, test); a package outside the root counts its own levels. Packages are the
-  folders under the source roots.
+  folders under the source roots. Each build module (the folder that holds `src/<set>/java`) has its
+  own root, taken from that module's files alone, so a repository of several modules is not measured
+  from the prefix they share.
 - **A missing report is an error.** If `classes.json` is absent the run fails with a tool error
   naming the structure step (`StructureMetrics.java`), so a build that skipped it cannot silently
   drop the limits.
