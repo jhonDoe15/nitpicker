@@ -2588,6 +2588,7 @@
                             "effects/SoftDeleteFilterMissing",
                             "effects/DeletedItemInMemory",
                             "effects/HandlerWithoutAuth",
+                            "effects/OverrideDropsBaseState",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
                             "kotlinc/cast",

@@ -1,5 +1,6 @@
 import * as effectsRules from '../../catalog/rules/effects-rule-names.mts';
 import { DELETED_MESSAGES } from './messages/deleted.mts';
+import { INHERITANCE_MESSAGES } from './messages/inheritance.mts';
 import { JOB_MESSAGES } from './messages/jobs.mts';
 import { RACE_MESSAGES } from './messages/races.mts';
 import { callPath, code } from './messages/text.mts';
@@ -296,4 +297,5 @@ export const EFFECTS_MESSAGES = {
   [effectsRules.WAIT_ON_ASYNC_TWIN]: asyncTwin,
   ...JOB_MESSAGES,
   ...DELETED_MESSAGES,
+  ...INHERITANCE_MESSAGES,
 };

@@ -18,6 +18,7 @@ export const JOB_LOOP_WITHOUT_ITEM_ISOLATION = 'JobLoopWithoutItemIsolation';
 export const SOFT_DELETE_FILTER_MISSING = 'SoftDeleteFilterMissing';
 export const DELETED_ITEM_IN_MEMORY = 'DeletedItemInMemory';
 export const HANDLER_WITHOUT_AUTH = 'HandlerWithoutAuth';
+export const OVERRIDE_DROPS_BASE_STATE = 'OverrideDropsBaseState';
 
 export const EFFECTS_RULE_NAMES: readonly string[] = [
   IO_CALL_IN_LOOP,
@@ -40,4 +41,5 @@ export const EFFECTS_RULE_NAMES: readonly string[] = [
   SOFT_DELETE_FILTER_MISSING,
   DELETED_ITEM_IN_MEMORY,
   HANDLER_WITHOUT_AUTH,
+  OVERRIDE_DROPS_BASE_STATE,
 ];
