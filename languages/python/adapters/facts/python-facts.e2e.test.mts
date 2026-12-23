@@ -216,6 +216,7 @@ describe.skipIf(!pythonE2eEnabled)('the facts scan', () => {
         qualifier: 'Cart',
         lines: ['A cart.', 'Holds items.'],
         detailed: false,
+        kind: 'type',
       },
       {
         file: 'src/shop/a.py',

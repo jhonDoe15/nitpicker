@@ -28,7 +28,9 @@ return //ClassDeclaration/ClassBody/FieldDeclaration[@Static = false()]
          or exists($body//AssignmentExpression[*[1][(self::VariableAccess or self::FieldAccess) and @Name = $name]]
                                                [*[2][self::ConstructorCall or self::MethodCall]])
    return $created and exists($closing)
-     and empty($reachable//*[self::MethodCall or self::Resource or self::VariableDeclarator]
+     and empty($reachable[ancestor::ClassBody[1] is $body
+                          or not(ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator/VariableId/@Name = $name)]
+                //*[self::MethodCall or self::Resource or self::VariableDeclarator]
                 [.//*[(self::VariableAccess or self::FieldAccess) and @Name = $name]]
                 [self::Resource or self::VariableDeclarator
                  or @MethodName = $releasing
