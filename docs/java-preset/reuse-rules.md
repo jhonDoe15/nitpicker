@@ -28,7 +28,8 @@ object`. Instance methods are left to the duplicates check, as class methods are
   TypeScript preset. A member is named `Owner.name` (`Money.of`), with its parameter types when it
   is overloaded (`Money.of(long)`), so two classes' copies of a helper stay apart in findings;
   copies are grouped by the plain name. Everything but `private` counts as exported, since
-  package-private Java code is usable from the package. A `main` function, a type that holds
+  package-private Java code is usable from the package. A package-private `static` number of at most 10,000 (either
+  sign) is a tuning value of its own class and is not compared by `duplicate-definition`. A `main` function, a type that holds
   one, and a type that a framework finds by annotation (`@Extension`, `@Mojo`, `@Plugin`,
   `@AutoService`, on the type or on a member or nested type in it) is an entry, which
   `sibling-copy-edit` skips and `test-only-export` counts as used in production.
