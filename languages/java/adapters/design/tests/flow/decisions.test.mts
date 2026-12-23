@@ -249,7 +249,7 @@ const CALLABLES_1 = [
       {
         type: ref('rules/Account.java', 'Account'),
         fields: ['premium', 'kind', 'level', 'region', 'tier'],
-        decided: ['premium', 'kind', 'region', 'tier'],
+        decided: ['kind', 'region', 'tier'],
         line: 66,
       },
     ],

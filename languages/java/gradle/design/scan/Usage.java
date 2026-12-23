@@ -170,7 +170,7 @@ public final class Usage {
       Body.Read read =
           body.reads.computeIfAbsent(value.key(), key -> new Body.Read(type, ctx.unit.line(site)));
       read.fields.add(name);
-      if (conditionDepth > 0) {
+      if (conditionDepth > 0 && typer.lookup.field(type, name) != null) {
         read.decided.add(name);
       }
     }
