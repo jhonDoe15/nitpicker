@@ -73,6 +73,7 @@ pub const DEBUG: &[Debug] = &[
     debug("test-panic", "NITPICKER_ENGINE_TEST_PANIC", "=<text>: panic on every file whose path holds the text (tests)"),
     debug("estree-view", "", "=json|compare: build the ESTree view from oxc's JSON text as before, or both and name differences"),
     debug("effects-stats", "", "=<file>: classes and summaries an effects run holds after each module"),
+    debug("effects-starts", "", ": rows for the work each call leaves running, under _LeftoverWork"),
     debug("effects-view", "", "=consumer: effects analyses each module of a build on its own, as the removed Java pass did"),
     debug("module-view", "", "=separate: java-module runs each family as its own call would, one after another, for comparing"),
     debug("typed-idle-release", "", "=<ms>: the typed server lets go of its last project after this long without a call (default 2000, 0: never)"),

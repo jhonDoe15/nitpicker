@@ -188,7 +188,7 @@ impl<'a> Walker<'a> {
         self.later(flow, lambda) || self.synchronization(flow, lambda) || (self.is_async(call) && !self.joined(flow))
     }
 
-    fn joined(&self, flow: &MethodFlow) -> bool {
+    pub fn joined(&self, flow: &MethodFlow) -> bool {
         let index = &self.program.index;
         let waits = |call: &Member| {
             JOINS.contains(&&*call.name)

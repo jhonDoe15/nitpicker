@@ -54,6 +54,7 @@ mod retries;
 mod rows;
 mod rules;
 pub mod scopes;
+mod starts;
 mod writes;
 
 use build::Build;
@@ -175,6 +176,9 @@ fn export(program: &Program, sums: rules::Sums) -> Exported {
     let writes = sums.writes.unwrap_or_else(|| rules::retry_write::writes(program));
     exported.set(Which::Writes, writes.export(program));
     exported.set(Which::Events, sums.events.export(program));
+    if let Some(starts) = sums.starts {
+        exported.set(Which::Starts, starts.export(program));
+    }
     exported
 }
 
