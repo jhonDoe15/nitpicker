@@ -270,6 +270,12 @@ describe('guards confirmed by a later check', () => {
         page = next()
         assertEquals(1, page.number)`,
     ],
+    [
+      'a method in the asserted expression that looks like an exact link',
+      `        assertThat(list.filter { it.contains("x") }).isNotEmpty() // weak
+        assertThat(regex.matches(text)).isNotNull() // weak
+        assertThat(stub.returns(1)).isNotEmpty() // weak`,
+    ],
   ])('reports exactly the marked lines for %s', (_name, body) => {
     expect(flagged(body)).toEqual(marked(body));
   });

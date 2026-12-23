@@ -13,8 +13,8 @@ const EXACT_CHECK = new RegExp(
   'u',
 );
 const EXACT_CHAINED = new RegExp(
-  String.raw`(?<![\w.])assertThat\w*\s*[(<].*\.(?:isEqualTo|isEqualByComparingTo|isEqualToIgnoringCase|` +
-    String.raw`isSameAs|containsExactly\w*|containsOnly|hasSize|isEmpty|hasValue)\s*\(`,
+  String.raw`^\.(?:.*\.)?(?:isEqualTo|isEqualByComparingTo|isEqualToIgnoringCase|isSameAs|` +
+    String.raw`containsExactly\w*|containsOnly|hasSize|isEmpty|hasValue)\s*\(`,
   'su',
 );
 const EXACT_LINK = new RegExp(
@@ -28,8 +28,9 @@ const EXACT_LINK = new RegExp(
 const STRING = /"(?:[^"\\]|\\.)*"/gu;
 const ROOT_NAME = /^[A-Za-z_]\w*/u;
 const ASSERTED = /^(?:\w+\.)*assertThat\w*\s*(?:<[^<>]*>\s*)?\((.+)\)$/su;
-const BINDING = /^\s*(?:val|var)\s+(\w+)[^=]*=(.*)$/su;
-const LOOP = /(?<![\w.])for\s*\(\s*(\w+)\s+in\s+([^)]*)/u;
+const ASSERT_THAT = /(?<![\w.])assertThat\w*\s*(?:<[^<>]*>\s*)?\(/u;
+const BINDING = /^\s*va[lr]\s+(\w+)\b[^=]*=/u;
+const LOOP = /(?<![\w.])for\s*\(\s*(\w+)\s+in\s([^)]*)/u;
 const LAMBDA_PARAMETERS = /\{\s*([\w\s,:<>?.()]*?)->/gu;
 const CALL_OPEN = /[(,]$/u;
 const DERIVATION_HOPS = 2;
@@ -38,8 +39,29 @@ export function assertedSubject(receiver: string): string | undefined {
   return ASSERTED.exec(receiver)?.[1];
 }
 
+function linksAfterAssertThat(code: string): string | undefined {
+  const head = ASSERT_THAT.exec(code);
+  if (head === null) {
+    return undefined;
+  }
+  let depth = 1;
+  let at = head.index + head[0].length;
+  while (at < code.length && depth > 0) {
+    depth += code[at] === '(' ? 1 : 0;
+    depth -= code[at] === ')' ? 1 : 0;
+    at += 1;
+  }
+  return code.slice(at).trimStart();
+}
+
 export function chainedExactly(receiver: string): boolean {
-  return EXACT_LINK.test(receiver.replace(STRING, '""'));
+  const code = receiver.replace(STRING, '""');
+  return EXACT_LINK.test(linksAfterAssertThat(code) ?? code);
+}
+
+function exactStatement(code: string): boolean {
+  const links = linksAfterAssertThat(code);
+  return EXACT_CHECK.test(code) || (links !== undefined && EXACT_CHAINED.test(links));
 }
 
 function rootName(expression: string): string | undefined {
@@ -89,22 +111,24 @@ function withoutShadowing(scanned: TestScanned, { start, end }: Span, name: stri
   );
 }
 
-function derivedNames(lines: string[], root: string): string[] {
-  const names = [root];
-  for (let hop = 0; hop < DERIVATION_HOPS; hop += 1) {
-    for (const line of lines) {
-      const match = BINDING.exec(line) ?? LOOP.exec(line);
-      const [, name = '', value = ''] = match ?? [];
-      if (
-        name !== '' &&
-        !names.includes(name) &&
-        names.some((known) => wordOf(known).test(value))
-      ) {
-        names.push(name);
-      }
-    }
+function bindingOf(line: string): readonly [name: string, value: string] | undefined {
+  const declared = BINDING.exec(line);
+  if (declared !== null) {
+    return [groupOf(declared, 1), line.slice(declared[0].length)];
   }
-  return names;
+  const loop = LOOP.exec(line);
+  return loop === null ? undefined : [groupOf(loop, 1), groupOf(loop, 2)];
+}
+
+function derivedNames(lines: string[], root: string): string[] {
+  const bindings = lines.map(bindingOf).filter((binding) => binding !== undefined);
+  let names = new Set([root]);
+  for (const _hop of Array.from({ length: DERIVATION_HOPS })) {
+    const uses = [...names].map(wordOf);
+    const derived = bindings.filter(([, value]) => uses.some((use) => use.test(value)));
+    names = new Set([...names, ...derived.map(([name]) => name)]);
+  }
+  return [...names];
 }
 
 export function exactlyCheckedLater(
@@ -122,8 +146,6 @@ export function exactlyCheckedLater(
   const uses = derivedNames(lines, root).map(wordOf);
   return lines.some((statement) => {
     const code = statement.replace(STRING, '""');
-    return (
-      (EXACT_CHECK.test(code) || EXACT_CHAINED.test(code)) && uses.some((use) => use.test(code))
-    );
+    return exactStatement(code) && uses.some((use) => use.test(code));
   });
 }
