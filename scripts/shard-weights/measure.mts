@@ -151,7 +151,7 @@ function isFixtureKind(value: string | undefined): value is FixtureKind {
 async function projectAnalyzers(environment: NodeJS.ProcessEnv): Promise<Analyzer[]> {
   const { configuredAnalyzers } =
     await import('../../languages/typescript/preset/diff/configured-analyzers.mts');
-  const analyzers: unknown = configuredAnalyzers(environment);
+  const analyzers = configuredAnalyzers(environment);
   return listOf(analyzers).map((analyzer) => ({
     name: String(fieldAt(analyzer, 'name')),
     dependencies: listOf(fieldAt(analyzer, 'dependencies')).map(String),

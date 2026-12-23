@@ -46,8 +46,8 @@ function read(root: string, file: string): string {
   return readFileSync(path.join(root, file), 'utf8');
 }
 
-describe('the TypeScript sources of the repository', () => {
-  const modules = trackedModules(REPOSITORY_ROOT);
+describe('the TypeScript sources of the repository', async () => {
+  const modules = await trackedModules(REPOSITORY_ROOT);
   const imports = moduleImports(REPOSITORY_ROOT, modules);
 
   it('ships no JavaScript module that imports a TypeScript module, which the package does not ship', () => {
@@ -115,21 +115,21 @@ const NODE_BUILD = {
 };
 
 describe('the package build on Node.js 22.14', () => {
-  it('reports a converted or renamed module that the build runs', () => {
+  it('reports a converted or renamed module that the build runs', async () => {
     const root = project({
       ...NODE_BUILD,
       'scripts/reference/registry.mjs': "import { text } from '../../shared/text.mts';\n",
       'shared/text.mts': "export const text = 'text';\n",
     });
     track(root);
-    const modules = trackedModules(root).filter((file) => file !== 'shared/text.mjs');
+    const modules = (await trackedModules(root)).filter((file) => file !== 'shared/text.mjs');
     expect(convertedNodeBuildModules(modules, moduleImports(root, modules))).toEqual([
       'shared/text.mts',
     ]);
     const { 'scripts/typescript/emit.mjs': emitSource, ...rest } = NODE_BUILD;
     const renamed = project({ ...rest, 'scripts/typescript/emit.mts': emitSource });
     track(renamed);
-    const renamedModules = trackedModules(renamed);
+    const renamedModules = await trackedModules(renamed);
     expect(
       convertedNodeBuildModules(renamedModules, moduleImports(renamed, renamedModules)),
     ).toEqual(['scripts/typescript/emit.mts']);

@@ -49,12 +49,13 @@ import { sequenceGate } from '../jpa/sequence-ids.mts';
 import { withoutSourceBackedSpotbugs } from './null-findings/spotbugs-log.mts';
 import { lazyNullFacts, type NullFacts } from './null-findings/never-returns.mts';
 import { withoutBoundFields } from './null-findings/unwritten-fields.mts';
+import { withoutOutsideAccess } from './field-findings/outside-access.mts';
 import { moduleStartupFacts, withoutStartupOnlyState } from './startup-state/startup-state.mts';
 import type { StartupFacts } from './startup-state/startup-only.mts';
 export { lazyStartupFacts } from './startup-state/startup-only.mts';
 import { listsOf, SOURCE_ROOTS, springFindings } from './spring-config/spring-config-findings.mts';
 import { callUntyped } from '../typed/java-values.mts';
-import { fieldOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf, textsOf, fieldsOf } from '../../../../shared/values/readers.mts';
 
 type Options = Readonly<Record<string, unknown>>;
 type ReportRun = {
@@ -104,7 +105,9 @@ function readModuleFindings(
   const structureSkipped = skipped.has(STRUCTURE_SKIPPED);
   const sources = { projectRoot, sourceRoots: listsOf(context[MANIFEST], SOURCE_ROOTS) };
   function spotbugsFilter(log: unknown): unknown {
-    return withoutSourceBackedSpotbugs(log, sources, nullFacts);
+    const published = fieldOf(context[MANIFEST], 'published') === true;
+    const seen = withoutOutsideAccess(log, { ...sources, published });
+    return withoutSourceBackedSpotbugs(seen, sources, nullFacts);
   }
   const findings = [
     ...findingsFrom(skippedToolFindings, {
@@ -124,7 +127,10 @@ function readModuleFindings(
     ...findingsFrom(readDocCommentFindings, { projectRoot, manifest: context[MANIFEST], kotlin }),
     ...(structureSkipped
       ? []
-      : findingsFrom(readClassLimitFindings, reportRoot, context['classLimits'])),
+      : findingsFrom(readClassLimitFindings, reportRoot, {
+          ...fieldsOf(context['classLimits']),
+          projectRoot,
+        })),
     ...ifTested(context['jacoco'], (report) => branchFindings(context, report)),
     ...(kotlin ? findingsFrom(readKotlinFindings, context, crapLimit) : []),
     ...findingsFrom(readGuardFindings, {

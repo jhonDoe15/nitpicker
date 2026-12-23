@@ -139,6 +139,10 @@ function sessionFolder(
   return ready(folder, options.readyWaitMs) ? folder : undefined;
 }
 
+export function hasSessions(variables: NodeJS.ProcessEnv = process.env): boolean {
+  return (variables[SESSIONS_VARIABLE] ?? '') !== '';
+}
+
 export function sessionLaunch(
   launch: EngineLaunch,
   variables: NodeJS.ProcessEnv = process.env,
