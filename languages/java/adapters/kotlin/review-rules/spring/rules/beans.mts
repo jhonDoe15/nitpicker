@@ -213,7 +213,9 @@ function configurationAnnotations(view: SpringView): Reported[] {
     const boot = annotationIn(view.resolve, declared.annotations, BOOT_APPLICATION);
     const scan = annotationIn(view.resolve, declared.annotations, COMPONENT_SCAN);
     const lite =
-      configuration !== undefined && argumentOf(configuration, 'proxyBeanMethods') !== 'false';
+      configuration !== undefined &&
+      argumentOf(configuration, 'proxyBeanMethods') !== 'false' &&
+      view.functionsOf(declared.qualified).some((fn) => has(view, fn, BEAN));
     const scanned =
       scan !== undefined ||
       (boot !== undefined &&

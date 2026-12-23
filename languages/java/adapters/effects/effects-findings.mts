@@ -17,6 +17,7 @@ import {
 import { callUntyped, type JavaFinding } from '../typed/java-values.mts';
 import { EFFECTS_MESSAGES } from './effects-messages.mts';
 import { reportOf, type EffectsReport, type LocatedFact } from './effects-types.mts';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 type Locator = (packageDirectory: string, fileName: string) => string | undefined;
 type Resolve = (className: string, fileName: string | undefined) => string | undefined;
@@ -225,7 +226,7 @@ function within(spans: Spans, file: string, line: number): boolean {
 function spansBy(entries: readonly (JavaFinding | LocatedFact)[]): Spans {
   const spans: Spans = new Map();
   for (const entry of entries) {
-    spans.set(entry.path, [...(spans.get(entry.path) ?? []), spanOf(entry)]);
+    addToGroup(spans, entry.path, spanOf(entry));
   }
   return spans;
 }
@@ -237,7 +238,7 @@ function linesOf(
   const lines = new Map<string, number[]>();
   for (const { tool, rule, path: file, location } of findings) {
     if (tool !== EFFECTS_TOOL && rules.has(rule) && location?.line !== undefined) {
-      lines.set(file, [...(lines.get(file) ?? []), location.line]);
+      addToGroup(lines, file, location.line);
     }
   }
   return lines;

@@ -219,18 +219,18 @@ describe('readCouplingFindings', () => {
         cause: STABLE_CAUSE,
       },
     ]);
-    expect(findings.filter((finding) => finding.classification !== 'enforceable')).not.toHaveLength(
-      0,
-    );
+    expect(findings.filter((finding) => finding.classification !== 'enforceable')).toHaveLength(68);
     expect(
       findings.find((finding) => finding.identity === 'package:stable:instability')?.['metric'],
     ).toEqual({ name: 'instability', value: 0.4 });
     expect(
-      findings.find(
-        (finding) =>
-          finding.rule === 'module-coupling' && finding.path === 'src/main/java/stable/S.java',
-      ),
-    ).toBeDefined();
+      findings
+        .filter(
+          (finding) =>
+            finding.rule === 'module-coupling' && finding.path === 'src/main/java/stable/S.java',
+        )
+        .map(({ identity }) => identity),
+    ).toEqual(['module:fanIn', 'module:fanOut', 'module:totalCoupling', 'module:instability']);
   });
 });
 
@@ -360,11 +360,13 @@ describe('Kotlin classes', () => {
     });
 
     expect(
-      findings.find(
-        (finding) =>
-          finding.rule === 'module-coupling' && finding.path === 'src/main/kotlin/stable/Core.kt',
-      ),
-    ).toBeDefined();
+      findings
+        .filter(
+          (finding) =>
+            finding.rule === 'module-coupling' && finding.path === 'src/main/kotlin/stable/Core.kt',
+        )
+        .map(({ identity }) => identity),
+    ).toEqual(['module:fanIn', 'module:fanOut', 'module:totalCoupling', 'module:instability']);
     expect(
       findings
         .filter((finding) => finding.classification === 'enforceable')

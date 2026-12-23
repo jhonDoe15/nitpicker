@@ -1,0 +1,47 @@
+{
+  "issue": 5058,
+  "language": "java",
+  "rules": [
+    "BypassedCollaborator"
+  ],
+  "expect": "Reports a class that is given a collaborator and still uses the ambient one. No wrong reports.",
+  "cases": [
+    {
+      "name": "injected-mapper",
+      "kind": "fix",
+      "repo": "https://github.com/X-Xcc/Simulate",
+      "commit": "75fd2cfdedc3c75822d11d27dbe9c2d18372a189",
+      "fixed": "955a6b38a74ba793bd3d5f96b41388a09720f8ce",
+      "files": [
+        "server/src/main/java/com/yolov8/security/service"
+      ],
+      "at": [
+        {
+          "file": "server/src/main/java/com/yolov8/security/service/AlertService.java",
+          "lines": [
+            191,
+            191
+          ]
+        }
+      ]
+    },
+    {
+      "name": "shenyu-admin-services",
+      "kind": "sample",
+      "repo": "https://github.com/apache/shenyu",
+      "commit": "0b69b8df886be458e55a9e1794dc8c1cdae85921",
+      "files": [
+        "shenyu-admin/src/main/java/org/apache/shenyu/admin/service"
+      ]
+    },
+    {
+      "name": "pulsar-delayed-delivery",
+      "kind": "sample",
+      "repo": "https://github.com/apache/pulsar",
+      "commit": "935db09607b17b7260ee66f783a538f1140e8c21",
+      "files": [
+        "pulsar-broker/src/main/java/org/apache/pulsar/broker/delayed"
+      ]
+    }
+  ]
+}

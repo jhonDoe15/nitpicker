@@ -14,12 +14,12 @@ export function operatorText(source: Node): string | undefined {
 function argumentOf(argument: Node, context: KotlinContext): ShapeNode {
   const parts = codeChildren(argument);
   const value = context.get(parts.at(-1));
-  const spread = argument.children.some((child) => child.type === '*');
   if (parts.length > 1) {
     return at({ kind: 'expression', value: `argument:${present(parts[0]).text}` }, argument, [
       value,
     ]);
   }
+  const spread = argument.children.some((child) => child.type === '*');
   return spread ? at({ kind: 'expression', value: 'spread' }, argument, [value]) : value;
 }
 

@@ -4,6 +4,7 @@ import { readSpringDocuments } from '../spring/spring-config-files.mts';
 import { relaxKey } from '../spring/spring-config-parser.mts';
 import { placeholderDefault } from '../spring/spring-secrets.mts';
 import { appendAll, largest } from '../../../../shared/lists/items.mjs';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 type Visit = { readonly directory: string; readonly depth: number };
 
@@ -78,7 +79,7 @@ export function batchFetchSizes(projectRoot: string): Map<string, number> {
   const byModule = new Map<string, string[]>();
   for (const root of resourceRoots(projectRoot)) {
     const module = moduleOf(root);
-    byModule.set(module, [...(byModule.get(module) ?? []), root]);
+    addToGroup(byModule, module, root);
   }
   return new Map(
     [...byModule]
