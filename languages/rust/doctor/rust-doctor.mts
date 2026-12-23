@@ -1,6 +1,10 @@
-import { startedTool } from '../../../core/doctor/doctor-checks.mts';
+import { checked, ok, reportedVersion } from '../../../core/doctor/doctor-checks.mts';
 import type { DoctorCheck } from '../../../core/doctor/doctor-types.mts';
 
 export function rustDoctor(): readonly DoctorCheck[] {
-  return [startedTool('cargo', 'cargo')];
+  return [
+    checked('cargo', undefined, () =>
+      ok(reportedVersion('cargo', { args: ['--version'], pattern: /^cargo (\d+(?:\.\d+)+)/mu })),
+    ),
+  ];
 }

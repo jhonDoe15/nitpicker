@@ -1,0 +1,63 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { parse } from 'yaml';
+import { describe, expect, it } from 'vitest';
+import { SUPPORT, type Support } from './support-table.mts';
+import { floorOf, meetsFloor, versionDifference } from './versions.mts';
+
+const ROOT = path.resolve(import.meta.dirname, '../..');
+
+function text(file: string): string {
+  return readFileSync(path.join(ROOT, file), 'utf8');
+}
+
+const rows: readonly (readonly [string, Support])[] = Object.entries(SUPPORT);
+const manifest = JSON.parse(text('package.json')) as {
+  readonly engines: { readonly node: string };
+  readonly peerDependencies: Readonly<Record<string, string>>;
+};
+
+function lowestOfPeer(name: string): string {
+  const range = manifest.peerDependencies[name] ?? '';
+  return (/\d+(?:\.\d+)*/u.exec(range)?.[0] ?? '').replace(/(?:\.0)+$/u, '');
+}
+
+describe('the table of supported versions', () => {
+  it('orders versions by their numbers, not their text', () => {
+    expect(versionDifference('22.9', '22.14')).toBeLessThan(0);
+    expect(meetsFloor('gradle', '7.5')).toBe(true);
+    expect(meetsFloor('gradle', '10.0')).toBe(true);
+    expect(meetsFloor('maven', '3.6.2')).toBe(false);
+  });
+
+  it('matches the floors package.json declares', () => {
+    expect(manifest.engines.node).toBe(`>=${floorOf('node')}`);
+    for (const name of ['typescript', 'vitest', 'jest', 'mocha'] as const) {
+      expect(lowestOfPeer(name)).toBe(floorOf(name));
+    }
+  });
+
+  it.each([
+    ['gradle', 'languages/java/gradle/tasks/tool-host.gradle', "version('7.5')"],
+    ['jdkForErrorProne', 'languages/java/gradle/errorprone/error-prone.gradle', 'JDK 21 or newer'],
+    ['python', 'languages/python/adapters/dependencies/distribution-scan.py', 'MINIMUM = (3, 10)'],
+    ['python', 'languages/python/fix/source/script/fix_edits.py', 'MINIMUM_PYTHON = (3, 10)'],
+    ['python', 'languages/python/rules/nitpicker_rules.py', 'MINIMUM_PYTHON = (3, 10)'],
+  ] as const)('matches the %s floor written in %s', (id, file, written) => {
+    expect(written.replace(', ', '.')).toContain(floorOf(id));
+    expect(text(file)).toContain(written);
+  });
+
+  it.each(rows)('runs the %s floor in CI, or says why not', (_id, row) => {
+    if (row.ci === undefined) {
+      expect(row.untested).toBeTruthy();
+      return;
+    }
+    const workflow = parse(text(`.github/workflows/${row.ci.workflow}.yml`)) as {
+      readonly jobs: Readonly<Record<string, unknown>>;
+    };
+    expect(versionDifference(row.ci.version, row.floor)).toBeGreaterThanOrEqual(0);
+    expect(row.ci.version.startsWith(row.floor)).toBe(true);
+    expect(JSON.stringify(workflow.jobs[row.ci.job])).toContain(row.ci.version);
+  });
+});
