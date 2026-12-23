@@ -246,7 +246,11 @@ export function sarifFindings(context: SarifContext): unknown[] {
     typeof spotbugsFilter === 'function' ? callUntyped(spotbugsFilter, withSources) : withSources;
   const secured = withTracedLogForging(
     withSecurityMessages(withoutDuplicateSites(isSarifLog(filtered) ? filtered : EMPTY_SARIF, pmd)),
-    { projectRoot, resourceRoots: logResourceRoots(context['manifest']) },
+    {
+      projectRoot,
+      resourceRoots: logResourceRoots(context['manifest']),
+      sourceRoots: textsOf(context['allSourceRoots']),
+    },
   );
   return [
     ...listOf(withProjectFilters(pmdFindings(pmd, context), context)),
