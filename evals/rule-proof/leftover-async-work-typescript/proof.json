@@ -1,0 +1,53 @@
+{
+  "issue": 4967,
+  "language": "typescript",
+  "runner": "script",
+  "command": [
+    "evals/rule-proof/leftover-async-work-typescript/probe.mts",
+    "{dir}",
+    "{list}",
+    "{out}"
+  ],
+  "rules": ["_LeftoverWork"],
+  "expect": "Reports each call that leaves work running when it returns: dropped promises, also through project calls, ignored async callbacks, timers and async event listeners. Nothing where the promise is awaited, returned or passed on. No wrong rows.",
+  "cases": [
+    {
+      "name": "nestjs-prisma-starter",
+      "kind": "sample",
+      "repo": "https://github.com/notiz-dev/nestjs-prisma-starter",
+      "commit": "225e5a906865df237a681c1ad228a3ecf2909326",
+      "files": ["src", "prisma"],
+      "at": [
+        {
+          "file": "src/main.ts",
+          "lines": [50, 50]
+        },
+        {
+          "file": "prisma/seed.ts",
+          "lines": [54, 54]
+        }
+      ]
+    },
+    {
+      "name": "nestjs-realworld",
+      "kind": "sample",
+      "repo": "https://github.com/lujakob/nestjs-realworld-example-app",
+      "commit": "c1c2cc4e448b279ff083272df1ac50d20c3304fa",
+      "files": ["src"],
+      "at": [
+        {
+          "file": "src/main.ts",
+          "lines": [22, 22]
+        }
+      ]
+    },
+    {
+      "name": "nestjs-boilerplate",
+      "kind": "sample",
+      "repo": "https://github.com/brocoders/nestjs-boilerplate",
+      "commit": "9620f159eefe38f47747d02ab162852367c5472c",
+      "files": ["src"],
+      "at": []
+    }
+  ]
+}

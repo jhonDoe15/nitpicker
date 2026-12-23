@@ -30,7 +30,7 @@ describe('Kotlin tests that read the real clock', () => {
         val h = Date()
         val i = kotlinx.datetime.Clock.System.now()
         val j = OffsetTime.now(ZoneOffset.UTC)
-        println("$a $b $c $d $e $f $g $h $i $j")
+        assertEquals(expected, "$a $b $c $d $e $f $g $h $i $j")
     }
 }
 `;
@@ -137,7 +137,7 @@ describe('Kotlin tests that read the real clock', () => {
 }
 `;
 
-    expect(reads(text)).toEqual(['StartTest.used@13', 'StartTest.mixed@21', 'StartTest.unused@27']);
+    expect(reads(text)).toEqual(['StartTest.used@13', 'StartTest.mixed@21']);
   });
 
   it('allows an instant that only marks presence or bases relative values', () => {
@@ -175,14 +175,7 @@ describe('Kotlin tests that read the real clock', () => {
 }
 `;
 
-    expect(reads(text)).toEqual([
-      'BoundaryTest.reaches@13',
-      'BoundaryTest.reaches@16',
-      'BoundaryTest.reaches@17',
-      'BoundaryTest.reaches@18',
-      'BoundaryTest.reaches@19',
-      'BoundaryTest.reaches@20',
-    ]);
+    expect(reads(text)).toEqual(['BoundaryTest.reaches@13', 'BoundaryTest.reaches@16']);
   });
 
   it('skips a file that fakes the time statically', () => {
@@ -192,8 +185,8 @@ class FakedTest {
     @Test
     fun faked() {
         mockkStatic(Instant::class)
-        every { Instant.now() } returns Instant.EPOCH
-        println(LocalDate.now())
+        assertEquals(Instant.EPOCH, Instant.now())
+        assertNotNull(LocalDate.now())
     }
 }
 `;
@@ -206,6 +199,90 @@ class FakedTest {
     ]);
   });
 
+  it.each([
+    [
+      'a plain test body',
+      `    @Test
+    fun fills() {
+        val stamp = Instant.now()
+        val order = Order(
+            createdAt = stamp,
+            updatedAt = Instant.now(),
+        )
+        repository.save(order)
+        users.create("a", LocalDate.now())
+        val seen = System.currentTimeMillis()
+        order.seen = seen
+        assertEquals(seen, repository.find().seen)
+        val due = LocalDate.now()
+        order.setDue(due)
+        assertThat(repository.find().due).isEqualTo(due)
+        assertEquals("open", repository.status())
+    }
+`,
+    ],
+    [
+      'a wrapped test body',
+      `    @Test
+    fun wrapped() = runTest {
+        service.create(Instant.now())
+        assertEquals("open", service.status())
+    }
+`,
+    ],
+  ])('allows a read that only fills a fixture, an argument or a property: %s', (_name, body) => {
+    expect(reads(`${HEAD}class FillTest {\n${body}}\n`)).toEqual([]);
+  });
+
+  it('reports a read an assertion compares, directly or through a local or a wrapper', () => {
+    const text = `${HEAD}class CompareTest {
+    @Test
+    fun compares() {
+        assertEquals(
+            LocalDate.now(),
+            service.today(),
+        )
+        val start = Instant.now()
+        repository.save(start)
+        assertThat(repository.find().created)
+            .isEqualTo(start)
+        repository.find().day shouldBe LocalDate.now()
+        repository.saved = Instant.now()
+    }
+
+    @Test
+    fun wrapped() = runTest {
+        val now = Instant.now()
+        service.create(now)
+        assertEquals(now, service.created())
+    }
+
+    private fun current() = Instant.now()
+
+    private fun today(): LocalDate {
+        return LocalDate.now()
+    }
+
+    @Test
+    fun destructured() {
+        val (stamp, count) = Pair(Instant.now(), 1)
+        assertEquals(stamp, order.created)
+    }
+}
+`;
+
+    expect(reads(text)).toEqual([
+      'CompareTest.compares@14',
+      'CompareTest.compares@17',
+      'CompareTest.compares@21',
+      'CompareTest.compares@22',
+      'CompareTest.wrapped@27',
+      'CompareTest.current@32',
+      'CompareTest.today@35',
+      'CompareTest.destructured@40',
+    ]);
+  });
+
   it('reports a subtraction of a constant and a between of a user method', () => {
     const text = `${HEAD}class AgeTest {
     @Test
@@ -214,7 +291,7 @@ class FakedTest {
         val recent = Instant.now().toEpochMilli() - 1000
         val limit = System.currentTimeMillis() - TIMEOUT_MS
         val late = Instant.now() - Duration.ofMinutes(5)
-        println("$cutoff $recent $limit $late")
+        assertEquals(expected, "$cutoff $recent $limit $late")
     }
 
     @Test

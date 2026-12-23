@@ -113,7 +113,9 @@ function sampleFindings(): SpringFinding[] {
     writeSampleProject(root);
     return readFindings(root, {
       sourceRoots: ['src/main/java'],
-      springClasspath: [path.join(root, 'spring-boot-3.5.5.jar'), path.join(root, 'classes')],
+      springClasspath: ['spring-boot-3.5.5.jar', 'hibernate-core-6.6.4.jar', 'classes'].map(
+        (entry) => path.join(root, entry),
+      ),
     });
   } finally {
     rmSync(root, { recursive: true, force: true });

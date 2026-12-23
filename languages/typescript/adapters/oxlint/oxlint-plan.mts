@@ -22,6 +22,8 @@ import { FRESH_MODULES_VARIABLE } from '../../../../shared/processes/run-hosts/f
 import { withReplayDecorations } from './plan/decorations/group-decorations.mts';
 import type { ReplayDecorations } from './run/replay/decorations/replayed-rules.mts';
 
+const RULES = 'rules';
+
 type Settings = Readonly<Record<string, unknown>>;
 
 type GroupSettings = {
@@ -184,7 +186,7 @@ function derivedConfig(plan: Plan, config: unknown): Derived {
   if (known !== undefined) {
     return known;
   }
-  const rules = enabledRules(fieldOf(config, 'rules'));
+  const rules = enabledRules(fieldOf(config, RULES));
   const metadataRules = metadataRulesOf(plan.metadataProjects, config, rules);
   const plain: GroupSettings = withReplayDecorations(
     {
@@ -266,10 +268,10 @@ export function ruleDefinition(config: unknown, ruleId: string): unknown {
   const separator = ruleId.lastIndexOf('/');
   const plugins = fieldOf(config, 'plugins');
   if (separator === -1) {
-    return fieldOf(fieldOf(fieldOf(plugins, '@'), 'rules'), ruleId);
+    return fieldOf(fieldOf(fieldOf(plugins, '@'), RULES), ruleId);
   }
   return fieldOf(
-    fieldOf(fieldOf(plugins, ruleId.slice(0, separator)), 'rules'),
+    fieldOf(fieldOf(plugins, ruleId.slice(0, separator)), RULES),
     ruleId.slice(separator + 1),
   );
 }

@@ -192,9 +192,12 @@ function candidates(projectRoot: string, read: readonly ReadProject[]): Candidat
 
 export function readTestOnlyClassFindings(
   projectRoot: string,
-  { projects }: { readonly projects: readonly ReportProject[] },
+  {
+    projects,
+    unseenModules,
+  }: { readonly projects: readonly ReportProject[]; readonly unseenModules: boolean },
 ): TestOnlyFinding[] {
-  const complete = completeProjects(projects, REPORTS);
+  const complete = unseenModules ? [] : completeProjects(projects, REPORTS);
   if (complete.length === 0) {
     return [];
   }

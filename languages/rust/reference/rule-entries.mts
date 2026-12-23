@@ -93,6 +93,13 @@ const RULES: readonly RuleText[] = [
     allowed: '`#[serde(default, skip_serializing_if = "..")]`, or a type-wide `default`.',
   },
   {
+    rule: 'no-bypassed-collaborator',
+    summary:
+      'A struct that is given a clock or a `reqwest::Client` and still reads the system clock or uses its own client in a method.',
+    why: 'What the caller passes in, a test fake included, does not apply to that call.',
+    allowed: 'Use the field: `self.time.now()`, `self.client.get(..)`.',
+  },
+  {
     rule: 'no-handwritten-derive',
     summary:
       'A hand-written `Clone`, `Copy`, `PartialEq` or `Hash` impl of a struct without generics that does, field by field, what `#[derive]` does.',

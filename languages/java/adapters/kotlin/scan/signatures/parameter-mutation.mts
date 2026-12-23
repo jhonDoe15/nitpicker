@@ -111,7 +111,10 @@ function firstMutation(body: string, name: string): RegExpExecArray | undefined 
       (hit) => !shadows.some(({ from, to }) => hit.index > from && hit.index < to),
     ),
   );
-  return hits.toSorted((left, right) => left.index - right.index).at(0);
+  return hits.reduce<RegExpExecArray | undefined>(
+    (first, hit) => (first === undefined || hit.index < first.index ? hit : first),
+    undefined,
+  );
 }
 
 function indentOf(code: string, index: number): number {

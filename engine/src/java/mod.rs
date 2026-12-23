@@ -21,7 +21,7 @@ mod bound_parameters;
 pub(crate) mod grammar;
 pub(crate) mod fields;
 mod flow;
-mod helpers;
+pub(crate) mod helpers;
 pub mod javac;
 mod magic_number;
 mod naming;
@@ -35,6 +35,7 @@ mod thread_locals;
 mod typed_rules;
 pub(crate) mod types;
 mod visibility;
+mod wiring;
 
 use crate::engine::source::SourceFile;
 use crate::engine::{FileFacts, FileRule, Language, Options, Project};
@@ -57,6 +58,7 @@ impl Java {
         rules.extend(pmd_sample::rules());
         rules.extend(typed_rules::rules());
         rules.push(Box::new(thread_locals::ThreadLocalNeverRemoved::default()));
+        rules.push(Box::new(wiring::BypassedCollaborator));
         rules.push(Box::new(errorprone::ErrorProne));
         rules.push(Box::new(errorprone::call_audit::CallAudit));
         rules.push(Box::new(spotbugs::SpotBugs::default()));

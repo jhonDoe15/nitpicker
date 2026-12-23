@@ -6977,7 +6977,7 @@ return
               $key[self::VariableAccess]
                 [empty(ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer
                    or self::LambdaExpression]//VariableId[@Name = $key/@Name][not(ancestor::FieldDeclaration)])]
-                /ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody or self::InterfaceBody]
+                /ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody]
                   [FieldDeclaration/VariableDeclarator/VariableId/@Name = $key/@Name][1]
                 /FieldDeclaration[pmd-java:modifiers() = 'final']/VariableDeclarator
                   [VariableId/@Name = $key/@Name]/StringLiteral))
@@ -7409,6 +7409,28 @@ let $filtered := function($name, $scope) {
       exists($scope//VariableDeclarator[VariableId/@Name = $name]/*[2]/descendant-or-self::MethodCall[@MethodName = 'filter']
           [*[1]/descendant-or-self::MethodCall[@MethodName = ('stream', 'parallelStream')]]
         | $scope//MethodCall[@MethodName = 'removeIf'][*[1][self::VariableAccess][@Name = $name]])
+    },
+    $operands := function($e, $self) {
+      if ($e[self::InfixExpression][@Operator = '||']) then $e/* ! $self(., $self) else $e },
+    $sizeOf := function($e) {
+      $e/self::MethodCall[@MethodName = 'size'][ArgumentList/@Size = 0]/*[1]/self::VariableAccess/@Name },
+    $measured := function($a, $b, $at) {
+      some $check in $at/ancestor-or-self::*[parent::Block]/preceding-sibling::IfStatement satisfies (
+        exists($check/*[2]/(self::Block/*[last()] | self::*)[self::ReturnStatement or self::ThrowStatement
+          or self::ContinueStatement or self::BreakStatement])
+        and (some $test in $operands($check/*[1], $operands)[self::InfixExpression[@Operator = '!=']] satisfies
+          ($sizeOf($test/*[1]) = $a and $sizeOf($test/*[2]) = $b
+           or $sizeOf($test/*[1]) = $b and $sizeOf($test/*[2]) = $a))
+        and (let $body := $at/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][last()] return
+          (every $name in ($a, $b) satisfies
+             exists($body//(FormalParameter | LocalVariableDeclaration/VariableDeclarator)/VariableId[@Name = $name]))
+          and (every $use in $body//(VariableAccess | FieldAccess)[@Name = ($a, $b)]
+                 [(. >> $check and empty(ancestor::* intersect $check))
+                  or exists(ancestor::LambdaExpression) or exists(ancestor::AnonymousClassDeclaration)]
+               satisfies (exists($use/parent::ForeachStatement) or exists($use/parent::ReturnStatement)
+                 or exists($use/parent::MethodCall
+                      [@MethodName = ('size', 'get', 'isEmpty', 'contains', 'indexOf', 'stream', 'forEach', 'toArray')]
+                      [*[1] is $use])))))
     }
 return
 //ForStatement[ForInit//VariableId]
@@ -7425,7 +7447,8 @@ return
            [ArgumentList/*[1][self::VariableAccess][@Name = $index]]/*[1][self::VariableAccess]/@Name[. != $name])
      return exists($name) and $filtered($name, $scope)
        and (some $other in $others satisfies not($filtered($other, $scope)
-         or exists($scope//VariableDeclarator[VariableId/@Name = $other]/*[2]//VariableAccess[@Name = $name])))]
+         or exists($scope//VariableDeclarator[VariableId/@Name = $other]/*[2]//VariableAccess[@Name = $name])
+         or $measured($name, $other, $loop)))]
 ]]></value>
       </property>
     </properties>

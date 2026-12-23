@@ -140,7 +140,7 @@ function importsFor(
         rebased ?? (module === undefined ? undefined : importSpecifier(project, target, module));
       return next === undefined
         ? []
-        : [node.getText().replace(node.moduleSpecifier.getText(), `'${next}'`)];
+        : [node.getText().replace(node.moduleSpecifier.getText(), () => `'${next}'`)];
     });
 }
 

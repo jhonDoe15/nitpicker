@@ -8,6 +8,8 @@ const CONFIG_FILE = /^application(?:-(.+))?\.(properties|ya?ml)$/;
 const MAIN_FILES = ['application.properties', 'application.yml', 'application.yaml'];
 const PROFILE_SEPARATORS = /[,|&!() ]/;
 const SOURCE_EXTENSIONS = ['.java', '.kt'];
+const JPA_RUNTIME_JAR =
+  /(?:^|[\\/])(?:hibernate-core(?:-jakarta)?|hibernate-entitymanager|datanucleus-api-jpa|spring-data-jpa|eclipselink|openjpa(?:-all)?|org\.eclipse\.persistence\.jpa)[-_]\d[^\\/]*\.jar$/u;
 const PERSISTENCE_IMPORT = /^\s*import\s+(?:jakarta|javax)\.persistence\./m;
 
 export function stripBracketsAndQuotes(text: string): string {
@@ -117,7 +119,18 @@ function sourceFiles(directory: string): string[] {
   );
 }
 
-export function usesJpa(projectRoot: string, sourceRoots: readonly string[]): boolean {
+export function runsJpa(classpath: readonly string[]): boolean {
+  return classpath.length === 0 || classpath.some((entry) => JPA_RUNTIME_JAR.test(entry));
+}
+
+export function usesJpa(
+  projectRoot: string,
+  sourceRoots: readonly string[],
+  classpath: readonly string[] = [],
+): boolean {
+  if (!runsJpa(classpath)) {
+    return false;
+  }
   return sourceRoots.some((root) =>
     sourceFiles(path.join(projectRoot, root)).some((file) =>
       PERSISTENCE_IMPORT.test(readText(file) ?? ''),

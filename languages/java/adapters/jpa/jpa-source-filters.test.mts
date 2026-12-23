@@ -134,6 +134,13 @@ describe('dropInheritedVersions in a Git checkout', () => {
     return { projectRoot: root, sourceRoots: SOURCE_ROOTS };
   }
 
+  it('keeps a finding whose reported file is a folder', () => {
+    const root = project({ 'Order.java/Order.java': '' });
+    const onFolder = { ...finding, path: 'src/main/java/Order.java' };
+
+    expect(dropInheritedVersions([onFolder], options(root))).toEqual([onFolder]);
+  });
+
   it('looks for the superclass in the checkout, not in ignored folders or nested checkouts', () => {
     const hidden = gitCheckout(
       {

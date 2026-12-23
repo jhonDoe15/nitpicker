@@ -4,6 +4,7 @@ import { routeOf, routed, run } from '../test-support/facts.mts';
 import type { Loose } from '../test-support/loose-facts.mts';
 import {
   argument,
+  callSegment,
   file,
   fn,
   klass,
@@ -90,8 +91,8 @@ describe('class-load effects in Kotlin: what is reported', () => {
       ['java.net.Socket'],
       call('Socket', [], { arguments: args('"h"', '80') }),
     ],
-    ['a file a constructor opens', ['java.io.File'], call('readText', [segment('File', true)])],
-    ['a default import', [], call('start', [segment('ProcessBuilder', true, args('"git"'))])],
+    ['a file a constructor opens', ['java.io.File'], call('readText', [callSegment('File')])],
+    ['a default import', [], call('start', [callSegment('ProcessBuilder', args('"git"'))])],
     [
       'a system property write',
       [],
@@ -100,12 +101,12 @@ describe('class-load effects in Kotlin: what is reported', () => {
     [
       'a factory chain',
       [],
-      call('addShutdownHook', [segment('Runtime'), segment('getRuntime', true)]),
+      call('addShutdownHook', [segment('Runtime'), callSegment('getRuntime')]),
     ],
     [
       'a coroutine scope that launches',
       ['kotlinx.coroutines.CoroutineScope'],
-      call('launch', [segment('CoroutineScope', true, args('Dispatchers.IO'))]),
+      call('launch', [callSegment('CoroutineScope', args('Dispatchers.IO'))]),
     ],
     [
       'an imported exit',
@@ -115,7 +116,7 @@ describe('class-load effects in Kotlin: what is reported', () => {
     [
       'a builder that is built',
       ['java.net.http.HttpClient'],
-      call('send', [segment('HttpClient'), segment('newBuilder', true), segment('build', true)]),
+      call('send', [segment('HttpClient'), callSegment('newBuilder'), callSegment('build')]),
     ],
     [
       'a top-level timer written in full',
@@ -145,19 +146,19 @@ describe('class-load effects in Kotlin: what is reported', () => {
     [
       'a task the common pool runs',
       ['java.util.concurrent.ForkJoinPool'],
-      call('submit', [segment('ForkJoinPool'), segment('commonPool', true)]),
+      call('submit', [segment('ForkJoinPool'), callSegment('commonPool')]),
     ],
     [
       'a task a scheduled pool schedules',
       ['java.util.concurrent.Executors'],
-      call('schedule', [segment('Executors'), segment('newScheduledThreadPool', true)]),
+      call('schedule', [segment('Executors'), callSegment('newScheduledThreadPool')]),
     ],
     [
       'a task a single scheduled executor schedules',
       ['java.util.concurrent.Executors'],
       call('scheduleAtFixedRate', [
         segment('Executors'),
-        segment('newSingleThreadScheduledExecutor', true),
+        callSegment('newSingleThreadScheduledExecutor'),
       ]),
     ],
   ])('reports %s', (_, paths, item) => {
@@ -170,22 +171,22 @@ describe('class-load effects in Kotlin: what is reported', () => {
         name: 'pool',
         owner: 'Clients',
         local: false,
-        init: [segment('HikariDataSource', true)],
+        init: [callSegment('HikariDataSource')],
       },
       { name: 'source', owner: 'Clients', local: false, type: 'DataSource' },
       {
         name: 'ok',
         owner: 'Clients',
         local: false,
-        init: [segment('OkHttpClient'), segment('Builder', true), segment('build', true)],
+        init: [segment('OkHttpClient'), callSegment('Builder'), callSegment('build')],
       },
     ];
     const context = { kind: 'object', owner: 'Clients', member: 'page' };
     const loads = [
       call('connection', [segment('source')], { call: false, context }),
-      call('execute', [segment('ok'), segment('newCall', true)], { context }),
+      call('execute', [segment('ok'), callSegment('newCall')], { context }),
       call('connection', [segment('pool')], { call: false, context }),
-      call('connection', [segment('load', true)], { call: false, context }),
+      call('connection', [callSegment('load')], { call: false, context }),
     ];
     const findings = findingsOf({
       imports: imports(
@@ -251,12 +252,12 @@ describe('class-load effects in Kotlin: what is left alone', () => {
     ['a regex', [], call('Regex', [], { arguments: args('"[a-z]"') })],
     ['a property read', [], call('getProperty', [segment('System')])],
     ['an environment read, which detekt owns', [], call('getenv', [segment('System')])],
-    ['a thread start, which detekt owns', [], call('start', [segment('Thread', true)])],
+    ['a thread start, which detekt owns', [], call('start', [callSegment('Thread')])],
     ['thread { }, which detekt owns', ['kotlin.concurrent.thread'], call('thread')],
     [
       'Runtime.exec, which detekt owns',
       [],
-      call('exec', [segment('Runtime'), segment('getRuntime', true)]),
+      call('exec', [segment('Runtime'), callSegment('getRuntime')]),
     ],
     ['a socket that does not connect yet', ['java.net.Socket'], call('Socket')],
     [

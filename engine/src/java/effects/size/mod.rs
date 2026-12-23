@@ -1,6 +1,7 @@
 mod across;
 mod calls;
 mod fill;
+mod mybatis;
 mod probe;
 mod sources;
 
@@ -67,11 +68,14 @@ pub struct Sizes<'a> {
     program: &'a Program,
     steps: Cell<usize>,
     places: OnceCell<across::Places>,
+    roots: Vec<String>,
+    mappers: OnceCell<mybatis::Mappers>,
 }
 
 impl<'a> Sizes<'a> {
-    pub fn new(program: &'a Program) -> Sizes<'a> {
-        Sizes { program, steps: Cell::new(0), places: OnceCell::new() }
+    pub fn new(program: &'a Program, roots: Vec<String>) -> Sizes<'a> {
+        let (steps, places, mappers) = (Cell::new(0), OnceCell::new(), OnceCell::new());
+        Sizes { program, steps, places, roots, mappers }
     }
 
     pub fn of(&self, flow: &Rc<MethodFlow>, value: Option<Sources<'_>>) -> Size {

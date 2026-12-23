@@ -13,14 +13,26 @@ import { withGroupedTestCalls } from './floods/ignored-result-floods.mts';
 import { errorProneChecks } from './checks/checks-docs.mts';
 import type { ErrorProneChecks } from './checks/checks-shape.mts';
 import { callUntyped } from '../typed/java-values.mts';
-import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { attempt } from '../../../../shared/values/attempt/attempt.mts';
+import {
+  fieldOf,
+  fieldsOf,
+  listOf,
+  messageOf,
+  parseJson,
+  textOf,
+  textsOf,
+} from '../../../../shared/values/readers.mts';
 import { withEngineDiagnostics } from '../../builds/errorprone/engine-diagnostics.mts';
 import { crashNotes, splitCrashes } from './crashes/error-prone-crashes.mts';
 import { projectRelative, toolError } from './crashes/error-prone-places.mts';
 import type { OpenFinding as Finding } from '../../../../shared/values/findings.mts';
 import { isInOutsideRoot } from '../../builds/paths/outside-roots.mts';
 
-type ReportContext = Readonly<Record<string, unknown>> & { readonly reportRoot: string };
+type ReportContext = Readonly<Record<string, unknown>> & {
+  readonly reportRoot: string;
+  readonly declarations?: DeclarationCache;
+};
 type Placement = {
   readonly roots: readonly string[];
   readonly lintedRoots: readonly string[];
@@ -31,16 +43,6 @@ type Placement = {
 const ERROR_PRONE_REPORT = 'errorprone.json';
 const SENTENCE_END = /[.?!:]$/u;
 const LISTED_OUTSIDE_FILES = 5;
-const declarationsOfRun = new WeakMap<object, DeclarationCache>();
-
-function declarationsFor(modules: unknown): DeclarationCache {
-  if (typeof modules !== 'object' || modules === null) {
-    return new Map();
-  }
-  const kept: DeclarationCache = declarationsOfRun.get(modules) ?? new Map();
-  declarationsOfRun.set(modules, kept);
-  return kept;
-}
 
 function guavaRead(manifest: unknown, testRoots: readonly string[]): (file: string) => boolean {
   return (file) => fieldOf(manifest, inRoots(file, testRoots) ? 'testGuava' : 'guava') !== false;
@@ -58,18 +60,14 @@ function placementOf(context: ReportContext): Placement {
   };
 }
 
-export function readErrorProneFindings(context: ReportContext): Finding[] {
-  const reportPath = path.join(context.reportRoot, ERROR_PRONE_REPORT);
-  if (!existsSync(reportPath)) {
-    return [toolError('missing-report', `Error Prone wrote no report at ${reportPath}.`)];
-  }
-  const placement = placementOf(context);
+function reportedFindings(
+  written: unknown,
+  context: ReportContext,
+  placement: Placement,
+): Finding[] {
   const manifest = context['manifest'];
   const testRoots = textsOf(fieldOf(manifest, 'testSourceRoots'));
-  const report = withEngineDiagnostics(
-    JSON.parse(readFileSync(reportPath, 'utf8')),
-    context.reportRoot,
-  );
+  const report = withEngineDiagnostics(written, context.reportRoot);
   const readSource = sourceReader(context.reportRoot);
   const { diagnostics, crashes, enumsReported } = splitCrashes(report, readSource);
   const checks = errorProneChecks();
@@ -77,7 +75,7 @@ export function readErrorProneFindings(context: ReportContext): Finding[] {
   const reportRoots = projectReportRoots(context.reportRoot, context['modules']);
   const ingested = callUntyped(
     ingestErrorProne,
-    withoutFluentReturns(exempted, reportRoots, declarationsFor(context['modules'])),
+    withoutFluentReturns(exempted, reportRoots, context.declarations ?? new Map()),
     {
       resolvePath: (file: string) => lintedPath(file, placement),
       guava: guavaRead(manifest, testRoots),
@@ -93,6 +91,19 @@ export function readErrorProneFindings(context: ReportContext): Finding[] {
     ...(placement.outside.size === 0 ? [] : [unmappedError(placement.outside, placement.roots)]),
     ...crashNotes(crashes, placement.roots, enumsReported),
   ];
+}
+
+export function readErrorProneFindings(context: ReportContext): Finding[] {
+  const reportPath = path.join(context.reportRoot, ERROR_PRONE_REPORT);
+  if (!existsSync(reportPath)) {
+    return [toolError('missing-report', `Error Prone wrote no report at ${reportPath}.`)];
+  }
+  const written = attempt(() => parseJson(readFileSync(reportPath, 'utf8')));
+  if (!written.ok) {
+    const reason = messageOf(written.error);
+    return [toolError('unreadable-report', `Cannot read ${reportPath}: ${reason}`)];
+  }
+  return reportedFindings(written.value, context, placementOf(context));
 }
 
 function unmappedError(outside: ReadonlySet<string>, roots: readonly string[]): Finding {

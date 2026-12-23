@@ -60,13 +60,13 @@ export function cachedDeferredKeepsFailure(scanned: Scanned): Ruled[] {
   return scopesOf(code).flatMap((scope) => {
     const text = code.slice(scope.body.open, scope.body.end);
     return scope.properties
-      .filter((property) =>
-        lazyAttempt(code, property)
-          ? true
-          : property.kind === 'var' &&
+      .filter(
+        (property) =>
+          lazyAttempt(code, property) ||
+          (property.kind === 'var' &&
             HOLDER_TYPE.test(property.text) &&
             cachesAttempt(text, property.name) &&
-            !resetsOnFailure(code, scope, property.name),
+            !resetsOnFailure(code, scope, property.name)),
       )
       .map((property) => ({ rule: CACHED_DEFERRED_KEEPS_FAILURE, offset: property.offset }));
   });
