@@ -395,12 +395,12 @@ describe('writes in start hooks', () => {
     expect(check(files, once, handed)).toEqual(markers(handed));
   });
 
-  it('recognises a @PostConstruct bean method, nothing else', () => {
-    const once: Probe[] = [['write', 'Orchard.java', 'stocked = "x"']];
-    const notHooks: Probe[] = [
-      ['write', 'Orchard.java', 'aftwards = "y"'],
+  it('recognises a @PostConstruct bean method and a plugin start method, nothing else', () => {
+    const once: Probe[] = [
+      ['write', 'Orchard.java', 'stocked = "x"'],
       ['write', 'Mimic.java', 'gear = "on"'],
     ];
+    const notHooks: Probe[] = [['write', 'Orchard.java', 'aftwards = "y"']];
 
     expect(check(HOOKSET, once, notHooks)).toEqual(markers(notHooks));
   });

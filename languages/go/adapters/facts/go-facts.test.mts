@@ -269,4 +269,31 @@ describe('Go facts', () => {
     });
     expect(allowed.map(({ rule }) => rule)).toEqual(['doc-comment-content']);
   });
+
+  it('gives a type doc comment 20 lines and another one 10', () => {
+    const lines = (count: number) =>
+      Array.from({ length: count }, (_, at) => `Line ${String(at)}.`);
+    const comment = (name: string, count: number, kind?: 'type') => ({
+      file: 'cart/cart.go',
+      line: 2,
+      name,
+      lines: lines(count),
+      ...(kind === undefined ? {} : { kind }),
+    });
+    const report = {
+      files: [file('cart/cart.go')],
+      definitions: [],
+      usages: [],
+      tests: [],
+      docComments: [
+        comment('Cart', 20, 'type'),
+        comment('Store', 21, 'type'),
+        comment('Total', 11),
+      ],
+    };
+
+    const findings = goFactFindings(goFacts(report, { module: 'shop' }));
+
+    expect(findings.map(({ symbol }) => symbol)).toEqual(['Store', 'Total']);
+  });
 });

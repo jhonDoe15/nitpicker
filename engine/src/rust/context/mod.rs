@@ -10,7 +10,7 @@ use crate::engine::report::{self, Reason};
 use crate::engine::source::SourceFile;
 use crate::engine::{self, Language};
 use crate::rust::Rust;
-use crate::rust::structure::TestModules;
+use crate::rust::test_modules::TestModules;
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
 

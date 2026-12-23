@@ -15,6 +15,13 @@
          [not(ancestor::LambdaExpression[1]/parent::ArgumentList/parent::MethodCall
                 [@MethodName = ('schedule', 'scheduleAtFixedRate', 'scheduleWithFixedDelay')])]
        | $scope//MethodReference[@MethodName = 'complete'][*[1][self::VariableAccess[@Name = $name]]])
+     and not(every $complete in
+         $scope//(MethodCall[@MethodName = 'complete'][*[1][self::VariableAccess[@Name = $name]]]
+                  | MethodReference[@MethodName = 'complete'][*[1][self::VariableAccess[@Name = $name]]])
+       satisfies $complete[self::MethodCall][ArgumentList[count(*) = 1]/NullLiteral]
+         /ancestor::LambdaExpression[1][LambdaParameterList[not(*)]]
+         [not(Block) or Block[count(*) = 1]]
+         /parent::ArgumentList[count(*) = 1]/parent::MethodCall[@MethodName = 'stop'])
      and not(
        $scope//MethodCall
          [@MethodName = ('completeExceptionally', 'cancel', 'obtrudeException', 'orTimeout', 'completeOnTimeout')]

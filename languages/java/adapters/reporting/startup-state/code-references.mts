@@ -59,14 +59,14 @@ export function classLiterals(
   return literals;
 }
 
-/** Every word of every source file under the roots that is not Java, read once. */
+/** Every word of every source file under the roots that is not Java or `play.plugins`, read once. */
 export function otherWords({ projectRoot, sourceRoots }: IndexRoots): Set<string> {
   const files = new Set(
     sourceRoots.flatMap((root) => projectFilesUnder(path.resolve(projectRoot, root))),
   );
   return new Set(
     [...files]
-      .filter((file) => !file.endsWith('.java'))
+      .filter((file) => !file.endsWith('.java') && path.basename(file) !== 'play.plugins')
       .flatMap((file) => [...readFileSync(file, 'utf8').matchAll(WORD)].map(([word]) => word)),
   );
 }
