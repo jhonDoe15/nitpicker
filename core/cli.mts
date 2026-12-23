@@ -49,6 +49,8 @@ import { diskHint } from '../shared/messages/disk/disk-hint.mts';
 import { withRunLanguages } from './languages/language-table.mts';
 import { withProjectLanguage } from './configuration/project-language/project-languages.mts';
 import { typescriptRuntime } from './languages/typescript-runtime.mts';
+import { assertEnvironmentSettings } from './configuration/environment/environment-settings.mts';
+import { misnamedConfigNotes } from './configuration/environment/misnamed-config.mts';
 import { runMemoryEnvironment } from '../shared/processes/memory/available-memory.mts';
 
 export function runCli(options: CliInput = {}): ExitCode {
@@ -148,6 +150,7 @@ export function runProjectOf(
 }
 
 function runConfigured(configured: ConfiguredCli): ExitCode {
+  assertEnvironmentSettings(configured.environment);
   const cli = withRunListings(configured);
   const target = resolveRunTarget({ ...cli, missingPathHint, noProjectAdvice });
   const currentProjectRoot = textOf(target.currentProjectRoot);
@@ -156,6 +159,7 @@ function runConfigured(configured: ConfiguredCli): ExitCode {
       ? realpathSync(cli.workingDirectory ?? process.cwd())
       : undefined;
   const scoped: ConfiguredCli = { ...cli, scope: target.scope, currentFolder };
+  writeNotes(cli.stderr, misnamedConfigNotes(currentProjectRoot));
   const monorepo: { readonly exitCode?: ExitCode; readonly extraCli?: object } = runMonorepo({
     cli: scoped,
     currentProjectRoot,

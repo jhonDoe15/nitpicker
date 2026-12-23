@@ -3,6 +3,10 @@ import { appendAll } from '../lists/lists.mts';
 
 export type Fields = Readonly<Record<string, unknown>>;
 
+export function withoutByteOrderMark(text: string): string {
+  return text.startsWith('\uFEFF') ? text.slice(1) : text;
+}
+
 export function parseJson(text: string): unknown {
   return JSON.parse(text);
 }

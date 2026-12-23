@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
+import { misnamedConfigNotes } from '../environment/misnamed-config.mts';
 import { GIT_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
@@ -84,5 +85,6 @@ function noProjectMessage(
     detected === undefined
       ? `For a Java, Kotlin, Python or Go project, create ${CONFIG_FILE_NAME} with its preset, for example {"preset": "java"}.`
       : `The current folder has ${detected.file}: create ${CONFIG_FILE_NAME} with {"preset": "${detected.preset}"} (or run nitpicker init).`;
-  return `No package.json or ${CONFIG_FILE_NAME} found ${where}. ${advice}`;
+  const misnamed = misnamedConfigNotes(current).map((note) => ` ${note}`);
+  return `No package.json or ${CONFIG_FILE_NAME} found ${where}. ${advice}${misnamed.join('')}`;
 }

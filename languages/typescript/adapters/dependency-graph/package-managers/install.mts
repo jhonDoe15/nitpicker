@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { containedPath } from './contained-path.mts';
 import { installInvocation, isBerry } from './commands.mts';
+import { lockfilesOf } from './detect.mts';
 import type { ManagerAtRoot } from './commands.mts';
 import { TROUBLESHOOTING_ANCHORS } from '../../../../../shared/messages/troubleshooting.mts';
 import {
@@ -16,6 +17,7 @@ const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
 const INSTALL_TIMEOUT_MINUTES = 4;
 const MINUTE_MS = 60 * 1000;
 const COMMAND_NOT_FOUND_STATUS = 127;
+const NPM_CI_USAGE_ERROR = 'EUSAGE';
 const PLUGINS_KEY = /^plugins\s*:/mu;
 const FAILURE_PREFIX = 'Failed to install merge-base dependencies';
 
@@ -80,7 +82,24 @@ export function installDependencies(
       `${FAILURE_PREFIX}: this project uses ${packageManager.name}, which is not installed. ${installHint}`,
     );
   }
-  return { ok: result.error === undefined && result.status === 0, detail: failureDetail(result) };
+  const detail = failureDetail(result);
+  const ok = result.error === undefined && result.status === 0;
+  return { ok, detail: ok ? detail : (missingLockfileDetail(packageManager, detail) ?? detail) };
+}
+
+function missingLockfileDetail({ name, root }: ManagerAtRoot, detail: string): string | undefined {
+  const files = lockfilesOf(name);
+  if (
+    name !== 'npm' ||
+    !detail.includes(NPM_CI_USAGE_ERROR) ||
+    files.some((file) => existsSync(containedPath(root, file)))
+  ) {
+    return undefined;
+  }
+  return (
+    `the base has no lockfile (${files.join(' or ')}), and the base is installed from its lockfile only. ` +
+    'Commit the lockfile to the base branch, or compare with a base that has one.'
+  );
 }
 
 const NPM_10_PEER_CRASH = "reading 'edgesOut'";

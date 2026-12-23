@@ -31,6 +31,10 @@ const BERRY_LOCKFILE_VERSION_BY_YARN_2 = 4;
 const FIRST_BERRY_MAJOR = 2;
 const DEFAULT_BERRY_MAJOR = 3;
 
+export function lockfilesOf(manager: string): readonly string[] {
+  return LOCKFILE_ORDER.find(({ name }) => name === manager)?.files ?? [];
+}
+
 function readProjectText(root: string, name: string): string {
   const file = containedPath(root, name);
   return existsSync(file) ? readFileSync(file, 'utf8') : '';

@@ -24,6 +24,7 @@ export const TROUBLESHOOTING_ANCHORS = {
   projectToolConfigMissing: 'a-project-tool-config-is-missing-or-broken',
   staleCache: 'a-stale-or-shared-cache',
   cachePublishFails: 'cache-publish-fails',
+  cacheFolderUnwritable: 'the-cache-folder-cannot-be-written',
   analyzerTimeout: 'an-analyzer-times-out',
   analyzerCrashed: 'an-analyzer-crashes',
   runStopped: 'a-run-crashes-or-stops-partway',

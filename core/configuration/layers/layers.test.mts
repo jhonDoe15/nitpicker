@@ -25,6 +25,12 @@ describe('reading a config and what it extends', () => {
     ]);
   });
 
+  it('reads a config saved with a byte order mark', () => {
+    const root = repository({ 'web/nitpicker.config.json': '\uFEFF{"preset":"typescript"}' });
+
+    expect(layersOf(root, 'web').map(({ config }) => config)).toEqual([{ preset: 'typescript' }]);
+  });
+
   it('puts the most shared config first and follows chains', () => {
     const root = repository({
       'base.json': '{"base":"origin/main"}',
