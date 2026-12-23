@@ -6,6 +6,7 @@ import type { ConventionDefinition, StyleFactory } from '../conventions/typed/co
 import type { CheckCli } from '../cli-context.mts';
 import type { InitProject } from '../init/init-types.mts';
 import type { FixOutcome, FixSettings, PresetRule } from '../fix/typed/fix-types.mts';
+import type { DoctorCheck, DoctorProject } from '../doctor/doctor-types.mts';
 
 /** Notices about a change that a language adds to the report. */
 export type ChangeNotices = (changedFiles: readonly string[]) => readonly string[];
@@ -28,6 +29,7 @@ export type LanguageEntry = {
   readonly conventions?: (preset: string) => LanguageConventions;
   readonly commands?: Readonly<Record<string, (cli: CheckCli) => number>>;
   readonly recipes?: readonly unknown[];
+  readonly doctor?: (project: DoctorProject) => readonly DoctorCheck[];
   readonly describeProject?: (projectRoot: string) => InitProject;
   readonly headFacts?: (projectRoot: string, config: NitpickerConfig, host: object) => object;
 };

@@ -7,10 +7,12 @@ import { fixTypeScript } from './fix/typescript-fix.mts';
 import { configuredAnalyzers, javascriptAnalyzers } from './preset/diff/configured-analyzers.mts';
 import { withOwnTypecheckProgram } from './preset/diff/memory-scales.mts';
 import { outsideRootsNotices } from './preset/notices/outside-roots-notice.mts';
+import { typescriptDoctor } from './doctor/typescript-doctor.mts';
 
 const JAVASCRIPT = 'javascript';
 
 export const entry: LanguageEntry = {
+  doctor: typescriptDoctor,
   analyzers: (config, environment) =>
     analyzersOf(
       config.preset === JAVASCRIPT
