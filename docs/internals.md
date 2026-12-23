@@ -677,11 +677,12 @@ defect, and their thresholds are explicit here.
 ## Engine call sites (`engine/src/context/calls/`)
 
 What every caller does around each call, for rules that judge an interface from all of its callers.
-`nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--packages <file>] [--tests <list>]
-[--entries <list>]` reads TypeScript and JavaScript (Java and Rust follow, #4998). `--files` must list every source file
-of the project: a caller in a file that is not listed cannot be seen. `--packages` is the file the code model takes,
-`--tests` lists the test files and `--entries` the files whose exports a framework or a tool calls by name. The output
-is the engine header with `handBacks`, then `language`, `functions` and `library`.
+`nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java]
+[--tests <list>] [--entries <list>]` reads TypeScript and JavaScript (the default) or Java (Rust follows, #4998).
+`--files` must list every source file of the project: a caller in a file that is not listed cannot be seen.
+`--tests` lists the test files and `--entries` the files whose functions a framework or a tool calls by name. The output
+is the engine header with `handBacks`, then `language`, `functions` and `library`. TypeScript also takes `--packages`,
+the file the code model takes. Java is described under [Java call sites](#java-call-sites); the fields below are shared.
 
 - `functions`: function declarations and functions held by a variable. Methods of classes and objects are not listed.
   Each is `{ file, line, name, exported, params, returnType, asynchronous, incomplete, calls }`. `params` holds
@@ -718,6 +719,32 @@ it; `awaited` tells them apart. Pass such files with `--entries`.
 
 `evals/rule-proof/call-sites/oracle.mts <project> <files> <facts>` checks the answers against the TypeScript compiler:
 every reference the compiler resolves to a function with a complete caller list must be one of its calls.
+
+### Java call sites
+
+Java takes `--published <list>` (files whose public and protected methods code outside the project may call),
+`--other <list>` (files that are not Java sources but can name a method: Kotlin, XML, templates, properties),
+`--library <list>` (package or class name prefixes to limit `library` to) and the compile's `--classpath`,
+`--module-path`, `--release`, `--source` and `--lombok` flags. The JDK is read from `JAVA_HOME`.
+
+- `functions`: the methods of classes, interfaces, enums and records. Constructors are not listed. `name` is
+  `Outer.Inner.method`, `exported` is a public or protected method, `rest` marks a varargs parameter and `returnType`
+  is `null` for `void`, and its `shared` means the simple type name is written more than once in the sources.
+  `asynchronous` is a method returning a future; its calls carry no `catch`. `awaited` is always `false`.
+- `incomplete` reasons: `overrides` (also an interface that only a subclass adds), `overridden`, `unknown supertype`,
+  `annotated` (any annotation but nullness, deprecation and similar markers), `published`, `called by a framework or
+  tool` (`main`, serialization methods, JUnit 3 tests, `--entries` and non-private methods of a class with a framework annotation),
+  `used by a record pattern`, `bean accessor` (a public getter or setter), `used as a value` (a method reference), `named in a string`, `named in
+  another file`, `named by a file that was not read`, `a call to it does not resolve` and `only tests call it`.
+- `library`: resolved calls of methods and constructors that are not in the sources: `package`, `member`
+  (`Class.method`, or the class for a constructor) and `constructs`. Calls that do not resolve are not listed.
+
+Known limits: reflection by a name built at run time, calls from annotation processor output and from files that are
+listed neither in `--files` nor in `--other` are not seen.
+
+`evals/rule-proof/call-sites/oracle-java.mts <classes> <facts>` checks the answers against the invoke instructions of
+the compiled classes (compile with `-g`): every instruction that calls a method with a complete caller list must be one
+of its calls, and every listed call must have an instruction.
 
 ## Engine code model (`engine/src/context/`)
 
