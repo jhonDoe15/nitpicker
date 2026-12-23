@@ -386,3 +386,10 @@ fn a_close_that_reaches_an_overridden_stop_hook_is_not_reported() {
         ["ExternalWorker.java:13", "Plain.java:14", "Plain.java:8", "Workers.java:26", "Workers.java:32"]
     );
 }
+
+/// Putting back a value saved from the same state, after the test redirected it, is not reported; the redirect is
+/// (#4099). A value saved from other state or another property key, or with no redirect in between, is still reported.
+#[test]
+fn restoring_a_saved_value_is_not_reported_as_the_leak() {
+    assert_eq!(lines_of("GlobalStateLeakInTest", "restores"), [15, 25, 26, 33, 35, 41, 42, 44, 45]);
+}

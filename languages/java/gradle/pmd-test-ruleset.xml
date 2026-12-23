@@ -257,6 +257,27 @@ let $typeOf := function($n) {
         or (pmd-java:typeIs('java.security.Security') and ../@MethodName = ('addProvider', 'insertProviderAt'))
         or (pmd-java:typeIs('javax.net.ssl.HttpsURLConnection')
             and ../@MethodName = ('setDefaultSSLSocketFactory', 'setDefaultHostnameVerifier'))]) },
+    $stateRead := function($n) {
+      let $name := string(($n/@MethodName, $n/@Name)[1])
+      return if ($n/self::FieldAccess) then $familyOf($n)
+             else if ($n/self::MethodCall[matches(@MethodName, '^get([A-Z]|$)')]) then
+               concat($typeOf($n), '.',
+                      if ($typeOf($n) = 'System' and $name = 'getProperty') then 'property'
+                      else concat(lower-case(substring($name, 4, 1)), substring($name, 5)))
+             else '' },
+    $putsBack := function($n) {
+      some $value in $n/self::MethodCall/ArgumentList/*[last()][self::VariableAccess] satisfies
+        (some $method in $n/ancestor::MethodDeclaration[1] satisfies
+          (some $saved in $method//LocalVariableDeclaration/VariableDeclarator[VariableId/@Name = $value/@Name]
+           satisfies
+             (empty($method//AssignmentExpression/*[1][self::VariableAccess[@Name = $value/@Name]])
+              and $stateRead($saved/*[2]) = $familyOf($n)
+              and (some $redirect in $method//MethodCall[. >> $saved][. << $n]
+                   satisfies ($familyOf($redirect) = $familyOf($n)
+                              and (not($familyOf($n) = 'System.property')
+                                   or (string($redirect/ArgumentList/*[1]/@Image) = string($n/ArgumentList/*[1]/@Image)
+                                       and string($saved/*[2]/ArgumentList/*[1]/@Image)
+                                           = string($n/ArgumentList/*[1]/@Image)))))))) },
     $project := function($n) {
       let $type := $typeOf($n),
           $unit := $n/ancestor::CompilationUnit,
@@ -322,6 +343,7 @@ return
        }
    return not(
      exists(ancestor::* intersect $sites)
+     or $putsBack($change)
      or exists(ancestor::MethodDeclaration[@Name = 'main'][pmd-java:modifiers() = 'static'])
      or (exists(self::FieldAccess/parent::AssignmentExpression[@Operator = '=']
                   [*[2][self::NumericLiteral or self::NullLiteral or self::BooleanLiteral]])
