@@ -1,0 +1,28 @@
+{
+  "issue": 4995,
+  "language": "java",
+  "rules": [
+    "foreign-state-decision"
+  ],
+  "expect": "Reports two functions outside a class that answer the same question from its state. Queries that are the intended interface of a cursor or parser stay silent.",
+  "cases": [
+    {
+      "name": "jsoup",
+      "kind": "sample",
+      "repo": "https://github.com/jhy/jsoup",
+      "commit": "d90d57521d931db7bf7ee464a4c0a1a9293db088",
+      "files": [
+        "src/main/java"
+      ]
+    },
+    {
+      "name": "commons-cli",
+      "kind": "sample",
+      "repo": "https://github.com/apache/commons-cli",
+      "commit": "dd32fcc838cc5f7ad19e9848d0fc964a6013b345",
+      "files": [
+        "src/main/java"
+      ]
+    }
+  ]
+}
