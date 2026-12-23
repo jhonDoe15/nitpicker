@@ -824,6 +824,15 @@ A helper is followed with the arguments of the call that reached it, so the same
 
 `--debug effects-sizes` writes `<output>.sizes.tsv`, one line per looped, streamed, saved or returned collection (class, method, line, site, answer, source, `whole` or `filtered`), and adds a `DataSizedCollection` row to the report for each `data` answer. A `loop` line answers for the collection the loop iterates, not for how many rounds it runs. It is there to check the answers and is not a rule of any preset. `engine/tests/effects_sizes.rs` runs each case of `engine/tests/fixtures/sizes/` with little and with much data and fails when a returned `data` collection does not grow or a `fixed` one does.
 
+## Helper index (`engine/src/helpers/`)
+
+`helpers --language java|rust|typescript` answers which functions have the same body, which file may call which, and which code writes a short function out inline. `--findings` prints the answers as findings (`helper-copy`, `helper-spelled`) for the proof tool. It is a fact for the reuse rules, not a rule of any preset.
+
+- A row is a top-level function or static method. Two rows are equal when the canonical near-duplicate tree of parameters and body is equal, with locals numbered, parameters in order and every free name replaced by the declaration it resolves to. `exact` says the written tokens are equal too, so no rewrite was needed. Rows with different asserted guard types or different written result types never group. Forwards, constants, field reads, `equals`/`hashCode`/`toString`, instance methods and generated code never group.
+- `may` is `yes` (with the import), `no` (`not-exported`, `not-visible`, `cycle`, `no-dependency`, `test-code`) or `unknown`. It is never `yes` without proof: an unresolved or aliased import on the way of a possible cycle, a Java module dependency that was not supplied, or a Rust module chain that is not open all give `unknown`.
+- Modules come from the `package.json` or `Cargo.toml` above each file, and from the folder before `src/` for Java. `--modules` replaces them with a JSON list of `{name, dir, dependencies, devDependencies, entries, aliases}`.
+- A match needs every parameter bound. `pure` says the argument holds no call or assignment, `ordered` that each parameter is read once in declaration order, `fits` that the argument's written type equals the parameter's (`null` when either is not written), and `callers` how many other files call the helper. A rule decides which of these it needs.
+
 ## TypeScript preset (`languages/typescript/`)
 
 - **Typed call tsconfig.** `runTypedCheckParts` (`languages/typescript/adapters/typed-engine/typed-checks.mts`) writes each project's tsconfig into the call's temporary folder with one entry per line. The compiler's `rootDir` defaults to that folder, so every file of the package gets a "not under 'rootDir'" program diagnostic, and its related information quotes the tsconfig line that lists the file: written on one line, that line is the whole tsconfig, and the program diagnostics the engine asks for when it opens the project grew to 12 MB on a 260-file package (#4410).

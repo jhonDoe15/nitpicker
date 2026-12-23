@@ -95,7 +95,7 @@ fn declared(file: &SourceFile, item: Node, unit: String, test_file: bool) -> Opt
             "function_item" if node != item => return None,
             _ => {}
         }
-        at = node.parent();
+        at = crate::engine::source::parent(node);
     }
     let parameters = item.child_by_field_name("parameters")?;
     instance |= named_children(parameters).iter().any(|child| child.kind() == "self_parameter");
@@ -107,7 +107,12 @@ fn declared(file: &SourceFile, item: Node, unit: String, test_file: bool) -> Opt
         instance,
         generic: item.child_by_field_name("type_parameters").is_some(),
         is_async: head.split_whitespace().any(|word| word == "async"),
-        wired: !attributes(file, item).iter().all(|mark| mark.starts_with("#[inline") || mark.starts_with("#[must_use") || mark.starts_with("#[doc") || mark.starts_with("#[allow")),
+        wired: !attributes(file, item).iter().all(|mark| {
+            mark.starts_with("#[inline")
+                || mark.starts_with("#[must_use")
+                || mark.starts_with("#[doc")
+                || mark.starts_with("#[allow")
+        }),
         identity: matches!(name.as_str(), "eq" | "hash" | "fmt" | "cmp"),
         generated: file.text.lines().take(5).any(|line| line.contains("@generated")),
         guard: None,

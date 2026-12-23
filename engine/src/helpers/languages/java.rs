@@ -1,14 +1,13 @@
 use super::Listing;
-use crate::helpers::{Declared, Source, Traits, Visibility};
 use crate::engine::source::{named_children, walk};
+use crate::helpers::{Declared, Source, Traits, Visibility};
 use crate::java::helpers::has_modifier;
 use std::collections::HashMap;
 use tree_sitter::Node;
 
 const IDENTITY: &[&str] = &["equals", "hashCode", "toString", "compareTo"];
 const QUIET: &[&str] = &["Nullable", "NotNull", "NonNull", "Nonnull", "SuppressWarnings", "Deprecated", "SafeVarargs"];
-const HOLDERS: &[&str] =
-    &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration"];
+const HOLDERS: &[&str] = &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration"];
 
 struct File<'t> {
     text: &'t str,
@@ -22,7 +21,7 @@ impl<'t> File<'t> {
 
     fn holder(&self, node: Node) -> (String, bool, bool) {
         let (mut names, mut public, mut interface) = (Vec::new(), true, false);
-        let mut at = node.parent();
+        let mut at = crate::engine::source::parent(node);
         while let Some(parent) = at {
             if HOLDERS.contains(&parent.kind()) {
                 if names.is_empty() {
@@ -31,7 +30,7 @@ impl<'t> File<'t> {
                 public &= has_modifier(parent, "public");
                 names.extend(parent.child_by_field_name("name").map(|name| self.of(name)));
             }
-            at = parent.parent();
+            at = crate::engine::source::parent(parent);
         }
         names.reverse();
         (names.join("."), public, interface)

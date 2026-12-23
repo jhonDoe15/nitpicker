@@ -3,7 +3,7 @@ use crate::helpers::{Declared, Reexport, Source, Traits, Visibility};
 use crate::typescript::structure::reuse::definitions::{self, Declared as Top};
 use crate::typescript::structure::reuse::{FileFacts, file_facts};
 use crate::typescript::{ParsedFile, with_tokens};
-use oxc_ast::ast::{BindingPattern, ClassElement, Expression, Function, TSTypeName, TSType};
+use oxc_ast::ast::{BindingPattern, ClassElement, Expression, Function, TSType, TSTypeName};
 use oxc_span::GetSpan;
 use std::collections::HashMap;
 
@@ -27,9 +27,8 @@ fn joined(folder: &str, specifier: &str) -> Option<String> {
 pub fn resolve(listing: &Listing, from: &str, specifier: &str) -> Option<String> {
     let folder = from.rsplit_once('/').map_or("", |(folder, _)| folder);
     let base = joined(folder, specifier)?;
-    let swapped = SWAPPED
-        .iter()
-        .filter_map(|(written, real)| base.strip_suffix(written).map(|stem| format!("{stem}{real}")));
+    let swapped =
+        SWAPPED.iter().filter_map(|(written, real)| base.strip_suffix(written).map(|stem| format!("{stem}{real}")));
     let extended = EXTENSIONS.iter().map(|extension| format!("{base}.{extension}"));
     let indexed = EXTENSIONS.iter().map(|extension| format!("{base}/index.{extension}"));
     std::iter::once(base.clone())
@@ -125,7 +124,9 @@ impl Found<'_> {
                 let holder = class.id.as_ref().map_or("default", |id| id.name.as_str());
                 for element in &class.body.body {
                     let ClassElement::MethodDefinition(method) = element else { continue };
-                    let Some(name) = method.key.static_name().and_then(|name| name.as_str().map(String::from)) else { continue };
+                    let Some(name) = method.key.static_name().and_then(|name| name.as_str().map(String::from)) else {
+                        continue;
+                    };
                     if method.r#static {
                         let unit = format!("{holder}.{name}");
                         self.function(unit, &name, &method.value, method.span.start);
@@ -182,7 +183,10 @@ fn link(listing: &Listing, source: &mut Source, facts: &FileFacts) {
         resolved.unwrap_or_else(|| specifier.to_string())
     };
     for import in &facts.imports {
-        let value = !import.type_only && !(import.default_name.is_none() && import.named.iter().all(|one| one.type_only) && import.namespace_name.is_none());
+        let value = !import.type_only
+            && !(import.default_name.is_none()
+                && import.named.iter().all(|one| one.type_only)
+                && import.namespace_name.is_none());
         let from = target(&import.specifier, value);
         let entries = import
             .default_name

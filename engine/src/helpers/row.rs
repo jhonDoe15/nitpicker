@@ -1,6 +1,6 @@
 use super::{Declared, Source, Traits, Visibility, tokens};
 use crate::near::canonical::canonical_tree;
-use crate::near::keys::{KeyMode, Bound, digest, key_of};
+use crate::near::keys::{Bound, KeyMode, digest, key_of};
 use crate::near::search::parse_tree;
 use crate::near::tree::{Node, Tree, contains, make, none, pre_order};
 use crate::near::units::{TreeNode, Unit};

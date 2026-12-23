@@ -12,7 +12,7 @@ use std::collections::{BTreeSet, HashMap};
 
 pub use group::{Group, groups};
 pub use languages::sources;
-pub use lookup::matches;
+pub use lookup::{Match, matches};
 pub use reach::{Answer, Modules, Reach};
 pub use row::{Row, rows};
 

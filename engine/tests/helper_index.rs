@@ -23,7 +23,11 @@ fn index(language: &str, extension: &str) -> Value {
     let mut listed = Vec::new();
     files(&project, "", extension, &mut listed);
     listed.sort();
-    let temporary = std::env::temp_dir().join(format!("helper-index-{}-{}", std::process::id(), RUNS.fetch_add(1, Ordering::Relaxed)));
+    let temporary = std::env::temp_dir().join(format!(
+        "helper-index-{}-{}",
+        std::process::id(),
+        RUNS.fetch_add(1, Ordering::Relaxed)
+    ));
     std::fs::create_dir_all(&temporary).expect("temporary folder");
     let (list, out) = (temporary.join("files"), temporary.join("out.json"));
     std::fs::write(&list, listed.join("\n")).expect("file list");

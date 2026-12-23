@@ -1,11 +1,13 @@
-use super::{Group, Index, Modules, Reach, Row, groups, matches, rows, sources};
+use super::{Answer, Group, Index, Match, Modules, Reach, Row, groups, matches, rows, sources};
 use crate::engine::report;
 use serde::Deserialize;
 use serde_json::json;
 
 const PASS: &str = "helpers";
 const LANGUAGES: &[&str] = &["java", "rust", "typescript"];
-const PROBE: &str = "helper-copy";
+const COPY: &str = "helper-copy";
+const SPELLED: &str = "helper-spelled";
+const ESTABLISHED: usize = 2;
 
 #[derive(Deserialize)]
 struct Ask {
@@ -24,7 +26,7 @@ fn read_json<Value: for<'de> Deserialize<'de> + Default>(path: Option<String>) -
     })
 }
 
-fn findings(rows: &[Row], groups: &[Group]) -> serde_json::Value {
+fn findings(rows: &[Row], groups: &[Group], matches: &[Match]) -> serde_json::Value {
     let row = |id: &str| rows.iter().find(|row| row.id == id);
     let mut found = Vec::new();
     for group in groups {
@@ -34,8 +36,18 @@ fn findings(rows: &[Row], groups: &[Group]) -> serde_json::Value {
         }
         for other in group.members.iter().filter(|id| **id != shared.id).filter_map(|id| row(id)) {
             let message = format!("Same body as `{}` in {}, which this file can call.", shared.name, shared.file);
-            found.push(json!({ "file": other.file, "rule": PROBE, "line": other.line, "column": 1, "message": message }));
+            found
+                .push(json!({ "file": other.file, "rule": COPY, "line": other.line, "column": 1, "message": message }));
         }
+    }
+    let fitting = |one: &&Match| {
+        let typed = one.arguments.iter().all(|argument| argument.fits != Some(false));
+        typed && one.callers >= ESTABLISHED && matches!(one.answer, Answer::Yes { .. })
+    };
+    for one in matches.iter().filter(fitting) {
+        let Some(helper) = row(&one.helper) else { continue };
+        let message = format!("Spells out `{}` of {}, which this file can call.", helper.name, helper.file);
+        found.push(json!({ "file": one.file, "rule": SPELLED, "line": one.line, "column": 1, "message": message }));
     }
     serde_json::Value::Array(found)
 }
@@ -69,6 +81,11 @@ pub fn run(args: &[String]) {
         .lines()
         .filter(|line| !line.trim().is_empty())
         .map(|line| line.replace('\\', "/"))
+        .map(|line| {
+            std::path::Path::new(&line)
+                .strip_prefix(&project)
+                .map_or(line.clone(), |relative| relative.to_string_lossy().replace('\\', "/"))
+        })
         .filter(|line| crate::context::command::inside(line))
         .collect();
     let modules: Modules = read_json::<Option<Modules>>(modules).unwrap_or_else(|| Modules::found(&project, &names));
@@ -85,10 +102,11 @@ pub fn run(args: &[String]) {
         })
         .collect();
     let matches = matches(&index, &rows, &reach);
+    let probed = probe.then(|| findings(&rows, &groups, &matches));
     let mut body =
         json!({ "language": language, "helpers": rows, "groups": groups, "matches": matches, "answers": asked });
-    if probe {
-        body = json!({ "findings": findings(&rows, &groups) });
+    if let Some(found) = probed {
+        body = json!({ "findings": found });
     }
     let output = report::facts(PASS, index.hand_backs, body);
     crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));

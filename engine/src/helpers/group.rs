@@ -1,5 +1,5 @@
-use super::{Answer, Reach, Row};
 use super::row::BodyShape;
+use super::{Answer, Reach, Row};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -35,7 +35,11 @@ fn group(members: &[&Row], reach: &Reach) -> Group {
         let answers: Vec<Call> = members
             .iter()
             .filter(|other| other.id != helper.id)
-            .map(|other| Call { from: other.id.clone(), helper: helper.id.clone(), answer: reach.ask(&other.file, helper) })
+            .map(|other| Call {
+                from: other.id.clone(),
+                helper: helper.id.clone(),
+                answer: reach.ask(&other.file, helper),
+            })
             .collect();
         let everyone = answers.iter().all(|call| matches!(call.answer, Answer::Yes { .. }));
         if everyone && shared.is_none() {
@@ -46,7 +50,7 @@ fn group(members: &[&Row], reach: &Reach) -> Group {
     Group { members: members.iter().map(|row| row.id.clone()).collect(), exact, shared, calls }
 }
 
-fn by_result<'r>(members: Vec<&'r Row>) -> Vec<Vec<&'r Row>> {
+fn by_result(members: Vec<&Row>) -> Vec<Vec<&Row>> {
     let written: BTreeSet<&str> = members.iter().filter_map(|row| result(row)).collect();
     if written.len() < 2 {
         return vec![members];
