@@ -3,7 +3,7 @@ import { readJavaDocTokens } from '../../doc-comments/java-doc-comments.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
 
 const ONE_STATEMENT = 'OneStatementPerLine';
-const STATEMENT_ENDS = /[;{}]$/u;
+const STATEMENT_ENDS = /[;{]$/u;
 
 function straySemicolonLines(source: string): Set<number> {
   const lines = new Set<number>();

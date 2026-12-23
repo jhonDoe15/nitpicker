@@ -13,6 +13,7 @@ class T {
     if (ip == 0xFF) {
       wait(5000);
     }
+    v = (ip) << 8 | (v & (0xFF)) | (v >> (8));
     return d + (v & 0xF0);
   }
 }
@@ -32,7 +33,8 @@ fn byte_shifts_and_byte_masks_are_not_magic() {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let text = std::fs::read_to_string(&out).expect("report");
+    let report: serde_json::Value = serde_json::from_str(&text).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let found: Vec<(u64, &str)> = report["findings"]
         .as_array()
@@ -45,5 +47,5 @@ fn byte_shifts_and_byte_masks_are_not_magic() {
         })
         .collect();
     let expected = [(7, "7"), (7, "0x3F"), (7, "0xFF"), (7, "4096"), (7, "12"), (7, "8"), (8, "16")];
-    assert_eq!(found, [&expected[..], &[(9, "0xFF"), (10, "5000"), (12, "0xF0")]].concat());
+    assert_eq!(found, [&expected[..], &[(9, "0xFF"), (10, "5000"), (12, "8"), (13, "0xF0")]].concat());
 }

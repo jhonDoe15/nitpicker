@@ -74,7 +74,11 @@ fn ignored(file: &SourceFile, literal: Node) -> bool {
 /// A shift by whole bytes, or a hex mask of whole bytes, is the bit layout itself. Mirrors the suppressions beside
 /// MagicNumber in `rules/checkstyle-main.xml`.
 fn bit_layout(file: &SourceFile, literal: Node) -> bool {
-    let Some(parent) = literal.up().filter(|parent| parent.kind() == "binary_expression") else { return false };
+    let mut operand = literal;
+    while let Some(group) = operand.up().filter(|parent| parent.kind() == "parenthesized_expression") {
+        operand = group;
+    }
+    let Some(parent) = operand.up().filter(|parent| parent.kind() == "binary_expression") else { return false };
     let text = file.text_of(literal);
     match parent.field("operator").map(|operator| file.text_of(operator)) {
         Some("<<" | ">>" | ">>>") => parent.field("right") == Some(literal) && BYTE_SHIFTS.contains(&text),
@@ -167,7 +171,8 @@ impl FileRule for MagicNumber {
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
         let (mut annotations, mut hash_codes, mut holders) = (HashMap::new(), HashMap::new(), HashMap::new());
         walk(file.tree.root_node(), |node| {
-            if !LITERALS.contains(&node.kind()) || in_annotation(&mut annotations, node) || ignored(file, node) || bit_layout(file, node) || in_hash_code(file, &mut hash_codes, node) {
+            let skipped = !LITERALS.contains(&node.kind()) || ignored(file, node) || bit_layout(file, node);
+            if skipped || in_annotation(&mut annotations, node) || in_hash_code(file, &mut hash_codes, node) {
                 return;
             }
             if matches!(holder(file, &mut holders, node), Holder::Constant) {

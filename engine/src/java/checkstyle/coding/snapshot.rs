@@ -7,13 +7,19 @@ pub fn taken_before(file: &SourceFile, value: Node, between: &[Node]) -> bool {
     let mut clock = false;
     let mut read = Vec::new();
     walk(value, |node| {
-        if node.kind() != "method_invocation" {
+        if node.kind() != "method_invocation" || deferred(node, value) {
             return;
         }
         clock |= reads_clock(file, node);
         read.extend(objects(file, node));
     });
     clock || between.iter().any(|statement| touches(file, *statement, &read))
+}
+
+/// Whether a call sits in a lambda or a class body inside the value, so it does not run at the declaration.
+fn deferred(call: Node, value: Node) -> bool {
+    std::iter::successors(Some(call), |node| node.parent().filter(|_| *node != value))
+        .any(|node| matches!(node.kind(), "lambda_expression" | "class_body"))
 }
 
 fn reads_clock(file: &SourceFile, call: Node) -> bool {
@@ -47,6 +53,10 @@ fn objects<'f>(file: &'f SourceFile, call: Node) -> Vec<&'f str> {
 }
 
 fn variable<'f>(file: &'f SourceFile, node: Node) -> Option<&'f str> {
+    let mut node = node;
+    while node.kind() == "parenthesized_expression" {
+        node = node.named_child(0)?;
+    }
     let name = match node.kind() {
         "identifier" => node,
         "field_access" if node.child_by_field_name("object")?.kind() == "this" => node.child_by_field_name("field")?,

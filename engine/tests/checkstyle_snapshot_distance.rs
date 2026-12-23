@@ -60,6 +60,24 @@ class T {
     check(after);
     pool.clear();
   }
+
+  void later(Pool pool) {
+    Supplier<Integer> lazy = () -> pool.size();
+    one();
+    pool.clear();
+    two();
+    check(lazy);
+    Supplier<Long> clock = () -> System.nanoTime();
+    one();
+    two();
+    three();
+    check(clock);
+    int wrapped = read((pool));
+    pool.clear();
+    one();
+    two();
+    check(wrapped);
+  }
 }
 "#;
 
@@ -77,7 +95,8 @@ fn a_value_taken_before_the_statements_is_not_too_far() {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let text = std::fs::read_to_string(&out).expect("report");
+    let report: serde_json::Value = serde_json::from_str(&text).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let found: Vec<&str> = report["findings"]
         .as_array()
@@ -86,5 +105,5 @@ fn a_value_taken_before_the_statements_is_not_too_far() {
         .filter(|finding| finding["rule"].as_str().is_some_and(|rule| rule.contains("UsageDistance")))
         .filter_map(|finding| finding["message"].as_str().and_then(|message| message.split('\'').nth(1)))
         .collect();
-    assert_eq!(found, ["untouched", "names", "plain", "after"]);
+    assert_eq!(found, ["untouched", "names", "plain", "after", "lazy", "clock"]);
 }

@@ -25,7 +25,7 @@ const SERIALIZER_CALLS: [&str; 10] = [
 /// The 1-based inclusive line range of every type declared in a test source, with whether a serializer call takes or
 /// returns that type. A file outside a test source has none.
 pub fn type_ranges(file: &SourceFile) -> Vec<(usize, usize, bool)> {
-    if !is_test_source(&file.path) {
+    if !in_test_source_set(&file.path) {
         return Vec::new();
     }
     let mut types: Vec<(String, Node)> = Vec::new();
@@ -90,11 +90,28 @@ pub fn covered(ranges: &[(usize, usize, bool)], line: usize) -> bool {
         .is_some_and(|(_, _, fixture)| *fixture)
 }
 
-/// Whether a file sits in a test source set by Gradle's and Maven's layout: `src/test`, `src/testFixtures` or a set
-/// named after its tests, such as `src/integrationTest`.
 pub(crate) fn is_test_source(path: &str) -> bool {
+    path.starts_with("src/test/") || path.contains("/src/test/")
+}
+
+/// Whether a file sits in a test source set: a set other than `main` under `src/` whose name, split at capitals, `-`
+/// and `_`, has the word `it` or a word that starts with `test`.
+fn in_test_source_set(path: &str) -> bool {
     let folders: Vec<&str> = path.split('/').collect();
-    folders
-        .windows(2)
-        .any(|pair| pair[0] == "src" && (matches!(pair[1], "test" | "testFixtures") || pair[1].ends_with("Test")))
+    folders.windows(2).any(|pair| pair[0] == "src" && pair[1] != "main" && words(pair[1]).iter().any(|word| {
+        word == "it" || word.starts_with("test")
+    }))
+}
+
+fn words(name: &str) -> Vec<String> {
+    let mut words = vec![String::new()];
+    for c in name.chars() {
+        if c.is_uppercase() || matches!(c, '-' | '_') {
+            words.push(String::new());
+        }
+        if c.is_alphanumeric() {
+            words.last_mut().expect("a word").extend(c.to_lowercase());
+        }
+    }
+    words
 }

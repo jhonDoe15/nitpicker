@@ -144,10 +144,10 @@ fn production_type_nested_in_a_fixture_keeps_its_names_reported() {
 
 #[test]
 fn every_test_source_set_counts() {
-    for folder in ["src/integrationTest/java", "app/src/testFixtures/java", "src/e2eTest/kotlin"] {
+    for folder in ["src/integrationTest/java", "app/src/testFixtures/java", "src/e2eTest/kotlin", "src/it/java"] {
         assert!(naming_findings(&format!("{folder}/NamingFixtureTest.java"), FIXTURE).is_empty(), "{folder}");
     }
-    for folder in ["src/testing/java", "src/latest/java", "integrationTest/java"] {
+    for folder in ["src/commit/java", "src/latest/java", "integrationTest/java"] {
         assert!(!naming_findings(&format!("{folder}/NamingFixtureTest.java"), FIXTURE).is_empty(), "{folder}");
     }
 }

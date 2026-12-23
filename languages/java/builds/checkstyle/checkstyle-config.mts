@@ -80,15 +80,19 @@ function objectOf(calls: string): string {
 }
 const READ = objectOf('parent::METHOD_CALL');
 const TOUCHED = objectOf('parent::METHOD_CALL or parent::LITERAL_NEW');
+const AT_ONCE =
+  'not(ancestor::*[self::LAMBDA or self::OBJBLOCK]' +
+  '[ancestor::VARIABLE_DEF/IDENT[@text = $name/@text]])';
 const CLOCK_READ =
-  '//SLIST/VARIABLE_DEF[./ASSIGN//METHOD_CALL/DOT' +
-  "[IDENT[1][@text = 'System'] and IDENT[2][@text = ('nanoTime', 'currentTimeMillis')]" +
+  '//SLIST/VARIABLE_DEF[some $name in ./IDENT,' +
+  ` $call in ./ASSIGN/descendant::METHOD_CALL[${AT_ONCE}]/DOT satisfies` +
+  " $call[IDENT[1][@text = 'System'] and IDENT[2][@text = ('nanoTime', 'currentTimeMillis')]" +
   " or IDENT[1][@text = 'Instant'] and IDENT[2][@text = 'now']]]";
 const SNAPSHOT =
   '//SLIST/VARIABLE_DEF[some $name in ./IDENT,' +
+  ` $read in ./ASSIGN/descendant::${READ}[${AT_ONCE}],` +
   ' $use in following-sibling::*[descendant-or-self::IDENT[@text = $name/@text]][1],' +
-  ' $between in following-sibling::*[count(following-sibling::*) gt count($use/following-sibling::*)],' +
-  ` $read in ./ASSIGN/descendant::${READ}` +
+  ' $between in following-sibling::*[count(following-sibling::*) gt count($use/following-sibling::*)]' +
   ` satisfies $between/descendant::${TOUCHED}[@text = $read/@text]]`;
 const SCOPED_CHECKS: readonly (readonly [string, string])[] = [
   ['Indentation', '//TEXT_BLOCK_LITERAL_END'],

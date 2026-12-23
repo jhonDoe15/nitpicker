@@ -31,7 +31,8 @@ fn names(source: &str) -> Vec<(u64, String)> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let text = std::fs::read_to_string(&out).expect("report");
+    let report: serde_json::Value = serde_json::from_str(&text).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut found: Vec<(u64, String)> = report["findings"]
         .as_array()

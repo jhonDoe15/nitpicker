@@ -19,7 +19,7 @@
     </module>
     <module name="SuppressionXpathSingleFilter">
       <property name="checks" value="MagicNumberCheck"/>
-      <property name="query" value="//*[self::SL or self::SR or self::BSR]/*[2][self::NUM_INT or self::NUM_LONG][@text = ('8', '16', '24', '32', '40', '48', '56')]"/>
+      <property name="query" value="//*[self::SL or self::SR or self::BSR]/*[last()][self::NUM_INT or self::NUM_LONG][@text = ('8', '16', '24', '32', '40', '48', '56')]"/>
     </module>
     <module name="SuppressionXpathSingleFilter">
       <property name="checks" value="MagicNumberCheck"/>
