@@ -81,6 +81,7 @@
   "structure/protocol-contract": ["reliability"],
   "structure/redefined-library-component": ["maintainability"],
   "structure/repeated-key-table": ["maintainability", "bug"],
+  "structure/refused-member": ["maintainability"],
   "structure/repeated-policy-decision": ["maintainability"],
   "structure/result-slip": ["bug"],
   "structure/shallow-module": ["maintainability"],

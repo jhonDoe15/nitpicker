@@ -1,5 +1,8 @@
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static RUNS: AtomicUsize = AtomicUsize::new(0);
 
 // The rule list the preset ships, which most tests run.
 fn shipped_rules() -> std::path::PathBuf {
@@ -16,7 +19,8 @@ fn findings_with(rule: &str, fixture: &str, rules: &Path) -> Vec<serde_json::Val
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     // Tests run in parallel and may run the same rule and fixture under different rules files.
     let tag = rules.file_stem().and_then(|stem| stem.to_str()).unwrap_or("rules");
-    let name = format!("nitpicker-engine-own-fp-{rule}-{fixture}-{tag}-{}.json", std::process::id());
+    let run = RUNS.fetch_add(1, Ordering::Relaxed);
+    let name = format!("nitpicker-engine-own-fp-{rule}-{fixture}-{tag}-{}-{run}.json", std::process::id());
     let out = std::env::temp_dir().join(name);
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["--format", "legacy"])
@@ -378,4 +382,29 @@ fn a_close_that_reaches_an_overridden_stop_hook_is_not_reported() {
         locations_of("TimerNotStoppedOnClose", "timer-stop-hooks"),
         ["ExternalWorker.java:13", "Plain.java:14", "Plain.java:8", "Workers.java:26", "Workers.java:32"]
     );
+}
+
+#[test]
+fn a_handler_filling_the_model_it_is_given_is_not_reported() {
+    assert_eq!(lines_of("ParameterMutation", "handler-model"), [16, 22, 27]);
+}
+
+#[test]
+fn a_jvm_key_held_in_a_constant_is_not_a_configuration_read() {
+    assert_eq!(lines_of("ConfigurationReadOutsideCompositionRoot", "jvm-key-constant"), [10, 15, 22, 27]);
+}
+
+#[test]
+fn a_private_helper_reached_only_under_the_lock_is_not_reported() {
+    assert_eq!(lines_of("InconsistentFieldLocking", "transitive-locks"), [31, 56]);
+}
+
+#[test]
+fn a_wait_on_a_future_checked_as_done_is_not_reported() {
+    assert_eq!(lines_of("UnboundedWait", "done-futures"), [27, 34, 43, 45, 50, 58, 65, 72, 83]);
+}
+
+#[test]
+fn a_test_catch_that_only_rethrows_is_not_reported() {
+    assert_eq!(lines_of("TryCatchInTest", "rethrowing-tests"), [17, 25, 36]);
 }

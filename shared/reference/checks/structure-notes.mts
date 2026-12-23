@@ -252,6 +252,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Decisions over the state of a class made outside it spread its rules across the code base.',
     'Give the class a method that answers the question, and call that.',
   ],
+  'refused-member': [
+    'A member of a project interface that two or more production implementations answer only by throwing `UnsupportedOperationException` or `NotImplementedException` (TypeScript and JavaScript: `NotImplementedError`, or an `Error` whose literal message says not implemented or not supported).',
+    'A caller of the interface can call something that only fails at run time, so the interface promises more than its implementations can do.',
+    'Split the interface, so that an implementation declares only what it can do.',
+  ],
   'shallow-module': [
     'A package (in Rust, a module with its `pub` items) whose exported interface (4 or more members, a cost of 12 or more counting one per member and one per parameter, overloads once) has under 2 statements of implementation behind each unit of cost, with 4 or more method, function and constructor bodies of which half are one statement or less and 3 in 10 pass their parameters on unchanged. Overrides, accessors, value factories, constants, data types, framework entry points (request mappings, listeners, `@Bean` methods) and abstract members that the package does not implement are left out; an override counts where it implements an interface of another package that nobody implements there. In Rust an `impl Trait for` block is an override, functions that are `main`, `extern` or exported by an attribute (`#[no_mangle]`, `wasm_bindgen`, routes and the like) are entry points, a method that forwards to a wrapped standard collection is an accessor, and test code is left out. In TypeScript and JavaScript a package is a workspace package whose entry files export something (its interface is what they export, through its own re-exports), and otherwise a folder (its interface is what its files export); decorated methods are entry points, `override` members never count, and CommonJS exports are not read.',
     'A module is worth its interface when it hides more than it asks callers to learn. A layer that repeats the interface below it makes every reader learn two interfaces for one piece of work.',

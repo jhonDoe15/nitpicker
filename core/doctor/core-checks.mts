@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { CONFIG_FILE_NAME } from '../../shared/config.mts';
 import { findEngine } from '../../shared/engine/engine-binary.mts';
@@ -11,10 +11,9 @@ import { assertEnvironmentSettings } from '../configuration/environment/environm
 import { misnamedConfigNotes } from '../configuration/environment/misnamed-config.mts';
 import { presetAnalyzers } from '../configuration/preset-analyzers.mts';
 import { assertProjectPeers } from '../init/preflight/project-peers.mts';
-import { PACKAGE_ROOT } from '../tooling/tool-resolution.mts';
 import { isFile } from '../../shared/filesystem.mts';
 import { fieldOf, textOf } from '../../shared/values/readers.mts';
-import { checked, ok, whenStarts } from './doctor-checks.mts';
+import { checked, ok, versionFound, whenStarts } from './doctor-checks.mts';
 import type { DoctorCheck, DoctorProject } from './doctor-types.mts';
 
 const ENGINE_VARIABLE = 'NITPICKER_ENGINE';
@@ -22,16 +21,9 @@ const OWN_PREFIX = 'NITPICKER_';
 const SET_BY_NITPICKER = new Set(['NITPICKER_RUN_MEMORY_MB']);
 
 export function nodeCheck(running: string = process.versions.node): DoctorCheck {
-  return checked('node', undefined, () => {
-    const manifest: unknown = JSON.parse(
-      readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'),
-    );
-    const wanted = textOf(fieldOf(fieldOf(manifest, 'engines'), 'node'));
-    const oldest = wanted.replace(/^\D+/u, '');
-    return running.localeCompare(oldest, undefined, { numeric: true }) >= 0
-      ? ok(running)
-      : { status: 'problem', found: `${running}; nitpicker needs ${wanted}` };
-  });
+  return checked('node', undefined, () =>
+    versionFound('node', { version: running, at: process.execPath }),
+  );
 }
 
 function configCheck({ projectRoot, config }: DoctorProject): DoctorCheck {
