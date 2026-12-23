@@ -30,8 +30,13 @@ const LITERAL = /^(?:_+|-?\d[\w.]*|true|false|null)$/u;
 const NAME = /^(?:this\.)?[a-zA-Z_$][\w$]*$/u;
 const CONSTANT = /^([A-Z][\w$]*)\.[A-Z][A-Z0-9_]*$/u;
 const STATUS_TYPES = new Set(['HttpStatus', 'HttpStatusCode']);
-const FACTORY =
-  /^(?:System\.(?:currentTimeMillis|nanoTime)|UUID\.randomUUID|(?:Instant|LocalDate|LocalDateTime|OffsetDateTime|ZonedDateTime)\.now)\(\)$/u;
+const FACTORY = new RegExp(
+  [
+    String.raw`^(?:System\.(?:currentTimeMillis|nanoTime)|UUID\.randomUUID`,
+    String.raw`(?:Instant|LocalDate|LocalDateTime|OffsetDateTime|ZonedDateTime)\.now)\(\)$`,
+  ].join('|'),
+  'u',
+);
 const NUMBER_CALL =
   /^[\w$]+(?:\.[\w$]+(?:\(\))?)*\.(?:size|length|ordinal|hashCode|intValue|longValue)\(\)$/u;
 const STATUS_CALL =
