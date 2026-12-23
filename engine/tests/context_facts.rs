@@ -282,3 +282,5 @@ fn spring_no_component_scan_leaves_library_auto_configuration_alone() {
 fn spring_unused_context_leaves_context_loads_alone() {
     assert_eq!(lines("context-loads", "SpringUnusedContext"), ["AppTest.java:14"]);
 }
+
+/// A copy on the way out of a loop (returned, or followed by a `break` of that loop) is made at most once (#4155).
