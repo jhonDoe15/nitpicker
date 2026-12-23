@@ -59,3 +59,8 @@ fn assert_reports_marked(rule: &str, file: &str, marker: &str) {
 fn enum_bounded_collections_are_not_unbounded() {
     assert_reports_marked("UnboundedCollectionField", "Registry.java", "// reported");
 }
+
+#[test]
+fn a_stop_callback_has_no_failure_to_forward() {
+    assert_reports_marked("FutureWithoutException", "Futures.java", "// reported");
+}
