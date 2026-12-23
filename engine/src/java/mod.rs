@@ -65,7 +65,6 @@ impl Java {
         rules.push(Box::new(javac::rule::JavacNames));
         rules.push(Box::new(javac::lint::JavacLint));
         rules.push(Box::new(pmd::dump::TreeDump));
-        rules.push(Box::new(crate::context::state::JavaProbe));
         rules
     }
 }
