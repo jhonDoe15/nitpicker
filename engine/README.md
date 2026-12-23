@@ -649,6 +649,17 @@ the grammar rejects is handed back and left out of every row. The format and the
 `docs/internals.md` (Engine code model); `tests/code_model.rs` and
 `tests/code_model_typescript.rs` pin them on `tests/fixtures/code-model*/`.
 
+## Where state is written (`src/context/state/`)
+
+`nitpicker-engine state --language <java|rust|typescript> --out <file> --project <folder> --files <list>` prints, per
+class, struct or React component, its fields, every write of them, the writes visible when control leaves a method,
+and why a field is `open` (a write may exist that is not listed). `docs/internals.md` (State facts) describes the
+fields; `tests/state_*.rs` cover them. `parity/state/` checks the listed writes against the `putfield` instructions of
+compiled Java classes, a second walk over the TypeScript compiler's tree, and the Rust compiler's MIR. Their inputs
+are a compiled class folder (`javap` on the path), a `typescript@5` install on `NODE_PATH`, and the MIR text of the
+crate (`cargo rustc --release -p <crate> --lib -- --emit mir`). The Java probe
+rule `_StateWrites` reports the listed writes of fields that are not open.
+
 ## Shared rule concepts (`src/context/concepts/`)
 
 A rule that means the same in several languages is written once here. A concept asks its questions through the
@@ -1709,6 +1720,8 @@ fixture and a still-reported twin for each.
 
 - `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION` and `_THROWABLE` (#4198): not reported for an `@Override` method,
   Spring Retry's `@Recover`, or an `@Around` advice that calls `proceed()` (`tests/spotbugs_contract_throws.rs`).
+- `DM_DEFAULT_ENCODING` (#5139): `getBytes()` on a 7-bit ASCII compile-time constant, and a `String` built straight
+  from those bytes, are not reported, as by `errorprone/DefaultCharset` (`tests/spotbugs_default_encoding.rs`).
 - `REDOS` (#4047): a pattern is dropped only on closed evidence that it runs in linear time, all four of: it is
   built from constructs both engines read alike (`src/java/spotbugs/taint/alike.rs`); it is strongly
   one-unambiguous, every input having one derivation per match (`shape.rs` states the claim and checks each

@@ -17,6 +17,8 @@ import { reuseFindingsFor } from './reuse-findings.mts';
 import { declarationOf, exportKeywordEdit, importInsertion, removalEdit } from './declarations.mts';
 import type { Declaration } from './declarations.mts';
 
+import { quoted } from '../../recipes/core/expressions/string-literals.mts';
+
 const RULE = 'duplicate-definition';
 
 type Canonical = { readonly path: string; readonly declaration: Declaration };
@@ -47,8 +49,8 @@ function importLine({
   readonly specifier: string;
 }): string {
   return kind === 'type'
-    ? `import type { ${symbol} } from '${specifier}';`
-    : `import { ${symbol} } from '${specifier}';`;
+    ? `import type { ${symbol} } from ${quoted(specifier, "'")};`
+    : `import { ${symbol} } from ${quoted(specifier, "'")};`;
 }
 
 function replacementEdits({

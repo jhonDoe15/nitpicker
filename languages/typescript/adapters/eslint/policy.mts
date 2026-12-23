@@ -48,7 +48,7 @@ function assertReplaceableDependencies(
   const isPreparedDirectory = existingEntry.isDirectory() && !existingEntry.isSymbolicLink();
   const isExpectedLink =
     existingEntry.isSymbolicLink() && realpathSync(linkPath) === dependencyRoot;
-  if (!isPreparedDirectory && !isExpectedLink) {
+  if (!(isPreparedDirectory || isExpectedLink)) {
     throw new Error(`Refusing to replace existing dependencies at ${linkPath}`);
   }
 }

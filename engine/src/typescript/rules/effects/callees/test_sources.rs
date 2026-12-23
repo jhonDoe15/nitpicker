@@ -13,6 +13,7 @@ static TEST_PATH: LazyLock<Regex> =
 #[derive(Default)]
 pub struct TestSources {
     directory: String,
+    by_path: bool,
     verdicts: HashMap<String, bool>,
 }
 
@@ -32,7 +33,13 @@ impl TestSources {
         let directory = lines.next()?.trim_end_matches('/');
         let directory = if directory.is_empty() { "/" } else { directory }.to_string();
         let verdicts = lines.filter_map(|line| line.split_once('\t')).map(|(verdict, file)| (file.to_string(), verdict == "1")).collect();
-        Some(TestSources { directory, verdicts })
+        Some(TestSources { directory, verdicts, by_path: false })
+    }
+
+    /// For a run without a listing: a file is a test source when its path says so.
+    pub fn by_path() -> TestSources {
+        let here = std::env::current_dir().map(|here| here.to_string_lossy().replace('\\', "/"));
+        TestSources { directory: here.unwrap_or_else(|_| "/".to_string()), by_path: true, verdicts: HashMap::new() }
     }
 
     /// `isTestSource`; `None` when the file is outside the listing and its path does not settle it.
@@ -43,7 +50,8 @@ impl TestSources {
         if let Some(known) = self.verdicts.get(file) {
             return Some(*known);
         }
-        TEST_PATH.is_match(&relative(&self.directory, file)).then_some(true)
+        let matched = TEST_PATH.is_match(&relative(&self.directory, file));
+        (matched || self.by_path).then_some(matched)
     }
 }
 

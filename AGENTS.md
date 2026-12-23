@@ -70,6 +70,8 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   fits (Gradle and Maven, each language, each test runner and package manager). Say in the pull
   request where it doesn't apply and why.
 - Every new rule needs its labels in `core/reference/labels/tables/<language>/*.json`.
+- A new rule or engine fact is shown to help on pinned real code before it is on by default:
+  [rule proofs](evals/rule-proof/README.md).
 - Custom rules: simple ones are YAML or JSON, with no logic or loops in the format. Complex ones are
   WASM plugins.
 - Don't split work into several programs or processes to save memory. It adds run time. Avoid it

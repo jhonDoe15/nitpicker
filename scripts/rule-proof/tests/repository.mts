@@ -1,0 +1,107 @@
+import { execFileSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { insideFolder } from '../../../shared/paths/contained-path.mts';
+import { GIT_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
+
+import { setupOf, type Setup } from '../proof.mts';
+
+const ENGINE = `#!/usr/bin/env node
+const fs = require('node:fs');
+const path = require('node:path');
+const args = process.argv.slice(2);
+const after = (flag) => args[args.indexOf(flag) + 1];
+const known = ['bug', 'todo'];
+if (args[0] === 'list-rules') {
+  const typed = { id: 'typed-only', group: 'typescript-typed' };
+  const listed = args.includes('rust') ? [] : [...known.map((id) => ({ id, group: 'engine' })), typed];
+  process.stdout.write(JSON.stringify(listed));
+  process.exit(0);
+}
+if (args.includes('effects')) {
+  const [module] = JSON.parse(fs.readFileSync(args[args.indexOf('effects') + 1], 'utf8')).modules;
+  const row = { rule: 'bug', className: 'p.A', fileName: 'A.java', line: 2 };
+  fs.writeFileSync(module.output, JSON.stringify({ violations: [row], handBacks: [] }));
+  process.exit(0);
+}
+if (args.includes('--rules') && after('--rules').split(',').includes('typed-only')) {
+  process.exit(2);
+}
+const rules = args.includes('--rules') ? after('--rules').split(',') : known;
+const findings = [];
+const handBacks = [];
+for (const file of fs.readFileSync(after('--files'), 'utf8').split('\\n').filter(Boolean)) {
+  const [read] = file.split('\\t');
+  if (!/\\.(java|rs|ts|sql)$/.test(read)) continue;
+  fs.readFileSync(read, 'utf8').split('\\n').forEach((text, index) => {
+    if (text.includes('UNREADABLE')) handBacks.push({ file, reason: 'no-types' });
+    for (const rule of rules) {
+      if (text.includes(rule.toUpperCase())) {
+        findings.push({ file: read, rule, line: index + 1, column: 1, message: rule + ' here' });
+      }
+    }
+  });
+}
+fs.writeFileSync(after('--out'), JSON.stringify({ findings, handBacks }));
+`;
+
+const EXECUTABLE = 0o755;
+const ENGINE_NAME = 'engine';
+
+export type Repository = {
+  readonly root: string;
+  readonly url: string;
+  readonly commit: (files: Readonly<Record<string, string | undefined>>) => string;
+  readonly setup: (printed?: string[]) => Setup;
+  readonly remove: () => void;
+};
+
+function writeFiles(repo: string, files: Readonly<Record<string, string | undefined>>): void {
+  for (const [file, text] of Object.entries(files)) {
+    const target = insideFolder(repo, file, 'repository file');
+    mkdirSync(path.dirname(target), { recursive: true });
+    if (text === undefined) {
+      rmSync(target);
+    } else {
+      writeFileSync(target, text);
+    }
+  }
+}
+
+function setupIn(root: string, printed: string[]): Setup {
+  const found = setupOf(root, path.join(root, ENGINE_NAME), path.join(root, 'cache'));
+  return { ...found, print: (text) => printed.push(text) };
+}
+
+export function repository(): Repository {
+  const root = mkdtempSync(`${tmpdir()}${path.sep}rule-proof-test-`);
+  const repo = path.join(root, 'repo');
+  mkdirSync(repo);
+  function git(...args: string[]): string {
+    const identity = ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid'];
+    return execFileSync('git', ['-C', repo, ...identity, ...args], {
+      encoding: 'utf8',
+      timeout: GIT_TIMEOUT_MS,
+    }).trim();
+  }
+  git('init', '--quiet');
+  git('config', 'uploadpack.allowFilter', 'true');
+  git('config', 'uploadpack.allowAnySHA1InWant', 'true');
+  writeFileSync(path.join(root, ENGINE_NAME), ENGINE);
+  chmodSync(path.join(root, ENGINE_NAME), EXECUTABLE);
+  return {
+    root,
+    url: `file://${repo}`,
+    commit: (files) => {
+      writeFiles(repo, files);
+      git('add', '--all');
+      git('commit', '--quiet', '--allow-empty', '--message', 'change');
+      return git('rev-parse', 'HEAD');
+    },
+    setup: (printed = []) => setupIn(root, printed),
+    remove: () => {
+      rmSync(root, { recursive: true, force: true });
+    },
+  };
+}

@@ -43,7 +43,7 @@ const BASE_OPTIONS = {
 const TYPESCRIPT_REPLIES = {
   'knip-fix': '',
   'eslint-fix': '[]',
-  'prettier-fix': JSON.stringify({ results: [{ path: 'src/a.ts', ignored: true }] }),
+  'prettier-fix': JSON.stringify({ path: 'src/a.ts', ignored: true }),
 };
 
 async function operationsFor(config: unknown, selectedRules: readonly string[] = []) {

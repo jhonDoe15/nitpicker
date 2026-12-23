@@ -6,9 +6,7 @@ import { trimmedEnd } from '../../discovery/text-scan.mts';
 import {
   argumentCalls,
   ASSERT_ROOT,
-  assertedSubject,
   dotReceiver,
-  exactlyCheckedLater,
   isLast,
   receiverStart,
   reportOffset,
@@ -16,6 +14,7 @@ import {
   squeezed,
   usedAgain,
 } from './call-scan.mts';
+import { assertedSubject, chainedExactly, exactlyCheckedLater } from './later/exact-checks.mts';
 
 const NOT_NULL = /^(?:(.+?)!=null|null!=(.+))$/u;
 const IS_NULL = /^(?:(.+?)==null|null==(.+))$/u;
@@ -82,6 +81,7 @@ function assertJNotNull(scanned: TestScanned, call: LaterCall): boolean {
     receiver !== undefined &&
     ASSERT_ROOT.test(receiver.text) &&
     isLast(scanned, call.close) &&
+    !chainedExactly(receiver.text) &&
     !exactlyCheckedLater(scanned, call.later, assertedSubject(receiver.text))
   );
 }
