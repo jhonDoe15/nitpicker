@@ -59,7 +59,7 @@ const ALLOWED: Record<string, string> = {
   [springRules.SPRING_LOCAL_CACHE_WRITE_IN_TRANSACTION]:
     'Write this in-memory cache or memo map after the commit (in a TransactionSynchronization afterCommit callback, a @TransactionalEventListener, or the caller once the transactional call returns). Written inside the transaction, it keeps a value or a generated id that a rollback undoes, and other threads read it until it expires.',
   [springRules.SPRING_ASYNC_EXECUTOR]:
-    'Name a bounded executor bean, @Async("executorName"), and return CompletableFuture so failures reach the caller.',
+    'Name a bounded executor bean, @Async("executorName"), and return CompletableFuture when the caller needs the outcome. A function that returns Unit never hands its failure to the caller: it goes to the AsyncUncaughtExceptionHandler, which logs it by default.',
   [springRules.SPRING_SCHEDULED_FIXED_DELAY]:
     'Use fixedDelay, so a slow run never overlaps the next one. A fixedRate task overlaps when it is @Async or the scheduler starts each run on its own thread.',
   [springRules.SPRING_COMPOSED_MAPPING]:

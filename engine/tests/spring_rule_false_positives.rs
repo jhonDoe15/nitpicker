@@ -95,3 +95,9 @@ fn a_fixed_rate_overlaps_only_where_runs_start_concurrently() {
     check("fixed-rate", "SpringScheduledFixedDelay", &[("projectConcurrentSchedules", "false")]);
     check("fixed-rate-concurrent", "SpringScheduledFixedDelay", &[("projectConcurrentSchedules", "true")]);
 }
+
+#[test]
+fn the_async_message_says_where_a_void_failure_goes() {
+    let message = rule("SpringAsyncExecutor", &[])["message"].to_string();
+    assert!(message.contains("AsyncUncaughtExceptionHandler, which logs it by default"), "{message}");
+}
