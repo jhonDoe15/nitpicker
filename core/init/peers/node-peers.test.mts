@@ -135,6 +135,15 @@ describe('missing Node peers', () => {
     expect(addedPeers(project(files), 'node')).toEqual([NITPICKER, '@types/node']);
   });
 
+  it.each([
+    ['22.14.0', [NITPICKER, 'typescript@^6 <6.1.0', '@types/node']],
+    ['22.19.0', [NITPICKER, '@types/node']],
+  ])('counts TypeScript 5.6 as too old only on Node.js %s without the redirect', (node, added) => {
+    const root = project(installed('typescript', '5.6.3'));
+
+    expect(addedPeers(root, 'node', node)).toEqual(added);
+  });
+
   it('judges the installed TypeScript over the declared range', () => {
     const root = project({
       'package.json': '{"devDependencies":{"typescript":"^6"}}',

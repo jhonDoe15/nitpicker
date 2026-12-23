@@ -1,0 +1,50 @@
+import { nodesOf } from '../../../near-duplicates/tree/nodes.mts';
+import type { Arm } from '../arm-types.mts';
+import { hasNoSideEffects } from './side-effects.mts';
+
+function inputsOf({ condition }: Arm): string[] | undefined {
+  if (condition === undefined) {
+    return [];
+  }
+  if (!hasNoSideEffects(condition)) {
+    return undefined;
+  }
+  return nodesOf(condition).flatMap(({ kind, value, children }) => {
+    const field = kind === 'member' && children[0]?.kind === 'this';
+    return (kind === 'name' || field) && value !== undefined ? [value] : [];
+  });
+}
+
+function independent(left: readonly Arm[], right: readonly Arm[]): boolean {
+  const inputs = new Set<string>();
+  for (const arm of left) {
+    const names = inputsOf(arm);
+    if (names === undefined) {
+      return false;
+    }
+    for (const name of names) {
+      inputs.add(name);
+    }
+  }
+  return right.every((arm) => inputsOf(arm)?.every((name) => !inputs.has(name)));
+}
+
+export function unguardedRuns(chain: readonly Arm[], equal: readonly Arm[]): Arm[][] {
+  const matches = new Set(equal);
+  const runs: Arm[][] = [];
+  let current: Arm[] = [];
+  let between: Arm[] = [];
+  for (const arm of chain) {
+    if (!matches.has(arm)) {
+      between.push(arm);
+      continue;
+    }
+    if (current.length === 0 || (between.length > 0 && !independent(between, [...current, arm]))) {
+      current = [];
+      runs.push(current);
+    }
+    current.push(arm);
+    between = [];
+  }
+  return runs.filter((run) => run.length > 1);
+}

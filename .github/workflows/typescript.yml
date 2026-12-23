@@ -478,4 +478,5 @@ jobs:
           name: typescript-engine
           path: engine/bin/linux-x64
       - run: chmod +x engine/bin/linux-x64/nitpicker-engine
-      - run: npm run test:installed
+      - name: Installed package, also on TypeScript 5.0.4
+        run: npm run test:installed

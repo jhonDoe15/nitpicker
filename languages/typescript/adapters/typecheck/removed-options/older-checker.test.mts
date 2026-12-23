@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseJson } from '../../../../../shared/values/readers.mts';
-import { acceptDeprecatedOptions, checksWithNewerTypeScript } from './older-checker.mts';
+import { acceptOlderOptions, checksWithNewerTypeScript } from './older-checker.mts';
 
 function projectOn(version: string | undefined): string {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker checker-'));
@@ -28,15 +28,29 @@ describe('the mutation checker of a project on an older TypeScript', () => {
     expect(checksWithNewerTypeScript(projectOn(undefined), true)).toBe(false);
   });
 
-  it('keeps the config and accepts the options the newer TypeScript deprecates', async () => {
-    const file = path.join(projectOn(undefined), 'tsconfig.json');
-    writeFileSync(file, '{ // kept\n "extends": "./a", "compilerOptions": { "strict": true } }');
+  it('keeps the config and the defaults and options of the older TypeScript', async () => {
+    const root = projectOn(undefined);
+    writeFileSync(
+      path.join(root, 'base.json'),
+      '{ "compilerOptions": { "importsNotUsedAsValues": "error", "types": ["node"] } }',
+    );
+    const file = path.join(root, 'tsconfig.json');
+    writeFileSync(
+      file,
+      '{ // kept\n "extends": "./base.json", "compilerOptions": { "noImplicitAny": true } }',
+    );
 
-    await acceptDeprecatedOptions(file);
+    await acceptOlderOptions(file);
 
     expect(parseJson(readFileSync(file, 'utf8'))).toEqual({
-      extends: './a',
-      compilerOptions: { strict: true, ignoreDeprecations: '6.0' },
+      extends: './base.json',
+      compilerOptions: {
+        noImplicitAny: true,
+        importsNotUsedAsValues: null,
+        noUncheckedSideEffectImports: false,
+        strict: false,
+        ignoreDeprecations: '6.0',
+      },
     });
   });
 });

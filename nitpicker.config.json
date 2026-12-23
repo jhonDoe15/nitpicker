@@ -43,6 +43,9 @@
       "languages/typescript/preset/eslint-config/policies/coding-standards.config.mts",
       "languages/typescript/preset/eslint-config/policies/errors.config.mts",
       "languages/typescript/preset/eslint-config/policies/module-effects.config.mts",
+      "scripts/gen-checks.mts",
+      "scripts/test-shards/record-durations.mts",
+      "scripts/test-shards/verify-e2e-shards.mts",
       "core/bin.mts",
       "core/project-worker.mts",
       "core/cli.mts",
@@ -76,6 +79,14 @@
     ]
   },
   "exclude": [
+    "evals/cases/*/acceptance/**",
+    "evals/cases/*/cheats/**",
+    "evals/cases/*/fixture/**",
+    "evals/cases/*/reference/**",
+    "evals/scenarios/*/acceptance/**",
+    "evals/scenarios/*/cheats/**",
+    "evals/scenarios/*/fixture/**",
+    "evals/scenarios/*/reference/**",
     "languages/java/ingest/fixtures/**",
     "languages/java/adapters/fixtures/**",
     "languages/java/maven/fixtures/**",
@@ -191,6 +202,13 @@
       "rule": "nitpicker/no-self-recursion",
       "paths": ["languages/java/builds/jar-annotations/test-support/annotated-class.mts"],
       "reason": "The test class file writer nests annotations and arrays the way a class file does; the depth is bounded by the specs the tests write."
+    },
+    {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/request-inputs/bindings/text-sources.mts"
+      ],
+      "reason": "Where the parsed text comes from is followed through constants, members, calls and object literals, mirroring the engine; MAX_SOURCE_DEPTH bounds the depth."
     },
     {
       "rule": "nitpicker/require-promise-reject",
@@ -418,7 +436,7 @@
     },
     {
       "rule": "nitpicker/no-raised-test-timeout",
-      "paths": ["core/installed.test.mts"],
+      "paths": ["core/installed.test.mts", "core/installed-floor/older-typescript.test.mts"],
       "reason": "Opt-in end-to-end suite that packs the package and runs real npm installs for three dependency layouts (minutes per layout, and removing each installed tree takes long enough to need its own hook timeout); it is skipped unless NITPICKER_INSTALLED_TEST=1."
     },
     {

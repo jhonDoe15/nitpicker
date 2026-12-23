@@ -3,12 +3,33 @@ import nodeModule from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fieldOf, parseJson } from '../../../shared/values/readers.mts';
+import { floorOf } from '../../../shared/support/versions.mts';
 
 const API_SPECIFIER = /^typescript(?:\/package\.json|\/lib\/.+)?$/u;
-export const MINIMUM_NODE: readonly [number, number] = [22, 19];
+const [floorMajor = 0, floorMinor = 0] = floorOf('nodeForTypeScript7').split('.').map(Number);
+export const MINIMUM_NODE: readonly [number, number] = [floorMajor, floorMinor];
 export const OLDEST_DRIVEN_TYPESCRIPT = '5.7';
-const NITPICKER_LOADERS =
-  /\/node_modules\/(?:nitpicker|@typescript-eslint|typescript-eslint|ts-api-utils|tsutils|ts-declaration-location|eslint-plugin-[^/]+|@eslint-react|@vitest\/eslint-plugin|@stryker-mutator|dependency-cruiser|knip)\//u;
+export const KEEP_PROJECT_TYPESCRIPT = 'NITPICKER_KEEP_PROJECT_TYPESCRIPT';
+export const NITPICKER_LOADER_PACKAGES: readonly string[] = [
+  'nitpicker',
+  '@typescript-eslint/[^/]+',
+  'typescript-eslint',
+  'ts-api-utils',
+  'tsutils',
+  'ts-declaration-location',
+  'is-immutable-type',
+  '@formatjs/ts-transformer',
+  'eslint-plugin-[^/]+',
+  '@eslint-react/[^/]+',
+  '@vitest/eslint-plugin',
+  '@stryker-mutator/[^/]+',
+  'dependency-cruiser',
+  'knip',
+];
+const NITPICKER_LOADERS = new RegExp(
+  `/node_modules/(?:${NITPICKER_LOADER_PACKAGES.join('|')})/`,
+  'u',
+);
 const UNRESOLVED_CODES = new Set([
   'ERR_MODULE_NOT_FOUND',
   'MODULE_NOT_FOUND',
@@ -76,6 +97,13 @@ function apiFile(apiRoot: string, specifier: string): string {
   return path.extname(file) === '' ? `${file}.js` : file;
 }
 
+function keptByProject(file: string, parent: string): boolean {
+  return (
+    hasJavaScriptApi(file) &&
+    (process.env[KEEP_PROJECT_TYPESCRIPT] === '1' || !NITPICKER_LOADERS.test(parent))
+  );
+}
+
 export function apiResolution(apiRoot: string): ResolveHook {
   return (specifier, context, nextResolve) => {
     if (!(API_SPECIFIER.test(specifier) && fromPackage(context))) {
@@ -83,9 +111,7 @@ export function apiResolution(apiRoot: string): ResolveHook {
     }
     const installed = resolvedOrUndefined(nextResolve, 'typescript', context);
     const file = installed?.url.startsWith('file:') === true ? fileURLToPath(installed.url) : '';
-    const keptByProject =
-      file !== '' && hasJavaScriptApi(file) && !NITPICKER_LOADERS.test(context.parentURL ?? '');
-    if (file !== '' && (drivesApi(file) || keptByProject)) {
+    if (file !== '' && (drivesApi(file) || keptByProject(file, context.parentURL ?? ''))) {
       return nextResolve(specifier, context);
     }
     const bundled = apiFile(apiRoot, specifier);

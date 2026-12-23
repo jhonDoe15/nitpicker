@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import {
+  existsSync,
   globSync,
   mkdirSync,
   mkdtempSync,
@@ -19,13 +20,15 @@ import {
   PACKAGE_ROOT,
   resolveTool as untypedResolveTool,
 } from '../../../core/tooling/tool-resolution.mts';
-import { parseJson } from '../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, parseJson } from '../../../shared/values/readers.mts';
 import { typescriptApi } from '../adapters/typed/typescript-program.mts';
 import {
   apiResolution,
   drivesApi,
   errorCode,
   hasJavaScriptApi,
+  KEEP_PROJECT_TYPESCRIPT,
+  NITPICKER_LOADER_PACKAGES,
   redirectTypeScriptApi,
   supportsRedirect,
   withRedirectPreload as untypedWithRedirectPreload,
@@ -87,6 +90,34 @@ function olderTypeScript(version: string): string {
   writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version }));
   writeFileSync(path.join(root, 'lib/typescript.js'), '');
   return path.join(root, 'lib/typescript.js');
+}
+
+function manifestAt(directory: string): unknown {
+  return parseJson(readFileSync(path.join(directory, 'package.json'), 'utf8'));
+}
+
+function typeScriptReaders(): string[] {
+  const root = path.resolve(import.meta.dirname, '../../..');
+  const pending = Object.keys(fieldsOf(fieldOf(manifestAt(root), 'dependencies')));
+  const seen = new Set<string>();
+  const readers: string[] = [];
+  for (const name of pending) {
+    const installed = path.join(root, 'node_modules', name);
+    if (seen.has(name) || !existsSync(path.join(installed, 'package.json'))) {
+      continue;
+    }
+    seen.add(name);
+    const manifest = manifestAt(installed);
+    const optional = fieldOf(manifest, 'peerDependenciesMeta');
+    const needed = ['dependencies', 'peerDependencies']
+      .flatMap((field) => Object.keys(fieldsOf(fieldOf(manifest, field))))
+      .filter((dependency) => fieldOf(fieldOf(optional, dependency), 'optional') !== true);
+    if (needed.includes('typescript')) {
+      readers.push(name);
+    }
+    pending.push(...needed);
+  }
+  return readers;
 }
 
 function supports(versions: { readonly node: string }, hooks: unknown): unknown {
@@ -282,6 +313,21 @@ describe('the resolve hook for TypeScript 7 projects', () => {
 
     expect(resolve('typescript', dependency, () => old)).toEqual(redirected('lib/typescript.js'));
     expect(resolve('typescript', runner, () => old)).toBe(old);
+  });
+
+  it("keeps the project's TypeScript in a process that runs its tests", () => {
+    const old = { url: pathToFileURL(olderTypeScript('5.4.5')).href };
+    vi.stubEnv(KEEP_PROJECT_TYPESCRIPT, '1');
+
+    expect(resolve('typescript', dependency, () => old)).toBe(old);
+
+    vi.unstubAllEnvs();
+  });
+
+  it('counts every package nitpicker installs that reads TypeScript as one of its loaders', () => {
+    const loaders = new RegExp(`^(?:${NITPICKER_LOADER_PACKAGES.join('|')})$`, 'u');
+
+    expect(typeScriptReaders().filter((name) => !loaders.test(name))).toEqual([]);
   });
 
   it('adds the preload to NODE_OPTIONS once, after the options already set', () => {

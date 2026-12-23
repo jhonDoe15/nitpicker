@@ -25,6 +25,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 mod pure;
+pub mod runs;
 mod slices;
 
 pub const RULE: &str = "IoCallInLoop";
@@ -75,7 +76,7 @@ impl Visitor for LoopIo<'_> {
             return;
         }
         if self.memo.keyed(flow, index) || self.only_handled(flow, index) {
-            let direct = self.program.kinds.direct(&call.owner, &call.name, &call.desc).filter(|_| ctx.element);
+            let direct = runs::direct(self.program, &call.owner, &call.name, &call.desc).filter(|_| ctx.element);
             if let Some(direct) = direct {
                 self.report.cover(RULE, flow, index, direct, "loop", false);
             }
@@ -84,7 +85,7 @@ impl Visitor for LoopIo<'_> {
         if ctx.element && !self.chunked(flow, index, call) && !self.stepped(flow, index) {
             self.check(flow, index, call, ctx);
         } else if ctx.later {
-            if let Some(direct) = self.program.kinds.direct(&call.owner, &call.name, &call.desc) {
+            if let Some(direct) = runs::direct(self.program, &call.owner, &call.name, &call.desc) {
                 self.report.cover(RULE, flow, index, direct, "later", false);
             }
         }
@@ -151,7 +152,7 @@ impl LoopIo<'_> {
         }
         let flow = self.program.flow(&declaring, method);
         let fine = |call: &Member| {
-            (pure_library(&call.owner) && self.program.kinds.direct(&call.owner, &call.name, &call.desc).is_none())
+            (pure_library(&call.owner) && runs::direct(self.program, &call.owner, &call.name, &call.desc).is_none())
                 || self.plain_body(&call.owner, &call.name, &call.desc, depth + 1)
         };
         let calls_fine = |body: &MethodFlow| (0..body.len()).filter_map(|at| body.call(at)).all(|call| fine(call));
@@ -172,7 +173,7 @@ impl LoopIo<'_> {
         if owner == flow.owner_name() && self.program.anonymous(owner) {
             return;
         }
-        let direct = self.program.kinds.direct(owner, name, desc);
+        let direct = runs::direct(self.program, owner, name, desc);
         let call = || Call { flow: flow.clone(), index, target: target.clone() };
         let helper = if direct.is_none() { self.summaries.reached(self.program, &call()) } else { Default::default() };
         let reached = [DATABASE, REMOTE].into_iter().find(|kind| helper.contains(kind));

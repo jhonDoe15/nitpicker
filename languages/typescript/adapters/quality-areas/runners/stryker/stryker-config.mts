@@ -10,7 +10,7 @@ import { layoutTransformFor } from '../../typed/mutation.mts';
 import type { StrykerConfig } from '../../../../preset/project-configs/project-config-types.mts';
 import { mutationTypecheck } from '../../../mutation-checker/native-checker.mts';
 import {
-  acceptDeprecatedOptions,
+  acceptOlderOptions,
   checksWithNewerTypeScript,
 } from '../../../typecheck/removed-options/older-checker.mts';
 import { configuredTargets, MUTATION_REPORT_PATH } from '../mutation-scope.mts';
@@ -92,7 +92,7 @@ export async function installStrykerTsconfig(
   const tsconfigPath = installMutationCompanion(options, target, createdFiles);
   const checked = await checkedCompanion({ options, target, tsconfigPath, engine });
   if (!checked.native && checksWithNewerTypeScript(options.projectRoot)) {
-    await acceptDeprecatedOptions(tsconfigPath);
+    await acceptOlderOptions(tsconfigPath);
   }
   return { tsconfigPath, ...checked };
 }

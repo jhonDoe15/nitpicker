@@ -42,7 +42,7 @@ npm install --save-dev nitpicker vitest @vitest/coverage-v8 typescript @types/no
 `pnpm add --save-dev`, `yarn add --dev` and `bun add --dev` take the same packages; run nitpicker
 with `npx nitpicker`, `pnpm exec nitpicker`, `yarn nitpicker` or `bunx nitpicker`.
 
-Requirements: Node.js 22.14 or newer (22.19 or newer for a project on TypeScript 7, see
+Requirements: Node.js 22.14 or newer (22.19 or newer for a project on TypeScript 7 or below 5.7, see
 [Type check engine](#type-check-engine); on an older Node.js `nitpicker` stops with exit code 2 and
 names the version it needs), a Git repository, and a project whose dependencies are
 installed in `node_modules` by npm, pnpm, Yarn (Yarn Plug'n'Play is not supported: set
@@ -140,7 +140,7 @@ need ...)` and gets the lowest supported range in the command (`'vitest@^4.1.11'
    supported range), and an older supported one is pinned (`vitest@^4.1.11`) when the newest does
    not fit. When no supported Vitest runs on the installed Vite (Vitest 4
    and 5 both need Vite 6 or newer), init leaves Vitest out of the command and says to upgrade
-   Vite first. A project on TypeScript 7 needs Node.js 22.19 or newer, so on an older Node.js init
+   Vite first. A project on TypeScript below 5.7 counts as too old on a Node.js before 22.19. A project on TypeScript 7 needs Node.js 22.19 or newer, so on an older Node.js init
    stops with exit 2 and names the version, and asks for `typescript@^6 <6.1.0` (capped like the pin above) instead of `typescript`. Java and Kotlin projects need Java 21 and nothing else.
 3. **Writes `nitpicker.config.json`** with the preset only, `{ "preset": "python" }`, formatted as
    Prettier formats it. Everything else (React, the test runner, the formatter, the build tool) is
@@ -1111,7 +1111,8 @@ The other commands:
   `automatic`) or fixes with `--fix --rule` (see [Fix recipes](#fix-recipes)).
 - `nitpicker doctor`: check, without running any analyzer, what a run in this folder would find,
   replace or skip: the config, base, engine, findings cache, peer dependencies and the tools of the
-  preset. Each line reads `ok`, `replaced`, `skipped` or `problem`, and a line that a setting can
+  preset, with the [versions](compatibility.md#oldest-versions) it finds. Each line reads `ok`,
+  `replaced`, `skipped` or `problem`, and a line that a setting can
   change names it; variables are listed by name only. It exits 2 when there is a problem. In a
   monorepo, run it in a project folder. A project's Maven or Gradle wrapper is found, not started.
   It may download a static build of a tool that a run would download too.
@@ -2137,6 +2138,8 @@ remove it. The same rules run on every preset whose column in the
   way (`card` and `paypal` as one case), a rule that belongs in one place.
 - `foreign-state-decision`: two or more functions outside a class with behaviour that branch on
   the same fields of it, a question the class could answer.
+- `refused-member` (Java, TypeScript and JavaScript): a member of a project interface that two or
+  more implementations only refuse by throwing that it is not supported.
 - `caller-protocol`: three or more callers that repeat the same steps on one class, which could
   own the whole operation.
 - `shallow-module` (Java, Rust, TypeScript and JavaScript): a package (in Rust, a module) whose
@@ -4503,6 +4506,8 @@ choose one.
 Projects on TypeScript 5.0 and newer are supported. TypeScript older than 5.7 cannot read what
 nitpicker asks of it, so for those projects nitpicker's analyzers use its own TypeScript 6.0, as for
 TypeScript 7, which needs Node.js 22.19 or newer. The project's tests keep the project's TypeScript.
+On an older Node.js the oldest supported TypeScript is 5.7. The mutation checker runs on TypeScript 6.0 with the
+defaults of the older compiler and without the options it removed.
 The type check uses TypeScript 7 semantics, so it can report errors that the project's own older
 `tsc` does not. A tsconfig with an option TypeScript 5.5 removed (`importsNotUsedAsValues`,
 `preserveValueImports`, `suppressImplicitAnyIndexErrors` and the like) is type checked with the

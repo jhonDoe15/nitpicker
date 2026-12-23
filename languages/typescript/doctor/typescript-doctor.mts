@@ -15,6 +15,7 @@ import {
   tsrsResolution,
   type TypeScriptCompiler,
 } from '../adapters/typed-engine/compiler-binary.mts';
+import { versionChecks } from './version-checks.mts';
 
 const COMPILER_SETTING = '"tools.typescript.compiler" in the config';
 
@@ -82,6 +83,7 @@ export function typescriptDoctor(project: DoctorProject): readonly DoctorCheck[]
       : { name, status: 'skipped', found: 'no enabled analyzer uses it' };
   return [
     dependenciesCheck(project),
+    ...versionChecks(project),
     used('TypeScript compiler', ['typescript-typecheck'], compilerCheck),
     used('jscpd', ['duplicates'], duplicatesCheck),
     used('tsgolint', ['eslint-lint', 'eslint-errors'], typedLintCheck),

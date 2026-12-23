@@ -686,6 +686,606 @@
       "additionalProperties": false,
       "description": "`java-design-facts`: the modules (one per listed file, `entry` when a type in it declares `main`) and the types (kind, visibility, fields, supertypes and enum constants) of the Java design rules' facts."
     },
+    "call-sites": {
+      "description": "`call-sites`: what every caller does around a call, and the library members called.",
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "engine",
+        "command",
+        "handBacks",
+        "language",
+        "functions",
+        "library"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "engine": {
+          "$ref": "#/definitions/engine"
+        },
+        "command": {
+          "const": "call-sites"
+        },
+        "handBacks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/handBack"
+          }
+        },
+        "language": {
+          "enum": [
+            "java",
+            "typescript"
+          ]
+        },
+        "functions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "file",
+              "line",
+              "name",
+              "exported",
+              "params",
+              "returnType",
+              "asynchronous",
+              "incomplete",
+              "calls"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "name": {
+                "type": "string"
+              },
+              "exported": {
+                "type": "boolean"
+              },
+              "params": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "optional", "rest"],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "optional": {
+                      "type": "boolean"
+                    },
+                    "rest": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "returnType": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "required": ["text", "named", "shared"],
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      },
+                      "named": {
+                        "type": "boolean"
+                      },
+                      "shared": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "asynchronous": {
+                "type": "boolean"
+              },
+              "incomplete": {
+                "type": ["string", "null"]
+              },
+              "calls": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "file",
+                    "line",
+                    "caller",
+                    "test",
+                    "args",
+                    "uses",
+                    "catch",
+                    "awaited"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "caller": {
+                      "type": "string"
+                    },
+                    "test": {
+                      "type": "boolean"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "required": ["kind", "value"],
+                            "properties": {
+                              "kind": {
+                                "const": "constant"
+                              },
+                              "value": {
+                                "type": "string"
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "required": ["kind", "from", "path"],
+                            "properties": {
+                              "kind": {
+                                "const": "derived"
+                              },
+                              "from": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "path": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "required": ["kind"],
+                            "properties": {
+                              "kind": {
+                                "const": "spread"
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "required": ["kind"],
+                            "properties": {
+                              "kind": {
+                                "const": "opaque"
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "uses": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "required": ["kind"],
+                            "properties": {
+                              "kind": {
+                                "const": "returned"
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "required": ["kind", "name"],
+                            "properties": {
+                              "kind": {
+                                "const": "field"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "required": ["kind", "name", "constants"],
+                            "properties": {
+                              "kind": {
+                                "const": "method"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "constants": {
+                                "type": "array",
+                                "items": {
+                                  "type": ["string", "null"]
+                                }
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "required": ["kind", "operator", "value"],
+                            "properties": {
+                              "kind": {
+                                "const": "default"
+                              },
+                              "operator": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": ["string", "null"]
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "required": ["kind", "against"],
+                            "properties": {
+                              "kind": {
+                                "const": "check"
+                              },
+                              "against": {
+                                "type": ["string", "null"]
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "required": ["kind", "into", "file", "position", "others"],
+                            "properties": {
+                              "kind": {
+                                "const": "passed"
+                              },
+                              "into": {
+                                "type": "string"
+                              },
+                              "file": {
+                                "type": ["string", "null"]
+                              },
+                              "position": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "others": {
+                                "type": "array",
+                                "items": {
+                                  "type": ["string", "null"]
+                                }
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "required": ["kind"],
+                            "properties": {
+                              "kind": {
+                                "const": "opaque"
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "catch": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "required": ["only", "substitute", "rethrows", "other"],
+                          "properties": {
+                            "only": {
+                              "type": "boolean"
+                            },
+                            "substitute": {
+                              "type": ["string", "null"]
+                            },
+                            "rethrows": {
+                              "type": "boolean"
+                            },
+                            "other": {
+                              "type": "boolean"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "awaited": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "library": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "package",
+              "member",
+              "constructs",
+              "file",
+              "line",
+              "caller",
+              "test",
+              "args",
+              "uses",
+              "catch",
+              "awaited"
+            ],
+            "properties": {
+              "package": {
+                "type": "string"
+              },
+              "member": {
+                "type": "string"
+              },
+              "constructs": {
+                "type": "boolean"
+              },
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "caller": {
+                "type": "string"
+              },
+              "test": {
+                "type": "boolean"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": ["kind", "value"],
+                      "properties": {
+                        "kind": {
+                          "const": "constant"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": ["kind", "from", "path"],
+                      "properties": {
+                        "kind": {
+                          "const": "derived"
+                        },
+                        "from": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "path": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": ["kind"],
+                      "properties": {
+                        "kind": {
+                          "const": "spread"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": ["kind"],
+                      "properties": {
+                        "kind": {
+                          "const": "opaque"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "uses": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": ["kind"],
+                      "properties": {
+                        "kind": {
+                          "const": "returned"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": ["kind", "name"],
+                      "properties": {
+                        "kind": {
+                          "const": "field"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": ["kind", "name", "constants"],
+                      "properties": {
+                        "kind": {
+                          "const": "method"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "constants": {
+                          "type": "array",
+                          "items": {
+                            "type": ["string", "null"]
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": ["kind", "operator", "value"],
+                      "properties": {
+                        "kind": {
+                          "const": "default"
+                        },
+                        "operator": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": ["kind", "against"],
+                      "properties": {
+                        "kind": {
+                          "const": "check"
+                        },
+                        "against": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": ["kind", "into", "file", "position", "others"],
+                      "properties": {
+                        "kind": {
+                          "const": "passed"
+                        },
+                        "into": {
+                          "type": "string"
+                        },
+                        "file": {
+                          "type": ["string", "null"]
+                        },
+                        "position": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "others": {
+                          "type": "array",
+                          "items": {
+                            "type": ["string", "null"]
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": ["kind"],
+                      "properties": {
+                        "kind": {
+                          "const": "opaque"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "catch": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "required": ["only", "substitute", "rethrows", "other"],
+                    "properties": {
+                      "only": {
+                        "type": "boolean"
+                      },
+                      "substitute": {
+                        "type": ["string", "null"]
+                      },
+                      "rethrows": {
+                        "type": "boolean"
+                      },
+                      "other": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "awaited": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "context": {
       "type": "object",
       "required": ["schemaVersion", "engine", "command", "handBacks", "language", "units", "depth"],
@@ -1012,7 +1612,14 @@
                 "type": "string"
               },
               "command": {
-                "enum": ["java", "cpd", "java-structure", "java-reuse", "java-design-facts", "spring-arch"]
+                "enum": [
+                  "java",
+                  "cpd",
+                  "java-structure",
+                  "java-reuse",
+                  "java-design-facts",
+                  "spring-arch"
+                ]
               },
               "status": {
                 "type": "integer",
