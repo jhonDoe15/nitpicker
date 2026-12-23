@@ -204,6 +204,13 @@
       "reason": "The test class file writer nests annotations and arrays the way a class file does; the depth is bounded by the specs the tests write."
     },
     {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/request-inputs/bindings/text-sources.mts"
+      ],
+      "reason": "Where the parsed text comes from is followed through constants, members, calls and object literals, mirroring the engine; MAX_SOURCE_DEPTH bounds the depth."
+    },
+    {
       "rule": "nitpicker/require-promise-reject",
       "paths": [
         "shared/engine/typed-server/test-support/exchange.mts",
