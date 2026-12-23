@@ -61,6 +61,16 @@ fn parameter_name(parameter: &TreeNode) -> String {
     target.and_then(|name| name.text.clone().or_else(|| name.value.clone())).unwrap_or_default()
 }
 
+fn resolved(node: &TreeNode, source: &Source) -> TreeNode {
+    let mut out = node.clone();
+    if node.kind == "name" && node.binding == Some("free") {
+        let written = node.text.as_ref().or(node.value.as_ref());
+        out.value = written.and_then(|name| source.origins.get(name)).or(node.value.as_ref()).cloned();
+    }
+    out.children = node.children.iter().map(|child| resolved(child, source)).collect();
+    out
+}
+
 fn distinct(node: &Node) -> bool {
     let literal = node.is("literal") && !matches!(node.literal.as_deref(), Some("boolean" | "null"));
     let named = node.is("member") || (node.is("name") && !node.is_bound());
@@ -85,7 +95,7 @@ fn shape(body: &Node) -> BodyShape {
 }
 
 fn row(source: &Source, unit: &Unit, declared: &Declared, rust: bool) -> Option<Row> {
-    let json = serde_json::to_string(&unit.tree).ok()?;
+    let json = serde_json::to_string(&resolved(&unit.tree, source)).ok()?;
     let tree = canonical_tree(parse_tree(&json).ok()?).tree;
     let [_, parameters, _] = unit.tree.children.as_slice() else { return None };
     let names: Vec<String> = parameters.children.iter().map(parameter_name).collect();

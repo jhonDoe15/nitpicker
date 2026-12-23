@@ -1,7 +1,7 @@
 use super::{Answer, Reach, Row};
 use super::row::BodyShape;
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Serialize)]
 pub struct Call {
@@ -23,8 +23,8 @@ fn usable(row: &Row) -> bool {
     !row.traits.generated && !row.traits.identity && !row.traits.instance && row.shape == BodyShape::Logic
 }
 
-fn guards_differ(row: &Row) -> String {
-    row.traits.guard.clone().unwrap_or_default()
+fn result(row: &Row) -> Option<&str> {
+    row.traits.guard.as_deref().or(row.result.as_deref())
 }
 
 fn group(members: &[&Row], reach: &Reach) -> Group {
@@ -46,20 +46,23 @@ fn group(members: &[&Row], reach: &Reach) -> Group {
     Group { members: members.iter().map(|row| row.id.clone()).collect(), exact, shared, calls }
 }
 
-pub fn groups(rows: &[Row], reach: &Reach) -> Vec<Group> {
-    let mut alike: BTreeMap<(&str, String), Vec<&Row>> = BTreeMap::new();
-    for row in rows.iter().filter(|row| usable(row)) {
-        alike.entry((&row.key, guards_differ(row))).or_default().push(row);
+fn by_result<'r>(members: Vec<&'r Row>) -> Vec<Vec<&'r Row>> {
+    let written: BTreeSet<&str> = members.iter().filter_map(|row| result(row)).collect();
+    if written.len() < 2 {
+        return vec![members];
     }
-    let results = |members: &[&Row]| {
-        let mut written: Vec<&String> = members.iter().filter_map(|row| row.result.as_ref()).collect();
-        written.sort();
-        written.dedup();
-        written.len() < 2
-    };
+    written.iter().map(|one| members.iter().copied().filter(|row| result(row) == Some(one)).collect()).collect()
+}
+
+pub fn groups(rows: &[Row], reach: &Reach) -> Vec<Group> {
+    let mut alike: BTreeMap<(&str, Option<&str>), Vec<&Row>> = BTreeMap::new();
+    for row in rows.iter().filter(|row| usable(row)) {
+        alike.entry((&row.key, row.traits.guard.as_deref())).or_default().push(row);
+    }
     let mut found: Vec<Group> = alike
         .into_values()
-        .filter(|members| members.len() > 1 && results(members))
+        .flat_map(by_result)
+        .filter(|members| members.len() > 1)
         .map(|members| group(&members, reach))
         .collect();
     found.sort_by(|left, right| left.members.cmp(&right.members));
