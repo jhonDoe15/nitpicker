@@ -1,6 +1,7 @@
 use serde_json::Value;
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn files(folder: &Path, under: &str, extension: &str, found: &mut Vec<String>) {
     for entry in std::fs::read_dir(folder.join(under)).expect("fixture folder") {
@@ -15,12 +16,14 @@ fn files(folder: &Path, under: &str, extension: &str, found: &mut Vec<String>) {
     }
 }
 
+static RUNS: AtomicUsize = AtomicUsize::new(0);
+
 fn index(language: &str, extension: &str) -> Value {
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/helper-index").join(language);
     let mut listed = Vec::new();
     files(&project, "", extension, &mut listed);
     listed.sort();
-    let temporary = std::env::temp_dir().join(format!("helper-index-{}-{language}", std::process::id()));
+    let temporary = std::env::temp_dir().join(format!("helper-index-{}-{}", std::process::id(), RUNS.fetch_add(1, Ordering::Relaxed)));
     std::fs::create_dir_all(&temporary).expect("temporary folder");
     let (list, out) = (temporary.join("files"), temporary.join("out.json"));
     std::fs::write(&list, listed.join("\n")).expect("file list");
@@ -100,4 +103,28 @@ fn rust_follows_the_module_chain() {
     assert_eq!(answer(&report, "twice", "double_up"), "yes demo::text::double_up");
     assert_eq!(answer(&report, "squared", "square_up"), "yes demo::hidden::square_up");
     assert_eq!(answer(&report, "double_up", "twice"), "no not-visible");
+}
+
+fn spelled(report: &Value) -> Vec<String> {
+    let matches = report["matches"].as_array().expect("matches");
+    matches
+        .iter()
+        .map(|found| {
+            let file = found["file"].as_str().unwrap_or_default().rsplit('/').next().unwrap_or_default();
+            let (line, helper) = (&found["line"], name(&found["helper"]));
+            let may = found["may"].as_str().unwrap_or_default();
+            format!("{file}:{line} {helper} {may}")
+        })
+        .collect()
+}
+
+#[test]
+fn an_expression_that_spells_a_helper_out_is_found_with_its_arguments() {
+    let typescript = index("typescript", ".ts");
+    assert_eq!(spelled(&typescript), vec!["inline.ts:3 posix yes"]);
+    assert_eq!(typescript["matches"][0]["arguments"][0]["text"], "root");
+    let java = index("java", ".java");
+    assert_eq!(spelled(&java), vec!["Invoice.java:9 Money.cents(BigDecimal) yes"]);
+    assert_eq!(java["matches"][0]["arguments"][0]["pure"], false);
+    assert_eq!(spelled(&index("rust", ".rs")), vec!["user.rs:3 double_up yes"]);
 }

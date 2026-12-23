@@ -1,6 +1,7 @@
 pub mod command;
 mod group;
 mod languages;
+mod lookup;
 mod reach;
 mod row;
 mod tokens;
@@ -11,6 +12,7 @@ use std::collections::{BTreeSet, HashMap};
 
 pub use group::{Group, groups};
 pub use languages::sources;
+pub use lookup::matches;
 pub use reach::{Answer, Modules, Reach};
 pub use row::{Row, rows};
 
@@ -70,6 +72,7 @@ pub struct Source {
     pub suffix: Option<String>,
     pub reexports: Vec<Reexport>,
     pub units: Vec<(Unit, Declared)>,
+    pub others: Vec<Unit>,
 }
 
 #[derive(Debug, Clone)]

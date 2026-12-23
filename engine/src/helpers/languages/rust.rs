@@ -157,13 +157,12 @@ pub fn read(listing: &Listing, name: &str, text: &str) -> Result<Source, String>
     let test_file = name.starts_with("tests/") || name.contains("/tests/") || name.contains("/benches/");
     let starts: HashMap<u32, Node> =
         functions.into_iter().map(|function| (function.start_position().row as u32 + 1, function)).collect();
-    source.units = crate::rust::units::units(&file, name)
-        .into_iter()
-        .filter_map(|unit| {
-            let function = *starts.get(&unit.start?)?;
-            let declared = declared(&file, function, unit.name.clone(), test_file)?;
-            Some((unit, declared))
-        })
-        .collect();
+    for unit in crate::rust::units::units(&file, name) {
+        let found = unit.start.and_then(|start| starts.get(&start));
+        match found.and_then(|function| declared(&file, *function, unit.name.clone(), test_file)) {
+            Some(declared) => source.units.push((unit, declared)),
+            None => source.others.push(unit),
+        }
+    }
     Ok(source)
 }

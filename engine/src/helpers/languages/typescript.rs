@@ -225,6 +225,8 @@ pub fn read(listing: &Listing, name: &str, text: &str) -> Result<Source, String>
             std::mem::take(&mut facts.near_duplicate_units).into_iter().map(|unit| (unit.name.clone(), unit)).collect();
         source.units =
             found.declared.into_iter().filter_map(|declared| Some((units.remove(&declared.unit)?, declared))).collect();
+        source.others = units.into_values().collect();
+        source.others.sort_by_key(|unit| unit.start);
         Ok(source)
     })
 }

@@ -107,14 +107,13 @@ pub fn read(_: &Listing, name: &str, text: &str) -> Result<Source, String> {
     });
     let starts: HashMap<u32, Node> =
         methods.into_iter().map(|method| (method.start_position().row as u32 + 1, method)).collect();
-    source.units = units
-        .into_iter()
-        .filter_map(|unit| {
-            let method = *starts.get(&unit.start?)?;
-            let declared = file.declared(method, unit.name.clone(), &source.space)?;
-            Some((unit, declared))
-        })
-        .collect();
+    for unit in units {
+        let found = unit.start.and_then(|start| starts.get(&start));
+        match found.and_then(|method| file.declared(*method, unit.name.clone(), &source.space)) {
+            Some(declared) => source.units.push((unit, declared)),
+            None => source.others.push(unit),
+        }
+    }
     Ok(source)
 }
 

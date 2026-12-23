@@ -1,4 +1,4 @@
-use super::{Group, Index, Modules, Reach, Row, groups, rows, sources};
+use super::{Group, Index, Modules, Reach, Row, groups, matches, rows, sources};
 use crate::engine::report;
 use serde::Deserialize;
 use serde_json::json;
@@ -84,7 +84,9 @@ pub fn run(args: &[String]) {
             json!({ "from": question.from, "helper": question.helper, "answer": answer })
         })
         .collect();
-    let mut body = json!({ "language": language, "helpers": rows, "groups": groups, "answers": asked });
+    let matches = matches(&index, &rows, &reach);
+    let mut body =
+        json!({ "language": language, "helpers": rows, "groups": groups, "matches": matches, "answers": asked });
     if probe {
         body = json!({ "findings": findings(&rows, &groups) });
     }

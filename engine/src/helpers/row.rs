@@ -2,7 +2,7 @@ use super::{Declared, Source, Traits, Visibility, tokens};
 use crate::near::canonical::canonical_tree;
 use crate::near::keys::{KeyMode, Bound, digest, key_of};
 use crate::near::search::parse_tree;
-use crate::near::tree::{Node, contains, make, none, pre_order};
+use crate::near::tree::{Node, Tree, contains, make, none, pre_order};
 use crate::near::units::{TreeNode, Unit};
 use serde::Serialize;
 use std::collections::HashSet;
@@ -16,7 +16,7 @@ pub enum BodyShape {
     FieldRead,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Row {
     pub id: String,
     pub file: String,
@@ -38,6 +38,10 @@ pub struct Row {
     pub owner: Option<String>,
     #[serde(flatten)]
     pub traits: Traits,
+    #[serde(skip)]
+    pub tree: Tree,
+    #[serde(skip)]
+    pub names: Vec<String>,
 }
 
 const KEYED: KeyMode<'static> = KeyMode { bound: Bound::Number, values: true, parameters: None };
@@ -94,9 +98,13 @@ fn shape(body: &Node) -> BodyShape {
     if forwards { BodyShape::Forward } else { BodyShape::Logic }
 }
 
-fn row(source: &Source, unit: &Unit, declared: &Declared, rust: bool) -> Option<Row> {
+pub fn canonical(source: &Source, unit: &Unit) -> Option<Tree> {
     let json = serde_json::to_string(&resolved(&unit.tree, source)).ok()?;
-    let tree = canonical_tree(parse_tree(&json).ok()?).tree;
+    Some(canonical_tree(parse_tree(&json).ok()?).tree)
+}
+
+fn row(source: &Source, unit: &Unit, declared: &Declared, rust: bool) -> Option<Row> {
+    let tree = canonical(source, unit)?;
     let [_, parameters, _] = unit.tree.children.as_slice() else { return None };
     let names: Vec<String> = parameters.children.iter().map(parameter_name).collect();
     let mut bound = HashSet::new();
@@ -115,6 +123,9 @@ fn row(source: &Source, unit: &Unit, declared: &Declared, rust: bool) -> Option<
     let mut inner = Vec::new();
     pre_order(block, &mut inner);
     let signature = format!("{types:?}|{:?}|{}", body.origins, unit.tree.value.as_deref().unwrap_or(""));
+    let uses_this = inner.iter().any(|node| node.is("this"));
+    let mut traits = declared.traits.clone();
+    traits.instance |= uses_this;
     Some(Row {
         id: format!("{}#{}", source.file, declared.unit),
         file: source.file.clone(),
@@ -132,7 +143,9 @@ fn row(source: &Source, unit: &Unit, declared: &Declared, rust: bool) -> Option<
         visibility: declared.visibility,
         exported_as: declared.exported_as.clone(),
         owner: declared.owner.clone(),
-        traits: declared.traits.clone(),
+        traits,
+        tree: block.clone(),
+        names,
     })
 }
 
