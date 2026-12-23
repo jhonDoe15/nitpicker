@@ -76,6 +76,7 @@ describe('moduleManifest', () => {
       testAwaitility: false,
       published: false,
       runsFailsafe: false,
+      compiler: singleModule()['compiler'],
     });
   });
 
