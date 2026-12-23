@@ -5,11 +5,12 @@ use std::path::Path;
 use std::process::Command;
 
 fn rows() -> Vec<(String, String, String)> {
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/effects-inheritance/Cases.java");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/effects-inheritance");
+    let sources = ["Cases.java", "Door.java", "SideDoor.java"].map(|name| fixtures.join(name));
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("effects-inheritance");
     let classes = folder.join("classes");
     std::fs::create_dir_all(&classes).expect("work folder");
-    let compiled = Command::new("javac").arg("-g").arg("-d").arg(&classes).arg(&source).status().expect("javac runs");
+    let compiled = Command::new("javac").arg("-g").arg("-d").arg(&classes).args(&sources).status().expect("javac runs");
     assert!(compiled.success());
     let (input, output) = (folder.join("input.txt"), folder.join("effects.json"));
     std::fs::write(&input, format!("main {}\n", classes.display())).expect("input");
@@ -34,9 +35,12 @@ fn reports_only_an_override_that_starves_an_inherited_reader() {
     let mut found = rows();
     found.sort();
     let wanted = [
+        ("Group.render", "renders", "renderCount"),
         ("OwnLazy.value", "cached", "length"),
         ("OwnStore.register", "entries", "size"),
+        ("Pantry.stock", "items", "stocked"),
         ("Replaced.get", "used", "unused"),
+        ("SideDoor.admit", "names", "admitted"),
         ("TextBox.put", "last", "last"),
     ];
     let wanted: Vec<_> = wanted.iter().map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string())).collect();

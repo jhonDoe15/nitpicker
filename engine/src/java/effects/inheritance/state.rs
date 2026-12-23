@@ -1,7 +1,7 @@
 //! What running a method does to the private fields of one class, following the calls it makes on `this`.
 use crate::java::bytecode::class::{ACC_STATIC, Method};
 use crate::java::bytecode::code::opcodes::{
-    ALOAD, GETFIELD, IFNONNULL, IFNULL, INVOKESPECIAL, INVOKESTATIC, POP, POP2, PUTFIELD,
+    AASTORE, GETFIELD, IFNONNULL, IFNULL, INVOKESPECIAL, INVOKESTATIC, POP, POP2, PUTFIELD, PUTSTATIC,
 };
 use crate::java::effects::classes::index::{ACC_FINAL, ACC_PRIVATE};
 use crate::java::effects::classes::store::Loaded;
@@ -13,6 +13,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 pub type Fields = BTreeSet<Arc<str>>;
+
+/// How far up a superclass chain a lookup goes, which also ends a cycle in broken class files.
+pub const DEPTH: usize = 40;
 
 /// A method's name and descriptor.
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -88,8 +91,8 @@ pub struct Walk<'p> {
 
 pub fn is_this(flow: &MethodFlow, value: Sources<'_>) -> bool {
     let found = Origins::new(flow).identity(Some(value));
-    let load = |at: &u32| flow.is(*at as usize, ALOAD) && flow.var(*at as usize) == Some(0);
-    flow.def().access & ACC_STATIC == 0 && !value.is_empty() && value.iter().all(load) && found.terminals.is_empty()
+    let own = found.terminals.is_empty() && found.parameters.items() == [0];
+    flow.def().access & ACC_STATIC == 0 && !value.is_empty() && own
 }
 
 impl<'p> Walk<'p> {
@@ -140,6 +143,10 @@ impl<'p> Walk<'p> {
                     loads.push((at as u32, field.name.clone()));
                 }
             }
+            let stored = [PUTFIELD, PUTSTATIC, AASTORE].iter().any(|opcode| flow.is(at, *opcode));
+            if stored && flow.operands(at).last().is_some_and(|value| is_this(flow, value)) {
+                seen.escapes = true;
+            }
             if flow.call(at).is_some() {
                 self.call(flow, at, seen, queue, &mut changed_only);
             }
@@ -152,7 +159,11 @@ impl<'p> Walk<'p> {
                 }
             }
         }
-        for at in (0..flow.len()).filter(|at| flow.is(*at, IFNULL) || flow.is(*at, IFNONNULL)) {
+        let asks = |at: usize| {
+            let call = flow.call(at);
+            call.is_some_and(|call| &*call.owner == "java/util/Objects" && matches!(&*call.name, "isNull" | "nonNull"))
+        };
+        for at in (0..flow.len()).filter(|at| flow.is(*at, IFNULL) || flow.is(*at, IFNONNULL) || asks(*at)) {
             let compared = flow.operands(at).first().map(|value| Origins::new(flow).identity(Some(value)).terminals);
             let fields = loads.iter().filter(|(load, _)| compared.as_ref().is_some_and(|found| found.contains(*load)));
             seen.null_checked.extend(fields.map(|(_, name)| name.clone()));
@@ -209,7 +220,7 @@ impl<'p> Walk<'p> {
     /// The body a call runs: the nearest superclass that declares it, before any interface.
     fn resolve(&self, from: &str, name: &str, desc: &str) -> Option<(Arc<Loaded>, usize)> {
         let mut kind: Arc<str> = Arc::from(from);
-        for _ in 0..40 {
+        for _ in 0..DEPTH {
             if let Some(found) = self.program.index.declared(&kind, name, desc) {
                 return Some(found);
             }

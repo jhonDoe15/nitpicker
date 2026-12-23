@@ -7,16 +7,19 @@ mod state;
 use super::flow::method::MethodFlow;
 use super::flow::program::{Program, is_abstract};
 use super::report::Report;
-use crate::java::bytecode::class::{ACC_STATIC, ClassFile, Method};
+use crate::java::bytecode::class::{ACC_ABSTRACT, ACC_STATIC, ClassFile, Method};
 use crate::java::bytecode::code::opcodes::{INVOKESPECIAL, INVOKESTATIC, IRETURN, RETURN};
 use crate::java::bytecode::code::{Node, Operand};
 use crate::java::effects::classes::index::{ACC_BRIDGE, ACC_PRIVATE, ACC_PUBLIC, ACC_SYNTHETIC};
 use crate::java::effects::classes::store::Loaded;
-use state::{Fields, Key, Walk};
+use crate::java::types::compiled::ACC_PROTECTED;
+use state::{DEPTH, Fields, Key, Walk};
 use std::collections::HashSet;
 use std::sync::Arc;
 
 pub const RULE: &str = "OverrideDropsBaseState";
+
+const PLATFORM: &[&str] = &["java/", "javax/", "kotlin/"];
 
 /// Methods that look at state to describe or copy the object, not to act on it.
 const DESCRIBES: &[&str] = &[
@@ -84,12 +87,19 @@ fn package(name: &str) -> &str {
 fn superclasses(program: &Program, class: &ClassFile) -> Vec<Arc<Loaded>> {
     let mut found: Vec<Arc<Loaded>> = Vec::new();
     let mut next = class.super_name.clone();
-    while let Some(name) = next.filter(|_| found.len() < 40) {
+    while let Some(name) = next.filter(|_| found.len() < DEPTH) {
         let Some(node) = program.index.node(&name) else { break };
         next = node.class.super_name.clone();
         found.push(node.clone());
     }
     found
+}
+
+/// The project classes that extend a class, at any depth.
+fn extenders<'p>(program: &'p Program, name: &str) -> Vec<&'p Arc<Loaded>> {
+    let extends =
+        |class: &&Arc<Loaded>| superclasses(program, &class.class).iter().any(|parent| &*parent.class.name == name);
+    program.index.project_classes().iter().filter(extends).collect()
 }
 
 /// The method a bridge forwards to, which is the one a person wrote.
@@ -100,7 +110,8 @@ fn bridged(class: &ClassFile, bridge: usize) -> Option<usize> {
         Operand::Method(call) if call.name == method.name => Some(call.clone()),
         _ => None,
     })?;
-    class.methods.iter().position(|target| target.name == call.name && target.desc == call.desc)
+    let found = class.methods.iter().position(|target| target.name == call.name && target.desc == call.desc);
+    found.filter(|target| *target != bridge)
 }
 
 fn overrides(program: &Program, class: &Arc<Loaded>) -> Vec<Override> {
@@ -131,7 +142,8 @@ fn inherited(parents: &[Arc<Loaded>], subclass: &str, method: &Method) -> Option
         let Some(at) = at else { continue };
         let found = &parent.class.methods[at];
         let hidden = found.access & ACC_PRIVATE != 0;
-        let package_only = found.access & 0x5 == 0 && package(&parent.class.name) != package(subclass);
+        let package_only = found.access & (ACC_PUBLIC | u32::from(ACC_PROTECTED)) == 0
+            && package(&parent.class.name) != package(subclass);
         if hidden || package_only || !instance(found) {
             continue;
         }
@@ -139,6 +151,9 @@ fn inherited(parents: &[Arc<Loaded>], subclass: &str, method: &Method) -> Option
             0 => Some(at),
             _ => bridged(&parent.class, at),
         };
+        if written.is_none() {
+            continue;
+        }
         return written.filter(|at| !is_abstract(&parent.class.methods[*at])).map(|at| (parent.clone(), at));
     }
     None
@@ -172,9 +187,9 @@ fn check(program: &Program, report: &mut Report, class: &Arc<Loaded>, found: &Ov
         return;
     }
     let mut dropped: Fields = written.difference(&reached.written).cloned().collect();
-    if !forwards(&flow) {
+    if !forwards(program, &flow, &base.class, &base.class.methods[found.overridden]) {
         let own = Walk::whole(program, class).from(flow.clone()).written;
-        dropped.retain(|field| own.contains(field));
+        dropped.retain(|field| own.contains(field) && shadows(&class.class, &base.class, field));
     }
     if dropped.is_empty() {
         return;
@@ -186,15 +201,36 @@ fn check(program: &Program, report: &mut Report, class: &Arc<Loaded>, found: &Ov
     }
 }
 
-/// Whether the method calls a method of its own name and parameters on an object other than `this`.
-fn forwards(flow: &MethodFlow) -> bool {
+/// Whether the subclass declares a field with the name and type of the base's; a generic field of the base is an
+/// `Object` once compiled.
+fn shadows(class: &ClassFile, base: &ClassFile, name: &str) -> bool {
+    let kind =
+        |class: &ClassFile| class.fields.iter().find(|field| &*field.name == name).map(|field| field.desc.clone());
+    kind(class).zip(kind(base)).is_some_and(|(own, inherited)| own == inherited || &*inherited == "Ljava/lang/Object;")
+}
+
+/// Whether the method hands its work to a method of its own name and parameters on an object other than `this`.
+/// A JDK or Kotlin receiver that is no supertype of the base (a `Supplier`, an `Iterator`) only shares the name.
+fn forwards(program: &Program, flow: &MethodFlow, base: &ClassFile, overridden: &Method) -> bool {
     let def = flow.def();
     let parameters = |desc: &str| desc.split(')').next().unwrap_or_default().to_string();
     (0..flow.len()).any(|at| {
         let called = flow.call(at).filter(|call| call.name == def.name && flow.opcode(at) != i32::from(INVOKESTATIC));
+        let Some(call) = called else { return false };
+        let same = parameters(&call.desc) == parameters(&def.desc);
+        let erased = call.owner == base.name && parameters(&call.desc) == parameters(&overridden.desc);
+        let unrelated =
+            PLATFORM.iter().any(|prefix| call.owner.starts_with(prefix)) && !is_kind(program, base, &call.owner);
         let other = flow.receiver(at).is_some_and(|receiver| !state::is_this(flow, receiver));
-        called.is_some_and(|call| parameters(&call.desc) == parameters(&def.desc)) && other
+        (same || erased) && !unrelated && other
     })
+}
+
+/// Whether `wanted` is the class itself, one of its superclasses or one of the interfaces they declare.
+fn is_kind(program: &Program, class: &ClassFile, wanted: &str) -> bool {
+    let has = |class: &ClassFile| &*class.name == wanted || class.interfaces.iter().any(|one| &**one == wanted);
+    let parents = superclasses(program, class);
+    has(class) || parents.iter().any(|parent| has(&parent.class))
 }
 
 /// For each dropped field, the first method of the base that the subclass inherits and that reads it.
@@ -209,6 +245,10 @@ fn readers(
     let between: Vec<Arc<Loaded>> =
         superclasses(program, &class.class).into_iter().take_while(|node| node.class.name != base.class.name).collect();
     replaced.extend(between.iter().flat_map(|node| node.class.methods.iter()));
+    if class.class.access & ACC_ABSTRACT != 0 {
+        replaced.extend(extenders(program, &class.class.name).into_iter().flat_map(|node| node.class.methods.iter()));
+    }
+    replaced.retain(|method| method.access & (ACC_SYNTHETIC | ACC_BRIDGE) == 0);
     let mut found: Vec<(String, String)> = Vec::new();
     for (at, method) in base.class.methods.iter().enumerate() {
         let generated = method.access & (ACC_SYNTHETIC | ACC_BRIDGE) != 0;

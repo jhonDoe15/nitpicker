@@ -273,3 +273,188 @@ class Deferred extends Settings {
         return super.get(key);
     }
 }
+
+class Renderer {
+    private int renders;
+
+    void render() {
+        renders++;
+    }
+
+    public int renderCount() {
+        return renders;
+    }
+}
+
+class Group extends Renderer {
+    private final Renderer child = new Renderer();
+
+    @Override
+    void render() {
+        child.render();
+    }
+}
+
+class Lines {
+    private int size;
+
+    void add(String line) {
+        size = size + 1;
+    }
+
+    void addQuietly() {
+        size++;
+    }
+
+    public int size() {
+        return size;
+    }
+}
+
+class Logged extends Lines {
+    private final Lines log = new Lines();
+
+    @Override
+    void add(String line) {
+        addQuietly();
+        log.add(line);
+    }
+}
+
+class Source {
+    private int reads;
+
+    Object get() {
+        reads = reads + 1;
+        return "";
+    }
+
+    public int reads() {
+        return reads;
+    }
+}
+
+class Supplied extends Source {
+    private final Supplier<Object> supplier = () -> "";
+
+    @Override
+    Object get() {
+        return supplier.get();
+    }
+}
+
+class Pager {
+    private String title;
+
+    void open(String name) {
+        title = name;
+    }
+
+    public int titleLength() {
+        return title.length();
+    }
+}
+
+class NumberedPager extends Pager {
+    private int title;
+
+    @Override
+    void open(String name) {
+        title = name.length();
+    }
+}
+
+class Holder {
+    Audience target;
+
+    void invite(String name) {
+        target.seat(name);
+    }
+}
+
+class Audience {
+    private final Set<String> seats = new HashSet<>();
+
+    void invite(String name) {
+        seats.add(name);
+    }
+
+    void seat(String name) {
+        seats.add(name);
+    }
+
+    public int seated() {
+        return seats.size();
+    }
+}
+
+class ViaHolder extends Audience {
+    private final Holder holder = new Holder();
+
+    @Override
+    void invite(String name) {
+        holder.target = this;
+        holder.invite(name);
+    }
+}
+
+class Hits {
+    private int count;
+
+    void hit() {
+        count = count + 1;
+    }
+
+    public int count() {
+        return count;
+    }
+}
+
+abstract class Passing extends Hits {
+    final Hits delegate = new Hits();
+
+    @Override
+    void hit() {
+        delegate.hit();
+    }
+}
+
+class Complete extends Passing {
+    @Override
+    public int count() {
+        return delegate.count();
+    }
+}
+
+class Shelf<T> {
+    private final Set<T> items = new HashSet<>();
+
+    void stock(T item) {
+        items.add(item);
+    }
+
+    public int stocked() {
+        return items.size();
+    }
+}
+
+class Pantry extends Shelf<String> {
+    private final Shelf<String> back = new Shelf<>();
+
+    @Override
+    void stock(String item) {
+        back.stock(item);
+    }
+}
+
+class Hidden {
+    private final Set<String> names = new HashSet<>();
+
+    void admit(String name) {
+        names.add(name);
+    }
+
+    public int admitted() {
+        return names.size();
+    }
+}
