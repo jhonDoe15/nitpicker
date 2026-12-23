@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  isStrictlyInside,
   filesEndingWith,
   filesUnder,
   pathInside,
@@ -25,6 +26,18 @@ describe('pathInside', () => {
       undefined,
       path.join(root, '..cache/a.ts'),
     ]);
+  });
+});
+
+describe('isStrictlyInside', () => {
+  it.each([
+    ['/p/a', true],
+    ['/p/..well-known', true],
+    ['/p', false],
+    ['/', false],
+    ['/q', false],
+  ])('says whether %s is below /p', (candidate, inside) => {
+    expect(isStrictlyInside(path.resolve('/p'), path.resolve(candidate))).toBe(inside);
   });
 });
 

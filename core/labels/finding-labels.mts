@@ -50,7 +50,7 @@ export function perRule<T>(compute: (tool: string, rule: string) => T): (finding
   return ({ tool, rule }) => {
     const toolName = textOf(tool ?? '');
     const ruleName = textOf(rule ?? '');
-    const key = `${toolName}\0${ruleName}`;
+    const key = JSON.stringify([toolName, ruleName]);
     const known = cache.get(key);
     if (known !== undefined) {
       return known;

@@ -193,26 +193,28 @@ function countedLength(text: string): number {
   return Array.from(withoutTemplateText.replaceAll(QUOTED_STRING, "''").replaceAll(URL, '')).length;
 }
 
+type FolderCount = { readonly folder: string; readonly kind: string; readonly value: number };
+
 function folderFindings(files: readonly LimitFile[], context: Context): Finding[] {
-  const counts = new Map<string, number>();
+  const counts = new Map<string, FolderCount>();
   for (const file of files.filter(({ countsInFolder }) => countsInFolder !== false)) {
     const folder = path.posix.dirname(file.path);
     if (!context.isExcepted(RULE_IDS.folderFiles, file.path, folder)) {
-      const key = `${folder}\0${textOf(file.kind)}`;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
+      const kind = textOf(file.kind);
+      const key = JSON.stringify([folder, kind]);
+      counts.set(key, { folder, kind, value: (counts.get(key)?.value ?? 0) + 1 });
     }
   }
   const limit = context.limits.folderFiles;
-  return [...counts]
-    .filter(([, value]) => value > limit)
-    .map(([key, value]) => folderFinding(context, { key, value, limit }));
+  return [...counts.values()]
+    .filter(({ value }) => value > limit)
+    .map((count) => folderFinding(context, { ...count, limit }));
 }
 
 function folderFinding(
   context: Context,
-  { key, value, limit }: { readonly key: string; readonly value: number; readonly limit: number },
+  { folder, kind, value, limit }: FolderCount & { readonly limit: number },
 ): Finding {
-  const [folder = '', kind = ''] = key.split('\0');
   const glob = folder === '.' ? '*' : `${escapeGlob(folder)}/*`;
   const exception = exceptionEntryText({ rule: RULE_IDS.folderFiles, glob });
   return ratchetedFinding(context, {

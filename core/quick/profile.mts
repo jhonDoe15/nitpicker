@@ -68,15 +68,19 @@ export function withoutTestRun(analyzers: readonly ProfiledAnalyzer[]): {
   readonly analyzers: readonly ProfiledAnalyzer[];
   readonly skipped: readonly string[];
 } {
-  const changed = analyzers.filter(
-    (analyzer) =>
-      analyzer.custom !== true && analyzer.quick !== true && QUICK_SKIPPED_TOOLS.has(analyzer.name),
+  const changed = new Set(
+    analyzers.filter(
+      (analyzer) =>
+        analyzer.custom !== true &&
+        analyzer.quick !== true &&
+        QUICK_SKIPPED_TOOLS.has(analyzer.name),
+    ),
   );
   return {
     analyzers: analyzers.map((analyzer) =>
-      changed.includes(analyzer) ? quickAnalyzer(analyzer) : analyzer,
+      changed.has(analyzer) ? quickAnalyzer(analyzer) : analyzer,
     ),
-    skipped: [...new Set(changed.flatMap(({ name }) => QUICK_SKIPPED_TOOLS.get(name) ?? []))],
+    skipped: [...new Set([...changed].flatMap(({ name }) => QUICK_SKIPPED_TOOLS.get(name) ?? []))],
   };
 }
 

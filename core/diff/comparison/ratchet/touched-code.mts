@@ -93,6 +93,6 @@ export function isOnUnchangedLine(
   const changed = touchedCode?.changedLines.get(finding.path);
   return (
     changed === undefined ||
-    (!changed.added && !changed.ranges.some(([start, end]) => start <= line && line <= end))
+    !(changed.added || changed.ranges.some(([start, end]) => start <= line && line <= end))
   );
 }
