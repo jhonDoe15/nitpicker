@@ -41,7 +41,7 @@ describe('the clippy lint set', () => {
     expect(flags[flags.indexOf('clippy::doc_markdown') - 1]).toBe('-A');
     expect(flags[flags.indexOf('clippy::unwrap_used') - 1]).toBe('-W');
     expect(CLIPPY_GROUPS).toEqual(['all', 'pedantic']);
-    expect(flags.slice(-2)).toEqual(['-W', 'unreachable_pub']);
+    expect(flags.slice(-2)).toEqual(['--force-warn', 'unreachable_pub']);
   });
 
   it('knows the group of every lint in the snapshot', () => {

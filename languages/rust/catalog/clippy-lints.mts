@@ -56,7 +56,7 @@ export function clippyLintFlags(): string[] {
     ...CLIPPY_GROUPS.flatMap((group) => ['-W', flagName(group)]),
     ...Object.keys(PEDANTIC_OFF).flatMap((lint) => ['-A', flagName(lint)]),
     ...Object.keys(RESTRICTION_ON).flatMap((lint) => ['-W', flagName(lint)]),
-    ...Object.keys(RUSTC_ON).flatMap((lint) => ['-W', lint]),
+    ...Object.keys(RUSTC_ON).flatMap((lint) => ['--force-warn', lint]),
   ];
 }
 

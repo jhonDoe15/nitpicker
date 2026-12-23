@@ -60,7 +60,7 @@ function inLibrary(diagnostic: Diagnostic): boolean {
 
 function inScope(diagnostic: Diagnostic, { projectRoot, sources }: Scope): boolean {
   if (LIBRARY_ONLY.includes(diagnostic.rule)) {
-    return inLibrary(diagnostic) && !inTests(diagnostic, sources);
+    return inLibrary(diagnostic);
   }
   if (diagnostic.tool !== CLIPPY) {
     return true;

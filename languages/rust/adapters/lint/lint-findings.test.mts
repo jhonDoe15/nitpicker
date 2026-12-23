@@ -47,7 +47,7 @@ function kept(diagnostics: readonly Diagnostic[]): string[] {
 }
 
 describe('lintFindings', () => {
-  it('reports unreachable_pub in library targets outside tests, and says why', () => {
+  it('reports unreachable_pub in library targets only, and says why', () => {
     const rustc = (file: string, line: number, kinds: string[]) =>
       lint('unreachable_pub', file, line, {
         tool: 'rustc',
@@ -55,7 +55,6 @@ describe('lintFindings', () => {
       });
     const diagnostics = [
       rustc('src/lib.rs', 1, ['lib']),
-      rustc('src/lib.rs', 8, ['lib']),
       rustc('src/report.rs', 1, ['bin']),
       lint('unreachable_pub', 'src/main.rs', 1, { tool: 'rustc' }),
     ];

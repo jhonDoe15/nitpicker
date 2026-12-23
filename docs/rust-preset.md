@@ -191,8 +191,11 @@ rest) come from the same build and are `rustc/<lint>` findings.
 
 The preset turns on one allow-by-default rustc lint, `unreachable_pub`: a `pub` item that nothing
 outside the crate can reach is written `pub(crate)` or `pub(super)`, so `pub` keeps meaning public
-API. It reports in library targets only and not in test code. In a binary crate no item is reachable
-from outside, so there the two spellings mean the same and the lint would only ask for a rename.
+API. It reports in library targets (`lib`, `dylib`, `cdylib`, `rlib`, `staticlib`), test code
+included. It does not report in binaries or proc-macro crates: nothing outside them can reach an
+item, so there the two spellings mean the same. The preset passes it as `--force-warn`, so it never
+fails a build, and a project's own level for it (`#[allow]`, `#[deny]` or `[lints]`) does not apply
+in the preset's run: use an exception in `nitpicker.config.json`.
 
 ## File limits
 
