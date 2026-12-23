@@ -96,7 +96,7 @@ describe('pmdRulesetsWithEngine', () => {
       'java',
       ...plan.sources,
       '--rules',
-      '_XPath',
+      '_XPath,ReflectionOnPrivateMemberInTest',
       '--classpath',
       plan.auxClasspath,
       ...['--xpath-rules', path.join(plan.reportDir, 'pmd-engine-rules.json')],
@@ -167,7 +167,7 @@ describe('pmdRulesetsWithEngine', () => {
 
     const argumentList = started[0]?.argumentList ?? [];
     expect(argumentList.slice(plan.sources.length + 1, plan.sources.length + 5)).toEqual([
-      ...['--rules', `_XPath,${THREAD_LOCAL_RULE}`],
+      ...['--rules', `_XPath,ReflectionOnPrivateMemberInTest,${THREAD_LOCAL_RULE}`],
       ...['--main-roots', mainSources.join(path.delimiter)],
     ]);
     const sarif = parseJson(readFileSync(path.join(plan.reportDir, ENGINE_SARIF), 'utf8'));

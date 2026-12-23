@@ -453,6 +453,8 @@ generated rulesets. The engine reads the same source folders and class path file
 on (`--jdk`), and takes PMD's `--suppress-marker` as its own `--suppress-marker`. Its findings are written
 as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the reports are read.
 
+- `ReflectionOnPrivateMemberInTest`, an engine rule with no PMD counterpart, runs in that call over the test
+  sources (files outside `--main-roots`) and prints as `pmd/ReflectionOnPrivateMemberInTest`.
 - `ThreadLocalNeverRemoved`, an engine rule with no PMD counterpart, runs in the same engine call when the plan
   lists the module's main source folders (`mainSources`): `--rules _XPath,ThreadLocalNeverRemoved` and
   `--main-roots`. It reads every main file of the module before it reports a private or package-private

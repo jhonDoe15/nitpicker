@@ -28,6 +28,7 @@ mod naming;
 mod pmd_sample;
 mod serial_fixtures;
 pub mod settings;
+mod private_reflection;
 mod statements;
 pub(crate) mod pmd;
 mod thread_local_setters;
@@ -57,6 +58,7 @@ impl Java {
         rules.extend(pmd_sample::rules());
         rules.extend(typed_rules::rules());
         rules.push(Box::new(thread_locals::ThreadLocalNeverRemoved::default()));
+        rules.push(Box::new(private_reflection::ReflectionOnPrivateMemberInTest));
         rules.push(Box::new(errorprone::ErrorProne));
         rules.push(Box::new(errorprone::call_audit::CallAudit));
         rules.push(Box::new(spotbugs::SpotBugs::default()));
