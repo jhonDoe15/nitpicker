@@ -1,7 +1,11 @@
 import { enforcementOf } from '../../project-rules/fact-rules.mts';
 import { describe, expect, it } from 'vitest';
 import { LANGUAGES, RULES } from '../../policy.mts';
-import { DESIGN_RULES, MODEL_DESIGN_RULES } from '../../project-rules/design/design-rules.mts';
+import {
+  DESIGN_RULES,
+  designRulesOf,
+  MODEL_DESIGN_RULES,
+} from '../../project-rules/design/design-rules.mts';
 import { exceptionHint } from '../exceptions.mts';
 import { sharedFactFindings } from './evaluate.mts';
 import {
