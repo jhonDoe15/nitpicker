@@ -135,12 +135,12 @@ function fileContext(scanned: Scanned): FileContext {
 
 export function formatCalls(scanned: Scanned): FormatCall[] {
   const context = fileContext(scanned);
-  if (!context.jboss && !context.jul && !context.log4j) {
+  if (!(context.jboss || context.jul || context.log4j)) {
     return [];
   }
   return [...scanned.code.matchAll(CALL)].flatMap((match) => {
     const [, receiver = '', method = ''] = match;
-    if (!isLoggerName(receiver, context.declared) && !context.formatters.has(receiver)) {
+    if (!(isLoggerName(receiver, context.declared) || context.formatters.has(receiver))) {
       return [];
     }
     const { parts } = splitArguments(scanned.code, match.index + match[0].length - 1);

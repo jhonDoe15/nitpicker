@@ -9,11 +9,11 @@ import {
   BRACES,
   argumentsAt,
   braceDepths,
-  closingOf,
   graphPaths,
   namedGraphPaths,
   stringsIn,
 } from '../graph-texts.mts';
+import { closingOrEnd } from '../../../../source/frames/bracket-depths.mts';
 
 const SITES: readonly (readonly [string, RegExp])[] = [
   ['query', /@\s*(?:[\w.]*\.)?(?:Query|NamedQuery)\s*\(/gu],
@@ -108,7 +108,7 @@ function enclosingBody(prepared: FetchSource, at: number): string {
     opens[0];
   return chosen === undefined
     ? ''
-    : source.slice(headerStart(blanked, chosen), closingOf(blanked, chosen, BRACES) + 1);
+    : source.slice(headerStart(blanked, chosen), closingOrEnd(blanked, chosen, BRACES) + 1);
 }
 
 function queryText(source: string, at: number): string {

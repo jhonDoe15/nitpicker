@@ -152,7 +152,7 @@ describe('copied entry sets', () => {
 describe('CT_CONSTRUCTOR_THROW advice', () => {
   it('names a remedy for an abstract class', () => {
     expect(messages.CT_CONSTRUCTOR_THROW.fix).toContain(
-      'An abstract class cannot be final: move what throws out of its constructors',
+      'Abstract class: move what throws into the subclass factory',
     );
   });
 });

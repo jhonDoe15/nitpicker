@@ -35,7 +35,7 @@ type FileSource = SourceFile & { readonly methods: Node[] };
 type StrategyRequest = PairRequest & PartialRequest;
 type Strategy = {
   readonly candidatesOf: (matches: Matches) => Candidates;
-  readonly extract: (request: StrategyRequest) => Attempt<{ edits: Edit[] }>;
+  readonly extract: (request: StrategyRequest) => Attempt<{ edits: Edit[]; name: string }>;
 };
 type ExtractContext = {
   readonly strategy: Strategy;
@@ -82,6 +82,7 @@ function inFile(
   if (methods.includes(undefined)) {
     return { declined: 'a copy is not a plain method' };
   }
+  const claimed = present(context.claimed.get(source.file));
   const result = context.strategy.extract({
     methods: pairOf(methods),
     runs: runsOf(candidate),
@@ -90,15 +91,15 @@ function inFile(
     root: source.rootNode,
     roots: [source.rootNode],
     text: source.text,
-    claimed: present(context.claimed.get(source.file)),
+    claimed,
     typeSources: context.typeSources,
   });
+  if (result.edits === undefined) {
+    return result;
+  }
+  claimed.add(result.name);
   const path = source.file;
-  return result.edits === undefined
-    ? result
-    : {
-        edits: result.edits.map((edit): ReplaceEdit => ({ type: 'replace', path, ...edit })),
-      };
+  return { edits: result.edits.map((edit): ReplaceEdit => ({ type: 'replace', path, ...edit })) };
 }
 
 function isCrossFile({ first, second }: Candidate): boolean {

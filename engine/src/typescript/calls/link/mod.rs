@@ -189,6 +189,10 @@ pub fn facts(request: &Request, files: Vec<Scanned>, lost: &[(String, String)]) 
                     Some("declared in a file that is not a module")
                 } else if function.exported && lost.iter().any(|(_, text)| mentions(text, &function.name)) {
                     Some("named by a file that was not read")
+                } else if project.function(from, "default") == Some(key)
+                    && lost.iter().any(|(_, text)| mentions(text, stem(&file.file)))
+                {
+                    Some("named by a file that was not read")
                 } else if function.exported && !function.calls.is_empty() && function.calls.iter().all(|c| c.test) {
                     Some("only tests call it")
                 } else {

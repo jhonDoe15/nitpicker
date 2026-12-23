@@ -3,10 +3,12 @@
 //! called method up again from the type it tracks for the receiver (what was stored, `this` for `super.m()` and
 //! `super(...)`) and names that type; it reports when the lookup still lands on the JDK's own. A call that names a
 //! subclass counts only in a class whose code also calls a listed JDK member directly. One finding per method and
-//! called method, at its first call.
+//! called method, at its first call. Outside `--spotbugs-exact`, `getBytes()` on an ASCII constant, and a `String`
+//! built from those bytes, are not reported, as by `errorprone/DefaultCharset` (#5139).
 use super::super::observed::{field_stores, local_values};
 use super::super::{Context, fields::field_key, names};
 use super::Compiled;
+use super::encoding_ascii::AsciiBytes;
 use crate::java::types::expr::{Binding, unwrap};
 use crate::java::types::model::{Type, flag};
 use std::collections::HashSet;
@@ -265,10 +267,14 @@ pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
     if !referred {
         return;
     }
+    let ascii = AsciiBytes::new(context);
     for method in methods {
         let mut seen = HashSet::new();
         for node in &method.nodes {
             let Some(called) = reliance(context, own, *node) else { continue };
+            if super::super::hardened() && ascii.only(*node) {
+                continue;
+            }
             if !seen.insert(called.clone()) {
                 continue;
             }

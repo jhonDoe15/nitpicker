@@ -20,6 +20,8 @@ import type { Override, Partition, Translation } from '../plan/oxlint-shapes.mts
 import { materializedDirectory } from './oxlint-inline-config.mts';
 import { stageConfigOptions } from './oxlint-paths.mts';
 
+const TSCONFIG = 'tsconfig.json';
+
 export type StageConfig = {
   readonly configPath: string;
   readonly nativeConfigPath: string;
@@ -50,7 +52,7 @@ export function hideNestedTypeScriptConfigs(
       projectRoot,
       relativeDirectory: directory,
     });
-    unlinkSync(path.join(stageDirectory, 'tsconfig.json'));
+    unlinkSync(path.join(stageDirectory, TSCONFIG));
   }
 }
 
@@ -58,7 +60,7 @@ function nestedConfigDirectories(projectRoot: string, files: readonly string[]):
   const directories = new Set(files.flatMap((file) => relativeAncestors(path.posix.dirname(file))));
   return [...directories]
     .sort()
-    .filter((directory) => existsSync(path.join(projectRoot, directory, 'tsconfig.json')));
+    .filter((directory) => existsSync(path.join(projectRoot, directory, TSCONFIG)));
 }
 
 function relativeAncestors(directory: string): string[] {
@@ -77,14 +79,13 @@ export function createStage(projectRoot: string, projectConfigPath: string | und
     const stage =
       projectConfigPath === undefined ? root : mirroredAncestors(root, path.resolve(projectRoot));
     for (const entry of readdirSync(projectRoot)) {
-      if (projectConfigPath !== undefined && entry === 'tsconfig.json') continue;
+      if (projectConfigPath !== undefined && entry === TSCONFIG) {
+        continue;
+      }
       symlinkSync(path.join(projectRoot, entry), path.join(stage, entry));
     }
     if (projectConfigPath !== undefined) {
-      writeFileSync(
-        path.join(stage, 'tsconfig.json'),
-        lintTypeScriptConfig(projectConfigPath, stage),
-      );
+      writeFileSync(path.join(stage, TSCONFIG), lintTypeScriptConfig(projectConfigPath, stage));
     }
     mkdirSync(path.join(stage, STAGE_DIRECTORY));
     return { root, stage };

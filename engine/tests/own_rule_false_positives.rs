@@ -321,11 +321,18 @@ fn borrowed_factories_come_from_the_project() {
 /// followed in the same test by an exact assertion on the same expression or a derived local is skipped (#4119).
 /// Chains with only weak/descriptive links or relative equality against computed unchecked values, and guards followed
 /// only by weak checks, message references, reassignments, conditional assertions or tautologies still report.
+/// A field spelled with and without `this.` is one subject unless a local takes its name, and an `&&` or a self
+/// comparison confirms a guard only through an operand that reads the subject exactly (#4342).
 #[test]
 fn weak_assertion_judges_whole_chains_and_skips_guarded_checks() {
     assert_eq!(
         locations_of("WeakAssertionInTest", "weak-assertions"),
         [
+            "RescueGaps.java:42",
+            "RescueGaps.java:48",
+            "RescueGaps.java:52",
+            "RescueGaps.java:58",
+            "RescueGaps.java:61",
             "WeakChains.java:56",
             "WeakChains.java:57",
             "WeakChains.java:58",
@@ -384,6 +391,20 @@ fn a_close_that_reaches_an_overridden_stop_hook_is_not_reported() {
     );
 }
 
+/// Putting back a value saved from the same state, after the test redirected it, is not reported; the redirect is
+/// (#4099). A value saved from other state or another property key, or with no redirect in between, is still reported.
+#[test]
+fn restoring_a_saved_value_is_not_reported_as_the_leak() {
+    assert_eq!(lines_of("GlobalStateLeakInTest", "restores"), [15, 25, 26, 33, 35, 41, 42, 44, 45]);
+}
+
+/// MD5 or SHA-1 that only derives a cache, shard or name-based id is not reported (#4105). Still reported: the same
+/// hash in a method that names a secret, and a method that does not say what the hash is for.
+#[test]
+fn a_hash_that_only_derives_a_stable_key_is_not_weak_crypto() {
+    assert_eq!(lines_of("WeakHash", "weak-hash"), [20, 24, 28, 32, 37]);
+}
+
 #[test]
 fn modifying_is_not_asked_of_derived_deletes() {
     assert_eq!(lines_of("SpringDataModifyingQuery", "modifying-derived"), [14, 18]);
@@ -427,4 +448,9 @@ fn a_wait_on_a_future_checked_as_done_is_not_reported() {
 #[test]
 fn a_test_catch_that_only_rethrows_is_not_reported() {
     assert_eq!(lines_of("TryCatchInTest", "rethrowing-tests"), [17, 25, 36]);
+}
+
+#[test]
+fn lists_whose_sizes_were_compared_first_may_be_paired() {
+    assert_eq!(lines_of("FilteredPositionalPairing", "measured-pairs"), [28, 38, 46, 55, 64, 74, 83, 92, 102]);
 }

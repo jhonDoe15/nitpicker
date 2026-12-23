@@ -3,12 +3,15 @@ import { entriesOf } from '../spring-scopes.mts';
 import { ENTITY_MANAGER, JDBC, JOOQ_CONTEXT, JOOQ_RECORDS } from '../spring-types.mts';
 import type { Fqns, InvocationFact, SpringView } from '../typed/spring-shapes.mts';
 
+const UPDATE = 'update';
+const DELETE = 'delete';
+
 export const REPOSITORY_WRITES = [
   'save',
   'saveAll',
   'saveAndFlush',
   'saveAllAndFlush',
-  'delete',
+  DELETE,
   'deleteAll',
   'deleteById',
   'deleteAllById',
@@ -18,8 +21,8 @@ export const REPOSITORY_WRITES = [
   'remove',
 ];
 const VERBS = [
-  'update',
-  'delete',
+  UPDATE,
+  DELETE,
   'remove',
   'mark',
   'set',
@@ -36,7 +39,7 @@ const VERBS = [
 ];
 export const WRITE_VERB = new RegExp(String.raw`^(?:${VERBS.join('|')})(?:[A-Z\d_]|$)`, 'u');
 const WRITES = new Set(REPOSITORY_WRITES);
-const JDBC_WRITES = new Set(['update', 'batchUpdate']);
+const JDBC_WRITES = new Set([UPDATE, 'batchUpdate']);
 const QUERY_FACTORY = /^\w+\.create(?:Native|Named)?Query\(/u;
 const JDBC_CLIENT_CHAIN = /^\w+\.sql\(/u;
 const ROOT = /^\w+/u;
@@ -52,7 +55,7 @@ const JOOQ_RUNS = new Set([
   'fetchInto',
 ]);
 const JOOQ_CONTEXT_WRITES = new Set(['executeInsert', 'executeUpdate', 'executeDelete']);
-const JOOQ_RECORD_WRITES = new Set(['store', 'insert', 'update', 'delete', 'merge']);
+const JOOQ_RECORD_WRITES = new Set(['store', 'insert', UPDATE, DELETE, 'merge']);
 const WRITING_QUERIES = new Set(['Modifying', 'Procedure']);
 
 function receiverType(view: SpringView, invocation: InvocationFact): string | undefined {
@@ -137,7 +140,7 @@ export function databaseWrite(view: SpringView, invocation: InvocationFact): boo
   if (jdbcWrite(view, invocation, type) || jooqWrite(view, invocation, type)) {
     return true;
   }
-  if (invocation.name === 'update' && JDBC_CLIENT_CHAIN.test(invocation.receiver ?? '')) {
+  if (invocation.name === UPDATE && JDBC_CLIENT_CHAIN.test(invocation.receiver ?? '')) {
     return typed(view, rootType(view, invocation), JDBC);
   }
   return (
