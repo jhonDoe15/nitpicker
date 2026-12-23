@@ -109,10 +109,10 @@ describe('missing Node peers', () => {
   });
 
   it.each([
-    ['an installed TypeScript 5.6', installed('typescript', '5.6.3')],
+    ['an installed TypeScript 4.7', installed('typescript', '4.7.4')],
     [
-      'a declared TypeScript 5.6',
-      { 'package.json': '{"devDependencies":{"typescript":"~5.6.2"}}' },
+      'a declared TypeScript 4.7',
+      { 'package.json': '{"devDependencies":{"typescript":"~4.7.2"}}' },
     ],
   ])('asks for TypeScript again over %s, older than nitpicker reads', (_name, files) => {
     expect(addedPeers(project(files), 'node')).toEqual([NITPICKER, TYPESCRIPT, '@types/node']);
@@ -138,7 +138,7 @@ describe('missing Node peers', () => {
   it('judges the installed TypeScript over the declared range', () => {
     const root = project({
       'package.json': '{"devDependencies":{"typescript":"^6"}}',
-      ...installed('typescript', '5.6.3'),
+      ...installed('typescript', '4.7.4'),
     });
 
     expect(addedPeers(root, 'node')).toEqual([NITPICKER, TYPESCRIPT, '@types/node']);
