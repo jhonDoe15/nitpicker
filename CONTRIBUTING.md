@@ -41,7 +41,7 @@ One npm package (`nitpicker`) serves every language; the package root is the rep
 - `engine/`: nitpicker's own analysis engine, a Rust program with its own
   [README](engine/README.md) and its own conventions. The npm package ships one binary per platform.
 - `spec/`, `docs/`, `evals/` and `scripts/`: the language-neutral contract, documentation,
-  agent evaluations and maintenance scripts. Not shipped.
+  agent evaluations, [rule proofs](evals/rule-proof/README.md) and maintenance scripts. Not shipped.
 
 Source files carry no comments; formats and protocols that names cannot express are in
 [docs/internals.md](docs/internals.md).

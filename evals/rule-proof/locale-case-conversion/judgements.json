@@ -1,0 +1,38 @@
+{
+  "39fba8ec3047": {
+    "verdict": "true",
+    "reason": "toLowerCase() on a word to encode depends on the default locale; the fix commit gave it one."
+  },
+  "a3ca3fa987d1": {
+    "verdict": "true",
+    "reason": "toUpperCase() on encoder input depends on the default locale; the fix commit gave it one."
+  },
+  "60757ecff734": {
+    "verdict": "true",
+    "reason": "toUpperCase() on encoder input depends on the default locale; the fix commit gave it one."
+  },
+  "5b4198608f97": {
+    "verdict": "true",
+    "reason": "toUpperCase() on encoder input depends on the default locale; the fix commit gave it one."
+  },
+  "79428de981ce": {
+    "verdict": "true",
+    "reason": "toUpperCase() on encoder input depends on the default locale; the fix commit gave it one."
+  },
+  "c058d987a916": {
+    "verdict": "true",
+    "reason": "toUpperCase() in the cleaning loop depends on the default locale; the fix commit gave it one."
+  },
+  "09a5652261fd": {
+    "verdict": "same",
+    "reason": "Error Prone's StringCaseLocaleUsage reports the same missing locale on this line."
+  },
+  "e5b3cc2c89e7": {
+    "verdict": "same",
+    "reason": "Error Prone's StringCaseLocaleUsage reports the same missing locale on this line."
+  },
+  "4c095e0f5dec": {
+    "verdict": "same",
+    "reason": "Error Prone's StringCaseLocaleUsage reports the same missing locale on this line."
+  }
+}
