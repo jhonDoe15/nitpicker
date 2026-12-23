@@ -197,3 +197,30 @@ export function safeIterationCallback(sourceCode: SourceCode, callback: TSESTree
     return variable !== undefined && !hasUnsafeObjectReferences(variable);
   });
 }
+
+function isTextLiteral(node: TSESTree.Node | null): boolean {
+  return node?.type === AST_NODE_TYPES.Literal && typeof node.value === 'string';
+}
+
+function constantInitializer(
+  sourceCode: SourceCode,
+  identifier: TSESTree.Identifier,
+): TSESTree.Node | undefined {
+  const variable = variableNamed(sourceCode, identifier);
+  const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
+  const constant =
+    variable !== undefined &&
+    definition?.type === DefinitionType.Variable &&
+    definition.parent.kind === 'const' &&
+    !hasUnsafeObjectReferences(variable);
+  return constant ? (definition.node.init ?? undefined) : undefined;
+}
+
+export function isTextList(sourceCode: SourceCode, expression: TSESTree.Node): boolean {
+  const bound =
+    expression.type === AST_NODE_TYPES.Identifier
+      ? constantInitializer(sourceCode, expression)
+      : expression;
+  const list = bound?.type === AST_NODE_TYPES.TSAsExpression ? bound.expression : bound;
+  return list?.type === AST_NODE_TYPES.ArrayExpression && list.elements.every(isTextLiteral);
+}

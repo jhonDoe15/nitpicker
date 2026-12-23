@@ -12,7 +12,7 @@ use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, imported_callee_name, module_bindings};
 use containment::{CONTAINMENT_WRAPPERS, is_contained};
-use listed::{is_entry_of_listed_base, unwrap_of};
+use listed::{is_entry_of_listed_base, is_listed_constant, unwrap_of};
 use sources::{FS_MODULES, PATH_MODULES, is_module_call};
 
 const RULE: &str = "no-unsafe-path-join";
@@ -184,7 +184,7 @@ impl<'s> Scope<'_, '_, 's> {
     }
 
     fn is_tainted_segment(&self, base: Option<Node<'s>>, segment: Option<Node<'s>>) -> bool {
-        segment.is_some_and(|segment| !is_entry_of_listed_base(self, base, segment) && self.is_tainted(segment))
+        segment.is_some_and(|segment| !is_listed_constant(self, segment) && !is_entry_of_listed_base(self, base, segment) && self.is_tainted(segment))
     }
 
     fn is_unsafe_build(&self, expression: Node<'s>) -> bool {

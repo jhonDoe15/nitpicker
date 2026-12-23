@@ -215,6 +215,30 @@ fn is_entry_property(scope: &Scope, base: Node, entry: &Entry) -> bool {
     directory && object.is_some_and(|object| variable_of(scope.scopes, object) == Some(entry.variable))
 }
 
+fn is_text_literal(node: Node) -> bool {
+    node.is("Literal") && matches!(node.get("value"), Value::Text(..))
+}
+
+fn constant_initializer<'s>(scope: &Scope<'_, '_, 's>, identifier: Node<'s>) -> Option<Node<'s>> {
+    let variable = variable_of(scope.scopes, identifier)?;
+    let definition = single_definition(scope, variable).filter(|definition| definition.kind == DefKind::Variable)?;
+    let declaration = definition.node.parent()?;
+    let constant = declaration.text("kind").as_deref() == Some("const") && !has_unsafe_object_references(scope.scopes, variable);
+    if constant { definition.node.node("init") } else { None }
+}
+
+fn is_text_list<'s>(scope: &Scope<'_, '_, 's>, expression: Node<'s>) -> bool {
+    let bound = if expression.is("Identifier") { constant_initializer(scope, expression) } else { Some(expression) };
+    let list = bound.and_then(|bound| if bound.is("TSAsExpression") { bound.node("expression") } else { Some(bound) });
+    list.is_some_and(|list| list.is("ArrayExpression") && list.list("elements").into_iter().all(|element| element.is_some_and(is_text_literal)))
+}
+
+/// `isListedConstant`: the segment is an entry of a constant list of texts.
+pub fn is_listed_constant<'s>(scope: &Scope<'_, '_, 's>, segment: Node<'s>) -> bool {
+    let entry = if inner(segment).is("Identifier") { entry_binding(scope, segment) } else { None };
+    entry.is_some_and(|entry| is_text_list(scope, entry.collection))
+}
+
 /// `isEntryOfListedBase`: the segment is an entry (or its `.name`) of a listing of `base` itself.
 pub fn is_entry_of_listed_base<'s>(scope: &Scope<'_, '_, 's>, base: Option<Node<'s>>, segment: Node<'s>) -> bool {
     let Some(base) = base else { return false };

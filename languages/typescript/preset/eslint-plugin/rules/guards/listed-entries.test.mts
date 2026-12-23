@@ -11,6 +11,14 @@ function inFunction(body: string, parameters = 'dir') {
 tester.run('no-unsafe-path-join with directory listings', noUnsafePathJoin, {
   valid: [
     {
+      code: `${HEAD}const NAMES = ['a.json', 'b.json']; export function f(dir) { return NAMES.map((name) => fs.readFileSync(path.join(dir, name))); }`,
+    },
+    {
+      code: inFunction(
+        "for (const n of ['a', 'b']) { fs.readFileSync(path.join(dir, 'x', n)); } return (['c'] as const).some((c) => fs.existsSync(path.join(dir, 'x', c)));",
+      ),
+    },
+    {
       code: 'import { readdirSync, readFileSync } from "node:fs"; import { join } from "node:path"; function f(dir) { return readdirSync(dir).map(name => readFileSync(join(dir, name))); }',
     },
     {
@@ -84,6 +92,21 @@ tester.run('no-unsafe-path-join with directory listings', noUnsafePathJoin, {
     },
   ],
   invalid: [
+    {
+      code: `${HEAD}const NAMES = ['a']; export function f(dir, extra) { NAMES.push(extra); return NAMES.map((name) => fs.readFileSync(path.join(dir, name))); }`,
+      errors: [{ messageId: 'unsafePath' }],
+    },
+    {
+      code: `${HEAD}let names = ['a']; export function f(dir) { return names.map((name) => fs.readFileSync(path.join(dir, name))); }`,
+      errors: [{ messageId: 'unsafePath' }],
+    },
+    {
+      code: inFunction(
+        'return [dir, "a"].map((name) => fs.readFileSync(path.join("/srv", name)));',
+      ),
+      errors: [{ messageId: 'unsafePath' }],
+    },
+
     {
       code: inFunction(
         'return fs.readdirSync(dir).map(name => fs.readFileSync(path.join(dir, name)));',
