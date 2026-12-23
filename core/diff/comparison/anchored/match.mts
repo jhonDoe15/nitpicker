@@ -70,7 +70,7 @@ function symbolMoved(
     head.anchor.requireUnchangedLine !== true ||
     head.symbol === undefined ||
     base.symbol === undefined ||
-    (!symbols.base.has(symbolKey(head, new Map())) && !symbols.head.has(symbolKey(base, renames)))
+    !(symbols.base.has(symbolKey(head, new Map())) || symbols.head.has(symbolKey(base, renames)))
   );
 }
 

@@ -134,7 +134,7 @@ export type RuleContext = {
 export type PredicateScope = HelperScope & { readonly shadowed: ReadonlySet<string> };
 
 export type SharedTables = {
-  readonly getters: ReadonlySet<string>;
+  readonly getters: ReadonlyMap<string, ReadonlySet<string>>;
   readonly helpers: HelperTable;
   readonly defined: ReadonlySet<string>;
   readonly classes: ReadonlySet<string>;

@@ -115,6 +115,6 @@ export function withProjectTypeMocks<Finding extends MockFinding>(
     const generic = GENERIC_TYPES[finding.rule] ?? '';
     return type === undefined
       ? []
-      : [{ ...finding, message: finding.message.replace(generic, `${type}, ${generic}`) }];
+      : [{ ...finding, message: finding.message.replace(generic, () => `${type}, ${generic}`) }];
   });
 }

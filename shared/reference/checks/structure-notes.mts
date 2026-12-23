@@ -242,6 +242,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A value added to one of the two is silently missing from the other.',
     'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
   ],
+  'second-library': [
+    'A file that imports a second library for a job that another library of the package does in more files, such as Day.js beside date-fns.',
+    'Every reader has to know both, and the same helper gets written once for each.',
+    'Use the library most files already use. Adapters and files that import both are not reported.',
+  ],
   'repeated-key-table': [
     'A top-level constant object literal, or an object literal directly inside one, whose values are all of one kind and whose keys are all but one or two of a key set that the tables of four or more other modules spell out in full.',
     'A closed set of names kept by hand as the keys of many tables means every new name has to be added to each table, and a missed one fails without an error.',
@@ -256,6 +261,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A member of a project interface that two or more production implementations answer only by throwing `UnsupportedOperationException` or `NotImplementedException` (TypeScript and JavaScript: `NotImplementedError`, or an `Error` whose literal message says not implemented or not supported).',
     'A caller of the interface can call something that only fails at run time, so the interface promises more than its implementations can do.',
     'Split the interface, so that an implementation declares only what it can do.',
+  ],
+  'needless-parameter': [
+    'A parameter that no caller chooses (TypeScript and JavaScript): an optional one that no call passes, or one that gets the same constant at every call while the body branches on it. Judged only when every caller is known and there are two calls or more. Left out: functions held by a typed constant, published exports, spread arguments, destructured parameters.',
+    'Every caller and reader pays for a parameter, and the branches it guards are code that never runs.',
+    'Remove the parameter and fold what it always is into the body.',
   ],
   'unused-result': [
     'A function that builds a value none of its callers reads (TypeScript and JavaScript). Judged only when every caller is known: not published, not used as a value or a type, not a method. Left out: `void`, `any` and `unknown` results, `this`, a parameter handed back, a type parameter, a new promise, a forwarded call without a written type, and a value a test reads.',

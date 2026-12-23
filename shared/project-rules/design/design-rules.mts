@@ -13,11 +13,13 @@ export const DESIGN_RULE_IDS = {
   shallowModule: 'shallow-module',
   refusedMember: 'refused-member',
   unusedResult: 'unused-result',
+  needlessParameter: 'needless-parameter',
 };
 
 export const MODEL_DESIGN_RULES: string[] = [
   DESIGN_RULE_IDS.shallowModule,
   DESIGN_RULE_IDS.unusedResult,
+  DESIGN_RULE_IDS.needlessParameter,
 ];
 
 export const DESIGN_RULES: string[] = Object.values(DESIGN_RULE_IDS).filter(
@@ -32,6 +34,7 @@ const DESIGN_LISTS = ['modules', 'types', 'callables'];
 const MODEL_LISTS: Readonly<Record<string, readonly string[]>> = {
   [DESIGN_RULE_IDS.shallowModule]: ['modules', 'depth'],
   [DESIGN_RULE_IDS.unusedResult]: ['modules', 'unused'],
+  [DESIGN_RULE_IDS.needlessParameter]: ['modules', 'needless'],
 };
 
 export const DESIGN_RULE_LISTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
@@ -76,6 +79,7 @@ const OWN_LANGUAGE_COLUMNS: Readonly<Record<string, LanguageColumns>> = {
   [DESIGN_RULE_IDS.shallowModule]: MODEL_LANGUAGES,
   [DESIGN_RULE_IDS.refusedMember]: TYPESCRIPT_AND_JAVA,
   [DESIGN_RULE_IDS.unusedResult]: TYPESCRIPT_ONLY,
+  [DESIGN_RULE_IDS.needlessParameter]: TYPESCRIPT_ONLY,
 };
 
 export const DESIGN_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = Object.fromEntries(
@@ -135,6 +139,8 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
     'report-only: a member of a project interface that 2 or more production implementations answer only by throwing that it is not supported',
   unusedResult:
     'report-only: a function that builds a value none of its callers reads, judged only when every caller is known',
+  needlessParameter:
+    'report-only: a parameter that no caller chooses (never passed, or one constant the body branches on), judged only when every caller is known',
 };
 
 export function designRules(ids: RuleKeys<typeof DESIGN_RULE_IDS>): RuleEntry[] {

@@ -20,6 +20,10 @@ import type {
   Chooser,
 } from './typed/prettier-convention-types.mts';
 
+const SINGLE = 'single';
+const ALWAYS = 'always';
+const COMMA = 'comma';
+
 const SOURCE_FILES = ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'];
 const OPENER = /[([{]\s*$/;
 const CALL_OPENER = /[\w$\])>]\(\s*$/;
@@ -39,15 +43,15 @@ export const PRETTIER_CONVENTIONS: readonly ChoiceDefinition[] = [
   convention({
     id: 'prettier.quotes',
     label: 'Quotes',
-    optionLabels: { single: 'single', double: 'double' },
-    fallback: 'single',
+    optionLabels: { single: SINGLE, double: 'double' },
+    fallback: SINGLE,
     measure: quoteStyle,
   }),
   convention({
     id: 'prettier.semicolons',
     label: 'Semicolons',
-    optionLabels: { always: 'always', never: 'never' },
-    fallback: 'always',
+    optionLabels: { always: ALWAYS, never: 'never' },
+    fallback: ALWAYS,
     measure: semicolonStyle,
   }),
   convention({
@@ -76,7 +80,7 @@ export const PRETTIER_CONVENTIONS: readonly ChoiceDefinition[] = [
     id: 'prettier.arrowParens',
     label: 'Arrow function parameter',
     optionLabels: { always: '(x) =>', avoid: 'x =>' },
-    fallback: 'always',
+    fallback: ALWAYS,
     measure: arrowParentheses,
   }),
   convention({
@@ -100,8 +104,8 @@ export function prettierConventionOptions(
 ): ChosenOptions {
   const chosen = chooser(conventions);
   return {
-    ...chosen('prettier.quotes', (value) => ({ singleQuote: value === 'single' })),
-    ...chosen('prettier.semicolons', (value) => ({ semi: value === 'always' })),
+    ...chosen('prettier.quotes', (value) => ({ singleQuote: value === SINGLE })),
+    ...chosen('prettier.semicolons', (value) => ({ semi: value === ALWAYS })),
     ...chosen('prettier.indentation', (value) =>
       value === 'tab' ? { useTabs: true } : { useTabs: false, tabWidth: Number(value) },
     ),
@@ -201,12 +205,12 @@ function trailingCommaStyle({
   const literal = winner({ comma: literalComma, bare: literalBare });
   const call = winner({ comma: callComma, bare: callBare });
   if (literal === 'bare') {
-    return call === 'comma' ? undefined : 'none';
+    return call === COMMA ? undefined : 'none';
   }
-  if (call === 'comma') {
+  if (call === COMMA) {
     return 'all';
   }
-  return call === 'bare' && literal === 'comma' ? 'es5' : undefined;
+  return call === 'bare' && literal === COMMA ? 'es5' : undefined;
 }
 
 type VoteNames = { readonly comma: keyof VoteCounts; readonly bare: keyof VoteCounts };

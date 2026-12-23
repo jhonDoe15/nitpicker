@@ -130,7 +130,7 @@ describe('pitClasspath', () => {
 });
 
 describe('collectTestResults', () => {
-  const since = Date.now() - 1000;
+  const since = new Date(2021, 0, 1).getTime();
 
   it('copies ArchUnit reports and ignores their failures and stale reports', () => {
     const reports = tree({
@@ -294,7 +294,7 @@ describe('freshExecFiles', () => {
     expect(
       freshExecFiles(
         ['unit.exec', 'it.exec', 'unit.exec', 'old.exec', 'missing.exec'].map(file),
-        Date.now() - 1000,
+        new Date(2021, 0, 1).getTime(),
       ),
     ).toEqual([file('unit.exec'), file('it.exec')]);
   });

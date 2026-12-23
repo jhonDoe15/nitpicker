@@ -8,6 +8,8 @@ import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../sha
 import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
 import { describeProcessEnd } from '../../../../shared/processes/process-failure.mts';
 
+const HASH_LENGTH = 24;
+
 export { projectFile } from './project-files/project-file.mts';
 
 const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
@@ -83,5 +85,5 @@ export function policyPath(
 }
 
 export function hash(value: string): string {
-  return createHash('sha256').update(value).digest('hex').slice(0, 24);
+  return createHash('sha256').update(value).digest('hex').slice(0, HASH_LENGTH);
 }

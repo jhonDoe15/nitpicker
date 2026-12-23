@@ -22,11 +22,11 @@ fn callback_pairing<'s>(scopes: &Scopes<'_, 's>, text: &str, call: Node<'s>) -> 
         .into_iter()
         .find_map(|other| {
             let dealt = || is_dealt_from_pool(scopes, text, receiver, other);
-            filtered_one_side(scopes, text, receiver, other).filter(|_| text_of(text, other) != text_of(text, receiver) && !dealt())
+            filtered_one_side(scopes, text, receiver, other, call).filter(|_| text_of(text, other) != text_of(text, receiver) && !dealt())
         })
 }
 
-fn callee_name_of(callee: Node) -> Option<String> {
+pub fn callee_name_of(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
         return callee.name().map(|name| name.into_owned());
     }
@@ -40,7 +40,7 @@ fn zip_pairing<'s>(scopes: &Scopes<'_, 's>, text: &str, call: Node<'s>) -> Optio
     if callee_name_of(call.node("callee")?).as_deref() != Some("zip") {
         return None;
     }
-    filtered_one_side(scopes, text, first, second)
+    filtered_one_side(scopes, text, first, second, call)
 }
 
 fn loop_pairing<'s>(scopes: &Scopes<'_, 's>, text: &str, lp: Node<'s>) -> Option<Node<'s>> {
@@ -51,7 +51,7 @@ fn loop_pairing<'s>(scopes: &Scopes<'_, 's>, text: &str, lp: Node<'s>) -> Option
     let lists = indexed_lists(scopes, text, &index, lp);
     for (position, first) in lists.iter().enumerate() {
         for second in &lists[position + 1..] {
-            if let Some(side) = filtered_one_side(scopes, text, *first, *second) {
+            if let Some(side) = filtered_one_side(scopes, text, *first, *second, lp) {
                 return Some(side);
             }
         }

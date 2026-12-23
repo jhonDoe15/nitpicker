@@ -47,6 +47,7 @@ afterEach(() => {
   }
 });
 
+const TYPESCRIPT_RULES = new Set(['unused-result', 'needless-parameter']);
 const anyText: unknown = expect.any(String);
 const anyList: unknown = expect.any(Array);
 
@@ -80,7 +81,7 @@ describe('design findings for Java', () => {
       language: 'java',
       analyzerName: 'java',
       policy: designPolicy({ exceptions }, {}),
-      rules: MODELLED_DESIGN_RULES.filter((rule) => rule !== 'unused-result'),
+      rules: MODELLED_DESIGN_RULES.filter((rule) => !TYPESCRIPT_RULES.has(rule)),
     });
   });
 

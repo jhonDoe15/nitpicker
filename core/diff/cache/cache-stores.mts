@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import {
   accessSync,
   constants,
@@ -9,17 +8,15 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { chainOf as untypedChainOf } from '../../../shared/traversal.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
   withTroubleshooting,
 } from '../../../shared/messages/troubleshooting.mts';
 import { runGit } from '../git/repository/command.mts';
-import { checkoutModuleUrl } from '../../../shared/paths/checkout-module.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 import { NO_CACHE_WARNING, checkedCacheFolder } from './entries/cache-folder.mts';
-import { warnUnreachable } from './remote/remote-access.mts';
+import { DEFAULT_TIMEOUT_MS, createHttpStore } from './remote/http-store.mts';
 
 export type CacheStore = {
   readonly get: (key: string) => string | undefined;
@@ -38,16 +35,10 @@ type StoredFile =
 
 type CacheLocation = {
   readonly projectRoot: string;
-  readonly environment?: NodeJS.ProcessEnv | undefined;
+  readonly environment: NodeJS.ProcessEnv;
 };
 
 const gitOutput: (repositoryRoot: string, args: readonly string[]) => string = runGit;
-
-const WORKER = fileURLToPath(
-  checkoutModuleUrl(new URL('./http-cache-worker.mjs', import.meta.url)),
-);
-const DEFAULT_TIMEOUT_MS = 5000;
-const MAX_ENTRY_BYTES = 32 * 1024 * 1024;
 
 const CACHE_FOLDER = 'node_modules/.cache/nitpicker';
 
@@ -82,7 +73,7 @@ function workspaceCacheDirectory(projectRoot: string): string | undefined {
 
 export function resolveCacheDirectory({
   projectRoot,
-  environment = process.env,
+  environment,
 }: CacheLocation): string | undefined {
   const configured = environment['NITPICKER_CACHE_DIR'];
   if (typeof configured === 'string' && configured.length > 0) {
@@ -154,57 +145,6 @@ export function createDirectoryStore(directory: string): CacheStore {
   };
 }
 
-export function createHttpStore({
-  baseUrl,
-  authHeader,
-  timeoutMs = DEFAULT_TIMEOUT_MS,
-}: {
-  readonly baseUrl: string;
-  readonly authHeader?: string | undefined;
-  readonly timeoutMs?: number;
-}): CacheStore {
-  const root = baseUrl.replace(/\/+$/u, '');
-  let broken = false;
-  function request(
-    method: string,
-    key: string,
-    input?: string,
-  ): { readonly status: number; readonly stdout?: Buffer } {
-    if (broken) {
-      return { status: 1 };
-    }
-    const result = spawnSync(
-      process.execPath,
-      [WORKER, method, `${root}/${key}.json`, String(timeoutMs)],
-      {
-        input,
-        env: {
-          ...process.env,
-          NODE_USE_ENV_PROXY: '1',
-          NITPICKER_CACHE_AUTH_HEADER_VALUE: authHeader ?? '',
-        },
-        maxBuffer: MAX_ENTRY_BYTES,
-        timeout: timeoutMs + 3000,
-      },
-    );
-    const status = result.error === undefined && result.status !== null ? result.status : 1;
-    if (status !== 0 && status !== 3) {
-      broken = true;
-      warnUnreachable(root);
-    }
-    return { status, stdout: result.stdout };
-  }
-  return {
-    get(key: string): string | undefined {
-      const { status, stdout } = request('GET', key);
-      return status === 0 ? stdout?.toString('utf8') : undefined;
-    },
-    put(key: string, text: string): boolean {
-      return request('PUT', key, text).status === 0;
-    },
-  };
-}
-
 export function createLayeredStore({
   local,
   remote,
@@ -229,7 +169,7 @@ export function createLayeredStore({
     },
     put(key: string, text: string): boolean {
       const stored = local?.put(key, text) ?? false;
-      const published = writeRemote && remote !== undefined ? remote.put(key, text) : false;
+      const published = writeRemote && remote !== undefined && remote.put(key, text);
       return stored || published;
     },
   };
@@ -294,6 +234,7 @@ function resolveRemoteStore(
   }
   return createHttpStore({
     baseUrl: url,
+    environment,
     authHeader: validHeader ? header : undefined,
     timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_TIMEOUT_MS,
   });

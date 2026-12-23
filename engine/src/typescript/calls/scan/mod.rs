@@ -1,6 +1,7 @@
 mod declarations;
 mod imports;
 mod result;
+mod tested;
 
 use super::sites::Site;
 use crate::context::calls::{Call, Function};

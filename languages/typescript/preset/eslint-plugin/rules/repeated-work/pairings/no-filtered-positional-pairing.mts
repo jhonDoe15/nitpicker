@@ -7,7 +7,8 @@ import {
   unwrapped,
   type FunctionNode,
 } from '../../typed/syntax-views.mts';
-import { filteredOneSide, isDealtFromPool } from './filtered-lists.mts';
+import { filteredOneSide } from './filtered-lists.mts';
+import { isDealtFromPool } from './pools/dealt-from-pool.mts';
 import { isPlainPath } from '../support/plain-paths.mts';
 import { countedLoop, indexedLists } from './positional-reads.mts';
 
@@ -42,7 +43,7 @@ function callbackPairing(
   }
   const receiver = unwrapped(step.member.object);
   for (const other of indexedLists(sourceCode, index.name, step.callback)) {
-    const filtered = filteredOneSide(sourceCode, receiver, other);
+    const filtered = filteredOneSide(sourceCode, receiver, other, call);
     if (
       filtered !== undefined &&
       sourceCode.getText(other) !== sourceCode.getText(receiver) &&
@@ -59,7 +60,7 @@ function zipPairing(sourceCode: SourceCode, call: TSESTree.CallExpression): Pair
   if (calleeNameOf(call.callee) !== 'zip' || first === undefined || second === undefined) {
     return undefined;
   }
-  const filtered = filteredOneSide(sourceCode, first, second);
+  const filtered = filteredOneSide(sourceCode, first, second, call);
   return filtered === undefined ? undefined : { node: call, filtered };
 }
 
@@ -74,7 +75,7 @@ function loopPairing(sourceCode: SourceCode, loop: TSESTree.ForStatement): Pairi
     .map(([first, second]) =>
       first === undefined || second === undefined
         ? undefined
-        : filteredOneSide(sourceCode, first, second),
+        : filteredOneSide(sourceCode, first, second, loop),
     )
     .find((side) => side !== undefined);
   return filtered === undefined ? undefined : { node: loop, filtered };

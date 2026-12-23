@@ -25,7 +25,7 @@ function escaped(character: string): string {
 }
 
 export function quoted(value: string, quote: string): string {
-  const body = value.replaceAll(SPECIAL, escaped).replaceAll(quote, `\\${quote}`);
+  const body = value.replaceAll(SPECIAL, escaped).replaceAll(quote, () => `\\${quote}`);
   return quote === '`'
     ? `${quote}${body.replaceAll('${', '\\${')}${quote}`
     : `${quote}${body}${quote}`;

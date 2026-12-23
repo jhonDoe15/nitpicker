@@ -15,7 +15,7 @@ import { resolveDependencyHook } from './dependency-hooks.mts';
 import {
   copyProjectFixture,
   managerVersion,
-} from './package-managers/test-support/project-fixtures.mts';
+} from './dependency-install/test-support/project-fixtures.mts';
 
 const git = useGitFixtures();
 

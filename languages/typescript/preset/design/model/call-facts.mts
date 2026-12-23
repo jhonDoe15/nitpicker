@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { unusedResults } from '../../../../../shared/engine/model/call-facts.mts';
+import { callRows } from '../../../../../shared/engine/model/call-facts.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
 import { globMatcher, toPosix } from '../../unused-api/test-only/typed/layout-views.mts';
@@ -32,7 +32,7 @@ function publishedDirectories({ projectRoot, packagesInfo }: Request): (file: st
     packages.find(({ dir }) => dir === '' || file.startsWith(`${dir}/`))?.published === true;
 }
 
-export function withUnusedResults(facts: DesignFacts, request: Request): DesignFacts {
+export function withCallFacts(facts: DesignFacts, request: Request): DesignFacts {
   const { projectRoot, layout, frameworks, environment } = request;
   const files = projectFilePaths(projectRoot).filter((file) => SOURCE.test(file));
   const called = [...(layout.entryPoints ?? []), ...(frameworks?.defaultExports ?? [])].map(
@@ -40,16 +40,18 @@ export function withUnusedResults(facts: DesignFacts, request: Request): DesignF
   );
   const judged = new Set(facts.modules.map(({ file }) => file));
   const published = publishedDirectories(request);
-  const unused = unusedResults({
+  const rows = callRows({
     projectRoot,
     environment,
     files,
     tests: files.filter((file) => layout.isTestPath(file) || layout.isTestFile(file)),
     entries: files.filter((file) => called.some((matcher) => matcher.test(file))),
     packages: modelPackages(files, request),
-  }).filter((row) => {
-    const file = textOf(fieldOf(row, 'file'));
-    return judged.has(file) && !(fieldOf(row, 'exported') === true && published(file));
   });
-  return { ...facts, unused };
+  const kept = (list: readonly unknown[]) =>
+    list.filter((row) => {
+      const file = textOf(fieldOf(row, 'file'));
+      return judged.has(file) && !(fieldOf(row, 'exported') === true && published(file));
+    });
+  return { ...facts, unused: kept(rows.unused), needless: kept(rows.needless) };
 }

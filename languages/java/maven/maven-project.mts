@@ -1,5 +1,5 @@
 import { isPublished, isTrue } from './configuration/publishing.mts';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   type XmlElement,
@@ -23,9 +23,11 @@ import { executionsWithGoal, pluginsOf, textAt } from './configuration/pom-eleme
 import { compilerSettings } from './errorprone/maven-compiler.mts';
 import { kotlinRoots } from './kotlin/kotlin-roots.mts';
 import { testJvmArguments } from './configuration/surefire-jvm.mts';
-import { isStrictlyInside } from '../../../shared/filesystem.mts';
+import { isStrictlyInside, isFile } from '../../../shared/filesystem.mts';
 import { coordinates, requiredCoordinates } from './reactor/required-coordinates.mts';
 import { appendAll } from '../../../shared/lists/lists.mts';
+
+const INTEGRATION_TEST = 'integration-test';
 
 const JACOCO = 'org.jacoco:jacoco-maven-plugin';
 const SUREFIRE = 'org.apache.maven.plugins:maven-surefire-plugin';
@@ -76,7 +78,7 @@ function runsFailsafe(project: XmlElement, plugin: XmlElement | undefined): bool
   ) {
     return false;
   }
-  return executionsWithGoal(plugin, 'integration-test').some(
+  return executionsWithGoal(plugin, INTEGRATION_TEST).some(
     (execution) =>
       textAt(execution, 'phase') !== 'none' &&
       !FAILSAFE_SKIPS.some((name) => isTrue(configured(execution, plugin, name))),
@@ -116,8 +118,8 @@ function describeModule(project: XmlElement, { basedir, pomFile }: ModuleFiles):
   const surefire = plugins.get(SUREFIRE);
   const failsafe = plugins.get(FAILSAFE);
   const reports = setting(surefire, 'test', 'reportsDirectory');
-  const failsafeReports = setting(failsafe, 'integration-test', 'reportsDirectory');
-  const integrationTests = defaultExecution(failsafe, 'integration-test');
+  const failsafeReports = setting(failsafe, INTEGRATION_TEST, 'reportsDirectory');
+  const integrationTests = defaultExecution(failsafe, INTEGRATION_TEST);
   return {
     basedir,
     pomFile,
@@ -149,7 +151,7 @@ function withKotlin(project: XmlElement, module: MavenModule): ReactorModule {
 }
 
 function rawCoordinates(pomFile: string): string | undefined {
-  return existsSync(pomFile) ? coordinates(parseXml(readFileSync(pomFile, 'utf8'))) : undefined;
+  return isFile(pomFile) ? coordinates(parseXml(readFileSync(pomFile, 'utf8'))) : undefined;
 }
 
 function pomFileOf(directory: string, module: string): string {
@@ -168,15 +170,16 @@ function matchProject(pomFile: string, candidates: readonly XmlElement[]): XmlEl
     return exact;
   }
   const basedir = path.dirname(pomFile);
-  const [nearest] = candidates
-    .flatMap((project) => {
-      const build = textAt(project, 'build', DIRECTORY);
-      return build !== undefined && isStrictlyInside(basedir, build) ? [{ project, build }] : [];
-    })
-    .sort(
-      (left, right) =>
-        depth(path.relative(basedir, left.build)) - depth(path.relative(basedir, right.build)),
-    );
+  const enclosing = candidates.flatMap((project) => {
+    const build = textAt(project, 'build', DIRECTORY);
+    return build !== undefined && isStrictlyInside(basedir, build)
+      ? [{ project, depth: depth(path.relative(basedir, build)) }]
+      : [];
+  });
+  const nearest =
+    enclosing.length === 0
+      ? undefined
+      : enclosing.reduce((best, found) => (found.depth < best.depth ? found : best));
   if (nearest === undefined) {
     throw new Error(
       `Maven module ${pomFile} is not in the effective POM; nitpicker cannot read it`,

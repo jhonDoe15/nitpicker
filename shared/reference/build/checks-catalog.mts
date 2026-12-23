@@ -36,8 +36,8 @@ function notApplicableNotes(): string {
   return notes.length === 0 ? '' : `\nWhere a rule does not apply:\n\n${notes.join('\n')}\n`;
 }
 
-export const GENERATED_BLOCK_START = '<!-- generated:custom-rules begin (npm run gen:checks) -->';
-export const GENERATED_BLOCK_END = '<!-- generated:custom-rules end -->';
+const GENERATED_BLOCK_START = '<!-- generated:custom-rules begin (npm run gen:checks) -->';
+const GENERATED_BLOCK_END = '<!-- generated:custom-rules end -->';
 
 function escapedPipes(text: string): string {
   return text.replaceAll('|', '\\|');

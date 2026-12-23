@@ -173,17 +173,19 @@ function closest(index: KnownIndex, key: string, prefix: string): string | undef
   ].filter(({ candidate, shown }) => shown !== undefined && candidate.startsWith(`${prefix}.`));
   const limit = Math.max(CLOSEST_MINIMUM, Math.floor(key.length / CLOSEST_SHARE));
   const segmentLimit = Math.max(2, Math.floor(lastSegment(key).length / CLOSEST_SHARE));
-  return candidates
+  const near = candidates
     .map((entry) => ({ ...entry, ...ranked(key, entry.candidate) }))
-    .filter((entry) => entry.segment <= segmentLimit || entry.distance <= limit)
-    .sort(
-      (left, right) =>
-        left.sibling - right.sibling ||
-        left.segment - right.segment ||
-        left.distance - right.distance ||
-        left.candidate.localeCompare(right.candidate),
-    )
-    .at(0)?.shown;
+    .filter((entry) => entry.segment <= segmentLimit || entry.distance <= limit);
+  return near.length === 0
+    ? undefined
+    : near.reduce((best, entry) =>
+        (entry.sibling - best.sibling ||
+          entry.segment - best.segment ||
+          entry.distance - best.distance ||
+          entry.candidate.localeCompare(best.candidate)) < 0
+          ? entry
+          : best,
+      ).shown;
 }
 
 function suggestion(index: KnownIndex, key: string): string | undefined {

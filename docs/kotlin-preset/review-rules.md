@@ -44,7 +44,7 @@ skipped with a note on stderr.
 | `RelaxedMockInTest`                                     | `review-rules/tests/mocks/`                            | a relaxed MockK mock of a class declared in the project's main sources: `mockk<Mailer>(relaxed = true)`, `mockkClass(Mailer::class, relaxed = true)`, `@RelaxedMockK`, `@MockK(relaxed = true)`, `@MockkBean(relaxed = true)`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `GlobalStateLeakInTest`                                 | `review-rules/tests/global-state/`                     | a test that changes process-wide state (a system property, the default `Locale` or `TimeZone`, `System.out`, a default handler, a security provider, `Dispatchers.setMain`, or a property or `set...` function of a project `object` or class) that nothing in the class puts back                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `SharedTestState`                                       | `review-rules/tests/shared-state/`                     | a test that changes a property all tests of the class share: a `var` or mutable collection at the top level of a test file or in a companion object, any such property of a `@TestInstance(PER_CLASS)` class, or of a Kotest spec in the default single-instance mode                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `RealClockInTest`                                       | `review-rules/tests/isolation/`                        | a test that reads the real clock: `now()` of a `java.time` type without a `Clock`, `System.currentTimeMillis()`, `Clock.systemUTC()`, `Clock.system(...)`, `InstantSource.system()`, `Date()` or `Clock.System.now()`, unless it only measures time                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `RealClockInTest`                                       | `review-rules/tests/isolation/`                        | a test whose assertion compares a real clock read: `now()` of a `java.time` type without a `Clock`, `System.currentTimeMillis()`, `Clock.systemUTC()`, `Clock.system(...)`, `InstantSource.system()`, `Date()` or `Clock.System.now()`, unless it only measures time                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `RandomInTest`                                          | `review-rules/tests/isolation/`                        | a test that draws unseeded random values: `Random()`, `Math.random()`, `ThreadLocalRandom.current()`, `Random.Default`, `random()`, `shuffled()`, or a `UUID.randomUUID()` compared in an assertion                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `NetworkInTest`                                         | `review-rules/tests/isolation/`                        | a unit test that sends a request to a literal non-loopback `http`, `https`, `ws` or `wss` URL (or opens a socket to a literal remote host) through a real client                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `StaticForwardingWrapper`                               | `review-rules/main/forwarding/forwarding-wrappers.mjs` | a function whose body only passes its parameters, in order, to another function                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -705,7 +705,8 @@ guessed at.
   in an `afterEach`, `afterAll`, `afterTest`, `afterSpec`, `close` or `tearDown` function or a Kotest `afterTest { }`,
   `afterEach { }`, `afterSpec { }` or `afterContainer { }` block of the class, or in a function of the class that one of
   those calls; `Dispatchers.resetMain()` and a `reset...`, `clear...` or `restore...` call on the same project type count
-  too. A change inside one of those places is not reported, nor one in a `.use { }` block on the changed type or a
+  too. The line that writes back a `val` saved from the same state (`System.setOut(saved)`), after the function
+  changed that state, is not reported; the change before it is. A change inside one of those places is not reported, nor one in a `.use { }` block on the changed type or a
   restoring extension type (`Clock.frozen().use { }`), nor one under junit-pioneer `@RestoreSystemProperties`,
   `@DefaultLocale`, `@DefaultTimeZone` or `@StdIo`, next to a system-stubs `@SystemStub` or JUnit 4 `@Rule` field of the
   matching kind, with a Kotest `SystemPropertyTestListener`, `LocaleTestListener` or `TimeZoneTestListener`, or inside
@@ -747,7 +748,12 @@ guessed at.
   the same function are all such places. A file with `mockkStatic`, `mockStatic`, `mockkObject` or `mockkConstructor` of a
   `java.time` type, `Clock`, `InstantSource`, `System` or `Date` is skipped. A deadline built with `+`
   (`val end = System.currentTimeMillis() + 1000`) and then only compared is a measuring local too. Reads inside a string
-  template (`"order-${Instant.now()}"`) are not scanned. The value is not followed into the subject or an assertion.
+  template (`"order-${Instant.now()}"`) are not scanned. Also not reported: a read that only fills a fixture or an
+  argument. That is a read in a function or test body whose statement asserts or verifies nothing and assigns to nothing,
+  and, when the statement declares a `val` or `var`, whose name no later asserting statement uses, or uses only to read
+  a property back that was set from it.
+  A read in a `return` statement, or in an expression-bodied function outside a test, is reported: the helper's
+  caller may compare it.
 - `RandomInTest`: the same rule id as the Java preset, reported in every test source file. Reported: `Random()` and
   `SplittableRandom()` without a seed (when `java.util` supplies the name), `Math.random()`,
   `ThreadLocalRandom.current()`, `Collections.shuffle(list)` with one argument, `Random.Default` and `Random.nextX()`
@@ -857,13 +863,14 @@ guessed at.
   Presence: `assertNotNull(x)` (also `assertNotNull(x, "msg")`, and qualified as `Assertions.assertNotNull(x)`) whose result is unused (an infix matcher chained on the same line, `x.shouldNotBeNull() shouldBe 3`, uses it),
   `assertTrue(x != null)`, `assertFalse(x == null)`, Kotest `x.shouldNotBeNull()` and `x shouldNotBe null`, which Kotlin smart-casts, so
   they are not reported when the same expression `x` is used again later in the test; AssertJ
-  `assertThat(x).isNotNull()` as the last call, unless a later line of the test pins `x` exactly (see below). Non-empty: `assertTrue(c.isNotEmpty())`,
+  `assertThat(x).isNotNull()` as the last call, unless the chain already has an exact link or a later line pins `x` exactly (see below). Non-empty: `assertTrue(c.isNotEmpty())`,
   `isNotBlank()`, `assertFalse(c.isEmpty())`, `assertTrue(c.size > 0)` (`>= 1`, `!= 0`, `0 < c.size`,
   `length`, `count()`), `assertNotEquals(0, c.size)`, Kotest `shouldNotBeEmpty()`, `shouldNotBeBlank()`,
   `shouldHaveAtLeastSize(1)`, `c.size shouldBeGreaterThan 0`, `c shouldNotBe emptyList()`, and AssertJ
   `isNotEmpty()`, `isNotBlank()`, `hasSizeGreaterThan(0)`, `hasSizeGreaterThanOrEqualTo(1)`,
-  `assertThat(c.size).isPositive()` as the last call. A non-empty check or AssertJ `isNotNull()` is not reported when a
-  later statement of the test (a chain split over lines counts as one) pins the same variable exactly (`assertEquals`,
+  `assertThat(c.size).isPositive()` as the last call of a chain without an exact link. A non-empty check or AssertJ `isNotNull()` is not reported when a
+  later statement of the same block (a chain split over lines counts as one), outside a lambda that declares the name
+  and before the variable is assigned again, pins the same variable or a `val` or loop variable derived from it (two steps) exactly (`assertEquals`,
   `assertSame`, `assertThat(x)...isEqualTo`, `containsExactly`, `hasSize`, `isEmpty`, `shouldBe`, `shouldContainExactly`,
   `shouldHaveSize` and the like); a guard followed only by another weak check, by `assertNull`, by an
   `assertTrue(... && ...)`, or by a check that names the variable only inside a string is still reported. Called only: MockK `verify`, `coVerify` (also
@@ -872,8 +879,8 @@ guessed at.
   `verify(m, times(n))` and `then(m).should().f(any())` with only `any*` matchers. Not reported:
   `exactly = 0`, `inverse = true`, `atMost = n`, `wasNot Called`, `never()`, `times(0)`, a call with no
   argument or with a real argument. Allowed form: assert the exact value, contents or length, and the
-  arguments of the call. The Java preset reports the same forms with the same rule id; JUnit 4 and TestNG
-  assertions are covered there.
+  arguments of the call. The Java preset has the same rule id and covers the JUnit 4 and TestNG
+  assertions.
 - `CoroutineEscapesTest`: in a test body, a `launch`, `async` or `future`, and a `launchIn`,
   `produceIn`, `stateIn` or `shareIn`, on a scope the test does not own: `CoroutineScope(...)`,
   `MainScope()`, a name declared in the file as a `CoroutineScope` (a field, `lateinit var`, local or

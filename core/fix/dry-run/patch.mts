@@ -1,13 +1,22 @@
-import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import {
+  chmodSync,
+  closeSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { GIT_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
 import { containedPath } from '../tool-steps/paths/contained-path.mts';
 import type { Change, FileState } from './journal-types.mts';
 
-const MAX_PATCH_BYTES = 256 * 1024 * 1024;
 const DIFFERENCES_STATUS = 1;
+const PATCH_FILE = 'fix.patch';
 const DIFF_ARGUMENTS = [
   '-c',
   'core.quotePath=false',
@@ -42,18 +51,25 @@ function stage(root: string, changes: readonly Change[]): void {
 }
 
 function diffOf(root: string): Buffer {
-  const result = spawnSync('git', DIFF_ARGUMENTS, {
-    cwd: root,
-    timeout: GIT_TIMEOUT_MS,
-    maxBuffer: MAX_PATCH_BYTES,
-  });
+  const patch = containedPath(root, PATCH_FILE);
+  const output = openSync(patch, 'w');
+  let result: SpawnSyncReturns<Buffer>;
+  try {
+    result = spawnSync('git', DIFF_ARGUMENTS, {
+      cwd: root,
+      timeout: GIT_TIMEOUT_MS,
+      stdio: ['ignore', output, 'pipe'],
+    });
+  } finally {
+    closeSync(output);
+  }
   if (result.error !== undefined) {
     throw result.error;
   }
   if (result.status !== 0 && result.status !== DIFFERENCES_STATUS) {
     throw new Error(`git diff failed while building fix.patch: ${result.stderr.toString('utf8')}`);
   }
-  return result.stdout;
+  return readFileSync(patch);
 }
 
 export function unifiedPatch(changes: readonly Change[]): Buffer {
