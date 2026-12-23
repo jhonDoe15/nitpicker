@@ -1,6 +1,6 @@
 import * as effectsRules from '../../catalog/rules/effects-rule-names.mts';
+import { STATE_MESSAGES } from './messages/state.mts';
 import { DELETED_MESSAGES } from './messages/deleted.mts';
-import { INHERITANCE_MESSAGES } from './messages/inheritance.mts';
 import { JOB_MESSAGES } from './messages/jobs.mts';
 import { RACE_MESSAGES } from './messages/races.mts';
 import { callPath, code } from './messages/text.mts';
@@ -19,7 +19,6 @@ import type {
   ReactiveFact,
   RetryWriteFact,
   RowsChangedFact,
-  StaleRetryFact,
 } from './messages/message-facts.mts';
 
 export { callPath };
@@ -247,21 +246,6 @@ function existence({ method, form, origin }: ExistenceFact): string {
   ].join(' ');
 }
 
-function staleRetry({ method, scope, object, write }: StaleRetryFact): string {
-  const where =
-    scope === '@Retryable'
-      ? 'is retried by `@Retryable` after an optimistic-lock conflict but takes the object to save as a parameter'
-      : `retries after an optimistic-lock conflict (${scope}) but sends an object that was read or built outside` +
-        ' the retry';
-  return [
-    'Re-read the row by id and re-apply the change inside the retried scope',
-    '(`Mono.defer { findById(id).map(change).flatMap(save) }`, a loop that loads the row on each attempt,',
-    `or a \`@Retryable\` method that takes the id): ${code(`${method}()`)} ${where},`,
-    `then calls ${code(write)} with ${code(object)}, which keeps the old version,`,
-    'so every attempt fails the same way.',
-  ].join(' ');
-}
-
 function asyncBlocking({ method, wrapper, path }: AsyncBlockingFact): string {
   return [
     'Submit the work to an executor (`executor.submit`, `supplyAsync(..., executor)`),',
@@ -291,11 +275,10 @@ export const EFFECTS_MESSAGES = {
   [effectsRules.ROWS_CHANGED_IN_MEMORY]: rowsChanged,
   [effectsRules.ENTITY_LOADED_FOR_ONE_COLUMN]: oneColumn,
   [effectsRules.ENTITY_LOADED_FOR_EXISTENCE]: existence,
-  [effectsRules.RETRY_WITH_STALE_OBJECT]: staleRetry,
   ...RACE_MESSAGES,
   [effectsRules.ASYNC_METHOD_DOES_BLOCKING_WORK]: asyncBlocking,
   [effectsRules.WAIT_ON_ASYNC_TWIN]: asyncTwin,
   ...JOB_MESSAGES,
   ...DELETED_MESSAGES,
-  ...INHERITANCE_MESSAGES,
+  ...STATE_MESSAGES,
 };
