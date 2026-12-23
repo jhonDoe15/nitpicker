@@ -1,4 +1,5 @@
 use super::Found;
+use super::result::{self, Returns};
 use crate::context::calls::{Function, Parameter, ReturnType};
 use crate::typescript::calls::sites::Site;
 use oxc_ast::AstKind;
@@ -49,6 +50,9 @@ pub(super) struct Declared<'s> {
     pub node: NodeId,
     pub params: Vec<Parameter>,
     pub annotation: Option<&'s TSTypeAnnotation<'s>>,
+    /// Where the function itself starts, unless its holder states its type or it is a generator.
+    body: Option<u32>,
+    generics: Vec<String>,
 }
 
 pub(super) fn declared<'a>(site: &Site<'_, 'a>, node: NodeId) -> Option<Declared<'a>> {
@@ -68,23 +72,36 @@ pub(super) fn declared<'a>(site: &Site<'_, 'a>, node: NodeId) -> Option<Declared
                 node,
                 params: parameters(site, &function.params),
                 annotation: function.return_type.as_deref(),
+                body: (!function.generator).then_some(function.span.start),
+                generics: result::generics(function.type_parameters.as_deref()),
             })
         }
         AstKind::VariableDeclarator(declarator) => {
             let BindingPattern::BindingIdentifier(id) = &declarator.id else { return None };
             let mut inner = None;
-            let (params, annotation, asynchronous) = match declarator.init.as_ref()?.get_inner_expression() {
-                Expression::ArrowFunctionExpression(it) => (&it.params, it.return_type.as_deref(), it.r#async),
-                Expression::FunctionExpression(it) => {
-                    inner = it.id.as_ref().and_then(|id| id.symbol_id.get());
-                    (&it.params, it.return_type.as_deref(), it.r#async)
-                }
-                _ => return None,
-            };
+            let (params, annotation, asynchronous, body, generics) =
+                match declarator.init.as_ref()?.get_inner_expression() {
+                    Expression::ArrowFunctionExpression(it) => {
+                        let generics = result::generics(it.type_parameters.as_deref());
+                        (&it.params, it.return_type.as_deref(), it.r#async, Some(it.span.start), generics)
+                    }
+                    Expression::FunctionExpression(it) => {
+                        inner = it.id.as_ref().and_then(|id| id.symbol_id.get());
+                        let generics = result::generics(it.type_parameters.as_deref());
+                        let body = (!it.generator).then_some(it.span.start);
+                        (&it.params, it.return_type.as_deref(), it.r#async, body, generics)
+                    }
+                    _ => return None,
+                };
+            let cast = matches!(
+                declarator.init.as_ref()?.without_parentheses(),
+                Expression::TSAsExpression(_) | Expression::TSSatisfiesExpression(_) | Expression::TSTypeAssertion(_)
+            );
+            let body = body.filter(|_| declarator.type_annotation.is_none() && !cast);
             let params = parameters(site, params);
             let name = id.name.to_string();
             let symbol = id.symbol_id.get();
-            Some(Declared { name, symbol, inner, asynchronous, node, params, annotation })
+            Some(Declared { name, symbol, inner, asynchronous, node, params, annotation, body, generics })
         }
         _ => None,
     }
@@ -112,11 +129,13 @@ fn refuse(function: &mut Function, reason: &str) {
     function.incomplete.get_or_insert_with(|| reason.to_string());
 }
 
-pub(super) fn function(site: &Site, found: Declared) -> Function {
+pub(super) fn function(site: &Site, returns: &Returns, found: Declared) -> Function {
     let promised = |written: &ReturnType| written.text.starts_with("Promise");
     let return_type = return_type(site, found.annotation);
     let asynchronous = found.asynchronous || return_type.as_ref().is_some_and(promised);
+    let built = found.body.and_then(|start| returns.built(start, found.annotation, &found.generics, &found.params));
     let mut function = Function {
+        result: built,
         file: site.relative.to_string(),
         line: site.line(site.kind(found.node).span()),
         name: found.name,

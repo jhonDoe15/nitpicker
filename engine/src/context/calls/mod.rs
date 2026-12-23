@@ -1,4 +1,5 @@
 pub mod command;
+pub mod unused;
 
 use serde::Serialize;
 
@@ -70,6 +71,15 @@ pub struct Function {
     pub asynchronous: bool,
     pub incomplete: Option<String>,
     pub calls: Vec<Call>,
+    /// The value of its own the function builds for its callers, if it does.
+    #[serde(skip)]
+    pub result: Option<Built>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Built {
+    /// The member of the value that reports a failure, such as `error`.
+    pub failure: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]

@@ -176,8 +176,9 @@ export function skippedModuleFindings(
     return [stoppedBuildFinding(skipped, stoppedAfterMinutes)];
   }
   const failedNames = [...new Set(tasks.map(({ project }) => project))].join(', ');
+  const tasksOf = Map.groupBy(tasks, (task) => task.project);
   return skipped.map(({ path: project, dir }) => {
-    const own = tasks.filter((task) => task.project === project);
+    const own = tasksOf.get(project) ?? [];
     const cause =
       own.length === 0
         ? `it was not checked because a project it depends on failed (${failedNames})`

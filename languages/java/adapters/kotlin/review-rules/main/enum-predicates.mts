@@ -164,7 +164,7 @@ function predicateType(
 }
 
 export function enumMessage(type: string): string {
-  return MESSAGE.replace('{type}', type);
+  return MESSAGE.replace('{type}', () => type);
 }
 
 export function enumPredicateFindings(

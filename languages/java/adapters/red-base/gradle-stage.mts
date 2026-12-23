@@ -66,7 +66,7 @@ function failedStage(
 }
 
 function pathGradleAdvice(command: string, projectRoot: string): string {
-  const pinned: unknown = command === 'gradle' ? pinnedGradleVersion(projectRoot) : undefined;
+  const pinned = command === 'gradle' ? pinnedGradleVersion(projectRoot) : undefined;
   return typeof pinned === 'string'
     ? `\nThe build pins Gradle ${pinned} in gradle/wrapper/gradle-wrapper.properties, but no gradlew script ` +
         'was found, so the gradle on the PATH ran instead: add the wrapper script or set NITPICKER_GRADLE.'
@@ -133,7 +133,7 @@ export function runGradleStage({
   environment,
   failedTools,
 }: StageRun): void {
-  const target: unknown = gradleTarget({
+  const target = gradleTarget({
     projectRoot,
     configured: gradle,
     args: textsOf(args),

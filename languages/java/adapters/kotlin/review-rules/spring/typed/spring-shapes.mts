@@ -138,6 +138,7 @@ export type RuleOptions = {
   projectFiles: SourceFile[];
   checksForeignKeys?: ((file: string) => boolean) | undefined;
   allowsSequenceIds?: ((file: string) => boolean) | undefined;
+  concurrentSchedules?: boolean | undefined;
 };
 
 export type Reported = { rule: string; line: number; symbol: string; key?: string };

@@ -6,7 +6,7 @@ import { constantValues, DISABLING_BASE } from './honesty/skip-constants.mts';
 import { projectIsolated } from './shared-state/shared-holders.mts';
 import type { Suite, TestScanned } from './typed/discovery-types.mts';
 import type { ProjectFlags, Region, ScannedFile } from './typed/report-types.mts';
-import { appendAll } from '../../../../../../shared/lists/lists.mts';
+import { addToGroup, appendAll } from '../../../../../../shared/lists/lists.mts';
 
 const MAIN_SET = /\bsetMain\s*\(/u;
 const MAIN_RULE_NAMES = [
@@ -31,7 +31,7 @@ function regionsOf(files: ScannedFile[]): Map<string, Region[]> {
         supers: klass.supers.map(({ name }) => name),
         text: scanned.code.slice(klass.start, klass.end),
       };
-      regions.set(klass.name, [...(regions.get(klass.name) ?? []), entry]);
+      addToGroup(regions, klass.name, entry);
     }
   }
   return regions;

@@ -116,10 +116,10 @@ function analysed({
     .flatMap((hole) =>
       hole.occurrences.map((occurrence) => ({ hole, occurrence, ...siteOf(occurrence.a) })),
     );
-  const ids = new Set(creations.map(({ occurrence }) => occurrence.a.id));
   if (found.declined !== undefined) {
     return { declined: found.declined };
   }
+  const ids = new Set(creations.map(({ occurrence }) => occurrence.a.id));
   const problem =
     (sites.some(({ hole }) => isNotException(hole)) ? NOT_EXCEPTION : undefined) ??
     creations.map(({ occurrence }) => resultProblem(parentOf(occurrence.a))).find(Boolean) ??

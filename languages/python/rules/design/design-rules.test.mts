@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pythonUsable } from '../../metrics/test-support/metrics-project.mts';
-import { DESIGN_RULES } from '../../../../shared/project-rules/design/design-rules.mts';
+import { designRulesOf } from '../../../../shared/project-rules/design/design-rules.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { designFacts } from './test-support/design-harness.mts';
 import type { DesignFacts } from './typed/design-fact-types.mts';
@@ -26,7 +26,7 @@ function findingRows(fixture: string, policy: Readonly<Record<string, unknown>> 
     language: 'python',
     analyzerName: 'python',
     policy,
-    rules: DESIGN_RULES,
+    rules: designRulesOf('python'),
   });
   return findings.map(({ rule, path, identity, classification }) => [
     rule,

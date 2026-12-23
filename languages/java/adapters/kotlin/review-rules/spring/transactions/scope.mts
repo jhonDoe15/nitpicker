@@ -12,6 +12,8 @@ import type {
   SpringView,
 } from '../typed/spring-shapes.mts';
 
+const PUBLIC = 'public';
+
 type TransactionOf = {
   own: Annotation | undefined;
   jakarta: Annotation | undefined;
@@ -65,7 +67,7 @@ export function runsInTransaction(view: SpringView, fn: FunctionFact): boolean {
       : writingSpring(own);
   }
   return (
-    fn.visibility === 'public' &&
+    fn.visibility === PUBLIC &&
     ((inherited !== undefined && writingSpring(inherited)) ||
       (inheritedJakarta !== undefined && writingJakarta(inheritedJakarta)))
   );
@@ -127,7 +129,7 @@ export function helperCalls(
         candidate !== fn &&
         candidate.name === invocation.name &&
         candidate.owner === fn.owner &&
-        candidate.visibility !== 'public' &&
+        candidate.visibility !== PUBLIC &&
         acceptsArguments(candidate, invocation.arguments.length),
     );
     return helper === undefined ? [] : [{ call: invocation, helper }];
@@ -163,7 +165,7 @@ export function inWritingTransaction(view: SpringView, scopeId: number | undefin
   return (
     fn !== undefined &&
     (runsInTransaction(view, fn) ||
-      (fn.visibility !== 'public' &&
+      (fn.visibility !== PUBLIC &&
         calledFrom(
           view,
           fn,

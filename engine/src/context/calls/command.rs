@@ -1,3 +1,4 @@
+use crate::context::calls::unused;
 use crate::engine::{Options, report};
 use crate::typescript::calls::{self, Request};
 use crate::typescript::context::Package;
@@ -87,10 +88,18 @@ pub fn run(args: &[String]) {
     let files = listed(&arguments.required(given.files.take(), "--files"));
     let project = std::path::absolute(&project).unwrap_or_else(|problem| usage(&format!("{project}: {problem}")));
     let java = given.java;
+    let tests = given.tests.clone();
     let (facts, hand_backs) =
         if java { java_facts(&project, files, given) } else { typescript_facts(&project, files, given) };
     let language = if java { "java" } else { "typescript" };
-    let body = json!({ "language": language, "functions": facts.functions, "library": facts.library });
+    let tests = tests.iter().map(String::as_str).collect();
+    let unused = unused::results(&facts.functions, &tests);
+    let body = json!({
+        "language": language,
+        "functions": facts.functions,
+        "library": facts.library,
+        "unusedResults": unused,
+    });
     let output = report::facts(PASS, hand_backs, body);
     crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
 }

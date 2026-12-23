@@ -696,7 +696,8 @@
         "handBacks",
         "language",
         "functions",
-        "library"
+        "library",
+        "unusedResults"
       ],
       "properties": {
         "schemaVersion": {
@@ -719,6 +720,22 @@
             "java",
             "typescript"
           ]
+        },
+        "unusedResults": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["file", "line", "name", "calls", "failure", "exported"],
+            "properties": {
+              "file": { "type": "string" },
+              "line": { "type": "integer", "minimum": 0 },
+              "name": { "type": "string" },
+              "calls": { "type": "integer", "minimum": 1 },
+              "failure": { "type": ["string", "null"] },
+              "exported": { "type": "boolean" }
+            },
+            "additionalProperties": false
+          }
         },
         "functions": {
           "type": "array",
