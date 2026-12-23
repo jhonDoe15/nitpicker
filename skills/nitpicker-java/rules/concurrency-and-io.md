@@ -145,6 +145,9 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   code sets is also removed somewhere in main code: `remove()` in a `finally` around the work, or in
   `afterCompletion` of the interceptor that set it. A per-thread cache is `ThreadLocal.withInitial` with no `set`
   (`pmd/ThreadLocalNeverRemoved`).
+- A class that is given a clock, random source, executor, HTTP client or JSON mapper uses that one in every instance
+  method, not `System.currentTimeMillis()`, `new Date()`, `Math.random()`, the common pool or a new client, so a fake
+  or a configured one passed in applies everywhere (`pmd/BypassedCollaborator`).
 - Wrap the body of a task given to `scheduleAtFixedRate` or `scheduleWithFixedDelay` in a try that catches and logs
   `RuntimeException`, because one failed database or remote call otherwise cancels every later run without a log
   line (`pmd/ScheduledTaskStopsOnFailure`).

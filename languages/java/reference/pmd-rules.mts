@@ -60,6 +60,13 @@ const OWN_RULESETS: OwnRuleset[] = [
 ];
 const ENGINE_OWN_RULES: OwnPmdRule[] = [
   {
+    rule: 'BypassedCollaborator',
+    scope: 'Main sources only.',
+    spring: false,
+    message:
+      "Use the collaborator the class is given instead of the ambient one, so that what the caller passes in, a test's fake included, applies to every call. It covers a clock, a random source, an executor, an HTTP client and a JSON mapper that arrive through a constructor, a record or field injection. A clock read that only measures elapsed time, and the default chosen when nothing was passed in, are not reported.",
+  },
+  {
     rule: 'ThreadLocalNeverRemoved',
     scope: 'Main sources only, every main file of a module read together.',
     spring: false,
