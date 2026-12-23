@@ -5,6 +5,7 @@
 mod concat;
 mod control;
 pub mod encoding;
+mod encoding_ascii;
 mod iterators;
 mod outer;
 pub(super) mod outer_this;
