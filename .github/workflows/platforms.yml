@@ -230,6 +230,79 @@ jobs:
           overwrite: true
           if-no-files-found: warn
 
+  # The oldest versions nitpicker claims: the TypeScript sample with the packed package on the lowest Node.js
+  # of `engines`, and the Gradle sample on the lowest Gradle the Java preset supports, each compared with the
+  # same sample on the versions the other jobs use.
+  floors:
+    name: oldest supported versions
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 22.14.0
+      - run: echo "FLOOR_NODE=$(command -v node)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Install the packed package
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP"
+          npm install --prefix "$RUNNER_TEMP/installed" --no-audit --no-fund "$RUNNER_TEMP"/nitpicker-*.tgz
+      - name: Lowest Node.js gives the findings of Node.js 24
+        run: |
+          node scripts/platforms/smoke.mts typescript --output reports/floors/node
+          node scripts/platforms/smoke.mts typescript --node "$FLOOR_NODE" \
+            --cli "$RUNNER_TEMP/installed/node_modules/nitpicker/core/cli.mjs" --output reports/floors/node-floor
+          node scripts/platforms/compare-runs.mts --report reports/floors/node.txt \
+            reports/floors/node reports/floors/node-floor
+      # Gradle 7 runs on JDK 17 (the default here, listed last) and finds the JDK 21 that Error Prone needs.
+      - uses: actions/setup-java@v6.1.0
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            17
+      - uses: actions/cache/restore@v5.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/jars-*
+          key: platforms-gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            platforms-gradle-${{ runner.os }}-
+      - uses: gradle/actions/setup-gradle@v6.4.1
+        with:
+          gradle-version: 8.14.3
+          cache-provider: basic
+          cache-disabled: true
+      - run: echo "REFERENCE_GRADLE=$(command -v gradle)" >> "$GITHUB_ENV"
+      - uses: gradle/actions/setup-gradle@v6.4.1
+        with:
+          gradle-version: 7.5.1
+          cache-provider: basic
+          cache-disabled: true
+      - name: Lowest Gradle gives the findings of Gradle 8
+        if: ${{ !cancelled() }}
+        run: |
+          NITPICKER_GRADLE="$REFERENCE_GRADLE" node scripts/platforms/smoke.mts gradle --output reports/floors/gradle
+          node scripts/platforms/smoke.mts gradle --output reports/floors/gradle-floor
+          node scripts/platforms/compare-runs.mts --report reports/floors/gradle.txt \
+            reports/floors/gradle reports/floors/gradle-floor
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: floors
+          path: reports/floors/
+          overwrite: true
+          if-no-files-found: warn
+
   # The native tools the TypeScript run installs, on systems older or different from the runner: Ubuntu 20.04 (glibc
   # 2.31), Rocky Linux 8 (glibc 2.28, without ps) and Alpine (musl, x64 and arm64). npm installs a tool's build by
   # libc family, so a registry install on these systems has no musl tsrs on glibc and no gnu tsrs on musl;
@@ -321,7 +394,7 @@ jobs:
 
   platforms:
     if: ${{ always() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
-    needs: [changes, samples, runtimes, old-libc, logic-solver]
+    needs: [changes, samples, runtimes, floors, old-libc, logic-solver]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -361,8 +434,9 @@ jobs:
           RUN: ${{ needs.changes.outputs.run }}
           SAMPLES: ${{ needs.samples.result }}
           RUNTIMES: ${{ needs.runtimes.result }}
+          FLOORS: ${{ needs.floors.result }}
           SOLVER: ${{ needs.logic-solver.result }}
         run: |
           test "$CHANGES" = success
           if [ "$RUN" = false ]; then exit 0; fi
-          test "$SAMPLES" = success && test "$RUNTIMES" = success && test "$SOLVER" = success
+          test "$SAMPLES" = success && test "$RUNTIMES" = success && test "$FLOORS" = success && test "$SOLVER" = success

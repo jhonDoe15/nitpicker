@@ -96,8 +96,10 @@ and fails when a tool cannot start without a replacement.
 ## Java build tools
 
 The Java and Kotlin presets need Gradle 7.5 or newer and Maven 3.6.3 or newer. CI builds with the versions in
-the table. Gradle 7.5, 7.6, 8.0, 8.5 and 9.2, and Maven 3.6.3 and 3.8, were run by hand on the
-small Java sample projects when this floor was set (#4899). A `gradlew` or `mvnw` without the executable bit is run through `sh`; on Linux and macOS
+the table, and the `floors` job of the `platforms` workflow also runs the Gradle sample on Gradle
+7.5.1 and the TypeScript sample on Node.js 22.14.0, comparing the findings. Gradle 7.6, 8.0, 8.5 and
+9.2, and Maven 3.6.3 and 3.8, were run by hand on the small Java sample projects when the floor was
+set (#4899). A `gradlew` or `mvnw` without the executable bit is run through `sh`; on Linux and macOS
 one with Windows line endings cannot start, and nitpicker says so.
 
 ## Package managers
