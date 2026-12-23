@@ -117,6 +117,7 @@ export function readSpringConfigFindings(
       : documentFindings({
           projectRoot,
           sourceRoots,
+          classpath: options.springClasspath ?? [],
           documents: withProfileKinds(
             read,
             readTestProfiles(baselineRoot ?? projectRoot, testSourceRoots),
@@ -129,11 +130,14 @@ export function readSpringConfigFindings(
 function documentFindings({
   projectRoot,
   sourceRoots,
+  classpath,
   documents,
   occurrences,
 }: DocumentContext): SpringFinding[] {
   return [
-    ...(usesJpa(projectRoot, sourceRoots) ? openInViewFindings(documents, occurrences) : []),
+    ...(usesJpa(projectRoot, sourceRoots, classpath)
+      ? openInViewFindings(documents, occurrences)
+      : []),
     ...datasourceTimeoutSites(documents).map(({ document, entry }) =>
       buildFinding({
         rule: DATASOURCE_WITHOUT_TIMEOUT_RULE,

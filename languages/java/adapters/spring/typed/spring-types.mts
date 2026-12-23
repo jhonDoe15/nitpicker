@@ -49,6 +49,7 @@ export type DocumentContext = {
   readonly projectRoot: string;
   readonly sourceRoots: readonly string[];
   readonly documents: readonly ProfiledDocument[];
+  readonly classpath: readonly string[];
   readonly occurrences: Occurrences;
 };
 
