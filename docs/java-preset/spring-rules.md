@@ -416,12 +416,20 @@ findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all
   (`deleteBy...`, `removeAllBy...`) on a `JpaRepository`, when neither the method nor the interface
   carries `@Transactional` (Spring Data opens transactions only for the methods it inherits).
   Nitpicker drops both rules' findings when a superclass or interface in the project sources carries
-  `@Transactional`.
+  `@Transactional`, and a `SpringDataWriteWithoutTransaction` finding when the project's main sources
+  call the method and every call runs in a transaction reached through the Spring proxy: a public
+  `@Transactional` method, a public method of a `@Transactional` class, or a transaction template
+  callback. A read-only transaction does not count, nor does a `static` or `final` method, one marked
+  `@PostConstruct` or `@TransactionalEventListener`, one called on an object built with `new`, or one
+  its own class or a subclass also calls outside a transaction. Calls are matched as for
+  `SpringMultiWriteWithoutTransaction` below.
   `SpringMultiWriteWithoutTransaction` reports a public method of a `@Service`, `@Component` or
   `@Repository` class without `@Transactional` on it or the class that makes two or more of those
   writes, counting each call of a non-public helper that writes, and a helper's own writes; writes inside
   `TransactionTemplate.execute`/`executeWithoutResult` or `TransactionalOperator.execute` do not
-  count, a method that uses `TransactionalOperator.transactional` is left alone, and two writes on
+  count, nor do writes inside a jOOQ `DSLContext.transaction` or `transactionResult` lambda made through
+  its configuration (`DSL.using(cfg)`, `cfg.dsl()` or a local holding one; a write through the outer
+  context still counts), a method that uses `TransactionalOperator.transactional` is left alone, and two writes on
   different branches of one `if`, `?:`, `switch` or `try`/`catch` count once, as do a write in an
   `if` branch that ends in `return` or `throw` and a write after that `if`; a `finally` block always
   runs, so its write counts. One `saveAll` is one
@@ -578,6 +586,15 @@ a library counts as having none. An entity mapped to a database system schema (`
 application only reads it. The inverse side of a `@OneToOne` (`mappedBy`) stays
 reported by `JpaLazyFetching` even when it already says `fetch = FetchType.LAZY`, since `LAZY` there needs
 bytecode enhancement; the finding names the fixes that work without it.
+A `JpaLazyFetching` finding on a back-reference is dropped when every visible read of the entity
+filters on it: the to-one `E.f` points at `T`, `T` holds the only other association to `E`
+(`@OneToMany(mappedBy = "f")`, not eager), and every derived finder and JPQL query of `E` filters on
+`f` for one value (`=`, not `in`). A `findAll` or `findBy(...)` in a file that names the repository
+or on a field or accessor declared with its type, a repository of `E` used only as a type, a custom
+or specification supertype, a query without a readable filter, a native query naming the table,
+`E.class` outside `find` and `getReference`, a QueryDSL type, a relation mapped on a getter, a renamed
+`@Entity`, inheritance or a Kotlin file naming `E` keeps it. Kotlin findings are not dropped this way.
+This is nitpicker's own rule, so no other tool differs.
 `AbstractClassWithoutAbstractMethod` skips `@MappedSuperclass`
 classes, which are abstract to stop instantiation. The JPA and Spring rules match each `jakarta.*` type and its `javax.*` twin, so Spring Boot 2
 code gets them too. `SpringDataDerivedQuery` leaves redeclared CRUD methods alone (`findById`, `findAll`, `save`,
@@ -624,6 +641,11 @@ or a `Map`, lambdas and method references (`forEach(repository::save)`) alike; `
 iterating lambda that also calls `EntityManager.clear()`, the JPA batch idiom; for
 `SpringDataNoFlush` that is the nearest loop or `forEach`, `map`, `peek` or `flatMap` lambda on a
 stream, `Iterable`, `Map` or `Iterator` around the `flush()` (an `Optional.map` lambda is not a loop).
+`SpringDataNoFlush` also accepts a flush that makes a write visible at once: the only statement of a
+method named for it (`saveAndFlush`, `saveNow` around `saveAndFlush`, `saveAllNow`, `flushNow`), and a
+flush that a later statement of its block follows with a native or JDBC query.
+`SpringDataModifyingQuery` leaves a derived `deleteBy`/`removeBy` method without `@Query` alone,
+since Spring Data loads and removes its entities one by one.
 `SpringNoSwallowedTransactionException` reports catching `Exception`, `RuntimeException`,
 `Throwable`, `DataAccessException`, `TransactionException` or `PersistenceException`, not narrower
 exceptions such as `NumberFormatException`. `SpringQueryConcatenation` does not follow SQL that

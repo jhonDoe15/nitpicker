@@ -38,7 +38,7 @@ export const SUPPORT = {
     below: 'refused',
     effect: 'the run stops; TypeScript 7 is read through the TypeScript 6 API nitpicker brings',
     detect: 'the Node.js that started nitpicker',
-    untested: 'no TypeScript 7 sample yet',
+    ci: floorJob('22.19.0'),
   },
   typescript: {
     name: 'TypeScript',
@@ -47,7 +47,7 @@ export const SUPPORT = {
     below: 'refused',
     effect: 'the run stops before any check',
     detect: "the project's installed typescript package",
-    untested: 'no floor sample yet',
+    ci: floorJob('5.7.2'),
   },
   vitest: {
     name: 'Vitest',
@@ -56,7 +56,7 @@ export const SUPPORT = {
     below: 'refused',
     effect: 'the run stops before any check',
     detect: "the project's installed vitest package",
-    untested: 'no floor sample yet',
+    ci: floorJob('3.2.0'),
   },
   jest: {
     name: 'Jest',
@@ -65,7 +65,7 @@ export const SUPPORT = {
     below: 'refused',
     effect: 'the run stops before any check',
     detect: "the project's installed jest package",
-    untested: 'no floor sample yet',
+    ci: floorJob('29.0.0'),
   },
   mocha: {
     name: 'Mocha',
@@ -74,7 +74,7 @@ export const SUPPORT = {
     below: 'refused',
     effect: 'the run stops before any check',
     detect: "the project's installed mocha package",
-    untested: 'no floor sample yet',
+    ci: floorJob('10.0.0'),
   },
   jdk: {
     name: 'JDK running the build',
@@ -110,7 +110,7 @@ export const SUPPORT = {
     below: 'refused',
     effect: 'the build stops and says which Maven it needs',
     detect: 'the wrapper properties, or `mvn --version`',
-    untested: 'no floor sample yet',
+    ci: floorJob('3.6.3'),
   },
   python: {
     name: 'Python',

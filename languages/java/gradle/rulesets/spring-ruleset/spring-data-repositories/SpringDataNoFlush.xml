@@ -9,5 +9,20 @@
       [*[1][pmd-java:typeIs('java.util.stream.BaseStream') or pmd-java:typeIs('java.lang.Iterable')
         or pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Iterator')]]]][1]
     //MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])]
+  [let $call := .,
+       $method := ancestor::MethodDeclaration[1]
+   return not($method[@Name = $call/@MethodName
+       or concat(@Name, '') = (
+         if ($call/@MethodName = 'saveAndFlush') then 'saveNow'
+         else if ($call/@MethodName = 'saveAllAndFlush') then 'saveAllNow'
+         else 'flushNow')]
+     /Block[count(*) = 1]/(ExpressionStatement | ReturnStatement)/*[. is $call])]
+  [not(ancestor::*[parent::Block][1]/following-sibling::*//MethodCall
+    [(@MethodName = 'createNativeQuery'
+       and exists(*[1][pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager')]))
+     or (@MethodName = ('query', 'queryForObject', 'queryForList', 'queryForMap', 'queryForStream', 'queryForRowSet')
+       and exists(*[1][pmd-java:typeIs('org.springframework.jdbc.core.JdbcOperations')
+         or pmd-java:typeIs('org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations')]))
+     or (@MethodName = 'sql' and exists(*[1][pmd-java:typeIs('org.springframework.jdbc.core.simple.JdbcClient')]))])]
 ]]></value></property></properties>
   </rule>

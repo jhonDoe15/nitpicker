@@ -1158,10 +1158,29 @@ let $transactional := function($annotations) {
   or ($call/@MethodName = ('store', 'insert', 'update', 'delete', 'merge')
    and exists($call/*[1][pmd-java:typeIs('org.jooq.TableRecord')]))
 },
+    $chain := function($node) {
+  $node//(MethodCall | VariableAccess)[every $step in (ancestor-or-self::* intersect $node//*) satisfies $step is $step/../*[1]]
+},
+    $configured := function($expression, $configuration) {
+  exists($expression/self::MethodCall
+    [(@MethodName = 'using' and ArgumentList/*[1]/self::VariableAccess[@Name = $configuration])
+     or (@MethodName = 'dsl' and *[1]/self::VariableAccess[@Name = $configuration])])
+},
+    $onConfiguration := function($write, $lambda, $configuration) {
+  some $step in $chain($write) satisfies (
+    $configured($step, $configuration)
+    or exists($lambda//VariableDeclarator[VariableId/@Name = $step/self::VariableAccess/@Name]
+      [some $value in (*[last()], $chain(*[last()])) satisfies $configured($value, $configuration)]))
+},
     $inTemplate := function($node) {
   exists($node/ancestor::ArgumentList/parent::MethodCall[@MethodName = ('execute', 'executeWithoutResult')]
     [*[1][pmd-java:typeIs('org.springframework.transaction.support.TransactionOperations')
       or pmd-java:typeIs('org.springframework.transaction.reactive.TransactionalOperator')]])
+  or (some $lambda in $node/ancestor::LambdaExpression[parent::ArgumentList/parent::MethodCall
+        [@MethodName = ('transaction', 'transactionResult', 'transactionAsync', 'transactionResultAsync')]
+        [*[1][pmd-java:typeIs('org.jooq.DSLContext')]]]
+      satisfies (some $configuration in $lambda/LambdaParameterList/LambdaParameter/VariableId/@Name
+        satisfies $onConfiguration($node, $lambda, $configuration)))
 },
     $writes := function($body) {
   $body//(MethodCall | MethodReference)[$write(.)][not($inTemplate(.))]
@@ -1789,6 +1808,11 @@ return (
 //Annotation[pmd-java:typeIs('org.springframework.data.jpa.repository.Modifying')]
   [not(AnnotationMemberList/MemberValuePair[@Name = 'clearAutomatically']/BooleanLiteral[@True = true()])
    or not(AnnotationMemberList/MemberValuePair[@Name = 'flushAutomatically']/BooleanLiteral[@True = true()])]
+  [not(parent::ModifierList/parent::MethodDeclaration
+    [matches(@Name, '^(delete|remove)(\p{Lu}\w*?)?By')]
+    [not(@Name = ('deleteById', 'deleteAllById', 'deleteAllByIdInBatch'))]
+    [not(ModifierList/Annotation[pmd-java:typeIs('org.springframework.data.jpa.repository.Query')
+      or pmd-java:typeIs('org.springframework.data.jpa.repository.NativeQuery')])])]
 ]]></value></property></properties>
   </rule>
   <rule name="SpringDataNamedParameters" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
@@ -1823,6 +1847,21 @@ return (
       [*[1][pmd-java:typeIs('java.util.stream.BaseStream') or pmd-java:typeIs('java.lang.Iterable')
         or pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Iterator')]]]][1]
     //MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])]
+  [let $call := .,
+       $method := ancestor::MethodDeclaration[1]
+   return not($method[@Name = $call/@MethodName
+       or concat(@Name, '') = (
+         if ($call/@MethodName = 'saveAndFlush') then 'saveNow'
+         else if ($call/@MethodName = 'saveAllAndFlush') then 'saveAllNow'
+         else 'flushNow')]
+     /Block[count(*) = 1]/(ExpressionStatement | ReturnStatement)/*[. is $call])]
+  [not(ancestor::*[parent::Block][1]/following-sibling::*//MethodCall
+    [(@MethodName = 'createNativeQuery'
+       and exists(*[1][pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager')]))
+     or (@MethodName = ('query', 'queryForObject', 'queryForList', 'queryForMap', 'queryForStream', 'queryForRowSet')
+       and exists(*[1][pmd-java:typeIs('org.springframework.jdbc.core.JdbcOperations')
+         or pmd-java:typeIs('org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations')]))
+     or (@MethodName = 'sql' and exists(*[1][pmd-java:typeIs('org.springframework.jdbc.core.simple.JdbcClient')]))])]
 ]]></value></property></properties>
   </rule>
   <rule name="SpringDataNoSaveInLoop" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
