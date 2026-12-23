@@ -13,6 +13,7 @@ import {
 } from './typed/views.mts';
 import { engineDesignPart } from './engine/engine-facts.mts';
 import { designFacts } from './facts.mts';
+import { withUnusedResults } from './model/call-facts.mts';
 import { withModelDepth } from './model/model-facts.mts';
 
 type Request = { projectRoot: string; configPath: string; environment: NodeJS.ProcessEnv };
@@ -52,18 +53,17 @@ export function designPlan(request: Request & { analyzerName: string }): TypedPl
   const facts = designFactsPlan(request);
   const layout = readLayout(request.environment);
   const packagesInfo = loadPackages(request.projectRoot, layout);
+  const { frameworks } = readHeadPolicy(request.environment);
+  const model = { ...request, layout, packagesInfo, frameworks };
   return {
     part: facts.part,
     finish: (result) =>
-      sharedFactFindings(
-        withModelDepth(facts.finish(result), { ...request, layout, packagesInfo }),
-        {
-          language: layout.javascript ? 'javascript' : 'typescript',
-          analyzerName: request.analyzerName,
-          policy: readHeadPolicy(request.environment),
-          rules: MODELLED_DESIGN_RULES,
-        },
-      ),
+      sharedFactFindings(withUnusedResults(withModelDepth(facts.finish(result), model), model), {
+        language: layout.javascript ? 'javascript' : 'typescript',
+        analyzerName: request.analyzerName,
+        policy: readHeadPolicy(request.environment),
+        rules: MODELLED_DESIGN_RULES,
+      }),
   };
 }
 

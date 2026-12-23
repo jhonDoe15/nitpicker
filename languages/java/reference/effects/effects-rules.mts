@@ -67,6 +67,7 @@ const SAMPLES: readonly (readonly [string, Sample])[] = [
     { entity: ENTITY, flag: 'deletedAt', source: '<collection>', guarded: 9, units: 10 },
   ],
   ['HandlerWithoutAuth', { shape: '@PreAuthorize', declared: 9, total: 10 }],
+  ['OverrideDropsBaseState', { method: METHOD, field: '<field>', reader: '<reader>' }],
 ];
 function effectsMessage(rule: string, sample: Sample): string {
   return textOf(callUntyped(fieldOf(EFFECTS_MESSAGES, rule), sample, 'java'));
