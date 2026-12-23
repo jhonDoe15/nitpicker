@@ -1,0 +1,65 @@
+{
+  "issue": 4967,
+  "language": "java",
+  "runner": "effects",
+  "engineArgs": ["--debug", "effects-starts"],
+  "rules": ["_BoundedStart"],
+  "expect": "Reports each started work that runs on a pool of a size the code shows, with that size. Nothing where the size is not shown. No wrong rows.",
+  "cases": [
+    {
+      "name": "async-method",
+      "kind": "sample",
+      "repo": "https://github.com/spring-guides/gs-async-method",
+      "commit": "2efb52bc693ecc443a9048438e4c52089d9a3c41",
+      "files": ["complete/src/main/java/com/example/asyncmethod"],
+      "at": [
+        {
+          "file": "complete/src/main/java/com/example/asyncmethod/AppRunner.java",
+          "lines": [27, 27]
+        },
+        {
+          "file": "complete/src/main/java/com/example/asyncmethod/AppRunner.java",
+          "lines": [28, 28]
+        },
+        {
+          "file": "complete/src/main/java/com/example/asyncmethod/AppRunner.java",
+          "lines": [29, 29]
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.1.1/spring-context-6.1.1.jar",
+          "sha256": "b46807c32546320560078dddd95f3b2e6a42b7a643830b323f45b0573bdbfaad"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.1/spring-core-6.1.1.jar",
+          "sha256": "a2ef6992edc54d3380ba95c56d86d1baf64afb0eda9296518be21a483318d93f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.1.1/spring-beans-6.1.1.jar",
+          "sha256": "2bca4b8cdeeb81121db76cc423e4d952e251f708e9abc319c8e3f38511c43b86"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.2.0/spring-boot-3.2.0.jar",
+          "sha256": "768ce558b6a998d203666d9647ed60a5ec8a6e0cd4598a6a7f6bdf226ff5e5d6"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-autoconfigure/3.2.0/spring-boot-autoconfigure-3.2.0.jar",
+          "sha256": "c317b3c218da4fa2f1715e06a5c22432f508cfd64dff0d83946c39092e6848a6"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.1.1/spring-web-6.1.1.jar",
+          "sha256": "9aead203936fc3508217ca833b58c2ce65d8b8162133dfea5f3e03cbf8be3d26"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.jar",
+          "sha256": "0818930dc8d7debb403204611691da58e49d42c50b6ffcfdce02dadb7c3c2b6c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.15.3/jackson-annotations-2.15.3.jar",
+          "sha256": "aae865c3d88256d61b11523cb1e88bd48d5b9ad5855fa1fc859504fd2204708a"
+        }
+      ]
+    }
+  ]
+}

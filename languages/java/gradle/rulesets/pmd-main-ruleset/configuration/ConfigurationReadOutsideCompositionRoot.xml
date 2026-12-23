@@ -27,7 +27,7 @@ return
               $key[self::VariableAccess]
                 [empty(ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer
                    or self::LambdaExpression]//VariableId[@Name = $key/@Name][not(ancestor::FieldDeclaration)])]
-                /ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody or self::InterfaceBody]
+                /ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody]
                   [FieldDeclaration/VariableDeclarator/VariableId/@Name = $key/@Name][1]
                 /FieldDeclaration[pmd-java:modifiers() = 'final']/VariableDeclarator
                   [VariableId/@Name = $key/@Name]/StringLiteral))

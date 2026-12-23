@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readCouplingFindings } from '../metrics/java-coupling.mts';
-import { SPRING_LAYER_PACKAGES, springRootFolders } from './feature-layout.mts';
+import {
+  SPRING_LAYER_PACKAGES,
+  SPRING_WIRING_PACKAGES,
+  springRootFolders,
+} from './feature-layout.mts';
 import { readFeatureGraph } from './feature-findings.mts';
 import {
   featureProjects,
@@ -83,7 +87,7 @@ describe('Spring package-by-feature roles', () => {
     expect(layout).toEqual({
       featureRoots: [FOLDER],
       sharedRoots: [`${FOLDER}/shared`],
-      notFeatures: ['shared', ...SPRING_LAYER_PACKAGES],
+      notFeatures: ['shared', ...SPRING_LAYER_PACKAGES, ...SPRING_WIRING_PACKAGES],
       aliases: {},
     });
     expect(stability({ layout })).toEqual([
@@ -91,6 +95,30 @@ describe('Spring package-by-feature roles', () => {
       `package-edge:${ROOT}.service->${ROOT}.billing`,
     ]);
     expect(stability({})).toEqual([`package-edge:${ROOT}.service->${ROOT}.billing`]);
+  });
+
+  it.each([
+    ...SPRING_WIRING_PACKAGES.map((name): [string, number] => [name, 0]),
+    ['billing', 2] as [string, number],
+  ])('counts the feature cycle through a top-level %s package %i times', (name, cycles) => {
+    const classes = [`${ROOT}.ShopApplication`, `${ROOT}.orders.Order`, `${ROOT}.${name}.Wiring`];
+    const project = featureProject({
+      files: javaSources(classes),
+      modules: [
+        {
+          classes,
+          edges: [
+            [`${ROOT}.orders.Order`, `${ROOT}.${name}.Wiring`],
+            [`${ROOT}.${name}.Wiring`, `${ROOT}.orders.Order`],
+          ],
+          springArch: { root: ROOT, violations: [] },
+        },
+      ],
+    });
+
+    expect(
+      rows(projectFindings(project)).filter(([rule]) => rule === 'feature-cycle'),
+    ).toHaveLength(cycles);
   });
 
   it('runs every rule with an explicit layout, without the edges ArchUnit already reports', () => {

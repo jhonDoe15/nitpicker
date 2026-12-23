@@ -1,0 +1,47 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { EngineHooks } from '../engine-run.mts';
+import { fieldOf, listOf } from '../../values/readers.mts';
+import { removeQuietly } from '../../values/cleanup/remove-quietly.mts';
+import { type EngineFactsRequest, engineFacts } from './engine-facts.mts';
+
+export type CallFactsRequest = EngineFactsRequest & {
+  readonly tests: readonly string[];
+  readonly entries: readonly string[];
+  readonly packages: readonly object[];
+};
+
+export type CallRows = {
+  readonly unused: readonly unknown[];
+  readonly needless: readonly unknown[];
+};
+
+export function callRows(
+  { tests, entries, packages, ...request }: CallFactsRequest,
+  hooks: EngineHooks = {},
+): CallRows {
+  if (request.files.length === 0) {
+    return { unused: [], needless: [] };
+  }
+  const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-call-facts-'));
+  try {
+    const command = ['call-sites'];
+    for (const [flag, text] of [
+      ['--tests', tests.join('\n')],
+      ['--entries', entries.join('\n')],
+      ['--packages', JSON.stringify(packages)],
+    ] as const) {
+      const listed = path.join(work, flag.slice(2));
+      writeFileSync(listed, text);
+      command.push(flag, listed);
+    }
+    const facts = engineFacts(command, request, hooks);
+    return {
+      unused: listOf(fieldOf(facts, 'unusedResults')),
+      needless: listOf(fieldOf(facts, 'needlessParameters')),
+    };
+  } finally {
+    removeQuietly(work);
+  }
+}

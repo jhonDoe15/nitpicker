@@ -54,6 +54,7 @@ describe('Java analyzer configuration files', () => {
   });
 
   it('hash every rule, task, guard and lint file, so changing one invalidates cached findings', () => {
+    const hashed = configurationFiles();
     const unhashed = [
       'languages/java/gradle/rules',
       'languages/java/gradle/tasks',
@@ -66,7 +67,7 @@ describe('Java analyzer configuration files', () => {
     ]
       .flatMap((directory) => resourceFiles(directory))
       .filter((file) => !(/\.test\.m[jt]s$/u.test(file) || file.includes('test-support')))
-      .filter((file) => !isHashed(file, configurationFiles()));
+      .filter((file) => !isHashed(file, hashed));
 
     expect(unhashed).toEqual([]);
   });

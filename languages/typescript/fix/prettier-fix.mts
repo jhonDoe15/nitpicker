@@ -4,7 +4,7 @@ import { usesLayeredPrettier as untypedUsesLayeredPrettier } from '../preset/hea
 import { fileURLToPath } from 'node:url';
 import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
 import { checkoutModuleUrl } from '../../../shared/paths/checkout-module.mts';
-import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
+import { fieldOf, textOf, parseJson } from '../../../shared/values/readers.mts';
 import type { FixFile, FixSettings, FixStep } from '../../../core/fix/typed/fix-types.mts';
 import {
   fixerError,
@@ -45,26 +45,31 @@ const RUNNER = fileURLToPath(
 
 const REPORT_EXCERPT_LENGTH = 200;
 
-function parseResults(stdout: string, expectedCount: number): readonly unknown[] {
-  let report: unknown;
+function reportedResults(stdout: string): readonly unknown[] {
   try {
-    report = JSON.parse(stdout);
+    return stdout
+      .split(/\r?\n/u)
+      .filter((line) => line !== '')
+      .map((line) => parseJson(line));
   } catch (error) {
     throw new Error('Prettier returned invalid JSON', { cause: error });
   }
-  const results = fieldOf(report, 'results');
-  if (!Array.isArray(results) || results.length !== expectedCount) {
+}
+
+function parseResults(stdout: string, expectedCount: number): readonly unknown[] {
+  const results = reportedResults(stdout);
+  if (results.length !== expectedCount) {
     throw new Error(
-      `Prettier returned an unexpected report: ${stdout.slice(0, REPORT_EXCERPT_LENGTH)}`,
+      `Prettier returned an unexpected report: ${stdout.slice(-REPORT_EXCERPT_LENGTH)}`,
     );
   }
-  const failed = listOf(results).find((result) => fieldOf(result, 'error') !== undefined);
+  const failed = results.find((result) => fieldOf(result, 'error') !== undefined);
   if (failed !== undefined) {
     throw new Error(
       `Prettier could not format ${textOf(fieldOf(failed, 'path'))}: ${textOf(fieldOf(failed, 'error'))}`,
     );
   }
-  return listOf(results);
+  return results;
 }
 
 function prettierFormatter(

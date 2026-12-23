@@ -3,6 +3,10 @@ import cases.LookAlikes;
 import cases.Orders;
 import cases.Stays;
 import cases.Traps;
+import cases.mybatis.ItemExample;
+import cases.mybatis.Items;
+import cases.mybatis.Mapped;
+import com.github.pagehelper.PageHelper;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import java.lang.reflect.Array;
@@ -20,6 +24,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.springframework.data.domain.Pageable;
+import org.apache.ibatis.session.RowBounds;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations;
 
@@ -28,7 +33,7 @@ public final class Oracle {
     private static final int MUCH = 200;
 
     public static void main(String[] args) throws Exception {
-        for (Class<?> kind : List.of(Grows.class, Stays.class, LookAlikes.class, Traps.class)) {
+        for (Class<?> kind : List.of(Grows.class, Stays.class, LookAlikes.class, Traps.class, Mapped.class)) {
             for (Method method : kind.getDeclaredMethods()) {
                 if (Modifier.isPublic(method.getModifiers()) && method.getReturnType() != void.class) {
                     System.out.println(kind.getSimpleName() + "." + method.getName() + " "
@@ -70,6 +75,11 @@ public final class Oracle {
         if (type == Pageable.class) {
             return (Pageable) () -> 7;
         }
+        if (type == ItemExample.class) {
+            ItemExample example = new ItemExample();
+            example.createCriteria().andIdIn(List.of(1, 2));
+            return example;
+        }
         if (method.equals("byIds")) {
             return IntStream.range(0, rows).boxed().toList();
         }
@@ -87,7 +97,27 @@ public final class Oracle {
         if (kind == Stays.class) {
             return new Stays(orders(rows), entities(rows), sql(JdbcOperations.class, rows));
         }
+        if (kind == Mapped.class) {
+            return new Mapped(items(rows));
+        }
         return kind == Traps.class ? new Traps(orders(rows), entities(rows)) : new LookAlikes(orders(rows));
+    }
+
+    private static Items items(int rows) {
+        return fake(Items.class, (proxy, method, args) -> {
+            int found = switch (method.getName()) {
+                case "three", "sorted", "limitedByFragment" -> Math.min(3, rows);
+                case "byIds" -> ((List<?>) args[0]).size();
+                case "bounded" -> Math.min(((RowBounds) args[0]).limit(), rows);
+                case "byId", "ranked" -> Math.min(3, rows);
+                case "maybeId" -> args[0] == null ? rows : Math.min(1, rows);
+                case "wrapped" -> ((Items.Wanted) args[0]).ids().size();
+                case "pageBounds" -> Math.min(((RowBounds) args[0]).limit(), rows);
+                case "byExample" -> ((ItemExample) args[0]).found(rows);
+                default -> rows;
+            };
+            return rows(PageHelper.take(found));
+        });
     }
 
     private static <T> T sql(Class<T> type, int rows) {

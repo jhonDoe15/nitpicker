@@ -5,6 +5,7 @@ import {
 import { byText } from '../../../../shared/text-order/by-text.mts';
 import type { ClassEntry } from '../domain/domain-types.mts';
 import type { FeatureLayout } from './feature-types.mts';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 type Folders = Map<string, [ClassEntry, ...ClassEntry[]]>;
 
@@ -38,7 +39,7 @@ function aliasesOf(folders: Folders): Record<string, string> {
   for (const [folder, [{ qualifier, packageName }]] of folders) {
     const name = featurePackage(packageName, folder);
     const key = name === undefined ? folder : `${qualifier}\0${name}`;
-    byPackage.set(key, [...(byPackage.get(key) ?? []), folder]);
+    addToGroup(byPackage, key, folder);
   }
   return Object.fromEntries(
     [...byPackage.values()].flatMap((group) => {

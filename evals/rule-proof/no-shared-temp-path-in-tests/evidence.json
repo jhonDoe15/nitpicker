@@ -1,0 +1,72 @@
+{
+  "id": "no-shared-temp-path-in-tests",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 2,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "engine-report-file",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "cf7df5f5e7fb",
+          "rule": "no-shared-temp-path-in-tests",
+          "file": "engine/tests/own_rule_false_positives.rs",
+          "line": 20,
+          "message": "Tests `inline_resources_bound_sunk_or_in_memory_are_not_reported` and `borrowed_factories_come_from_the_project` run at the same time and use this temp path under the same name, so one can remove the other's file while it is in use: add a per-call counter to the name, or make a new folder for each call.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "engine-custom-rule-tests",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "29a2e8caa791",
+          "rule": "no-shared-temp-path-in-tests",
+          "file": "engine/tests/custom_rules.rs",
+          "line": 52,
+          "message": "Tests `typescript_rules_report_what_their_matchers_match` and `broken_rule_files_stop_the_lint` run at the same time and use this temp path under the same name, so one can remove the other's file while it is in use: add a per-call counter to the name, or make a new folder for each call.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "ontology-scratch-folders",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

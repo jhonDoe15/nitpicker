@@ -1,9 +1,7 @@
 {
   "issue": 4983,
   "language": "rust",
-  "rules": [
-    "no-hash-order-output"
-  ],
+  "rules": ["no-hash-order-output"],
   "expect": "Reports hash-ordered items that are written, joined, returned as text or asserted. No wrong reports. The cleanup-emission case returns a list, which the rule leaves alone by choice, so it is expected to be missed.",
   "cases": [
     {
@@ -12,16 +10,11 @@
       "repo": "https://github.com/spiceai/spiceai",
       "commit": "60baa9ab5a9f4adeaa62cf2ad5b262d10b5a443d",
       "fixed": "a673caf07c4def7da381476e5438396bdeaaa3ad",
-      "files": [
-        "bin/spice/src/commands/search.rs"
-      ],
+      "files": ["bin/spice/src/commands/search.rs"],
       "at": [
         {
           "file": "bin/spice/src/commands/search.rs",
-          "lines": [
-            489,
-            489
-          ]
+          "lines": [489, 489]
         }
       ]
     },
@@ -38,17 +31,11 @@
       "at": [
         {
           "file": "crates/verum_codegen/src/llvm/context.rs",
-          "lines": [
-            1134,
-            1136
-          ]
+          "lines": [1134, 1136]
         },
         {
           "file": "crates/verum_codegen/src/llvm/register_types.rs",
-          "lines": [
-            825,
-            832
-          ]
+          "lines": [825, 832]
         }
       ]
     },
@@ -57,11 +44,7 @@
       "kind": "sample",
       "repo": "https://github.com/verum-lang/verum",
       "commit": "b81ed575ea84efa63d4463268bb3fffb962f3969",
-      "files": [
-        "vcs/runner",
-        "vcs/differential/tier-oracle",
-        "vcs/differential/cross-impl/src"
-      ]
+      "files": ["vcs/runner", "vcs/differential/tier-oracle", "vcs/differential/cross-impl/src"]
     }
   ]
 }

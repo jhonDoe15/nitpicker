@@ -320,9 +320,7 @@ describe('fixTypeScript', () => {
           writeFileSync(path.join(repository.root, 'src/a.json'), '{"b":2}\n');
           return {
             status: 0,
-            stdout: JSON.stringify({
-              results: [{ path: 'src/a.json', formatted: '{ "a": 1 }\n' }],
-            }),
+            stdout: JSON.stringify({ path: 'src/a.json', formatted: '{ "a": 1 }\n' }),
           };
         },
       }),

@@ -41,6 +41,7 @@ pub mod flow;
 pub mod frames;
 mod futures;
 mod graphql;
+mod inheritance;
 mod jdk;
 mod jobs;
 mod jpa;
@@ -199,7 +200,8 @@ fn analyse(store: &Arc<Store>, module: &Module, view: &View<'_>) -> (String, Opt
         vec![("oversizedMethods", budget.oversized_methods().into()), ("timeBudgetExceeded", budget.expired().into())];
     report.note("degraded", degraded);
     if crate::engine::settings::debugging("effects-sizes") {
-        write(&format!("{}.sizes.tsv", module.output), &size::probe(&program, &mut report));
+        let roots = module.main.iter().chain(&module.dependency).chain(&module.resources).cloned().collect();
+        write(&format!("{}.sizes.tsv", module.output), &size::probe(&program, roots, &mut report));
     }
     let json = report.to_json();
     let dump = module.dump.as_ref().map(|_| dump::text(&program, &sums.kinds));

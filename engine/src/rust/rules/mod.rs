@@ -10,6 +10,7 @@ pub mod state;
 pub mod support;
 pub mod temp;
 pub mod text;
+pub mod wiring;
 
 use crate::engine::FileRule;
 
@@ -28,6 +29,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(self::serde::untagged::ShadowedUntaggedVariant),
         Box::new(self::serde::skipped::UnreadableSkippedField),
         Box::new(shape::derive::HandwrittenDerive),
+        Box::new(wiring::BypassedCollaborator),
         Box::new(per_item::io::IoInLoop::default()),
         Box::new(per_item::regex::RegexPerCall::default()),
         Box::new(order::hash::HashOrderOutput),

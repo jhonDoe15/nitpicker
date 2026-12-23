@@ -1,9 +1,9 @@
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { resolveDependencyHook } from '../dependency-graph/dependency-hooks.mts';
-import { detectPackageManager } from '../dependency-graph/package-managers/detect.mts';
-import { containedPath } from '../dependency-graph/package-managers/contained-path.mts';
-import { missingDependenciesMessage } from '../dependency-graph/package-managers/install.mts';
-import { linkMemberDependencies } from '../dependency-graph/package-managers/member-links.mts';
+import { detectPackageManager } from '../dependency-graph/dependency-install/detect.mts';
+import { containedPath } from '../dependency-graph/dependency-install/contained-path.mts';
+import { missingDependenciesMessage } from '../dependency-graph/dependency-install/install.mts';
+import { linkMemberDependencies } from '../dependency-graph/dependency-install/member-links.mts';
 import { removeLocalPackages } from '../dependency-graph/local-packages.mts';
 import {
   existsSync,
@@ -159,7 +159,7 @@ function linkDependencies(
   dependencyHook: DependencyHook,
 ): PreparedDependencies | undefined {
   const liveProjectRoot = options.liveProjectRoot ?? PACKAGE_ROOT;
-  if (options.projectRoot === liveProjectRoot) {
+  if (path.relative(options.projectRoot, liveProjectRoot) === '') {
     return undefined;
   }
   const dependencyRoot = liveDependencyRoot(liveProjectRoot, dependencyHook);
@@ -241,7 +241,8 @@ function removeRootDependencies(dependencies: PreparedDependencies): void {
   }
   if (
     !entry.isSymbolicLink() ||
-    realpathSync(dependencies.dependencyPath) !== dependencies.dependencyRoot
+    path.relative(realpathSync(dependencies.dependencyPath), dependencies.dependencyRoot ?? '') !==
+      ''
   ) {
     throw new Error(`Refusing to remove replaced dependency link: ${dependencies.dependencyPath}`);
   }

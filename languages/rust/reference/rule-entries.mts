@@ -8,6 +8,7 @@ type RuleText = {
   readonly summary: string;
   readonly why: string;
   readonly allowed: string;
+  readonly heldBack?: string;
 };
 
 const RULES: readonly RuleText[] = [
@@ -106,6 +107,13 @@ const RULES: readonly RuleText[] = [
     allowed: '`#[serde(default, skip_serializing_if = "..")]`, or a type-wide `default`.',
   },
   {
+    rule: 'no-bypassed-collaborator',
+    summary:
+      'A struct that is given a clock or a `reqwest::Client` and still reads the system clock or uses its own client in a method.',
+    why: 'What the caller passes in, a test fake included, does not apply to that call.',
+    allowed: 'Use the field: `self.time.now()`, `self.client.get(..)`.',
+  },
+  {
     rule: 'no-handwritten-derive',
     summary:
       'A hand-written `Clone`, `Copy`, `PartialEq` or `Hash` impl of a struct without generics that does, field by field, what `#[derive]` does.',
@@ -119,6 +127,8 @@ const RULES: readonly RuleText[] = [
     why: 'Each item costs a round trip, so the time grows with the data.',
     allowed:
       'One statement for all items, a batch endpoint, or requests sent together (`buffer_unordered`).',
+    heldBack:
+      'Not run by the preset: some of its findings on real code are still debatable (#5142).',
   },
   {
     rule: 'no-regex-compiled-per-call',
@@ -129,26 +139,31 @@ const RULES: readonly RuleText[] = [
   },
 ];
 
-export const RUST_RULE_IDS: readonly string[] = RULES.map(({ rule }) => rule);
+export const RUST_PRESET_RULE_IDS: readonly string[] = RULES.filter(
+  ({ heldBack }) => heldBack === undefined,
+).map(({ rule }) => rule);
 
 /** The rules that judge test code, which every other rule leaves out. */
 export const RUST_TEST_RULE_IDS: readonly string[] = ['no-shared-temp-path-in-tests'];
 
 export function rustRuleEntries(): RuleEntry[] {
-  return RULES.map(({ rule, summary, why, allowed }) =>
-    ruleEntry({
+  return RULES.map(({ rule, summary, why, allowed, heldBack }) => {
+    const run = heldBack === undefined;
+    return ruleEntry({
       tool: RUST_RULES_TOOL,
       rule,
       page: 'rust-nitpicker',
       analyzers: { rust: [RUST_ANALYZER_NAME] },
-      summary,
-      why,
+      summary: run ? summary : `Not run by the preset yet. ${summary}`,
+      why: heldBack ?? why,
       allowed,
-      exception: { key: 'exceptions', rule: `${RUST_RULES_TOOL}/${rule}` },
+      exception: run
+        ? { key: 'exceptions', rule: `${RUST_RULES_TOOL}/${rule}` }
+        : { note: 'The preset does not run this rule, so there is nothing to except.' },
       docs: [
         { label: 'Rust preset guide', path: 'docs/rust-preset.md', anchor: 'rules-of-its-own' },
         ...counterpartsOf(`${RUST_RULES_TOOL}/${rule}`),
       ],
-    }),
-  );
+    });
+  });
 }

@@ -76,7 +76,7 @@ export function hasFeatureFolders(files: readonly string[], layout: unknown): bo
 }
 
 function readInside(root: string, relative: string): string | undefined {
-  const text: unknown = readInsideUntyped(root, relative, 'utf8');
+  const text = readInsideUntyped(root, relative, 'utf8');
   return typeof text === 'string' ? text : undefined;
 }
 

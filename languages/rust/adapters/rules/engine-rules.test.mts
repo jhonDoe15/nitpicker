@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
-import { RUST_RULE_IDS, RUST_TEST_RULE_IDS } from '../../reference/rule-entries.mts';
+import { RUST_PRESET_RULE_IDS, RUST_TEST_RULE_IDS } from '../../reference/rule-entries.mts';
 import { rustRuleFindings, type EngineRun } from './engine-rules.mts';
 import type { RustContext, RustSource } from '../rust-types.mts';
 
@@ -72,7 +72,7 @@ describe('rustRuleFindings', () => {
       '--files',
       path.join(folder, 'files.txt'),
       '--rules',
-      RUST_RULE_IDS.filter((rule) => !RUST_TEST_RULE_IDS.includes(rule)).join(','),
+      RUST_PRESET_RULE_IDS.filter((rule) => !RUST_TEST_RULE_IDS.includes(rule)).join(','),
       '--depth',
       '--out',
       path.join(folder, 'findings.json'),
@@ -206,5 +206,12 @@ describe('rustRuleFindings', () => {
       'shallow-module',
     ]);
     expect(rustRuleFindings(given, [LIB], { run, policy: { exceptions } })).toEqual([]);
+  });
+});
+
+describe('the rules the preset runs', () => {
+  it('leaves out the query-per-item rule until it has no debatable findings', () => {
+    expect(RUST_PRESET_RULE_IDS).not.toContain('no-io-in-loop');
+    expect(RUST_PRESET_RULE_IDS).toContain('no-regex-compiled-per-call');
   });
 });

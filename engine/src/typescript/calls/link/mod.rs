@@ -74,6 +74,13 @@ fn import(
                         }
                     }
                     (None, _) => {
+                        let absent = name.as_ref().filter(|name| {
+                            targets.iter().all(|at| project.origin(*at, name).is_none())
+                        });
+                        if let Some(name) = absent {
+                            let key = if name == "default" { default_of(&found.source) } else { name.clone() };
+                            verdicts.names.insert(key);
+                        }
                         let inner = member.as_ref().and_then(|member| {
                             targets.iter().find_map(|at| project.namespace(*at, member))
                         });
@@ -181,6 +188,10 @@ pub fn facts(request: &Request, files: Vec<Scanned>, lost: &[(String, String)]) 
                 if top && file.script {
                     Some("declared in a file that is not a module")
                 } else if function.exported && lost.iter().any(|(_, text)| mentions(text, &function.name)) {
+                    Some("named by a file that was not read")
+                } else if project.function(from, "default") == Some(key)
+                    && lost.iter().any(|(_, text)| mentions(text, stem(&file.file)))
+                {
                     Some("named by a file that was not read")
                 } else if function.exported && !function.calls.is_empty() && function.calls.iter().all(|c| c.test) {
                     Some("only tests call it")

@@ -1,9 +1,7 @@
 {
   "issue": 4311,
   "language": "rust",
-  "rules": [
-    "no-shared-temp-path-in-tests"
-  ],
+  "rules": ["no-shared-temp-path-in-tests"],
   "expect": "Reports a temp path that two tests of one file use and remove under the same name. No wrong reports.",
   "cases": [
     {
@@ -12,16 +10,11 @@
       "repo": "https://github.com/jhonDoe15/nitpicker",
       "commit": "cc696f95323748a0a6e7580dd3ee393cc813d137",
       "fixed": "e06ee58098670933d0a802356f355144fffb91f4",
-      "files": [
-        "engine/tests/own_rule_false_positives.rs"
-      ],
+      "files": ["engine/tests/own_rule_false_positives.rs"],
       "at": [
         {
           "file": "engine/tests/own_rule_false_positives.rs",
-          "lines": [
-            20,
-            20
-          ]
+          "lines": [20, 20]
         }
       ]
     },
@@ -30,10 +23,7 @@
       "kind": "sample",
       "repo": "https://github.com/jhonDoe15/nitpicker",
       "commit": "18a2ecfa86b484891b93506560859624beab36b0",
-      "files": [
-        "engine/tests/custom_rules.rs",
-        "engine/tests/own_rule_false_positives.rs"
-      ]
+      "files": ["engine/tests/custom_rules.rs", "engine/tests/own_rule_false_positives.rs"]
     },
     {
       "name": "ontology-scratch-folders",

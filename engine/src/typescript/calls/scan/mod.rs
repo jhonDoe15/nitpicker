@@ -1,5 +1,7 @@
 mod declarations;
 mod imports;
+mod result;
+mod tested;
 
 use super::sites::Site;
 use crate::context::calls::{Call, Function};
@@ -59,6 +61,7 @@ pub fn file(file: &ParsedFile, relative: &str, test: bool) -> Scanned {
     let root = |symbol: Option<SymbolId>| {
         symbol.is_some_and(|symbol| scoping.symbol_scope_id(symbol) == scoping.root_scope_id())
     };
+    let returns = result::Returns::of(&semantic);
     for node in semantic.nodes().iter() {
         let id = node.id();
         scanned.loaded.extend(loaded(&site, id));
@@ -115,7 +118,7 @@ pub fn file(file: &ParsedFile, relative: &str, test: bool) -> Scanned {
         if top {
             scanned.top.insert(found.name.clone(), scanned.functions.len());
         }
-        scanned.functions.push(function(&site, found));
+        scanned.functions.push(function(&site, &returns, found));
     }
     scanned
 }

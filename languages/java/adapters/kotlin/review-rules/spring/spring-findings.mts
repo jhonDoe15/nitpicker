@@ -12,6 +12,7 @@ import { TRANSACTION_RULES } from './rules/transactions.mts';
 import { CACHE_WRITE_RULES } from './transactions/cache-writes.mts';
 import { UNGUARDED_WRITE_RULES } from './transactions/unguarded-writes.mts';
 import { springMessage } from './spring-messages.mts';
+import { schedulesConcurrently } from '../../../spring/scheduling/concurrent-schedules.mts';
 import { springViews } from './view/spring-view.mts';
 import { ERROR_LEAK_RULES } from './web/error-leaks.mts';
 import { OUTBOUND_RULES } from './web/outbound.mts';
@@ -128,6 +129,7 @@ export function springFindings<Found>(
     projectFiles,
     checksForeignKeys: foreignKeys,
     allowsSequenceIds: sequenceIds,
+    concurrentSchedules: schedulesConcurrently(projectRoot),
   };
   return springViews({ files, projectFiles, projectRoot, javaRoots }).flatMap((view: SpringView) =>
     rules
