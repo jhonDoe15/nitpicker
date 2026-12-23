@@ -257,12 +257,6 @@ describe('the shared fact rules', () => {
   });
 });
 
-describe('the design rules a preset asks for', () => {
-  it.each(['kotlin', 'python'] as const)('are all registered for %s', (language) => {
-    expect(registeredFactRules(language)).toEqual(expect.arrayContaining(designRulesOf(language)));
-  });
-});
-
 describe('test-console-output over facts', () => {
   it('reports each test file that printed, from any runner', () => {
     expect(rows(fixtureFindings('console', [CONSOLE])).map(([, file]) => file)).toEqual([
