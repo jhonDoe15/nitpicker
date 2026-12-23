@@ -48,7 +48,7 @@ impl Lower<'_> {
         }
         right.into_iter().for_each(|right| self.expression(right, out));
         let value = right.filter(|_| plain).map_or(Value::Opaque, |right| self.value(right));
-        if self.text(left) == "*self" && self.implementing {
+        if self.text(left) == "*self" && self.implementing() {
             if right.is_none_or(|right| right.kind() != "struct_expression") {
                 for field in self.fields.clone() {
                     self.write(node, field, Value::Opaque, false, out);
@@ -76,7 +76,7 @@ impl Lower<'_> {
             (Some(object), Some(name)) if self.on_self(object) => Some(format!("{name}/{count}")),
             _ => {
                 let written = self.text(function);
-                let associated = written.strip_prefix("Self::").filter(|_| self.implementing);
+                let associated = written.strip_prefix("Self::").filter(|_| self.implementing());
                 associated.map(|name| format!("{name}/{count}"))
             }
         };
@@ -96,7 +96,7 @@ impl Lower<'_> {
     fn literal(&mut self, node: Node, out: &mut Vec<Step>) {
         let Some(name) = node.child_by_field_name("name") else { return };
         let written = base(self.text(name));
-        let own = written == self.owner || (written == "Self" && self.implementing);
+        let own = written == self.owner || (written == "Self" && self.implementing());
         let listed = node.child_by_field_name("body").map(children).unwrap_or_default();
         let mut given = Vec::new();
         let mut rest = false;
@@ -135,7 +135,7 @@ impl Lower<'_> {
         let tokens: String = self.text(node).split_whitespace().collect();
         for field in self.fields.clone() {
             let place = format!("self.{field}");
-            if !self.implementing || !tokens.contains(&place) {
+            if !self.implementing() || !tokens.contains(&place) {
                 continue;
             }
             if tokens.contains(&format!("&mut{place}")) || tokens.contains(&format!("{place}=")) {

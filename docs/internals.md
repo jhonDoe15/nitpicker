@@ -761,6 +761,28 @@ With the engine off or missing, or when the call fails, the list is empty, so `s
 the other design rules run as before (#4778 adds a notice). The TypeScript design analysis asks the same way
 (`preset/design/model/model-facts.mts`), one call per project over the files its design facts own.
 
+## State facts (`engine/src/context/state/`)
+
+Each language lowers a method body to the same steps (`steps.rs`), and `paths.rs` follows them. An owner is a class,
+enum, record, struct with named fields, or a function that calls `useState`.
+
+- `fields`: `initial` value, `open` with its reason, `shared` when the value itself may be changed by other code. A
+  rule reports nothing on an open field.
+- `writes`: field, index of the method, line, `value`, `other_instance`, and two lists of conditions: `checks` held
+  before the write, `later_checks` are established after it on every path that completes. A condition is
+  `subject`, `operator`, `other`, with the branch taken already applied to the operator.
+- `value.class`: `true`, `false`, `null`, `literal`, `constant`, `present`, `default`, `derived` (a cheap read of a field
+  or a named local: `same`, `copy`, `member`, `length`, `empty`, `compare`), `call`, `changed` (changed in place), `source`
+  (a condition operand kept as text) and `opaque`.
+- `methods`: `reads` (with `before_write`), own `calls` as `name/arguments`, `always_throws`, and `groups`: the writes
+  visible when control leaves by `return`, `throw`, `suspend` or a `call` that may fail. `deferred` methods (lambdas,
+  callbacks, nested types) run at a time of their own.
+- More than 256 distinct paths in a method opens the fields it writes.
+
+Limits: only the file that declares the type is read, so a field other files can write is `visible` and open. A Java
+superclass name is not resolved. TypeScript `private` is a compile-time promise, so writes through a cast are not seen.
+A Rust type with an out-of-line child module is open (`child-module`).
+
 ## TypeScript preset (`languages/typescript/`)
 
 - **Typed call tsconfig.** `runTypedCheckParts` (`languages/typescript/adapters/typed-engine/typed-checks.mts`) writes each project's tsconfig into the call's temporary folder with one entry per line. The compiler's `rootDir` defaults to that folder, so every file of the package gets a "not under 'rootDir'" program diagnostic, and its related information quotes the tsconfig line that lists the file: written on one line, that line is the whole tsconfig, and the program diagnostics the engine asks for when it opens the project grew to 12 MB on a 260-file package (#4410).

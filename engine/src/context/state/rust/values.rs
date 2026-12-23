@@ -22,11 +22,11 @@ pub fn unstable(file: &SourceFile, block: Node) -> HashSet<String> {
 impl Lower<'_> {
     pub(super) fn type_of(&self, object: Node) -> Option<String> {
         match object.kind() {
-            "self" => self.implementing.then(|| self.owner.clone()),
+            "self" => self.holder.clone(),
             "identifier" => {
                 let kind = self.local(self.text(object)).cloned().flatten()?;
-                let own = base(&kind) == "Self" && self.implementing;
-                Some(if own { self.owner.clone() } else { base(&kind).to_string() })
+                let own = base(&kind) == "Self";
+                if own { self.holder.clone() } else { Some(base(&kind).to_string()) }
             }
             "field_expression" => {
                 let holder = self.type_of(object.child_by_field_name("value")?)?;
@@ -47,7 +47,7 @@ impl Lower<'_> {
     }
 
     pub(super) fn on_self(&self, object: Node) -> bool {
-        self.implementing && object.kind() == "self"
+        self.implementing() && object.kind() == "self"
     }
 
     fn origin(&self, node: Node) -> Option<Origin> {

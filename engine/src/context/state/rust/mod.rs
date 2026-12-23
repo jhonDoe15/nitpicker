@@ -15,7 +15,7 @@ type Types = HashMap<String, HashMap<String, String>>;
 struct Lower<'f> {
     file: &'f SourceFile,
     owner: String,
-    implementing: bool,
+    holder: Option<String>,
     fields: Vec<String>,
     types: &'f Types,
     scopes: Vec<HashMap<String, Option<String>>>,
@@ -28,6 +28,10 @@ struct Lower<'f> {
 }
 
 impl<'f> Lower<'f> {
+    fn implementing(&self) -> bool {
+        self.holder.as_ref() == Some(&self.owner)
+    }
+
     fn text(&self, node: Node) -> &'f str {
         let file = self.file;
         &file.text[node.byte_range()]

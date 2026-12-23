@@ -101,7 +101,7 @@ pub fn declared(file: &SourceFile, item: Node, types: &Types) -> Option<Declared
     let mut lower = Lower {
         file,
         owner: owner.clone(),
-        implementing: false,
+        holder: None,
         fields: listed.iter().map(|field| name(file, *field)).collect(),
         types,
         scopes: Vec::new(),
@@ -114,10 +114,10 @@ pub fn declared(file: &SourceFile, item: Node, types: &Types) -> Option<Declared
     };
     let mut bodies = Vec::new();
     for (function, implemented) in functions(file, file.tree.root_node()) {
-        lower.implementing = implemented.as_deref() == Some(&owner);
+        lower.holder = implemented.clone();
         let body = lower.callable(function);
-        let prefix = implemented.filter(|_| !lower.implementing);
-        let outside = !lower.implementing;
+        let outside = !lower.implementing();
+        let prefix = implemented.filter(|_| outside);
         let kept = body.filter(|body| !outside || super::super::steps::writes(&body.steps));
         bodies.extend(kept.map(|body| match prefix {
             Some(prefix) => Body { name: format!("{prefix}.{}", body.name), ..body },
@@ -165,7 +165,7 @@ impl Lower<'_> {
         self.unstable = super::values::unstable(self.file, block);
         let mut steps = Vec::new();
         self.tail(block, &mut steps);
-        let construction = self.implementing && !receiver && super::super::steps::writes(&steps);
+        let construction = self.implementing() && !receiver && super::super::steps::writes(&steps);
         Some(Body { name, line, construction, parameters, steps, ..Body::default() })
     }
 }
