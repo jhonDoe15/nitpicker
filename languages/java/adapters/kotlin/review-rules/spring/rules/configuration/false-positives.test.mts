@@ -45,6 +45,39 @@ function linesOf(rule: string, overrides: Loose): number[] {
     .map(({ location }) => location.line);
 }
 
+describe('SpringValueSecretDefault in Kotlin', () => {
+  function reported(type: string, fallback: string): number[] {
+    return linesOf('SpringValueSecretDefault', {
+      classes: [klass('Ledger')],
+      functions: [
+        fn('configure', {
+          owner: 'Ledger',
+          parameters: [
+            parameter('flag', type, {
+              line: 7,
+              annotationEntries: [
+                annotation('Value', `"\\\${client.use-credentials:${fallback}}"`),
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+  }
+
+  it.each([
+    ['Boolean', 'false'],
+    ['Int?', '10'],
+    ['String', 'TRUE'],
+  ])('skips a %s parameter that defaults to %s', (type, fallback) => {
+    expect(reported(type, fallback)).toEqual([]);
+  });
+
+  it('reports a text secret with a default', () => {
+    expect(reported('String', 'changeme')).toEqual([7]);
+  });
+});
+
 describe('SpringLiteConfiguration in Kotlin', () => {
   function reported(entry?: string): number[] {
     return linesOf('SpringLiteConfiguration', {

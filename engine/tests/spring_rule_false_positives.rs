@@ -71,6 +71,11 @@ fn check(fixture: &str, name: &str, properties: &[(&str, &str)]) {
 }
 
 #[test]
+fn a_boolean_or_numeric_value_is_no_secret() {
+    check("secret-default", "SpringValueSecretDefault", &[]);
+}
+
+#[test]
 fn a_configuration_without_bean_methods_needs_no_lite_mode() {
     check("lite-configuration", "SpringLiteConfiguration", &[]);
 }
