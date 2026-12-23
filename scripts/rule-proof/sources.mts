@@ -36,6 +36,7 @@ const EXTENSIONS: Readonly<Record<Language, RegExp>> = {
   rust: /\.rs$/u,
 };
 const CACHE_NAME_LENGTH = 16;
+const CACHED_FILE = 'cached file';
 const GIT_DIR = '--git-dir';
 const QUIET = '--quiet';
 
@@ -61,7 +62,7 @@ function fetched(store: Store, repo: string, commit: string): Pinned {
   const gitDir = insideFolder(
     path.resolve(store.cache, 'git'),
     sha256(repo).slice(0, CACHE_NAME_LENGTH),
-    'cached file',
+    CACHED_FILE,
   );
   function git(...args: string[]): string {
     return run('git', args, store.environment);
@@ -76,10 +77,10 @@ function fetched(store: Store, repo: string, commit: string): Pinned {
 
 function jarPath(store: Store, jar: Jar): string {
   const folder = path.resolve(store.cache, 'jars');
-  const file = insideFolder(folder, `${jar.sha256}.jar`, 'cached file');
+  const file = insideFolder(folder, `${jar.sha256}.jar`, CACHED_FILE);
   if (!existsSync(file)) {
     mkdirSync(folder, { recursive: true });
-    const partial = insideFolder(folder, `${jar.sha256}.partial`, 'cached file');
+    const partial = insideFolder(folder, `${jar.sha256}.partial`, CACHED_FILE);
     run(
       'curl',
       ['-fsSL', '--retry', '6', '--retry-delay', '10', '-o', partial, '--', jar.url],
@@ -98,7 +99,7 @@ function jarPath(store: Store, jar: Jar): string {
 function filesIn(dir: string): string[] {
   return readdirSync(dir, { recursive: true, encoding: 'utf8' })
     .map((file) => file.replaceAll('\\', '/'))
-    .filter((file) => statSync(insideFolder(dir, file, 'cached file')).isFile())
+    .filter((file) => statSync(insideFolder(dir, file, CACHED_FILE)).isFile())
     .toSorted();
 }
 
@@ -143,7 +144,7 @@ function single(store: Store, wanted: Wanted): Checkout {
   const pinned = fetched(store, one.repo, commitOf(one, version));
   const dir = unpack(store, pinned, listedFiles(store, pinned, wanted));
   if (version === 'patched' && one.patch !== undefined) {
-    const patch = insideFolder(proof.folder, one.patch, 'cached file');
+    const patch = insideFolder(proof.folder, one.patch, CACHED_FILE);
     execFileSync('git', ['apply', '--', patch], {
       cwd: dir,
       env: store.environment,

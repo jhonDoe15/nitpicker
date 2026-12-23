@@ -28,6 +28,7 @@ type Session = { readonly setup: Setup; readonly proof: Proof };
 const USAGE =
   'usage: proof <run|check|pending|cost> <id or folder> [--engine <binary>] [--cache <dir>]';
 const VERBS: readonly string[] = ['run', 'check', 'pending', 'cost'];
+const CASE_FILE = 'case file';
 const BASE_PREFIX = 'base/';
 const PROVEN: Selection = 'proven';
 
@@ -42,8 +43,8 @@ function lineReader(found: Checkout): (file: string, line: number) => string {
   const lines = new Map<string, string[]>();
   function source(file: string): string {
     return file.startsWith(BASE_PREFIX) && found.base !== undefined
-      ? insideFolder(found.base.dir, file.slice(BASE_PREFIX.length), 'case file')
-      : insideFolder(found.dir, file, 'case file');
+      ? insideFolder(found.base.dir, file.slice(BASE_PREFIX.length), CASE_FILE)
+      : insideFolder(found.dir, file, CASE_FILE);
   }
   return function lineOf(file, line) {
     const text = lines.get(file) ?? readFileSync(source(file), 'utf8').split(/\r\n|\r|\n/u);
@@ -97,7 +98,7 @@ function caseRun(session: Session, one: Case): CaseRun {
 }
 
 function textIn(folder: string, name: string): string | undefined {
-  const file = insideFolder(folder, name, 'case file');
+  const file = insideFolder(folder, name, CASE_FILE);
   return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
 }
 
@@ -214,7 +215,7 @@ export function runProof(setup: Setup, verb: string, folder: string): number {
   }
   setup.print(summary(evidence));
   if (verb === 'run') {
-    writeFileSync(insideFolder(folder, 'evidence.json', 'case file'), evidenceText(evidence));
+    writeFileSync(insideFolder(folder, 'evidence.json', CASE_FILE), evidenceText(evidence));
     return 0;
   }
   return checked(setup, evidence, textIn(folder, 'evidence.json'));
@@ -261,7 +262,7 @@ export function main(args: readonly string[], root: string): number {
   const local = existsSync(path.resolve(target, 'proof.json'));
   const folder = local
     ? path.resolve(target)
-    : insideFolder(path.resolve(root, 'evals/rule-proof'), target, 'case file');
+    : insideFolder(path.resolve(root, 'evals/rule-proof'), target, CASE_FILE);
   return runProof(setupOf(root, values.engine, values.cache), verb, folder);
 }
 

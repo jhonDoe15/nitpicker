@@ -49,7 +49,7 @@ describe('committed rule proofs', () => {
   it.each(FOLDERS)('%s reads', (name) => {
     const folder = `${PROOFS}${path.sep}${name}`;
     const judgements = `${folder}${path.sep}judgements.json`;
-    expect(readProof(folder).cases.length).toBeGreaterThan(0);
+    expect(readProof(folder).id).toBe(name);
     expect(() =>
       existsSync(judgements) ? judgementsOf(readFileSync(judgements, 'utf8')) : {},
     ).not.toThrow();
