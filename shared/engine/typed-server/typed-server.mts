@@ -1,10 +1,8 @@
 import { type Server, type Socket, createServer } from 'node:net';
 import { availableParallelism } from 'node:os';
 import { findEngine } from '../engine-binary.mts';
-import {
-  admissionMemoryMegabytes,
-  sharedCompilerLimitMegabytes,
-} from '../../processes/memory/node-heap.mts';
+import { runMemoryMegabytes } from '../../processes/memory/available-memory.mts';
+import { sharedCompilerLimitMegabytes } from '../../processes/memory/node-heap.mts';
 import type { LastingLease, Semaphore } from '../../processes/memory/memory-lease.mts';
 import {
   boundSocket,
@@ -116,7 +114,7 @@ function reservation(
   return () =>
     sizedReservation(lasting, {
       floor: compilerMegabytes + SERVER_PROCESS_MEGABYTES,
-      cap: Math.floor(admissionMemoryMegabytes() / MOST_OF_ADMISSION),
+      cap: Math.floor(runMemoryMegabytes() / MOST_OF_ADMISSION),
     });
 }
 

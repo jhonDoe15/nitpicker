@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { createWeightedSemaphore } from '../../../diff/execution/capacity.mts';
 import { startMemoryBroker } from '../../../diff/execution/memory/memory-broker.mts';
-import { admissionMemoryMegabytes } from '../../../../shared/processes/memory/node-heap.mts';
+import { runMemoryMegabytes } from '../../../../shared/processes/memory/available-memory.mts';
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 import { startTypedServer } from '../../../../shared/engine/typed-server/typed-server.mts';
 import { untilShutdown } from '../../../diff/execution/scheduler/stopping.mts';
@@ -199,7 +199,7 @@ async function runRowsInParallel(
 ): Promise<readonly ProjectRow[]> {
   const semaphore = createWeightedSemaphore(capacity.slots);
   const resultsRoot = await mkdtemp(path.join(tmpdir(), 'nitpicker-projects-'));
-  const broker = await startMemoryBroker(admissionMemoryMegabytes());
+  const broker = await startMemoryBroker(runMemoryMegabytes());
   const typedServer = await startTypedServer(context.cli.environment, {
     memory: broker.resident,
   });
