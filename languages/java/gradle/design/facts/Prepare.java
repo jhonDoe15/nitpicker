@@ -57,7 +57,7 @@ public final class Prepare {
     }
   }
 
-  private static String returnedName(MethodTree method) {
+  public static String returnedName(MethodTree method) {
     if (method.getBody() == null || method.getBody().getStatements().size() != 1) {
       return null;
     }
