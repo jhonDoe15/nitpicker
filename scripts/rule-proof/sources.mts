@@ -11,8 +11,9 @@ import {
   statSync,
 } from 'node:fs';
 import path from 'node:path';
+import { insideFolder } from '../../shared/paths/contained-path.mts';
 import { GIT_OUTPUT_LIMIT_BYTES, GIT_TIMEOUT_MS } from '../../shared/processes/deadlines.mts';
-import { within, type Case, type Jar, type Language, type Proof } from './manifest.mts';
+import { type Case, type Jar, type Language, type Proof } from './manifest.mts';
 
 export type Store = { readonly cache: string; readonly environment: Readonly<NodeJS.ProcessEnv> };
 
@@ -57,8 +58,14 @@ function run(
 }
 
 function fetched(store: Store, repo: string, commit: string): Pinned {
-  const gitDir = within(path.resolve(store.cache, 'git'), sha256(repo).slice(0, CACHE_NAME_LENGTH));
-  const git = (...args: string[]): string => run('git', args, store.environment);
+  const gitDir = insideFolder(
+    path.resolve(store.cache, 'git'),
+    sha256(repo).slice(0, CACHE_NAME_LENGTH),
+    'cached file',
+  );
+  function git(...args: string[]): string {
+    return run('git', args, store.environment);
+  }
   if (!existsSync(gitDir)) {
     git('init', QUIET, '--bare', gitDir);
     git(GIT_DIR, gitDir, 'remote', 'add', 'origin', repo);
@@ -69,10 +76,10 @@ function fetched(store: Store, repo: string, commit: string): Pinned {
 
 function jarPath(store: Store, jar: Jar): string {
   const folder = path.resolve(store.cache, 'jars');
-  const file = within(folder, `${jar.sha256}.jar`);
+  const file = insideFolder(folder, `${jar.sha256}.jar`, 'cached file');
   if (!existsSync(file)) {
     mkdirSync(folder, { recursive: true });
-    const partial = within(folder, `${jar.sha256}.partial`);
+    const partial = insideFolder(folder, `${jar.sha256}.partial`, 'cached file');
     run('curl', ['-fsSL', '-o', partial, '--', jar.url], store.environment);
     const found = sha256(readFileSync(partial));
     if (found !== jar.sha256) {
@@ -87,7 +94,7 @@ function jarPath(store: Store, jar: Jar): string {
 function filesIn(dir: string): string[] {
   return readdirSync(dir, { recursive: true, encoding: 'utf8' })
     .map((file) => file.replaceAll('\\', '/'))
-    .filter((file) => statSync(within(dir, file)).isFile())
+    .filter((file) => statSync(insideFolder(dir, file, 'cached file')).isFile())
     .toSorted();
 }
 
@@ -132,7 +139,7 @@ function single(store: Store, wanted: Wanted): Checkout {
   const pinned = fetched(store, one.repo, commitOf(one, version));
   const dir = unpack(store, pinned, listedFiles(store, pinned, wanted));
   if (version === 'patched' && one.patch !== undefined) {
-    const patch = within(proof.folder, one.patch);
+    const patch = insideFolder(proof.folder, one.patch, 'cached file');
     execFileSync('git', ['apply', '--', patch], {
       cwd: dir,
       env: store.environment,

@@ -2,9 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { insideFolder } from '../../../shared/paths/contained-path.mts';
 import { GIT_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
-import { within } from '../manifest.mts';
-import type { Setup } from '../proof.mts';
+
+import { setupOf, type Setup } from '../proof.mts';
 
 const ENGINE = `#!/usr/bin/env node
 const fs = require('node:fs');
@@ -58,7 +59,7 @@ export type Repository = {
 
 function writeFiles(repo: string, files: Readonly<Record<string, string | undefined>>): void {
   for (const [file, text] of Object.entries(files)) {
-    const target = within(repo, file);
+    const target = insideFolder(repo, file, 'repository file');
     mkdirSync(path.dirname(target), { recursive: true });
     if (text === undefined) {
       rmSync(target);
@@ -69,32 +70,21 @@ function writeFiles(repo: string, files: Readonly<Record<string, string | undefi
 }
 
 function setupIn(root: string, printed: string[]): Setup {
-  const engine = path.join(root, ENGINE_NAME);
-  return {
-    engine: {
-      binary: engine,
-      xpathRules: 'unused',
-      root,
-      javac: 'javac',
-      valgrind: 'valgrind',
-      environment: process.env,
-    },
-    store: { cache: path.join(root, 'cache'), environment: process.env },
-    print: (text) => printed.push(text),
-  };
+  const found = setupOf(root, path.join(root, ENGINE_NAME), path.join(root, 'cache'));
+  return { ...found, print: (text) => printed.push(text) };
 }
 
 export function repository(): Repository {
   const root = mkdtempSync(`${tmpdir()}${path.sep}rule-proof-test-`);
   const repo = path.join(root, 'repo');
   mkdirSync(repo);
-  const git = (...args: string[]): string => {
+  function git(...args: string[]): string {
     const identity = ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid'];
     return execFileSync('git', ['-C', repo, ...identity, ...args], {
       encoding: 'utf8',
       timeout: GIT_TIMEOUT_MS,
     }).trim();
-  };
+  }
   git('init', '--quiet');
   git('config', 'uploadpack.allowFilter', 'true');
   git('config', 'uploadpack.allowAnySHA1InWant', 'true');

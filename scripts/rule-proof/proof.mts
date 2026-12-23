@@ -1,18 +1,12 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { insideFolder } from '../../shared/paths/contained-path.mts';
 import { parseArgs } from 'node:util';
 import { fieldOf, listOf, parseJson, textOf } from '../../shared/values/readers.mts';
 import type { Engine, Selection } from './calls.mts';
 import { evidenceOf, evidenceText, keyed, type CaseRun, type Evidence } from './evaluate.mts';
-import {
-  judgementsOf,
-  readProof,
-  within,
-  type Case,
-  type Judgements,
-  type Proof,
-} from './manifest.mts';
+import { judgementsOf, readProof, type Case, type Judgements, type Proof } from './manifest.mts';
 import { instructions, observe } from './observe.mts';
 import {
   checkout,
@@ -35,6 +29,7 @@ const USAGE =
   'usage: proof <run|check|pending|cost> <id or folder> [--engine <binary>] [--cache <dir>]';
 const VERBS: readonly string[] = ['run', 'check', 'pending', 'cost'];
 const BASE_PREFIX = 'base/';
+const PROVEN: Selection = 'proven';
 
 function versions(one: Case): { readonly before: Version; readonly after: Version | undefined } {
   if (one.kind === 'seeded') {
@@ -47,8 +42,8 @@ function lineReader(found: Checkout): (file: string, line: number) => string {
   const lines = new Map<string, string[]>();
   function source(file: string): string {
     return file.startsWith(BASE_PREFIX) && found.base !== undefined
-      ? within(found.base.dir, file.slice(BASE_PREFIX.length))
-      : within(found.dir, file);
+      ? insideFolder(found.base.dir, file.slice(BASE_PREFIX.length), 'case file')
+      : insideFolder(found.dir, file, 'case file');
   }
   return function lineOf(file, line) {
     const text = lines.get(file) ?? readFileSync(source(file), 'utf8').split(/\r\n|\r|\n/u);
@@ -75,7 +70,10 @@ function seen(session: Session, wanted: Wanted, selections: readonly Selection[]
   return withCheckout(session, wanted, (found) => {
     const lineOf = lineReader(found);
     return selections.map((selection) => {
-      const observed = observe({ engine: setup.engine, proof, found }, selection);
+      const observed = observe(
+        { engine: setup.engine, proof, found, processors: wanted.one.processors },
+        selection,
+      );
       return { findings: keyed(observed, lineOf), unread: observed.unread };
     });
   });
@@ -84,11 +82,10 @@ function seen(session: Session, wanted: Wanted, selections: readonly Selection[]
 function caseRun(session: Session, one: Case): CaseRun {
   const { proof } = session;
   const { before, after } = versions(one);
-  const selections: readonly Selection[] =
-    one.kind === 'sample' ? ['proven'] : ['proven', 'others'];
+  const selections: readonly Selection[] = one.kind === 'sample' ? [PROVEN] : [PROVEN, 'others'];
   const [own, others] = seen(session, { proof, one, version: before }, selections);
   const [later] =
-    after === undefined ? [] : seen(session, { proof, one, version: after }, ['proven']);
+    after === undefined ? [] : seen(session, { proof, one, version: after }, [PROVEN]);
   const unread = [own, others, later].flatMap((observed) => observed?.unread ?? []);
   return {
     one,
@@ -100,7 +97,7 @@ function caseRun(session: Session, one: Case): CaseRun {
 }
 
 function textIn(folder: string, name: string): string | undefined {
-  const file = within(folder, name);
+  const file = insideFolder(folder, name, 'case file');
   return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
 }
 
@@ -182,7 +179,12 @@ function cost(session: Session): string {
   return proof.cases
     .map((one) =>
       withCheckout(session, { proof, one, version: versions(one).before }, (found) => {
-        const count = instructions({ engine: setup.engine, proof, found });
+        const count = instructions({
+          engine: setup.engine,
+          proof,
+          found,
+          processors: one.processors,
+        });
         return `${one.name}: ${String(count)} instructions on ${String(found.files.length)} files`;
       }),
     )
@@ -212,13 +214,17 @@ export function runProof(setup: Setup, verb: string, folder: string): number {
   }
   setup.print(summary(evidence));
   if (verb === 'run') {
-    writeFileSync(within(folder, 'evidence.json'), evidenceText(evidence));
+    writeFileSync(insideFolder(folder, 'evidence.json', 'case file'), evidenceText(evidence));
     return 0;
   }
   return checked(setup, evidence, textIn(folder, 'evidence.json'));
 }
 
-function setupOf(root: string, engine: string | undefined, cache: string | undefined): Setup {
+export function setupOf(
+  root: string,
+  engine: string | undefined,
+  cache: string | undefined,
+): Setup {
   const javaHome = process.env['JAVA_HOME'] || undefined;
   const binary =
     engine ||
@@ -255,7 +261,7 @@ export function main(args: readonly string[], root: string): number {
   const local = existsSync(path.resolve(target, 'proof.json'));
   const folder = local
     ? path.resolve(target)
-    : within(path.resolve(root, 'evals/rule-proof'), target);
+    : insideFolder(path.resolve(root, 'evals/rule-proof'), target, 'case file');
   return runProof(setupOf(root, values.engine, values.cache), verb, folder);
 }
 

@@ -21,7 +21,7 @@ export type CaseRun = {
   readonly unread: readonly string[];
 };
 
-export type Answer = 'yes' | 'no' | 'not-asked';
+type Answer = 'yes' | 'no' | 'not-asked';
 
 type CaseEvidence = {
   readonly name: string;
@@ -144,12 +144,14 @@ function problemOf(run: CaseRun, judgements: Judgements, findings: readonly Judg
   };
 }
 
+const NOT_ASKED: Answer = 'not-asked';
+
 const NOT_A_PROBLEM: Problem = {
   after: [],
   today: [],
-  caught: 'not-asked',
-  newVsToday: 'not-asked',
-  silentAfterFix: 'not-asked',
+  caught: NOT_ASKED,
+  newVsToday: NOT_ASKED,
+  silentAfterFix: NOT_ASKED,
 };
 
 function caseEvidence(run: CaseRun, judgements: Judgements): CaseEvidence {

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { insideFolder } from '../../shared/paths/contained-path.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -24,6 +25,7 @@ export type Case = {
   readonly at: readonly Spot[];
   readonly patch: string | undefined;
   readonly classpath: readonly Jar[];
+  readonly processors: boolean;
 };
 
 export type Language = 'java' | 'typescript' | 'rust';
@@ -48,7 +50,14 @@ export type Judgements = Readonly<
 const VERDICTS: readonly Verdict[] = ['true', 'false', 'debatable', 'same', 'unrelated', 'other'];
 const KINDS: readonly Kind[] = ['fix', 'sample', 'seeded'];
 const LANGUAGES: readonly Language[] = ['java', 'typescript', 'rust'];
-const RUNNERS: readonly Runner[] = ['engine', 'effects', 'command', 'script'];
+const COMMAND: Runner = 'command';
+const RUNNERS: readonly Runner[] = ['engine', 'effects', COMMAND, 'script'];
+const OWN_COMMAND: Readonly<Record<Runner, boolean>> = {
+  engine: false,
+  effects: false,
+  command: true,
+  script: true,
+};
 const COMMIT = /^[0-9a-f]{40}$/u;
 const SHA256 = /^[0-9a-f]{64}$/u;
 
@@ -56,15 +65,6 @@ function required(condition: boolean, message: string): void {
   if (!condition) {
     throw new Error(message);
   }
-}
-
-export function within(base: string, name: string): string {
-  const root = path.resolve(base);
-  const file = path.resolve(root, name);
-  if (!file.startsWith(`${root}${path.sep}`)) {
-    throw new Error(`${name} is not inside ${root}`);
-  }
-  return file;
 }
 
 function oneOf<Value extends string>(
@@ -126,6 +126,10 @@ function requireKind(one: Case, what: string): void {
   required(one.kind !== 'seeded' || one.patch !== undefined, `${what}: a seeded case needs patch`);
 }
 
+function languageOf(found: unknown, what: string): Language {
+  return oneOf(LANGUAGES, found === 'typescript-lint' ? 'typescript' : found, what);
+}
+
 function caseOf(value: unknown): Case {
   const name = textOf(fieldOf(value, 'name'));
   const what = `case ${name}`;
@@ -141,6 +145,7 @@ function caseOf(value: unknown): Case {
     at: listOf(fieldOf(value, 'at')).map((spot) => spotOf(spot, what)),
     patch: patch === undefined ? undefined : inside(textOf(patch), what),
     classpath: listOf(fieldOf(value, 'classpath')).map((jar) => jarOf(jar, what)),
+    processors: fieldOf(value, 'processors') === true,
   };
   required(/^(?:https|file):\/\//u.test(one.repo), `${what}: repo must be an https URL`);
   required(one.commit !== '', `${what}: commit must be 40 hex digits`);
@@ -151,7 +156,7 @@ function caseOf(value: unknown): Case {
 
 function requireRunner(proof: Proof): void {
   const { id, runner } = proof;
-  const own = runner === 'command' || runner === 'script';
+  const own = OWN_COMMAND[runner];
   required(!own || proof.command.length > 0, `${id}: the ${runner} runner needs command`);
   required(
     own || proof.cases.every((one) => one.base === undefined),
@@ -165,7 +170,7 @@ export function proofOf(text: string, folder: string): Proof {
   const proof: Proof = {
     id,
     folder,
-    language: oneOf(LANGUAGES, fieldOf(value, 'language'), `${id}: language`),
+    language: languageOf(fieldOf(value, 'language'), `${id}: language`),
     runner: oneOf(RUNNERS, fieldOf(value, 'runner') ?? 'engine', `${id}: runner`),
     command: textsOf(fieldOf(value, 'command')),
     engineArgs: textsOf(fieldOf(value, 'engineArgs')),
@@ -196,6 +201,6 @@ export function judgementsOf(text: string): Judgements {
 }
 
 export function readProof(folder: string): Proof {
-  const file = within(folder, 'proof.json');
+  const file = insideFolder(folder, 'proof.json', 'proof file');
   return proofOf(readFileSync(file, 'utf8'), folder);
 }

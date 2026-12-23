@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { insideFolder } from '../../shared/paths/contained-path.mts';
 import { TOOL_TIMEOUT_MS } from '../../shared/processes/deadlines.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../shared/values/readers.mts';
-import { within, type Proof } from './manifest.mts';
+import { type Proof } from './manifest.mts';
 import type { Checkout } from './sources.mts';
 
 export type Engine = {
@@ -16,7 +17,12 @@ export type Engine = {
 };
 
 export type Selection = 'proven' | 'others';
-export type Target = { readonly engine: Engine; readonly proof: Proof; readonly found: Checkout };
+export type Target = {
+  readonly engine: Engine;
+  readonly proof: Proof;
+  readonly found: Checkout;
+  readonly processors: boolean;
+};
 export type Call = {
   readonly args: readonly string[];
   readonly out: string;
@@ -28,6 +34,7 @@ export const MAX_OUTPUT = 256 * 1024 * 1024;
 const UNCOMPARED_GROUPS: readonly string[] = ['custom', 'development', 'group', 'typescript-typed'];
 const RULES_FLAG = '--rules';
 const XPATH_FLAG = '--xpath-rules';
+const PROVEN: Selection = 'proven';
 
 function listedRules({ engine, proof }: Target): string[] {
   const xpath = proof.language === 'java' ? [XPATH_FLAG, engine.xpathRules] : [];
@@ -68,12 +75,16 @@ function ownCall({ engine, proof, found }: Target, scratch: string): Call {
     return { args: [...words, ...proof.engineArgs], out };
   }
   const [script = '', ...rest] = words;
-  return { binary: process.execPath, args: [within(engine.root, script), ...rest], out };
+  return {
+    binary: process.execPath,
+    args: [insideFolder(engine.root, script, 'case file'), ...rest],
+    out,
+  };
 }
 
 function ruleArgs(target: Target, selection: Selection): string[] {
   const { proof } = target;
-  if (selection === 'proven') {
+  if (selection === PROVEN) {
     return [RULES_FLAG, proof.rules.join(',')];
   }
   if (proof.language === 'rust') {
@@ -96,7 +107,7 @@ function languageCall(target: Target, scratch: string, selection: Selection): Ca
   const out = path.join(scratch, 'report.json');
   const typescript = proof.language === 'typescript';
   const lines = found.files.map((file) =>
-    typescript ? `${within(found.dir, file)}\t${file}` : file,
+    typescript ? `${insideFolder(found.dir, file, 'case file')}\t${file}` : file,
   );
   const list = writeList(path.join(scratch, 'files.txt'), lines);
   const command = typescript ? 'typescript-lint' : proof.language;
@@ -108,12 +119,20 @@ function languageCall(target: Target, scratch: string, selection: Selection): Ca
   };
 }
 
-function compile({ engine, found }: Target, classes: string): void {
+function compile({ engine, found }: Target, classes: string, processors: boolean): void {
   mkdirSync(classes, { recursive: true });
   const classpath = found.jars.length > 0 ? ['-classpath', found.jars.join(path.delimiter)] : [];
   execFileSync(
     engine.javac,
-    ['-d', classes, '-proc:none', '-nowarn', '-g', ...classpath, ...found.files],
+    [
+      '-d',
+      classes,
+      processors ? '-proc:full' : '-proc:none',
+      '-nowarn',
+      '-g',
+      ...classpath,
+      ...found.files,
+    ],
     {
       cwd: found.dir,
       stdio: 'ignore',
@@ -124,7 +143,7 @@ function compile({ engine, found }: Target, classes: string): void {
 
 function effectsCall(target: Target, scratch: string): Call {
   const classes = path.join(scratch, 'classes');
-  compile(target, classes);
+  compile(target, classes, target.processors);
   const out = path.join(scratch, 'effects.json');
   const request = path.join(scratch, 'request.json');
   const module = { id: 'case', main: [classes], classpath: target.found.jars, output: out };
@@ -138,7 +157,7 @@ export function callFor(target: Target, scratch: string, selection: Selection): 
       return effectsCall(target, scratch);
     case 'command':
     case 'script':
-      return selection === 'proven'
+      return selection === PROVEN
         ? ownCall(target, scratch)
         : languageCall(target, scratch, selection);
     case 'engine':

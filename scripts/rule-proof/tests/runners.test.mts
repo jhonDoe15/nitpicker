@@ -63,7 +63,10 @@ function caseOf(found: unknown): unknown {
 function judge(folder: string, list: string, verdict: string): void {
   const file = path.join(folder, 'judgements.json');
   const found = listOf(fieldOf(caseOf(evidence(folder)), list));
-  const earlier = found.map((one) => [textOf(fieldOf(one, 'key')), { verdict, reason: 'seen' }]);
+  const earlier = found.map((one): [string, Shape] => [
+    textOf(fieldOf(one, 'key')),
+    { verdict, reason: 'seen' },
+  ]);
   const previous = existsSync(file) ? parseJson(readFileSync(file, 'utf8')) : {};
   const merged = { ...fieldsOf(previous), ...Object.fromEntries(earlier) };
   writeFileSync(file, JSON.stringify(merged));

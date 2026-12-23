@@ -22,7 +22,7 @@ Write it before building the rule.
 | Field        | Meaning                                                                                                                                                                                                          |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `issue`      | The issue number, for readers.                                                                                                                                                                                   |
-| `language`   | `java`, `typescript` or `rust`.                                                                                                                                                                                  |
+| `language`   | `java`, `typescript` (or `typescript-lint`) or `rust`.                                                                                                                                                           |
 | `rules`      | Rule ids under proof.                                                                                                                                                                                            |
 | `expect`     | What should improve, for readers.                                                                                                                                                                                |
 | `runner`     | Omit for the language's engine command. `effects`: compile, run `effects`, read its violations. `command`: your own engine command. `script`: a module of this repository, for rules outside the engine.         |
@@ -31,7 +31,8 @@ Write it before building the rule.
 | `cases`      | See below.                                                                                                                                                                                                       |
 
 A case has `name`, `kind`, `repo` (https), `commit` and `files` (files or folders at that commit). Optional:
-`classpath` (`[{"url", "sha256"}]`), and `base` (a commit, `command` and `script` runners only) for rules that compare two
+`classpath` (`[{"url", "sha256"}]`), `processors: true` (`effects` runs the annotation processors of the
+`classpath`, such as Lombok, which runs code from those pinned jars), and `base` (a commit, `command` and `script` runners only) for rules that compare two
 versions.
 
 | Kind     | Needs                                | Passes when                                     |
