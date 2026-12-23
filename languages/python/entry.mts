@@ -17,6 +17,7 @@ import { describePythonProject } from './init/describe-project.mts';
 import { MEASURED_PYTHON_CONVENTIONS } from './conventions/measured-conventions.mts';
 import { pythonStyle } from './conventions/python-style.mts';
 import { pythonNotices } from './adapters/notices/python-notices.mts';
+import { pythonDoctor } from './doctor/python-doctor.mts';
 
 /** The fix settings core passes, with the config and head policy read as objects. */
 export function pythonFixSettings(settings: FixSettings): PythonFixSettings {
@@ -29,6 +30,7 @@ export function pythonFixSettings(settings: FixSettings): PythonFixSettings {
 }
 
 export const entry: LanguageEntry = {
+  doctor: pythonDoctor,
   analyzers: (config) => analyzersOf(createPythonAnalyzers(config.python)),
   configureAnalyzer: (analyzer, config) =>
     configuredRunnerAnalyzer(analyzer, config, {

@@ -5,8 +5,9 @@ cannot start, a base that cannot be analyzed. Each entry gives the symptom, the 
 A message whose fix takes more than it says ends with a link to its entry; one that already says what
 to do has no link, and its entry is here to find by the message's text. The link follows the version
 you run: an installed package links to this page at its release tag (`blob/v<version>`), and a
-checkout of the repository links to `main`. Findings about your code are explained in
-[Usage](usage.md) and the preset guides instead.
+checkout of the repository links to `main`. `nitpicker doctor` shows before a run which tools are
+found, replaced or missing. Findings about your code are explained in [Usage](usage.md) and the
+preset guides instead.
 
 - [Reading a failed run](#reading-a-failed-run)
 - [Arguments, configuration and project](#arguments-configuration-and-project)

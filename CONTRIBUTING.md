@@ -108,7 +108,7 @@ The descriptor holds static data and cheap functions. All fields are optional: `
 reads as `DESCRIPTORS.<language>`; #4827 tracks replacing that with hooks, so don't add more of it.
 
 The entry holds the code. `analyzers`, `configureAnalyzer` and `fix` are required. `notices`, `conventions`,
-`commands`, `recipes`, `describeProject` and `headFacts` are for languages that need them. A command also needs its
+`commands`, `recipes`, `describeProject`, `headFacts` and `doctor` are for languages that need them. A command also needs its
 preset in `core/languages/language-commands.mts`. `nitpicker init` does not find `describeProject` by itself:
 `core/init/detection/detect-project.mts` names the languages it describes.
 

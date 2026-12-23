@@ -42,7 +42,7 @@ const VALUES = new Map<string, ValueOption>([
   ['--output', 'outputRoot'],
   ['--verify', 'verify'],
 ]);
-const SUBCOMMANDS = ['aggregate', 'base', 'cache', 'init', 'projects', 'show'];
+const SUBCOMMANDS = ['aggregate', 'base', 'cache', 'doctor', 'init', 'projects', 'show'];
 
 export const COMPARISON_OPTIONS = [...FLAGS.keys(), ...VALUES.keys(), ...DRILL_DOWN_OPTIONS];
 

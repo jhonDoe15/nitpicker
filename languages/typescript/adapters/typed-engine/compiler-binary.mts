@@ -77,7 +77,7 @@ function overrideOf(environment: Environment): string | undefined {
   return override === undefined || override === '' ? undefined : override;
 }
 
-function tsrsResolution(searchFrom: string, environment: Environment): TsrsResolution {
+export function tsrsResolution(searchFrom: string, environment: Environment): TsrsResolution {
   const override = overrideOf(environment);
   if (override !== undefined) {
     return resolveTsrs([TSRS_OVERRIDE], () => (isFile(override) ? override : undefined), 'tsrs');

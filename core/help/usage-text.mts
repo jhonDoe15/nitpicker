@@ -18,6 +18,7 @@ export const COMMANDS: readonly Row[] = [
   ['nitpicker cache publish', 'Upload the findings of HEAD to the remote cache.'],
   ['nitpicker changelog', 'Print what changed in a version, from the changelog of the package.'],
   ['nitpicker base', 'Print the base ref a run would compare with.'],
+  ['nitpicker doctor', 'Check what a run would find, replace or skip, without running it.'],
   ['nitpicker projects', 'List the projects of a monorepo and the ones a run would check.'],
   [
     'nitpicker show',
@@ -112,6 +113,7 @@ const USAGE_LINES: readonly [string, ...string[]] = [
   CACHE_PUBLISH_USAGE,
   'nitpicker changelog [<version>]',
   'nitpicker base [--base <ref>]',
+  'nitpicker doctor [--help]',
   PROJECTS_USAGE,
   'nitpicker show [--all] [--rule <substring>]... [--path <path>] [--details] [--output <dir>]',
   'nitpicker explain <tool/rule>...',
