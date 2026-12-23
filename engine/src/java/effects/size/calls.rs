@@ -63,7 +63,7 @@ impl Sizes<'_> {
             _ => {}
         }
         if flow.is(at, INVOKESTATIC) {
-            let values = name == "values" && &*call.desc == format!("()[L{owner};");
+            let values = name == "values" && *call.desc == format!("()[L{owner};");
             let constants = self.program.index.node(owner).is_some_and(|node| node.class.access & ACC_ENUM != 0);
             return (values && constants).then_some(Size::Fixed);
         }

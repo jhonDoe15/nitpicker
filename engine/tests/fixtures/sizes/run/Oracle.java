@@ -13,9 +13,11 @@ import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.JdbcOperations;
@@ -53,7 +55,9 @@ public final class Oracle {
     }
 
     private static List<String> rows(int count) {
-        return IntStream.range(0, count).mapToObj(at -> "row" + at).toList();
+        return IntStream.range(0, count)
+                .mapToObj(at -> "row" + at)
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     private static Object argument(Class<?> type, String method, int rows) {

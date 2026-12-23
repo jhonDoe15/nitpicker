@@ -11,6 +11,8 @@ public interface Orders extends CrudRepository<String, Integer> {
 
     List<String> findByIdIn(List<Integer> ids);
 
+    List<String> findAllTopLevelByOwner(String owner);
+
     default List<String> findLatest() {
         return findAll().stream().limit(3).toList();
     }

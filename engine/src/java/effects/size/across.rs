@@ -16,16 +16,17 @@ use std::sync::Arc;
 const BODY: &str = "Lorg/springframework/web/bind/annotation/RequestBody;";
 
 type Sites = Vec<(Rc<MethodFlow>, usize)>;
+type Named = (Arc<str>, Arc<str>, Arc<str>);
 
 #[derive(Default)]
 pub(super) struct Places {
     lambdas: HashMap<usize, (Rc<MethodFlow>, usize)>,
-    sites: HashMap<(Arc<str>, Arc<str>, Arc<str>), Sites>,
-    referred: HashSet<(Arc<str>, Arc<str>, Arc<str>)>,
+    sites: HashMap<Named, Sites>,
+    referred: HashSet<Named>,
     implemented: HashSet<String>,
 }
 
-fn key(member: &Member) -> (Arc<str>, Arc<str>, Arc<str>) {
+fn key(member: &Member) -> Named {
     (member.owner.clone(), member.name.clone(), member.desc.clone())
 }
 
@@ -64,7 +65,7 @@ impl Sizes<'_> {
         })
     }
 
-    pub(super) fn from_request(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> bool {
+    pub(super) fn sent_in_request(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> bool {
         let identity = Origins::new(flow).identity(value);
         identity.terminals.is_empty()
             && (0..descriptor::argument_count(&flow.def().desc)).any(|position| {

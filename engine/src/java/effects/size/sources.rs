@@ -23,7 +23,7 @@ const STEPS: &[&str] = &[
     "setParameter", "setMaxResults", "setFirstResult", "setFlushMode", "setLockMode", "setTimeout", "setCacheable",
     "setReadOnly", "setHint",
 ];
-static FIRST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(Top|First)\d*([A-Z]|$)").expect("pattern"));
+static FIRST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(find|read|get|query|search|stream)(Distinct)?(First|Top)\d*(\p{Lu}.*)?$").expect("pattern"));
 static NARROWED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\b(limit|top|rownum|distinct|fetch\s+(first|next)|group\s+by|(count|sum|min|max|avg)\s*\()")
         .expect("pattern")
@@ -41,7 +41,11 @@ impl Sizes<'_> {
                 return Some(self.value(frame, flow.argument(at, 0), depth + 1));
             }
             let declared = self.program.declaration(owner, name, &call.desc);
-            let written = declared.is_some_and(|(node, method)| node.method(method).code.is_some());
+            let written = declared.as_ref().is_some_and(|(node, method)| node.method(*method).code.is_some());
+            let custom = declared.as_ref().is_some_and(|(node, _)| self.implemented(&node.class.name, name, &call.desc));
+            if custom && !written {
+                return Some(Size::Unknown);
+            }
             return (!written).then(|| self.repository(call));
         }
         if matches!(name, "getResultList" | "getResultStream") && index.is_subtype_of_any(owner, QUERIES) {
@@ -60,8 +64,13 @@ impl Sizes<'_> {
             return Some(if array { Size::data(label(), false) } else { Size::Unknown });
         }
         let getter = descriptor::argument_count(&call.desc) == 0 && many(self, call);
-        let sent = getter && self.from_request(flow, flow.receiver(at)) && self.plain_getter(call);
+        let sent = getter && self.sent_in_request(flow, flow.receiver(at)) && self.plain_getter(call);
         sent.then(|| Size::data("request body", false))
+    }
+
+    fn implemented(&self, kind: &str, name: &str, desc: &str) -> bool {
+        let index = &self.program.index;
+        index.implementations(kind).iter().any(|node| index.declared(&node.class.name, name, desc).is_some())
     }
 
     fn repository(&self, call: &Member) -> Size {
@@ -96,7 +105,9 @@ impl Sizes<'_> {
         }
         for at in 0..flow.len() {
             let Some(call) = flow.call(at) else { continue };
-            let limits = &*call.name == "setMaxResults" && self.query_root(flow, flow.receiver(at)) == Some(root);
+            let limits = &*call.name == "setMaxResults"
+                && at < results
+                && self.query_root(flow, flow.receiver(at)) == Some(root);
             if limits {
                 let always = (root..at).all(|from| flow.jump(from).is_none());
                 let fixed = always && self.constant(flow, flow.argument(at, 0));

@@ -6,7 +6,7 @@ const GROWS: &[&str] = &[
     "Grows.everything", "Grows.byOwner", "Grows.byIds", "Grows.looped", "Grows.indexed", "Grows.eachAdded",
     "Grows.appendedWhole", "Grows.mapped", "Grows.fromHelper", "Grows.throughParameter", "Grows.body",
     "Grows.bodyGetter", "Grows.queried", "Grows.plainSql", "Grows.namedSql", "Grows.read", "LookAlikes.viaArray",
-    "Traps.byFirstName", "Traps.seeded",
+    "Traps.byFirstName", "Traps.seeded", "Traps.readAndKept", "Traps.topLevel", "Traps.cappedLater",
 ];
 const STAYS: &[&str] = &[
     "Stays.literal", "Stays.array", "Stays.statuses", "Stays.constant", "Stays.top", "Stays.limited", "Stays.cut",
@@ -18,6 +18,7 @@ const UNSURE: &[&str] = &[
     "Stays.limitedSql",
     "Traps.guarded", "Traps.guardedEach", "Traps.twoBounds", "Traps.lastThree", "Traps.subCleared", "Traps.popped",
     "Traps.iteratorRemoved", "Traps.early", "Traps.capSometimes", "Traps.byIdsFixed", "Traps.setCopy",
+    "Traps.continued", "Traps.returnedEach", "Traps.trimmedResult", "Traps.retained", "Traps.trimmedByHelper",
 ];
 
 fn fixtures() -> PathBuf {

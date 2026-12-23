@@ -1,6 +1,8 @@
 use super::{ADDS, holds};
 use crate::java::bytecode::class::ACC_STATIC;
-use crate::java::bytecode::code::opcodes::{ARETURN, ASTORE, CHECKCAST, IFNONNULL, IFNULL, INSTANCEOF, INVOKESTATIC};
+use crate::java::bytecode::code::opcodes::{
+    ARETURN, ASTORE, CHECKCAST, IFNONNULL, IFNULL, INSTANCEOF, INVOKESTATIC, IRETURN, RETURN,
+};
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::size::{Frame, Size, Sizes};
@@ -29,14 +31,21 @@ impl Use {
     }
 }
 
+fn only_steps(flow: &MethodFlow, made: usize) -> bool {
+    (made + 1..flow.len()).all(|at| {
+        let used = flow.operands(at).iter().any(|operand| {
+            Origins::new(flow).identity(Some(operand)).terminals.contains(made as u32)
+        });
+        !used
+            || flow.calls_one_of(at, &["hasNext", "next"])
+            || [ASTORE, CHECKCAST].iter().any(|opcode| flow.is(at, *opcode))
+    })
+}
+
 type Mine<'m> = dyn Fn(Option<Sources<'_>>) -> bool + 'm;
 
 impl Sizes<'_> {
     pub(super) fn uses(&self, flow: &MethodFlow, mine: &Mine<'_>) -> Vec<Use> {
-        let removes = (0..flow.len()).any(|at| {
-            let owner = flow.call(at).filter(|_| flow.calls_one_of(at, &["remove"]));
-            owner.is_some_and(|call| call.owner.ends_with("Iterator"))
-        });
         let mut found = Vec::new();
         for at in 0..flow.len() {
             let operands = flow.operands(at);
@@ -44,12 +53,12 @@ impl Sizes<'_> {
             if held.is_empty() {
                 continue;
             }
-            found.push(self.one_use(flow, at, &held, removes));
+            found.push(self.one_use(flow, at, &held));
         }
         found
     }
 
-    fn one_use(&self, flow: &MethodFlow, at: usize, held: &[usize], removes: bool) -> Use {
+    fn one_use(&self, flow: &MethodFlow, at: usize, held: &[usize]) -> Use {
         if flow.is(at, ARETURN) {
             return Use::Leaves(at);
         }
@@ -66,7 +75,7 @@ impl Sizes<'_> {
             return match name {
                 "<init>" => Use::Constructed(at),
                 _ if ADDS.contains(&name) => Use::Added(at),
-                "iterator" if removes => Use::Other(at),
+                "iterator" if !only_steps(flow, at) => Use::Other(at),
                 _ if READS.contains(&name) => Use::Read(at),
                 _ => Use::Other(at),
             };
@@ -75,7 +84,11 @@ impl Sizes<'_> {
             && ((owner == "java/util/Collections" && name != "addAll")
                 || matches!(name, "copyOf" | "<init>" | "addAll" | "containsAll"));
         let joins = owner == "java/lang/String" && name == "join";
-        let saved = self.program.kinds.is_repository(owner);
+        let written = || {
+            let declared = self.program.declaration(owner, name, &call.desc);
+            declared.is_some_and(|(node, method)| node.method(method).code.is_some())
+        };
+        let saved = self.program.kinds.is_repository(owner) && !written();
         if !receives && (copies || joins || saved || self.only_read(flow, at, held, 0)) {
             return Use::Leaves(at);
         }
@@ -113,6 +126,26 @@ impl Sizes<'_> {
         depth < DEPTH && self.only_read(flow, at, &held, depth)
     }
 
+    pub(in crate::java::effects::size) fn untouched(&self, flow: &MethodFlow, mine: &Mine<'_>) -> bool {
+        self.uses(flow, mine).iter().all(|found| match found {
+            Use::Other(_) => false,
+            Use::Captured(at) => self.captured_only_read(flow, *at, mine),
+            _ => true,
+        })
+    }
+
+    fn captured_only_read(&self, flow: &MethodFlow, at: usize, mine: &Mine<'_>) -> bool {
+        let captured = flow.operands(at);
+        let lambdas = self.program.lambdas(flow);
+        let Some(lambda) = lambdas.iter().find(|lambda| lambda.index == at) else { return false };
+        !lambda.bodies.is_empty()
+            && lambda.bodies.iter().all(|body| {
+                let receiver = usize::from(body.def().access & ACC_STATIC == 0);
+                let held = captured.iter().skip(receiver).enumerate().filter(|(_, value)| mine(Some(value)));
+                held.into_iter().all(|(position, _)| self.reads_only(body, position, 0))
+            })
+    }
+
     pub(super) fn appended(&self, frame: &Frame<'_>, made: usize, at: usize, depth: usize) -> Option<Option<Size>> {
         let flow = &frame.flow;
         let lambdas = self.program.lambdas(flow);
@@ -128,12 +161,15 @@ impl Sizes<'_> {
                 if !body.analyzed() {
                     return None;
                 }
+                let returns_before = |add: usize| {
+                    (0..add).any(|at| (i32::from(IRETURN)..=i32::from(RETURN)).contains(&body.opcode(at)))
+                };
                 let slot = body.parameter_slot(position);
                 let mine = |value: Option<Sources<'_>>| Origins::new(body).identity(value).parameters.contains(slot);
                 for found in self.uses(body, &mine) {
                     match found {
                         Use::Read(_) => {}
-                        Use::Added(add) if self.always(&body_frame, add, depth) => {
+                        Use::Added(add) if !returns_before(add) && self.always(&body_frame, add, depth) => {
                             let over = self.value(frame, flow.receiver(consumer), depth + 1);
                             grown = grown.or(Some(over).filter(Size::is_data));
                         }

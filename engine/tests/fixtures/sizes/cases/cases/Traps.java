@@ -124,6 +124,68 @@ public final class Traps {
         return orders.findLatest();
     }
 
+    public List<String> continued() {
+        List<String> found = new ArrayList<>();
+        for (String order : orders.findAll()) {
+            if (found.size() >= 3) {
+                continue;
+            }
+            found.add(order);
+        }
+        return found;
+    }
+
+    public List<String> returnedEach() {
+        List<String> found = new ArrayList<>();
+        orders.findAll().forEach(order -> {
+            if (found.size() >= 3) {
+                return;
+            }
+            found.add(order);
+        });
+        return found;
+    }
+
+    public List<String> trimmedResult() {
+        List<String> all = orders.findAll();
+        if (all.size() > 10) {
+            all.subList(10, all.size()).clear();
+        }
+        return all;
+    }
+
+    public List<String> retained() {
+        List<String> all = orders.findAll();
+        all.retainAll(List.of("row1", "row2"));
+        return all;
+    }
+
+    public List<String> trimmedByHelper() {
+        List<String> all = orders.findAll();
+        trim(all);
+        return all;
+    }
+
+    private void trim(List<String> all) {
+        all.removeIf(order -> order.length() > 4);
+    }
+
+    public List<String> readAndKept() {
+        List<String> all = orders.findAll();
+        return all.stream().filter(order -> all.contains(order)).toList();
+    }
+
+    public List<String> topLevel() {
+        return orders.findAllTopLevelByOwner("a");
+    }
+
+    public List<?> cappedLater() {
+        Query query = entities.createQuery("select o from Order o");
+        List<?> all = query.getResultList();
+        query.setMaxResults(1);
+        return all;
+    }
+
     public List<String> byFirstName() {
         return orders.findByFirstName("a");
     }

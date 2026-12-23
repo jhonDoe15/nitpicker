@@ -92,7 +92,12 @@ impl<'a> Sizes<'a> {
         for position in 0..descriptor::argument_count(&flow.def().desc) {
             let slot = flow.parameter_slot(position);
             if identity.parameters.contains(slot) || identity.slots.contains(slot) {
-                found.push(self.parameter(frame, position, depth));
+                let mine = |value: Option<Sources<'_>>| {
+                    Origins::new(flow).identity(value).parameters.contains(slot)
+                };
+                let sent = self.parameter(frame, position, depth);
+                let changed = sent.is_data() && !self.untouched(flow, &mine);
+                found.push(if changed { Size::Unknown } else { sent });
             }
         }
         Size::all(found)
@@ -110,7 +115,21 @@ impl<'a> Sizes<'a> {
         if flow.is(at, NEWARRAY) || flow.is(at, ANEWARRAY) {
             return if self.constant(flow, flow.top(at)) { Size::Fixed } else { Size::Unknown };
         }
-        if flow.call(at).is_some() { self.call(frame, at, depth) } else { Size::Unknown }
+        let Some(call) = flow.call(at) else { return Size::Unknown };
+        let found = self.call(frame, at, depth);
+        let kept = self.holds_elements(descriptor::returns(&call.desc));
+        if found.is_data() && kept && !self.untouched(flow, &|value| fill::holds(flow, value, at)) {
+            return Size::Unknown;
+        }
+        found
+    }
+
+    fn holds_elements(&self, desc: &str) -> bool {
+        let kind = desc.strip_prefix('L').and_then(|rest| rest.strip_suffix(';'));
+        kind.is_some_and(|kind| {
+            let index = &self.program.index;
+            index.is_subtype(kind, "java/util/Collection") || index.is_subtype(kind, "java/util/Map")
+        })
     }
 
     fn constant(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> bool {

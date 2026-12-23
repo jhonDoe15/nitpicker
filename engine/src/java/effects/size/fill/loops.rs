@@ -72,8 +72,14 @@ impl Sizes<'_> {
     pub(super) fn always(&self, frame: &Frame<'_>, at: usize, depth: usize) -> bool {
         let flow = &frame.flow;
         let loops = self.program.loops(flow);
+        let skips_round = |from: usize, target: usize| {
+            loops.iter().any(|found| found.contains(at) && from >= found.start && target <= found.start)
+        };
         (0..at).all(|from| {
             if flow.is(from, TABLESWITCH) || flow.is(from, LOOKUPSWITCH) {
+                return false;
+            }
+            if flow.jump(from).is_some_and(|target| skips_round(from, target)) {
                 return false;
             }
             if !flow.jump(from).is_some_and(|target| target > at) {
