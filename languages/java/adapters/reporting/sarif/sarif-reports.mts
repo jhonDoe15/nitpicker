@@ -32,6 +32,7 @@ import { withUnindexedForeignKeys } from '../../jpa/foreign-keys/key-filter.mts'
 import { withInverseOneToOneAdvice } from '../../jpa/inverse-one-to-one.mts';
 import { withoutMysqlSequenceIds } from '../../jpa/sequence-ids.mts';
 import { withoutSpringCoveredReads } from '../../spring/configuration/covered-reads.mts';
+import { withoutIdleSecurity } from '../../security/decisions/security-decisions.mts';
 import { withPmdLevels } from './pmd-levels.mts';
 import { withGenericPackagesOnce } from './grouped-findings/generic-packages.mts';
 import { withRenderedPlaceholders } from '../../../messages/pmd-placeholders/pmd-placeholders.mts';
@@ -246,8 +247,17 @@ export function sarifFindings(context: SarifContext): unknown[] {
     typeof spotbugsFilter === 'function' ? callUntyped(spotbugsFilter, withSources) : withSources;
   const secured = withTracedLogForging(
     withSecurityMessages(withoutDuplicateSites(isSarifLog(filtered) ? filtered : EMPTY_SARIF, pmd)),
-    { projectRoot, resourceRoots: logResourceRoots(context['manifest']) },
+    {
+      projectRoot,
+      resourceRoots: logResourceRoots(context['manifest']),
+      sourceRoots: textsOf(context['allSourceRoots']),
+    },
   );
+  const decided = withoutIdleSecurity(secured, {
+    projectRoot,
+    sourceRoots: textsOf(context['allSourceRoots']),
+    compiler: fieldOf(context['manifest'], 'compiler'),
+  });
   return [
     ...listOf(withProjectFilters(pmdFindings(pmd, context), context)),
     ...pmdProcessingErrors(pmd, {
@@ -255,7 +265,7 @@ export function sarifFindings(context: SarifContext): unknown[] {
       loggedCrashFiles: pmdLoggedCrashFiles(context.reportRoot, projectRoot),
     }),
     ...pmdLogRuleCrashes(context.reportRoot, projectRoot),
-    ...ingestSarif(fieldsOf(secured), { tool: 'spotbugs' }).findings,
+    ...ingestSarif(fieldsOf(decided), { tool: 'spotbugs' }).findings,
     ...sourced.unplaced,
   ];
 }
