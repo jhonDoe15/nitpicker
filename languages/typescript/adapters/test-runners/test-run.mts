@@ -25,6 +25,8 @@ import type {
 } from './typed/runner-types.mts';
 import { largest } from '../../../../shared/lists/lists.mts';
 
+import { isStrictlyInside } from '../../../../shared/filesystem.mts';
+
 export const TEST_TIMEOUT_MS: number = TEST_TIMEOUT_CEILING_MS;
 const MAX_WORKERS = 4;
 
@@ -98,11 +100,6 @@ export function uncoveredRun(command: RunnerCommand): CoverageRun {
 
 export function coverageOutputFile(options: TestOptions): string {
   return path.join(options.projectRoot, COVERAGE_REPORT_PATH);
-}
-
-function isStrictlyInside(root: string, filePath: string): boolean {
-  const relative = path.relative(root, filePath);
-  return !(relative === '' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative));
 }
 
 export function temporaryProjectPath(options: TestOptions, name: string): string {

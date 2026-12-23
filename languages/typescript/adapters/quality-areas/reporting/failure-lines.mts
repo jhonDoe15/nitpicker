@@ -46,8 +46,13 @@ export function firstLine(message: unknown): string {
   if (line === undefined) {
     return '';
   }
-  return line.length > MAX_ASSERTION_LINE_LENGTH
-    ? `${Array.from(line).slice(0, MAX_ASSERTION_LINE_LENGTH).join('')}…`
+  return shortened(line);
+}
+
+function shortened(line: string): string {
+  const characters = Array.from(line);
+  return characters.length > MAX_ASSERTION_LINE_LENGTH
+    ? `${characters.slice(0, MAX_ASSERTION_LINE_LENGTH).join('')}…`
     : line;
 }
 
@@ -148,9 +153,7 @@ function blockMessage(block: string): string {
   if (line === undefined) {
     return '';
   }
-  return line.length > MAX_ASSERTION_LINE_LENGTH
-    ? `${Array.from(line).slice(0, MAX_ASSERTION_LINE_LENGTH).join('')}…`
-    : line;
+  return shortened(line);
 }
 
 export function unhandledErrors(output: unknown): UnhandledError[] {

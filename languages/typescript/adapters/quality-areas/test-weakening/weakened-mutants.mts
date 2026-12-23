@@ -163,7 +163,10 @@ function caughtKeys(baseFile: MutationFile | undefined): Set<string> {
 
 function inlineCode(value: unknown): string {
   const text = String(value).replaceAll(/\s+/gu, ' ').trim();
-  return `\`${text.length > CODE_LIMIT ? `${Array.from(text).slice(0, CODE_LIMIT).join('')}…` : text}\``;
+  const characters = Array.from(text);
+  const shown =
+    characters.length > CODE_LIMIT ? `${characters.slice(0, CODE_LIMIT).join('')}…` : text;
+  return `\`${shown}\``;
 }
 
 function weakenedMessage(

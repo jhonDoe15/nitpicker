@@ -13,6 +13,7 @@ import type {
 
 const BYTE_ORDER_MARK = Buffer.from('\uFEFF');
 const UNICODE_SEPARATORS = [Buffer.from('\u2028'), Buffer.from('\u2029')];
+const SEPARATOR_LEAD_BYTE = Buffer.from('\u2028')[0];
 const LINE_FEED = '\n'.charCodeAt(0);
 const CARRIAGE_RETURN = '\r'.charCodeAt(0);
 
@@ -208,6 +209,9 @@ function lineBreakLengthAt(bytes: Buffer, index: number): number {
   }
   if (bytes[index] === CARRIAGE_RETURN) {
     return bytes[index + 1] === LINE_FEED ? 0 : 1;
+  }
+  if (bytes[index] !== SEPARATOR_LEAD_BYTE) {
+    return 0;
   }
   const separator = UNICODE_SEPARATORS.find((encoded) => startsAt(bytes, index, encoded));
   return separator === undefined ? 0 : separator.length;
