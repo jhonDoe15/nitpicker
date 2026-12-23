@@ -90,6 +90,7 @@ function toolEnvironment({
   return {
     PYTHONPATH: pythonPath,
     PYTHONDONTWRITEBYTECODE: '1',
+    PYTHONIOENCODING: 'utf-8',
     ...(reportRoot === undefined ? {} : { COVERAGE_FILE: path.join(reportRoot, COVERAGE_DATA) }),
   };
 }
