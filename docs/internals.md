@@ -867,6 +867,31 @@ With the engine off or missing, or when the call fails, the list is empty, so `s
 the other design rules run as before (#4778 adds a notice). The TypeScript design analysis asks the same way
 (`preset/design/model/model-facts.mts`), one call per project over the files its design facts own.
 
+## State facts (`engine/src/context/state/`)
+
+Each language lowers a method body to the same steps (`Step` in `facts.rs`), and `paths/` follows them. An owner is a class,
+enum, record, struct with named fields, or a function that calls `useState`.
+
+- `fields`: `initial` value, `open` with its reason, `shared` when the value itself may be changed by other code. A
+  rule reports nothing on an open field.
+- `writes`: field, index of the method, line, `value`, `other_instance`, and two lists of conditions: `checks` held
+  before the write, `later_checks` are established after it on every path that completes. A condition is
+  `subject`, `operator`, `other`, with the branch taken already applied to the operator.
+- `value.class`: `true`, `false`, `null`, `literal`, `constant`, `present`, `default`, `derived` (a cheap read of a field
+  or a named local: `same`, `copy`, `member`, `length`, `empty`, `compare`), `call`, `changed` (changed in place), `source`
+  (a condition operand kept as text) and `opaque`.
+- `methods`: `reads` (with `before_write`), own `calls` as `name/arguments`, `always_throws`, and `groups`: the writes
+  visible when control leaves by `return`, `throw`, `suspend` or a `call` that may fail. `deferred` methods (lambdas,
+  callbacks, nested types) run at a time of their own.
+- More than 256 distinct paths in a method, or a loop whose paths do not settle, opens the fields it writes.
+- A write through a field's value (`this.table[i] = x`, `this.config.name = x`) is a write of that field with value
+  class `changed`. A change made by calling a method on the value only marks the field `shared`, unless the method is
+  one of the known mutating names, which list it as `changed`.
+
+Limits: only the file that declares the type is read, so a field other files can write is `visible` and open. A Java
+superclass name is not resolved. TypeScript `private` is a compile-time promise, so writes through a cast are not seen.
+A Rust type with an out-of-line child module is open (`child-module`).
+
 ## Collection sizes (`engine/src/java/effects/size/`)
 
 The effects analysis can answer, for a collection at a point in a compiled method, whether its size comes from data: `data` (with the call it came from, and whether that query had a filter), `fixed` or `unknown`. A rule asks through `Sizes::of` and treats `unknown` as `fixed`. The answer is `data` only when every value that can reach the point is data, and only what is proven is answered.
