@@ -655,6 +655,51 @@ defect, and their thresholds are explicit here.
 
 **Finding locations.** A finding that spans several modules is placed on its subject, so adding a caller in another file never moves an existing note: `caller-protocol` on the called class, `repeated-policy-decision` on the enum or the field's owner, `foreign-state-decision` on the class whose fields are read. `data-clump` has no subject and stays on the first site by path; its identity is the parameter set.
 
+## Engine call sites (`engine/src/context/calls/`)
+
+What every caller does around each call, for rules that judge an interface from all of its callers.
+`nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--packages <file>] [--tests <list>]
+[--entries <list>]` reads TypeScript and JavaScript (Java and Rust follow, #4998). `--files` must list every source file
+of the project: a caller in a file that is not listed cannot be seen. `--packages` is the file the code model takes,
+`--tests` lists the test files and `--entries` the files whose exports a framework or a tool calls by name. The output
+is the engine header with `handBacks`, then `language`, `functions` and `library`.
+
+- `functions`: function declarations and functions held by a variable. Methods of classes and objects are not listed.
+  Each is `{ file, line, name, exported, params, returnType, asynchronous, incomplete, calls }`. `params` holds
+  `{ name, optional, rest }`. `returnType` is `null` without an annotation, else `{ text, named, shared }`: `named`
+  for a type referred to by name, `shared` when that name is imported, exported or used more than this once.
+  `asynchronous` is an `async` function or one annotated `Promise`.
+- `incomplete`: `null` when every caller is in `calls`. Otherwise the first reason found, and a consumer must report
+  nothing: `used as a value`, `used as a type`, `reassigned`, `declared more than once`, `published`, `called by a
+framework or tool`, `declared in a namespace`, `its module is used as a whole` (a namespace passed around,
+  `require`, `import x = require()`, `import()`, `typeof import()`, `requireActual`, `importActual`,
+  `import.meta.glob`), `imported by a path that does not resolve` (also a bare name that is no built-in, installed or
+  declared package), `named by a file that was not read`, `declared in a
+file that is not a module` or `only tests call it`.
+- A call is `{ file, line, caller, test, args, uses, catch, awaited }`.
+  - `args`: `constant` (`value` as written, a named constant or enum member resolved, across files too), `derived`
+    (`from` the argument at that position, through `path`), `spread` or `opaque`. An omitted argument has no entry.
+    Every argument after a spread is `opaque`.
+  - `uses`: what happens to the result. Empty means discarded. `returned`, `field` (`name`), `method` (`name`,
+    `constants`), `default` (`operator`, `value`), `check` (`against`, `null` for a truth test), `passed` (`into`
+    which function, its `file` when it is a project function imported by name or by default or declared in the same
+    file, `position`, `others`) or `opaque`. A result kept in a constant lists what each use of the constant does. A consumer that does not
+    understand one entry must treat the result as unknown.
+  - `catch`: the `.catch()` on the result, else the `try` around the call: `only` (the block holds just this
+    statement), `substitute` (the constant, `[]` or `{}` it gives instead), `rethrows` and `other` (it does anything
+    else, gives something unknown, or a `finally` returns). `null` for an asynchronous function that is not awaited.
+- `library`: calls into installed or built-in packages, `{ package, member, constructs }` and the fields of a call.
+  A member of a value built from the package in the same file (`const api = axios.create(); api.get()`) is listed
+  under the package. Type-only imports are not calls, and calls through `require()`
+  or `import()` of a package are not listed.
+
+Known limits: a module loaded through a path built at run time is not seen, and neither is a call by name from
+configuration. A function that returns a promise without saying so keeps the `catch` of a call that does not await
+it; `awaited` tells them apart. Pass such files with `--entries`.
+
+`evals/rule-proof/call-sites/oracle.mts <project> <files> <facts>` checks the answers against the TypeScript compiler:
+every reference the compiler resolves to a function with a complete caller list must be one of its calls.
+
 ## Engine code model (`engine/src/context/`)
 
 One model of the code that every language fills from its own parse, so rules that judge a design ask one place.
