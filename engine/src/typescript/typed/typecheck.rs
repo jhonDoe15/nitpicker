@@ -2,6 +2,7 @@
 //! check holds no compiler of its own beside the run's. The answer carries the compiler's diagnostics as the
 //! compiler sends them; the caller turns them into findings exactly as it does with a compiler of its own, and
 //! opens one when the server gives no answer.
+use super::global_types;
 use super::serve::{self, Answer, Kept};
 use crate::typescript::types::server::{Project, Server};
 use serde_json::{Value, json};
@@ -11,11 +12,13 @@ use std::time::Instant;
 /// The `command` of a served type check.
 pub const COMMAND: &str = "typescript-typecheck";
 
+const GLOBAL: &str = "getGlobalDiagnostics";
+
 /// The checker's questions after the program's own diagnostics, in the order a compiler of the caller's own asks,
 /// each with whether it asks about files, so that it can be narrowed to the files the caller reports.
 const CHECKED: [(&str, bool); 4] = [
     ("getSyntacticDiagnostics", true),
-    ("getGlobalDiagnostics", false),
+    (GLOBAL, false),
     ("getBindDiagnostics", true),
     ("getSemanticDiagnostics", true),
 ];
@@ -107,8 +110,10 @@ fn checked(server: &mut Server, call: &Call) -> Result<Value, String> {
     let declarations = emits_declarations(&project).then_some(("getDeclarationDiagnostics", true));
     let complete = server.source_file_names(&project, &call.project)?;
     let reported = call.reported.as_deref().map(|folder| reported_files(&complete, folder));
+    let globals = reported.is_none() || global_types::needed(&project.options, &complete);
     let mut diagnostics = Vec::new();
-    for (method, per_file) in CHECKED.into_iter().chain(declarations) {
+    let asked_methods = CHECKED.into_iter().chain(declarations).filter(|(method, _)| globals || *method != GLOBAL);
+    for (method, per_file) in asked_methods {
         let files = if per_file { reported.as_deref() } else { None };
         diagnostics.extend(asked_of(server, &project, method, files)?);
     }
