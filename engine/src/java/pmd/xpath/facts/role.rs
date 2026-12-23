@@ -2,7 +2,9 @@
 //! to support tests rather than to be run as one.
 use super::super::eval::Machine;
 use crate::java::context::{lifecycle, role};
+use crate::java::effects::kinds::table;
 use crate::java::pmd::tree::ROOT;
+use crate::java::types::model::flag;
 
 fn carries(annotations: &[Vec<String>], wanted: &[&str]) -> bool {
     annotations.iter().any(|carried| carried.iter().any(|name| wanted.contains(&name.as_str())))
@@ -63,5 +65,40 @@ impl<'a, 't> Machine<'a, 't> {
             return true;
         }
         self.class_name(self.node_type(node)).is_some_and(|name| self.resolver.index.extended_in_sources(&name))
+    }
+
+    /// `nitpicker:callKind()`: what the effects kind table says about a call of a JDK or class path type:
+    /// `database`, `remote` or `message` when the call is I/O or its chain goes on to one, `none` when the table covers
+    /// the type and finds no I/O, and the empty string when nothing is known (a type of the run's sources, a type no
+    /// row covers, or no receiver).
+    pub fn call_kind(&self, node: u32) -> &'static str {
+        let answer = self.own_call_kind(node);
+        if answer != "none" {
+            return answer;
+        }
+        let mut at = node;
+        loop {
+            let up = self.parent(at);
+            if up == ROOT || self.name(up) != "MethodCall" || self.tree.nodes[up as usize].children.first() != Some(&at) {
+                return answer;
+            }
+            match self.own_call_kind(up) {
+                "" | "none" => at = up,
+                kind => return kind,
+            }
+        }
+    }
+
+    fn own_call_kind(&self, node: u32) -> &'static str {
+        if self.name(node) != "MethodCall" {
+            return "";
+        }
+        let Some(receiver) = self.tree.nodes[node as usize].children.first().copied() else { return "" };
+        let Some(owner) = self.class_name(self.node_type(receiver)) else { return "" };
+        if self.resolver.index.get(&owner).is_some_and(|info| info.flags & flag::SOURCE != 0) {
+            return "";
+        }
+        let Some(method) = self.text_of(node, "MethodName") else { return "" };
+        table::call_kind(&method, |row| self.node_type_is(receiver, &row.replace('/', "."), false))
     }
 }

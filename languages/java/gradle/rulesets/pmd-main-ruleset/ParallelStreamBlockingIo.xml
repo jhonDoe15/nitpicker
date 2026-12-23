@@ -59,7 +59,7 @@ let $spine := function($stage) {
                         or $receiver($call, 'org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations')))))
     }
 return
-//MethodCall[$waits(.)]
+//MethodCall[$waits(.)][not(nitpicker:callKind() = 'none')]
   [let $lambda := ancestor::LambdaExpression[1],
        $stage := $lambda/parent::ArgumentList/parent::MethodCall
          [@MethodName = ('forEach', 'forEachOrdered', 'map', 'filter', 'peek', 'flatMap', 'mapToInt', 'mapToLong',
