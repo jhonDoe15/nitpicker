@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 import path from 'node:path';
-import { checkedModules, isWholeBuild } from './checked-modules.mts';
+import { checkedModules, isWholeBuild, missesModules } from './checked-modules.mts';
 
 const reports = scratchTrees('nitpicker-checked-modules-');
 
@@ -58,6 +58,19 @@ describe('a Gradle run that holds the whole build', () => {
       isWholeBuild(one, finished, reports({ 'settings.gradle': "rootProject.name = 'a'" })),
     ).toBe(true);
     expect(isWholeBuild(one, finished, reports({ 'build.gradle': '' }))).toBe(true);
+  });
+
+  it('misses no module in a whole multi-project build', () => {
+    const lib = { ...rootModule, key: 'module-lib', path: ':lib', dir: 'lib' };
+    const parent = reports({ 'settings.gradle': "include 'app'", 'app/build.gradle': '' });
+    const many = { ...one, modules: [rootModule, lib] };
+
+    expect(missesModules(many, finished, parent)).toBe(false);
+    expect(missesModules(one, finished, path.join(parent, 'app'))).toBe(true);
+    expect(
+      missesModules({ ...one, skipped: [{ path: ':lib', dir: 'lib' }] }, finished, parent),
+    ).toBe(true);
+    expect(missesModules(one, { ...finished, stoppedAfterMinutes: 20 }, parent)).toBe(true);
   });
 
   it('is not a multi-project, composite, nested, failed or stopped run', () => {

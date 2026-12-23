@@ -26,7 +26,7 @@ import { withMavenEffects } from './effects/effects-session.mts';
 import { dependencyFile } from './quick/maven-build-arguments.mts';
 import { analyzeModule, staleOutputs } from './module/maven-module.mts';
 import { startJavaToolHosts } from './programs/tool-host-program.mts';
-import { holdsWholeReactor, mavenScope } from './reactor/maven-scope.mts';
+import { holdsWholeReactor, mavenScope, missesUsers } from './reactor/maven-scope.mts';
 import { reactorRootFor } from './reactor/reactor-root.mts';
 import { buildOrSkipTests, testReruns } from './quick/maven-test-phase.mts';
 import { type FailedModule, failedModules } from './reactor/failed-modules.mts';
@@ -274,6 +274,7 @@ function presetInWork(
     notAffected: scope.notAffected,
     failedModules: failed,
     complete: holdsWholeReactor({ reactor: built, checked: modules }),
+    unseenModules: missesUsers({ reactor: built, failed: failed.length, projectRoot }),
   };
 }
 

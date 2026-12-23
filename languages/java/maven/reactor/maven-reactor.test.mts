@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { defined } from '../../builds/test-support/defined.mts';
 import { runMavenPreset } from '../maven-build.mts';
 import { readReactor } from '../maven-project.mts';
-import { holdsWholeReactor, isInside, mavenScope } from './maven-scope.mts';
+import { holdsWholeReactor, isInside, mavenScope, missesUsers } from './maven-scope.mts';
 
 const roots: string[] = [];
 
@@ -178,6 +178,15 @@ describe('a run that holds the whole reactor', () => {
     expect(wholeOf('app')).toBe(false);
     expect(wholeOf('.', ['web/src/main/java/demo/Web.java'])).toBe(false);
     expect(wholeOf('.', undefined, 'tools')).toBe(false);
+  });
+
+  it('may miss users of a class only from one module folder or after a failure', () => {
+    const { root, effective } = reactorOn(MODULES);
+    const reactor = readReactor(root, effective);
+    const unseen = (folder: string, failed: number) =>
+      missesUsers({ reactor, failed, projectRoot: path.join(root, folder) });
+
+    expect([unseen('.', 0), unseen('app', 0), unseen('.', 1)]).toEqual([false, true, true]);
   });
 
   it('is a single-module project', () => {
