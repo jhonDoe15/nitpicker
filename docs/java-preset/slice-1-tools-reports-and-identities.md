@@ -282,7 +282,9 @@ build of one project whose settings include no other project or build and that n
 above the folder makes part of a larger build. Any other run, every Gradle
 multi-project build included, keeps every finding.
 
-A start hook is a `@PostConstruct` method with no other annotation, in a class that extends and
+A start hook is a Play 1 plugin's `onApplicationStart` or `afterApplicationStart` method, with no parameters, in a
+class that directly extends `play.PlayPlugin` and implements nothing, or a `@PostConstruct` method with no other
+annotation in a class that extends and
 implements nothing and whose only annotations are Spring stereotypes (`@Component`, `@Service`,
 `@Repository`, `@Controller`, `@Configuration`, `@RestController`, `@ControllerAdvice`,
 `@RestControllerAdvice`, `@SpringBootApplication`) plus `@SuppressWarnings` or `@Deprecated`. No
@@ -294,8 +296,8 @@ whose body holds a lambda, a method reference, an anonymous or local class, a ne
 `Timer`, or a `.start(`, `.parallel(`, `submit(`, `execute(`, `schedule…(`, `runAsync(`,
 `supplyAsync(`, `invoke(`, `invokeAll(`, `invokeAny(`, `fork(` or `parallelStream(` call is not a
 start hook. That guard is best effort: a thread started inside a method the hook calls is not seen.
-Spring Boot runners, `afterPropertiesSet`, CDI and EJB beans, Play jobs and plugins and any
-overriding method are not start hooks. A static initializer counts only for the fields of its own
+A plugin hook follows the same rules about callers and hand-offs. Spring Boot runners, `afterPropertiesSet`, CDI and
+EJB beans, Play jobs and any other overriding method are not start hooks. A static initializer counts only for the fields of its own
 class. Code in a lambda, an anonymous or local class, a constructor, and any other method may run
 again on a request thread, so it stays reported.
 
