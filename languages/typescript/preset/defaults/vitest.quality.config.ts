@@ -160,7 +160,7 @@ function pinnedProjects(
 ): TestProjectConfiguration[] {
   const paths = entries
     .filter((entry) => typeof entry === 'string')
-    .map((entry) => entry.replace('<rootDir>', root));
+    .map((entry) => entry.replace('<rootDir>', () => root));
   return [
     ...[...new Set(projectPaths(paths, root))].map(projectAt),
     ...entries.flatMap((entry): TestProjectConfiguration[] => {

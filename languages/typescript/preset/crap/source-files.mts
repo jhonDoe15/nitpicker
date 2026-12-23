@@ -203,7 +203,7 @@ export function selectSourceFiles(
       selected.push(file);
       continue;
     }
-    const key = `${reason.source}\0${reason.kind}\0${reason.rule}`;
+    const key = JSON.stringify([reason.source, reason.kind, reason.rule]);
     reasons.set(key, {
       source: reason.source,
       kind: reason.kind,

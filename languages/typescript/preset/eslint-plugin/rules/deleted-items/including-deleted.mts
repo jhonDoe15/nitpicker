@@ -160,29 +160,28 @@ export type Scan = {
   readonly sites: CallSites;
 };
 
-function recordCall(scan: Scan, call: TypeScript.CallExpression): void {
-  const name = calleeNameOf(call);
-  const owner =
-    name !== undefined && scan.names.has(name)
-      ? scan.checker.getResolvedSignature(call)?.declaration
-      : undefined;
-  if (owner === undefined) {
-    return;
-  }
-  const positions = scan.sites.get(owner) ?? new Map<number, Passes>();
-  for (const [position, argument] of call.arguments.entries()) {
-    const passes = positions.get(position) ?? { calls: 0, including: 0 };
-    passes.calls += 1;
-    passes.including += expressionIncludesDeleted(scan.checker, argument) ? 1 : 0;
-    positions.set(position, passes);
-  }
-  scan.sites.set(owner, positions);
-}
-
 export function recordCallSites(scan: Scan, file: TypeScript.SourceFile): void {
+  function recordCall(call: TypeScript.CallExpression): void {
+    const name = calleeNameOf(call);
+    const owner =
+      name !== undefined && scan.names.has(name)
+        ? scan.checker.getResolvedSignature(call)?.declaration
+        : undefined;
+    if (owner === undefined) {
+      return;
+    }
+    const positions = scan.sites.get(owner) ?? new Map<number, Passes>();
+    for (const [position, argument] of call.arguments.entries()) {
+      const passes = positions.get(position) ?? { calls: 0, including: 0 };
+      passes.calls += 1;
+      passes.including += expressionIncludesDeleted(scan.checker, argument) ? 1 : 0;
+      positions.set(position, passes);
+    }
+    scan.sites.set(owner, positions);
+  }
   for (const node of descendantsOf(file)) {
     if (ts.isCallExpression(node)) {
-      recordCall(scan, node);
+      recordCall(node);
     }
   }
 }

@@ -9,6 +9,7 @@ import {
   spanKey,
   spanStart,
 } from './spans.mts';
+import { addToGroup } from '../../../../../shared/lists/lists.mts';
 
 const SPAN_SOURCE_RANK: Readonly<Record<string, number>> = { loc: 0, decl: 1, line: 2 };
 const UNRANKED_SPAN_SOURCE = 3;
@@ -84,7 +85,7 @@ export function deduplicateFunctions(entries: readonly FunctionEntry[]): Functio
   const grouped = new Map<string, FunctionEntry[]>();
   for (const entry of entries) {
     const key = identityKey(entry);
-    grouped.set(key, [...(grouped.get(key) ?? []), entry]);
+    addToGroup(grouped, key, entry);
   }
   return [...grouped.values()].map(canonicalOf).filter((entry) => entry !== undefined);
 }

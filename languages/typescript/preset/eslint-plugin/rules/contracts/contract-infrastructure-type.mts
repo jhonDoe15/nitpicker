@@ -106,7 +106,7 @@ function leaksOf(
     exportLeaks(checker, exported)
       .map((leak) => ({ ...leak, exportName: exported.name }))
       .filter(({ member, found }) => {
-        const key = `${member}|${found.packageName}|${found.name}`;
+        const key = JSON.stringify([member, found.packageName, found.name]);
         const fresh = !seen.has(key);
         seen.add(key);
         return fresh;

@@ -53,7 +53,7 @@ function aliasTargets({ aliases }: Resolution, specifier: string): readonly stri
       : specifier === pattern;
     if (matches) {
       const middle = specifier.slice(prefix.length, specifier.length - suffix.length);
-      return targets.map((target) => target.replace(WILDCARD, middle));
+      return targets.map((target) => target.replace(WILDCARD, () => middle));
     }
   }
   return undefined;

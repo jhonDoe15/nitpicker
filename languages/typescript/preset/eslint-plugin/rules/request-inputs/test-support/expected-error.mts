@@ -1,7 +1,7 @@
 import { rule } from '../no-uncoerced-request-input.mts';
 
 function escaped(text: string): string {
-  return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+  return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, (special) => `\\${special}`);
 }
 
 const messages: Record<string, string> = rule.meta.messages;

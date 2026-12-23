@@ -216,18 +216,18 @@ function internalTarget(
 }
 
 function recordEdge(
-  edgeKinds: Map<string, GraphEdge['kind']>,
+  edgeKinds: Map<string, GraphEdge>,
   { source, target, dependency }: { source: string; target: string; dependency: GraphDependency },
 ): void {
-  const key = `${source}\0${target}`;
+  const key = JSON.stringify([source, target]);
   const kind = isTypeOnlyDependency(dependency) ? 'type-only' : 'runtime';
-  if (edgeKinds.get(key) !== 'runtime') {
-    edgeKinds.set(key, kind);
+  if (edgeKinds.get(key)?.kind !== 'runtime') {
+    edgeKinds.set(key, { source, target, kind });
   }
 }
 
 function recordModuleEdges(
-  edgeKinds: Map<string, GraphEdge['kind']>,
+  edgeKinds: Map<string, GraphEdge>,
   module: GraphModule,
   context: EdgeContext,
 ): void {
@@ -252,15 +252,12 @@ export function internalEdges(graph: unknown, sourceRoot: string): GraphEdge[] {
     root: normalizePath(sourceRoot).replace(/\/$/, ''),
     modulePaths: new Set(graph.modules.map((module) => normalizePath(module.source))),
   };
-  const edgeKinds = new Map<string, GraphEdge['kind']>();
+  const edgeKinds = new Map<string, GraphEdge>();
   for (const module of graph.modules) {
     recordModuleEdges(edgeKinds, module, context);
   }
 
-  return [...edgeKinds].map(([key, kind]) => {
-    const [source = '', target = ''] = key.split('\0');
-    return { source, target, kind };
-  });
+  return [...edgeKinds.values()];
 }
 
 export function projectSources(
