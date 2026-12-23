@@ -1,0 +1,143 @@
+{
+  "issue": 4967,
+  "language": "java",
+  "runner": "effects",
+  "engineArgs": [
+    "--debug",
+    "effects-starts"
+  ],
+  "rules": [
+    "_LeftoverWork"
+  ],
+  "expect": "Reports each message send that a listener of the same code consumes. Nothing else. No wrong rows.",
+  "cases": [
+    {
+      "name": "jms-mailbox",
+      "kind": "sample",
+      "repo": "https://github.com/spring-guides/gs-messaging-jms",
+      "commit": "a773b2ce163bcd6b0f41350e5b132a5b160baea3",
+      "files": [
+        "complete/src/main/java/hello"
+      ],
+      "at": [
+        {
+          "file": "complete/src/main/java/hello/Application.java",
+          "lines": [
+            49,
+            49
+          ]
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.1.1/spring-context-6.1.1.jar",
+          "sha256": "b46807c32546320560078dddd95f3b2e6a42b7a643830b323f45b0573bdbfaad"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.1/spring-core-6.1.1.jar",
+          "sha256": "a2ef6992edc54d3380ba95c56d86d1baf64afb0eda9296518be21a483318d93f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.1.1/spring-beans-6.1.1.jar",
+          "sha256": "2bca4b8cdeeb81121db76cc423e4d952e251f708e9abc319c8e3f38511c43b86"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.2.0/spring-boot-3.2.0.jar",
+          "sha256": "768ce558b6a998d203666d9647ed60a5ec8a6e0cd4598a6a7f6bdf226ff5e5d6"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-autoconfigure/3.2.0/spring-boot-autoconfigure-3.2.0.jar",
+          "sha256": "c317b3c218da4fa2f1715e06a5c22432f508cfd64dff0d83946c39092e6848a6"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.jar",
+          "sha256": "0818930dc8d7debb403204611691da58e49d42c50b6ffcfdce02dadb7c3c2b6c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.15.3/jackson-annotations-2.15.3.jar",
+          "sha256": "aae865c3d88256d61b11523cb1e88bd48d5b9ad5855fa1fc859504fd2204708a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-jms/6.1.1/spring-jms-6.1.1.jar",
+          "sha256": "18c259e9c83d45f4d31a3efeb1591f6e5c0a05f6557e43a733b8f9fb9b73cd4a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-messaging/6.1.1/spring-messaging-6.1.1.jar",
+          "sha256": "75f5267ce41228ba30be754681f0cccc4ac2c031b6d50de0634130debe3fd5e4"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/jms/jakarta.jms-api/3.1.0/jakarta.jms-api-3.1.0.jar",
+          "sha256": "6605e08075ab389c359451c7854808cf4b1575e1ea6317e534e9d4df088096df"
+        }
+      ]
+    },
+    {
+      "name": "kafka-topic",
+      "kind": "sample",
+      "repo": "https://github.com/spring-projects/spring-kafka",
+      "commit": "3b11042aa79159d12618dcaea4739a804d33a575",
+      "files": [
+        "samples/sample-01/src/main/java/com"
+      ],
+      "at": [
+        {
+          "file": "samples/sample-01/src/main/java/com/example/Controller.java",
+          "lines": [
+            28,
+            28
+          ]
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.1.1/spring-context-6.1.1.jar",
+          "sha256": "b46807c32546320560078dddd95f3b2e6a42b7a643830b323f45b0573bdbfaad"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.1/spring-core-6.1.1.jar",
+          "sha256": "a2ef6992edc54d3380ba95c56d86d1baf64afb0eda9296518be21a483318d93f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.1.1/spring-beans-6.1.1.jar",
+          "sha256": "2bca4b8cdeeb81121db76cc423e4d952e251f708e9abc319c8e3f38511c43b86"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.2.0/spring-boot-3.2.0.jar",
+          "sha256": "768ce558b6a998d203666d9647ed60a5ec8a6e0cd4598a6a7f6bdf226ff5e5d6"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-autoconfigure/3.2.0/spring-boot-autoconfigure-3.2.0.jar",
+          "sha256": "c317b3c218da4fa2f1715e06a5c22432f508cfd64dff0d83946c39092e6848a6"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.jar",
+          "sha256": "0818930dc8d7debb403204611691da58e49d42c50b6ffcfdce02dadb7c3c2b6c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.15.3/jackson-annotations-2.15.3.jar",
+          "sha256": "aae865c3d88256d61b11523cb1e88bd48d5b9ad5855fa1fc859504fd2204708a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/kafka/spring-kafka/3.1.0/spring-kafka-3.1.0.jar",
+          "sha256": "d2ea81746d1b431660b4ff2c07ce10d522b67dd8f899e3c2ccc6a7c384d5f7ad"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-messaging/6.1.1/spring-messaging-6.1.1.jar",
+          "sha256": "75f5267ce41228ba30be754681f0cccc4ac2c031b6d50de0634130debe3fd5e4"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.1.1/spring-web-6.1.1.jar",
+          "sha256": "9aead203936fc3508217ca833b58c2ce65d8b8162133dfea5f3e03cbf8be3d26"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/apache/kafka/kafka-clients/3.6.0/kafka-clients-3.6.0.jar",
+          "sha256": "e0704f68b18ebc5478db1194cc32be9388f69d72ce0a83aac21b1d81dff8845c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.15.3/jackson-databind-2.15.3.jar",
+          "sha256": "c3c53333a2172a80678bda1803e39cff45bec6ae3e9c7d4f44a81ec4e2ab18dc"
+        }
+      ]
+    }
+  ]
+}
