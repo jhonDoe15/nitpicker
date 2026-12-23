@@ -454,11 +454,12 @@ on (`--jdk`), and takes PMD's `--suppress-marker` as its own `--suppress-marker`
 as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the reports are read.
 
 - Two engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
-  source folders (`mainSources`): `--rules _XPath,ThreadLocalNeverRemoved,BypassedCollaborator` and `--main-roots`.
+  source folders (`mainSources`): `--rules _XPath,ThreadLocalNeverRemoved,BypassedCollaborator,...` and `--main-roots`.
   Their rows print as `pmd/ThreadLocalNeverRemoved` and `pmd/BypassedCollaborator`. `ThreadLocalNeverRemoved` reads
   every main file of the module before it reports a private or package-private `ThreadLocal` field that is set and
   never removed. `BypassedCollaborator` reports a class that uses an ambient clock, random source, executor, HTTP
-  client or JSON mapper although it is given one. When the engine does not run, neither rule runs: PMD has no
+  client or JSON mapper although it is given one. `HttpClientWithoutBootBuilder` reports an HTTP client that a
+  Spring Boot application builds without the auto-configured builder. When the engine does not run, neither rule runs: PMD has no
   implementation of them.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
   inside `src/java/pmd/xpath/vouched.txt`, which records every XPath function (name/arity), element name,
