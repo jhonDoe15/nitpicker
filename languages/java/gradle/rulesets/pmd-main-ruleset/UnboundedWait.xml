@@ -20,6 +20,8 @@ let $timeouts := ('orTimeout', 'completeOnTimeout'),
              satisfies (every $later in $stages[. << $limit] satisfies $later/@MethodName = $sends) },
     $scope := function($e) { $e/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1] },
     $reassigned := function($e, $name) { exists($scope($e)//AssignmentExpression/*[1][self::VariableAccess][@Name = $name]) },
+    $operands := function($e, $operator, $self) {
+      if ($e[self::InfixExpression][@Operator = $operator]) then $e/* ! $self(., $operator, $self) else $e },
     $reaches := function($statement, $call) {
       some $block in $call/ancestor::Block satisfies $block is $statement/parent::Block }
 return //MethodCall[ArgumentList[@Size = 0]
@@ -46,6 +48,20 @@ return //MethodCall[ArgumentList[@Size = 0]
    return not(exists($name) and exists(ancestor::ForeachStatement[LocalVariableDeclaration//VariableId/@Name = $name]
      [*[2]/descendant-or-self::MethodCall[@MethodName = 'invokeAll']]))]
   [not($bounded(*[1]))]
+  [let $call := ., $name := *[1][self::VariableAccess]/@Name,
+       $checks := ('isDone', 'isCompletedExceptionally', 'isCancelled'),
+       $holds := function($condition) {
+         exists($operands($condition, '&&', $operands)[self::MethodCall][@MethodName = $checks]
+           [*[1][self::VariableAccess][@Name = $name]]) },
+       $guards := function($guarded) { some $node in $guarded/descendant-or-self::* satisfies $node is $call }
+   return not(exists($name) and not($reassigned(., $name))
+     and (exists(ancestor::*[self::IfStatement or self::ConditionalExpression][$holds(*[1])][$guards(*[2])])
+       or exists(ancestor::InfixExpression[@Operator = '&&'][$holds(*[1])][$guards(*[2])])
+       or exists(ancestor::*[parent::Block]/preceding-sibling::IfStatement
+                 [$operands(*[1], '||', $operands)/self::UnaryExpression[@Operator = '!']
+                    /MethodCall[@MethodName = 'isDone'][*[1][self::VariableAccess][@Name = $name]]]
+                 [*[2]/(self::Block/* | self::*)[self::ReturnStatement or self::ThrowStatement
+                    or self::ContinueStatement or self::BreakStatement]])))]
   [let $call := ., $name := *[1][self::VariableAccess]/@Name,
        $declared := $scope(.)//VariableDeclarator[VariableId/@Name = $name]
    return not(exists($name) and count($declared) = 1 and not($reassigned(., $name))
