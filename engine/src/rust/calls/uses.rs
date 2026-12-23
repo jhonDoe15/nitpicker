@@ -1,7 +1,7 @@
-use super::sites::Site;
+use super::sites::{Site, binds};
 use super::values;
 use crate::context::calls::Use;
-use crate::engine::source::{named_children, parent, walk};
+use crate::engine::source::{named_children, parent};
 use tree_sitter::Node;
 
 const DEEPEST_ALIAS: usize = 16;
@@ -36,8 +36,8 @@ fn passed(site: &Site, list: Node, child: Node) -> Use {
     });
     let file = function.and_then(|function| {
         let resolved = site.model.resolve(function)?;
-        let at = site.table.at(&resolved).first()?;
-        Some(site.table.list[*at].function.file.clone())
+        let at = *site.table.at(&resolved, site.unit.root.as_deref()).first()?;
+        Some(site.table.list[at].function.file.clone())
     });
     let others = all.iter().enumerate().filter(|(at, _)| *at != position).map(|(_, it)| values::constant(site, *it));
     Use::Passed {
@@ -65,6 +65,13 @@ impl Walk {
         }
     }
 
+    fn matched(&mut self, binding: bool) {
+        match binding {
+            true => self.uses.push(Use::Opaque),
+            false => self.check(None),
+        }
+    }
+
     fn value(&mut self, site: &Site, child: Node) {
         let Some(above) = parent(child) else { return };
         match above.kind() {
@@ -83,15 +90,12 @@ impl Walk {
                 self.value(site, above);
             }
             "expression_statement" => {
-                let last = named_children(above).last().is_some_and(|it| it.kind() == "if_expression");
-                let tail = !text(site, above).ends_with(';') && !last;
-                if tail {
+                if !text(site, above).ends_with(';') && is_last(above) {
                     self.value(site, above)
                 }
             }
             "block" => {
-                let tail = named_children(above).last().is_some_and(|it| it.id() == child.id());
-                if tail {
+                if is_last(child) {
                     self.block(site, above)
                 }
             }
@@ -102,8 +106,14 @@ impl Walk {
             "if_expression" if is(above, "condition", child) => self.check(None),
             "if_expression" => self.value(site, above),
             "while_expression" if is(above, "condition", child) => self.check(None),
-            "match_expression" if is(above, "value", child) => self.check(None),
-            "let_condition" => self.check(None),
+            "match_expression" if is(above, "value", child) => {
+                let binding = arm_patterns(above).into_iter().any(|it| values::binds_any(site.file, it));
+                self.matched(binding);
+            }
+            "let_condition" => {
+                let pattern = above.child_by_field_name("pattern");
+                self.matched(pattern.is_some_and(|it| values::binds_any(site.file, it)));
+            }
             "unary_expression" if text(site, above).starts_with('!') => self.check(None),
             "binary_expression" => self.binary(site, above, child),
             "return_expression" | "closure_expression" => self.uses.push(Use::Returned),
@@ -145,6 +155,10 @@ impl Walk {
         if text(site, pattern) == "_" {
             return;
         }
+        if declaration.child_by_field_name("alternative").is_some() {
+            self.matched(values::binds_any(site.file, pattern));
+            return;
+        }
         let scope = parent(declaration).filter(|it| it.kind() == "block");
         let (Some(scope), "identifier") = (scope, pattern.kind()) else {
             self.uses.push(Use::Opaque);
@@ -156,21 +170,7 @@ impl Walk {
         }
         self.followed.push(declaration.id());
         let name = text(site, pattern);
-        let (mut references, mut hidden) = (Vec::new(), false);
-        walk(scope, |node| {
-            if node.start_byte() < declaration.end_byte() {
-                return;
-            }
-            if node.kind() == "token_tree" || node.kind() == "string_literal" {
-                hidden |= super::words(text(site, node)).any(|word| word == name);
-            }
-            if node.kind() == "shorthand_field_initializer" {
-                hidden |= text(site, node) == name;
-            }
-            if node.kind() == "identifier" && text(site, node) == name {
-                references.push(node);
-            }
-        });
+        let (references, hidden) = mentions(site, scope, declaration, name);
         if hidden {
             self.uses.push(Use::Opaque);
         }
@@ -178,4 +178,44 @@ impl Walk {
             self.value(site, reference);
         }
     }
+}
+
+fn is_last(node: Node) -> bool {
+    let after = std::iter::successors(node.next_named_sibling(), |it| it.next_named_sibling());
+    after.into_iter().all(|it| it.kind().ends_with("comment"))
+}
+
+fn arm_patterns(matched: Node) -> Vec<Node> {
+    let arms = matched.child_by_field_name("body").map(named_children).unwrap_or_default();
+    arms.into_iter().filter_map(|arm| arm.child_by_field_name("pattern")).collect()
+}
+
+fn word(letter: Option<char>) -> bool {
+    letter.is_some_and(|it| it.is_alphanumeric() || it == '_')
+}
+
+fn mentions<'t>(site: &Site, scope: Node<'t>, declaration: Node, name: &str) -> (Vec<Node<'t>>, bool) {
+    let (mut references, mut hidden) = (Vec::new(), false);
+    let from = declaration.end_byte();
+    let mut cursor = scope.walk();
+    let rebound = scope.named_children(&mut cursor).find(|it| {
+        let pattern = it.child_by_field_name("pattern").filter(|_| it.kind() == "let_declaration");
+        it.start_byte() >= from && pattern.is_some_and(|it| it.kind() == "identifier" && text(site, it) == name)
+    });
+    let rest = &site.file.text[from..rebound.unwrap_or(scope).end_byte()];
+    for (offset, _) in rest.match_indices(name) {
+        if word(rest[..offset].chars().next_back()) || word(rest[offset + name.len()..].chars().next()) {
+            continue;
+        }
+        let start = from + offset;
+        let Some(node) = scope.descendant_for_byte_range(start, start + name.len()) else { continue };
+        let inside = std::iter::successors(Some(node), |at| parent(*at).filter(|it| it.id() != scope.id()));
+        let mut kinds = inside.map(|it| it.kind());
+        hidden |= kinds.any(|kind| matches!(kind, "token_tree" | "string_literal" | "shorthand_field_initializer"));
+        let exact = node.kind() == "identifier" && text(site, node) == name;
+        if exact && !binds(node) && !values::shadowed(site.file, node, name, declaration) {
+            references.push(node);
+        }
+    }
+    (references, hidden)
 }

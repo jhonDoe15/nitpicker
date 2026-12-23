@@ -29,6 +29,10 @@ pub fn constant(site: &Site, expression: Node) -> Option<String> {
     if !matches!(expression.kind(), "identifier" | "scoped_identifier") {
         return None;
     }
+    let text = site.file.text_of(expression);
+    if expression.kind() == "identifier" && visible(site.file, expression, text) {
+        return None;
+    }
     let path = site.model.resolve(expression)?;
     if let Some(value) = site.table.constants.get(&path) {
         return Some(value.clone());
@@ -113,20 +117,54 @@ fn arm_binds(file: &SourceFile, arm: Node, child: Node, name: &str) -> bool {
     bare.into_iter().any(|part| pattern_binds(file, part, name))
 }
 
+pub fn binds_any(file: &SourceFile, pattern: Node) -> bool {
+    let mut names = Vec::new();
+    walk(pattern, |leaf| {
+        if matches!(leaf.kind(), "identifier" | "shorthand_field_identifier") {
+            names.push(file.text_of(leaf));
+        }
+    });
+    let lower = |name: &&str| !name.starts_with(char::is_uppercase);
+    names.into_iter().filter(lower).any(|name| pattern_binds(file, pattern, name))
+}
+
 pub fn visible(file: &SourceFile, node: Node, name: &str) -> bool {
+    bound(file, node, name, None)
+}
+
+pub fn shadowed(file: &SourceFile, node: Node, name: &str, declaration: Node) -> bool {
+    bound(file, node, name, Some(declaration))
+}
+
+fn declares(file: &SourceFile, statement: Node, name: &str, before: usize, after: usize) -> bool {
+    match statement.kind() {
+        "let_declaration" => {
+            let between = statement.start_byte() >= after && statement.end_byte() <= before;
+            between && field_binds(file, statement, "pattern", name)
+        }
+        "const_item" | "static_item" => {
+            statement.child_by_field_name("name").is_some_and(|it| file.text_of(it) == name)
+        }
+        _ => false,
+    }
+}
+
+fn bound(file: &SourceFile, node: Node, name: &str, declaration: Option<Node>) -> bool {
+    let scope = declaration.and_then(parent).map(|it| it.id());
     let mut child = node;
     while let Some(at) = parent(child) {
         let body = |field| at.child_by_field_name(field).is_some_and(|it| it.id() == child.id());
+        let outermost = scope == Some(at.id());
+        let after = declaration.filter(|_| outermost).map_or(0, |it| it.end_byte());
         let bound = match at.kind() {
-            "block" => named_children(at).into_iter().any(|statement| {
-                statement.kind() == "let_declaration"
-                    && statement.end_byte() <= child.start_byte()
-                    && field_binds(file, statement, "pattern", name)
-            }),
+            "block" => {
+                let mut cursor = at.walk();
+                let mut statements = at.named_children(&mut cursor);
+                statements.any(|statement| declares(file, statement, name, child.start_byte(), after))
+            }
             "match_arm" => arm_binds(file, at, child, name),
-            "if_expression" | "while_expression" => at.child_by_field_name("condition").is_some_and(|condition| {
-                condition.id() != child.id() && conditions_bind(file, condition, child.start_byte(), name)
-            }),
+            "if_expression" => body("consequence") && condition_of(file, at, child, name),
+            "while_expression" => body("body") && condition_of(file, at, child, name),
             "let_chain" => conditions_bind(file, at, child.start_byte(), name),
             "for_expression" => body("body") && field_binds(file, at, "pattern", name),
             "closure_expression" => body("body") && field_binds(file, at, "parameters", name),
@@ -137,10 +175,14 @@ pub fn visible(file: &SourceFile, node: Node, name: &str) -> bool {
             }
             _ => false,
         };
-        if bound {
-            return true;
+        if bound || outermost {
+            return bound;
         }
         child = at;
     }
     false
+}
+
+fn condition_of(file: &SourceFile, at: Node, child: Node, name: &str) -> bool {
+    at.child_by_field_name("condition").is_some_and(|it| conditions_bind(file, it, child.start_byte(), name))
 }

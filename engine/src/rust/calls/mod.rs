@@ -29,6 +29,7 @@ pub struct Unit {
     pub relative: String,
     pub path: PathBuf,
     pub module: Option<String>,
+    pub root: Option<String>,
     pub test: bool,
 }
 
@@ -42,10 +43,12 @@ fn parse(path: &PathBuf) -> Option<SourceFile> {
         .filter(|file| !Rust.broken(file))
 }
 
-fn module_of(path: &Path) -> Option<String> {
-    let name = crate::rust::crates::module_name(path)?;
-    let (Some(open), Some(close)) = (name.find('['), name.find(']')) else { return Some(name) };
-    Some(format!("{}{}", &name[..open], &name[close + 1..]))
+fn module_of(path: &Path) -> (Option<String>, Option<String>) {
+    let Some(name) = crate::rust::crates::module_name(path).filter(|_| crate::rust::crates::located(path)) else {
+        return (None, None);
+    };
+    let (Some(open), Some(close)) = (name.find('['), name.find(']')) else { return (Some(name), None) };
+    (Some(format!("{}{}", &name[..open], &name[close + 1..])), Some(name[open + 1..close].to_string()))
 }
 
 fn units(request: &Request) -> Vec<Unit> {
@@ -56,11 +59,10 @@ fn units(request: &Request) -> Vec<Unit> {
         .files
         .par_iter()
         .zip(paths)
-        .map(|(relative, path)| Unit {
-            relative: relative.clone(),
-            module: module_of(&path),
-            test: listed.contains(relative.as_str()) || tested.holds(&path),
-            path,
+        .map(|(relative, path)| {
+            let (module, root) = module_of(&path);
+            let test = listed.contains(relative.as_str()) || tested.holds(&path);
+            Unit { relative: relative.clone(), module, root, test, path }
         })
         .collect()
 }

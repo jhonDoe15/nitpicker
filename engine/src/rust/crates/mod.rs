@@ -36,6 +36,11 @@ pub(in crate::rust) use resolve::Cache;
 
 use std::path::{Component, Path, PathBuf};
 
+pub fn located(file: &Path) -> bool {
+    let file = normal(file);
+    manifest::of(&file).is_some_and(|package| package.home_of(&file).is_some())
+}
+
 pub fn module_name(file: &Path) -> Option<String> {
     let file = normal(file);
     let package = manifest::of(&file)?;

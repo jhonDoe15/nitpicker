@@ -739,18 +739,25 @@ Modules and `use` paths are read from the sources and `Cargo.toml`; nothing is c
 - `functions`: free functions of modules. Methods and associated functions are not listed, and neither is a function
   declared inside another function. `exported` is any `pub`, `asynchronous` an `async fn`, `catch` always `null`.
 - `uses`: a `?` is a `method` named `?`, followed by what happens to the value. A block's last expression takes the
-  block's use; in a function body it is `returned`.
+  block's use; in a function body it is `returned`. A `match`, `if let` or `let ... else` that binds part of the
+  value is `opaque`; one that binds nothing is a `check`.
 - `incomplete` reasons: `annotated` (any attribute but lint, `cfg`, `inline`, documentation and similar), `called from
   outside Rust`, `called by a framework or tool` (`main` of a crate root and `--entries`), `published`, `its module is
   not found`, `declared more than once`, `used as a value`, `named in a string` (in an attribute), `named in a macro`,
   `named in another file`, `named by a file that was not read`, `a use of it does not resolve` and `only tests call
   it`.
 - `library`: calls by path into crates outside the sources: `package` is the crate, `member` the rest of the path and
-  `constructs` a tuple struct or variant. Method calls are not listed.
+  `constructs` a tuple struct or variant. Method calls are not listed, and neither are calls into path
+  dependencies.
 - Calls written in the arguments of the usual expression macros (`assert!`, `format!`, `vec!`, `matches!` and the
   like) are read, with literal `args` only and `uses` `opaque`. A function named in another macro is incomplete.
 
-Known limits: code a procedural or declarative macro writes is not seen.
+Functions of the same name in separate crates of a package are kept apart. A file that no module declaration reaches
+has no known module, and a path into a crate or module the model cannot place leaves the functions of that name
+incomplete.
+
+Known limits: code a procedural or declarative macro writes is not seen, and the time grows with the square of the
+statements in one function, so generated functions with thousands of them take tens of seconds.
 
 `evals/rule-proof/call-sites/oracle-rust.mts <project> <facts> <lsif>` checks the answers against the references of
 `rust-analyzer lsif <project>`.

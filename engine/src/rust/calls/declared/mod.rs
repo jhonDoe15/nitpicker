@@ -1,9 +1,7 @@
-use super::sites::Found;
 use super::{Request, Unit};
-use crate::context::calls::{Facts, Function, Parameter, ReturnType};
+use crate::context::calls::{Function, Parameter, ReturnType};
 use crate::engine::source::{SourceFile, named_children, parent, walk};
 use crate::rust::crates::Model;
-use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
 const HARMLESS: &[&str] = &[
@@ -22,52 +20,19 @@ const HARMLESS: &[&str] = &[
     "warn",
 ];
 
-pub struct Declared {
-    pub path: Option<String>,
-    pub name: String,
-    pub function: Function,
-}
+mod table;
+
+pub use table::{Declared, Table, link, table};
 
 #[derive(Default)]
 pub struct Items {
     functions: Vec<Declared>,
-    constants: Vec<(String, String)>,
+    constants: Vec<(String, Option<String>)>,
     variants: Vec<String>,
     nested: Vec<String>,
     aliases: Vec<(String, String)>,
     types: Vec<String>,
     reexports: Vec<(String, String)>,
-}
-
-#[derive(Default)]
-pub struct Table {
-    pub list: Vec<Declared>,
-    paths: HashMap<String, Vec<usize>>,
-    named: HashMap<String, Vec<usize>>,
-    pub names: HashSet<String>,
-    pub constants: HashMap<String, String>,
-    pub variants: HashSet<String>,
-    reexports: HashMap<String, String>,
-}
-
-const LONGEST_CHAIN: usize = 8;
-
-impl Table {
-    pub fn at(&self, path: &str) -> &[usize] {
-        let mut path = path;
-        for _ in 0..LONGEST_CHAIN {
-            if let Some(found) = self.paths.get(path) {
-                return found;
-            }
-            let Some(next) = self.reexports.get(path) else { break };
-            path = next;
-        }
-        &[]
-    }
-
-    pub fn named(&self, name: &str) -> &[usize] {
-        self.named.get(name).map_or(&[], Vec::as_slice)
-    }
 }
 
 struct Reader<'a> {
@@ -146,7 +111,8 @@ impl Reader<'_> {
             calls: Vec::new(),
         };
         let path = module.map(|module| format!("{module}::{name}"));
-        self.items.functions.push(Declared { path, name, function });
+        let root = self.unit.root.clone();
+        self.items.functions.push(Declared { path, root, name, function });
     }
 
     fn variants(&mut self, item: Node, module: &str) {
@@ -183,7 +149,7 @@ impl Reader<'_> {
                 "const_item" => {
                     let value =
                         item.child_by_field_name("value").and_then(|value| super::values::literal(self.file, value));
-                    if let (Some(module), Some(name), Some(value)) = (module, self.name(item), value) {
+                    if let (Some(module), Some(name)) = (module, self.name(item)) {
                         self.items.constants.push((format!("{module}::{name}"), value));
                     }
                 }
@@ -220,74 +186,4 @@ pub fn of(request: &Request, unit: &Unit, file: &SourceFile) -> Items {
         _ => {}
     });
     items
-}
-
-pub fn table(found: Vec<Items>) -> Table {
-    let mut table = Table::default();
-    let (mut nested, mut aliases) = (HashSet::new(), Vec::new());
-    let mut types: HashMap<String, usize> = HashMap::new();
-    for items in found {
-        table.list.extend(items.functions);
-        table.constants.extend(items.constants);
-        table.variants.extend(items.variants);
-        nested.extend(items.nested);
-        table.reexports.extend(items.reexports);
-        aliases.extend(items.aliases);
-        for name in items.types {
-            *types.entry(name).or_insert(0) += 1;
-        }
-    }
-    for (at, declared) in table.list.iter_mut().enumerate() {
-        if let Some(path) = &declared.path {
-            table.paths.entry(path.clone()).or_default().push(at);
-        }
-        table.named.entry(declared.name.clone()).or_default().push(at);
-        table.names.insert(declared.name.clone());
-        if let Some(kind) = &mut declared.function.return_type {
-            let bare = kind.text.split('<').next().unwrap_or_default().rsplit("::").next().unwrap_or_default();
-            kind.shared = types.get(bare).is_some_and(|times| *times > 1);
-        }
-    }
-    for at in table.paths.values().filter(|same| same.len() > 1).flatten() {
-        table.list[*at].function.incomplete.get_or_insert_with(|| "declared more than once".to_string());
-    }
-    for declared in table.list.iter_mut().filter(|declared| nested.contains(&declared.name)) {
-        declared.function.incomplete.get_or_insert_with(|| "declared more than once".to_string());
-    }
-    for (original, alias) in aliases {
-        if table.named.contains_key(&original) {
-            table.names.insert(alias);
-        }
-    }
-    table
-}
-
-pub fn link(table: Table, found: Vec<Found>, mentioned: &HashMap<String, &'static str>) -> Facts {
-    let mut list = table.list;
-    let mut library = Vec::new();
-    let mut refused: Vec<Option<&'static str>> = vec![None; list.len()];
-    for one in found {
-        library.extend(one.library);
-        for (at, call) in one.calls {
-            list[at].function.calls.push(call);
-        }
-        for (at, reason) in one.refused {
-            refused[at] = Some(refused[at].map_or(reason, |known| known.min(reason)));
-        }
-    }
-    let functions = list
-        .into_iter()
-        .enumerate()
-        .map(|(at, declared)| {
-            let mut function = declared.function;
-            let other = mentioned.get(&declared.name).copied().or(refused[at]);
-            function.incomplete = function.incomplete.or_else(|| other.map(String::from));
-            let tests_only = !function.calls.is_empty() && function.calls.iter().all(|call| call.test);
-            if function.incomplete.is_none() && tests_only {
-                function.incomplete = Some("only tests call it".to_string());
-            }
-            function
-        })
-        .collect();
-    Facts { functions, library }
 }
