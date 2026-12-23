@@ -42,7 +42,7 @@ fn group(members: &[&Row], reach: &Reach) -> Group {
             })
             .collect();
         let everyone = answers.iter().all(|call| matches!(call.answer, Answer::Yes { .. }));
-        if everyone && shared.is_none() {
+        if everyone && exact && shared.is_none() {
             shared = Some(helper.id.clone());
         }
         calls.extend(answers);

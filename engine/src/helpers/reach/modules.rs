@@ -37,9 +37,60 @@ fn inside(dir: &str, path: &str) -> String {
     if dir.is_empty() { path.to_string() } else { format!("{dir}/{path}") }
 }
 
+const BUILTINS: &[&str] = &[
+    "assert",
+    "async_hooks",
+    "buffer",
+    "child_process",
+    "cluster",
+    "console",
+    "constants",
+    "crypto",
+    "dgram",
+    "diagnostics_channel",
+    "dns",
+    "domain",
+    "events",
+    "fs",
+    "http",
+    "http2",
+    "https",
+    "inspector",
+    "module",
+    "net",
+    "os",
+    "path",
+    "perf_hooks",
+    "process",
+    "punycode",
+    "querystring",
+    "readline",
+    "repl",
+    "stream",
+    "string_decoder",
+    "sys",
+    "timers",
+    "tls",
+    "trace_events",
+    "tty",
+    "url",
+    "util",
+    "v8",
+    "vm",
+    "wasi",
+    "worker_threads",
+    "zlib",
+];
+
+fn package_name(specifier: &str) -> &str {
+    let scoped = usize::from(specifier.starts_with('@'));
+    specifier.match_indices('/').nth(scoped).map_or(specifier, |(at, _)| &specifier[..at])
+}
+
 fn entries(dir: &str, manifest: &Value) -> Vec<String> {
     let exports = &manifest["exports"];
-    let written = exports.as_str().or_else(|| exports["."].as_str()).or_else(|| manifest["main"].as_str());
+    let written = exports.as_str().or_else(|| exports["."].as_str());
+    let written = written.or_else(|| manifest["main"].as_str().filter(|_| exports.is_null()));
     written.map(|path| inside(dir, path)).into_iter().collect()
 }
 
@@ -47,6 +98,7 @@ fn package(project: &Path, dir: &str) -> Option<Module> {
     let manifest = json(&project.join(inside(dir, "package.json")))?;
     let mut dependencies = keys(&manifest, "dependencies");
     dependencies.extend(keys(&manifest, "peerDependencies"));
+    dependencies.extend(keys(&manifest, "optionalDependencies"));
     let config = std::fs::read_to_string(project.join(inside(dir, "tsconfig.json"))).unwrap_or_default();
     let mapped = config.contains("\"paths\"") || config.contains("\"baseUrl\"") || config.contains("\"extends\"");
     let mut aliases: Vec<String> = keys(&manifest, "imports").into_iter().collect();
@@ -109,10 +161,23 @@ impl Modules {
     }
 
     pub fn owner(&self, file: &str) -> Option<&Module> {
-        let holds = |module: &&Module| {
+        self.holders(file).max_by_key(|module| module.dir.len())
+    }
+
+    fn holders<'m, 'f>(&'m self, file: &'f str) -> impl Iterator<Item = &'m Module> + use<'m, 'f> {
+        self.0.iter().filter(move |module| {
             module.dir.is_empty() || file.strip_prefix(&module.dir).is_some_and(|rest| rest.starts_with('/'))
-        };
-        self.0.iter().filter(holds).max_by_key(|module| module.dir.len())
+        })
+    }
+
+    pub fn external(&self, file: &str, specifier: &str) -> bool {
+        if specifier.starts_with("node:") || BUILTINS.contains(&package_name(specifier)) {
+            return true;
+        }
+        let name = package_name(specifier);
+        let own = self.owner(file).is_some_and(|module| module.name == name);
+        let declared = |module: &Module| module.dependencies.contains(name) || module.dev_dependencies.contains(name);
+        !own && !self.aliased(file, specifier) && self.holders(file).any(declared)
     }
 
     pub fn aliased(&self, file: &str, specifier: &str) -> bool {
@@ -126,17 +191,28 @@ impl Modules {
     }
 
     pub fn depends(&self, from: &Module, on: &str) -> bool {
-        let mut pending: Vec<&str> = from.dependencies.iter().map(String::as_str).collect();
+        self.follows(from, on, false)
+    }
+
+    pub fn loops(&self, from: &Module, on: &str) -> bool {
+        self.follows(from, on, true)
+    }
+
+    fn follows(&self, from: &Module, on: &str, development: bool) -> bool {
+        let listed = |module: &Module| -> Vec<String> {
+            let extra = module.dev_dependencies.iter().filter(|_| development);
+            module.dependencies.iter().chain(extra).cloned().collect()
+        };
+        let mut pending = listed(from);
         let mut seen = BTreeSet::new();
         while let Some(name) = pending.pop() {
             if name == on {
                 return true;
             }
-            if !seen.insert(name) {
-                continue;
-            }
             let next = self.0.iter().find(|module| module.name == name);
-            pending.extend(next.into_iter().flat_map(|module| module.dependencies.iter().map(String::as_str)));
+            if seen.insert(name) {
+                pending.extend(next.into_iter().flat_map(listed));
+            }
         }
         false
     }

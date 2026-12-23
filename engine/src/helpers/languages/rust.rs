@@ -3,7 +3,7 @@ use crate::engine::Language;
 use crate::engine::source::{SourceFile, named_children, walk};
 use crate::helpers::{Declared, Source, Traits, Visibility};
 use crate::rust::{Rust, is_test};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
 fn attributes<'f>(file: &'f SourceFile, item: Node) -> Vec<&'f str> {
@@ -65,30 +65,41 @@ fn absolute(path: &str, module: &str) -> String {
     }
 }
 
-fn declared(file: &SourceFile, item: Node, unit: String, test_file: bool) -> Option<Declared> {
-    let name = file.text_of(item.child_by_field_name("name")?).to_string();
+fn public(file: &SourceFile, item: Node) -> Option<Visibility> {
     let written = named_children(item).into_iter().find(|child| child.kind() == "visibility_modifier");
-    let mut visibility = match written.map(|node| file.text_of(node)) {
-        Some("pub") => Visibility::Public,
-        Some("pub(crate)") => Visibility::Package,
-        Some(_) => Visibility::Restricted,
-        None => Visibility::File,
-    };
-    let (mut test, mut variant, mut instance, mut owner) = (test_file, false, false, Vec::new());
+    written.map(|node| match file.text_of(node) {
+        "pub" => Visibility::Public,
+        "pub(crate)" => Visibility::Package,
+        _ => Visibility::Restricted,
+    })
+}
+
+fn conditional(marks: &[&str]) -> bool {
+    marks.iter().any(|mark| mark.contains("cfg") && !mark.contains("test"))
+}
+
+fn declared(file: &SourceFile, item: Node, unit: String, seen: &Seen) -> Option<Declared> {
+    let name = file.text_of(item.child_by_field_name("name")?).to_string();
+    let mut visibility = public(file, item).unwrap_or(Visibility::File);
+    let (mut test, mut variant, mut instance, mut owner) = (seen.test_file, false, false, Vec::new());
+    let mut hidden = false;
     let mut at = Some(item);
     while let Some(node) = at {
         let marks = attributes(file, node);
         test |= is_test(&marks);
-        variant |= marks.iter().any(|mark| mark.contains("cfg") && !mark.contains("test"));
+        variant |= conditional(&marks);
         match node.kind() {
             "impl_item" => {
                 instance |= node.child_by_field_name("trait").is_some();
-                owner.extend(node.child_by_field_name("type").map(|kind| file.text_of(kind)));
+                let kind = node.child_by_field_name("type").map(|kind| file.text_of(kind));
+                hidden |= kind.is_some_and(|kind| !seen.public_types.contains(kind.split('<').next().unwrap_or(kind)));
+                owner.extend(kind);
             }
             "trait_item" => instance = true,
             "mod_item" => {
                 owner.extend(node.child_by_field_name("name").map(|name| file.text_of(name)));
-                if !named_children(node).iter().any(|child| child.kind() == "visibility_modifier") {
+                if public(file, node).is_none() {
+                    hidden |= visibility != Visibility::Public;
                     visibility = Visibility::File;
                 }
             }
@@ -96,6 +107,9 @@ fn declared(file: &SourceFile, item: Node, unit: String, test_file: bool) -> Opt
             _ => {}
         }
         at = crate::engine::source::parent(node);
+    }
+    if hidden {
+        visibility = Visibility::Restricted;
     }
     let parameters = item.child_by_field_name("parameters")?;
     instance |= named_children(parameters).iter().any(|child| child.kind() == "self_parameter");
@@ -105,6 +119,7 @@ fn declared(file: &SourceFile, item: Node, unit: String, test_file: bool) -> Opt
         test,
         variant,
         instance,
+        generator: false,
         generic: item.child_by_field_name("type_parameters").is_some(),
         is_async: head.split_whitespace().any(|word| word == "async"),
         wired: !attributes(file, item).iter().all(|mark| {
@@ -119,7 +134,28 @@ fn declared(file: &SourceFile, item: Node, unit: String, test_file: bool) -> Opt
     };
     let owner = (!owner.is_empty()).then(|| owner.join("::"));
     let line = item.start_position().row as u32 + 1;
-    Some(Declared { unit, line, name, visibility, exported_as: Vec::new(), owner, traits })
+    Some(Declared { unit, line, name, visibility, exported_as: Vec::new(), owner, traits, extra: String::new() })
+}
+
+struct Seen {
+    test_file: bool,
+    public_types: HashSet<String>,
+}
+
+fn private_methods(file: &SourceFile, item: Node) -> Vec<String> {
+    let private = |named: &str| {
+        let traits = |node: &Node| node.kind() == "trait_item" && public(file, *node) != Some(Visibility::Public);
+        let mut siblings = crate::engine::source::parent(item).map(named_children).unwrap_or_default().into_iter();
+        siblings
+            .any(|node| traits(&node) && node.child_by_field_name("name").is_some_and(|it| file.text_of(it) == named))
+    };
+    let hidden = match item.kind() {
+        "trait_item" => public(file, item) != Some(Visibility::Public),
+        _ => item.child_by_field_name("trait").is_some_and(|found| private(file.text_of(found))),
+    };
+    let Some(body) = item.child_by_field_name("body").filter(|_| hidden) else { return Vec::new() };
+    let methods = named_children(body).into_iter().filter(|child| child.kind().starts_with("function"));
+    methods.filter_map(|method| method.child_by_field_name("name")).map(|name| file.text_of(name).to_string()).collect()
 }
 
 pub fn read(listing: &Listing, name: &str, text: &str) -> Result<Source, String> {
@@ -129,42 +165,43 @@ pub fn read(listing: &Listing, name: &str, text: &str) -> Result<Source, String>
         return Err("syntax error".to_string());
     }
     let module = crate::rust::crates::module_name(&path).unwrap_or_else(|| name.trim_end_matches(".rs").to_string());
-    let mut source =
-        Source { file: name.to_string(), text: text.to_string(), space: module.clone(), ..Source::default() };
+    let test_file = name.starts_with("tests/") || name.contains("/tests/") || name.contains("/benches/");
+    let mut source = Source {
+        file: name.to_string(),
+        text: text.to_string(),
+        space: module.clone(),
+        language: "rust",
+        test: test_file,
+        ..Source::default()
+    };
+    let mut seen = Seen { test_file, public_types: HashSet::new() };
     let mut functions = Vec::new();
     walk(file.tree.root_node(), |node| match node.kind() {
-        "mod_item" if node.child_by_field_name("body").is_none() => {
-            let open = named_children(node).into_iter().find(|child| child.kind() == "visibility_modifier");
+        "mod_item" => {
             if let Some(found) = node.child_by_field_name("name") {
-                let public = open.is_some_and(|written| matches!(file.text_of(written), "pub" | "pub(crate)"));
-                source.modules.insert(file.text_of(found).to_string(), public);
+                let written = public(&file, node).unwrap_or(Visibility::File);
+                if !conditional(&attributes(&file, node)) {
+                    source.modules.insert(file.text_of(found).to_string(), written);
+                }
             }
         }
         "use_declaration" => uses(&file, node, "", &mut source),
         "function_item" => functions.push(node),
-        "const_item" | "static_item" | "struct_item" | "enum_item" | "type_item" | "function_signature_item" => {
-            if let Some(found) = node.child_by_field_name("name") {
-                let named = file.text_of(found).to_string();
-                source.origins.insert(named.clone(), format!("{module}::{named}"));
-            }
+        "struct_item" | "enum_item" | "union_item" => {
+            let found = node.child_by_field_name("name").filter(|_| public(&file, node) == Some(Visibility::Public));
+            seen.public_types.extend(found.map(|found| file.text_of(found).to_string()));
         }
+        "impl_item" | "trait_item" => source.members.extend(private_methods(&file, node)),
         _ => {}
     });
-    for function in &functions {
-        if let Some(found) = function.child_by_field_name("name") {
-            let named = file.text_of(found).to_string();
-            source.origins.entry(named.clone()).or_insert_with(|| format!("{module}::{named}"));
-        }
-    }
     for origin in source.origins.values_mut() {
         *origin = absolute(origin, &module);
     }
-    let test_file = name.starts_with("tests/") || name.contains("/tests/") || name.contains("/benches/");
     let starts: HashMap<u32, Node> =
         functions.into_iter().map(|function| (function.start_position().row as u32 + 1, function)).collect();
     for unit in crate::rust::units::units(&file, name) {
         let found = unit.start.and_then(|start| starts.get(&start));
-        match found.and_then(|function| declared(&file, *function, unit.name.clone(), test_file)) {
+        match found.and_then(|function| declared(&file, *function, unit.name.clone(), &seen)) {
             Some(declared) => source.units.push((unit, declared)),
             None => source.others.push(unit),
         }

@@ -1,15 +1,13 @@
 mod patterns;
+mod safety;
 
 use super::row::{BodyShape, canonical};
 use super::{Answer, Index, Reach, Row, Source, Visibility};
-use crate::near::tree::{Node, Tree, contains, pre_order, same_tree};
+use crate::near::tree::{Node, Tree, pre_order, same_tree};
 use crate::near::units::Unit;
 use patterns::{Candidates, Patterns, found_at};
 use serde::Serialize;
 use std::collections::HashMap;
-
-const LONGEST: usize = 2;
-const EFFECTS: &[&str] = &["call", "new", "assign", "update"];
 
 #[derive(Serialize)]
 pub struct Argument {
@@ -38,7 +36,7 @@ pub struct Match {
 
 pub struct Pattern<'r> {
     pub row: &'r Row,
-    pub statements: Vec<Tree>,
+    pub expression: Tree,
     callers: usize,
 }
 
@@ -68,7 +66,8 @@ fn unify(pattern: &Tree, found: &Tree, names: &[String], bindings: &mut Bindings
         let Some(other) = found.value.as_deref().filter(|_| found.is_bound()) else { return false };
         return bindings.locals.entry(name.to_string()).or_insert_with(|| other.to_string()) == other;
     }
-    pattern.kind == found.kind
+    !(pattern.is("name") && found.is_bound())
+        && pattern.kind == found.kind
         && pattern.value == found.value
         && pattern.literal == found.literal
         && pattern.children.len() == found.children.len()
@@ -86,9 +85,14 @@ fn callers(index: &Index, row: &Row) -> usize {
     };
     let calls = |source: &&Source| match index.language.as_str() {
         "typescript" => source.origins.values().any(|origin| spelled.contains(origin)),
-        _ => spelled.iter().any(|call| source.text.contains(call.as_str())),
+        _ => spelled.iter().any(|call| mentions(&source.text, call)),
     };
     index.sources.iter().filter(|source| source.file != row.file).filter(calls).count()
+}
+
+fn mentions(text: &str, call: &str) -> bool {
+    let joins = |letter: char| letter.is_alphanumeric() || letter == '_';
+    text.match_indices(call).any(|(at, _)| !text[..at].chars().next_back().is_some_and(joins))
 }
 
 fn reads(node: &Node) -> usize {
@@ -104,21 +108,22 @@ fn reads(node: &Node) -> usize {
 }
 
 fn pattern<'r>(index: &Index, row: &'r Row) -> Option<Pattern<'r>> {
-    let skipped = row.traits.test || row.traits.generated || row.traits.identity || row.traits.instance;
-    let statements = &row.tree.children;
+    let traits = &row.traits;
+    let skipped = traits.test || traits.generated || traits.identity || traits.instance;
     if skipped
+        || traits.is_async
+        || traits.generator
         || row.shape != BodyShape::Logic
         || !row.distinct
         || reads(&row.tree) + row.operations < 2
-        || statements.len() > LONGEST
     {
         return None;
     }
-    let statements = match statements.as_slice() {
-        [only] if only.is("return") || only.is("evaluate") => vec![only.child(0).clone()],
-        other => other.to_vec(),
-    };
-    Some(Pattern { row, statements, callers: callers(index, row) })
+    let [only] = row.tree.children.as_slice() else { return None };
+    if !(only.is("return") || only.is("evaluate")) || !safety::replaceable(only.child(0)) {
+        return None;
+    }
+    Some(Pattern { row, expression: only.child(0).clone(), callers: callers(index, row) })
 }
 
 fn declared_types(tree: &Tree) -> HashMap<String, String> {
@@ -133,7 +138,6 @@ fn declared_types(tree: &Tree) -> HashMap<String, String> {
 }
 
 fn argument(name: &str, expected: Option<&String>, found: &Tree, types: &HashMap<String, String>) -> Argument {
-    let effect = |node: &Tree| EFFECTS.contains(&&*node.kind);
     let kind = found.value.as_deref().filter(|_| found.is_bound()).and_then(|local| types.get(local)).cloned();
     let fits = expected.zip(kind.as_ref()).map(|(expected, kind)| expected == kind);
     Argument {
@@ -141,7 +145,7 @@ fn argument(name: &str, expected: Option<&String>, found: &Tree, types: &HashMap
         parameter: name.to_string(),
         text: found.text.as_ref().or(found.value.as_ref()).map(|text| text.to_string()),
         kind,
-        pure: !contains(found, &effect, &|_| false),
+        pure: false,
     }
 }
 
@@ -150,29 +154,29 @@ struct Site<'a> {
     types: HashMap<String, String>,
 }
 
-fn try_at(site: &Site, window: &[Tree], pattern: &Pattern, reach: &Reach) -> Option<Match> {
+fn try_at(site: &Site, node: &Tree, pattern: &Pattern, reach: &Reach) -> Option<Match> {
     let mut bindings = Bindings::default();
     let names = &pattern.row.names;
-    let all = pattern.statements.iter().zip(window).all(|(one, other)| unify(one, other, names, &mut bindings));
-    if !all || bindings.holes.len() != names.len() {
+    if !unify(&pattern.expression, node, names, &mut bindings) || bindings.holes.len() != names.len() {
         return None;
     }
+    let places = safety::places(&pattern.expression, names);
     let arguments = names
         .iter()
         .enumerate()
         .map(|(hole, name)| {
             let expected = pattern.row.parameters.get(hole).and_then(Option::as_ref);
-            argument(name, expected, &bindings.holes[&hole], &site.types)
+            let found = &bindings.holes[&hole];
+            let pure = safety::movable(found, places[hole]);
+            Argument { pure, ..argument(name, expected, found, &site.types) }
         })
         .collect();
     let ordered = bindings.order.iter().copied().eq(0..names.len());
-    let first: &Node = &window[0];
-    let last: &Node = &window[window.len() - 1];
     Some(Match {
         helper: pattern.row.id.clone(),
         file: site.source.file.clone(),
-        line: first.start?,
-        end: last.end?,
+        line: node.start?,
+        end: node.end?,
         arguments,
         ordered,
         callers: pattern.callers,
@@ -182,16 +186,8 @@ fn try_at(site: &Site, window: &[Tree], pattern: &Pattern, reach: &Reach) -> Opt
 }
 
 fn search(site: &Site, node: &Tree, patterns: &Candidates, reach: &Reach, found: &mut Vec<Match>) {
-    for pattern in found_at(&patterns.expressions, node) {
-        found.extend(try_at(site, std::slice::from_ref(node), pattern, reach));
-    }
-    if node.is("block") {
-        for (at, head) in node.children.iter().enumerate() {
-            for pattern in found_at(&patterns.statements, head) {
-                let window = node.children.get(at..at + pattern.statements.len());
-                found.extend(window.and_then(|window| try_at(site, window, pattern, reach)));
-            }
-        }
+    for pattern in found_at(patterns, node) {
+        found.extend(try_at(site, node, pattern, reach));
     }
     for child in &node.children {
         search(site, child, patterns, reach, found);

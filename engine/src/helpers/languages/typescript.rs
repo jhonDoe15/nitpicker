@@ -1,46 +1,15 @@
+mod exports;
+mod links;
+mod resolve;
+
 use super::Listing;
-use crate::helpers::{Declared, Reexport, Source, Traits, Visibility};
+use crate::helpers::{Declared, Source, Traits, Visibility};
 use crate::typescript::structure::reuse::definitions::{self, Declared as Top};
-use crate::typescript::structure::reuse::{FileFacts, file_facts};
+use crate::typescript::structure::reuse::file_facts;
 use crate::typescript::{ParsedFile, with_tokens};
-use oxc_ast::ast::{BindingPattern, ClassElement, Expression, Function, TSType, TSTypeName};
+use oxc_ast::ast::{BindingPattern, ClassElement, Expression, Function, TSAccessibility, TSType, TSTypeName};
 use oxc_span::GetSpan;
 use std::collections::HashMap;
-
-const EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
-const SWAPPED: &[(&str, &str)] = &[(".js", ".ts"), (".jsx", ".tsx"), (".mjs", ".mts"), (".cjs", ".cts")];
-
-fn joined(folder: &str, specifier: &str) -> Option<String> {
-    let mut parts: Vec<&str> = folder.split('/').filter(|part| !part.is_empty()).collect();
-    for part in specifier.split('/') {
-        match part {
-            "." | "" => {}
-            ".." => {
-                parts.pop()?;
-            }
-            other => parts.push(other),
-        }
-    }
-    Some(parts.join("/"))
-}
-
-pub fn resolve(listing: &Listing, from: &str, specifier: &str) -> Option<String> {
-    let folder = from.rsplit_once('/').map_or("", |(folder, _)| folder);
-    let base = joined(folder, specifier)?;
-    let swapped =
-        SWAPPED.iter().filter_map(|(written, real)| base.strip_suffix(written).map(|stem| format!("{stem}{real}")));
-    let extended = EXTENSIONS.iter().map(|extension| format!("{base}.{extension}"));
-    let indexed = EXTENSIONS.iter().map(|extension| format!("{base}/index.{extension}"));
-    std::iter::once(base.clone())
-        .chain(swapped)
-        .chain(extended)
-        .chain(indexed)
-        .find(|candidate| listing.files.contains(candidate.as_str()))
-}
-
-fn relative(specifier: &str) -> bool {
-    specifier == "." || specifier == ".." || specifier.starts_with("./") || specifier.starts_with("../")
-}
 
 fn test_file(name: &str) -> bool {
     let folders = ["/test/", "/tests/", "/__tests__/", "/__mocks__/", "/e2e/", "/fixtures/"];
@@ -72,7 +41,8 @@ impl Found<'_> {
         let visibility = if exported_as.is_empty() { Visibility::File } else { Visibility::Public };
         let line = self.file.lines.line(start);
         let owner = unit.rsplit_once('.').map(|(owner, _)| owner.to_string());
-        self.declared.push(Declared { unit, line, name: name.to_string(), visibility, exported_as, owner, traits });
+        let (name, extra) = (name.to_string(), String::new());
+        self.declared.push(Declared { unit, line, name, visibility, exported_as, owner, traits, extra });
     }
 
     fn traits(&self, generic: bool, is_async: bool, result: Option<&TSType>) -> Traits {
@@ -89,6 +59,7 @@ impl Found<'_> {
     fn function(&mut self, unit: String, name: &str, function: &Function, start: u32) {
         let result = function.return_type.as_deref().map(|written| &written.type_annotation);
         let traits = self.traits(function.type_parameters.is_some(), function.r#async, result);
+        let traits = Traits { generator: function.generator, ..traits };
         self.add(unit, name, start, traits);
     }
 
@@ -127,85 +98,20 @@ impl Found<'_> {
                     let Some(name) = method.key.static_name().and_then(|name| name.as_str().map(String::from)) else {
                         continue;
                     };
+                    let hidden =
+                        matches!(method.accessibility, Some(TSAccessibility::Private | TSAccessibility::Protected));
                     if method.r#static {
                         let unit = format!("{holder}.{name}");
                         self.function(unit, &name, &method.value, method.span.start);
+                        if let Some(added) = self.declared.last_mut().filter(|_| hidden) {
+                            added.visibility = Visibility::File;
+                            added.exported_as = Vec::new();
+                        }
                     }
                 }
             }
             _ => {}
         }
-    }
-}
-
-fn exported_names(file: &ParsedFile, facts: &FileFacts) -> HashMap<String, Vec<String>> {
-    let mut found: HashMap<String, Vec<String>> = HashMap::new();
-    for top in definitions::tops(file).into_iter().filter(|top| top.exported) {
-        let names: Vec<String> = match &top.declared {
-            Top::Function(function) => function.id.iter().map(|id| id.name.to_string()).collect(),
-            Top::Class(class) => class.id.iter().map(|id| id.name.to_string()).collect(),
-            Top::Variable(variables) => variables
-                .declarations
-                .iter()
-                .flat_map(|declarator| declarator.id.get_binding_identifiers())
-                .map(|id| id.name.to_string())
-                .collect(),
-            _ => Vec::new(),
-        };
-        for name in names {
-            let exported = if top.is_default { "default".to_string() } else { name.clone() };
-            found.entry(name).or_default().push(exported);
-        }
-    }
-    for local in &facts.exports.locals {
-        found.entry(local.local.clone()).or_default().push(local.exported.clone());
-    }
-    found
-}
-
-fn link(listing: &Listing, source: &mut Source, facts: &FileFacts) {
-    let name = source.file.clone();
-    let mut target = |specifier: &str, value: bool| {
-        let resolved = relative(specifier).then(|| resolve(listing, &name, specifier)).flatten();
-        if let Some(found) = &resolved
-            && value
-        {
-            source.imports.insert(found.clone());
-        }
-        if relative(specifier) && resolved.is_some() {
-            let written = specifier.rsplit('/').next().unwrap_or_default();
-            let suffix = written.rsplit_once('.').map(|(_, suffix)| suffix);
-            let suffix = suffix.filter(|suffix| EXTENSIONS.contains(suffix)).unwrap_or_default();
-            source.suffix = Some(suffix.to_string());
-        }
-        let aliased = !relative(specifier) && listing.modules.aliased(&name, specifier);
-        source.unresolved |= value && ((relative(specifier) && resolved.is_none()) || aliased);
-        resolved.unwrap_or_else(|| specifier.to_string())
-    };
-    for import in &facts.imports {
-        let value = !import.type_only
-            && !(import.default_name.is_none()
-                && import.named.iter().all(|one| one.type_only)
-                && import.namespace_name.is_none());
-        let from = target(&import.specifier, value);
-        let entries = import
-            .default_name
-            .iter()
-            .map(|local| (local, "default"))
-            .chain(import.namespace_name.iter().map(|local| (local, "*")))
-            .chain(import.named.iter().map(|named| (&named.local, named.imported.as_str())));
-        for (local, imported) in entries {
-            source.origins.insert(local.clone(), format!("{from}#{imported}"));
-        }
-    }
-    for reexport in &facts.exports.reexports {
-        let found = target(&reexport.specifier, true);
-        let names = (!reexport.star)
-            .then(|| reexport.names.iter().map(|one| (one.imported.clone(), one.exported.clone())).collect());
-        source.reexports.push(Reexport { target: found, names });
-    }
-    for namespace in &facts.exports.namespaces {
-        target(&namespace.specifier, true);
     }
 }
 
@@ -216,12 +122,24 @@ pub fn read(listing: &Listing, name: &str, text: &str) -> Result<Source, String>
             return Err(file.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));
         }
         let mut facts = file_facts(file, name);
-        let mut source = Source { file: name.to_string(), text: text.to_string(), ..Source::default() };
-        link(listing, &mut source, &facts);
-        for definition in &facts.definitions {
-            source.origins.entry(definition.name.clone()).or_insert_with(|| format!("{name}#{}", definition.name));
+        let mut source = Source {
+            file: name.to_string(),
+            text: text.to_string(),
+            language: "typescript",
+            test: test_file(name),
+            ..Source::default()
+        };
+        let semantic = file.semantic();
+        let scoping = semantic.scoping();
+        for symbol in scoping.iter_bindings_in(scoping.root_scope_id()) {
+            let bound = scoping.symbol_name(symbol);
+            source.origins.insert(bound.to_string(), format!("{name}#{bound}"));
         }
-        let mut found = Found { file, name, exported: exported_names(file, &facts), declared: Vec::new() };
+        let erased = exports::erased(file);
+        links::link(listing, file, &mut source, &facts, &erased);
+        let exported = exports::names(file, &facts, &erased);
+        source.exported = exported.values().flatten().cloned().collect();
+        let mut found = Found { file, name, exported, declared: Vec::new() };
         for top in definitions::tops(file) {
             found.top(&top.declared, top.span.0);
         }

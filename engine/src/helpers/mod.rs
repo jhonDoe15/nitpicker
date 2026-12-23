@@ -2,13 +2,14 @@ pub mod command;
 mod group;
 mod languages;
 mod lookup;
+mod names;
 mod reach;
 mod row;
 mod tokens;
 
 use crate::near::units::Unit;
 use serde::Serialize;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 pub use group::{Group, groups};
 pub use languages::sources;
@@ -37,6 +38,8 @@ pub struct Traits {
     #[serde(skip_serializing_if = "std::ops::Not::not", rename = "async")]
     pub is_async: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub generator: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub instance: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub identity: bool,
@@ -57,6 +60,7 @@ pub struct Declared {
     pub exported_as: Vec<String>,
     pub owner: Option<String>,
     pub traits: Traits,
+    pub extra: String,
 }
 
 #[derive(Debug, Default)]
@@ -65,10 +69,13 @@ pub struct Source {
     pub text: String,
     pub space: String,
     pub origins: HashMap<String, String>,
-    pub fallback: Option<String>,
+    pub language: &'static str,
+    pub members: HashSet<String>,
     pub imports: BTreeSet<String>,
-    pub modules: HashMap<String, bool>,
+    pub modules: HashMap<String, Visibility>,
     pub unresolved: bool,
+    pub test: bool,
+    pub exported: HashSet<String>,
     pub suffix: Option<String>,
     pub reexports: Vec<Reexport>,
     pub units: Vec<(Unit, Declared)>,

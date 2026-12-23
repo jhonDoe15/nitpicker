@@ -1,4 +1,4 @@
-use super::Source;
+use super::{Source, names};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 #[derive(Debug, PartialEq)]
@@ -91,7 +91,24 @@ fn trimmed<'t, 'a>(mut body: &'t [Token<'a>]) -> &'t [Token<'a>] {
     body
 }
 
-pub fn body(source: &Source, text: &str, bound: &HashSet<String>, parameters: &[String], rust: bool) -> Body {
+pub struct Scope<'a> {
+    pub source: &'a Source,
+    pub fallback: Option<String>,
+    pub bound: &'a HashSet<String>,
+    pub parameters: &'a [String],
+}
+
+fn verbatim(tokens: &[Token], at: usize) -> bool {
+    let mark = |index: usize, wanted: &str| matches!(tokens.get(index), Some(Token::Mark(found)) if *found == wanted);
+    let path = at > 1 && mark(at - 1, ":") && mark(at - 2, ":");
+    let lifetime = at > 0 && mark(at - 1, "'");
+    let field = mark(at + 1, ":") && !mark(at + 2, ":");
+    path || lifetime || field || mark(at + 1, "!") && !mark(at + 2, "=")
+}
+
+pub fn body(scope: &Scope, text: &str) -> Body {
+    let Scope { source, fallback, bound, parameters } = scope;
+    let rust = source.language == "rust";
     let tokens = lex(text, !rust);
     let start = open(&tokens).unwrap_or(0);
     let mut numbers: HashMap<&str, usize> =
@@ -104,12 +121,14 @@ pub fn body(source: &Source, text: &str, bound: &HashSet<String>, parameters: &[
             Token::Word(name) => {
                 let member = at > 0 && inner[at - 1] == Token::Mark(".");
                 if member {
-                    key.push_str(name);
+                    key.push_str(&names::member(source, name).unwrap_or_else(|| name.to_string()));
                 } else if bound.contains(*name) {
                     let next = numbers.len();
                     let number = *numbers.entry(name).or_insert(next);
                     key.push_str(&format!("${number}"));
-                } else if let Some(origin) = origin(source, name) {
+                } else if rust && verbatim(inner, at) {
+                    key.push_str(name);
+                } else if let Some(origin) = names::origin(source, fallback.as_deref(), name) {
                     origins.insert(origin.clone());
                     key.push_str(&origin);
                 } else {
@@ -127,67 +146,4 @@ pub fn body(source: &Source, text: &str, bound: &HashSet<String>, parameters: &[
         key.push(' ');
     }
     Body { key, origins }
-}
-
-const KEYWORDS: &[&str] = &[
-    "return",
-    "new",
-    "if",
-    "else",
-    "for",
-    "while",
-    "const",
-    "let",
-    "var",
-    "typeof",
-    "instanceof",
-    "in",
-    "of",
-    "this",
-    "true",
-    "false",
-    "null",
-    "undefined",
-    "await",
-    "yield",
-    "as",
-    "is",
-    "final",
-    "mut",
-    "self",
-    "match",
-    "super",
-    "int",
-    "long",
-    "double",
-    "float",
-    "boolean",
-    "char",
-    "byte",
-    "short",
-    "void",
-    "switch",
-    "case",
-    "throw",
-    "try",
-    "catch",
-    "break",
-    "continue",
-    "move",
-    "ref",
-    "Self",
-    "do",
-    "default",
-    "finally",
-    "delete",
-];
-
-fn origin(source: &Source, name: &str) -> Option<String> {
-    if KEYWORDS.contains(&name) || name.starts_with(|letter: char| letter.is_ascii_digit()) {
-        return None;
-    }
-    if let Some(found) = source.origins.get(name) {
-        return Some(found.clone());
-    }
-    source.fallback.as_ref().map(|space| format!("{space}?{name}"))
 }

@@ -19,8 +19,8 @@ impl<'t> File<'t> {
         &self.text[node.byte_range()]
     }
 
-    fn holder(&self, node: Node) -> (String, bool, bool) {
-        let (mut names, mut public, mut interface) = (Vec::new(), true, false);
+    fn holder(&self, node: Node) -> (String, bool, bool, bool) {
+        let (mut names, mut public, mut interface, mut hidden) = (Vec::new(), true, false, false);
         let mut at = crate::engine::source::parent(node);
         while let Some(parent) = at {
             if HOLDERS.contains(&parent.kind()) {
@@ -28,12 +28,13 @@ impl<'t> File<'t> {
                     interface = parent.kind() == "interface_declaration";
                 }
                 public &= has_modifier(parent, "public");
+                hidden |= has_modifier(parent, "private");
                 names.extend(parent.child_by_field_name("name").map(|name| self.of(name)));
             }
             at = crate::engine::source::parent(parent);
         }
         names.reverse();
-        (names.join("."), public, interface)
+        (names.join("."), public, interface, hidden)
     }
 
     fn annotated(&self, node: Node) -> bool {
@@ -48,8 +49,8 @@ impl<'t> File<'t> {
 
     fn declared(&self, method: Node, unit: String, package: &str) -> Option<Declared> {
         let name = self.of(method.child_by_field_name("name")?).to_string();
-        let (owner, open, interface) = self.holder(method);
-        let private = has_modifier(method, "private");
+        let (owner, open, interface, hidden) = self.holder(method);
+        let private = hidden || has_modifier(method, "private");
         let visibility = if private {
             Visibility::File
         } else if open && (has_modifier(method, "public") || interface) {
@@ -57,7 +58,10 @@ impl<'t> File<'t> {
         } else {
             Visibility::Package
         };
-        let test = self.name.contains("src/test/") || self.name.ends_with("Test.java");
+        let test = test_file(self.name);
+        let throws = named_children(method).into_iter().find(|child| child.kind() == "throws");
+        let generics = method.child_by_field_name("type_parameters");
+        let extra = [generics, throws].into_iter().flatten().map(|part| self.of(part)).collect::<Vec<_>>().join(" ");
         let traits = Traits {
             test,
             generated: self.text.contains("@Generated") || self.name.contains("/generated"),
@@ -69,8 +73,12 @@ impl<'t> File<'t> {
         };
         let line = method.start_position().row as u32 + 1;
         let owner = if package.is_empty() { owner } else { format!("{package}.{owner}") };
-        Some(Declared { unit, line, name, visibility, exported_as: Vec::new(), owner: Some(owner), traits })
+        Some(Declared { unit, line, name, visibility, exported_as: Vec::new(), owner: Some(owner), traits, extra })
     }
+}
+
+fn test_file(name: &str) -> bool {
+    name.contains("src/test/") || name.ends_with("Test.java")
 }
 
 pub fn read(_: &Listing, name: &str, text: &str) -> Result<Source, String> {
@@ -82,7 +90,13 @@ pub fn read(_: &Listing, name: &str, text: &str) -> Result<Source, String> {
         return Err("syntax error".to_string());
     }
     let file = File { text, name };
-    let mut source = Source { file: name.to_string(), text: text.to_string(), ..Source::default() };
+    let mut source = Source {
+        file: name.to_string(),
+        text: text.to_string(),
+        language: "java",
+        test: test_file(name),
+        ..Source::default()
+    };
     let mut methods = Vec::new();
     walk(tree.root_node(), |node| match node.kind() {
         "package_declaration" => {
@@ -128,30 +142,5 @@ pub fn link(sources: &mut [Source]) {
                 source.origins.entry(simple.clone()).or_insert_with(|| full.clone());
             }
         }
-        let own = source.file.rsplit('/').next().unwrap_or_default().trim_end_matches(".java").to_string();
-        let owner = format!("{}.{own}", source.space);
-        for (_, declared) in &source.units {
-            source.origins.insert(declared.name.clone(), format!("{owner}#{}", declared.name));
-        }
-        let fields = constants(&source.text);
-        for field in fields {
-            source.origins.insert(field.clone(), format!("{owner}#{field}"));
-        }
     }
-}
-
-fn constants(text: &str) -> Vec<String> {
-    let mut parser = tree_sitter::Parser::new();
-    let mut found = Vec::new();
-    if parser.set_language(&tree_sitter_java::LANGUAGE.into()).is_err() {
-        return found;
-    }
-    let Some(tree) = parser.parse(text, None) else { return found };
-    walk(tree.root_node(), |node| {
-        if matches!(node.kind(), "field_declaration" | "constant_declaration" | "enum_constant") {
-            let declarator = node.child_by_field_name("declarator").unwrap_or(node);
-            found.extend(declarator.child_by_field_name("name").map(|name| text[name.byte_range()].to_string()));
-        }
-    });
-    found
 }

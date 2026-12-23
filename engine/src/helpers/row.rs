@@ -1,4 +1,4 @@
-use super::{Declared, Source, Traits, Visibility, tokens};
+use super::{Declared, Source, Traits, Visibility, names, tokens};
 use crate::near::canonical::canonical_tree;
 use crate::near::keys::{Bound, KeyMode, digest, key_of};
 use crate::near::search::parse_tree;
@@ -65,13 +65,16 @@ fn parameter_name(parameter: &TreeNode) -> String {
     target.and_then(|name| name.text.clone().or_else(|| name.value.clone())).unwrap_or_default()
 }
 
-fn resolved(node: &TreeNode, source: &Source) -> TreeNode {
+fn resolved(node: &TreeNode, source: &Source, scope: Option<&str>) -> TreeNode {
     let mut out = node.clone();
-    if node.kind == "name" && node.binding == Some("free") {
-        let written = node.text.as_ref().or(node.value.as_ref());
-        out.value = written.and_then(|name| source.origins.get(name)).or(node.value.as_ref()).cloned();
-    }
-    out.children = node.children.iter().map(|child| resolved(child, source)).collect();
+    let written = node.text.as_ref().or(node.value.as_ref());
+    let found = match node.kind {
+        "name" if node.binding == Some("free") => written.and_then(|name| names::path(source, scope, name)),
+        "member" => node.value.as_deref().and_then(|name| names::member(source, name)),
+        _ => None,
+    };
+    out.value = found.or_else(|| node.value.clone());
+    out.children = node.children.iter().map(|child| resolved(child, source, scope)).collect();
     out
 }
 
@@ -99,11 +102,12 @@ fn shape(body: &Node) -> BodyShape {
 }
 
 pub fn canonical(source: &Source, unit: &Unit) -> Option<Tree> {
-    let json = serde_json::to_string(&resolved(&unit.tree, source)).ok()?;
+    let scope = names::fallback(source, &unit.name);
+    let json = serde_json::to_string(&resolved(&unit.tree, source, scope.as_deref())).ok()?;
     Some(canonical_tree(parse_tree(&json).ok()?).tree)
 }
 
-fn row(source: &Source, unit: &Unit, declared: &Declared, rust: bool) -> Option<Row> {
+fn row(source: &Source, unit: &Unit, declared: &Declared) -> Option<Row> {
     let tree = canonical(source, unit)?;
     let [_, parameters, _] = unit.tree.children.as_slice() else { return None };
     let names: Vec<String> = parameters.children.iter().map(parameter_name).collect();
@@ -112,7 +116,8 @@ fn row(source: &Source, unit: &Unit, declared: &Declared, rust: bool) -> Option<
     let (start, end) = (unit.start?, unit.end?);
     let lines = source.text.lines().skip(start as usize - 1).take((end - start) as usize + 1);
     let written = lines.collect::<Vec<_>>().join("\n");
-    let body = tokens::body(source, &written, &bound, &names, rust);
+    let fallback = names::fallback(source, &unit.name);
+    let body = tokens::body(&tokens::Scope { source, fallback, bound: &bound, parameters: &names }, &written);
     let types: Vec<Option<String>> =
         parameters.children.iter().map(|parameter| parameter.children.first().and_then(text_of)).collect();
     let mut nodes = Vec::new();
@@ -122,7 +127,8 @@ fn row(source: &Source, unit: &Unit, declared: &Declared, rust: bool) -> Option<
     let compared = make("function", vec![none(), tree.children.get(1)?.clone(), block.clone()]);
     let mut inner = Vec::new();
     pre_order(block, &mut inner);
-    let signature = format!("{types:?}|{:?}|{}", body.origins, unit.tree.value.as_deref().unwrap_or(""));
+    let modifiers = unit.tree.value.as_deref().unwrap_or("");
+    let signature = format!("{types:?}|{:?}|{modifiers}|{}", body.origins, declared.extra);
     let uses_this = inner.iter().any(|node| node.is("this"));
     let mut traits = declared.traits.clone();
     traits.instance |= uses_this;
@@ -149,6 +155,11 @@ fn row(source: &Source, unit: &Unit, declared: &Declared, rust: bool) -> Option<
     })
 }
 
-pub fn rows(source: &Source, rust: bool) -> Vec<Row> {
-    source.units.iter().filter_map(|(unit, declared)| row(source, unit, declared, rust)).collect()
+fn alone(source: &Source, declared: &Declared) -> bool {
+    source.units.iter().filter(|(_, other)| other.line == declared.line).count() == 1
+}
+
+pub fn rows(source: &Source) -> Vec<Row> {
+    let units = source.units.iter().filter(|(_, declared)| alone(source, declared));
+    units.filter_map(|(unit, declared)| row(source, unit, declared)).collect()
 }

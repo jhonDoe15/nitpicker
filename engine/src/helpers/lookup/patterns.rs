@@ -21,12 +21,7 @@ fn atoms<'t>(node: &'t Node, found: &mut HashSet<(u8, &'t str)>) {
     node.children.iter().for_each(|child| atoms(child, found));
 }
 
-pub type Keyed<'p, 'r> = HashMap<u64, Vec<&'p Pattern<'r>>>;
-
-pub struct Candidates<'p, 'r> {
-    pub expressions: Keyed<'p, 'r>,
-    pub statements: Keyed<'p, 'r>,
-}
+pub type Candidates<'p, 'r> = HashMap<u64, Vec<&'p Pattern<'r>>>;
 
 pub struct Patterns<'r> {
     pub all: Vec<Pattern<'r>>,
@@ -39,7 +34,7 @@ impl<'r> Patterns<'r> {
             .iter()
             .map(|pattern| {
                 let mut found = HashSet::new();
-                pattern.statements.iter().for_each(|statement| atoms(statement, &mut found));
+                atoms(&pattern.expression, &mut found);
                 found
             })
             .collect();
@@ -57,20 +52,18 @@ impl<'r> Patterns<'r> {
     pub fn within(&self, tree: &Node, index: &HashMap<(u8, &str), Vec<usize>>) -> Candidates<'_, 'r> {
         let mut present = HashSet::new();
         atoms(tree, &mut present);
-        let mut found = Candidates { expressions: HashMap::new(), statements: HashMap::new() };
+        let mut found = Candidates::new();
         for pattern in present.iter().filter_map(|atom| index.get(atom)).flatten().map(|at| &self.all[*at]) {
-            let head = &pattern.statements[0];
+            let head = &pattern.expression;
             let hole = |child: &&Tree| !(child.is_bound() && pattern.row.names.iter().any(|name| child.value_is(name)));
             let key = anchor(head, head.children.first().filter(hole).map(|child| &**child));
-            let single = pattern.statements.len() == 1 && head.category() == "expression";
-            let map = if single { &mut found.expressions } else { &mut found.statements };
-            map.entry(key).or_default().push(pattern);
+            found.entry(key).or_default().push(pattern);
         }
         found
     }
 }
 
-pub fn found_at<'m, 'p, 'r>(map: &'m Keyed<'p, 'r>, node: &Node) -> impl Iterator<Item = &'p Pattern<'r>> + 'm {
+pub fn found_at<'m, 'p, 'r>(map: &'m Candidates<'p, 'r>, node: &Node) -> impl Iterator<Item = &'p Pattern<'r>> + 'm {
     let first = node.children.first().map(|child| &**child);
     let keys = [Some(anchor(node, None)), first.map(|first| anchor(node, Some(first)))];
     keys.into_iter().flatten().filter_map(|key| map.get(&key)).flatten().copied()

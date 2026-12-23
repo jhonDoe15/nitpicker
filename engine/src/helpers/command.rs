@@ -41,7 +41,7 @@ fn findings(rows: &[Row], groups: &[Group], matches: &[Match]) -> serde_json::Va
         }
     }
     let fitting = |one: &&Match| {
-        let typed = one.arguments.iter().all(|argument| argument.fits != Some(false));
+        let typed = one.arguments.iter().all(|argument| argument.pure && argument.fits != Some(false));
         typed && one.callers >= ESTABLISHED && matches!(one.answer, Answer::Yes { .. })
     };
     for one in matches.iter().filter(fitting) {
@@ -90,7 +90,7 @@ pub fn run(args: &[String]) {
         .collect();
     let modules: Modules = read_json::<Option<Modules>>(modules).unwrap_or_else(|| Modules::found(&project, &names));
     let index: Index = sources(&project, &language, &names, &modules);
-    let rows: Vec<Row> = index.sources.iter().flat_map(|source| rows(source, language == "rust")).collect();
+    let rows: Vec<Row> = index.sources.iter().flat_map(rows).collect();
     let reach = Reach::new(&index, &modules);
     let groups = groups(&rows, &reach);
     let asked: Vec<serde_json::Value> = read_json::<Vec<Ask>>(ask)

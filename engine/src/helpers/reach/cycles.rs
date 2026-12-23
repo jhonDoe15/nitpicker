@@ -3,10 +3,21 @@ use std::collections::{HashMap, HashSet};
 
 pub struct Graph<'a> {
     edges: HashMap<&'a str, HashSet<&'a str>>,
+    known: HashSet<&'a str>,
+    loose: HashSet<&'a str>,
 }
 
 fn java_node(source: &Source) -> &str {
     &source.space
+}
+
+fn named(source: &Source, package: &str) -> bool {
+    if package.is_empty() || package == source.space {
+        return false;
+    }
+    let spelled = format!("{package}.");
+    let starts = |rest: &str| rest.starts_with(|letter: char| letter.is_uppercase() || letter == '*');
+    source.text.match_indices(&spelled).any(|(at, _)| starts(&source.text[at + spelled.len()..]))
 }
 
 impl<'a> Graph<'a> {
@@ -26,20 +37,24 @@ impl<'a> Graph<'a> {
                         .imports
                         .iter()
                         .filter_map(|full| full.match_indices('.').rev().find_map(|(at, _)| packages.get(&full[..at])));
-                    edges.entry(java_node(source)).or_default().extend(imported.copied());
+                    let spelled = packages.iter().filter(|package| named(source, package));
+                    edges.entry(java_node(source)).or_default().extend(imported.chain(spelled).copied());
                 }
             }
             _ => {}
         }
-        Graph { edges }
+        let node = |source: &'a Source| if language == "java" { java_node(source) } else { source.file.as_str() };
+        let known = sources.iter().map(node).collect();
+        let loose = sources.iter().filter(|source| source.unresolved).map(node).collect();
+        Graph { edges, known, loose }
     }
 
-    pub fn leads(&self, start: &str, goal: &str) -> bool {
+    fn walk(&self, start: &str, stop: &dyn Fn(&str) -> bool) -> bool {
         let mut pending = vec![start];
         let mut seen = HashSet::new();
         while let Some(node) = pending.pop() {
             for next in self.edges.get(node).into_iter().flatten() {
-                if *next == goal {
+                if stop(next) {
                     return true;
                 }
                 if seen.insert(*next) {
@@ -50,19 +65,16 @@ impl<'a> Graph<'a> {
         false
     }
 
-    pub fn unsure(&self, start: &str, sources: &HashMap<&str, &Source>) -> bool {
-        let mut pending = vec![start];
-        let mut seen = HashSet::new();
-        while let Some(node) = pending.pop() {
-            if sources.get(node).is_none_or(|source| source.unresolved) {
-                return true;
-            }
-            for next in self.edges.get(node).into_iter().flatten() {
-                if seen.insert(*next) {
-                    pending.push(next);
-                }
-            }
-        }
-        false
+    pub fn leads(&self, start: &str, goal: &str) -> bool {
+        self.walk(start, &|next| next == goal)
+    }
+
+    pub fn crosses(&self, from: &dyn Fn(&str) -> bool, into: &dyn Fn(&str) -> bool) -> bool {
+        self.edges.iter().filter(|(node, _)| from(node)).any(|(_, next)| next.iter().any(|node| into(node)))
+    }
+
+    pub fn unsure(&self, start: &str) -> bool {
+        let doubted = |node: &str| !self.known.contains(node) || self.loose.contains(node);
+        doubted(start) || self.walk(start, &doubted)
     }
 }

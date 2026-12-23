@@ -1,5 +1,5 @@
 use super::{Answer, Module, Reach};
-use crate::helpers::{Row, Source, Visibility};
+use crate::helpers::{Reexport, Row, Source, Visibility};
 
 fn written(source: &Source, to: &str) -> String {
     let Some((stem, extension)) = to.rsplit_once('.') else { return to.to_string() };
@@ -22,18 +22,39 @@ fn specifier(from: &str, to: &str) -> String {
     format!("{lead}{}", to[shared..].join("/"))
 }
 
+fn renamed(names: &Option<Vec<(String, String)>>, found: &str) -> Option<String> {
+    match names {
+        None => (found != "default").then(|| found.to_string()),
+        Some(names) => names.iter().find(|(imported, _)| imported == found).map(|(_, out)| out.clone()),
+    }
+}
+
+fn provides(reach: &Reach, entry: &str, name: &str, depth: usize) -> bool {
+    let Some(source) = reach.sources.get(entry).filter(|_| depth < 8) else { return false };
+    source.exported.contains(name)
+        || source.reexports.iter().any(|reexport| match &reexport.names {
+            None => name != "default" && provides(reach, &reexport.target, name, depth + 1),
+            Some(names) => names.iter().any(|(_, out)| out == name),
+        })
+}
+
 fn exports(reach: &Reach, entry: &str, helper: &Row, name: &str, depth: usize) -> Option<String> {
     if entry == helper.file {
         return Some(name.to_string());
     }
     let source = reach.sources.get(entry).filter(|_| depth < 8)?;
-    source.reexports.iter().find_map(|reexport| {
+    let through = |reexport: &Reexport| {
         let found = exports(reach, &reexport.target, helper, name, depth + 1)?;
-        match &reexport.names {
-            None => (found != "default").then_some(found),
-            Some(names) => names.iter().find(|(imported, _)| *imported == found).map(|(_, out)| out.clone()),
-        }
-    })
+        renamed(&reexport.names, &found)
+    };
+    let (stars, listed): (Vec<&Reexport>, Vec<&Reexport>) =
+        source.reexports.iter().partition(|reexport| reexport.names.is_none());
+    if let Some(found) = listed.into_iter().find_map(through) {
+        return Some(found);
+    }
+    let found = stars.iter().copied().find_map(through)?;
+    let others = stars.iter().filter(|reexport| provides(reach, &reexport.target, &found, depth + 1)).count();
+    (!source.exported.contains(&found) && others < 2).then_some(found)
 }
 
 fn exported_name(helper: &Row) -> Option<String> {
@@ -48,6 +69,13 @@ fn member(helper: &Row, name: &str) -> String {
     }
 }
 
+fn clause(helper: &Row, name: &str) -> String {
+    if name != "default" {
+        return member(helper, name);
+    }
+    format!("default as {}", helper.owner.as_deref().unwrap_or(&helper.name))
+}
+
 fn typescript(reach: &Reach, from: &Source, to: &Source, helper: &Row, modules: (&Module, &Module)) -> Answer {
     let Some(name) = exported_name(helper) else { return Answer::No { reason: "not-exported" } };
     let (here, there) = modules;
@@ -55,23 +83,28 @@ fn typescript(reach: &Reach, from: &Source, to: &Source, helper: &Row, modules: 
         if reach.imports.leads(&to.file, &from.file) {
             return Answer::No { reason: "cycle" };
         }
-        if reach.imports.unsure(&to.file, &reach.sources) {
+        if reach.imports.unsure(&to.file) {
             return Answer::Unknown { reason: "unresolved-import" };
         }
         let path = specifier(&from.file, &written(from, &to.file));
-        return Answer::Yes { import: Some(format!("{} from '{path}'", member(helper, &name))) };
+        return Answer::Yes { import: Some(format!("{} from '{path}'", clause(helper, &name))) };
     }
-    if reach.modules.depends(there, &here.name) {
+    let returns = |file: &str| reach.modules.owner(file).is_some_and(|module| module.dir == here.dir);
+    let back = |file: &str| reach.modules.owner(file).is_some_and(|module| module.dir == there.dir);
+    if reach.modules.loops(there, &here.name) || reach.imports.crosses(&back, &returns) {
         return Answer::No { reason: "cycle" };
     }
-    let declared = here.dependencies.contains(&there.name)
-        || (from.units.iter().all(|(_, unit)| unit.traits.test) && here.dev_dependencies.contains(&there.name));
+    let declared =
+        here.dependencies.contains(&there.name) || (from.test && here.dev_dependencies.contains(&there.name));
     if !declared {
         return Answer::No { reason: "no-dependency" };
     }
     match there.entries.iter().find_map(|entry| exports(reach, entry, helper, &name, 0)) {
-        Some(found) => Answer::Yes { import: Some(format!("{} from '{}'", member(helper, &found), there.name)) },
-        None if there.entries.iter().all(|entry| reach.sources.contains_key(entry.as_str())) => {
+        Some(_) if reach.imports.unsure(&to.file) => Answer::Unknown { reason: "unresolved-import" },
+        Some(found) => Answer::Yes { import: Some(format!("{} from '{}'", clause(helper, &found), there.name)) },
+        None if !there.entries.is_empty()
+            && there.entries.iter().all(|entry| reach.sources.contains_key(entry.as_str())) =>
+        {
             Answer::No { reason: "not-exported-by-package" }
         }
         None => Answer::Unknown { reason: "package-entry-not-read" },
@@ -82,7 +115,8 @@ fn java(reach: &Reach, from: &Source, to: &Source, helper: &Row, modules: (&Modu
     let (here, there) = modules;
     let owner = helper.owner.clone().unwrap_or_default();
     let same_package = from.space == to.space;
-    if helper.visibility == Visibility::Package && !same_package {
+    let unnamed = to.space.is_empty() && !same_package;
+    if unnamed || helper.visibility == Visibility::Package && !same_package {
         return Answer::No { reason: "not-visible" };
     }
     if here.dir != there.dir {
@@ -95,6 +129,9 @@ fn java(reach: &Reach, from: &Source, to: &Source, helper: &Row, modules: (&Modu
     }
     if !same_package && reach.imports.leads(&to.space, &from.space) {
         return Answer::No { reason: "cycle" };
+    }
+    if !same_package && reach.imports.unsure(&to.space) {
+        return Answer::Unknown { reason: "unresolved-import" };
     }
     let import = (!same_package).then(|| format!("static {owner}.{}", helper.name));
     Answer::Yes { import }
@@ -110,19 +147,27 @@ fn open_path(reach: &Reach, from: Option<&str>, target: &str) -> Option<bool> {
     for depth in 1..parts.len() {
         let parent = parts[..depth].join("::");
         let declarer = reach.sources.values().find(|source| source.space == parent)?;
-        let public = *declarer.modules.get(parts[depth])?;
-        open &= public || from.is_some_and(|from| within(from, &parent));
+        let visibility = *declarer.modules.get(parts[depth])?;
+        let public = match from {
+            Some(from) => visibility != Visibility::File || within(from, &parent),
+            None => visibility == Visibility::Public,
+        };
+        open &= public;
     }
     Some(open)
 }
 
 fn rust(reach: &Reach, from: &Source, to: &Source, helper: &Row, modules: (&Module, &Module)) -> Answer {
     let (here, there) = modules;
+    if helper.traits.variant {
+        return Answer::Unknown { reason: "conditional-build" };
+    }
     let path = match &helper.owner {
         Some(owner) => format!("{}::{owner}::{}", to.space, helper.name),
         None => format!("{}::{}", to.space, helper.name),
     };
-    let same_crate = here.dir == there.dir;
+    let binary = from.file.ends_with("src/main.rs") || from.file.contains("src/bin/");
+    let same_crate = here.dir == there.dir && !(binary && from.file != to.file);
     let below = within(&from.space, &to.space);
     match helper.visibility {
         Visibility::Restricted => return Answer::Unknown { reason: "restricted-visibility" },
@@ -130,7 +175,7 @@ fn rust(reach: &Reach, from: &Source, to: &Source, helper: &Row, modules: (&Modu
         Visibility::Package if !same_crate => return Answer::No { reason: "not-visible" },
         _ => {}
     }
-    if !same_crate {
+    if !same_crate && here.dir != there.dir {
         if reach.modules.depends(there, &here.name) {
             return Answer::No { reason: "cycle" };
         }
@@ -155,8 +200,7 @@ pub fn ask(reach: &Reach, from: &Source, to: &Source, helper: &Row) -> Answer {
     if helper.visibility == Visibility::File && reach.language != "rust" {
         return Answer::No { reason: "not-exported" };
     }
-    let test_source = from.units.iter().all(|(_, unit)| unit.traits.test);
-    if helper.traits.test && !test_source {
+    if helper.traits.test && !from.test {
         return Answer::No { reason: "test-code" };
     }
     let (Some(here), Some(there)) = (reach.modules.owner(&from.file), reach.modules.owner(&to.file)) else {
