@@ -99,7 +99,9 @@ export function importSourceText(
 }
 
 function bindingText(binding: Binding, fact: ReuseFact, resolve: Resolve): string {
-  if (binding.kind === 'local') return `local:${binding.text}`;
+  if (binding.kind === 'local') {
+    return `local:${binding.text}`;
+  }
   const target = resolve(binding.specifier, fact.path);
   return `${importSourceText(target, binding.specifier, fact.path)}#${binding.imported}`;
 }

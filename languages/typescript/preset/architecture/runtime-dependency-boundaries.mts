@@ -56,9 +56,15 @@ function matches(value: string, patterns: readonly string[]): boolean {
 
 function hasRuntimeImport(node: TypeScript.ImportDeclaration): boolean {
   const clause = node.importClause;
-  if (clause === undefined) return true;
-  if (ts.isTypeOnlyImportDeclaration(clause)) return false;
-  if (clause.name !== undefined || clause.namedBindings === undefined) return true;
+  if (clause === undefined) {
+    return true;
+  }
+  if (ts.isTypeOnlyImportDeclaration(clause)) {
+    return false;
+  }
+  if (clause.name !== undefined || clause.namedBindings === undefined) {
+    return true;
+  }
   return (
     !ts.isNamedImports(clause.namedBindings) ||
     clause.namedBindings.elements.length === 0 ||
@@ -67,7 +73,9 @@ function hasRuntimeImport(node: TypeScript.ImportDeclaration): boolean {
 }
 
 function hasRuntimeExport(node: TypeScript.ExportDeclaration): boolean {
-  if (node.isTypeOnly) return false;
+  if (node.isTypeOnly) {
+    return false;
+  }
   return (
     node.exportClause === undefined ||
     !ts.isNamedExports(node.exportClause) ||
@@ -81,8 +89,12 @@ function staticCallName(expression: TypeScript.Expression): string | undefined {
   for (const node of chainOf<TypeScript.Node>(expression, (current) =>
     'expression' in current && isNode(current.expression) ? current.expression : undefined,
   )) {
-    if (ts.isIdentifier(node)) return [node.text, ...parts.toReversed()].join('.');
-    if (ts.isParenthesizedExpression(node)) continue;
+    if (ts.isIdentifier(node)) {
+      return [node.text, ...parts.toReversed()].join('.');
+    }
+    if (ts.isParenthesizedExpression(node)) {
+      continue;
+    }
     if (ts.isPropertyAccessExpression(node)) {
       parts.push(node.name.text);
       continue;
@@ -99,7 +111,9 @@ function staticCallName(expression: TypeScript.Expression): string | undefined {
 function parseSource(source: string, filename: string): TypeScript.SourceFile {
   const file = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);
   const diagnostics = blockingParseDiagnostics(filename, parseDiagnosticsOf(file));
-  if (diagnostics.length === 0) return file;
+  if (diagnostics.length === 0) {
+    return file;
+  }
   const messages = diagnostics.map((diagnostic) =>
     ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
   );
@@ -123,7 +137,9 @@ function report(
 }
 
 function normalizedSpecifier(filename: string, text: string): string {
-  if (!text.startsWith('.')) return text;
+  if (!text.startsWith('.')) {
+    return text;
+  }
   return path.posix
     .normalize(path.posix.join(path.posix.dirname(filename), text))
     .replace(/^(\.\.\/)+/, '');
@@ -192,7 +208,9 @@ function inspectNode(context: Context, node: TypeScript.Node): void {
     recordDependency(context, node, dependency);
     return;
   }
-  if (ts.isCallExpression(node)) recordCall(context, node);
+  if (ts.isCallExpression(node)) {
+    recordCall(context, node);
+  }
 }
 
 export function inspectModuleBoundary(
@@ -202,7 +220,9 @@ export function inspectModuleBoundary(
 ): BoundaryFinding[] {
   validateRole(role);
   const context: Context = { file: parseSource(source, filename), filename, role, findings: [] };
-  for (const node of depthFirst(context.file, syntaxChildren)) inspectNode(context, node);
+  for (const node of depthFirst(context.file, syntaxChildren)) {
+    inspectNode(context, node);
+  }
   return context.findings;
 }
 
@@ -230,14 +250,17 @@ function sourceFiles(
 
 function validateConfiguration(configuration: unknown): asserts configuration is Configuration {
   const roles = fieldOf(configuration, 'roles');
-  if (!Array.isArray(roles)) throw new TypeError('roles must be an array');
+  if (!Array.isArray(roles)) {
+    throw new TypeError('roles must be an array');
+  }
   requireStringList(fieldOf(configuration, 'exclude'), 'exclude');
   for (const role of listOf(roles)) {
     validateRole(role);
   }
   const roleNames = listOf(roles).map((role) => fieldOf(role, 'name'));
-  if (new Set(roleNames).size !== roleNames.length)
+  if (new Set(roleNames).size !== roleNames.length) {
     throw new TypeError('Module role names must be unique');
+  }
 }
 
 type BoundaryAnalysis = {
@@ -266,10 +289,14 @@ export function analyzeRuntimeBoundaries(
   const findings: BoundaryFinding[] = [];
   for (const source of sources) {
     const roles = configuration.roles.filter((role) => matches(source, role.modules));
-    if (roles.length === 0) continue;
+    if (roles.length === 0) {
+      continue;
+    }
     modules.push({ source, roles: roles.map((role) => role.name) });
     const content = readFileSync(path.join(root, source), 'utf8');
-    for (const role of roles) appendAll(findings, inspectModuleBoundary(content, source, role));
+    for (const role of roles) {
+      appendAll(findings, inspectModuleBoundary(content, source, role));
+    }
   }
   return {
     summary: {

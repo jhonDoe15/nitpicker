@@ -33,7 +33,9 @@ function functionDeclarationCandidate(
   statement: TypeScript.FunctionDeclaration,
   checker: TypeScript.TypeChecker | undefined,
 ): Candidate[] {
-  if (statement.body === undefined) return [];
+  if (statement.body === undefined) {
+    return [];
+  }
   const symbol =
     statement.name === undefined ? undefined : checker?.getSymbolAtLocation(statement.name);
   return [
@@ -66,22 +68,31 @@ export function candidatesOf(
   checker?: TypeScript.TypeChecker,
 ): Candidate[] {
   return sourceFile.statements.flatMap((statement) => {
-    if (ts.isFunctionDeclaration(statement))
+    if (ts.isFunctionDeclaration(statement)) {
       return functionDeclarationCandidate(statement, checker);
-    if (ts.isVariableStatement(statement)) return variableCandidates(statement);
+    }
+    if (ts.isVariableStatement(statement)) {
+      return variableCandidates(statement);
+    }
     return ts.isExportAssignment(statement) ? assignmentCandidates(statement) : [];
   });
 }
 
 function referenceName(typeNode: TypeScript.TypeNode | undefined): string | undefined {
-  if (typeNode === undefined || !ts.isTypeReferenceNode(typeNode)) return undefined;
+  if (typeNode === undefined || !ts.isTypeReferenceNode(typeNode)) {
+    return undefined;
+  }
   const name = typeNode.typeName;
   return ts.isIdentifier(name) ? name.text : name.right.text;
 }
 
 export function isOptionsParameter(parameter: TypeScript.ParameterDeclaration): boolean {
-  if (ts.isObjectBindingPattern(parameter.name)) return true;
-  if (ts.isIdentifier(parameter.name) && OPTIONS_NAME.test(parameter.name.text)) return true;
+  if (ts.isObjectBindingPattern(parameter.name)) {
+    return true;
+  }
+  if (ts.isIdentifier(parameter.name) && OPTIONS_NAME.test(parameter.name.text)) {
+    return true;
+  }
   return OPTIONS_TYPE.test(referenceName(parameter.type) ?? '');
 }
 

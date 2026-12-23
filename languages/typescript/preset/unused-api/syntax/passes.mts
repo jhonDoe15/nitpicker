@@ -27,7 +27,9 @@ export function unwrapExpression(expression: TypeScript.Expression): TypeScript.
 }
 
 export function calleeName(callee: TypeScript.Node): string | undefined {
-  if (ts.isIdentifier(callee)) return callee.text;
+  if (ts.isIdentifier(callee)) {
+    return callee.text;
+  }
   return ts.isPropertyAccessExpression(callee) ? callee.name.text : undefined;
 }
 
@@ -45,14 +47,19 @@ function addProperty(property: TypeScript.ObjectLiteralElementLike, passes: Pass
     return;
   }
   const key = ts.isPropertyName(property.name) ? literalKeyName(property.name) : undefined;
-  if (key === undefined) passes.all = true;
-  else passes.names.add(key);
+  if (key === undefined) {
+    passes.all = true;
+  } else {
+    passes.names.add(key);
+  }
 }
 
 function addExpression(expression: TypeScript.Expression, passes: Passes): void {
   const value = unwrapExpression(expression);
   if (ts.isObjectLiteralExpression(value)) {
-    for (const property of value.properties) addProperty(property, passes);
+    for (const property of value.properties) {
+      addProperty(property, passes);
+    }
   } else {
     passes.all = true;
   }
@@ -76,10 +83,15 @@ export function jsxPasses(
 ): Passes {
   const passes = emptyPasses();
   for (const attribute of opening.attributes.properties) {
-    if (ts.isJsxSpreadAttribute(attribute)) addExpression(attribute.expression, passes);
-    else passes.names.add(attribute.name.getText());
+    if (ts.isJsxSpreadAttribute(attribute)) {
+      addExpression(attribute.expression, passes);
+    } else {
+      passes.names.add(attribute.name.getText());
+    }
   }
   const element = ts.isJsxOpeningElement(opening) ? opening.parent : undefined;
-  if (element !== undefined && hasJsxChildren(element)) passes.names.add('children');
+  if (element !== undefined && hasJsxChildren(element)) {
+    passes.names.add('children');
+  }
   return passes;
 }

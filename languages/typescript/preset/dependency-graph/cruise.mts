@@ -162,7 +162,9 @@ export function cruise(
   paths: readonly string[],
   { typeScriptRoot = projectRoot }: { readonly typeScriptRoot?: string } = {},
 ): DependencyGraph {
-  if (paths.length === 0) return { modules: [] };
+  if (paths.length === 0) {
+    return { modules: [] };
+  }
   const result = withProjectTypeScriptConfig(
     {
       policyRoot: projectRoot,
@@ -206,7 +208,9 @@ function internalTarget(
   dependency: GraphDependency,
   { modulePaths, root }: EdgeContext,
 ): string | undefined {
-  if (typeof dependency.resolved !== 'string') return undefined;
+  if (typeof dependency.resolved !== 'string') {
+    return undefined;
+  }
   const target = normalizePath(dependency.resolved);
   return modulePaths.has(target) && isWithinRoot(target, root) ? target : undefined;
 }
@@ -228,10 +232,14 @@ function recordModuleEdges(
   context: EdgeContext,
 ): void {
   const source = normalizePath(module.source);
-  if (!isWithinRoot(source, context.root)) return;
+  if (!isWithinRoot(source, context.root)) {
+    return;
+  }
   for (const dependency of module.dependencies ?? []) {
     const target = internalTarget(dependency, context);
-    if (target !== undefined) recordEdge(edgeKinds, { source, target, dependency });
+    if (target !== undefined) {
+      recordEdge(edgeKinds, { source, target, dependency });
+    }
   }
 }
 
@@ -245,7 +253,9 @@ export function internalEdges(graph: unknown, sourceRoot: string): GraphEdge[] {
     modulePaths: new Set(graph.modules.map((module) => normalizePath(module.source))),
   };
   const edgeKinds = new Map<string, GraphEdge['kind']>();
-  for (const module of graph.modules) recordModuleEdges(edgeKinds, module, context);
+  for (const module of graph.modules) {
+    recordModuleEdges(edgeKinds, module, context);
+  }
 
   return [...edgeKinds].map(([key, kind]) => {
     const [source = '', target = ''] = key.split('\0');

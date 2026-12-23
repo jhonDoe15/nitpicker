@@ -127,8 +127,9 @@ function registerImplementation(
   const implementation = checker.getTypeAtLocation(statement);
   for (const [name, method] of methods) {
     method.implementations.add(statement);
-    for (const declaration of implementation.getProperty(name)?.declarations ?? [])
+    for (const declaration of implementation.getProperty(name)?.declarations ?? []) {
       method.declarations.add(declaration);
+    }
   }
 }
 
@@ -171,8 +172,11 @@ function recordSymbolUse(
   const methods = (symbol?.declarations ?? []).flatMap((declaration) => [
     ...(index.get(declaration) ?? []),
   ]);
-  for (const method of methods.filter((candidate) => !candidate.implementations.has(currentClass)))
+  for (const method of methods.filter(
+    (candidate) => !candidate.implementations.has(currentClass),
+  )) {
     method.used = true;
+  }
 }
 
 function classChildren({ node, containingClass }: ClassCursor): ClassCursor[] {
@@ -293,7 +297,9 @@ export function analyzePublicContractUsage(
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  if (!process.argv[2]) throw new Error('Usage: public-contract-usage.mjs <tsconfig.json>');
+  if (!process.argv[2]) {
+    throw new Error('Usage: public-contract-usage.mjs <tsconfig.json>');
+  }
   process.stdout.write(
     `${JSON.stringify({ findings: analyzePublicContractUsage(process.argv[2]) }, null, 2)}\n`,
   );

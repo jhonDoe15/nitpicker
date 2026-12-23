@@ -86,15 +86,23 @@ function functionBodyMetrics(functionNode: FunctionLike): FunctionMetrics {
     return node !== functionNode && isControlNode(node) && !isElseIf(node, parent);
   }
   function children({ node, depth, parent }: WalkStep): WalkStep[] {
-    if (node !== functionNode && isFunctionLike(node)) return [];
+    if (node !== functionNode && isFunctionLike(node)) {
+      return [];
+    }
     const nextDepth = opensLevel(node, parent) ? depth + 1 : depth;
     return syntaxChildren(node).map((child) => ({ node: child, depth: nextDepth, parent: node }));
   }
-  if (functionNode.body === undefined) return { statements, maxControlNesting };
+  if (functionNode.body === undefined) {
+    return { statements, maxControlNesting };
+  }
   const root: WalkStep = { node: functionNode.body, depth: 0, parent: functionNode };
   for (const { node, depth, parent } of depthFirst(root, children)) {
-    if (node !== functionNode && isFunctionLike(node)) continue;
-    if (node !== functionNode && ts.isStatement(node) && !ts.isBlock(node)) statements += 1;
+    if (node !== functionNode && isFunctionLike(node)) {
+      continue;
+    }
+    if (node !== functionNode && ts.isStatement(node) && !ts.isBlock(node)) {
+      statements += 1;
+    }
     const nextDepth = opensLevel(node, parent) ? depth + 1 : depth;
     maxControlNesting = Math.max(maxControlNesting, nextDepth);
   }
@@ -144,7 +152,9 @@ export function analyzeSource(source: string, filename: string): SourceAnalysis 
 }
 
 function productionFiles(root: string, displayRoot: string, layout: StructureLayout): string[] {
-  if (!existsSync(root)) return [];
+  if (!existsSync(root)) {
+    return [];
+  }
   function projectRelative(absolute: string): string {
     return normalizePath(path.join(displayRoot, path.relative(root, absolute)));
   }

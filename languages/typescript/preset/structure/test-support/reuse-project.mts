@@ -44,8 +44,11 @@ function withFiles<Result>(files: ProjectFiles, operation: (root: string) => Res
   try {
     for (const [file, text] of Object.entries(files)) {
       mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
-      if (typeof text === 'string') writeFileSync(path.join(root, file), text);
-      else symlinkSync(text.link, path.join(root, file));
+      if (typeof text === 'string') {
+        writeFileSync(path.join(root, file), text);
+      } else {
+        symlinkSync(text.link, path.join(root, file));
+      }
     }
     return operation(root);
   } finally {
