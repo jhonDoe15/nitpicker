@@ -48,7 +48,12 @@ export function libraryModules(
     const cut = target.lastIndexOf('.');
     const statement = { level: 0, module: target.slice(0, cut), names: [target.slice(cut + 1)] };
     const file = files.get(source) ?? '';
-    imports[file] = [...(imports[file] ?? []), statement];
+    const found = imports[file];
+    if (found === undefined) {
+      imports[file] = [statement];
+    } else {
+      found.push(statement);
+    }
   }
   return { modules, imports };
 }

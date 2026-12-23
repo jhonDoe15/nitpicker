@@ -1,4 +1,4 @@
-import { readdirSync, writeFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import {
   PYTHON_SKIPPED_FOLDERS,
@@ -26,6 +26,7 @@ import {
 } from '../configuration/pytest/collection-options.mts';
 import type { OtherModule, PythonModule } from './typed/python-graph-types.mts';
 import { smallest } from '../../../../shared/lists/lists.mts';
+import { writeLines } from '../../../../shared/filesystem.mts';
 
 const skippedFolderGlobs: (folders: readonly string[]) => string[] = untypedSkippedFolderGlobs;
 export type SourceListing = {
@@ -83,7 +84,7 @@ export function writeSourceListing({ projectRoot, reportRoot, project }: SourceL
     (file) => !isGeneratedPython(projectRoot, file),
   );
   const listing = path.join(reportRoot, SOURCE_LISTING);
-  writeFileSync(listing, files.join('\n'));
+  writeLines(listing, files, (file) => file);
   return { files, listing };
 }
 

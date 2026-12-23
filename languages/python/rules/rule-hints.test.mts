@@ -134,14 +134,14 @@ describe('hints', () => {
     expect(hintFor(sample({ tool: 'ruff', rule: 'PTH123' }))).toBe(
       hintFor(sample({ tool: 'ruff', rule: 'PTH118' })),
     );
-    expect(hintFor(sample({ tool: 'ruff', rule: 'PTH123' }))).toBeDefined();
+    expect(hintFor(sample({ tool: 'ruff', rule: 'PTH123' }))?.tool).toBe('ruff');
     expect(hintFor(sample({ tool: 'ruff', rule: 'PT009' }))).toBeUndefined();
     expect(hintFor(sample({ tool: 'ruff', rule: 'F401' }))).toBeUndefined();
   });
 
   it('match a rule by its whole id', () => {
     expect(hintFor(sample({ tool: 'ruff', rule: 'T2' }))).toBeUndefined();
-    expect(hintFor(sample({ tool: 'ruff', rule: 'T203' }))).toBeDefined();
+    expect(hintFor(sample({ tool: 'ruff', rule: 'T203' }))?.tool).toBe('ruff');
   });
 
   it('are per tool: a rule id of another tool is not matched', () => {
@@ -150,9 +150,9 @@ describe('hints', () => {
   });
 
   it('cover every rule of the type checkers', () => {
-    expect(hintFor(sample({ tool: 'mypy', rule: 'anything' }))).toBeDefined();
-    expect(hintFor(sample({ tool: 'pyright', rule: 'reportAnything' }))).toBeDefined();
-    expect(hintFor(sample({ tool: 'basedpyright', rule: 'reportAny' }))).toBeDefined();
+    expect(hintFor(sample({ tool: 'mypy', rule: 'anything' }))?.tool).toBe('mypy');
+    expect(hintFor(sample({ tool: 'pyright', rule: 'reportAnything' }))?.tool).toBe('pyright');
+    expect(hintFor(sample({ tool: 'basedpyright', rule: 'reportAny' }))?.tool).toBe('basedpyright');
   });
 
   it('leave findings of other tools and descriptive findings untouched', () => {

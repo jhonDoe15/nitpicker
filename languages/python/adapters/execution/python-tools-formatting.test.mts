@@ -134,7 +134,7 @@ describe('lint and format arguments', () => {
     const { context, reportRoot } = contextFor(root, { formatter });
 
     expect(runPythonTools(context)).toEqual([]);
-    expect(readReport(reportRoot, FORMAT_REPORT)).toMatch(/^[\s\S]*src\/demo\/a\.py$/);
+    expect(readReport(reportRoot, FORMAT_REPORT)).toMatch(/^[\s\S]*src\/demo\/a\.py\n$/);
   });
   it('still fails when the formatter exits with its failure status for another reason', () => {
     const root = project({ 'fail.json': JSON.stringify({ 'ruff format': 'invalid config' }) });
