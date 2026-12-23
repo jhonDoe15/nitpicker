@@ -116,6 +116,7 @@ fn one(
         erased: erased.iter().map(|kind| kind.name()).collect(),
         varargs,
         function: Function {
+            result: None,
             file: unit.relative.clone(),
             line: node.field("name").map_or(0, |it| it.start_position().row + 1),
             name: format!("{shown}.{name}"),
