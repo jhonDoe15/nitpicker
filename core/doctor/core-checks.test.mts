@@ -1,13 +1,16 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { coreChecks, nodeCheck } from './core-checks.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-doctor-core-'));
 writeFileSync(path.join(root, '.nitpickerrc'), '{}');
 
+vi.stubEnv('GIT_DIR', path.join(root, 'no-repository'));
+
 afterAll(() => {
+  vi.unstubAllEnvs();
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -26,7 +29,9 @@ function check(name: string, environment: Record<string, string> = {}) {
 describe('the checks every preset gets from nitpicker doctor', () => {
   it('refuses a Node that is too old', () => {
     expect(nodeCheck('18.19.0').status).toBe('problem');
+    expect(nodeCheck('22.9.0').status).toBe('problem');
     expect(nodeCheck('22.14.0').status).toBe('ok');
+    expect(nodeCheck('100.0.0').status).toBe('ok');
   });
 
   it('says a misnamed config is not read', () => {

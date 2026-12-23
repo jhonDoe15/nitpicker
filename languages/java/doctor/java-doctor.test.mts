@@ -49,6 +49,7 @@ describe('the Java checks of nitpicker doctor', () => {
     });
 
     expect(build).toMatchObject({ name: 'gradle', status: 'ok' });
+    expect(build?.found).toContain('gradlew');
   });
 
   it('reports a JDK and a Maven that are not there', () => {

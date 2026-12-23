@@ -149,7 +149,7 @@ describe('nitpicker doctor in other places', () => {
       },
     });
 
-    expect(typeof exitCode).toBe('number');
+    expect(exitCode).toBe(2);
     expect(text).toContain('preset go');
   });
 

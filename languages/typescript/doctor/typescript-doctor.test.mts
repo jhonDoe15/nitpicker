@@ -41,7 +41,9 @@ describe('the TypeScript checks of nitpicker doctor', () => {
   });
 
   it('checks every tool when the analyzers are not known', () => {
-    expect(checks({}, {}, undefined).get('tsgolint')?.status).toBe('ok');
+    const found = typescriptDoctor({ projectRoot: root, config: {}, environment: {} });
+
+    expect(found.find(({ name }) => name === 'tsgolint')?.status).toBe('ok');
   });
 
   it('leaves tsgolint out when ESLint lints', () => {
