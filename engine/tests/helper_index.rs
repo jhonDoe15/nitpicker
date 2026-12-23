@@ -1,5 +1,8 @@
-use serde_json::Value;
-use std::path::Path;
+mod helper_index_cases;
+
+use helper_index_cases::{Case, java, rust, typescript};
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -18,24 +21,26 @@ fn files(folder: &Path, under: &str, extension: &str, found: &mut Vec<String>) {
 
 static RUNS: AtomicUsize = AtomicUsize::new(0);
 
-fn index(language: &str, extension: &str) -> Value {
-    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/helper-index").join(language);
-    let mut listed = Vec::new();
-    files(&project, "", extension, &mut listed);
-    listed.sort();
-    let temporary = std::env::temp_dir().join(format!(
-        "helper-index-{}-{}",
-        std::process::id(),
-        RUNS.fetch_add(1, Ordering::Relaxed)
-    ));
-    std::fs::create_dir_all(&temporary).expect("temporary folder");
-    let (list, out) = (temporary.join("files"), temporary.join("out.json"));
+fn scratch() -> PathBuf {
+    let run = RUNS.fetch_add(1, Ordering::Relaxed);
+    let folder = std::env::temp_dir().join(format!("helper-index-{}-{run}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("temporary folder");
+    folder
+}
+
+fn run(project: &Path, language: &str, listed: &[String], ask: &[(&str, &str)]) -> Value {
+    let temporary = scratch();
+    let (list, asked, out) = (temporary.join("files"), temporary.join("ask"), temporary.join("out.json"));
     std::fs::write(&list, listed.join("\n")).expect("file list");
+    let questions: Vec<Value> = ask.iter().map(|(from, helper)| json!({ "from": from, "helper": helper })).collect();
+    std::fs::write(&asked, Value::Array(questions).to_string()).expect("questions");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["helpers", "--language", language, "--project"])
-        .arg(&project)
+        .arg(project)
         .arg("--files")
         .arg(&list)
+        .arg("--ask")
+        .arg(&asked)
         .arg("--out")
         .arg(&out)
         .output()
@@ -44,6 +49,14 @@ fn index(language: &str, extension: &str) -> Value {
     let report = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&temporary);
     report
+}
+
+fn index(language: &str, extension: &str) -> Value {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/helper-index").join(language);
+    let mut listed = Vec::new();
+    files(&project, "", extension, &mut listed);
+    listed.sort();
+    run(&project, language, &listed, &[])
 }
 
 fn name(id: &Value) -> &str {
@@ -131,4 +144,76 @@ fn an_expression_that_spells_a_helper_out_is_found_with_its_arguments() {
     assert_eq!(spelled(&java), vec!["Invoice.java:9 Money.cents(BigDecimal) yes"]);
     assert_eq!(java["matches"][0]["arguments"][0]["pure"], false);
     assert_eq!(spelled(&index("rust", ".rs")), vec!["user.rs:3 double_up yes"]);
+}
+
+fn written(language: &str, case: &Case, ask: &[(&str, &str)]) -> Value {
+    let project = scratch();
+    for (path, text) in &case.files {
+        let file = project.join(path);
+        std::fs::create_dir_all(file.parent().expect("folder")).expect("project folder");
+        std::fs::write(file, text).expect("project file");
+    }
+    let sources = [".ts", ".rs", ".java"];
+    let listed: Vec<String> = case
+        .files
+        .iter()
+        .map(|(path, _)| path.clone())
+        .filter(|path| sources.iter().any(|end| path.ends_with(end)))
+        .collect();
+    let report = run(&project, language, &listed, ask);
+    let _ = std::fs::remove_dir_all(&project);
+    report
+}
+
+fn shared(report: &Value) -> bool {
+    report["groups"].as_array().expect("groups").iter().any(|group| !group["shared"].is_null())
+}
+
+fn replaceable(report: &Value) -> usize {
+    let safe = |found: &&Value| {
+        let arguments = found["arguments"].as_array().expect("arguments");
+        found["may"] == "yes" && arguments.iter().all(|one| one["pure"] == true && one["fits"] != false)
+    };
+    report["matches"].as_array().expect("matches").iter().filter(safe).count()
+}
+
+fn languages() -> [(&'static str, helper_index_cases::Cases); 3] {
+    [("typescript", typescript()), ("java", java()), ("rust", rust())]
+}
+
+#[test]
+fn bodies_that_behave_differently_get_no_shared_helper() {
+    for (language, cases) in languages() {
+        for case in cases.copies {
+            let report = written(language, &case, &[]);
+            assert!(!shared(&report), "{language} {}: {}", case.name, report["groups"]);
+        }
+    }
+}
+
+#[test]
+fn expressions_a_call_would_change_are_not_offered() {
+    for (language, cases) in languages() {
+        for case in cases.expressions {
+            let report = written(language, &case, &[]);
+            assert_eq!(replaceable(&report), 0, "{language} {}: {}", case.name, report["matches"]);
+        }
+        for case in cases.spelled {
+            let report = written(language, &case, &[]);
+            assert_eq!(replaceable(&report), 1, "{language} {}: {}", case.name, report["matches"]);
+        }
+    }
+}
+
+#[test]
+fn calls_that_would_not_build_or_would_loop_are_not_allowed() {
+    for (language, cases) in languages() {
+        for (case, from, helper, expected) in cases.calls {
+            let report = written(language, &case, &[(from, helper)]);
+            let answer = &report["answers"][0]["answer"];
+            let detail = answer["import"].as_str().or_else(|| answer["reason"].as_str()).unwrap_or_default();
+            let got = format!("{} {detail}", answer["may"].as_str().unwrap_or_default());
+            assert_eq!(got.trim_end(), expected, "{language} {}", case.name);
+        }
+    }
 }
