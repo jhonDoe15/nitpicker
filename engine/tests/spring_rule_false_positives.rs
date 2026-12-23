@@ -84,3 +84,8 @@ fn a_configuration_without_bean_methods_needs_no_lite_mode() {
 fn a_self_call_is_matched_to_the_overload_it_runs() {
     check("self-call", "SpringProxySelfCall", &[("projectProxyAnnotations", ""), ("projectConstraintAnnotations", "")]);
 }
+
+#[test]
+fn a_bearer_token_chain_needs_no_csrf_protection() {
+    check("csrf", "SpringCsrfDisabled", &[]);
+}

@@ -192,7 +192,8 @@ when the code is right, for example `{ "rule": "pmd/SpringDataNoSaveInLoop", "pa
   `csrf().disable()`, `csrf(ServerHttpSecurity.CsrfSpec::disable)`) accepts a chain that also sets
   `SessionCreationPolicy.STATELESS` or a `NullSecurityContextRepository` (servlet), or
   `securityContextRepository(NoOpServerSecurityContextRepository.getInstance())` (WebFlux), and an
-  OAuth2 resource server chain (`oauth2ResourceServer(o -> o.jwt(...))` or `opaqueToken`) whose
+  OAuth2 resource server chain (`oauth2ResourceServer(o -> o.jwt(...))`, `opaqueToken` or
+  `authenticationManagerResolver`) whose
   `formLogin`, `httpBasic`, `rememberMe` and login flows are absent or disabled
   (`formLogin(AbstractHttpConfigurer::disable)`, `httpBasic(b -> b.disable())`,
   `formLogin().disable()`). `SpringPermitAllAnyRequest` fires on `anyRequest().permitAll()`,

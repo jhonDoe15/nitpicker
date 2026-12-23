@@ -2134,7 +2134,7 @@ return //MethodCall[
 ]]></value></property></properties>
   </rule>
   <rule name="SpringCsrfDisabled" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Keep CSRF protection on for session-based security. Turn it off only for a stateless API, in the same filter chain: SessionCreationPolicy.STATELESS or a NullSecurityContextRepository on servlet security, NoOpServerSecurityContextRepository on WebFlux, or oauth2ResourceServer with jwt or opaqueToken and every login form disabled.">
+        message="Keep CSRF protection on for session-based security. Turn it off only for a stateless API, in the same filter chain: SessionCreationPolicy.STATELESS or a NullSecurityContextRepository on servlet security, NoOpServerSecurityContextRepository on WebFlux, or oauth2ResourceServer with jwt, opaqueToken or authenticationManagerResolver and every login form disabled.">
     <priority>1</priority>
     <properties><property name="xpath"><value><![CDATA[
 let $root := function($node) {
@@ -2152,7 +2152,7 @@ return (
     or $calls[@MethodName = ('securityContext', 'securityContextRepository')][.//*[
       pmd-java:typeIs('org.springframework.security.web.context.NullSecurityContextRepository')
       or pmd-java:typeIs('org.springframework.security.web.server.context.NoOpServerSecurityContextRepository')]]
-    or ($calls[@MethodName = 'oauth2ResourceServer'][.//(MethodCall | MethodReference)[@MethodName = ('jwt', 'opaqueToken')]]
+    or ($calls[@MethodName = 'oauth2ResourceServer'][.//(MethodCall | MethodReference)[@MethodName = ('jwt', 'opaqueToken', 'authenticationManagerResolver')]]
         and not($calls[@MethodName = ('formLogin', 'httpBasic', 'rememberMe', 'oauth2Login', 'saml2Login')]
           [not(ArgumentList/MethodReference[@MethodName = 'disable']
             or ArgumentList/LambdaExpression[.//MethodCall[@MethodName = 'disable']]
