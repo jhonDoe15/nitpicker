@@ -58,10 +58,6 @@ function settingsOf(directory: string): { readonly found: boolean; readonly incl
   return { found: texts.length > 0, includes: texts.some((text) => /\binclude/u.test(text)) };
 }
 
-/**
- * Whether a module that could use this run's classes was left out: a module failed or was
- * skipped, the run was stopped, or the folder is part of a larger build.
- */
 export function missesModules(
   report: ReportModules,
   failedTools: FailedToolTasks,

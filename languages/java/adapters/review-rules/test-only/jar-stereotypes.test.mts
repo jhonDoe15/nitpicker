@@ -49,6 +49,7 @@ function findingsFor(stereotypes: Readonly<Record<string, readonly string[]>>): 
   });
   return summary(
     readTestOnlyClassFindings(root, {
+      unseenModules: false,
       projects: [
         module(root, '', {
           classes: ['shop.ItemFetcher', 'shop.Dead'],

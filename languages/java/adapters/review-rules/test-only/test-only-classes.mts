@@ -188,8 +188,8 @@ export function readTestOnlyClassFindings(
   projectRoot: string,
   {
     projects,
-    unseenModules = false,
-  }: { readonly projects: readonly ReportProject[]; readonly unseenModules?: boolean },
+    unseenModules,
+  }: { readonly projects: readonly ReportProject[]; readonly unseenModules: boolean },
 ): TestOnlyFinding[] {
   const complete = unseenModules ? [] : completeProjects(projects, REPORTS);
   if (complete.length === 0) {

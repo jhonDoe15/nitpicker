@@ -99,10 +99,6 @@ export function holdsWholeReactor<T extends { readonly packaging: string }>(run:
     .every((module) => run.checked.includes(module));
 }
 
-/**
- * Whether a module that could use the reported classes was not checked: one failed, or lies
- * outside the project folder. An affected-module scope keeps every dependent, so it does not count.
- */
 export function missesUsers({
   reactor,
   failed,

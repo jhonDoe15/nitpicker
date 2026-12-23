@@ -137,7 +137,7 @@ export const featureGraphOf: (
 ) => FeatureGraph = readFeatureGraph;
 export const testOnlyFindings: (
   projectRoot: string,
-  options: { readonly projects: readonly ReportProject[]; readonly unseenModules?: boolean },
+  options: { readonly projects: readonly ReportProject[]; readonly unseenModules: boolean },
 ) => JavaFinding[] = readTestOnlyClassFindings;
 export const testRuntimeFindings: (
   projectRoot: string,

@@ -56,7 +56,6 @@ export type MavenPresetRun = {
   readonly failedModules: readonly FailedModule[];
   /** Whether the run holds the whole reactor: every module that builds classes was checked. */
   readonly complete: boolean;
-  /** Whether a module that could use the reported classes was not checked. */
   readonly unseenModules: boolean;
 };
 export type Prepared = {
