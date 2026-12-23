@@ -12,9 +12,10 @@ const GUAVA_ONLY = new RegExp(
   ].join('|'),
   'u',
 );
-const JDK_FORMS: readonly (readonly [RegExp, string])[] = [
-  [/\bVerifyException\b/gu, 'IllegalStateException'],
-  [/\bImmutable(List|Set|Map)\.(of|copyOf)\(/gu, '$1.$2('],
+type Rewrite = (match: string, ...groups: string[]) => string;
+const JDK_FORMS: readonly (readonly [RegExp, Rewrite])[] = [
+  [/\bVerifyException\b/gu, () => 'IllegalStateException'],
+  [/\bImmutable(List|Set|Map)\.(of|copyOf)\(/gu, (_, type, method) => `${type}.${method}(`],
 ];
 const GUAVA_SUMMARIES: readonly (readonly [string, string])[] = [
   [", and (Guava's) VerifyException.", '.'],
@@ -114,7 +115,7 @@ function readableSummary(check: string, summary: string, guava: boolean): string
   const rewritten = (SUMMARIES.get(check) ?? ((text: string) => text))(summary);
   return guava
     ? rewritten
-    : GUAVA_SUMMARIES.reduce((text, [from, to]) => text.replace(from, to), rewritten);
+    : GUAVA_SUMMARIES.reduce((text, [from, to]) => text.replace(from, () => to), rewritten);
 }
 
 export function errorProneAllowedForm(check: string): string | undefined {

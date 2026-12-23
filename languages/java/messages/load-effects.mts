@@ -127,7 +127,7 @@ function named(result: unknown, readFacts: (file: string) => Facts | undefined):
   const subject = `${place.type.name}.${memberKey(place.member)}: ${call}`;
   const evidence = `\`${call}\` runs while ${place.type.name} loads (${placeText({ type: place.type, member: place.member }, facts.text)})`;
   return withEvidence(result, {
-    text: (current) => current.replace(GENERIC_PLACE, evidence),
+    text: (current) => current.replace(GENERIC_PLACE, () => evidence),
     subject,
   });
 }

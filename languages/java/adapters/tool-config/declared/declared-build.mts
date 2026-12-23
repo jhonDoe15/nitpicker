@@ -253,7 +253,9 @@ export function mavenText(
 ): string | undefined {
   return text === undefined
     ? undefined
-    : marked(poms, pom, text).replaceAll(MODULE_MARK, pom.directory).replaceAll(ROOT_MARK, '.');
+    : marked(poms, pom, text)
+        .replaceAll(MODULE_MARK, () => pom.directory)
+        .replaceAll(ROOT_MARK, '.');
 }
 
 function withoutMark(value: string, mark: string): string {

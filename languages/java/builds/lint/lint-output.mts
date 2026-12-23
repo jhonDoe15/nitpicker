@@ -86,7 +86,7 @@ export function relocated(log: string, { staged, from, to }: Relocation): string
       const posix = posixPath(file);
       return posix.startsWith(fromPrefix) ? target + posix.slice(fromPrefix.length) : file;
     })
-    .replaceAll(path.join(staged, from) + path.sep, target);
+    .replaceAll(path.join(staged, from) + path.sep, () => target);
 }
 
 function keptWarnings(

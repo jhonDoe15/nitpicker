@@ -140,9 +140,9 @@ function cycleFinding<Finding extends MemberFinding>(finding: Finding, model: Mo
   }
   const members = closing.kinds.map((kind) => MEMBERS[kind]);
   const message = finding.message
-    .replace(GENERIC_MEMBERS, `The generated ${members.map(({ label }) => label).join(', ')}`)
-    .replace(GENERIC_CYCLE, `the cycle ${closing.text}`)
-    .replace(GENERIC_EXCLUDE, members.map(({ allowed }) => allowed).join(' and '));
+    .replace(GENERIC_MEMBERS, () => `The generated ${members.map(({ label }) => label).join(', ')}`)
+    .replace(GENERIC_CYCLE, () => `the cycle ${closing.text}`)
+    .replace(GENERIC_EXCLUDE, () => members.map(({ allowed }) => allowed).join(' and '));
   return [{ ...finding, message }];
 }
 

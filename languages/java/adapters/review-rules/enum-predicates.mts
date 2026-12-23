@@ -261,6 +261,6 @@ export function withProjectEnumPredicates(
     const type = partialEnum(finding, context);
     return type === undefined
       ? []
-      : [{ ...finding, message: (finding.message ?? '').replace(GENERIC_ENUM, type) }];
+      : [{ ...finding, message: (finding.message ?? '').replace(GENERIC_ENUM, () => type) }];
   });
 }
