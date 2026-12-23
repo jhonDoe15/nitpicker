@@ -716,7 +716,10 @@
           }
         },
         "language": {
-          "const": "typescript"
+          "enum": [
+            "java",
+            "typescript"
+          ]
         },
         "unusedResults": {
           "type": "array",
