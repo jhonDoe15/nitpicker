@@ -8,8 +8,8 @@ use super::flow::method::MethodFlow;
 use super::flow::program::{Program, is_abstract};
 use super::report::Report;
 use crate::java::bytecode::class::{ACC_STATIC, ClassFile, Method};
-use crate::java::bytecode::code::{Node, Operand};
 use crate::java::bytecode::code::opcodes::{INVOKESPECIAL, INVOKESTATIC, IRETURN, RETURN};
+use crate::java::bytecode::code::{Node, Operand};
 use crate::java::effects::classes::index::{ACC_BRIDGE, ACC_PRIVATE, ACC_PUBLIC, ACC_SYNTHETIC};
 use crate::java::effects::classes::store::Loaded;
 use state::{Fields, Key, Walk};
@@ -19,8 +19,17 @@ use std::sync::Arc;
 pub const RULE: &str = "OverrideDropsBaseState";
 
 /// Methods that look at state to describe or copy the object, not to act on it.
-const DESCRIBES: &[&str] =
-    &["toString", "equals", "hashCode", "readResolve", "writeReplace", "writeObject", "readObject", "finalize", "clone"];
+const DESCRIBES: &[&str] = &[
+    "toString",
+    "equals",
+    "hashCode",
+    "readResolve",
+    "writeReplace",
+    "writeObject",
+    "readObject",
+    "finalize",
+    "clone",
+];
 
 struct Override {
     method: usize,
@@ -211,7 +220,10 @@ fn readers(
         }
         let seen = Walk::private(program, base).from(program.flow(base, at));
         for field in dropped.intersection(&seen.read) {
-            if !seen.written_directly.contains(field) && !seen.null_checked.contains(field) && !found.iter().any(|(known, _)| known == &**field) {
+            if !seen.written_directly.contains(field)
+                && !seen.null_checked.contains(field)
+                && !found.iter().any(|(known, _)| known == &**field)
+            {
                 found.push((field.to_string(), method.name.to_string()));
             }
         }

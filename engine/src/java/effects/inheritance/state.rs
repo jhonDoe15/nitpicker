@@ -26,10 +26,40 @@ impl Key {
 
 /// Calls that change the object they are made on, when it is a JDK or Guava container, counter or builder.
 const CHANGES: &[&str] = &[
-    "add", "addAll", "addFirst", "addLast", "put", "putAll", "putIfAbsent", "compute", "computeIfAbsent",
-    "computeIfPresent", "merge", "remove", "removeAll", "removeIf", "retainAll", "clear", "push", "pop", "offer",
-    "poll", "set", "incrementAndGet", "getAndIncrement", "decrementAndGet", "getAndDecrement", "addAndGet",
-    "getAndAdd", "increment", "compareAndSet", "getAndSet", "append", "insert", "delete", "countDown",
+    "add",
+    "addAll",
+    "addFirst",
+    "addLast",
+    "put",
+    "putAll",
+    "putIfAbsent",
+    "compute",
+    "computeIfAbsent",
+    "computeIfPresent",
+    "merge",
+    "remove",
+    "removeAll",
+    "removeIf",
+    "retainAll",
+    "clear",
+    "push",
+    "pop",
+    "offer",
+    "poll",
+    "set",
+    "incrementAndGet",
+    "getAndIncrement",
+    "decrementAndGet",
+    "getAndDecrement",
+    "addAndGet",
+    "getAndAdd",
+    "increment",
+    "compareAndSet",
+    "getAndSet",
+    "append",
+    "insert",
+    "delete",
+    "countDown",
 ];
 const CONTAINERS: &[&str] = &["java/util/", "java/lang/StringBuilder", "com/google/common/collect/"];
 
@@ -183,7 +213,9 @@ impl<'p> Walk<'p> {
             if let Some(found) = self.program.index.declared(&kind, name, desc) {
                 return Some(found);
             }
-            let Some(next) = self.program.index.node(&kind).and_then(|node| node.class.super_name.clone()) else { break };
+            let Some(next) = self.program.index.node(&kind).and_then(|node| node.class.super_name.clone()) else {
+                break;
+            };
             kind = next;
         }
         self.program.declaration(from, name, desc)

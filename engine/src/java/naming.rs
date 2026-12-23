@@ -142,8 +142,26 @@ fn parameter_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) 
     }
 }
 
+/// The grammar reads `case RED -> value -> body` as the label `RED -> value` with the body `body`, so a lambda on a
+/// switch label names a constant, and its own body is the parameter of the lambda the branch holds.
+fn switch_label_lambda<'t>(node: Node<'t>, out: &mut Vec<Node<'t>>) -> bool {
+    let mut outer = node;
+    while let Some(parent) = outer.up().filter(|parent| parent.kind() == "lambda_expression") {
+        outer = parent;
+    }
+    if !outer.up().is_some_and(|parent| matches!(parent.kind(), "switch_label" | "guard")) {
+        return false;
+    }
+    let body = node.field("body").and_then(|body| match body.kind() {
+        "parenthesized_expression" => body.named_child(0),
+        _ => Some(body),
+    });
+    out.extend(body.filter(|body| body.kind() == "identifier"));
+    outer == node
+}
+
 fn lambda_parameter_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) {
-    if node.kind() != "lambda_expression" {
+    if node.kind() != "lambda_expression" || switch_label_lambda(node, out) {
         return;
     }
     let Some(parameters) = node.field("parameters") else { return };

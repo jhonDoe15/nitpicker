@@ -23,6 +23,7 @@ use super::request::{Module, trim};
 use super::retries;
 use super::rows::{projections, set_based};
 use super::scopes::Scopes;
+use super::starts;
 use std::rc::Rc;
 
 /// The summaries a run worked out: of the kinds of I/O, of the writes a retry repeats when a rule asked for them,
@@ -31,6 +32,7 @@ pub struct Sums {
     pub kinds: Rc<Summaries>,
     pub writes: Option<Summaries>,
     pub events: Summaries,
+    pub starts: Option<Summaries>,
 }
 
 pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
@@ -66,7 +68,13 @@ pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
     in_memory::run(program, &soft, &entities, &reported, report);
     auth::run(program, report);
     inheritance::run(program, report);
-    Sums { kinds: summaries, writes, events }
+    let starts = crate::engine::settings::debugging("effects-starts").then(|| {
+        let found = starts::summaries(program);
+        found.compute(program);
+        starts::report(program, &found, report);
+        found
+    });
+    Sums { kinds: summaries, writes, events, starts }
 }
 
 /// `Effects.batchFetchSize`: an `int` option; zero when it is absent or no number.
