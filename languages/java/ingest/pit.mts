@@ -105,15 +105,15 @@ function groupMutants(
 }
 
 function addToGroup(groups: Groups, { mutant, status, filePath }: Grouped): void {
-  const key = [
+  const parts = [
     withoutSyntheticNumbers(simpleClassName(mutant.className)),
     `${withoutSyntheticNumbers(mutant.method)}${simpleDescriptor(mutant.methodDescription)}`,
     mutant.mutatorName,
     withoutSyntheticNumbers(withoutPackages(mutant.description)),
-  ].join('|');
-  const groupKey = `${status}\0${filePath}\0${key}`;
+  ];
+  const groupKey = JSON.stringify([status, filePath, ...parts]);
   const group = groups.get(groupKey) ?? [];
-  group.push({ mutant, status, key, filePath });
+  group.push({ mutant, status, key: parts.join('|'), filePath });
   groups.set(groupKey, group);
 }
 

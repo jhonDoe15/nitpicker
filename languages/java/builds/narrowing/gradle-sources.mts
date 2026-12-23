@@ -128,14 +128,17 @@ function filtersOf(statements: readonly GradleStatement[]): [string, FoundFilter
   for (const statement of statements) {
     const filter = taskFilter(statement);
     if (filter !== undefined) {
-      const key = [filter.action, filter.group, filter.kind].join(':');
+      const key = JSON.stringify([filter.action, filter.group, filter.kind]);
       const patterns =
         filter.disabled === true ? ['enabled = false'] : quotedGroups(filter.text, QUOTED);
       const known: FoundFilter = found.get(key) ?? { ...filter, patterns: [] };
       found.set(key, { ...known, patterns: [...known.patterns, ...patterns] });
     }
   }
-  return [...found];
+  return [...found.values()].map((filter) => [
+    [filter.action, filter.group, filter.kind].join(':'),
+    filter,
+  ]);
 }
 
 function filterEntries(

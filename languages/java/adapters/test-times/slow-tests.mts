@@ -64,7 +64,7 @@ function readContainers(directory: string): Map<string, string[]> {
   const entries = existsSync(file) ? listOf(parseJson(readFileSync(file, 'utf8'))) : [];
   return new Map(
     entries.map((entry): [string, string[]] => [
-      `${textOf(fieldOf(entry, 'className'))}#${textOf(fieldOf(entry, 'name'))}`,
+      JSON.stringify([textOf(fieldOf(entry, 'className')), textOf(fieldOf(entry, 'name'))]),
       textsOf(fieldOf(entry, 'containers')),
     ]),
   );
@@ -81,7 +81,7 @@ function readTestCases(reportRoot: string): TestCase[] {
       .sort()
       .flatMap((name) => testCasesOf(readFileSync(path.join(directory, name), 'utf8'), task))
       .map((testCase) => {
-        const found = containers.get(`${testCase.className}#${testCase.name}`);
+        const found = containers.get(JSON.stringify([testCase.className, testCase.name]));
         return found === undefined ? testCase : { ...testCase, containers: found };
       });
   });

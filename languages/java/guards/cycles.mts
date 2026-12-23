@@ -155,7 +155,7 @@ function packageEdges(
   const seen = new Map<string, CycleEdge>();
   for (const edge of edges) {
     const mapped = { source: packageOf(edge.source), target: packageOf(edge.target) };
-    seen.set(`${mapped.source}\0${mapped.target}`, mapped);
+    seen.set(JSON.stringify([mapped.source, mapped.target]), mapped);
   }
   return [...seen.values()].filter((edge) => edge.source !== edge.target);
 }
