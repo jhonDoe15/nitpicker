@@ -1,7 +1,11 @@
 import { enforcementOf } from '../../project-rules/fact-rules.mts';
 import { describe, expect, it } from 'vitest';
 import { LANGUAGES, RULES } from '../../policy.mts';
-import { DESIGN_RULES, MODEL_DESIGN_RULES } from '../../project-rules/design/design-rules.mts';
+import {
+  DESIGN_RULES,
+  designRulesOf,
+  MODEL_DESIGN_RULES,
+} from '../../project-rules/design/design-rules.mts';
 import { exceptionHint } from '../exceptions.mts';
 import { sharedFactFindings } from './evaluate.mts';
 import {
@@ -250,6 +254,12 @@ describe('the shared fact rules', () => {
       expect(registeredFactRules('go').includes('public-alternative-bypass')).toBe(true);
       expect(registeredFactRules('python')).toEqual(python);
     });
+  });
+});
+
+describe('the design rules a preset asks for', () => {
+  it.each(['kotlin', 'python'] as const)('are all registered for %s', (language) => {
+    expect(registeredFactRules(language)).toEqual(expect.arrayContaining(designRulesOf(language)));
   });
 });
 
