@@ -917,6 +917,18 @@ A helper is followed with the arguments of the call that reached it, so the same
 
 `--debug effects-sizes` writes `<output>.sizes.tsv`, one line per looped, streamed, saved or returned collection (class, method, line, site, answer, source, `whole` or `filtered`), and adds a `DataSizedCollection` row to the report for each `data` answer. A `loop` line answers for the collection the loop iterates, not for how many rounds it runs. It is there to check the answers and is not a rule of any preset. `engine/tests/effects_sizes.rs` runs each case of `engine/tests/fixtures/sizes/` with little and with much data and fails when a returned `data` collection does not grow or a `fixed` one does.
 
+## Helper index (`engine/src/helpers/`)
+
+`helpers --language java|rust|typescript` answers which functions have the same body, which file may call which, and which code writes a short function out inline. `--findings` prints the proven answers as findings (`helper-copy`, `helper-spelled`) for the proof tool, and `--ask` takes a JSON list of `{from, helper}` to answer for chosen pairs. It is a fact for the reuse rules, not a rule of any preset.
+
+- A row is a function or method (the flags `instance`, `test`, `generated`, `async` and `generator` say which kind). Two functions that start on the same line get no row. Two rows are equal when the canonical near-duplicate tree of parameters and body is equal, with locals numbered, parameters in order and every other name replaced by the declaration it resolves to. A name that no import or declaration resolves is tied to its own module (Rust) or class (Java), so two files never share it by spelling alone.
+- `exact` says the written tokens are equal too. Canonicalisation makes forms such as `var` and `let` or `..` and `..=` equal, so only an exact group gets a `shared` helper. The token key is separate from the tree key because the tree has already dropped those differences.
+- Rows with different asserted guard types or different written result types never group. Forwards, constants, field reads, `equals`/`hashCode`/`toString`, instance methods and generated code never group.
+- `may` is `yes` (with the import), `no` (`not-exported`, `not-visible`, `not-exported-by-package`, `cycle`, `no-dependency`, `test-code`) or `unknown`. An unresolved or aliased import on the way of a possible cycle, a Java module dependency that was not supplied, a Rust module chain that is not open and code behind a `cfg` all give `unknown`.
+- Modules come from the `package.json` or `Cargo.toml` above each file, and from the folder before `src/` for Java. `--modules` replaces them with a JSON list of `{name, dir, dependencies, devDependencies, entries, aliases}`.
+- Only a helper whose body is one expression is matched inline, and not one with an assignment, a lambda, `await` or `yield`, or one that is `async` or a generator. A match needs every parameter bound. `pure` says the argument can be passed ahead of the body: a name or literal, or a read without calls that the body evaluates unconditionally and before any call. `ordered` says each parameter is read once in declaration order, `fits` that the argument's written type equals the parameter's (`null` when either is not written), and `callers` how many other files call the helper. A finding needs `yes`, every argument `pure`, no `fits` of `false` and two callers.
+- `evals/rule-proof/helper-index/oracle.mts <project> <list> <facts>` checks a TypeScript index against the TypeScript compiler: equal bodies it did not group, and suggested imports that do not compile.
+
 ## Engine leftover work (`engine/src/typescript/rules/starts/`)
 
 What a TypeScript or JavaScript call leaves running when it returns, on the compiler's trees. A rule asks
