@@ -1,9 +1,11 @@
-import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { contains } from '../../rules/typed/node-views.mts';
 import { bulkWrite } from './bulk-writes.mts';
 import { inSetup, teardownOf } from './callbacks.mts';
 import { type Context, filteredNames } from './filtered-names.mts';
 import { guarded } from './guards.mts';
+
+const { DefinitionType } = TSESLint.Scope;
 
 function startsUnset({ init }: TSESTree.VariableDeclarator): boolean {
   return init === null || (init.type === AST_NODE_TYPES.Identifier && init.name === 'undefined');
@@ -13,7 +15,7 @@ function unsetUntilLater(variable: TSESLint.Scope.Variable, teardown: TSESTree.N
   const [definition, ...more] = variable.defs;
   if (
     more.length > 0 ||
-    definition?.type !== 'Variable' ||
+    definition?.type !== DefinitionType.Variable ||
     definition.parent.kind === 'const' ||
     !startsUnset(definition.node) ||
     definition.node.id !== definition.name ||
@@ -67,6 +69,8 @@ export const rule: TSESLint.RuleModule<'unsetFilter'> = {
     },
   },
   create: (context) => ({
-    CallExpression: (node) => check(context, node),
+    CallExpression: (node) => {
+      check(context, node);
+    },
   }),
 };

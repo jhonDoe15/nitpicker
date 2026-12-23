@@ -6,7 +6,6 @@ use crate::typescript::rules::test_values::is_write;
 use oxc_semantic::SymbolId;
 
 const WRAPPERS: [&str; 4] = ["ChainExpression", "TSNonNullExpression", "TSAsExpression", "TSSatisfiesExpression"];
-const MAX_DEPTH: usize = 8;
 
 fn property_named<'v>(object: Node<'v>, wanted: &str) -> Option<Node<'v>> {
     object.nodes("properties").into_iter().find(|property| {
@@ -34,13 +33,10 @@ fn root(value: Node<'_>) -> Option<Node<'_>> {
     value.is("Identifier").then_some(value)
 }
 
-fn collect<'v>(scopes: &Scopes<'_, 'v>, filter: Node<'v>, depth: usize, found: &mut Vec<(String, Node<'v>)>) {
-    if depth > MAX_DEPTH {
-        return;
-    }
+fn collect<'v>(scopes: &Scopes<'_, 'v>, filter: Node<'v>, found: &mut Vec<(String, Node<'v>)>) {
     if filter.is("Identifier") {
         if let Some(object) = constant_object(scopes, filter) {
-            collect(scopes, object, depth + 1, found);
+            collect(scopes, object, found);
         }
         return;
     }
@@ -50,7 +46,7 @@ fn collect<'v>(scopes: &Scopes<'_, 'v>, filter: Node<'v>, depth: usize, found: &
     for property in filter.nodes("properties").into_iter().filter(|property| property.is("Property")) {
         let Some(value) = property.node("value") else { continue };
         if value.is("ObjectExpression") {
-            collect(scopes, value, depth + 1, found);
+            collect(scopes, value, found);
         } else if let Some(identifier) = root(value) {
             found.extend(identifier.name().map(|name| (name.into_owned(), identifier)));
         }
@@ -60,7 +56,7 @@ fn collect<'v>(scopes: &Scopes<'_, 'v>, filter: Node<'v>, depth: usize, found: &
 pub fn filtered_names<'v>(scopes: &Scopes<'_, 'v>, argument: Node<'v>) -> Vec<(String, Node<'v>)> {
     let mut found = Vec::new();
     if let Some(filter) = property_named(argument, "where") {
-        collect(scopes, filter, 0, &mut found);
+        collect(scopes, filter, &mut found);
     }
     found
 }

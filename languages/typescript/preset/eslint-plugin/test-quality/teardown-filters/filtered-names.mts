@@ -1,14 +1,13 @@
-import { AST_NODE_TYPES, ASTUtils, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, ASTUtils, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { chainOf, depthFirst } from '../../rules/typed/node-views.mts';
 
 export type Context = Readonly<TSESLint.RuleContext<'unsetFilter', []>>;
-export type Filtered = {
+type Filtered = {
   readonly node: TSESTree.Identifier;
   readonly variable: TSESLint.Scope.Variable;
 };
 
-const MAX_DEPTH = 8;
-
-export function variableOf(
+function variableOf(
   context: Context,
   identifier: TSESTree.Identifier,
 ): TSESLint.Scope.Variable | undefined {
@@ -34,80 +33,60 @@ function propertyNamed(
   return undefined;
 }
 
-function constantObject(
-  context: Context,
-  identifier: TSESTree.Identifier,
-): TSESTree.ObjectExpression | undefined {
+function constantObject(context: Context, identifier: TSESTree.Identifier): TSESTree.Node {
   const [definition] = variableOf(context, identifier)?.defs ?? [];
-  if (definition?.type !== 'Variable' || definition.parent.kind !== 'const') {
-    return undefined;
+  const constant =
+    definition?.type === TSESLint.Scope.DefinitionType.Variable &&
+    definition.parent.kind === 'const';
+  return (constant ? definition.node.init : undefined) ?? identifier;
+}
+
+function optionalRoot(member: TSESTree.MemberExpression): TSESTree.Node | undefined {
+  const innermost = chainOf<TSESTree.MemberExpression>(member, ({ object }) =>
+    object.type === AST_NODE_TYPES.MemberExpression ? object : undefined,
+  ).at(-1);
+  return innermost?.optional === true ? innermost.object : undefined;
+}
+
+function inner(node: TSESTree.Node): TSESTree.Node | undefined {
+  if (
+    node.type === AST_NODE_TYPES.ChainExpression ||
+    node.type === AST_NODE_TYPES.TSNonNullExpression ||
+    node.type === AST_NODE_TYPES.TSAsExpression ||
+    node.type === AST_NODE_TYPES.TSSatisfiesExpression
+  ) {
+    return node.expression;
   }
-  const { init } = definition.node;
-  return init?.type === AST_NODE_TYPES.ObjectExpression ? init : undefined;
+  return node.type === AST_NODE_TYPES.MemberExpression ? optionalRoot(node) : undefined;
 }
 
 function rootOf(value: TSESTree.Node): TSESTree.Identifier | undefined {
-  let node = value;
-  for (;;) {
-    switch (node.type) {
-      case AST_NODE_TYPES.ChainExpression:
-      case AST_NODE_TYPES.TSNonNullExpression:
-      case AST_NODE_TYPES.TSAsExpression:
-      case AST_NODE_TYPES.TSSatisfiesExpression:
-        node = node.expression;
-        break;
-      case AST_NODE_TYPES.MemberExpression:
-        while (node.object.type === AST_NODE_TYPES.MemberExpression) {
-          node = node.object;
-        }
-        if (!node.optional) {
-          return undefined;
-        }
-        node = node.object;
-        break;
-      case AST_NODE_TYPES.Identifier:
-        return node;
-      default:
-        return undefined;
-    }
-  }
+  const last = chainOf(value, inner).at(-1);
+  return last?.type === AST_NODE_TYPES.Identifier ? last : undefined;
 }
 
-type Pending = { readonly filter: TSESTree.Node; readonly depth: number };
-
-function identifiersIn(context: Context, where: TSESTree.Node): TSESTree.Identifier[] {
-  const found: TSESTree.Identifier[] = [];
-  const pending: Pending[] = [{ filter: where, depth: 0 }];
-  for (const { filter, depth } of pending) {
-    const object =
-      filter.type === AST_NODE_TYPES.Identifier ? constantObject(context, filter) : filter;
-    if (depth > MAX_DEPTH || object?.type !== AST_NODE_TYPES.ObjectExpression) {
-      continue;
-    }
-    for (const property of object.properties) {
-      if (property.type !== AST_NODE_TYPES.Property) {
-        continue;
-      }
-      if (property.value.type === AST_NODE_TYPES.ObjectExpression) {
-        pending.push({ filter: property.value, depth: depth + 1 });
-        continue;
-      }
-      const identifier = rootOf(property.value);
-      if (identifier !== undefined) {
-        found.push(identifier);
-      }
-    }
+function valuesOf(object: TSESTree.Node): TSESTree.Node[] {
+  if (object.type !== AST_NODE_TYPES.ObjectExpression) {
+    return [];
   }
-  return found;
+  return object.properties.flatMap((property) =>
+    property.type === AST_NODE_TYPES.Property ? [property.value] : [],
+  );
+}
+
+function nestedObjects(object: TSESTree.Node): TSESTree.Node[] {
+  return valuesOf(object).filter((value) => value.type === AST_NODE_TYPES.ObjectExpression);
 }
 
 export function filteredNames(context: Context, argument: TSESTree.ObjectExpression): Filtered[] {
-  const filter = propertyNamed(argument, 'where');
-  if (filter === undefined) {
+  const where = propertyNamed(argument, 'where');
+  if (where === undefined) {
     return [];
   }
-  return identifiersIn(context, filter).flatMap((node) => {
-    const variable = variableOf(context, node);
-    return variable === undefined ? [] : [{ node, variable }];
+  const filter = where.type === AST_NODE_TYPES.Identifier ? constantObject(context, where) : where;
+  return [...depthFirst(filter, nestedObjects)].flatMap(valuesOf).flatMap((value) => {
+    const node = rootOf(value);
+    const variable = node === undefined ? undefined : variableOf(context, node);
+    return node === undefined || variable === undefined ? [] : [{ node, variable }];
   });
 }

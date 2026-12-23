@@ -7,16 +7,14 @@ function mentions(variable: TSESLint.Scope.Variable, node: TSESTree.Node): boole
 }
 
 function testOf(ancestor: TSESTree.Node): TSESTree.Node | undefined {
-  switch (ancestor.type) {
-    case AST_NODE_TYPES.IfStatement:
-    case AST_NODE_TYPES.ConditionalExpression:
-    case AST_NODE_TYPES.WhileStatement:
-      return ancestor.test;
-    case AST_NODE_TYPES.LogicalExpression:
-      return ancestor.left;
-    default:
-      return undefined;
+  if (
+    ancestor.type === AST_NODE_TYPES.IfStatement ||
+    ancestor.type === AST_NODE_TYPES.ConditionalExpression ||
+    ancestor.type === AST_NODE_TYPES.WhileStatement
+  ) {
+    return ancestor.test;
   }
+  return ancestor.type === AST_NODE_TYPES.LogicalExpression ? ancestor.left : undefined;
 }
 
 function onlyFilters(reference: TSESTree.Node, teardown: TSESTree.Node): boolean {
