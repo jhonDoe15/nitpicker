@@ -141,5 +141,12 @@ export function mutationCheckerConfig(
           experimentalNativePreview: true,
         },
       }
-    : config;
+    : {
+        ...config,
+        checkerNodeArgs: [...listOf(config['checkerNodeArgs']), '--import', watchDelaysUrl()],
+      };
+}
+
+function watchDelaysUrl(): string {
+  return checkoutModuleUrl(new URL('watch/watch-delays-main.mjs', import.meta.url)).href;
 }

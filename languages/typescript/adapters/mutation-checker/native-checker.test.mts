@@ -108,6 +108,11 @@ describe('native mutation checker selection', () => {
     typescriptChecker: { prioritizePerformanceOverAccuracy: false },
   };
 
+  const watching = {
+    ...config,
+    checkerNodeArgs: ['--import', expect.stringMatching(/watch\/watch-delays-main\.mts$/u)],
+  };
+
   it('switches on the native preview without dropping other checker options', () => {
     expect(
       mutationCheckerConfig(config, { baselineErrors: false, native: true, previewLoads: true }),
@@ -120,13 +125,13 @@ describe('native mutation checker selection', () => {
     });
     expect(
       mutationCheckerConfig(config, { baselineErrors: false, native: false, previewLoads: true }),
-    ).toBe(config);
+    ).toEqual(watching);
   });
 
   it('keeps the TypeScript 6 checker when the installed compiler lacks the entry Stryker loads', () => {
     expect(
       mutationCheckerConfig(config, { baselineErrors: false, native: true, previewLoads: false }),
-    ).toBe(config);
+    ).toEqual(watching);
     expect(strykerNativePreviewLoads('./sync')).toBe(true);
     expect(strykerNativePreviewLoads('./missing-entry')).toBe(false);
   });
