@@ -1,4 +1,5 @@
 //! ForOverride, MissingSuperCall and FunctionalInterfaceMethodChanged: checks on the methods that override others.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::guice::annotations;
 use super::hierarchy::{declared_method, formals, super_methods};
@@ -91,7 +92,7 @@ fn overrides_called(context: &Context, call: Node, name: &str, declaring: &str, 
 }
 
 pub fn for_override_invocation(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let Some(name) = call.child_by_field_name("name").map(|part| context.text(part)) else { return };
@@ -130,7 +131,7 @@ fn public_or_private(method: &Method, declaring: &ClassInfo) -> bool {
 }
 
 pub fn for_override_method(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" {
+    if node.tag() != "method_declaration" {
         return;
     }
     let Some((origin, method)) = declared_method(context, node) else { return };
@@ -161,7 +162,7 @@ fn abstract_method(declaration: Node, method: Option<&Method>) -> bool {
 }
 
 pub fn missing_super_call_annotation(context: &Context, annotation: Node) {
-    if !matches!(annotation.kind(), "annotation" | "marker_annotation") {
+    if !matches!(annotation.tag(), "annotation" | "marker_annotation") {
         return;
     }
     let Some(written) = annotation.child_by_field_name("name").map(|name| context.text(name)) else { return };
@@ -189,7 +190,7 @@ fn calls_super(context: &Context, node: Node, name: &str) -> bool {
 }
 
 pub fn missing_super_call_method(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" {
+    if method.tag() != "method_declaration" {
         return;
     }
     let Some((origin, declared)) = declared_method(context, method) else { return };
@@ -242,7 +243,7 @@ fn preserves_behaviour(context: &Context, method: Node, own: (&ClassInfo, &Metho
 }
 
 pub fn functional_interface_method_changed(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" || !has_modifier(method, "default") {
+    if method.tag() != "method_declaration" || !has_modifier(method, "default") {
         return;
     }
     let Some(class) = ancestor(method, &["interface_declaration", "class_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"]) else { return };

@@ -94,14 +94,16 @@ export function memoryEstimate(
     return { total: 0, ownProcess: 0 };
   }
   const memoryScale = fieldOf(analyzer, 'memoryScale');
+  const base = megabytesOf(memoryScale, 'baseMegabytes');
   const files = scaledFileCount(scale, liveProjectRoot, countFiles);
-  const withoutProgram =
-    megabytesOf(memoryScale, 'baseMegabytes') + (files / FILES_PER_STEP) * scale.perThousandFiles;
   const program = programMegabytes(memoryScale, liveProjectRoot);
-  const programInChildren = fieldOf(memoryScale, 'programInChildren') === true;
+  const ownProgram = fieldOf(memoryScale, 'programInChildren') === true ? 0 : program;
+  const ownFiles = ownProgram > 0 ? files : countFiles(liveProjectRoot, scale.extensions);
   return {
-    total: Math.round(withoutProgram + program),
-    ownProcess: Math.round(withoutProgram + (programInChildren ? 0 : program)),
+    total: Math.round(base + (files / FILES_PER_STEP) * scale.perThousandFiles + program),
+    ownProcess: Math.round(
+      base + (ownFiles / FILES_PER_STEP) * scale.perThousandFiles + ownProgram,
+    ),
   };
 }
 

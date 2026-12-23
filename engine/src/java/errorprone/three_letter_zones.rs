@@ -1,4 +1,5 @@
 //! ThreeLetterTimeZoneID: `TimeZone.getTimeZone` with a deprecated three-letter id.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::consts::{Const, constant};
@@ -78,7 +79,7 @@ fn in_joda_context(context: &Context, call: Node) -> bool {
 }
 
 pub fn three_letter_time_zone_id(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !static_on_class(context, call, "java.util.TimeZone", &["getTimeZone"]) {
+    if call.tag() != "method_invocation" || !static_on_class(context, call, "java.util.TimeZone", &["getTimeZone"]) {
         return;
     }
     if context.resolver.resolve_call(call).is_none_or(|resolved| resolved.method.parameters != [Type::class("java.lang.String")]) {

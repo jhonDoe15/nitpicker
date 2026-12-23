@@ -1,4 +1,5 @@
 //! Checks on the text and shape of a file or a statement that need little more than the tree.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::shape::{class_keyword, suppressed_any};
 use super::values::value_name;
@@ -96,7 +97,7 @@ pub fn negative_boolean(context: &Context, node: Node) {
 }
 
 pub fn negative_boolean_for_each(context: &Context, node: Node) {
-    if node.kind() != "enhanced_for_statement" {
+    if node.tag() != "enhanced_for_statement" {
         return;
     }
     let Some(name) = node.child_by_field_name("name") else { return };
@@ -111,7 +112,7 @@ pub fn negative_boolean_for_each(context: &Context, node: Node) {
 }
 
 fn short_circuit_operator<'t>(context: &Context, node: Node<'t>) -> Option<Node<'t>> {
-    if node.kind() != "binary_expression" {
+    if node.tag() != "binary_expression" {
         return None;
     }
     node.child_by_field_name("operator").filter(|operator| matches!(context.text(*operator), "&" | "|"))
@@ -142,7 +143,7 @@ pub fn short_circuit_boolean(context: &Context, node: Node) {
 const CONTINUE: &str = "This continue statement is redundant and can be removed. It may be misleading.";
 
 pub fn redundant_control_flow(context: &Context, node: Node) {
-    if node.kind() != "continue_statement" || code_children(node).iter().any(|part| part.kind() == "identifier") {
+    if node.tag() != "continue_statement" || code_children(node).iter().any(|part| part.tag() == "identifier") {
         return;
     }
     let mut last = node;
@@ -175,7 +176,7 @@ fn names_i(context: &Context, node: Node) -> bool {
 }
 
 pub fn loop_over_char_array(context: &Context, node: Node) {
-    if node.kind() != "enhanced_for_statement" {
+    if node.tag() != "enhanced_for_statement" {
         return;
     }
     let Some(value) = node.child_by_field_name("value").filter(|value| value.kind() == "method_invocation") else { return };

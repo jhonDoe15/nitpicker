@@ -1,4 +1,5 @@
 //! DefaultLocale: a formatting call or constructor that silently takes the default locale of the JVM.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::locale_fix;
@@ -225,7 +226,7 @@ fn creation(context: &Context, node: Node) {
 }
 
 pub fn default_locale(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => call(context, node),
         "object_creation_expression" => creation(context, node),
         _ => {}

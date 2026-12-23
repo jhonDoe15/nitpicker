@@ -161,7 +161,7 @@ describe('signal handlers', () => {
     vi.restoreAllMocks();
   });
 
-  it('leaves the exit to another listener of the signal', async () => {
+  it('leaves the exit and the cleanup to another listener of the signal', async () => {
     const handlers = await installedHandlers();
     const exit = vi.spyOn(process, 'exit').mockImplementation(vi.fn<() => never>());
     vi.spyOn(process, 'listenerCount').mockReturnValue(2);

@@ -1,4 +1,5 @@
 //! LambdaFunctionalInterface: a private method takes `Function` of boxed numbers where a primitive specialisation exists.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::array_calls::variable_bound;
 use super::fixes::Fix;
@@ -198,7 +199,7 @@ fn apply_fixes(context: &Context, method: Node, parameter: Node, mapped: &str, f
 }
 
 pub fn lambda_functional_interface(context: &Context, method: Node) {
-    if !matches!(method.kind(), "method_declaration" | "constructor_declaration") || !effectively_private(method) || overrides(context, method) {
+    if !matches!(method.tag(), "method_declaration" | "constructor_declaration") || !effectively_private(method) || overrides(context, method) {
         return;
     }
     let parameters: Vec<Node> = formals(method).into_iter().filter(|parameter| is_function_of_numbers(context, *parameter)).collect();

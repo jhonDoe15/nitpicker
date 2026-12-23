@@ -1,5 +1,6 @@
 //! AnnotationPosition: declaration annotations go before the modifiers, type annotations after them, and doc
 //! comments before both.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::tokens::{Tok, Token, tokens};
@@ -25,7 +26,7 @@ struct Element {
 }
 
 pub fn annotation_position(context: &Context, node: Node) {
-    let kind = node.kind();
+    let kind = node.tag();
     if TYPES.contains(&kind) {
         let keyword = children(node).into_iter().find(|part| matches!(part.kind(), "class" | "interface" | "enum" | "record" | "@interface"));
         let end = node.child_by_field_name("body").and_then(first_member).unwrap_or(node.end_byte());
@@ -135,7 +136,7 @@ fn is_val(node: Node) -> bool {
 }
 
 fn annotations_in(holder: Node) -> Vec<Node> {
-    children(holder).into_iter().filter(|part| matches!(part.kind(), "marker_annotation" | "annotation")).collect()
+    children(holder).into_iter().filter(|part| matches!(part.tag(), "marker_annotation" | "annotation")).collect()
 }
 
 /// A pattern variable: `o instanceof final @A Type name`.

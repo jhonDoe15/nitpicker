@@ -90,6 +90,6 @@ pub fn covered(ranges: &[(usize, usize, bool)], line: usize) -> bool {
         .is_some_and(|(_, _, fixture)| *fixture)
 }
 
-fn is_test_source(path: &str) -> bool {
+pub(crate) fn is_test_source(path: &str) -> bool {
     path.starts_with("src/test/") || path.contains("/src/test/")
 }

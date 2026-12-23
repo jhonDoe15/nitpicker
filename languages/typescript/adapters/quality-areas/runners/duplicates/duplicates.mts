@@ -39,7 +39,12 @@ function duplicatesJscpdConfig(options: QualityAreaOptions): JscpdConfig {
 
 function jscpdRunner(options: QualityAreaOptions): JscpdRun {
   return function runJscpd({ configPath, cwd = options.projectRoot }): void {
-    spawnJscpd({ binary: jscpdBinary(), args: ['--config', configPath], cwd, name: options.kind });
+    spawnJscpd({
+      binary: jscpdBinary(options.environment),
+      args: ['--config', configPath],
+      cwd,
+      name: options.kind,
+    });
   };
 }
 

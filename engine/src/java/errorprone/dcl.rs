@@ -1,4 +1,5 @@
 //! DoubleCheckedLocking.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fix_helpers::add_modifiers;
 use super::fixes::Fix;
 use super::nodes::{token, unparenthesized};
@@ -129,7 +130,7 @@ fn handle_local(context: &Context, outer: Node, info: &Dcl) {
 }
 
 pub fn double_checked_locking(context: &Context, node: Node) {
-    if node.kind() != "if_statement" {
+    if node.tag() != "if_statement" {
         return;
     }
     let Some(info) = find_dcl(context, node) else { return };

@@ -61,7 +61,7 @@ jobs:
             await selectWorkflowJobs({ github, context, core, workflow: '.github/workflows/java-e2e.yml', suite: 'java', shards: 4 });
 
   # Builds the engine once for every shard. The Error Prone start guards need it and fail without it
-  # when CI is set. Shipped binaries use fat LTO (engine-binaries.yml); this one skips it to build faster.
+  # when CI is set. Shipped binaries use LTO (engine-binaries.yml); this one skips it to build faster.
   engine:
     needs: changes
     if: needs.changes.outputs.run == 'true'

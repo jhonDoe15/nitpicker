@@ -31,15 +31,16 @@ export async function reportedFileNames(
 export type CheckedRequests = {
   readonly files: readonly string[] | undefined;
   readonly emitsDeclarations: boolean;
+  readonly asksGlobals: boolean;
 };
 
 export function checkedRequests(
   program: NativeProgram,
-  { files, emitsDeclarations }: CheckedRequests,
+  { files, emitsDeclarations, asksGlobals }: CheckedRequests,
 ): readonly DiagnosticRequest[] {
   return [
     perFile(program, 'getSyntacticDiagnostics', files),
-    () => program.getGlobalDiagnostics(),
+    ...(asksGlobals ? [() => program.getGlobalDiagnostics()] : []),
     perFile(program, 'getBindDiagnostics', files),
     perFile(program, 'getSemanticDiagnostics', files),
     ...(emitsDeclarations ? [perFile(program, 'getDeclarationDiagnostics', files)] : []),

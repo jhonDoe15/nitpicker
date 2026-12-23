@@ -1,4 +1,5 @@
 //! JUnit4TestNotRun and JUnit4TestsNotRunWithinEnclosed.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fix_helpers::{add_modifiers, remove_modifiers, qualify_type};
 use super::fixes::Fix;
@@ -77,7 +78,7 @@ fn handle_method(context: &Context, method: Node) {
 }
 
 pub fn junit4_test_not_run(context: &Context, class: Node) {
-    if !crate::java::types::scope::TYPE_DECLARATIONS.contains(&class.kind()) || !is_junit4_test_class(context, class) {
+    if !crate::java::types::scope::TYPE_DECLARATIONS.contains(&class.tag()) || !is_junit4_test_class(context, class) {
         return;
     }
     let Some(own) = context.resolver.scope.names.get(&class.id()) else { return };
@@ -138,7 +139,7 @@ pub(super) fn is_test_case(context: &Context, method: Node) -> bool {
 fn collect_extended(context: &Context, root: Node) -> Vec<String> {
     let mut extended = Vec::new();
     walk(root, |node| {
-        if node.kind() == "class_declaration" {
+        if node.tag() == "class_declaration" {
             let written = node.child_by_field_name("superclass").and_then(|part| named_children(part).into_iter().next());
             extended.extend(written.and_then(|written| context.resolver.type_node(written)).map(|kind| kind.erased().name()));
         }
@@ -149,7 +150,7 @@ fn collect_extended(context: &Context, root: Node) -> Vec<String> {
 pub fn junit4_tests_not_run_within_enclosed(context: &Context, root: Node) {
     let extended = collect_extended(context, root);
     walk(root, |class| {
-        if !crate::java::types::scope::TYPE_DECLARATIONS.contains(&class.kind()) || class.kind() == "annotation_type_declaration" {
+        if !crate::java::types::scope::TYPE_DECLARATIONS.contains(&class.tag()) || class.tag() == "annotation_type_declaration" {
             return;
         }
         if runner_annotation(context, class, Some("org.junit.runner.RunWith"), &["org.junit.experimental.runners.Enclosed"]).is_none() {

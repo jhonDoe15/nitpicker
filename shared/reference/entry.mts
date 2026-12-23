@@ -22,6 +22,7 @@ const REFERENCE_PRESETS: readonly PresetId[] = [
   'java',
   'kotlin',
   'python',
+  'go',
   'rust',
 ];
 

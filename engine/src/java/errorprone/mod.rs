@@ -1,4 +1,5 @@
 //! Error Prone checks written for the engine: same check name, line and column as Error Prone reports.
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::Up;
 mod capture;
 mod collection_types;
@@ -209,6 +210,7 @@ mod odd_calls;
 mod flogger;
 mod odd_types;
 mod time_from;
+mod time_payload;
 mod guice;
 mod junit_init;
 mod junit_tests;
@@ -609,7 +611,7 @@ impl<'a> Context<'a> {
                 break;
             }
             climbed.push(at.id());
-            if DECLARATIONS.contains(&at.kind()) && self.suppress_strings(at).iter().any(|name| name == check || name == "all" || ALT_NAMES.contains(&(check, name.as_str()))) {
+            if DECLARATIONS.contains(&at.tag()) && self.suppress_strings(at).iter().any(|name| name == check || name == "all" || ALT_NAMES.contains(&(check, name.as_str()))) {
                 found = true;
                 break;
             }

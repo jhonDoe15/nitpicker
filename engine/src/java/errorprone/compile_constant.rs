@@ -1,4 +1,5 @@
 //! CompileTimeConstant: arguments, fields and overrides that break a `@CompileTimeConstant` parameter or field.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::flogger::{compile_time_constant, declaration_of};
 use super::hierarchy::super_methods;
@@ -195,7 +196,7 @@ fn reference(context: &Context, node: Node) {
 }
 
 pub fn compile_time_constant_check(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation" | "enum_constant" => invocation(context, node),
         "field_declaration" | "constant_declaration" => field(context, node),
         "assignment_expression" => assignment(context, node),

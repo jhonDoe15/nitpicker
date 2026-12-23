@@ -1,4 +1,5 @@
 //! DoNotMock: Mockito mocks of types that are annotated `@DoNotMock`, directly or through a meta-annotation.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::compat::qualified;
@@ -88,7 +89,7 @@ pub fn do_not_mock_auto_value(context: &Context, node: Node) {
 }
 
 fn mock_check(context: &Context, node: Node, check: &'static str, auto_value: bool) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => {
             if !static_on_class(context, node, "org.mockito.Mockito", &["mock", "spy"]) {
                 return;

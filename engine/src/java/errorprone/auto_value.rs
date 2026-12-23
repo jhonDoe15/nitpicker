@@ -1,4 +1,5 @@
 //! ExtendsAutoValue: a class that extends or implements a class with an AutoValue family annotation.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::nodes::class_position;
 use crate::engine::source::{children, named_children};
@@ -50,8 +51,8 @@ pub(super) fn parents(class: Node) -> Vec<Node> {
 }
 
 pub fn extends_auto_value(context: &Context, class: Node) {
-    let anonymous = class.kind() == "object_creation_expression" && children(class).into_iter().any(|part| part.kind() == "class_body");
-    if !anonymous && !matches!(class.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration") {
+    let anonymous = class.tag() == "object_creation_expression" && children(class).into_iter().any(|part| part.tag() == "class_body");
+    if !anonymous && !matches!(class.tag(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration") {
         return;
     }
     for parent in parents(class) {

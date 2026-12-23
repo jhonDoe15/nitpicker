@@ -1,5 +1,6 @@
 //! AssertThrowsMinimizer: `assertThrows` whose runnable computes its receiver or arguments, which could throw the
 //! expected exception before the call under test.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::already_pure::Constants;
 use super::assert_throws::block_statements;
@@ -259,13 +260,13 @@ fn find<'t>(context: &Context, call: Node<'t>, unknown: &mut bool) -> Option<Fou
 }
 
 pub fn assert_throws_minimizer(context: &Context, method: Node) {
-    if !matches!(method.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") {
+    if !matches!(method.tag(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") {
         return;
     }
     let Some(body) = method.child_by_field_name("body") else { return };
     let mut calls = Vec::new();
     walk(body, |node| {
-        if node.kind() == "method_invocation" && !context.suppressed(CHECK, node) {
+        if node.tag() == "method_invocation" && !context.suppressed(CHECK, node) {
             calls.push(node);
         }
     });

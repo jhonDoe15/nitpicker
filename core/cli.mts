@@ -45,11 +45,13 @@ import type {
 } from './cli-context.mts';
 import type { NitpickerConfig } from '../shared/values/config-types.mts';
 import { describeFailure } from '../shared/messages/crashes/internal-error.mts';
+import { diskHint } from '../shared/messages/disk/disk-hint.mts';
 import { withRunLanguages } from './languages/language-table.mts';
 import { withProjectLanguage } from './configuration/project-language/project-languages.mts';
 import { typescriptRuntime } from './languages/typescript-runtime.mts';
 import { assertEnvironmentSettings } from './configuration/environment/environment-settings.mts';
 import { misnamedConfigNotes } from './configuration/environment/misnamed-config.mts';
+import { runMemoryEnvironment } from '../shared/processes/memory/available-memory.mts';
 
 export function runCli(options: CliInput = {}): ExitCode {
   const detached = detachLocalGitVariables(process.env);
@@ -83,6 +85,7 @@ export function runCli(options: CliInput = {}): ExitCode {
       Object.assign(
         cli.environment,
         typescriptRuntime.redirectToBundledTypeScriptApi(cli.environment),
+        runMemoryEnvironment(cli.environment),
       );
     }
     const exitCode = runCommand(cli);
@@ -103,6 +106,10 @@ async function reportedAfterLoading(cli: Cli, exitCode: Promise<number>): Promis
 function reportedFailure(cli: Cli, error: unknown): number {
   const description = describeFailure(error) || 'unknown error';
   cli.stderr.write(`nitpicker failed: ${description}\n`);
+  const hint = diskHint(error);
+  if (hint !== undefined) {
+    cli.stderr.write(`${hint}\n`);
+  }
   if (wantsJson(cli.arguments_)) {
     cli.stdout.write(`${JSON.stringify({ status: 'error', exitCode: 2, error: description })}\n`);
   }

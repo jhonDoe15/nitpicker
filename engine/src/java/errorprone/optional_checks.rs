@@ -1,4 +1,5 @@
 //! OptionalMapUnusedValue and OptionalOfRedundantMethod: `java.util.Optional` and Guava's `Optional` used wrongly.
+use crate::engine::nodes::java_kinds::Tag;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::fixes::Fix;
 use super::parts::{arguments, preferred};
@@ -27,7 +28,7 @@ fn void_compatible(argument: Node) -> bool {
 }
 
 pub fn optional_map_unused_value(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !instance_on_exact_class(context, node, JAVA_OPTIONAL, &["map"]) {
+    if node.tag() != "method_invocation" || !instance_on_exact_class(context, node, JAVA_OPTIONAL, &["map"]) {
         return;
     }
     if !parent(node).is_some_and(|up| up.kind() == "expression_statement") || !arguments(node).first().is_some_and(|first| void_compatible(*first)) {
@@ -41,7 +42,7 @@ const JAVA_REDUNDANT: [&str; 5] = ["ifPresent", "isPresent", "orElse", "orElseGe
 const GUAVA_REDUNDANT: [&str; 3] = ["isPresent", "or", "orNull"];
 
 pub fn optional_of_redundant_method(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let Some(inner) = node.child_by_field_name("object").filter(|object| object.kind() == "method_invocation") else { return };

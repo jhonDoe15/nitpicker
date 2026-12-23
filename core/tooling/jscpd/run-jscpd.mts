@@ -117,9 +117,9 @@ function runGroups({
   ignore,
   names,
   reportRoot,
+  binary,
   ...tool
-}: GroupOptions): Run[] {
-  const binary = jscpdBinary();
+}: GroupOptions & { readonly binary: string }): Run[] {
   const config = insideReportRoot(reportRoot, names.config);
   const { mode = DUPLICATES_MODE, ...written } = settings;
   writeFileSync(config, JSON.stringify({ ...written, ...(ignore.length > 0 ? { ignore } : {}) }));
@@ -148,6 +148,7 @@ function runRenamedJscpd({
   settings,
   ...tool
 }: ToolOptions & {
+  readonly binary: string;
   readonly cwd: string;
   readonly roots: readonly string[];
   readonly renamed: RenamedInput;
@@ -210,7 +211,8 @@ export function runJscpd({
     headJscpdSettings(environment),
   );
   const ignores = [...new Set([...ignore, ...projectIgnore])];
-  const runs = runGroups({
+  const shared = {
+    binary: jscpdBinary(environment),
     cwd,
     roots,
     format,
@@ -218,20 +220,10 @@ export function runJscpd({
     together,
     reportRoot,
     settings,
-    names: { config: JSCPD_CONFIG, output: 'jscpd' },
-  });
+  };
+  const runs = runGroups({ ...shared, names: { config: JSCPD_CONFIG, output: 'jscpd' } });
   writeFileSync(insideReportRoot(reportRoot, reportFile), `${JSON.stringify({ runs })}\n`);
   if (renamed !== undefined) {
-    runRenamedJscpd({
-      cwd,
-      roots,
-      renamed,
-      reportFile,
-      format,
-      ignore: ignores,
-      together,
-      reportRoot,
-      settings,
-    });
+    runRenamedJscpd({ ...shared, renamed, reportFile });
   }
 }

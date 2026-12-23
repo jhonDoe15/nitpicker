@@ -21,6 +21,7 @@
 //! annotation, a nullable annotation on an array parameter whose class it does not know or a nullable mark written
 //! inside the array's type (Error Prone reads only annotations on the array type itself), a type variable with a
 //! bound, and an enclosing class it does not know.
+use crate::engine::nodes::java_kinds::Tag;
 use super::null_check_gate::{non_null, nullable};
 use super::nodes::unparenthesized;
 use super::parts::{arguments, preferred};
@@ -81,7 +82,7 @@ pub fn null_argument(context: &Context, root: Node) {
         return;
     }
     walk(root, |node| {
-        if matches!(node.kind(), "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation" | "enum_constant") {
+        if matches!(node.tag(), "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation" | "enum_constant") {
             call(context, node);
         }
     });

@@ -1,4 +1,5 @@
 //! WakelockReleasedDangerously: releasing a wakelock acquired with a timeout, outside a `try` that catches `RuntimeException`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::instance_on_exact_class;
 use super::consts::{Const, constant};
@@ -97,7 +98,7 @@ fn fix_for(context: &Context, call: Node, release: Node, wakelock: Node) -> Fix 
 }
 
 pub fn wakelock_released_dangerously(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !context.resolver.index.android_compatible || !instance_on_exact_class(context, call, WAKELOCK, &["release"]) {
+    if call.tag() != "method_invocation" || !context.resolver.index.android_compatible || !instance_on_exact_class(context, call, WAKELOCK, &["release"]) {
         return;
     }
     if ancestor(call, &["try_statement", "try_with_resources_statement"]).is_some_and(|tried| catches_runtime_exception(context, tried)) {

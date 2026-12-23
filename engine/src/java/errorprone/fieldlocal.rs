@@ -1,4 +1,5 @@
 //! FieldCanBeLocal.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::keep::{VARIABLES, should_keep};
 use super::nodes::{is_variable_use, name_position};
@@ -40,7 +41,7 @@ fn usable_on_local(context: &Context, declaration: Node) -> bool {
 
 fn collect<'t>(context: &Context, node: Node<'t>, found: &mut Vec<Candidate<'t>>) {
     for part in children(node) {
-        if part.kind() == "field_declaration" && has_modifier(part, "private") && !context.suppressed(CHECK, part) {
+        if part.tag() == "field_declaration" && has_modifier(part, "private") && !context.suppressed(CHECK, part) {
             if !usable_on_local(context, part) || should_keep(context, part, VARIABLES) {
                 continue;
             }
@@ -53,7 +54,7 @@ fn collect<'t>(context: &Context, node: Node<'t>, found: &mut Vec<Candidate<'t>>
                     found.push(Candidate { symbol, declarator, declaration: part });
                 }
             }
-        } else if part.kind() != "field_declaration" && !(CLASSES.contains(&part.kind()) && context.suppressed(CHECK, part)) {
+        } else if part.tag() != "field_declaration" && !(CLASSES.contains(&part.tag()) && context.suppressed(CHECK, part)) {
             collect(context, part, found);
         }
     }
@@ -153,7 +154,7 @@ impl<'a, 't> State<'a, 't> {
     }
 
     fn outer(&mut self, node: Node<'t>) {
-        let kind = node.kind();
+        let kind = node.tag();
         if CLASSES.contains(&kind) || (kind == "class_body" && parent(node).is_some_and(|holder| matches!(holder.kind(), "object_creation_expression" | "enum_constant"))) {
             if CLASSES.contains(&kind) && self.context.suppressed(CHECK, node) {
                 return;

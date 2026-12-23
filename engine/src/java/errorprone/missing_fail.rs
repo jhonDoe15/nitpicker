@@ -1,4 +1,5 @@
 //! MissingFail: a test's try block that expects an exception and never fails when none comes.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::assert_throws_fix::{Namer, catch_parameter, catch_type, catches, try_fail_to_assert_throws};
 use super::call_match::static_on_class;
@@ -142,14 +143,14 @@ fn same_method(node: Node, method: Node) -> bool {
 }
 
 pub fn missing_fail(context: &Context, method: Node) {
-    if !matches!(method.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") {
+    if !matches!(method.tag(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") {
         return;
     }
     let Some(method_body) = method.child_by_field_name("body") else { return };
     let mut namer: Option<Namer> = None;
     let mut tries = Vec::new();
     walk(method_body, |node| {
-        if matches!(node.kind(), "try_statement" | "try_with_resources_statement") && same_method(node, method) {
+        if matches!(node.tag(), "try_statement" | "try_with_resources_statement") && same_method(node, method) {
             tries.push(node);
         }
     });

@@ -1,4 +1,5 @@
 //! MixedMutabilityReturnType: a method gives back a mutable collection on one path and an immutable one on another.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::mutability_fix;
 use super::vars::{Named, named};
@@ -63,7 +64,7 @@ fn returns<'t>(node: Node<'t>, found: &mut Vec<Node<'t>>) {
 }
 
 pub fn mixed_mutability_return_type(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" {
+    if node.tag() != "method_declaration" {
         return;
     }
     let (Some(body), Some(written)) = (node.child_by_field_name("body"), node.child_by_field_name("type")) else { return };

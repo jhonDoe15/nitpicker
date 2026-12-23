@@ -1,4 +1,5 @@
 //! ObjectToString: a value of a final class that does not override `toString` is turned into a string.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::mirror_to_string::{SYMBOL, TYPE as TYPE_NAME, matches_mirror, type_fix};
 use super::shape::{arguments, preferred};
@@ -296,7 +297,7 @@ fn reference(context: &Context, node: Node, mode: Mode) {
 }
 
 fn dispatch(context: &Context, node: Node, mode: Mode) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => call(context, node, mode),
         "binary_expression" => binary(context, node, mode),
         "assignment_expression" => compound(context, node, mode),

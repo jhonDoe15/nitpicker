@@ -1,5 +1,8 @@
+mod sampled;
 mod shown;
 mod used;
+
+pub use sampled::sampled;
 
 use super::formula::encode::Encoding;
 use super::formula::vectors::derived::Values;

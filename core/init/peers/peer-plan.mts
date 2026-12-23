@@ -26,6 +26,12 @@ const PYTHON_ADVICE: Readonly<Record<string, string>> = {
     "Run it with the project's conda environment active, or add the packages to environment.yml.",
 };
 const JVM_REQUIREMENTS = 'Java 21 or newer. nitpicker adds its own analysis tools to the build.';
+const GO_REQUIREMENTS =
+  'Go on the PATH. The lint program needs Go 1.27: an older go downloads it on the first run, with GOTOOLCHAIN=auto and network access. The race detector needs cgo and a C compiler; without them nitpicker reports that races were not checked.';
+const TOOLCHAIN_REQUIREMENTS: Readonly<Record<string, string>> = {
+  jvm: JVM_REQUIREMENTS,
+  go: GO_REQUIREMENTS,
+};
 const NOTHING: Peers = { missing: [], uninstalled: [], undeclared: [], installedOnly: [] };
 
 export function shellQuoted(requirement: string): string {
@@ -107,8 +113,9 @@ export function planPeers(
   project: InitProject,
   nodeVersion: string = process.versions.node,
 ): Peers {
-  if (project.family === 'jvm') {
-    return { ...NOTHING, requirements: JVM_REQUIREMENTS };
+  const requirements = TOOLCHAIN_REQUIREMENTS[project.family];
+  if (requirements !== undefined) {
+    return { ...NOTHING, requirements };
   }
   const plan =
     project.family === 'python'

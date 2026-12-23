@@ -4,7 +4,7 @@ import {
 } from '../../../../shared/messages/troubleshooting.mts';
 import { FORCE_KILL_DELAY_MS, stopActiveChildren } from '../processes/children.mts';
 
-const SHUTDOWN_SIGNALS: readonly NodeJS.Signals[] = ['SIGINT', 'SIGTERM'];
+const SHUTDOWN_SIGNALS: readonly NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 
 const STOPPED_EXIT_CODE = 2;
 

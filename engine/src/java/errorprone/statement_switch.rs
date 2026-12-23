@@ -1,6 +1,7 @@
 //! StatementSwitchToExpressionSwitch: a colon-case statement switch that an arrow switch can replace. Error Prone offers
 //! a return switch, an assignment switch and the direct conversion, each again without a `default` that an enum makes
 //! needless. Its message shows the first changed line of each fix, which is all the engine prints of them.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::reach::{can_complete_normally, cases, is_default, is_rule};
 use super::switch_cases::{default_removable, label_names, labels, statements_of, Removable};
@@ -186,7 +187,7 @@ fn fixes(context: &Context, node: Node, all: &[Node]) -> Result<Vec<Fix>, ()> {
 }
 
 pub fn statement_switch_to_expression_switch(context: &Context, node: Node) {
-    if node.kind() != "switch_expression" || !is_statement(node) || context.resolver.index.source_level < 14 {
+    if node.tag() != "switch_expression" || !is_statement(node) || context.resolver.index.source_level < 14 {
         return;
     }
     let all = cases(node);

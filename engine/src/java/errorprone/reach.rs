@@ -1,5 +1,6 @@
 //! Error Prone's `Reachability`: whether a statement can complete normally (JLS 14.22), with `System.exit` as an
 //! exception, and the switch cases as javac lists them.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::consts::{Const, constant};
@@ -70,7 +71,7 @@ pub fn continues_out_of(context: &Context, switch: Node) -> bool {
 
 /// Whether a `switch` is a statement and not an expression.
 pub fn is_statement_switch(switch: Node) -> bool {
-    switch.kind() == "switch_expression" && super::switches::is_statement(switch)
+    switch.tag() == "switch_expression" && super::switches::is_statement(switch)
 }
 
 struct Reach<'c, 'a> {

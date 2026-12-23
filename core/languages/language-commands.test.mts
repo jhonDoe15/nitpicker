@@ -49,8 +49,9 @@ describe('entryCommand', () => {
 });
 
 describe('entryDescriber', () => {
-  it('says that the Go entry describes no project for init', () => {
-    expect(() => entryDescriber(goEntry)).toThrow(
+  it('describes a project with the Go entry, and refuses a language that is not loaded', () => {
+    expect(entryDescriber(goEntry)('.').preset).toBe('go');
+    expect(() => entryDescriber(undefined)).toThrow(
       'no loaded language entry describes this project',
     );
   });

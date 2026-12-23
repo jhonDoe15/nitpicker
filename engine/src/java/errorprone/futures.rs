@@ -1,5 +1,6 @@
 //! FutureReturnValueIgnored: a future is dropped, nested in another future, or handed on as a plain `Object`.
 //! Departs from Error Prone (#4063): see `future_outcomes` for the dropped futures that cannot hide a failure.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::future_outcomes::handles_own_outcome;
 use super::ignored_fix::report_dropped;
@@ -223,7 +224,7 @@ fn returned(context: &Context, node: Node) {
 }
 
 pub fn future_return_value_ignored(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => call(context, node),
         "method_reference" => reference(context, node),
         "return_statement" => returned(context, node),

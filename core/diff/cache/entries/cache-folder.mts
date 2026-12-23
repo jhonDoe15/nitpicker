@@ -6,6 +6,10 @@ import {
 } from '../../../../shared/messages/troubleshooting.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 
+export const NO_CACHE_WARNING =
+  'no writable findings cache, so the base side runs on every comparison; ' +
+  'set NITPICKER_CACHE_DIR to a writable folder to reuse it.';
+
 export type CacheFolderProblem = {
   readonly blocked: boolean;
   readonly warning: string;
@@ -43,4 +47,15 @@ export function cacheFolderProblem(
   } catch (error) {
     return problem(directory, textOf(fieldOf(error, 'code')), false);
   }
+}
+
+export function checkedCacheFolder(directory: string | undefined): {
+  readonly usable: string | undefined;
+  readonly warnings: string[];
+} {
+  const problem = directory === undefined ? undefined : cacheFolderProblem(directory);
+  return {
+    usable: problem?.blocked === true ? undefined : directory,
+    warnings: problem === undefined ? [] : [problem.warning],
+  };
 }

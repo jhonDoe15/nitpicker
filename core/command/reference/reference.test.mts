@@ -15,7 +15,7 @@ const { makeTemporaryRoot, runCli } = useCliFixtures(nitpickerCli);
 
 const EXPLAIN_USAGE = 'Usage: nitpicker explain <tool/rule>...\n';
 const RULES_USAGE =
-  'Usage: nitpicker rules [--preset <typescript|javascript|java|kotlin|python|rust>] [--tool <name>] [--label <label>]... [--fixable]\n';
+  'Usage: nitpicker rules [--preset <typescript|javascript|java|kotlin|python|go|rust>] [--tool <name>] [--label <label>]... [--fixable]\n';
 const ENTRIES = readReferenceEntries();
 const SAMPLES = [
   'crap/crap-score-limit',
@@ -80,8 +80,8 @@ describe('nitpicker explain', () => {
         '',
         'Labels: maintainability',
         'Order: a broad pattern rule: reports list its findings after those of targeted rules, before style',
-        'Presets: TypeScript, JavaScript, Java, Kotlin, Python and Rust',
-        'Analyzers: structure (TypeScript, JavaScript and Rust); java (Java); kotlin (Kotlin); python (Python)',
+        'Presets: TypeScript, JavaScript, Java, Kotlin, Python, Go and Rust',
+        'Analyzers: structure (TypeScript, JavaScript and Rust); java (Java); kotlin (Kotlin); python (Python); go (Go)',
         'Why it is on: Long functions hide several jobs in one place; agents grow them instead of splitting them.',
         'Allowed form: Split it into functions named for what each part does and put new code in a new function. A function, file or class already over its limit may be edited as long as the change does not make it worse.',
         'Fix: None: fix it by hand.',
@@ -403,7 +403,7 @@ describe('nitpicker rules', () => {
     expect(run(['rules', '--preset', 'cobol'])).toEqual({
       exitCode: 2,
       stdout: '',
-      stderr: `nitpicker: --preset got "cobol". Presets: typescript, javascript, java, kotlin, python, rust.\n${RULES_USAGE}`,
+      stderr: `nitpicker: --preset got "cobol". Presets: typescript, javascript, java, kotlin, python, go, rust.\n${RULES_USAGE}`,
     });
     expect(listedIds(run(['rules', '--preset=java']).stdout)).toEqual(idsReportedBy('java'));
     expect(run(['rules', '--preset='])).toEqual({

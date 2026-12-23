@@ -2,7 +2,7 @@ import { type Server, type Socket, createServer } from 'node:net';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createDirectoryStore,
   createHttpStore,
@@ -21,6 +21,7 @@ import { linkSentence } from '../../../shared/messages/test-support/link-sentenc
 const cleanups: (() => unknown)[] = [];
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   for (const cleanup of cleanups.splice(0)) {
     await cleanup();
   }
@@ -122,6 +123,20 @@ describe('http store', () => {
     expect(store.put('k1', '{"a":1}\n')).toBe(true);
     expect(store.get('k1')).toBe('{"a":1}\n');
     expect(await remote.keys()).toEqual(['/cache/k1.json']);
+  });
+
+  it('goes through the proxy the environment names', async () => {
+    const proxy = await server();
+    for (const name of ['HTTP_PROXY', 'http_proxy']) {
+      vi.stubEnv(name, proxy.url);
+    }
+    for (const name of ['NO_PROXY', 'no_proxy']) {
+      vi.stubEnv(name, '');
+    }
+
+    createHttpStore({ baseUrl: 'http://cache.invalid' }).get('k');
+
+    expect(await proxy.requests()).toEqual([{ method: 'CONNECT', url: 'cache.invalid:80' }]);
   });
 
   it('sends the configured auth header and misses without it', async () => {

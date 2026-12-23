@@ -1,5 +1,6 @@
 //! Error Prone's `SuggestedFixes.renameVariable`, `renameMethodWithInvocations` and `renameClassWithUses`: the declaration
 //! and every use of it in the file, for the fixes of IdentifierName.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::hierarchy::declared_method;
@@ -59,7 +60,7 @@ pub fn variable_uses<'t>(context: &Context, root: Node<'t>, matched: Node, name_
     let declared = parent(matched).is_some_and(member);
     let field = component || declared;
     let class = if field { declaring_class(context, matched) } else { None };
-    walk(root, |node| match node.kind() {
+    walk(root, |node| match node.tag() {
         "identifier" if node.id() != name_node.id() && context.text(node) == name && value_name(node) => {
             if names_declaration(named(context, node), matched) {
                 uses.push(Use::Name(node));

@@ -1,4 +1,5 @@
 //! ImpossibleNullComparison.
+use crate::engine::nodes::java_kinds::Tag;
 use super::donot::{considered_final, owner_type};
 use super::fixes::Fix;
 use super::nodes::position;
@@ -306,7 +307,7 @@ fn switches(context: &Context, node: Node) {
 }
 
 pub fn impossible_null_comparison(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "binary_expression" => comparison(context, node),
         "method_invocation" => invocation(context, node),
         "switch_expression" => switches(context, node),
