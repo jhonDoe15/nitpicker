@@ -34,6 +34,29 @@ fn merges_that_replace_collections_are_reported() {
     assert!(messages(&ReplacingCollectionMerge, MERGES)[1].contains("into.entry(key).or_default().extend(values)"));
 }
 
+const LOOPED_FILLS: &str = r#"
+use std::collections::HashMap;
+fn every_pass_adds(units: &[Unit]) {
+    let mut inner: HashMap<usize, Vec<String>> = HashMap::new();
+    for unit in units {
+        inner.extend(unit.by_id());
+    }
+    let mut other: HashMap<usize, Vec<String>> = HashMap::default();
+    units.iter().for_each(|unit| other.extend(unit.by_id()));
+}
+fn a_new_map_each_pass(units: &[Unit]) {
+    for unit in units {
+        let mut own: HashMap<usize, Vec<String>> = HashMap::new();
+        own.extend(unit.by_id());
+    }
+}
+"#;
+
+#[test]
+fn an_extend_that_a_loop_repeats_on_one_map_is_reported() {
+    assert_eq!(lines(&ReplacingCollectionMerge, "src/a.rs", LOOPED_FILLS), [6, 9]);
+}
+
 const WORKLISTS: &str = r#"
 fn flow(graph: &Graph, start: usize) {
     let mut work = vec![start];

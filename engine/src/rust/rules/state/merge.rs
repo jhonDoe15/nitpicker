@@ -2,7 +2,7 @@
 //! unguarded `insert` of the values of another map, so a key both hold loses the values it had.
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
-use crate::rust::rules::support::{Origin, View, arguments, bound, callee, calls, in_test, origin, outer_function, reads, receiver, report};
+use crate::rust::rules::support::{Origin, View, arguments, bound, bound_within, callee, calls, in_test, origin, outer_function, reads, receiver, report};
 use std::collections::HashSet;
 
 pub const ID: &str = "no-replacing-collection-merge";
@@ -76,7 +76,7 @@ fn guarded(view: &View, body: u32, target: &str) -> bool {
 }
 
 /// Whether an `extend` fills a map just made empty (`HashMap::new()`, `default()`, `with_capacity(..)`) that nothing
-/// wrote to before, so there is nothing to replace.
+/// wrote to before, not even an earlier pass of a loop, so there is nothing to replace.
 fn first_fill(view: &View, target: u32, call: u32) -> bool {
     if view.kind(target) != "identifier" {
         return false;
@@ -90,7 +90,22 @@ fn first_fill(view: &View, target: u32, call: u32) -> bool {
         let start = view.nodes[other as usize].start;
         start > after && start < before && receiver(view, other).is_some_and(|on| view.text(on) == name)
     });
-    empty && !written
+    empty && !written && !refilled(view, target, call, name)
+}
+
+/// Whether a loop around the call fills a map made before it, so every pass after the first can replace keys.
+fn refilled(view: &View, target: u32, call: u32, name: &str) -> bool {
+    let mut at = view.parent(call);
+    while let Some(node) = at.filter(|node| view.kind(*node) != "function_item") {
+        let each = view.kind(node) == "closure_expression"
+            && view.parent(node).and_then(|list| view.parent(list)).is_some_and(|owner| callee(view, owner) == Some("for_each"));
+        let repeats = each || matches!(view.kind(node), "for_expression" | "while_expression" | "loop_expression");
+        if repeats && !bound_within(view, node, target, name) {
+            return true;
+        }
+        at = view.parent(node);
+    }
+    false
 }
 
 fn check_call(view: &View, call: u32, fields: &HashSet<String>, out: &mut Vec<Finding>) {
