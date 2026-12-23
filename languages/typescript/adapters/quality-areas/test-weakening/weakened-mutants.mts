@@ -9,6 +9,8 @@ import {
 } from '../typed/mutation.mts';
 import { type Hunk, baseLineOf } from './line-shifts.mts';
 
+import { addToGroup } from '../../../../../shared/lists/lists.mts';
+
 type LineRange = readonly [number, number];
 
 export type MutationScope = {
@@ -48,7 +50,7 @@ function rangesByFile(targets: readonly string[]): Map<string, LineRange[]> {
     const match = /^(.*):(\d+)-(\d+)$/u.exec(target);
     const [, file, first, last] = match ?? [];
     if (file !== undefined) {
-      ranges.set(file, [...(ranges.get(file) ?? []), [Number(first), Number(last)]]);
+      addToGroup(ranges, file, [Number(first), Number(last)]);
     }
   }
   return ranges;
@@ -161,7 +163,10 @@ function caughtKeys(baseFile: MutationFile | undefined): Set<string> {
 
 function inlineCode(value: unknown): string {
   const text = String(value).replaceAll(/\s+/gu, ' ').trim();
-  return `\`${text.length > CODE_LIMIT ? `${text.slice(0, CODE_LIMIT)}…` : text}\``;
+  const characters = Array.from(text);
+  const shown =
+    characters.length > CODE_LIMIT ? `${characters.slice(0, CODE_LIMIT).join('')}…` : text;
+  return `\`${shown}\``;
 }
 
 function weakenedMessage(

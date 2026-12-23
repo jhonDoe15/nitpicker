@@ -25,7 +25,9 @@ export function neutralizeInlineConfig(
   const results = files.flatMap((file) => {
     const text = readFileSync(path.join(projectRoot, file), 'utf8');
     const directives = directiveComments(text, file);
-    if (directives.length === 0) return [];
+    if (directives.length === 0) {
+      return [];
+    }
     overlayFile({
       stage,
       projectRoot,
@@ -93,6 +95,8 @@ export function rewriteDirectiveComments({
       directives,
       renames,
     );
-    if (content !== text) overlayFile({ stage, projectRoot, relativePath: file, content });
+    if (content !== text) {
+      overlayFile({ stage, projectRoot, relativePath: file, content });
+    }
   }
 }

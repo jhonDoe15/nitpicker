@@ -51,7 +51,7 @@ function isEdited({
     return true;
   }
   const matched = matchedCalls(run.file, head, run.name);
-  if (matched.length === 0 || matched.every((call) => call.fileLevel)) {
+  if (matched.every((call) => call.fileLevel)) {
     return head !== base;
   }
   const baseCalls = testCallsOf(run.file, base);

@@ -1,0 +1,23 @@
+{
+  "issue": 5069,
+  "language": "java",
+  "rules": ["UseLocaleWithCaseConversions"],
+  "expect": "A worked example with an existing rule: it reports the calls a real fix gave a locale, and Error Prone already does.",
+  "cases": [
+    {
+      "name": "codec-phonetic-encoders",
+      "kind": "fix",
+      "repo": "https://github.com/apache/commons-codec",
+      "commit": "9c0cabead7cf075308b11362172ae1a48d41321c",
+      "fixed": "52d82d1dfff8c2b2ded9d843e0b03017af6d747c",
+      "files": ["src/java/org/apache/commons/codec/language"],
+      "at": [
+        { "file": "src/java/org/apache/commons/codec/language/Metaphone.java", "lines": [86, 91] },
+        {
+          "file": "src/java/org/apache/commons/codec/language/DoubleMetaphone.java",
+          "lines": [926, 926]
+        }
+      ]
+    }
+  ]
+}

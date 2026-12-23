@@ -57,15 +57,27 @@ describe('the TypeScript checks of nitpicker doctor', () => {
     const broken = { TSRS_BINARY: script('broken-tsrs', 3) };
 
     expect(checks(TSRS, working).get('TypeScript compiler')?.status).toBe('ok');
-    expect(checks({}, working).get('TypeScript compiler')?.found).toContain('tsrs at');
+    expect(checks({}, working).get('TypeScript compiler')?.found).toBe(
+      `tsrs at ${working.TSRS_BINARY}`,
+    );
     expect(checks(TSRS, broken).get('TypeScript compiler')?.status).toBe('problem');
-    expect(checks({}, broken).get('TypeScript compiler')).toMatchObject({ status: 'replaced' });
+    expect(checks({}, broken).get('TypeScript compiler')).toEqual({
+      name: 'TypeScript compiler',
+      status: 'replaced',
+      found: 'tsrs (TSRS_BINARY) cannot start (exited with status 3); tsgo is used',
+      override: '"tools.typescript.compiler" in the config',
+    });
   });
 
   it('shows a tool that was replaced', () => {
     noteReplacedTool('jscpd (jscpd-test)', 'old library', 'the static musl build');
 
-    expect(checks().get('jscpd')).toMatchObject({ status: 'replaced' });
+    expect(checks().get('jscpd')).toEqual({
+      name: 'jscpd',
+      status: 'replaced',
+      found: 'jscpd (jscpd-test) cannot start (old library); using the static musl build instead.',
+      override: undefined,
+    });
   });
 });
 

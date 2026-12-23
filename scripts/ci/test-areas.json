@@ -29,8 +29,8 @@
     {
       "id": "rule-proof",
       "paths": ["evals/rule-proof/**"],
-      "none": true,
-      "reason": "Pinned cases that the rule proof tool runs by hand; no test reads them."
+      "tests": ["scripts/rule-proof/**/*.test.*"],
+      "reason": "Pinned cases that the rule proof tool runs by hand; its manifest test reads every proof.json and judgements.json."
     },
     {
       "id": "maintainer-tools",

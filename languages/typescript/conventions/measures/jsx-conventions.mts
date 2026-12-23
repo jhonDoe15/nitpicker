@@ -7,15 +7,20 @@ import type {
 import { winner } from '../layout-measures.mts';
 import { descendants, parsedSource } from './typescript-syntax.mts';
 
+const DOUBLE = 'double';
+const SINGLE = 'single';
+const NEW_LINE = 'newLine';
+const SAME_LINE = 'sameLine';
+
 const JSX_FILES = ['**/*.{tsx,jsx}'];
 
 export const JSX_CONVENTIONS: readonly ChoiceDefinition[] = [
   {
     id: 'prettier.jsxQuotes',
     label: 'JSX attribute quotes',
-    options: ['double', 'single'],
+    options: [DOUBLE, SINGLE],
     optionLabels: { double: 'double ("")', single: "single ('')" },
-    fallback: 'double',
+    fallback: DOUBLE,
     files: JSX_FILES,
     scope: 'layout',
     measure: jsxQuotes,
@@ -23,9 +28,9 @@ export const JSX_CONVENTIONS: readonly ChoiceDefinition[] = [
   {
     id: 'prettier.bracketSameLine',
     label: 'JSX closing bracket',
-    options: ['newLine', 'sameLine'],
+    options: [NEW_LINE, SAME_LINE],
     optionLabels: { newLine: 'on its own line', sameLine: 'after the last attribute' },
-    fallback: 'newLine',
+    fallback: NEW_LINE,
     files: JSX_FILES,
     scope: 'layout',
     measure: bracketPlacement,
@@ -34,8 +39,8 @@ export const JSX_CONVENTIONS: readonly ChoiceDefinition[] = [
 
 export function jsxConventionOptions(chosen: Chooser): ChosenOptions {
   return {
-    ...chosen('prettier.jsxQuotes', (value) => ({ jsxSingleQuote: value === 'single' })),
-    ...chosen('prettier.bracketSameLine', (value) => ({ bracketSameLine: value === 'sameLine' })),
+    ...chosen('prettier.jsxQuotes', (value) => ({ jsxSingleQuote: value === SINGLE })),
+    ...chosen('prettier.bracketSameLine', (value) => ({ bracketSameLine: value === SAME_LINE })),
   };
 }
 
@@ -68,10 +73,10 @@ function jsxQuotes(text: string, file: string): string | undefined {
         : [],
     )
     .filter((literal) => !literal.slice(1, -1).match(/["']/))
-    .map((literal) => (literal.startsWith('"') ? 'double' : 'single'));
+    .map((literal) => (literal.startsWith('"') ? DOUBLE : SINGLE));
   return winner({
-    double: quotes.filter((quote) => quote === 'double').length,
-    single: quotes.filter((quote) => quote === 'single').length,
+    double: quotes.filter((quote) => quote === DOUBLE).length,
+    single: quotes.filter((quote) => quote === SINGLE).length,
   });
 }
 
@@ -91,7 +96,7 @@ function bracketPlacement(text: string, file: string): string | undefined {
     const closeLine = lineOf(source, node.end - 1);
     const last = attributes.at(-1);
     if (last !== undefined && lineOf(source, node.getStart()) !== closeLine) {
-      counts[closeLine > lineOf(source, last.end) ? 'newLine' : 'sameLine'] += 1;
+      counts[closeLine > lineOf(source, last.end) ? NEW_LINE : SAME_LINE] += 1;
     }
   }
   return winner(counts);
