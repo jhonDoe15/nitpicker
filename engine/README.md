@@ -1753,6 +1753,18 @@ fixture and a still-reported twin for each.
   executors, streams or `InetAddress`), a library's or the project's collections and maps, and another class
   outside the JDK that is not an interface and offers a copy route (a public copy constructor, `clone()`, `copy()`
   or `copyOf`). Services, entities and nested configuration beans are shared on purpose.
+- `EI_EXPOSE_REP` (#4227): `Collections.unmodifiableCollection` and the sequenced unmodifiable views count as values
+  nobody can change, as `List.copyOf` and `unmodifiableList` already do.
+- `EI_EXPOSE_REP2`, `EI_EXPOSE_STATIC_REP2` (#4235): a stored `java.util.concurrent` handle is not reported (atomics, locks, latches,
+  barriers, semaphores, phasers, exchangers, executors, blocking and concurrent queues): it is passed in to be
+  shared, and a copy would coordinate nothing.
+- `EI_EXPOSE_REP`, `EI_EXPOSE_REP2` on records (#4126): a component whose implicit or compact canonical constructor
+  keeps the caller's object is reported once, as `EI_EXPOSE_REP2`. Not reported when every construction of the
+  record in the run (`new`, and `this(...)` inside it) passes an object the caller no longer holds: one made in
+  place, copied, deserialised, or a local that is only filled and looped over before the construction and never
+  used after it. A `::new` reference, or a record the run never constructs, is reported. Constructions the run does
+  not read as Java are not seen: a library consumer's, another module's and Kotlin code. A record with an explicit
+  canonical constructor or accessor keeps the two findings.
 - `RC_REF_COMPARISON`, `RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN` (#4076, #4082): a comparison Error Prone's
   `BoxedPrimitiveEquality` and `ReferenceEquality` leave alone is not reported either, through the decision they
   share (`equality_skipped`): `Boolean.TRUE` or `Boolean.FALSE` against a value that can only be one of them, two
@@ -1776,6 +1788,12 @@ fixture and a still-reported twin for each.
   count; any other field left out, one never written in the class among them, keeps the finding, as do a class read
   only from a class file, a value `equals` on a mapped base, a `super.equals` call, a project method named like a
   JDK comparison, or any other call.
+- `EQ_DOESNT_OVERRIDE_EQUALS` (#4239, #4044): nor when every added instance field is `final` and set to a
+  compile-time constant where it is declared, or, in an `@Entity` or `@MappedSuperclass` inheriting from one, is a
+  `@ManyToOne`, a `@OneToOne(mappedBy = ...)` or a JPA `@Transient` field.
+- `EC_UNRELATED_TYPES_USING_POINTER_EQUALITY` (#4223): not reported when the declared types are an interface and an
+  enum or final class that does not implement it. javac refuses that comparison, so the run's class path holds
+  another version of one of them than the sources were compiled against.
 - `AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE`, `AT_STALE_THREAD_WRITE_OF_PRIMITIVE`, `AT_NONATOMIC_64BIT_PRIMITIVE`
   (#4057, #4058): a read does not count against a write when both run under one job entry, `run()` of a
   `Runnable` (a `Thread` is one), `call()` of a `Callable` or `doJob()`/`doJobWithResult()` of a Play `Job`, found by
