@@ -4,7 +4,9 @@
 use super::raised_fix::raised_timeout_fix;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::{Env, is_function_node};
+use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::fixes::{Fixes, Suggestion};
+use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_quality::test_calls::chain_of;
 use crate::typescript::rules::whole_lists::json_text::is_named_member;
@@ -96,6 +98,19 @@ fn is_factory_call(callee: Node) -> bool {
     member.is_some_and(|member| TEST_FACTORY_MEMBERS.contains(&member.as_ref()))
 }
 
+fn is_local_function<'v>(env: Env<'_, '_, 'v>, callee: Node<'v>) -> bool {
+    let definitions = defs(env.scopes, callee);
+    let [definition] = definitions.as_slice() else { return false };
+    match definition.kind {
+        DefKind::FunctionName => true,
+        DefKind::Variable => {
+            let constant = definition.node.parent().is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"));
+            constant && definition.node.node("init").is_some_and(is_function_node)
+        }
+        _ => false,
+    }
+}
+
 fn timeout_nodes<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> Vec<Timeout<'v>> {
     if let Some(global) = global_timeouts(env, call) {
         return global;
@@ -109,7 +124,7 @@ fn timeout_nodes<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> Vec<Timeout<'v>> {
         return Vec::new();
     }
     let arguments = call.nodes("arguments");
-    if callee.is("Identifier") && root.as_deref().is_some_and(|root| TEST_HOOKS.contains(&root)) {
+    if callee.is("Identifier") && root.as_deref().is_some_and(|root| TEST_HOOKS.contains(&root)) && !is_local_function(env, callee) {
         return arguments.get(1).into_iter().flat_map(|argument| argument_timeouts(env, *argument, true)).collect();
     }
     if !(is_test_function(root.as_deref()) && arguments.iter().any(|argument| is_function_node(*argument))) {

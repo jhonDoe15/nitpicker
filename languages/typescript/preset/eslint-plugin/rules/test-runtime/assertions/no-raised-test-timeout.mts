@@ -11,7 +11,11 @@ import { isIntegrationTestFor as untypedIsIntegrationTestFor } from '../../../..
 import { isNamedMember } from '../../typed/syntax-views.mts';
 import { suggestible } from '../../../fixes/support/descriptors.mts';
 import { raisedTimeoutFix } from '../../../fixes/tests/raised-timeout-fix.mts';
-import { isFunctionNode, type SourceContext } from '../../analysis/constant-resolution.mts';
+import {
+  isFunctionNode,
+  resolveFunction,
+  type SourceContext,
+} from '../../analysis/constant-resolution.mts';
 import {
   timeoutLimits,
   timeoutPolicy,
@@ -123,6 +127,10 @@ function isHookCall(root: string | undefined, callee: TSESTree.Node): boolean {
   return root !== undefined && TEST_HOOKS.has(root) && callee.type === AST_NODE_TYPES.Identifier;
 }
 
+function isLocalFunction(context: SourceContext, callee: TSESTree.Node): boolean {
+  return resolveFunction(context, callee) !== undefined;
+}
+
 function timeoutNodes(context: SourceContext, node: TSESTree.CallExpression): TimeoutNode[] {
   const global = globalTimeouts(context, node);
   if (global !== undefined) {
@@ -135,7 +143,7 @@ function timeoutNodes(context: SourceContext, node: TSESTree.CallExpression): Ti
   if (isFactoryCall(node.callee)) {
     return [];
   }
-  if (isHookCall(root, node.callee)) {
+  if (isHookCall(root, node.callee) && !isLocalFunction(context, node.callee)) {
     return node.arguments
       .slice(1, 2)
       .flatMap((argument) => argumentTimeouts(context, argument, true));
