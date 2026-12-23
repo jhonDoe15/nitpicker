@@ -12,6 +12,7 @@ import {
   failingTestEntries,
   valuesInMessage,
 } from '../../../shared/rules/failing-tests/failing-tests.mts';
+import { shortened } from '../../../shared/values/text/cut.mts';
 
 export type CaseDetail = {
   readonly name: string;
@@ -138,7 +139,7 @@ function listedFailures(failures: readonly TestFailure[]): string[] {
 }
 
 function cutLine(line: string): string {
-  return line.length > MAX_LINE_LENGTH ? `${line.slice(0, MAX_LINE_LENGTH)}…` : line;
+  return shortened(line, MAX_LINE_LENGTH, '…');
 }
 
 export function moduleName(directory: string): string {

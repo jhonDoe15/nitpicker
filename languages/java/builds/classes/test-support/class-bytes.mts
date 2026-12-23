@@ -16,6 +16,6 @@ export function classWithStrings(strings: readonly string[]): Buffer {
 }
 
 export function descriptorOfLength(length: number, packagePath: string): string {
-  const simpleLength = length - packagePath.length - DESCRIPTOR_PUNCTUATION;
+  const simpleLength = Math.max(0, length - packagePath.length - DESCRIPTOR_PUNCTUATION);
   return `L${packagePath}/${'W'.repeat(simpleLength)};`;
 }

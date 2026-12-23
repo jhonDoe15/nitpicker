@@ -3,8 +3,8 @@ import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { addToGroup, largest, smallest } from '../../../../shared/lists/lists.mts';
 
-const SURVIVED: unknown = RULE_IDS.mutantSurvived;
-const NO_COVERAGE: unknown = RULE_IDS.mutantNoCoverage;
+const SURVIVED = RULE_IDS.mutantSurvived;
+const NO_COVERAGE = RULE_IDS.mutantNoCoverage;
 
 function lineOf(finding: ReportEntry): unknown {
   return fieldOf(finding['location'], 'line');

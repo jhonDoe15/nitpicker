@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { classLimitFindings } from '../../../../shared/rules/size/class-limits.mts';
 import { inModule } from '../../builds/paths/module-path.mts';
@@ -6,6 +6,7 @@ import { forwarderCounts } from './forwarder-counts.mts';
 import { inheritanceDepths } from './inheritance.mts';
 import { callUntyped } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../shared/values/readers.mts';
+import { readJsonFile } from '../../../../shared/filesystem.mts';
 
 const CLASSES_REPORT = 'classes.json';
 
@@ -16,7 +17,7 @@ export function readClassLimitFindings(reportRoot: string, limits: unknown): unk
       `The ${CLASSES_REPORT} report is missing from ${reportRoot}: the structure step (StructureMetrics.java) did not write it, so the class limits cannot be checked`,
     );
   }
-  const parsed: unknown = JSON.parse(readFileSync(report, 'utf8'));
+  const parsed: unknown = readJsonFile(report);
   const depths = callUntyped(inheritanceDepths, parsed);
   const ownMethods = forwarderCounts();
   const classes = listOf(fieldOf(parsed, 'classes')).map((entry) => {

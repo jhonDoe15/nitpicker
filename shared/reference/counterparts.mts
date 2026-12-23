@@ -1,3 +1,4 @@
+import { addToGroup } from '../lists/lists.mts';
 import { anchorOf } from './entry.mts';
 import { GROUPS } from './groups/counterpart-groups.mts';
 import type {
@@ -75,7 +76,9 @@ function buildCounterparts(): Map<string, DocsLink[]> {
     ['orm-query-logging', [spring('unsafe-diagnostics')]],
     ...GROUPS.flatMap(groupEntries),
   ] satisfies CounterpartEntry[]) {
-    merged.set(rule, [...(merged.get(rule) ?? []), ...links]);
+    for (const link of links) {
+      addToGroup(merged, rule, link);
+    }
   }
   return merged;
 }

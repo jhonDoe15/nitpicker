@@ -178,7 +178,7 @@ describe('PIT on Maven when tests fail without mutation', () => {
     vi.useFakeTimers();
     vi.setSystemTime(0);
     const slow = () => {
-      vi.setSystemTime(40_000);
+      vi.advanceTimersByTime(40_000);
       return FAILED;
     };
 
@@ -195,7 +195,7 @@ describe('PIT on Maven when tests fail without mutation', () => {
     vi.useFakeTimers();
     vi.setSystemTime(0);
     const slow = () => {
-      vi.setSystemTime(4 * 60_000);
+      vi.advanceTimersByTime(4 * 60_000);
       return FAILED;
     };
 
@@ -208,7 +208,7 @@ describe('PIT on Maven when tests fail without mutation', () => {
     vi.useFakeTimers();
     vi.setSystemTime(0);
     const stopped = () => {
-      vi.setSystemTime(15 * 60_000);
+      vi.advanceTimersByTime(15 * 60_000);
       return {
         status: 1,
         stdout: '',

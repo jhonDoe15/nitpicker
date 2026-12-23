@@ -36,9 +36,12 @@ export type LayeredOptions = {
 };
 
 function relabel(error: unknown, label: string): Error {
-  return new Error(messageOf(error).replace(`${CONFIG_FILE_NAME}: `, `${label}: `), {
-    cause: error,
-  });
+  return new Error(
+    messageOf(error).replace(`${CONFIG_FILE_NAME}: `, () => `${label}: `),
+    {
+      cause: error,
+    },
+  );
 }
 
 function checkLayer(layer: LabeledLayer): void {

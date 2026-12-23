@@ -58,6 +58,8 @@ const ERROR_PRONE_SHARES = 2;
 const DEADLINE_MARGIN_MS = 30_000;
 const OWN_JARS = /^(?:error_prone_|nullaway-)/u;
 
+const KEY_LENGTH = 16;
+
 export function processorTool(
   compiler: Pick<CompilerSettings, 'processorPaths' | 'processorRepositories'>,
 ):
@@ -75,7 +77,7 @@ export function processorTool(
     .update([...compiler.processorPaths, ...repositories].join('\n'))
     .digest('hex');
   return {
-    name: `processors-${key.slice(0, 16)}`,
+    name: `processors-${key.slice(0, KEY_LENGTH)}`,
     coordinates: compiler.processorPaths,
     ...(repositories.length === 0 ? {} : { repositories }),
   };

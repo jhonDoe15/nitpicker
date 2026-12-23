@@ -6,14 +6,17 @@ import { afterEach } from 'vitest';
 import { type FileMap, writeFiles } from './fixture-files.mts';
 
 const GIT_TIMEOUT_MS = 30_000;
+const GIT_OUTPUT_BYTES = 10 * 1024 * 1024;
+const FIXTURE_NAME = 'Nitpicker Fixture';
+const FIXTURE_EMAIL = 'nitpicker@example.invalid';
 
 const HERMETIC_GIT_ENVIRONMENT = {
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',
-  GIT_AUTHOR_NAME: 'Nitpicker Fixture',
-  GIT_AUTHOR_EMAIL: 'nitpicker@example.invalid',
-  GIT_COMMITTER_NAME: 'Nitpicker Fixture',
-  GIT_COMMITTER_EMAIL: 'nitpicker@example.invalid',
+  GIT_AUTHOR_NAME: FIXTURE_NAME,
+  GIT_AUTHOR_EMAIL: FIXTURE_EMAIL,
+  GIT_COMMITTER_NAME: FIXTURE_NAME,
+  GIT_COMMITTER_EMAIL: FIXTURE_EMAIL,
   GIT_AUTHOR_DATE: '2026-01-01T00:00:00Z',
   GIT_COMMITTER_DATE: '2026-01-01T00:00:00Z',
 };
@@ -28,7 +31,7 @@ export function fixtureGit(
     encoding: 'utf8',
     input,
     env: { ...process.env, ...HERMETIC_GIT_ENVIRONMENT },
-    maxBuffer: 10 * 1024 * 1024,
+    maxBuffer: GIT_OUTPUT_BYTES,
     timeout: GIT_TIMEOUT_MS,
   });
 }
@@ -41,8 +44,8 @@ export function commit(root: string, message: string): void {
 export function createGitTemplate(): string {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-empty-git-template-')));
   fixtureGit(root, ['init', '-q', '--initial-branch=main']);
-  fixtureGit(root, ['config', 'user.name', 'Nitpicker Fixture']);
-  fixtureGit(root, ['config', 'user.email', 'nitpicker@example.invalid']);
+  fixtureGit(root, ['config', 'user.name', FIXTURE_NAME]);
+  fixtureGit(root, ['config', 'user.email', FIXTURE_EMAIL]);
   process.once('exit', () => {
     rmSync(root, { recursive: true, force: true });
   });

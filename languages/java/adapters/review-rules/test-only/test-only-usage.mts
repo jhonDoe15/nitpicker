@@ -176,6 +176,10 @@ function ownedClasses(
   ]);
 }
 
+export function classKey(qualifier: string, className: string): string {
+  return `${qualifier}\0${className}`;
+}
+
 export function mainUsages(
   projects: readonly UsageProject[],
   resolve: Resolve,
@@ -189,7 +193,7 @@ export function mainUsages(
   );
   const wires = wiringAnnotations(edges, ownedClasses(projects, edges), metas);
   for (const { source, target, qualifier } of edges) {
-    const own = `${qualifier}\0${outerClass(source)}`;
+    const own = classKey(qualifier, outerClass(source));
     const used = resolve(target, qualifier);
     if (wires(target)) {
       wired.add(own);

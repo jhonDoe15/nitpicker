@@ -15,6 +15,7 @@ import {
   type Located,
   type Original,
 } from './journal-types.mts';
+import { isStrictlyInside } from '../../../shared/filesystem.mts';
 import { appendAll } from '../../../shared/lists/lists.mts';
 import { isLeftOut, originalEditLines } from '../lines/edit-lines.mts';
 
@@ -33,7 +34,7 @@ export function createJournal(projectRoot: string): Journal {
 function missingTop(projectRoot: string, file: string) {
   return [...file.matchAll(/[\\/]/gu)]
     .map((separator) => file.slice(0, separator.index))
-    .filter((directory) => directory.startsWith(projectRoot) && directory !== projectRoot)
+    .filter((directory) => isStrictlyInside(projectRoot, directory))
     .find((directory) => !existsSync(directory));
 }
 

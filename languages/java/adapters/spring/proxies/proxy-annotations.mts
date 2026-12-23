@@ -88,7 +88,7 @@ function contentsOf(text: string): string {
 
 function sourceOf(file: string): Source | undefined {
   const raw = readFileSync(file, 'utf8');
-  if (!raw.includes('@interface') && !raw.includes('Aspect')) {
+  if (!(raw.includes('@interface') || raw.includes('Aspect'))) {
     return undefined;
   }
   const strings = textOf(blankComments(raw));

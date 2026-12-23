@@ -68,7 +68,7 @@ describe('mangled and renamed names', () => {
     ['a hash of letters and digits', 'put-Rw7lfUa', 11],
     ['the module suffix of an internal function', 'internalPut$demo', 15],
     ['the name of @JvmName', 'renamed', 19],
-  ])('drops the Unit result under %s', (name, method, line) => {
+  ])('drops the Unit result under %s', (_name, method, line) => {
     expect(filter(mutant({ method, ...returns, line }), FILE)).toBe('suspend-unit-result');
   });
 });

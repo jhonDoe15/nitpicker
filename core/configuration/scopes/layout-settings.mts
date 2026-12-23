@@ -33,9 +33,11 @@ export function layoutKeysFor(preset: string | undefined, history?: unknown): st
     ...factRuleSettings(preset ?? 'typescript'),
     ...(fieldOf(history, 'coChange') === true ? ['layout.featureRoots'] : []),
   ];
-  return TYPESCRIPT_PRESETS.includes(preset)
-    ? LAYOUT_KEYS
-    : FEATURE_LAYOUT_KEYS.filter((key) => settings.includes(`layout.${key}`));
+  if (TYPESCRIPT_PRESETS.includes(preset)) {
+    return LAYOUT_KEYS;
+  }
+  const supported = new Set(settings);
+  return FEATURE_LAYOUT_KEYS.filter((key) => supported.has(`layout.${key}`));
 }
 
 export function validateLayout(

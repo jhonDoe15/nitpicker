@@ -61,6 +61,7 @@ const RULES_BUILT_FROM = new Map<string, string>([
   [PACKAGE_RULE_IDS.unusedDependency, 'unused-declared-dependency'],
   [STATED_RULE_IDS.repeatedFormat, 'STATED_RULE_IDS'],
   [STATED_RULE_IDS.restatedList, 'STATED_RULE_IDS'],
+  [STATED_RULE_IDS.secondLibrary, 'STATED_RULE_IDS'],
   [RULE_IDS.featureInternalImport, 'feature-internals-only-through-index'],
   [RULE_IDS.sharedImportsFeature, 'shared-does-not-import-features'],
   [RULE_IDS.featureCycle, 'no-production-cycles'],
