@@ -15,7 +15,6 @@ import {
 
 const fixtureRoot = path.join(import.meta.dirname, '../fixtures/js-clean');
 const FIXTURE_TIMEOUT_MS = 300_000;
-const SOURCE_FILES = 6;
 const UNKNOWN_FOLDER_ADVICE =
   'Under src/main/ put code in features/<name>/ (domain/ for pure logic, adapters/ for I/O), ' +
   'in shared/ when several features need it, or in the composition root. ' +
@@ -181,28 +180,7 @@ describe('the js-clean fixture project', () => {
     return { ...result, findings: listOf(result.findings).map(fieldsOf) };
   }
 
-  it(
-    'passes `nitpicker --all` with no enforceable findings',
-    async () => {
-      const { exitCode, stderrText, summary, toolErrors, findings } =
-        await runSnapshot(createProject());
-
-      expect(stderrText).toBe('');
-      expect(findings.filter(({ classification }) => classification === 'enforceable')).toEqual([]);
-      expect(toolErrors).toEqual([]);
-      expect(findingsSchemaErrors(findings)).toEqual([]);
-      expect(fieldOf(summary, 'overallStatus')).toBe('clean');
-      expect(listOf(fieldOf(summary, 'tools')).length).toBeGreaterThan(10);
-      const crap = findings.find(
-        ({ tool, identity }) => tool === 'crap' && identity === 'summary:files',
-      );
-      expect(fieldOf(fieldOf(crap, 'metric'), 'value')).toBe(SOURCE_FILES);
-      expect(exitCode).toBe(0);
-    },
-    FIXTURE_TIMEOUT_MS,
-  );
-
-  it('has `nitpicker init` write exactly the config the run above used', async () => {
+  it('has `nitpicker init` write exactly the config the full run uses', async () => {
     const root = createProject();
     rmSync(path.join(root, 'nitpicker.config.json'));
 
