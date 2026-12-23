@@ -3,6 +3,7 @@ import { findVariable } from '../analysis/constant-resolution.mts';
 import { typeServices } from '../security/security-values.mts';
 import { ts } from '../typed/typescript-views.mts';
 import { knownPredicateCall } from './known-predicates.mts';
+import { isNeededByUse } from './unassignable-uses.mts';
 import {
   hasWrittenKeys,
   isEmptyCollection,
@@ -53,24 +54,60 @@ function isAssignTarget(context: Context, identifier: TSESTree.Identifier): bool
   );
 }
 
-function usesOpenKeys(context: Context, declarator: TSESTree.VariableDeclarator): boolean {
-  return context.sourceCode.getDeclaredVariables(declarator).some((variable) =>
-    variable.references.some(({ identifier }) => {
-      const { parent } = identifier;
-      const member =
-        parent.type === AST_NODE_TYPES.MemberExpression && parent.object === identifier
-          ? parent
-          : undefined;
-      const opensKeys =
-        member !== undefined &&
-        (isWrittenMember(member) ||
-          (member.computed && member.property.type !== AST_NODE_TYPES.Literal));
-      return (
-        opensKeys ||
-        (identifier.type === AST_NODE_TYPES.Identifier && isAssignTarget(context, identifier))
-      );
-    }),
+function opensKeysAt(context: Context, identifier: TSESTree.Node): boolean {
+  const { parent } = identifier;
+  const member =
+    parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === identifier
+      ? parent
+      : undefined;
+  const opensKeys =
+    member !== undefined &&
+    (isWrittenMember(member) ||
+      (member.computed && member.property.type !== AST_NODE_TYPES.Literal));
+  return (
+    opensKeys ||
+    (identifier.type === AST_NODE_TYPES.Identifier && isAssignTarget(context, identifier))
   );
+}
+
+function aliasOf(value: TSESTree.Node): TSESTree.VariableDeclarator | undefined {
+  const chain = [value];
+  for (const current of chain) {
+    const parent = current.parent ?? undefined;
+    if (
+      parent?.type === AST_NODE_TYPES.LogicalExpression ||
+      (parent?.type === AST_NODE_TYPES.ConditionalExpression && parent.test !== current)
+    ) {
+      chain.push(parent);
+    }
+  }
+  const whole = chain.at(-1) ?? value;
+  const holder = whole.parent ?? undefined;
+  return holder?.type === AST_NODE_TYPES.VariableDeclarator &&
+    holder.init === whole &&
+    holder.id.type === AST_NODE_TYPES.Identifier &&
+    holder.id.typeAnnotation === undefined
+    ? holder
+    : undefined;
+}
+
+function usesOpenKeys(context: Context, declarator: TSESTree.VariableDeclarator): boolean {
+  const declarators = [declarator];
+  for (const current of declarators) {
+    for (const variable of context.sourceCode.getDeclaredVariables(current)) {
+      for (const { identifier } of variable.references) {
+        const node = identifier as TSESTree.Node;
+        if (opensKeysAt(context, node)) {
+          return true;
+        }
+        const alias = aliasOf(node);
+        if (alias !== undefined && !declarators.includes(alias)) {
+          declarators.push(alias);
+        }
+      }
+    }
+  }
+  return false;
 }
 
 function dictionaryHolds(
@@ -95,7 +132,7 @@ function widened(
   const holds =
     kind === 'dictionary'
       ? dictionaryHolds(context, declarator, init)
-      : hasKnownType(context, init);
+      : hasKnownType(context, init) && !isNeededByUse(context, declarator);
   return holds ? kind : undefined;
 }
 
