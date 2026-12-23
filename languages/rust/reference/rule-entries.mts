@@ -78,6 +78,20 @@ const RULES: readonly RuleText[] = [
       'A `VecDeque` with `pop_front` or `push_front`, `drain(..k)` once after the loop, or push and `reverse()` once.',
   },
   {
+    rule: 'no-hash-order-output',
+    summary:
+      'Items of a default-hasher `HashMap` or `HashSet`, in the order the hasher gave them, returned as a `String`, joined, written or compared in an assertion.',
+    why: 'The hasher is seeded per process, so two runs of the same program give different text, and a test that compares it fails now and then.',
+    allowed: 'Sort the items before they are seen, or keep them in a `BTreeMap` or `BTreeSet`.',
+  },
+  {
+    rule: 'no-shared-temp-path-in-tests',
+    summary:
+      'Two tests of one file remove a temp path that both build under the same name, from literals, the process id and the same arguments.',
+    why: 'Tests of one binary run at the same time in one process, so one test removes the file the other is about to read.',
+    allowed: 'Add a per-call counter to the name, or make a new folder for each call.',
+  },
+  {
     rule: 'no-shadowed-untagged-variant',
     summary:
       'A variant of a `#[serde(untagged)]` enum that an earlier variant always wins: every object it reads also reads as the earlier one, or the earlier one wraps a catch-all (`serde_json::Value`, `toml::Value`, `IgnoredAny`).',

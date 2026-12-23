@@ -44,12 +44,15 @@ fn missing_path_is_a_problem() {
     assert_eq!(output.status.code(), Some(2));
 }
 
+static LINTS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 fn lint(rules: &str) -> Output {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/custom-rules/typescript");
     let mut sources: Vec<_> = walk(std::path::Path::new(root), &std::path::Path::new(root).join("src"));
     sources.sort();
     let list: String = sources.iter().map(|path| format!("{path}\t./{path}\n")).collect();
-    let file = std::env::temp_dir().join(format!("custom-rules-{}.tsv", std::process::id()));
+    let run = LINTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let file = std::env::temp_dir().join(format!("custom-rules-{}-{run}.tsv", std::process::id()));
     std::fs::write(&file, list).expect("list");
     let ids: Vec<String> = std::fs::read_dir(format!("{root}/rules")).expect("rules").map(|entry| {
         let name = entry.expect("entry").file_name().to_string_lossy().replace(".yaml", "");

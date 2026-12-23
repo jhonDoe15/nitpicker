@@ -1,8 +1,10 @@
 //! The built-in Rust rules: forms of the shared design rules and rules from bugs fixed in the engine.
 pub mod crates;
 pub mod loops;
+pub mod order;
 pub mod state;
 pub mod support;
+pub mod temp;
 pub mod text;
 pub mod serde;
 
@@ -22,6 +24,8 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(loops::front_shift::VecFrontShift),
         Box::new(self::serde::untagged::ShadowedUntaggedVariant),
         Box::new(self::serde::skipped::UnreadableSkippedField),
+        Box::new(order::hash::HashOrderOutput),
+        Box::new(temp::shared_path::SharedTempPath),
     ]
 }
 
