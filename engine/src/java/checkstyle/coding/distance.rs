@@ -1,4 +1,4 @@
-use super::CODING;
+use super::{CODING, snapshot};
 use crate::engine::source::{SourceFile, named_children, walk};
 use crate::java::checkstyle::report::{Report, grouped};
 use crate::java::helpers::{declarators, has_modifier};
@@ -26,12 +26,16 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
         if statement.kind() != "local_variable_declaration" || has_modifier(*statement, "final") {
             continue;
         }
-        for name in declarators(*statement)
-            .into_iter()
-            .filter_map(|d| d.child_by_field_name("name"))
-        {
+        for declarator in declarators(*statement) {
+            let Some(name) = declarator.child_by_field_name("name") else {
+                continue;
+            };
             let name = file.text_of(name);
-            if let Some(distance) = distance(file, &statements, &mut used, at, name) {
+            if let Some((distance, first_use)) = distance(file, &statements, &mut used, at, name) {
+                let value = declarator.child_by_field_name("value");
+                if value.is_some_and(|value| snapshot::taken_before(file, value, &statements[at + 1..first_use])) {
+                    continue;
+                }
                 let message = format!(
                     "Distance between variable '{name}' declaration and its first usage is {}, but allowed \
                      {ALLOWED}.  Consider making that variable final if you still need to store its value in advance \
@@ -54,7 +58,7 @@ fn distance<'f>(
     used: &mut [Option<HashSet<&'f str>>],
     declared: usize,
     name: &str,
-) -> Option<usize> {
+) -> Option<(usize, usize)> {
     let mut distance = 0;
     let mut sequence: Option<Option<String>> = None;
     for at in declared + 1..statements.len() {
@@ -72,7 +76,7 @@ fn distance<'f>(
                 _ => false,
             };
             distance += 1;
-            return (distance > ALLOWED && !initializing).then_some(distance);
+            return (distance > ALLOWED && !initializing).then_some((distance, at));
         }
         if !matches!(statement.kind(), "local_variable_declaration" | ";") {
             distance += 1;

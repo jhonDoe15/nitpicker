@@ -149,3 +149,8 @@ differs from the original tool's:
   (`0xFF`, `0x00FF0000`, and the varint bits `0x7F` and `0x80`) that is an operand of `&` or `|`, in Checkstyle
   and on the engine (#4158). Other shift counts and masks, compared or passed values and decimal numbers are still
   reported. Kotlin's detekt `MagicNumber` is unchanged.
+- **Values read before the statements that change them.** `VariableDeclarationUsageDistance` skips a variable whose
+  initializer reads a clock (`System.nanoTime`, `System.currentTimeMillis`, `Instant.now`), or calls a method on, or
+  with, a variable or `this` field that a statement before the first use also calls or passes to a call or a
+  constructor, in Checkstyle and on the engine (#4256). Moving such a declaration next to its use would change the
+  value.
