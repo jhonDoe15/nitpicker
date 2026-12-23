@@ -51,6 +51,7 @@ fn families(out: &Path) -> Vec<(&'static str, &'static str, Vec<String>, Vec<Pat
         ("pmd-main", "java", [strings(&["--files", &text(&main_list), "--rules", "_XPath", "--xpath-rules", &xpath, "--out"]), vec![text(&at("pmd-main.json"))]].concat(), vec![at("pmd-main.json")]),
         ("pmd-test", "java", strings(&["--files", &text(&both_list), "--rules", "_XPath", "--xpath-rules", &xpath, "--xpath-only", "CatchOnlyLogsOrReturnsDefault,LogAndRethrow", "--out", &text(&at("pmd-test.json"))]), vec![at("pmd-test.json")]),
         ("errorprone", "java", strings(&["--files", &text(&both_list), "--rules", "_ErrorProne", "--main-roots", &text(&main), "--out", &text(&at("errorprone.json"))]), vec![at("errorprone.json")]),
+        ("spotbugs", "java", strings(&["--files", &text(&both_list), "--rules", "_SpotBugs", "--out", &text(&at("spotbugs.json"))]), vec![at("spotbugs.json")]),
         ("own", "java", strings(&[&text(&main), "--duplicates", "20", "--xpath-rules", &xpath, "--out", &text(&at("own.json"))]), vec![at("own.json")]),
         ("structure", "java-structure", strings(&["--structure", &text(&at("structure.json")), "--classes", &text(&at("structure-classes.json")), "--project", &text(&project), "src/main/java"]), vec![at("structure.json"), at("structure-classes.json")]),
         ("cpd", "cpd", strings(&["--report", &text(&at("cpd.xml")), "--tokens", "20", &text(&main)]), vec![at("cpd.xml")]),
@@ -108,7 +109,7 @@ fn one_module_request_writes_what_each_family_writes_on_its_own() {
     let (hand_back, shared, stderr) = together(&scratch("same-shared"), &[]);
     assert_eq!(hand_back["command"], "java-module");
     assert_eq!(handed_back(&hand_back), Vec::new());
-    assert!(stderr.contains("each outlined once and parsed once for 4 lenses and the structure"), "{stderr}");
+    assert!(stderr.contains("each outlined once and parsed once for 5 lenses and the structure"), "{stderr}");
     let (_, one_by_one, _) = together(&scratch("same-separate"), &["module-view=separate"]);
     let renamed = |files: Vec<Vec<Option<String>>>, from: &str| -> Vec<Vec<Option<String>>> {
         files.into_iter().map(|written| written.into_iter().map(|file| file.map(|text| text.replace(from, "OUT"))).collect()).collect()

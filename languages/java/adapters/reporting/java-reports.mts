@@ -54,7 +54,7 @@ import type { StartupFacts } from './startup-state/startup-only.mts';
 export { lazyStartupFacts } from './startup-state/startup-only.mts';
 import { listsOf, SOURCE_ROOTS, springFindings } from './spring-config/spring-config-findings.mts';
 import { callUntyped } from '../typed/java-values.mts';
-import { fieldOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf, textsOf, fieldsOf } from '../../../../shared/values/readers.mts';
 
 type Options = Readonly<Record<string, unknown>>;
 type ReportRun = {
@@ -125,7 +125,10 @@ function readModuleFindings(
     ...findingsFrom(readDocCommentFindings, { projectRoot, manifest: context[MANIFEST], kotlin }),
     ...(structureSkipped
       ? []
-      : findingsFrom(readClassLimitFindings, reportRoot, context['classLimits'])),
+      : findingsFrom(readClassLimitFindings, reportRoot, {
+          ...fieldsOf(context['classLimits']),
+          projectRoot,
+        })),
     ...ifTested(context['jacoco'], (report) => branchFindings(context, report)),
     ...(kotlin ? findingsFrom(readKotlinFindings, context, crapLimit) : []),
     ...findingsFrom(readGuardFindings, {

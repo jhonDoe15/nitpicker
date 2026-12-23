@@ -226,10 +226,15 @@ The Gradle and Maven runners use it (#4444): `openBuildSessions` (`shared/engine
 run and exports it as `NITPICKER_ENGINE_SESSIONS` (to Gradle's Node calls as `-Pnitpicker.engineSessions`). The first
 `java-module` request of a settings group (the build-wide settings, the working folder and `JAVA_HOME`, which are the
 session's fingerprint) starts `session --inbox <folder>/<group>` and waits up to 5 s for `session.json`; every request
-of that group then goes out as `java-module --session`. The run's end writes `finish` in every group folder, waits for
-`session.json` to go, and removes the folder. A group that is one call (not a `java-module` request) and a session that
-does not come up run as before; `NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off. Modules whose settings differ
-(`--synthetic-parameter-names`, #4478) get their own session until that setting is per request.
+of that group then goes out as `java-module --session`. The calls that read a class
+path go there also when nothing is grouped with them (SpotBugs, the javac lint stand-in, the only Error Prone set of a
+project, the Spring architecture rules), as a request of one family, so what the session already holds is not read
+again (`buildCallLaunch` and `moduleLaunch` in `shared/engine/module/`). The run's end writes `finish` in every group
+folder, waits for `session.json` to go, and removes the folder. A step with a deadline of its own (the Spring
+architecture rules of a Maven run) keeps its own process, since a session cannot stop one unit. A call that is no
+`java-module` family (`forbidden-apis`, `effects`, ...) and a session that does not come up run as before;
+`NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off. Modules whose settings differ (`--synthetic-parameter-names`,
+#4478) get their own session until that setting is per request.
 
 **Budget.** `--memory-budget-mb` defaults to half the machine's memory (4 GB where it is unknown). A unit's footprint
 is estimated as 48 MB plus 40 times the bytes of its source files (each counted once: the files of its `--files`
