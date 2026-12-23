@@ -145,3 +145,7 @@ differs from the original tool's:
 - **Stray semicolons.** `OneStatementPerLine` does not report a line that holds only an empty declaration's `;`
   (`;` below `A, B;` or below a field), in Checkstyle and on the engine (#4183). A `;` that closes a statement
   from an earlier line is still reported.
+- **Bit layout numbers.** `MagicNumber` skips a shift count of whole bytes (8 to 56) and a hex mask of whole bytes
+  (`0xFF`, `0x00FF0000`, and the varint bits `0x7F` and `0x80`) that is an operand of `&` or `|`, in Checkstyle
+  and on the engine (#4158). Other shift counts and masks, compared or passed values and decimal numbers are still
+  reported. Kotlin's detekt `MagicNumber` is unchanged.
