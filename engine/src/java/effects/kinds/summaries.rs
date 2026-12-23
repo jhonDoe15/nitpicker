@@ -177,9 +177,10 @@ impl Summaries {
         Summaries { pruning: true, ..self }
     }
 
-    /// The kinds of I/O with the branches literal arguments rule out left out, for the loop rule.
-    pub fn pruning() -> Summaries {
-        Summaries { pruning: true, ..Summaries::new() }
+    /// The kinds of I/O as `classifier` sees them, with the branches literal arguments rule out left out, for the
+    /// loop rule.
+    pub fn pruning(classifier: Classifier) -> Summaries {
+        Summaries { pruning: true, ..Summaries::with(Which::Kinds, classifier) }
     }
 
     pub fn with(which: Which, classifier: Classifier) -> Summaries {
