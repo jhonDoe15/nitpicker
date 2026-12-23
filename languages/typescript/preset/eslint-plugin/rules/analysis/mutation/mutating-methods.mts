@@ -61,7 +61,7 @@ function partsOf(type: TypeScript.Type): readonly TypeScript.Type[] {
 }
 
 function ownerOf(declaration: TypeScript.Declaration): string | undefined {
-  const parent: unknown = declaration.parent;
+  const parent = declaration.parent;
   return typeof parent === 'object' &&
     parent !== null &&
     'name' in parent &&

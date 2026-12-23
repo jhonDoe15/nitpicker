@@ -26,8 +26,8 @@ export function optionAccepts(
     return false;
   }
   const type = checker.getTypeOfSymbolAtLocation(property, node);
-  const accepts: unknown = Reflect.get(checker, 'isTypeAssignableTo');
-  const literalType: unknown = Reflect.get(checker, 'getStringLiteralType');
+  const accepts = Reflect.get(checker, 'isTypeAssignableTo');
+  const literalType = Reflect.get(checker, 'getStringLiteralType');
   if (typeof accepts !== 'function' || typeof literalType !== 'function') {
     return true;
   }

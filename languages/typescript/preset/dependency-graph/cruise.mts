@@ -22,6 +22,8 @@ import type {
   GraphModule,
 } from './graph-types.mts';
 
+const MAX_GRAPH_BYTES = 50 * 1024 * 1024;
+
 type TsconfigTransform = (text: string, targetPath: string) => string;
 type LinkedConfig = { readonly targetPath: string; readonly remove: () => void };
 type ToolRun = {
@@ -118,7 +120,7 @@ function spawnDependencyCruiser(
       cwd: projectRoot,
       env: { ...process.env, ...environment },
       encoding: 'utf8',
-      maxBuffer: 50 * 1024 * 1024,
+      maxBuffer: MAX_GRAPH_BYTES,
       timeout: TOOL_RUN_CEILING_MS,
     },
   );

@@ -38,7 +38,8 @@ const ERROR = 'error';
 export { isReactProject } from '../scope-support.mts';
 
 const typedRuleIds = typedReactXRules.map((name) => `react-x/${name}`);
-const untypedThirdPartyRuleIds = thirdPartyReactRuleIds.filter((id) => !typedRuleIds.includes(id));
+const typedRules = new Set(typedRuleIds);
+const untypedThirdPartyRuleIds = thirdPartyReactRuleIds.filter((id) => !typedRules.has(id));
 
 const stylingApproachFor: (input: {
   projectRoot: string;

@@ -86,7 +86,7 @@ function rememberedTargets(
 }
 
 function stringOption(options: TypeScript.CompilerOptions, name: string): string | undefined {
-  const value: unknown = Reflect.get(options, name);
+  const value = Reflect.get(options, name);
   return typeof value === 'string' ? value : undefined;
 }
 

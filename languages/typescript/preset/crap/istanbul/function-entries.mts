@@ -78,7 +78,10 @@ function canonicalOf(entries: readonly FunctionEntry[]): FunctionEntry | undefin
       bySpan.set(key, entry);
     }
   }
-  return [...bySpan.values()].sort(compareSpecificity)[0];
+  return [...bySpan.values()].reduce<FunctionEntry | undefined>(
+    (best, entry) => (best === undefined || compareSpecificity(entry, best) < 0 ? entry : best),
+    undefined,
+  );
 }
 
 export function deduplicateFunctions(entries: readonly FunctionEntry[]): FunctionEntry[] {

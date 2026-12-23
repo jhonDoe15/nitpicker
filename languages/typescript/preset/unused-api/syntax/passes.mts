@@ -41,12 +41,9 @@ function literalKeyName(name: TypeScript.PropertyName): string | undefined {
   return computed !== undefined && ts.isStringLiteralLike(computed) ? computed.text : undefined;
 }
 
-function addProperty(property: TypeScript.ObjectLiteralElementLike, passes: Passes): void {
-  if (ts.isSpreadAssignment(property)) {
-    addExpression(property.expression, passes);
-    return;
-  }
-  const key = ts.isPropertyName(property.name) ? literalKeyName(property.name) : undefined;
+function addKey(property: TypeScript.ObjectLiteralElement, passes: Passes): void {
+  const name = property.name;
+  const key = name !== undefined && ts.isPropertyName(name) ? literalKeyName(name) : undefined;
   if (key === undefined) {
     passes.all = true;
   } else {
@@ -55,13 +52,20 @@ function addProperty(property: TypeScript.ObjectLiteralElementLike, passes: Pass
 }
 
 function addExpression(expression: TypeScript.Expression, passes: Passes): void {
-  const value = unwrapExpression(expression);
-  if (ts.isObjectLiteralExpression(value)) {
-    for (const property of value.properties) {
-      addProperty(property, passes);
+  const pending = [expression];
+  for (const next of pending) {
+    const value = unwrapExpression(next);
+    if (!ts.isObjectLiteralExpression(value)) {
+      passes.all = true;
+      continue;
     }
-  } else {
-    passes.all = true;
+    for (const property of value.properties) {
+      if (ts.isSpreadAssignment(property)) {
+        pending.push(property.expression);
+      } else {
+        addKey(property, passes);
+      }
+    }
   }
 }
 
@@ -74,7 +78,7 @@ export function objectPasses(expression: TypeScript.Expression): Passes {
 function hasJsxChildren(element: TypeScript.Node): boolean {
   return (
     ts.isJsxElement(element) &&
-    element.children.some((child) => !ts.isJsxText(child) || !child.containsOnlyTriviaWhiteSpaces)
+    element.children.some((child) => !(ts.isJsxText(child) && child.containsOnlyTriviaWhiteSpaces))
   );
 }
 

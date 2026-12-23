@@ -136,7 +136,7 @@ function inspectInvocation(
   contracts: readonly Contract[],
   report: Report,
 ): void {
-  if (!ts.isNewExpression(node) && !ts.isCallExpression(node)) {
+  if (!(ts.isNewExpression(node) || ts.isCallExpression(node))) {
     return;
   }
   const contract = contracts.find((item) => item.callee === calleeName(node.expression));

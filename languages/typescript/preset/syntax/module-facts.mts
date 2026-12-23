@@ -30,7 +30,7 @@ type ExportFacts = {
 type ExportSite = { name: string; node: TypeScript.Node };
 
 function clauseTypeOnly(clause: TypeScript.ImportClause): boolean {
-  const typeOnly: unknown = Reflect.get(clause, 'isTypeOnly');
+  const typeOnly = Reflect.get(clause, 'isTypeOnly');
   return typeOnly === true;
 }
 

@@ -20,7 +20,6 @@ function namesSeparator(node: TSESTree.Node): boolean {
   return name !== undefined && wordsOf(name).some((word) => SEPARATOR_WORDS.has(word));
 }
 
-type Pending = { readonly node: TSESTree.Node; readonly depth: number };
 type Step = { readonly ends: boolean; readonly next: readonly TSESTree.Node[] };
 
 const SEPARATOR_STEP: Step = { ends: true, next: [] };
@@ -90,20 +89,24 @@ function boundaryStep(context: SourceContext, resolved: TSESTree.Node): Step {
 }
 
 export function endsWithBoundary(context: SourceContext, node: TSESTree.Node): boolean {
-  const pending: Pending[] = [{ node, depth: 0 }];
-  for (const item of pending) {
-    if (item.depth > MAX_DEPTH) {
-      return true;
+  let level = new Set([node]);
+  for (let depth = 0; depth <= MAX_DEPTH; depth += 1) {
+    const below = new Set<TSESTree.Node>();
+    for (const item of level) {
+      const step = boundaryStep(context, resolveConstant(context, item));
+      if (step.ends) {
+        return true;
+      }
+      for (const next of step.next) {
+        below.add(next);
+      }
     }
-    const step = boundaryStep(context, resolveConstant(context, item.node));
-    if (step.ends) {
-      return true;
+    if (below.size === 0) {
+      return false;
     }
-    for (const next of step.next) {
-      pending.push({ node: next, depth: item.depth + 1 });
-    }
+    level = below;
   }
-  return false;
+  return true;
 }
 
 const LEADING_BOUNDARY = /^[.@/]/u;

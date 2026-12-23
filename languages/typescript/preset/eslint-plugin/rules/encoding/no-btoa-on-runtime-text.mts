@@ -99,6 +99,7 @@ function isDirectByteText(context: Context, node: TSESTree.Node): boolean {
 
 function isByteText(context: Context, node: TSESTree.Node): boolean {
   const pending = [{ node, depth: 0 }];
+  const seen = new Set([node]);
   for (const current of pending) {
     if (isDirectByteText(context, current.node)) {
       return true;
@@ -109,7 +110,10 @@ function isByteText(context: Context, node: TSESTree.Node): boolean {
       return true;
     }
     for (const value of expands ? writtenValues(context, identifier) : []) {
-      pending.push({ node: value, depth: current.depth + 1 });
+      if (!seen.has(value)) {
+        seen.add(value);
+        pending.push({ node: value, depth: current.depth + 1 });
+      }
     }
   }
   return false;
