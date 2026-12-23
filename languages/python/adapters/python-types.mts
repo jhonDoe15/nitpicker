@@ -30,7 +30,8 @@ export function resolveTypeChecker(context: ToolContext): string | undefined {
 }
 
 function environmentPython(context: ToolContext): string {
-  return run(context, EXECUTABLE_PROBE, { rule: TYPES_FAILED_RULE }).stdout.trim();
+  const options = { rule: TYPES_FAILED_RULE, env: { PYTHONIOENCODING: 'utf-8' } };
+  return run(context, EXECUTABLE_PROBE, options).stdout.trim();
 }
 
 function mypyPath(context: ToolContext): string {
