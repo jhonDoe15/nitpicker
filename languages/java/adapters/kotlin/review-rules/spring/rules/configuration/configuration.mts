@@ -21,14 +21,18 @@ import type {
   SpringView,
 } from '../../typed/spring-shapes.mts';
 
+const SECRET_DEFAULT_RULE = 'SpringValueSecretDefault';
 const secretKey: (key: string) => boolean = isSecretKey;
 
 const JVM_KEY = /^(?:java|user|os|file|line|path|javax|jdk|sun|com\.sun|http|https|ftp)\.|^socks/u;
 const SECRET_DEFAULT = /^\$\{([^}:]+):([^}]*)\}$/u;
 const CLASS_KIND = 'class';
 const READS = new Set(['getProperty', 'getRequiredProperty']);
+const FLAG_VALUE = /^(?:true|false)$/iu;
+const FLAG_TYPE =
+  /^(?:(?:kotlin|java\.lang)\.)?(?:Boolean|Byte|Short|Int|Integer|Long|Float|Double)\??$/u;
 function isFallback(value: string): boolean {
-  return value !== '' && !/^[#$]/u.test(value);
+  return value !== '' && !/^[#$]/u.test(value) && !FLAG_VALUE.test(value);
 }
 
 function parametersWithOwners(
@@ -132,14 +136,17 @@ function declarationsWithEntries(view: SpringView): { entry: Annotated; owner: s
 }
 
 function secretDefaults(view: SpringView): Reported[] {
-  const annotated = declarationsWithEntries(view).flatMap(({ entry, owner }) => {
+  const declarations = declarationsWithEntries(view).filter(
+    ({ entry }) => !FLAG_TYPE.test(entry.type ?? ''),
+  );
+  const annotated = declarations.flatMap(({ entry, owner }) => {
     const value = annotationIn(view.resolve, entriesOf(entry), VALUE);
     const placeholder = SECRET_DEFAULT.exec(stringValue(value?.arguments[0]?.text) ?? '');
     const defaulted = annotationIn(view.resolve, entriesOf(entry), DEFAULT_VALUE);
     const literal = stringValue(defaulted?.arguments[0]?.text ?? '');
     return (placeholder !== null && secretFallback(placeholder[1], placeholder[2])) ||
       (defaulted !== undefined && secretFallback(entry.name, literal))
-      ? [{ rule: 'SpringValueSecretDefault', line: entry.line, symbol: `${owner}.${entry.name}` }]
+      ? [{ rule: SECRET_DEFAULT_RULE, line: entry.line, symbol: `${owner}.${entry.name}` }]
       : [];
   });
   const reads = view.file.invocations.filter(
@@ -155,7 +162,7 @@ function secretDefaults(view: SpringView): Reported[] {
     ...annotated,
     ...propertiesDefaults(view),
     ...reads.map((invocation) => ({
-      rule: 'SpringValueSecretDefault',
+      rule: SECRET_DEFAULT_RULE,
       line: invocation.line,
       symbol: symbolOf(view, invocation.scope, invocation.name),
     })),
@@ -172,6 +179,7 @@ function propertiesDefaults(view: SpringView): Reported[] {
       argumentOf(properties, 'prefix') ?? argumentOf(properties, 'value', { positional: true }),
     );
     return declared.primaryParameters
+      .filter(({ type }) => !FLAG_TYPE.test(type ?? ''))
       .filter(({ name, defaultValue }) =>
         secretFallback(
           [prefix, name].filter((part) => part !== undefined && part !== '').join('.'),
@@ -179,7 +187,7 @@ function propertiesDefaults(view: SpringView): Reported[] {
         ),
       )
       .map((parameter) => ({
-        rule: 'SpringValueSecretDefault',
+        rule: SECRET_DEFAULT_RULE,
         line: parameter.line,
         symbol: `${declared.qualified}.${parameter.name}`,
       }));

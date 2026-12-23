@@ -77,4 +77,14 @@ describe('sourceReader', () => {
       '/a/T.java',
     ]);
   });
+
+  it('reads argument files with CRLF line endings', () => {
+    const root = reportRootWith({});
+    writeFileSync(
+      path.join(root, 'errorprone/main.args'),
+      '-encoding\r\nutf-8\r\n--sources\r\n/a/A.java\r\n',
+    );
+
+    expect(compiledSources(root)).toStrictEqual(['/a/A.java']);
+  });
 });

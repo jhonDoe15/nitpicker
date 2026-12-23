@@ -17,6 +17,7 @@ import type { Scanned, Literal } from '../typed/scan-shapes.mts';
 import type { Span } from '../typed/rule-shapes.mts';
 import type { Checked, FormatCall, FormatValue, ParsedFormat } from './log-format-types.mts';
 
+const JBOSS = 'jboss';
 const LOG_FORMAT_MESSAGES = {
   [LOG_FORMAT_ARGUMENTS]:
     "Pass one argument per placeholder, in the method's own syntax: `%s` for printf methods (JBoss Logging `infof`, Log4j 2 `printf` and formatter loggers), `{0}` for MessageFormat methods (JBoss Logging `infov`, `java.util.logging` `log`), with `''` for an apostrophe there. Keep the format a constant, not a string template. Otherwise values are dropped or the call throws.",
@@ -158,7 +159,7 @@ function countMismatch({ code, call, values }: Checked, parsed: ParsedFormat): b
     call.api === 'log4j' &&
     values.length === required + 1 &&
     isThrowable(code, values.at(-1) ?? '');
-  const plain = call.api === 'jboss' ? values.filter((text) => !isThrowable(code, text)) : values;
+  const plain = call.api === JBOSS ? values.filter((text) => !isThrowable(code, text)) : values;
   return values.length !== required && plain.length !== required && !trailing;
 }
 
@@ -183,7 +184,7 @@ function argumentsFinding(scanned: Scanned, call: FormatCall): boolean {
   if (value.dynamic === true) {
     return (
       literalsIn(scanned, call.format.start, call.format.end).length > 0 &&
-      (call.api === 'jboss' || !CONCATENATION_COVERED.has(call.method))
+      (call.api === JBOSS || !CONCATENATION_COVERED.has(call.method))
     );
   }
   const values = valuesOf(scanned, call);
@@ -199,7 +200,7 @@ export function logFormatArguments(scanned: Scanned): { rule: string; offset: nu
     ...(argumentsFinding(scanned, call)
       ? [{ rule: LOG_FORMAT_ARGUMENTS, offset: call.start }]
       : []),
-    ...(call.api === 'jboss' && call.rest.some((text) => isThrowable(scanned.code, text))
+    ...(call.api === JBOSS && call.rest.some((text) => isThrowable(scanned.code, text))
       ? [{ rule: LOG_EXCEPTION_FIRST, offset: call.start }]
       : []),
   ]);

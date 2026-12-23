@@ -12,7 +12,7 @@ function testOnly(
   const root = project(files);
   const tests = options.classes.map((name): Pair => [`${name}Test`, name]);
   const projects = [module(root, '', { ...options, tests, traits: ['kotlin'] })];
-  return summary(readTestOnlyClassFindings(root, { projects }));
+  return summary(readTestOnlyClassFindings(root, { unseenModules: false, projects }));
 }
 
 const controller = (name: string) =>
@@ -141,7 +141,7 @@ describe('test-only classes that a framework dispatches without a Java reference
       }),
     ];
 
-    expect(summary(readTestOnlyClassFindings(root, { projects }))).toEqual([
+    expect(summary(readTestOnlyClassFindings(root, { unseenModules: false, projects }))).toEqual([
       'src/main/java/controllers/Reports.java:3 class:controllers.Reports',
     ]);
   });

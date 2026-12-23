@@ -1,0 +1,204 @@
+{
+  "issue": 5067,
+  "language": "java",
+  "runner": "effects",
+  "rules": ["OverrideDropsBaseState"],
+  "expect": "Reports an override that moves the work of the overridden method elsewhere, so a private field of the base class misses its update while an inherited public method still reads it. No wrong reports.",
+  "cases": [
+    {
+      "name": "kafka-connector-config",
+      "kind": "sample",
+      "repo": "https://github.com/apache/kafka",
+      "commit": "84caaa6e9da06435411510a81fa321d4f99c351f",
+      "files": [
+        "clients/src/main/java/org/apache/kafka/common/config/AbstractConfig.java",
+        "connect/runtime/src/main/java/org/apache/kafka/connect/runtime/ConnectorConfig.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/apache/kafka/kafka-clients/3.9.0/kafka-clients-3.9.0.jar",
+          "sha256": "15c1e137f2c2c94398e27abc4060a03b6bde10bf9fac15e8f70c02320b202f18"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/apache/kafka/connect-api/3.9.0/connect-api-3.9.0.jar",
+          "sha256": "402ab205ce9130ae95ec801546a81495e6acc9953d98ac34cee3ba501ad3f57d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/apache/kafka/connect-runtime/3.9.0/connect-runtime-3.9.0.jar",
+          "sha256": "4dff822ff039c4b4fcde762bf1368860fdfdd005d1b78b49541c60930a170a79"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar",
+          "sha256": "d3ef575e3e4979678dc01bf1dcce51021493b4d11fb7f1be8ad982877c16a1c0"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/javax/ws/rs/javax.ws.rs-api/2.1.1/javax.ws.rs-api-2.1.1.jar",
+          "sha256": "2c309eb2c9455ffee9da8518c70a3b6d46be2a269b2e2a101c806a537efe79a4"
+        }
+      ]
+    },
+    {
+      "name": "spring-service-loader-factory",
+      "kind": "sample",
+      "repo": "https://github.com/spring-projects/spring-framework",
+      "commit": "b4f10d4f1d6137a90802e1cb772d40b572adf800",
+      "files": [
+        "spring-beans/src/main/java/org/springframework/beans/factory/config/AbstractFactoryBean.java",
+        "spring-beans/src/main/java/org/springframework/beans/factory/serviceloader/AbstractServiceLoaderBasedFactoryBean.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.1/spring-core-6.2.1.jar",
+          "sha256": "67f0e17811dc8d5d6c3aed5540afaee02c83e3a8b3f9abbc510d4d95db5cc226"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.2.1/spring-beans-6.2.1.jar",
+          "sha256": "3afc928c036bc557b650df75ae33ccdd440bc48f9184d19b463df0d2ea74c509"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.1/spring-context-6.2.1.jar",
+          "sha256": "226617237451b420f5742517d1aaa27fb20bb3dbe23db6fb5ea1570bf97ce162"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-aop/6.2.1/spring-aop-6.2.1.jar",
+          "sha256": "a9cb0dddec1312c1cc6bc6a1762ad880f0e8b2a82ea2243b91abf2ac9debb86b"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-expression/6.2.1/spring-expression-6.2.1.jar",
+          "sha256": "e4efd330d907a506a4ebc558f5ab2f2320a399527474c95316c16d510c9e222e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-jcl/6.2.1/spring-jcl-6.2.1.jar",
+          "sha256": "83604b743df124b064836bc930d7e7c8e81832144b9e4292e7b816fca0cd42cd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/io/micrometer/micrometer-observation/1.14.2/micrometer-observation-1.14.2.jar",
+          "sha256": "7c639c9a028327f362360c3246e50613f8e120031575ceb557b2ba5feac917aa"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/io/micrometer/micrometer-commons/1.14.2/micrometer-commons-1.14.2.jar",
+          "sha256": "d1ff22870b51a59a1d3047580a99c703b165e01ae933c06b713ec9a1826cc753"
+        }
+      ]
+    },
+    {
+      "name": "spring-mbean-proxy",
+      "kind": "sample",
+      "repo": "https://github.com/spring-projects/spring-framework",
+      "commit": "b4f10d4f1d6137a90802e1cb772d40b572adf800",
+      "files": [
+        "spring-context/src/main/java/org/springframework/jmx/access/MBeanClientInterceptor.java",
+        "spring-context/src/main/java/org/springframework/jmx/access/MBeanProxyFactoryBean.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.1/spring-core-6.2.1.jar",
+          "sha256": "67f0e17811dc8d5d6c3aed5540afaee02c83e3a8b3f9abbc510d4d95db5cc226"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.2.1/spring-beans-6.2.1.jar",
+          "sha256": "3afc928c036bc557b650df75ae33ccdd440bc48f9184d19b463df0d2ea74c509"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.1/spring-context-6.2.1.jar",
+          "sha256": "226617237451b420f5742517d1aaa27fb20bb3dbe23db6fb5ea1570bf97ce162"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-aop/6.2.1/spring-aop-6.2.1.jar",
+          "sha256": "a9cb0dddec1312c1cc6bc6a1762ad880f0e8b2a82ea2243b91abf2ac9debb86b"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-expression/6.2.1/spring-expression-6.2.1.jar",
+          "sha256": "e4efd330d907a506a4ebc558f5ab2f2320a399527474c95316c16d510c9e222e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-jcl/6.2.1/spring-jcl-6.2.1.jar",
+          "sha256": "83604b743df124b064836bc930d7e7c8e81832144b9e4292e7b816fca0cd42cd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/io/micrometer/micrometer-observation/1.14.2/micrometer-observation-1.14.2.jar",
+          "sha256": "7c639c9a028327f362360c3246e50613f8e120031575ceb557b2ba5feac917aa"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/io/micrometer/micrometer-commons/1.14.2/micrometer-commons-1.14.2.jar",
+          "sha256": "d1ff22870b51a59a1d3047580a99c703b165e01ae933c06b713ec9a1826cc753"
+        }
+      ]
+    },
+    {
+      "name": "log4j-rolling-action",
+      "kind": "sample",
+      "repo": "https://github.com/apache/logging-log4j2",
+      "commit": "4aa5efec7f2ee2d4623381cd66c3df3a16a6b9a9",
+      "files": [
+        "log4j-core/src/main/java/org/apache/logging/log4j/core/appender/rolling/action/AbstractAction.java",
+        "log4j-core/src/main/java/org/apache/logging/log4j/core/appender/rolling/RollingFileManager.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/apache/logging/log4j/log4j-api/2.24.3/log4j-api-2.24.3.jar",
+          "sha256": "5b4a0a0cd0e751ded431c162442bdbdd53328d1f8bb2bae5fc1bbeee0f66d80f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/apache/logging/log4j/log4j-core/2.24.3/log4j-core-2.24.3.jar",
+          "sha256": "7eb4084596ae25bd3c61698e48e8d0ab65a9260758884ed5cbb9c6e55c44a56a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/github/spotbugs/spotbugs-annotations/4.8.6/spotbugs-annotations-4.8.6.jar",
+          "sha256": "4548b74a815ed44f5480ca4f06204a8b00809dc7e5f6a825a9edf18f40377b65"
+        }
+      ]
+    },
+    {
+      "name": "spring-application-startup-without-super",
+      "kind": "seeded",
+      "repo": "https://github.com/spring-projects/spring-framework",
+      "commit": "b4f10d4f1d6137a90802e1cb772d40b572adf800",
+      "files": [
+        "spring-context/src/main/java/org/springframework/context/support/AbstractApplicationContext.java",
+        "spring-context/src/main/java/org/springframework/context/support/GenericApplicationContext.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.1/spring-core-6.2.1.jar",
+          "sha256": "67f0e17811dc8d5d6c3aed5540afaee02c83e3a8b3f9abbc510d4d95db5cc226"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.2.1/spring-beans-6.2.1.jar",
+          "sha256": "3afc928c036bc557b650df75ae33ccdd440bc48f9184d19b463df0d2ea74c509"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.1/spring-context-6.2.1.jar",
+          "sha256": "226617237451b420f5742517d1aaa27fb20bb3dbe23db6fb5ea1570bf97ce162"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-aop/6.2.1/spring-aop-6.2.1.jar",
+          "sha256": "a9cb0dddec1312c1cc6bc6a1762ad880f0e8b2a82ea2243b91abf2ac9debb86b"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-expression/6.2.1/spring-expression-6.2.1.jar",
+          "sha256": "e4efd330d907a506a4ebc558f5ab2f2320a399527474c95316c16d510c9e222e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-jcl/6.2.1/spring-jcl-6.2.1.jar",
+          "sha256": "83604b743df124b064836bc930d7e7c8e81832144b9e4292e7b816fca0cd42cd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/io/micrometer/micrometer-observation/1.14.2/micrometer-observation-1.14.2.jar",
+          "sha256": "7c639c9a028327f362360c3246e50613f8e120031575ceb557b2ba5feac917aa"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/io/micrometer/micrometer-commons/1.14.2/micrometer-commons-1.14.2.jar",
+          "sha256": "d1ff22870b51a59a1d3047580a99c703b165e01ae933c06b713ec9a1826cc753"
+        }
+      ],
+      "patch": "seed.patch",
+      "at": [
+        {
+          "file": "spring-context/src/main/java/org/springframework/context/support/GenericApplicationContext.java",
+          "lines": [173, 177]
+        }
+      ]
+    }
+  ]
+}

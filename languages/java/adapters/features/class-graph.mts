@@ -18,6 +18,7 @@ import type {
   LibraryEdge,
   ResolvedGraph,
 } from '../domain/domain-types.mts';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 type ProjectRead = {
   readonly project: ClassProject;
@@ -99,7 +100,7 @@ function ownersOf(read: readonly ProjectRead[]): Map<string, string[]> {
   const owners = new Map<string, string[]>();
   for (const { project, names } of read) {
     for (const name of names) {
-      owners.set(name, [...(owners.get(name) ?? []), project.qualifier]);
+      addToGroup(owners, name, project.qualifier);
     }
   }
   return owners;

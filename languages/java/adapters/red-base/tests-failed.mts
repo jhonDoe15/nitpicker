@@ -8,6 +8,7 @@ import {
   TROUBLESHOOTING_ANCHORS,
   withTroubleshooting,
 } from '../../../../shared/messages/troubleshooting.mts';
+import { headOf } from '../../../../shared/messages/cut/head-of.mts';
 import { failingTestsText } from '../../builds/test-failures.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import type { TrackedFinding } from '../../../../core/diff/comparison/model/finding-types.mts';
@@ -177,7 +178,10 @@ function timeoutMessage({ build, minutes }: TimedOut, snapshot: Snapshot): strin
 }
 
 function cutMessage(message: string, limit = MAX_MESSAGE_LENGTH): string {
-  return message.length > limit ? `${message.slice(0, limit)}...` : message;
+  if (message.length <= limit) {
+    return message;
+  }
+  return `${headOf(message, limit)}...`;
 }
 
 function failureMessage(failure: TestsFailure, snapshot: Snapshot): string {

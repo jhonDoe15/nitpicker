@@ -8,7 +8,7 @@ import { parseJson } from '../../../../../shared/values/readers.mts';
 import {
   ENGINE_LOG,
   ENGINE_SARIF,
-  THREAD_LOCAL_RULE,
+  MAIN_SOURCE_RULES,
   enginePlanOf,
   pmdRulesetsWithEngine,
 } from './pmd-engine.mts';
@@ -147,7 +147,7 @@ describe('pmdRulesetsWithEngine', () => {
     );
   });
 
-  it('runs ThreadLocalNeverRemoved over the main sources in the same engine call', () => {
+  it('runs the engine-only rules over the main sources in the same engine call', () => {
     const { plan, environment } = setup();
     const root = path.dirname(plan.reportDir);
     const file = path.join(root, 'src/main/Holder.java');
@@ -157,7 +157,7 @@ describe('pmdRulesetsWithEngine', () => {
     pmdRulesetsWithEngine({ ...plan, mainSources }, environment, {
       run: engineWriting(
         {
-          findings: [{ file, rule: THREAD_LOCAL_RULE, line: 4, column: 38, message: 'x' }],
+          findings: [{ file, rule: 'ThreadLocalNeverRemoved', line: 4, column: 38, message: 'x' }],
           syntaxErrorFiles: [],
         },
         started,
@@ -167,7 +167,7 @@ describe('pmdRulesetsWithEngine', () => {
 
     const argumentList = started[0]?.argumentList ?? [];
     expect(argumentList.slice(plan.sources.length + 1, plan.sources.length + 5)).toEqual([
-      ...['--rules', `_XPath,${THREAD_LOCAL_RULE}`],
+      ...['--rules', ['_XPath', ...MAIN_SOURCE_RULES].join(',')],
       ...['--main-roots', mainSources.join(path.delimiter)],
     ]);
     const sarif = parseJson(readFileSync(path.join(plan.reportDir, ENGINE_SARIF), 'utf8'));
@@ -178,7 +178,7 @@ describe('pmdRulesetsWithEngine', () => {
           tool: { driver: { name: 'PMD', rules: [] } },
           results: [
             {
-              ruleId: THREAD_LOCAL_RULE,
+              ruleId: 'ThreadLocalNeverRemoved',
               message: { text: 'x' },
               level: 'warning',
               locations: [

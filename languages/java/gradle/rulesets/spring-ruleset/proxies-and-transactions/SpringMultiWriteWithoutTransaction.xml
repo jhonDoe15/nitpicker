@@ -38,10 +38,29 @@ let $transactional := function($annotations) {
   or ($call/@MethodName = ('store', 'insert', 'update', 'delete', 'merge')
    and exists($call/*[1][pmd-java:typeIs('org.jooq.TableRecord')]))
 },
+    $chain := function($node) {
+  $node//(MethodCall | VariableAccess)[every $step in (ancestor-or-self::* intersect $node//*) satisfies $step is $step/../*[1]]
+},
+    $configured := function($expression, $configuration) {
+  exists($expression/self::MethodCall
+    [(@MethodName = 'using' and ArgumentList/*[1]/self::VariableAccess[@Name = $configuration])
+     or (@MethodName = 'dsl' and *[1]/self::VariableAccess[@Name = $configuration])])
+},
+    $onConfiguration := function($write, $lambda, $configuration) {
+  some $step in $chain($write) satisfies (
+    $configured($step, $configuration)
+    or exists($lambda//VariableDeclarator[VariableId/@Name = $step/self::VariableAccess/@Name]
+      [some $value in (*[last()], $chain(*[last()])) satisfies $configured($value, $configuration)]))
+},
     $inTemplate := function($node) {
   exists($node/ancestor::ArgumentList/parent::MethodCall[@MethodName = ('execute', 'executeWithoutResult')]
     [*[1][pmd-java:typeIs('org.springframework.transaction.support.TransactionOperations')
       or pmd-java:typeIs('org.springframework.transaction.reactive.TransactionalOperator')]])
+  or (some $lambda in $node/ancestor::LambdaExpression[parent::ArgumentList/parent::MethodCall
+        [@MethodName = ('transaction', 'transactionResult', 'transactionAsync', 'transactionResultAsync')]
+        [*[1][pmd-java:typeIs('org.jooq.DSLContext')]]]
+      satisfies (some $configuration in $lambda/LambdaParameterList/LambdaParameter/VariableId/@Name
+        satisfies $onConfiguration($node, $lambda, $configuration)))
 },
     $writes := function($body) {
   $body//(MethodCall | MethodReference)[$write(.)][not($inTemplate(.))]
