@@ -20,7 +20,7 @@ mod bound_parameters;
 pub(crate) mod grammar;
 pub(crate) mod fields;
 mod flow;
-mod helpers;
+pub(crate) mod helpers;
 pub mod javac;
 mod magic_number;
 mod naming;
@@ -62,6 +62,7 @@ impl Java {
         rules.push(Box::new(javac::rule::JavacNames));
         rules.push(Box::new(javac::lint::JavacLint));
         rules.push(Box::new(pmd::dump::TreeDump));
+        rules.push(Box::new(crate::context::state::JavaProbe));
         rules
     }
 }

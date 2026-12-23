@@ -1,0 +1,111 @@
+pub mod facts;
+mod java;
+mod paths;
+mod steps;
+
+use crate::engine::report::{self, Reason};
+use crate::engine::finding::Finding;
+use crate::engine::source::SourceFile;
+use crate::engine::{self, FileRule, Language};
+use facts::Owner;
+use rayon::prelude::*;
+use serde::Serialize;
+use serde_json::{Value, json};
+use std::path::Path;
+
+const PASS: &str = "state";
+const LANGUAGES: &[&str] = &["java"];
+
+pub struct JavaProbe;
+
+impl FileRule for JavaProbe {
+    fn id(&self) -> &'static str {
+        "_StateWrites"
+    }
+
+    fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
+        for owner in java::of(file).into_iter().map(paths::owner) {
+            let closed = |name: &str| owner.fields.iter().any(|field| field.name == name && field.open.is_none());
+            for write in owner.writes.iter().filter(|write| closed(&write.field)) {
+                let method = &owner.methods[write.method].name;
+                out.push(Finding {
+                    file: file.path.clone(),
+                    line: write.line,
+                    column: 1,
+                    rule: self.id().to_string(),
+                    message: format!("{}.{} is written in {method}", owner.name, write.field),
+                    symbol: None,
+                    priority: None,
+                    arguments: None,
+                    end: None,
+                });
+            }
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct FileState {
+    file: String,
+    owners: Vec<Owner>,
+}
+
+fn read_java(project: &Path, relative: &str) -> Result<FileState, Value> {
+    let lost = |detail: &str| Err(report::fact_hand_back(relative, Reason::Unparsed, Some(detail)));
+    if !crate::context::command::inside(relative) {
+        return lost("outside the project");
+    }
+    let Some(file) = engine::runner::parse(&project.join(relative), &crate::java::Java) else {
+        return lost("cannot read");
+    };
+    if crate::java::Java.broken(&file) {
+        return lost("syntax error");
+    }
+    if !engine::guard::within_limit(&file.tree) {
+        return lost(engine::guard::TOO_DEEP);
+    }
+    let owners = engine::guard::file(PASS, relative, || java::of(&file).into_iter().map(paths::owner).collect());
+    match owners {
+        Ok(owners) => Ok(FileState { file: relative.to_string(), owners }),
+        Err(reason) => lost(&reason),
+    }
+}
+
+fn usage(reason: &str) -> ! {
+    engine::stop::stop(2, &format!("nitpicker-engine {PASS}: {reason}"))
+}
+
+pub fn run(args: &[String]) {
+    let mut arguments = crate::cli::Args::new(PASS, args);
+    let (mut out, mut project, mut files, mut language) = (None, None, None, None);
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--out" => out = Some(arguments.value("--out")),
+            "--project" => project = Some(arguments.value("--project")),
+            "--files" => files = Some(arguments.value("--files")),
+            "--language" => language = Some(arguments.value("--language")),
+            _ => arguments.unknown(&argument),
+        }
+    }
+    let out = arguments.required(out, "--out");
+    let project = arguments.required(project, "--project");
+    let list = arguments.required(files, "--files");
+    let language = arguments.required(language, "--language");
+    if !LANGUAGES.contains(&language.as_str()) {
+        usage(&format!("--language must be one of {}", LANGUAGES.join(", ")));
+    }
+    let project = std::path::absolute(&project).unwrap_or_else(|problem| usage(&format!("{project}: {problem}")));
+    let listed = crate::cli::args::read(&list);
+    let names: Vec<String> =
+        listed.lines().filter(|line| !line.trim().is_empty()).map(|line| line.replace('\\', "/")).collect();
+    let read: Vec<Result<FileState, Value>> = names.par_iter().map(|name| read_java(&project, name)).collect();
+    let (mut states, mut hand_backs) = (Vec::new(), Vec::new());
+    for result in read {
+        match result {
+            Ok(state) => states.push(state),
+            Err(hand_back) => hand_backs.push(hand_back),
+        }
+    }
+    let output = report::facts(PASS, hand_backs, json!({ "language": language, "files": states }));
+    crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
+}
