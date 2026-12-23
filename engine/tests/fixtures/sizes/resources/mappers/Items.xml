@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cases.mybatis.Items">
+  <sql id="columns">name</sql>
+  <sql id="capped">limit 3</sql>
+  <select id="fromXml" resultType="string">
+    select <include refid="columns"/> from item
+  </select>
+  <select id="limitedByFragment" resultType="string">
+    select name from item <include refid="cases.mybatis.Items.capped"/>
+  </select>
+  <select id="byIds" resultType="string">
+    select name from item where id in
+    <foreach collection="list" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+  <select id="bounded" resultType="string">
+    select name from item
+  </select>
+  <select id="byExample" resultType="string">
+    select
+    <if test="distinct">distinct</if>
+    name from item
+    <where>
+      <foreach collection="oredCriteria" item="criteria">and ${criterion.condition}</foreach>
+    </where>
+    <if test="orderByClause != null">order by ${orderByClause}</if>
+  </select>
+</mapper>
