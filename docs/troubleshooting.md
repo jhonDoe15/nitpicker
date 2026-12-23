@@ -5,8 +5,9 @@ cannot start, a base that cannot be analyzed. Each entry gives the symptom, the 
 A message whose fix takes more than it says ends with a link to its entry; one that already says what
 to do has no link, and its entry is here to find by the message's text. The link follows the version
 you run: an installed package links to this page at its release tag (`blob/v<version>`), and a
-checkout of the repository links to `main`. Findings about your code are explained in
-[Usage](usage.md) and the preset guides instead.
+checkout of the repository links to `main`. `nitpicker doctor` shows before a run which tools are
+found, replaced or missing. Findings about your code are explained in [Usage](usage.md) and the
+preset guides instead.
 
 - [Reading a failed run](#reading-a-failed-run)
 - [Arguments, configuration and project](#arguments-configuration-and-project)
@@ -53,6 +54,7 @@ checkout and `base` is the merge base.
 
 **Symptom.** `nitpicker failed: Unknown argument: --foo`, `--base requires a value`,
 `--fix --all rewrites the whole project, so it needs the rule to fix`, `--all cannot be combined with --base`,
+`NITPICKER_ENGINE is "...", which is not a file`, `The temporary folder "..." is not a folder`,
 `--shard-count and --shard-index must be provided together`,
 `NITPICKER_MAX_PARALLEL must be a positive integer`, `Unknown cache command`, and similar. Exit code 2.
 
@@ -67,6 +69,8 @@ Nothing was analyzed.
 - `--shard-count` cannot exceed the number of independent analyzer groups, and `--shard-index` must be
   a whole number from 0 to `--shard-count` minus 1.
 - `NITPICKER_MAX_PARALLEL` is a positive whole number.
+- `NITPICKER_ENGINE` is the path of an engine binary, `off`, or unset.
+- `TMPDIR` (`TEMP` on Windows), when set, is a folder that exists.
 
 ### Invalid configuration
 
@@ -74,6 +78,9 @@ Nothing was analyzed.
 `nitpicker.config.json:` such as `unknown threshold "x"`, `"thresholds.crapLimit" must be a positive
 number`, `analyzers entry "x" clashes with another analyzer name`, or `"base" cannot be ...`.
 Exit code 2.
+
+A config under a name that is not read, such as `nitpicker.config.jsonc` or `.nitpickerrc`, is
+reported as `<name> is not read`: rename it to `nitpicker.config.json`, which is plain JSON.
 
 **Cause.** The config file is read before anything runs, and any unknown key, wrong type or value, or
 key that the chosen preset does not support is an error. A key is never ignored silently.
@@ -190,12 +197,25 @@ finish.` Exit code 2. Or `Could not take the lock <path>`.
 and share temporary state. The first run writes its process id to
 `.git/nitpicker-run-<hash>.lock`, or `.git/worktrees/<name>/nitpicker-run-<hash>.lock` in a linked
 worktree (the path `git rev-parse --git-path` reports, so each worktree has its own lock). A second run that finds the lock held by a live process exits at once. A lock whose
-process is gone is taken over automatically, so a crashed run does not block the next one.
+process is gone is taken over automatically, so a crashed run does not block the next one. Linux also
+records when the process started, so a process that reuses the id does not hold the lock.
 
 **Fix.** Wait for the other run to finish, then run again. If no nitpicker run exists, the process id in
-the lock now belongs to an unrelated process (this happens in containers, where process ids restart),
-so delete the lock file (`nitpicker-run-*.lock` in that folder) and run again.
+the lock now belongs to an unrelated process (possible where there is no `/proc`, as on macOS and
+Windows), so delete the lock file (`nitpicker-run-*.lock` in that folder) and run again.
 Separate checkouts and separate worktrees do not block each other.
+
+### The disk is full or read-only
+
+**Symptom.** `nitpicker failed: ENOSPC ...`, `EROFS ...` or `EACCES ...`, followed by one line that
+names the file.
+
+**Cause.** A run writes into the repository (its `.git` folder, the reports and the findings cache) and
+into `TMPDIR`, where it checks out both sides of the comparison.
+
+**Fix.** Free space on the disk the line names, or point `TMPDIR` and `NITPICKER_CACHE_DIR` at one with
+room. Run on a writable checkout. For a permission error, give the files back to the user who runs the
+gate (a run as `root` in a container leaves files of `root`).
 
 ### An analyzer times out
 
@@ -240,7 +260,9 @@ analyzers stay under it on their own: when a very large module produces more tha
 findings of their largest rules, report the rest, and add one `output-limit` tool error that names the
 rules and counts that were left out.
 
-**Fix.** The message ends with the process's own output; start there. For an out-of-memory kill, give the
+**Fix.** The message ends with the process's own output; start there. A run plans for the memory
+that is available when it starts, so memory taken later by another program is not counted: close it,
+or lower the number of analyzers at once. For an out-of-memory kill, give the
 job more memory or run fewer analyzers at once with `NITPICKER_MAX_PARALLEL`. When two or more analyzers
 of one run are killed with `SIGKILL`, the run adds one `memory` tool error that names them and gives the
 measured peak and the limit (from the cgroup's `memory.peak` and `memory.max`, or `memory.max_usage_in_bytes`
@@ -266,7 +288,7 @@ a crash such as a `RangeError` (Maximum call stack size exceeded) followed by `a
 **Cause.** The analyzer scheduler runs inside the nitpicker process (in a monorepo, inside the project
 worker), and each analyzer is its own child process. Each analyzer that finishes writes its report to
 the cache folder at once, so when the run crashes, runs out of memory, passes its deadline or is stopped
-with Ctrl-C, the run still reports the findings of the analyzers that finished and lists the scheduler failure as a
+with Ctrl-C (or its terminal closes), the run still reports the findings of the analyzers that finished and lists the scheduler failure as a
 tool error (exit code 2). The head side of a full comparison and an `--all` run keep these reports in
 `resume/` inside the cache folder until a run finishes, so the next run on the same working tree only
 runs the analyzers that did not finish. A crash with `at` lines is a defect in nitpicker itself, not in
@@ -295,7 +317,10 @@ the dependencies the project installed are not part of it. A cache directory sha
 with different dependencies, or a remote cache written by a job with another toolchain, can therefore
 hand back a result that the current environment would not produce. Only clean reports are stored, so a failed analysis is never cached. A remote cache that
 errors, times out (5 seconds per request by default) or returns a bad entry is treated as a miss, and
-is not contacted again in that run, so it cannot change the result of the gate, only its speed.
+is not contacted again in that run, so it cannot change the result of the gate, only its speed. It
+prints one warning, `the remote findings cache at <host> could not be used`. Requests go through
+`HTTPS_PROXY` or `HTTP_PROXY` (and respect `NO_PROXY`) on Node 22.21 or later and on Node 24; older
+versions connect directly.
 
 **Fix.**
 
@@ -308,6 +333,16 @@ is not contacted again in that run, so it cannot change the result of the gate, 
   `nitpicker cache publish`. Check that `NITPICKER_CACHE_URL` starts with `http://` or `https://`, and
   that `NITPICKER_CACHE_AUTH_HEADER` is a whole header line such as `Authorization: Bearer <token>`.
   `NITPICKER_CACHE_TIMEOUT_MS` raises the 5 second request limit for a slow store.
+
+### The cache folder cannot be written
+
+**Symptom.** `the findings cache folder <folder> cannot be written (...), so results are not saved in it`.
+
+**Cause.** The cache folder, by default `node_modules/.cache/nitpicker`, is read-only, belongs to
+another user, or has a file in its path. The run is complete and its findings are unaffected, but the
+next run analyzes again.
+
+**Fix.** Set `NITPICKER_CACHE_DIR` to a folder the run can write, or fix the folder's permissions.
 
 ### Cache publish fails
 
@@ -556,6 +591,9 @@ the base cannot share your `node_modules` and gets its own frozen install, with 
 match its `package.json` on the base, the registry is unreachable or needs credentials, the install ran
 out of its 4 minute budget (`timed out after 4 minutes`), or it printed more output than nitpicker
 keeps. Nothing from your checkout is installed on the base.
+
+`the base has no lockfile (...)` means the base commit does not carry the lockfile of its package
+manager: commit it to the base branch.
 
 **Fix.** Read the package manager's message after the colon. A lockfile mismatch or an unknown version
 is a problem of the base commit; registry, proxy and credential settings are those of your environment

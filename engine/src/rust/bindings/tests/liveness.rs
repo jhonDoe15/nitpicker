@@ -149,7 +149,7 @@ fn guard_temporaries_live_to_their_statement_condition_match_or_if_let() {
     let view = View::of(&source);
     let facts = view.bindings();
     let borrowed = &facts.temporaries()[3];
-    assert_eq!((borrowed.guard, borrowed.of.as_str()), (Guard::Ref, "&RefCell<Option<u8>>"));
+    assert_eq!((borrowed.guard, borrowed.of.as_str()), (Guard::Ref, "&RefCell<std::option::Option<u8>>"));
     assert_eq!(borrowed.live.start, view.nodes[borrowed.node as usize].start);
     assert_eq!(view.text(borrowed.node), "c.borrow()");
 }

@@ -1,4 +1,5 @@
 //! CloseableProvides and EmptySetMultibindingContributions: checks on Guice and Dagger `@Provides` methods.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::annotation_args::annotation_arguments;
 use super::call_match::static_on_class;
@@ -15,7 +16,7 @@ use tree_sitter::Node;
 use crate::engine::nodes::sitter::ancestors;
 
 pub fn closeable_provides(context: &Context, node: Node) {
-    if node.kind() != "method_declaration" {
+    if node.tag() != "method_declaration" {
         return;
     }
     let names = context.resolver.annotation_names(node);
@@ -111,7 +112,7 @@ fn dagger_one_module(context: &Context, class: Node) -> bool {
 }
 
 pub fn empty_set_multibinding_contributions(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" {
+    if method.tag() != "method_declaration" {
         return;
     }
     let names = context.resolver.annotation_names(method);

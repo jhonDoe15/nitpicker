@@ -62,6 +62,7 @@ function scopedInvocation(
   if (files.length === 0) {
     return {
       ...invocation,
+      launch: 'spawned',
       args: ['--input-type=module', '--eval', EMPTY_REPORT_SCRIPT],
     };
   }

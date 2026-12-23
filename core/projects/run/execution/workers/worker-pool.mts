@@ -29,6 +29,8 @@ type PoolLaunch = {
 export type WorkerPool = {
   readonly run: (launch: PoolLaunch) => Promise<Finished>;
   readonly close: () => Promise<void>;
+  /** Ends the running jobs and refuses further ones. */
+  readonly stop: () => void;
 };
 
 const PROGRESS_STREAM = 'progress';
@@ -205,6 +207,7 @@ function runOn(
 export function startWorkerPool(options: WorkerPoolOptions): WorkerPool {
   const idle: Worker[] = [];
   const started = new Set<Worker>();
+  const state = { stopped: false };
   function take(): Worker {
     for (const worker of idle.splice(0)) {
       if (worker.alive) {
@@ -221,6 +224,9 @@ export function startWorkerPool(options: WorkerPoolOptions): WorkerPool {
   }
   return {
     async run(launch) {
+      if (state.stopped) {
+        return { exitCode: 2, stdout: '', stderr: '', error: 'the run was stopped' };
+      }
       const worker = take();
       const finished = await runOn(worker, launch, options.progress);
       if (worker.alive && asksToRetire(launch.job.resultFile)) {
@@ -237,6 +243,14 @@ export function startWorkerPool(options: WorkerPoolOptions): WorkerPool {
         stopWorker(worker, GRACEFUL_STOP);
       }
       await Promise.all(closing);
+    },
+    stop() {
+      state.stopped = true;
+      for (const worker of started) {
+        if (!worker.closed) {
+          stopWorker(worker, TIMED_OUT_STOP);
+        }
+      }
     },
   };
 }

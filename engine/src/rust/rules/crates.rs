@@ -35,7 +35,7 @@ fn cache(file: &SourceFile) -> Rc<Cache> {
     })
 }
 
-fn model_of(file: &SourceFile) -> Model<'_> {
+pub(in crate::rust) fn model_of(file: &SourceFile) -> Model<'_> {
     Model::with_cache(file, cache(file))
 }
 
@@ -58,6 +58,25 @@ pub fn resolved(view: &View, id: u32) -> Option<String> {
     } else {
         model.resolve_written(node, written)
     }
+}
+
+/// `resolved` for a node of a type path, which no local variable can name.
+pub(in crate::rust) fn resolved_type<'f>(view: &View<'f>, model: &Model<'f>, id: u32) -> Option<String> {
+    let written = written(view, id)?;
+    let first = written.split("::").next().unwrap_or(written);
+    if generic(view, id, first) {
+        return None;
+    }
+    let (start, end) = (view.nodes[id as usize].start, view.nodes[id as usize].end);
+    let node = view.file.tree.root_node().named_descendant_for_byte_range(start, end)?;
+    model.resolve_type(node, written)
+}
+
+/// The canonical path of the item whose name is the node `id`.
+pub(in crate::rust) fn resolved_type_name<'f>(view: &View<'f>, model: &Model<'f>, id: u32) -> Option<String> {
+    let (start, end) = (view.nodes[id as usize].start, view.nodes[id as usize].end);
+    let node = view.file.tree.root_node().named_descendant_for_byte_range(start, end)?;
+    model.resolve_type(node, view.text(id))
 }
 
 /// The text a node names as a use of a path: the function of a call, the macro of a macro call, a path, a type or a

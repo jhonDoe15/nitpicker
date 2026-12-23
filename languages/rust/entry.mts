@@ -12,6 +12,7 @@ import {
   RUST_MUTATION_ANALYZER_NAME,
   RUST_TESTS_ANALYZER_NAME,
 } from './catalog/rust-config.mts';
+import { rustDoctor } from './doctor/rust-doctor.mts';
 
 const STYLE_FILES = [
   'rustfmt.toml',
@@ -29,6 +30,7 @@ function styleFiles(policyRoot: string): string[] {
 }
 
 export const entry: LanguageEntry = {
+  doctor: rustDoctor,
   analyzers: () => analyzersOf(createRustAnalyzers()),
   configureAnalyzer: (analyzer, config) =>
     configuredRunnerAnalyzer(analyzer, config, {

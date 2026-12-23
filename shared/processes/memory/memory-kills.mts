@@ -42,7 +42,8 @@ export const KILL_REMEDY =
 
 export const KILL_SENTENCE = ` A SIGKILL usually means the system ran out of memory. ${MEMORY_ADVICE}`;
 
-function readText(file: string): string | undefined {
+/** The trimmed text of a file the system may not have. */
+export function readText(file: string): string | undefined {
   return valueOr(() => readFileSync(file, 'utf8').trim(), undefined);
 }
 

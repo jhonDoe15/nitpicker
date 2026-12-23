@@ -146,6 +146,7 @@ describe('runCheckstyle', () => {
       FILTER,
       FILTER,
       FILTER,
+      FILTER,
     ]);
     const engineFiles = fileElements(sources, []);
     expect(readFileSync(report, 'utf8')).toBe(

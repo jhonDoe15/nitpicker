@@ -3,6 +3,7 @@
 mod context;
 mod hints;
 mod liveness;
+mod resolved;
 
 use super::{Binding, Bindings};
 use crate::engine::source::SourceFile;

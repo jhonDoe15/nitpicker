@@ -11,7 +11,7 @@ use tree_sitter::Node;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
-    Text(std::rc::Rc<str>),
+    Text(std::sync::Arc<str>),
     Flag(bool),
     Whole(i64),
     Real(f64),
@@ -161,7 +161,7 @@ fn flag(value: bool) -> Value {
 }
 
 fn text(value: &str) -> Value {
-    Value::Text(std::rc::Rc::from(value))
+    Value::Text(std::sync::Arc::from(value))
 }
 
 impl<'t> PmdTree<'t> {
@@ -232,7 +232,7 @@ impl<'t> PmdTree<'t> {
     }
 
     /// The image PMD keeps for a node, which a rule message shows in place of `{0}`; PMD keeps none for most nodes.
-    pub fn image(&self, id: u32) -> Option<std::rc::Rc<str>> {
+    pub fn image(&self, id: u32) -> Option<std::sync::Arc<str>> {
         let node = &self.nodes[id as usize];
         let named = match node.name {
             "VariableId" | "VariableAccess" | "FieldAccess" | "AmbiguousName" | "TypeParameter" | "MethodDeclaration" | "ConstructorDeclaration" => "Name",

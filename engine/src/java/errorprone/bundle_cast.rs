@@ -1,6 +1,7 @@
 //! BundleDeserializationCast: a cast of `android.os.Bundle.getSerializable(..)` to a type that a `Bundle` may hand
 //! back as another class of the same family (a `Map`, `CharSequence`, `List` or `SparseArray` other than the ones
 //! `Parcel` keeps, or an array of `CharSequence` subclasses). Error Prone 2.50.0 reports it only in a compile for Android.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::instance_on_exact_class;
 use super::unsafe_wildcard_rule::printed;
@@ -97,7 +98,7 @@ fn mentions_annotation(node: Node) -> bool {
 }
 
 pub fn bundle_deserialization_cast(context: &Context, node: Node) {
-    if node.kind() != "cast_expression" || !context.resolver.index.android_compatible {
+    if node.tag() != "cast_expression" || !context.resolver.index.android_compatible {
         return;
     }
     let (Some(written), Some(value)) = (node.child_by_field_name("type"), node.child_by_field_name("value")) else { return };

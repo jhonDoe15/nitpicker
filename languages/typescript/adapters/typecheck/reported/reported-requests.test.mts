@@ -45,7 +45,8 @@ function fakeProgram(names: readonly string[]): {
 
 async function askedFor(files: readonly string[] | undefined, declarations: boolean) {
   const { program, asked } = fakeProgram([]);
-  for (const request of checkedRequests(program, { files, emitsDeclarations: declarations })) {
+  const wanted = { files, emitsDeclarations: declarations, asksGlobals: true };
+  for (const request of checkedRequests(program, wanted)) {
     await request();
   }
   return asked;
@@ -70,6 +71,12 @@ describe('the type check diagnostics requests', () => {
       ['semantic', undefined],
     ]);
     expect(await askedFor([], false)).toEqual([['global', undefined]]);
+  });
+
+  it('leave out the global request when nothing needs it', () => {
+    const { program } = fakeProgram([]);
+    const wanted = { files: [], emitsDeclarations: false, asksGlobals: false };
+    expect(checkedRequests(program, wanted)).toHaveLength(3);
   });
 
   it('keep the program files the filter reports', async () => {

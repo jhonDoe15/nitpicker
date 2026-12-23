@@ -24,6 +24,7 @@ import {
 } from './native-api.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 import { reportedOf } from './reported/reported-files.mts';
+import { asksGlobalDiagnostics } from './globals/global-diagnostics.mts';
 import { checkedRequests, reportedFileNames } from './reported/reported-requests.mts';
 
 type Started =
@@ -184,7 +185,8 @@ async function collectedDiagnostics({
   const emitsDeclarations =
     compilerOptions['declaration'] === true || compilerOptions['composite'] === true;
   const reported = await reportedFileNames(program, reportsFile);
-  const requests = checkedRequests(program, { files: reported, emitsDeclarations });
+  const asksGlobals = await asksGlobalDiagnostics(compilerOptions, { files: reported, program });
+  const requests = checkedRequests(program, { files: reported, emitsDeclarations, asksGlobals });
   const configErrors = (await program.getConfigFileParsingDiagnostics()).map((diagnostic) =>
     withoutRootConfigLocation(diagnostic, configPath),
   );

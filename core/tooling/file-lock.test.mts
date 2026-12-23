@@ -37,6 +37,30 @@ describe('a lock other processes wait for', () => {
   });
 });
 
+describe('a lock whose process id was reused', () => {
+  const REUSED = 43;
+  const owner = {
+    pid: 42,
+    isAlive: () => true,
+    identityOf: () => 'boot:2',
+  };
+
+  it('is taken over when the process that has the id now started later', () => {
+    const file = lockPath();
+    writeFileSync(file, `${String(REUSED)}\nboot:1\n`);
+
+    expect(acquireFileLock(file, owner).acquired).toBe(true);
+    expect(readFileSync(file, 'utf8')).toBe('42\nboot:2\n');
+  });
+
+  it.each(['boot:2\n', '\n', ''])('stays with the holder recorded as %j', (identity) => {
+    const file = lockPath();
+    writeFileSync(file, `${String(REUSED)}\n${identity}`);
+
+    expect(acquireFileLock(file, owner)).toEqual({ acquired: false, holder: REUSED });
+  });
+});
+
 describe('taking over a lock whose holder is gone', () => {
   const GONE = 41;
   const STEALER = 42;
@@ -61,7 +85,7 @@ describe('taking over a lock whose holder is gone', () => {
     const lock = acquireFileLock(file, { pid: STEALER, isAlive });
 
     expect(lock.acquired).toBe(true);
-    expect(readFileSync(file, 'utf8')).toBe(`${String(STEALER)}\n`);
+    expect(readFileSync(file, 'utf8').split('\n')[0]).toBe(String(STEALER));
     expect(readdirSync(path.dirname(file))).toEqual(['dependencies.lock']);
   });
 });

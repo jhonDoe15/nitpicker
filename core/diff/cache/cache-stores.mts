@@ -18,6 +18,8 @@ import {
 import { runGit } from '../git/repository/command.mts';
 import { checkoutModuleUrl } from '../../../shared/paths/checkout-module.mts';
 import { textOf } from '../../../shared/values/readers.mts';
+import { NO_CACHE_WARNING, checkedCacheFolder } from './entries/cache-folder.mts';
+import { warnUnreachable } from './remote/remote-access.mts';
 
 export type CacheStore = {
   readonly get: (key: string) => string | undefined;
@@ -46,9 +48,6 @@ const WORKER = fileURLToPath(
 );
 const DEFAULT_TIMEOUT_MS = 5000;
 const MAX_ENTRY_BYTES = 32 * 1024 * 1024;
-const NO_CACHE_WARNING =
-  'no writable findings cache, so the base side runs on every comparison; ' +
-  'set NITPICKER_CACHE_DIR to a writable folder to reuse it.';
 
 const CACHE_FOLDER = 'node_modules/.cache/nitpicker';
 
@@ -179,7 +178,11 @@ export function createHttpStore({
       [WORKER, method, `${root}/${key}.json`, String(timeoutMs)],
       {
         input,
-        env: { ...process.env, NITPICKER_CACHE_AUTH_HEADER_VALUE: authHeader ?? '' },
+        env: {
+          ...process.env,
+          NODE_USE_ENV_PROXY: '1',
+          NITPICKER_CACHE_AUTH_HEADER_VALUE: authHeader ?? '',
+        },
         maxBuffer: MAX_ENTRY_BYTES,
         timeout: timeoutMs + 3000,
       },
@@ -187,6 +190,7 @@ export function createHttpStore({
     const status = result.error === undefined && result.status !== null ? result.status : 1;
     if (status !== 0 && status !== 3) {
       broken = true;
+      warnUnreachable(root);
     }
     return { status, stdout: result.stdout };
   }
@@ -242,15 +246,17 @@ export function resolveCacheStore({
   readonly remote: CacheStore | undefined;
   readonly warnings: string[];
 } {
-  const warnings: string[] = [];
-  const directory = resolveCacheDirectory({ projectRoot, environment });
-  const local = directory === undefined ? undefined : createDirectoryStore(directory);
+  const { usable, warnings } = checkedCacheFolder(
+    resolveCacheDirectory({ projectRoot, environment }),
+  );
+  const folderWarned = warnings.length > 0;
+  const local = usable === undefined ? undefined : createDirectoryStore(usable);
   const remote = resolveRemoteStore(environment, warnings);
   if (local === undefined && remote === undefined) {
-    warnings.push(NO_CACHE_WARNING);
+    warnings.push(...(folderWarned ? [] : [NO_CACHE_WARNING]));
     return { store: undefined, remote, warnings };
   }
-  const store = { ...createLayeredStore({ local, remote, writeRemote: false }), directory };
+  const store = { ...createLayeredStore({ local, remote, writeRemote: false }), directory: usable };
   return { store, remote, warnings };
 }
 

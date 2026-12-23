@@ -1,4 +1,5 @@
 //! SelfAssertion: Truth or JUnit assertions given the same expression twice.
+use crate::engine::nodes::java_kinds::Tag;
 use super::already_pure::Constants;
 use super::call_match::static_on_class;
 use super::owners::{is_descendant, receiver_name};
@@ -63,7 +64,7 @@ fn junit_same_arguments(context: &Context, args: &[Node]) -> bool {
 }
 
 pub fn self_assertion(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let args = arguments(node);

@@ -1,4 +1,5 @@
 //! IdentifierName: classes in UpperCamelCase, methods and variables in lowerCamelCase, acronyms as words.
+use crate::engine::nodes::java_kinds::Tag;
 use super::{Context, renames};
 use super::fixes::Fix;
 use super::hierarchy::{annotation_names, declared_method, super_method};
@@ -276,8 +277,8 @@ fn variable_name(context: &Context, matched: Node, name_node: Node, kind: Variab
 pub fn identifier_name(context: &Context, node: Node) {
     let name = node.child_by_field_name("name");
     let holder = parent(node);
-    let held_by = |kind: &str| holder.is_some_and(|holder| holder.kind() == kind);
-    match node.kind() {
+    let held_by = |kind: &str| holder.is_some_and(|holder| holder.tag() == kind);
+    match node.tag() {
         kind if TYPES.contains(&kind) => class_name(context, node),
         "method_declaration" | "annotation_type_element_declaration" => method_name(context, node),
         "enum_constant" => {

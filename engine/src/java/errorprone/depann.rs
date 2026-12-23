@@ -1,4 +1,5 @@
 //! DepAnn: a declaration whose doc comment has `@deprecated` and that lacks `@Deprecated`.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{children, parent};
@@ -18,7 +19,7 @@ fn deprecated_tag(comment: &str) -> bool {
 }
 
 pub fn dep_ann(context: &Context, node: Node) {
-    let (declaration, at) = match node.kind() {
+    let (declaration, at) = match node.tag() {
         kind if TYPES.contains(&kind) => {
             let keyword = children(node).into_iter().find(|part| matches!(part.kind(), "class" | "interface" | "enum" | "record" | "@interface"));
             (node, keyword.map(|word| word.start_byte()))

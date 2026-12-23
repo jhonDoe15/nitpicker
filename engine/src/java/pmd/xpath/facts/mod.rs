@@ -8,7 +8,7 @@ use crate::java::context::Moment;
 use crate::java::pmd::tree::{Value, ROOT};
 use crate::java::types::model::Type;
 use std::collections::{BTreeSet, HashMap};
-use std::rc::Rc;
+use std::sync::Arc;
 
 mod bean_inits;
 mod lock_sections;
@@ -64,7 +64,7 @@ const READERS: &[&str] = &[
 ];
 
 impl<'a, 't> Machine<'a, 't> {
-    fn text_of(&self, id: u32, key: &str) -> Option<Rc<str>> {
+    fn text_of(&self, id: u32, key: &str) -> Option<Arc<str>> {
         match self.tree.attribute(self.file, id, key) {
             Some(Value::Text(text)) => Some(text),
             _ => None,
@@ -264,7 +264,7 @@ impl<'a, 't> Machine<'a, 't> {
     }
 
     /// The name a call or method reference calls on the object itself (no receiver, or `this`), if it does.
-    fn own_call(&self, node: u32) -> Option<Rc<str>> {
+    fn own_call(&self, node: u32) -> Option<Arc<str>> {
         let first = *self.tree.nodes[node as usize].children.first()?;
         let own = match self.name(node) {
             "MethodCall" => self.name(first) == "ArgumentList" || (self.name(first) == "ThisExpression" && self.tree.nodes[first as usize].children.is_empty()),
@@ -277,7 +277,7 @@ impl<'a, 't> Machine<'a, 't> {
     fn build_context(&self) -> FileContext {
         let bound = self.init_methods();
         let mut units: HashMap<u32, Unit> = HashMap::new();
-        let mut helpers: Vec<(u32, u32, Rc<str>)> = Vec::new();
+        let mut helpers: Vec<(u32, u32, Arc<str>)> = Vec::new();
         for (id, node) in self.tree.nodes.iter().enumerate() {
             let id = id as u32;
             if !matches!(node.name, "MethodDeclaration" | "ConstructorDeclaration" | "Initializer" | "FieldDeclaration") {
@@ -291,7 +291,7 @@ impl<'a, 't> Machine<'a, 't> {
             }
             units.insert(id, unit);
         }
-        let calls: Vec<(u32, Rc<str>, bool)> = ["MethodCall", "MethodReference"]
+        let calls: Vec<(u32, Arc<str>, bool)> = ["MethodCall", "MethodReference"]
             .iter()
             .flat_map(|kind| self.tree.named.get(kind).into_iter().flatten().copied())
             .filter_map(|call| {
@@ -352,7 +352,7 @@ impl<'a, 't> Machine<'a, 't> {
     }
 
     /// The field a node names: a field declaration, or a variable name in one.
-    fn field_of(&self, node: u32) -> Option<(u32, Rc<str>)> {
+    fn field_of(&self, node: u32) -> Option<(u32, Arc<str>)> {
         let declaration = match self.name(node) {
             "FieldDeclaration" => node,
             "VariableId" => {

@@ -1,4 +1,5 @@
 //! AutoValueFinalMethods and AutoValueImmutableFields: checks on the methods of `@AutoValue` classes.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::equals_methods::{equals_declaration, formals, hash_code_declaration, is_public, name_of};
 use super::fix_helpers::add_modifiers;
@@ -14,7 +15,7 @@ const AUTO_VALUE: &str = "com.google.auto.value.AutoValue";
 const MEMOIZED: &str = "com.google.auto.value.extension.memoized.Memoized";
 
 fn auto_value_class(context: &Context, class: Node) -> bool {
-    matches!(class.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration")
+    matches!(class.tag(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration")
         && context.resolver.annotation_names(class).iter().any(|name| name == AUTO_VALUE)
 }
 

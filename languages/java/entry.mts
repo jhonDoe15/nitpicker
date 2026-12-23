@@ -24,6 +24,7 @@ import { kotlinStyle } from './conventions/kotlin-style.mts';
 import { jvmNotices } from './adapters/notices/jvm-notices.mts';
 import { startGradleDaemon } from './adapters/gradle-wrapper/prestart/gradle-prestart.mts';
 import { prestartEnvironment } from './adapters/gradle-wrapper/prestart/gradle-prestart-environment.config.mts';
+import { javaDoctor } from './doctor/java-doctor.mts';
 
 const KOTLIN = 'kotlin';
 const JAVA_CONVENTIONS = { definitions: MEASURED_JAVA_CONVENTIONS, styles: [javaProjectStyle] };
@@ -39,6 +40,7 @@ function styleFilesOf(config: NitpickerConfig): StyleFiles | undefined {
 }
 
 export const entry: LanguageEntry = {
+  doctor: javaDoctor,
   analyzers: (config) => analyzersOf([createJavaAnalyzer({ kotlin: config.preset === KOTLIN })]),
   configureAnalyzer: (analyzer, config) =>
     configuredRunnerAnalyzer(analyzer, config, {

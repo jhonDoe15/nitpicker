@@ -1,4 +1,5 @@
 //! Reference equality of boxed primitives, and the fixes AbstractReferenceEquality offers.
+use crate::engine::nodes::java_kinds::Tag;
 use super::consts::{constant, Const};
 use super::fixes::Fix;
 use super::operators::operator;
@@ -242,7 +243,7 @@ pub fn equality_skipped(context: &Context, node: Node) -> bool {
 }
 
 pub fn boxed_primitive_equality(context: &Context, node: Node) {
-    if node.kind() != "binary_expression" {
+    if node.tag() != "binary_expression" {
         return;
     }
     let Some(op) = operator(node).filter(|op| matches!(context.text(*op), "==" | "!=")) else { return };
@@ -269,7 +270,7 @@ const OPTIONAL_CLASSES: [&str; 2] = ["com.google.common.base.Optional", "java.ut
 /// OptionalEquality: `==` or `!=` where neither operand is the `null` literal and both have an `Optional` type, Guava's
 /// or the JDK's, by erasure.
 pub fn optional_equality(context: &Context, node: Node) {
-    if node.kind() != "binary_expression" {
+    if node.tag() != "binary_expression" {
         return;
     }
     let Some(op) = operator(node).filter(|op| matches!(context.text(*op), "==" | "!=")) else { return };

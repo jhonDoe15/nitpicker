@@ -1,6 +1,7 @@
 //! IsLoggableTagLength: `android.util.Log.isLoggable` with a tag that is longer than 23 bytes in UTF-8. Error Prone reports it
 //! only in a compile for Android, so a plain Java run leaves it out. The tag is a constant, a `final` variable of the
 //! enclosing class initialized with `Foo.class.getSimpleName()`, or that call itself.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::consts::{Const, constant};
@@ -38,7 +39,7 @@ fn simple_name_of_class_literal(context: &Context, tag: Node) -> Option<String> 
 }
 
 pub fn is_loggable_tag_length(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || !context.resolver.index.android_compatible || !static_on_class(context, call, "android.util.Log", &["isLoggable"]) {
+    if call.tag() != "method_invocation" || !context.resolver.index.android_compatible || !static_on_class(context, call, "android.util.Log", &["isLoggable"]) {
         return;
     }
     let Some(argument) = arguments(call).first().copied() else { return };

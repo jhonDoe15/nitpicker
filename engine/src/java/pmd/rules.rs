@@ -1,13 +1,18 @@
 //! Runs PMD XPath rules, read from a rule list, on the PMD-shaped tree of each file.
+mod compiled;
+mod scope;
+
 use super::tree::{PmdTree, Value};
 use super::xpath::eval::{Focus, Machine, Seen};
 use super::xpath::parse::{Expr, Parser};
-use super::xpath::value::{Env, Item, Seq};
+use super::xpath::value::{Env, Item};
 use super::xpath::vouched::{self, Facts};
 use crate::engine::source::SourceFile;
 use crate::engine::{FileRule, Project, finding::Finding};
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::Resolver;
+use compiled::Compiled;
+use scope::Scopes;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -41,28 +46,6 @@ pub struct Written {
     pub vouch: bool,
 }
 
-struct Scope {
-    include: Vec<regex::Regex>,
-    exclude: Vec<regex::Regex>,
-}
-
-impl Scope {
-    fn of(rule: &Written) -> Result<Scope, regex::Error> {
-        let whole = |patterns: &[String]| patterns.iter().map(|pattern| regex::Regex::new(&format!("^(?:{pattern})$"))).collect::<Result<Vec<_>, _>>();
-        Ok(Scope { include: whole(&rule.include)?, exclude: whole(&rule.exclude)? })
-    }
-
-    /// A scope that covers every path, for a rule whose patterns cannot be read: PMD applies its own patterns
-    /// to the rule it is handed back, so covering more files than needed is safe.
-    fn everywhere() -> Scope {
-        Scope { include: Vec::new(), exclude: Vec::new() }
-    }
-
-    fn covers(&self, path: &str) -> bool {
-        !self.exclude.iter().any(|pattern| pattern.is_match(path)) || self.include.iter().any(|pattern| pattern.is_match(path))
-    }
-}
-
 #[derive(serde::Deserialize, Clone)]
 pub struct Property {
     #[serde(rename = "type", default)]
@@ -70,21 +53,13 @@ pub struct Property {
     pub value: String,
 }
 
-struct Compiled {
-    name: String,
-    message: String,
-    port: Option<super::coded::Port>,
-    /// UnnecessaryWarningSuppression: runs after every other rule of a file.
-    last: bool,
-    values: BTreeMap<String, String>,
-    query: Result<Expr, String>,
-    suppress: Option<Result<Expr, String>>,
-    properties: Env,
-}
+/// Per rule, in the order of the list: the compiled rule, the files it runs on and why it is held back.
+type Ready = (Vec<Compiled>, Scopes, Vec<Option<String>>);
 
 pub struct XPathRules {
     written: Vec<Written>,
-    scopes: Vec<Scope>,
+    compiled: Vec<Compiled>,
+    scopes: Scopes,
     /// Per rule: why a vouched rule is handed back whatever the file is, found when the list is read.
     held: Vec<Option<String>>,
     /// With `NP_XPATH_VOUCHED_OUT`: where to write what the rules used, and what they have used so far.
@@ -96,12 +71,12 @@ pub struct XPathRules {
     custom: Option<std::sync::Arc<crate::custom::java::Active>>,
     /// The comment that suppresses the findings on its line.
     marker: String,
-    /// Tells the compiled copies of two requests' rules apart.
+    /// Tells the thread copies of two requests' rules apart.
     id: u64,
 }
 
 thread_local! {
-    static COMPILED: RefCell<crate::engine::request::cache::Kept<Option<Rc<Vec<Compiled>>>>> = const { RefCell::new(crate::engine::request::cache::Kept::new()) };
+    static COPIES: RefCell<crate::engine::request::cache::Kept<Option<Rc<Vec<Compiled>>>>> = const { RefCell::new(crate::engine::request::cache::Kept::new()) };
 }
 
 /// The rules of the request's `--xpath-rules` file, none without one.
@@ -137,7 +112,8 @@ impl XPathRules {
         }
         let mut held = Vec::new();
         let mut recorded = Facts::default();
-        let mut scopes = Vec::new();
+        let mut scopes = Scopes::default();
+        let mut compiled = Vec::new();
         for rule in &written {
             let mut reason = None;
             let mut facts = Facts::default();
@@ -147,86 +123,57 @@ impl XPathRules {
                 Some(problem) => refuse(&format!("rule {}: {problem}", rule.name)),
                 None => {}
             }
+            let query = match rule.port.is_empty() {
+                true => Parser::parse(&rule.xpath, rule.properties.keys().cloned().collect()).map(|(query, _)| query),
+                false => Err(String::new()),
+            };
+            let suppress = (!rule.suppress.trim().is_empty()).then(|| Parser::parse(&rule.suppress, Vec::new()).map(|(query, _)| query));
             if rule.port.is_empty() {
-                match Parser::parse(&rule.xpath, rule.properties.keys().cloned().collect()) {
-                    Ok((query, _)) => vouched::used(&query, &mut facts),
+                match &query {
+                    Ok(query) => vouched::used(query, &mut facts),
                     Err(problem) if rule.vouch => reason = Some(format!("query cannot be read: {problem}")),
                     Err(problem) => refuse(&format!("rule {} has a query that cannot be read: {problem}", rule.name)),
                 }
-                if !rule.suppress.trim().is_empty() {
-                    match Parser::parse(&rule.suppress, Vec::new()) {
-                        Ok((query, _)) => vouched::used(&query, &mut facts),
-                        Err(problem) => reason = reason.or(Some(format!("suppress query cannot be read: {problem}"))),
-                    }
+                match &suppress {
+                    Some(Ok(query)) => vouched::used(query, &mut facts),
+                    Some(Err(problem)) => reason = reason.or(Some(format!("suppress query cannot be read: {problem}"))),
+                    None => {}
                 }
             }
-            scopes.push(match Scope::of(rule) {
-                Ok(scope) => scope,
+            match scopes.add(rule) {
+                Ok(()) => {}
                 Err(problem) if rule.vouch => {
                     reason = reason.or(Some(format!("path pattern cannot be read: {problem}")));
-                    Scope::everywhere()
+                    scopes.add_everywhere();
                 }
                 Err(problem) => refuse(&format!("rule {} has a path pattern that cannot be read: {problem}", rule.name)),
-            });
+            }
             if rule.vouch && reason.is_none() {
                 reason = vouched::outside(&facts);
             }
             recorded.merge(facts);
             held.push(reason.filter(|_| rule.vouch));
+            compiled.push(Compiled::new(rule, query, suppress));
         }
         let recording = crate::engine::settings::debug_value("xpath-vouched-out").map(|path| (path.to_string(), Mutex::new(recorded)));
-        Some(XPathRules::made((written, scopes, held), recording, request))
+        Some(XPathRules::made(written, (compiled, scopes, held), recording, request))
     }
 
     /// No XPath rules: the tree is built for the custom Java rules alone.
     pub fn none(request: &crate::engine::request::Request) -> XPathRules {
-        XPathRules::made((Vec::new(), Vec::new(), Vec::new()), None, request)
+        XPathRules::made(Vec::new(), Default::default(), None, request)
     }
 
-    fn made((written, scopes, held): (Vec<Written>, Vec<Scope>, Vec<Option<String>>), recording: Option<(String, Mutex<Facts>)>, request: &crate::engine::request::Request) -> XPathRules {
+    fn made(written: Vec<Written>, (compiled, scopes, held): Ready, recording: Option<(String, Mutex<Facts>)>, request: &crate::engine::request::Request) -> XPathRules {
         let (totals, custom, id) = (Mutex::new(BTreeMap::new()), request.custom_java.clone(), crate::engine::request::cache::next_number());
-        XPathRules { written, scopes, held, recording, totals, named: Default::default(), custom, marker: super::suppress::marker_of(request), id }
+        XPathRules { written, compiled, scopes, held, recording, totals, named: Default::default(), custom, marker: super::suppress::marker_of(request), id }
     }
 
-    fn compiled(&self) -> Rc<Vec<Compiled>> {
-        COMPILED.with(|slot| {
-            crate::engine::request::cache::for_request(slot, self.id)
-                .get_or_insert_with(|| {
-                    Rc::new(
-                        self.written
-                            .iter()
-                            .map(|rule| Compiled {
-                                name: rule.name.clone(),
-                                message: rule.message.clone(),
-                                port: super::coded::port(&rule.port).or_else(|| shared_concept(rule)),
-                                last: rule.port == super::coded::suppressions::CLASS,
-                                values: rule.properties.iter().map(|(name, property)| (name.clone(), property.value.clone())).collect(),
-                                query: Parser::parse(&rule.xpath, rule.properties.keys().cloned().collect()).map(|(query, _)| query),
-                                suppress: (!rule.suppress.trim().is_empty())
-                                    .then(|| Parser::parse(&rule.suppress, Vec::new()).map(|(query, _)| query)),
-                                properties: rule
-                                    .properties
-                                    .values()
-                                    .enumerate()
-                                    .map(|(slot, property)| {
-                                        let value = match property.kind.as_str() {
-                                            "Boolean" => Item::Flag(property.value.trim() == "true"),
-                                            "Integer" | "Long" => Item::Whole(property.value.trim().parse().unwrap_or(0)),
-                                            // A list is a sequence of its entries, written with commas between them.
-                                            kind if kind.starts_with("List[") => {
-                                                let entries = property.value.split(',').map(str::trim).filter(|entry| !entry.is_empty());
-                                                return (slot as u32, super::xpath::value::Bound::Now(Seq::from(entries.map(Item::text).collect())));
-                                            }
-                                            _ => Item::text(&property.value),
-                                        };
-                                        (slot as u32, super::xpath::value::Bound::Now(Seq::One(value)))
-                                    })
-                                    .collect(),
-                            })
-                            .collect(),
-                    )
-                })
-                .clone()
+    /// This thread's copy of the compiled rules.
+    fn copies(&self) -> Rc<Vec<Compiled>> {
+        COPIES.with(|slot| {
+            let mut kept = crate::engine::request::cache::for_request(slot, self.id);
+            kept.get_or_insert_with(|| Rc::new(self.compiled.iter().map(Compiled::copy).collect())).clone()
         })
     }
 }
@@ -275,14 +222,15 @@ impl FileRule for XPathRules {
         let machine = Machine::new(&tree, file, &resolver);
         let root = Item::Node(0);
         let mut local: Vec<(usize, u128, usize, Option<String>)> = Vec::new();
-        let rules = self.compiled();
+        let rules = self.copies();
+        let covering = self.scopes.covering(&file.path);
         let usages = std::cell::OnceCell::new();
         let flow = std::cell::OnceCell::new();
         let mut last = None;
         crate::custom::java::run(self.custom.as_deref(), &machine, out);
-        for (at, (rule, scope)) in rules.iter().zip(&self.scopes).enumerate().filter(|_| named) {
-            if !scope.covers(&file.path) || rule.last {
-                last = last.or(rule.last.then_some(at).filter(|_| scope.covers(&file.path)));
+        for (at, (rule, covered)) in rules.iter().zip(covering).enumerate().filter(|_| named) {
+            if !covered || rule.last {
+                last = last.or(rule.last.then_some(at).filter(|_| covered));
                 local.push((0, 0, 0, None));
                 continue;
             }

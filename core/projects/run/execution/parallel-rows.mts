@@ -5,9 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { createWeightedSemaphore } from '../../../diff/execution/capacity.mts';
 import { startMemoryBroker } from '../../../diff/execution/memory/memory-broker.mts';
-import { admissionMemoryMegabytes } from '../../../../shared/processes/memory/node-heap.mts';
+import { runMemoryMegabytes } from '../../../../shared/processes/memory/available-memory.mts';
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 import { startTypedServer } from '../../../../shared/engine/typed-server/typed-server.mts';
+import { untilShutdown } from '../../../diff/execution/scheduler/stopping.mts';
 import { startRunHosts } from './run-hosts/run-hosts.mts';
 import { withProcessPackage } from '../../../../shared/processes/process-log/process-log.mts';
 import { importScansEnvironment } from '../../../../shared/engine/import-scans/import-scans-folder.mts';
@@ -92,6 +93,11 @@ function colorEnvironment(cli: MonorepoCli): NodeJS.ProcessEnv {
   const terminal = 'isTTY' in cli.stdout && cli.stdout.isTTY === true;
   const decided = isSet(environment['NO_COLOR']) || isSet(environment['FORCE_COLOR']);
   return terminal && !decided ? { ...environment, FORCE_COLOR: '1' } : environment;
+}
+
+function withJobEnvironment(context: RunContext, added: NodeJS.ProcessEnv): RunContext {
+  const { cli } = context;
+  return { ...context, cli: { ...cli, environment: { ...cli.environment, ...added } } };
 }
 
 function jobOf(
@@ -186,20 +192,25 @@ async function allRowsRun(rows: readonly ProjectRow[], pool: Pool): Promise<read
   return finished;
 }
 
+type Parallel = {
+  readonly context: RunContext;
+  readonly capacity: Capacity;
+  readonly stop: AbortSignal;
+};
+
 async function runRowsInParallel(
   rows: readonly ProjectRow[],
-  context: RunContext,
-  capacity: Capacity,
+  { context, capacity, stop }: Parallel,
 ): Promise<readonly ProjectRow[]> {
   const semaphore = createWeightedSemaphore(capacity.slots);
   const resultsRoot = await mkdtemp(path.join(tmpdir(), 'nitpicker-projects-'));
-  const broker = await startMemoryBroker(admissionMemoryMegabytes());
+  const broker = await startMemoryBroker(runMemoryMegabytes());
   const typedServer = await startTypedServer(context.cli.environment, {
     memory: broker.resident,
   });
   const runHosts = await startRunHosts(context.cli.environment);
   const pool: Pool = {
-    context,
+    context: withJobEnvironment(context, typedServer.environment),
     acquire: (row) => semaphore.acquire(capacity.weightOf(row)),
     ordered: inOrder(),
     resultsRoot,
@@ -215,6 +226,7 @@ async function runRowsInParallel(
       progress: context.cli.progress,
     }),
   };
+  stop.addEventListener('abort', pool.workers.stop, { once: true });
   try {
     return await allRowsRun(rows, pool);
   } finally {
@@ -232,6 +244,6 @@ export function runRows(
 ): Promise<readonly ProjectRow[]> {
   const capacity = capacityOf(rows, context.cli);
   return capacity.slots > 1
-    ? runRowsInParallel(rows, context, capacity)
+    ? untilShutdown((stop) => runRowsInParallel(rows, { context, capacity, stop }))
     : runRowsInTurn(rows, context);
 }

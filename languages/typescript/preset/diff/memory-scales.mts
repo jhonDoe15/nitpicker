@@ -1,3 +1,4 @@
+import { fieldOf } from '../../../../shared/values/readers.mts';
 import { codeExtensionNames } from '../layout.mts';
 import { typecheckProgramRoots } from '../modules/program-reach/program-roots.mts';
 import { holdsProgram, programReachRoots } from '../modules/program-reach/workspace-reach.mts';
@@ -18,13 +19,15 @@ type Sizing = {
 const NODE_PROCESS_MEGABYTES = 300;
 const TYPED_TOOLS_MEGABYTES = 400;
 
-type Served = (projectRoot: string) => boolean;
-function alwaysServed(): boolean {
-  return true;
-}
+type Served = {
+  readonly served: (projectRoot: string) => boolean;
+  readonly keptMegabytes?: number;
+};
+
+const HANDED_BACK_DESIGN_MEGABYTES = 1000;
 const SERVED_PROGRAM_CHECKS = new Map<string, Served>([
-  ['structure', alwaysServed],
-  [TYPECHECK, typecheckServed],
+  ['structure', { served: () => false, keptMegabytes: HANDED_BACK_DESIGN_MEGABYTES }],
+  [TYPECHECK, { served: typecheckServed }],
 ]);
 
 const SIZINGS = new Map<string, Sizing>([
@@ -32,8 +35,24 @@ const SIZINGS = new Map<string, Sizing>([
     'eslint-lint',
     { perThousandFiles: 600, base: TYPED_TOOLS_MEGABYTES, program: 1750, programInChildren: true },
   ],
-  [TYPECHECK, { perThousandFiles: 1000, base: NODE_PROCESS_MEGABYTES, program: 1850 }],
-  ['structure', { perThousandFiles: 700, base: NODE_PROCESS_MEGABYTES, program: 2850 }],
+  [
+    TYPECHECK,
+    {
+      perThousandFiles: 1000,
+      base: NODE_PROCESS_MEGABYTES,
+      program: 1850,
+      programInChildren: true,
+    },
+  ],
+  [
+    'structure',
+    {
+      perThousandFiles: 700,
+      base: NODE_PROCESS_MEGABYTES,
+      program: 2850,
+      programInChildren: true,
+    },
+  ],
   ['coding-standards', { perThousandFiles: 300, base: TYPED_TOOLS_MEGABYTES, program: 0 }],
   ['eslint-errors', { perThousandFiles: 512, base: TYPED_TOOLS_MEGABYTES }],
   ['eslint-logging', { perThousandFiles: 512, base: TYPED_TOOLS_MEGABYTES }],
@@ -76,13 +95,17 @@ export function withSizeScales<
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
-function ownProgramCheck(
+function programNeed(
   served: Served | undefined,
   environment: Environment,
-): (projectRoot: string) => boolean {
-  const shared = sharedTypedServer(environment) !== undefined;
-  return (projectRoot) =>
-    holdsProgram(projectRoot) && !(shared && served !== undefined && served(projectRoot));
+  megabytes: number,
+): Pick<MemoryScale, 'programMegabytes' | 'holdsProgram'> {
+  const server = sharedTypedServer(environment) === undefined ? undefined : served;
+  return {
+    programMegabytes: server?.keptMegabytes ?? megabytes,
+    holdsProgram: (projectRoot) =>
+      holdsProgram(projectRoot) && !(server?.served(projectRoot) ?? false),
+  };
 }
 
 function programScale(
@@ -94,9 +117,8 @@ function programScale(
     ? {}
     : {
         roots: programReachRoots,
-        programMegabytes: sizing.program,
         ...(sizing.programInChildren === undefined ? {} : { programInChildren: true }),
-        holdsProgram: ownProgramCheck(SERVED_PROGRAM_CHECKS.get(analyzerName), environment),
+        ...programNeed(SERVED_PROGRAM_CHECKS.get(analyzerName), environment, sizing.program),
       };
 }
 
@@ -113,4 +135,17 @@ export function memoryScaleOf(
         extensions: codeExtensionNames,
         ...programScale(analyzerName, sizing, environment),
       };
+}
+
+function typechecksOwnProgram(settings: unknown): boolean {
+  return fieldOf(settings, 'engine') === 'project' || fieldOf(settings, 'project') !== undefined;
+}
+
+export function withOwnTypecheckProgram<
+  Analyzer extends { readonly name: string; memoryScale?: MemoryScale },
+>(analyzer: Analyzer, settings: unknown): Analyzer {
+  const memoryScale = typechecksOwnProgram(settings) ? memoryScaleOf(analyzer.name, {}) : undefined;
+  return analyzer.name === TYPECHECK && memoryScale !== undefined
+    ? { ...analyzer, memoryScale }
+    : analyzer;
 }

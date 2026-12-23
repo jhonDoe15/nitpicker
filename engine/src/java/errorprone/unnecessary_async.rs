@@ -1,4 +1,5 @@
 //! UnnecessaryAsync: a local atomic or concurrent map that never leaves its scope.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::positions::arguments;
@@ -129,7 +130,7 @@ fn fix_for(context: &Context, scope: Node, declaration: Node, declarator: Node, 
 }
 
 pub fn unnecessary_async(context: &Context, declaration: Node) {
-    if declaration.kind() != "local_variable_declaration" {
+    if declaration.tag() != "local_variable_declaration" {
         return;
     }
     for declarator in declarators(declaration) {

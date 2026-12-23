@@ -1,5 +1,6 @@
 //! IgnoredPureGetter and RxReturnValueIgnored: results of calls dropped where Error Prone's `AbstractReturnValueIgnored`
 //! looks, for getters that cost nothing and for Rx objects that do nothing until subscribed.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::hierarchy::super_methods;
@@ -107,7 +108,7 @@ fn reference(context: &Context, node: Node) {
 }
 
 pub fn ignored_pure_getter(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => call(context, node),
         "object_creation_expression" => creation(context, node),
         "method_reference" => reference(context, node),
@@ -124,7 +125,7 @@ fn can_ignore(context: &Context, owner: &ClassInfo, method: &Method) -> bool {
 }
 
 pub fn rx_return_value_ignored(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" || !dropped_here(context, node) {
+    if node.tag() != "method_invocation" || !dropped_here(context, node) {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(node) else { return };

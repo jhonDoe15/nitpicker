@@ -7,11 +7,10 @@ import {
   validateGoConfig,
 } from './catalog/go-config.mts';
 import { FORMATTERS } from './catalog/go-formatter-names.mts';
-import { goLabels, isBroadGoRule } from './catalog/go-labels.mts';
+import { isBroadGoRule } from './catalog/go-broad-rules.mts';
 
 export const descriptor = {
   validate: validateGoConfig,
-  labels: goLabels,
   isBroadRule: isBroadGoRule,
   lintTools: GO_LINTER_TOOLS,
   settings: {

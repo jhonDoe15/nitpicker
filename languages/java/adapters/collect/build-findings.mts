@@ -232,6 +232,14 @@ function mavenFindings(projectRoot: string, options: JavaRunOptions): JavaReport
       startMavenReuse(projectRoot, modules, options.policy);
     },
   });
+  return withFrozenListings(() => reportsAfterMavenExited(projectRoot, options, run));
+}
+
+function reportsAfterMavenExited(
+  projectRoot: string,
+  options: JavaRunOptions,
+  run: ReturnType<typeof runMavenPreset>,
+): JavaReport {
   const { moduleDirs } = run;
   startMavenReview(projectRoot, moduleDirs, options.policy);
   const manifest = mergedRoots(projectRoot, moduleDirs, MAVEN_REPORT_DIRECTORY);

@@ -1,10 +1,11 @@
-import { rmSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { createProject } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
 import { withEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
 import { readHeadPolicy } from '../../../adapters/typed/head-policy.mts';
+import { headPolicyEnvironment } from '../../../../../shared/head-policy.mts';
 import { lintPolicy } from './policy-lint.mts';
 
 const policyRoot = path.resolve(import.meta.dirname, '../../../../..');
@@ -26,7 +27,13 @@ const REJECTED_BY_TYPESCRIPT: Readonly<Record<string, string>> = {
   'src/main/parse.ts': `export function parse(read: () => string): string { ${WRAPPED} }\n`,
 };
 
+const HEAD_POLICY_VARIABLE = Object.keys(headPolicyEnvironment(''))[0] ?? '';
+
 const roots: string[] = [];
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 afterAll(() => {
   for (const root of roots) {
@@ -134,5 +141,24 @@ describe('coding-standards policy lint', () => {
     expect(await lintPolicy({ root: policyRoot, policyRoot, files: [], environment: {} })).toEqual(
       [],
     );
+  });
+});
+
+describe('coding-standards policy lint of one package after another', () => {
+  it('applies the exceptions of the package it lints, not of the one before', async () => {
+    const wrapped = project({
+      'src/main/parse.ts': REJECTED_BY_TYPESCRIPT['src/main/parse.ts'] ?? '',
+    });
+    const excepted = path.join(wrapped.root, 'head-policy.json');
+    const exception = { rule: 'nitpicker/preserve-error-cause', paths: ['**'], reason: 'legacy' };
+    writeFileSync(excepted, JSON.stringify({ exceptions: [exception] }));
+
+    vi.stubEnv(HEAD_POLICY_VARIABLE, excepted);
+    const first = await reported(wrapped);
+    vi.unstubAllEnvs();
+    const second = await reported(wrapped);
+
+    expect(first).toEqual([]);
+    expect(second.map((entry) => entry.file)).toEqual(['src/main/parse.ts']);
   });
 });

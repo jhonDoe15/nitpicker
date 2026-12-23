@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import path from 'node:path';
 import { runGit } from './command.mts';
 import { coneBreaksLinks, parentsOf } from './cone-links.mts';
-import { realTemporaryDirectory } from '../../../tooling/temporary-files.mts';
+import { realTemporaryDirectory, trackCleanup } from '../../../tooling/temporary-files.mts';
+import { recordOwner, removeStaleWorktrees } from '../worktrees/stale-worktrees.mts';
 import { firstErrorLine } from '../../../../shared/messages/error-chain.mts';
 import { byText } from '../../../../shared/text-order/by-text.mts';
 
@@ -166,7 +167,9 @@ function addWorktree(
   repositoryRoot: string,
   { commitSha, directoryName, cone = [] }: WorktreeRequest,
 ): Worktree {
+  removeStaleWorktrees((args) => runGit(repositoryRoot, args), TEMPORARY_WORKTREE_PREFIX);
   const temporaryRoot = mkdtempSync(path.join(realTemporaryDirectory(), TEMPORARY_WORKTREE_PREFIX));
+  recordOwner(temporaryRoot);
   const worktreeRoot = path.join(temporaryRoot, directoryName);
   const sparse = cone.length > 0;
   const registered = attempt(() => {
@@ -178,12 +181,17 @@ function addWorktree(
     registered.ok && sparse
       ? attempt(() => checkOutCone(repositoryRoot, worktreeRoot, { commitSha, cone }))
       : registered;
-  function remove(): string | undefined {
-    const cleanupError = removeWorktree(repositoryRoot, {
+  function discard(): unknown {
+    return removeWorktree(repositoryRoot, {
       worktreeRoot,
       temporaryRoot,
       created: registered.ok,
     });
+  }
+  const forget = trackCleanup(discard);
+  function remove(): string | undefined {
+    forget();
+    const cleanupError = discard();
     return cleanupError === undefined ? undefined : leftoverWarning(temporaryRoot, cleanupError);
   }
   return { added, worktreeRoot, temporaryRoot, remove };

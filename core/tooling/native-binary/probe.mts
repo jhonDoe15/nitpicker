@@ -8,9 +8,10 @@ export type BinaryProbe =
 const PROBE_TIMEOUT_MS = 30_000;
 const probes = new Map<string, BinaryProbe>();
 
-function identityOf(file: string, args: readonly string[]): string {
+function identityOf(file: string, args: readonly string[], shell: boolean): string {
   const stats = statSync(file, { throwIfNoEntry: false });
-  return `${file}@${String(stats?.size ?? 0)}:${String(stats?.mtimeMs ?? 0)} ${args.join(' ')}`;
+  const built = `${String(stats?.size ?? 0)}:${String(stats?.mtimeMs ?? 0)}`;
+  return `${file}@${built} ${String(shell)} ${args.join(' ')}`;
 }
 
 function firstLine(text: string): string | undefined {
@@ -20,8 +21,9 @@ function firstLine(text: string): string | undefined {
     .find((line) => line !== '');
 }
 
-function runProbe(file: string, args: readonly string[]): BinaryProbe {
+function runProbe(file: string, args: readonly string[], shell: boolean): BinaryProbe {
   const result = spawnSync(file, [...args], {
+    shell,
     encoding: 'utf8',
     timeout: PROBE_TIMEOUT_MS,
     stdio: ['ignore', 'ignore', 'pipe'],
@@ -39,8 +41,12 @@ function runProbe(file: string, args: readonly string[]): BinaryProbe {
   };
 }
 
-export function probeBinary(file: string, args: readonly string[] = ['--version']): BinaryProbe {
-  return cachedValue(probes, identityOf(file, args), () => runProbe(file, args));
+export function probeBinary(
+  file: string,
+  args: readonly string[] = ['--version'],
+  { shell = false }: { readonly shell?: boolean } = {},
+): BinaryProbe {
+  return cachedValue(probes, identityOf(file, args, shell), () => runProbe(file, args, shell));
 }
 
 export type ProbeFailure = { readonly name: string; readonly reason: string };

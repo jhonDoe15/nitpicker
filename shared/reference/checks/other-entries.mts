@@ -27,6 +27,22 @@ const CODING_STANDARDS = {
   typescript: [CODING_STANDARDS_TOOL],
   javascript: [CODING_STANDARDS_TOOL],
 };
+type ManifestRow = readonly [rule: string, summary: string, why: string, allowed: string];
+
+const MANIFEST_ROWS: readonly ManifestRow[] = [
+  [
+    'unused-dependency',
+    'A dependency in the project manifest that no code imports.',
+    'Unused dependencies add install time and attack surface.',
+    'Remove it from the manifest (in Go, run `go mod tidy`).',
+  ],
+  [
+    'unlisted-dependency',
+    'A package that code imports but the project manifest does not list.',
+    'An import that works only because another package pulls it in breaks when that package changes.',
+    'Add it to the project dependencies, in a dev group for tests and tooling (in Go, run `go mod tidy`).',
+  ],
+];
 const CHECKS_DOCS: readonly DocsLink[] = [{ label: 'Checks catalog', path: 'spec/checks.md' }];
 
 const DEAD_CODE_ROWS: readonly DeadCodeRow[] = [
@@ -113,6 +129,24 @@ function codingStandardsEntry([
     exception: { key: 'exceptions', rule },
     docs: CHECKS_DOCS,
   });
+}
+
+function manifestEntry([rule, summary, why, allowed]: ManifestRow): RuleEntry {
+  return ruleEntry({
+    tool: 'dependencies',
+    rule,
+    page: 'checks',
+    analyzers: { python: ['python'], go: ['go'] },
+    summary,
+    why,
+    allowed,
+    exception: { key: 'exceptions', rule, presetKeys: { python: 'python.exceptions' } },
+    docs: CHECKS_DOCS,
+  });
+}
+
+export function manifestCheckEntries(): RuleEntry[] {
+  return MANIFEST_ROWS.map(manifestEntry);
 }
 
 export function typescriptCheckEntries(): RuleEntry[] {

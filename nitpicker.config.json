@@ -14,6 +14,7 @@
       "languages/java/maven/parallel/tool-supervisor.mts",
       "languages/java/maven/parallel/calls/tool-calls-worker.mts",
       "languages/java/builds/host/client/host-connect-main.mts",
+      "languages/typescript/adapters/mutation-checker/watch/watch-delays-main.mts",
       "languages/java/builds/host/gradle/host-job.mts",
       "languages/java/builds/host/calls/node-calls.mts",
       "scripts/test-shards/repository-timeouts.mts",
@@ -256,6 +257,11 @@
     },
     {
       "rule": "stability-direction",
+      "paths": ["shared/logic"],
+      "reason": "shared/processes sizes the memory of a run once, through the memoizing helper in shared/values, a folder of plain value helpers that imports only shared/lists; the rise in the instability of shared/processes is one edge to more stable code."
+    },
+    {
+      "rule": "stability-direction",
       "paths": ["shared/near-duplicates"],
       "reason": "shared/engine reads the engine's JSON reports through the checked readers in shared/values, its only edge out of the folder; shared/values holds plain value helpers that import only shared/lists, so the rise in shared/engine's instability is one edge to more stable code, not a dependency on code that changes often."
     },
@@ -321,6 +327,11 @@
       "paths": ["languages/typescript/preset/eslint-plugin/engine/engine-requests.mts"],
       "name": "isTypedOnEngine",
       "reason": "The oxlint engine pass loads this module through a dynamic import of its checkout URL (adapters/oxlint/run/engine-pass.mts, REQUESTS_MODULE) and checks the export by name, so no static import exists."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["shared/processes/memory/available-memory.mts"],
+      "reason": "The process that starts a run measures the free memory once and hands it to the run's processes through an environment variable; the Java tool sizing reads it where a JVM is launched, deep in adapters with no composition root, and callers and tests pass their own environment."
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",

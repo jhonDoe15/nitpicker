@@ -108,7 +108,7 @@ The descriptor holds static data and cheap functions. All fields are optional: `
 reads as `DESCRIPTORS.<language>`; #4827 tracks replacing that with hooks, so don't add more of it.
 
 The entry holds the code. `analyzers`, `configureAnalyzer` and `fix` are required. `notices`, `conventions`,
-`commands`, `recipes`, `describeProject` and `headFacts` are for languages that need them. A command also needs its
+`commands`, `recipes`, `describeProject`, `headFacts` and `doctor` are for languages that need them. A command also needs its
 preset in `core/languages/language-commands.mts`. `nitpicker init` does not find `describeProject` by itself:
 `core/init/detection/detect-project.mts` names the languages it describes.
 
@@ -276,9 +276,10 @@ npm run check
 
 The tests and the self-gate need the engine binary in `engine/target/release/` (or `NITPICKER_ENGINE` set to its
 path), built with the Rust toolchain that `engine/rust-toolchain.toml` names (turning off link-time optimisation, as
-above, builds it several times faster than the shipped binaries): without it, the steps that run on the engine report
+above, builds it several times faster than the release profile does): without it, the steps that run on the engine report
 an engine notice instead of their findings, and the tests that expect those findings fail or skip. The `typescript`
-workflow builds it once per run in its `engine` job.
+workflow builds it once per run in its `engine` job. The shipped binaries are built with the `dist` profile of
+`engine/Cargo.toml` (thin LTO), which `engine-binaries.yml` uses because fat LTO takes about three times as long.
 
 `npm run check` runs the full test suite with coverage, recording its results in
 `reports/test-results`, and then the self-gate (nitpicker checks your change against the remote's
@@ -349,6 +350,8 @@ The self-gate runs as three parallel `self-gate shard` jobs, each with its share
 ([Sharding in CI](docs/usage.md#sharding-in-ci)); the required `self-gate` check combines their
 reports with `nitpicker aggregate` and lists the findings of all shards. A shard fails on its own
 findings too.
+The `self-gate` job also runs `npm run typecheck`, which covers the `.mts` files outside the source
+roots that the gate's own type check does not read.
 Coverage and CRAP are not in the shards: each test shard records its results and coverage in a
 Vitest blob report, and the `self-gate-tests` job merges them and runs those two analyzers on the
 merged results, so the suite runs once per run. The base tests are not run, so a coverage or CRAP

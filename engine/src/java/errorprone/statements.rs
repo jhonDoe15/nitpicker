@@ -1,4 +1,5 @@
 //! Checks on the shape of declarations and statements.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fix_helpers::{delete_with_leading_whitespace, remove_modifiers};
 use super::fixes::Fix;
@@ -14,8 +15,8 @@ fn name_start(node: Node) -> usize {
 }
 
 pub fn multi_variable_declaration(context: &Context, node: Node) {
-    let local = node.kind() == "local_variable_declaration";
-    if !local && !matches!(node.kind(), "field_declaration" | "constant_declaration") {
+    let local = node.tag() == "local_variable_declaration";
+    if !local && !matches!(node.tag(), "field_declaration" | "constant_declaration") {
         return;
     }
     let Some(holder) = parent(node) else { return };
@@ -84,7 +85,7 @@ fn printed_value(context: &Context, value: Node) -> String {
 }
 
 pub fn array_record_component(context: &Context, node: Node) {
-    if node.kind() != "record_declaration" {
+    if node.tag() != "record_declaration" {
         return;
     }
     for component in node.child_by_field_name("parameters").map(named_children).unwrap_or_default() {
@@ -102,7 +103,7 @@ pub fn array_record_component(context: &Context, node: Node) {
 }
 
 pub fn return_at_the_end_of_void_function(context: &Context, node: Node) {
-    let void = match node.kind() {
+    let void = match node.tag() {
         "method_declaration" => node.child_by_field_name("type").is_some_and(|kind| kind.kind() == "void_type"),
         "constructor_declaration" => true,
         _ => false,
@@ -116,7 +117,7 @@ pub fn return_at_the_end_of_void_function(context: &Context, node: Node) {
 }
 
 pub fn assignment_expression(context: &Context, node: Node) {
-    if node.kind() != "assignment_expression" {
+    if node.tag() != "assignment_expression" {
         return;
     }
     let Some(operator) = node.child_by_field_name("operator").filter(|operator| operator.kind() == "=") else { return };
@@ -148,8 +149,8 @@ pub fn assignment_expression(context: &Context, node: Node) {
 pub fn protected_members_in_final_class(context: &Context, node: Node) {
     const NAME: &str = "ProtectedMembersInFinalClass";
     // javac makes the class of an enum constant's body final, and writes that into the tree's modifiers.
-    let constant_body = node.kind() == "enum_constant";
-    if !(constant_body || node.kind() == "record_declaration" || (node.kind() == "class_declaration" && has_modifier(node, "final"))) {
+    let constant_body = node.tag() == "enum_constant";
+    if !(constant_body || node.tag() == "record_declaration" || (node.tag() == "class_declaration" && has_modifier(node, "final"))) {
         return;
     }
     let Some(body) = node.child_by_field_name("body") else { return };
@@ -253,7 +254,7 @@ fn semicolons(context: &Context, body: Node, at: usize, places: &[usize]) {
 pub fn unnecessary_semicolon(context: &Context, node: Node) {
     // The grammar folds the `;` after a switch statement into an expression statement; a switch expression
     // cannot stand as a statement, so that `;` is an empty statement.
-    if node.kind() == "expression_statement" {
+    if node.tag() == "expression_statement" {
         if parent(node).is_some_and(|holder| holder.kind() == "switch_rule") {
             return;
         }
@@ -267,7 +268,7 @@ pub fn unnecessary_semicolon(context: &Context, node: Node) {
         }
         return;
     }
-    let empty: Vec<Node> = match node.kind() {
+    let empty: Vec<Node> = match node.tag() {
         "block" | "constructor_body" | "switch_block_statement_group" | "program" => children(node),
         "if_statement" => ["consequence", "alternative"]
             .iter()
@@ -316,7 +317,7 @@ fn join(on: &str, pieces: &[String]) -> String {
 
 pub fn redundant_throws(context: &Context, node: Node) {
     if !matches!(
-        node.kind(),
+        node.tag(),
         "method_declaration" | "constructor_declaration"
     ) {
         return;

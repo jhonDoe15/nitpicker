@@ -60,8 +60,17 @@ const ABBREVIATION = 'AbbreviationAsWordInName';
 const JMX_PREFIX = "replace(@text, 'MX?Bean$', '')";
 const NAME_WORDS = `if (parent::INTERFACE_DEF) then ${JMX_PREFIX} else @text`;
 const WITHOUT_ARTICLES = `replace(${NAME_WORDS}, 'A\\p{Lu}\\p{Ll}{2}', 'Word')`;
+const JOOQ_TABLE = "[@text = 'TableImpl' or @text = 'CustomTable']";
+const JOOQ_COLUMNS =
+  "//CLASS_DEF[//DOT[IDENT[1][@text = 'org']][IDENT[2][@text = 'jooq']]]" +
+  `[./EXTENDS_CLAUSE/IDENT${JOOQ_TABLE} or ./EXTENDS_CLAUSE/DOT/IDENT[last()]${JOOQ_TABLE}]` +
+  '/OBJBLOCK/VARIABLE_DEF[not(./MODIFIERS/LITERAL_STATIC)]' +
+  "[./TYPE/IDENT[@text = 'TableField'] or ./TYPE/DOT/IDENT[last()][@text = 'TableField']]" +
+  '[not(./TYPE/ARRAY_DECLARATOR)]' +
+  "/IDENT[matches(@text, '^[A-Z][A-Z0-9_]*$')]";
 const SCOPED_CHECKS: readonly (readonly [string, string])[] = [
   ['Indentation', '//TEXT_BLOCK_LITERAL_END'],
+  [FIELD_RULE, JOOQ_COLUMNS],
   [FIELD_RULE, "//VARIABLE_DEF/IDENT[matches(@text, '^[a-z]$')]"],
   [
     ABBREVIATION,

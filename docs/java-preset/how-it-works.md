@@ -140,6 +140,10 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   multi-project fixture, a second run after a one-file edit took 20.8 s with the cache against
   21.7 s without (median of 3): most of that time is in the analyzers, so the gain grows with the
   number of unchanged modules and with compile time, Kotlin in particular.
+- **Gradle task state.** In a temporary checkout nitpicker's own tasks and the Checkstyle tasks do
+  not track state: the checkout is new on every run, so Gradle would fingerprint their inputs,
+  keep the file records in the daemon's memory and never read them again. Compilation and the
+  JaCoCo report keep their state and stay cacheable.
 - **Maven tools side by side.** The per-module tools (PMD, SpotBugs, Error Prone, the format
   check, Checkstyle, structure metrics, jdeps) run side by side in every Maven run, through the
   process supervisor in `languages/java/maven/parallel/`, at most one per CPU. Measured against

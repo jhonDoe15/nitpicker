@@ -1,4 +1,5 @@
 //! CompatibleWithAnnotationMisuse: `@CompatibleWith` must name a type variable in scope.
+use crate::engine::nodes::java_kinds::Tag;
 use super::consts::{constant, Const};
 use super::hierarchy::{declared_method, simple_name, super_methods};
 use super::inject_checks::annotation_class;
@@ -37,7 +38,7 @@ fn is_inner(class: Node) -> bool {
 }
 
 pub fn compatible_with_misuse(context: &Context, node: Node) {
-    if node.kind() != "annotation" || annotation_class(context, node).as_deref() != Some(COMPATIBLE_WITH) {
+    if node.tag() != "annotation" || annotation_class(context, node).as_deref() != Some(COMPATIBLE_WITH) {
         return;
     }
     let Some(method) = ancestor(node, &["method_declaration"]) else { return };

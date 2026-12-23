@@ -1,5 +1,6 @@
 //! NullAway's field initialization checks: a field that must not be null has to be given a value by its
 //! declaration, by every constructor, or by an initializer block or method, and may not be read before that.
+use crate::engine::nodes::java_kinds::Tag;
 use super::*;
 use crate::java::errorprone::hierarchy;
 use crate::java::helpers::{has_modifier, marked_nullable};
@@ -640,7 +641,7 @@ pub(super) fn check<'t>(context: &Context, root: Node<'t>, summary: &Summary<'t>
         reads.entry(member.id()).or_default().push(read);
     }
     walk(root, |body| {
-        if !matches!(body.kind(), "class_body" | "enum_body") {
+        if !matches!(body.tag(), "class_body" | "enum_body") {
             return;
         }
         let Some(owner) = parent(body) else { return };

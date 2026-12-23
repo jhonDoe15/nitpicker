@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
-import { memoryScaleOf } from './memory-scales.mts';
+import { entry } from '../../entry.mts';
+import { memoryScaleOf, withSizeScales } from './memory-scales.mts';
 import { memoryEstimate } from '../../../../core/diff/execution/preparation/project-size.mts';
 
 const tree = scratchTrees('nitpicker-memory-scales-');
@@ -21,9 +22,9 @@ const SERVED = { NITPICKER_TYPED_SERVER: '/tmp/nitpicker-ts-x/s' };
 const TS7_REWRITE = '{ "compilerOptions": { "baseUrl": "." } }';
 
 describe('memory scales', () => {
-  it("counts no program for structure when the run's shared typed server holds it", () => {
+  it('keeps only room for a handed-back design check when the typed server holds structure', () => {
     expect(estimate('structure', {})).toBe(3150);
-    expect(estimate('structure', SERVED)).toBe(300);
+    expect(estimate('structure', SERVED)).toBe(1300);
     expect(estimate('structure', { NITPICKER_TYPED_SERVER: 'off' })).toBe(3150);
   });
 
@@ -54,13 +55,33 @@ describe('memory scales', () => {
     ).toBe(2150);
   });
 
+  it('keeps the type check program when the tool settings make the check build its own', () => {
+    const served = withSizeScales({ name: 'typescript-typecheck' }, SERVED);
+    const own = (typescript: Record<string, string>): number =>
+      memoryEstimate(
+        entry.configureAnalyzer(served, { preset: 'typescript', tools: { typescript } }),
+        projectWithTsconfig(),
+        () => 0,
+      ).total;
+
+    expect(own({ engine: 'project' })).toBe(2150);
+    expect(own({ project: 'tsconfig.app.json' })).toBe(2150);
+    expect(own({ engine: 'native' })).toBe(300);
+  });
+
+  it('keeps the type check program for a config the native engine cannot take', () => {
+    expect(
+      estimate('typescript-typecheck', SERVED, '{ "compilerOptions": { "module": "amd" } }'),
+    ).toBe(2150);
+  });
+
   it('keeps the lint program, because tsgolint and the residual ESLint pass build their own', () => {
     expect(estimate('eslint-lint', SERVED)).toBe(2150);
   });
 
-  it('marks the lint program as held by the processes the lint runner starts', () => {
+  it('marks the lint, structure and type check programs as held by processes their runners start', () => {
     expect(memoryScaleOf('eslint-lint', {})?.programInChildren).toBe(true);
-    expect(memoryScaleOf('structure', {})?.programInChildren).toBeUndefined();
-    expect(memoryScaleOf('typescript-typecheck', {})?.programInChildren).toBeUndefined();
+    expect(memoryScaleOf('structure', {})?.programInChildren).toBe(true);
+    expect(memoryScaleOf('typescript-typecheck', {})?.programInChildren).toBe(true);
   });
 });

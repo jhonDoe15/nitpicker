@@ -8,7 +8,7 @@ use crate::java::types::scope::Resolver;
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 #[derive(Clone, Copy)]
 pub struct Focus<'f> {
@@ -39,7 +39,7 @@ pub struct Machine<'a, 't> {
 /// every attribute (`@*`, `@node()`), which no vouched set can cover.
 #[derive(Default)]
 pub struct Seen {
-    pub pairs: std::collections::BTreeSet<(&'static str, Rc<str>)>,
+    pub pairs: std::collections::BTreeSet<(&'static str, Arc<str>)>,
     pub wild: bool,
     /// The first regular expression the machine reads differently from XPath, or not at all (see `vouched::regex_outside`).
     pub regex: Option<String>,
@@ -214,7 +214,7 @@ impl<'a, 't> Machine<'a, 't> {
             if let (Item::Node(id), Some(seen)) = (from, self.seen.borrow_mut().as_mut()) {
                 match test {
                     Test::Named(name) => {
-                        seen.pairs.insert((tree.nodes[*id as usize].name, name.clone()));
+                        seen.pairs.insert((tree.nodes[*id as usize].name, name.0.clone()));
                     }
                     _ => seen.wild = true,
                 }
@@ -440,7 +440,7 @@ impl<'a, 't> Machine<'a, 't> {
 
     fn lookup(&self, base: &Seq, key: &Key, focus: &Focus, env: &mut Env) -> Seq {
         let keys: Option<Vec<Item>> = match key {
-            Key::Name(name) => Some(vec![Item::Text(name.clone())]),
+            Key::Name(name) => Some(vec![Item::Text(name.0.clone())]),
             Key::Whole(whole) => Some(vec![Item::Whole(*whole)]),
             Key::All => None,
             Key::Computed(inner) => Some(self.atoms(&self.eval(inner, focus, env))),
@@ -538,7 +538,7 @@ impl<'a, 't> Machine<'a, 't> {
             Bound::Now(value) => return Some(value.clone()),
             Bound::Later(later) => later.clone(),
         };
-        if let Some(value) = later.done.borrow().as_ref() {
+        if let Some(value) = later.done.get() {
             return Some(value.clone());
         }
         // The value sees the bindings that were in scope at its declaration: those are still the first ones.
@@ -546,7 +546,7 @@ impl<'a, 't> Machine<'a, 't> {
         let focus = Focus { item: later.item.as_ref(), position: later.position, size: later.size };
         let value = self.eval(&later.value, &focus, env);
         env.extend(newer);
-        *later.done.borrow_mut() = Some(value.clone());
+        let _ = later.done.set(value.clone());
         Some(value)
     }
 
@@ -554,14 +554,14 @@ impl<'a, 't> Machine<'a, 't> {
         match expr {
             Expr::Whole(whole) => Seq::whole(*whole),
             Expr::Real(real) => Seq::One(Item::Real(*real)),
-            Expr::Text(text) => Seq::One(Item::Text(text.clone())),
+            Expr::Text(text) => Seq::One(Item::Text(text.0.clone())),
             Expr::Variable(name) => self.variable(env, *name).unwrap_or_else(|| self.fail(|| format!("variable {name} is not set"))),
             Expr::Context => match focus.item {
                 Some(item) => Seq::One(item.clone()),
                 None => self.fail(|| "no context item".to_string()),
             },
             Expr::Root => Seq::One(Item::Doc),
-            Expr::Fixed(known) => known.clone(),
+            Expr::Fixed(known) => known.0.clone(),
             Expr::Sequence(parts) => {
                 let mut all = Vec::new();
                 for part in parts {
@@ -623,17 +623,17 @@ impl<'a, 't> Machine<'a, 't> {
                     _ => self.fail(|| "called a sequence that is not one function".to_string()),
                 }
             }
-            Expr::Inline(lambda) => Seq::One(Item::Function(Rc::new(Function::Inline(lambda.clone(), env.clone())))),
-            Expr::Reference(name, arity) => Seq::One(Item::Function(Rc::new(Function::Named(name.clone(), *arity)))),
+            Expr::Inline(lambda) => Seq::One(Item::Function(Arc::new(Function::Inline(lambda.0.clone(), env.clone())))),
+            Expr::Reference(name, arity) => Seq::One(Item::Function(Arc::new(Function::Named(name.0.clone(), *arity)))),
             Expr::Map(entries) => {
                 let mut built = Vec::with_capacity(entries.len());
                 for (key, value) in entries {
                     let key = self.atoms(&self.eval(key, focus, env)).into_iter().next().unwrap_or(Item::text(""));
                     built.push((key, self.eval(value, focus, env)));
                 }
-                Seq::One(Item::Map(Rc::new(built)))
+                Seq::One(Item::Map(Arc::new(built)))
             }
-            Expr::Array(members) => Seq::One(Item::Array(Rc::new(members.iter().map(|member| self.eval(member, focus, env)).collect()))),
+            Expr::Array(members) => Seq::One(Item::Array(Arc::new(members.iter().map(|member| self.eval(member, focus, env)).collect()))),
             Expr::Lookup(base, key) => {
                 let from = self.eval(base, focus, env);
                 self.lookup(&from, key, focus, env)
@@ -651,14 +651,14 @@ impl<'a, 't> Machine<'a, 't> {
             }
             Expr::Let(name, value, body, true) => {
                 let later = Later {
-                    value: value.clone(),
+                    value: value.0.clone(),
                     item: focus.item.cloned(),
                     position: focus.position,
                     size: focus.size,
                     depth: env.len(),
-                    done: std::cell::RefCell::new(None),
+                    done: std::sync::OnceLock::new(),
                 };
-                env.push((*name, Bound::Later(Rc::new(later))));
+                env.push((*name, Bound::Later(Arc::new(later))));
                 let result = self.eval(body, focus, env);
                 env.pop();
                 result
@@ -717,7 +717,7 @@ impl<'a, 't> Machine<'a, 't> {
                 match (left.items().first(), right.items().first()) {
                     (Some(a), Some(b)) => Seq::flag(match order {
                         Order::Same => match (a, b) {
-                            (Item::Xml(a), Item::Xml(b)) => Rc::ptr_eq(a, b),
+                            (Item::Xml(a), Item::Xml(b)) => Arc::ptr_eq(a, b),
                             (Item::Doc, Item::Doc) => true,
                             (Item::Node(_) | Item::Attr(..), Item::Node(_) | Item::Attr(..)) => a.rank() == b.rank(),
                             _ => false,
@@ -772,8 +772,8 @@ impl<'a, 't> Machine<'a, 't> {
         }
     }
 
-    pub fn xml(name: &'static str, text: &str, number: Option<i64>, children: Vec<Rc<Xml>>) -> Rc<Xml> {
-        Rc::new(Xml { name, text: text.to_string(), number, children })
+    pub fn xml(name: &'static str, text: &str, number: Option<i64>, children: Vec<Arc<Xml>>) -> Arc<Xml> {
+        Arc::new(Xml { name, text: text.to_string(), number, children })
     }
 }
 

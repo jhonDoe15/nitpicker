@@ -18,11 +18,22 @@ function replacedToolMessage(tool: string, reason: string, instead: string): str
   return `${tool} cannot start (${reason}); using ${instead} instead.`;
 }
 
-export function noteReplacedTool(tool: string, reason: string, instead: string): void {
-  const message = replacedToolMessage(tool, reason, instead);
+function warnOnce(message: string): void {
   const warned = warnedLines();
   if (!warned.has(message)) {
     warned.add(message);
     process.emitWarning(message);
   }
+}
+
+export function noteReplacedTool(tool: string, reason: string, instead: string): void {
+  warnOnce(replacedToolMessage(tool, reason, instead));
+}
+
+export function replacedToolNotices(tool: string): readonly string[] {
+  return [...warnedLines()].filter((line) => line.startsWith(`${tool} (`));
+}
+
+export function noteFailedDownload(build: string, reason: string): void {
+  warnOnce(`could not download ${build} (${reason}).`);
 }

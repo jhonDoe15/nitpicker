@@ -1,5 +1,6 @@
 //! DuplicateMapKeys, InsecureCryptoUsage, SubstringOfZero, ThreadBuilderNameWithPlaceholder, FloggerLogVarargs, ZoneIdOfZ and
 //! LenientFormatStringValidation: calls judged by the constant value of an argument.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::consts::{Const, constant};
@@ -210,7 +211,7 @@ fn occurrences(haystack: &str, needle: &str) -> usize {
 }
 
 pub fn lenient_format_string_validation(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let list = arguments(call);

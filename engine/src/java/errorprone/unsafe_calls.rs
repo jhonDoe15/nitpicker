@@ -1,4 +1,5 @@
 //! Checks on calls into APIs that are unsafe or easy to misuse: Locale, serialization, interrupts, identity maps.
+use crate::engine::nodes::java_kinds::Tag;
 use super::consts::{Const, constant};
 use super::fixes::Fix;
 use super::parts::{arguments, class_of, only_argument, enclosing_class, name_text, new_keyword, open_paren};
@@ -25,7 +26,7 @@ fn locale_fix(context: &Context, node: Node, arguments: &[Node]) -> Vec<Fix> {
 }
 
 pub fn unsafe_locale_usage(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "object_creation_expression" => {
             if node.child_by_field_name("type").is_none() || class_of(context, node).is_none_or(|name| name != LOCALE) {
                 return;
@@ -69,7 +70,7 @@ fn enclosing_exempt(context: &Context, call: Node) -> bool {
 }
 
 pub fn ban_serializable_read(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let name = name_text(context, node);
@@ -110,7 +111,7 @@ fn delegating_cancel(context: &Context, argument: Node) -> bool {
 }
 
 pub fn interruption(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if node.tag() != "method_invocation" {
         return;
     }
     let name = name_text(context, node);
@@ -160,7 +161,7 @@ fn is_identity_map(context: &Context, expression: Node) -> Option<bool> {
 }
 
 pub fn identity_hash_map_usage(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => {
             if !matches!(name_text(context, node), "equals" | "putAll") || node.child_by_field_name("object").is_none() {
                 return;

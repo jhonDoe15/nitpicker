@@ -1,4 +1,5 @@
 //! Checks on how collections are built.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::shape::{arguments, preferred, stripped};
 use super::Context;
@@ -123,7 +124,7 @@ fn fix_for(context: &Context, creation: Node, block: Node, kind: &Kind) -> Optio
 const DOUBLE_BRACE: &str = "Prefer collection factory methods or builders to the double-brace initialization pattern.";
 
 pub fn double_brace_initialization(context: &Context, node: Node) {
-    if node.kind() != "object_creation_expression" {
+    if node.tag() != "object_creation_expression" {
         return;
     }
     let Some(body) = children(node).into_iter().find(|part| part.kind() == "class_body") else { return };

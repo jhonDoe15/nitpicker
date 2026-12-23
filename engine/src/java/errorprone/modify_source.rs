@@ -1,5 +1,6 @@
 //! ModifySourceCollectionInStream: a collection changed from a lambda or a method reference given to a stream
 //! operation of a stream made from that same collection.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::javac_print::printed;
 use super::owners::{is_descendant, receiver_name};
@@ -90,7 +91,7 @@ fn mutating_reference(context: &Context, reference: Node) {
 const MESSAGE: &str = "Modifying the backing source during stream operations may cause unintended results.";
 
 pub fn modify_source_collection_in_stream(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => mutating_call(context, node),
         "method_reference" => mutating_reference(context, node),
         _ => {}

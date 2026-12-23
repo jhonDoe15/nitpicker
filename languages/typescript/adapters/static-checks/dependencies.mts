@@ -64,7 +64,15 @@ function sameFile(left: string, right: string): boolean {
   if (!(leftExists && existsSync(right))) {
     return leftExists === existsSync(right);
   }
-  return readFileSync(left).equals(readFileSync(right));
+  return comparable(left).equals(comparable(right));
+}
+
+function comparable(file: string): Buffer {
+  const content = readFileSync(file);
+  if (content.includes(0)) {
+    return content;
+  }
+  return Buffer.from(content.toString('latin1').replaceAll('\r\n', '\n'), 'latin1');
 }
 
 function dependencyManifestsDiffer(

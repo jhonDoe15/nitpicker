@@ -1,4 +1,5 @@
 //! DefaultCharset: readers, writers and conversions that fall back to the platform charset.
+use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::shape::{arguments, preferred};
 use super::Context;
@@ -200,7 +201,7 @@ fn wrap_print(arg: Node, text: impl Fn(&str) -> (String, String)) -> Vec<Fix> {
 }
 
 pub fn default_charset(context: &Context, node: Node) {
-    let fixes = match node.kind() {
+    let fixes = match node.tag() {
         "method_invocation" => {
             let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else { return };
             let select_end = node.child_by_field_name("name").map_or(node.start_byte(), |name| name.end_byte());

@@ -943,8 +943,11 @@ labelled `base` or `head` for the two snapshots (for example
 dependency failed); stdout still carries only the final summary. Only one run can work in a project
 at a time. A second `nitpicker` started meanwhile prints `nitpicker: another run is in progress in
 this project (pid 1234); wait for it to finish.` and exits 2. The lock is a pid file in the
-repository's `.git` directory (`nitpicker-run-*.lock`); a lock whose process is gone is taken over
+repository's `.git` directory (`nitpicker-run-*.lock`); a lock whose process is gone (or whose id another process now has, where `/proc` shows it) is taken over
 automatically. See [another run is in progress](troubleshooting.md#another-run-is-in-progress).
+
+A run also needs a writable checkout and `TMPDIR` with room; see
+[The disk is full or read-only](troubleshooting.md#the-disk-is-full-or-read-only).
 
 ## Command line
 
@@ -961,6 +964,7 @@ nitpicker cache publish [--analyzer <name>]...
           [--shard-count <n> --shard-index <i>] [--help]
 nitpicker changelog [<version>]
 nitpicker base [--base <ref>]
+nitpicker doctor [--help]
 nitpicker projects [--base <ref>] [--all] [--project <path>]... [--json] [--help]
 nitpicker show [--all] [--rule <substring>]... [--path <path>] [--details] [--output <dir>]
 nitpicker explain <tool/rule>...
@@ -1105,6 +1109,12 @@ The other commands:
   `--preset=<name>`) lists another preset in full, `--tool` keeps one tool, `--label` keeps the
   rules with these [labels](#labels), and `--fixable` keeps the rules `--fix` fixes (marked
   `automatic`) or fixes with `--fix --rule` (see [Fix recipes](#fix-recipes)).
+- `nitpicker doctor`: check, without running any analyzer, what a run in this folder would find,
+  replace or skip: the config, base, engine, findings cache, peer dependencies and the tools of the
+  preset. Each line reads `ok`, `replaced`, `skipped` or `problem`, and a line that a setting can
+  change names it; variables are listed by name only. It exits 2 when there is a problem. In a
+  monorepo, run it in a project folder. A project's Maven or Gradle wrapper is found, not started.
+  It may download a static build of a tool that a run would download too.
 - `nitpicker base [--base <ref>]`: print the base a comparison would use, picked as listed under
   [What it compares](#what-it-compares), so a CI script can fetch it before the run.
 - `nitpicker projects`: list the projects of a [monorepo](#monorepos) and the ones a run would
@@ -1164,7 +1174,7 @@ Labels come from the [rule reference](#rule-reference): nitpicker's own rules ca
 and other tools' rules take them from the tool's own categories (PMD categories, SpotBugs and
 Checkstyle groups, detekt rule sets, ruff linters, Error Prone tags) with hand-picked overrides. A
 finding with no reference entry falls back to its area: format findings are `style`, type errors
-`bug`, the test checks `tests`, and the rest `maintainability`. The Go preset has its own table.
+`bug`, the test checks `tests`, and the rest `maintainability`.
 
 ### Rule reference
 
@@ -1174,7 +1184,8 @@ and the exact `exceptions` entry that accepts it. Where the reference has no all
 own, the entry links to the page the tool keeps for the rule (or to the guide that describes it);
 for nitpicker's own PMD rules that the guides do not describe, the entry quotes the message the
 finding prints, which names the form to use. The summaries,
-reasons and examples of PMD, Error Prone, detekt, ruff and ESLint rules are those tools' own text,
+reasons and examples of PMD, Error Prone, detekt, ruff and ESLint rules, and the summaries of the
+revive, go-critic, modernize, gosec, staticcheck and `go vet` rules, are those tools' own text,
 taken from the versions nitpicker pins; SpotBugs and Checkstyle are under the LGPL, so their entries
 name the rule and its category and link to the tool's description. The pages are generated from the
 rule catalogs with `npm run gen:rules` and committed only on the commit each release tags, so the
@@ -4967,15 +4978,24 @@ npx nitpicker aggregate --input-root shards --shard-count 3
   their whole process tree (the TypeScript API servers and linters they start included): a base per
   process, for the type check, the structure checks, the lint pass and the coding standards also a
   program floor when the project or a covering ancestor has a
-  `tsconfig.json` (the structure checks and a type check the run's shared typed server answers reserve
-  no floor; a type check whose config needs the TypeScript 7 rewrite still does), and a part that grows with the source files the program reaches, which are the
+  `tsconfig.json` (when the run's shared typed server holds the program, a type check reserves no floor
+  and the structure checks a smaller one, 1,000 MB, for the design check the engine can hand back to
+  them; a type check whose config has `baseUrl` or an option TypeScript 7 removed, or with
+  `tools.typescript.project` set or `tools.typescript.engine` set to `project`, still reserves the
+  whole floor), and a part that grows with the source files the program reaches, which are the
   project's own, the folders its `tsconfig.json` reaches through path mappings and project
   references, and the installed workspace packages it depends on (only the runtime and peer
   dependencies of those packages). One starts only when its estimate
-  fits in 90% of the memory beside the ones already running (one whose estimate is larger than that
-  runs alone), so a large project runs fewer of them at once instead of running out of memory. When
+  fits in the run's budget beside the ones already running: 90% of the memory, lowered to what is
+  available when the run starts if other programs hold some of it (another run, an IDE, a dev
+  server), and never below half of that 90%. Available memory is read on Linux (inside the container's
+  limit) and Windows; macOS keeps the full budget. The Java tool JVMs, their number and their heap
+  shares, are sized from the same part of the memory. One whose estimate is larger than the budget
+  runs alone, so a large project runs fewer of them at once instead of running out of memory. When
   `--all` checks several workspace projects at once, they share that one budget. An analyzer whose
   estimate is larger than the shared heap gets a heap of its estimate, up to three quarters of the
   memory, so one that runs alone can use the machine. A light analyzer runs in a shared Node host
-  when its own process needs at most 600 MB; the lint pass's program floor does not count there,
-  because the linters it starts hold the program.
+  when its own process needs at most 600 MB. The count is the
+  base and the project's own source files, not those of the folders and packages the program reaches,
+  for the lint pass, the coding standards, a project without a `tsconfig.json`, and the type check and
+  structure checks, whose programs child processes normally compile.

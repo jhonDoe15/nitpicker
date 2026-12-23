@@ -1,5 +1,6 @@
 //! ASTHelpersSuggestions: calls on javac's `Symbol` that Error Prone's `ASTHelpers` has a helper for, in a compilation
 //! that has `ASTHelpers` and outside the class `ASTHelpers` itself.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::flogger_calls::on_descendant;
@@ -71,7 +72,7 @@ fn in_statement(call: Node) -> bool {
 }
 
 pub fn ast_helpers_suggestions(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let Some(receiver) = call.child_by_field_name("object") else { return };

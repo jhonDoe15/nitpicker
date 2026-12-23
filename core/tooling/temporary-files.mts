@@ -51,8 +51,8 @@ function installHandlers(): void {
   process.on('exit', removeTrackedTemporaryPaths);
   for (const signal of handledSignals) {
     process.on(signal, () => {
-      removeTrackedTemporaryPaths();
       if (process.listenerCount(signal) === 1) {
+        removeTrackedTemporaryPaths();
         process.exit(128 + nodeConstants.signals[signal]);
       }
     });

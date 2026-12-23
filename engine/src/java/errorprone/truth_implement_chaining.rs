@@ -1,4 +1,5 @@
 //! ImplementAssertionWithChaining: a Truth subject tests and fails by hand where `check(...)` would do.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::static_on_class;
 use super::fixes::Fix;
@@ -119,7 +120,7 @@ fn check_description(context: &Context, actual: Node) -> Option<String> {
 }
 
 pub fn implement_assertion_with_chaining(context: &Context, node: Node) {
-    if node.kind() != "if_statement" || node.child_by_field_name("alternative").is_some() {
+    if node.tag() != "if_statement" || node.child_by_field_name("alternative").is_some() {
         return;
     }
     let (Some(then), Some(condition)) = (node.child_by_field_name("consequence"), node.child_by_field_name("condition")) else { return };

@@ -36,7 +36,7 @@ describe('finding priority', () => {
     ['python-rules', 'presence-truthiness', true],
     ['duplicates', 'duplicate-clone', true],
     ['exhaustive', 'exhaustive', true],
-    ['go-rules', 'repeated_string_literal', true],
+    ['go-rules', 'repeated-string-literal', true],
     ['pmd', 'MaxValueOverflow', false],
     ['typescript-typecheck', 'TS2345', false],
     ['mypy', 'arg-type', false],

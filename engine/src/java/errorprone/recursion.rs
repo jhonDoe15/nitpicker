@@ -1,4 +1,5 @@
 //! InfiniteRecursion: a method that calls itself before it can have returned.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::positions::{arguments, preferred};
 use crate::java::helpers::has_modifier;
@@ -43,7 +44,7 @@ impl Search<'_, '_> {
     }
 
     fn visit(&mut self, node: Node, conditional: bool) {
-        match node.kind() {
+        match node.tag() {
             "lambda_expression" | "class_body" | "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "catch_clause" => return,
             "method_invocation" if !conditional && !self.returned && self.is_self_call(node) => {
                 self.context.report_fixed("InfiniteRecursion", node, preferred(self.context, node), MESSAGE, &[]);
@@ -65,7 +66,7 @@ impl Search<'_, '_> {
         for index in 0..node.child_count() {
             let Some(child) = node.child(index) else { continue };
             let field = node.field_name_for_child(index as u32);
-            let inner = match (node.kind(), field) {
+            let inner = match (node.tag(), field) {
                 ("if_statement", Some("consequence" | "alternative")) => true,
                 ("while_statement" | "for_statement" | "enhanced_for_statement" | "switch_expression", Some("body")) => true,
                 ("for_statement", Some("update")) => continue,
@@ -73,14 +74,14 @@ impl Search<'_, '_> {
             };
             self.visit(child, inner);
         }
-        if node.kind() == "return_statement" {
+        if node.tag() == "return_statement" {
             self.returned = true;
         }
     }
 }
 
 pub fn infinite_recursion(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" {
+    if method.tag() != "method_declaration" {
         return;
     }
     let (Some(body), Some(name)) = (method.child_by_field_name("body"), method.child_by_field_name("name")) else { return };

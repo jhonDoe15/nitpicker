@@ -1,4 +1,5 @@
 //! MissingTestCall: a test helper is set up in a test but never run.
+use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::guice::annotations;
 use super::hierarchy::formals;
@@ -89,7 +90,7 @@ fn is_field(context: &Context, node: Option<Node>) -> bool {
 }
 
 pub fn missing_test_call(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" || !is_test_case(context, method) {
+    if method.tag() != "method_declaration" || !is_test_case(context, method) {
         return;
     }
     let mut required: Vec<usize> = Vec::new();

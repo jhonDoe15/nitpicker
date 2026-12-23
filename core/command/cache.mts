@@ -38,6 +38,7 @@ import {
   troubleshootingSentence,
 } from '../../shared/messages/troubleshooting.mts';
 import { typescriptRuntime } from '../languages/typescript-runtime.mts';
+import { assertEnvironmentSettings } from '../configuration/environment/environment-settings.mts';
 
 type CacheCli = {
   readonly arguments_: readonly string[];
@@ -76,6 +77,7 @@ function selectedAnalyzers(
 }
 
 function writableStore(projectRoot: string, cli: CacheCli): CacheStore {
+  assertEnvironmentSettings(cli.environment);
   const { remote, warnings } = resolveCacheStore({ projectRoot, environment: cli.environment });
   for (const warning of warnings) cli.stderr.write(`nitpicker: ${warning}\n`);
   if (remote === undefined) {
