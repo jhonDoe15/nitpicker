@@ -98,6 +98,21 @@ const RULES: readonly RuleText[] = [
     why: 'The impl is code to read and keep in step, and a hand-written `eq` or `hash` silently skips a field added later.',
     allowed: '`#[derive(Clone, PartialEq, Hash)]` on the struct.',
   },
+  {
+    rule: 'no-io-in-loop',
+    summary:
+      'A database query (sqlx, diesel, tokio-postgres) or HTTP request (reqwest) run once per item of a `for` loop or iterator closure, directly or through a project function.',
+    why: 'Each item costs a round trip, so the time grows with the data.',
+    allowed:
+      'One statement for all items, a batch endpoint, or requests sent together (`buffer_unordered`).',
+  },
+  {
+    rule: 'no-regex-compiled-per-call',
+    summary:
+      'A constant `Regex`, `RegexSet` or `Selector` compiled again for every item of a loop or iterator.',
+    why: 'Compiling costs far more than matching, and no loop is visible where the compile is.',
+    allowed: 'Compile it once in a `static` `LazyLock`.',
+  },
 ];
 
 export const RUST_RULE_IDS: readonly string[] = RULES.map(({ rule }) => rule);
