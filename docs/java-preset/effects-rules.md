@@ -173,7 +173,8 @@ understood: put it in `exceptions` for `effects/IoCallInLoop` with the reason. T
 (`save`, `delete`, `executeUpdate`) asks for one statement only when the rows get the same value: `saveAll` still
 sends one statement per row under JPA.
 A call that leaves its loop whenever it succeeds runs at most once per run of the loop: a fallback loop that returns
-or breaks inside a `try` whose handler goes on to the next item is not reported.
+or breaks inside a `try` whose handler goes on to the next item is not reported. A `private`, `static` or `final`
+method of a project class is I/O only when its body is, also in a class that implements a client interface.
 
 Spring Data getters are not reads, but derived queries are (`getFirstByStatus`,
 `getOrderByStatus`, `getAllBy...`). A Redis read or write per item (`opsForValue().get(key)`,

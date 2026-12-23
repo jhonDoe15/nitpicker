@@ -264,3 +264,10 @@ fn check(rule: &str, class: &str, quiet: &[&str], loud: &[&str]) {
 }
 
 /// A call that leaves its loop whenever it succeeds (returned from a fallback loop, or followed by a `break`) runs
+
+/// once; a loop that goes on after a successful call, also through an outer loop or a lambda, still runs per item.
+#[test]
+fn a_call_that_leaves_the_loop_on_success_is_not_per_item() {
+    let loud = ["everyMirror", "firstPresent", "onePerGroup", "mapped"];
+    check("IoCallInLoop", "Attempts", &["firstAnswer", "stopOnSuccess"], &loud);
+}
