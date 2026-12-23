@@ -131,6 +131,9 @@ pub const TYPED: &[(&str, Rule)] =
     (super::functional::immutable::RULE, super::functional::immutable::check),
 ];
 
+/// Probes of engine facts: they run only when `--rules` names them.
+pub const PROBES: &[(&str, Rule)] = &[(super::starts::RULE, super::starts::check)];
+
 pub fn is_typed(name: &str) -> bool {
-    TYPED.iter().any(|(typed, _)| *typed == name)
+    TYPED.iter().chain(PROBES).any(|(typed, _)| *typed == name)
 }
