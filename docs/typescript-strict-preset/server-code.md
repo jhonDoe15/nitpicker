@@ -88,4 +88,11 @@ user's browser.
   package and a pipe the rule does not know (other than `DefaultValuePipe` and `ParseUUIDPipe`)
   count as converting. A global `ValidationPipe` with `transform` or `enableImplicitConversion`
   does not make a field pass: it is not visible at the declaration, and implicit conversion turns
-  `"false"` into true.
+  `"false"` into true. A boolean cast is also reported when the text is not a request's: a schema that
+  parses the environment (`process.env`, `Bun.env`, `import.meta.env`, `env` from `node:process`, or
+  an object built only from their values, for the keys it supplies; not Vite's `DEV`, `PROD` and `SSR`,
+  which are booleans), URL search parameters (`Object.fromEntries` or `.get()` of `searchParams` or `new
+URLSearchParams()`), or a `server`, `client` or `shared` field of `createEnv` from `@t3-oss/env-*`.
+  Other fields pass there, since a number schema fails at start-up instead of reading a wrong value,
+  and a parsed `FormData` passes, since an unchecked box is absent and a checked one is `"on"`. A schema
+  imported from another file is not followed to these sources.

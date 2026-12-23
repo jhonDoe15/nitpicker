@@ -1,0 +1,165 @@
+pub mod deferred;
+pub mod exits;
+#[cfg(test)]
+mod tests;
+
+use crate::rust::rules::support::{PER_ELEMENT, View, arguments, bound, callee, declaration, receiver};
+use deferred::spawned_here;
+
+const SOURCES: &[&str] = &["iter", "iter_mut", "into_iter", "drain", "lines", "chars", "keys", "values", "split"];
+const ADAPTERS: &[&str] = &[
+    "map", "filter", "filter_map", "flat_map", "flatten", "enumerate", "zip", "rev", "skip", "take", "chain",
+    "cloned", "copied", "step_by", "peekable", "inspect", "skip_while", "take_while", "map_while", "scan",
+    "buffered", "buffer_unordered", "into_keys", "into_values", "trim",
+];
+const BATCHES: &[&str] = &["chunks", "chunks_exact", "chunks_mut", "windows"];
+const BATCHED: &[&str] = &["chunk", "batch", "page"];
+const ATTEMPTS: &[&str] = &["attempt", "retry", "retries", "tries"];
+const CONCURRENT: &[&str] = &["for_each_concurrent", "try_for_each_concurrent", "then", "and_then"];
+const OWN_SCOPE: &[&str] = &["sleep", "tick", "delay_for", "begin"];
+
+pub fn chain(view: &View, node: u32) -> Vec<u32> {
+    let mut found = vec![node];
+    let mut at = node;
+    loop {
+        let next = match view.kind(at) {
+            "call_expression" => receiver(view, at),
+            "field_expression" => view.field(at, "value"),
+            "await_expression" | "try_expression" | "reference_expression" | "parenthesized_expression" => {
+                view.children(at).last().copied()
+            }
+            _ => None,
+        };
+        let Some(next) = next else { return found };
+        found.push(next);
+        at = next;
+    }
+}
+
+fn calls_any(view: &View, node: u32, names: &[&str]) -> bool {
+    view.below(node)
+        .filter(|inner| view.kind(*inner) == "call_expression")
+        .any(|inner| callee(view, inner).is_some_and(|name| names.contains(&name)))
+}
+
+fn constant(name: &str) -> bool {
+    let last = name.rsplit("::").next().unwrap_or(name);
+    last.len() > 1 && last.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+}
+
+fn written_out(view: &View, value: u32) -> bool {
+    view.kind(value) == "array_expression"
+        || view.kind(value) == "macro_invocation" && view.text(value).starts_with("vec![")
+}
+
+fn fixed(view: &View, iterable: u32) -> bool {
+    let links = chain(view, iterable);
+    let text = view.text(iterable).to_ascii_lowercase();
+    if calls_any(view, iterable, BATCHES) || BATCHED.iter().any(|word| text.contains(word)) {
+        return true;
+    }
+    let Some(&source) = links.last() else { return false };
+    match view.kind(source) {
+        "range_expression" => view.children(source).iter().all(|limit| {
+            view.kind(*limit) == "integer_literal" || constant(view.text(*limit))
+        }),
+        "identifier" | "scoped_identifier" => {
+            constant(view.text(source))
+                || declaration(view, source, view.text(source))
+                    .filter(|held| view.kind(*held) == "let_declaration")
+                    .and_then(|held| view.field(held, "value"))
+                    .is_some_and(|value| chain(view, value).last().is_some_and(|base| written_out(view, *base)))
+        }
+        _ => written_out(view, source),
+    }
+}
+
+fn retries(view: &View, around: u32, iterable: u32) -> bool {
+    let range = chain(view, iterable).iter().any(|link| view.kind(*link) == "range_expression");
+    let binding = view.field(around, "pattern").map_or("", |pattern| view.text(pattern));
+    range && (binding == "_" || ATTEMPTS.iter().any(|word| binding.contains(word)))
+}
+
+fn streamed(view: &View, on: u32) -> bool {
+    for link in chain(view, on) {
+        if view.kind(link) != "call_expression" {
+            continue;
+        }
+        let name = callee(view, link).unwrap_or_default();
+        let function = view.field(link, "function").map_or("", |function| view.text(function));
+        if SOURCES.contains(&name) || function.ends_with("stream::iter") {
+            return true;
+        }
+        if !ADAPTERS.contains(&name) {
+            return false;
+        }
+    }
+    false
+}
+
+pub fn per_element(view: &View, call: u32, passed: u32) -> bool {
+    let Some(name) = callee(view, call) else { return false };
+    let Some(on) = receiver(view, call) else { return false };
+    let concurrent = CONCURRENT.contains(&name) && arguments(view, call).contains(&passed);
+    (PER_ELEMENT.contains(&name) || concurrent) && streamed(view, on) && !fixed(view, on)
+}
+
+fn closure_runs_per_element(view: &View, closure: u32) -> bool {
+    view.parent(closure)
+        .filter(|list| view.kind(*list) == "arguments")
+        .and_then(|list| view.parent(list))
+        .is_some_and(|call| per_element(view, call, closure))
+}
+
+pub fn per_item(view: &View, node: u32) -> Option<u32> {
+    let mut at = node;
+    while let Some(outer) = view.parent(at) {
+        if spawned_here(view, at) {
+            return None;
+        }
+        match view.kind(outer) {
+            "function_item" => return None,
+            "while_expression" | "loop_expression" => return None,
+            "for_expression" if view.nodes[at as usize].field == Some("body") => {
+                let iterable = view.field(outer, "value")?;
+                let skipped = fixed(view, iterable) || retries(view, outer, iterable);
+                return (!skipped && !calls_any(view, at, OWN_SCOPE)).then_some(outer);
+            }
+            "closure_expression" if closure_runs_per_element(view, outer) => {
+                return (!calls_any(view, outer, OWN_SCOPE)).then_some(outer);
+            }
+            _ => {}
+        }
+        at = outer;
+    }
+    None
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Repeat {
+    Loop,
+    Closure,
+}
+
+pub fn repeated(view: &View, node: u32) -> Option<Repeat> {
+    let mut at = node;
+    let mut found = None;
+    while let Some(outer) = view.parent(at) {
+        let body = view.nodes[at as usize].field == Some("body");
+        match view.kind(outer) {
+            "function_item" => break,
+            "while_expression" | "loop_expression" => return Some(Repeat::Loop),
+            "for_expression" if body && view.field(outer, "value").is_some_and(|over| !fixed(view, over)) => {
+                return Some(Repeat::Loop);
+            }
+            "closure_expression" if closure_runs_per_element(view, outer) => found = Some(Repeat::Closure),
+            _ => {}
+        }
+        at = outer;
+    }
+    found
+}
+
+pub fn loop_bound(view: &View, around: u32, name: &str) -> bool {
+    view.field(around, "pattern").is_some_and(|pattern| bound(view, pattern).iter().any(|found| found == name))
+}

@@ -9,6 +9,9 @@ const roundTripPairs: (members: readonly TripFunction[]) => TripPair[] = untyped
 const INTERFACE = 'interface';
 const KOTLIN = 'kotlin';
 const PRIVATE = 'private';
+const ADAPTER_TYPES = new Set(['XmlAdapter', 'Converter']);
+const SUPERTYPE_STARTS = new Set(['extends', 'implements', ':']);
+const ADAPTER_CALLBACKS = new Set(['marshal', 'unmarshal']);
 
 function membersOf(structure: Structure, language: Language, range: Range): MemberEntry[] {
   const rules = LANGUAGE_RULES[language];
@@ -77,6 +80,19 @@ function companionFunctions(structure: Structure, entries: readonly MemberEntry[
     });
 }
 
+function extendsAdapter(header: readonly { readonly text: string }[]): boolean {
+  let depth = 0;
+  let supertypes = false;
+  return header.some(({ text }) => {
+    depth += (text.match(/[<(]/g)?.length ?? 0) - (text.match(/[>)]/g)?.length ?? 0);
+    if (depth !== 0) {
+      return false;
+    }
+    supertypes ||= SUPERTYPE_STARTS.has(text);
+    return supertypes && ADAPTER_TYPES.has(text);
+  });
+}
+
 function typeFunctions(
   structure: Structure,
   { member, info }: MemberEntry,
@@ -89,7 +105,10 @@ function typeFunctions(
   const entries = membersOf(structure, language, body);
   const ownerKind = info.keyword ?? info.kind;
   const statics = language === KOTLIN && ownerKind === 'object';
-  const own = functionsIn(structure, entries, { language, ownerKind, statics });
+  const adapter = extendsAdapter(structure.tokens.slice(member.start, body.from));
+  const own = functionsIn(structure, entries, { language, ownerKind, statics }).filter(
+    ({ name }) => !(adapter && ADAPTER_CALLBACKS.has(name)),
+  );
   return [...own, ...(language === KOTLIN ? companionFunctions(structure, entries) : [])];
 }
 

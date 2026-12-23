@@ -4,6 +4,7 @@ import { schemaProblems } from '../fields/schema-fields.mts';
 import { libraryCall } from '../fields/schema-libraries.mts';
 import type { Checker, Located } from '../problem-types.mts';
 import { nameOf } from './import-bindings.mts';
+import { castProblems, type ParseOperands } from './text-sources.mts';
 import { importOf, isFromPackage } from './ts-nodes.mts';
 
 type Names = Readonly<Record<string, string>>;
@@ -93,17 +94,16 @@ export function calleeName(call: TypeScript.CallExpression): string | undefined 
   return ts.isIdentifier(callee) ? callee.text : undefined;
 }
 
-function parsed(call: TypeScript.CallExpression): Binding | undefined {
+function parseOperands(call: TypeScript.CallExpression): ParseOperands | undefined {
   if (!PARSE_METHODS.has(calleeName(call))) {
     return undefined;
   }
-  const found = libraryCall(call);
-  if (found !== undefined) {
-    return { schema: call.arguments[0], source: transportSource(call.arguments[1]) };
+  if (libraryCall(call) !== undefined) {
+    return { schema: call.arguments[0], input: call.arguments[1] };
   }
   const callee = call.expression;
   return ts.isPropertyAccessExpression(callee)
-    ? { schema: callee.expression, source: transportSource(call.arguments[0]) }
+    ? { schema: callee.expression, input: call.arguments[0] }
     : undefined;
 }
 
@@ -138,7 +138,12 @@ function located(
 }
 
 export function callProblems(call: TypeScript.CallExpression, checker: Checker): Located[] {
-  return located(parsed(call) ?? honoValidator(call), checker, call);
+  const operands = parseOperands(call);
+  const binding =
+    operands === undefined
+      ? honoValidator(call)
+      : { schema: operands.schema, source: transportSource(operands.input) };
+  return [...located(binding, checker, call), ...castProblems(call, operands, checker)];
 }
 
 export function routeSchemaProblems(

@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs';
+import { javaCloneNoise } from '../../guards/clones/java-clones.mts';
 import {
   existingRoot,
   sourceFilesUnder,
@@ -84,14 +85,15 @@ export function readDuplicateFindings(
     reportFile = DUPLICATES_REPORT,
     format = 'java',
     projectRoot,
-    skip,
+    skip = () => false,
   }: Partial<Pick<DuplicateRead, 'reportFile' | 'projectRoot' | 'skip'>> & { format?: string } = {},
 ): Finding[] {
+  const isNoise = projectRoot === undefined ? () => false : javaCloneNoise(projectRoot);
   return duplicateFindings(withoutImportOnlyClones(readRuns(reportRoot, reportFile), format), {
     reportRoot,
     reportFile,
     projectRoot,
     syntax: format,
-    skip,
+    skip: (clone) => skip(clone) || isNoise(clone),
   });
 }
