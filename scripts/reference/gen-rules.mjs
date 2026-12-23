@@ -7,6 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ESLINT_REGISTRY_PART_FOLDERS, eslintRegistrySources } from './eslint-registry.mjs';
@@ -53,7 +54,7 @@ async function refreshRuff(ruff, { stderr, reference }) {
     );
   }
   const file = path.relative(repositoryRoot, fileURLToPath(RUFF_RULES_FILE));
-  writeFileSync(
+  await writeFile(
     RUFF_RULES_FILE,
     await formattedText(
       repositoryRoot,
@@ -72,7 +73,7 @@ async function refreshJvm({ reference }) {
   for (const tool of TOOL_TEXT_TOOLS) {
     const file = toolTextFile(tool);
     const snapshot = path.relative(repositoryRoot, fileURLToPath(file));
-    writeFileSync(
+    await writeFile(
       file,
       await formattedText(repositoryRoot, snapshot, JSON.stringify(liveToolText(tool))),
     );
