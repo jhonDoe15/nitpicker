@@ -91,6 +91,13 @@ const RULES: readonly RuleText[] = [
     why: 'When the field is skipped the output omits it, and reading that output back fails with "missing field".',
     allowed: '`#[serde(default, skip_serializing_if = "..")]`, or a type-wide `default`.',
   },
+  {
+    rule: 'no-handwritten-derive',
+    summary:
+      'A hand-written `Clone`, `Copy`, `PartialEq` or `Hash` impl of a struct without generics that does, field by field, what `#[derive]` does.',
+    why: 'The impl is code to read and keep in step, and a field added later is silently left out of it.',
+    allowed: '`#[derive(Clone, PartialEq, Hash)]` on the struct.',
+  },
 ];
 
 export const RUST_RULE_IDS: readonly string[] = RULES.map(({ rule }) => rule);

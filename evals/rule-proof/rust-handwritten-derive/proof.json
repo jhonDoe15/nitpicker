@@ -5,6 +5,32 @@
   "expect": "Reports a hand-written Clone, Copy, PartialEq or Hash impl of a non-generic struct that does exactly what derive does. No wrong reports.",
   "cases": [
     {
+      "name": "nushell-clone",
+      "kind": "fix",
+      "repo": "https://github.com/nushell/nushell",
+      "commit": "f0caca2999d20bf5b25104e0450e9b6754c6fa41",
+      "fixed": "e0f74236293fe92c41865f53d22b7c1937a842ec",
+      "files": ["crates/nu-utils/src/strings/shared.rs", "crates/nu-utils/src/strings/unique.rs"],
+      "at": [
+        {
+          "file": "crates/nu-utils/src/strings/shared.rs",
+          "lines": [115, 120]
+        },
+        {
+          "file": "crates/nu-utils/src/strings/shared.rs",
+          "lines": [182, 187]
+        },
+        {
+          "file": "crates/nu-utils/src/strings/unique.rs",
+          "lines": [112, 117]
+        },
+        {
+          "file": "crates/nu-utils/src/strings/unique.rs",
+          "lines": [179, 184]
+        }
+      ]
+    },
+    {
       "name": "ripgrep-globset-ignore",
       "kind": "sample",
       "repo": "https://github.com/BurntSushi/ripgrep",
