@@ -47,7 +47,7 @@ export function heldLine(finding: ReportEntry): string {
   const note =
     heldMessage === undefined
       ? `${oneLine(finding.message)} (allowed because base was ${base}; any increase fails)`
-      : textOf(heldMessage).replaceAll('{base}', base);
+      : textOf(heldMessage).replaceAll('{base}', () => base);
   return `${prefix} ${note}`;
 }
 

@@ -6,6 +6,8 @@ import { canonicalRule } from '../../shared/exceptions/rule-names.mts';
 import { RULE_IDS } from '../../shared/policy.mts';
 import type { ReportData } from '../../shared/values/findings.mts';
 
+const EXCEPTIONS = 'exceptions';
+
 type Listed = {
   readonly entry: unknown;
   readonly label: string;
@@ -33,8 +35,8 @@ function labeled(entries: unknown, name: string): Listed[] {
 
 function listedExceptions(config: unknown): Listed[] {
   return [
-    ...labeled(fieldOf(config, 'exceptions'), 'exceptions'),
-    ...labeled(fieldOf(fieldOf(config, 'python'), 'exceptions'), 'python.exceptions'),
+    ...labeled(fieldOf(config, EXCEPTIONS), EXCEPTIONS),
+    ...labeled(fieldOf(fieldOf(config, 'python'), EXCEPTIONS), 'python.exceptions'),
   ];
 }
 
@@ -64,7 +66,7 @@ function staleNote(lines: readonly string[]): string {
     return '';
   }
   const count = lines.length;
-  const noun = count === 1 ? 'exception' : 'exceptions';
+  const noun = count === 1 ? 'exception' : EXCEPTIONS;
   const pronoun = count === 1 ? 'it' : 'them';
   const listed = lines.map((line) => `  ${line}`).join('\n');
   return `Note: ${String(count)} ${noun} matching no file (not failing; remove or fix ${pronoun}):\n${listed}\n`;

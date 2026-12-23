@@ -123,15 +123,13 @@ function sampleFindings(): SpringFinding[] {
 }
 
 export function springConfigForms(): Map<string, SpringForm[]> {
-  const findings = sampleFindings();
+  const byRule = Map.groupBy(sampleFindings(), (finding) => finding.rule);
   return new Map(
     springRules.map((rule): [string, SpringForm[]] => {
-      const forms = findings
-        .filter((finding) => finding.rule === rule)
-        .map(({ identity, message }) => ({
-          label: labelOf(identity),
-          message: adviceOf(message),
-        }));
+      const forms = (byRule.get(rule) ?? []).map(({ identity, message }) => ({
+        label: labelOf(identity),
+        message: adviceOf(message),
+      }));
       if (forms.length === 0) {
         throw new Error(`The sample Spring project gives no finding of spring/${rule}`);
       }

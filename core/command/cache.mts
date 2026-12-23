@@ -72,14 +72,18 @@ function selectedAnalyzers(
       ? selectAnalyzers(configured, options.analyzerNames)
       : selectAnalyzerShard(configured, options.shardCount, options.shardIndex),
   );
-  if (selected.length === 0) throw new Error('No quality analyzers are configured.');
+  if (selected.length === 0) {
+    throw new Error('No quality analyzers are configured.');
+  }
   return selected;
 }
 
 function writableStore(projectRoot: string, cli: CacheCli): CacheStore {
   assertEnvironmentSettings(cli.environment);
   const { remote, warnings } = resolveCacheStore({ projectRoot, environment: cli.environment });
-  for (const warning of warnings) cli.stderr.write(`nitpicker: ${warning}\n`);
+  for (const warning of warnings) {
+    cli.stderr.write(`nitpicker: ${warning}\n`);
+  }
   if (remote === undefined) {
     throw troubleshootingError(
       'nitpicker cache publish requires NITPICKER_CACHE_URL',
@@ -101,15 +105,15 @@ function rejectUnsupportedOptions(commandArguments: readonly string[]): void {
   }
 }
 
-function validateCommand(arguments_: readonly string[]): void {
-  const [command, extra] = arguments_;
+function validateCommand(commandArguments: readonly string[]): void {
+  const [command, extra] = commandArguments;
   if (command === undefined) {
     throw new Error(CACHE_USAGE);
   }
   if (command !== 'publish') {
     const suggestion = didYouMean(command, ['publish'], '');
     throw new Error(
-      `Unknown cache command: ${arguments_.join(' ')}${suggestion === '' ? '.' : suggestion} ${CACHE_USAGE}`,
+      `Unknown cache command: ${commandArguments.join(' ')}${suggestion === '' ? '.' : suggestion} ${CACHE_USAGE}`,
     );
   }
   if (extra !== undefined) {
@@ -145,7 +149,9 @@ function writeOutcome({
     `Published ${String(analyzersPublished.length)} of ${String(selected.length)} base snapshots` +
       ` for ${result.commitSha}${result.published.length === 0 ? '' : `: ${result.published.join(', ')}`}\n`,
   );
-  for (const skipped of result.skipped) stdout.write(`Not published: ${skipped}\n`);
+  for (const skipped of result.skipped) {
+    stdout.write(`Not published: ${skipped}\n`);
+  }
   const help = troubleshootingSentence(TROUBLESHOOTING_ANCHORS.cachePublishFails);
   if (result.skipped.length > 0 && help !== undefined) {
     stdout.write(`${help}\n`);
@@ -181,7 +187,7 @@ function publishedAnalyzers(
   const detectedPolicy = publishHeadPolicy(config, projectRoot, {
     maven: cli.environment['NITPICKER_MAVEN'],
   });
-  const headPolicy: unknown = typescriptRuntime.withProjectTestFiles(detectedPolicy, {
+  const headPolicy = typescriptRuntime.withProjectTestFiles(detectedPolicy, {
     projectRoot,
     liveProjectRoot: projectRoot,
     analyzers: selectedAnalyzers(configuredAnalyzers(cli, config, detectedPolicy), options),

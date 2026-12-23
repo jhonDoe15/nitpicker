@@ -85,9 +85,9 @@ function findingFor({ file, test, message }: PrintedMessage, moduleRoot: string)
     rule: CONSOLE_RULE,
     path: moduleRoot,
     identity: `console:${hash(message)}`,
-    message: MESSAGE.replace('{output}', `"${message}" (${where})`).replace(
+    message: MESSAGE.replace('{output}', () => `"${message}" (${where})`).replace(
       '{exception}',
-      exceptionHint(CONSOLE_EXCEPTION_RULE, file),
+      () => exceptionHint(CONSOLE_EXCEPTION_RULE, file),
     ),
     classification: 'enforceable',
     ...consoleTokens(message),

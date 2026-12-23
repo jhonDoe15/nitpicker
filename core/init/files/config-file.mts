@@ -1,9 +1,8 @@
-import { withoutByteOrderMark } from '../../../shared/values/readers.mts';
 import { isDeepStrictEqual } from 'node:util';
 import { CONFIG_FILE_NAME, isPlainObject } from '../../../shared/config.mts';
 import { projectFileText } from '../support/inside-project.mts';
 import { type Placed, type Revision, placeFile } from './place-file.mts';
-import { fieldsOf } from '../../../shared/values/readers.mts';
+import { withoutByteOrderMark, fieldsOf } from '../../../shared/values/readers.mts';
 
 type Config = Readonly<Record<string, unknown>>;
 

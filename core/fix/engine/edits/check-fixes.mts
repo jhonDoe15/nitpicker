@@ -3,6 +3,7 @@ import { containedPath } from '../../tool-steps/paths/contained-path.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { checkRealPath } from './real-paths.mts';
 import type { Claim, RecipeEdit, LooseEdit, Snapshot } from '../../typed/edit-types.mts';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 type CheckSettings = {
   readonly projectRoot: string;
@@ -157,7 +158,7 @@ function claimsOf(edits: readonly LooseEdit[]): Map<string, Claim[]> {
   for (const edit of edits) {
     for (const name of pathsOf(edit)) {
       const key = textOf(name);
-      claims.set(key, [...(claims.get(key) ?? []), claimOf(edit)]);
+      addToGroup(claims, key, claimOf(edit));
     }
   }
   return claims;
@@ -170,6 +171,14 @@ function conflicts(
   return [...claims].some(([name, ranges]) =>
     ranges.some((range) => (taken.get(name) ?? []).some((other) => overlaps(range, other, false))),
   );
+}
+
+function take(taken: Map<string, Claim[]>, claims: ReadonlyMap<string, Claim[]>): void {
+  for (const [name, ranges] of claims) {
+    for (const range of ranges) {
+      addToGroup(taken, name, range);
+    }
+  }
 }
 
 function selfOverlapping(claims: ReadonlyMap<string, Claim[]>): boolean {
@@ -251,9 +260,7 @@ export function acceptFixes<Entry extends PlannedEntry>(
       skipped.push(entry);
       continue;
     }
-    for (const [name, ranges] of claims) {
-      taken.set(name, [...(taken.get(name) ?? []), ...ranges]);
-    }
+    take(taken, claims);
     accepted.push(entry);
   }
   return { accepted, skipped };

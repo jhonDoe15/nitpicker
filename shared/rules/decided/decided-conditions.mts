@@ -1,7 +1,7 @@
 import { decidedConditions } from './decided.mts';
 import { labelParts } from '../../near-duplicates/proof/inline.mts';
 import { predicateTable, withPredicates } from './predicate-reading/predicates.mts';
-import { getterTable, gettersOfFile } from './models/getters.mts';
+import { getterTable } from './models/getters.mts';
 import { modelledTree } from './models/annotate.mts';
 import { declaredTypes } from './models/types.mts';
 import { goTypedTree } from './widths/go-typed-tree.mts';
@@ -41,7 +41,7 @@ export function modelledUnit(unit: DecidedUnit, shared: SharedTables): FlowNode 
   const tree = present(unit.tree);
   const scope: ModelScope = {
     types: declaredTypes(tree),
-    getters: gettersOfFile(getters, unit.file),
+    getters: new Set(getters.get(unit.file)),
     owner: /^(?<owner>[\w$]+)\./u.exec(unit.name)?.groups?.['owner'],
     python: unit.file.endsWith('.py'),
     kotlin: unit.file.endsWith('.kt'),

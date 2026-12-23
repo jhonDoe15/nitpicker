@@ -1,4 +1,5 @@
 import { singleLine } from '../format/text.mts';
+import { truncated } from './markdown.mts';
 import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 
@@ -37,8 +38,7 @@ export function workflowCommand(
 }
 
 function limited(value: unknown, limit = MESSAGE_LIMIT): string {
-  const text = String(value).trim();
-  return text.length > limit ? `${text.slice(0, limit)}...` : text;
+  return truncated(String(value).trim(), limit);
 }
 
 function findingAnnotation(finding: ReportEntry, projectPrefix: string): string {

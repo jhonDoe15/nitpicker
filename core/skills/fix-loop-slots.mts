@@ -44,7 +44,7 @@ const SHARED_TAIL = [
 ] as const;
 
 function jvmTail(unit: string): readonly string[] {
-  return SHARED_TAIL.map((paragraph) => paragraph.replace('{unit}', unit));
+  return SHARED_TAIL.map((paragraph) => paragraph.replace('{unit}', () => unit));
 }
 
 const NODE_EXCEPTION_NOTE = 'A TypeScript compiler error has no entry; fix the type.';

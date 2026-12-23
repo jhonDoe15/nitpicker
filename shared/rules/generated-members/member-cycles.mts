@@ -1,4 +1,4 @@
-import { appendAll } from '../../lists/lists.mts';
+import { addToGroup, appendAll } from '../../lists/lists.mts';
 import { fieldOf, listOf, textOf } from '../../values/readers.mts';
 
 const MAX_CYCLE_CLASSES = 6;
@@ -44,7 +44,7 @@ function latest<E extends MemberEdgeShape>(edges: readonly E[]): E | undefined {
 function outgoing<E extends MemberEdgeShape>(edges: readonly E[]): Map<string, E[]> {
   const from = new Map<string, E[]>();
   for (const edge of edges) {
-    from.set(edge.from, [...(from.get(edge.from) ?? []), edge]);
+    addToGroup(from, edge.from, edge);
   }
   return from;
 }
@@ -83,11 +83,15 @@ function cyclesFrom<E extends MemberEdgeShape>(
       path: [edge],
       seen: new Set([start, edge.to]),
     }));
+  const closers = new Map<string, E[]>();
   for (const { path, seen } of pending) {
-    const next = from.get(path.at(-1)?.to ?? '') ?? [];
+    const node = path.at(-1)?.to ?? '';
+    const next = from.get(node) ?? [];
+    const closing = closers.get(node) ?? next.filter((edge) => edge.to === start);
+    closers.set(node, closing);
     appendAll(
       cycles,
-      next.filter((edge) => edge.to === start).map((edge) => [...path, edge]),
+      closing.map((edge) => [...path, edge]),
     );
     const open = next.filter((edge) => opens(edge, { path, seen, start, rank }));
     appendAll(
@@ -116,7 +120,7 @@ export function memberCycles<E extends MemberEdgeShape>(
     if (edge === undefined) {
       continue;
     }
-    const key = `${edge.file}\0${String(edge.line)}\0${edge.field}`;
+    const key = JSON.stringify([edge.file, edge.line, edge.field]);
     if (!closing.has(key)) {
       closing.set(key, { edge, cycle });
     }

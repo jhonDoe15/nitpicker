@@ -1,0 +1,58 @@
+{
+  "c5db240d4e28": {
+    "verdict": "true",
+    "reason": "run calls MyService.addObservation, which publishes an observation event that the @Async SendMailObservationListener handles on another thread with @EnableAsync on."
+  },
+  "e6161bfc7452": {
+    "verdict": "true",
+    "reason": "run calls MyService.addObservation, which publishes an observation event that the @Async AsyncObservationEventLoggerListener handles on another thread with @EnableAsync on."
+  },
+  "8dc896e96d1f": {
+    "verdict": "true",
+    "reason": "run calls MyService.publishObservation, which publishes an observation event that the @Async SendMailObservationListener handles on another thread with @EnableAsync on."
+  },
+  "b1dee8e10399": {
+    "verdict": "true",
+    "reason": "run calls MyService.publishObservation, which publishes an observation event that the @Async AsyncObservationEventLoggerListener handles on another thread with @EnableAsync on."
+  },
+  "15af1e53cd7a": {
+    "verdict": "true",
+    "reason": "run calls MyService.removeObservation, which publishes an observation event that the @Async SendMailObservationListener handles on another thread with @EnableAsync on."
+  },
+  "759ac00df805": {
+    "verdict": "true",
+    "reason": "run calls MyService.removeObservation, which publishes an observation event that the @Async AsyncObservationEventLoggerListener handles on another thread with @EnableAsync on."
+  },
+  "47d7c3cbacb0": {
+    "verdict": "true",
+    "reason": "The event published here is an ObservationEvent, which the @Async AsyncObservationEventLoggerListener handles on another thread with @EnableAsync on, and nothing waits for it."
+  },
+  "fdb8682f13c2": {
+    "verdict": "true",
+    "reason": "The event published here is an ObservationEvent, which the @Async SendMailObservationListener handles on another thread with @EnableAsync on, and nothing waits for it."
+  },
+  "3df8cd4d5a6c": {
+    "verdict": "true",
+    "reason": "The event published here is an ObservationEvent, which the @Async SendMailObservationListener handles on another thread with @EnableAsync on, and nothing waits for it."
+  },
+  "e5e85fde6f9e": {
+    "verdict": "true",
+    "reason": "The event published here is an ObservationEvent, which the @Async AsyncObservationEventLoggerListener handles on another thread with @EnableAsync on, and nothing waits for it."
+  },
+  "0e73823d8bf3": {
+    "verdict": "true",
+    "reason": "The event published here is an ObservationEvent, which the @Async SendMailObservationListener handles on another thread with @EnableAsync on, and nothing waits for it."
+  },
+  "58b95305b702": {
+    "verdict": "true",
+    "reason": "The event published here is an ObservationEvent, which the @Async AsyncObservationEventLoggerListener handles on another thread with @EnableAsync on, and nothing waits for it."
+  },
+  "2ffbdeeb7659": {
+    "verdict": "true",
+    "reason": "The event published here is an ObservationEvent, which the @Async AsyncObservationEventLoggerListener handles on another thread with @EnableAsync on, and nothing waits for it."
+  },
+  "869c2169b153": {
+    "verdict": "true",
+    "reason": "The event published here is an ObservationEvent, which the @Async SendMailObservationListener handles on another thread with @EnableAsync on, and nothing waits for it."
+  }
+}
