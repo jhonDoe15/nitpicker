@@ -7,7 +7,7 @@ mod typescript;
 use crate::engine::finding::Finding;
 use crate::engine::report::{self, Reason};
 use crate::engine::source::SourceFile;
-use crate::engine::{self, FileRule, Language};
+use crate::engine::{self, Language};
 use facts::Owner;
 use rayon::prelude::*;
 use serde::Serialize;
@@ -16,34 +16,6 @@ use std::path::Path;
 
 const PASS: &str = "state";
 const LANGUAGES: &[&str] = &["java", "rust", "typescript"];
-
-pub struct JavaProbe;
-
-impl FileRule for JavaProbe {
-    fn id(&self) -> &'static str {
-        "_StateWrites"
-    }
-
-    fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
-        for owner in java::of(file).into_iter().map(paths::owner) {
-            let closed = |name: &str| owner.fields.iter().any(|field| field.name == name && field.open.is_none());
-            for write in owner.writes.iter().filter(|write| closed(&write.field)) {
-                let method = &owner.methods[write.method].name;
-                out.push(Finding {
-                    file: file.path.clone(),
-                    line: write.line,
-                    column: 1,
-                    rule: self.id().to_string(),
-                    message: format!("{}.{} is written in {method}", owner.name, write.field),
-                    symbol: None,
-                    priority: None,
-                    arguments: None,
-                    end: None,
-                });
-            }
-        }
-    }
-}
 
 #[derive(Serialize)]
 struct FileState {
@@ -105,6 +77,27 @@ fn read_typescript(project: &Path, relative: &str) -> Result<FileState, Value> {
     }
 }
 
+fn finding(file: &str, line: usize, message: String) -> Finding {
+    let rule = "state/write".to_string();
+    let file = file.into();
+    Finding { file, line, column: 1, rule, message, symbol: None, priority: None, arguments: None, end: None }
+}
+
+fn findings(states: &[FileState]) -> Vec<Finding> {
+    let mut found = Vec::new();
+    for state in states {
+        for owner in &state.owners {
+            let closed = |name: &str| owner.fields.iter().any(|field| field.name == name && field.open.is_none());
+            for write in owner.writes.iter().filter(|write| closed(&write.field)) {
+                let method = &owner.methods[write.method].name;
+                let message = format!("{}.{} is written in {method}", owner.name, write.field);
+                found.push(finding(&state.file, write.line, message));
+            }
+        }
+    }
+    found
+}
+
 fn usage(reason: &str) -> ! {
     engine::stop::stop(2, &format!("nitpicker-engine {PASS}: {reason}"))
 }
@@ -112,11 +105,13 @@ fn usage(reason: &str) -> ! {
 pub fn run(args: &[String]) {
     let mut arguments = crate::cli::Args::new(PASS, args);
     let (mut out, mut project, mut files, mut language) = (None, None, None, None);
+    let mut probed = false;
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--out" => out = Some(arguments.value("--out")),
             "--project" => project = Some(arguments.value("--project")),
             "--files" => files = Some(arguments.value("--files")),
+            "--findings" => probed = true,
             "--language" => language = Some(arguments.value("--language")),
             _ => arguments.unknown(&argument),
         }
@@ -145,6 +140,11 @@ pub fn run(args: &[String]) {
             Err(hand_back) => hand_backs.push(hand_back),
         }
     }
-    let output = report::facts(PASS, hand_backs, json!({ "language": language, "files": states }));
+    let body = if probed {
+        json!({ "findings": findings(&states) })
+    } else {
+        json!({ "language": language, "files": states })
+    };
+    let output = report::facts(PASS, hand_backs, body);
     crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
 }

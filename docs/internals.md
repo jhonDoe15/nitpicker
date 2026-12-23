@@ -929,6 +929,31 @@ A helper is followed with the arguments of the call that reached it, so the same
 - Only a helper whose body is one expression is matched inline, and not one with an assignment, a lambda, `await` or `yield`, or one that is `async` or a generator. A match needs every parameter bound. `pure` says the argument can be passed ahead of the body: a name or literal, or a read without calls that the body evaluates unconditionally and before any call. `ordered` says each parameter is read once in declaration order, `fits` that the argument's written type equals the parameter's (`null` when either is not written), and `callers` how many other files call the helper. A finding needs `yes`, every argument `pure`, no `fits` of `false` and two callers.
 - `evals/rule-proof/helper-index/oracle.mts <project> <list> <facts>` checks a TypeScript index against the TypeScript compiler: equal bodies it did not group, and suggested imports that do not compile.
 
+## Engine leftover work (`engine/src/typescript/rules/starts/`)
+
+What a TypeScript or JavaScript call leaves running when it returns, on the compiler's trees. A rule asks
+`starts::at` about a call or `starts::left_running` about a function and gets starts: `via` (`promise`, `callback`,
+`timer`, `listener`), `waited` (a field or a timer's handle keeps it), the `task` that runs apart, the `site` and the
+call `path`. A function that returns or passes on a promise leaves it to whoever holds it. Of several
+implementations only the kinds of start every one of them makes count.
+
+`typescript-lint --rules _LeftoverWork` lists every start; no run includes it unless named. The optional setting
+`_LeftoverWork.tests=<listing>` names the test sources, whose classes are not taken as implementations; without
+it a file is a test source when its path says so. `evals/rule-proof/leftover-async-work-typescript/oracle.mts`
+(`node oracle.mts <project> <engine> <tsc>`) compares the direct starts with `no-floating-promises`.
+
+Known limits:
+
+- A promise is a value of the built-in `Promise`, also inside a union, an intersection or a type parameter. Other
+  thenables, a subclass or a `then` chain that returns one are not starts.
+- A local assigned after its declaration and never read is taken as handed on.
+- `new` follows only a constructor the named class writes: not an inherited one, `super()` or field initializers.
+- Generator bodies, getters, tagged templates and overrides of a method the named class has are not followed.
+- Callbacks of array iteration are read as part of the caller; what a timer's or listener's task leaves running is
+  not added to the caller. A method named like a runner (`map`, `request`, `using`) is taken to run its callback.
+- Unreachable code is read like any other, and `off` does not remove a listener.
+- A path longer than 8 calls keeps its first 7 and its last.
+
 ## TypeScript preset (`languages/typescript/`)
 
 - **Typed call tsconfig.** `runTypedCheckParts` (`languages/typescript/adapters/typed-engine/typed-checks.mts`) writes each project's tsconfig into the call's temporary folder with one entry per line. The compiler's `rootDir` defaults to that folder, so every file of the package gets a "not under 'rootDir'" program diagnostic, and its related information quotes the tsconfig line that lists the file: written on one line, that line is the whole tsconfig, and the program diagnostics the engine asks for when it opens the project grew to 12 MB on a 260-file package (#4410).

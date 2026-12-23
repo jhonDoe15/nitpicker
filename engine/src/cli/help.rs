@@ -143,7 +143,7 @@ nitpicker-engine context --language java|rust|typescript --out <file> --project 
 nitpicker-engine helpers --language java|rust|typescript --out <file> --project <folder> --files <list>
   [--modules <file>] [--ask <file>] [--findings]"),
     internal("state", "where state is written: per type, its fields, every write and the writes that run together", "\
-nitpicker-engine state --language java|rust|typescript --out <file> --project <folder> --files <list>"),
+nitpicker-engine state --language java|rust|typescript --out <file> --project <folder> --files <list> [--findings]"),
     internal("stated-values", "formats and value lists written more than once across files", "\
 nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
