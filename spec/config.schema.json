@@ -1671,7 +1671,9 @@
                     "foreign-state-decision",
                     "shallow-module",
                     "parallel-modules",
-                    "repeated-key-table"
+                    "repeated-key-table",
+                    "repeated-format",
+                    "restated-list"
                   ]
                 }
               }
@@ -1928,7 +1930,9 @@
                     "foreign-state-decision",
                     "shallow-module",
                     "parallel-modules",
-                    "repeated-key-table"
+                    "repeated-key-table",
+                    "repeated-format",
+                    "restated-list"
                   ]
                 }
               }
@@ -3746,7 +3750,11 @@
         "facts/parallel-modules",
         "repeated-key-table",
         "structure/repeated-key-table",
-        "facts/repeated-key-table"
+        "facts/repeated-key-table",
+        "repeated-format",
+        "structure/repeated-format",
+        "restated-list",
+        "structure/restated-list"
       ]
     }
   }

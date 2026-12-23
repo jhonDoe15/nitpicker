@@ -232,6 +232,16 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'One module written again for each case, with reordered statements or renamed helpers, drifts copy by copy, and the near-duplicate check, which compares one pair of functions at a time, does not see the family.',
     'Keep one module with the shared parts, and pass it the parts that differ.',
   ],
+  'repeated-format': [
+    'One regex with the same pattern and flags written in two or more production files of one package, when the pattern states a format.',
+    'A format written twice drifts: one copy learns a new case and the other does not.',
+    'Define the regex once and import it. Share the source text of a global or sticky JavaScript regex, not one instance.',
+  ],
+  'restated-list': [
+    'A TypeScript union that writes out the strings of a constant array, `Set` or string enum, or a Java string list that writes out the constants of an enum, when one file can see the other.',
+    'A value added to one of the two is silently missing from the other.',
+    'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
+  ],
   'repeated-key-table': [
     'A top-level constant object literal, or an object literal directly inside one, whose values are all of one kind and whose keys are all but one or two of a key set that the tables of four or more other modules spell out in full.',
     'A closed set of names kept by hand as the keys of many tables means every new name has to be added to each table, and a missed one fails without an error.',

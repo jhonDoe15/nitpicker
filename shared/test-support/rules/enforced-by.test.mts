@@ -39,8 +39,20 @@ const RUST_STRUCTURE_NOT_RUN = Object.fromEntries(
     'inheritance-depth-limit',
   ].map((rule) => [rule, RUST_FILE_LIMITS_ONLY]),
 );
+const NO_UNION_OR_ENUM_READ = {
+  file: 'engine/src/stated/trees.rs',
+  evidence: /fn rust_node\(/u,
+};
+const UNIONS_ONLY_IN_TYPESCRIPT = {
+  file: 'engine/src/stated/typescript.rs',
+  evidence: /fn visit_ts_type_alias_declaration/u,
+};
+const KOTLIN_FILES_NOT_READ = {
+  file: 'languages/java/adapters/reuse/jvm-reuse-facts.mts',
+  evidence: /kotlin \? \[\] : facts\.modules/u,
+};
 const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
-  rust: RUST_STRUCTURE_NOT_RUN,
+  rust: { ...RUST_STRUCTURE_NOT_RUN, 'restated-list': NO_UNION_OR_ENUM_READ },
   typescript: { 'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE },
   java: {
     'public-alternative-bypass': {
@@ -50,6 +62,8 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'type-only-production-dependency': JVM_RUNTIME_EDGES_ONLY,
   },
   kotlin: {
+    'repeated-format': KOTLIN_FILES_NOT_READ,
+    'restated-list': KOTLIN_FILES_NOT_READ,
     'type-only-production-dependency': JVM_RUNTIME_EDGES_ONLY,
   },
   go: {
@@ -68,6 +82,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     },
   },
   javascript: {
+    'restated-list': UNIONS_ONLY_IN_TYPESCRIPT,
     'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE,
     'unused-prop': {
       file: 'languages/typescript/preset/unused-api/analyze.mts',

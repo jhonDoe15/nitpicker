@@ -76,6 +76,8 @@
   "structure/near-duplicate": ["maintainability"],
   "structure/new-icon-asset": ["maintainability"],
   "structure/parallel-modules": ["maintainability"],
+  "structure/repeated-format": ["maintainability"],
+  "structure/restated-list": ["maintainability"],
   "structure/protocol-contract": ["reliability"],
   "structure/redefined-library-component": ["maintainability"],
   "structure/repeated-key-table": ["maintainability", "bug"],
