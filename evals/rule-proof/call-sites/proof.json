@@ -26,7 +26,9 @@
       "repo": "https://github.com/jhonDoe15/nitpicker",
       "commit": "ff17391305d1d9f6f042bd09d6c938b5a5c037cd",
       "files": ["core", "shared", "languages"],
-      "at": [{ "file": "languages/java/builds/errorprone/options/runner-levels.mts", "lines": [43, 43] }]
+      "at": [
+        { "file": "languages/java/builds/errorprone/options/runner-levels.mts", "lines": [43, 43] }
+      ]
     }
   ]
 }

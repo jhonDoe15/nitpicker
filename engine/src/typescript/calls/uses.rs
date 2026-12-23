@@ -1,7 +1,8 @@
 use super::sites::{IMPORTED, Site};
 use crate::context::calls::{Catch, Use};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{BinaryOperator, BindingPattern, CallExpression, Expression, LogicalOperator};
+use oxc_ast::ast::{ArrowFunctionBody, BinaryOperator, BindingPattern, CallExpression, Expression};
+use oxc_ast::ast::{LogicalOperator, UnaryOperator};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::GetSpan;
 
@@ -17,6 +18,23 @@ pub fn of(site: &Site, call: NodeId) -> (Vec<Use>, Option<Catch>) {
     (walk.uses, walk.catch)
 }
 
+fn written(site: &Site, child: NodeId, parent: NodeId) -> bool {
+    let span = site.kind(child).span();
+    match site.kind(parent) {
+        AstKind::AssignmentExpression(assignment) => assignment.left.span() == span,
+        AstKind::ForOfStatement(statement) => statement.left.span() == span,
+        AstKind::ForInStatement(statement) => statement.left.span() == span,
+        AstKind::UnaryExpression(unary) => unary.operator == UnaryOperator::Delete,
+        AstKind::UpdateExpression(_)
+        | AstKind::ArrayAssignmentTarget(_)
+        | AstKind::ObjectAssignmentTarget(_)
+        | AstKind::AssignmentTargetRest(_)
+        | AstKind::AssignmentTargetWithDefault(_)
+        | AstKind::AssignmentTargetPropertyProperty(_) => true,
+        _ => false,
+    }
+}
+
 fn property_name(site: &Site, span: oxc_span::Span) -> String {
     site.file.slice(span.start, span.end).trim_matches(['\'', '"']).to_string()
 }
@@ -26,17 +44,20 @@ fn constants<'a>(site: &Site<'_, 'a>, call: &CallExpression<'a>) -> Vec<Option<S
 }
 
 fn handler<'a>(site: &Site<'_, 'a>, call: &CallExpression<'a>) -> Catch {
-    let mut caught = Catch { only: true, other: true, ..Catch::default() };
+    let caught = Catch { only: true, other: true, ..Catch::default() };
     let Some(Expression::ArrowFunctionExpression(arrow)) =
         call.arguments.first().and_then(|argument| argument.as_expression())
     else {
         return caught;
     };
     if let Some(body) = arrow.body.as_expression() {
-        caught.substitute = site.substitute(body);
-        caught.other = caught.substitute.is_none();
+        let substitute = site.substitute(body);
+        return Catch { only: true, other: substitute.is_none(), substitute, rethrows: false };
     }
-    caught
+    match &arrow.body {
+        ArrowFunctionBody::FunctionBody(body) => site.handler(&body.statements, true),
+        _ => caught,
+    }
 }
 
 impl Walk {
@@ -117,16 +138,14 @@ impl Walk {
         match site.kind(parent) {
             AstKind::CallExpression(call) if call.callee.span() == site.kind(child).span() => {
                 if name == "catch" {
-                    self.catch = Some(handler(site, call));
+                    self.catch.get_or_insert_with(|| handler(site, call));
                     self.value(site, parent);
                 } else {
                     let constants = constants(site, call);
                     self.uses.push(Use::Method { name: name.to_string(), constants });
                 }
             }
-            AstKind::AssignmentExpression(assignment) if assignment.left.span() == site.kind(child).span() => {
-                self.uses.push(Use::Opaque);
-            }
+            _ if written(site, child, parent) => self.uses.push(Use::Opaque),
             _ => self.uses.push(Use::Field { name: name.to_string() }),
         }
     }
@@ -160,7 +179,7 @@ impl Walk {
             self.uses.push(Use::Opaque);
             return;
         };
-        if arguments[position].as_expression().is_none() {
+        if arguments[..=position].iter().any(|argument| argument.as_expression().is_none()) {
             self.uses.push(Use::Opaque);
             return;
         }
@@ -181,7 +200,19 @@ impl Walk {
                     into = named.imported.name().to_string();
                     file = import.source.value.as_str().map(|source| format!("{IMPORTED}{source}"));
                 }
-                (AstKind::Function(_) | AstKind::VariableDeclarator(_), _) => file = Some(site.relative.to_string()),
+                (AstKind::ImportDefaultSpecifier(_), AstKind::ImportDeclaration(import)) => {
+                    into = "default".to_string();
+                    file = import.source.value.as_str().map(|source| format!("{IMPORTED}{source}"));
+                }
+                (AstKind::Function(_), _) => file = Some(site.relative.to_string()),
+                (AstKind::VariableDeclarator(declarator), _)
+                    if matches!(
+                        declarator.init.as_ref().map(Expression::get_inner_expression),
+                        Some(Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_))
+                    ) =>
+                {
+                    file = Some(site.relative.to_string());
+                }
                 _ => {}
             }
         }

@@ -1,12 +1,16 @@
+mod exports;
+mod settle;
+
 use super::Request;
 use super::scan::{Found, Import, Scanned};
-use super::resolve::{Project, Target, package_of};
 use crate::context::calls::{Call, Facts, LibraryCall};
+use crate::typescript::context::module::Export;
+use exports::{Project, Target, package_of};
 use std::collections::{HashMap, HashSet};
 
 struct Verdicts {
     reasons: HashMap<(usize, usize), &'static str>,
-    names: HashMap<String, &'static str>,
+    names: HashSet<String>,
 }
 
 impl Verdicts {
@@ -28,7 +32,7 @@ fn import(
     if let (Target::Project(targets), Some(name)) = (&target, imported)
         && let Some(whole) = targets.iter().find_map(|at| project.namespace(*at, name))
     {
-        target = Target::Project(whole);
+        target = Target::Project(whole.clone());
         imported = None;
     }
     for (member, used) in &found.uses {
@@ -45,11 +49,15 @@ fn import(
                 library.push(LibraryCall { package, member, constructs: *constructs, call });
             }
             (Target::Library, _) => {}
-            (Target::Unknown, _) => {
-                if let Some(name) = name.or_else(|| found.imported.clone()) {
-                    verdicts.names.insert(name, "imported by a path that does not resolve");
+            (Target::Unknown, _) => match name.or_else(|| found.imported.clone()) {
+                Some(name) if name == "default" => {
+                    verdicts.names.insert(default_of(&found.source));
                 }
-            }
+                Some(name) => {
+                    verdicts.names.insert(name);
+                }
+                None => {}
+            },
             (Target::Project(targets), used) => {
                 let function = name.as_ref().and_then(|name| targets.iter().find_map(|at| project.function(*at, name)));
                 match (function, used) {
@@ -65,7 +73,14 @@ fn import(
                             verdicts.refuse(function, "its module is used as a whole");
                         }
                     }
-                    (None, _) => {}
+                    (None, _) => {
+                        let inner = member.as_ref().and_then(|member| {
+                            targets.iter().find_map(|at| project.namespace(*at, member))
+                        });
+                        for function in inner.into_iter().flatten().flat_map(|at| project.all_shown(*at)) {
+                            verdicts.refuse(function, "its module is used as a whole");
+                        }
+                    }
                 }
             }
         }
@@ -87,34 +102,67 @@ fn mentions(text: &str, name: &str) -> bool {
     })
 }
 
+fn stem(path: &str) -> &str {
+    let mut parts = path.rsplit('/');
+    let name = parts.next().unwrap_or_default();
+    let name = name.split('.').next().unwrap_or_default();
+    if name == "index" { parts.next().unwrap_or(name) } else { name }
+}
+
+fn default_of(source: &str) -> String {
+    format!("default:{}", stem(source))
+}
+
+fn unresolved(project: &Project, verdicts: &mut Verdicts) {
+    let mut refused = Vec::new();
+    for at in 0..project.files.len() {
+        for export in &project.files[at].exports {
+            let Export::Local { exported, .. } = export else { continue };
+            let key = if exported == "default" { default_of(&project.files[at].file) } else { exported.clone() };
+            if verdicts.names.contains(&key) {
+                refused.extend(project.function(at, exported));
+            }
+        }
+    }
+    for function in refused {
+        verdicts.refuse(function, "imported by a path that does not resolve");
+    }
+}
+
+fn refusals(project: &Project, request: &Request, verdicts: &mut Verdicts) {
+    for (from, file) in project.files.iter().enumerate() {
+        for source in &file.loaded {
+            let targets = match project.target(from, source) {
+                _ if source.contains('*') => project.under(from, source),
+                Target::Project(targets) => targets,
+                _ => Vec::new(),
+            };
+            for function in targets.iter().flat_map(|at| project.all_shown(*at)) {
+                verdicts.refuse(function, "its module is used as a whole");
+            }
+        }
+    }
+    let published = request.packages.iter().flat_map(|package| &package.entries);
+    let called = request.entries.iter().map(|entry| (entry, "called by a framework or tool"));
+    for (entry, reason) in published.map(|entry| (entry, "published")).chain(called) {
+        for function in project.at.get(entry.as_str()).into_iter().flat_map(|at| project.all_shown(*at)) {
+            verdicts.refuse(function, reason);
+        }
+    }
+    unresolved(project, verdicts);
+}
+
 pub fn facts(request: &Request, files: Vec<Scanned>, lost: &[(String, String)]) -> Facts {
-    let at = files.iter().enumerate().map(|(at, file)| (file.file.as_str(), at)).collect();
-    let project = Project { request, files: &files, at };
-    let mut verdicts = Verdicts { reasons: HashMap::new(), names: HashMap::new() };
+    let project = Project::new(request, &files);
+    let mut verdicts = Verdicts { reasons: HashMap::new(), names: HashSet::new() };
     let mut calls: HashMap<(usize, usize), Vec<Call>> = HashMap::new();
     let mut library = Vec::new();
     for (from, file) in files.iter().enumerate() {
         for found in &file.imports {
             import(&project, from, found, &mut verdicts, &mut calls, &mut library);
         }
-        for source in &file.loaded {
-            if let Target::Project(targets) = project.target(from, source) {
-                for function in targets.iter().flat_map(|at| project.all_shown(*at)) {
-                    verdicts.refuse(function, "its module is used as a whole");
-                }
-            }
-        }
     }
-    for entry in request.packages.iter().flat_map(|package| &package.entries) {
-        for function in project.at.get(entry.as_str()).into_iter().flat_map(|at| project.all_shown(*at)) {
-            verdicts.refuse(function, "published");
-        }
-    }
-    for entry in &request.entries {
-        for function in project.at.get(entry.as_str()).into_iter().flat_map(|at| project.all_shown(*at)) {
-            verdicts.refuse(function, "called by a framework or tool");
-        }
-    }
+    refusals(&project, request, &mut verdicts);
     let exported: HashSet<(usize, usize)> = (0..files.len()).flat_map(|file| project.all_shown(file)).collect();
     let mut functions = Vec::new();
     for (from, file) in files.iter().enumerate() {
@@ -125,20 +173,20 @@ pub fn facts(request: &Request, files: Vec<Scanned>, lost: &[(String, String)]) 
             function.calls.extend(calls.remove(&key).unwrap_or_default());
             function.calls.sort_by(|left, right| (&left.file, left.line).cmp(&(&right.file, right.line)));
             function.exported = exported.contains(&key);
+            if function.asynchronous {
+                function.calls.iter_mut().filter(|call| !call.awaited).for_each(|call| call.catch = None);
+            }
             let top = file.top.get(&function.name) == Some(&position);
             let open = verdicts.reasons.get(&key).copied().or_else(|| {
-                let named = function.exported.then(|| verdicts.names.get(&function.name).copied()).flatten();
-                named.or_else(|| {
-                    if top && file.script {
-                        Some("declared in a file that is not a module")
-                    } else if function.exported && lost.iter().any(|(_, text)| mentions(text, &function.name)) {
-                        Some("named by a file that was not read")
-                    } else if function.exported && !function.calls.is_empty() && function.calls.iter().all(|c| c.test) {
-                        Some("only tests call it")
-                    } else {
-                        None
-                    }
-                })
+                if top && file.script {
+                    Some("declared in a file that is not a module")
+                } else if function.exported && lost.iter().any(|(_, text)| mentions(text, &function.name)) {
+                    Some("named by a file that was not read")
+                } else if function.exported && !function.calls.is_empty() && function.calls.iter().all(|c| c.test) {
+                    Some("only tests call it")
+                } else {
+                    None
+                }
             });
             function.incomplete = function.incomplete.take().or_else(|| open.map(str::to_string));
             functions.push(function);

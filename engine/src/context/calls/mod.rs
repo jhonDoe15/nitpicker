@@ -41,6 +41,7 @@ pub struct Call {
     pub args: Vec<Argument>,
     pub uses: Vec<Use>,
     pub catch: Option<Catch>,
+    pub awaited: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -66,6 +67,7 @@ pub struct Function {
     pub exported: bool,
     pub params: Vec<Parameter>,
     pub return_type: Option<ReturnType>,
+    pub asynchronous: bool,
     pub incomplete: Option<String>,
     pub calls: Vec<Call>,
 }

@@ -187,7 +187,8 @@ fn keeps_published_framework_and_test_only_functions_open() {
 
 #[test]
 fn lists_library_calls_with_the_member_reached() {
-    let facts = facts(&[(
+    let manifest = ("package.json", r#"{ "dependencies": { "axios": "1" } }"#);
+    let facts = facts(&[manifest, (
         "src/http.ts",
         "import axios from 'axios';\n\
          import { readFile } from 'node:fs/promises';\n\
@@ -235,4 +236,9 @@ fn counts_references_through_types_and_namespace_re_exports() {
     let found = facts(&[shared, barrel, through]);
     assert_eq!(function(&found, "f")["incomplete"], Value::Null);
     assert_eq!(function(&found, "f")["calls"].as_array().expect("calls").len(), 1);
+    let passed_on = ("src/index.ts", "import g from './g';\nexport default g;\n");
+    let declared = ("src/g.ts", "export default function g() {}\n");
+    let user = ("src/u.ts", "import h from './index';\nh();\n");
+    let found = facts(&[declared, passed_on, user]);
+    assert_eq!(function(&found, "g")["calls"].as_array().expect("calls").len(), 1);
 }

@@ -1,5 +1,4 @@
 mod link;
-mod resolve;
 mod scan;
 mod sites;
 mod uses;

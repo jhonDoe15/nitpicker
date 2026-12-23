@@ -13,7 +13,7 @@ type Fact = {
 
 const [project = '.', listFile = '', factsFile = ''] = process.argv.slice(2);
 const root = path.resolve(project);
-const files = readFileSync(listFile, 'utf8').split('\n').filter(Boolean);
+const files = readFileSync(listFile, 'utf8').split(/\r?\n/u).filter(Boolean);
 const facts = (JSON.parse(readFileSync(factsFile, 'utf8')) as { functions: Fact[] }).functions;
 const config = ts.readConfigFile(path.join(root, 'tsconfig.json'), (file) => ts.sys.readFile(file));
 const own = ts.parseJsonConfigFileContent(config.config ?? {}, ts.sys, root).options;
@@ -53,11 +53,11 @@ function factOf(declaration: ts.Declaration): Fact | undefined {
     return undefined;
   }
   const name = ts.getNameOfDeclaration(declaration);
-  if (name === undefined || !ts.isIdentifier(name)) {
+  if (name !== undefined && !ts.isIdentifier(name)) {
     return undefined;
   }
-  const key = `${nameOf(declaration.getSourceFile())}:${String(lineOf(name))}:${name.text}`;
-  return complete.get(key);
+  const file = nameOf(declaration.getSourceFile());
+  return complete.get(`${file}:${String(lineOf(name ?? declaration))}:${name?.text ?? 'default'}`);
 }
 
 function symbolOf(node: ts.Identifier): ts.Symbol | undefined {
@@ -126,7 +126,9 @@ for (const source of program.getSourceFiles()) {
   }
 }
 
-const unconfirmed = [...complete].filter(([key, fact]) => fact.calls.length > 0 && !matched.has(key));
+const unconfirmed = [...complete].filter(
+  ([key, fact]) => fact.calls.length > 0 && !matched.has(key),
+);
 console.log(
   JSON.stringify(
     {
@@ -141,4 +143,4 @@ console.log(
     2,
   ),
 );
-process.exitCode = missed.length === 0 ? 0 : 1;
+process.exitCode = missed.length === 0 && unconfirmed.length === 0 && references > 0 ? 0 : 1;
