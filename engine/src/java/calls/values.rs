@@ -1,9 +1,11 @@
 use super::sites::Site;
 use crate::context::calls::Argument;
-use crate::engine::source::named_children;
+use crate::engine::source::{named_children, parent};
 use crate::java::fields::Fields;
 use crate::java::types::constant::Constant;
-use crate::java::types::expr::unwrap;
+use crate::java::types::expr::{Binding, Receiver, unwrap};
+use crate::java::types::index::simple_name;
+use crate::java::types::model::flag;
 use tree_sitter::Node;
 
 pub fn listed(arguments: Node) -> Vec<Node> {
@@ -43,13 +45,40 @@ fn enum_constant(site: &Site, expression: Node) -> Option<String> {
         "identifier" => text,
         _ => return None,
     };
-    let owner = site.resolver.type_of(expression)?.name();
+    let owner = match expression.kind() {
+        "identifier" => match site.resolver.binding(expression, last)? {
+            Binding::Field(_, info, _) => info.name.clone(),
+            Binding::Local(_) => return None,
+        },
+        _ => match site.resolver.receiver(expression.field("object")?)? {
+            Receiver::Static(owner) => owner,
+            Receiver::Value(_) => return None,
+        },
+    };
     let info = site.project.index.get(&owner)?;
-    let field = info.fields.iter().find(|field| field.name == last)?;
-    info.enum_constants?;
-    (field.kind.name() == owner).then(|| {
-        let simple = owner.rsplit('.').next().unwrap_or_default();
-        format!("{simple}.{last}")
+    let listed = info.fields.iter().any(|field| field.name == last && field.flags & flag::ENUM != 0)
+        || site.table.enum_constant(&owner, last);
+    listed.then(|| format!("{}.{last}", simple_name(&owner)))
+}
+
+fn pattern_named(site: &Site, usage: Node) -> bool {
+    if usage.kind() != "identifier" {
+        return false;
+    }
+    let mut member = usage;
+    while let Some(above) = parent(member) {
+        member = above;
+        if matches!(member.kind(), "method_declaration" | "constructor_declaration") {
+            break;
+        }
+    }
+    let name = site.unit.file.text_of(usage);
+    site.identifiers(member, name).into_iter().any(|node| {
+        parent(node).is_some_and(|above| match above.kind() {
+            "type_pattern" | "record_pattern_component" => true,
+            "instanceof_expression" => above.field("name").is_some_and(|found| found.id() == node.id()),
+            _ => false,
+        })
     })
 }
 
@@ -57,6 +86,9 @@ pub fn constant(site: &Site, expression: Node) -> Option<String> {
     let expression = unwrap(expression);
     if LITERALS.contains(&expression.kind()) {
         return Some(site.unit.file.text_of(expression).to_string());
+    }
+    if pattern_named(site, expression) {
+        return None;
     }
     if let Some(text) = site.resolver.constant_string(expression) {
         return Some(format!("{text:?}"));

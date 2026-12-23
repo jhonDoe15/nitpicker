@@ -12,7 +12,9 @@ use crate::java::types::project::JavaProject;
 use crate::java::types::scope::FileScope;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
+
+const PASS: &str = "call-sites";
 
 pub struct Request<'a> {
     pub project: &'a Path,
@@ -37,25 +39,31 @@ struct Read {
     broken: Vec<(String, String)>,
 }
 
+fn lossy(path: &Path) -> String {
+    String::from_utf8_lossy(&crate::cli::args::read_bytes(&path.to_string_lossy())).into_owned()
+}
+
+fn unit(request: &Request, tests: &HashSet<&str>, relative: &str) -> Option<Unit> {
+    let java = crate::java::Java;
+    let parsed = crate::engine::runner::parse_in(&request.project.join(relative), &java, request.options.encoding)
+        .filter(|file| crate::engine::guard::within_limit(&file.tree))
+        .filter(|file| !java.broken(file));
+    parsed.map(|file| Unit {
+        relative: relative.to_string(),
+        scope: FileScope::of(&file),
+        test: tests.contains(relative),
+        file,
+    })
+}
+
 fn read(request: &Request) -> Read {
     let tests: HashSet<&str> = request.tests.iter().map(String::as_str).collect();
     let read: Vec<Result<Unit, (String, String)>> = request
         .files
         .par_iter()
         .map(|relative| {
-            let path: PathBuf = request.project.join(relative);
-            let java = crate::java::Java;
-            let parsed = crate::engine::runner::parse_in(&path, &java, request.options.encoding)
-                .filter(|file| crate::engine::guard::within_limit(&file.tree));
-            match parsed {
-                Some(file) if !java.broken(&file) => Ok(Unit {
-                    relative: relative.clone(),
-                    scope: FileScope::of(&file),
-                    test: tests.contains(relative.as_str()),
-                    file,
-                }),
-                _ => Err((relative.clone(), std::fs::read_to_string(&path).unwrap_or_default())),
-            }
+            let parsed = crate::engine::guard::file(PASS, relative, || unit(request, &tests, relative));
+            parsed.ok().flatten().ok_or_else(|| (relative.clone(), lossy(&request.project.join(relative))))
         })
         .collect();
     let (mut units, mut broken) = (Vec::new(), Vec::new());
@@ -74,18 +82,28 @@ pub fn words(text: &str) -> impl Iterator<Item = &str> {
 }
 
 pub fn facts(request: &Request) -> (Facts, Vec<serde_json::Value>) {
-    let read = read(request);
+    let mut read = read(request);
     let files: Vec<SourceFile> = read.units.iter().map(|unit| unit.file.clone()).collect();
     let project: JavaProject = crate::java::types::project::build(&files, &request.options);
     let declared = declared::of(&project, request, &read.units);
-    let found: Vec<sites::Found> =
-        read.units.par_iter().map(|unit| sites::of(&project, request, unit, &declared)).collect();
-    let mut mentioned: HashMap<&str, &'static str> = HashMap::new();
-    let listed: Vec<String> = request
-        .other
+    let walked: Vec<Result<sites::Found, (String, String)>> = read
+        .units
         .par_iter()
-        .map(|file| std::fs::read_to_string(request.project.join(file)).unwrap_or_default())
+        .map(|unit| {
+            let found = || sites::of(&project, request, unit, &declared);
+            crate::engine::guard::file(PASS, &unit.relative, found)
+                .map_err(|_| (unit.relative.clone(), unit.file.text.clone()))
+        })
         .collect();
+    let mut found = Vec::new();
+    for one in walked {
+        match one {
+            Ok(one) => found.push(one),
+            Err(lost) => read.broken.push(lost),
+        }
+    }
+    let mut mentioned: HashMap<&str, &'static str> = HashMap::new();
+    let listed: Vec<String> = request.other.par_iter().map(|file| lossy(&request.project.join(file))).collect();
     for text in &listed {
         mentioned.extend(words(text).map(|word| (word, "named in another file")));
     }

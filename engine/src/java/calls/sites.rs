@@ -1,13 +1,18 @@
 use super::declared::Table;
 use super::{Request, Unit, uses, values};
 use crate::context::calls::{Call, LibraryCall};
-use crate::engine::source::walk;
+use crate::engine::source::{ParentTable, walk};
 use crate::java::fields::Fields;
 use crate::java::types::expr::{self, Receiver};
 use crate::java::types::model::Type;
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::{Resolver, enclosing_types};
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use tree_sitter::Node;
+
+type Question = (String, Option<usize>, Option<Vec<String>>, &'static str);
 
 #[derive(Default)]
 pub struct Found {
@@ -15,7 +20,10 @@ pub struct Found {
     pub refused: Vec<(usize, &'static str)>,
     pub strings: Vec<String>,
     pub library: Vec<LibraryCall>,
+    asked: HashSet<Question>,
 }
+
+type Identifiers<'a> = HashMap<&'a str, Vec<Node<'a>>>;
 
 pub struct Site<'a> {
     pub project: &'a JavaProject,
@@ -23,6 +31,27 @@ pub struct Site<'a> {
     pub resolver: Resolver<'a>,
     pub table: &'a Table,
     pub request_library: &'a [String],
+    identifiers: RefCell<HashMap<usize, Rc<Identifiers<'a>>>>,
+}
+
+impl<'a> Site<'a> {
+    pub fn identifiers(&self, scope: Node, name: &str) -> Vec<Node<'a>> {
+        let known = self.identifiers.borrow().get(&scope.id()).cloned();
+        let found = known.unwrap_or_else(|| {
+            let mut found = Identifiers::new();
+            let root: Node<'a> = self.unit.file.tree.root_node();
+            let within = root.descendant_for_byte_range(scope.start_byte(), scope.end_byte()).unwrap_or(root);
+            walk(within, |node| {
+                if node.kind() == "identifier" {
+                    found.entry(self.unit.file.text_of(node)).or_default().push(node);
+                }
+            });
+            let found = Rc::new(found);
+            self.identifiers.borrow_mut().insert(scope.id(), found.clone());
+            found
+        });
+        found.get(name).cloned().unwrap_or_default()
+    }
 }
 
 fn caller(site: &Site, node: Node) -> String {
@@ -78,7 +107,17 @@ fn owners(site: &Site, object: Option<Node>, node: Node) -> Option<Vec<String>> 
     }
 }
 
-fn candidates(site: &Site, name: &str, count: Option<usize>, owners: Option<Vec<String>>) -> Vec<usize> {
+fn refuse(
+    site: &Site,
+    found: &mut Found,
+    name: &str,
+    count: Option<usize>,
+    owners: Option<Vec<String>>,
+    reason: &'static str,
+) {
+    if site.table.named(name).is_empty() || !found.asked.insert((name.to_string(), count, owners.clone(), reason)) {
+        return;
+    }
     let fits = |at: &usize| {
         let declared = &site.table.list[*at];
         let arity = count.is_none_or(|count| {
@@ -86,7 +125,8 @@ fn candidates(site: &Site, name: &str, count: Option<usize>, owners: Option<Vec<
         });
         arity && owners.as_ref().is_none_or(|owners| owners.iter().any(|owner| related(site, owner, &declared.class)))
     };
-    site.table.named(name).iter().copied().filter(fits).collect()
+    let possible = site.table.named(name).iter().copied().filter(fits);
+    found.refused.extend(possible.map(|at| (at, reason)));
 }
 
 fn library(site: &Site, resolved: &expr::Call, constructs: bool, call: impl FnOnce() -> Call) -> Option<LibraryCall> {
@@ -108,8 +148,7 @@ fn invocation(site: &Site, node: Node, found: &mut Found) {
     let Some(resolved) = site.resolver.resolve_call(node) else {
         let count = values::listed(arguments).len();
         let owners = owners(site, node.field("object"), node);
-        let possible = candidates(site, name, Some(count), owners);
-        found.refused.extend(possible.into_iter().map(|at| (at, "a call to it does not resolve")));
+        refuse(site, found, name, Some(count), owners, "a call to it does not resolve");
         return;
     };
     let erased: Vec<String> = resolved.method.parameters.iter().map(Type::name).collect();
@@ -132,8 +171,17 @@ fn reference(site: &Site, node: Node, found: &mut Found) {
         Type::Class(owner, _) => Some(vec![owner]),
         _ => None,
     });
-    let possible = candidates(site, name, None, owners);
-    found.refused.extend(possible.into_iter().map(|at| (at, "used as a value")));
+    refuse(site, found, name, None, owners, "used as a value");
+}
+
+fn record_pattern(site: &Site, node: Node, found: &mut Found) {
+    let Some(written) = crate::engine::source::named_children(node).into_iter().next() else { return };
+    let text = site.unit.file.text_of(written);
+    let bare = text.split('<').next().unwrap_or_default();
+    let Some(class) = site.resolver.class_name(written, bare) else { return };
+    let components = site.table.of_class(&class).iter().copied();
+    let accessors = components.filter(|at| site.table.list[*at].erased.is_empty());
+    found.refused.extend(accessors.map(|at| (at, "used by a record pattern")));
 }
 
 fn string(site: &Site, node: Node, found: &mut Found) {
@@ -157,12 +205,15 @@ fn string(site: &Site, node: Node, found: &mut Found) {
 
 pub fn of<'a>(project: &'a JavaProject, request: &'a Request, unit: &'a Unit, table: &'a Table) -> Found {
     let resolver = Resolver::new(&project.index, &unit.file, &unit.scope);
-    let site = Site { project, unit, resolver, table, request_library: &request.library };
+    let _parents = ParentTable::of(unit.file.tree.root_node());
+    let identifiers = RefCell::default();
+    let site = Site { project, unit, resolver, table, request_library: &request.library, identifiers };
     let mut found = Found::default();
     walk(unit.file.tree.root_node(), |node| match node.kind() {
         "method_invocation" => invocation(&site, node, &mut found),
         "object_creation_expression" => creation(&site, node, &mut found),
         "method_reference" => reference(&site, node, &mut found),
+        "record_pattern" => record_pattern(&site, node, &mut found),
         "string_literal" => string(&site, node, &mut found),
         _ => {}
     });

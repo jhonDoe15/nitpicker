@@ -3,6 +3,7 @@ use super::sites::Found;
 use super::{Request, Unit};
 use crate::context::calls::Facts;
 use crate::java::helpers::has_modifier;
+use crate::java::types::index::simple_name;
 use crate::java::types::model::ClassInfo;
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::Resolver;
@@ -79,10 +80,11 @@ fn dispatch(project: &JavaProject, subclasses: &Subclasses, method: &Method) -> 
     {
         return Some("overrides");
     }
-    if project.index.overridden_in_sources(class, method.name, method.parameters) {
+    let below = || subclasses.get(class).into_iter().flatten();
+    if below().any(|sub| declares(project, sub, method)) {
         return Some("overridden");
     }
-    for sub in subclasses.get(class).into_iter().flatten() {
+    for sub in below() {
         let mixed = project.index.lineage(sub);
         let other = mixed.iter().filter(|ancestor| *ancestor != sub && !lineage.contains(ancestor));
         if other.into_iter().any(|ancestor| declares(project, ancestor, method)) {
@@ -94,7 +96,7 @@ fn dispatch(project: &JavaProject, subclasses: &Subclasses, method: &Method) -> 
 
 fn unfamiliar(resolver: &Resolver, declaration: Node) -> bool {
     resolver.annotation_names(declaration).iter().any(|name| {
-        let simple = name.rsplit('.').next().unwrap_or_default();
+        let simple = simple_name(name);
         !HARMLESS.contains(&simple) && simple != "Override"
     })
 }
@@ -164,6 +166,9 @@ pub fn link(mut table: Table, found: Vec<Found>, mentioned: &HashMap<&str, &'sta
     for (at, declared) in table.list.into_iter().enumerate() {
         let mut function = declared.function;
         let name = declared.method.as_str();
+        if function.asynchronous {
+            function.calls.iter_mut().for_each(|call| call.catch = None);
+        }
         let other = named.get(name).or_else(|| mentioned.get(name)).copied().or(refused[at]);
         function.incomplete = function.incomplete.or_else(|| other.map(String::from));
         if function.incomplete.is_none() && !function.calls.is_empty() && function.calls.iter().all(|call| call.test) {

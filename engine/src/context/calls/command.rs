@@ -31,7 +31,7 @@ struct Given {
     options: Options,
 }
 
-fn given(args: &[String]) -> Given {
+fn given(args: &[String]) -> (crate::cli::Args, Given) {
     let mut arguments = crate::cli::Args::new(PASS, args);
     let mut given = Given::default();
     while let Some(argument) = arguments.next() {
@@ -56,7 +56,7 @@ fn given(args: &[String]) -> Given {
             _ => arguments.unknown(&argument),
         }
     }
-    given
+    (arguments, given)
 }
 
 fn java_facts(project: &Path, files: Vec<String>, given: Given) -> (Facts, Vec<Value>) {
@@ -81,8 +81,7 @@ fn typescript_facts(project: &Path, files: Vec<String>, given: Given) -> (Facts,
 }
 
 pub fn run(args: &[String]) {
-    let mut given = given(args);
-    let arguments = crate::cli::Args::new(PASS, args);
+    let (arguments, mut given) = given(args);
     let out = arguments.required(given.out.take(), "--out");
     let project = arguments.required(given.project.take(), "--project");
     let files = listed(&arguments.required(given.files.take(), "--files"));

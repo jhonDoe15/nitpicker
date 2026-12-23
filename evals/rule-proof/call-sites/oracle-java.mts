@@ -30,6 +30,7 @@ function parse(text: string): Class {
   const source = /SourceFile: "([^"]+)"/u.exec(text)?.[1] ?? '';
   const found: Class = { name: own, superclass, source, methods: [], handles: [] };
   let method: Method | undefined;
+  let header = '';
   let pending: (Invoke & { offset: number })[] = [];
   let lines: [number, number][] = [];
   const close = (): void => {
@@ -85,7 +86,6 @@ function parse(text: string): Class {
   return found;
 }
 
-let header = '';
 const compiled = readdirSync(classes, { recursive: true, encoding: 'utf8' })
   .filter((file) => file.endsWith('.class'))
   .map((file) => path.join(classes, file));
@@ -102,7 +102,7 @@ for (let at = 0; at < compiled.length; at += 50) {
   }
 }
 
-const sourceOf = (found: Class): string => `${path.posix.dirname(found.name)}/${found.source}`;
+const sourceOf = (found: Class): string => path.posix.join(path.posix.dirname(found.name), found.source);
 const complete = facts.filter((fact) => fact.incomplete === null);
 const byName = Map.groupBy(facts, (fact) => fact.name.slice(fact.name.lastIndexOf('.') + 1));
 

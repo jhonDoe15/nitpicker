@@ -3,10 +3,25 @@ use super::values::{self, listed};
 use crate::context::calls::{Catch, Use};
 use crate::engine::source::{named_children, parent, walk};
 use crate::java::fields::Fields;
+use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 const LOOPS: &[&str] = &["if_statement", "while_statement", "do_statement", "for_statement"];
-const BOUNDARIES: &[&str] = &["lambda_expression", "method_declaration", "constructor_declaration", "class_body"];
+const BOUNDARIES: &[&str] = &["lambda_expression", "method_declaration", "constructor_declaration"];
+const STATEMENT_HOLDERS: &[&str] = &[
+    "block",
+    "constructor_body",
+    "switch_block_statement_group",
+    "expression_statement",
+    "labeled_statement",
+    "if_statement",
+    "for_statement",
+    "enhanced_for_statement",
+    "while_statement",
+    "do_statement",
+];
+const SIMPLE: &[&str] = &["expression_statement", "return_statement", "local_variable_declaration"];
+const DEEPEST_ALIAS: usize = 16;
 const TRIES: &[&str] = &["try_statement", "try_with_resources_statement"];
 
 struct Walk {
@@ -41,11 +56,7 @@ fn passed(site: &Site, list: Node, child: Node) -> Use {
     let into = call.and_then(|call| call.field("name").or_else(|| call.field("type")));
     let file = call.filter(|call| call.kind() == "method_invocation").and_then(|call| {
         let resolved = site.resolver.resolve_call(call)?;
-        let at = site
-            .table
-            .named(&resolved.method.name)
-            .iter()
-            .find(|at| site.table.list[**at].class == resolved.declaring)?;
+        let at = site.table.members(&resolved.declaring, &resolved.method.name).first()?;
         Some(site.table.list[*at].function.file.clone())
     });
     let others = all.iter().enumerate().filter(|(at, _)| *at != position).map(|(_, it)| values::constant(site, *it));
@@ -70,9 +81,13 @@ impl Walk {
                 let tested = parent(above).is_some_and(|it| LOOPS.contains(&it.kind()) && is(it, "condition", above));
                 if tested { self.check(None) } else { self.value(site, above) }
             }
+            "expression_statement" if parent(above).is_some_and(|it| it.kind() == "switch_rule") => {
+                self.switched(site, above)
+            }
             "expression_statement" => {}
+            "yield_statement" => self.switched(site, above),
             "return_statement" => self.uses.push(Use::Returned),
-            "lambda_expression" if is(above, "body", child) => self.uses.push(Use::Returned),
+            "lambda_expression" if is(above, "body", child) => self.lambda(site, above),
             "for_statement" if is(above, "condition", child) => self.check(None),
             "unary_expression" if above.field("operator").is_some_and(|it| text(site, it) == "!") => self.check(None),
             "ternary_expression" if is(above, "condition", child) => self.check(None),
@@ -91,6 +106,29 @@ impl Walk {
             "argument_list" => self.uses.push(passed(site, above, child)),
             "variable_declarator" if is(above, "value", child) => self.binding(site, above),
             _ => self.uses.push(Use::Opaque),
+        }
+    }
+
+    fn switched(&mut self, site: &Site, inside: Node) {
+        let mut current = parent(inside);
+        while let Some(node) = current {
+            if node.kind() == "switch_expression" {
+                let discarded = parent(node).is_some_and(|it| STATEMENT_HOLDERS.contains(&it.kind()));
+                if !discarded {
+                    self.value(site, node);
+                }
+                return;
+            }
+            current = parent(node);
+        }
+    }
+
+    fn lambda(&mut self, site: &Site, lambda: Node) {
+        let shape = site.resolver.lambda_target(lambda).and_then(|target| site.resolver.function_type(&target));
+        match shape {
+            Some((_, Type::Primitive("void"))) => {}
+            Some(_) => self.uses.push(Use::Returned),
+            None => self.uses.push(Use::Opaque),
         }
     }
 
@@ -117,15 +155,18 @@ impl Walk {
         if self.followed.contains(&declarator.id()) {
             return;
         }
+        if self.followed.len() >= DEEPEST_ALIAS {
+            self.uses.push(Use::Opaque);
+            return;
+        }
         self.followed.push(declarator.id());
-        let name = text(site, written_as);
         let mut references = Vec::new();
         let mut shadowed = false;
-        walk(scope, |node| {
-            if node.kind() != "identifier" || node.start_byte() <= written_as.start_byte() || text(site, node) != name {
-                return;
+        for node in site.identifiers(scope, text(site, written_as)) {
+            if node.start_byte() <= written_as.start_byte() {
+                continue;
             }
-            let Some(above) = parent(node) else { return };
+            let Some(above) = parent(node) else { continue };
             match above.kind() {
                 "field_access" if is(above, "field", node) => {}
                 "method_invocation" if is(above, "name", node) => {}
@@ -133,7 +174,7 @@ impl Walk {
                 _ if is(above, "name", node) || above.kind() == "inferred_parameters" => shadowed = true,
                 _ => references.push(node),
             }
-        });
+        }
         if shadowed {
             self.uses.push(Use::Opaque);
             return;
@@ -185,17 +226,23 @@ fn leaves(finally: Node) -> bool {
     found
 }
 
-fn handled(site: &Site, statement: Node, body: Node, call: Node) -> Option<Catch> {
+fn handled(site: &Site, statement: Node, call: Node) -> Option<Catch> {
     let clauses = named_children(statement);
+    let body = statement.field("body")?;
     let statements: Vec<Node> = named_children(body).into_iter().filter(|it| !it.kind().ends_with("comment")).collect();
-    let only = statements.len() == 1 && statements[0].byte_range().contains(&call.start_byte());
+    let only = statements.len() == 1
+        && SIMPLE.contains(&statements[0].kind())
+        && statements[0].byte_range().contains(&call.start_byte());
     let mut handlers = clauses.iter().filter(|it| it.kind() == "catch_clause").map(|it| handler(site, *it, only));
-    let mut caught = handlers.next()?;
+    let leaving = clauses.iter().any(|it| it.kind() == "finally_clause" && leaves(*it));
+    let Some(mut caught) = handlers.next() else {
+        return leaving.then(|| Catch { only, other: true, ..Catch::default() });
+    };
     for next in handlers {
         caught.rethrows |= next.rethrows;
         caught.other |= next.other || next.substitute != caught.substitute;
     }
-    if clauses.iter().any(|it| it.kind() == "finally_clause" && leaves(*it)) {
+    if leaving {
         (caught.substitute, caught.other) = (None, true);
     }
     Some(caught)
@@ -204,12 +251,14 @@ fn handled(site: &Site, statement: Node, body: Node, call: Node) -> Option<Catch
 fn catch(site: &Site, call: Node) -> Option<Catch> {
     let mut child = call;
     while let Some(above) = parent(child) {
-        if BOUNDARIES.contains(&above.kind()) {
+        let local_class =
+            above.kind() == "class_body" && parent(above).is_none_or(|it| it.kind() != "object_creation_expression");
+        if local_class || BOUNDARIES.contains(&above.kind()) {
             return None;
         }
         if TRIES.contains(&above.kind())
-            && is(above, "body", child)
-            && let Some(found) = handled(site, above, child, call)
+            && (is(above, "body", child) || child.kind() == "resource_specification")
+            && let Some(found) = handled(site, above, call)
         {
             return Some(found);
         }
