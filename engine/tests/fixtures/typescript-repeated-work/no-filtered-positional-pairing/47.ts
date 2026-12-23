@@ -1,0 +1,1 @@
+export function f(args: number[], wanted: number[], go: boolean) { const kept = args.filter((x) => x > 0); if (kept.length !== wanted.length) return; for (const x of kept) use(x, wanted.at(0)); use(wanted[0], [...kept]); return kept.map((x, i) => x + wanted[i]!); }

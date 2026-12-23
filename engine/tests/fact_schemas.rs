@@ -96,6 +96,14 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
         engine(&["state", "--language", language, "--out", path(&state), "--project", project, "--files", path(&state_files)]);
         found.push(("state", false, read(&state)));
     }
+    let java_calls = folder.join("call-sites-java.json");
+    let java_calls_files = folder.join("call-sites-java-files.txt");
+    std::fs::write(&java_calls_files, "Sample.java\n").expect("list");
+    let sample = "class Sample { private int f(int a) { return a; } int g() { return f(1); } }";
+    std::fs::write(folder.join("Sample.java"), sample).expect("source");
+    let out = ["--out", path(&java_calls), "--project", path(&folder), "--files", path(&java_calls_files)];
+    engine(&[&["call-sites", "--language", "java"][..], &out].concat());
+    found.push(("call-sites", false, read(&java_calls)));
     let rust_context = folder.join("rust-context.json");
     let rust_context_files = folder.join("rust-context-files.txt");
     std::fs::write(&rust_context_files, "sample.rs\n").expect("list");

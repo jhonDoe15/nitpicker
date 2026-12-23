@@ -6,10 +6,10 @@ import {
 } from '../../review-rules/java-sources.mts';
 import { valueOr } from '../spring-config-files.mts';
 import { closingIndex, stringLiterals } from './classes/source-structure.mts';
+import { alternatives, declaredIn } from './constants/declared-constants.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 import { escapeRegExp } from '../typed/shared-views.mts';
 import type {
-  EvaluatedKey,
   ReferenceKeys,
   ReferencedInput,
   SourceText,
@@ -25,12 +25,6 @@ const LOGGING_SOURCE = /\bsource\s*=\s*"([^"]+)"/gu;
 const READ_CALL =
   /\b(?:getProperty|getRequiredProperty|containsProperty)(?:<[^>]*>)?\s*\(\s*"([^"]+)"\s*([,)+])/gu;
 const BIND_CALL = /\.\s*bind(?:<[^>]*>)?\s*\(\s*"([^"]+)"/gu;
-const CONSTANT_DECLARATION = new RegExp(
-  String.raw`\b(?:static\s+final\s+String|const\s+val)\s+([A-Z][A-Z\d_]*)\s*` +
-    String.raw`(?::\s*String\s*)?=\s*"([^"\\$\n]*)"` +
-    String.raw`(?=[ \t]*(?:[;})]|\r?\n|\r|$))`,
-  'gu',
-);
 const IDENTIFIER_READ =
   /\b(getProperty|getRequiredProperty|containsProperty)(?:<[^>]*>)?\s*\(\s*([A-Za-z_][^,()]*)[,)]/gu;
 const IDENTIFIER_BIND = /\.\s*bind(?:<[^>]*>)?\s*\(\s*([A-Za-z_][^,()]*)[,)]/gu;
@@ -100,36 +94,6 @@ function staticPart(key: string): string {
   return dynamic < 0 ? key : key.slice(0, key.lastIndexOf('.', dynamic) + 1);
 }
 
-function declaredIn(texts: readonly string[]): Map<string, string> {
-  const values = new Map<string, Set<string>>();
-  for (const text of texts) {
-    for (const [, name = '', value = ''] of text.matchAll(CONSTANT_DECLARATION)) {
-      values.set(name, (values.get(name) ?? new Set<string>()).add(value));
-    }
-  }
-  const unique: [string, string][] = [];
-  for (const [name, found] of values) {
-    const [only, ...rest] = found;
-    if (only !== undefined && rest.length === 0) {
-      unique.push([name, only]);
-    }
-  }
-  return new Map(unique);
-}
-
-function evaluated(expression: string, constants: ReadonlyMap<string, string>): EvaluatedKey {
-  let value = '';
-  for (const token of expression.split('+').map((part) => part.trim())) {
-    const resolved =
-      /^"([^"]*)"$/u.exec(token)?.[1] ?? constants.get(token.slice(token.lastIndexOf('.') + 1));
-    if (resolved === undefined) {
-      return { value, complete: false };
-    }
-    value += resolved;
-  }
-  return { value, complete: true };
-}
-
 function blankedInPlace(text: string, pattern: RegExp): string {
   return text.replace(pattern, (literal) => literal.replace(/[^\n]/g, ' '));
 }
@@ -144,31 +108,38 @@ function argumentOf(text: string, match: RegExpExecArray): string {
   return text.slice(start, start + argument.length);
 }
 
+function readsOf(
+  match: RegExpExecArray,
+  text: string,
+  constants: ReadonlyMap<string, string>,
+): ReferenceKeys {
+  const presenceCheck = match[1] === 'containsProperty';
+  const values = alternatives(argumentOf(text, match), constants);
+  const complete = values.filter((key) => key.complete).map(({ value }) => value);
+  const partial = values.filter((key) => !key.complete && key.value.includes('.'));
+  return {
+    presence: presenceCheck ? complete : [],
+    exact: presenceCheck ? [] : complete,
+    open: presenceCheck ? [] : partial.map(({ value }) => value),
+  };
+}
+
 function readKeys(
   scan: string,
   text: string,
   constants: ReadonlyMap<string, string>,
 ): ReferenceKeys {
-  const presence: string[] = [];
-  const exact: string[] = [];
-  const open: string[] = [];
-  for (const match of scan.matchAll(IDENTIFIER_READ)) {
-    const { value, complete } = evaluated(argumentOf(text, match), constants);
-    const presenceCheck = match[1] === 'containsProperty';
-    if (complete && presenceCheck) {
-      presence.push(value);
-    } else if (complete) {
-      exact.push(value);
-    } else if (!presenceCheck && value.includes('.')) {
-      open.push(value);
-    }
-  }
-  return { exact, open, presence };
+  const reads = [...scan.matchAll(IDENTIFIER_READ)].map((match) => readsOf(match, text, constants));
+  return {
+    exact: reads.flatMap(({ exact }) => exact),
+    open: reads.flatMap(({ open }) => open),
+    presence: reads.flatMap(({ presence }) => presence),
+  };
 }
 
 function boundKeys(scan: string, text: string, constants: ReadonlyMap<string, string>): string[] {
   return [...scan.matchAll(IDENTIFIER_BIND)]
-    .map((match) => evaluated(argumentOf(text, match), constants))
+    .flatMap((match) => alternatives(argumentOf(text, match), constants))
     .filter(({ value, complete }) => complete || value.includes('.'))
     .map(({ value }) => value);
 }
@@ -184,7 +155,7 @@ function sourceKeys(
   shared: ReadonlyMap<string, string>,
 ): ReferenceKeys {
   const reads = [...text.matchAll(READ_CALL)];
-  const named = constantKeys(text, new Map([...shared, ...declaredIn([declarable(text)])]));
+  const named = constantKeys(text, new Map([...shared, ...declaredIn([declarable(text)], shared)]));
   return {
     presence: named.presence,
     exact: [

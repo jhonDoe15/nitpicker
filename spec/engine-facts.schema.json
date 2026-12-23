@@ -1103,7 +1103,9 @@
         "handBacks",
         "language",
         "functions",
-        "library"
+        "library",
+        "unusedResults",
+        "needlessParameters"
       ],
       "properties": {
         "schemaVersion": {
@@ -1122,7 +1124,40 @@
           }
         },
         "language": {
-          "const": "typescript"
+          "enum": ["java", "typescript"]
+        },
+        "needlessParameters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["file", "line", "name", "parameter", "value", "calls", "exported"],
+            "properties": {
+              "file": { "type": "string" },
+              "line": { "type": "integer", "minimum": 0 },
+              "name": { "type": "string" },
+              "parameter": { "type": "string" },
+              "value": { "type": ["string", "null"] },
+              "calls": { "type": "integer", "minimum": 2 },
+              "exported": { "type": "boolean" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "unusedResults": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["file", "line", "name", "calls", "failure", "exported"],
+            "properties": {
+              "file": { "type": "string" },
+              "line": { "type": "integer", "minimum": 0 },
+              "name": { "type": "string" },
+              "calls": { "type": "integer", "minimum": 1 },
+              "failure": { "type": ["string", "null"] },
+              "exported": { "type": "boolean" }
+            },
+            "additionalProperties": false
+          }
         },
         "functions": {
           "type": "array",

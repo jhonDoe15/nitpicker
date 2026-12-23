@@ -168,6 +168,11 @@ pub fn effectively_private(node: Node) -> bool {
     false
 }
 
+/// Whether a suggested name can be written at all: dropping the underscores of `_3Widgets` leaves a digit first.
+fn can_start_a_name(suggested: &str) -> bool {
+    !suggested.starts_with(|first: char| first.is_ascii_digit())
+}
+
 fn class_name(context: &Context, node: Node) {
     let Some(name_node) = node.child_by_field_name("name") else { return };
     let name = context.text(name_node);
@@ -176,10 +181,10 @@ fn class_name(context: &Context, node: Node) {
     }
     let plain = renamed_class(name);
     let suggested = fix_initialisms(&plain);
-    let fixable = suggested != name && effectively_private(node);
+    let fixable = suggested != name && can_start_a_name(&suggested) && effectively_private(node);
     let mut text = format!("Classes should be named in UpperCamelCase{}", if suggested == plain { "" } else { INITIALISM });
     let fixes: Vec<Fix> = if fixable { vec![renames::rename_class(context, context.file.tree.root_node(), node, name_node, &suggested)] } else { Vec::new() };
-    if !fixable {
+    if !fixable && can_start_a_name(&suggested) {
         text.push_str(&format!("; did you mean '{suggested}'?"));
     }
     let keyword = children(node).into_iter().find(|part| matches!(part.kind(), "class" | "interface" | "enum" | "record" | "@interface"));
@@ -215,10 +220,10 @@ fn method_name(context: &Context, node: Node) {
     }
     let plain = renamed(name, false);
     let suggested = fix_initialisms(&plain);
-    let fixable = suggested != name && effectively_private(node);
+    let fixable = suggested != name && can_start_a_name(&suggested) && effectively_private(node);
     let mut text = format!("{LOWER_CAMEL}{}, but {name} is not", if suggested == plain { "" } else { INITIALISM });
     let fixes: Vec<Fix> = if fixable { vec![renames::rename_method(context, context.file.tree.root_node(), node, name_node, &suggested)] } else { Vec::new() };
-    if !fixable {
+    if !fixable && can_start_a_name(&suggested) {
         text.push_str(&format!("; did you mean '{suggested}'?"));
     }
     context.report_fixed(NAME, node, name_node.start_byte(), &text, &fixes);
@@ -263,10 +268,10 @@ fn variable_name(context: &Context, matched: Node, name_node: Node, kind: Variab
     }
     let plain = renamed(name, is_static);
     let suggested = fix_initialisms(&plain);
-    let fixable = suggested != name && (private || kind == Variable::Local);
+    let fixable = suggested != name && can_start_a_name(&suggested) && (private || kind == Variable::Local);
     let mut text = format!("{}{}, but {name} is not", if is_static { STATIC_VARIABLE } else { LOWER_CAMEL }, if suggested == plain { "" } else { INITIALISM });
     let fixes: Vec<Fix> = if fixable { vec![renames::rename_variable(context, context.file.tree.root_node(), matched, name_node, &suggested)] } else { Vec::new() };
-    if !fixable {
+    if !fixable && can_start_a_name(&suggested) {
         text.push_str(&format!("; did you mean '{suggested}'?"));
     }
     // javac places an enum constant where its annotations start.

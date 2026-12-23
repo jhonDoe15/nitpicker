@@ -5,5 +5,10 @@
 //Annotation[pmd-java:typeIs('org.springframework.data.jpa.repository.Modifying')]
   [not(AnnotationMemberList/MemberValuePair[@Name = 'clearAutomatically']/BooleanLiteral[@True = true()])
    or not(AnnotationMemberList/MemberValuePair[@Name = 'flushAutomatically']/BooleanLiteral[@True = true()])]
+  [not(parent::ModifierList/parent::MethodDeclaration
+    [matches(@Name, '^(delete|remove)(\p{Lu}\w*?)?By')]
+    [not(@Name = ('deleteById', 'deleteAllById', 'deleteAllByIdInBatch'))]
+    [not(ModifierList/Annotation[pmd-java:typeIs('org.springframework.data.jpa.repository.Query')
+      or pmd-java:typeIs('org.springframework.data.jpa.repository.NativeQuery')])])]
 ]]></value></property></properties>
   </rule>

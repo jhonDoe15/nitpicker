@@ -1,9 +1,9 @@
 import { annotationIn, argumentOf, typeName } from '../spring-names.mts';
 import { joinsTransaction, runningTransactions } from './joining-transactions.mts';
 import {
-  acceptsArguments,
   entriesOf,
   isSelfCall,
+  overloads,
   ownerOf,
   report,
   returnTypeOf,
@@ -161,20 +161,16 @@ function selfCalls(view: SpringView): Reported[] {
     }
     const caller = view.functionAt(invocation.scope);
     const running = runningTransactions(view, caller);
-    const target = view
+    const named = view
       .functionsOf(ownerOf(view, invocation))
-      .filter(
-        (fn) =>
-          fn.name === invocation.name &&
-          (reference || acceptsArguments(fn, invocation.arguments.length)),
-      )
-      .find(
-        (fn) =>
-          entriesOf(fn).some(
-            (annotation) =>
-              isProxied(view, annotation) && !joinsTransaction(view, annotation, running),
-          ) || validates(view, fn),
-      );
+      .filter((fn) => fn.name === invocation.name);
+    const target = (reference ? named : overloads(view, invocation, named)).find(
+      (fn) =>
+        entriesOf(fn).some(
+          (annotation) =>
+            isProxied(view, annotation) && !joinsTransaction(view, annotation, running),
+        ) || validates(view, fn),
+    );
     return target === undefined || target === caller
       ? []
       : [
@@ -226,10 +222,15 @@ function transactionAnnotations(view: SpringView): Reported[] {
   });
 }
 
-function scheduling(view: SpringView): Reported[] {
+function scheduling(view: SpringView, { concurrentSchedules }: RuleOptions): Reported[] {
   return annotatedDeclarations(view).flatMap(({ declared, entries, symbol, fn }) => {
     const async = annotationIn(view.resolve, entries, ASYNC);
     const scheduled = annotationIn(view.resolve, entries, SCHEDULED);
+    const owner = fn === undefined ? undefined : view.classes.get(fn.owner);
+    const overlapping =
+      concurrentSchedules === true ||
+      async !== undefined ||
+      annotationIn(view.resolve, owner?.annotations ?? [], ASYNC) !== undefined;
     const future = fn !== undefined && view.is(returnTypeOf(view, fn), COMPLETABLE_FUTURE);
     return [
       ...(async !== undefined && async.arguments.length === 0
@@ -238,7 +239,8 @@ function scheduling(view: SpringView): Reported[] {
       ...(async !== undefined && fn !== undefined && !future
         ? [{ ...report('SpringAsyncExecutor', declared, symbol), key: `${symbol}:future` }]
         : []),
-      ...(scheduled?.arguments.some(
+      ...(overlapping &&
+      scheduled?.arguments.some(
         ({ name }) => name !== undefined && ['fixedRate', 'fixedRateString'].includes(name),
       )
         ? [report('SpringScheduledFixedDelay', declared, symbol)]

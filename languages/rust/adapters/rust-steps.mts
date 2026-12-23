@@ -11,6 +11,8 @@ import { lintFindings } from './lint/lint-findings.mts';
 import { formatFindings, unformattedFiles } from './format/rustfmt-check.mts';
 import { readRustSources } from './structure/rust-sources.mts';
 import { rustStructureFindings } from './structure/rust-structure.mts';
+import { globsMatcher } from '../../../shared/paths/glob.mts';
+import { statedValueFindings } from '../../../shared/engine/stated-values/stated-values.mts';
 import {
   engineFunctions,
   rustFunctionFindings,
@@ -137,11 +139,21 @@ function engineFindings(
   policy: RustPolicy,
 ): FindingRow[] {
   const functions = engineFunctions(context, sources);
+  const isExcluded = globsMatcher(policy.exclude);
   return [
     ...rustFunctionFindings(context, functions),
     ...(functions === undefined
       ? []
       : rustNearDuplicateFindings(context, sources, { policy, functions })),
+    ...statedValueFindings({
+      projectRoot: context.projectRoot,
+      files: sources
+        .filter((source) => !source.test && !isExcluded(source.path))
+        .map((source) => source.path),
+      environment: context.environment,
+      analyzerName: 'structure',
+      exceptions: policy.exceptions,
+    }),
   ];
 }
 

@@ -230,15 +230,14 @@ jobs:
           overwrite: true
           if-no-files-found: warn
 
-  # The oldest versions nitpicker claims: the TypeScript sample with the packed package on the lowest Node.js
-  # of `engines`, and the Gradle sample on the lowest Gradle the Java preset supports, each compared with the
-  # same sample on the versions the other jobs use.
+  # The oldest versions of shared/support/support-table.mts, and Vitest 5: each sample on one of them, compared
+  # with the same sample on the versions the other jobs use.
   floors:
     name: oldest supported versions
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.1.0
@@ -290,6 +289,54 @@ jobs:
             --cli "$RUNNER_TEMP/installed/node_modules/nitpicker/core/cli.mjs" --output reports/floors/node-floor
           node scripts/platforms/compare-runs.mts --report reports/floors/node.txt \
             reports/floors/node reports/floors/node-floor
+      # Each pair installs the packed package and the named versions into the sample itself, so nothing resolves
+      # to the versions this repository has. Mocha is compared with Mocha 11, the newest its mutation runner takes.
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 22.19.0
+      - run: echo "FLOOR_TS7_NODE=$(command -v node)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      - name: Oldest TypeScript and test runners, and Vitest 5, give the findings of current ones
+        run: |
+          package="$(echo "$RUNNER_TEMP"/nitpicker-*.tgz)"
+          sample() {
+            name="$1"; kind="$2"; node="$3"; shift 3
+            installs=(--install "$package" --install @types/node)
+            for spec in "$@"; do installs+=(--install "$spec"); done
+            host="$(command -v node)"
+            PATH="$(dirname "$node"):$PATH" "$host" scripts/platforms/smoke.mts "$kind" --node "$node" \
+              "${installs[@]}" --output "reports/floors/$name"
+          }
+          compare() {
+            node scripts/platforms/compare-runs.mts --report "reports/floors/$1.txt" \
+              "reports/floors/$1-now" "reports/floors/$1-floor"
+          }
+          current="typescript@6.0.3"
+          runner="vitest@4.1.11 @vitest/coverage-v8@4.1.11"
+          sample typescript-now typescript "$(command -v node)" "$current" $runner
+          sample typescript-floor typescript "$(command -v node)" typescript@5.7.2 $runner
+          compare typescript
+          sample vitest-now typescript "$(command -v node)" "$current" $runner
+          sample vitest-floor typescript "$(command -v node)" "$current" vitest@3.2.0 @vitest/coverage-v8@3.2.0
+          compare vitest
+          # The newest supported Vitest major, held at one release so every push is checked against it;
+          # weekly-versions.yml follows the latest one. Vitest 5 asks for vite only as a peer.
+          sample vitest-5 typescript "$(command -v node)" "$current" \
+            vitest@5.1.2 @vitest/coverage-v8@5.1.2 vite@8.4.5
+          node scripts/platforms/compare-runs.mts --report reports/floors/vitest-5.txt \
+            reports/floors/vitest-now reports/floors/vitest-5
+          sample jest-now jest "$(command -v node)" "$current" jest@30.5.2 @jest/globals@30.5.2
+          sample jest-floor jest "$(command -v node)" "$current" jest@29.0.0 @jest/globals@29.0.0
+          compare jest
+          dom="global-jsdom@30.0.0 jsdom@30.1.0 @types/mocha@10.0.10"
+          sample mocha-now mocha "$(command -v node)" "$current" mocha@11.0.0 $dom
+          sample mocha-floor mocha "$(command -v node)" "$current" mocha@10.0.0 $dom
+          compare mocha
+          sample typescript7-now typescript "$(command -v node)" typescript@7.0.2 $runner
+          sample typescript7-floor typescript "$FLOOR_TS7_NODE" typescript@7.0.2 $runner
+          compare typescript7
       # The Gradle reference here runs on JDK 17 too, so only the Gradle version differs.
       # Gradle 7 runs on JDK 17 (the default here, listed last) and finds the JDK 21 that Error Prone needs.
       - uses: actions/setup-java@v6.1.0
@@ -326,6 +373,19 @@ jobs:
           node scripts/platforms/smoke.mts gradle --output reports/floors/gradle-floor
           node scripts/platforms/compare-runs.mts --report reports/floors/gradle.txt \
             reports/floors/gradle reports/floors/gradle-floor
+      - name: Maven retry options
+        run: echo "MAVEN_OPTS=$(cat .github/maven-retries.txt)" >> "$GITHUB_ENV"
+      - name: Oldest Maven gives the findings of the runner's Maven
+        run: |
+          curl -sSfL --retry 5 -o "$RUNNER_TEMP/maven.tar.gz" \
+            https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.6.3/apache-maven-3.6.3-bin.tar.gz
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/maven.tar.gz"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          node scripts/platforms/smoke.mts maven --output reports/floors/maven
+          NITPICKER_MAVEN="$RUNNER_TEMP/apache-maven-3.6.3/bin/mvn" \
+            node scripts/platforms/smoke.mts maven --output reports/floors/maven-floor
+          node scripts/platforms/compare-runs.mts --report reports/floors/maven.txt \
+            reports/floors/maven reports/floors/maven-floor
       - name: Every engine step ran
         run: |
           if grep -rIlE "did not run: |the engine failed" reports/floors; then exit 1; fi

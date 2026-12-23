@@ -259,6 +259,7 @@ const REVIEW_RULES = new Set([
   'ScheduledTaskStopsOnFailure',
   'RequestThreadLocalNotCleared',
   'ThreadLocalNeverRemoved',
+  'BypassedCollaborator',
   'FutureJoinedWhereStarted',
   'LocalExecutorNeverShutDown',
   'ParallelStreamBlockingIo',

@@ -3,6 +3,7 @@ import {
   PARENTHESES as PARENTHESES_UNTYPED,
   balancedEnd as balancedEndUntyped,
 } from '../../../../../shared/source-text/brackets/balanced.mts';
+import { addToGroup } from '../../../../../shared/lists/lists.mts';
 import { classAt, type JavaClass } from '../source-facts/java-model.mts';
 import type { SourceIndex } from '../source-facts/source-index.mts';
 
@@ -67,7 +68,7 @@ export function classesByName(index: SourceIndex): Map<string, JavaClass[]> {
   const byName = new Map<string, JavaClass[]>();
   for (const file of index.files()) {
     for (const found of index.source(file)?.classes ?? []) {
-      byName.set(found.name, [...(byName.get(found.name) ?? []), found]);
+      addToGroup(byName, found.name, found);
     }
   }
   return byName;

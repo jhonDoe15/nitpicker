@@ -75,7 +75,8 @@ counts is the package.
 - **Spring apps.** In a module whose Spring architecture report names a root package (the package
   of the `@SpringBootApplication` class, see [Spring architecture rules](spring-architecture-rules.md))
   and a project without `layout.featureRoots`, the features are the sub-packages of the root
-  package other than `shared` and the layer names of `spring-layout`, and `<root>.shared` is
+  package other than `shared`, the layer names of `spring-layout` and the wiring packages
+  `config`, `configuration` and `properties`, and `<root>.shared` is
   shared (unless `layout.sharedRoots` says otherwise), so an ordinary package-by-feature app needs
   no configuration. The root folder is where the root package's classes lie, so a Kotlin tree
   that leaves out the root package's folders (`src/main/kotlin/billing/` for
