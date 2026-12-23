@@ -1,5 +1,8 @@
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static RUNS: AtomicUsize = AtomicUsize::new(0);
 
 // The rule list the preset ships, which most tests run.
 fn shipped_rules() -> std::path::PathBuf {
@@ -16,7 +19,8 @@ fn findings_with(rule: &str, fixture: &str, rules: &Path) -> Vec<serde_json::Val
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     // Tests run in parallel and may run the same rule and fixture under different rules files.
     let tag = rules.file_stem().and_then(|stem| stem.to_str()).unwrap_or("rules");
-    let name = format!("nitpicker-engine-own-fp-{rule}-{fixture}-{tag}-{}.json", std::process::id());
+    let run = RUNS.fetch_add(1, Ordering::Relaxed);
+    let name = format!("nitpicker-engine-own-fp-{rule}-{fixture}-{tag}-{}-{run}.json", std::process::id());
     let out = std::env::temp_dir().join(name);
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["--format", "legacy"])
