@@ -70,6 +70,13 @@ impl Encoding {
         self.whole.len() - 1
     }
 
+    pub fn literal_unknowns(&self) -> impl Iterator<Item = usize> + '_ {
+        self.literals.iter().filter_map(|(_, value)| match **value {
+            Arith::Unknown(unknown) => Some(unknown),
+            _ => None,
+        })
+    }
+
     pub fn has_vectors(&self) -> bool {
         !self.vectors.is_empty()
     }

@@ -1,6 +1,8 @@
 use super::shown::real;
 use crate::solver::numbers::Rational;
-use crate::solver::{counterexample, Options};
+use crate::solver::theory::Outcome;
+use crate::solver::{counterexample, question, satisfiable, Options, EXPLAINING};
+use crate::solver::model::sampled;
 use crate::typescript::rules::logic_terms::Term;
 use num_bigint::BigInt;
 
@@ -109,4 +111,29 @@ fn a_leaf_read_again_through_an_earlier_wrap_is_still_shown() {
     let query = binary("!==", word("b", false), sized(leaf("literal", "65535"), 16, false));
     let found = counterexample(&conditions, &query, Options::default());
     assert_eq!(found.as_deref(), Some("name:\"b\" = 65535, name:\"n\" = 0"));
+}
+
+#[test]
+fn a_claim_the_search_gives_up_on_is_refuted_by_trying_numbers() {
+    let long = |name_of: &str| sized(name(name_of), 64, true);
+    let number = |value: &str| sized(leaf("literal", value), 64, true);
+    let both = |operator: &str, left: Term, right: Term| sized(binary(operator, left, right), 64, true);
+    let left = both("|", both("&", long("a"), number("100")), both(">>", number("100"), number("-1")));
+    let right = both("&", both("|", long("b"), long("a")), number("128"));
+    let claim = binary("===", left, right);
+    let (encoding, facts, asked) = question(&[], &claim, Options::default()).ok().expect("encodes");
+    let (outcome, _) = satisfiable(&encoding, &facts, &asked, false, EXPLAINING).ok().expect("lowers");
+    assert!(outcome == Outcome::Unknown, "the search now answers this itself: pick a question it gives up on");
+    let found = counterexample(&[], &claim, Options::default()).expect("refuted");
+    assert!(found.contains("name:\"a\" = ") && found.contains("name:\"b\" = "), "{found}");
+    assert_eq!(counterexample(&[], &claim, Options::default()), Some(found));
+}
+
+#[test]
+fn a_name_read_signed_and_then_unsigned_is_tried_with_negative_numbers() {
+    let conditions = [binary("<", octet("x", true), octet_literal("-100", true))];
+    let claim = binary("<", octet("x", false), octet_literal("100", false));
+    let (encoding, facts, asked) = question(&conditions, &claim, Options::default()).ok().expect("encodes");
+    assert!(sampled(Outcome::Unknown, &encoding, &facts, &asked).is_some());
+    assert!(sampled(Outcome::Unsatisfiable, &encoding, &facts, &asked).is_none());
 }
