@@ -57,6 +57,7 @@ class Parser {
 `;
 const RUST_CRATE = {
   ...CRATE_FILES,
+  '.gitignore': 'target/\nreports/\n',
   'nitpicker.config.json': '{"preset":"rust","disable":["mutation","rust-dependencies"]}\n',
   'Cargo.lock': 'version = 3\n\n[[package]]\nname = "shop"\nversion = "0.1.0"\n',
 };
