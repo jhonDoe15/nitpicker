@@ -187,8 +187,12 @@ the root file of a binary, an example and a build script (`src/main.rs`, `src/bi
 ### Compiler warnings
 
 The warnings rustc gives by default (`unused_variables`, `dead_code`, `unused_must_use` and the
-rest) come from the same build and are `rustc/<lint>` findings. The preset adds no rustc lints of
-its own.
+rest) come from the same build and are `rustc/<lint>` findings.
+
+The preset turns on one allow-by-default rustc lint, `unreachable_pub`: a `pub` item that nothing
+outside the crate can reach is written `pub(crate)` or `pub(super)`, so `pub` keeps meaning public
+API. It reports in library targets only and not in test code. In a binary crate no item is reachable
+from outside, so there the two spellings mean the same and the lint would only ask for a rename.
 
 ## File limits
 

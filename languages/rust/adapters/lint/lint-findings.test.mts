@@ -47,6 +47,23 @@ function kept(diagnostics: readonly Diagnostic[]): string[] {
 }
 
 describe('lintFindings', () => {
+  it('reports unreachable_pub in library targets outside tests, and says why', () => {
+    const rustc = (file: string, line: number, kinds: string[]) =>
+      lint('unreachable_pub', file, line, {
+        tool: 'rustc',
+        target: { kinds, srcPath: `/work/${file}` },
+      });
+    const diagnostics = [
+      rustc('src/lib.rs', 1, ['lib']),
+      rustc('src/lib.rs', 8, ['lib']),
+      rustc('src/report.rs', 1, ['bin']),
+      lint('unreachable_pub', 'src/main.rs', 1, { tool: 'rustc' }),
+    ];
+
+    expect(kept(diagnostics)).toEqual(['unreachable_pub src/lib.rs:1']);
+    expect(lintFindings(diagnostics, scope)[0]?.message).toContain('write `pub(crate)`');
+  });
+
   it('reports unwrap and expect outside tests only', () => {
     expect(
       kept([
