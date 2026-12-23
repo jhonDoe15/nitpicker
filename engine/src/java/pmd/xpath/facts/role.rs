@@ -6,6 +6,8 @@ use crate::java::effects::kinds::table;
 use crate::java::pmd::tree::ROOT;
 use crate::java::types::model::flag;
 
+const BUILDS: &[&str] = &["builder", "newBuilder", "mutate"];
+
 fn carries(annotations: &[Vec<String>], wanted: &[&str]) -> bool {
     annotations.iter().any(|carried| carried.iter().any(|name| wanted.contains(&name.as_str())))
 }
@@ -68,28 +70,11 @@ impl<'a, 't> Machine<'a, 't> {
     }
 
     /// `nitpicker:callKind()`: what the effects kind table says about a call of a JDK or class path type:
-    /// `database`, `remote` or `message` when the call is I/O or its chain goes on to one, `none` when the table covers
-    /// the type and finds no I/O, and the empty string when nothing is known (a type of the run's sources, a type no
-    /// row covers, or no receiver).
+    /// `database`, `remote` or `message` when the call is I/O, `none` when the table covers the type, finds no I/O
+    /// and the call only makes something (a static call on the type, or `builder`, `newBuilder`, `mutate`), and the
+    /// empty string when nothing is known. The table lists I/O methods, not every other method of a type, so no other
+    /// call is called `none`.
     pub fn call_kind(&self, node: u32) -> &'static str {
-        let answer = self.own_call_kind(node);
-        if answer != "none" {
-            return answer;
-        }
-        let mut at = node;
-        loop {
-            let up = self.parent(at);
-            if up == ROOT || self.name(up) != "MethodCall" || self.tree.nodes[up as usize].children.first() != Some(&at) {
-                return answer;
-            }
-            match self.own_call_kind(up) {
-                "" | "none" => at = up,
-                kind => return kind,
-            }
-        }
-    }
-
-    fn own_call_kind(&self, node: u32) -> &'static str {
         if self.name(node) != "MethodCall" {
             return "";
         }
@@ -99,6 +84,9 @@ impl<'a, 't> Machine<'a, 't> {
             return "";
         }
         let Some(method) = self.text_of(node, "MethodName") else { return "" };
-        table::call_kind(&method, |row| self.node_type_is(receiver, &row.replace('/', "."), false))
+        match table::call_kind(&method, |row| self.node_type_is(receiver, &row.replace('/', "."), false)) {
+            "none" if self.name(receiver) != "TypeExpression" && !BUILDS.contains(&&*method) => "",
+            kind => kind,
+        }
     }
 }

@@ -6,13 +6,12 @@ pub mod summaries;
 pub mod table;
 mod targets;
 
-use crate::java::bytecode::class::{ACC_STATIC, Method};
+use crate::java::bytecode::class::Method;
 use crate::java::bytecode::descriptor;
-use crate::java::effects::classes::index::{ACC_FINAL, ACC_PRIVATE, ClassIndex};
+use crate::java::effects::classes::index::ClassIndex;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::Arc;
 use table::{DATABASE, REMOTE};
 
 const OBJECT_METHODS: &[&str] =
@@ -101,35 +100,12 @@ impl Kinds {
     }
 
     fn resolve(&self, owner: &str, name: &str, desc: &str) -> Option<&'static str> {
-        if self.own_closed_body(owner, name, desc) {
-            return None;
-        }
         let listed =
             table::entries().iter().find(|entry| entry.matches(name) && self.index.is_subtype(owner, &entry.owner));
         listed
             .map(|entry| entry.kind)
             .or_else(|| self.declarative_client(owner, name, desc))
             .or_else(|| self.extension(owner, name, desc))
-    }
-
-    /// A `private`, `static` or `final` method with a body that a project class declares or inherits from one: the
-    /// call runs that body whatever the class implements, so only what the body calls is I/O.
-    fn own_closed_body(&self, owner: &str, name: &str, desc: &str) -> bool {
-        let mut at: Arc<str> = Arc::from(owner);
-        for _ in 0..12 {
-            if !self.index.is_project(&at) {
-                return false;
-            }
-            if let Some((declaring, method)) = self.index.declared(&at, name, desc) {
-                let method = declaring.method(method);
-                return method.access & (ACC_PRIVATE | ACC_STATIC | ACC_FINAL) != 0 && method.code.is_some();
-            }
-            let Some(parent) = self.index.node(&at).and_then(|node| node.class.super_name.clone()) else {
-                return false;
-            };
-            at = parent;
-        }
-        false
     }
 
     /// A Kotlin extension function of a library (`...Kt`) on a client type.

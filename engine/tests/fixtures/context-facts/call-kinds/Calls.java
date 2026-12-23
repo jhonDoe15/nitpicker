@@ -45,4 +45,11 @@ class Calls {
             client.fetchNote();
         }
     }
+
+    void kept(EntityManager entityManager, List<String> texts) {
+        for (String text : texts) {
+            var query = entityManager.createNativeQuery(text);
+            query.executeUpdate();
+        }
+    }
 }

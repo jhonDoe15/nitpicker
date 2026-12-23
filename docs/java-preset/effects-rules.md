@@ -174,7 +174,8 @@ understood: put it in `exceptions` for `effects/IoCallInLoop` with the reason. T
 sends one statement per row under JPA.
 A call that leaves its loop whenever it succeeds runs at most once per run of the loop: a fallback loop that returns
 or breaks inside a `try` whose handler goes on to the next item is not reported. A `private`, `static` or `final`
-method of a project class is I/O only when its body is, also in a class that implements a client interface. A jOOQ
+method of a project class whose body calls only project methods and the JDK's in-memory packages is I/O only when
+what it calls is, also in a class that implements a client interface. A jOOQ
 builder step (`insertInto`, `values`, `selectFrom`, `batch(queries)`) runs nothing; `execute*`, `fetch*` and the
 calls that iterate a result query do.
 
@@ -235,8 +236,7 @@ with two or more repository writes and no transaction is `pmd/SpringMultiWriteWi
 repository, so a count on one repository followed by a write to another is not reported, and the
 entity of a repository is read from its `Repository<Entity, Id>` supertype. An emptiness or size guard on the read
 result (`if (old.isEmpty()) return; repo.delete(old.get(0))`) with a write that uses that same result is cleanup of
-the rows just read, not a race, and is not reported. Nor is a delete of what the read returned when the method writes
-nothing else after the read: two callers that race delete the same rows.
+the rows just read, not a race, and is not reported.
 again. A relay that publishes what a database read returned, per row in a loop or callback or for a
 single polled row, directly or through a helper, and only then updates or deletes those rows (the
 outbox pattern's second half) is not reported; a write that comes before the publish, or that does

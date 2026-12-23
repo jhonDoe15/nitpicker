@@ -39,6 +39,12 @@ public class Statements {
         }
     }
 
+    public void batchedEach(List<String> statements) {
+        for (String statement : statements) {
+            dsl.batched(() -> { });
+        }
+    }
+
     public void rawEach(List<String> statements) {
         for (String statement : statements) {
             dsl.execute(statement);

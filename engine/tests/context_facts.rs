@@ -298,7 +298,7 @@ fn spring_unused_context_leaves_context_loads_alone() {
 /// Still reported: a copy on every pass, before a `continue` or a `switch`'s own `break`, and per stream element.
 #[test]
 fn loop_invariant_copy_leaves_copies_on_the_way_out_alone() {
-    assert_eq!(lines("leaving-copies", "LoopInvariantCopy"), ["Copies.java:29", "Copies.java:36", "Copies.java:46", "Copies.java:56"]);
+    assert_eq!(lines("leaving-copies", "LoopInvariantCopy"), ["Copies.java:27", "Copies.java:34", "Copies.java:44", "Copies.java:54", "Copies.java:62", "Copies.java:72", "Copies.java:81", "Copies.java:93"]);
 }
 
 /// A loop over an enum's constants, or over a list whose size was asserted, always runs (#4114); a loop over a
@@ -308,8 +308,8 @@ fn assertion_in_control_flow_knows_loops_that_run() {
     assert_eq!(lines("constant-loops", "AssertionInControlFlow"), ["KindsTest.java:39"]);
 }
 
-/// `nitpicker:callKind()` for a JDK type, a library type and a type of the sources (#4524): a kind for I/O (also for
-/// the step of a chain that ends in it), `none` for a covered type's other calls, and nothing for a project type.
+/// `nitpicker:callKind()` for a JDK type, a library type and a type of the sources (#4524): a kind for I/O, `none` for a
+/// covered type's factory or builder call, and nothing for a project type.
 #[test]
 fn call_kind_answers_for_jdk_and_library_callees() {
     let query = |kind: &str| {
@@ -318,14 +318,14 @@ fn call_kind_answers_for_jdk_and_library_callees() {
         lines_with_classpath("call-kinds", "CallKind", rule)
     };
     assert_eq!(query("remote"), ["Calls.java:21"]);
-    assert_eq!(query("database"), ["Calls.java:27", "Calls.java:33", "Calls.java:33"]);
-    assert_eq!(query("none"), ["Calls.java:15", "Calls.java:39"]);
+    assert_eq!(query("database"), ["Calls.java:27", "Calls.java:33", "Calls.java:52"]);
+    assert_eq!(query("none"), ["Calls.java:15"]);
 }
 
-/// A call on a type the kind table covers that is no I/O is not a database or HTTP call in a loop, whatever the type
+/// A factory or builder call on a type the kind table covers is not a database or HTTP call in a loop, whatever the type
 /// is named; a type the table does not know keeps the answer of its name.
 #[test]
 fn io_call_in_loop_asks_the_kind_table_about_library_callees() {
     let found = lines_with_classpath("call-kinds", "IoCallInLoop", rule("IoCallInLoop"));
-    assert_eq!(found, ["Calls.java:21", "Calls.java:27", "Calls.java:33", "Calls.java:45"]);
+    assert_eq!(found, ["Calls.java:21", "Calls.java:27", "Calls.java:33", "Calls.java:45", "Calls.java:51"]);
 }

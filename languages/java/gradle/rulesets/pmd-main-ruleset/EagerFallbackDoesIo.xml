@@ -39,8 +39,7 @@ return
                        or @MethodName = ('connectTimeout', 'executor', 'followRedirects', 'proxy', 'version',
                                          'sslContext', 'sslParameters', 'authenticator', 'cookieHandler')))
               and exists(*[1][not(self::TypeExpression or self::AmbiguousName)]
-                            [some $t in $io satisfies pmd-java:typeIs($t)])
-              and not(nitpicker:callKind() = 'none'))
+                            [some $t in $io satisfies pmd-java:typeIs($t)]))
              or exists($throws(.))])]
 ]]></value>
       </property>

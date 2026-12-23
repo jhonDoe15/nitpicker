@@ -43,6 +43,16 @@ public class Relay implements SdkClient {
         }
     }
 
+    public final String unary(String part) {
+        return software.amazon.awssdk.core.Calls.unary(part);
+    }
+
+    public void unaryEach(List<String> parts) {
+        for (String part : parts) {
+            unary(part);
+        }
+    }
+
     private boolean tooBig(String part) {
         return part.length() > 100;
     }

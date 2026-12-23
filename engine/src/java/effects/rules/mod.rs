@@ -43,7 +43,7 @@ pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
         flow.call(index).is_some_and(|call| known.kind(program, &call.owner, &call.name, &call.desc).is_some())
     }));
     // The loop rule alone leaves out the branches a literal argument rules out.
-    let pruning = Summaries::pruning();
+    let pruning = Summaries::pruning(loop_io::runs::classifier());
     pruning.compute(program);
     loop_io::run(program, &pruning, report);
     accumulator_copy::run(program, report);

@@ -10,4 +10,6 @@ public interface DSLContext {
     Batch batch(List<? extends Query> queries);
 
     int execute(String sql);
+
+    void batched(Runnable work);
 }

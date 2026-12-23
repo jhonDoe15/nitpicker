@@ -36,15 +36,19 @@ let $iterations := ('forEach', 'forEachOrdered', 'forEachRemaining', 'map', 'fla
           or pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Iterator')]]]])
     },
     $leaving := function($copy, $pass) {
-      exists($pass/self::*[not(self::LambdaExpression)])
+      let $loops := $pass/ancestor::*[self::ForeachStatement or self::ForStatement or self::WhileStatement or self::DoStatement],
+          $callbacks := $pass/ancestor::LambdaExpression[parent::ArgumentList/parent::MethodCall[@MethodName = $iterations]]
+      return exists($pass/self::*[not(self::LambdaExpression)])
+      and empty($copy/ancestor::TryStatement[CatchClause][ancestor::* intersect $pass])
+      and empty($callbacks)
       and (exists($copy/ancestor::ReturnStatement[ancestor::* intersect $pass]
              [empty(ancestor::LambdaExpression[ancestor::* intersect $pass])])
-        or exists($copy/ancestor::Block[ancestor-or-self::* intersect $pass]
+        or (empty($loops) and exists($copy/ancestor::Block[ancestor-or-self::* intersect $pass]
              [empty(ancestor-or-self::LambdaExpression[ancestor::* intersect $pass])]
              [empty(.//ContinueStatement)]
-             [*[last()][self::ReturnStatement or self::BreakStatement[
+             [*[last()][self::ReturnStatement or self::BreakStatement[not(@Label != '')][
                 ancestor::*[self::ForeachStatement or self::ForStatement or self::WhileStatement or self::DoStatement
-                  or self::SwitchStatement][1] is $pass]]]))
+                  or self::SwitchStatement][1] is $pass]]])))
     },
     $small := function($pass) {
       exists($pass/self::ForeachStatement/*[2][self::MethodCall[@MethodName = ('of', 'asList')] or self::ArrayAllocation])
