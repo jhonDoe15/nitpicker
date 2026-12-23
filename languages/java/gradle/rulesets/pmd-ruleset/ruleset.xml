@@ -557,7 +557,8 @@ return .[$name != '']
                    return some $return in descendant::ReturnStatement
                               [ancestor::LambdaExpression[1]/*[last()] is $block]
                           satisfies (exists($return/*[@CompileTimeConstant = false()])
-                                     or exists($return/ancestor::IfStatement/*[1][@CompileTimeConstant = false()])))
+                                     or exists($return/ancestor::IfStatement[ancestor::LambdaExpression[1]/*[last()] is $block]
+                                           /*[1][@CompileTimeConstant = false()])))
                 else @CompileTimeConstant = false()]
           or ((self::VariableAccess or self::FieldAccess or self::MethodCall)
               and pmd-java:typeIs('java.util.concurrent.Callable'))]]]

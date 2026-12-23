@@ -45,6 +45,10 @@ public class HeldTest {
         await().until(() -> { Callable<Boolean> inner = () -> queue.isEmpty(); return true; });
     }
 
+    @Test public void branchAroundTheWait() {
+        if (queue != null) { await().until(() -> { return true; }); }
+    }
+
     private void ignore(Object value) {}
 
     static class Matchers {

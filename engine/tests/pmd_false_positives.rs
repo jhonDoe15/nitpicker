@@ -326,7 +326,7 @@ fn result_set_navigation_must_be_checked_by_the_assertion_itself() {
 
 #[test]
 fn library_checks_need_a_condition_or_a_throwing_matcher() {
-    let expected: Vec<String> = [31, 35, 39, 44]
+    let expected: Vec<String> = [31, 35, 39, 44, 48]
         .iter()
         .map(|line| format!("HeldTest.java:{line}"))
         .chain([34, 38, 42, 46, 50, 62, 66, 70, 78].iter().map(|line| format!("LibraryTest.java:{line}")))
