@@ -123,7 +123,11 @@ function withoutListedContent(entries: readonly string[]): string[] {
   );
 }
 
-export function ignoredFolders(top: string, folder?: string): string[] | undefined {
+function folderPathspecs(folders: readonly string[]): string[] {
+  return folders.map((folder) => `:(literal)${folder}/`);
+}
+
+export function ignoredFolders(top: string, folders?: readonly string[]): string[] | undefined {
   const listed = neutralGit(top, [
     LIST_FILES,
     '-z',
@@ -132,15 +136,15 @@ export function ignoredFolders(top: string, folder?: string): string[] | undefin
     '--exclude-standard',
     '--directory',
     '--',
-    ...(folder === undefined ? [] : [`:(literal)${folder}/`]),
+    ...folderPathspecs(folders ?? []),
   ]);
   return listed === undefined
     ? undefined
     : withoutListedContent(nullSeparated(listed.stdout)).map((entry) => entry.slice(0, -1));
 }
 
-export function listFolder(top: string, folder: string): ListedEntry[] | undefined {
-  const entries = ownEntries(top, [`:(literal)${folder}/`]);
+export function listFolders(top: string, folders: readonly string[]): ListedEntry[] | undefined {
+  const entries = ownEntries(top, folderPathspecs(folders));
   return entries === undefined ? undefined : presentEntries(top, '', entries);
 }
 

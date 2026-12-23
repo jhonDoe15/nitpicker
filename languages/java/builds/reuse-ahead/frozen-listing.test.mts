@@ -1,0 +1,48 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createReuseProjects } from '../../adapters/reuse/test-support/reuse-projects.mts';
+import { parseJson } from '../../../../shared/values/readers.mts';
+import { REQUEST_FILE, RESULT_FILE } from './reuse-files.mts';
+
+const { project } = createReuseProjects();
+
+const ARGUMENTS = [...process.argv];
+
+afterEach(() => {
+  process.argv = [...ARGUMENTS];
+  vi.doUnmock('./reuse-ahead-compute.mts');
+});
+
+describe('the listing of a review process', () => {
+  it('lists the checkout once for the whole run', async () => {
+    const root = project({ 'src/First.java': 'class First {}\n' });
+    execFileSync('git', ['init', '--quiet'], { cwd: root });
+    const folder = path.join(root, '.git', 'run');
+    mkdirSync(folder);
+    writeFileSync(path.join(folder, REQUEST_FILE), JSON.stringify({ projectRoot: root }));
+    process.argv = [...ARGUMENTS.slice(0, 2), '0', folder, 'compute'];
+    vi.resetModules();
+    vi.doMock('./reuse-ahead-compute.mts', async () => {
+      const { projectFilePaths } =
+        await import('../../../../shared/project-files/project-files.mts');
+      return {
+        computeAheadPart: () => {
+          const before = projectFilePaths(root);
+          writeFileSync(path.join(root, 'src', 'Second.java'), 'class Second {}\n');
+          return [before, projectFilePaths(root)];
+        },
+      };
+    });
+
+    await import('./reuse-ahead-process.mts');
+
+    const result = path.join(folder, RESULT_FILE);
+    expect(existsSync(result)).toBe(true);
+    expect(parseJson(readFileSync(result, 'utf8'))).toEqual({
+      stamps: {},
+      part: [['src/First.java'], ['src/First.java']],
+    });
+  });
+});
