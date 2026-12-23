@@ -35,7 +35,7 @@ tasks.register('nitpickerEngineFamilies') { task ->
         if (chosen.size() < 2) {
             return
         }
-        def planned = chosen.collectEntries { name, family -> [name, tried { family.plan() }] }
+        def planned = chosen.collectEntries([:]) { name, family -> [name, tried { family.plan() }] }
             .findAll { it.value != null }
         if (planned.size() < 2) {
             return

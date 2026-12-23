@@ -1,11 +1,12 @@
 //! Checkstyle MagicNumber as nitpicker configures it:
-//! ignoreHashCodeMethod, ignoreAnnotation, default ignoreNumbers (-1, 0, 1, 2) and waiver tokens.
+//! ignoreHashCodeMethod, ignoreAnnotation, default ignoreNumbers (-1, 0, 1, 2), waiver tokens and bit layouts.
 use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use super::helpers::{has_modifier, in_interface_or_annotation, report};
 use crate::engine::source::{SourceFile, climb, walk};
 use std::collections::HashMap;
 use crate::engine::{FileRule, finding::Finding};
+use regex::Regex;
 use tree_sitter::Node;
 
 pub struct MagicNumber;
@@ -68,6 +69,29 @@ fn ignored(file: &SourceFile, literal: Node) -> bool {
         number = -number;
     }
     [-1.0, 0.0, 1.0, 2.0].contains(&number)
+}
+
+/// A shift by whole bytes, or a hex mask of whole bytes, is the bit layout itself. Mirrors the suppressions beside
+/// MagicNumber in `rules/checkstyle-main.xml`.
+fn bit_layout(file: &SourceFile, literal: Node) -> bool {
+    let mut operand = literal;
+    while let Some(group) = operand.up().filter(|parent| parent.kind() == "parenthesized_expression") {
+        operand = group;
+    }
+    let Some(parent) = operand.up().filter(|parent| parent.kind() == "binary_expression") else { return false };
+    let text = file.text_of(literal);
+    match parent.field("operator").map(|operator| file.text_of(operator)) {
+        Some("<<" | ">>" | ">>>") => parent.field("right") == Some(literal) && BYTE_SHIFTS.contains(&text),
+        Some("&" | "|") => byte_mask().is_match(text),
+        _ => false,
+    }
+}
+
+const BYTE_SHIFTS: &[&str] = &["8", "16", "24", "32", "40", "48", "56"];
+
+fn byte_mask() -> &'static Regex {
+    static MASK: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    MASK.get_or_init(|| Regex::new("^0[xX](7[fF]|80|(00_?)*[fF]{2}(_?([fF]{2}|00))*)[lL]?$").expect("mask"))
 }
 
 fn in_hash_code<'t>(file: &SourceFile, memo: &mut Memo<'t, bool>, literal: Node<'t>) -> bool {
@@ -147,7 +171,8 @@ impl FileRule for MagicNumber {
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
         let (mut annotations, mut hash_codes, mut holders) = (HashMap::new(), HashMap::new(), HashMap::new());
         walk(file.tree.root_node(), |node| {
-            if !LITERALS.contains(&node.kind()) || in_annotation(&mut annotations, node) || ignored(file, node) || in_hash_code(file, &mut hash_codes, node) {
+            let skipped = !LITERALS.contains(&node.kind()) || ignored(file, node) || bit_layout(file, node);
+            if skipped || in_annotation(&mut annotations, node) || in_hash_code(file, &mut hash_codes, node) {
                 return;
             }
             if matches!(holder(file, &mut holders, node), Holder::Constant) {

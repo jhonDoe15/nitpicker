@@ -319,7 +319,8 @@ the Stryker report is read.
 
 The `platforms` workflow runs the CLI on the sample projects in `scripts/platforms/samples.mts` on Linux,
 macOS and Windows, and the TypeScript sample under Deno. It fails when a run's findings differ from the
-Linux run under Node, except for the differences listed in `scripts/platforms/compare-runs.mts`.
+Linux run under Node, except for the differences listed in `scripts/platforms/compare-runs.mts`. Its `floors`
+job compares the oldest supported Node.js and Gradle with newer ones on Linux.
 Reproduce one sample with `node scripts/platforms/smoke.mts typescript --output reports/platforms/local`
 (add `--runtime deno` for Deno), then compare two such directories with
 `node scripts/platforms/compare-runs.mts <reference> <other>`. After changing a workflow's versions or the
