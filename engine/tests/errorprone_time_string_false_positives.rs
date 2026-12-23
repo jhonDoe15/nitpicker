@@ -174,6 +174,24 @@ class T {
 }
 
 #[test]
+fn address_selection_reads_constants() {
+    let source = r#"
+import java.net.InetAddress;
+
+class T {
+  private static final String BIND_HOST = "10.0.0.1";
+  private static final String NAME = "example.org";
+
+  void f() throws Exception {
+    InetAddress.getByName(BIND_HOST);
+    InetAddress.getByName(NAME); // reported
+  }
+}
+"#;
+    check("AddressSelection", "T.java", source, &[]);
+}
+
+#[test]
 fn nullaway_knows_both_keys_of_a_partition_and_what_an_optional_filter_proved() {
     let source = r#"
 package demo;

@@ -1095,6 +1095,9 @@ true`). A method whose name is `with` followed by an upper-case letter or `_` is
   streams.
 - `IdentifierName` (#4110): no new name is suggested or applied when it would start with a digit (`_3Widgets`). The
   finding stays.
+- Sources that do not compile (#4421): Error Prone runs no check on such a compile and the run says it was skipped.
+  When the engine runs every check that can report there, it still reports on the sources and writes no such note.
+  This needs a source that changed between the build's own compile and nitpicker's.
 
 ## Checks spared in annotated classes
 
