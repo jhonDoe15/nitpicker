@@ -15,6 +15,10 @@ import { testFailureMessageCases } from './test-cases.mts';
 import { signatureFailureMessageCases } from './signatures/signature-cases.mts';
 import { testHonestyFailureMessageCases } from './honesty/test-honesty-cases.mts';
 
+const UNDEFINED_HINT = '`undefined`';
+const FIX_TYPE_HINT = 'fix the type error';
+const FOR_OF = 'for...of';
+
 const strictCompositionRootConfig = productionPolicyConfig({
   'nitpicker/no-branch-in-composition-root': 'error',
   'nitpicker/no-managed-resource-construction-outside-composition-roots': 'error',
@@ -68,24 +72,20 @@ const failureMessageCases: FailureMessageCase[] = [
     ['angle-bracket assertion names narrowing', 'const value = <string>input;', 'narrow'],
     ['any names unknown', 'export function read(input: any) { return input; }', '`unknown`'],
     ['non-null assertion names the undefined check', 'const value = map.get(key)!;', 'undefined'],
-    ['null literal names undefined', 'const value = null;', '`undefined`'],
-    ['null return names undefined', 'function find() { return null; }', '`undefined`'],
-    ['null type names undefined', 'type Maybe = string | null;', '`undefined`'],
+    ['null literal names undefined', 'const value = null;', UNDEFINED_HINT],
+    ['null return names undefined', 'function find() { return null; }', UNDEFINED_HINT],
+    ['null type names undefined', 'type Maybe = string | null;', UNDEFINED_HINT],
     [
       'ts-ignore names fixing the type error',
       '// @ts-ignore\nconst value: number = "a";',
-      'fix the type error',
+      FIX_TYPE_HINT,
     ],
     [
       'ts-expect-error names fixing the type error',
       '// @ts-expect-error\nconst value: number = "a";',
-      'fix the type error',
+      FIX_TYPE_HINT,
     ],
-    [
-      'ts-nocheck names fixing the type error',
-      '// @ts-nocheck\nconst value = 1;',
-      'fix the type error',
-    ],
+    ['ts-nocheck names fixing the type error', '// @ts-nocheck\nconst value = 1;', FIX_TYPE_HINT],
     [
       'line comment names descriptive code',
       '// increments the counter\nconst value = 1;',
@@ -142,11 +142,11 @@ const failureMessageCases: FailureMessageCase[] = [
     ['nested ternary names early returns', 'const value = a ? 1 : b ? 2 : 3;', 'early returns'],
     ...['src/main/shared/x.ts', 'src/x.ts'].flatMap((filename) =>
       [
-        ['for(;;)', 'for (let i = 0; i < 3; i++) { run(i); }', 'for...of'],
-        ['for...in', 'for (const key in record) { run(key); }', 'for...of'],
-        ['while', 'while (queue.length > 0) { run(queue.pop()); }', 'for...of'],
-        ['do-while', 'do { run(); } while (more());', 'for...of'],
-        ['forEach', 'items.forEach((item) => run(item));', 'for...of'],
+        ['for(;;)', 'for (let i = 0; i < 3; i++) { run(i); }', FOR_OF],
+        ['for...in', 'for (const key in record) { run(key); }', FOR_OF],
+        ['while', 'while (queue.length > 0) { run(queue.pop()); }', FOR_OF],
+        ['do-while', 'do { run(); } while (more());', FOR_OF],
+        ['forEach', 'items.forEach((item) => run(item));', FOR_OF],
         ['then chain', 'fetchOne().then((value) => use(value));', 'async/await'],
         ['catch chain', 'fetchOne().catch((error) => use(error));', 'try/catch'],
         ['finally chain', 'fetchOne().finally(() => done());', 'async/await'],

@@ -11,6 +11,8 @@ import {
   withHeadPolicyFile,
 } from './policy-views.mts';
 
+const ANALYZER = 'structure';
+
 export type ProjectFiles = Readonly<Record<string, string | { readonly link: string }>>;
 
 type Environment = { readonly root: string; readonly environment: NodeJS.ProcessEnv };
@@ -70,7 +72,7 @@ function withProject<Result>(
 
 export function findingsOf(files: ProjectFiles, policy: PolicyInput = {}): Finding[] {
   return withProject(files, policy, ({ root, environment }) =>
-    reuseFindings({ projectRoot: root, analyzerName: 'structure' }, environment),
+    reuseFindings({ projectRoot: root, analyzerName: ANALYZER }, environment),
   );
 }
 
@@ -90,7 +92,7 @@ export function bothSides(
     function run(root: string): Finding[] {
       return withHeadPolicyFile(policy, (policyFile) =>
         reuseFindings(
-          { projectRoot: root, analyzerName: 'structure' },
+          { projectRoot: root, analyzerName: ANALYZER },
           headPolicyEnvironment(policyFile),
         ),
       );
@@ -111,7 +113,7 @@ export function changeFindings(
     withFiles(baseFiles, (baselineRoot) =>
       withHeadPolicyFile(resolveHeadPolicy(config, headRoot), (policyFile) =>
         reuseFindings(
-          { projectRoot: headRoot, analyzerName: 'structure', baselineRoot, baselinePaths },
+          { projectRoot: headRoot, analyzerName: ANALYZER, baselineRoot, baselinePaths },
           headPolicyEnvironment(policyFile),
         ),
       ),
@@ -128,7 +130,7 @@ export function projectChangeFindings(
     withFiles(baseFiles, (baselineRoot) =>
       withHeadPolicyFile(resolveHeadPolicy({}, projectRoot), (policyFile) =>
         typescriptStructureProjectFindings(
-          { projectRoot, baselineRoot, analyzerName: 'structure', snapshot },
+          { projectRoot, baselineRoot, analyzerName: ANALYZER, snapshot },
           headPolicyEnvironment(policyFile),
         ),
       ),

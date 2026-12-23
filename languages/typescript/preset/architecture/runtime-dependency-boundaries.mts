@@ -24,6 +24,8 @@ import { defaultResolvedLayout as untypedDefaultLayout } from '../layout.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 import { blockingParseDiagnostics } from '../syntax/diagnostics/legacy-scripts.mts';
 
+const REQUIRE = 'require';
+
 const ts = typescriptApi();
 
 const defaultResolvedLayout: Layout = untypedDefaultLayout;
@@ -182,7 +184,7 @@ function moduleDependencyOf(
     !node.isTypeOnly &&
     ts.isExternalModuleReference(node.moduleReference)
   ) {
-    return { specifier: node.moduleReference.expression, form: 'require' };
+    return { specifier: node.moduleReference.expression, form: REQUIRE };
   }
   return undefined;
 }
@@ -193,8 +195,8 @@ function recordCall(context: Context, node: TypeScript.CallExpression): void {
     return;
   }
   const name = staticCallName(node.expression);
-  if (name === 'require') {
-    recordDependency(context, node, { specifier: node.arguments[0], form: 'require' });
+  if (name === REQUIRE) {
+    recordDependency(context, node, { specifier: node.arguments[0], form: REQUIRE });
     return;
   }
   if (name !== undefined && matches(name, context.role.forbiddenCalls)) {

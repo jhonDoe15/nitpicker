@@ -4,6 +4,8 @@ import { chainOf, typescriptApi } from '../../../adapters/typed/typescript-progr
 import type { Candidate } from '../typed/context-types.mts';
 import { calleeName, unwrapExpression } from './passes.mts';
 
+const DEFAULT_EXPORT = 'default';
+
 type FunctionExpressionLike = TypeScript.ArrowFunction | TypeScript.FunctionExpression;
 
 const ts = typescriptApi();
@@ -40,7 +42,7 @@ function functionDeclarationCandidate(
     statement.name === undefined ? undefined : checker?.getSymbolAtLocation(statement.name);
   return [
     {
-      name: statement.name?.text ?? 'default',
+      name: statement.name?.text ?? DEFAULT_EXPORT,
       fn: statement,
       keyNodes: symbol?.declarations ?? [statement],
     },
@@ -59,7 +61,7 @@ function variableCandidates(statement: TypeScript.VariableStatement): Candidate[
 function assignmentCandidates(statement: TypeScript.ExportAssignment): Candidate[] {
   const fn = unwrapComponent(statement.expression);
   return isFunctionExpression(fn) && !statement.isExportEquals
-    ? [{ name: 'default', fn, keyNodes: [statement] }]
+    ? [{ name: DEFAULT_EXPORT, fn, keyNodes: [statement] }]
     : [];
 }
 
@@ -129,7 +131,7 @@ export function isComponentCandidate({
   return (
     react &&
     path.extname(fileName) === '.tsx' &&
-    (COMPONENT_NAME.test(candidate.name) || candidate.name === 'default')
+    (COMPONENT_NAME.test(candidate.name) || candidate.name === DEFAULT_EXPORT)
   );
 }
 

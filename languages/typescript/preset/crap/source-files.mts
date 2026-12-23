@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { globMatcher as untypedGlobMatcher } from '../../../../shared/paths/glob.mts';
 
+const DEFAULT_SOURCE = 'default';
+
 type ExclusionReason = {
   readonly source: string;
   readonly kind: string;
@@ -36,7 +38,7 @@ const GENERATED_FILE_GLOBS: GlobRule[] = [
   '**/*.ngfactory.ts',
   '**/*.ngsummary.ts',
   '**/*.ngtypecheck.ts',
-].map((glob) => ({ source: 'default', kind: 'path', rule: glob, pattern: globMatcher(glob) }));
+].map((glob) => ({ source: DEFAULT_SOURCE, kind: 'path', rule: glob, pattern: globMatcher(glob) }));
 
 const GENERATED_MARKERS = [
   '@generated',
@@ -98,10 +100,10 @@ function generatedDirectoryRule(relative: string): ExclusionReason | undefined {
   for (const segment of relative.split('/').slice(0, -1)) {
     const lowered = segment.toLowerCase();
     if (lowered.includes('generated')) {
-      return { source: 'default', kind: 'path', rule: 'directory segment contains generated' };
+      return { source: DEFAULT_SOURCE, kind: 'path', rule: 'directory segment contains generated' };
     }
     if (lowered === 'gen') {
-      return { source: 'default', kind: 'path', rule: 'directory segment is gen' };
+      return { source: DEFAULT_SOURCE, kind: 'path', rule: 'directory segment is gen' };
     }
   }
   return undefined;
@@ -156,7 +158,7 @@ function exclusionReason(
   }
   const header = leadingCommentHeader(readFileSync(file, 'utf8'));
   const marker = GENERATED_MARKERS.find((candidate) => header.includes(candidate));
-  return marker ? { source: 'default', kind: 'generatedMarker', rule: marker } : undefined;
+  return marker ? { source: DEFAULT_SOURCE, kind: 'generatedMarker', rule: marker } : undefined;
 }
 
 function auditOf(
