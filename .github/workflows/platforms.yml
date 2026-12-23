@@ -5,7 +5,7 @@ name: platforms
 # adds one violation. The samples run on Linux, macOS and Windows, with the engine built on each, and the
 # TypeScript sample also under Deno; every run must give the same findings as the Linux run under Node, except the
 # differences listed in scripts/platforms/compare-runs.mts, which docs/compatibility.md shows. The logic solver's
-# tests run on Linux x64 and arm64. Not a required check. It runs on a push to main that touches the paths below,
+# tests run on Linux x64 and arm64. The oldest supported Node.js and Gradle run one sample each on Linux. Not a required check. It runs on a push to main that touches the paths below,
 # by hand from the Actions tab, and on a pull request when a label is added while it carries `run-ci` and it
 # changes a file in the paths below, like the language end-to-end workflows.
 
@@ -285,10 +285,12 @@ jobs:
       - name: Lowest Node.js gives the findings of Node.js 24
         run: |
           node scripts/platforms/smoke.mts typescript --output reports/floors/node
-          node scripts/platforms/smoke.mts typescript --node "$FLOOR_NODE" \
+          host="$(command -v node)"
+          PATH="$(dirname "$FLOOR_NODE"):$PATH" "$host" scripts/platforms/smoke.mts typescript --node "$FLOOR_NODE" \
             --cli "$RUNNER_TEMP/installed/node_modules/nitpicker/core/cli.mjs" --output reports/floors/node-floor
           node scripts/platforms/compare-runs.mts --report reports/floors/node.txt \
             reports/floors/node reports/floors/node-floor
+      # The Gradle reference here runs on JDK 17 too, so only the Gradle version differs.
       # Gradle 7 runs on JDK 17 (the default here, listed last) and finds the JDK 21 that Error Prone needs.
       - uses: actions/setup-java@v6.1.0
         with:
@@ -315,6 +317,9 @@ jobs:
           gradle-version: 7.5.1
           cache-provider: basic
           cache-disabled: true
+      - run: |
+          mkdir -p "$HOME/.gradle"
+          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64" >> "$HOME/.gradle/gradle.properties"
       - name: Lowest Gradle gives the findings of Gradle 8
         run: |
           NITPICKER_GRADLE="$REFERENCE_GRADLE" node scripts/platforms/smoke.mts gradle --output reports/floors/gradle
@@ -457,7 +462,7 @@ jobs:
             cat "$report"
             echo "::endgroup::"
           done
-      - name: Every sample, runtime and solver job passed, or the selection skipped them
+      - name: Every sample, runtime, floor and solver job passed, or the selection skipped them
         env:
           CHANGES: ${{ needs.changes.result }}
           RUN: ${{ needs.changes.outputs.run }}
