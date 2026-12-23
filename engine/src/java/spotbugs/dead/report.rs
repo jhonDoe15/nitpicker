@@ -1,5 +1,5 @@
 //! The findings of one method, with SpotBugs' priorities, names and lines.
-use super::super::{Context, nulls::redundant::line_before, place};
+use super::super::{Context, hardened, lombok::annotated, nulls::redundant::line_before, place};
 use super::{
     flow::{Fate, Live},
     slots::{Kind, Layout, Var},
@@ -128,6 +128,7 @@ pub fn report(method: &Method) {
     for fate in &fates {
         let var = &method.layout.vars[fate.var];
         if skipped(method, var)
+            || bound(var, fate.node)
             || !fate.dead
             || method.handlers.contains(&line(context, fate.node))
             || (value::duplicated(fate.node, &var.ty) && !entry(method, var))
@@ -191,10 +192,18 @@ fn entry(method: &Method, var: &Var) -> bool {
     var.kind == Kind::Parameter && !var.late && !method.live.read_on_entry(var.slot)
 }
 
+/// The store a record pattern makes into its own binding: the pattern has to name every component (#4190).
+fn bound(var: &Var, node: Node) -> bool {
+    let binding = !matches!(node.kind(), "assignment_expression" | "update_expression");
+    hardened() && var.decl.kind() == "record_pattern_component" && binding
+}
+
 /// Stores never reported: to a handler's exception, a resource, a variable of a `switch` pattern, and the
 /// parameters of a compact constructor.
 fn skipped(method: &Method, var: &Var) -> bool {
+    let cleaned = var.kind == Kind::Local && parent(var.decl).is_some_and(|declaration| annotated(method.context, declaration, "Cleanup"));
     match var.kind {
+        _ if cleaned => true,
         Kind::Catch | Kind::Resource => true,
         Kind::Pattern => crate::engine::source::ancestor(var.decl, &["switch_label"]).is_some() && !component_reported(method, var),
         Kind::Parameter => method.compact,

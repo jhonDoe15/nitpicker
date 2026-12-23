@@ -8,9 +8,11 @@
 //! `synchronized` block (code runs between the value and the return) are
 //! not reported, nor is a method whose result is declared nullable (`@CheckForNull` or a nickname for it, also
 //! inherited, or JSR-305 or SpotBugs `@Nullable` on the method itself). One finding per method, on the line of
-//! the first such return. For `Boolean`, high priority for a method whose name starts with `is`; an `Optional` is always
+//! the first such return. Outside `--spotbugs-exact` a documented tri-state `Boolean` is low priority (`documented`).
+//! For `Boolean`, high priority for a method whose name starts with `is`; an `Optional` is always
 //! high priority. `OptionalInt`, `OptionalLong` and `OptionalDouble` do not count.
-use super::super::{Context, folds, names, nulls, place};
+use super::documented;
+use super::super::{Context, folds, hardened, names, nulls, place};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::types::model::Type;
 use crate::java::types::scope::TYPE_DECLARATIONS;
@@ -130,6 +132,8 @@ pub fn boolean_null<'a>(context: &Context<'a>, own: &str, node: Node<'a>) {
     let Some(label) = label else { return };
     let named = node.child_by_field_name("name").filter(|_| node.kind() == "method_declaration").map(|name| context.text(name));
     let priority = if pattern == OPTIONAL || named.is_some_and(|name| name.starts_with("is")) { 1 } else { 2 };
+    let lowered = pattern == PATTERN && hardened() && documented::tri_state(context, node);
+    let priority = if lowered { 3 } else { priority };
     let message = format!("{label} has {word} return type and returns explicit null");
     context.report_placed(pattern, found, context.line(found), message, place::function(&label), priority);
 }

@@ -53,4 +53,15 @@ export function startReports(reports: Reports) {
   void reports.sendRaw();
   void reports['send']();
   void reports['sendRaw']();
+  void reports[('send')]();
+  void reports['send' as const]();
+  void reports[`send` satisfies string]();
+}
+
+import * as barrel from './barrel';
+
+export function startWrapped(reports: Reports) {
+  void barrel['sendReport' as const]('a');
+  void barrel['sendRaw' as const]('a');
+  void reports[('sendRaw' as const)]();
 }
