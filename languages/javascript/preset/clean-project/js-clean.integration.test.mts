@@ -180,7 +180,7 @@ describe('the js-clean fixture project', () => {
     return { ...result, findings: listOf(result.findings).map(fieldsOf) };
   }
 
-  it('has `nitpicker init` write exactly the config the run above used', async () => {
+  it('has `nitpicker init` write exactly the config the full run uses', async () => {
     const root = createProject();
     rmSync(path.join(root, 'nitpicker.config.json'));
 

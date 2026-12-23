@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EDITED_LINE_SENTENCE } from '../../../../core/diff/comparison/positions/touched-lines.mts';
 import { findingsSchemaErrors } from '../../../../core/diff/comparison/test-support/findings-schema-check.mts';
 import { maskedDiagnostics } from '../../../../core/diff/reporting/test-support/output-expectations.mts';
-import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
+import { fieldOf } from '../../../../shared/values/readers.mts';
 import {
   createCleanProject,
   git,
@@ -97,7 +97,7 @@ describe('the strict-clean fixture project', () => {
     expect(exitCode).toBe(0);
   });
 
-  it('fails when a banned form is added, so the run above is a real check', async () => {
+  it('fails when a banned form is added, so the clean full run is a real check', async () => {
     const root = createProject();
     const target = path.join(root, 'src/main/features/greeting/domain/greet.ts');
     writeFileSync(
