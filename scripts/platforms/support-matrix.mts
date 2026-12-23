@@ -28,7 +28,7 @@ const PLATFORM_NAMES: Readonly<Record<string, string>> = {
 };
 const RUNTIME_NAMES: Readonly<Record<string, string>> = { deno: 'Deno' };
 const PACKAGE_MANAGER_FIXTURES =
-  'languages/typescript/adapters/dependency-graph/package-managers/fixtures/projects';
+  'languages/typescript/adapters/dependency-graph/dependency-install/fixtures/projects';
 
 type Sources = {
   readonly node: string;

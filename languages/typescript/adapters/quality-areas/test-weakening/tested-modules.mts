@@ -17,6 +17,8 @@ import {
   withReExportedModules,
 } from './module-resolution.mts';
 
+import { addToGroup } from '../../../../../shared/lists/lists.mts';
+
 export const MAX_TESTED_MODULES = 10;
 const UNCHANGED_CONTENT = /^[CR]100$/u;
 
@@ -74,7 +76,7 @@ function testImporters(project: ResolutionProject, layout: Layout): Map<string, 
   const importers = new Map<string, string[]>();
   for (const testPath of layout.projectCodeFiles(project.root).filter(layout.isTestFile)) {
     for (const imported of importedModules(project, testPath).filter(layout.isTestFile)) {
-      importers.set(imported, [...(importers.get(imported) ?? []), testPath]);
+      addToGroup(importers, imported, testPath);
     }
   }
   return importers;

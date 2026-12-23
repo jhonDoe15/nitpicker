@@ -9,6 +9,7 @@ mod functional;
 pub(super) mod locations;
 mod locations_fix;
 mod map_fills;
+mod partitions;
 pub(super) mod marking;
 mod models;
 mod sites;
@@ -604,7 +605,7 @@ impl<'a, 't> Flow<'a, 't> {
         if has_model(resolver, models::NONNULL_RETURNS, &call, loose) {
             return NONNULL;
         }
-        if map_method(resolver, &call, "get", 1) && map_fills::filled_for_every_key(self.context, node) {
+        if map_method(resolver, &call, "get", 1) && (map_fills::filled_for_every_key(self.context, node) || partitions::holds_both_keys(self.context, node)) {
             return NONNULL;
         }
         let context = self.context;

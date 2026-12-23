@@ -7,6 +7,7 @@ import { elementOf, isCollectionType, isMapType, memberOf, simpleName } from './
 import { ownersOf } from './project-types.mts';
 import type { Argument, Call, CallSite, SpringView } from '../typed/spring-shapes.mts';
 
+const ANY_LIST = 'List<Any>';
 const QUERY = 'jakarta.persistence.Query';
 const QUERY_CREATORS = new Set(['createQuery', 'createNamedQuery', 'createNativeQuery']);
 const QUERY_SETTERS = new Set([
@@ -112,7 +113,7 @@ const RECEIVER_FREE = new Set([
   'windowed',
 ]);
 const BUILDERS = new Map<string, string>([
-  ['buildList', 'List<Any>'],
+  ['buildList', ANY_LIST],
   ['buildSet', 'Set<Any>'],
   ['buildMap', 'Map<Any,Any>'],
 ]);
@@ -156,13 +157,14 @@ function collectionResult(ownerType: string, name: string): string | undefined {
   if (SAME_COLLECTION.has(name)) {
     return ownerType;
   }
-  if (isMapType(ownerType) && mapResult(ownerType, name) !== undefined) {
-    return mapResult(ownerType, name);
+  const mapped = isMapType(ownerType) ? mapResult(ownerType, name) : undefined;
+  if (mapped !== undefined) {
+    return mapped;
   }
   if (ELEMENTS.has(name) || (MAP_VALUES.has(name) && !isMapType(ownerType))) {
     return element;
   }
-  return MAPPED.has(name) ? 'List<Any>' : RESULTS.get(name)?.(element);
+  return MAPPED.has(name) ? ANY_LIST : RESULTS.get(name)?.(element);
 }
 
 function lambdaValue(
@@ -214,7 +216,7 @@ function receiverless(view: SpringView, { id, call, head }: CallSite): string | 
     if (TYPE_NAME.test(call.name) && PACKAGE.test(head)) {
       return `${head}.${call.name}${call.typeArguments ?? ''}`;
     }
-    return RECEIVER_FREE.has(call.name) ? collectionResult('List<Any>', call.name) : undefined;
+    return RECEIVER_FREE.has(call.name) ? collectionResult(ANY_LIST, call.name) : undefined;
   }
   const factory = factoryType(call.name) ?? BUILDERS.get(call.name);
   if (factory !== undefined) {
@@ -237,7 +239,7 @@ function inheritedType(call: Call): string | undefined {
   if (!LISTED_FINDERS.test(call.name)) {
     return undefined;
   }
-  return call.arguments.some(({ text }) => PAGED.test(text)) ? 'Page<Any>' : 'List<Any>';
+  return call.arguments.some(({ text }) => PAGED.test(text)) ? 'Page<Any>' : ANY_LIST;
 }
 
 export function callResult(
@@ -264,6 +266,6 @@ export function callResult(
   return (
     declaredType(view, typeName(ownerType), call) ??
     (view.isRepository(ownerType) ? inheritedType(call) : undefined) ??
-    (RECEIVER_FREE.has(call.name) ? collectionResult('List<Any>', call.name) : undefined)
+    (RECEIVER_FREE.has(call.name) ? collectionResult(ANY_LIST, call.name) : undefined)
   );
 }

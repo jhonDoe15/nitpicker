@@ -1,0 +1,1 @@
+export function f(args: number[], wanted: number[], go: boolean) { const kept = args.filter((x) => x > 0); const trim = () => kept.pop(); if (kept.length !== wanted.length) return; trim(); return kept.map((x, i) => x + wanted[i]!); }

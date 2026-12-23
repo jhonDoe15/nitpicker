@@ -1,6 +1,10 @@
 import { SUPPRESSION_RULE } from '../kotlin-rules.mts';
-import { kotlinGuardCases, type KotlinRuleCase } from './kotlin-guard-cases.mts';
+import { FORBIDDEN_CALL, kotlinGuardCases, type KotlinRuleCase } from './kotlin-guard-cases.mts';
 
+const SWALLOWED_CANCELLATION = 'detekt.coroutines.SuspendFunSwallowedCancellation';
+const RUN_CATCHING_MESSAGE =
+  'The `runCatching` has suspend call inside. You should either use specific `try-catch` only catching exception that you are expecting or rethrow the `CancellationException` if already caught.';
+const DIRECT_SUSPEND_CALL = 'direct suspend call';
 const COROUTINE_IMPORTS =
   'import kotlinx.coroutines.GlobalScope\nimport kotlinx.coroutines.launch\n';
 
@@ -69,10 +73,9 @@ export const kotlinRuleCases: KotlinRuleCase[] = [
   },
   {
     id: 'suspendRunCatching',
-    rule: 'detekt.coroutines.SuspendFunSwallowedCancellation',
-    message:
-      'The `runCatching` has suspend call inside. You should either use specific `try-catch` only catching exception that you are expecting or rethrow the `CancellationException` if already caught.',
-    allowedForm: 'direct suspend call',
+    rule: SWALLOWED_CANCELLATION,
+    message: RUN_CATCHING_MESSAGE,
+    allowedForm: DIRECT_SUSPEND_CALL,
     banned:
       'suspend fun load(): Result<Unit> = runCatching { fetch() }\nsuspend fun fetch() { kotlinx.coroutines.delay(1) }\n',
     allowed:
@@ -80,10 +83,9 @@ export const kotlinRuleCases: KotlinRuleCase[] = [
   },
   {
     id: 'aliasedSuspendRunCatching',
-    rule: 'detekt.coroutines.SuspendFunSwallowedCancellation',
-    message:
-      'The `runCatching` has suspend call inside. You should either use specific `try-catch` only catching exception that you are expecting or rethrow the `CancellationException` if already caught.',
-    allowedForm: 'direct suspend call',
+    rule: SWALLOWED_CANCELLATION,
+    message: RUN_CATCHING_MESSAGE,
+    allowedForm: DIRECT_SUSPEND_CALL,
     banned:
       'import kotlin.runCatching as attempt\n\nsuspend fun load(): Unit = attempt { fetch() }.getOrThrow()\nsuspend fun fetch() { kotlinx.coroutines.delay(1) }\n',
     allowed:
@@ -91,10 +93,9 @@ export const kotlinRuleCases: KotlinRuleCase[] = [
   },
   {
     id: 'qualifiedSuspendRunCatching',
-    rule: 'detekt.coroutines.SuspendFunSwallowedCancellation',
-    message:
-      'The `runCatching` has suspend call inside. You should either use specific `try-catch` only catching exception that you are expecting or rethrow the `CancellationException` if already caught.',
-    allowedForm: 'direct suspend call',
+    rule: SWALLOWED_CANCELLATION,
+    message: RUN_CATCHING_MESSAGE,
+    allowedForm: DIRECT_SUSPEND_CALL,
     banned:
       'suspend fun load(): Unit = kotlin.runCatching { fetch() }.getOrThrow()\nsuspend fun fetch() { kotlinx.coroutines.delay(1) }\n',
     allowed:
@@ -149,7 +150,7 @@ export const kotlinRuleCases: KotlinRuleCase[] = [
   },
   {
     id: 'runBlocking',
-    rule: 'detekt.style.ForbiddenMethodCall',
+    rule: FORBIDDEN_CALL,
     message:
       'The method `kotlinx.coroutines.runBlocking` has been forbidden: Make the caller `suspend` (`suspend fun main()` for an entry point) and use `coroutineScope { ... }` for concurrent work. In a test, use `runTest`.',
     allowedForm: 'suspend fun main()',
@@ -158,7 +159,7 @@ export const kotlinRuleCases: KotlinRuleCase[] = [
   },
   {
     id: 'scopeRun',
-    rule: 'detekt.style.ForbiddenMethodCall',
+    rule: FORBIDDEN_CALL,
     message:
       'The method `kotlin.run` has been forbidden: Use `let` to name a value for a block (`value?.let { ... }` for null), or call the code directly.',
     allowedForm: '`let`',
@@ -167,7 +168,7 @@ export const kotlinRuleCases: KotlinRuleCase[] = [
   },
   {
     id: 'scopeWith',
-    rule: 'detekt.style.ForbiddenMethodCall',
+    rule: FORBIDDEN_CALL,
     message:
       'The method `kotlin.with` has been forbidden: Use `apply` to configure an object (`StringBuilder().apply { ... }`), or call the members on the receiver.',
     allowedForm: '`apply`',
@@ -176,7 +177,7 @@ export const kotlinRuleCases: KotlinRuleCase[] = [
   },
   {
     id: 'scopeAlso',
-    rule: 'detekt.style.ForbiddenMethodCall',
+    rule: FORBIDDEN_CALL,
     message:
       'The method `kotlin.also` has been forbidden: Use `apply` to configure an object, or write a plain statement after it.',
     allowedForm: '`apply`',

@@ -22,6 +22,8 @@ import {
 import { keptImport } from '../imports/retarget.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 
+import { quoted } from '../../recipes/core/expressions/string-literals.mts';
+
 const ts = typescriptApi();
 
 const MESSAGE = /^`([^`]+)` only forwards its parameters to `([^`]+)`/u;
@@ -60,7 +62,7 @@ function importerEdits(
   const declaration = { path: importer, start: node.getStart(), end: node.end };
   const uses = renamed.edits.filter((edit) => edit.path === importer && !inside(edit, declaration));
   const rebuilt = keptImport(node, clause, kept);
-  const added = `import { ${origin.imported} } from '${importSpecifier(project, importer, origin.module)}';`;
+  const added = `import { ${origin.imported} } from ${quoted(importSpecifier(project, importer, origin.module), "'")};`;
   const text =
     origin.module === importer ? rebuilt : `${rebuilt}${rebuilt === '' ? '' : '\n'}${added}`;
   return { edits: [replaceEdit(importer, [declaration.start, declaration.end], text), ...uses] };

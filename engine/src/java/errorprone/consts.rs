@@ -495,15 +495,29 @@ fn shadows_local(context: &Context, scope: Node, name: &str) -> bool {
     }
 }
 
+/// Whether a pattern inside a class body binds the name, which then hides a local from around the class.
+fn binds_pattern(context: &Context, body: Node, name: &str) -> bool {
+    let mut bound = false;
+    walk(body, |node| {
+        bound |= match node.kind() {
+            "instanceof_expression" => node.child_by_field_name("name").is_some_and(|written| context.text(written) == name),
+            "type_pattern" | "record_pattern_component" => children(node).into_iter().any(|part| part.kind() == "identifier" && context.text(part) == name),
+            _ => false,
+        };
+    });
+    bound
+}
+
 /// A final local variable with a constant initializer.
 fn local_value(context: &Context, usage: Node, depth: usize) -> Option<Eval> {
     let name = context.text(usage);
     let mut inner = usage;
+    let mut crossed = Vec::new();
     while let Some(scope) = crate::engine::source::parent(inner) {
         for statement in children(scope).into_iter().filter(|part| part.kind() == "local_variable_declaration" && part.start_byte() < usage.start_byte()) {
             for declarator in declarators(statement) {
                 if declarator.end_byte() <= usage.start_byte() && declarator.child_by_field_name("name").is_some_and(|written| context.text(written) == name) {
-                    if !has_modifier(statement, "final") {
+                    if !has_modifier(statement, "final") || crossed.iter().any(|body| binds_pattern(context, *body, name)) {
                         return None;
                     }
                     let value = evaluate(context, declarator.child_by_field_name("value")?, depth + 1)?;
@@ -523,6 +537,7 @@ fn local_value(context: &Context, usage: Node, depth: usize) -> Option<Eval> {
             return None;
         }
         if scope.kind() == "class_body" {
+            crossed.push(scope);
             let enclosing = crate::engine::source::parent(scope);
             let local_or_anon = enclosing.is_some_and(|owner| {
                 owner.kind() == "object_creation_expression"

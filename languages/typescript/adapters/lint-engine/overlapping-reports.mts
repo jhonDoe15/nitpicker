@@ -116,6 +116,6 @@ export function withoutSupersededMessages(messages: readonly unknown[]): unknown
   const records = messages.filter(isMessage);
   const starts = new Set(records.map((message) => startOf(message.ruleId, message)));
   return messages.filter(
-    (message) => !isMessage(message) || !isSuperseded(message, records, starts),
+    (message) => !(isMessage(message) && isSuperseded(message, records, starts)),
   );
 }

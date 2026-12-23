@@ -196,9 +196,11 @@ function intersects(left: readonly unknown[], right: readonly unknown[]): boolea
 function patternMatches(option: unknown, text: unknown, request: FileRequest): boolean {
   const pattern = fieldOf(option, 'path');
 
-  return typeof pattern === 'string' && pattern.length > 0
-    ? request.lookups.matches(pattern, String(text))
-    : false;
+  return (
+    typeof pattern === 'string' &&
+    pattern.length > 0 &&
+    request.lookups.matches(pattern, String(text))
+  );
 }
 
 function matchesDoNotFollow(resolution: Record<string, unknown>, request: FileRequest): boolean {
@@ -247,9 +249,7 @@ function uniqueByKey(dependencies: readonly Dependency[]): Dependency[] {
 function kept(resolved: unknown, request: FileRequest): boolean {
   const { exclude, includeOnly } = request.cruiseOptions;
 
-  const included = fieldOf(includeOnly, 'path')
-    ? patternMatches(includeOnly, resolved, request)
-    : true;
+  const included = !fieldOf(includeOnly, 'path') || patternMatches(includeOnly, resolved, request);
 
   return !patternMatches(exclude, resolved, request) && included;
 }

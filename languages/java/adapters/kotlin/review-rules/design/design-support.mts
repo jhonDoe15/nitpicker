@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fieldOf, listOf, textOf, textsOf } from '../../../../../../shared/values/readers.mts';
 import { kotlinDesignBundle, kotlinDesignFindings } from './kotlin-design.mts';
+import { jsonFile } from '../../../../../../shared/values/json/json-file.mts';
 
 export type Item = {
   id?: string;
@@ -49,7 +49,7 @@ const RECORDED_FILES = {
 };
 
 export function recordedFacts(folder: keyof typeof RECORDED_FILES): Recorded {
-  const parsed: unknown = JSON.parse(readFileSync(RECORDED_FILES[folder], 'utf8'));
+  const parsed = jsonFile(RECORDED_FILES[folder]);
   if (!isRecorded(parsed)) {
     throw new TypeError(`${folder} has no recorded design facts`);
   }

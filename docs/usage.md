@@ -2142,6 +2142,8 @@ remove it. The same rules run on every preset whose column in the
   more implementations only refuse by throwing that it is not supported.
 - `caller-protocol`: three or more callers that repeat the same steps on one class, which could
   own the whole operation.
+- `needless-parameter` (TypeScript and JavaScript): a parameter no caller chooses, because no call
+  passes it or every call passes the same constant that the body branches on.
 - `unused-result` (TypeScript and JavaScript): a function that builds a value none of its callers
   reads, such as a result with an `error` member that every call drops.
 - `shallow-module` (Java, Rust, TypeScript and JavaScript): a package (in Rust, a module) whose

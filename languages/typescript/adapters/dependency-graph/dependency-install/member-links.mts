@@ -19,10 +19,10 @@ type LinkDirectories = {
 
 function isWorkspaceSource(liveRoot: string, real: string): boolean {
   const relative = path.relative(liveRoot, real);
-  return (
-    !relative.startsWith('..') &&
-    !path.isAbsolute(relative) &&
-    !relative.split(path.sep).includes(DEPENDENCY_DIRECTORY)
+  return !(
+    relative.startsWith('..') ||
+    path.isAbsolute(relative) ||
+    relative.split(path.sep).includes(DEPENDENCY_DIRECTORY)
   );
 }
 

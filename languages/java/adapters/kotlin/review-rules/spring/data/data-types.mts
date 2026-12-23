@@ -1,5 +1,14 @@
 import { group } from '../spring-types.mts';
 
+const ENTITY_ANNOTATION = 'Entity';
+const SAVE_AND_FLUSH = 'saveAndFlush';
+const DELETE = 'delete';
+const DELETE_BY_ID = 'deleteById';
+const SAVE_ALL = 'saveAll';
+const SAVE_ALL_AND_FLUSH = 'saveAllAndFlush';
+const DELETE_ALL = 'deleteAll';
+const DELETE_ALL_BY_ID = 'deleteAllById';
+const DELETE_ALL_IN_BATCH = 'deleteAllInBatch';
 const DATA = 'org.springframework.data';
 const HIBERNATE = 'org.hibernate.annotations';
 
@@ -9,9 +18,9 @@ function persistence(...names: string[]): Set<string> {
   );
 }
 
-export const ENTITY = persistence('Entity');
-export const ENTITY_CLASSES = persistence('Entity', 'MappedSuperclass');
-export const COLUMN_HOLDERS = persistence('Entity', 'MappedSuperclass', 'Embeddable');
+export const ENTITY = persistence(ENTITY_ANNOTATION);
+export const ENTITY_CLASSES = persistence(ENTITY_ANNOTATION, 'MappedSuperclass');
+export const COLUMN_HOLDERS = persistence(ENTITY_ANNOTATION, 'MappedSuperclass', 'Embeddable');
 export const TO_ONE = persistence('ManyToOne', 'OneToOne');
 export const TO_MANY = persistence('OneToMany', 'ManyToMany', 'ElementCollection');
 export const MANY_TO_MANY = persistence('ManyToMany');
@@ -72,47 +81,47 @@ export const INHERITED_METHODS = group([
   'exists',
   'existsById',
   'save',
-  'saveAll',
-  'saveAndFlush',
-  'saveAllAndFlush',
-  'delete',
-  'deleteById',
-  'deleteAll',
-  'deleteAllById',
-  'deleteAllInBatch',
+  SAVE_ALL,
+  SAVE_AND_FLUSH,
+  SAVE_ALL_AND_FLUSH,
+  DELETE,
+  DELETE_BY_ID,
+  DELETE_ALL,
+  DELETE_ALL_BY_ID,
+  DELETE_ALL_IN_BATCH,
   'deleteAllByIdInBatch',
   'getReferenceById',
 ]);
 export const ENTITY_WRITES = group([
   'save',
-  'saveAndFlush',
-  'delete',
-  'deleteById',
+  SAVE_AND_FLUSH,
+  DELETE,
+  DELETE_BY_ID,
   'persist',
   'merge',
   'remove',
 ]);
 export const STANDARD_WRITES = group([
   'save',
-  'saveAndFlush',
-  'saveAll',
-  'saveAllAndFlush',
-  'delete',
-  'deleteById',
-  'deleteAll',
-  'deleteAllById',
-  'deleteAllInBatch',
+  SAVE_AND_FLUSH,
+  SAVE_ALL,
+  SAVE_ALL_AND_FLUSH,
+  DELETE,
+  DELETE_BY_ID,
+  DELETE_ALL,
+  DELETE_ALL_BY_ID,
+  DELETE_ALL_IN_BATCH,
   'deleteAllByIdInBatch',
   'flush',
 ]);
 export const BATCH_WRITES = group([
-  'saveAll',
-  'saveAllAndFlush',
-  'deleteAll',
-  'deleteAllById',
-  'deleteAllInBatch',
+  SAVE_ALL,
+  SAVE_ALL_AND_FLUSH,
+  DELETE_ALL,
+  DELETE_ALL_BY_ID,
+  DELETE_ALL_IN_BATCH,
 ]);
-export const FLUSHES = group(['saveAndFlush', 'saveAllAndFlush', 'flush']);
+export const FLUSHES = group([SAVE_AND_FLUSH, SAVE_ALL_AND_FLUSH, 'flush']);
 export const LIST_TYPES = group([
   'List',
   'LinkedList',
