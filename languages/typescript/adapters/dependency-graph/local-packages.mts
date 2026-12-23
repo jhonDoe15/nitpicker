@@ -2,8 +2,8 @@ import { cpSync, existsSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import path from 'node:path';
 import { repositoryRootOf } from '../../../../core/init/detection/repository.mts';
 import { TEMPORARY_WORKTREE_PREFIX } from '../../../../core/diff/git/repository/worktree.mts';
-import { containedPath } from './package-managers/contained-path.mts';
-import { manifestDirectories } from './package-managers/members.mts';
+import { containedPath } from './dependency-install/contained-path.mts';
+import { manifestDirectories } from './dependency-install/members.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { GIT_TIMEOUT_MS } from '../../../../shared/processes/deadlines.mts';
 import { isStrictlyInside } from '../../../../shared/filesystem.mts';
@@ -57,7 +57,7 @@ function mirrorSource(root: string, liveProjectRoot: string | undefined): Mirror
   }
   const scratchRoot = path.dirname(snapshotRepository);
   const liveRepository = repositoryRootOf(liveProjectRoot, GIT_TIMEOUT_MS);
-  if (!path.basename(scratchRoot).startsWith(TEMPORARY_WORKTREE_PREFIX) || !liveRepository) {
+  if (!(path.basename(scratchRoot).startsWith(TEMPORARY_WORKTREE_PREFIX) && liveRepository)) {
     return undefined;
   }
   return { scratchRoot, snapshotRepository, liveRepository };

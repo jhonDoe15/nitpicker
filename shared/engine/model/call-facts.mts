@@ -12,12 +12,17 @@ export type CallFactsRequest = EngineFactsRequest & {
   readonly packages: readonly object[];
 };
 
-export function unusedResults(
+export type CallRows = {
+  readonly unused: readonly unknown[];
+  readonly needless: readonly unknown[];
+};
+
+export function callRows(
   { tests, entries, packages, ...request }: CallFactsRequest,
   hooks: EngineHooks = {},
-): readonly unknown[] {
+): CallRows {
   if (request.files.length === 0) {
-    return [];
+    return { unused: [], needless: [] };
   }
   const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-call-facts-'));
   try {
@@ -31,7 +36,11 @@ export function unusedResults(
       writeFileSync(listed, text);
       command.push(flag, listed);
     }
-    return listOf(fieldOf(engineFacts(command, request, hooks), 'unusedResults'));
+    const facts = engineFacts(command, request, hooks);
+    return {
+      unused: listOf(fieldOf(facts, 'unusedResults')),
+      needless: listOf(fieldOf(facts, 'needlessParameters')),
+    };
   } finally {
     removeQuietly(work);
   }

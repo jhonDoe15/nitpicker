@@ -246,4 +246,25 @@ fun main(args: Array<String>) {
       'ResetTest.toggles@24',
     ]);
   });
+
+  it('reports the redirect, not the restore of a saved value', () => {
+    const text = `${HEAD}class RestoreTest {
+    @Test
+    fun restores() {
+        val saved = System.out
+        System.setOut(printer)
+        runner.run()
+        System.setOut(saved)
+        val zone = TimeZone.getDefault()
+        TimeZone.setDefault(utc)
+        TimeZone.setDefault(zone)
+        val old = System.getProperty("a")
+        System.setProperty("b", "1")
+        System.setProperty("a", old)
+    }
+}
+`;
+
+    expect(leaks(text)).toHaveLength(4);
+  });
 });

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { KOTLIN_REPORTS } from './report-names/kotlin-report-names.mts';
 import { ingestCrapFunctions } from '../../ingest/crap.mts';
@@ -12,6 +12,7 @@ import {
   structureFindings,
 } from '../../../../shared/ingest/structure-report.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
+import { jsonFile } from '../../../../shared/values/json/json-file.mts';
 import { existingInside } from './typed/kotlin-tool-views.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
@@ -78,7 +79,7 @@ const DEFAULT_ARGUMENTS_SUFFIX = '$default';
 
 export function readKotlinMetrics(reportRoot: string): Metrics {
   const report = path.join(reportRoot, KOTLIN_REPORTS.metrics);
-  const parsed: unknown = existsSync(report) ? JSON.parse(readFileSync(report, 'utf8')) : undefined;
+  const parsed = existsSync(report) ? jsonFile(report) : undefined;
   return isMetrics(parsed) ? parsed : { functions: [], files: [] };
 }
 

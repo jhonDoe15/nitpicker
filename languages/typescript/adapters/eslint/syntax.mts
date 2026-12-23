@@ -26,7 +26,7 @@ export function commentAt(
   endPosition: number | undefined,
 ): string | undefined {
   const isLine = text.startsWith('//', position);
-  if (!isLine && !text.startsWith('/*', position)) {
+  if (!(isLine || text.startsWith('/*', position))) {
     return undefined;
   }
   if (endPosition !== undefined && endPosition > position) {
@@ -41,7 +41,10 @@ export function commentAt(
 }
 
 export function commentFingerprint(comment: string): string {
-  return createHash('sha256').update(normalizeMessageText(comment)).digest('hex').slice(0, 24);
+  return createHash('sha256')
+    .update(normalizeMessageText(comment))
+    .digest('hex')
+    .slice(0, FINGERPRINT_LENGTH);
 }
 
 export function findStartedNode(sourceFile: SourceFile, position: number): Node {

@@ -232,3 +232,51 @@ describe('weak assertions in Kotest specs', () => {
     expect(summaryOf(text)).toEqual(Array(3).fill(`${WEAK_RULE} OrderSpec > weak`));
   });
 });
+
+describe('guards confirmed by a later check', () => {
+  it.each([
+    [
+      'an exact link earlier in the chain or a local derived from the guarded value',
+      `        assertThat(order).isEqualTo(expected).isNotNull()
+        assertThat(items).containsExactly("a").isNotEmpty()
+        assertThat(customer).isNotNull()
+        val name = customer.name
+        val initial = name.first()
+        assertEquals('a', initial)
+        assertThat(lines).isNotEmpty()
+        for (line in lines) {
+            assertEquals("ok", line.status)
+        }`,
+    ],
+    [
+      'an exact check in the same block that passes the name as an argument',
+      `        assertThat(order).isNotNull()
+        send(
+            order = copy,
+        )
+        items.forEach { item -> audit(item) }
+        assertEquals(3, order.count)`,
+    ],
+    [
+      'a check in another branch, in a lambda that shadows the name, or after a reassignment',
+      `        if (flag) {
+            assertThat(order).isNotNull() // weak
+        } else {
+            assertEquals(3, order.count)
+        }
+        assertThat(user).isNotNull() // weak
+        users.forEach { user -> assertEquals(1, user.id) }
+        assertThat(page).isNotNull() // weak
+        page = next()
+        assertEquals(1, page.number)`,
+    ],
+    [
+      'a method in the asserted expression that looks like an exact link',
+      `        assertThat(list.filter { it.contains("x") }).isNotEmpty() // weak
+        assertThat(regex.matches(text)).isNotNull() // weak
+        assertThat(stub.returns(1)).isNotEmpty() // weak`,
+    ],
+  ])('reports exactly the marked lines for %s', (_name, body) => {
+    expect(flagged(body)).toEqual(marked(body));
+  });
+});

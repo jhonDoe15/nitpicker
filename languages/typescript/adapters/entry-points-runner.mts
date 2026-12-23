@@ -18,6 +18,8 @@ import { realTemporaryDirectory } from '../../../core/tooling/temporary-files.mt
 import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
 import { appendAll } from '../../../shared/lists/lists.mts';
 
+import { PROJECT_ROOT_OPTION, POLICY_ROOT_OPTION } from './static-checks/arguments.mts';
+
 type EntryPointOptions = {
   readonly projectRoot: string;
   readonly policyRoot: string;
@@ -26,7 +28,7 @@ type EntryPointOptions = {
 };
 
 const TRUSTED_TOOL_ROOT = PACKAGE_ROOT;
-const ARGUMENT_NAMES = ['--project-root', '--policy-root', '--tool-root', '--source-root'];
+const ARGUMENT_NAMES = [PROJECT_ROOT_OPTION, POLICY_ROOT_OPTION, '--tool-root', '--source-root'];
 const policyModulePath: (file: string) => string = checkoutModulePath;
 
 export function hostedRun(args: readonly string[], output: AdapterOutput): Promise<number> {
@@ -98,10 +100,10 @@ function loadModules(
   });
 }
 
-function collectArguments(arguments_: readonly string[]) {
+function collectArguments(argumentList: readonly string[]) {
   const values = new Map<string, string>();
   const sourceRoots: string[] = [];
-  const remaining = arguments_.values();
+  const remaining = argumentList.values();
   for (const name of remaining) {
     const { value } = remaining.next();
     if (!ARGUMENT_NAMES.includes(name) || value === undefined) {
@@ -116,8 +118,8 @@ function collectArguments(arguments_: readonly string[]) {
   return { values, sourceRoots };
 }
 
-function parseArguments(arguments_: readonly string[]): EntryPointOptions {
-  const { values, sourceRoots } = collectArguments(arguments_);
+function parseArguments(argumentList: readonly string[]): EntryPointOptions {
+  const { values, sourceRoots } = collectArguments(argumentList);
   if (sourceRoots.length === 0) {
     throw new Error('--source-root is required');
   }
@@ -128,8 +130,8 @@ function parseArguments(arguments_: readonly string[]): EntryPointOptions {
   }
 
   return {
-    projectRoot: validatedRoot(requiredValue(values, '--project-root'), '--project-root'),
-    policyRoot: validatedRoot(requiredValue(values, '--policy-root'), '--policy-root'),
+    projectRoot: validatedRoot(requiredValue(values, PROJECT_ROOT_OPTION), PROJECT_ROOT_OPTION),
+    policyRoot: validatedRoot(requiredValue(values, POLICY_ROOT_OPTION), POLICY_ROOT_OPTION),
     toolRoot,
     sourceRoots,
   };

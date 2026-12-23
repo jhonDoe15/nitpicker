@@ -5,6 +5,7 @@ import type { FanOutFinding } from './typed/fan-out-types.mts';
 import { fieldOf, listOf } from '../../../../../../../shared/values/readers.mts';
 import { expect } from 'vitest';
 import { fanOutFindings } from './fan-out.mts';
+import { jsonFile } from '../../../../../../../shared/values/json/json-file.mts';
 
 type FactFile = SourceFile;
 
@@ -21,7 +22,7 @@ function isFactFile(value: unknown): value is FactFile {
 }
 
 function factFiles(name: keyof typeof FACT_FILES): FactFile[] {
-  const parsed: unknown = JSON.parse(readFileSync(FACT_FILES[name], 'utf8'));
+  const parsed = jsonFile(FACT_FILES[name]);
   return listOf(fieldOf(parsed, 'files')).filter(isFactFile);
 }
 
@@ -49,7 +50,7 @@ function sourceLines(project: string, file: string): string[] {
   if (!full.startsWith(project + path.sep)) {
     throw new Error(`${file} is outside the fixture project`);
   }
-  return readFileSync(full, 'utf8').split('\n');
+  return readFileSync(full, 'utf8').split(/\r?\n/);
 }
 
 export function fixtureProject(

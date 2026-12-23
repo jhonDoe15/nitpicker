@@ -24,7 +24,7 @@ function sourceEncodings(reportRoot: string): Map<string, string> {
     : [];
   return new Map(
     argumentFiles.flatMap((name) => {
-      const lines = readFileSync(path.join(work, name), 'utf8').split('\n');
+      const lines = readFileSync(path.join(work, name), 'utf8').split(/\r?\n/u);
       const separator = lines.indexOf('--sources');
       const head = lines.slice(0, separator);
       const flag = head.indexOf('-encoding');

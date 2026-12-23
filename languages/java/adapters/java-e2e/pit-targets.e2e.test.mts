@@ -68,7 +68,7 @@ function projectUnderOrg() {
 
 describe.skipIf(!enabled)('PIT targets', () => {
   afterAll(() => {
-    spawnSync(gradle, ['--stop'], { stdio: 'ignore' });
+    spawnSync(gradle, ['--stop'], { stdio: 'ignore', timeout: GRADLE_STEP_TIMEOUT_MS });
     for (const root of roots.splice(0)) {
       rmSync(root, { recursive: true, force: true });
     }

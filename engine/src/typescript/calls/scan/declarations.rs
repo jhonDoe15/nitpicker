@@ -1,5 +1,6 @@
 use super::Found;
 use super::result::{self, Returns};
+use super::tested::tested;
 use crate::context::calls::{Function, Parameter, ReturnType};
 use crate::typescript::calls::sites::Site;
 use oxc_ast::AstKind;
@@ -31,13 +32,18 @@ fn parameters(site: &Site, params: &FormalParameters) -> Vec<Parameter> {
         .items
         .iter()
         .map(|item| Parameter {
+            tested: tested(site, &item.pattern),
+            bag: item.type_annotation.as_ref().is_some_and(|written| {
+                matches!(written.type_annotation, TSType::TSTypeReference(_) | TSType::TSTypeLiteral(_))
+            }) || matches!(item.initializer.as_deref(), Some(Expression::ObjectExpression(_))),
             name: text(item.pattern.span()),
             optional: item.optional || item.initializer.is_some(),
             rest: false,
         })
         .collect();
     if let Some(rest) = &params.rest {
-        listed.push(Parameter { name: text(rest.rest.argument.span()), optional: true, rest: true });
+        let name = text(rest.rest.argument.span());
+        listed.push(Parameter { name, optional: true, rest: true, tested: false, bag: false });
     }
     listed
 }
@@ -52,6 +58,7 @@ pub(super) struct Declared<'s> {
     pub annotation: Option<&'s TSTypeAnnotation<'s>>,
     /// Where the function itself starts, unless its holder states its type or it is a generator.
     body: Option<u32>,
+    shaped: bool,
     generics: Vec<String>,
 }
 
@@ -73,6 +80,7 @@ pub(super) fn declared<'a>(site: &Site<'_, 'a>, node: NodeId) -> Option<Declared
                 params: parameters(site, &function.params),
                 annotation: function.return_type.as_deref(),
                 body: (!function.generator).then_some(function.span.start),
+                shaped: false,
                 generics: result::generics(function.type_parameters.as_deref()),
             })
         }
@@ -97,11 +105,12 @@ pub(super) fn declared<'a>(site: &Site<'_, 'a>, node: NodeId) -> Option<Declared
                 declarator.init.as_ref()?.without_parentheses(),
                 Expression::TSAsExpression(_) | Expression::TSSatisfiesExpression(_) | Expression::TSTypeAssertion(_)
             );
-            let body = body.filter(|_| declarator.type_annotation.is_none() && !cast);
+            let shaped = declarator.type_annotation.is_some() || cast;
+            let body = body.filter(|_| !shaped);
             let params = parameters(site, params);
             let name = id.name.to_string();
             let symbol = id.symbol_id.get();
-            Some(Declared { name, symbol, inner, asynchronous, node, params, annotation, body, generics })
+            Some(Declared { name, symbol, inner, asynchronous, node, params, annotation, body, shaped, generics })
         }
         _ => None,
     }
@@ -129,6 +138,18 @@ fn refuse(function: &mut Function, reason: &str) {
     function.incomplete.get_or_insert_with(|| reason.to_string());
 }
 
+/// Whether a body reads `arguments`, so that the place of each parameter matters.
+fn reads_arguments(site: &Site, node: NodeId) -> bool {
+    let span = site.kind(node).span();
+    let unresolved = site.semantic.scoping().root_unresolved_references();
+    unresolved.iter().filter(|(name, _)| name.as_str() == "arguments").any(|(_, references)| {
+        references.iter().any(|reference| {
+            let used = site.semantic.scoping().get_reference(*reference).node_id();
+            span.contains_inclusive(site.kind(used).span())
+        })
+    })
+}
+
 pub(super) fn function(site: &Site, returns: &Returns, found: Declared) -> Function {
     let promised = |written: &ReturnType| written.text.starts_with("Promise");
     let return_type = return_type(site, found.annotation);
@@ -136,6 +157,7 @@ pub(super) fn function(site: &Site, returns: &Returns, found: Declared) -> Funct
     let built = found.body.and_then(|start| returns.built(start, found.annotation, &found.generics, &found.params));
     let mut function = Function {
         result: built,
+        shaped: found.shaped || reads_arguments(site, found.node),
         file: site.relative.to_string(),
         line: site.line(site.kind(found.node).span()),
         name: found.name,

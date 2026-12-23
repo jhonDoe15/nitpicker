@@ -9,6 +9,7 @@ import { pitSkippedFindings } from '../../../builds/pit-failure/pit-skipped.mts'
 import { firstProjectFile } from '../../../../../shared/conventions/read-inside.mts';
 import { archunitFindings, springArchFindings } from '../archunit/archunit-findings.mts';
 import { javaMethodText } from '../../metrics/java-structure.mts';
+import { jsonFile } from '../../../../../shared/values/json/json-file.mts';
 import { structureEntriesOf } from '../../../../../shared/ingest/structure-report.mts';
 import {
   declarationUnits,
@@ -61,7 +62,7 @@ function crapFindings(context: ModuleContext, jacoco: unknown, crapLimit: unknow
   const { reportRoot, projectRoot, reactorRoot } = context;
   const sources = new Map();
   const file = path.join(reportRoot, 'structure.json');
-  const structure = structureEntriesOf(JSON.parse(readFileSync(file, 'utf8')));
+  const structure = structureEntriesOf(jsonFile(file));
   const crap = callUntyped(ingestCrap, structure, jacoco, {
     sourceRoots: context['sourceRoots'],
     limit: crapLimit,
@@ -111,8 +112,10 @@ export function branchFindings(context: ModuleContext, jacoco: unknown): Finding
 
 export function coverageFindings(
   context: ModuleContext,
-  crapLimit: unknown,
-  structureSkipped = false,
+  {
+    crapLimit,
+    structureSkipped,
+  }: { readonly crapLimit: unknown; readonly structureSkipped: boolean },
 ): Findings {
   return [
     ...ifTested(context['jacoco'], (report) => jacocoFindings(context, report)),

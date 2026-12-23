@@ -122,7 +122,7 @@ Maven build reads with `readPitMutators` (`languages/java/catalog/java-build.mts
 
 | Stryker                                             | PIT                                                                                              |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| ArithmeticOperator, AssignmentOperator              | `MATH`                                                                                           |
+| Arithmetic, Assignment and Bitwise operators        | `MATH`                                                                                           |
 | EqualityOperator                                    | `CONDITIONALS_BOUNDARY`, `NEGATE_CONDITIONALS`                                                   |
 | UnaryOperator, UpdateOperator                       | `INVERT_NEGS`, `INCREMENTS`                                                                      |
 | ArrowFunction, return values                        | `TRUE_RETURNS`, `FALSE_RETURNS`, `PRIMITIVE_RETURNS`, `EMPTY_RETURNS`, `NULL_RETURNS`            |
