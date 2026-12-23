@@ -162,7 +162,7 @@
       "paths": [
         "shared/engine/module/session/build-sessions.mts",
         "shared/engine/module/session/session-launch.mts",
-        "languages/java/builds/jar-annotations/classpath-annotations.mts",
+        "languages/java/builds/jar-annotations/engine/engine-annotations.mts",
         "languages/java/builds/classes/jdeps-reports.mts"
       ],
       "reason": "The Java steps of one build run in several processes that share the build's sessions folder and facts folder through environment variables the first process sets; each reads them where it is created, and callers and tests pass their own environment."
@@ -171,6 +171,11 @@
       "rule": "nitpicker/no-production-console",
       "paths": ["languages/java/builds/classes/jdeps-reports.mts"],
       "reason": "The jdeps step hands the engine run the standard error stream as its log so the fallback notice reaches the user; callers and tests pass their own log."
+    },
+    {
+      "rule": "nitpicker/no-production-console",
+      "paths": ["languages/java/builds/jar-annotations/engine/engine-annotations.mts"],
+      "reason": "The jar annotation read hands the standard error stream to its engine call as the log so the fallback notice reaches the user; callers and tests pass their own log."
     },
     {
       "rule": "nitpicker/no-parameter-mutation",

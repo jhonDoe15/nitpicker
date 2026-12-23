@@ -7,8 +7,8 @@ import { isFormatterOwned } from './layout/formatter-owned.mts';
 import { isIntegrationTestName } from './exemptions/test-class-names.mts';
 import { isLombokGenerated } from './lombok/lombok-generated.mts';
 import { isClosedByUsing } from './reactive/closed-supplier.mts';
-import { compiledSources, sourceReader } from './lombok/source-text.mts';
-import { withoutFluentCalls } from './fluent/fluent-returns.mts';
+import { projectSources, sourceReader } from './lombok/source-text.mts';
+import { withoutFluentCalls, type DeclarationCache } from './fluent/fluent-returns.mts';
 import { withGroupedTestCalls } from './floods/ignored-result-floods.mts';
 import { errorProneChecks } from './checks/checks-docs.mts';
 import type { ErrorProneChecks } from './checks/checks-shape.mts';
@@ -31,6 +31,16 @@ type Placement = {
 const ERROR_PRONE_REPORT = 'errorprone.json';
 const SENTENCE_END = /[.?!:]$/u;
 const LISTED_OUTSIDE_FILES = 5;
+const declarationsOfRun = new WeakMap<object, DeclarationCache>();
+
+function declarationsFor(modules: unknown): DeclarationCache {
+  if (typeof modules !== 'object' || modules === null) {
+    return new Map();
+  }
+  const kept: DeclarationCache = declarationsOfRun.get(modules) ?? new Map();
+  declarationsOfRun.set(modules, kept);
+  return kept;
+}
 
 function guavaRead(manifest: unknown, testRoots: readonly string[]): (file: string) => boolean {
   return (file) => fieldOf(manifest, inRoots(file, testRoots) ? 'testGuava' : 'guava') !== false;
@@ -67,7 +77,7 @@ export function readErrorProneFindings(context: ReportContext): Finding[] {
   const reportRoots = projectReportRoots(context.reportRoot, context['modules']);
   const ingested = callUntyped(
     ingestErrorProne,
-    withoutFluentReturns(exempted, reportRoots, readSource),
+    withoutFluentReturns(exempted, reportRoots, declarationsFor(context['modules'])),
     {
       resolvePath: (file: string) => lintedPath(file, placement),
       guava: guavaRead(manifest, testRoots),
@@ -132,14 +142,14 @@ function projectReportRoots(reportRoot: string, modules: unknown): string[] {
 function withoutFluentReturns(
   json: string,
   reportRoots: readonly string[],
-  readSource: unknown,
+  cache: DeclarationCache,
 ): string {
   const diagnostics: unknown = JSON.parse(json);
   if (!Array.isArray(diagnostics)) {
     return json;
   }
-  const sources = [...new Set(reportRoots.flatMap((root) => textsOf(compiledSources(root))))];
-  return JSON.stringify(callUntyped(withoutFluentCalls, diagnostics, { sources, readSource }));
+  const project = projectSources(reportRoots);
+  return JSON.stringify(withoutFluentCalls(diagnostics, { ...project, cache }));
 }
 
 function withExceptionRoute(

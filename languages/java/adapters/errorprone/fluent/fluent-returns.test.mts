@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readErrorProneFindings } from '../java-errorprone.mts';
+import { withoutFluentCalls, type DeclarationCache } from './fluent-returns.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 
 type Sources = Readonly<Record<string, string>>;
@@ -182,5 +183,37 @@ abstract class Base<T extends Base<T>> {
     expect(
       reported({ ...FILES, 'Base.java': base }, ['tag(...)', 'mark(...)', 'pass(...)']),
     ).toEqual(['pass(...)']);
+  });
+});
+
+describe('declarations shared by the reports of a run', () => {
+  it('reads each source once for every report that shares a cache, whatever it asks for', () => {
+    const reads: string[] = [];
+    const sources = ['Label.java'];
+    const readSource = (file: string): string => {
+      reads.push(file);
+      return LABEL;
+    };
+    const cache: DeclarationCache = new Map();
+    const asked = (call: string): readonly unknown[] =>
+      withoutFluentCalls([{ message: `[CheckReturnValue] The result of \`${call}\` is lost` }], {
+        sources,
+        readSource,
+        cache,
+      });
+
+    expect(asked('addName(...)')).toEqual([]);
+    expect(asked('rename(...)')).toEqual([]);
+    expect(asked('size()')).toHaveLength(1);
+    expect(reads).toEqual(sources);
+  });
+
+  it('takes a returned call of a method the file does not declare as another value', () => {
+    const chained = 'class Chain {\n  Chain next() {\n    return other();\n  }\n}\n';
+    const diagnostics = [{ message: '[CheckReturnValue] The result of `next()` is lost' }];
+
+    expect(
+      withoutFluentCalls(diagnostics, { sources: ['Chain.java'], readSource: () => chained }),
+    ).toEqual(diagnostics);
   });
 });

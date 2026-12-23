@@ -2,6 +2,10 @@ import { statSync } from 'node:fs';
 import { valueOr } from '../../../../shared/values/attempt/attempt.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
 import { jarKey, sharedDirectory, storedText, storeText } from '../jar-facts/jar-store.mts';
+import {
+  annotationsFromEngine,
+  type EngineAnnotationOptions,
+} from './engine/engine-annotations.mts';
 import { EMPTY_ANNOTATIONS, scanJarAnnotations, type JarAnnotations } from './jar-annotations.mts';
 
 const SUFFIX = '.annotations.json';
@@ -25,8 +29,7 @@ function isCondition(value: unknown): value is [string, string[]] {
   return Array.isArray(value) && typeof value[0] === 'string' && isTexts(value[1]);
 }
 
-function fromStored(text: string): JarAnnotations | undefined {
-  const document: unknown = parseJson(text);
+function factsFrom(document: unknown): JarAnnotations | undefined {
   const metas = fieldOf(document, 'metas');
   const conditions = fieldOf(document, 'conditions');
   const values = fieldOf(document, 'values');
@@ -40,6 +43,15 @@ function fromStored(text: string): JarAnnotations | undefined {
     : undefined;
 }
 
+function storedFacts(
+  key: string | undefined,
+  directory: string | undefined,
+): JarAnnotations | undefined {
+  const stored =
+    key === undefined || directory === undefined ? undefined : storedText(directory, key, SUFFIX);
+  return stored === undefined ? undefined : valueOr(() => factsFrom(parseJson(stored)), undefined);
+}
+
 /**
  * The annotation facts of one class path jar, read once per build: the shared build folder keeps them for the other
  * processes of the run, keyed like the other jar facts. A jar that cannot be read has no facts.
@@ -47,15 +59,14 @@ function fromStored(text: string): JarAnnotations | undefined {
 export function jarAnnotationsOf(
   file: string,
   directory: string | undefined = sharedDirectory(),
+  known?: JarAnnotations,
 ): JarAnnotations {
   const key = jarKey(file);
-  const stored =
-    key === undefined || directory === undefined ? undefined : storedText(directory, key, SUFFIX);
-  const parsed = stored === undefined ? undefined : valueOr(() => fromStored(stored), undefined);
+  const parsed = storedFacts(key, directory);
   if (parsed !== undefined) {
     return parsed;
   }
-  const scanned = valueOr(() => scanJarAnnotations(file), undefined);
+  const scanned = known ?? valueOr(() => scanJarAnnotations(file), undefined);
   if (scanned === undefined) {
     return EMPTY_ANNOTATIONS;
   }
@@ -75,9 +86,13 @@ function dotted(name: string): string {
 
 export function classpathAnnotations(
   classpath: readonly string[],
-  directory?: string,
+  directory: string | undefined = sharedDirectory(),
+  engine: EngineAnnotationOptions = {},
 ): ClasspathAnnotations {
-  const jars = [...new Set(classpath)].filter(isJar).map((jar) => jarAnnotationsOf(jar, directory));
+  const files = [...new Set(classpath)].filter(isJar);
+  const unread = files.filter((file) => storedFacts(jarKey(file), directory) === undefined);
+  const scanned = annotationsFromEngine(unread, engine);
+  const jars = files.map((jar) => jarAnnotationsOf(jar, directory, factsFrom(scanned.get(jar))));
   return {
     metas: new Map(
       jars.flatMap(({ metas }) =>

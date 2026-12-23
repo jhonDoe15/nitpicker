@@ -81,6 +81,7 @@ fn run(command: &str, rest: &[String]) {
         "spring-arch" => java::spring_arch::run(rest),
         "forbidden-apis" => java::forbidden_apis::run(rest),
         "java-class-edges" => java::class_graph::run(rest),
+        "java-jar-annotations" => java::jar_annotations::run(rest),
         "typescript-estree" => cli::typescript::estree(rest),
         "typescript-gather-sources" => typescript::imports::gather::run(rest),
         "typescript-knip-plugins" => typescript::knip::run(rest),
