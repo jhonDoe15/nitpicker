@@ -7,14 +7,14 @@ import org.springframework.web.client.RestTemplate;
 
 @Configuration
 public class Reported {
-    private final RestClient billing = RestClient.create("https://billing.example.org");
+    private final RestClient billing = RestClient.builder().requestFactory(Timeouts.FACTORY).build();
 
     @Bean
     RestTemplate template() {
-        return new RestTemplate();
+        return new RestTemplate(Timeouts.FACTORY);
     }
 
-    RestClient shipping() {
-        return RestClient.builder().build();
+    Reported() {
+        RestClient.builder().baseUrl("https://shipping.example.org").requestFactory(Timeouts.FACTORY).build();
     }
 }
