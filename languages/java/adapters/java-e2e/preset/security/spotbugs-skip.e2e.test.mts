@@ -45,7 +45,8 @@ const EMPTY_SPOTBUGS_REPORT =
   '{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"SpotBugs","rules":[]}},"results":[]}]}';
 const EXPECTED_ROW = [
   'CT_CONSTRUCTOR_THROW Guarded.java:8 Be wary of letting constructors throw exceptions. Make the class final',
-  ' (records already are), or validate in a static factory method before calling a private constructor.',
+  ' (records are), or validate in a static factory before a private constructor.',
+  ' Abstract class: move what throws into the subclass factory.',
   ' If this is intended, add {"rule":"spotbugs/CT_CONSTRUCTOR_THROW","paths":["src/main/java/demo/Guarded.java"],',
   '"reason":"..."} to "exceptions" in nitpicker.config.json.',
 ].join('');
