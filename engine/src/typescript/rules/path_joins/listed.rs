@@ -1,6 +1,6 @@
 //! `listed-entries.mts`: a path segment that is an entry of a directory listing joined back onto that directory,
 //! which cannot leave it.
-use super::references::{has_unsafe_object_references, write_count};
+use super::references::{has_unsafe_object_references, is_only_iterated, write_count};
 use super::sources::{is_module_call, safe_iteration_callback, uses_ordinary_encoding, FS_MODULES};
 use super::Scope;
 use crate::typescript::rules::security_values::variable_of;
@@ -12,8 +12,8 @@ use oxc_semantic::SymbolId;
 const LISTING_FUNCTIONS: [&str; 4] = ["readdir", "readdirSync", "opendir", "opendirSync"];
 const ORDER_KEEPING_CALLBACKS: [&str; 3] = ["filter", "sort", "toSorted"];
 const KEEPING_METHODS: [&str; 6] = ["filter", "sort", "toSorted", "slice", "reverse", "toReversed"];
-const ENTRY_CALLBACK_PARAMETERS: usize = 3;
 const ITERATING_METHODS: [&str; 8] = ["map", "forEach", "filter", "flatMap", "some", "every", "find", "findLast"];
+const ENTRY_CALLBACK_PARAMETERS: usize = 3;
 const MAX_STEPS: usize = 20;
 const WRAPPER_KINDS: [&str; 5] = ["AwaitExpression", "TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression", "ChainExpression"];
 const ENTRY_DIRECTORIES: [&str; 2] = ["parentPath", "path"];
@@ -223,7 +223,8 @@ fn constant_initializer<'s>(scope: &Scope<'_, '_, 's>, identifier: Node<'s>) -> 
     let variable = variable_of(scope.scopes, identifier)?;
     let definition = single_definition(scope, variable).filter(|definition| definition.kind == DefKind::Variable)?;
     let declaration = definition.node.parent()?;
-    let constant = declaration.text("kind").as_deref() == Some("const") && !has_unsafe_object_references(scope.scopes, variable);
+    let exported = declaration.parent().is_some_and(|parent| parent.is("ExportNamedDeclaration"));
+    let constant = declaration.text("kind").as_deref() == Some("const") && !exported && is_only_iterated(scope.scopes, variable);
     if constant { definition.node.node("init") } else { None }
 }
 
@@ -233,7 +234,6 @@ fn is_text_list<'s>(scope: &Scope<'_, '_, 's>, expression: Node<'s>) -> bool {
     list.is_some_and(|list| list.is("ArrayExpression") && list.list("elements").into_iter().all(|element| element.is_some_and(is_text_literal)))
 }
 
-/// `isListedConstant`: the segment is an entry of a constant list of texts.
 pub fn is_listed_constant<'s>(scope: &Scope<'_, '_, 's>, segment: Node<'s>) -> bool {
     let entry = if inner(segment).is("Identifier") { entry_binding(scope, segment) } else { None };
     entry.is_some_and(|entry| is_text_list(scope, entry.collection))

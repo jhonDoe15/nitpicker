@@ -92,6 +92,19 @@ tester.run('no-unsafe-path-join with directory listings', noUnsafePathJoin, {
     },
   ],
   invalid: [
+    ...[
+      '[L[0]] = [extra];',
+      '({ x: L[0] } = { x: extra });',
+      'for (L[0] of [extra]) {}',
+      'L.push!(extra);',
+    ].map((write) => ({
+      code: `${HEAD}const L = ['a']; export function f(dir, extra) { ${write} return L.map((n) => fs.readFileSync(path.join(dir, n))); }`,
+      errors: [{ messageId: 'unsafePath' as const }],
+    })),
+    {
+      code: `${HEAD}export const L = ['a']; export function f(dir) { return L.map((n) => fs.readFileSync(path.join(dir, n))); }`,
+      errors: [{ messageId: 'unsafePath' }],
+    },
     {
       code: `${HEAD}const NAMES = ['a']; export function f(dir, extra) { NAMES.push(extra); return NAMES.map((name) => fs.readFileSync(path.join(dir, name))); }`,
       errors: [{ messageId: 'unsafePath' }],

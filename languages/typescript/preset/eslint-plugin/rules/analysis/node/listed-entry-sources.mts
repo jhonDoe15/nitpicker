@@ -202,6 +202,21 @@ function isTextLiteral(node: TSESTree.Node | null): boolean {
   return node?.type === AST_NODE_TYPES.Literal && typeof node.value === 'string';
 }
 
+function isIteration({ identifier }: TSESLint.Scope.Reference): boolean {
+  const parent = identifier.parent;
+  if (parent?.type === AST_NODE_TYPES.ForOfStatement) {
+    return parent.right === identifier;
+  }
+  return (
+    parent?.type === AST_NODE_TYPES.MemberExpression &&
+    parent.object === identifier &&
+    parent.parent.type === AST_NODE_TYPES.CallExpression &&
+    parent.parent.callee === parent &&
+    !parent.computed &&
+    ITERATION_METHODS.has(String(nameOf(parent.property)))
+  );
+}
+
 function constantInitializer(
   sourceCode: SourceCode,
   identifier: TSESTree.Identifier,
@@ -212,7 +227,8 @@ function constantInitializer(
     variable !== undefined &&
     definition?.type === DefinitionType.Variable &&
     definition.parent.kind === 'const' &&
-    !hasUnsafeObjectReferences(variable);
+    definition.parent.parent.type !== AST_NODE_TYPES.ExportNamedDeclaration &&
+    variable.references.every((reference) => reference.init === true || isIteration(reference));
   return constant ? (definition.node.init ?? undefined) : undefined;
 }
 

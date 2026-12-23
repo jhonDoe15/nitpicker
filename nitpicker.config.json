@@ -322,7 +322,7 @@
     {
       "rule": "nitpicker/no-prefix-without-boundary",
       "paths": ["languages/typescript/preset/test-runner/test-files/jest-test-files.mts"],
-      "reason": "The character after the prefix is checked against path name characters, so a sibling such as /foobar is not accepted; a slash is not the only valid boundary in a regex source."
+      "reason": "The next character is checked, so a longer name such as /foobar or /foo-x is rejected; in a regex source a slash is not the only valid boundary, so the check cannot be a prefix that ends in one."
     },
     {
       "rule": "nitpicker/no-known-value-widening",
