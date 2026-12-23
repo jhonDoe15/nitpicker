@@ -1,11 +1,12 @@
 //! The places in instance methods that build or read the ambient form of a handed-in collaborator.
 use super::handed::{Handed, Kind};
-use super::{ID, time};
+use super::{ID, absent, time};
 use crate::engine::finding::Finding;
 use crate::engine::source::{SourceFile, children, parent, walk};
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::{Receiver, unwrap};
 use crate::java::types::scope::Resolver;
+use std::cell::OnceCell;
 use tree_sitter::Node;
 
 const FUTURE: &str = "java.util.concurrent.CompletableFuture";
@@ -25,7 +26,12 @@ const ASYNC_STAGES: &[(&str, usize)] = &[
 ];
 
 const CONFIGURING: &[&str] =
-    &["configure", "register", "enable", "disable", "set", "with", "add", "activate", "deactivate", "findAndRegister", "copy"];
+    &["configure", "register", "enable", "disable", "set", "with", "add", "activate", "deactivate", "findAndRegister", "copy", "newBuilder"];
+/// Accessors through which a new client or mapper is set up.
+const SETTINGS: &[&str] = &["getFactory", "getMessageConverters", "getInterceptors"];
+/// The names of a mapper that stands for the JSON mapper of the application, not for one format or purpose.
+const PLAIN_MAPPERS: &[&str] = &["mapper", "objectmapper", "jsonmapper", "json", "om"];
+const FACTORY_PREFIXES: &[&str] = &["new", "create", "build"];
 
 struct Site {
     kind: Kind,
@@ -34,27 +40,32 @@ struct Site {
 
 pub fn report(file: &SourceFile, resolver: &Resolver, class: Node, handed: &[Handed], out: &mut Vec<Finding>) {
     let Some(body) = class.child_by_field_name("body") else { return };
-    let clock = time::Derived::of(file, resolver, body);
+    let measures = OnceCell::new();
+    let absent = OnceCell::new();
     walk(body, |node| {
         if !matches!(node.kind(), "method_invocation" | "object_creation_expression") || !in_instance_method(node, body) {
             return;
         }
         let Some(site) = site(file, resolver, node) else { return };
-        let Some(held) = handed.iter().find(|held| held.kind == site.kind) else { return };
-        if falls_back(file, node, &held.field) || site.kind == Kind::Clock && clock.only_measures(file, node) {
+        let plain = |held: &&Handed| held.kind != Kind::Mapper || PLAIN_MAPPERS.contains(&held.field.to_ascii_lowercase().as_str());
+        let Some(held) = handed.iter().filter(|held| held.kind == site.kind).find(plain) else { return };
+        if absent.get_or_init(|| absent::tested(file, body)).contains(held.field.as_str())
+            || made_by_factory(file, node)
+            || site.kind == Kind::Clock && *measures.get_or_init(|| time::measures(file, resolver, body))
+        {
             return;
         }
+        let given = if held.inherited {
+            format!("passes `{}` to its superclass but uses `{}` here. Use what it passes on", held.field, site.used)
+        } else {
+            format!("is given `{field}` but uses `{used}` here. Use `{field}`", field = held.field, used = site.used)
+        };
         out.push(Finding {
             file: file.path.clone(),
             line: file.line(node),
             column: file.column(node),
             rule: ID.to_string(),
-            message: format!(
-                "This class is given `{field}` but uses `{used}` here. Use `{field}`, so that what the caller passes in, \
-                 a test's fake included, also applies to this call.",
-                field = held.field,
-                used = site.used,
-            ),
+            message: format!("This class {given}, so that what the caller passes in, a test's fake included, also applies to this call."),
             symbol: None,
             priority: None,
             arguments: None,
@@ -81,25 +92,20 @@ fn in_instance_method(node: Node, body: Node) -> bool {
     false
 }
 
-/// The site sits in a choice that looks at the handed-in field: the default for when it is absent.
-fn falls_back(file: &SourceFile, node: Node, field: &str) -> bool {
-    let names = |part: Node| {
-        let mut found = false;
-        walk(part, |inner| found |= inner.kind() == "identifier" && file.text_of(inner) == field);
-        found
-    };
-    let mut current = parent(node);
-    while let Some(at) = current {
-        let tested = match at.kind() {
-            "ternary_expression" | "if_statement" => at.child_by_field_name("condition").is_some_and(names),
-            "method_invocation" => at.child_by_field_name("name").is_some_and(|name| file.text_of(name).starts_with("requireNonNullElse")) && names(at),
-            "method_declaration" => return false,
-            _ => false,
-        };
-        if tested {
-            return true;
+/// What a `newX`, `createX` or `buildX` method returns is a new one on purpose.
+fn made_by_factory(file: &SourceFile, node: Node) -> bool {
+    let mut at = node;
+    while let Some(up) = parent(at).filter(|up| up.kind() == "method_invocation" && up.child_by_field_name("object").is_some_and(|object| object.id() == at.id())) {
+        at = up;
+    }
+    let Some(statement) = parent(at).filter(|up| up.kind() == "return_statement") else { return false };
+    let mut current = parent(statement);
+    while let Some(up) = current {
+        if up.kind() == "method_declaration" {
+            let name = up.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default();
+            return FACTORY_PREFIXES.iter().any(|prefix| name.starts_with(prefix));
         }
-        current = parent(at);
+        current = parent(up);
     }
     false
 }
@@ -144,23 +150,29 @@ fn created(file: &SourceFile, resolver: &Resolver, node: Node) -> Option<Site> {
     let class = resolver.class_name(node, file.text_of(written))?;
     let kind = match class.as_str() {
         "java.util.Date" => Kind::Clock,
-        "java.util.Random" | "java.security.SecureRandom" => Kind::Random,
-        "okhttp3.OkHttpClient" => Kind::OkHttp,
-        "org.springframework.web.client.RestTemplate" => Kind::RestTemplate,
-        "com.fasterxml.jackson.databind.ObjectMapper" | "tools.jackson.databind.json.JsonMapper" if !configured(file, node) => Kind::Mapper,
+        "java.util.Random" => Kind::Random,
+        "java.security.SecureRandom" => Kind::SecureRandom,
+        "okhttp3.OkHttpClient" if used_as_built(file, node) => Kind::OkHttp,
+        "org.springframework.web.client.RestTemplate" if used_as_built(file, node) => Kind::RestTemplate,
+        "com.fasterxml.jackson.databind.ObjectMapper"
+        | "com.fasterxml.jackson.databind.json.JsonMapper"
+        | "tools.jackson.databind.json.JsonMapper"
+            if used_as_built(file, node) =>
+        {
+            Kind::Mapper
+        }
         _ => return None,
     };
     Some(Site { kind, used: format!("new {}()", file.text_of(written)) })
 }
 
-/// A new mapper that is set up before it is used is a different mapper on purpose: a chain that starts with a
-/// configuring call, or one kept in a variable or field that the code may go on to configure.
-fn configured(file: &SourceFile, node: Node) -> bool {
+/// A new client or mapper that is called on the spot. One that is kept, returned or handed on, or whose first call
+/// sets it up, may be configured on purpose.
+fn used_as_built(file: &SourceFile, node: Node) -> bool {
     let Some(up) = parent(node) else { return false };
-    let chained = up.kind() == "method_invocation" && up.child_by_field_name("object").is_some_and(|object| object.id() == node.id());
-    if chained {
-        let name = up.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default();
-        return CONFIGURING.iter().any(|start| name.starts_with(start));
+    if up.kind() != "method_invocation" || up.child_by_field_name("object").is_none_or(|object| object.id() != node.id()) {
+        return false;
     }
-    matches!(up.kind(), "variable_declarator" | "assignment_expression")
+    let name = up.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default();
+    !SETTINGS.contains(&name) && !CONFIGURING.iter().any(|start| name.starts_with(start))
 }

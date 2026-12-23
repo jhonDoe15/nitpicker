@@ -23,9 +23,9 @@ public class Reported {
         this.mapper = java.util.Objects.requireNonNull(mapper);
     }
 
-    boolean expired(long cutoff) {
+    long cutoff(java.time.Duration ttl) {
         long now = System.currentTimeMillis();
-        return now - cutoff > 0;
+        return now - ttl.toMillis();
     }
 
     Date stamp() {
@@ -42,7 +42,7 @@ public class Reported {
     }
 
     Object call() {
-        return new OkHttpClient();
+        return new OkHttpClient().newCall(null);
     }
 
     Object parse(String text) throws Exception {

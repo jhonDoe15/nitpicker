@@ -64,7 +64,7 @@ const ENGINE_OWN_RULES: OwnPmdRule[] = [
     scope: 'Main sources only.',
     spring: false,
     message:
-      "Use the collaborator the class is given instead of the ambient one, so that what the caller passes in, a test's fake included, applies to every call. It covers a clock, a random source, an executor, an HTTP client and a JSON mapper that arrive through a constructor, a record or field injection. A clock read that only measures elapsed time, and the default chosen when nothing was passed in, are not reported.",
+      "Use the collaborator the class is given instead of the ambient one, so that what the caller passes in, a test's fake included, applies to every call. It covers a clock, a random source, an executor, an HTTP client and a JSON mapper that arrive through a constructor, a record or field injection. It does not report clock reads in a class that compares or subtracts them, a new client or mapper that is kept or configured before use, or a collaborator that the class checks for null.",
   },
   {
     rule: 'ThreadLocalNeverRemoved',

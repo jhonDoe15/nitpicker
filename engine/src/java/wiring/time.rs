@@ -1,129 +1,136 @@
-//! A read of the system clock that only measures how long something took, or waits for a deadline, stays: a fixed
-//! test clock would stop either from moving.
-use super::flow;
-use crate::engine::source::{SourceFile, parent, walk};
+//! A class that compares or subtracts readings of the system clock is timing something itself: a fixed test clock
+//! would stop its elapsed times and deadlines from moving, so none of its clock reads is reported. Moving a reading
+//! by a span that is plainly a length of time, as a cutoff does, is not timing.
+use crate::engine::source::{SourceFile, children, walk};
 use crate::java::types::expr::Receiver;
 use crate::java::types::scope::Resolver;
 use std::collections::HashSet;
 use tree_sitter::Node;
 
-const COMBINES: &[&str] = &["-", "<", ">", "<=", ">="];
+const OPERATORS: &[&str] = &["-", "+", "<", ">", "<=", ">=", "==", "!="];
+const COMBINING_CALLS: &[&str] = &["addExact", "subtractExact", "max", "min", "compare", "compareTo", "after", "before", "between"];
+const SPAN_CALLS: &[&str] = &["toMillis", "toNanos", "toSeconds", "toMicros", "getSeconds"];
 
-/// Names of the class's variables, fields and parameters that hold a reading of the system clock.
-pub struct Derived {
-    names: HashSet<String>,
-    passed: Vec<(String, String)>,
+fn text_of_field<'f>(file: &'f SourceFile, node: Node, field: &str) -> &'f str {
+    node.child_by_field_name(field).map(|part| file.text_of(part)).unwrap_or_default()
 }
 
-pub fn is_read(file: &SourceFile, resolver: &Resolver, node: Node) -> bool {
-    let called = |name: &str| matches!(name, "currentTimeMillis" | "nanoTime");
-    node.kind() == "method_invocation"
-        && node.child_by_field_name("name").is_some_and(|name| called(file.text_of(name)))
-        && node
-            .child_by_field_name("object")
-            .is_some_and(|object| matches!(resolver.receiver(object), Some(Receiver::Static(class)) if class == "java.lang.System"))
+fn named(node: Node) -> Vec<Node> {
+    children(node).into_iter().filter(|part| part.is_named() && !part.kind().ends_with("comment")).collect()
 }
 
-fn target<'f>(file: &'f SourceFile, node: Node) -> Option<&'f str> {
-    let name = match node.kind() {
-        "variable_declarator" => node.child_by_field_name("name")?,
+fn is_read(file: &SourceFile, resolver: &Resolver, node: Node) -> bool {
+    match node.kind() {
+        "method_invocation" => {
+            text_of_field(file, node, "name") == "currentTimeMillis"
+                && node
+                    .child_by_field_name("object")
+                    .is_some_and(|object| matches!(resolver.receiver(object), Some(Receiver::Static(class)) if class == "java.lang.System"))
+        }
+        "object_creation_expression" => {
+            text_of_field(file, node, "type").ends_with("Date")
+                && node.child_by_field_name("arguments").is_some_and(|list| named(list).is_empty())
+        }
+        _ => false,
+    }
+}
+
+/// The name a declarator or assignment keeps a value in, with that value.
+fn kept<'t, 'f>(file: &'f SourceFile, node: Node<'t>) -> Option<(&'f str, Node<'t>)> {
+    let (name, value) = match node.kind() {
+        "variable_declarator" => (node.child_by_field_name("name")?, node.child_by_field_name("value")?),
         "assignment_expression" => {
             let left = node.child_by_field_name("left")?;
-            left.child_by_field_name("field").unwrap_or(left)
+            (left.child_by_field_name("field").unwrap_or(left), node.child_by_field_name("right")?)
         }
         _ => return None,
     };
-    Some(file.text_of(name))
+    Some((file.text_of(name), value))
 }
 
-fn operator<'f>(file: &'f SourceFile, node: Node) -> &'f str {
-    node.child_by_field_name("operator").map(|operator| file.text_of(operator)).unwrap_or_default()
+#[derive(Default)]
+struct Times<'f> {
+    /// Names that hold a reading as it was taken.
+    readings: HashSet<&'f str>,
+    /// Methods of the class that return a reading.
+    readers: HashSet<&'f str>,
+    spans: HashSet<&'f str>,
 }
 
-impl Derived {
-    pub fn of(file: &SourceFile, resolver: &Resolver, body: Node) -> Derived {
-        let mut names = HashSet::new();
+impl<'f> Times<'f> {
+    fn of(file: &'f SourceFile, resolver: &Resolver, body: Node) -> Times<'f> {
+        let mut times = Times::default();
         walk(body, |node| {
-            let value = node.child_by_field_name("value").or_else(|| node.child_by_field_name("right"));
-            let Some((name, value)) = target(file, node).zip(value) else { return };
-            let mut read = false;
-            walk(value, |part| read |= is_read(file, resolver, part));
-            if read {
-                names.insert(name.to_string());
-            }
-        });
-        let passed = flow::passed(file, resolver, body, &mut names);
-        Derived { names, passed }
-    }
-
-    fn reached<'d>(&'d self, name: &'d str) -> Vec<&'d str> {
-        let mut reached = vec![name];
-        let mut at = 0;
-        while at < reached.len() {
-            for (from, to) in &self.passed {
-                if from == reached[at] && !reached.contains(&to.as_str()) {
-                    reached.push(to);
+            if let Some((name, value)) = kept(file, node) {
+                if is_read(file, resolver, value) {
+                    times.readings.insert(name);
+                } else if times.is_span(file, value) {
+                    times.spans.insert(name);
                 }
             }
-            at += 1;
-        }
-        reached
-    }
-
-    fn holds(&self, file: &SourceFile, node: Node) -> bool {
-        let mut found = false;
-        walk(node, |part| {
-            found |= part.kind() == "identifier" && self.names.contains(file.text_of(part));
-            found |= part.kind() == "method_invocation"
-                && part.child_by_field_name("name").is_some_and(|name| matches!(file.text_of(name), "currentTimeMillis" | "nanoTime"));
-        });
-        found
-    }
-
-    /// The reading is compared with, or subtracted from, another reading: directly, or through the name it is kept in.
-    pub fn only_measures(&self, file: &SourceFile, read: Node) -> bool {
-        let mut at = read;
-        while let Some(up) = parent(at) {
-            if up.kind() == "binary_expression" && COMBINES.contains(&operator(file, up)) {
-                let (left, right) = (up.child_by_field_name("left"), up.child_by_field_name("right"));
-                let other = if left.is_some_and(|left| left.id() == at.id()) { right } else { left };
-                if other.is_some_and(|other| self.holds(file, other)) {
-                    return true;
-                }
-            }
-            if let Some(name) = target(file, up) {
-                return self.compared(file, up, name);
-            }
-            if up.kind() == "argument_list" && parent(up).is_some_and(|call| flow::parameters(file, call, at).iter().any(|name| self.compared(file, up, name))) {
-                return true;
-            }
-            if matches!(up.kind(), "block" | "method_declaration") {
-                return false;
-            }
-            at = up;
-        }
-        false
-    }
-
-    fn compared(&self, file: &SourceFile, held: Node, name: &str) -> bool {
-        let mut root = held;
-        while let Some(up) = parent(root).filter(|up| !matches!(up.kind(), "program")) {
-            root = up;
-        }
-        let mut found = false;
-        let aliases = self.reached(name);
-        walk(root, |node| {
-            if node.kind() != "binary_expression" || !COMBINES.contains(&operator(file, node)) {
+            if node.kind() != "return_statement" || !named(node).first().is_some_and(|value| is_read(file, resolver, *value)) {
                 return;
             }
-            let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
-            let names = |part: Node| {
-                let mut found = false;
-                walk(part, |inner| found |= inner.kind() == "identifier" && aliases.contains(&file.text_of(inner)));
-                found
-            };
-            found |= names(left) && self.holds(file, right) || names(right) && self.holds(file, left);
+            let mut at = node;
+            while let Some(up) = crate::engine::source::parent(at) {
+                if up.kind() == "method_declaration" {
+                    times.readers.insert(text_of_field(file, up, "name"));
+                    break;
+                }
+                at = up;
+            }
+        });
+        times
+    }
+
+    fn is_span(&self, file: &SourceFile, node: Node) -> bool {
+        match node.kind() {
+            kind if kind.ends_with("_literal") => true,
+            "identifier" | "field_access" => {
+                let name = file.text_of(node).rsplit('.').next().unwrap_or_default();
+                self.spans.contains(name) || name.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+            }
+            "method_invocation" => SPAN_CALLS.contains(&text_of_field(file, node, "name")),
+            "binary_expression" | "parenthesized_expression" | "unary_expression" | "cast_expression" => {
+                let mut parts = named(node);
+                if node.kind() == "cast_expression" {
+                    parts = node.child_by_field_name("value").into_iter().collect();
+                }
+                !parts.is_empty() && parts.iter().all(|part| self.is_span(file, *part))
+            }
+            _ => false,
+        }
+    }
+
+    fn holds(&self, file: &SourceFile, resolver: &Resolver, node: Node) -> bool {
+        let mut found = false;
+        walk(node, |part| {
+            found |= is_read(file, resolver, part)
+                || part.kind() == "identifier" && self.readings.contains(file.text_of(part))
+                || part.kind() == "method_invocation" && self.readers.contains(text_of_field(file, part, "name"));
         });
         found
     }
+}
+
+/// Whether the class combines a reading with anything but a span of time.
+pub fn measures(file: &SourceFile, resolver: &Resolver, body: Node) -> bool {
+    let times = Times::of(file, resolver, body);
+    let mut found = false;
+    walk(body, |node| {
+        let operands: Vec<Node> = match node.kind() {
+            "binary_expression" if OPERATORS.contains(&text_of_field(file, node, "operator")) => {
+                ["left", "right"].iter().filter_map(|side| node.child_by_field_name(side)).collect()
+            }
+            "method_invocation" if COMBINING_CALLS.contains(&text_of_field(file, node, "name")) => {
+                let object = node.child_by_field_name("object").filter(|object| times.holds(file, resolver, *object));
+                object.into_iter().chain(node.child_by_field_name("arguments").map(named).unwrap_or_default()).collect()
+            }
+            _ => return,
+        };
+        let readings = operands.iter().filter(|part| times.holds(file, resolver, **part)).count();
+        let spans = operands.iter().filter(|part| !times.holds(file, resolver, **part) && times.is_span(file, **part)).count();
+        found |= readings > 0 && readings + spans < operands.len() || readings > 1;
+    });
+    found
 }
