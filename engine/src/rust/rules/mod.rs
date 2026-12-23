@@ -1,4 +1,5 @@
-//! The built-in Rust rules: forms of the shared design rules and rules from bugs fixed in the engine.
+//! The built-in Rust rules: forms of the shared design rules rules from bugs fixed in the engine, and rules on
+//! code the language has a simpler form for.
 pub mod crates;
 pub mod loops;
 pub mod state;

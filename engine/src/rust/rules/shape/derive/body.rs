@@ -19,12 +19,32 @@ pub(super) fn matches(view: &View, list: u32, which: Trait, of: &Struct) -> bool
         return false;
     }
     let Some(body) = view.field(method, "body") else { return false };
+    let shadow = match which {
+        Trait::Clone => "clone",
+        Trait::Hash => "hash",
+        _ => "",
+    };
+    if shadowed(view, shadow, of) {
+        return false;
+    }
     match which {
         Trait::Clone => named("clone") && only(view, body).is_some_and(|value| clones(view, value, of)),
         Trait::PartialEq => named("eq") && equality(view, method, body, of),
         Trait::Hash => named("hash") && hashing(view, method, body, of),
         Trait::Copy => false,
     }
+}
+
+/// Whether a field's type has a method of its own with the name, in this file: `self.f.clone()` calls that one, and
+/// the derived impl calls the trait's.
+fn shadowed(view: &View, method: &str, of: &Struct) -> bool {
+    let base = |written: &str| written.split('<').next().unwrap_or_default().rsplit("::").next().unwrap_or_default().to_string();
+    let inherent = view.all().filter(|node| view.kind(*node) == "impl_item" && view.field(*node, "trait").is_none());
+    let mut owners = inherent.filter(|item| {
+        let items = view.field(*item, "body").map(|list| view.children(list)).unwrap_or_default();
+        items.iter().any(|one| view.field(*one, "name").is_some_and(|name| view.text(name) == method))
+    });
+    owners.any(|item| view.field(item, "type").is_some_and(|owner| of.types.iter().any(|written| base(written) == base(view.text(owner)))))
 }
 
 /// The single expression of a block, written with or without a `;`.
@@ -124,12 +144,13 @@ fn equality(view: &View, method: u32, body: u32, of: &Struct) -> bool {
         .map(|part| {
             let &[left, right] = view.children(part) else { return None };
             let equals = view.kind(part) == "binary_expression" && view.marks(part) == "==";
-            let pair = |one: u32, two: u32| field_of(view, one, "self").filter(|field| field_of(view, two, other).as_ref() == Some(field));
+            let read = |node: u32, owner: &str| field_of(view, node, owner).filter(|_| view.kind(node) == "field_expression");
+            let pair = |one: u32, two: u32| read(one, "self").filter(|field| read(two, other).as_ref() == Some(field));
             pair(left, right).or_else(|| pair(right, left)).filter(|_| equals)
         })
         .collect();
     let names: Vec<&str> = compared.iter().flatten().map(String::as_str).collect();
-    names.len() == compared.len() && same_fields(&names, of)
+    names.len() == compared.len() && names.iter().copied().eq(of.fields.iter().map(String::as_str))
 }
 
 /// The field one statement feeds into the hasher: `self.f.hash(state)` or `Hash::hash(&self.f, state)`.

@@ -42,17 +42,18 @@ pub(super) struct Struct {
     pub tuple: bool,
     pub types: Vec<String>,
     pub derives_copy: bool,
+    pub derives_clone: bool,
+    pub derives_eq: bool,
 }
 
 /// The standard trait an impl names, through the file's `use` lines; a trait of the same name from elsewhere is none.
-fn standard(view: &View, written: u32) -> Option<Trait> {
+fn standard(view: &View, written: u32, local: &[&str]) -> Option<Trait> {
     if !matches!(view.kind(written), "type_identifier" | "scoped_type_identifier") {
         return None;
     }
     let text = view.text(written);
     let name = text.rsplit("::").next()?;
     let found = [Trait::Clone, Trait::Copy, Trait::PartialEq, Trait::Hash].into_iter().find(|known| known.name() == name)?;
-    let local = view.all().any(|node| view.kind(node) == "trait_item" && view.field(node, "name").is_some_and(|own| view.text(own) == name));
     let ours = |path: &str| {
         let path = path.trim_start_matches("::");
         path.starts_with("std::") || path.starts_with("core::")
@@ -61,7 +62,7 @@ fn standard(view: &View, written: u32) -> Option<Trait> {
         Some(path) => ours(&path),
         None => !text.contains("::") && found != Trait::Hash,
     };
-    (standard && !local).then_some(found)
+    (standard && !local.contains(&name)).then_some(found)
 }
 
 /// The one struct with the name among the siblings of an impl, if derive could be written on it.
@@ -72,7 +73,16 @@ fn target(view: &View, holder: u32, name: &str) -> Option<Struct> {
     if view.field(item, "type_parameters").is_some() || packed || !only_attributes(view, item, STRUCT_PLAIN) {
         return None;
     }
-    let mut found = Struct { name: name.to_string(), fields: Vec::new(), tuple: false, types: Vec::new(), derives_copy: Attributes::of(view, item).derives("Copy") };
+    let attributes = Attributes::of(view, item);
+    let mut found = Struct {
+        name: name.to_string(),
+        fields: Vec::new(),
+        tuple: false,
+        types: Vec::new(),
+        derives_copy: attributes.derives("Copy"),
+        derives_clone: attributes.derives("Clone"),
+        derives_eq: attributes.derives("PartialEq"),
+    };
     let Some(body) = view.field(item, "body") else { return Some(found) };
     found.tuple = view.kind(body) != "field_declaration_list";
     for child in view.children(body).iter().copied() {
@@ -92,47 +102,47 @@ fn target(view: &View, holder: u32, name: &str) -> Option<Struct> {
     Some(found)
 }
 
-/// The trait and the struct of an impl that derive could stand for.
-fn judged(view: &View, item: u32) -> Option<(Trait, Struct)> {
-    let which = standard(view, view.field(item, "trait")?)?;
+/// An impl that derive could stand for, and whether it already does what derive writes.
+struct Judged {
+    item: u32,
+    holder: u32,
+    which: Trait,
+    of: Struct,
+    as_derived: bool,
+}
+
+fn judged(view: &View, item: u32, local: &[&str]) -> Option<Judged> {
+    let which = standard(view, view.field(item, "trait")?, local)?;
     let type_node = view.field(item, "type").filter(|node| view.kind(*node) == "type_identifier")?;
     let plain = view.field(item, "type_parameters").is_none() && child_of_kind(view, item, "where_clause").is_none();
     if !plain || !only_attributes(view, item, IMPL_PLAIN) || in_test(view, item) {
         return None;
     }
-    let found = target(view, view.parent(item)?, view.text(type_node))?;
-    Some((which, found))
+    let holder = view.parent(item)?;
+    let of = target(view, holder, view.text(type_node))?;
+    let as_derived = view.field(item, "body").is_some_and(|list| body::matches(view, list, which, &of));
+    Some(Judged { item, holder, which, of, as_derived })
 }
 
-/// Whether the impl of a trait for a struct in the same list of items is what derive writes.
-fn as_derived(view: &View, item: u32, which: Trait, of: &Struct) -> bool {
-    let Some(list) = view.field(item, "body") else { return false };
-    body::matches(view, list, which, of)
+/// Whether the file shows the struct to have the trait, written by `derive` or exactly as `derive` would.
+fn shown(all: &[Judged], one: &Judged, wanted: Trait, derived: bool) -> bool {
+    derived || all.iter().any(|other| same(one, other) && other.which == wanted && other.as_derived)
 }
 
-/// Whether the struct has a hand-written impl of the trait that differs from the derived one.
-fn differs(view: &View, impls: &[u32], wanted: Trait, of: &Struct) -> bool {
-    impls.iter().any(|item| {
-        judged(view, *item).is_some_and(|(which, found)| which == wanted && found.name == of.name && !as_derived(view, *item, which, &found))
-    })
+fn same(one: &Judged, other: &Judged) -> bool {
+    one.holder == other.holder && one.of.name == other.of.name
 }
 
-/// The hand-written impl that keeps a derive-like impl of this trait in place: `Hash` derived next to an equality of
-/// its own is what clippy's `derived_hash_with_manual_eq` rejects, and `Copy` written by hand belongs beside the
-/// `Clone` written by hand.
-fn partner(which: Trait) -> Option<Trait> {
-    match which {
-        Trait::Hash => Some(Trait::PartialEq),
-        Trait::Copy => Some(Trait::Clone),
-        _ => None,
+/// Whether deriving is safe beside the other impls. `Hash` needs an equality that is the derived one, or clippy's
+/// `derived_hash_with_manual_eq` rejects the result; `Copy` needs a derived `Clone`; and the `Clone` of a `Copy` type
+/// is already answered by clippy's `expl_impl_clone_on_copy`.
+fn stands_alone(all: &[Judged], one: &Judged) -> bool {
+    match one.which {
+        Trait::Hash => shown(all, one, Trait::PartialEq, one.of.derives_eq),
+        Trait::Copy => shown(all, one, Trait::Clone, one.of.derives_clone),
+        Trait::Clone => !one.of.derives_copy && !all.iter().any(|other| same(one, other) && other.which == Trait::Copy),
+        Trait::PartialEq => true,
     }
-}
-
-/// Whether the struct is `Copy`, so that clippy's `expl_impl_clone_on_copy` already answers its `Clone`.
-fn is_copy(view: &View, item: u32, impls: &[u32], of: &Struct) -> bool {
-    let holder = view.parent(item);
-    let written = impls.iter().any(|other| view.parent(*other) == holder && judged(view, *other).is_some_and(|(which, found)| which == Trait::Copy && found.name == of.name));
-    written || of.derives_copy
 }
 
 impl crate::engine::FileRule for HandwrittenDerive {
@@ -141,16 +151,18 @@ impl crate::engine::FileRule for HandwrittenDerive {
     }
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
         let view = View::of(file);
-        let impls: Vec<u32> = view.all().filter(|node| view.kind(*node) == "impl_item").collect();
-        for item in &impls {
-            let Some((which, of)) = judged(&view, *item) else { continue };
-            let elsewhere = partner(which).is_some_and(|other| differs(&view, &impls, other, &of)) || which == Trait::Clone && is_copy(&view, *item, &impls, &of);
-            if !as_derived(&view, *item, which, &of) || elsewhere {
-                continue;
-            }
-            let (name, derived) = (which.name(), &of.name);
-            let message = format!("This `impl {name} for {derived}` does what `#[derive({name})]` does: derive it, so a field added later is not left out.");
-            report(&view, *item, ID, message, out);
+        let named = |node: u32| view.field(node, "name").map(|name| view.text(name));
+        let local: Vec<&str> = view.all().filter(|node| view.kind(*node) == "trait_item").filter_map(named).collect();
+        let impls = view.all().filter(|node| view.kind(*node) == "impl_item");
+        let all: Vec<Judged> = impls.filter_map(|item| judged(&view, item, &local)).collect();
+        for one in all.iter().filter(|one| one.as_derived && stands_alone(&all, one)) {
+            let (name, derived) = (one.which.name(), &one.of.name);
+            let gain = match one.which {
+                Trait::PartialEq | Trait::Hash => "so a field added later is not left out",
+                Trait::Clone | Trait::Copy => "so there is no impl to keep in step with the struct",
+            };
+            let message = format!("This `impl {name} for {derived}` does what `#[derive({name})]` does: derive it, {gain}.");
+            report(&view, one.item, ID, message, out);
         }
     }
 }

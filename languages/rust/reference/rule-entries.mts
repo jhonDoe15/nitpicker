@@ -95,7 +95,7 @@ const RULES: readonly RuleText[] = [
     rule: 'no-handwritten-derive',
     summary:
       'A hand-written `Clone`, `Copy`, `PartialEq` or `Hash` impl of a struct without generics that does, field by field, what `#[derive]` does.',
-    why: 'The impl is code to read and keep in step, and a field added later is silently left out of it.',
+    why: 'The impl is code to read and keep in step, and a hand-written `eq` or `hash` silently skips a field added later.',
     allowed: '`#[derive(Clone, PartialEq, Hash)]` on the struct.',
   },
 ];

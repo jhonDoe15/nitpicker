@@ -11,7 +11,7 @@ impl Clone for Point {
 }
 impl PartialEq for Point {
     fn eq(&self, other: &Self) -> bool {
-        self.y == other.y && other.x == self.x
+        self.x == other.x && other.y == self.y
     }
 }
 impl Hash for Point {
@@ -111,6 +111,39 @@ impl Clone for Scratch {
 pub struct Small { a: u8 }
 impl Clone for Small {
     fn clone(&self) -> Self { Small { a: self.a } }
+}
+pub struct Loose { a: u8 }
+impl PartialEq<Self> for Loose {
+    fn eq(&self, _: &Self) -> bool { true }
+}
+impl Hash for Loose {
+    fn hash<H: Hasher>(&self, state: &mut H) { self.a.hash(state); }
+}
+pub struct Elsewhere { a: u8 }
+impl Hash for Elsewhere {
+    fn hash<H: Hasher>(&self, state: &mut H) { self.a.hash(state); }
+}
+impl Copy for Elsewhere {}
+pub struct Cheap { big: String, id: u8 }
+impl PartialEq for Cheap {
+    fn eq(&self, other: &Self) -> bool { self.id == other.id && self.big == other.big }
+}
+pub struct Aliased { shape: AnyShape }
+impl PartialEq for Aliased {
+    fn eq(&self, other: &Self) -> bool { &self.shape == &other.shape }
+}
+pub struct Counter(u32);
+impl Counter {
+    pub fn clone(&self) -> Self { Counter(0) }
+    pub fn hash<H>(&self, _: &mut H) {}
+}
+#[derive(PartialEq)]
+pub struct Counted { c: Counter }
+impl Clone for Counted {
+    fn clone(&self) -> Self { Self { c: self.c.clone() } }
+}
+impl Hash for Counted {
+    fn hash<H: Hasher>(&self, state: &mut H) { self.c.hash(state); }
 }
 pub struct Versus { a: u8 }
 impl PartialEq<u8> for Versus {
