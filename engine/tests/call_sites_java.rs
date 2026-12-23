@@ -190,7 +190,8 @@ fn published_and_unread_sources_leave_callers_unknown() {
     let files = [
         (
             "a/A.java",
-            "package a;\npublic class A {\n  public static void api() {}\n  static void hidden() {}\n  static void xml() {}\n}\n",
+            "package a;\npublic class A {\n  public static void api() {}\n\
+               static void hidden() {}\n  static void xml() {}\n}\n",
         ),
         ("a/beans.xml", "<bean factory-method=\"xml\"/>"),
     ];
