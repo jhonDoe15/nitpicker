@@ -4,12 +4,15 @@ import com.sun.source.tree.*;
 import com.sun.source.util.TreePath;
 import java.util.*;
 import nitpicker.designfacts.*;
+import nitpicker.designfacts.facts.*;
 import nitpicker.designfacts.model.*;
 import nitpicker.designfacts.resolve.*;
 import nitpicker.designfacts.scope.*;
 
 public final class Usage {
   private record Value(String key, Ty ty, int param) {}
+
+  private record Member(String name, boolean stored) {}
 
   private final Body body;
   private final Typer typer;
@@ -103,17 +106,36 @@ public final class Usage {
     }
     Value value = valueOf(base);
     if (value != null && value.ty().type() != null) {
-      record(value, memberName(select, path), path);
+      Member read = member(value.ty().type(), select, path);
+      record(value, read, path);
     }
   }
 
-  private String memberName(MemberSelectTree select, TreePath path) {
+  private Member member(TypeInfo type, MemberSelectTree select, TreePath path) {
     String member = select.getIdentifier().toString();
     Tree parent = path.getParentPath().getLeaf();
-    boolean call =
-        parent instanceof MethodInvocationTree invocation && invocation.getMethodSelect() == select;
-    MethodInfo target = call ? typer.calls.resolve(parent, ctx).target() : null;
-    return target != null && target.accessorField != null ? target.accessorField : member;
+    if (!(parent instanceof MethodInvocationTree call && call.getMethodSelect() == select)) {
+      return new Member(member, isStored(type, member));
+    }
+    MethodInfo target = typer.calls.resolve(parent, ctx).target();
+    String stored = target == null ? null : returnedField(target);
+    return stored == null ? new Member(member, false) : new Member(stored, true);
+  }
+
+  private String returnedField(MethodInfo method) {
+    if (method.accessorField != null) {
+      return method.accessorField;
+    }
+    if (method.tree == null || method.isStatic || !method.params.isEmpty()) {
+      return null;
+    }
+    String returned = Prepare.returnedName(method.tree);
+    return returned != null && isStored(method.owner, returned) ? returned : null;
+  }
+
+  private boolean isStored(TypeInfo type, String name) {
+    FieldInfo field = typer.lookup.field(type, name);
+    return field != null && !field.isStatic;
   }
 
   private static boolean isWrite(Tree parent, Tree select) {
@@ -153,7 +175,8 @@ public final class Usage {
     return new Value("this." + field.name, typer.fieldType(field), -1);
   }
 
-  private void record(Value value, String name, TreePath path) {
+  private void record(Value value, Member member, TreePath path) {
+    String name = member.name();
     Tree site = path.getLeaf();
     boolean write = isWrite(path.getParentPath().getLeaf(), site);
     TypeInfo type = value.ty().type();
@@ -170,7 +193,7 @@ public final class Usage {
       Body.Read read =
           body.reads.computeIfAbsent(value.key(), key -> new Body.Read(type, ctx.unit.line(site)));
       read.fields.add(name);
-      if (conditionDepth > 0 && typer.lookup.field(type, name) != null) {
+      if (conditionDepth > 0 && member.stored()) {
         read.decided.add(name);
       }
     }
