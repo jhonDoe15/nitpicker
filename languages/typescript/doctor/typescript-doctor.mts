@@ -1,8 +1,7 @@
 import path from 'node:path';
-import { checked, ok, startedTool } from '../../../core/doctor/doctor-checks.mts';
+import { checked, ok, whenStarts, type Found } from '../../../core/doctor/doctor-checks.mts';
 import type { DoctorCheck, DoctorProject } from '../../../core/doctor/doctor-types.mts';
 import { jscpdBinary } from '../../../core/tooling/native-binary/jscpd-binary.mts';
-import { probeBinary } from '../../../core/tooling/native-binary/probe.mts';
 import { replacedToolNotices } from '../../../core/tooling/native-binary/replaced-tool-notice.mts';
 import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
@@ -32,6 +31,10 @@ function dependenciesCheck({ projectRoot }: DoctorProject): DoctorCheck {
   });
 }
 
+function replacedOr(notices: readonly string[], found: Found): Found {
+  return notices.length > 0 ? { status: 'replaced', found: notices.join(' ') } : found;
+}
+
 function compilerCheck({ config, environment }: DoctorProject): DoctorCheck {
   return checked('TypeScript compiler', COMPILER_SETTING, () => {
     const named = compilerSetting(config);
@@ -39,30 +42,20 @@ function compilerCheck({ config, environment }: DoctorProject): DoctorCheck {
     const compiler: TypeScriptCompiler = named ?? (fallen?.file === undefined ? 'tsgo' : 'tsrs');
     const file = nativeCompilerPath({ compiler, environment });
     if (file === undefined) {
-      return { status: 'problem', found: `${compiler} is not installed` };
+      return { status: 'problem', found: `${compiler} is not installed, or cannot start` };
     }
-    const probe = probeBinary(file);
-    if (!probe.usable) {
-      return { status: 'problem', found: `${compiler} cannot start: ${probe.reason}` };
-    }
-    if (fallen?.failure !== undefined) {
-      const { tool, reason } = fallen.failure;
-      return { status: 'replaced', found: `${tool} cannot start (${reason}); ${compiler} is used` };
-    }
-    const notices = replacedToolNotices(compiler);
-    return notices.length > 0
-      ? { status: 'replaced', found: notices.join(' ') }
-      : ok(`${compiler} at ${file}`);
+    const notices =
+      fallen?.failure === undefined
+        ? replacedToolNotices(compiler)
+        : [`${fallen.failure.tool} cannot start (${fallen.failure.reason}); ${compiler} is used`];
+    return whenStarts(file, replacedOr(notices, ok(`${compiler} at ${file}`)));
   });
 }
 
 function duplicatesCheck({ environment }: DoctorProject): DoctorCheck {
   return checked('jscpd', undefined, () => {
     const file = jscpdBinary(environment);
-    const notices = replacedToolNotices('jscpd');
-    return notices.length > 0
-      ? { status: 'replaced', found: notices.join(' ') }
-      : ok(`${file} starts`);
+    return replacedOr(replacedToolNotices('jscpd'), ok(`${file} starts`));
   });
 }
 
@@ -71,12 +64,10 @@ function typedLintCheck({ config }: DoctorProject): DoctorCheck {
   if (fieldOf(fieldOf(config.tools, 'eslint'), 'engine') === 'eslint') {
     return { name: 'tsgolint', status: 'skipped', found: 'ESLint lints instead', override };
   }
-  let file = '';
-  const found = checked('tsgolint', override, () => {
-    file = tsgolintBinary();
-    return ok(file);
+  return checked('tsgolint', override, () => {
+    const file = tsgolintBinary();
+    return whenStarts(file, ok(`${file} starts`), ['--help']);
   });
-  return found.status === 'ok' ? { ...startedTool('tsgolint', file, ['--help']), override } : found;
 }
 
 export function typescriptDoctor(project: DoctorProject): readonly DoctorCheck[] {

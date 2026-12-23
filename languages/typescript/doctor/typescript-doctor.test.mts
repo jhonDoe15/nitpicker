@@ -1,0 +1,68 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { noteReplacedTool } from '../../../core/tooling/native-binary/replaced-tool-notice.mts';
+import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
+import { typescriptDoctor } from './typescript-doctor.mts';
+
+const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-doctor-typescript-'));
+mkdirSync(path.join(root, 'node_modules', 'dependency'), { recursive: true });
+writeFileSync(path.join(root, 'package.json'), '{"name":"p"}');
+
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+const EVERY_ANALYZER = new Set(['typescript-typecheck', 'duplicates', 'eslint-lint']);
+const TSRS: NitpickerConfig = { tools: { typescript: { compiler: 'tsrs' } } };
+
+function script(name: string, status: number): string {
+  const file = path.join(root, name);
+  writeFileSync(file, `#!/bin/sh\nexit ${String(status)}\n`, { mode: 0o755 });
+  return file;
+}
+
+function checks(
+  config: NitpickerConfig = {},
+  environment: Record<string, string> = {},
+  analyzers: ReadonlySet<string> | undefined = EVERY_ANALYZER,
+) {
+  const found = typescriptDoctor({ projectRoot: root, config, environment, analyzers });
+  return new Map(found.map((check) => [check.name, check]));
+}
+
+describe('the TypeScript checks of nitpicker doctor', () => {
+  it('skips the tools no enabled analyzer uses', () => {
+    const found = checks({}, {}, new Set());
+
+    expect(found.get('dependencies')?.status).toBe('ok');
+    expect(found.get('jscpd')?.status).toBe('skipped');
+  });
+
+  it('checks every tool when the analyzers are not known', () => {
+    expect(checks({}, {}, undefined).get('tsgolint')?.status).toBe('ok');
+  });
+
+  it('leaves tsgolint out when ESLint lints', () => {
+    const found = checks({ tools: { eslint: { engine: 'eslint' } } });
+
+    expect(found.get('tsgolint')?.found).toBe('ESLint lints instead');
+  });
+
+  it.skipIf(process.platform === 'win32')('follows the compiler a run would take', () => {
+    const working = { TSRS_BINARY: script('tsrs', 0) };
+    const broken = { TSRS_BINARY: script('broken-tsrs', 3) };
+
+    expect(checks(TSRS, working).get('TypeScript compiler')?.status).toBe('ok');
+    expect(checks({}, working).get('TypeScript compiler')?.found).toContain('tsrs at');
+    expect(checks(TSRS, broken).get('TypeScript compiler')?.status).toBe('problem');
+    expect(checks({}, broken).get('TypeScript compiler')).toMatchObject({ status: 'replaced' });
+  });
+
+  it('shows a tool that was replaced', () => {
+    noteReplacedTool('jscpd (jscpd-test)', 'old library', 'the static musl build');
+
+    expect(checks().get('jscpd')).toMatchObject({ status: 'replaced' });
+  });
+});

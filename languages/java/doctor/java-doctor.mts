@@ -42,7 +42,7 @@ function buildCheck({ projectRoot, config, environment }: DoctorProject): Doctor
   const { target, tool, variable } = BUILD_TOOLS[build === 'maven' ? 'maven' : 'gradle'];
   const configured = environment[variable];
   const { command, args, shell } = target({ projectRoot, configured, args: [] });
-  const script = command === 'sh' ? (args[0] ?? command) : command;
+  const script = command === 'sh' ? String(args[0]) : command;
   const wrapped = (configured ?? '') === '' && script !== tool;
   const check = wrapped
     ? wrapperCheck(tool, script)

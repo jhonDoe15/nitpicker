@@ -11,32 +11,26 @@ import { assertEnvironmentSettings } from '../configuration/environment/environm
 import { misnamedConfigNotes } from '../configuration/environment/misnamed-config.mts';
 import { presetAnalyzers } from '../configuration/preset-analyzers.mts';
 import { assertProjectPeers } from '../init/preflight/project-peers.mts';
-import { probeBinary } from '../tooling/native-binary/probe.mts';
 import { PACKAGE_ROOT } from '../tooling/tool-resolution.mts';
 import { isFile } from '../../shared/filesystem.mts';
 import { fieldOf, textOf } from '../../shared/values/readers.mts';
-import { checked, ok } from './doctor-checks.mts';
+import { checked, ok, whenStarts } from './doctor-checks.mts';
 import type { DoctorCheck, DoctorProject } from './doctor-types.mts';
 
 const ENGINE_VARIABLE = 'NITPICKER_ENGINE';
 const OWN_PREFIX = 'NITPICKER_';
 const SET_BY_NITPICKER = new Set(['NITPICKER_RUN_MEMORY_MB']);
 
-function versionParts(version: string): readonly number[] {
-  return (/(\d+)(?:\.(\d+))?/u.exec(version) ?? []).slice(1).map((part) => Number(part || 0));
-}
-
-function nodeCheck(): DoctorCheck {
+export function nodeCheck(running: string = process.versions.node): DoctorCheck {
   return checked('node', undefined, () => {
     const manifest: unknown = JSON.parse(
       readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'),
     );
     const wanted = textOf(fieldOf(fieldOf(manifest, 'engines'), 'node'));
-    const [major = 0, minor = 0] = versionParts(wanted);
-    const [running = 0, runningMinor = 0] = versionParts(process.versions.node);
-    return running > major || (running === major && runningMinor >= minor)
-      ? ok(process.versions.node)
-      : { status: 'problem', found: `${process.versions.node}; nitpicker needs ${wanted}` };
+    const oldest = wanted.replace(/^\D+/u, '');
+    return running.localeCompare(oldest, undefined, { numeric: true }) >= 0
+      ? ok(running)
+      : { status: 'problem', found: `${running}; nitpicker needs ${wanted}` };
   });
 }
 
@@ -82,10 +76,7 @@ function engineCheck({ environment }: DoctorProject): DoctorCheck {
           : `no binary for ${process.platform}-${process.arch}`;
       return { status: 'skipped', found: `${why}; the rules that run on the engine do not run` };
     }
-    const probe = probeBinary(engine);
-    return probe.usable
-      ? ok(engine)
-      : { status: 'problem', found: `${engine} cannot start: ${probe.reason}` };
+    return whenStarts(engine, ok(engine));
   });
 }
 

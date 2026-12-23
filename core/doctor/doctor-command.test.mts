@@ -133,3 +133,31 @@ describe('nitpicker doctor', () => {
     expect((await doctor(root, {}, '--json')).text).toContain('Unknown argument: --json');
   });
 });
+
+describe('nitpicker doctor in other places', () => {
+  it('finds the project from the folder it is run in', async () => {
+    let text = '';
+    const exitCode = await runCli({
+      arguments_: ['doctor'],
+      workingDirectory: project(GO_PROJECT),
+      environment: { PATH: process.env['PATH'] },
+      stdout: {
+        write: (chunk: string) => {
+          text += chunk;
+          return true;
+        },
+      },
+    });
+
+    expect(typeof exitCode).toBe('number');
+    expect(text).toContain('preset go');
+  });
+
+  it('gives a preset without checks of its own the common ones', async () => {
+    const { text } = await doctor(
+      project({ 'nitpicker.config.json': '{"preset":"kotlin"}', 'build.gradle.kts': '' }),
+    );
+
+    expect(lineOf(text, 'config')).toContain('preset kotlin');
+  });
+});
