@@ -1,3 +1,4 @@
+import { readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
 import { describe, expect, it } from 'vitest';
@@ -18,6 +19,10 @@ const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
 
 const WORKER = checkoutModulePath(
   path.join(import.meta.dirname, '../../execution/test-support/project-worker.mjs'),
+);
+
+const RECORDING_WORKER = checkoutModulePath(
+  path.join(import.meta.dirname, '../../execution/test-support/job-recording-worker.mjs'),
 );
 
 function monorepo() {
@@ -54,6 +59,24 @@ describe('projects run at once', () => {
     ]);
     expect(comparable(parallel)).toEqual(comparable(sequential));
   });
+  it('names the shared typed server in the environment each project job carries', async () => {
+    const root = monorepo();
+    writeFiles(root, { 'web/src/a.ts': 'export const a = 2;\n', 'api/src/b.py': 'B = 2\n' });
+    const jobs = path.join(root, '..', `${path.basename(root)}-jobs.jsonl`);
+
+    await run(root, ['--jobs', '2'], {
+      projectWorker: RECORDING_WORKER,
+      environment: { NITPICKER_ENGINE: process.execPath, NITPICKER_TEST_JOBS: jobs },
+    });
+
+    const lines = readFileSync(jobs, 'utf8')
+      .split('\n')
+      .filter((line) => line !== '');
+    rmSync(jobs);
+    expect(lines).toHaveLength(2);
+    expect(lines.every((line) => line.includes('"NITPICKER_TYPED_SERVER":"'))).toBe(true);
+  });
+
   it('reports a project whose worker stopped as an error of that project only', async () => {
     const root = monorepo();
     writeFiles(root, { 'web/src/a.ts': 'export const a = 2;\n', 'api/src/b.py': 'B = 2\n' });
