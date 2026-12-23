@@ -15222,8 +15222,9 @@
           "local": false,
           "visibility": "public",
           "modifiers": [],
-          "annotations": ["Scheduled"],
+          "annotations": ["Async", "Scheduled"],
           "annotationEntries": [
+            { "name": "Async", "arguments": [{ "text": "\"jobs\"" }], "type": "Async" },
             {
               "name": "Scheduled",
               "arguments": [{ "name": "fixedRate", "text": "1000" }],
@@ -15231,6 +15232,7 @@
             }
           ],
           "typeParameters": false,
+          "returnType": "java.util.concurrent.CompletableFuture<Unit>",
           "parameters": [],
           "hasBody": true,
           "emptyBody": false,

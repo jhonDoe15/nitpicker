@@ -89,3 +89,9 @@ fn a_self_call_is_matched_to_the_overload_it_runs() {
 fn a_bearer_token_chain_needs_no_csrf_protection() {
     check("csrf", "SpringCsrfDisabled", &[]);
 }
+
+#[test]
+fn a_fixed_rate_overlaps_only_where_runs_start_concurrently() {
+    check("fixed-rate", "SpringScheduledFixedDelay", &[("projectConcurrentSchedules", "false")]);
+    check("fixed-rate-concurrent", "SpringScheduledFixedDelay", &[("projectConcurrentSchedules", "true")]);
+}

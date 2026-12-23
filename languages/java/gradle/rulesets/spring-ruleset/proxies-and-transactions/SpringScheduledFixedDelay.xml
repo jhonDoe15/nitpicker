@@ -1,8 +1,15 @@
   <rule name="SpringScheduledFixedDelay" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Use fixedDelay or cron instead of fixedRate, so a slow run never overlaps the next one.">
+        message="Use fixedDelay, so a slow run never overlaps the next one. A fixedRate task overlaps when it is @Async or the scheduler starts each run on its own thread.">
     <priority>3</priority>
-    <properties><property name="xpath"><value><![CDATA[
+    <properties>
+      <property name="projectConcurrentSchedules" type="String" value="false"
+                description="true when the project's scheduler starts each run on its own thread, found by nitpicker."/>
+      <property name="xpath"><value><![CDATA[
 //Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Scheduled')]
+  [$projectConcurrentSchedules = 'true'
+    or ../Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]
+    or ancestor::ClassDeclaration[1]/ModifierList/Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]]
   /AnnotationMemberList/MemberValuePair[@Name = ('fixedRate', 'fixedRateString')]
-]]></value></property></properties>
+]]></value></property>
+    </properties>
   </rule>

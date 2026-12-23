@@ -61,7 +61,7 @@ const ALLOWED: Record<string, string> = {
   [springRules.SPRING_ASYNC_EXECUTOR]:
     'Name a bounded executor bean, @Async("executorName"), and return CompletableFuture so failures reach the caller.',
   [springRules.SPRING_SCHEDULED_FIXED_DELAY]:
-    'Use fixedDelay or cron instead of fixedRate, so a slow run never overlaps the next one.',
+    'Use fixedDelay, so a slow run never overlaps the next one. A fixedRate task overlaps when it is @Async or the scheduler starts each run on its own thread.',
   [springRules.SPRING_COMPOSED_MAPPING]:
     'Use @GetMapping, @PostMapping, @PutMapping, @PatchMapping or @DeleteMapping on functions, one per HTTP verb. A function-level @RequestMapping without a single method accepts every verb it lists, or all of them, so a state-changing handler also answers GET. @RequestMapping belongs only on the class, for the path prefix.',
   [springRules.SPRING_REST_CONTROLLER]:

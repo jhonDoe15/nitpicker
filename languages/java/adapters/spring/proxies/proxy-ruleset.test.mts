@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -80,5 +80,36 @@ describe('springRuleset', () => {
     roots.push(root);
 
     expect(writeSpringRuleset(root, root)).toBeUndefined();
+  });
+});
+
+describe('springRuleset for a project whose scheduler runs tasks concurrently', () => {
+  function rulesetFor(files: Readonly<Record<string, string>>): string | undefined {
+    const root = mkdtempSync(path.join(tmpdir(), 'proxy-ruleset-'));
+    roots.push(root);
+    for (const [name, text] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+      writeFileSync(path.join(root, name), text);
+    }
+    const written = writeSpringRuleset(root, root);
+    return written === undefined ? undefined : readFileSync(written, 'utf8');
+  }
+
+  it.each([
+    ['src/main/resources/application.yml', 'spring.threads.virtual.enabled: true\n'],
+    ['app/src/main/resources/application-prod.properties', 'spring.threads.virtual.enabled=true\n'],
+    ['src/main/java/shop/Jobs.java', 'class Jobs { Object s = new SimpleAsyncTaskScheduler(); }\n'],
+  ])('tells the fixed rate rule about %s', (name, text) => {
+    expect(rulesetFor({ [name]: text })).toContain(
+      '<property name="projectConcurrentSchedules" value="true"/>',
+    );
+  });
+
+  it.each([
+    ['src/main/resources/application.properties', 'spring.threads.virtual.enabled=false\n'],
+    ['src/test/resources/application.properties', 'spring.threads.virtual.enabled=true\n'],
+    ['src/main/java/shop/Jobs.java', 'class Jobs { ThreadPoolTaskScheduler s; }\n'],
+  ])('leaves a pooled scheduler alone: %s', (name, text) => {
+    expect(rulesetFor({ [name]: text })).toBeUndefined();
   });
 });

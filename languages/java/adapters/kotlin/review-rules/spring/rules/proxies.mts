@@ -222,10 +222,15 @@ function transactionAnnotations(view: SpringView): Reported[] {
   });
 }
 
-function scheduling(view: SpringView): Reported[] {
+function scheduling(view: SpringView, { concurrentSchedules }: RuleOptions): Reported[] {
   return annotatedDeclarations(view).flatMap(({ declared, entries, symbol, fn }) => {
     const async = annotationIn(view.resolve, entries, ASYNC);
     const scheduled = annotationIn(view.resolve, entries, SCHEDULED);
+    const owner = fn === undefined ? undefined : view.classes.get(fn.owner);
+    const overlapping =
+      concurrentSchedules === true ||
+      async !== undefined ||
+      annotationIn(view.resolve, owner?.annotations ?? [], ASYNC) !== undefined;
     const future = fn !== undefined && view.is(returnTypeOf(view, fn), COMPLETABLE_FUTURE);
     return [
       ...(async !== undefined && async.arguments.length === 0
@@ -234,7 +239,8 @@ function scheduling(view: SpringView): Reported[] {
       ...(async !== undefined && fn !== undefined && !future
         ? [{ ...report('SpringAsyncExecutor', declared, symbol), key: `${symbol}:future` }]
         : []),
-      ...(scheduled?.arguments.some(
+      ...(overlapping &&
+      scheduled?.arguments.some(
         ({ name }) => name !== undefined && ['fixedRate', 'fixedRateString'].includes(name),
       )
         ? [report('SpringScheduledFixedDelay', declared, symbol)]
