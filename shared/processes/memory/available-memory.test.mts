@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { availableMemory, ledgerMegabytes, runMemoryMegabytes } from './available-memory.mts';
+import {
+  availableMemory,
+  ledgerMegabytes,
+  runMemoryMegabytes,
+  serverLeaseCap,
+} from './available-memory.mts';
 import { admissionMemoryMegabytes } from './node-heap.mts';
 
 const MIB = 1024 ** 2;
@@ -8,7 +13,7 @@ const GIB = 1024 ** 3;
 function linux(files: Readonly<Record<string, string>>, free: number = 10 * GIB) {
   return availableMemory({
     platform: 'linux',
-    total: 16 * GIB,
+    physical: 16 * GIB,
     free,
     read: (file) => files[file],
   });
@@ -44,8 +49,22 @@ describe('availableMemory', () => {
     ).toBe(3 * GIB);
   });
 
+  it('takes the tightest limit on the way up to the root', () => {
+    const root = '/sys/fs/cgroup';
+
+    expect(
+      linux({
+        '/proc/self/cgroup': '0::/slice/job',
+        [`${root}/slice/memory.max`]: String(4 * GIB),
+        [`${root}/slice/memory.current`]: String(3 * GIB),
+        [`${root}/slice/job/memory.high`]: String(8 * GIB),
+        [`${root}/slice/job/memory.current`]: String(2 * GIB),
+      }),
+    ).toBe(GIB);
+  });
+
   it('takes the free memory on Windows and leaves macOS unknown', () => {
-    const host = { total: 16 * GIB, free: 6 * GIB, read: () => undefined };
+    const host = { physical: 16 * GIB, free: 6 * GIB, read: () => undefined };
 
     expect(availableMemory({ ...host, platform: 'win32' })).toBe(6 * GIB);
     expect(availableMemory({ ...host, platform: 'darwin' })).toBeUndefined();
@@ -67,7 +86,22 @@ describe('ledgerMegabytes', () => {
 });
 
 describe('runMemoryMegabytes', () => {
-  it('is sized once for the run', () => {
-    expect(runMemoryMegabytes()).toBe(runMemoryMegabytes());
+  it('measures once for the run', () => {
+    let measured = 0;
+    function measure(): undefined {
+      measured += 1;
+      return undefined;
+    }
+
+    expect(runMemoryMegabytes(measure)).toBe(runMemoryMegabytes(measure));
+    expect(measured).toBe(1);
+  });
+});
+
+describe('serverLeaseCap', () => {
+  it('is half of the ledger, raised to the compiler floor within half of the whole', () => {
+    expect(serverLeaseCap(2560, 7372, 7372)).toBe(3686);
+    expect(serverLeaseCap(2560, 3686, 7372)).toBe(2560);
+    expect(serverLeaseCap(6000, 3686, 7372)).toBe(3686);
   });
 });

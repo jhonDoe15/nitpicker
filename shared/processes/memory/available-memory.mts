@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { freemem } from 'node:os';
+import { freemem, totalmem } from 'node:os';
+import path from 'node:path';
 import { valueOr } from '../../values/attempt/attempt.mts';
 import { memoized } from '../../values/caching/memoized.mts';
 import { machineMemory } from '../machine-capacity.mts';
@@ -9,7 +10,7 @@ type ReadText = (file: string) => string | undefined;
 
 type Host = {
   readonly platform: NodeJS.Platform;
-  readonly total: number;
+  readonly physical: number;
   readonly free: number;
   readonly read: ReadText;
 };
@@ -20,14 +21,14 @@ const CGROUPS = [
   {
     controller: '',
     root: '/sys/fs/cgroup',
-    limit: 'memory.max',
+    limits: ['memory.max', 'memory.high'],
     used: 'memory.current',
     reclaimable: 'inactive_file',
   },
   {
     controller: 'memory',
     root: '/sys/fs/cgroup/memory',
-    limit: 'memory.limit_in_bytes',
+    limits: ['memory.limit_in_bytes'],
     used: 'memory.usage_in_bytes',
     reclaimable: 'total_inactive_file',
   },
@@ -37,15 +38,21 @@ function readText(file: string): string | undefined {
   return valueOr(() => readFileSync(file, 'utf8').trim(), undefined);
 }
 
-function ownFolder(root: string, controller: string, read: ReadText): string {
+function ownPath(controller: string, read: ReadText): string {
   for (const line of (read('/proc/self/cgroup') ?? '').split(/\r?\n/u)) {
     const [, controllers, ...rest] = line.split(':');
-    const own = rest.join(':');
-    if (controllers?.split(',').includes(controller) === true && own !== '/') {
-      return `${root}${own}`;
+    if (controllers?.split(',').includes(controller) === true) {
+      return rest.join(':');
     }
   }
-  return root;
+  return '/';
+}
+
+function folders(root: string, own: string): readonly string[] {
+  const names = own.split('/').filter((name) => name !== '');
+  return Array.from({ length: names.length + 1 }, (_, depth) =>
+    path.posix.join(root, ...names.slice(0, depth)),
+  );
 }
 
 function reclaimableBytes(statistics: string | undefined, name: string): number {
@@ -54,18 +61,27 @@ function reclaimableBytes(statistics: string | undefined, name: string): number 
   return Number(line?.slice(prefix.length) ?? 0);
 }
 
-function containerRoom({ total, read }: Host): number | undefined {
-  for (const { controller, root, limit, used, reclaimable } of CGROUPS) {
-    for (const folder of [ownFolder(root, controller, read), root]) {
-      const bound = Number(read(`${folder}/${limit}`));
-      const use = Number(read(`${folder}/${used}`));
-      if (bound > 0 && bound < total && use >= 0) {
-        const reused = reclaimableBytes(read(`${folder}/memory.stat`), reclaimable);
-        return Math.max(0, bound - use + reused);
-      }
-    }
+type Cgroup = (typeof CGROUPS)[number];
+
+function roomIn(folder: string, cgroup: Cgroup, { physical, read }: Host): number | undefined {
+  const bounds = cgroup.limits
+    .map((limit) => Number(read(`${folder}/${limit}`)))
+    .filter((bound) => bound > 0 && bound < physical);
+  const use = Number(read(`${folder}/${cgroup.used}`));
+  if (bounds.length === 0 || Number.isNaN(use)) {
+    return undefined;
   }
-  return undefined;
+  const reused = reclaimableBytes(read(`${folder}/memory.stat`), cgroup.reclaimable);
+  return Math.max(0, Math.min(...bounds) - use + reused);
+}
+
+function containerRoom(host: Host): number {
+  const rooms = CGROUPS.flatMap((cgroup) =>
+    folders(cgroup.root, ownPath(cgroup.controller, host.read)).flatMap(
+      (folder) => roomIn(folder, cgroup, host) ?? [],
+    ),
+  );
+  return Math.min(host.free, ...rooms);
 }
 
 /**
@@ -75,7 +91,7 @@ function containerRoom({ total, read }: Host): number | undefined {
 export function availableMemory(
   host: Host = {
     platform: process.platform,
-    total: machineMemory(),
+    physical: totalmem(),
     free: freemem(),
     read: readText,
   },
@@ -86,7 +102,7 @@ export function availableMemory(
   if (host.platform !== 'linux') {
     return undefined;
   }
-  return Math.min(host.free, containerRoom(host) ?? host.free);
+  return containerRoom(host);
 }
 
 /**
@@ -107,6 +123,18 @@ const sizedOnce = memoized((measure: () => number | undefined) =>
 );
 
 /** The ledger sized once, when the run first needs it, so what the run itself holds is not counted. */
-export function runMemoryMegabytes(): number {
-  return sizedOnce(availableMemory);
+export function runMemoryMegabytes(measure: () => number | undefined = availableMemory): number {
+  return sizedOnce(measure);
+}
+
+/**
+ * The most the shared typed server reserves: half of the run's ledger, raised to what its compiler
+ * may use when a lowered ledger would hide that, never above half of the whole ledger.
+ */
+export function serverLeaseCap(
+  floor: number,
+  run: number = runMemoryMegabytes(),
+  whole: number = admissionMemoryMegabytes(),
+): number {
+  return Math.max(Math.floor(run / LEAST_SHARE), Math.min(floor, Math.floor(whole / LEAST_SHARE)));
 }

@@ -1,7 +1,7 @@
 import { type Server, type Socket, createServer } from 'node:net';
 import { availableParallelism } from 'node:os';
 import { findEngine } from '../engine-binary.mts';
-import { runMemoryMegabytes } from '../../processes/memory/available-memory.mts';
+import { serverLeaseCap } from '../../processes/memory/available-memory.mts';
 import { sharedCompilerLimitMegabytes } from '../../processes/memory/node-heap.mts';
 import type { LastingLease, Semaphore } from '../../processes/memory/memory-lease.mts';
 import {
@@ -28,7 +28,6 @@ const GO_MEMORY_LIMIT = 'GOMEMLIMIT';
 const SERVER_PROCESS_MEGABYTES = 512;
 const CALL_SHARE = 2;
 const SAMPLE_MS = 2000;
-const MOST_OF_ADMISSION = 2;
 
 export type TypedServer = {
   readonly environment: Readonly<Record<string, string>>;
@@ -111,11 +110,8 @@ function reservation(
     return undefined;
   }
   const lasting = { acquire: memory.acquireLasting ?? memory.acquire };
-  return () =>
-    sizedReservation(lasting, {
-      floor: compilerMegabytes + SERVER_PROCESS_MEGABYTES,
-      cap: Math.floor(runMemoryMegabytes() / MOST_OF_ADMISSION),
-    });
+  const floor = compilerMegabytes + SERVER_PROCESS_MEGABYTES;
+  return () => sizedReservation(lasting, { floor, cap: serverLeaseCap(floor) });
 }
 
 function measuring(options: TypedServerOptions): Measure | undefined {
