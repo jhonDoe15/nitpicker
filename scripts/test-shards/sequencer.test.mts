@@ -55,16 +55,16 @@ describe('enabled end-to-end timing profiles', () => {
       vi.stubEnv('NITPICKER_KOTLIN_E2E', undefined);
       vi.stubEnv('NITPICKER_PYTHON_E2E', undefined);
       vi.stubEnv('NITPICKER_GO_E2E', undefined);
-      const ordinary = readDurations();
+      const ordinary = readDurations(durationFile(process.env));
       vi.stubEnv(`NITPICKER_${language}_E2E`, '1');
-      const enabled = readDurations();
+      const enabled = readDurations(durationFile(process.env));
       expect(enabled).toEqual(readDurations(durationFile({ [`NITPICKER_${language}_E2E`]: '1' })));
       expect(
         [...enabled.values()].every((seconds) => seconds > 0 && Number.isInteger(seconds)),
       ).toBe(true);
       expect(enabled).not.toEqual(ordinary);
       vi.unstubAllEnvs();
-      expect(readDurations()).toEqual(ordinary);
+      expect(readDurations(durationFile(process.env))).toEqual(ordinary);
     },
   );
 });
@@ -132,7 +132,11 @@ describe('createDurationSequencer', () => {
   });
 
   it('reads the recorded durations of this repository', () => {
-    expect([...readDurations().values()].every((seconds) => Number.isInteger(seconds))).toBe(true);
+    expect(
+      [...readDurations(durationFile(process.env)).values()].every((seconds) =>
+        Number.isInteger(seconds),
+      ),
+    ).toBe(true);
   });
 });
 

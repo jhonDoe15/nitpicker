@@ -1,10 +1,12 @@
-//! The built-in Rust rules: forms of the shared design rules and rules from bugs fixed in the engine.
+//! The built-in Rust rules: forms of the shared design rules rules from bugs fixed in the engine, and rules on
+//! code the language has a simpler form for.
 pub mod crates;
 pub mod loops;
 pub mod state;
 pub mod support;
 pub mod text;
 pub mod serde;
+pub mod shape;
 
 use crate::engine::FileRule;
 
@@ -22,6 +24,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(loops::front_shift::VecFrontShift),
         Box::new(self::serde::untagged::ShadowedUntaggedVariant),
         Box::new(self::serde::skipped::UnreadableSkippedField),
+        Box::new(shape::derive::HandwrittenDerive),
     ]
 }
 

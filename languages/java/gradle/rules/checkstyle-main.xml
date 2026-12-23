@@ -17,4 +17,12 @@
       <property name="checks" value="VisibilityModifierCheck"/>
       <property name="query" value="//CLASS_DEF[./MODIFIERS/ANNOTATION[(./IDENT | ./DOT/IDENT)[@text = 'Value'] or (./IDENT | ./DOT/IDENT)[@text = 'FieldDefaults'] and .//IDENT[@text = 'PRIVATE']]]/OBJBLOCK/VARIABLE_DEF[not(./MODIFIERS/LITERAL_PUBLIC or ./MODIFIERS/LITERAL_PROTECTED or ./MODIFIERS/LITERAL_STATIC)]/IDENT"/>
     </module>
+    <module name="SuppressionXpathSingleFilter">
+      <property name="checks" value="MagicNumberCheck"/>
+      <property name="query" value="//*[self::SL or self::SR or self::BSR]/*[last()][self::NUM_INT or self::NUM_LONG][@text = ('8', '16', '24', '32', '40', '48', '56')]"/>
+    </module>
+    <module name="SuppressionXpathSingleFilter">
+      <property name="checks" value="MagicNumberCheck"/>
+      <property name="query" value="//*[self::BAND or self::BOR]/*[self::NUM_INT or self::NUM_LONG][matches(@text, '^0[xX](7[fF]|80|(00_?)*[fF]{2}(_?([fF]{2}|00))*)[lL]?$')]"/>
+    </module>
 </modules>
