@@ -1,0 +1,30 @@
+{
+  "issue": 5058,
+  "language": "rust",
+  "rules": ["no-bypassed-collaborator"],
+  "expect": "Reports a type that is given a clock or HTTP client and still uses the ambient one. No wrong reports.",
+  "cases": [
+    {
+      "name": "nl-wallet-admin-portal",
+      "kind": "fix",
+      "repo": "https://github.com/MinBZK/nl-wallet",
+      "commit": "50cb9c2b8d4ceacccc8bb1a96dad787e5488028e",
+      "fixed": "fe6eee57255e1bec5fb4082454d211be255d5c9c",
+      "files": ["wallet_core/wallet_provider/service/src/admin_portal/mod.rs"],
+      "at": [
+        {
+          "file": "wallet_core/wallet_provider/service/src/admin_portal/mod.rs",
+          "lines": [306, 306]
+        },
+        {
+          "file": "wallet_core/wallet_provider/service/src/admin_portal/mod.rs",
+          "lines": [405, 405]
+        },
+        {
+          "file": "wallet_core/wallet_provider/service/src/admin_portal/mod.rs",
+          "lines": [522, 522]
+        }
+      ]
+    }
+  ]
+}
