@@ -55,12 +55,44 @@ fn test_modules_declared_elsewhere_cover_their_files() {
     std::fs::write(&lib, "mod parts;\n#[cfg(test)]\nmod tests;\n#[cfg(test)]\n#[path = \"other_tests.rs\"]\nmod renamed;\n").expect("lib");
     let parts = root.join("parts.rs");
     std::fs::write(&parts, "#[cfg(test)] pub(crate) mod checks;\n").expect("parts");
-    let modules = super::structure::TestModules::of(&[lib, parts]);
+    let modules = super::test_modules::TestModules::of(&[lib, parts]);
     let _ = std::fs::remove_dir_all(&root);
     for path in ["tests.rs", "tests/mod.rs", "tests/deep/x.rs", "other_tests.rs", "parts/checks.rs"] {
         assert!(modules.holds(&root.join(path)), "{path}");
     }
     for path in ["lib.rs", "parts.rs", "parts/other.rs", "tests_more.rs"] {
+        assert!(!modules.holds(&root.join(path)), "{path}");
+    }
+}
+
+#[test]
+fn test_modules_are_read_from_the_tree_past_other_attributes_comments_and_macros() {
+    let root = std::env::temp_dir().join(format!("nitpicker-rust-test-declarations-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("folder");
+    let lib = root.join("lib.rs");
+    let text = concat!(
+        "#[cfg(test)] #[macro_use] mod fixtures;\n",
+        "#[cfg(all(test, unix))]\nmod support;\n",
+        "#[cfg(test)]\n// why\nmod commented;\n",
+        "#[macro_use]\n#[cfg(test)]\nmod after;\n",
+        "cfg_rt! { #[cfg(test)] pub mod wrapped; }\n",
+        "cfg_if! { if #[cfg(unix)] { #[cfg(test)] mod branch; } else { mod other; } }\n",
+        "cfg_rt!(#[cfg(test)] mod round;);\n",
+        "macro_rules! declare { () => { #[cfg(test)] #[macro_use] mod armed; }; }\n",
+        "#[cfg(test)] mod inline { mod child; }\n",
+        "mod outer { #[cfg(test)] mod deep; mod live; }\n",
+        "#[cfg(not(test))] mod production;\n",
+        "#[cfg(any(test, unix))] mod either;\n",
+        "// #[cfg(test)] mod in_a_comment;\n",
+        "const TEXT: &str = \"#[cfg(test)] mod in_a_string;\";\n",
+    );
+    std::fs::write(&lib, text).expect("lib");
+    let modules = super::test_modules::TestModules::of(&[lib]);
+    let _ = std::fs::remove_dir_all(&root);
+    for path in ["fixtures.rs", "support.rs", "commented.rs", "after.rs", "wrapped.rs", "branch.rs", "round.rs", "armed.rs", "inline/child.rs", "outer/deep.rs"] {
+        assert!(modules.holds(&root.join(path)), "{path}");
+    }
+    for path in ["outer/live.rs", "other.rs", "production.rs", "either.rs", "in_a_comment.rs", "in_a_string.rs", "deep.rs"] {
         assert!(!modules.holds(&root.join(path)), "{path}");
     }
 }
