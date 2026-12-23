@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { durationFile } from './duration-profile.mts';
 
 const UNMEASURED_SECONDS = 1;
 
@@ -31,7 +30,7 @@ function secondsByFile(parsed: unknown, file: string): Map<string, number> {
   );
 }
 
-export function readDurations(file: string = durationFile()): Map<string, number> {
+export function readDurations(file: string): Map<string, number> {
   return secondsByFile(JSON.parse(readFileSync(file, 'utf8')), file);
 }
 
@@ -58,16 +57,15 @@ export function assignShards(
   durations: Durations,
   count: number,
 ): string[][] {
-  const empty: Shard[] = Array.from({ length: count }, () => ({ load: 0, files: [] }));
-  const shards = heaviestFirst([...new Set(files)], durations).reduce((current, file) => {
-    const target = lightestShard(current);
-    const shard = current[target] ?? { load: 0, files: [] };
-    return current.with(target, {
-      load: shard.load + weightOf(durations, file),
-      files: [...shard.files, file],
-    });
-  }, empty);
-  return shards.map((shard) => [...shard.files]);
+  const shards = Array.from({ length: count }, () => ({ load: 0, files: new Array<string>() }));
+  for (const file of heaviestFirst([...new Set(files)], durations)) {
+    const target = shards[lightestShard(shards)];
+    target?.files.push(file);
+    if (target !== undefined) {
+      target.load += weightOf(durations, file);
+    }
+  }
+  return shards.map((shard) => shard.files);
 }
 
 export type DurationSequencer = {
@@ -77,7 +75,7 @@ export type DurationSequencer = {
 
 export function createDurationSequencer(
   context: SequencerContext,
-  durations: Durations = readDurations(),
+  durations: Durations,
 ): DurationSequencer {
   function fileOf(specification: Specification): string {
     return path.relative(context.config.root, specification.moduleId).split(path.sep).join('/');

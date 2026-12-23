@@ -1,6 +1,8 @@
-import { execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import typescript from 'typescript';
 import { isShippedPath as isShipped } from './emit.mjs';
 
@@ -12,7 +14,6 @@ export type ModuleImport = {
 };
 
 const GIT_TIMEOUT_MS = 60_000;
-const GIT_LISTING_BYTES = 256 * 1024 * 1024;
 const MODULE = /\.(?:mjs|mts|cjs)$/u;
 const FIXTURE = /(?:^|\/)fixtures\//u;
 const MODULE_URL = /new URL\(\s*(['"])(?<specifier>[^'"]+)\1,\s*import\.meta\.url/gu;
@@ -26,16 +27,20 @@ function repositoryFile(root: string, file: string): string {
   return full;
 }
 
-export function trackedModules(root: string): string[] {
-  return execFileSync('git', ['ls-files', '-z'], {
-    cwd: root,
-    encoding: 'utf8',
-    maxBuffer: GIT_LISTING_BYTES,
-    timeout: GIT_TIMEOUT_MS,
-  })
-    .split('\0')
-    .filter((file) => MODULE.test(file) && !FIXTURE.test(file))
-    .filter((file) => existsSync(repositoryFile(root, file)));
+export async function trackedModules(root: string): Promise<string[]> {
+  const listing = spawn('git', ['ls-files'], { cwd: root, timeout: GIT_TIMEOUT_MS });
+  const closed = once(listing, 'close');
+  const modules: string[] = [];
+  for await (const file of createInterface({ input: listing.stdout })) {
+    if (MODULE.test(file) && !FIXTURE.test(file) && existsSync(repositoryFile(root, file))) {
+      modules.push(file);
+    }
+  }
+  const [code] = await closed;
+  if (code !== 0) {
+    throw new Error(`git ls-files failed in ${root}`);
+  }
+  return modules;
 }
 
 function importsOf(root: string, importer: string): ModuleImport[] {
