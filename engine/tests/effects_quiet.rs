@@ -271,3 +271,9 @@ fn a_call_that_leaves_the_loop_on_success_is_not_per_item() {
     let loud = ["everyMirror", "firstPresent", "onePerGroup", "mapped"];
     check("IoCallInLoop", "Attempts", &["firstAnswer", "stopOnSuccess"], &loud);
 }
+
+/// A private helper of a class that implements a client interface is remote only when its body is.
+#[test]
+fn a_private_helper_of_a_client_is_remote_only_by_its_body() {
+    check("IoCallInLoop", "Relay", &["measure"], &["forward", "sendEach"]);
+}

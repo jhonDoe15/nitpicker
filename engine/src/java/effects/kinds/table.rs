@@ -74,9 +74,9 @@ mod tests {
 
     #[test]
     fn the_table_has_the_rows_of_the_java_pass_in_order() {
-        assert_eq!(entries().len(), 91);
+        assert_eq!(entries().len(), 94);
         assert_eq!(entries()[0].owner, "org/springframework/data/repository/Repository");
-        assert_eq!(entries()[90].owner, "software/amazon/awssdk/core/SdkClient");
+        assert_eq!(entries()[93].owner, "software/amazon/awssdk/core/SdkClient");
     }
 
     #[test]
