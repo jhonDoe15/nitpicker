@@ -19,7 +19,7 @@ export function unsafeCasts(scanned: Scanned): Ruled[] {
         return false;
       }
       const before = scanned.code.slice(Math.max(0, index - NULL_WINDOW), index);
-      return !NULL_BEFORE.test(before) && !ANY_OR_NULL.test(groups?.['target'] ?? '');
+      return !(NULL_BEFORE.test(before) || ANY_OR_NULL.test(groups?.['target'] ?? ''));
     })
     .map(({ index }) => ({ rule: UNSAFE_CAST_OPERATOR, offset: index }));
 }

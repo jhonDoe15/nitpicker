@@ -2,6 +2,10 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import { EDITED_LINE_SENTENCE } from '../../../../../../../core/diff/comparison/positions/touched-lines.mts';
 
+const TWICE = 'Twice';
+const EDITED = 'Edited';
+const BRANCH_RULE = 'changed-branch-coverage';
+
 type TouchedFinding = {
   readonly rule: string;
   readonly path: string;
@@ -90,16 +94,16 @@ function locations(result: TouchedResult, wanted: string): string[] {
 export function touchedLineCases(resultOf: () => TouchedResult): void {
   it('keeps a legacy branch baselined above an extracted helper and through reformatting', () => {
     expect(
-      locations(resultOf(), 'changed-branch-coverage').filter(
-        (entry) => !(entry.startsWith('Twice') || entry.startsWith('Edited')),
+      locations(resultOf(), BRANCH_RULE).filter(
+        (entry) => !(entry.startsWith(TWICE) || entry.startsWith(EDITED)),
       ),
     ).toEqual([]);
   });
 
   it('reports a repeated branch on the added method, not on a legacy one', () => {
-    expect(
-      locations(resultOf(), 'changed-branch-coverage').filter((entry) => entry.startsWith('Twice')),
-    ).toEqual(['Twice.java:12']);
+    expect(locations(resultOf(), BRANCH_RULE).filter((entry) => entry.startsWith(TWICE))).toEqual([
+      'Twice.java:12',
+    ]);
   });
 
   it('keeps literal conditions baselined through a move and a reformat, and finds the added one', () => {
@@ -108,8 +112,7 @@ export function touchedLineCases(resultOf: () => TouchedResult): void {
 
   it('says a legacy branch is new because the change edited its line', () => {
     const [edited, ...rest] = resultOf().newFindings.filter(
-      ({ rule, path: file }) =>
-        rule === 'changed-branch-coverage' && path.basename(file) === 'Edited.java',
+      ({ rule, path: file }) => rule === BRANCH_RULE && path.basename(file) === 'Edited.java',
     );
 
     expect(rest).toEqual([]);

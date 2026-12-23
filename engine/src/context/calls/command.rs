@@ -1,4 +1,4 @@
-use crate::context::calls::unused;
+use crate::context::calls::{needless, unused};
 use crate::engine::{Options, report};
 use crate::typescript::calls::{self, Request};
 use crate::typescript::context::Package;
@@ -94,11 +94,14 @@ pub fn run(args: &[String]) {
     let language = if java { "java" } else { "typescript" };
     let tests = tests.iter().map(String::as_str).collect();
     let unused = unused::results(&facts.functions, &tests);
+    let functions = if java { &[] } else { facts.functions.as_slice() };
+    let needless = needless::parameters(functions, &tests);
     let body = json!({
         "language": language,
         "functions": facts.functions,
         "library": facts.library,
         "unusedResults": unused,
+        "needlessParameters": needless,
     });
     let output = report::facts(PASS, hand_backs, body);
     crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));

@@ -10,7 +10,7 @@ import {
   trimmedEnd,
   wordBefore,
 } from '../../discovery/text-scan.mts';
-import { appendAll } from '../../../../../../../../shared/lists/lists.mts';
+import { addToGroup, appendAll } from '../../../../../../../../shared/lists/lists.mts';
 
 const LOOPBACK =
   /^(?:localhost|[^.]+\.localhost|127(?:\.\d+){3}|\[::1\]|\[(?:0:){7}1\]|0\.0\.0\.0|host\.docker\.internal)$/iu;
@@ -41,7 +41,7 @@ function bindingsOf(scanned: TestScanned): Map<string, number[]> {
     for (const match of scanned.code.matchAll(BINDING)) {
       const start = match.index + match[0].length;
       const name = groupOf(match, 1);
-      bindings.set(name, [...(bindings.get(name) ?? []), start]);
+      addToGroup(bindings, name, start);
     }
     return bindings;
   });

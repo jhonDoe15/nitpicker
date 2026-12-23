@@ -30,6 +30,7 @@ import {
   LEVEL_FORMS,
 } from './test-support/e2e-sources.mts';
 import { readErrorProneFindings } from './java-errorprone.mts';
+import { GRADLE_STEP_TIMEOUT_MS } from '../test-support/gradle-e2e.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
@@ -215,10 +216,12 @@ describe.skipIf(!enabled)('Error Prone through the init script', () => {
     const runner = path.join(GRADLE_DIRECTORY, 'errorprone/ErrorProneReport.java');
     spawnSync('javac', ['-d', work, runner, path.join(work, 'LevelProbe.java')], {
       encoding: 'utf8',
+      timeout: GRADLE_STEP_TIMEOUT_MS,
     });
     function options(...args: readonly string[]): string {
       return spawnSync('java', ['-cp', work, 'LevelProbe', ...args], {
         encoding: 'utf8',
+        timeout: GRADLE_STEP_TIMEOUT_MS,
       }).stdout.trim();
     }
     function project(option: string): string[] {
