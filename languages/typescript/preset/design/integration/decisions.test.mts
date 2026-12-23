@@ -168,3 +168,28 @@ describe('the decisions of a fixture project', () => {
     expect(byId(merged.callables, 'src/merged.ts#pick').decisions).toEqual(undefined);
   });
 });
+
+describe('the state a condition of a fixture project decides on', () => {
+  it('counts properties, inherited ones too, and no method that shares a field name', () => {
+    const project = factsOfFiles({
+      'src/base.ts': 'export class Base { status = "new"; }',
+      'src/job.ts': [
+        "import { Base } from './base.ts';",
+        'export class Job extends Base {',
+        '  tries = 0;',
+        '  active(): boolean { return this.tries > 0; }',
+        '}',
+        'export class Switch { active = false; }',
+      ].join('\n'),
+      'src/run.ts': [
+        "import type { Job } from './job.ts';",
+        'export function run(job: Job): number {',
+        '  return job.active() && job.status === "new" && job.tries < 3 ? 1 : 0;',
+        '}',
+      ].join('\n'),
+    });
+    expect(byId(project.callables, 'src/run.ts#run').reads).toEqual([
+      expect.objectContaining({ decided: ['status', 'tries'] }),
+    ]);
+  });
+});

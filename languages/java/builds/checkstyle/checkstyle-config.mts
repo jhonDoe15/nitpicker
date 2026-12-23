@@ -68,6 +68,32 @@ const JOOQ_COLUMNS =
   "[./TYPE/IDENT[@text = 'TableField'] or ./TYPE/DOT/IDENT[last()][@text = 'TableField']]" +
   '[not(./TYPE/ARRAY_DECLARATOR)]' +
   "/IDENT[matches(@text, '^[A-Z][A-Z0-9_]*$')]";
+const DISTANCE = 'VariableDeclarationUsageDistance';
+function objectOf(calls: string): string {
+  const argument = `parent::EXPR[parent::ELIST[${calls}]]`;
+  return (
+    "IDENT[matches(@text, '^[\\p{Ll}_$]')]" +
+    '[parent::DOT[parent::METHOD_CALL] and following-sibling::IDENT' +
+    ` or ${argument} or preceding-sibling::LITERAL_THIS and` +
+    ` parent::DOT[parent::DOT[parent::METHOD_CALL] or ${argument}]]`
+  );
+}
+const READ = objectOf('parent::METHOD_CALL');
+const TOUCHED = objectOf('parent::METHOD_CALL or parent::LITERAL_NEW');
+const AT_ONCE =
+  'not(ancestor::*[self::LAMBDA or self::OBJBLOCK]' +
+  '[ancestor::VARIABLE_DEF/IDENT[@text = $name/@text]])';
+const CLOCK_READ =
+  '//SLIST/VARIABLE_DEF[some $name in ./IDENT,' +
+  ` $call in ./ASSIGN/descendant::METHOD_CALL[${AT_ONCE}]/DOT satisfies` +
+  " $call[IDENT[1][@text = 'System'] and IDENT[2][@text = ('nanoTime', 'currentTimeMillis')]" +
+  " or IDENT[1][@text = 'Instant'] and IDENT[2][@text = 'now']]]";
+const SNAPSHOT =
+  '//SLIST/VARIABLE_DEF[some $name in ./IDENT,' +
+  ` $read in ./ASSIGN/descendant::${READ}[${AT_ONCE}],` +
+  ' $use in following-sibling::*[descendant-or-self::IDENT[@text = $name/@text]][1],' +
+  ' $between in following-sibling::*[count(following-sibling::*) gt count($use/following-sibling::*)]' +
+  ` satisfies $between/descendant::${TOUCHED}[@text = $read/@text]]`;
 const SCOPED_CHECKS: readonly (readonly [string, string])[] = [
   ['Indentation', '//TEXT_BLOCK_LITERAL_END'],
   [FIELD_RULE, JOOQ_COLUMNS],
@@ -81,6 +107,8 @@ const SCOPED_CHECKS: readonly (readonly [string, string])[] = [
     "//IDENT[contains(@text, 'A') or parent::INTERFACE_DEF]" +
       `[not(matches(${WITHOUT_ARTICLES}, '\\p{Lu}{2}'))]`,
   ],
+  [DISTANCE, CLOCK_READ],
+  [DISTANCE, SNAPSHOT],
   [
     'MethodName',
     `//METHOD_DEF[./MODIFIERS/ANNOTATION[./IDENT${TEST_ANNOTATION} or ./DOT/IDENT[last()]${TEST_ANNOTATION}]]` +
