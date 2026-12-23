@@ -6,7 +6,7 @@ const GROWS: &[&str] = &[
     "Grows.everything", "Grows.byOwner", "Grows.byIds", "Grows.looped", "Grows.indexed", "Grows.eachAdded",
     "Grows.appendedWhole", "Grows.mapped", "Grows.fromHelper", "Grows.throughParameter", "Grows.body",
     "Grows.bodyGetter", "Grows.queried", "Grows.plainSql", "Grows.namedSql", "Grows.read", "LookAlikes.viaArray",
-    "Traps.byFirstName", "Mapped.annotated", "Mapped.xml", "Mapped.example",
+    "Traps.byFirstName", "Mapped.annotated", "Mapped.xml", "Mapped.example", "Mapped.everyId",
     "Traps.seeded", "Traps.readAndKept", "Traps.topLevel", "Traps.cappedLater",
 ];
 const STAYS: &[&str] = &[
@@ -21,7 +21,9 @@ const UNSURE: &[&str] = &[
     "Traps.iteratorRemoved", "Traps.early", "Traps.capSometimes", "Traps.byIdsFixed", "Traps.setCopy",
     "Mapped.limitInText", "Mapped.substituted", "Mapped.limitInFragment", "Mapped.askedIds", "Mapped.rowBounds",
     "Mapped.distinctAsked", "Mapped.narrowedByHelper", "Mapped.criteriaHanded",
-    "Mapped.exampleFromCaller", "Mapped.paged", "Mapped.pagedAbove", "Mapped.calledFromElsewhere",
+    "Mapped.exampleFromCaller", "Mapped.paged", "Mapped.pagedAbove",
+    "Mapped.byId", "Mapped.someId", "Mapped.windowed", "Mapped.pageBounds", "Mapped.wrapped",
+    "Mapped.calledFromElsewhere",
     "Traps.continued", "Traps.returnedEach", "Traps.trimmedResult", "Traps.retained", "Traps.trimmedByHelper",
 ];
 
@@ -82,7 +84,8 @@ fn answers(root: &Path, stubs: &Path, cases: &Path) -> Answered {
     run(&mut engine);
     let found = std::fs::read_to_string(root.join("effects.json.sizes.tsv")).expect("sizes");
     let rows: Vec<Vec<&str>> = found.lines().map(|line| line.split('\t').collect()).collect();
-    let named = |row: &[&str]| format!("{}.{}", row[0].trim_start_matches("cases.").trim_start_matches("mybatis."), row[1]);
+    let named = |row: &[&str]| format!("{}.{}",
+    row[0].trim_start_matches("cases.").trim_start_matches("mybatis."), row[1]);
     let returned = rows.iter().filter(|row| row[3] == "return");
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&output).expect("report"))
         .expect("json");

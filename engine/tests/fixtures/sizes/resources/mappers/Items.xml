@@ -25,4 +25,21 @@
     </where>
     <if test="orderByClause != null">order by ${orderByClause}</if>
   </select>
+  <select id="byId" resultType="string">
+    select name from item where id = #{id}
+  </select>
+  <select id="maybeId" resultType="string">
+    select name from item
+    <where><if test="id != null">and item.id = #{id}</if></where>
+  </select>
+  <select id="ranked" resultType="string">
+    select name from (select name, row_number() over (order by score) rn from item) x where rn &lt;= 3
+  </select>
+  <select id="pageBounds" resultType="string">
+    select name from item
+  </select>
+  <select id="wrapped" resultType="string">
+    select name from item where id in
+    <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
 </mapper>

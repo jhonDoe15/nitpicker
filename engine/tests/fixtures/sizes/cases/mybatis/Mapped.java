@@ -1,6 +1,7 @@
 package cases.mybatis;
 
 import com.github.pagehelper.PageHelper;
+import com.github.pagehelper.PageRowBounds;
 import java.util.List;
 import org.apache.ibatis.session.RowBounds;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -94,6 +95,36 @@ public final class Mapped {
         ItemExample example = new ItemExample();
         fill(example.createCriteria());
         return items.byExample(example);
+    }
+
+    @GetMapping
+    public List<String> byId() {
+        return items.byId(1);
+    }
+
+    @GetMapping
+    public List<String> everyId() {
+        return items.maybeId(null);
+    }
+
+    @GetMapping
+    public List<String> someId() {
+        return items.maybeId(1L);
+    }
+
+    @GetMapping
+    public List<String> windowed() {
+        return items.ranked();
+    }
+
+    @GetMapping
+    public List<String> pageBounds() {
+        return items.pageBounds(new PageRowBounds(0, 3));
+    }
+
+    @GetMapping
+    public List<String> wrapped() {
+        return items.wrapped(new Items.Wanted(List.of(1, 2)));
     }
 
     public List<String> exampleFromCaller(ItemExample example) {

@@ -1,5 +1,6 @@
 package cases.mybatis;
 
+import com.github.pagehelper.PageRowBounds;
 import java.util.List;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.session.RowBounds;
@@ -23,4 +24,17 @@ public interface Items {
     List<String> bounded(RowBounds bounds);
 
     List<String> byExample(ItemExample example);
+
+    List<String> byId(long id);
+
+    List<String> maybeId(Long id);
+
+    List<String> ranked();
+
+    List<String> pageBounds(PageRowBounds bounds);
+
+    List<String> wrapped(Wanted wanted);
+
+    record Wanted(List<Integer> ids) {
+    }
 }

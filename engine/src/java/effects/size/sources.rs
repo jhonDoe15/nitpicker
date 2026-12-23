@@ -27,7 +27,10 @@ static FIRST: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(find|read|get|query|search|stream)(Distinct)?(First|Top)\d*(\p{Lu}.*)?$").expect("pattern")
 });
 pub(super) static NARROWED: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(limit|top|rownum|distinct|fetch\s+(first|next)|group\s+by|(count|sum|min|max|avg)\s*\()")
+    Regex::new(concat!(
+        r"(?i)\b(limit|top|rownum|distinct|fetch\s+(first|next)|group\s+by|",
+        r"(count|sum|min|max|avg|row_number|rank|dense_rank)\s*\()",
+    ))
         .expect("pattern")
 });
 

@@ -109,6 +109,10 @@ public final class Oracle {
                 case "three", "sorted", "limitedByFragment" -> Math.min(3, rows);
                 case "byIds" -> ((List<?>) args[0]).size();
                 case "bounded" -> Math.min(((RowBounds) args[0]).limit(), rows);
+                case "byId", "ranked" -> Math.min(3, rows);
+                case "maybeId" -> args[0] == null ? rows : Math.min(1, rows);
+                case "wrapped" -> ((Items.Wanted) args[0]).ids().size();
+                case "pageBounds" -> Math.min(((RowBounds) args[0]).limit(), rows);
                 case "byExample" -> ((ItemExample) args[0]).found(rows);
                 default -> rows;
             };

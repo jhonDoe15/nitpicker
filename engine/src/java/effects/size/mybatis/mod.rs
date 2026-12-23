@@ -1,16 +1,19 @@
-mod callers;
-mod example;
+mod narrowing;
+mod paging;
 mod statements;
 
 use super::sources::{NARROWED, many_type};
 use super::{Size, Sizes};
+use crate::java::bytecode::code::opcodes::ACONST_NULL;
 use crate::java::bytecode::descriptor;
 use crate::java::effects::classes::annotations::{self, Annotated};
+use crate::java::effects::classes::index::ACC_INTERFACE;
 use crate::java::effects::flow::method::MethodFlow;
+use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::kinds::summaries;
-use callers::Paging;
+use paging::Paging;
 use regex::Regex;
-use statements::{Statement, Statements};
+use statements::{PINNED, Statement, Statements};
 use std::sync::LazyLock;
 
 const SELECT: &str = "Lorg/apache/ibatis/annotations/Select;";
@@ -27,7 +30,22 @@ pub(super) struct Mappers {
 
 fn open(statement: &Statement) -> bool {
     let safe = |found: regex::Match<'_>| matches!(found.as_str(), CONDITION | ORDER);
-    !statement.unresolved && !NARROWED.is_match(&statement.text) && SUBSTITUTED.find_iter(&statement.text).all(safe)
+    !statement.unresolved
+        && !statement.pinned
+        && !NARROWED.is_match(&statement.text)
+        && SUBSTITUTED.find_iter(&statement.text).all(safe)
+}
+
+fn unasked(flow: &MethodFlow, at: usize) -> bool {
+    let Some(call) = flow.call(at) else { return false };
+    (0..descriptor::argument_count(&call.desc)).all(|position| {
+        let terminals = Origins::new(flow).identity(flow.argument(at, position)).terminals;
+        !terminals.is_empty()
+            && terminals
+                .items()
+                .iter()
+                .all(|from| flow.is(*from as usize, ACONST_NULL))
+    })
 }
 
 impl Sizes<'_> {
@@ -44,7 +62,7 @@ impl Sizes<'_> {
             .program
             .index
             .node(&call.owner)
-            .filter(|node| node.class.access & 0x0200 != 0)?;
+            .filter(|node| node.class.access & ACC_INTERFACE != 0)?;
         let (declaring, method) = self.program.declaration(&node.class.name, &call.name, &call.desc)?;
         let def = declaring.method(method);
         if def.code.is_some() {
@@ -59,10 +77,13 @@ impl Sizes<'_> {
         if !written.is_empty() {
             let text = written.join(" ");
             let conditional = text.contains("<if") || text.contains("<where") || text.contains("<foreach");
+            let pinned = PINNED.is_match(&text);
             statements.push(Statement {
                 text,
                 conditional,
                 unresolved: false,
+                pinned,
+                optional: false,
             });
         }
         if statements.is_empty() {
@@ -79,9 +100,11 @@ impl Sizes<'_> {
         let listed = returned.starts_with('[') || returned == "Ljava/util/List;" || returned == "Ljava/util/Set;";
         let keyed = descriptor::arguments(&call.desc)
             .iter()
-            .any(|kind| many_type(self, kind) || kind.ends_with("/RowBounds;") || kind.ends_with("Page;"));
+            .any(|kind| many_type(self, kind) || kind.ends_with("RowBounds;") || kind.ends_with("Page;"));
         let ordered = statements.iter().any(|statement| statement.text.contains(ORDER));
+        let asked = statements.iter().any(|statement| statement.optional) && !unasked(flow, at);
         let bounded = !listed
+            || asked
             || keyed
             || !statements.iter().all(open)
             || self.narrows(flow, ordered)

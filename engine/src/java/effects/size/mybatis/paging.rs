@@ -8,12 +8,6 @@ const PAGERS: &[&str] = &[
     "com/github/pagehelper/page/PageMethod",
 ];
 const STARTS: &[&str] = &["startPage", "offsetPage"];
-const AROUND: &[&str] = &[
-    "org/springframework/web/servlet/HandlerInterceptor",
-    "javax/servlet/Filter",
-    "jakarta/servlet/Filter",
-];
-const ASPECT: &str = "Lorg/aspectj/lang/annotation/Aspect;";
 const ENTRIES: &[&str] = &[
     "Mapping;",
     "/Scheduled;",
@@ -62,7 +56,10 @@ impl Paging {
 
     pub(super) fn of(program: &Program) -> Paging {
         let used = PAGERS.iter().any(|pager| program.index.library(pager).is_some());
-        let mut found = Paging { used, ..Paging::default() };
+        let mut found = Paging {
+            used,
+            ..Paging::default()
+        };
         if !found.used {
             return found;
         }
@@ -78,6 +75,8 @@ impl Paging {
             }
         }
         let starting = closure(seeds, &found.callers);
+        let hooked = |id: &usize| !found.callers.contains_key(id) && !found.entries.contains(id);
+        found.everywhere = starting.iter().any(hooked);
         found.paged = closure(starting, &callees);
         found
     }
@@ -91,9 +90,6 @@ impl Paging {
             let Some(call) = flow.call(at) else { continue };
             if PAGERS.contains(&&*call.owner) && STARTS.contains(&&*call.name) {
                 seeds.push(flow.id);
-                let owner = flow.owner_name();
-                let around = AROUND.iter().any(|kind| program.index.is_subtype(owner, kind));
-                self.everywhere |= around || program.index.annotated(owner, ASPECT);
             }
             let own = program.index.node(&call.owner).into_iter();
             let below = program.index.implementations(&call.owner);
