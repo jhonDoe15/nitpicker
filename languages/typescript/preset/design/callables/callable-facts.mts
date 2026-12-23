@@ -1,5 +1,6 @@
 import { collectCalls } from './calls/calls.mts';
 import { referenceFacts } from './calls/references.mts';
+import { refuses } from './signature/refusal.mts';
 import { forwardFact } from './calls/forward.mts';
 import { decisionFacts } from './decisions/decisions.mts';
 import { createScope } from './scope.mts';
@@ -20,6 +21,7 @@ function optionalValue(name: string, value: unknown): Fact {
 
 function bodyFacts(scope: Scope): Fact {
   return {
+    ...(refuses(scope.site.node) ? { refuses: true } : {}),
     ...optionalValue('forward', forwardFact(scope)),
     ...listed('calls', collectCalls(scope)),
     ...listed('references', referenceFacts(scope)),
