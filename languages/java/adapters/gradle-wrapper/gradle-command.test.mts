@@ -52,6 +52,19 @@ describe.skipIf(process.platform === 'win32')('gradleTarget', () => {
     return { command, args: commandArgs, shell: false };
   }
 
+  it('says why a wrapper with Windows line endings cannot start', () => {
+    const windows = '#!/bin/sh\r\nexit 0\r\n';
+    const gradleRoot = project(wrapper(windows));
+    const mavenRoot = project({ mvnw: { text: windows, mode: 0o644 } });
+
+    expect(() => gradleTarget({ projectRoot: gradleRoot, configured: undefined, args })).toThrow(
+      `${gradleRoot}/gradlew has Windows line endings (CRLF), so it cannot start.`,
+    );
+    expect(() => mavenTarget({ projectRoot: mavenRoot, configured: undefined, args })).toThrow(
+      '"mvnw text eol=lf"',
+    );
+  });
+
   it('prefers the command that was configured', () => {
     expect(
       gradleTarget({ projectRoot: project(wrapper()), configured: './my-gradle', args }),

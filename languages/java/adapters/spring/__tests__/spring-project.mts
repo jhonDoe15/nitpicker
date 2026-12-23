@@ -159,6 +159,7 @@ const REVIEW_RULES = new Set([
   'UriCreateDynamic',
   'UnclosedInlineResource',
   'UnquotedRegexValue',
+  'ConfiguredRegexDelimiter',
   'PlainTextRegex',
   'RegexPartDefect',
   'BacktrackingRegex',

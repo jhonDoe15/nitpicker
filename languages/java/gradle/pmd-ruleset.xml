@@ -973,8 +973,33 @@ return //MethodCall
         and ArgumentList/*[1][self::FieldAccess][@Name = ('WARN', 'WARNING', 'ERROR', 'FATAL', 'SEVERE')])]
   [let $catch := ancestor::CatchClause[1],
        $caught := string($catch/CatchParameter/VariableId/@Name),
-       $arguments := ArgumentList/*
+       $arguments := ArgumentList/*,
+       $rejected := exists($catch/CatchParameter/ClassType)
+         and (every $type in $catch/CatchParameter/ClassType satisfies
+           $type[pmd-java:typeIsExactly('java.lang.IllegalArgumentException')
+             or matches(@SimpleName, 'ValidationException$')
+             or pmd-java:typeIs('jakarta.validation.ConstraintViolationException')
+             or pmd-java:typeIs('javax.validation.ConstraintViolationException')]),
+       $returns := $catch/Block//ReturnStatement
+         [empty(ancestor::LambdaExpression[ancestor::CatchClause[. is $catch]])]
+         [empty(ancestor::AnonymousClassDeclaration[ancestor::CatchClause[. is $catch]])],
+       $answered := exists($catch/Block/*[last()][self::ReturnStatement])
+         and empty($catch/Block//ThrowStatement)
+         and (every $return in $returns satisfies
+           exists($return//MethodCall[@MethodName = ('getMessage', 'getLocalizedMessage', 'getConstraintViolations')]
+             [*[1][self::VariableAccess[@Name = $caught]]])
+           and empty($return//NumericLiteral[matches(@Image, '^5\d\d$')])
+           and empty($return//*[matches((@MethodName, @Name)[1], 'INTERNAL_SERVER_ERROR|[sS]erverError')])),
+       $logged := exists($catch/../CatchClause
+         [CatchParameter/ClassType[pmd-java:typeIsExactly('java.lang.Exception')
+           or pmd-java:typeIsExactly('java.lang.Throwable')]]
+         [let $other := string(CatchParameter/VariableId/@Name) return
+          exists(Block//MethodCall[@MethodName = ('warn', 'error', 'fatal', 'warning', 'severe')
+              or (@MethodName = 'log'
+                  and ArgumentList/*[1][self::FieldAccess][@Name = ('WARN', 'WARNING', 'ERROR', 'FATAL', 'SEVERE')])]
+            /ArgumentList/VariableAccess[@Name = $other])])
    return exists($catch)
+     and not($rejected and $answered and $logged)
      and not(matches($caught, '^(?:_|ignore\w*|expected\w*|unused\w*)$', 'i'))
      and not($catch/CatchParameter/ClassType[pmd-java:typeIsExactly('java.lang.InterruptedException')]
        and exists($catch/Block//MethodCall[@MethodName = 'interrupt'][ArgumentList/@Size = 0]
