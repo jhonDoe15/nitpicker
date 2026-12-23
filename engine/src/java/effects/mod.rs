@@ -41,6 +41,7 @@ pub mod flow;
 pub mod frames;
 mod futures;
 mod graphql;
+mod inheritance;
 mod jdk;
 mod jobs;
 mod jpa;
