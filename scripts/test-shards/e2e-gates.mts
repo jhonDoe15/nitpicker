@@ -96,8 +96,9 @@ export function suiteFiles(root: string, environment: Environment): string[] {
   if (flags.length === 0) {
     return [];
   }
+  const enabled = new Set(flags);
   return gateCandidates(root)
-    .filter((candidate) => candidate.flags.some((flag) => flags.includes(flag)))
+    .filter((candidate) => candidate.flags.some((flag) => enabled.has(flag)))
     .map(({ file }) => file);
 }
 

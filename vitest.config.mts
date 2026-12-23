@@ -1,9 +1,11 @@
+import { durationFile } from './scripts/test-shards/duration-profile.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 import type { TestSequencer, TestSpecification, Vitest } from 'vitest/node';
 import {
   createDurationSequencer,
+  readDurations,
   type DurationSequencer as Sequencer,
 } from './scripts/test-shards/sequencer.mts';
 import { testInclude } from './scripts/test-shards/selection/selection.mts';
@@ -15,7 +17,7 @@ class DurationSequencer implements TestSequencer {
   readonly #sequencer: Sequencer;
 
   constructor(context: Vitest) {
-    this.#sequencer = createDurationSequencer(context);
+    this.#sequencer = createDurationSequencer(context, readDurations(durationFile(process.env)));
   }
 
   shard(specifications: TestSpecification[]): TestSpecification[] {
