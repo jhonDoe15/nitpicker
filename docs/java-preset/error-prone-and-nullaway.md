@@ -1086,6 +1086,9 @@ true`). A method whose name is `with` followed by an upper-case letter or `_` is
   allows are `%x` and `%X`. Still reported: text fields (`MMM`, `EEE`, `a`, `G`, `z`), week fields (`Y`, `w`, `e`),
   a pattern that is no constant, a formatter handed straight to `localizedBy` or `withLocale`, `%d`, `%f`, `%e` and
   `%S`.
+- `PreferJavaTimeOverload` and `JavaDurationGetSecondsToToSeconds` (#4199): not reported when the project compiles for
+  a release that lacks the suggested method: `Thread.sleep(Duration)` before 19, `TimeUnit.convert(Duration)` before
+  11 and `Duration.toSeconds()` before 9. The level is `--release`, else `--source`.
 
 ## Checks spared in annotated classes
 

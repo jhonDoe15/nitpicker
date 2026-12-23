@@ -151,3 +151,24 @@ class T {
 "#;
     check("DefaultLocale", "T.java", source, &[]);
 }
+
+#[test]
+fn java_time_suggestions_wait_for_the_release_that_has_them() {
+    let source = r#"
+import java.time.Duration;
+
+class T {
+  void f(Duration backoff) throws Exception {
+    Thread.sleep(250);
+    java.util.concurrent.TimeUnit.SECONDS.convert(250, java.util.concurrent.TimeUnit.MILLISECONDS);
+    long s = backoff.getSeconds();
+  }
+}
+"#;
+    let found = |name: &str, level: &str| lines(name, &[("T.java", source)], &["--source", level]);
+    assert_eq!(found("PreferJavaTimeOverload", "8"), Vec::<u64>::new());
+    assert_eq!(found("PreferJavaTimeOverload", "17"), [7]);
+    assert_eq!(found("PreferJavaTimeOverload", "21"), [6, 7]);
+    assert_eq!(found("JavaDurationGetSecondsToToSeconds", "8"), Vec::<u64>::new());
+    assert_eq!(found("JavaDurationGetSecondsToToSeconds", "11"), [8]);
+}
