@@ -2,7 +2,8 @@
 //! listener that is `@Async`. A listener that is not runs before the publisher is done, after the commit when it
 //! waits for one, so what it starts counts as the publisher's.
 use super::handles::{self, Made};
-use super::{Start, started};
+use super::pools::{Pools, Size};
+use super::{Known, Start, started};
 use crate::java::bytecode::class::{ACC_STATIC, Method};
 use crate::java::bytecode::code::opcodes::GETFIELD;
 use crate::java::bytecode::descriptor::{self, object_name};
@@ -12,7 +13,6 @@ use crate::java::effects::classes::store::Loaded;
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::{self, Program};
 use crate::java::effects::kinds::summaries::{self, Call, Sum, Summaries};
-use crate::java::effects::writes::events::Events;
 use std::rc::Rc;
 
 const ASYNC: &str = "Lorg/springframework/scheduling/annotation/Async;";
@@ -42,7 +42,9 @@ fn asynchronous(program: &Program, owner: &Loaded, method: &Method) -> Option<St
 /// The `@Async` bodies the call runs: the declared method, or every implementation of an abstract one.
 fn bodies(program: &Program, call: &Call) -> Vec<(String, String)> {
     let (owner, name, desc) = (&call.target.owner, &call.target.name, &call.target.desc);
-    let Some((declaring, method)) = program.declaration(owner, name, desc) else { return Vec::new() };
+    let Some((declaring, method)) = program.declaration(owner, name, desc) else {
+        return Vec::new();
+    };
     let one = |declaring: &Loaded, method: usize| {
         let executor = asynchronous(program, declaring, declaring.method(method))?;
         Some((executor, program::key(&declaring.class.name, name, desc)))
@@ -91,7 +93,7 @@ fn proxied(program: &Program, call: &Call) -> bool {
     !(related || body) || matches!(receiver.terminals.items(), [one] if injected(one))
 }
 
-pub fn detached(program: &Program, call: &Call) -> Option<Vec<Start>> {
+pub fn detached(program: &Program, pools: &Pools, call: &Call) -> Option<Vec<Start>> {
     let bodies = bodies(program, call);
     if bodies.is_empty() || !proxied(program, call) {
         return None;
@@ -99,21 +101,28 @@ pub fn detached(program: &Program, call: &Call) -> Option<Vec<Start>> {
     let (flow, at) = (&call.flow, call.index);
     let handle = object_name(descriptor::returns(&call.target.desc)).is_some();
     let (returned, waited) = handles::outcome(program, flow, at, handle);
-    let start = |(executor, task)| Start { returned, waited, ..Start::new("async", executor, task) };
-    Some(bodies.into_iter().map(start).collect())
+    let start = |(executor, task): (String, String)| {
+        let pool = pools.asynchronous(&executor);
+        Start { returned, waited, pool, ..Start::new("async", executor, task) }
+    };
+    let apart: Vec<Start> = bodies.into_iter().map(start).filter(|start| start.pool.size != Size::Inline).collect();
+    (!apart.is_empty()).then_some(apart)
 }
 
 /// What publishing the event starts: its `@Async` listeners, and what its other listeners start.
-pub fn published(program: &Program, summaries: &Summaries, events: &Events, call: &Call, label: &str) -> Sum {
+pub(super) fn published(program: &Program, summaries: &Summaries, known: &Known, call: &Call, label: &str) -> Sum {
     let mut found = Sum::default();
     let waited = handles::holds(program, &call.flow);
-    for listener in events.receiving(program, call) {
+    for listener in known.events.receiving(program, call) {
         let (owner, method) = (&listener.owner.class.name, listener.owner.method(listener.method));
         let handler = summaries::label(owner, &method.name, &method.desc);
-        let inner = match asynchronous(program, &listener.owner, method) {
-            Some(executor) => {
+        let apart = asynchronous(program, &listener.owner, method)
+            .map(|executor| (known.pools.asynchronous(&executor), executor))
+            .filter(|(pool, _)| pool.size != Size::Inline);
+        let inner = match apart {
+            Some((pool, executor)) => {
                 let task = program::key(owner, &method.name, &method.desc);
-                started(vec![Start::new("listener", executor, task)], &handler)
+                started(vec![Start { pool, ..Start::new("listener", executor, task) }], &handler)
             }
             None => {
                 let mut inner = summaries.of(program, owner, &method.name, &method.desc);
@@ -124,7 +133,9 @@ pub fn published(program: &Program, summaries: &Summaries, events: &Events, call
             }
         };
         for (kind, path) in inner.0 {
-            let Some(mut start) = Start::decode(&kind) else { continue };
+            let Some(mut start) = Start::decode(&kind) else {
+                continue;
+            };
             (start.returned, start.waited) = (false, start.waited || waited);
             let kind = start.encode();
             if !found.contains(&kind) {

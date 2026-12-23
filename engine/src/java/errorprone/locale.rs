@@ -13,7 +13,8 @@ const NAME: &str = "DefaultLocale";
 const SUMMARY: &str = "Implicit use of the JVM default locale, which can result in differing behaviour between JVM executions.";
 const STRING: &str = "java.lang.String";
 const PATTERN_AND_ARGUMENTS: [&str; 2] = [STRING, "java.lang.Object[]"];
-static ALLOWED: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"%([%n]|([0-9]+\$|<)?-?[0-9]*(\.[0-9]+)?[bhsc])").unwrap());
+static ALLOWED: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r"%([%n]|([0-9]+\$|<)?-?[0-9]*(\.[0-9]+)?[bhsc]|([0-9]+\$|<)?[-#0]*[0-9]*[xX])").unwrap());
 
 const NAMES: [&str; 20] = [
     "format", "printf", "formatted", "getSymbol", "getCharacterInstance", "getLineInstance", "getSentenceInstance", "getWordInstance",
@@ -87,6 +88,52 @@ fn locale_matters(context: &Context, pattern: Node, rest: &[Node]) -> bool {
         !literal(*argument)
             && context.resolver.type_of(*argument).is_some_and(|kind| matches!(kind, Type::Class(..)) && index.is_subtype(&kind.erased().name(), "java.util.Formattable"))
     })
+}
+
+/// Whether every field of a `DateTimeFormatter` pattern prints digits or an offset, the same in every locale. Text
+/// fields (`MMM`, `E`, `a`, `G`, `z`) and the week fields (`Y`, `w`, `W`, `e`, `c`) follow the locale.
+fn numeric_pattern(pattern: &str) -> bool {
+    let mut letters = pattern.chars().peekable();
+    let mut quoted = false;
+    while let Some(letter) = letters.next() {
+        if letter == '\'' {
+            quoted = !quoted;
+            continue;
+        }
+        if quoted || !letter.is_ascii_alphabetic() {
+            continue;
+        }
+        let mut count = 1;
+        while letters.next_if_eq(&letter).is_some() {
+            count += 1;
+        }
+        let numeric = match letter {
+            'y' | 'u' | 'd' | 'D' | 'F' | 'g' | 'h' | 'H' | 'k' | 'K' | 'm' | 's' | 'S' | 'A' | 'n' | 'N' | 'V' | 'X' | 'x' | 'p' => true,
+            'M' | 'L' | 'Q' | 'q' => count <= 2,
+            'Z' => count != 4,
+            _ => false,
+        };
+        if !numeric {
+            return false;
+        }
+    }
+    true
+}
+
+/// Whether the formatter a call builds is handed straight on to `localizedBy` or `withLocale`.
+fn localized(context: &Context, call: Node) -> bool {
+    let mut at = call;
+    while let Some(outer) = parent(at) {
+        if outer.kind() == "method_invocation" && outer.child_by_field_name("object") == Some(at) {
+            if outer.child_by_field_name("name").is_some_and(|name| matches!(context.text(name), "localizedBy" | "withLocale")) {
+                return true;
+            }
+        } else if outer.kind() != "parenthesized_expression" {
+            break;
+        }
+        at = outer;
+    }
+    false
 }
 
 fn system_stream(context: &Context, call: Node) -> bool {
@@ -171,7 +218,11 @@ fn call(context: &Context, node: Node) {
             !method.is_static && owner == STRING && node.child_by_field_name("object").is_some_and(|pattern| locale_matters(context, pattern, &given))
         }
         "getSymbol" => !method.is_static && owner == "java.util.Currency" && formals.is_empty(),
-        "ofPattern" => on("java.time.format.DateTimeFormatter") && takes(&[STRING]),
+        "ofPattern" => {
+            on("java.time.format.DateTimeFormatter")
+                && takes(&[STRING])
+                && (localized(context, node) || !given.first().and_then(|pattern| constant(context, *pattern)).is_some_and(|pattern| numeric_pattern(&pattern)))
+        }
         "toFormatter" => !method.is_static && under("java.time.format.DateTimeFormatterBuilder") && formals.is_empty(),
         "getBundle" => {
             on("java.util.ResourceBundle")
