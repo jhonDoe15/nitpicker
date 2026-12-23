@@ -1,0 +1,102 @@
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const GROWS: &[&str] = &[
+    "Grows.everything", "Grows.byOwner", "Grows.byIds", "Grows.looped", "Grows.indexed", "Grows.eachAdded",
+    "Grows.appendedWhole", "Grows.mapped", "Grows.fromHelper", "Grows.throughParameter", "Grows.body",
+    "Grows.bodyGetter", "Grows.queried", "Grows.read", "LookAlikes.viaArray",
+];
+const STAYS: &[&str] = &[
+    "Stays.literal", "Stays.array", "Stays.statuses", "Stays.constant", "Stays.top", "Stays.limited", "Stays.cut",
+    "Stays.capped", "Stays.cappedApart", "Stays.copied",
+];
+const UNSURE: &[&str] = &[
+    "LookAlikes.page", "LookAlikes.byKind", "LookAlikes.grouped", "LookAlikes.distinct", "LookAlikes.firstTen",
+    "LookAlikes.counted", "LookAlikes.batched", "LookAlikes.flushed", "LookAlikes.either", "LookAlikes.reassigned",
+];
+
+fn fixtures() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sizes")
+}
+
+fn sources(folder: &Path) -> Vec<PathBuf> {
+    let walked = walkdir::WalkDir::new(folder).into_iter().filter_map(Result::ok);
+    let files = walked.map(walkdir::DirEntry::into_path);
+    files.filter(|file| file.extension().is_some_and(|extension| extension == "java")).collect()
+}
+
+fn run(command: &mut Command) -> String {
+    let done = command.output().unwrap_or_else(|error| panic!("{command:?}: {error}"));
+    assert!(done.status.success(), "{command:?}\n{}", String::from_utf8_lossy(&done.stderr));
+    String::from_utf8(done.stdout).expect("text")
+}
+
+fn compile(source: &str, out: &Path, classpath: &[&Path]) {
+    let mut javac = Command::new("javac");
+    javac.args(["-g", "-proc:none", "-d"]).arg(out);
+    if !classpath.is_empty() {
+        javac.arg("-cp").arg(std::env::join_paths(classpath).expect("class path"));
+    }
+    run(javac.args(sources(&fixtures().join(source))));
+}
+
+fn work() -> [PathBuf; 4] {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("effects-sizes");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("work folder");
+    let [stubs, cases, oracle] = ["stubs", "cases", "oracle"].map(|name| root.join(name));
+    compile("stubs", &stubs, &[]);
+    compile("cases", &cases, &[&stubs]);
+    compile("run", &oracle, &[&stubs, &cases]);
+    [root, stubs, cases, oracle]
+}
+
+fn answers(root: &Path, stubs: &Path, cases: &Path) -> BTreeMap<String, String> {
+    let (input, output) = (root.join("input.txt"), root.join("effects.json"));
+    let lines = format!("main {}\nclasspath {}\n", cases.display(), stubs.display());
+    std::fs::write(&input, lines).expect("input");
+    let mut engine = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
+    engine.args(["effects", "--debug", "effects-sizes", "--input"]).arg(&input).arg("--output").arg(&output);
+    run(&mut engine);
+    let found = std::fs::read_to_string(root.join("effects.json.sizes.tsv")).expect("sizes");
+    let returned = found.lines().map(|line| line.split('\t').collect::<Vec<_>>()).filter(|row| row[3] == "return");
+    returned
+        .map(|row| (format!("{}.{}", row[0].trim_start_matches("cases."), row[1]), row[4].to_string()))
+        .collect()
+}
+
+#[test]
+fn every_answer_holds_when_the_cases_run_with_little_and_much_data() {
+    let [root, stubs, cases, oracle] = work();
+    let answers = answers(&root, &stubs, &cases);
+    let classpath = std::env::join_paths([&stubs, &cases, &oracle]).expect("class path");
+    let observed = run(Command::new("java").arg("-cp").arg(classpath).arg("Oracle"));
+    let grew: BTreeMap<&str, bool> = observed
+        .lines()
+        .map(|line| {
+            let parts: Vec<&str> = line.split(' ').collect();
+            (parts[0], parts[2].parse::<u32>().expect("size") > parts[1].parse::<u32>().expect("size"))
+        })
+        .collect();
+    let mut wrong = Vec::new();
+    let expected = [(GROWS, "data"), (STAYS, "fixed"), (UNSURE, "unknown")];
+    for (names, verdict) in expected {
+        for name in names {
+            let answer = answers.get(*name).map_or("missing", String::as_str);
+            if answer != verdict {
+                wrong.push(format!("{name}: expected {verdict}, answered {answer}"));
+            }
+            let held = match answer {
+                "data" => grew[name],
+                "fixed" => !grew[name],
+                _ => true,
+            };
+            if !held {
+                wrong.push(format!("{name}: answered {answer}, but running it says otherwise"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(grew.len(), GROWS.len() + STAYS.len() + UNSURE.len(), "every case has an expected answer");
+}
