@@ -6,7 +6,7 @@ import { chainOf as untypedChainOf } from '../../../shared/traversal.mts';
 import { runGit } from '../../diff/git/repository/command.mts';
 import { declaresUvWorkspace as untypedDeclaresUvWorkspace } from '../../configuration/project-checks/uv-workspace.mts';
 import { inspectRepository } from './inspect.mts';
-import { fieldOf, fieldsOf } from '../../../shared/values/readers.mts';
+import { fieldOf, withoutByteOrderMark, fieldsOf } from '../../../shared/values/readers.mts';
 import type { Inspection, PlanProject } from '../project-types.mts';
 
 type Parsed = { readonly value: unknown; readonly error?: unknown };
@@ -39,7 +39,7 @@ function parsed(parse: (text: string) => unknown, text: string): Parsed {
 }
 
 function listsProjects(text: string): boolean {
-  const projects = fieldOf(parsed(JSON.parse, text).value, 'projects');
+  const projects = fieldOf(parsed(JSON.parse, withoutByteOrderMark(text)).value, 'projects');
   return Array.isArray(projects) && projects.length > 0;
 }
 

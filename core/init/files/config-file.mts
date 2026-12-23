@@ -1,3 +1,4 @@
+import { withoutByteOrderMark } from '../../../shared/values/readers.mts';
 import { isDeepStrictEqual } from 'node:util';
 import { CONFIG_FILE_NAME, isPlainObject } from '../../../shared/config.mts';
 import { projectFileText } from '../support/inside-project.mts';
@@ -29,7 +30,7 @@ export function renderConfig(config: Config): string {
 
 function parsedConfig(text: string): ParsedConfig {
   try {
-    const config: unknown = JSON.parse(text);
+    const config: unknown = JSON.parse(withoutByteOrderMark(text));
     return plainObject(config) ? { kind: 'parsed', config: fieldsOf(config) } : { kind: 'invalid' };
   } catch (error) {
     return { kind: 'invalid', error };

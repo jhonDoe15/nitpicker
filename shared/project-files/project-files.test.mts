@@ -276,7 +276,7 @@ describe('the cached listing of a tree', () => {
     expect(tree?.files).toEqual(['a/link', 'a/new.txt', 'b/g.txt']);
     expect([...(tree?.links ?? [])]).toEqual(['a/link']);
     expect(loads).toBe(1);
-    expect(relists).toEqual([[top, 'a']]);
+    expect(relists).toEqual([[top, ['a']]]);
   });
 
   it('lists the whole tree again when the folder cannot be listed', () => {

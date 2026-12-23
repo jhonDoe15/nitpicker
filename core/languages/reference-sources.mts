@@ -1,4 +1,5 @@
 import { reference as java } from '../../languages/java/reference-source.mts';
+import { reference as go } from '../../languages/go/reference-source.mts';
 import { reference as python } from '../../languages/python/reference-source.mts';
 import { reference as rust } from '../../languages/rust/reference-source.mts';
 import { reference as typescript } from '../../languages/typescript/reference-source.mts';
@@ -10,7 +11,7 @@ export const REFERENCE_SOURCES = {
   typescript,
   java,
   python,
-  go: {},
+  go,
   rust,
 } satisfies Readonly<Record<LanguageId, ReferenceSource>>;
 

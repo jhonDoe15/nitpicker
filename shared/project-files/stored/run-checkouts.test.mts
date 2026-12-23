@@ -8,12 +8,12 @@ import {
 import { byText } from '../../text-order/by-text.mts';
 import { currentListing } from '../listing-cache.mts';
 import { listCheckoutForRun, projectFilePaths } from '../project-files.mts';
-import { ignoredFolders, listFolder, loadTree } from '../repository-listing.mts';
+import { ignoredFolders, listFolders, loadTree } from '../repository-listing.mts';
 import { listingStoreIn, STORED_LISTINGS_VARIABLE } from './stored-listings.mts';
 
 const { temporaryRoot, gitProject } = useProjectFixtures();
 
-const SOURCES = { ignored: ignoredFolders, load: loadTree, relist: listFolder };
+const SOURCES = { ignored: ignoredFolders, load: loadTree, relist: listFolders };
 const SIBLINGS = 70;
 const CHANGED_TIME = 1_700_000_000.5;
 
@@ -23,7 +23,7 @@ function indexes(): number[] {
 
 function listedBy(top: string, directory: string) {
   const load = vi.fn(loadTree);
-  const relist = vi.fn(listFolder);
+  const relist = vi.fn(listFolders);
   const tree = currentListing(top, {
     previous: undefined,
     sources: { ...SOURCES, load, relist },
@@ -66,7 +66,7 @@ describe('a checkout the run made and listed once', () => {
 
     const { files, loads, relists } = listedBy(top, directory);
 
-    expect([files, loads, relists]).toEqual([['src/a.ts', 'src/b.ts'], 0, [[top, 'src']]]);
+    expect([files, loads, relists]).toEqual([['src/a.ts', 'src/b.ts'], 0, [[top, ['src']]]]);
   });
 
   it('does not list the whole tree again when only an ignored folder appears at its top', () => {
@@ -135,7 +135,7 @@ describe('a checkout where many folders changed after it was listed', () => {
       ['new', 'old'].map((name) => `reports/p${String(index)}/${name}.json`),
     );
     expect(files).toEqual([...reports, 'src/a.ts'].toSorted(byText));
-    expect([loads, relists]).toEqual([0, [[top, 'reports']]]);
+    expect([loads, relists]).toEqual([0, [[top, ['reports']]]]);
   });
 
   it('lists the whole repository again when the changed folders only meet at its top', () => {

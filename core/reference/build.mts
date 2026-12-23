@@ -2,7 +2,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { languageRuleEntries } from '../languages/reference-sources.mts';
 import { sharedCheckEntries } from '../../shared/reference/checks/check-entries.mts';
-import { typescriptCheckEntries } from '../../shared/reference/checks/other-entries.mts';
+import {
+  manifestCheckEntries,
+  typescriptCheckEntries,
+} from '../../shared/reference/checks/other-entries.mts';
 import { PAGE_IDS } from '../../shared/reference/pages.mts';
 import { entryLabeler } from './labels/entry-labels.mts';
 import { withFixStatus, DEFAULT_FIX_SOURCES } from '../fix/status/fix-status.mts';
@@ -17,6 +20,7 @@ type Entries = () => readonly ReferenceEntry[];
 
 const sharedChecks: Entries = sharedCheckEntries;
 const typescriptChecks: Entries = typescriptCheckEntries;
+const manifestChecks: Entries = manifestCheckEntries;
 const languageRules: Entries = languageRuleEntries;
 const pageIds: readonly unknown[] = PAGE_IDS;
 const anchorsOf: (text: string) => readonly unknown[] = headingAnchors;
@@ -116,7 +120,12 @@ export function buildReference(
   repositoryRoot: string,
   fixSources: FixSources = DEFAULT_FIX_SOURCES,
 ): ReferenceEntry[] {
-  const entries = [...sharedChecks(), ...typescriptChecks(), ...languageRules()]
+  const entries = [
+    ...sharedChecks(),
+    ...typescriptChecks(),
+    ...manifestChecks(),
+    ...languageRules(),
+  ]
     .map(withGuidePages)
     .map(entryLabeler())
     .map((entry) => withStatus(entry, fixSources))

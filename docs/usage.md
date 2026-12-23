@@ -964,6 +964,7 @@ nitpicker cache publish [--analyzer <name>]...
           [--shard-count <n> --shard-index <i>] [--help]
 nitpicker changelog [<version>]
 nitpicker base [--base <ref>]
+nitpicker doctor [--help]
 nitpicker projects [--base <ref>] [--all] [--project <path>]... [--json] [--help]
 nitpicker show [--all] [--rule <substring>]... [--path <path>] [--details] [--output <dir>]
 nitpicker explain <tool/rule>...
@@ -1108,6 +1109,12 @@ The other commands:
   `--preset=<name>`) lists another preset in full, `--tool` keeps one tool, `--label` keeps the
   rules with these [labels](#labels), and `--fixable` keeps the rules `--fix` fixes (marked
   `automatic`) or fixes with `--fix --rule` (see [Fix recipes](#fix-recipes)).
+- `nitpicker doctor`: check, without running any analyzer, what a run in this folder would find,
+  replace or skip: the config, base, engine, findings cache, peer dependencies and the tools of the
+  preset. Each line reads `ok`, `replaced`, `skipped` or `problem`, and a line that a setting can
+  change names it; variables are listed by name only. It exits 2 when there is a problem. In a
+  monorepo, run it in a project folder. A project's Maven or Gradle wrapper is found, not started.
+  It may download a static build of a tool that a run would download too.
 - `nitpicker base [--base <ref>]`: print the base a comparison would use, picked as listed under
   [What it compares](#what-it-compares), so a CI script can fetch it before the run.
 - `nitpicker projects`: list the projects of a [monorepo](#monorepos) and the ones a run would
@@ -1167,7 +1174,7 @@ Labels come from the [rule reference](#rule-reference): nitpicker's own rules ca
 and other tools' rules take them from the tool's own categories (PMD categories, SpotBugs and
 Checkstyle groups, detekt rule sets, ruff linters, Error Prone tags) with hand-picked overrides. A
 finding with no reference entry falls back to its area: format findings are `style`, type errors
-`bug`, the test checks `tests`, and the rest `maintainability`. The Go preset has its own table.
+`bug`, the test checks `tests`, and the rest `maintainability`.
 
 ### Rule reference
 
@@ -1177,7 +1184,8 @@ and the exact `exceptions` entry that accepts it. Where the reference has no all
 own, the entry links to the page the tool keeps for the rule (or to the guide that describes it);
 for nitpicker's own PMD rules that the guides do not describe, the entry quotes the message the
 finding prints, which names the form to use. The summaries,
-reasons and examples of PMD, Error Prone, detekt, ruff and ESLint rules are those tools' own text,
+reasons and examples of PMD, Error Prone, detekt, ruff and ESLint rules, and the summaries of the
+revive, go-critic, modernize, gosec, staticcheck and `go vet` rules, are those tools' own text,
 taken from the versions nitpicker pins; SpotBugs and Checkstyle are under the LGPL, so their entries
 name the rule and its category and link to the tool's description. The pages are generated from the
 rule catalogs with `npm run gen:rules` and committed only on the commit each release tags, so the

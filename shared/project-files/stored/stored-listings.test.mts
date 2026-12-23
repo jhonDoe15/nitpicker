@@ -147,7 +147,7 @@ describe('a listing shared by the processes of a run', () => {
 
     expect(tree?.files).toEqual(['a/new.txt', 'b/g.txt']);
     expect(second.load).not.toHaveBeenCalled();
-    expect(second.relist.mock.calls).toEqual([[top, 'a']]);
+    expect(second.relist.mock.calls).toEqual([[top, ['a']]]);
   });
 
   it('stores the patched tree for the processes that come later', () => {
@@ -192,7 +192,7 @@ describe('a listing shared by the processes of a run', () => {
     const tree = currentListing(top, { previous: undefined, sources: second, store })?.tree;
 
     expect(tree?.files).toEqual(['a/late.txt', 'b/g.txt']);
-    expect(second.relist.mock.calls).toEqual([[top, 'a']]);
+    expect(second.relist.mock.calls).toEqual([[top, ['a']]]);
   });
 
   it('lists the whole tree again when the root folder changed', () => {
@@ -213,7 +213,9 @@ describe('a listing shared by the processes of a run', () => {
     mkdirSync(path.join(top, 'a', 'deep'));
     utimesSync(path.join(top, 'a'), ORIGINAL_TIME, ORIGINAL_TIME);
     const store = listingStoreIn(temporaryRoot());
-    const ignored = vi.fn((_top: string, folder?: string) => (folder === 'a' ? ['a'] : []));
+    const ignored = vi.fn((_top: string, folders?: readonly string[]) =>
+      folders?.includes('a') === true ? ['a'] : [],
+    );
     const withIgnored = (tree: TreeListing, relisted: ListedEntry[] = []) => ({
       ...sources(tree, relisted),
       ignored,
@@ -230,7 +232,26 @@ describe('a listing shared by the processes of a run', () => {
     expect([current?.tree.files, current?.folders, ignored.mock.calls.at(-1)]).toEqual([
       ['a/new.txt', 'b/g.txt'],
       ['.', 'a', 'b'],
-      [top, 'a'],
+      [top, ['a']],
+    ]);
+  });
+
+  it('lists several changed folders with one request for all of them', () => {
+    const top = agedTop();
+    const store = listingStoreIn(temporaryRoot());
+    const ignored = vi.fn((_top: string, _folders?: readonly string[]): string[] => []);
+    const first = { ...sources(listing()), ignored };
+    currentListing(top, { previous: undefined, sources: first, store });
+    changeFolder(path.join(top, 'a'));
+    changeFolder(path.join(top, 'b'));
+    ignored.mockClear();
+    const second = { ...sources(listing()), ignored };
+
+    currentListing(top, { previous: undefined, sources: second, store });
+
+    expect([second.relist.mock.calls, ignored.mock.calls]).toEqual([
+      [[top, ['a', 'b']]],
+      [[top, ['a', 'b']]],
     ]);
   });
 
@@ -281,7 +302,7 @@ describe('a listing shared by the processes of a run', () => {
     const tree = currentListing(top, { previous: undefined, sources: second, store })?.tree;
 
     expect(tree?.files).toEqual(['b/g.txt']);
-    expect(second.relist.mock.calls).toEqual([[top, 'a']]);
+    expect(second.relist.mock.calls).toEqual([[top, ['a']]]);
   });
 
   it('lists a folder again when two of its folders swapped names', () => {

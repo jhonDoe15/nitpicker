@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withFrozenListings } from '../../../../shared/project-files/listing-cache.mts';
 import { computeAheadPart } from './reuse-ahead-compute.mts';
 import {
   HEARTBEAT_FILE,
@@ -40,8 +41,11 @@ function requestIn(folder: string): string {
 
 function compute(folder: string): void {
   const request = requestIn(folder);
-  const stamps = sourceStamps(request);
-  writeWhole(path.join(folder, RESULT_FILE), { stamps, part: computeAheadPart(request) });
+  const result = withFrozenListings(() => ({
+    stamps: sourceStamps(request),
+    part: computeAheadPart(request),
+  }));
+  writeWhole(path.join(folder, RESULT_FILE), result);
 }
 
 function isAlive(pid: number): boolean {

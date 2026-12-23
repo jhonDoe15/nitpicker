@@ -65,11 +65,11 @@ function walkedFolders(
   ignored: TreeSources['ignored'],
   starts: readonly string[],
 ): string[] {
-  if (ignored === undefined) {
+  if (ignored === undefined || starts.length === 0) {
     return [];
   }
+  const skipped = new Set(ignored(top, starts.includes(ROOT_DIRECTORY) ? undefined : starts));
   return starts.flatMap((start) => {
-    const skipped = new Set(ignored(top, start === ROOT_DIRECTORY ? undefined : start));
     if (isWithin(start, [...skipped])) {
       return [start];
     }
@@ -130,16 +130,14 @@ function patched(
   if (folders.length === 0) {
     return tree;
   }
-  const relisted = folders.map((folder) => relist(top, folder));
-  const listed = relisted.filter((found) => found !== undefined);
-  if (listed.length !== relisted.length) {
+  const entries = relist(top, folders);
+  if (entries === undefined) {
     return undefined;
   }
   const prefixes = folders.map((folder) => `${folder}/`);
   function outside(file: string): boolean {
     return !prefixes.some((prefix) => file.startsWith(prefix));
   }
-  const entries = listed.flat();
   return {
     ...tree,
     files: [...tree.files.filter(outside), ...entries.map(({ file }) => file)].toSorted(byText),
@@ -268,10 +266,9 @@ export function storeFreshListing(top: string, sources: TreeSources): TreeListin
 const checkedWhileFrozen: { tops: Set<string> | undefined } = { tops: undefined };
 
 /**
- * Runs `read` with each repository listing checked once, at its first lookup inside `read` that
- * finds one, and reused for every later lookup. For a phase that only reads a tree nothing writes
- * to any more, such as reading tool reports after the build exited: a file written during `read`
- * is not seen. A lookup that finds no listing is not remembered, so the next one tries again.
+ * Runs `read` with each repository listing checked once, at its first lookup that finds one, so a
+ * file written during `read` is not seen. Only for a phase that reads a tree nothing writes to any
+ * more, or one whose result is dropped when what it read changed, as a run ahead of the build.
  */
 export function withFrozenListings<T>(read: () => T): T {
   const outer = checkedWhileFrozen.tops;

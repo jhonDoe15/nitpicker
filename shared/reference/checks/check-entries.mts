@@ -150,8 +150,8 @@ function analyzerOf(preset: string, check: string): string {
   if (preset === 'java' || preset === 'kotlin') {
     return preset;
   }
-  if (preset === PYTHON) {
-    return check === 'mutation' ? 'mutation' : PYTHON;
+  if (preset === PYTHON || preset === 'go') {
+    return check === 'mutation' ? 'mutation' : preset;
   }
   return check;
 }

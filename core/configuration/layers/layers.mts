@@ -4,7 +4,13 @@ import path from 'node:path';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
 import { GIT_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
 import type { ConfigLayer } from '../../../shared/values/config-types.mts';
-import { fieldOf, isPlainObject, messageOf, textOf } from '../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  isPlainObject,
+  messageOf,
+  textOf,
+  withoutByteOrderMark,
+} from '../../../shared/values/readers.mts';
 import { validateExtends } from './settings.mts';
 
 type Extension = { readonly file: string; readonly label: string; readonly from: ConfigLayer };
@@ -12,7 +18,7 @@ type Extension = { readonly file: string; readonly label: string; readonly from:
 export function parseConfigFile(file: string, label: string): unknown {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(readFileSync(file, 'utf8'));
+    parsed = JSON.parse(withoutByteOrderMark(readFileSync(file, 'utf8')));
   } catch (error) {
     throw new Error(`${label} is not valid JSON: ${messageOf(error)}`, { cause: error });
   }
