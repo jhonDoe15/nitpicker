@@ -50,5 +50,5 @@ export { isTypescriptStrictRule, mustMeetOnEditedLines } from './preset/strict-r
 export { detectTestRunner, testRunnerFor } from './preset/test-runner/detect-runner.mts';
 export { withProjectTestFiles } from './preset/test-runner/test-files/project-test-files.mts';
 export type { HeadPolicyFile } from './preset/typed/head-policy-types.mts';
-export { MINIMUM_NODE, supportsRedirect } from './typescript-api/api-redirect.mts';
+export { MINIMUM_NODE, OLDEST_DRIVEN_TYPESCRIPT, supportsRedirect } from './typescript-api/api-redirect.mts';
 export { redirectToBundledTypeScriptApi } from './typescript-api/api-selection.mts';

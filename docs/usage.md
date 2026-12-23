@@ -129,12 +129,12 @@ need ...)` and gets the lowest supported range in the command (`'vitest@^4.1.11'
    `python -m pip install`. A package counts as present when the project declares it (in
    `package.json`, `pyproject.toml`, `setup.cfg`, `setup.py`, `Pipfile`, `hatch.toml`,
    `environment.yml` or a requirements file) or has it installed (`node_modules`, `.venv`); one
-   that only `.venv` holds is named, so you can declare it. `typescript` counts from 5.7 on,
+   that only `.venv` holds is named, so you can declare it. `typescript` counts from 5.0 on,
    TypeScript 7 included (the installed version, else the declared range); an older one is asked
-   for again, and the heading says why (`typescript too old (have 5.4.5, need >=5.7)`) instead of calling it
+   for again, and the heading says why (`typescript too old (have 4.7.4, need >=5.0)`) instead of calling it
    missing. The printed `typescript` is pinned to the range that nitpicker's own tools accept: its
    own minimum up to the upper bound that `typescript-eslint` declares for TypeScript
-   (`'typescript@>=5.7 <6.1.0'`). `vitest` and `@vitest/coverage-v8` follow the Vite the project
+   (`'typescript@>=5.0 <6.1.0'`). `vitest` and `@vitest/coverage-v8` follow the Vite the project
    has (installed, else declared) and the Vite range each Vitest major declares (a declared range with nothing installed counts as the highest major it allows; `@types/node`, an optional peer, never blocks): the newest supported Vitest
    that runs with them is named as is (or, over an installed Vitest that is too old, the lowest
    supported range), and an older supported one is pinned (`vitest@^4.1.11`) when the newest does
@@ -4499,6 +4499,16 @@ and `downlevelIteration` are unset, so TypeScript 7's defaults apply. A run uses
 (`module` `AMD`, `UMD` or `System`, `outFile`) or no longer knows, or when TypeScript 7's compiler is
 not installed for the platform. The report does not say which engine a run used; set the engine to
 choose one.
+
+Projects on TypeScript 5.0 and newer are supported. TypeScript older than 5.7 cannot read what
+nitpicker asks of it, so for those projects nitpicker's analyzers use its own TypeScript 6.0, as for
+TypeScript 7, which needs Node.js 22.19 or newer. The project's tests keep the project's TypeScript.
+The type check uses TypeScript 7 semantics, so it can report errors that the project's own older
+`tsc` does not. A tsconfig with an option TypeScript 5.5 removed (`importsNotUsedAsValues`,
+`preserveValueImports`, `suppressImplicitAnyIndexErrors` and the like) is type checked with the
+project's own TypeScript, where `noUncheckedSideEffectImports` is not checked. The type-aware lint
+rules cannot read such a tsconfig yet and fail with a tool error that names the option; deleting the
+option fixes that.
 
 Projects on TypeScript 7 (the native compiler) are supported. TypeScript 7's npm package has no
 JavaScript API, which nitpicker's analyzers and typescript-eslint read source files with, so on such
