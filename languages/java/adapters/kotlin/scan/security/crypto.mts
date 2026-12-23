@@ -3,6 +3,7 @@ import {
   TLS_VERIFICATION_OFF,
 } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
+import { closingIndex } from '../kotlin-brackets.mts';
 import { inImport, literalAt, splitArguments } from '../kotlin-source.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
 import type { Reported, Span } from '../typed/rule-shapes.mts';
@@ -16,6 +17,11 @@ const WEAK_ALGORITHMS: Readonly<Record<string, RegExp>> = {
   KeyGenerator: /^HmacMD5$/i,
   Signature: /^(?:MD[25]|SHA1?)with/i,
 };
+const FUNCTION_HEAD = /\bfun\s+(?:<[^>]*>\s*)?(?:[\w<>?]+\.)?(\w+)\s*\(/g;
+const STABLE_KEY = /cache_?key|shard|partition|bucket|dedup|stable_?id/i;
+const NAME_BASED_UUID = /\bnameUUIDFromBytes\s*\([^\n]*(?:\.digest|md5|sha1)\b/i;
+const SECRET_WORD =
+  /passw|pwd|secret|token|credential|api_?key|private_?key|salt|signature|session|nonce|otp|authori|authentic/i;
 const ALGORITHM_CONSTANT =
   /^(?:MessageDigestAlgorithms|HmacAlgorithms)\s*\.\s*(MD[245]|SHA_1|HMAC_MD5)$/;
 const CODEC_HELPERS =
@@ -111,13 +117,32 @@ function helperCalls(scanned: Scanned): { offset: number; subject: string; hmac:
   }));
 }
 
+function derivesStableKey(scanned: Scanned, offset: number): boolean {
+  const header = [...scanned.code.slice(0, offset).matchAll(FUNCTION_HEAD)].at(-1);
+  if (header === undefined) {
+    return false;
+  }
+  const params = closingIndex(scanned.code, header.index + header[0].length - 1);
+  const open = scanned.code.indexOf('{', params);
+  const end = open < 0 || open > offset ? offset : closingIndex(scanned.code, open);
+  if (end < offset) {
+    return false;
+  }
+  const lineEnd = scanned.code.indexOf('\n', end);
+  const body = scanned.source.slice(header.index, lineEnd < 0 ? scanned.source.length : lineEnd);
+  const [, name = ''] = header;
+  return (STABLE_KEY.test(name) || NAME_BASED_UUID.test(body)) && !SECRET_WORD.test(body);
+}
+
 export function weakHashes(scanned: Scanned): Reported[] {
-  return [...algorithmCalls(scanned), ...helperCalls(scanned)].map(({ offset, subject, hmac }) => ({
-    rule: WEAK_HASH,
-    offset,
-    subject,
-    ...(hmac ? { message: WEAK_HMAC_MESSAGE } : {}),
-  }));
+  return [...algorithmCalls(scanned), ...helperCalls(scanned)]
+    .filter(({ offset, hmac }) => hmac || !derivesStableKey(scanned, offset))
+    .map(({ offset, subject, hmac }) => ({
+      rule: WEAK_HASH,
+      offset,
+      subject,
+      ...(hmac ? { message: WEAK_HMAC_MESSAGE } : {}),
+    }));
 }
 
 export function disabledTlsVerification(scanned: Scanned): Ruled[] {

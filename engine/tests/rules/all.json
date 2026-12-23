@@ -2311,7 +2311,7 @@
  {
   "name": "WeakHash",
   "file": "rules/guards-ruleset.xml",
-  "xpath": "\n//MethodCall[pmd-java:matchesSig('java.security.MessageDigest#getInstance(_*)')]\n  /ArgumentList/StringLiteral[matches(@Image, '^\"(MD2|MD4|MD5|SHA-?1)\"$', 'i')]\n|\n//MethodCall[@MethodName = ('md5', 'md5Hex', 'sha1', 'sha1Hex')][pmd-java:matchesSig('org.apache.commons.codec.digest.DigestUtils#_(_*)')]\n",
+  "xpath": "\nlet $stable := function($hash) {\n      some $method in $hash/ancestor::MethodDeclaration[1] satisfies\n        ((matches($method/@Name, 'cache.?key|shard|partition|bucket|dedup|stable.?id', 'i')\n          or exists($method//MethodCall[@MethodName = 'nameUUIDFromBytes']/ArgumentList\n                     //MethodCall[@MethodName = ('digest', 'md5', 'sha1')]))\n         and not(some $word in ($method/@Name, $method//*/@Name, $method//*/@MethodName, $method//*/@SimpleName,\n                                $method//StringLiteral/@Image, $hash/ancestor::ClassDeclaration/@SimpleName)\n                 satisfies matches(string($word),\n                   'passw|pwd|secret|token|credential|api.?key|private.?key|salt|signature|session|nonce|otp|authori|authentic',\n                   'i'))) }\nreturn (\n//MethodCall[pmd-java:matchesSig('java.security.MessageDigest#getInstance(_*)')]\n  /ArgumentList/StringLiteral[matches(@Image, '^\"(MD2|MD4|MD5|SHA-?1)\"$', 'i')]\n|\n//MethodCall[@MethodName = ('md5', 'md5Hex', 'sha1', 'sha1Hex')][pmd-java:matchesSig('org.apache.commons.codec.digest.DigestUtils#_(_*)')]\n)[not($stable(.))]\n",
   "message": "Use SHA-256 or stronger; for passwords use a password encoder such as bcrypt or Argon2. MD5 and SHA-1 can be intended for a checksum or ETag that protects nothing.",
   "suppress": "",
   "properties": {}

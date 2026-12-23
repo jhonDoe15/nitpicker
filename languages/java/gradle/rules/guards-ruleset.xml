@@ -213,10 +213,22 @@ return //MethodCall[
     <description>MD5 and SHA-1 collide and are fast to brute force.</description>
     <priority>3</priority>
     <properties><property name="xpath"><value><![CDATA[
+let $stable := function($hash) {
+      some $method in $hash/ancestor::MethodDeclaration[1] satisfies
+        ((matches($method/@Name, 'cache.?key|shard|partition|bucket|dedup|stable.?id', 'i')
+          or exists($method//MethodCall[@MethodName = 'nameUUIDFromBytes']/ArgumentList
+                     //MethodCall[@MethodName = ('digest', 'md5', 'sha1')]))
+         and not(some $word in ($method/@Name, $method//*/@Name, $method//*/@MethodName, $method//*/@SimpleName,
+                                $method//StringLiteral/@Image, $hash/ancestor::ClassDeclaration/@SimpleName)
+                 satisfies matches(string($word),
+                   'passw|pwd|secret|token|credential|api.?key|private.?key|salt|signature|session|nonce|otp|authori|authentic',
+                   'i'))) }
+return (
 //MethodCall[pmd-java:matchesSig('java.security.MessageDigest#getInstance(_*)')]
   /ArgumentList/StringLiteral[matches(@Image, '^"(MD2|MD4|MD5|SHA-?1)"$', 'i')]
 |
 //MethodCall[@MethodName = ('md5', 'md5Hex', 'sha1', 'sha1Hex')][pmd-java:matchesSig('org.apache.commons.codec.digest.DigestUtils#_(_*)')]
+)[not($stable(.))]
 ]]></value></property></properties>
   </rule>
   <rule name="NestedQuantifierRegex" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"

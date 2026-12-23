@@ -393,3 +393,10 @@ fn a_close_that_reaches_an_overridden_stop_hook_is_not_reported() {
 fn restoring_a_saved_value_is_not_reported_as_the_leak() {
     assert_eq!(lines_of("GlobalStateLeakInTest", "restores"), [15, 25, 26, 33, 35, 41, 42, 44, 45]);
 }
+
+/// MD5 or SHA-1 that only derives a cache, shard or name-based id is not reported (#4105). Still reported: the same
+/// hash in a method that names a secret, and a method that does not say what the hash is for.
+#[test]
+fn a_hash_that_only_derives_a_stable_key_is_not_weak_crypto() {
+    assert_eq!(lines_of("WeakHash", "weak-hash"), [20, 24, 28]);
+}

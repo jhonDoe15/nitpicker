@@ -34,6 +34,27 @@ describe('weakHashes', () => {
     expect(found(weakHashes, [line])).toEqual([2]);
   });
 
+  it.each([
+    ['a cache key', 'fun cacheKey(query: String) = DigestUtils.md5Hex(query)'],
+    [
+      'a shard',
+      'fun shardFor(id: String): Int { return MessageDigest.getInstance("MD5").digest(id.toByteArray())[0].toInt() }',
+    ],
+    [
+      'a name-based UUID',
+      'fun idOf(name: String) = UUID.nameUUIDFromBytes(MessageDigest.getInstance("MD5").digest(name.toByteArray()))',
+    ],
+  ])('passes a hash that only derives %s', (_name, line) => {
+    expect(found(weakHashes, [line])).toEqual([]);
+  });
+
+  it.each([
+    ['a secret', 'fun cacheKey(clientSecret: String) = DigestUtils.md5Hex(clientSecret)'],
+    ['a password', 'fun shardFor(user: User) = DigestUtils.sha1Hex(user.password)'],
+  ])('flags a stable key derived from %s', (_name, line) => {
+    expect(found(weakHashes, [line])).toEqual([2]);
+  });
+
   it('resolves an algorithm constant in the file', () => {
     expect(
       found(weakHashes, [
