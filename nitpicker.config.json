@@ -301,6 +301,21 @@
     },
     {
       "rule": "nitpicker/no-unsafe-path-join",
+      "paths": ["languages/typescript/preset/architecture/runtime-dependency-boundaries.mts", "languages/typescript/preset/structure/component-stories.mts", "languages/typescript/preset/structure/reuse/project-files.mts", "languages/typescript/preset/unused-api/analyze.mts"],
+      "reason": "The joined parts are files that nitpicker itself listed under the project, or parent folders of those files, passed in as parameters, so they cannot leave it (#5108)."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": ["languages/typescript/preset/coding-standards/check.mts"],
+      "reason": "The joined part is a layout.sourceRoots entry of the project being analyzed, its own configuration naming its own folders (#5108)."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": ["languages/typescript/preset/structure/test-support/reuse-project.mts", "languages/typescript/preset/unused-api/test-support/project.mts"],
+      "reason": "Test support writes fixture files into a temporary folder; the names are literals in the tests (#5108)."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
       "paths": ["languages/java/builds/spotbugs/spotbugs-lombok.mts"],
       "reason": "Follows lombok.config import lines the way Lombok does; an import may point outside the project, and the joined part is the fixed name lombok.config."
     },
