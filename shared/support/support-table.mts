@@ -112,6 +112,15 @@ export const SUPPORT = {
     detect: 'the wrapper properties, or `mvn --version`',
     ci: floorJob('3.6.3'),
   },
+  kotlin: {
+    name: 'Kotlin',
+    preset: 'Kotlin',
+    floor: '1.9',
+    below: 'skipped',
+    effect: 'not tried; before 2.4 the compiler lint does not run (#5192)',
+    detect: "the build's Kotlin Gradle plugin; `doctor` does not read it",
+    untested: 'tried by hand on 1.9.25 to 2.2.21; a CI run waits for #5192',
+  },
   rust: {
     name: 'Rust',
     preset: 'Rust',
