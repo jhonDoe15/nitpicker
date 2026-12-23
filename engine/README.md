@@ -1699,7 +1699,8 @@ Known upstream bug: SpotBugs 4.9.8 throws on a `REGEX` value Java cannot compile
 
 The maintainers decided in #3900 to harden patterns against false positives even where the result then differs from
 SpotBugs. `--spotbugs-exact` turns these off, so `tests/spotbugs.rs` still compares the rebuilt patterns with what
-SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a still-reported twin for each.
+SpotBugs reports; `tests/spotbugs_false_positives.rs` and `tests/spotbugs_resource_false_positives.rs` hold a
+fixture and a still-reported twin for each.
 
 - `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION` and `_THROWABLE` (#4198): not reported for an `@Override` method,
   Spring Retry's `@Recover`, or an `@Around` advice that calls `proceed()` (`tests/spotbugs_contract_throws.rs`).
@@ -1721,6 +1722,19 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   an exponential pattern behind 64 characters still runs for seconds. A line keeps its most urgent call. The message
   says the time grows at least polynomially with the input length and asks for a cap.
   `tests/redos_false_positives.rs` holds the cases.
+- `OS_OPEN_STREAM` (#4280): a stream handed to `super(...)` or `this(...)` belongs to that constructor. One that
+  neither keeps nor closes it is missed; PMD's `UnclosedInlineResource` draws the same line (#4083).
+- `VA_FORMAT_STRING_USES_NEWLINE` (#4255): not reported when the formatted string is handed to `Files.writeString`,
+  `Files.write` or a `Writer` that is not a `PrintWriter`, `StringWriter` or `CharArrayWriter`, directly, joined with
+  `+` or through `getBytes`: generated files need `\n` on every platform. Held in a variable first, it is reported.
+- `DLS_DEAD_LOCAL_STORE` (#4190): a binding of a record pattern nothing reads is not reported; the pattern has to
+  name every component. A later store into the binding that nothing reads still is.
+- `NP_NULL_ON_SOME_PATH` (#4171): not reported where the `if` / `else if` chain around the dereference cannot be
+  taken with the variable null, as long as each condition is made of null tests, boolean variables, record accessors
+  and `has...()` methods of classes outside the run's sources and the JDK, on variables nothing in the chain assigns.
+- `NP_BOOLEAN_RETURN_NULL` (#4166): priority 3 (a SARIF note, which does not fail a run) when the method's `@return`
+  names null as a result or it is marked `@Nullable` or `@CheckForNull`, unless a call in the same file uses the
+  result as anything but an object. Callers in other files are not looked at.
 - `CT_CONSTRUCTOR_THROW` (#3880): a class whose declared constructors are all private, and that has no Lombok
   annotation writing one, is not reported unless a class or anonymous class of the same file extends it: nothing
   else can subclass it to catch the half-built object.
@@ -1729,6 +1743,15 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   of the variable it or its number is stored in, names a token, password, secret, salt, nonce, key, session, OTP,
   code, CSRF value, UUID, id, PIN, reset, invite, JWT or challenge (`generateOTPCode`, `apiKey` and `apikey` all
   count). Jitter, sampling, benchmarks and test data are left alone, as the pattern's own message allows.
+- `PREDICTABLE_RANDOM` (#4194): nor where every number drawn from the generator only picks a server, an index into
+  a collection whose name ends in servers, nodes, hosts, instances, replicas and the like, or draws a sample compared with a
+  rate or probability. A field other files can read is not judged this way.
+  `tests/spotbugs_security_false_positives.rs` holds the cases of this and the next two.
+- `UNSAFE_HASH_EQUALS` (#4225): a comparison with a member of a manifest or of metadata, directly or through a
+  local, is not reported unless a side or the method names a secret (password, token, key, signature, HMAC, code
+  and the like) or the holder is a repository, service or store.
+- `THROWS_METHOD_THROWS_RUNTIMEEXCEPTION` (#4203): a `throw` of the parameter of an enclosing `catch` that nothing
+  assigns is not reported: the method only passes on what was thrown.
 - `RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT` (#3862): an abstract method of a public or protected interface or
   abstract class that is not sealed, nested only in such types, is an extension point, so a call on it is never
   taken as free of side effects because the only implementation the run has is pure.
