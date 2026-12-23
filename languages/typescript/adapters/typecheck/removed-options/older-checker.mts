@@ -52,7 +52,11 @@ export function checksWithNewerTypeScript(
 function olderOptions(tsconfigPath: string, config: object): Readonly<Record<string, unknown>> {
   const ts = typescriptApi();
   const host = { ...ts.sys, readDirectory: (): string[] => [] };
-  const { options } = ts.parseJsonConfigFileContent(structuredClone(config), host, path.dirname(tsconfigPath));
+  const { options } = ts.parseJsonConfigFileContent(
+    structuredClone(config),
+    host,
+    path.dirname(tsconfigPath),
+  );
   const unset = REMOVED_IN_5_5.filter((name) => options[name] !== undefined);
   const defaulted = Object.entries(DEFAULTS_BEFORE_6).filter(
     ([name]) => options[name] === undefined,
