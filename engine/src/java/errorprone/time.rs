@@ -37,6 +37,14 @@ fn has_overload(context: &Context, call: Node, declaring: &ClassInfo, called: &M
     })
 }
 
+/// JDK methods taking a `java.time` value that came after Java 8, and the release that added them.
+const ADDED: [(&str, &str, u32); 2] = [("java.lang.Thread", "sleep", 19), ("java.util.concurrent.TimeUnit", "convert", 11)];
+
+/// Whether the project compiles for a release that lacks the `java.time` overload of the method.
+fn not_yet_there(context: &Context, declaring: &ClassInfo, method: &Method) -> bool {
+    ADDED.iter().any(|(class, name, since)| declaring.name == *class && method.name == *name && context.resolver.index.source_level < *since)
+}
+
 fn ignored(context: &Context, declaring: &ClassInfo, method: &Method, receiver: &Type) -> bool {
     if method.is_static {
         return declaring.name == "org.jooq.impl.DSL" || declaring.name.starts_with("org.assertj.");
@@ -161,7 +169,7 @@ pub fn prefer_java_time_overload(context: &Context, node: Node) {
     let index = context.resolver.index;
     let method = &resolved.method;
     let Some(declaring) = index.get(&resolved.declaring) else { return };
-    if method.parameters.is_empty() || method.parameters.len() > 2 || ignored(context, declaring, method, &resolved.receiver) {
+    if method.parameters.is_empty() || method.parameters.len() > 2 || ignored(context, declaring, method, &resolved.receiver) || not_yet_there(context, declaring, method) {
         return;
     }
     let overload = |wanted: &str| has_overload(context, node, declaring, method, wanted);

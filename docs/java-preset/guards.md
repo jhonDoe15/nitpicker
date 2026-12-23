@@ -323,6 +323,7 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   focus rule), `AssertionInControlFlow` (an
   assertion or `verify` inside an `if`, `switch`, loop, `?:` or iterating callback (`forEach`, `map`,
   `filter`, `peek`, `anyMatch` and the like) of a test method: an empty collection runs no assertion.
+  A loop over an enum's `values()` (also through `Arrays.stream` or `Stream.of`) always runs.
   Allowed: assert the whole collection at once, `assertAll(() -> ..., () -> ...)`, a
   `@ParameterizedTest` for a table of cases, and a loop that only builds data before an unconditional
   assertion; an `if` that only calls `fail` is fine). A branch, loop or callback in a helper method of the

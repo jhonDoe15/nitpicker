@@ -13,6 +13,7 @@ import {
   projectJava,
 } from './jdk-probe.mts';
 import { largest } from '../../../../shared/lists/lists.mts';
+import { floorOf } from '../../../../shared/support/versions.mts';
 
 export { isNoFittingJdk, noFittingJdk, skipStepsWithoutJdk, skipWithoutJdk } from './jdk-skip.mts';
 
@@ -27,7 +28,7 @@ type ProbeOptions = {
   readonly environment: JavaEnvironment;
 };
 
-const ERROR_PRONE_JDK = 21;
+const ERROR_PRONE_JDK = Number(floorOf('jdkForErrorProne'));
 const NEWEST_FORMATTER_JDK = 25;
 const DETEKT_NEWEST_JDK = 21;
 const DETEKT_OLDEST_JDK = 17;

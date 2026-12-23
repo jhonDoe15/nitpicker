@@ -12,6 +12,7 @@ use super::deleted::{SoftDelete, in_memory, query_filter};
 use super::flow::program::Program;
 use super::futures;
 use super::graphql::{self, schema};
+use super::inheritance;
 use super::jobs;
 use super::jpa::{entities::Entities, lazy_relation};
 use super::kinds::summaries::Summaries;
@@ -45,7 +46,7 @@ pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
         flow.call(index).is_some_and(|call| known.kind(program, &call.owner, &call.name, &call.desc).is_some())
     }));
     // The loop rule alone leaves out the branches a literal argument rules out.
-    let pruning = Summaries::pruning();
+    let pruning = Summaries::pruning(loop_io::runs::classifier());
     pruning.compute(program);
     loop_io::run(program, &pruning, report);
     accumulator_copy::run(program, report);
@@ -66,6 +67,7 @@ pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
     let reported = query_filter::run(program, &soft, report);
     in_memory::run(program, &soft, &entities, &reported, report);
     auth::run(program, report);
+    inheritance::run(program, report);
     let starts = crate::engine::settings::debugging("effects-starts").then(|| {
         let found = starts::summaries(program);
         found.compute(program);

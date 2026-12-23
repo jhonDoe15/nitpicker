@@ -83,3 +83,48 @@ describe('the Java checks of nitpicker doctor', () => {
     expect(checks({})[1]?.found).toContain('Windows line endings');
   });
 });
+
+describe('the versions nitpicker doctor reads for Java', () => {
+  it.skipIf(process.platform === 'win32')('reads the pinned version of a wrapper', () => {
+    const pinned = mkdtempSync(path.join(root, 'pinned-'));
+    writeFileSync(path.join(pinned, 'gradlew'), '#!/bin/sh\n', { mode: 0o755 });
+    mkdirSync(path.join(pinned, 'gradle', 'wrapper'), { recursive: true });
+    writeFileSync(
+      path.join(pinned, 'gradle', 'wrapper', 'gradle-wrapper.properties'),
+      'distributionUrl=https\\://services.gradle.org/distributions/gradle-7.4-bin.zip\n',
+    );
+
+    const [, build] = javaDoctor({
+      projectRoot: pinned,
+      config: { preset: 'java' },
+      environment: {},
+    });
+
+    expect(build).toMatchObject({ name: 'gradle', status: 'problem' });
+    expect(build?.found).toContain('7.4');
+    expect(build?.found).toContain('needs 7.5 or newer');
+  });
+
+  it.skipIf(process.platform === 'win32')('reads the Maven a wrapper pins', () => {
+    const pinned = mkdtempSync(path.join(root, 'maven-pinned-'));
+    writeFileSync(path.join(pinned, 'mvnw'), '#!/bin/sh\n', { mode: 0o755 });
+    mkdirSync(path.join(pinned, '.mvn', 'wrapper'), { recursive: true });
+    writeFileSync(
+      path.join(pinned, '.mvn', 'wrapper', 'maven-wrapper.properties'),
+      'distributionUrl=https://repo/apache-maven/3.6.0/apache-maven-3.6.0-bin.zip\n',
+    );
+    const config = { preset: 'java', java: { buildTool: 'maven' } } as const;
+
+    const [, build] = javaDoctor({ projectRoot: pinned, config, environment: {} });
+
+    expect(build?.found).toContain('needs 3.6.3 or newer');
+  });
+
+  it.skipIf(process.platform === 'win32')('takes a newer installed JDK for Error Prone', () => {
+    vi.stubEnv('JAVA_HOME', jdkOf('17.0.2'));
+
+    const errorProne = checks({ JAVA_HOME_99_X64: jdkOf('99.0.1') })[2];
+
+    expect(errorProne).toMatchObject({ name: 'JDK for Error Prone', status: 'ok' });
+  });
+});

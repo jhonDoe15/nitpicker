@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import {
   cpSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -27,6 +28,23 @@ public final class Parser {
   }
 }
 `;
+const MAVEN_PLUGINS = [
+  ['maven-resources-plugin', '3.3.1'],
+  ['maven-compiler-plugin', '3.13.0'],
+  ['maven-surefire-plugin', '3.5.2'],
+];
+const PINNED_MAVEN_PLUGINS = `<build><plugins>${MAVEN_PLUGINS.map(
+  ([artifact, version]) =>
+    `<plugin><artifactId>${artifact}</artifactId><version>${version}</version></plugin>`,
+).join('')}</plugins></build>
+</project>`;
+const SWALLOWED_SCRIPT = `export function parse(text) {
+  try {
+    return JSON.parse(text);
+  } catch (error) {}
+  return 0;
+}
+`;
 const SWALLOWED_PYTHON = `def parse(text: str) -> int:
     try:
         return int(text)
@@ -44,6 +62,7 @@ export type Sample = {
   readonly sources: readonly string[];
   readonly removed?: readonly string[];
   readonly files?: Files;
+  readonly replaced?: Readonly<Record<string, readonly [string, string]>>;
   readonly linkNodeModules: boolean;
   readonly pythonEnvironment?: readonly string[];
   readonly change: SampleChange;
@@ -68,6 +87,20 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
       },
     },
   },
+  jest: {
+    allExitCode: 0,
+    sources: ['languages/javascript/preset/fixtures/jest-project'],
+    files: { '.gitignore': '/node_modules\nreports/\n' },
+    linkNodeModules: true,
+    change: { files: { 'src/main/features/greeting/domain/parse.js': SWALLOWED_SCRIPT } },
+  },
+  mocha: {
+    allExitCode: 0,
+    sources: ['languages/javascript/preset/fixtures/mocha-dom-clean'],
+    files: { '.gitignore': '/node_modules\nreports/\n' },
+    linkNodeModules: true,
+    change: { files: { 'src/main/features/greeting/domain/parse.js': SWALLOWED_SCRIPT } },
+  },
   gradle: {
     allExitCode: 1,
     linkNodeModules: false,
@@ -80,6 +113,7 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
     linkNodeModules: false,
     sources: [GRADLE_PROJECT, 'languages/java/maven/fixtures/single'],
     removed: ['build.gradle', 'settings.gradle'],
+    replaced: { 'pom.xml': ['</project>', PINNED_MAVEN_PLUGINS] },
     files: { '.gitignore': 'target/\nreports/\n', 'nitpicker.config.json': JAVA_CONFIG },
     change: { files: { 'src/main/java/demo/Parser.java': SWALLOWED_JAVA } },
   },
@@ -142,6 +176,14 @@ function installPythonEnvironment(root: string, packages: readonly string[]): vo
   runCommand('uv', ['pip', 'install', '-q', '--python', '.venv', ...packages], root);
 }
 
+function installPackages(root: string, packages: readonly string[]): void {
+  runCommand(
+    'npm',
+    ['install', '--save-dev', '--no-audit', '--no-fund', '--legacy-peer-deps', ...packages],
+    root,
+  );
+}
+
 function copySample(root: string, sample: Sample): void {
   for (const source of sample.sources) {
     cpSync(containedPath(REPOSITORY_ROOT, source), root, { recursive: true });
@@ -150,6 +192,10 @@ function copySample(root: string, sample: Sample): void {
     rmSync(containedPath(root, removed));
   }
   writeFiles(root, sample.files);
+  for (const [name, [from, to]] of Object.entries(sample.replaced ?? {})) {
+    const file = containedPath(root, name);
+    writeFileSync(file, readFileSync(file, 'utf8').replace(from, to));
+  }
   if (sample.linkNodeModules) {
     symlinkSync(
       path.join(REPOSITORY_ROOT, 'node_modules'),
@@ -167,12 +213,19 @@ export function sampleNamed(name: string): Sample {
   return sample;
 }
 
-export function createSampleRepository(name: string): SampleRepository {
-  const sample = sampleNamed(name);
+export function createSampleRepository(
+  name: string,
+  packages: readonly string[] = [],
+): SampleRepository {
+  const found = sampleNamed(name);
+  const sample = packages.length > 0 ? { ...found, linkNodeModules: false } : found;
   const root = realpathSync.native(
     mkdtempSync(path.join(tmpdir(), `nitpicker platform é ${name}-`)),
   );
   copySample(root, sample);
+  if (packages.length > 0) {
+    installPackages(root, packages);
+  }
   runGit(['init', '-q'], root);
   runGit(['symbolic-ref', 'HEAD', 'refs/heads/main'], root);
   commitAll(root, 'sample');

@@ -91,13 +91,15 @@ function related(found: JavaClass, known: ReadonlyMap<string, JavaClass[]>): str
 export function boundTypes(
   index: SourceIndex,
   byName: ReadonlyMap<string, JavaClass[]>,
+  alsoBound: readonly string[] = [],
 ): Set<string> {
-  const bound = new Set(
-    index.files().flatMap((file) => {
+  const bound = new Set([
+    ...alsoBound,
+    ...index.files().flatMap((file) => {
       const source = index.source(file);
       return source === undefined ? [] : directlyBound(source.clean, source.classes);
     }),
-  );
+  ]);
   for (const name of bound) {
     const others = (byName.get(name) ?? []).flatMap((found) => related(found, byName));
     for (const other of others) {

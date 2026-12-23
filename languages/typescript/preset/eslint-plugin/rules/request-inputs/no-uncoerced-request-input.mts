@@ -110,7 +110,7 @@ export const rule: TSESLint.RuleModule<MessageIds> = {
     type: 'problem',
     docs: {
       description:
-        'Disallow number, bigint, boolean and date fields read from the query string, path, headers or a multipart form without converting the text',
+        'Disallow number, bigint, boolean and date fields read from the query string, path, headers or a multipart form without converting the text, and booleans cast from environment or URL text',
     },
     schema: [],
     messages: {
