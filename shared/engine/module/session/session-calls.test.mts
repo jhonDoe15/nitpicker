@@ -83,7 +83,7 @@ describe('a call that nothing is grouped with, in a build with sessions', () => 
     const { launch, calls } = engine();
 
     expect(moduleLaunch(launch)(CALL, options)()).toStrictEqual(DONE);
-    expect(calls[0]?.argumentList).toContain('--session');
+    expect(calls[0]?.argumentList.slice(2, 4)).toStrictEqual(['java-module', '--session']);
   });
 
   it('takes a step run on its own to the session, but not a step with a deadline', () => {

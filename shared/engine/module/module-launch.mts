@@ -59,15 +59,20 @@ function groupsOf(pending: readonly Held[]): Group[] {
 function heldOf(argumentList: readonly string[], options: Held['options']): Held | undefined {
   const family = familyOf(argumentList);
   const settings = family === undefined ? undefined : buildWideOf(family.familyArguments);
-  return family === undefined || settings === undefined
-    ? undefined
-    : {
-        argumentList,
-        options,
-        ...family,
-        settings: withJdk(settings, options.environment),
-        result: PENDING,
-      };
+  if (family === undefined || settings === undefined) {
+    return undefined;
+  }
+  let result = PENDING;
+  return {
+    argumentList,
+    options,
+    ...family,
+    settings: withJdk(settings, options.environment),
+    result: () => result,
+    settle: (run) => {
+      result = run;
+    },
+  };
 }
 
 export type ModuleLaunchOptions = {
@@ -109,10 +114,10 @@ export function moduleLaunch(
     }
     pending.push(held);
     return () => {
-      if (held.result === PENDING) {
+      if (held.result() === PENDING) {
         flush();
       }
-      return held.result;
+      return held.result();
     };
   };
 }
@@ -122,8 +127,8 @@ export function moduleLaunch(
  * family starts at once as a request of its own, so the session that already holds the class path answers it; any
  * other call, and every call without sessions, starts as `launch` starts it.
  */
-export function buildCallLaunch(launch: EngineLaunch): EngineLaunch {
-  const pool: Pool = { launch: sessionLaunch(launch), width: 1, log: process.stderr };
+export function buildCallLaunch(launch: EngineLaunch, log?: EngineLog): EngineLaunch {
+  const pool: Pool = { launch: sessionLaunch(launch), width: 1, log };
   return (argumentList, options): EngineHandle => {
     const held = hasSessions() ? heldOf(argumentList, options) : undefined;
     if (held === undefined) {
@@ -131,10 +136,10 @@ export function buildCallLaunch(launch: EngineLaunch): EngineLaunch {
     }
     const finish = togetherStart([held], pool)();
     return () => {
-      if (held.result === PENDING) {
+      if (held.result() === PENDING) {
         finish();
       }
-      return held.result;
+      return held.result();
     };
   };
 }

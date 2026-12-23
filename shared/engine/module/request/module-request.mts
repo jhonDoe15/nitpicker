@@ -24,7 +24,8 @@ export type Held = {
   readonly command: string;
   readonly familyArguments: readonly string[];
   readonly settings: BuildWide;
-  result: EngineRun;
+  readonly result: () => EngineRun;
+  readonly settle: (run: EngineRun) => void;
 };
 
 const ANSWERED: EngineRun = { status: 0, stdout: '', stderr: '' };
@@ -65,8 +66,8 @@ export type Pool = {
 };
 
 function failed(group: readonly Held[], error: unknown): void {
-  for (const held of group.filter(({ result }) => result === PENDING)) {
-    held.result = { status: undefined, stdout: '', stderr: messageOf(error) };
+  for (const held of group.filter(({ result }) => result() === PENDING)) {
+    held.settle({ status: undefined, stdout: '', stderr: messageOf(error) });
   }
 }
 
@@ -106,7 +107,7 @@ export function aloneStart(held: Held, launch: EngineLaunch): Start {
   return guarded([held], () => {
     const wait = launch(held.argumentList, held.options);
     return () => {
-      held.result = wait();
+      held.settle(wait());
     };
   });
 }
@@ -162,13 +163,13 @@ function answered(together: Together, ran: EngineRun): void {
   const handedBack: HandedBack = ran.status === 0 ? handedBackOf(handBack) : { kind: 'unreadable' };
   if (ran.status === undefined && ran.stderr === NOT_FINISHED) {
     for (const held of group) {
-      held.result = ran;
+      held.settle(ran);
     }
   } else if (handedBack.kind === 'unreadable') {
     runAlone(together, ran);
   } else {
     for (const [at, held] of group.entries()) {
-      held.result = handedBack.families.get(familyName(at)) ?? ANSWERED;
+      held.settle(handedBack.families.get(familyName(at)) ?? ANSWERED);
     }
   }
 }

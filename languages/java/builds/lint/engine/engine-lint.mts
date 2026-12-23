@@ -5,7 +5,6 @@ import {
   startEngine,
   writtenFile,
   type EngineEnvironment,
-  type EngineRun,
   type EngineStart,
 } from '../../../../../shared/engine/engine-run.mts';
 import { buildCallLaunch } from '../../../../../shared/engine/module/module-launch.mts';
@@ -46,12 +45,13 @@ function matchedJavac(): string {
   return `${majors.slice(0, -1).join(', ')} and ${String(majors.at(-1))}`;
 }
 
-function inBuildSession(
-  argumentList: readonly string[],
-  { binary, environment, timeoutMs = ENGINE_TIMEOUT_MS }: Parameters<EngineStart>[1],
-): EngineRun {
-  const launch = buildCallLaunch((args, how) => startEngine(args, { ...how, timeoutMs }));
-  return launch(argumentList, { binary, environment })();
+function inBuildSession(log: EngineLintHooks['log']): EngineStart {
+  return (argumentList, { binary, environment, timeoutMs = ENGINE_TIMEOUT_MS }) => {
+    const launch = buildCallLaunch((args, how) => startEngine(args, { ...how, timeoutMs }), {
+      write: log,
+    });
+    return launch(argumentList, { binary, environment })();
+  };
 }
 
 export function engineLintReason(plan: LintPlan): string | undefined {
@@ -165,7 +165,7 @@ function ran(plan: LintPlan, sources: readonly string[], call: EngineCall): Engi
 export function engineLint(
   plan: LintPlan,
   sources: readonly string[],
-  { environment, log, run = inBuildSession }: EngineLintHooks,
+  { environment, log, run = inBuildSession(log) }: EngineLintHooks,
 ): EngineLint | undefined {
   const binary = findEngine(environment);
   if (binary === undefined || sources.length === 0) {
