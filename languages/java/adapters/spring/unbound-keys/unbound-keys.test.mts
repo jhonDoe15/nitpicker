@@ -235,7 +235,7 @@ describe('known keys from the project', () => {
           '  String dynamic(Environment environment, String name) {',
           '    return environment.containsProperty(PREFIX + name) ? "" : "";',
           '  }',
-          '  static final String BAD = "server." + "prot";',
+          '  static final String BAD = prefix() + "prot";',
           '  String unresolved(Environment environment) { return environment.getProperty(BAD); }',
           '}',
         ].join('\n'),
@@ -244,6 +244,33 @@ describe('known keys from the project', () => {
     ).toEqual([
       `${PROPERTIES}:1 server.prot binds to no property, so Spring ignores it; did you mean server.port?`,
     ]);
+  });
+
+  it('resolves interface constants, joined declarations and ternary arguments', () => {
+    const problems = problemsIn({
+      'src/main/java/shop/Keys.java': [
+        'interface Keys {',
+        '  String PORT = "server.prot";',
+        '}',
+        'class Parts {',
+        '  static final String HOST = "server.adress";',
+        '  static final String BASE = "spring.";',
+        '  static final String URL = BASE + "datasource." +',
+        '      "urll";',
+        '}',
+      ].join('\n'),
+      'src/main/java/shop/Store.java': [
+        'class Store {',
+        '  Object read(Environment environment, boolean flag) {',
+        '    environment.getProperty(Keys.PORT);',
+        '    return environment.getProperty(flag ? Parts.HOST : Parts.URL);',
+        '  }',
+        '}',
+      ].join('\n'),
+      [PROPERTIES]: 'server.prot=1\nserver.adress=2\nspring.datasource.urll=3\n',
+    });
+
+    expect(problems).toEqual([]);
   });
 
   it('ignores a constant declared twice with different values', () => {
