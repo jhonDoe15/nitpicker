@@ -142,6 +142,16 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Another install keeps its tables in another schema, or has another database name or roles.',
     'Leave the schema out, target the current database, and leave out the owner or use `CURRENT_USER`.',
   ],
+  'migration-changed': [
+    'A migration the base branch already has, edited, renamed or deleted by the change.',
+    'A database that ran it keeps the old result or refuses to start, while a new database gets the new one.',
+    'Restore the file and add a new migration.',
+  ],
+  'migration-not-null': [
+    'A new migration that adds a `NOT NULL` column with no value for existing rows.',
+    'It passes on an empty test database and fails on deploy as soon as the table has a row.',
+    'Give the column a `DEFAULT`, or add it nullable, fill it and then set `NOT NULL`.',
+  ],
   'foreign-key-index': [
     'A foreign key a migration (SQL, Liquibase or Alembic) or an sqlc schema file adds, or a Prisma relation, with no index that starts with its columns, in a project that does not use MySQL or MariaDB.',
     'PostgreSQL does not index a foreign-key column by itself, so deleting a referenced row and every join or lookup by the column scan the whole table.',

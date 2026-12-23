@@ -12,6 +12,8 @@ export const HYGIENE_RULE_IDS = {
   committedMinifiedBundle: 'committed-minified-bundle',
   migrationOrder: 'migration-order',
   migrationHardcodedName: 'migration-hardcoded-name',
+  migrationChanged: 'migration-changed',
+  migrationNotNull: 'migration-not-null',
   startSchemaPush: 'start-schema-push',
   foreignKeyIndex: 'foreign-key-index',
   fieldLimitMismatch: 'field-limit-mismatch',
@@ -104,6 +106,20 @@ export const HYGIENE_RULES: RuleEntry[] = [
     check: REPOSITORY_HYGIENE,
     limit:
       'a migration file that names the `public` schema (`public.table`), a database in `ALTER DATABASE` or a role in `OWNER TO`',
+    enforcedBy: EVERY_LANGUAGE,
+  },
+  {
+    id: HYGIENE_RULE_IDS.migrationChanged,
+    check: REPOSITORY_HYGIENE,
+    limit:
+      'a migration the base branch already has that the change edits, renames or deletes (Flyway, Prisma and sqlx: any change but line endings; other runners: a change to the statements or code)',
+    enforcedBy: EVERY_LANGUAGE,
+  },
+  {
+    id: HYGIENE_RULE_IDS.migrationNotNull,
+    check: REPOSITORY_HYGIENE,
+    limit:
+      'a SQL migration the change adds that fails on a PostgreSQL table with rows: a `NOT NULL` column with no default, or `SET NOT NULL` on a column it adds and never fills',
     enforcedBy: EVERY_LANGUAGE,
   },
   {
