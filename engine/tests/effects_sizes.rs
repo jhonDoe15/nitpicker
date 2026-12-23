@@ -5,7 +5,7 @@ use std::process::Command;
 const GROWS: &[&str] = &[
     "Grows.everything", "Grows.byOwner", "Grows.byIds", "Grows.looped", "Grows.indexed", "Grows.eachAdded",
     "Grows.appendedWhole", "Grows.mapped", "Grows.fromHelper", "Grows.throughParameter", "Grows.body",
-    "Grows.bodyGetter", "Grows.queried", "Grows.read", "LookAlikes.viaArray",
+    "Grows.bodyGetter", "Grows.queried", "Grows.plainSql", "Grows.namedSql", "Grows.read", "LookAlikes.viaArray",
 ];
 const STAYS: &[&str] = &[
     "Stays.literal", "Stays.array", "Stays.statuses", "Stays.constant", "Stays.top", "Stays.limited", "Stays.cut",
@@ -14,6 +14,7 @@ const STAYS: &[&str] = &[
 const UNSURE: &[&str] = &[
     "LookAlikes.page", "LookAlikes.byKind", "LookAlikes.grouped", "LookAlikes.distinct", "LookAlikes.firstTen",
     "LookAlikes.counted", "LookAlikes.batched", "LookAlikes.flushed", "LookAlikes.either", "LookAlikes.reassigned",
+    "Stays.limitedSql",
 ];
 
 fn fixtures() -> PathBuf {

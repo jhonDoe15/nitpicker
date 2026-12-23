@@ -4,6 +4,7 @@ import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import org.springframework.jdbc.core.JdbcOperations;
 
 public final class Stays {
     enum Status { OPEN, PAID, SENT }
@@ -13,7 +14,10 @@ public final class Stays {
     private final Orders orders;
     private final EntityManager entities;
 
-    public Stays(Orders orders, EntityManager entities) {
+    private final JdbcOperations rows;
+
+    public Stays(Orders orders, EntityManager entities, JdbcOperations rows) {
+        this.rows = rows;
         this.orders = orders;
         this.entities = entities;
     }
@@ -54,6 +58,10 @@ public final class Stays {
         var query = entities.createQuery("select o from Order o");
         query.setMaxResults(4);
         return query.getResultList();
+    }
+
+    public List<String> limitedSql() {
+        return rows.queryForList("select name from orders limit 3");
     }
 
     public List<String> copied() {

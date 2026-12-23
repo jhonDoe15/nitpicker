@@ -11,7 +11,10 @@ use std::sync::LazyLock;
 
 const QUERY: &str = "Lorg/springframework/data/jpa/repository/Query;";
 const QUERIES: &[&str] = &["jakarta/persistence/Query", "javax/persistence/Query"];
-const JDBC: &str = "org/springframework/jdbc/core/JdbcOperations";
+const JDBC: &[&str] = &[
+    "org/springframework/jdbc/core/JdbcOperations",
+    "org/springframework/jdbc/core/namedparam/NamedParameterJdbcOperations",
+];
 const REST: &str = "org/springframework/web/client/RestOperations";
 const MANY: &[&str] = &["java/lang/Iterable", "java/util/stream/BaseStream"];
 const PREFIXES: &[&str] = &["find", "read", "get", "query", "search", "stream"];
@@ -19,8 +22,9 @@ const STEPS: &[&str] = &[
     "setParameter", "setMaxResults", "setFirstResult", "setFlushMode", "setLockMode", "setTimeout", "setCacheable",
     "setReadOnly", "setHint",
 ];
-static FIRST: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(find|read|get|query|search|stream)\w*?(Top|First)\d*(By|[A-Z]|$)").expect("pattern"));
+static FIRST: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(find|read|get|query|search|stream)\w*?(Top|First)\d*(By|[A-Z]|$)").expect("pattern")
+});
 static LIMITED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(limit|fetch\s+first|top)\b").expect("pattern"));
 
 impl Sizes<'_> {
@@ -39,7 +43,7 @@ impl Sizes<'_> {
         if matches!(name, "getResultList" | "getResultStream") && index.is_subtype_of_any(owner, QUERIES) {
             return Some(self.query(flow, at, &label()));
         }
-        if matches!(name, "query" | "queryForList" | "queryForStream") && index.is_subtype(owner, JDBC) {
+        if matches!(name, "query" | "queryForList" | "queryForStream") && index.is_subtype_of_any(owner, JDBC) {
             let open = self.text(flow, flow.argument(at, 0)).is_some_and(|sql| !LIMITED.is_match(&sql));
             return Some(if open && many(self, call) { Size::data(label(), true) } else { Size::Unknown });
         }

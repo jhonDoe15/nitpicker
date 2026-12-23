@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 import org.springframework.data.domain.Pageable;
+import org.springframework.jdbc.core.JdbcOperations;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations;
 
 public final class Oracle {
     private static final int LITTLE = 20;
@@ -73,9 +75,17 @@ public final class Oracle {
         file.toFile().deleteOnExit();
         Files.write(file, rows(rows));
         if (kind == Grows.class) {
-            return new Grows(orders(rows), entities(rows), file);
+            return new Grows(orders(rows), entities(rows), file, sql(JdbcOperations.class, rows),
+                    sql(NamedParameterJdbcOperations.class, rows));
         }
-        return kind == Stays.class ? new Stays(orders(rows), entities(rows)) : new LookAlikes(orders(rows));
+        if (kind == Stays.class) {
+            return new Stays(orders(rows), entities(rows), sql(JdbcOperations.class, rows));
+        }
+        return new LookAlikes(orders(rows));
+    }
+
+    private static <T> T sql(Class<T> type, int rows) {
+        return fake(type, (proxy, method, args) -> rows(((String) args[0]).endsWith("limit 3") ? 3 : rows));
     }
 
     private static <T> T fake(Class<T> type, java.lang.reflect.InvocationHandler handler) {

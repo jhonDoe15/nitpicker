@@ -7,6 +7,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.springframework.jdbc.core.JdbcOperations;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations;
 import org.springframework.web.bind.annotation.RequestBody;
 
 public final class Grows {
@@ -16,7 +18,13 @@ public final class Grows {
     private final EntityManager entities;
     private final Path file;
 
-    public Grows(Orders orders, EntityManager entities, Path file) {
+    private final JdbcOperations rows;
+    private final NamedParameterJdbcOperations named;
+
+    public Grows(Orders orders, EntityManager entities, Path file, JdbcOperations rows,
+            NamedParameterJdbcOperations named) {
+        this.rows = rows;
+        this.named = named;
         this.orders = orders;
         this.entities = entities;
         this.file = file;
@@ -93,6 +101,14 @@ public final class Grows {
 
     public List<?> queried() {
         return entities.createQuery("select o from Order o").getResultList();
+    }
+
+    public List<String> plainSql() {
+        return rows.queryForList("select name from orders");
+    }
+
+    public List<String> namedSql() {
+        return named.queryForList("select name from orders");
     }
 
     public List<String> read() throws IOException {

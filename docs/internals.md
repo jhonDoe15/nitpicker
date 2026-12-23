@@ -761,6 +761,18 @@ With the engine off or missing, or when the call fails, the list is empty, so `s
 the other design rules run as before (#4778 adds a notice). The TypeScript design analysis asks the same way
 (`preset/design/model/model-facts.mts`), one call per project over the files its design facts own.
 
+## Collection sizes (`engine/src/java/effects/size/`)
+
+The effects analysis can answer, for a collection at a point in a compiled method, whether its size comes from data: `data` (with the call it came from, and whether that query had a filter), `fixed` or `unknown`. A rule asks through `Sizes::of` and treats `unknown` as `fixed`. The answer is `data` only when every value that can reach the point is data.
+
+- `data`: a repository query with no `Pageable`, `Limit`, `Top<n>`, `First<n>` or `limit` in its query text; a JPA query with no `setMaxResults`; a JDBC list query with constant SQL and no limit; a `@RequestBody` collection, or a collection getter of a `@RequestBody` object; `Files` line and directory reads; `RestOperations.getForObject` of an array; an `ArrayList` or `LinkedList` filled from one of these.
+- `fixed`: collection factories with listed elements, enum `values()`, a constant `static final` list, a constant `limit`, `subList` or `setMaxResults`, a `Top<n>` or `First<n>` query.
+- `unknown`: everything else, including a page, an entity's relation, a set or grouped map, a list that is drained or cut off inside its loop, and a call with more than one implementation.
+
+A helper is followed with the arguments of the call that reached it, so the same helper answers differently for two callers. A parameter asked about on its own is followed to its call sites only when the method is private.
+
+`--debug effects-sizes` writes `<output>.sizes.tsv`, one line per looped, streamed, saved or returned collection (class, method, line, site, answer, source, `whole` or `filtered`), and adds a `DataSizedCollection` row to the report for each `data` answer. It is there to check the answers and is not a rule of any preset. `engine/tests/effects_sizes.rs` runs each case of `engine/tests/fixtures/sizes/` with little and with much data and fails when a `data` collection does not grow or a `fixed` one does.
+
 ## TypeScript preset (`languages/typescript/`)
 
 - **Typed call tsconfig.** `runTypedCheckParts` (`languages/typescript/adapters/typed-engine/typed-checks.mts`) writes each project's tsconfig into the call's temporary folder with one entry per line. The compiler's `rootDir` defaults to that folder, so every file of the package gets a "not under 'rootDir'" program diagnostic, and its related information quotes the tsconfig line that lists the file: written on one line, that line is the whole tsconfig, and the program diagnostics the engine asks for when it opens the project grew to 12 MB on a 260-file package (#4410).

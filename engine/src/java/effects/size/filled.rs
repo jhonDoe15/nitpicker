@@ -63,8 +63,11 @@ impl Sizes<'_> {
 
     pub(super) fn new_collection(&self, frame: &Frame<'_>, made: usize, depth: usize) -> Size {
         let flow = &frame.flow;
-        let list = matches!(flow.insn(made).map(|insn| &insn.operand), Some(Operand::Type(kind)) if LISTS.contains(&&**kind));
-        if !list {
+        let kind = match flow.insn(made).map(|insn| &insn.operand) {
+            Some(Operand::Type(kind)) => &**kind,
+            _ => "",
+        };
+        if !LISTS.contains(&kind) {
             return Size::Unknown;
         }
         let (mut copied, mut grown) = (None, None);
