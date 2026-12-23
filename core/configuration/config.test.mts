@@ -8,17 +8,16 @@ const ALL_PRESETS = ['typescript', 'javascript', 'python', 'java', 'kotlin'];
 describe('config file', () => {
   it('accepts an empty config and the documented keys', () => {
     expect(validateConfig({})).toEqual({});
-    expect(
-      validateConfig({
-        base: 'origin/develop',
-        preset: 'typescript',
-        disable: ['knip'],
-        thresholds: { crapLimit: 12 },
-        exclude: ['generated/**'],
-        layout: { sourceRoots: ['lib'], testRoots: ['spec', 'tests'] },
-        analyzers: [{ name: 'custom', command: './check.sh', args: ['--json'] }],
-      }),
-    ).toBeDefined();
+    const documented = {
+      base: 'origin/develop',
+      preset: 'typescript',
+      disable: ['knip'],
+      thresholds: { crapLimit: 12 },
+      exclude: ['generated/**'],
+      layout: { sourceRoots: ['lib'], testRoots: ['spec', 'tests'] },
+      analyzers: [{ name: 'custom', command: './check.sh', args: ['--json'] }],
+    };
+    expect(validateConfig(documented)).toEqual(documented);
   });
 
   it('accepts the java, kotlin and python presets and rejects other presets', () => {
@@ -203,7 +202,10 @@ describe('config file', () => {
       legacyInventory: 'config/legacy.json',
     };
     expect(validateConfig({ preset: 'java', ...shared })).toEqual({ preset: 'java', ...shared });
-    expect(validateConfig({ preset: 'typescript', ...shared })).toBeDefined();
+    expect(validateConfig({ preset: 'typescript', ...shared })).toEqual({
+      preset: 'typescript',
+      ...shared,
+    });
     expect(() => validateConfig({ preset: 'java', thresholds: { crapLimit: 0 } })).toThrow(
       /positive number/,
     );
@@ -381,7 +383,8 @@ describe('tool precedence', () => {
   it.each([[['nitpicker']], [['project']], [['project', 'nitpicker']], [['nitpicker', 'project']]])(
     'accepts the ordering %j of the project and nitpicker configs',
     (precedence) => {
-      expect(validateConfig({ tools: { prettier: { precedence } } })).toBeDefined();
+      const tools = { prettier: { precedence } };
+      expect(validateConfig({ tools })).toEqual({ tools });
     },
   );
 
@@ -457,9 +460,8 @@ describe('strict exceptions', () => {
   };
 
   it('accepts an exception and a layout override', () => {
-    expect(
-      validateConfig({ exceptions: [exception], layout: { sourceRoots: ['lib'] } }),
-    ).toBeDefined();
+    const config = { exceptions: [exception], layout: { sourceRoots: ['lib'] } };
+    expect(validateConfig(config)).toEqual(config);
   });
 
   it.each([

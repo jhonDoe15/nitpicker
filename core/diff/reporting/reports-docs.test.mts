@@ -62,8 +62,7 @@ describe('report files in the docs', () => {
     const named = [reportsSection(), readDoc('agents-snippet.md')].flatMap((text) =>
       [...text.matchAll(REPORT_FILE_PATTERN)].map(([, name]) => textOf(name)),
     );
-    expect(named).not.toHaveLength(0);
-    expect(named.filter((name) => !WRITTEN_FILES.has(name))).toEqual([]);
+    expect(new Set(named)).toEqual(WRITTEN_FILES);
   });
   it('names only files the CLI writes wherever the README and the guides mention a report', () => {
     const unknown = guides().flatMap(([file, text]) =>

@@ -40,6 +40,7 @@ function noticeIn({ reportDir }: { readonly reportDir: string }): unknown {
   const file = path.join(reportDir, 'engine-notice-spotbugs.json');
   return existsSync(file) ? parseJson(readFileSync(file, 'utf8')) : undefined;
 }
+const skipped = (reason: string) => ({ ...SPOTBUGS_NOTICE, reason, failed: false });
 const ALWAYS_OMITTED = [...Object.keys(DROPPED_DETECTORS), ...Object.keys(FILTERED_DETECTORS)].join(
   ',',
 );
@@ -159,21 +160,16 @@ describe('spotbugsOnEngine', () => {
       spotbugsOnEngine(plan, { ...environment, NITPICKER_ENGINE: 'off' }, { run }),
     ).toStrictEqual(left);
     expect(sarifResults(plan)).toStrictEqual([]);
-    expect(noticeIn(plan)).toEqual({
-      ...SPOTBUGS_NOTICE,
-      reason: NO_ENGINE_REASON,
-      failed: false,
-    });
+    expect(noticeIn(plan)).toEqual(skipped(NO_ENGINE_REASON));
     expect(
       spotbugsOnEngine({ ...plan, javaHome: plan.reportDir }, environment, { run }),
     ).toStrictEqual(left);
-    expect(noticeIn(plan)).toEqual({
-      ...SPOTBUGS_NOTICE,
-      reason: noJdkReason(plan.reportDir),
-      failed: false,
-    });
+    expect(noticeIn(plan)).toEqual(skipped(noJdkReason(plan.reportDir)));
     expect(spotbugsOnEngine({ ...plan, sources: [] }, environment, { run })).toStrictEqual([]);
-    expect(noticeIn(plan)).toMatchObject({ reason: 'the module has no Java source' });
+    expect(noticeIn(plan)).toEqual({
+      ...skipped('the module has no Java source'),
+      ranInstead: true,
+    });
     expect(started).toStrictEqual([]);
   });
 

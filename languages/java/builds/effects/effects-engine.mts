@@ -75,15 +75,22 @@ function removeReports(modules: readonly EffectsModuleRun[]): void {
  * `failed` marks an engine that ran and broke (it crashed, was killed or wrote no report), which the
  * reader reports as a tool error rather than a note, since every effects finding of the run is lost.
  */
-export function writeUnavailable(output: string, reason: string, failed = false): void {
+export function writeUnavailable(
+  output: string,
+  reason: string,
+  outcome: 'not-run' | 'broken' = 'not-run',
+): void {
   rmSync(output, { force: true });
   const unavailable = `The effects rules did not run: ${reason}`;
-  writeFileSync(output, `${JSON.stringify(failed ? { unavailable, failed } : { unavailable })}\n`);
+  writeFileSync(
+    output,
+    `${JSON.stringify(outcome === 'broken' ? { unavailable, failed: true } : { unavailable })}\n`,
+  );
 }
 
 function notRun(modules: readonly EffectsModuleRun[], reason: string, failed = false): void {
   for (const { output } of modules) {
-    writeUnavailable(output, reason, failed);
+    writeUnavailable(output, reason, failed ? 'broken' : 'not-run');
   }
 }
 

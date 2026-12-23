@@ -178,7 +178,7 @@ function mergeShardEntries(
 }
 
 export function runAggregateCli({
-  arguments_ = process.argv.slice(2),
+  arguments_: argv = process.argv.slice(2),
   currentProjectRoot,
   configOverlay,
   analyzers,
@@ -188,7 +188,7 @@ export function runAggregateCli({
 }: AggregateCli = {}): number {
   let outputRoot: string | undefined;
   try {
-    const options = parseArguments(arguments_);
+    const options = parseArguments(argv);
     if (options.kind === 'help') {
       stdout.write(AGGREGATE_USAGE_TEXT);
       return 0;
@@ -252,7 +252,7 @@ function configuredReport(
   { currentProjectRoot, configOverlay, outputRoot, analyzers, warn, environment }: ConfiguredTarget,
 ): AggregateReport {
   const config: NitpickerConfig = loadConfig(currentProjectRoot, { overlay: configOverlay });
-  const headPolicy: unknown = typescriptRuntime.resolveHeadPolicy(config, currentProjectRoot);
+  const headPolicy = typescriptRuntime.resolveHeadPolicy(config, currentProjectRoot);
   const configured = configureAnalyzers(presetAnalyzers(config, analyzers, environment), config, {
     headPolicy,
     environment,

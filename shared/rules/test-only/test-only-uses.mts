@@ -49,7 +49,7 @@ function recordStep(graph: UseGraph, step: ReexportStep, role: string): Reexport
     addRole(graph.starred, step.file, role);
   }
   if (local !== undefined) {
-    addRole(graph.named, `${step.file}\0${local}`, role);
+    addRole(graph.named, JSON.stringify([step.file, local]), role);
     return [];
   }
   return reexportSteps(graph.reexports.get(step.file) ?? [], step.name);
@@ -59,7 +59,7 @@ function recordUses(graph: UseGraph, start: ReexportStep, role: string): void {
   const seen = new Set<string>();
   const pending = [start];
   for (const step of pending) {
-    const visit = `${step.file}\0${step.name}`;
+    const visit = JSON.stringify([step.file, step.name]);
     if (!seen.has(visit)) {
       seen.add(visit);
       appendAll(pending, recordStep(graph, step, role));
@@ -110,7 +110,7 @@ function definitionCandidates(
         entry !== true && (exported || (exportNames ?? []).length > 0),
     )
     .filter(({ name }) =>
-      isTestOnly(new Set([...(graph.named.get(`${file}\0${name}`) ?? []), ...starred])),
+      isTestOnly(new Set([...(graph.named.get(JSON.stringify([file, name])) ?? []), ...starred])),
     )
     .map(({ name, kind, line, exportNames }) => ({
       file,

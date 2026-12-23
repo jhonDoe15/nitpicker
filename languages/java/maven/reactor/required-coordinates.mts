@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import {
   type XmlElement,
   childAt,
@@ -6,6 +6,7 @@ import {
   parseXml,
 } from '../../../../shared/ingest/report-records.mts';
 import { textAt } from '../configuration/pom-elements.mts';
+import { isFile } from '../../../../shared/filesystem.mts';
 
 const GROUP_ID = 'groupId';
 const DEPENDENCIES = 'dependencies';
@@ -40,7 +41,7 @@ export function requiredCoordinates(
     ...(parent === undefined ? [] : coordinatesOf(parent)),
     ...childrenAt(project, DEPENDENCIES, DEPENDENCY).flatMap(coordinatesOf),
     ...importedCoordinates(project),
-    ...(existsSync(pomFile) ? importedCoordinates(parseXml(readFileSync(pomFile, 'utf8'))) : []),
+    ...(isFile(pomFile) ? importedCoordinates(parseXml(readFileSync(pomFile, 'utf8'))) : []),
     ...[...plugins.entries()].flatMap(([key, plugin]) => [
       key,
       ...childrenAt(plugin, DEPENDENCIES, DEPENDENCY).flatMap(coordinatesOf),

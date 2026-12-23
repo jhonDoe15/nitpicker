@@ -1,4 +1,3 @@
-import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { configError } from '../../../../shared/config.mts';
 import { suggestionOrAllowed } from '../../../../shared/messages/closest-match.mts';
@@ -10,6 +9,7 @@ import {
   textOf,
   textsOf,
 } from '../../../../shared/values/readers.mts';
+import { writeLines } from '../../../../shared/filesystem.mts';
 
 export const SPRING_ROLES = ['controller', 'service', 'repository'];
 const ROLES_KEY = 'roles';
@@ -18,7 +18,7 @@ const ROLES_FILE = 'spring-roles.txt';
 export const BINARY_NAME = /^[\p{L}_$][\p{L}\p{N}_$]*(?:\.[\p{L}_$][\p{L}\p{N}_$]*)+$/u;
 
 export function validateSpringOptions(config: unknown): void {
-  const spring: unknown = validateJvmSection(fieldsOf(config), 'spring', SPRING_KEYS);
+  const spring = validateJvmSection(fieldsOf(config), 'spring', SPRING_KEYS);
   if (spring !== undefined) {
     validateRoles(fieldOf(spring, ROLES_KEY));
   }
@@ -58,6 +58,6 @@ export function writeSpringRoles(springRoles: unknown, directory: string): strin
     textsOf(fieldOf(springRoles, role)).map((name) => `${role}=${name}`),
   );
   const file = path.join(directory, ROLES_FILE);
-  writeFileSync(file, lines.map((line) => `${line}\n`).join(''));
+  writeLines(file, lines, textOf);
   return file;
 }

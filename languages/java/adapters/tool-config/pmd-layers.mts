@@ -18,8 +18,12 @@ import {
   withHelpers,
 } from './pmd/pmd-rule-elements.mts';
 
+const PROPERTIES = 'properties';
+const DESCRIPTION = 'description';
+const EXCLUDE = 'exclude';
+
 const DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>\n';
-const CHILD_ORDER = ['description', 'priority', 'properties', 'exclude', 'example'];
+const CHILD_ORDER = [DESCRIPTION, 'priority', PROPERTIES, EXCLUDE, 'example'];
 const ASSERT_RULE = 'UnitTestShouldIncludeAssert';
 
 function catalogOf({
@@ -76,14 +80,14 @@ function mergedProperties(base: readonly XmlElement[], over: readonly XmlElement
 function mergedChildren(base: XmlElement, over: XmlElement, name: string): XmlElement[] {
   const left = childrenNamed(base, name);
   const right = childrenNamed(over, name);
-  if (name === 'properties') {
+  if (name === PROPERTIES) {
     const properties = mergedProperties(
       left.flatMap((group) => group.children),
       right.flatMap((group) => group.children),
     );
-    return properties.length === 0 ? [] : [element('properties', {}, properties)];
+    return properties.length === 0 ? [] : [element(PROPERTIES, {}, properties)];
   }
-  if (name === 'exclude') {
+  if (name === EXCLUDE) {
     const names = new Set(right.map(({ attrs }) => attrs['name']));
     return [...left.filter(({ attrs }) => !names.has(attrs['name'])), ...right];
   }
@@ -124,7 +128,7 @@ function wholeCategory({
       ? rule
       : {
           ...rule,
-          children: [...rule.children, ...added.map((name) => element('exclude', { name }))],
+          children: [...rule.children, ...added.map((name) => element(EXCLUDE, { name }))],
         };
   }
   const own = excludedNames(rule);
@@ -191,14 +195,14 @@ function wrapperRuleset({
   excluded: readonly string[];
   rules: readonly XmlElement[];
 }): string {
-  const description = element('description');
+  const description = element(DESCRIPTION);
   description.text = text;
   const wrapper = element('ruleset', { name, xmlns: 'http://pmd.sourceforge.net/ruleset/2.0.0' }, [
     description,
     element(
       'rule',
       { ref: path },
-      excluded.map((rule) => element('exclude', { name: rule })),
+      excluded.map((rule) => element(EXCLUDE, { name: rule })),
     ),
     ...rules,
   ]);
@@ -237,7 +241,7 @@ function mainRuleset(mainPath: string, overlaid: ReadonlyMap<string, XmlElement>
 }
 
 function testRuleset(catalog: RuleCatalog, overlaid: ReadonlyMap<string, XmlElement>): string {
-  const description = element('description');
+  const description = element(DESCRIPTION);
   description.text = "Nitpicker's test-only PMD rules, with the project's settings over them.";
   const rules = [...catalog.definitions]
     .filter(([, entry]) => entry.testOnly)
