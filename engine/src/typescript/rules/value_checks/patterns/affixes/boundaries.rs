@@ -3,6 +3,7 @@ use super::names::{cooked, name_text, words_of};
 use super::writes::write_expressions;
 use super::writes::resolve_constant;
 use crate::typescript::rules::patterns::syntax::string_value;
+use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
@@ -69,6 +70,37 @@ fn operands_of(node: Node) -> Option<Vec<Node>> {
     }
 }
 
+const ELEMENT_CALLBACKS: &[&str] = &["some", "every", "find", "findIndex", "filter"];
+const GROWING_METHODS: &[&str] = &["push", "unshift", "splice"];
+
+fn built_elements(node: Node) -> Option<Vec<Node>> {
+    if node.is("CallExpression") {
+        let mapped = node.node("callee").filter(|callee| callee.is("MemberExpression") && name_text(*callee).as_deref() == Some("map"));
+        let callback = node.nodes("arguments").first().copied().filter(|callback| mapped.is_some() && callback.is("ArrowFunctionExpression"))?;
+        return callback.node("body").filter(|body| !body.is("BlockStatement")).map(|body| vec![body]);
+    }
+    let elements = node.is("ArrayExpression").then(|| node.list("elements")).filter(|elements| !elements.is_empty())?;
+    elements.into_iter().map(|element| element.filter(|element| !element.is("SpreadElement"))).collect()
+}
+
+/// What the parameter of a `some` or `filter` callback ranges over, when the file builds the list.
+fn iterated_elements<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> Option<Vec<Node<'v>>> {
+    let name = defs(scopes, identifier).into_iter().next()?.name;
+    let callback = name.parent().filter(|callback| callback.is("ArrowFunctionExpression") && callback.nodes("params").first() == Some(&name))?;
+    let call = callback.parent().filter(|call| call.is("CallExpression"))?;
+    let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
+    name_text(callee).filter(|method| ELEMENT_CALLBACKS.contains(&method.as_str()))?;
+    let object = callee.node("object")?;
+    let grown = object.is("Identifier")
+        && variable_of(scopes, object).is_some_and(|symbol| {
+            scopes.references(symbol).into_iter().any(|reference| {
+                let member = reference.identifier.parent().filter(|parent| parent.is("MemberExpression"));
+                member.and_then(name_text).is_some_and(|name| GROWING_METHODS.contains(&name.as_str()))
+            })
+        });
+    if grown { None } else { built_elements(resolve_constant(scopes, object)) }
+}
+
 fn boundary_step<'v>(scopes: &Scopes<'_, 'v>, resolved: Node<'v>) -> Step<'v> {
     if let Some(text) = string_value(Some(resolved)) {
         return Step { ends: ends_with_boundary_character(&text), next: Vec::new() };
@@ -85,7 +117,10 @@ fn boundary_step<'v>(scopes: &Scopes<'_, 'v>, resolved: Node<'v>) -> Step<'v> {
         return separator();
     }
     if resolved.is("Identifier") {
-        return Step { ends: false, next: write_expressions(scopes, resolved) };
+        return match iterated_elements(scopes, resolved) {
+            Some(elements) => Step { ends: elements.into_iter().all(|element| ends_with_boundary(scopes, element)), next: Vec::new() },
+            None => Step { ends: false, next: write_expressions(scopes, resolved) },
+        };
     }
     plain()
 }

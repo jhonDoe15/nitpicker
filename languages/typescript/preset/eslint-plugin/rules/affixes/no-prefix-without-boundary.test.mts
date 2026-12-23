@@ -84,3 +84,19 @@ ruleTester.run('no-prefix-without-boundary', rule, {
     ]),
   ],
 });
+
+ruleTester.run('no-prefix-without-boundary over a list of bounded prefixes', rule, {
+  valid: cases([
+    "const roots = sourceRoots.map((root) => (root === '.' ? '' : `${root}/`)); " +
+      'files.filter((file) => !roots.some((root) => file.startsWith(root)));',
+    "const roots = [`${base}/`, 'src/']; roots.some((root) => file.startsWith(root));",
+  ]),
+  invalid: [
+    ...failing('prefix', [
+      'const roots = sourceRoots.map((root) => root); roots.some((root) => file.startsWith(root));',
+      'const roots = [`${base}/`, base]; roots.some((root) => filePath.startsWith(root));',
+      "const roots = ['src/']; roots.push(base); roots.some((root) => filePath.startsWith(root));",
+      'sourceRoots.some((root) => filePath.startsWith(root));',
+    ]),
+  ],
+});
