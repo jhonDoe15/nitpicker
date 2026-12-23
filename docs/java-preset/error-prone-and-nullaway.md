@@ -1089,6 +1089,10 @@ true`). A method whose name is `with` followed by an upper-case letter or `_` is
 - `PreferJavaTimeOverload` and `JavaDurationGetSecondsToToSeconds` (#4199): not reported when the project compiles for
   a release that lacks the suggested method: `Thread.sleep(Duration)` before 19, `TimeUnit.convert(Duration)` before
   11 and `Duration.toSeconds()` before 9. The level is `--release`, else `--source`.
+- `NullAway` (#4179): `get(true)` and `get(false)` on a map from `Collectors.partitioningBy` with a predicate alone, in
+  place or through a local that is not reassigned, are not `@Nullable`. What an `Optional.filter` lambda proves about
+  its value also holds in the `map`, `flatMap` or `ifPresent` lambda right after it, as NullAway already does for
+  streams.
 
 ## Checks spared in annotated classes
 

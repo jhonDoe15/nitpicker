@@ -172,3 +172,43 @@ class T {
     assert_eq!(found("JavaDurationGetSecondsToToSeconds", "8"), Vec::<u64>::new());
     assert_eq!(found("JavaDurationGetSecondsToToSeconds", "11"), [8]);
 }
+
+#[test]
+fn nullaway_knows_both_keys_of_a_partition_and_what_an_optional_filter_proved() {
+    let source = r#"
+package demo;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import javax.annotation.Nullable;
+
+class T {
+  static class Auth {
+    @Nullable Object credentials() { return null; }
+    @Nullable Object other() { return null; }
+  }
+
+  void partitions(List<String> ids, Map<Boolean, List<String>> given, boolean which) {
+    Map<Boolean, List<String>> split = ids.stream().collect(Collectors.partitioningBy(String::isEmpty));
+    split.get(true).size();
+    ids.stream().collect(Collectors.partitioningBy(String::isEmpty)).get(false).size();
+    given.get(true).size(); // reported
+    Map<Boolean, List<String>> grouped = ids.stream().collect(Collectors.groupingBy(String::isEmpty));
+    grouped.get(true).size(); // reported
+    ids.stream().collect(Collectors.partitioningBy(String::isEmpty, Collectors.reducing(null, (a, b) -> a))).get(true).length(); // reported
+    Runnable later = () -> split.get(true).size();
+  }
+
+  void optionals(Optional<Auth> auth) {
+    auth.filter(a -> a.credentials() != null).map(a -> a.credentials().toString());
+    auth.filter(a -> a.credentials() instanceof String).ifPresent(a -> a.credentials().toString());
+    auth.filter(a -> a.credentials() != null).map(a -> a.other().toString()); // reported
+    auth.filter(a -> a.credentials() == null).map(a -> a.credentials().toString()); // reported
+    auth.map(a -> a.credentials().toString()); // reported
+  }
+}
+"#;
+    check("NullAway", "demo/T.java", source, &["--nullaway-packages", "demo"]);
+}
