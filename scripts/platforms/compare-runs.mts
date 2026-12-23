@@ -26,6 +26,7 @@ export type ExpectedDifference = {
 
 type Part = 'all' | 'change';
 
+const TOOL_ERRORS = 'toolErrors';
 type Kind = 'findings' | 'toolErrors';
 
 export type Difference = {
@@ -50,7 +51,7 @@ export const EXPECTED_DIFFERENCES: readonly ExpectedDifference[] = [
 
 const UPDATE_DOCS = 'update EXPECTED_DIFFERENCES and docs/compatibility.md';
 const PARTS: readonly Part[] = ['all', 'change'];
-const KINDS: readonly Kind[] = ['findings', 'toolErrors'];
+const KINDS: readonly Kind[] = ['findings', TOOL_ERRORS];
 
 function changedPaths(sample: string): string[] {
   const { files = {}, append = {} } = sampleNamed(sample).change;
@@ -100,7 +101,7 @@ function keyParts(key: string): readonly unknown[] {
 }
 
 function toolOf(kind: Kind, key: string): unknown {
-  return keyParts(key)[kind === 'toolErrors' ? 1 : 0];
+  return keyParts(key)[kind === TOOL_ERRORS ? 1 : 0];
 }
 
 function differences(reference: PlatformRun, run: PlatformRun): Difference[] {
@@ -126,7 +127,7 @@ function describeDifference(run: PlatformRun, { part, sign, key }: Difference): 
 
 export function coversDifference(expected: ExpectedDifference, difference: Difference): boolean {
   const tool = toolOf(difference.kind, difference.key);
-  return difference.kind === 'toolErrors'
+  return difference.kind === TOOL_ERRORS
     ? tool === expected.analyzer
     : (expected.findingTools ?? [expected.analyzer]).some((name) => name === tool);
 }
@@ -140,10 +141,9 @@ function exitProblems(
   run: PlatformRun,
   allowed: readonly Difference[],
 ): string[] {
+  const allowedParts = new Set(allowed.map((difference) => difference.part));
   return PARTS.filter(
-    (part) =>
-      reference[part].exitCode !== run[part].exitCode &&
-      !allowed.some((difference) => difference.part === part),
+    (part) => reference[part].exitCode !== run[part].exitCode && !allowedParts.has(part),
   ).map(
     (part) =>
       `${label(run)}: ${part} exited ${String(run[part].exitCode)}, the reference ${String(reference[part].exitCode)}`,
@@ -215,7 +215,7 @@ function normalizedRunOf(value: unknown, part: string): NormalizedRun {
   return {
     exitCode: exitCodeOf(fields['exitCode']),
     findings: stringsOf(fields, 'findings'),
-    toolErrors: stringsOf(fields, 'toolErrors'),
+    toolErrors: stringsOf(fields, TOOL_ERRORS),
     toolErrorMessages: stringsOf(fields, 'toolErrorMessages'),
   };
 }

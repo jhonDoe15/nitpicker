@@ -18,6 +18,7 @@
     <exclude name="TestClassWithoutTestCases"/>
     <exclude name="AvoidFieldNameMatchingMethodName"/>
     <exclude name="CloseResource"/>
+    <exclude name="CompareObjectsWithEquals"/>
     <exclude name="AvoidLiteralsInIfCondition"/>
     <exclude name="AssignmentInOperand"/>
     <exclude name="AvoidUsingOctalValues"/>
@@ -33,6 +34,42 @@
          declaration line of a local, next to the one on its first use, and nothing else. -->
     <exclude name="ReplaceJavaUtilCalendar"/>
     <exclude name="ReplaceJavaUtilDate"/>
+  </rule>
+  <rule ref="category/java/errorprone.xml/CompareObjectsWithEquals">
+    <properties>
+      <!-- A comparison with this asks for the same instance, and == next to equals or compareTo of the same two
+           variables is the shortcut before the value comparison. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+.[let $self := .,
+      $join := if (@Operator = '==') then '||' else '&&',
+      $left := string(*[1][self::VariableAccess]/@Name),
+      $right := string(*[2][self::VariableAccess]/@Name),
+      $other := parent::InfixExpression[@Operator = $join]/*[count(. | $self) = 2],
+      $leaves := $other/self::InfixExpression[@Operator = '&&']
+        /descendant-or-self::InfixExpression[@Operator = '&&']/*[not(self::InfixExpression[@Operator = '&&'])],
+      $guarded := $leaves[every $part in $leaves satisfies exists(
+          $part/self::InfixExpression[@Operator = '!='][NullLiteral]/VariableAccess[@Name = ($left, $right)]
+          | $part/(self::MethodCall | self::InfixExpression/MethodCall)[*[1]/@Name = ($left, $right)]
+              [ArgumentList/*[1]/@Name = ($left, $right)])],
+      $tests := $other | $guarded,
+      $calls := if ($join = '||')
+        then ($tests/self::MethodCall
+              | $tests/self::InfixExpression[@Operator = '==']/MethodCall[@MethodName = 'compareTo'])
+        else ($tests/self::UnaryExpression[@Operator = '!']/MethodCall
+              | $tests/self::InfixExpression[@Operator = '!=']/MethodCall[@MethodName = 'compareTo'])
+  return exists(ThisExpression)
+    or ($left != '' and $right != ''
+        and (exists($calls[@MethodName = ('equals', 'compareTo')]
+                      [string(*[1][self::VariableAccess]/@Name) = ($left, $right)]
+                      [string(ArgumentList/*[1][self::VariableAccess]/@Name) = ($left, $right)]
+                      [not(*[1]/@Name = ArgumentList/*[1]/@Name)])
+             or exists($calls[@MethodName = 'equals'][*[1]/ClassType[@SimpleName = 'Objects']]
+                         [ArgumentList/*[1]/@Name = ($left, $right) and ArgumentList/*[2]/@Name = ($left, $right)]
+                         [not(ArgumentList/*[1]/@Name = ArgumentList/*[2]/@Name)])))]
+]]></value>
+      </property>
+    </properties>
   </rule>
   <rule ref="category/java/errorprone.xml/CloseResource">
     <properties>
@@ -381,6 +418,22 @@ return .[empty(*[1][not(self::ArgumentList or self::ThisExpression)])]
     <exclude name="UnusedAssignment"/>
     <exclude name="UseTryWithResources"/>
     <exclude name="LooseCoupling"/>
+    <exclude name="ConstantsInInterface"/>
+    <exclude name="JUnit5TestShouldBePackagePrivate"/>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/ConstantsInInterface">
+    <properties>
+      <!-- A Testcontainers declaration interface holds containers the test framework manages, not constants. -->
+      <property name="violationSuppressXPath"
+                value=".[ModifierList/Annotation[@SimpleName = ('Container', 'ServiceConnection')]]"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/JUnit5TestShouldBePackagePrivate">
+    <properties>
+      <!-- Java forbids an override to be less visible than the method it overrides. -->
+      <property name="violationSuppressXPath"
+                value=".[self::MethodDeclaration][ModifierList/Annotation[@SimpleName = 'Override']]"/>
+    </properties>
   </rule>
   <rule ref="category/java/bestpractices.xml/LooseCoupling">
     <properties>
@@ -634,6 +687,18 @@ return ./MethodCall[ArgumentList/*[1][self::StringLiteral]]
     <exclude name="InsufficientStringBufferDeclaration"/>
     <exclude name="UseStringBufferForStringAppends"/>
     <exclude name="RedundantFieldInitializer"/>
+    <exclude name="OptimizableToArrayCall"/>
+  </rule>
+  <rule ref="category/java/performance.xml/OptimizableToArrayCall">
+    <properties>
+      <!-- A test of toArray(T[]) passes a sized array on purpose. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+.[ancestor::MethodDeclaration[contains(lower-case(@Name), 'toarray')]
+  [ModifierList/Annotation[@SimpleName = ('Test', 'ParameterizedTest')]]]
+]]></value>
+      </property>
+    </properties>
   </rule>
   <rule ref="category/java/performance.xml/RedundantFieldInitializer">
     <properties>

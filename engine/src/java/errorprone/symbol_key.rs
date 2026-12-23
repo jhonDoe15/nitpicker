@@ -102,13 +102,8 @@ pub fn same_declared_symbol<'t>(context: &Context<'t>, first: Node<'t>, second: 
 }
 
 /// What a name or field access stands for, to compare with `declared_key`.
+#[derive(PartialEq)]
 pub struct SymbolKey(Key);
-
-impl PartialEq for SymbolKey {
-    fn eq(&self, other: &SymbolKey) -> bool {
-        self.0 == other.0
-    }
-}
 
 pub fn reference_key<'t>(context: &Context<'t>, node: Node<'t>) -> Option<SymbolKey> {
     if !plain(node) {

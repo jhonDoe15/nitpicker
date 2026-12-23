@@ -28,11 +28,11 @@ const TRANSACTION_LISTENER: &str = "Lorg/springframework/transaction/event/Trans
 const SYNCHRONIZATION: &str = "org/springframework/transaction/support/TransactionSynchronization";
 const PUBLISHER: &str = "org/springframework/context/ApplicationEventPublisher";
 
-struct Listener {
-    owner: Arc<Loaded>,
-    method: usize,
+pub struct Listener {
+    pub owner: Arc<Loaded>,
+    pub method: usize,
     events: Vec<String>,
-    deferred: bool,
+    pub deferred: bool,
 }
 
 pub struct Events {
@@ -79,7 +79,7 @@ impl Events {
     pub fn direct(&self, program: &Program, summaries: &Summaries, call: &Call) -> Option<Sum> {
         let target = &call.target;
         let label = || summaries::label(&target.owner, &target.name, &target.desc);
-        if &*target.name == "publishEvent" && program.index.is_subtype(&target.owner, PUBLISHER) {
+        if Events::publishes(program, call) {
             return Some(self.dispatch(program, summaries, call, label()));
         }
         let kind = program.kinds.direct(&target.owner, &target.name, &target.desc);
@@ -102,12 +102,7 @@ impl Events {
 
     fn dispatch(&self, program: &Program, summaries: &Summaries, call: &Call, label: String) -> Sum {
         let mut found = Sum::default();
-        let Some(event) = self.event_type(call) else { return found };
-        for listener in &self.listeners {
-            let events: Vec<&str> = listener.events.iter().map(String::as_str).collect();
-            if !program.index.is_subtype_of_any(&event, &events) {
-                continue;
-            }
+        for listener in self.receiving(program, call) {
             let (owner, method) = (&listener.owner.class.name, listener.owner.method(listener.method));
             let handler = summaries::label(owner, &method.name, &method.desc);
             for (kind, path) in summaries.of(program, owner, &method.name, &method.desc).0 {
@@ -123,6 +118,20 @@ impl Events {
             }
         }
         found
+    }
+
+    /// Whether the call publishes a Spring event.
+    pub fn publishes(program: &Program, call: &Call) -> bool {
+        &*call.target.name == "publishEvent" && program.index.is_subtype(&call.target.owner, PUBLISHER)
+    }
+
+    /// The listeners of the event a `publishEvent` call sends.
+    pub fn receiving<'a>(&'a self, program: &'a Program, call: &Call) -> impl Iterator<Item = &'a Listener> {
+        let event = self.event_type(call);
+        self.listeners.iter().filter(move |listener| {
+            let events: Vec<&str> = listener.events.iter().map(String::as_str).collect();
+            event.as_deref().is_some_and(|event| program.index.is_subtype_of_any(event, &events))
+        })
     }
 
     /// The class of the event a `publishEvent` call sends.

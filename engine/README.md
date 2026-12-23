@@ -1741,6 +1741,15 @@ fixture and a still-reported twin for each.
   of the variable it or its number is stored in, names a token, password, secret, salt, nonce, key, session, OTP,
   code, CSRF value, UUID, id, PIN, reset, invite, JWT or challenge (`generateOTPCode`, `apiKey` and `apikey` all
   count). Jitter, sampling, benchmarks and test data are left alone, as the pattern's own message allows.
+- `PREDICTABLE_RANDOM` (#4194): nor where every number drawn from the generator only picks a server, an index into
+  a collection whose name ends in servers, nodes, hosts, instances, replicas and the like, or draws a sample compared with a
+  rate or probability. A field other files can read is not judged this way.
+  `tests/spotbugs_security_false_positives.rs` holds the cases of this and the next two.
+- `UNSAFE_HASH_EQUALS` (#4225): a comparison with a member of a manifest or of metadata, directly or through a
+  local, is not reported unless a side or the method names a secret (password, token, key, signature, HMAC, code
+  and the like) or the holder is a repository, service or store.
+- `THROWS_METHOD_THROWS_RUNTIMEEXCEPTION` (#4203): a `throw` of the parameter of an enclosing `catch` that nothing
+  assigns is not reported: the method only passes on what was thrown.
 - `RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT` (#3862): an abstract method of a public or protected interface or
   abstract class that is not sealed, nested only in such types, is an extension point, so a call on it is never
   taken as free of side effects because the only implementation the run has is pure.

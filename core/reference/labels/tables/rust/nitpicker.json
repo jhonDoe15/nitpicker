@@ -9,5 +9,6 @@
   "rust-rules/no-work-before-early-exit": ["performance"],
   "rust-rules/no-vec-front-shift-in-loop": ["performance"],
   "rust-rules/no-shadowed-untagged-variant": ["bug"],
-  "rust-rules/no-unreadable-skipped-field": ["bug"]
+  "rust-rules/no-unreadable-skipped-field": ["bug"],
+  "rust-rules/no-handwritten-derive": ["simplification"]
 }
