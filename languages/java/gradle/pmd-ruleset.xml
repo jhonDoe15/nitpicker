@@ -18,6 +18,7 @@
     <exclude name="TestClassWithoutTestCases"/>
     <exclude name="AvoidFieldNameMatchingMethodName"/>
     <exclude name="CloseResource"/>
+    <exclude name="CompareObjectsWithEquals"/>
     <exclude name="AvoidLiteralsInIfCondition"/>
     <exclude name="AssignmentInOperand"/>
     <exclude name="AvoidUsingOctalValues"/>
@@ -33,6 +34,42 @@
          declaration line of a local, next to the one on its first use, and nothing else. -->
     <exclude name="ReplaceJavaUtilCalendar"/>
     <exclude name="ReplaceJavaUtilDate"/>
+  </rule>
+  <rule ref="category/java/errorprone.xml/CompareObjectsWithEquals">
+    <properties>
+      <!-- A comparison with this asks for the same instance, and == next to equals or compareTo of the same two
+           variables is the shortcut before the value comparison. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+.[let $self := .,
+      $join := if (@Operator = '==') then '||' else '&&',
+      $left := string(*[1][self::VariableAccess]/@Name),
+      $right := string(*[2][self::VariableAccess]/@Name),
+      $other := parent::InfixExpression[@Operator = $join]/*[count(. | $self) = 2],
+      $leaves := $other/self::InfixExpression[@Operator = '&&']
+        /descendant-or-self::InfixExpression[@Operator = '&&']/*[not(self::InfixExpression[@Operator = '&&'])],
+      $guarded := $leaves[every $part in $leaves satisfies exists(
+          $part/self::InfixExpression[@Operator = '!='][NullLiteral]/VariableAccess[@Name = ($left, $right)]
+          | $part/(self::MethodCall | self::InfixExpression/MethodCall)[*[1]/@Name = ($left, $right)]
+              [ArgumentList/*[1]/@Name = ($left, $right)])],
+      $tests := $other | $guarded,
+      $calls := if ($join = '||')
+        then ($tests/self::MethodCall
+              | $tests/self::InfixExpression[@Operator = '==']/MethodCall[@MethodName = 'compareTo'])
+        else ($tests/self::UnaryExpression[@Operator = '!']/MethodCall
+              | $tests/self::InfixExpression[@Operator = '!=']/MethodCall[@MethodName = 'compareTo'])
+  return exists(ThisExpression)
+    or ($left != '' and $right != ''
+        and (exists($calls[@MethodName = ('equals', 'compareTo')]
+                      [string(*[1][self::VariableAccess]/@Name) = ($left, $right)]
+                      [string(ArgumentList/*[1][self::VariableAccess]/@Name) = ($left, $right)]
+                      [not(*[1]/@Name = ArgumentList/*[1]/@Name)])
+             or exists($calls[@MethodName = 'equals'][*[1]/ClassType[@SimpleName = 'Objects']]
+                         [ArgumentList/*[1]/@Name = ($left, $right) and ArgumentList/*[2]/@Name = ($left, $right)]
+                         [not(ArgumentList/*[1]/@Name = ArgumentList/*[2]/@Name)])))]
+]]></value>
+      </property>
+    </properties>
   </rule>
   <rule ref="category/java/errorprone.xml/CloseResource">
     <properties>
