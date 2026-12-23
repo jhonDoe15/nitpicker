@@ -46,7 +46,7 @@ function buildCheck({ projectRoot, config, environment }: DoctorProject): Doctor
   const wrapped = (configured ?? '') === '' && script !== tool;
   const check = wrapped
     ? wrapperCheck(tool, script)
-    : startedTool(tool, command, [...args, '--version'], { shell });
+    : startedTool(tool, command, { args: [...args, '--version'], shell });
   return { ...check, override: variable };
 }
 

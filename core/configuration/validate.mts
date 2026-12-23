@@ -28,6 +28,7 @@ import {
   RULES,
   stylingApproaches,
   suggestionOrAllowed,
+  validateEntries,
   validateExceptions,
 } from './views/validation-views.mts';
 import { validateExtends, validateProjects } from './layers/settings.mts';
@@ -35,6 +36,7 @@ import { validateCustomRules } from '../../shared/custom-rules/settings.mts';
 
 type OptionalValidator = (value: unknown, key: string, preset: string | undefined) => void;
 
+const ANALYZERS = 'analyzers';
 const OPTIONAL_VALIDATORS: readonly (readonly [string, OptionalValidator])[] = [
   [
     'thresholds',
@@ -46,7 +48,7 @@ const OPTIONAL_VALIDATORS: readonly (readonly [string, OptionalValidator])[] = [
   ['exceptions', validateProjectExceptions],
   ['legacyInventory', validateProjectRelativePath],
   ['duplicates', validateDuplicates],
-  ['analyzers', validateCustomAnalyzers],
+  [ANALYZERS, validateCustomAnalyzers],
   ['customRules', validateCustomRules],
   ['analyzerTimeoutMinutes', validateAnalyzerTimeouts],
   ['extends', validateExtends],
@@ -64,7 +66,7 @@ export const KEYS = [
   'exceptions',
   'react',
   'i18n',
-  'analyzers',
+  ANALYZERS,
   'customRules',
   'analyzerTimeoutMinutes',
   'legacyInventory',
@@ -176,7 +178,7 @@ function validateDisable(disable: unknown): void {
 
 function validateOptional(config: NitpickerConfig): void {
   for (const [key, validate] of OPTIONAL_VALIDATORS) {
-    if (config[key] !== undefined) {
+    if (Object.hasOwn(config, key) && config[key] !== undefined) {
       validate(config[key], key, config.preset);
     }
   }
@@ -230,7 +232,7 @@ function validateProjectExceptions(
 }
 
 function validateTypescriptExceptionRules(exceptions: unknown, preset: string | undefined): void {
-  if (!TYPESCRIPT_PRESETS.includes(preset) || !Array.isArray(exceptions)) {
+  if (!(TYPESCRIPT_PRESETS.includes(preset) && Array.isArray(exceptions))) {
     return;
   }
   for (const [index, entry] of exceptions.entries()) {
@@ -246,8 +248,7 @@ function validateCustomAnalyzers(analyzers: unknown): void {
   if (!Array.isArray(analyzers)) {
     throw configError('"analyzers" must be an array');
   }
-  for (const [index, entry] of analyzers.entries())
-    validateCustomAnalyzerEntry(entry, `analyzers[${String(index)}]`);
+  validateEntries(analyzers, ANALYZERS, validateCustomAnalyzerEntry);
 }
 
 function validateCustomAnalyzerEntry(entry: unknown, label: string): void {
@@ -261,7 +262,7 @@ function validateCustomAnalyzerEntry(entry: unknown, label: string): void {
       );
     }
   }
-  if (!isNonEmptyString(entry['name']) || !isNonEmptyString(entry['command'])) {
+  if (!(isNonEmptyString(entry['name']) && isNonEmptyString(entry['command']))) {
     throw configError(`"${label}" needs a non-empty "name" and "command"`);
   }
   if (entry['args'] !== undefined) {

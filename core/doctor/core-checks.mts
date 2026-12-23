@@ -19,6 +19,8 @@ import type { DoctorCheck, DoctorProject } from './doctor-types.mts';
 
 const ENGINE_VARIABLE = 'NITPICKER_ENGINE';
 const OWN_PREFIX = 'NITPICKER_';
+const SHORT_SHA_LENGTH = 9;
+const SKIPPED = 'skipped';
 const SET_BY_NITPICKER = new Set(['NITPICKER_RUN_MEMORY_MB']);
 
 export function nodeCheck(running: string = process.versions.node): DoctorCheck {
@@ -39,7 +41,7 @@ function configCheck({ projectRoot, config }: DoctorProject): DoctorCheck {
     const preset = config.preset ?? 'typescript';
     const misnamed = misnamedConfigNotes(projectRoot).join(' ');
     if (misnamed !== '') {
-      return { status: 'skipped', found: `${misnamed} Preset ${preset} is used.` };
+      return { status: SKIPPED, found: `${misnamed} Preset ${preset} is used.` };
     }
     const file = isFile(path.join(projectRoot, CONFIG_FILE_NAME)) ? CONFIG_FILE_NAME : 'no config';
     return ok(`${file}, preset ${preset}`);
@@ -58,7 +60,7 @@ function baseCheck({ projectRoot, config, environment }: DoctorProject): DoctorC
       staged: false,
     });
     const { mergeBaseSha } = resolveComparison(repositoryRoot, textOf(baseRef));
-    return ok(`${textOf(baseRef)} (merge base ${mergeBaseSha.slice(0, 9)})`);
+    return ok(`${textOf(baseRef)} (merge base ${mergeBaseSha.slice(0, SHORT_SHA_LENGTH)})`);
   });
 }
 
@@ -74,7 +76,7 @@ function engineCheck({ environment }: DoctorProject): DoctorCheck {
         chosen === 'off'
           ? `turned off by ${ENGINE_VARIABLE}`
           : `no binary for ${process.platform}-${process.arch}`;
-      return { status: 'skipped', found: `${why}; the rules that run on the engine do not run` };
+      return { status: SKIPPED, found: `${why}; the rules that run on the engine do not run` };
     }
     return whenStarts(engine, ok(engine));
   });
@@ -84,7 +86,7 @@ function cacheCheck({ projectRoot, environment }: DoctorProject): DoctorCheck {
   return checked('findings cache', 'NITPICKER_CACHE_DIR', () => {
     const { store, warnings } = resolveCacheStore({ projectRoot, environment: { ...environment } });
     return warnings.length > 0
-      ? { status: 'skipped', found: warnings.join(' ') }
+      ? { status: SKIPPED, found: warnings.join(' ') }
       : ok(store?.directory ?? 'remote only');
   });
 }

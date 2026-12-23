@@ -44,7 +44,7 @@ function runProbe(file: string, args: readonly string[], shell: boolean): Binary
 export function probeBinary(
   file: string,
   args: readonly string[] = ['--version'],
-  { shell = false }: { readonly shell?: boolean } = {},
+  shell = false,
 ): BinaryProbe {
   return cachedValue(probes, identityOf(file, args, shell), () => runProbe(file, args, shell));
 }

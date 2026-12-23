@@ -88,7 +88,7 @@ function expanded(line: string, parts: Readonly<Record<string, unknown>>): strin
 }
 
 export function filledWorkflow(parts: Readonly<Record<string, unknown>>): string {
-  const lines = readFileSync(TEMPLATE, 'utf8').trimEnd().split('\n');
+  const lines = readFileSync(TEMPLATE, 'utf8').trimEnd().split(/\r?\n/u);
   return `${lines.flatMap((line) => expanded(line, parts)).join('\n')}\n`;
 }
 

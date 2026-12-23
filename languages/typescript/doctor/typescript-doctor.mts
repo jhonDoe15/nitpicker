@@ -66,7 +66,7 @@ function typedLintCheck({ config }: DoctorProject): DoctorCheck {
   }
   return checked('tsgolint', override, () => {
     const file = tsgolintBinary();
-    return whenStarts(file, ok(`${file} starts`), ['--help']);
+    return whenStarts(file, ok(`${file} starts`), { args: ['--help'], shell: false });
   });
 }
 
