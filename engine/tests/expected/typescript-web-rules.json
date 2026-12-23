@@ -5514,6 +5514,132 @@
   35
  ],
  [
+  "no-uncoerced-request-input/71.ts",
+  "nitpicker/no-uncoerced-request-input",
+  2,
+  31,
+  "DEBUG arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  2,
+  49
+ ],
+ [
+  "no-uncoerced-request-input/72.ts",
+  "nitpicker/no-uncoerced-request-input",
+  10,
+  22,
+  "F arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  10,
+  40
+ ],
+ [
+  "no-uncoerced-request-input/72.ts",
+  "nitpicker/no-uncoerced-request-input",
+  5,
+  41,
+  "A arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  5,
+  59
+ ],
+ [
+  "no-uncoerced-request-input/72.ts",
+  "nitpicker/no-uncoerced-request-input",
+  6,
+  40,
+  "B arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  6,
+  72
+ ],
+ [
+  "no-uncoerced-request-input/72.ts",
+  "nitpicker/no-uncoerced-request-input",
+  7,
+  37,
+  "C arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  7,
+  55
+ ],
+ [
+  "no-uncoerced-request-input/72.ts",
+  "nitpicker/no-uncoerced-request-input",
+  8,
+  37,
+  "D arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  8,
+  55
+ ],
+ [
+  "no-uncoerced-request-input/72.ts",
+  "nitpicker/no-uncoerced-request-input",
+  9,
+  23,
+  "E arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  9,
+  41
+ ],
+ [
+  "no-uncoerced-request-input/73.ts",
+  "nitpicker/no-uncoerced-request-input",
+  3,
+  31,
+  "all arrives from the URL search parameters as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  3,
+  49
+ ],
+ [
+  "no-uncoerced-request-input/73.ts",
+  "nitpicker/no-uncoerced-request-input",
+  4,
+  15,
+  "open arrives from the URL search parameters as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  4,
+  33
+ ],
+ [
+  "no-uncoerced-request-input/73.ts",
+  "nitpicker/no-uncoerced-request-input",
+  5,
+  31,
+  "x arrives from the URL search parameters as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  5,
+  49
+ ],
+ [
+  "no-uncoerced-request-input/73.ts",
+  "nitpicker/no-uncoerced-request-input",
+  6,
+  33,
+  "y arrives from the URL search parameters as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  6,
+  51
+ ],
+ [
+  "no-uncoerced-request-input/74.ts",
+  "nitpicker/no-uncoerced-request-input",
+  4,
+  20,
+  "DEBUG arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  4,
+  38
+ ],
+ [
+  "no-uncoerced-request-input/74.ts",
+  "nitpicker/no-uncoerced-request-input",
+  5,
+  31,
+  "NEXT_PUBLIC_FLAG arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  5,
+  64
+ ],
+ [
+  "no-uncoerced-request-input/75.ts",
+  "nitpicker/no-uncoerced-request-input",
+  5,
+  33,
+  "DEBUG arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  5,
+  51
+ ],
+ [
   "no-unencoded-url-part/42.ts",
   "nitpicker/no-unencoded-url-part",
   1,
