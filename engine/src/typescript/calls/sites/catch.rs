@@ -31,7 +31,11 @@ impl<'a> Site<'_, 'a> {
     fn handled(&self, statement: &TryStatement<'a>, call: Span) -> Option<Catch> {
         let handler = statement.handler.as_ref()?;
         let body = &statement.block.body;
-        let only = body.len() == 1 && body[0].span().contains_inclusive(call);
+        let simple = matches!(
+            body.first(),
+            Some(Statement::ExpressionStatement(_) | Statement::ReturnStatement(_) | Statement::VariableDeclaration(_))
+        );
+        let only = body.len() == 1 && simple && body[0].span().contains_inclusive(call);
         let mut caught = self.handler(&handler.body.body, only);
         if statement.finalizer.as_ref().is_some_and(|finalizer| leaves(&finalizer.body)) {
             (caught.substitute, caught.other) = (None, true);
