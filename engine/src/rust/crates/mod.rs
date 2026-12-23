@@ -24,6 +24,14 @@ mod tests;
 
 pub use manifest::{Dependency, Package};
 pub use resolve::Model;
+pub use scope::plain;
+
+pub fn imports(
+    file: &crate::engine::source::SourceFile,
+    holder: tree_sitter::Node,
+) -> std::collections::HashMap<String, Vec<String>> {
+    scope::of(file, holder).imports
+}
 pub(in crate::rust) use resolve::Cache;
 
 use std::path::{Component, Path, PathBuf};

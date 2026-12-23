@@ -1,7 +1,7 @@
 use crate::engine::{Options, report};
 use crate::typescript::calls::{self, Request};
 use crate::typescript::context::Package;
-use crate::{context::calls::Facts, java};
+use crate::{context::calls::Facts, java, rust};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -27,7 +27,7 @@ struct Given {
     published: Vec<String>,
     other: Vec<String>,
     library: Vec<String>,
-    java: bool,
+    language: &'static str,
     options: Options,
 }
 
@@ -46,9 +46,10 @@ fn given(args: &[String]) -> (crate::cli::Args, Given) {
             "--other" => given.other = listed(&arguments.value("--other")),
             "--library" => given.library = listed(&arguments.value("--library")),
             "--language" => {
-                given.java = match arguments.value("--language").as_str() {
-                    "java" => true,
-                    "typescript" => false,
+                given.language = match arguments.value("--language").as_str() {
+                    "java" => "java",
+                    "rust" => "rust",
+                    "typescript" => "typescript",
                     other => usage(&format!("unknown language {other}")),
                 }
             }
@@ -72,6 +73,17 @@ fn java_facts(project: &Path, files: Vec<String>, given: Given) -> (Facts, Vec<V
     })
 }
 
+fn rust_facts(project: &Path, files: Vec<String>, given: Given) -> (Facts, Vec<Value>) {
+    rust::calls::facts(&rust::calls::Request {
+        project,
+        files,
+        tests: given.tests,
+        entries: given.entries,
+        published: given.published,
+        other: given.other,
+    })
+}
+
 fn typescript_facts(project: &Path, files: Vec<String>, given: Given) -> (Facts, Vec<Value>) {
     let packages: Vec<Package> = given.packages.map_or_else(Vec::new, |file| {
         let request = crate::cli::args::read(&file);
@@ -86,10 +98,12 @@ pub fn run(args: &[String]) {
     let project = arguments.required(given.project.take(), "--project");
     let files = listed(&arguments.required(given.files.take(), "--files"));
     let project = std::path::absolute(&project).unwrap_or_else(|problem| usage(&format!("{project}: {problem}")));
-    let java = given.java;
-    let (facts, hand_backs) =
-        if java { java_facts(&project, files, given) } else { typescript_facts(&project, files, given) };
-    let language = if java { "java" } else { "typescript" };
+    let language = if given.language.is_empty() { "typescript" } else { given.language };
+    let (facts, hand_backs) = match language {
+        "java" => java_facts(&project, files, given),
+        "rust" => rust_facts(&project, files, given),
+        _ => typescript_facts(&project, files, given),
+    };
     let body = json!({ "language": language, "functions": facts.functions, "library": facts.library });
     let output = report::facts(PASS, hand_backs, body);
     crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));

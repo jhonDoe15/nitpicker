@@ -717,6 +717,7 @@
         "language": {
           "enum": [
             "java",
+            "rust",
             "typescript"
           ]
         },

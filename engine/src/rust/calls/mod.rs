@@ -1,0 +1,114 @@
+mod declared;
+mod macros;
+mod sites;
+mod uses;
+mod values;
+
+use crate::context::calls::Facts;
+use crate::engine::report::{Reason, fact_hand_back};
+use crate::engine::source::SourceFile;
+use crate::engine::{self, Language};
+use crate::rust::Rust;
+use crate::rust::test_modules::TestModules;
+use rayon::prelude::*;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+const PASS: &str = "call-sites";
+
+pub struct Request<'a> {
+    pub project: &'a Path,
+    pub files: Vec<String>,
+    pub tests: Vec<String>,
+    pub entries: Vec<String>,
+    pub published: Vec<String>,
+    pub other: Vec<String>,
+}
+
+pub struct Unit {
+    pub relative: String,
+    pub path: PathBuf,
+    pub module: Option<String>,
+    pub test: bool,
+}
+
+fn lossy(path: &Path) -> String {
+    String::from_utf8_lossy(&crate::cli::args::read_bytes(&path.to_string_lossy())).into_owned()
+}
+
+fn parse(path: &PathBuf) -> Option<SourceFile> {
+    engine::runner::parse(path, &Rust)
+        .filter(|file| engine::guard::within_limit(&file.tree))
+        .filter(|file| !Rust.broken(file))
+}
+
+fn module_of(path: &Path) -> Option<String> {
+    let name = crate::rust::crates::module_name(path)?;
+    let (Some(open), Some(close)) = (name.find('['), name.find(']')) else { return Some(name) };
+    Some(format!("{}{}", &name[..open], &name[close + 1..]))
+}
+
+fn units(request: &Request) -> Vec<Unit> {
+    let paths: Vec<PathBuf> = request.files.iter().map(|file| request.project.join(file)).collect();
+    let tested = TestModules::of(&paths);
+    let listed: HashSet<&str> = request.tests.iter().map(String::as_str).collect();
+    request
+        .files
+        .par_iter()
+        .zip(paths)
+        .map(|(relative, path)| Unit {
+            relative: relative.clone(),
+            module: module_of(&path),
+            test: listed.contains(relative.as_str()) || tested.holds(&path),
+            path,
+        })
+        .collect()
+}
+
+pub fn words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|letter: char| !(letter.is_alphanumeric() || letter == '_')).filter(|word| !word.is_empty())
+}
+
+pub fn facts(request: &Request) -> (Facts, Vec<serde_json::Value>) {
+    let units = units(request);
+    let read: Vec<Option<declared::Items>> = units
+        .par_iter()
+        .map(|unit| {
+            let found = || parse(&unit.path).map(|file| declared::of(request, unit, &file));
+            engine::guard::file(PASS, &unit.relative, found).ok().flatten()
+        })
+        .collect();
+    let mut lost: HashSet<usize> = read.iter().enumerate().filter(|(_, one)| one.is_none()).map(|(at, _)| at).collect();
+    let table = declared::table(read.into_iter().flatten().collect());
+    let walked: Vec<(usize, Option<sites::Found>)> = units
+        .par_iter()
+        .enumerate()
+        .filter(|(at, _)| !lost.contains(at))
+        .map(|(at, unit)| {
+            let found = || parse(&unit.path).map(|file| sites::of(unit, &file, &table));
+            (at, engine::guard::file(PASS, &unit.relative, found).ok().flatten())
+        })
+        .collect();
+    let mut found = Vec::new();
+    for (at, one) in walked {
+        match one {
+            Some(one) => found.push(one),
+            None => {
+                lost.insert(at);
+            }
+        }
+    }
+    let mut lost: Vec<usize> = lost.into_iter().collect();
+    lost.sort_unstable();
+    let mut mentioned: HashMap<String, &'static str> = HashMap::new();
+    for file in &request.other {
+        let text = lossy(&request.project.join(file));
+        mentioned.extend(words(&text).map(|word| (word.to_string(), "named in another file")));
+    }
+    for at in &lost {
+        let text = lossy(&units[*at].path);
+        mentioned.extend(words(&text).map(|word| (word.to_string(), "named by a file that was not read")));
+    }
+    let hand_backs = lost.iter().map(|at| fact_hand_back(&units[*at].relative, Reason::Unparsed, None)).collect();
+    (declared::link(table, found, &mentioned), hand_backs)
+}

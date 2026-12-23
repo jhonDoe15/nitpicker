@@ -661,12 +661,13 @@ defect, and their thresholds are explicit here.
 ## Engine call sites (`engine/src/context/calls/`)
 
 What every caller does around each call, for rules that judge an interface from all of its callers.
-`nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java]
-[--tests <list>] [--entries <list>]` reads TypeScript and JavaScript (the default) or Java (Rust follows, #4998).
+`nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java|rust]
+[--tests <list>] [--entries <list>]` reads TypeScript and JavaScript (the default), Java or Rust.
 `--files` must list every source file of the project: a caller in a file that is not listed cannot be seen.
 `--tests` lists the test files and `--entries` the files whose functions a framework or a tool calls by name. The output
 is the engine header with `handBacks`, then `language`, `functions` and `library`. TypeScript also takes `--packages`,
-the file the code model takes. Java is described under [Java call sites](#java-call-sites); the fields below are shared.
+the file the code model takes. See [Java call sites](#java-call-sites) and [Rust call sites](#rust-call-sites); the fields
+below are shared.
 
 - `functions`: function declarations and functions held by a variable. Methods of classes and objects are not listed.
   Each is `{ file, line, name, exported, params, returnType, asynchronous, incomplete, calls }`. `params` holds
@@ -729,6 +730,30 @@ listed neither in `--files` nor in `--other` are not seen.
 `evals/rule-proof/call-sites/oracle-java.mts <classes> <facts>` checks the answers against the invoke instructions of
 the compiled classes (compile with `-g`): every instruction that calls a method with a complete caller list must be one
 of its calls, and every listed call must have an instruction.
+
+### Rust call sites
+
+Rust takes `--published <list>` (files whose `pub` functions code outside the project may call) and `--other <list>`.
+Modules and `use` paths are read from the sources and `Cargo.toml`; nothing is compiled.
+
+- `functions`: free functions of modules. Methods and associated functions are not listed, and neither is a function
+  declared inside another function. `exported` is any `pub`, `asynchronous` an `async fn`, `catch` always `null`.
+- `uses`: a `?` is a `method` named `?`, followed by what happens to the value. A block's last expression takes the
+  block's use; in a function body it is `returned`.
+- `incomplete` reasons: `annotated` (any attribute but lint, `cfg`, `inline`, documentation and similar), `called from
+  outside Rust`, `called by a framework or tool` (`main` of a crate root and `--entries`), `published`, `its module is
+  not found`, `declared more than once`, `used as a value`, `named in a string` (in an attribute), `named in a macro`,
+  `named in another file`, `named by a file that was not read`, `a use of it does not resolve` and `only tests call
+  it`.
+- `library`: calls by path into crates outside the sources: `package` is the crate, `member` the rest of the path and
+  `constructs` a tuple struct or variant. Method calls are not listed.
+- Calls written in the arguments of the usual expression macros (`assert!`, `format!`, `vec!`, `matches!` and the
+  like) are read, with literal `args` only and `uses` `opaque`. A function named in another macro is incomplete.
+
+Known limits: code a procedural or declarative macro writes is not seen.
+
+`evals/rule-proof/call-sites/oracle-rust.mts <project> <facts> <lsif>` checks the answers against the references of
+`rust-analyzer lsif <project>`.
 
 ## Engine code model (`engine/src/context/`)
 
