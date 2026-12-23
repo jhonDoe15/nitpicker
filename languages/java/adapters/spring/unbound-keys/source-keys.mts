@@ -118,15 +118,11 @@ function readKeys(
   const open: string[] = [];
   for (const match of scan.matchAll(IDENTIFIER_READ)) {
     const presenceCheck = match[1] === 'containsProperty';
-    for (const { value, complete } of alternatives(argumentOf(text, match), constants)) {
-      if (complete && presenceCheck) {
-        presence.push(value);
-      } else if (complete) {
-        exact.push(value);
-      } else if (!presenceCheck && value.includes('.')) {
-        open.push(value);
-      }
-    }
+    const values = alternatives(argumentOf(text, match), constants);
+    const complete = values.filter((key) => key.complete).map(({ value }) => value);
+    const partial = values.filter((key) => !key.complete && key.value.includes('.'));
+    (presenceCheck ? presence : exact).push(...complete);
+    open.push(...(presenceCheck ? [] : partial.map(({ value }) => value)));
   }
   return { exact, open, presence };
 }

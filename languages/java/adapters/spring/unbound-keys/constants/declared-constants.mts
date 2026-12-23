@@ -19,10 +19,7 @@ const RESOLUTION_PASSES = 3;
 
 type Declaration = readonly [name: string, value: string];
 
-export function evaluated(
-  expression: string,
-  constants: ReadonlyMap<string, string>,
-): EvaluatedKey {
+function evaluated(expression: string, constants: ReadonlyMap<string, string>): EvaluatedKey {
   let value = '';
   for (const token of expression.split('+').map((part) => part.trim())) {
     const resolved =
@@ -87,7 +84,7 @@ export function declaredIn(
 ): Map<string, string> {
   const declarations = texts.flatMap(declarationsIn);
   let resolved = uniqueValues(declarations, inherited);
-  for (let pass = 1; pass < RESOLUTION_PASSES; pass += 1) {
+  for (const _pass of Array.from({ length: RESOLUTION_PASSES - 1 })) {
     resolved = uniqueValues(declarations, new Map([...inherited, ...resolved]));
   }
   return resolved;
