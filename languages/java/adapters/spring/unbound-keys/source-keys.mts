@@ -108,23 +108,33 @@ function argumentOf(text: string, match: RegExpExecArray): string {
   return text.slice(start, start + argument.length);
 }
 
+function readsOf(
+  match: RegExpExecArray,
+  text: string,
+  constants: ReadonlyMap<string, string>,
+): ReferenceKeys {
+  const presenceCheck = match[1] === 'containsProperty';
+  const values = alternatives(argumentOf(text, match), constants);
+  const complete = values.filter((key) => key.complete).map(({ value }) => value);
+  const partial = values.filter((key) => !key.complete && key.value.includes('.'));
+  return {
+    presence: presenceCheck ? complete : [],
+    exact: presenceCheck ? [] : complete,
+    open: presenceCheck ? [] : partial.map(({ value }) => value),
+  };
+}
+
 function readKeys(
   scan: string,
   text: string,
   constants: ReadonlyMap<string, string>,
 ): ReferenceKeys {
-  const presence: string[] = [];
-  const exact: string[] = [];
-  const open: string[] = [];
-  for (const match of scan.matchAll(IDENTIFIER_READ)) {
-    const presenceCheck = match[1] === 'containsProperty';
-    const values = alternatives(argumentOf(text, match), constants);
-    const complete = values.filter((key) => key.complete).map(({ value }) => value);
-    const partial = values.filter((key) => !key.complete && key.value.includes('.'));
-    (presenceCheck ? presence : exact).push(...complete);
-    open.push(...(presenceCheck ? [] : partial.map(({ value }) => value)));
-  }
-  return { exact, open, presence };
+  const reads = [...scan.matchAll(IDENTIFIER_READ)].map((match) => readsOf(match, text, constants));
+  return {
+    exact: reads.flatMap(({ exact }) => exact),
+    open: reads.flatMap(({ open }) => open),
+    presence: reads.flatMap(({ presence }) => presence),
+  };
 }
 
 function boundKeys(scan: string, text: string, constants: ReadonlyMap<string, string>): string[] {

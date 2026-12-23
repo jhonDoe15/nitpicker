@@ -23,6 +23,7 @@ const RETURN = /^\s*return(?![\w@])/u;
 const WRAPPER = /^\s*(?:return\s+)?\w+(?:\s*\([^{}]*\))?\s*\{/u;
 const CONTINUED_BEFORE = /(?:[-=(,.&|+*/%?:<[]|->)\s*$/u;
 const CONTINUED_AFTER = /^\s*(?:[.?:)\]}+&|={-]|as\s|should[A-Z])/u;
+const MARKS = /[()[\]{};\n]/gu;
 const OPENERS = new Set(['(', '[', '{']);
 const CLOSERS = new Set([')', ']', '}']);
 
@@ -30,8 +31,9 @@ function statementsIn(code: string, { start, end }: Span): Span[] {
   const found: Span[] = [];
   let depth = 0;
   let from = start;
-  for (const [index, char] of [...code.slice(start, end)].entries()) {
-    const at = start + index;
+  for (const mark of code.slice(start, end).matchAll(MARKS)) {
+    const at = start + mark.index;
+    const [char] = mark;
     depth += OPENERS.has(char) ? 1 : 0;
     depth -= CLOSERS.has(char) ? 1 : 0;
     const breaks =

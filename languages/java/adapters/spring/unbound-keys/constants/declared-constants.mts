@@ -9,13 +9,12 @@ const CONSTANT_DECLARATION = new RegExp(
     String.raw`(?::\s*String\s*)?=\s*${VALUE}`,
   'gu',
 );
-const INTERFACE_HEAD = /(?<![\w.])interface\s+\w+[^;{()]*\{/gu;
+const INTERFACE_HEAD = /(?<![\w.])interface\s+\w[^;{()]*\{/gu;
 const INTERFACE_FIELD = new RegExp(
   String.raw`(?<![\w.]\s*)\bString\s+([A-Z][A-Z\d_]*)\s*=\s*${VALUE}`,
   'gu',
 );
 const TERNARY = /^[^?]+\?([^?:]+):([^?:]+)$/u;
-const RESOLUTION_PASSES = 3;
 
 type Declaration = readonly [name: string, value: string];
 
@@ -83,9 +82,8 @@ export function declaredIn(
   inherited: ReadonlyMap<string, string> = new Map(),
 ): Map<string, string> {
   const declarations = texts.flatMap(declarationsIn);
-  let resolved = uniqueValues(declarations, inherited);
-  for (const _pass of Array.from({ length: RESOLUTION_PASSES - 1 })) {
-    resolved = uniqueValues(declarations, new Map([...inherited, ...resolved]));
+  function refined(known: ReadonlyMap<string, string>): Map<string, string> {
+    return uniqueValues(declarations, new Map([...inherited, ...known]));
   }
-  return resolved;
+  return refined(refined(refined(new Map())));
 }

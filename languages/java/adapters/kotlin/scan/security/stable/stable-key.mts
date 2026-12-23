@@ -3,8 +3,9 @@ import type { Scanned } from '../../typed/scan-shapes.mts';
 import type { Span } from '../../typed/rule-shapes.mts';
 
 const FUNCTION_HEAD = /\bfun\s+(?:<[^>]*>\s*)?(?:[\w<>?]+\.)?(\w+)\s*\(/g;
-const CLASS_HEAD = /\b(?:class|object|interface)\s+(\w+)[^{}\n]*\{/g;
-const BODY_START = /^\)?\s*(?::\s*[\w.<>?, ]+?)?\s*([{=])/;
+const CLASS_HEAD = /\b(?:class|object|interface)\s+(\w+)/g;
+const RETURN_TYPE = /^:[\w.<>?, \t]*/;
+const BRACKETS_AND_LINES = /[()[\]{}\n]/g;
 const CONTINUED_BEFORE = /(?:[-=(,.&|+*/%?:<]|->)\s*$/;
 const CONTINUED_AFTER = /^\s*(?:[.?:+&|]|as\s)/;
 const STABLE_NAME = /cache_?key|shard|partition|bucket|dedup|stable_?id/i;
@@ -18,23 +19,21 @@ const SECRET_WORD = new RegExp(
   'i',
 );
 
-interface Declared extends Span {
-  readonly name: string;
-}
+type Declared = Span & { readonly name: string };
 
 function expressionEnd(code: string, from: number): number {
   let depth = 0;
-  let seen = false;
-  for (const [index, char] of [...code.slice(from)].entries()) {
-    const at = from + index;
+  for (const mark of code.slice(from).matchAll(BRACKETS_AND_LINES)) {
+    const at = from + mark.index;
+    const [char] = mark;
     depth += '([{'.includes(char) ? 1 : 0;
     depth -= ')]}'.includes(char) ? 1 : 0;
-    seen ||= char.trim() !== '';
+    const before = code.slice(from, at);
     const breaks =
       char === '\n' &&
-      seen &&
       depth === 0 &&
-      !CONTINUED_BEFORE.test(code.slice(from, at)) &&
+      before.trim() !== '' &&
+      !CONTINUED_BEFORE.test(before) &&
       !CONTINUED_AFTER.test(code.slice(at + 1));
     if (breaks || depth < 0) {
       return at;
@@ -43,15 +42,20 @@ function expressionEnd(code: string, from: number): number {
   return code.length;
 }
 
+function bodyOpen(code: string, params: number): number {
+  const rest = code.slice(params + 1).trimStart();
+  const returnType = RETURN_TYPE.exec(rest)?.[0] ?? '';
+  return code.length - rest.slice(returnType.length).trimStart().length;
+}
+
 function functionsIn(code: string): Declared[] {
   return [...code.matchAll(FUNCTION_HEAD)].flatMap((head) => {
-    const params = closingIndex(code, head.index + head[0].length - 1);
-    const body = BODY_START.exec(code.slice(params));
-    if (body === null) {
+    const open = bodyOpen(code, closingIndex(code, head.index + head[0].length - 1));
+    const opener = code[open];
+    if (opener !== '{' && opener !== '=') {
       return [];
     }
-    const open = params + body[0].length - 1;
-    const end = body[1] === '{' ? closingIndex(code, open) : expressionEnd(code, open + 1);
+    const end = opener === '{' ? closingIndex(code, open) : expressionEnd(code, open + 1);
     return [{ name: head[1] ?? '', start: head.index, end }];
   });
 }
@@ -59,8 +63,9 @@ function functionsIn(code: string): Declared[] {
 function classNamesAround(code: string, offset: number): string[] {
   return [...code.matchAll(CLASS_HEAD)]
     .filter((head) => {
-      const open = head.index + head[0].length - 1;
-      return open < offset && offset < closingIndex(code, open);
+      const open = code.indexOf('{', head.index);
+      const opens = open >= 0 && !code.slice(head.index, open).includes('\n');
+      return opens && open < offset && offset < closingIndex(code, open);
     })
     .map((head) => head[1] ?? '');
 }
@@ -80,7 +85,7 @@ export function derivesStableKey(scanned: Scanned, offset: number): boolean {
   if (around === undefined) {
     return false;
   }
-  if (!STABLE_NAME.test(around.name) && !namesUuid(code, offset)) {
+  if (!(STABLE_NAME.test(around.name) || namesUuid(code, offset))) {
     return false;
   }
   const text = source.slice(around.start, around.end + 1);

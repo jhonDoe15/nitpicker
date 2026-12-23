@@ -1,5 +1,5 @@
 import type { Span, TestScanned } from '../../../typed/discovery-types.mts';
-import { enclosingOpen } from '../../../../../scan/kotlin-brackets.mts';
+import { closingIndex, enclosingOpen } from '../../../../../scan/kotlin-brackets.mts';
 import { closeOf, escapeRegExp, trimmedEnd } from '../../../discovery/text-scan.mts';
 import { groupOf } from '../../../typed/indexing.mts';
 
@@ -31,9 +31,8 @@ const ASSERTED = /^(?:\w+\.)*assertThat\w*\s*(?:<[^<>]*>\s*)?\((.+)\)$/su;
 const ASSERT_THAT = /(?<![\w.])assertThat\w*\s*(?:<[^<>]*>\s*)?\(/u;
 const BINDING = /^\s*va[lr]\s+(\w+)\b[^=]*=/u;
 const LOOP = /(?<![\w.])for\s*\(\s*(\w+)\s+in\s([^)]*)/u;
-const LAMBDA_PARAMETERS = /\{\s*([\w\s,:<>?.()]*?)->/gu;
+const LAMBDA_PARAMETERS = /\{([\w\s,:<>?.()]*)->/gu;
 const CALL_OPEN = /[(,]$/u;
-const DERIVATION_HOPS = 2;
 
 export function assertedSubject(receiver: string): string | undefined {
   return ASSERTED.exec(receiver)?.[1];
@@ -44,14 +43,7 @@ function linksAfterAssertThat(code: string): string | undefined {
   if (head === null) {
     return undefined;
   }
-  let depth = 1;
-  let at = head.index + head[0].length;
-  while (at < code.length && depth > 0) {
-    depth += code[at] === '(' ? 1 : 0;
-    depth -= code[at] === ')' ? 1 : 0;
-    at += 1;
-  }
-  return code.slice(at).trimStart();
+  return code.slice(closingIndex(code, head.index + head[0].length - 1) + 1).trimStart();
 }
 
 export function chainedExactly(receiver: string): boolean {
@@ -120,15 +112,15 @@ function bindingOf(line: string): readonly [name: string, value: string] | undef
   return loop === null ? undefined : [groupOf(loop, 1), groupOf(loop, 2)];
 }
 
+function widened(names: string[], bindings: (readonly [string, string])[]): string[] {
+  const uses = names.map(wordOf);
+  const derived = bindings.filter(([, value]) => uses.some((use) => use.test(value)));
+  return [...new Set([...names, ...derived.map(([name]) => name)])];
+}
+
 function derivedNames(lines: string[], root: string): string[] {
   const bindings = lines.map(bindingOf).filter((binding) => binding !== undefined);
-  let names = new Set([root]);
-  for (const _hop of Array.from({ length: DERIVATION_HOPS })) {
-    const uses = [...names].map(wordOf);
-    const derived = bindings.filter(([, value]) => uses.some((use) => use.test(value)));
-    names = new Set([...names, ...derived.map(([name]) => name)]);
-  }
-  return [...names];
+  return widened(widened([root], bindings), bindings);
 }
 
 export function exactlyCheckedLater(

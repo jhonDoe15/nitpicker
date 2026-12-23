@@ -252,6 +252,18 @@ class FakedTest {
         service.create(now)
         assertEquals(now, service.created())
     }
+
+    private fun current() = Instant.now()
+
+    private fun today(): LocalDate {
+        return LocalDate.now()
+    }
+
+    @Test
+    fun destructured() {
+        val (stamp, count) = Pair(Instant.now(), 1)
+        assertEquals(stamp, order.created)
+    }
 }
 `;
 
@@ -261,6 +273,9 @@ class FakedTest {
       'CompareTest.compares@21',
       'CompareTest.compares@22',
       'CompareTest.wrapped@27',
+      'CompareTest.current@32',
+      'CompareTest.today@35',
+      'CompareTest.destructured@40',
     ]);
   });
 
@@ -291,24 +306,5 @@ class FakedTest {
       'AgeTest.constants@16',
       'AgeTest.users@22',
     ]);
-  });
-
-  it('reports a helper that returns the clock and a destructured read that is compared', () => {
-    const text = `${HEAD}class HelperTest {
-    private fun current() = Instant.now()
-
-    private fun today(): LocalDate {
-        return LocalDate.now()
-    }
-
-    @Test
-    fun compares() {
-        val (stamp, count) = Pair(Instant.now(), 1)
-        assertEquals(stamp, order.created)
-    }
-}
-`;
-
-    expect(reads(text)).toHaveLength(3);
   });
 });

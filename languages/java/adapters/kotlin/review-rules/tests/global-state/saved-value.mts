@@ -4,7 +4,7 @@ import { closeOf, escapeRegExp } from '../discovery/text-scan.mts';
 import { familyOf, memberFamily, stateChanges } from './state-changes.mts';
 import { functionAround } from './state-restores.mts';
 
-const SAVED_ARGUMENT = /(?:^|,)\s*([a-z_]\w*)\s*(?:!!)?\s*$/u;
+const SAVED_ARGUMENT = /(?:^|,)\s*([a-z_]\w*)(?:\s*!!)?\s*$/u;
 const PROPERTY_FAMILY = 'System.property';
 
 function argumentsOf(scanned: TestScanned, { offset }: Access): string {
@@ -43,8 +43,9 @@ export function putsBackSaved(scanned: TestScanned, change: Access): boolean {
   if (`${type}.${memberFamily(type, read)}` !== family) {
     return false;
   }
-  const sameKey = (arguments_: string) =>
-    family !== PROPERTY_FAMILY || firstArgument(arguments_) === firstArgument(key);
+  function sameKey(passed: string): boolean {
+    return family !== PROPERTY_FAMILY || firstArgument(passed) === firstArgument(key);
+  }
   return (
     sameKey(written) &&
     stateChanges(scanned).some(
