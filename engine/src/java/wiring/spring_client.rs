@@ -165,6 +165,7 @@ impl FileRule for HttpClientWithoutBootBuilder {
         if !super::in_main(project, &file.path)
             || !["RestClient", "WebClient", "RestTemplate"].iter().any(|name| file.text.contains(name))
             || !INSTRUMENTED.iter().any(|name| project.index.seen(name))
+            || INSTRUMENTS_BEANS.iter().any(|name| project.index.seen(name))
             || HANDLED.iter().any(|word| file.text.contains(word))
         {
             return;

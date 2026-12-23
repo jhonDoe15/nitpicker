@@ -147,8 +147,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   code sets is also removed somewhere in main code: `remove()` in a `finally` around the work, or in
   `afterCompletion` of the interceptor that set it. A per-thread cache is `ThreadLocal.withInitial` with no `set`
   (`pmd/ThreadLocalNeverRemoved`).
-- In a Spring Boot application with Actuator or tracing, build HTTP clients from the injected `RestClient.Builder`,
-  `WebClient.Builder` or `RestTemplateBuilder`, so their calls are measured and traced
+- In a Spring Boot application with Actuator or tracing, build an HTTP client with its own timeouts from the injected
+  `RestClient.Builder`, `WebClient.Builder` or `RestTemplateBuilder`, so its calls are still measured and traced
   (`pmd/HttpClientWithoutBootBuilder`).
 - A class that is given a clock, random source, executor, HTTP client or JSON mapper uses that one in every instance
   method, not `System.currentTimeMillis()`, `new Date()`, `Math.random()`, the common pool or a new client, so a fake
