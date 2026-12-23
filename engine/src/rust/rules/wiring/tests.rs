@@ -64,6 +64,26 @@ fn a_cutoff_by_a_declared_length_of_time_is_not_timing() {
 }
 
 #[test]
+fn look_alikes_are_left_alone() {
+    let other_client = "use reqwest::Client as Http;\nuse aws_sdk_s3::Client;\npub struct A { raw: reqwest::Client }\nimpl A {\n    fn new(raw: reqwest::Client) -> Self {\n        A { raw }\n    }\n    fn s3(&self) {\n        Client::new();\n    }\n    fn renew(&mut self) {\n        self.raw = reqwest::Client::new();\n    }\n}\n";
+    let other_module = "mod a {\n    pub struct S { clock: Arc<dyn Clock> }\n    impl S {}\n}\nmod b {\n    pub struct S;\n    impl S {\n        fn at(&self) {\n            Utc::now();\n        }\n    }\n}\n";
+    let ticks = "pub struct A<C: LogicalClock> { clock: C }\nimpl<C> A<C> {\n    fn at(&self) {\n        SystemTime::now();\n    }\n}\n";
+    let monotonic = "use governor::clock::Clock;\npub struct A<C: Clock> { clock: C }\nimpl<C> A<C> {\n    fn at(&self) {\n        Utc::now();\n    }\n}\n";
+    let kept = "pub struct A { clock: Arc<dyn Clock>, started: SystemTime }\nimpl A {\n    fn begin(&mut self) {\n        self.started = SystemTime::now();\n    }\n    fn took(&self) {\n        self.started.elapsed();\n    }\n}\n";
+    let millis = "pub struct A { clock: Arc<dyn Clock> }\nimpl A {\n    fn took(&self) {\n        let start = Utc::now().timestamp_millis();\n        let end = Utc::now().timestamp_millis();\n        record(end - start);\n    }\n}\n";
+    let nested = "pub struct A { clock: Arc<dyn Clock> }\nimpl A {\n    fn run(&self) {\n        fn stamp() {\n            Utc::now();\n        }\n    }\n}\n";
+    for text in [other_client, other_module, ticks, monotonic, kept, millis, nested] {
+        assert_eq!(lines(&BypassedCollaborator, "src/a.rs", text), Vec::<usize>::new(), "{text}");
+    }
+}
+
+#[test]
+fn a_borrowed_clock_counts_and_a_unix_timestamp_is_not_timing() {
+    let text = "pub struct A<'a> { clock: &'a dyn Clock }\nimpl A<'_> {\n    fn at(&self) {\n        SystemTime::now().duration_since(UNIX_EPOCH);\n    }\n}\n";
+    assert_eq!(lines(&BypassedCollaborator, "src/a.rs", text), vec![4]);
+}
+
+#[test]
 fn test_code_is_left_alone() {
     let text = format!("#[cfg(test)]\nmod tests {{\n{SERVICE}}}\n");
     assert_eq!(lines(&BypassedCollaborator, "src/a.rs", &text), Vec::<usize>::new());

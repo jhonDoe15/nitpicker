@@ -25,6 +25,13 @@
           "lines": [522, 522]
         }
       ]
+    },
+    {
+      "name": "nl-wallet-provider-service",
+      "kind": "sample",
+      "repo": "https://github.com/MinBZK/nl-wallet",
+      "commit": "fe6eee57255e1bec5fb4082454d211be255d5c9c",
+      "files": ["wallet_core/wallet_provider/service/src"]
     }
   ]
 }
