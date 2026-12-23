@@ -54,7 +54,7 @@ mod retries;
 mod rows;
 mod rules;
 pub mod scopes;
-mod starts;
+pub(crate) mod starts;
 mod writes;
 
 use build::Build;

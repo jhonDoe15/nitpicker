@@ -78,7 +78,7 @@ fn a_returned_handle_is_the_callers_to_wait_for() {
 
 #[test]
 fn handles_made_in_a_function_object_are_waited_for_where_it_is_made() {
-    one("Service.fanOutKept", "async", "mailPool", false);
+    one("Service.fanOutKept", "async", "mailPool", true);
 }
 
 #[test]
@@ -95,4 +95,46 @@ fn what_cannot_be_shown_to_still_run_is_left_out() {
 #[test]
 fn the_rows_appear_only_when_asked_for() {
     assert!(run("effects-starts-off", &[]).is_empty());
+}
+
+fn vias(method: &str) -> Vec<String> {
+    let mut found: Vec<String> = starts(method).into_iter().map(|(via, ..)| via).collect();
+    found.sort();
+    found.dedup();
+    found
+}
+
+#[test]
+fn a_function_object_no_known_runner_takes_and_a_call_past_the_proxy_start_nothing() {
+    let quiet = ["returned", "mapped", "unused", "local", "anonymous", "plainObject", "sameThread"];
+    for method in quiet.map(|name| format!("Shapes.{name}")) {
+        assert!(starts(&method).is_empty(), "{method}: {:?}", starts(&method));
+    }
+    assert_eq!(vias("Shapes.alias"), ["executor"]);
+    assert_eq!(vias("Shapes.injected"), ["async"]);
+}
+
+#[test]
+fn work_waited_for_through_helpers_and_handles_is_marked_and_left_out() {
+    for method in ["helperLatched", "awaited", "passedOn", "manyJoined", "composedJoined"] {
+        let found: Vec<_> = starts(&format!("Shapes.{method}"));
+        assert!(found.is_empty(), "{method}: {found:?}");
+    }
+    let all = run("effects-starts-all", &["--debug", "effects-starts=all"]);
+    for method in ["helperLatched", "awaited", "passedOn", "manyJoined", "composedJoined"] {
+        let name = format!("Shapes.{method}");
+        assert!(all.iter().any(|row| row["method"] == name.as_str() && row["waited"] == true), "{method}");
+    }
+}
+
+#[test]
+fn references_interfaces_and_named_tasks_are_starts() {
+    assert_eq!(vias("Shapes.allButNotWaited"), ["async"]);
+    assert_eq!(vias("Shapes.references"), ["async"]);
+    assert_eq!(vias("Shapes.poolReference"), ["executor"]);
+    assert_eq!(vias("Shapes.springSubmit"), ["executor"]);
+    assert_eq!(vias("Shapes.interfaceAnnotated"), ["async"]);
+    assert_eq!(vias("Shapes.everyImplementation"), ["executor"]);
+    let task = rows().iter().find(|row| row["method"] == "Shapes.namedTask").expect("row")["task"].clone();
+    assert_eq!(task, "p/Job.run()V");
 }
