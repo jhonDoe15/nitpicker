@@ -5,6 +5,7 @@ use super::code::{self, Code};
 use super::pool::{Const, Malformed, Pool, Read};
 use std::sync::Arc;
 
+pub const ACC_ENUM: u32 = 0x4000;
 pub const ACC_STATIC: u32 = 0x0008;
 pub const ACC_NATIVE: u32 = 0x0100;
 pub const ACC_ABSTRACT: u32 = 0x0400;
