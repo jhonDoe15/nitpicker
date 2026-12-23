@@ -253,7 +253,9 @@ analyzers stay under it on their own: when a very large module produces more tha
 findings of their largest rules, report the rest, and add one `output-limit` tool error that names the
 rules and counts that were left out.
 
-**Fix.** The message ends with the process's own output; start there. For an out-of-memory kill, give the
+**Fix.** The message ends with the process's own output; start there. A run plans for the memory
+that is available when it starts, so memory taken later by another program is not counted: close it,
+or lower the number of analyzers at once. For an out-of-memory kill, give the
 job more memory or run fewer analyzers at once with `NITPICKER_MAX_PARALLEL`. When two or more analyzers
 of one run are killed with `SIGKILL`, the run adds one `memory` tool error that names them and gives the
 measured peak and the limit (from the cgroup's `memory.peak` and `memory.max`, or `memory.max_usage_in_bytes`

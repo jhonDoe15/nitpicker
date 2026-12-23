@@ -4978,8 +4978,11 @@ npx nitpicker aggregate --input-root shards --shard-count 3
   project's own, the folders its `tsconfig.json` reaches through path mappings and project
   references, and the installed workspace packages it depends on (only the runtime and peer
   dependencies of those packages). One starts only when its estimate
-  fits in 90% of the memory beside the ones already running (one whose estimate is larger than that
-  runs alone), so a large project runs fewer of them at once instead of running out of memory. When
+  fits in the run's budget beside the ones already running: 90% of the memory, lowered to what is
+  available when the run starts if other programs hold some of it (another run, an IDE, a dev
+  server), and never below half of that 90%. Available memory is read on Linux (inside the container's
+  limit) and Windows; macOS keeps the full budget. One whose estimate is larger than the budget
+  runs alone, so a large project runs fewer of them at once instead of running out of memory. When
   `--all` checks several workspace projects at once, they share that one budget. An analyzer whose
   estimate is larger than the shared heap gets a heap of its estimate, up to three quarters of the
   memory, so one that runs alone can use the machine. A light analyzer runs in a shared Node host
