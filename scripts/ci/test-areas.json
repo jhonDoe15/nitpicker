@@ -27,6 +27,12 @@
       "reason": "The eval tests run the scenarios without naming each one."
     },
     {
+      "id": "rule-proofs",
+      "paths": ["evals/rule-proof/**"],
+      "tests": ["scripts/rule-proof/**/*.test.*"],
+      "reason": "Cases and probes of the rule proofs, run by hand with npm run proof; the manifest test reads every proof.json and judgements.json."
+    },
+    {
       "id": "maintainer-tools",
       "paths": [
         ".github/dependabot.yml",

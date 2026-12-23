@@ -1,5 +1,12 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { judgementsOf, proofOf } from '../manifest.mts';
+import { judgementsOf, proofOf, readProof } from '../manifest.mts';
+
+const PROOFS = path.resolve(import.meta.dirname, '../../../evals/rule-proof');
+const FOLDERS = readdirSync(PROOFS, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
 
 const CASE = {
   name: 'one',
@@ -35,5 +42,16 @@ describe('proof manifest', () => {
 
   it('wants a reason for every judgement', () => {
     expect(() => judgementsOf('{"k": {"verdict": "true"}}')).toThrow('no reason');
+  });
+});
+
+describe('committed rule proofs', () => {
+  it.each(FOLDERS)('%s reads', (name) => {
+    const folder = `${PROOFS}${path.sep}${name}`;
+    const judgements = `${folder}${path.sep}judgements.json`;
+    expect(readProof(folder).cases.length).toBeGreaterThan(0);
+    expect(() =>
+      existsSync(judgements) ? judgementsOf(readFileSync(judgements, 'utf8')) : {},
+    ).not.toThrow();
   });
 });
