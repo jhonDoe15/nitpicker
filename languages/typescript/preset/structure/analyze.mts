@@ -23,15 +23,12 @@ import type {
   AnalysisClass,
   AnalysisFunction,
   FunctionMetrics,
-  Distribution,
-  Measured,
-  Metric,
   ProductionAnalysis,
-  Ranked,
   SourceAnalysis,
   UnparsedSource,
   WalkStep,
 } from './typed/analysis-types.mts';
+import { type Collected, productionAnalysis } from './units/production-summary.mts';
 import { appendAll, largest } from '../../../../shared/lists/lists.mts';
 import { blockingParseDiagnostics } from '../syntax/diagnostics/legacy-scripts.mts';
 import { type EngineMetrics, engineMetrics } from './engine/engine-metrics.mts';
@@ -173,35 +170,6 @@ function productionFiles(root: string, displayRoot: string, layout: StructureLay
     .sort();
 }
 
-function percentile(values: readonly number[], fraction: number): number | undefined {
-  if (values.length === 0) {
-    return undefined;
-  }
-  const sorted = [...values].sort((left, right) => left - right);
-  return sorted[Math.ceil(fraction * sorted.length) - 1];
-}
-
-function distribution(entries: readonly Measured[], property: Metric): Distribution {
-  const values = entries.map((entry) => entry[property] ?? 0);
-  return {
-    p50: percentile(values, 0.5),
-    p90: percentile(values, 0.9),
-    p95: percentile(values, 0.95),
-    max: values.length === 0 ? undefined : largest(values),
-  };
-}
-
-function rank<Entry extends Ranked>(entries: readonly Entry[], property: Metric): Entry[] {
-  return [...entries]
-    .sort(
-      (left, right) =>
-        (right[property] ?? 0) - (left[property] ?? 0) ||
-        left.source.localeCompare(right.source) ||
-        (left.function ?? left.class ?? '').localeCompare(right.function ?? right.class ?? ''),
-    )
-    .slice(0, 20);
-}
-
 function analyzeParsableSource(source: string, filename: string): SourceAnalysis | UnparsedSource {
   try {
     return analyzeSource(source, filename);
@@ -211,47 +179,6 @@ function analyzeParsableSource(source: string, filename: string): SourceAnalysis
     }
     throw error;
   }
-}
-
-const LINES = 'lines';
-
-type Collected = {
-  readonly files: number;
-  readonly lines: number;
-  readonly functions: AnalysisFunction[];
-  readonly classes: AnalysisClass[];
-  readonly unparsed: UnparsedSource[];
-};
-
-function productionAnalysis({
-  files,
-  lines,
-  functions,
-  classes,
-  unparsed,
-}: Collected): ProductionAnalysis {
-  return {
-    summary: { files, lines, functions: functions.length, classes: classes.length },
-    distributions: {
-      functionLines: distribution(functions, LINES),
-      functionStatements: distribution(functions, 'statements'),
-      functionControlNesting: distribution(functions, 'maxControlNesting'),
-      functionParameters: distribution(functions, 'parameters'),
-      classLines: distribution(classes, LINES),
-      classMembers: distribution(classes, 'members'),
-    },
-    rankings: {
-      functionLines: rank(functions, LINES),
-      functionStatements: rank(functions, 'statements'),
-      functionControlNesting: rank(functions, 'maxControlNesting'),
-      functionParameters: rank(functions, 'parameters'),
-      classLines: rank(classes, LINES),
-      classMembers: rank(classes, 'members'),
-    },
-    functions,
-    classes,
-    unparsed,
-  };
 }
 
 function listedProductionFiles(
@@ -268,7 +195,7 @@ function listedProductionFiles(
 function analyzedFiles(
   files: readonly { readonly path: string; readonly display: string }[],
   engine: EngineMetrics | undefined,
-): Parameters<typeof productionAnalysis>[0] {
+): Collected {
   const functions: AnalysisFunction[] = [];
   const classes: AnalysisClass[] = [];
   const unparsed: UnparsedSource[] = [];

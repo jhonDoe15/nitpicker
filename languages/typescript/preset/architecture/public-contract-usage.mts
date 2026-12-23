@@ -4,6 +4,7 @@ import { type UnusedMethod, engineUnusedMethods } from './typed/contract-engine.
 import { depthFirst, syntaxChildren } from './typed/syntax-views.mts';
 import { accessedSymbol, type SymbolLookup } from './contract-usage/accessed-symbol.mts';
 import { withoutPackageApi } from './contract-usage/package-entries.mts';
+import { parsedConfig } from './contract-usage/parsed-config.mts';
 import { isOwnMember } from './contract-usage/library-members.mts';
 import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -239,22 +240,6 @@ export function findUnusedPublicContractMethods(
   return unusedMethods(contracts, sourceRoot).sort((left, right) =>
     JSON.stringify(left).localeCompare(JSON.stringify(right)),
   );
-}
-
-function parsedConfig(absoluteConfig: string): TypeScript.ParsedCommandLine {
-  const config = ts.readConfigFile(absoluteConfig, (fileName) => ts.sys.readFile(fileName));
-  if (config.error) {
-    throw new Error(ts.flattenDiagnosticMessageText(config.error.messageText, '\n'));
-  }
-  const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, path.dirname(absoluteConfig));
-  if (parsed.errors.length > 0) {
-    throw new Error(
-      parsed.errors
-        .map((error) => ts.flattenDiagnosticMessageText(error.messageText, '\n'))
-        .join('\n'),
-    );
-  }
-  return parsed;
 }
 
 function nodeUnusedMethods(
