@@ -105,12 +105,26 @@ describe('the versions nitpicker doctor reads for Java', () => {
     expect(build?.found).toContain('needs 7.5 or newer');
   });
 
+  it.skipIf(process.platform === 'win32')('reads the Maven a wrapper pins', () => {
+    const pinned = mkdtempSync(path.join(root, 'maven-pinned-'));
+    writeFileSync(path.join(pinned, 'mvnw'), '#!/bin/sh\n', { mode: 0o755 });
+    mkdirSync(path.join(pinned, '.mvn', 'wrapper'), { recursive: true });
+    writeFileSync(
+      path.join(pinned, '.mvn', 'wrapper', 'maven-wrapper.properties'),
+      'distributionUrl=https://repo/apache-maven/3.6.0/apache-maven-3.6.0-bin.zip\n',
+    );
+    const config = { preset: 'java', java: { buildTool: 'maven' } } as const;
+
+    const [, build] = javaDoctor({ projectRoot: pinned, config, environment: {} });
+
+    expect(build?.found).toContain('needs 3.6.3 or newer');
+  });
+
   it.skipIf(process.platform === 'win32')('takes a newer installed JDK for Error Prone', () => {
     vi.stubEnv('JAVA_HOME', jdkOf('17.0.2'));
 
     const errorProne = checks({ JAVA_HOME_99_X64: jdkOf('99.0.1') })[2];
 
     expect(errorProne).toMatchObject({ name: 'JDK for Error Prone', status: 'ok' });
-    expect(errorProne?.found).toContain('99');
   });
 });

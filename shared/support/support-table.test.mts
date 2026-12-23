@@ -39,7 +39,9 @@ describe('the table of supported versions', () => {
 
   it.each([
     ['gradle', 'languages/java/gradle/tasks/tool-host.gradle', "version('7.5')"],
-    ['jdkForErrorProne', 'languages/java/gradle/errorprone/error-prone.gradle', 'JDK 21 or newer'],
+    ['jdkForErrorProne', 'languages/java/gradle/errorprone/error-prone.gradle', 'wanted < 21)'],
+    ['jdkForErrorProne', 'languages/java/gradle/tasks/tool-jdk.gradle', 'minimumToolJdk = 21'],
+    ['go', 'languages/go/lint/go.mod', 'go 1.27'],
     ['python', 'languages/python/adapters/dependencies/distribution-scan.py', 'MINIMUM = (3, 10)'],
     ['python', 'languages/python/fix/source/script/fix_edits.py', 'MINIMUM_PYTHON = (3, 10)'],
     ['python', 'languages/python/rules/nitpicker_rules.py', 'MINIMUM_PYTHON = (3, 10)'],
@@ -57,7 +59,7 @@ describe('the table of supported versions', () => {
       readonly jobs: Readonly<Record<string, unknown>>;
     };
     expect(versionDifference(row.ci.version, row.floor)).toBeGreaterThanOrEqual(0);
-    expect(row.ci.version.startsWith(row.floor)).toBe(true);
+    expect(`${row.ci.version}.`.startsWith(`${row.floor}.`)).toBe(true);
     expect(JSON.stringify(workflow.jobs[row.ci.job])).toContain(row.ci.version);
   });
 });

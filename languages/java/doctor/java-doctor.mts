@@ -13,6 +13,7 @@ import { detectJavaBuild } from '../catalog/java-build.mts';
 import { featureJdks, installedJdks, projectJava } from '../maven/jdk/jdk-probe.mts';
 import { mavenTarget, pinnedMavenVersion } from '../maven/maven-command.mts';
 import { gradleTarget, pinnedGradleVersion } from '../adapters/gradle-wrapper/gradle-command.mts';
+import { floorOf } from '../../../shared/support/versions.mts';
 
 const BUILD_TOOLS = {
   maven: {
@@ -35,11 +36,19 @@ type BuildTool = keyof typeof BUILD_TOOLS;
 
 function errorProneCheck(environment: DoctorProject['environment']): DoctorCheck {
   return checked('JDK for Error Prone', 'JAVA_HOME', () => {
-    const { java, feature } = projectJava(spawnSync);
-    const newest = featureJdks(installedJdks({ spawn: spawnSync, environment }))
-      .concat({ java, feature })
-      .reduce((left, right) => (right.feature > left.feature ? right : left));
-    return versionFound('jdkForErrorProne', { version: String(newest.feature), at: newest.java });
+    const project = projectJava(spawnSync);
+    const floor = Number(floorOf('jdkForErrorProne'));
+    const [lowest] = [project, ...featureJdks(installedJdks({ spawn: spawnSync, environment }))]
+      .filter(({ feature }) => feature >= floor)
+      .toSorted((left, right) => left.feature - right.feature);
+    if (lowest !== undefined) {
+      return ok(`${String(lowest.feature)} (${lowest.java})`);
+    }
+    const found = versionFound('jdkForErrorProne', {
+      version: String(project.feature),
+      at: project.java,
+    });
+    return { ...found, found: `${found.found}, unless a Gradle toolchain provides one` };
   });
 }
 

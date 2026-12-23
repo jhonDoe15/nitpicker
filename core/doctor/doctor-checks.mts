@@ -42,9 +42,12 @@ export function startedTool(
   return checked(name, undefined, () => whenStarts(file, ok(`${file} starts`), args, options));
 }
 
-export type Detected = { readonly version: string; readonly at: string };
+export type Detected = { readonly version: string | undefined; readonly at: string };
 
 export function versionFound(id: SupportId, { version, at }: Detected): Found {
+  if (version === undefined) {
+    return ok(`${at} starts; it reports no version nitpicker can read`);
+  }
   if (meetsFloor(id, version)) {
     return ok(`${version} (${at})`);
   }
@@ -66,7 +69,7 @@ type VersionCommand = {
 export function reportedVersion(
   file: string,
   { args, pattern, shell = false, cwd, environment }: VersionCommand,
-): string {
+): string | undefined {
   const { error, status, stdout, stderr } = spawnSync(file, [...args], {
     shell,
     cwd,
@@ -78,9 +81,5 @@ export function reportedVersion(
     const reason = error?.message ?? (stderr.trim().split('\n')[0] || `status ${String(status)}`);
     throw new Error(`${file} cannot start: ${reason}`);
   }
-  const version = pattern.exec(`${stdout}\n${stderr}`)?.[1];
-  if (version === undefined) {
-    throw new Error(`${file} starts, but reports no version nitpicker can read`);
-  }
-  return version;
+  return pattern.exec(`${stdout}\n${stderr}`)?.[1];
 }

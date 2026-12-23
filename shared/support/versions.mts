@@ -21,5 +21,6 @@ export function floorOf(id: SupportId): string {
 }
 
 export function meetsFloor(id: SupportId, version: string): boolean {
-  return versionDifference(version, floorOf(id)) >= 0;
+  const difference = versionDifference(version, floorOf(id));
+  return difference > 0 || (difference === 0 && !version.includes('-'));
 }

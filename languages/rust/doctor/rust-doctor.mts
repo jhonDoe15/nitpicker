@@ -4,7 +4,7 @@ import type { DoctorCheck } from '../../../core/doctor/doctor-types.mts';
 export function rustDoctor(): readonly DoctorCheck[] {
   return [
     checked('cargo', undefined, () =>
-      ok(reportedVersion('cargo', { args: ['--version'], pattern: /^cargo (\d+(?:\.\d+)+)/mu })),
+      ok(reportedVersion('cargo', { args: ['--version'], pattern: /^cargo (\S+)/mu }) ?? 'starts'),
     ),
   ];
 }

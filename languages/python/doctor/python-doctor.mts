@@ -39,14 +39,12 @@ function interpreterCheck(project: DoctorProject): DoctorCheck {
 }
 
 export function pythonDoctor(project: DoctorProject): readonly DoctorCheck[] {
-  return [
-    checked('Python environment', '"python.environment" in the config', () => {
-      const { kind, launcher } = launcherOf(project);
-      const missing = NEEDED_TOOLS.filter((tool) => !starts(launcher, tool, project));
-      return missing.length === 0
-        ? ok(kind)
-        : { status: 'problem', found: `${kind}: ${missing.join(', ')} cannot start` };
-    }),
-    interpreterCheck(project),
-  ];
+  const environment = checked('Python environment', '"python.environment" in the config', () => {
+    const { kind, launcher } = launcherOf(project);
+    const missing = NEEDED_TOOLS.filter((tool) => !starts(launcher, tool, project));
+    return missing.length === 0
+      ? ok(kind)
+      : { status: 'problem', found: `${kind}: ${missing.join(', ')} cannot start` };
+  });
+  return environment.status === 'ok' ? [environment, interpreterCheck(project)] : [environment];
 }
