@@ -64,3 +64,8 @@ fn enum_bounded_collections_are_not_unbounded() {
 fn a_stop_callback_has_no_failure_to_forward() {
     assert_reports_marked("FutureWithoutException", "Futures.java", "// reported");
 }
+
+#[test]
+fn a_key_of_parts_that_cannot_hold_the_delimiter_is_collision_free() {
+    assert_reports_marked("DelimitedLookupKey", "Keys.java", "// reported");
+}

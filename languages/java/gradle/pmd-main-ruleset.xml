@@ -1515,6 +1515,24 @@ let $keyCalls := ('get', 'put', 'containsKey', 'remove', 'getOrDefault', 'putIfA
         [not(matches(string-join(descendant-or-self::*/(@Name, @MethodName), ' '), '(?:^|[a-z0-9])(?:id|Id|ID|uuid|Uuid|hash|Hash|index|Index|idx)( |$)', ''))]
         [not(matches(string-join(descendant-or-self::*/(@Name, @MethodName), ' '), '(?:^|[a-z0-9])(?:owner|Owner|class|Class|method|Method|bean|Bean)( |$)', ''))])
     },
+    $safeText := function($e) {
+      exists($e[self::MethodCall[@MethodName = 'name'][ArgumentList[not(*)]][*[1][pmd-java:typeIs('java.lang.Enum')]]
+        or self::MethodCall[@MethodName = 'toString'][ArgumentList[not(*)]]
+             [*[1][pmd-java:typeIs('java.lang.Enum') or pmd-java:typeIs('java.util.UUID')
+                   or pmd-java:typeIs('java.lang.Integer') or pmd-java:typeIs('java.lang.Long')]]
+        or self::MethodCall[@MethodName = ('valueOf', 'toString')]
+             [pmd-java:matchesSig('java.lang.String#valueOf(int)') or pmd-java:matchesSig('java.lang.String#valueOf(long)')
+              or pmd-java:matchesSig('java.lang.Integer#toString(int)') or pmd-java:matchesSig('java.lang.Long#toString(long)')]])
+    },
+    $holdsSafeText := function($e) {
+      exists($e[self::VariableAccess][let $use := ., $name := @Name,
+                   $within := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer][1],
+                   $declared := ($use/ancestor::Block/LocalVariableDeclaration[. << $use]
+                                   /VariableDeclarator[VariableId/@Name = $name])[last()]
+               return exists($declared) and $safeText($declared/*[2])
+                 and empty($use/ancestor::LambdaExpression/LambdaParameterList//VariableId[@Name = $name])
+                 and empty($within//AssignmentExpression[*[1][@Name = $name]])])
+    },
     $generated := function($e) {
       exists($e/descendant-or-self::MethodCall[@MethodName = ('getAndIncrement', 'incrementAndGet', 'nanoTime', 'currentTimeMillis', 'randomUUID', 'nextLong', 'nextInt')])
     },
@@ -1524,8 +1542,9 @@ let $keyCalls := ('get', 'put', 'containsKey', 'remove', 'getOrDefault', 'putIfA
       not($generated($e)) and
       exists($e/descendant-or-self::InfixExpression[@Operator = '+'][not(ancestor::ArgumentList[(.. is $e) or ancestor::*[. is $e]])]
                [*[1][self::InfixExpression[@Operator = '+'][$delimiter(*[2])][$dynamic(*[1])]]][$plain(*[2])][$plain(*[1]/*[1])]
+               [not($holdsSafeText(*[2]) or $holdsSafeText(*[1]/*[1]))]
              | $e[self::MethodCall][@MethodName = 'join'][pmd-java:matchesSig('java.lang.String#join(_*)')]
-                 [$delimiter(ArgumentList/*[1])][count(ArgumentList/*[position() > 1][$plain(.)]) >= 2])
+                 [$delimiter(ArgumentList/*[1])][count(ArgumentList/*[position() > 1][$plain(.)][not($holdsSafeText(.))]) >= 2])
     },
     $joined := function($key) {
       $joinedExpr($key)
