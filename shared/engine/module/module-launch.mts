@@ -80,9 +80,9 @@ export type ModuleLaunchOptions = {
  * A launch that holds each engine call until one of them is waited for, then sends every held call to one
  * `java-module` process: calls with the same binary, environment and build-wide settings become the families of
  * one request. A family the engine hands back gets the status and reason its own call would have ended with. A call
- * that cannot be a family, a group of one in a build without engine sessions, and every call of a request the engine could not answer (a usage
- * failure, no hand-back file, a process that was killed) run alone, as `launch` starts them; a request that did not
- * finish in time ends every call it holds. No more than `width` processes run at once.
+ * that cannot be a family, a group of one in a build without engine sessions, and every call of a request the engine
+ * could not answer (a usage failure, no hand-back file, a process that was killed) run alone, as `launch` starts
+ * them; a request that did not finish in time ends every call it holds. No more than `width` processes run at once.
  */
 export function moduleLaunch(
   launch: EngineLaunch,
@@ -123,7 +123,7 @@ export function moduleLaunch(
  * other call, and every call without sessions, starts as `launch` starts it.
  */
 export function buildCallLaunch(launch: EngineLaunch): EngineLaunch {
-  const pool: Pool = { launch: sessionLaunch(launch), width: 1, log: undefined };
+  const pool: Pool = { launch: sessionLaunch(launch), width: 1, log: process.stderr };
   return (argumentList, options): EngineHandle => {
     const held = hasSessions() ? heldOf(argumentList, options) : undefined;
     if (held === undefined) {

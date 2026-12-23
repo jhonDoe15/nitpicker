@@ -86,19 +86,22 @@ describe('a call that nothing is grouped with, in a build with sessions', () => 
     expect(calls[0]?.argumentList).toContain('--session');
   });
 
-  it('takes a step with a deadline and a step run on its own to the session too', () => {
+  it('takes a step run on its own to the session, but not a step with a deadline', () => {
     const { binary, environment } = inBuild();
     const step = { argumentList: CALL, binary, environment };
     function* one(timeoutMs?: number): EngineSteps<EngineRun> {
       return yield { ...step, timeoutMs };
     }
-    const together = runStepsTogether([one(60_000)], { launch: engine().launch });
+    function sent(): number {
+      const log = readFileSync(path.join(path.dirname(binary), 'engine.log'), 'utf8');
+      return log.split('\n').filter((line) => line.includes('java-module --session')).length;
+    }
 
-    expect(together).toStrictEqual([{ ok: true, value: DONE }]);
-    expect(runSteps(one(60_000))).toStrictEqual(DONE);
-    expect(runSteps(one())).toStrictEqual(DONE);
-    const log = readFileSync(path.join(path.dirname(binary), 'engine.log'), 'utf8').split('\n');
-    expect(log.filter((line) => line.includes('java-module --session'))).toHaveLength(3);
+    runSteps(one());
+    expect(sent()).toBe(1);
+    runSteps(one(60_000));
+    runStepsTogether([one(60_000)], { launch: engine().launch });
+    expect(sent()).toBe(1);
   });
 
   it('runs as it came when it cannot be a family', () => {

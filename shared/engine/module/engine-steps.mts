@@ -31,10 +31,9 @@ export type StepsOutcome =
   { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: unknown };
 
 function blocking(argumentList: readonly string[], options: Parameters<EngineStart>[1]): EngineRun {
-  const { timeoutMs } = options;
-  return timeoutMs === undefined
+  return options.timeoutMs === undefined
     ? buildCallLaunch(engineLaunch({}, 'blocking'))(argumentList, options)()
-    : startAlone({ ...options, argumentList, timeoutMs })();
+    : runEngineSync(argumentList, options);
 }
 
 function resumed<T>(steps: EngineSteps<T>, ran: () => EngineRun): IteratorResult<EngineStep, T> {
@@ -75,11 +74,8 @@ export type TogetherOptions = {
   readonly start?: ((step: TimedStep) => EngineHandle) | undefined;
 };
 
-function startAlone({ argumentList, timeoutMs, ...options }: TimedStep): EngineHandle {
-  return buildCallLaunch((timed, how) => startEngine(timed, { ...how, timeoutMs }))(
-    argumentList,
-    options,
-  );
+function startAlone({ argumentList, ...options }: TimedStep): EngineHandle {
+  return startEngine(argumentList, options);
 }
 
 /**
