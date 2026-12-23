@@ -1,8 +1,5 @@
-import type { LintResult } from '../plan/oxlint-shapes.mts';
-
+import type { LintResult, OxlintPlan, Translation } from '../plan/oxlint-shapes.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
-
-import type { OxlintPlan, Translation } from '../plan/oxlint-shapes.mts';
 import { messageIdResolver } from '../oxlint-translation.mts';
 
 export function mergeResults(results: readonly LintResult[]): LintResult[] {
@@ -36,7 +33,12 @@ export function namingOf(
   plan: OxlintPlan,
   ruleNames: Translation['ruleNames'],
   neutralized: ReadonlyMap<string, ReadonlySet<string>>,
-) {
+): {
+  readonly ruleNames: Translation['ruleNames'];
+  readonly messageIdOf: ReturnType<typeof messageIdResolver>;
+  readonly ruleMessages: OxlintPlan['ruleMessages'];
+  readonly neutralized: ReadonlyMap<string, ReadonlySet<string>>;
+} {
   return {
     ruleNames,
     messageIdOf: messageIdResolver(plan.ruleMessages),
