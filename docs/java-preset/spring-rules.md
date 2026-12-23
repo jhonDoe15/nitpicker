@@ -621,6 +621,11 @@ or a `Map`, lambdas and method references (`forEach(repository::save)`) alike; `
 iterating lambda that also calls `EntityManager.clear()`, the JPA batch idiom; for
 `SpringDataNoFlush` that is the nearest loop or `forEach`, `map`, `peek` or `flatMap` lambda on a
 stream, `Iterable`, `Map` or `Iterator` around the `flush()` (an `Optional.map` lambda is not a loop).
+`SpringDataNoFlush` also accepts a flush that makes a write visible at once: the only statement of a
+method named for it (`saveAndFlush`, `saveNow` around `saveAndFlush`, `saveAllNow`, `flushNow`), and a
+flush that a later statement of its block follows with a native or JDBC query.
+`SpringDataModifyingQuery` leaves a derived `deleteBy`/`removeBy` method without `@Query` alone,
+since Spring Data loads and removes its entities one by one.
 `SpringNoSwallowedTransactionException` reports catching `Exception`, `RuntimeException`,
 `Throwable`, `DataAccessException`, `TransactionException` or `PersistenceException`, not narrower
 exceptions such as `NumberFormatException`. `SpringQueryConcatenation` does not follow SQL that

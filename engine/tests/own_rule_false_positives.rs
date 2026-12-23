@@ -389,3 +389,8 @@ fn modifying_is_not_asked_of_derived_deletes() {
     assert_eq!(lines_of("SpringDataModifyingQuery", "modifying-derived"), [14, 18]);
 }
 
+#[test]
+fn flush_is_kept_out_of_immediate_writes_and_native_reads() {
+    assert_eq!(lines_of("SpringDataNoFlush", "no-flush"), [35, 39, 45, 50]);
+}
+

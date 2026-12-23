@@ -176,10 +176,39 @@ function queryAnnotations(view: SpringView): Reported[] {
   });
 }
 
+function namesTheFlush(view: SpringView, flush: InvocationFact): boolean {
+  const fn = view.functionAt(flush.scope);
+  if (fn === undefined || (fn.name !== flush.name && fn.name !== IMMEDIATE.get(flush.name))) {
+    return false;
+  }
+  return view.file.invocations.every(
+    (other) => other === flush || view.functionAt(other.scope) !== fn,
+  );
+}
+
+function readsPastTheContext(view: SpringView, call: InvocationFact): boolean {
+  const type = view.typeOf(call.scope, call.receiver);
+  return (
+    (call.name === 'createNativeQuery' && view.is(type, ENTITY_MANAGER)) ||
+    (JDBC_READS.has(call.name) && type !== undefined && view.is(type, JDBC))
+  );
+}
+
+function readFollows(view: SpringView, flush: InvocationFact): boolean {
+  const fn = view.functionAt(flush.scope);
+  return view.file.invocations.some(
+    (call) =>
+      call.line > flush.line &&
+      view.functionAt(call.scope) === fn &&
+      readsPastTheContext(view, call),
+  );
+}
+
 function flushes(view: SpringView): Reported[] {
   return view.file.invocations
     .filter((invocation) => FLUSHES.has(invocation.name) && entityReceiver(view, invocation))
     .filter((invocation) => !inClearedLoop(view, invocation.scope))
+    .filter((invocation) => !(namesTheFlush(view, invocation) || readFollows(view, invocation)))
     .map((invocation) =>
       report('SpringDataNoFlush', invocation, symbolOf(view, invocation.scope, invocation.name)),
     );
