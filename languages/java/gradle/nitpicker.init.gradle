@@ -398,6 +398,7 @@ gradle.projectsEvaluated {
 gradle.ext.nitpickerAffected = [argument: nitpickerArgument('nitpicker.changedFiles'), analysisRoot: analysisRoot,
     javaModules: javaModules, notAffected: [] as Set, reportBase: reportBase, relativeToRoot: relativeToRoot]
 apply from: new File(initScriptDir, 'affected/affected-projects.gradle')
+apply from: new File(initScriptDir, 'state/untracked-tasks.gradle')
 gradle.ext.nitpickerReviewPlan = [argument: nitpickerArgument('nitpicker.reviewPlan'), javaModules: javaModules]
 apply from: new File(initScriptDir, 'review/review-plan.gradle')
 
@@ -934,7 +935,9 @@ allprojects {
 
         def capitalized = { String text -> text[0].toUpperCase() + text.substring(1) }
         def skippedByBuild = project.ext.nitpickerSkippedByBuild
-        def checkedTestTasks = {
+        def taskGraphReady = false
+        gradle.taskGraph.whenReady { taskGraphReady = true }
+        def walkCheckedTestTasks = {
             def seen = new LinkedHashSet<Task>()
             def pending = [tasks.named('check').get()]
             while (!pending.isEmpty()) {
@@ -945,6 +948,16 @@ allprojects {
             }
             ([tasks.named('test').get()] + seen.findAll { it instanceof Test })
                 .findAll { !it.name.startsWith('nitpickerArchunit') }.unique()
+        }
+        def checkedAfterGraph = null
+        def checkedTestTasks = {
+            if (!taskGraphReady) {
+                return walkCheckedTestTasks()
+            }
+            if (checkedAfterGraph == null) {
+                checkedAfterGraph = walkCheckedTestTasks()
+            }
+            checkedAfterGraph
         }
         def ranTestTasks = { checkedTestTasks().findAll { !skippedByBuild(it) } }
         def lintedClassesTasks = {
