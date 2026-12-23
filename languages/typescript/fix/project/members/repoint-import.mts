@@ -12,6 +12,8 @@ import type {
 import { declined, replaceEdit } from '../typed/project-views.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 
+import { quoted } from '../../recipes/core/expressions/string-literals.mts';
+
 const ts = typescriptApi();
 
 type Repoint = { readonly target: string; readonly symbols: readonly string[] };
@@ -42,9 +44,10 @@ function repointEdit(
   if (!context.accepts(importer)) {
     return declined(`${importer} is outside the files --fix covers`);
   }
-  const kept = bindings.elements.filter((element) => !moved.includes(element));
+  const dropped = new Set<unknown>(moved);
+  const kept = bindings.elements.filter((element) => !dropped.has(element));
   const names = moved.map((element) => element.getText()).join(', ');
-  const line = `import { ${names} } from '${importSpecifier(project, importer, target)}';`;
+  const line = `import { ${names} } from ${quoted(importSpecifier(project, importer, target), "'")};`;
   const text = [keptImport(node, clause, kept), line].filter((part) => part !== '').join('\n');
   return { edits: [replaceEdit(importer, [node.getStart(), node.end], text)] };
 }

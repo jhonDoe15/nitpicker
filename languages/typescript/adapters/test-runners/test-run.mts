@@ -100,9 +100,14 @@ export function coverageOutputFile(options: TestOptions): string {
   return path.join(options.projectRoot, COVERAGE_REPORT_PATH);
 }
 
+function isStrictlyInside(root: string, filePath: string): boolean {
+  const relative = path.relative(root, filePath);
+  return !(relative === '' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative));
+}
+
 export function temporaryProjectPath(options: TestOptions, name: string): string {
   const filePath = path.resolve(options.projectRoot, `.nitpicker-diff-${name}`);
-  if (!filePath.startsWith(`${options.projectRoot}${path.sep}`)) {
+  if (!isStrictlyInside(options.projectRoot, filePath)) {
     throw new Error(`Temporary test file is outside the project: ${filePath}`);
   }
   if (existsSync(filePath)) {

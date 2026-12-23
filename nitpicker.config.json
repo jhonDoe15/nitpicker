@@ -109,6 +109,39 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": ["languages/typescript/adapters/lint-engine/compatibility/incompatible-package.mts"],
+      "reason": "A stack frame whose URL has a stray % is kept as written: it only names a file in a report."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": [
+        "languages/typescript/adapters/lint-engine/lint-engine.mts",
+        "languages/typescript/adapters/quality-areas/runners/tooling.mts"
+      ],
+      "reason": "Each starts a child tool process, which must inherit this process's environment with the run's variables added."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/typescript/adapters/oxlint/test-support/oxlint-project.mts"],
+      "reason": "Test support: the lint run under test gets the environment the test process was started with, plus the case's policy and project variables."
+    },
+    {
+      "rule": "nitpicker/no-production-console",
+      "paths": ["languages/typescript/adapters/test-runners/v8-coverage/loaded-sources.cjs"],
+      "reason": "The test run preload records what tests print, so it wraps the global console itself."
+    },
+    {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": ["languages/typescript/adapters/typecheck/native-diagnostics.mts"],
+      "reason": "A diagnostic message chain is converted into the same nested shape; its depth is the depth of one compiler message."
+    },
+    {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": ["languages/typescript/adapters/typecheck/globals/global-diagnostics.mts"],
+      "reason": "A file that cannot be read or parsed counts as one that declares `using`, so the type check asks for global diagnostics, which is the safe answer."
+    },
+    {
       "rule": "large-file",
       "paths": ["languages/typescript/preset/eslint-config/registry/data/rule-meta.generated.json"],
       "reason": "Generated rule meta of the lint policy's ESLint plugins, read at run time so the analyzer processes do not import every plugin (#3686); npm run gen:rules writes it and the stale check compares it."

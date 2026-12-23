@@ -1,3 +1,8 @@
+const INSTALL = 'install';
+const FROZEN_LOCKFILE = '--frozen-lockfile';
+const IGNORE_SCRIPTS = '--ignore-scripts';
+const PREFER_OFFLINE = '--prefer-offline';
+
 const COREPACK_HINT = 'npm install --global corepack && corepack enable';
 
 const YARN_INSTALL_HINT = `Run \`${COREPACK_HINT} yarn\` or \`npm install --global yarn\`.`;
@@ -21,47 +26,35 @@ type ManagerCommand = {
 const MANAGERS: Record<string, ManagerCommand> = {
   npm: {
     binary: 'npm',
-    args: ['ci', '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline'],
+    args: ['ci', IGNORE_SCRIPTS, '--no-audit', '--no-fund', PREFER_OFFLINE],
     installHint: 'Install Node.js, which includes npm.',
   },
   pnpm: {
     binary: 'pnpm',
-    args: [
-      'install',
-      '--frozen-lockfile',
-      '--ignore-scripts',
-      '--ignore-pnpmfile',
-      '--prefer-offline',
-    ],
+    args: [INSTALL, FROZEN_LOCKFILE, IGNORE_SCRIPTS, '--ignore-pnpmfile', PREFER_OFFLINE],
     installHint: `Run \`${COREPACK_HINT} pnpm\` or \`npm install --global pnpm\`.`,
   },
   yarnClassic: {
     binary: 'yarn',
-    args: [
-      'install',
-      '--frozen-lockfile',
-      '--ignore-scripts',
-      '--non-interactive',
-      '--prefer-offline',
-    ],
+    args: [INSTALL, FROZEN_LOCKFILE, IGNORE_SCRIPTS, '--non-interactive', PREFER_OFFLINE],
     ignoreYarnPath: true,
     installHint: YARN_INSTALL_HINT,
   },
   yarnBerry2: {
     binary: 'yarn',
-    args: ['install', '--immutable', '--skip-builds'],
+    args: [INSTALL, '--immutable', '--skip-builds'],
     ignoreYarnPath: true,
     installHint: YARN_INSTALL_HINT,
   },
   yarnBerry: {
     binary: 'yarn',
-    args: ['install', '--immutable', '--mode=skip-build'],
+    args: [INSTALL, '--immutable', '--mode=skip-build'],
     ignoreYarnPath: true,
     installHint: YARN_INSTALL_HINT,
   },
   bun: {
     binary: 'bun',
-    args: ['install', '--frozen-lockfile', '--ignore-scripts'],
+    args: [INSTALL, FROZEN_LOCKFILE, IGNORE_SCRIPTS],
     installHint: 'Run `npm install --global bun` or see https://bun.sh/docs/installation.',
   },
 };

@@ -21,6 +21,8 @@ import {
   rootsPattern,
 } from '../../typed/repository.mts';
 
+import { readJsonFile } from '../../../../../../shared/jsonc/json-file.mts';
+
 function duplicatesJscpdConfig(options: QualityAreaOptions): JscpdConfig {
   const config = layoutJscpdConfig(
     jscpdConfigOf(
@@ -80,9 +82,7 @@ function runDuplicatesReport(
   writeFileSync(configPath, `${JSON.stringify(settings)}\n`);
   try {
     runJscpd({ configPath: configName });
-    const report: unknown = JSON.parse(
-      readFileSync(path.join(outputDirectory, 'jscpd-report.json'), 'utf8'),
-    );
+    const report: unknown = readJsonFile(path.join(outputDirectory, 'jscpd-report.json'));
     const renamed = renamedDuplicatesReport({
       projectRoot: options.projectRoot,
       config,

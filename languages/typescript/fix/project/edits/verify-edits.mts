@@ -3,6 +3,8 @@ import { composed } from './text-edits.mts';
 import { createProject } from '../model/project-model.mts';
 import { projectGraph } from '../model/project-graph.mts';
 
+import { addToGroup } from '../../../../../shared/lists/lists.mts';
+
 type Move = { readonly from: string; readonly to: string };
 
 function overlayOf(
@@ -47,7 +49,7 @@ function withImporters(project: Project, names: readonly string[]): string[] {
   const importers = new Map<string, string[]>();
   for (const { source, dependencies } of projectGraph(project).modules) {
     for (const { resolved } of dependencies) {
-      importers.set(resolved, [...(importers.get(resolved) ?? []), source]);
+      addToGroup(importers, resolved, source);
     }
   }
   const covered = new Set(names);

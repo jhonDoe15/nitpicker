@@ -7,6 +7,13 @@ import {
 import { realTemporaryDirectory } from '../../../../core/tooling/temporary-files.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
+
+export const PROJECT_ROOT_OPTION = '--project-root';
+export const POLICY_ROOT_OPTION = '--policy-root';
+const LIVE_PROJECT_ROOT_OPTION = '--live-project-root';
+const CONFIG_OPTION = '--config';
+const IGNORE_PATH_OPTION = '--ignore-path';
+
 const TRUSTED_TOOL_ROOT = PACKAGE_ROOT;
 export type TypecheckOptions = StaticCheckOptions & { readonly environment: Environment };
 const SUPPORTED_KINDS: ReadonlySet<string> = new Set(['prettier', 'typecheck', 'architecture']);
@@ -28,12 +35,12 @@ export type StaticCheckOptions = {
 const VALUE_ARGUMENTS = new Set([
   '--analyzer-name',
   '--kind',
-  '--project-root',
-  '--policy-root',
+  PROJECT_ROOT_OPTION,
+  POLICY_ROOT_OPTION,
   '--tool-root',
-  '--live-project-root',
-  '--config',
-  '--ignore-path',
+  LIVE_PROJECT_ROOT_OPTION,
+  CONFIG_OPTION,
+  IGNORE_PATH_OPTION,
   '--include-only',
   '--exclude',
 ]);
@@ -45,13 +52,13 @@ function recordValue(values: Map<string, string>, name: string, value: string): 
   values.set(name, value);
 }
 
-function collectArguments(arguments_: readonly string[]): {
+function collectArguments(argumentList: readonly string[]): {
   values: Map<string, string>;
   patterns: string[];
 } {
   const values = new Map<string, string>();
   const patterns: string[] = [];
-  const remaining = arguments_.values();
+  const remaining = argumentList.values();
   for (const name of remaining) {
     const { value } = remaining.next();
     if (value === undefined) {
@@ -66,8 +73,8 @@ function collectArguments(arguments_: readonly string[]): {
   return { values, patterns };
 }
 
-export function parseArguments(arguments_: readonly string[]): StaticCheckOptions {
-  const { values, patterns } = collectArguments(arguments_);
+export function parseArguments(argumentList: readonly string[]): StaticCheckOptions {
+  const { values, patterns } = collectArguments(argumentList);
   const kind = requiredValue(values, '--kind');
   if (!SUPPORTED_KINDS.has(kind)) {
     throw new Error(`Unsupported static check: ${kind}`);
@@ -76,23 +83,29 @@ export function parseArguments(arguments_: readonly string[]): StaticCheckOption
   if (toolRoot !== TRUSTED_TOOL_ROOT) {
     throw new Error('--tool-root must be the project checkout containing this adapter');
   }
-  const liveProjectRoot = values.get('--live-project-root');
-  const ignoreRelativePath = values.get('--ignore-path');
+  const liveProjectRoot = values.get(LIVE_PROJECT_ROOT_OPTION);
+  const ignoreRelativePath = values.get(IGNORE_PATH_OPTION);
   return {
     analyzerName: requiredValue(values, '--analyzer-name'),
     kind,
-    projectRoot: validatedSnapshotRoot(requiredValue(values, '--project-root'), '--project-root'),
-    policyRoot: validatedSnapshotRoot(requiredValue(values, '--policy-root'), '--policy-root'),
+    projectRoot: validatedSnapshotRoot(
+      requiredValue(values, PROJECT_ROOT_OPTION),
+      PROJECT_ROOT_OPTION,
+    ),
+    policyRoot: validatedSnapshotRoot(
+      requiredValue(values, POLICY_ROOT_OPTION),
+      POLICY_ROOT_OPTION,
+    ),
     toolRoot,
     liveProjectRoot:
       liveProjectRoot === undefined
         ? PACKAGE_ROOT
-        : directoryRoot(liveProjectRoot, '--live-project-root'),
-    configRelativePath: normalizedRelativePath(requiredValue(values, '--config'), '--config'),
+        : directoryRoot(liveProjectRoot, LIVE_PROJECT_ROOT_OPTION),
+    configRelativePath: normalizedRelativePath(requiredValue(values, CONFIG_OPTION), CONFIG_OPTION),
     ignoreRelativePath:
       ignoreRelativePath === undefined
         ? undefined
-        : normalizedRelativePath(ignoreRelativePath, '--ignore-path'),
+        : normalizedRelativePath(ignoreRelativePath, IGNORE_PATH_OPTION),
     includeOnly: values.get('--include-only'),
     exclude: values.get('--exclude'),
     patterns: patterns.map((value) => normalizedPattern(value)),

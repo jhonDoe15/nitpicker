@@ -16,6 +16,10 @@ import { consoleProducerPath, startTestConsole } from '../test-console-run.mts';
 import { FAILURE_DETAILS_VARIABLE } from '../../../preset/test-failures/vitest-failure-details.config.mts';
 import { MOCK_PIN_ENVIRONMENT_VARIABLE } from './mock-pin-variable.mts';
 
+import { readJsonFile } from '../../../../../shared/jsonc/json-file.mts';
+
+const REPORTER_OPTION = '--reporter';
+
 const sourcePath: (file: string) => string = checkoutModulePath;
 
 const TIMEOUT_SETUP_VARIABLE = 'NITPICKER_TEST_TIMEOUT_SETUP';
@@ -56,17 +60,15 @@ function addFailureDetails(testResult: TestFileResult, details: RecordedDetail[]
 }
 
 function withFailureDetails(run: TestRun, detailsPath: string): TestRun {
-  if (!run.failed || !existsSync(detailsPath)) {
+  if (!(run.failed && existsSync(detailsPath))) {
     return run;
   }
-  const details: RecordedDetail[] = listOf(JSON.parse(readFileSync(detailsPath, 'utf8'))).map(
-    (detail) => ({
-      file: fieldOf(detail, 'file'),
-      name: fieldOf(detail, 'name'),
-      expected: fieldOf(detail, 'expected'),
-      actual: fieldOf(detail, 'actual'),
-    }),
-  );
+  const details: RecordedDetail[] = listOf(readJsonFile(detailsPath)).map((detail) => ({
+    file: fieldOf(detail, 'file'),
+    name: fieldOf(detail, 'name'),
+    expected: fieldOf(detail, 'expected'),
+    actual: fieldOf(detail, 'actual'),
+  }));
   for (const testResult of run.report.testResults ?? []) {
     addFailureDetails(testResult, details);
   }
@@ -75,11 +77,11 @@ function withFailureDetails(run: TestRun, detailsPath: string): TestRun {
 
 function reportArguments(options: TestOptions, reportPath: string): string[] {
   return [
-    '--reporter',
+    REPORTER_OPTION,
     'json',
     '--outputFile',
     reportPath,
-    '--reporter',
+    REPORTER_OPTION,
     sourcePath(path.join(options.policyRoot, FAILURE_DETAILS_REPORTER)),
   ];
 }
@@ -130,7 +132,7 @@ export function runVitest(options: TestOptions): TestRun {
         ...vitestRetryArguments(projectTestRetry('vitest', options.environment)),
         ...reportArguments(options, reportPath),
         ...(options.rerun?.files ?? []),
-        ...(testConsole.enabled ? ['--reporter', consoleProducerPath(options, 'vitest')] : []),
+        ...(testConsole.enabled ? [REPORTER_OPTION, consoleProducerPath(options, 'vitest')] : []),
       ],
       environment: {
         ...testConsole.environment,

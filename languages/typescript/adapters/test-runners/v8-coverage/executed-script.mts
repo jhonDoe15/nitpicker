@@ -5,7 +5,9 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { EncodedSourceMap } from '@jridgewell/trace-mapping';
 import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
-import { largest } from '../../../../../shared/lists/lists.mts';
+import { largest, addToGroup } from '../../../../../shared/lists/lists.mts';
+
+import { readJsonFile } from '../../../../../shared/jsonc/json-file.mts';
 
 export type FunctionCoverage = Profiler.FunctionCoverage;
 
@@ -86,6 +88,9 @@ function fileCode(file: string): ExecutedCode {
 
 export function scriptFile(url: string): string | undefined {
   if (url.startsWith('file://')) {
+    if (!URL.canParse(url)) {
+      return undefined;
+    }
     const parsed = new URL(url);
     return parsed.search === '' && parsed.hash === '' ? fileURLToPath(parsed) : undefined;
   }
@@ -99,12 +104,12 @@ export function readLoadedSources(directory: string | undefined): Map<string, st
   }
   for (const name of readdirSync(directory).filter((entry) => entry.endsWith('.json'))) {
     const recorded = path.join(directory, path.basename(name));
-    const parsed: unknown = JSON.parse(readFileSync(recorded, 'utf8'));
+    const parsed = readJsonFile(recorded);
     const url = fieldOf(parsed, 'url');
     const source = fieldOf(parsed, 'source');
     const file = typeof url === 'string' ? scriptFile(url) : undefined;
     if (file !== undefined) {
-      sources.set(file, [...(sources.get(file) ?? []), String(source)]);
+      addToGroup(sources, file, String(source));
     }
   }
   return sources;

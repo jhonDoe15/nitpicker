@@ -47,7 +47,7 @@ export function firstLine(message: unknown): string {
     return '';
   }
   return line.length > MAX_ASSERTION_LINE_LENGTH
-    ? `${line.slice(0, MAX_ASSERTION_LINE_LENGTH)}…`
+    ? `${Array.from(line).slice(0, MAX_ASSERTION_LINE_LENGTH).join('')}…`
     : line;
 }
 
@@ -149,7 +149,7 @@ function blockMessage(block: string): string {
     return '';
   }
   return line.length > MAX_ASSERTION_LINE_LENGTH
-    ? `${line.slice(0, MAX_ASSERTION_LINE_LENGTH)}…`
+    ? `${Array.from(line).slice(0, MAX_ASSERTION_LINE_LENGTH).join('')}…`
     : line;
 }
 
@@ -222,10 +222,12 @@ function lineInFile(message: unknown, testFile: unknown, projectRoot: string): n
 
 function detailValues(detail: unknown): DetailValues | undefined {
   const values = fieldOf(detail, 'matcherResult') ?? detail;
-  if (values === null || typeof values !== 'object' || !('expected' in values)) {
-    return undefined;
-  }
-  if (!('actual' in values)) {
+  if (
+    values === null ||
+    typeof values !== 'object' ||
+    !('expected' in values) ||
+    !('actual' in values)
+  ) {
     return undefined;
   }
   return fieldOf(detail, 'formatted') === true

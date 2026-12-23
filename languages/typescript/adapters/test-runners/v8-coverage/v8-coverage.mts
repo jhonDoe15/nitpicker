@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { type Options, type Program, parse } from 'acorn';
@@ -14,6 +15,8 @@ import {
 import { unmappedNodeFilter } from './mapped-nodes.mts';
 import { type Coverage, mergedCoverage } from './merge-coverage.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
+
+import { readJsonFile } from '../../../../../shared/jsonc/json-file.mts';
 
 type SourceType = 'script' | 'module';
 
@@ -120,9 +123,7 @@ function loadedScripts(
   return readdirSync(coverageDirectory)
     .filter((name) => name.endsWith('.json'))
     .flatMap((name) =>
-      coverageScripts(
-        JSON.parse(readFileSync(path.join(coverageDirectory, path.basename(name)), 'utf8')),
-      ),
+      coverageScripts(readJsonFile(path.join(coverageDirectory, path.basename(name)))),
     )
     .filter(({ file }) => isCovered(file))
     .map((script) => ({ ...script, loaded: loaded.get(script.file) }));
@@ -157,6 +158,6 @@ export async function writeV8Coverage({
   for (const [file, data] of await convertedCoverage(untouched)) {
     coverage.set(file, data);
   }
-  mkdirSync(path.dirname(outputFile), { recursive: true });
-  writeFileSync(outputFile, `${JSON.stringify(Object.fromEntries(coverage))}\n`);
+  await mkdir(path.dirname(outputFile), { recursive: true });
+  await writeFile(outputFile, `${JSON.stringify(Object.fromEntries(coverage))}\n`);
 }

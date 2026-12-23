@@ -35,8 +35,8 @@ function planMove({
   readonly layout: FullLayout;
   readonly entry: { readonly source: string; readonly directory: string };
 }): Planned {
-  const outside = productionImporters(layout, project, entry.source).find(
-    (importer) => !importer.startsWith(entry.directory),
+  const outside = productionImporters(layout, project, entry.source).find((importer) =>
+    path.posix.relative(entry.directory, importer).startsWith('../'),
   );
   if (outside !== undefined) {
     return { declined: `${outside} outside ${entry.directory} imports it` };
