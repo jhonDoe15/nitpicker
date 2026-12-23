@@ -7409,6 +7409,23 @@ let $filtered := function($name, $scope) {
       exists($scope//VariableDeclarator[VariableId/@Name = $name]/*[2]/descendant-or-self::MethodCall[@MethodName = 'filter']
           [*[1]/descendant-or-self::MethodCall[@MethodName = ('stream', 'parallelStream')]]
         | $scope//MethodCall[@MethodName = 'removeIf'][*[1][self::VariableAccess][@Name = $name]])
+    },
+    $operands := function($e, $self) {
+      if ($e[self::InfixExpression][@Operator = '||']) then $e/* ! $self(., $self) else $e },
+    $sizeOf := function($e) {
+      $e/self::MethodCall[@MethodName = 'size'][ArgumentList/@Size = 0]/*[1]/self::VariableAccess/@Name },
+    $measured := function($a, $b, $at) {
+      some $check in $at/ancestor-or-self::*[parent::Block]/preceding-sibling::IfStatement satisfies (
+        exists($check/*[2]/(self::Block/*[last()] | self::*)[self::ReturnStatement or self::ThrowStatement
+          or self::ContinueStatement or self::BreakStatement])
+        and (some $test in $operands($check/*[1], $operands)[self::InfixExpression[@Operator = '!=']] satisfies
+          ($sizeOf($test/*[1]) = $a and $sizeOf($test/*[2]) = $b
+           or $sizeOf($test/*[1]) = $b and $sizeOf($test/*[2]) = $a))
+        and empty($at/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression][1]
+          //(AssignmentExpression/*[1][self::VariableAccess][@Name = ($a, $b)]
+             | MethodCall[@MethodName = ('add', 'addAll', 'remove', 'removeAll', 'removeIf', 'retainAll', 'clear')]
+                 [*[1][self::VariableAccess][@Name = ($a, $b)]])
+          [. >> $check]))
     }
 return
 //ForStatement[ForInit//VariableId]
@@ -7425,7 +7442,8 @@ return
            [ArgumentList/*[1][self::VariableAccess][@Name = $index]]/*[1][self::VariableAccess]/@Name[. != $name])
      return exists($name) and $filtered($name, $scope)
        and (some $other in $others satisfies not($filtered($other, $scope)
-         or exists($scope//VariableDeclarator[VariableId/@Name = $other]/*[2]//VariableAccess[@Name = $name])))]
+         or exists($scope//VariableDeclarator[VariableId/@Name = $other]/*[2]//VariableAccess[@Name = $name])
+         or $measured($name, $other, $loop)))]
 ]]></value>
       </property>
     </properties>

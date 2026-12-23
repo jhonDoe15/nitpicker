@@ -77,8 +77,31 @@ declare function use(...xs: unknown[]): void;
 export class Box { a: number[] = []; b: number[] = []; run() { for (let i = 0; i < this.a.length; i++) {
   use(this.a[i], this.b[i]); } } }
 declare function use(...xs: unknown[]): void;
+
+export function f(args: number[], wanted: number[]) { const kept = args.filter((x) => x > 0);
+  if (kept.length !== wanted.length) { return; } return kept.map((x, i) => x + wanted[i]!); }
+
+export function f(args: number[], wanted: number[], strict: boolean) { const kept = args.filter((x) => x > 0);
+  if (strict || wanted.length != kept.length) throw new Error(); for (let i = 0; i < kept.length; i++) {
+  use(kept[i], wanted[i]); } }
+declare function use(...xs: unknown[]): void;
 `),
   invalid: [
+    ...[
+      'if (kept.length !== wanted.length) { warn(); }',
+      'if (strict) { if (kept.length !== wanted.length) return; }',
+      'if (kept.length !== wanted.length) return; kept.pop();',
+      'if (kept.length !== wanted.length) return; kept.length = 1;',
+      'if (kept.length === wanted.length) return;',
+      'if (kept.length !== wanted.length && strict) return;',
+    ].map((check) => ({
+      code: `export function f(args: number[], wanted: number[], strict: boolean) { const kept = args.filter((x) => x > 0); ${check} return kept.map((x, i) => x + wanted[i]!); }\ndeclare function warn(): void;`,
+      errors: [PAIRED('kept')],
+    })),
+    {
+      code: 'export function f(args: number[], wanted: number[]) { const kept = args.filter((x) => x > 0); if (kept.length !== wanted.length) return; wanted = wanted.slice(1); return kept.map((x, i) => x + wanted[i]!); }',
+      errors: [PAIRED('kept')],
+    },
     {
       code: 'export function f(a: number[], b: number[]) { const ka = a.filter((x) => x > 0).map((x) => x * 2); return ka.map((x, i) => x + b[i]!); }',
       errors: [PAIRED('ka')],

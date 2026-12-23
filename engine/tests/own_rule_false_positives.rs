@@ -428,3 +428,8 @@ fn a_wait_on_a_future_checked_as_done_is_not_reported() {
 fn a_test_catch_that_only_rethrows_is_not_reported() {
     assert_eq!(lines_of("TryCatchInTest", "rethrowing-tests"), [17, 25, 36]);
 }
+
+#[test]
+fn lists_whose_sizes_were_compared_first_may_be_paired() {
+    assert_eq!(lines_of("FilteredPositionalPairing", "measured-pairs"), [28, 38, 46, 55]);
+}

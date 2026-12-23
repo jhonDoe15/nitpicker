@@ -1,10 +1,14 @@
 //! `filtered-lists.mts`: which of two lists paired by position was filtered on one side only.
 use crate::typescript::rules::repeated_runs::{called_member, member_name, some_node};
 use crate::typescript::rules::repeated_work::{first_def, is_const_declarator, plain, text_of};
+use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use oxc_semantic::SymbolId;
 
 const KEEPING_STEPS: &[&str] = &["map", "slice", "toReversed", "toSorted"];
+const RESIZING_STEPS: &[&str] = &["pop", "push", "shift", "splice", "unshift"];
+const LEAVING: &[&str] = &["BreakStatement", "ContinueStatement", "ReturnStatement", "ThrowStatement"];
 
 fn source_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Node<'s> {
     let value = plain(node);
@@ -57,9 +61,85 @@ fn is_js_space(char: char) -> bool {
     (char.is_whitespace() && char != '\u{85}') || char == '\u{feff}'
 }
 
+fn leaves(statement: Node) -> bool {
+    let last = if statement.is("BlockStatement") { statement.nodes("body").last().copied() } else { Some(statement) };
+    last.is_some_and(|last| LEAVING.contains(&last.kind()))
+}
+
+fn list_of(scopes: &Scopes, node: Node) -> Option<SymbolId> {
+    let name = plain(node);
+    if name.is("Identifier") { variable_of(scopes, name) } else { None }
+}
+
+fn measured(scopes: &Scopes, side: Node) -> Option<SymbolId> {
+    let value = plain(side);
+    let length = value.is("MemberExpression") && member_name(value).as_deref() == Some("length");
+    let object = value.node("object").filter(|object| length && object.is("Identifier"))?;
+    variable_of(scopes, object)
+}
+
+fn lengths_differ(scopes: &Scopes, test: Node, lists: [SymbolId; 2]) -> bool {
+    let (Some(left), Some(right)) = (test.node("left"), test.node("right")) else { return false };
+    let operator = test.text("operator");
+    if test.is("LogicalExpression") {
+        return operator.as_deref() == Some("||") && (lengths_differ(scopes, left, lists) || lengths_differ(scopes, right, lists));
+    }
+    if !test.is("BinaryExpression") || !matches!(operator.as_deref(), Some("!=" | "!==")) {
+        return false;
+    }
+    let found = (measured(scopes, left), measured(scopes, right));
+    found == (Some(lists[0]), Some(lists[1])) || found == (Some(lists[1]), Some(lists[0]))
+}
+
+/// The statements before `node` in its block and in every block around it.
+fn statements_before(node: Node) -> Vec<Node> {
+    let mut found = Vec::new();
+    let mut at = node;
+    while let Some(parent) = at.parent() {
+        let siblings = match parent.kind() {
+            "BlockStatement" | "Program" => parent.nodes("body"),
+            "SwitchCase" => parent.nodes("consequent"),
+            _ => Vec::new(),
+        };
+        let before = siblings.iter().position(|sibling| *sibling == at).unwrap_or(0);
+        found.extend(siblings.into_iter().take(before));
+        at = parent;
+    }
+    found
+}
+
+fn resizes(identifier: Node) -> bool {
+    let object_of = |member: &Node| member.is("MemberExpression") && member.node("object") == Some(identifier);
+    let Some(member) = identifier.parent().filter(object_of) else { return false };
+    let Some(name) = member_name(member) else { return false };
+    member.parent().is_some_and(|user| {
+        let called = user.is("CallExpression") && RESIZING_STEPS.contains(&name.as_str());
+        called || name == "length" && user.is("AssignmentExpression") && user.node("left") == Some(member)
+    })
+}
+
+fn changed_within(scopes: &Scopes, lists: [SymbolId; 2], from: u32, to: u32) -> bool {
+    lists.iter().flat_map(|list| scopes.references(*list)).any(|reference| {
+        let start = reference.identifier.start();
+        start >= from && start < to && (reference.write || resizes(reference.identifier))
+    })
+}
+
+/// `lengthsChecked`: whether an earlier `if (a.length !== b.length)` leaves, and neither list changed since.
+fn lengths_checked(scopes: &Scopes, first: Node, second: Node, at: Node) -> bool {
+    let (Some(left), Some(right)) = (list_of(scopes, first), list_of(scopes, second)) else { return false };
+    statements_before(at).into_iter().any(|statement| {
+        let (Some(test), Some(then)) = (statement.node("test"), statement.node("consequent")) else { return false };
+        statement.is("IfStatement")
+            && leaves(then)
+            && lengths_differ(scopes, test, [left, right])
+            && !changed_within(scopes, [left, right], statement.end(), at.end())
+    })
+}
+
 /// `filteredOneSide`: the list filtered on one side only, or filtered another way.
-pub fn filtered_one_side<'s>(scopes: &Scopes<'_, 's>, text: &str, first: Node<'s>, second: Node<'s>) -> Option<Node<'s>> {
-    if initializer_reads(scopes, first, second) || initializer_reads(scopes, second, first) {
+pub fn filtered_one_side<'s>(scopes: &Scopes<'_, 's>, text: &str, first: Node<'s>, second: Node<'s>, at: Node<'s>) -> Option<Node<'s>> {
+    if initializer_reads(scopes, first, second) || initializer_reads(scopes, second, first) || lengths_checked(scopes, first, second, at) {
         return None;
     }
     let first_filter = filter_of(scopes, first);

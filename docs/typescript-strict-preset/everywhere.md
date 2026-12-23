@@ -407,7 +407,9 @@ readFileSync(x))` or an empty array that the next statement fills in a `for...of
   reads the other list (built from it, so it lines up), a partner written at `[i]`, a partner
   declared inside the callback or loop or reached through its element, and a constant table (an
   `UPPER_CASE` name or an array literal). Allowed forms: pair first and filter the
-  pairs, or keep a placeholder for the dropped entries.
+  pairs, or keep a placeholder for the dropped entries. Also not reported: two lists paired after an
+  earlier `if (a.length !== b.length)` that returns, throws, breaks or continues, with neither list
+  assigned or resized since.
 - `nitpicker/no-replacing-collection-merge`: maps of collections merged by replacing the collection
   of a key that an earlier source already filled, in all production code (not in tests). It reports
   `all.set(key, values)` where `[key, values]` are the entries of the inner loop (`for (const [key,
