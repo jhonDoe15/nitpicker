@@ -1111,7 +1111,8 @@ The other commands:
   `automatic`) or fixes with `--fix --rule` (see [Fix recipes](#fix-recipes)).
 - `nitpicker doctor`: check, without running any analyzer, what a run in this folder would find,
   replace or skip: the config, base, engine, findings cache, peer dependencies and the tools of the
-  preset. Each line reads `ok`, `replaced`, `skipped` or `problem`, and a line that a setting can
+  preset, with the [versions](compatibility.md#oldest-versions) it finds. Each line reads `ok`,
+  `replaced`, `skipped` or `problem`, and a line that a setting can
   change names it; variables are listed by name only. It exits 2 when there is a problem. In a
   monorepo, run it in a project folder. A project's Maven or Gradle wrapper is found, not started.
   It may download a static build of a tool that a run would download too.

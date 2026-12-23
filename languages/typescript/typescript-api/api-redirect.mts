@@ -2,9 +2,11 @@ import { existsSync } from 'node:fs';
 import nodeModule from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { floorOf } from '../../../shared/support/versions.mts';
 
 const API_SPECIFIER = /^typescript(?:\/package\.json|\/lib\/.+)?$/u;
-export const MINIMUM_NODE: readonly [number, number] = [22, 19];
+const [floorMajor = 0, floorMinor = 0] = floorOf('nodeForTypeScript7').split('.').map(Number);
+export const MINIMUM_NODE: readonly [number, number] = [floorMajor, floorMinor];
 const UNRESOLVED_CODES = new Set([
   'ERR_MODULE_NOT_FOUND',
   'MODULE_NOT_FOUND',

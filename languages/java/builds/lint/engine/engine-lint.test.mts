@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EngineStart } from '../../../../../shared/engine/engine-run.mts';
+import { buildWideOf } from '../../../../../shared/engine/module/module-settings.mts';
 import type { LintPlan } from '../../typed/lint-plan.mts';
 import { TEST_CATEGORIES } from '../lint-arguments.mts';
 import { createTemporaries, javaPlan, writeFiles } from '../test-support/lint-project.mts';
@@ -123,6 +124,7 @@ describe('engineLint', () => {
       '--out',
       path.join(work, 'report.json'),
     ]);
+    expect(buildWideOf(seen[0] ?? [])).toStrictEqual([['--jdk', path.join(plan.basedir, 'jdk')]]);
   });
 
   it('keeps to the categories of the test compile, which leaves out deprecation', () => {
