@@ -6,6 +6,7 @@ import { readText } from './memory-kills.mts';
 import { admissionMemoryMegabytes } from './node-heap.mts';
 
 type ReadText = (file: string) => string | undefined;
+type Environment = Readonly<Record<string, string | undefined>>;
 
 type Host = {
   readonly platform: NodeJS.Platform;
@@ -125,9 +126,52 @@ const sizedOnce = memoized((measure: () => number | undefined) =>
   ledgerMegabytes(machineMemory(), measure()),
 );
 
-/** The ledger sized once, when the run first needs it, so what the run itself holds is not counted. */
-export function runMemoryMegabytes(measure: () => number | undefined = availableMemory): number {
-  return sizedOnce(measure);
+/** Hands the size of the run's ledger, measured by the process that started the run, to its children. */
+export const RUN_MEMORY_VARIABLE = 'NITPICKER_RUN_MEMORY_MB';
+
+function handedMegabytes(environment: Environment): number | undefined {
+  const value = Number.parseInt(environment[RUN_MEMORY_VARIABLE] ?? '', 10);
+  return value > 0 ? value : undefined;
+}
+
+/** The ledger of this run: the one handed down, else sized once, before the run holds memory itself. */
+export function runMemoryMegabytes(
+  measure: () => number | undefined = availableMemory,
+  environment: Environment = process.env,
+): number {
+  const handed = handedMegabytes(environment);
+  if (handed === undefined) {
+    return sizedOnce(measure);
+  }
+  const whole = admissionMemoryMegabytes();
+  return Math.min(whole, Math.max(Math.floor(whole / LEAST_SHARE), handed));
+}
+
+export function runMemoryEnvironment(
+  environment: Environment,
+  measure: () => number | undefined = availableMemory,
+): Record<string, string> {
+  return { [RUN_MEMORY_VARIABLE]: String(runMemoryMegabytes(measure, environment)) };
+}
+
+/** The part of the machine a run may plan with: 1 when no run handed one down, and never below half. */
+export function runMemoryShare(
+  environment: Environment = process.env,
+  total: number = machineMemory(),
+): number {
+  const handed = handedMegabytes(environment);
+  if (handed === undefined) {
+    return 1;
+  }
+  return Math.min(1, Math.max(1 / LEAST_SHARE, handed / admissionMemoryMegabytes(total)));
+}
+
+/** The memory Java tool JVMs are sized from: the machine's, less what others held when the run started. */
+export function plannedMemory(
+  environment: Environment = process.env,
+  total: number = machineMemory(),
+): number {
+  return Math.floor(total * runMemoryShare(environment, total));
 }
 
 /**

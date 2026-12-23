@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fieldOf, textOf, textsOf } from '../../../../../shared/values/readers.mts';
-import { machineMemory } from '../../../../../shared/processes/machine-capacity.mts';
+import { plannedMemory } from '../../../../../shared/processes/memory/available-memory.mts';
 import { privateDirectory } from '../client/host-client.mts';
 import { traceHosting } from '../config/host-trace.mts';
 import type { compiledProgram } from '../../../maven/programs/helper-programs.mts';
@@ -100,7 +100,7 @@ export function affordableHosts(warn: HostRequest['warn']): number | undefined {
   if (process.platform === 'win32' || hostEnvironment().hostingOff) {
     return undefined;
   }
-  const maxHosts = hostCap(machineMemory());
+  const maxHosts = hostCap(plannedMemory());
   if (maxHosts === undefined) {
     warnOff('this machine has too little memory to keep the tool JVMs idle', warn);
   }

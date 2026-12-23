@@ -23,6 +23,12 @@ describe('toolHeapFlags', () => {
     expect(toolHeapFlags(1)[0]).toBe('-XX:MaxRAMPercentage=75.0');
   });
 
+  it('takes the part of the memory the run may plan with, never below what a slot needs', () => {
+    expect(toolHeapFlags(4, 0.8, 16 * GIB)[0]).toBe('-XX:MaxRAMPercentage=15.0');
+    expect(toolHeapFlags(4, 0.5, 16 * GIB)[0]).toBe('-XX:MaxRAMPercentage=9.4');
+    expect(toolHeapFlags(1, 0.5, 2 * GIB)[0]).toBe('-XX:MaxRAMPercentage=75.0');
+  });
+
   it('asks the collector to keep the heap near the live data instead of growing it to the ceiling', () => {
     expect(toolHeapFlags(4)).toEqual(['-XX:MaxRAMPercentage=18.8', '-XX:GCTimeRatio=4']);
   });

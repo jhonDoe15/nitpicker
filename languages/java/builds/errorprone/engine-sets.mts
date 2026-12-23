@@ -1,5 +1,5 @@
 import { availableParallelism } from 'node:os';
-import { machineMemory } from '../../../../shared/processes/machine-capacity.mts';
+import { plannedMemory } from '../../../../shared/processes/memory/available-memory.mts';
 import {
   engineLaunch,
   type EngineEnvironment,
@@ -133,7 +133,7 @@ export function runSets(
   {
     start,
     cpus = availableParallelism(),
-    memory = machineMemory(),
+    memory = plannedMemory(),
     log,
     width = poolWidth(files.length, { cpus, memory }),
   }: {
@@ -163,7 +163,7 @@ export function setsLaunch(
   sets: number,
   hooks: ErrorProneHooks,
 ): { readonly launch: EngineLaunch; readonly width: number | undefined } {
-  const { cpus = availableParallelism(), memory = machineMemory(), log } = hooks;
+  const { cpus = availableParallelism(), memory = plannedMemory(), log } = hooks;
   const launch = engineLaunch(hooks, 'detached');
   const { oneProcess = 'auto' } = hooks;
   const unhooked = hooks.launch === undefined && hooks.run === undefined;

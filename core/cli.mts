@@ -49,6 +49,7 @@ import { diskHint } from '../shared/messages/disk/disk-hint.mts';
 import { withRunLanguages } from './languages/language-table.mts';
 import { withProjectLanguage } from './configuration/project-language/project-languages.mts';
 import { typescriptRuntime } from './languages/typescript-runtime.mts';
+import { runMemoryEnvironment } from '../shared/processes/memory/available-memory.mts';
 
 export function runCli(options: CliInput = {}): ExitCode {
   const detached = detachLocalGitVariables(process.env);
@@ -82,6 +83,7 @@ export function runCli(options: CliInput = {}): ExitCode {
       Object.assign(
         cli.environment,
         typescriptRuntime.redirectToBundledTypeScriptApi(cli.environment),
+        runMemoryEnvironment(cli.environment),
       );
     }
     const exitCode = runCommand(cli);
