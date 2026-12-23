@@ -4451,6 +4451,19 @@
             }
           }
         },
+        "no-undefined-orm-filter": {
+          "file": "test-quality/teardown-filters/no-undefined-orm-filter.mjs",
+          "meta": {
+            "type": "problem",
+            "docs": {
+              "description": "Report a teardown bulk write filtered by a value that is still unset when setup fails."
+            },
+            "schema": [],
+            "messages": {
+              "unsetFilter": "`{{name}}` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` filter and `{{method}}` matches every row. Give it its value where it is declared, or return early when it is missing."
+            }
+          }
+        },
         "no-unencoded-url-part": {
           "file": "rules/urls/construction/no-unencoded-url-part.mjs",
           "meta": {

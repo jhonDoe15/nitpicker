@@ -1,0 +1,60 @@
+//! `no-undefined-orm-filter`: a bulk write in a teardown hook filtered by a variable that only a setup step or a
+//! test assigns. Teardown still runs when that step fails, the client drops the `undefined` filter and the write
+//! matches every row.
+mod filters;
+mod guards;
+
+use crate::typescript::rules::Context;
+use crate::typescript::rules::support::view::Node;
+use filters::filtered_names;
+
+const RULE: &str = "no-undefined-orm-filter";
+const BULK_WRITES: [&str; 2] = ["deleteMany", "updateMany"];
+const TEARDOWNS: [&str; 2] = ["afterAll", "afterEach"];
+pub(super) const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"];
+
+fn message(name: &str, method: &str) -> String {
+    format!(
+        "`{name}` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the \
+         client drops the `undefined` filter and `{method}` matches every row. Give it its value where it is declared, \
+         or return early when it is missing."
+    )
+}
+
+fn is_hook(call: Node) -> bool {
+    let Some(callee) = call.node("callee") else { return false };
+    let named = if callee.is("MemberExpression") { callee.node("property") } else { Some(callee) };
+    named.and_then(|named| named.name()).is_some_and(|name| TEARDOWNS.contains(&name.as_ref()))
+}
+
+fn teardown_of(call: Node<'_>) -> Option<Node<'_>> {
+    call.ancestors().find(|ancestor| {
+        FUNCTIONS.contains(&ancestor.kind()) && ancestor.parent().is_some_and(|parent| parent.is("CallExpression") && is_hook(parent))
+    })
+}
+
+fn bulk_write(node: Node<'_>) -> Option<(String, Node<'_>)> {
+    let callee = node.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
+    let method = callee.node("property")?.name()?.into_owned();
+    let delegate = callee.node("object")?;
+    let argument = node.list("arguments").first().copied().flatten()?;
+    (BULK_WRITES.contains(&method.as_str()) && delegate.is("MemberExpression") && argument.is("ObjectExpression")).then_some((method, argument))
+}
+
+pub fn check(context: &mut Context) {
+    let Some((view, scopes)) = context.estree else { return };
+    let mut found = Vec::new();
+    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+        let Some((method, argument)) = bulk_write(node) else { continue };
+        let Some(teardown) = teardown_of(node) else { continue };
+        for (name, value) in filtered_names(scopes, argument) {
+            let Some(symbol) = scopes.referenced(value) else { continue };
+            if filters::unset_until_later(scopes, symbol, teardown) && !guards::guarded(scopes, symbol, node, teardown) {
+                found.push((value, message(&name, &method)));
+            }
+        }
+    }
+    for (value, message) in found {
+        context.report_range(RULE, value.start(), Some(value.end()), message);
+    }
+}
