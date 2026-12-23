@@ -225,6 +225,17 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   never renders again by itself), a `memo` with a comparison function, components from packages
   and a project that lists `babel-plugin-react-compiler` or `react-compiler-runtime` in an
   enclosing `package.json` (the compiler memoizes the values) are not reported.
+- **No effect dependency a hook rebuilds on every render**
+  (`nitpicker/react-no-unstable-hook-dependency`). A `useEffect` or `useLayoutEffect` that lists a
+  value taken from a custom hook of the project (the whole result, a destructured property or an
+  array element) runs after every render when the hook returns a new object, array or function each
+  time: the hook's every `return` is a literal, a function, or a call of a project function that
+  only returns such values, followed through imports and re-exports. It is reported only when the
+  effect also acts on the outside: sets state, calls `fetch`, `sendBeacon`, `.then`, `.send`,
+  `.subscribe`, `.addEventListener`, `.pushState`, `.replaceState`, or `push` or `replace` of a
+  `router`, `history` or `navigation`. An effect that first checks a state or ref value it writes
+  itself, hooks from packages, `async` hooks, values the hook memoizes and projects with the React
+  Compiler are not reported.
 - **No store selector that returns a new value** (`nitpicker/react-no-unstable-selector-result`).
   An inline selector whose returned expression is an object or array literal,
   `Object.keys`/`values`/`entries`/`fromEntries(...)`, or ends in `.filter`, `.map`, `.flatMap`,

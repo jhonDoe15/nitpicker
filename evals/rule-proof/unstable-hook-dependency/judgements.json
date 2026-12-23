@@ -1,0 +1,18 @@
+{
+  "8c87c66ab260": {
+    "verdict": "true",
+    "reason": "useRouterQuery builds the object with a helper that returns a new object on every call, so the effect that replaces the route runs after every render."
+  },
+  "a102b2a9a824": {
+    "verdict": "true",
+    "reason": "useLogViewerSelection returns an object literal, so the effect that calls history.replaceState runs after every render."
+  },
+  "3630f40cafca": {
+    "verdict": "true",
+    "reason": "With the memo removed the ref object is new on every render, so the click listeners are removed and added after every render."
+  },
+  "9770f7e7d1f7": {
+    "verdict": "true",
+    "reason": "With the memo removed the ref object is new on every render, so the effect that moves focus and subscribes to focus events runs after every render."
+  }
+}

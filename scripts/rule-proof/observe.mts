@@ -49,8 +49,9 @@ function reported(found: Checkout, file: string): string {
   return `base/${based}`;
 }
 
-function unreadOf(report: unknown): string[] {
+function unreadOf(report: unknown, proven: boolean): string[] {
   return listOf(fieldOf(report, 'handBacks'))
+    .filter((handBack) => proven || textOf(fieldOf(handBack, 'reason')) !== 'no-types')
     .map(
       (handBack) => `${textOf(fieldOf(handBack, 'file'))} (${textOf(fieldOf(handBack, 'reason'))})`,
     )
@@ -67,11 +68,13 @@ function effectsFindings(found: Checkout, report: unknown): Finding[] {
   }));
 }
 
+const PRESET_PREFIX = /^nitpicker\//u;
+
 function reportFindings(found: Checkout, report: unknown): Finding[] {
   return listOf(fieldOf(report, 'findings'))
     .map((row) => ({
       file: reported(found, textOf(fieldOf(row, 'file'))),
-      rule: textOf(fieldOf(row, 'rule')),
+      rule: textOf(fieldOf(row, 'rule')).replace(PRESET_PREFIX, ''),
       line: numberOr(fieldOf(row, 'line'), 0),
       column: numberOr(fieldOf(row, 'column'), 0),
       message: textOf(fieldOf(row, 'message')),
@@ -110,7 +113,7 @@ export function observe(target: Target, selection: Selection): Observation {
     const findings = read(found, report).filter(
       (finding) => proof.rules.includes(finding.rule) === proven,
     );
-    return { findings, unread: unreadOf(report) };
+    return { findings, unread: unreadOf(report, proven) };
   });
 }
 

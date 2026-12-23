@@ -20,7 +20,7 @@ export function parsedSource(file: string, text: string): Source {
 
 function sourceOfFile(file: string): Source {
   const read = readTextFile(file);
-  return parsedSource(file, read.ok ? read.text : '');
+  return parsedSource(file, read.kind === 'read' ? read.text : '');
 }
 
 export function plain(expression: TypeScript.Expression): TypeScript.Expression {
