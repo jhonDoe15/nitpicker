@@ -5,7 +5,7 @@ import { STATED_RULE_IDS, statedRules } from '../../project-rules/families/state
 import type { EngineHooks } from '../engine-run.mts';
 import { statedValueFindings } from './stated-values.mts';
 
-const ENVIRONMENT = { NITPICKER_ENGINE_BINARY: process.execPath };
+const ENVIRONMENT = { NITPICKER_ENGINE: process.execPath };
 
 function answering(findings: readonly unknown[]): EngineHooks {
   return {
