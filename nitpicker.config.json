@@ -697,8 +697,12 @@
     },
     {
       "rule": "nitpicker/no-weak-assertion",
-      "paths": ["languages/java/adapters/gradle-rulesets/ruleset-messages.test.mts"],
-      "reason": "Guards the message checks of every ruleset against passing with nothing to check; the count differs per ruleset file."
+      "paths": [
+        "languages/java/adapters/gradle-rulesets/ruleset-messages.test.mts",
+        "languages/java/adapters/errorprone/error-prone-report.e2e.test.mts",
+        "languages/java/adapters/kotlin/rules/kotlin-rules.test.mts"
+      ],
+      "reason": "Guards checks over tool catalogs and rule tables against passing with nothing to check; their counts change with tool versions."
     },
     {
       "rule": "nitpicker/no-partial-output-assertion",
@@ -767,6 +771,11 @@
       "rule": "nitpicker/no-production-console",
       "paths": ["languages/java/adapters/gradle-wrapper/gradle-supervisor.mts"],
       "reason": "The supervisor is run directly as its own process and answers on standard output."
+    },
+    {
+      "rule": "nitpicker/no-float-equality-in-tests",
+      "paths": ["languages/java/adapters/metrics/java-coupling.test.mts"],
+      "reason": "The metrics are rounded to four decimals by the code under test, so the exact values are its contract."
     }
   ],
   "analyzerTimeoutMinutes": {

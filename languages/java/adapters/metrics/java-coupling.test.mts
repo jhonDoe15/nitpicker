@@ -87,7 +87,7 @@ describe('analyzeJavaCoupling', () => {
       fanIn: 3,
       fanOut: 2,
       totalCoupling: 5,
-      instability: expect.closeTo(0.4, 10),
+      instability: 0.4,
     });
     expect(report.modules.find((entry) => entry.file.endsWith('/Main.java'))).toEqual({
       file: 'src/main/java/Main.java',
@@ -106,12 +106,12 @@ describe('analyzeJavaCoupling', () => {
       modules: 3,
       fanIn: 1,
       fanOut: 1,
-      instability: expect.closeTo(0.5, 10),
+      instability: 0.5,
       cohesion: {
         internalEdges: 1,
-        edgeDensity: expect.closeTo(0.1667, 10),
+        edgeDensity: 0.1667,
         connectedComponents: 2,
-        largestComponentShare: expect.closeTo(0.6667, 10),
+        largestComponentShare: 0.6667,
       },
     });
     expect(packageOf(report, 'stable')).toEqual({
@@ -119,7 +119,7 @@ describe('analyzeJavaCoupling', () => {
       modules: 1,
       fanIn: 3,
       fanOut: 2,
-      instability: expect.closeTo(0.4, 10),
+      instability: 0.4,
       cohesion: {
         internalEdges: 0,
         edgeDensity: undefined,
@@ -132,7 +132,7 @@ describe('analyzeJavaCoupling', () => {
       modules: 1,
       fanIn: 1,
       fanOut: 1,
-      instability: expect.closeTo(0.5, 10),
+      instability: 0.5,
       cohesion: {
         internalEdges: 0,
         edgeDensity: undefined,
@@ -170,7 +170,7 @@ describe('analyzeJavaCoupling', () => {
 
   it('lists package edges that point at a less stable package', () => {
     expect(analyze().stabilityDirection).toEqual([
-      { source: 'stable', target: 'churn', delta: expect.closeTo(0.1, 10), cause: STABLE_CAUSE },
+      { source: 'stable', target: 'churn', delta: 0.1, cause: STABLE_CAUSE },
     ]);
   });
 });
@@ -222,7 +222,7 @@ describe('readCouplingFindings', () => {
     expect(findings.filter((finding) => finding.classification !== 'enforceable')).toHaveLength(68);
     expect(
       findings.find((finding) => finding.identity === 'package:stable:instability')?.['metric'],
-    ).toEqual({ name: 'instability', value: expect.closeTo(0.4, 10) });
+    ).toEqual({ name: 'instability', value: 0.4 });
     expect(
       findings
         .filter(
@@ -334,7 +334,7 @@ describe('Kotlin classes', () => {
       {
         source: 'stable',
         target: 'churn',
-        delta: expect.closeTo(0.1667, 10),
+        delta: 0.1667,
         cause: {
           folders: ['src/main/kotlin/stable'],
           units: ['churn/Volatile.kt', 'client/Orders.kt', 'leaf/Leaf.kt', 'other/Reports.kt'].map(
