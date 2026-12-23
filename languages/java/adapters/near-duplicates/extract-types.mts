@@ -198,7 +198,7 @@ export type PairRequest = {
   readonly methods: Pair;
   readonly label: string;
   readonly engineHoles: number;
-  readonly claimed: Set<string>;
+  readonly claimed: ReadonlySet<string>;
   readonly typeSources?: TypeSources | undefined;
   readonly text: string;
   readonly roots: readonly Node[];
@@ -233,11 +233,12 @@ export type CrossRequest = {
   readonly sources: readonly [SourceFile, SourceFile];
   readonly label: string;
   readonly engineHoles: number;
-  readonly claimed: Set<string>;
+  readonly claimed: ReadonlySet<string>;
   readonly typeSources: TypeSources;
   readonly names: { readonly className: string };
 };
 export type Extracted = {
+  readonly name: string;
   readonly edits: ReplaceEdit[];
   readonly member: string;
   readonly interfaces: Shape['interfaces'];

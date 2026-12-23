@@ -1,5 +1,6 @@
 import type { Node } from 'web-tree-sitter';
 import { depthFirst } from '../jvm-views.mts';
+import { addToGroup } from '../../../../../shared/lists/lists.mts';
 import { switchOf, type Arm, type Switch } from './switch-arms.mts';
 import type { Grammar, ShorterFix } from './shorter-fixes.mts';
 
@@ -26,7 +27,7 @@ function classesOf(owner: Switch): Arm[][] {
   const classes = new Map<string, Arm[]>();
   for (const [index, arm] of owner.arms.entries()) {
     if (isComparable(owner, arm, index)) {
-      classes.set(arm.body, [...(classes.get(arm.body) ?? []), arm]);
+      addToGroup(classes, arm.body, arm);
     }
   }
   const found = [...classes.values()].filter((arms) => arms.length > 1);

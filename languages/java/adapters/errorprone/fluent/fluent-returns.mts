@@ -34,8 +34,7 @@ const LITERAL =
   /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"""[\s\S]*?(?:"""|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?/gu;
 const LOOKBEHIND = 200;
 const NAMED_PARENTHESIS = /(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/gu;
-const WHITESPACE = /\s/u;
-const WORD = /[\w$]/u;
+const TRAILING_WORD = /[\w$]*$/u;
 const TYPE_END = /[\w$>\]]/u;
 
 function blanked(text: string): string {
@@ -80,18 +79,11 @@ function recordAccessors(text: string): Declaration[] {
 
 function isTypeEnd(text: string, match: RegExpExecArray): boolean {
   const start = Math.max(0, match.index - LOOKBEHIND);
-  let end = match.index;
-  while (end > start && WHITESPACE.test(text.charAt(end - 1))) {
-    end -= 1;
-  }
-  if (end === start || !TYPE_END.test(text.charAt(end - 1))) {
+  const before = text.slice(start, match.index).trimEnd();
+  if (!TYPE_END.test(before.slice(-1))) {
     return false;
   }
-  let word = end;
-  while (word > start && WORD.test(text.charAt(word - 1))) {
-    word -= 1;
-  }
-  return !NOT_A_TYPE_END.has(text.slice(word, end));
+  return !NOT_A_TYPE_END.has(TRAILING_WORD.exec(before)?.[0] ?? '');
 }
 
 function declarationHead(text: string, match: RegExpExecArray): Head | undefined {
