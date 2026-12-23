@@ -1,5 +1,7 @@
 import path from 'node:path';
 import { readSpringConfigFindings } from '../../spring/java-spring.mts';
+import { runsJpa } from '../../spring/spring-config-files.mts';
+import type { JpaRoots } from '../../spring/typed/spring-types.mts';
 import { type Findings, findingsFrom } from '../test-coverage/coverage-findings.mts';
 import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../../shared/values/readers.mts';
 
@@ -19,12 +21,31 @@ function baselineRootOf(options: Options): string | undefined {
     : undefined;
 }
 
-export function springFindings(projectRoot: string, manifest: unknown, options: Options): Findings {
+export function jpaModules(modules: readonly unknown[]): JpaRoots | undefined {
+  const manifests = modules.map((module) => fieldOf(module, 'manifest'));
+  const able = manifests.filter((manifest) => runsJpa(listsOf(manifest, 'springClasspath')));
+  return able.length === manifests.length
+    ? undefined
+    : {
+        sourceRoots: able.flatMap((manifest) =>
+          listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots'),
+        ),
+        resourceRoots: able.flatMap((manifest) => listsOf(manifest, 'resourceRoots')),
+      };
+}
+
+export function springFindings(
+  projectRoot: string,
+  manifest: unknown,
+  options: Options,
+  modules: readonly unknown[] = [],
+): Findings {
   return fieldOf(manifest, 'spring') === true
     ? findingsFrom(readSpringConfigFindings, projectRoot, {
         ...fieldsOf(manifest),
         sourceRoots: [...new Set(listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots'))],
         baselineRoot: baselineRootOf(options),
+        jpaModules: jpaModules(modules),
       })
     : [];
 }

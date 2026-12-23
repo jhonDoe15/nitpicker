@@ -12,6 +12,7 @@ import {
   withoutExcludedFiles,
 } from '../gradle-reports/report-modules.mts';
 import { readErrorProneFindings } from '../errorprone/java-errorprone.mts';
+import type { DeclarationCache } from '../errorprone/fluent/fluent-returns.mts';
 import { readCommentFindings } from '../comments/comment-findings.mts';
 import { readInlineSuppressionFindings } from '../suppressions/java-suppressions.mts';
 import { readGuardFindings } from '../../guards/index.mts';
@@ -61,6 +62,7 @@ type ReportRun = {
   readonly kotlinBuild: unknown;
   readonly foreignKeys: unknown;
   readonly sequenceIds: unknown;
+  readonly declarations: DeclarationCache;
 };
 type ModuleRun = ReportRun & {
   manifest: unknown;
@@ -118,7 +120,7 @@ function readModuleFindings(
     ...findingsFrom(readErrorProneFindings, context),
     ...findingsFrom(formatFindings, context),
     ...(skipped.has(CHECKSTYLE_SKIPPED) ? [] : findingsFrom(checkstyleFindings, context)),
-    ...coverageFindings(context, crapLimit, structureSkipped),
+    ...coverageFindings(context, { crapLimit, structureSkipped }),
     ...(structureSkipped
       ? []
       : findingsFrom(readJavaStructureFindings, reportRoot, projectRoot, context['reactorRoot'])),
@@ -207,6 +209,7 @@ function reportRun(projectRoot: string): ReportRun {
     kotlinBuild: buildViews(),
     foreignKeys: foreignKeyGate(projectRoot),
     sequenceIds: sequenceGate(projectRoot),
+    declarations: new Map(),
   };
 }
 
@@ -249,7 +252,7 @@ function moduleRunOf(
 export function readJavaFindings(projectRoot: string, options: Options = {}): JavaReadout {
   const reportBase = textOf(options['reportBase']);
   const preset = textOf(options['preset'] ?? 'java');
-  const report: unknown = options['report'] ?? readReportModules(reportBase, preset, projectRoot);
+  const report = options['report'] ?? readReportModules(reportBase, preset, projectRoot);
   const manifest = fieldOf(report, MANIFEST);
   const modules = listOf(fieldOf(report, 'modules'));
   if (preset === KOTLIN && options['requireKotlin'] !== false) {
@@ -269,11 +272,11 @@ export function readJavaFindings(projectRoot: string, options: Options = {}): Ja
       ...listOf(wide.findings),
       ...listOf(readInlineSuppressionFindings(projectRoot, lintedRoots(manifest))),
       ...listOf(readCommentFindings(projectRoot, lintedRoots(manifest))),
-      ...springFindings(projectRoot, manifest, options),
+      ...springFindings(projectRoot, manifest, options, modules),
     ],
     { preset, javaStyle: options['javaStyle'] },
   );
-  const locate: unknown = modulesUnitLocator(projectRoot, modules, preset === KOTLIN);
+  const locate = modulesUnitLocator(projectRoot, modules, preset === KOTLIN);
   return {
     findings: callUntyped(
       withJavaCountRatchets,

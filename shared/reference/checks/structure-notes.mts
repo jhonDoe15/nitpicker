@@ -257,6 +257,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A caller of the interface can call something that only fails at run time, so the interface promises more than its implementations can do.',
     'Split the interface, so that an implementation declares only what it can do.',
   ],
+  'needless-parameter': [
+    'A parameter that no caller chooses (TypeScript and JavaScript): an optional one that no call passes, or one that gets the same constant at every call while the body branches on it. Judged only when every caller is known and there are two calls or more. Left out: functions held by a typed constant, published exports, spread arguments, destructured parameters.',
+    'Every caller and reader pays for a parameter, and the branches it guards are code that never runs.',
+    'Remove the parameter and fold what it always is into the body.',
+  ],
   'unused-result': [
     'A function that builds a value none of its callers reads (TypeScript and JavaScript). Judged only when every caller is known: not published, not used as a value or a type, not a method. Left out: `void`, `any` and `unknown` results, `this`, a parameter handed back, a type parameter, a new promise, a forwarded call without a written type, and a value a test reads.',
     "The value costs a type, the code that builds it and a reader's attention, and a result that carries an error hides a failure that every caller ignores.",

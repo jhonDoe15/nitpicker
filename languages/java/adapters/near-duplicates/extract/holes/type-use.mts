@@ -56,7 +56,8 @@ function typePosition(node: Node): { nested: boolean; parent: Node; current: Nod
     const parent = parentOf(current);
     if (parent.type === 'type_arguments') {
       nested = true;
-      chain.push(parentOf(parent).type === 'generic_type' ? parentOf(parent) : parent);
+      const outer = parentOf(parent);
+      chain.push(outer.type === 'generic_type' ? outer : parent);
     } else if (parent.type === 'array_type') {
       chain.push(parent);
     } else {
