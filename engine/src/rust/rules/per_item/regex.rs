@@ -1,8 +1,11 @@
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
-use crate::rust::rules::per_item::graph::{Facts, Graph, Site, called, called_from_loops, holder};
-use crate::rust::rules::per_item::{per_item, production};
-use crate::rust::rules::support::{View, arguments, outer_function};
+use crate::rust::rules::per_item::graph::{Facts, Graph, Holders, Site, called, called_from_loops};
+use crate::rust::rules::per_item::shape::deferred::{deferred, Memo, once, skipped_file};
+use crate::rust::rules::per_item::shape::{Repeat, per_element, repeated};
+use crate::rust::rules::per_item::io::finding;
+use crate::rust::rules::crates::resolved;
+use crate::rust::rules::support::{View, in_test, arguments, outer_function};
 
 pub const ID: &str = "no-regex-compiled-per-call";
 const COMPILES: &[&str] = &[
@@ -13,8 +16,9 @@ const COMPILES: &[&str] = &[
     "scraper::Selector::parse",
     "scraper::selector::Selector::parse",
 ];
-const ONCE: &[&str] = &["LazyLock", "OnceLock", "Lazy", "OnceCell", "get_or_init", "get_or_insert_with", "lazy_static"];
 const SETUP: &[&str] = &["main", "new", "default", "build", "init", "setup", "from_config"];
+
+const ONCE: &str = "compile it once in a `static` `LazyLock`.";
 
 #[derive(Default)]
 pub struct RegexPerCall(Graph);
@@ -27,24 +31,6 @@ fn literal(view: &View, node: u32) -> bool {
     }
 }
 
-fn once(view: &View, call: u32) -> bool {
-    let mut at = view.parent(call);
-    while let Some(outer) = at {
-        match view.kind(outer) {
-            "const_item" | "static_item" => return true,
-            "call_expression" | "macro_invocation" => {
-                let head = view.field(outer, "function").or_else(|| view.field(outer, "macro"));
-                if head.is_some_and(|head| ONCE.iter().any(|name| view.text(head).contains(name))) {
-                    return true;
-                }
-            }
-            _ => {}
-        }
-        at = view.parent(outer);
-    }
-    false
-}
-
 fn keeps(view: &View, function: u32) -> bool {
     let name = view.field(function, "name").map_or("", |name| view.text(name));
     let setup = SETUP.contains(&name) || name.starts_with("init_");
@@ -52,33 +38,64 @@ fn keeps(view: &View, function: u32) -> bool {
     setup || ["Regex", "Selector", "Self"].iter().any(|kept| returns.contains(kept))
 }
 
+fn passed_by_name(view: &View, call: u32, facts: &mut Facts) {
+    for passed in arguments(view, call) {
+        if !matches!(view.kind(passed), "identifier" | "scoped_identifier") || !per_element(view, call, passed) {
+            continue;
+        }
+        if let Some(target) = resolved(view, passed) {
+            facts.in_loops.push((target, Site::of(view, passed)));
+        }
+    }
+}
+
 impl crate::engine::FileRule for RegexPerCall {
     fn id(&self) -> &'static str {
         ID
     }
 
-    fn check(&self, file: &SourceFile, _out: &mut Vec<Finding>) {
+    fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
         let view = View::of(file);
         let mut facts = Facts::default();
+        if skipped_file(file) {
+            return;
+        }
+        facts.declare(&view);
+        let (mut holders, mut memo) = (Holders::default(), Memo::default());
         for call in view.all().filter(|node| view.kind(*node) == "call_expression") {
-            if !production(&view, call) {
+            if in_test(&view, call) {
                 continue;
             }
+            passed_by_name(&view, call, &mut facts);
             let Some(target) = called(&view, call) else { continue };
             if COMPILES.contains(&target.as_str()) {
                 let constant = arguments(&view, call).first().is_some_and(|first| literal(&view, *first));
                 let kept = outer_function(&view, call).is_none_or(|function| keeps(&view, function));
-                if constant && !kept && !once(&view, call) && per_item(&view, call).is_none() {
-                    if let Some(function) = holder(&view, call) {
-                        facts.marked.push((function, Site::of(&view, call)));
+                if !constant || kept || once(&view, call) || memo.covers(&view, call) {
+                    continue;
+                }
+                match repeated(&view, call) {
+                    Some(Repeat::Closure) => {
+                        let site = Site::of(&view, call);
+                        let message = format!("`{}` compiles a constant pattern on every item, {ONCE}", site.text);
+                        out.push(Finding { rule: ID.to_string(), ..finding(&file.path, &site, message) });
+                    }
+                    Some(Repeat::Loop) => {}
+                    None => {
+                        if let Some(function) = holders.of(&view, call) {
+                            facts.marked.push((function, Site::of(&view, call)));
+                        }
                     }
                 }
                 continue;
             }
-            if let Some(function) = holder(&view, call) {
+            if deferred(&view, call) {
+                continue;
+            }
+            if let Some(function) = holders.of(&view, call).filter(|_| !memo.covers(&view, call)) {
                 facts.calls.push((function, target.clone()));
             }
-            if per_item(&view, call).is_some() && !once(&view, call) {
+            if repeated(&view, call).is_some() {
                 facts.in_loops.push((target, Site::of(&view, call)));
             }
         }
@@ -94,11 +111,10 @@ impl crate::engine::FileRule for RegexPerCall {
                 let from = std::path::Path::new(from).file_name();
                 let name = from.map_or_else(Default::default, |name| name.to_string_lossy());
                 let message = format!(
-                    "`{}` compiles a constant pattern on every call, and `{}` calls it in a loop ({name}:{}): \
-                     compile it once in a `static` `LazyLock`.",
+                    "`{}` compiles a constant pattern on every call, and `{}` calls it in a loop ({name}:{}): {ONCE}",
                     site.text, call.text, call.line
                 );
-                out.push(Finding { rule: ID.to_string(), ..super::io::finding(file, site, message) });
+                out.push(Finding { rule: ID.to_string(), ..finding(file, site, message) });
             }
         }
     }

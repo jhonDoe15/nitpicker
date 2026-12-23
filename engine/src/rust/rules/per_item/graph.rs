@@ -1,5 +1,5 @@
 use crate::rust::rules::crates::{model_of, resolved, resolved_type, resolved_type_name};
-use crate::rust::rules::support::{View, callee, outer_function, receiver};
+use crate::rust::rules::support::{View, callee, in_test, outer_function, receiver};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
 
@@ -24,6 +24,29 @@ pub struct Facts {
     pub calls: Vec<(String, String)>,
     pub in_loops: Vec<(String, Site)>,
     pub marked: Vec<(String, Site)>,
+    pub declared: Vec<String>,
+}
+
+impl Facts {
+    pub fn declare(&mut self, view: &View) {
+        let functions = view.all().filter(|node| view.kind(*node) == "function_item" && !in_test(view, *node));
+        self.declared = functions.filter_map(|function| declared(view, function)).collect();
+    }
+}
+
+fn unambiguous(mut files: BTreeMap<String, Facts>) -> BTreeMap<String, Facts> {
+    let mut seen = HashSet::new();
+    let mut twice = HashSet::new();
+    for name in files.values().flat_map(|facts| &facts.declared) {
+        if !seen.insert(name.clone()) {
+            twice.insert(name.clone());
+        }
+    }
+    for facts in files.values_mut() {
+        facts.calls.retain(|(_, called)| !twice.contains(called));
+        facts.in_loops.retain(|(called, _)| !twice.contains(called));
+    }
+    files
 }
 
 #[derive(Default)]
@@ -37,7 +60,7 @@ impl Graph {
     }
 
     pub fn take(&self) -> BTreeMap<String, Facts> {
-        self.0.lock().map(|mut files| std::mem::take(&mut *files)).unwrap_or_default()
+        unambiguous(self.0.lock().map(|mut files| std::mem::take(&mut *files)).unwrap_or_default())
     }
 }
 
@@ -127,9 +150,17 @@ pub fn called(view: &View, call: u32) -> Option<String> {
         let holder = implemented(view, call)?;
         return Some(format!("{holder}::{}", callee(view, call)?));
     }
-    resolved(view, call)
+    let method = receiver(view, call).is_some();
+    let wrapped = matches!(text, "Ok" | "Some" | "Err");
+    if method || wrapped { None } else { resolved(view, call) }
 }
 
-pub fn holder(view: &View, node: u32) -> Option<String> {
-    declared(view, outer_function(view, node)?)
+#[derive(Default)]
+pub struct Holders(HashMap<u32, Option<String>>);
+
+impl Holders {
+    pub fn of(&mut self, view: &View, node: u32) -> Option<String> {
+        let function = outer_function(view, node)?;
+        self.0.entry(function).or_insert_with(|| declared(view, function)).clone()
+    }
 }

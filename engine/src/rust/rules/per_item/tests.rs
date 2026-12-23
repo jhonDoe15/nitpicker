@@ -5,7 +5,7 @@ use crate::rust::rules::per_item::io::IoInLoop;
 use crate::rust::rules::per_item::regex::RegexPerCall;
 use std::path::PathBuf;
 
-fn run(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &str)]) -> Vec<(String, usize)> {
+pub fn run(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &str)]) -> Vec<(String, usize)> {
     let root: PathBuf = std::env::temp_dir().join(format!("nitpicker-per-item-{}-{name}", std::process::id()));
     std::fs::create_dir_all(root.join("src")).expect("folder");
     let package = format!("[package]\nname = \"demo\"\nedition = \"2021\"\n[dependencies]\n{manifest}");

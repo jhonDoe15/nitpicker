@@ -1,12 +1,16 @@
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
-use crate::rust::rules::per_item::graph::{Facts, Graph, Site, called, callers_of_marked, holder};
+use crate::rust::rules::per_item::graph::{Facts, Graph, Holders, Site, called, callers_of_marked};
 use crate::rust::rules::per_item::queries::{Kind, kind};
-use crate::rust::rules::per_item::{chain, per_item, production};
-use crate::rust::rules::support::{View, callee};
+use crate::rust::rules::per_item::shape::deferred::{deferred, Memo, skipped_file};
+use crate::rust::rules::per_item::shape::exits::runs_once;
+use crate::rust::rules::per_item::shape::{chain, loop_bound, per_item};
+use crate::rust::rules::support::{View, in_test, arguments, callee, outer_function};
 
 pub const ID: &str = "no-io-in-loop";
-const BOUNDED: &[&str] = &["buffer_unordered", "buffered", "join_all", "try_join_all", "for_each_concurrent"];
+const CONCURRENT: &[&str] = &["buffer_unordered", "buffered", "join_all", "for_each_concurrent"];
+const COLLECTORS: &[&str] = &["FuturesUnordered", "FuturesOrdered", "JoinSet"];
+const TARGETS: &[&str] = &["pool", "conn", "db", "shard", "tenant"];
 const QUERY: &str = "one round trip per item: read or write all items with one statement (`= any($1)`, `IN (..)`, \
                      a multi-row insert) and work in memory.";
 const REQUEST: &str = "one request per item: use a batch endpoint, or send them with bounded concurrency \
@@ -16,71 +20,26 @@ const ANY: &str = "one query or request per item: fetch or write them together b
 #[derive(Default)]
 pub struct IoInLoop(Graph);
 
-fn allowed_concurrency(view: &View, node: u32) -> bool {
-    let mut at = view.parent(node);
-    while let Some(outer) = at.filter(|outer| view.kind(*outer) != "function_item") {
-        if view.kind(outer) == "call_expression" {
-            let name = callee(view, outer).unwrap_or_default();
-            if BOUNDED.contains(&name) {
-                return true;
-            }
-        }
-        at = view.parent(outer);
-    }
-    false
+fn sent_together(view: &View, call: u32) -> bool {
+    let Some(function) = outer_function(view, call) else { return false };
+    let text = view.text(function);
+    CONCURRENT.iter().chain(COLLECTORS).any(|name| text.contains(name))
 }
 
-fn first_success(view: &View, around: u32, call: u32) -> bool {
-    let inside = |outer: u32| {
-        let (outer, call) = (&view.nodes[outer as usize], &view.nodes[call as usize]);
-        outer.start <= call.start && call.end <= outer.end
-    };
-    let good = |pattern: &str| pattern.starts_with("Ok(") || pattern.starts_with("Some(");
-    view.below(around)
-        .filter(|node| matches!(view.kind(*node), "return_expression" | "break_expression"))
-        .any(|exit| {
-            let mut at = view.parent(exit);
-            while let Some(outer) = at.filter(|outer| *outer != around) {
-                let found = match view.kind(outer) {
-                    "if_expression" => view.field(outer, "condition").is_some_and(|condition| {
-                        view.kind(condition) == "let_condition"
-                            && view.field(condition, "pattern").is_some_and(|p| good(view.text(p)))
-                            && inside(condition)
-                    }),
-                    "match_arm" => {
-                        view.field(outer, "pattern").is_some_and(|p| good(view.text(p)))
-                            && view.parent(outer).and_then(|block| view.parent(block)).is_some_and(|matched| {
-                                view.field(matched, "value").is_some_and(inside)
-                            })
-                    }
-                    _ => false,
-                };
-                if found {
-                    return true;
-                }
-                at = view.parent(outer);
-            }
-            false
+fn per_target(view: &View, around: u32, call: u32) -> bool {
+    arguments(view, call).iter().any(|argument| {
+        chain(view, *argument).last().is_some_and(|base| {
+            let text = view.text(*base).trim_start_matches(['&', '*']).trim_start_matches("mut ");
+            loop_bound(view, around, text) && TARGETS.iter().any(|target| text.contains(target))
         })
-}
-
-fn memoised(view: &View, function: u32, query: u32) -> bool {
-    let start = view.nodes[query as usize].start;
-    let early = view
-        .below(function)
-        .any(|node| view.kind(node) == "return_expression" && view.nodes[node as usize].end < start);
-    let text = view.text(function).to_ascii_lowercase();
-    early && (text.contains("cache") || text.contains("memo"))
-        || text.contains("get_or_init")
-        || text.contains("get_with")
+    })
 }
 
 fn looped(view: &View, call: u32, found: Option<Kind>) -> Option<u32> {
     let around = per_item(view, call)?;
-    let request = found == Some(Kind::Request);
-    let bounded = request && allowed_concurrency(view, call);
-    let skipped = bounded || first_success(view, around, call);
-    (!skipped).then_some(around)
+    let together = found == Some(Kind::Request) && sent_together(view, call);
+    let apart = found == Some(Kind::Query) && per_target(view, around, call);
+    (!together && !apart && !runs_once(view, around, call)).then_some(around)
 }
 
 impl crate::engine::FileRule for IoInLoop {
@@ -91,29 +50,30 @@ impl crate::engine::FileRule for IoInLoop {
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
         let view = View::of(file);
         let mut facts = Facts::default();
+        if skipped_file(file) {
+            return;
+        }
+        facts.declare(&view);
+        let (mut holders, mut memo) = (Holders::default(), Memo::default());
         for call in view.all().filter(|node| view.kind(*node) == "call_expression") {
-            if !production(&view, call) {
+            if in_test(&view, call) {
                 continue;
             }
-            let found = kind(&view, call);
-            if let Some(found) = found {
-                let function = holder(&view, call);
-                let owner = crate::rust::rules::support::outer_function(&view, call);
-                if let Some((function, owner)) = function.zip(owner)
-                    && !memoised(&view, owner, call)
-                {
+            let kept = !deferred(&view, call) && !memo.covers(&view, call);
+            if let Some(found) = kind(&view, call) {
+                if let Some(function) = holders.of(&view, call).filter(|_| kept) {
                     facts.marked.push((function, Site::of(&view, call)));
                 }
                 if looped(&view, call, Some(found)).is_some() {
                     let advice = if found == Kind::Query { QUERY } else { REQUEST };
                     let site = Site::of(&view, call);
-                    let last = chain(&view, call).first().and_then(|top| callee(&view, *top)).unwrap_or_default();
+                    let last = callee(&view, call).unwrap_or_default();
                     out.push(finding(&file.path, &site, format!("`{last}` runs on every pass of the loop, {advice}")));
                 }
                 continue;
             }
             let Some(target) = called(&view, call) else { continue };
-            if let Some(function) = holder(&view, call) {
+            if let Some(function) = holders.of(&view, call).filter(|_| kept) {
                 facts.calls.push((function, target.clone()));
             }
             if looped(&view, call, None).is_some() {

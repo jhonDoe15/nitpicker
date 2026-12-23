@@ -97,12 +97,12 @@ const RULES: readonly RuleText[] = [
       'A database query (sqlx, diesel, tokio-postgres) or HTTP request (reqwest) run once per item of a `for` loop or iterator closure, directly or through a project function.',
     why: 'Each item costs a round trip, so the time grows with the data.',
     allowed:
-      'One statement for all items, a batch endpoint, or requests with bounded concurrency (`buffer_unordered`).',
+      'One statement for all items, a batch endpoint, or requests sent together (`buffer_unordered`).',
   },
   {
     rule: 'no-regex-compiled-per-call',
     summary:
-      'A constant `Regex`, `RegexSet` or `Selector` compiled inside a function that a loop calls.',
+      'A constant `Regex`, `RegexSet` or `Selector` compiled again for every item of a loop or iterator.',
     why: 'Compiling costs far more than matching, and no loop is visible where the compile is.',
     allowed: 'Compile it once in a `static` `LazyLock`.',
   },
