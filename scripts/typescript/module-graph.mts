@@ -2,8 +2,9 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createInterface } from 'node:readline';
+import type { Readable } from 'node:stream';
 import typescript from 'typescript';
+import { appendAll } from '../../shared/lists/lists.mts';
 import { isShippedPath as isShipped } from './emit.mjs';
 
 export type ModuleImport = {
@@ -27,20 +28,26 @@ function repositoryFile(root: string, file: string): string {
   return full;
 }
 
-export async function trackedModules(root: string): Promise<string[]> {
-  const listing = spawn('git', ['ls-files'], { cwd: root, timeout: GIT_TIMEOUT_MS });
-  const closed = once(listing, 'close');
-  const modules: string[] = [];
-  for await (const file of createInterface({ input: listing.stdout })) {
-    if (MODULE.test(file) && !FIXTURE.test(file) && existsSync(repositoryFile(root, file))) {
-      modules.push(file);
-    }
+async function nulSeparated(stream: Readable): Promise<string[]> {
+  const entries: string[] = [];
+  let rest = '';
+  for await (const chunk of stream.setEncoding('utf8')) {
+    const parts = `${rest}${String(chunk)}`.split('\0');
+    rest = parts.pop() ?? '';
+    appendAll(entries, parts);
   }
-  const [code] = await closed;
+  return entries;
+}
+
+export async function trackedModules(root: string): Promise<string[]> {
+  const listing = spawn('git', ['ls-files', '-z'], { cwd: root, timeout: GIT_TIMEOUT_MS });
+  const [files, [code]] = await Promise.all([nulSeparated(listing.stdout), once(listing, 'close')]);
   if (code !== 0) {
     throw new Error(`git ls-files failed in ${root}`);
   }
-  return modules;
+  return files.filter(
+    (file) => MODULE.test(file) && !FIXTURE.test(file) && existsSync(repositoryFile(root, file)),
+  );
 }
 
 function importsOf(root: string, importer: string): ModuleImport[] {
