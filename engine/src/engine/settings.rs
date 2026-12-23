@@ -72,6 +72,7 @@ pub const DEBUG: &[Debug] = &[
     debug("spotbugs-calls", "NP_SB_CALLS", "=<file>: the call edges SpotBugs' summaries use"),
     debug("test-panic", "NITPICKER_ENGINE_TEST_PANIC", "=<text>: panic on every file whose path holds the text (tests)"),
     debug("estree-view", "", "=json|compare: build the ESTree view from oxc's JSON text as before, or both and name differences"),
+    debug("effects-sizes", "", "effects also writes how the size of each looped collection was answered"),
     debug("effects-stats", "", "=<file>: classes and summaries an effects run holds after each module"),
     debug("effects-starts", "", "[=all]: rows for the work each call leaves running, under _LeftoverWork; all: with the work waited for"),
     debug("effects-view", "", "=consumer: effects analyses each module of a build on its own, as the removed Java pass did"),

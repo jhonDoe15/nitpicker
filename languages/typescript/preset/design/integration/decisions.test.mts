@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { validateFacts } from '../../../../../shared/rules/facts/schema.mts';
+import { sharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
 import { type ProjectFacts, byId, factsOfFiles, factsOfFixture } from '../test-support/project.mts';
 
 let facts: ProjectFacts;
@@ -190,6 +191,77 @@ describe('the state a condition of a fixture project decides on', () => {
     });
     expect(byId(project.callables, 'src/run.ts#run').reads).toEqual([
       expect.objectContaining({ decided: ['status', 'tries'] }),
+    ]);
+  });
+});
+
+describe('the members of a fixture project that only refuse', () => {
+  it('marks a body that only throws that it is not supported', () => {
+    const project = factsOfFiles({
+      'src/store.ts': [
+        'export interface Storage { write(value: string): void; flush(): void; close(): void }',
+        'export class Archive implements Storage {',
+        "  write(): void { throw new Error('write is not supported'); }",
+        "  flush(): void { throw new Error('disk is full'); }",
+        '  close(): void {}',
+        '}',
+        'export class Stream {',
+        '  write(): void { throw new NotImplementedError(); }',
+        '  flush(name: string): void { throw new Error(`${name}: unsupported`); }',
+        '}',
+      ].join('\n'),
+    });
+    expect(
+      project.callables.filter((callable) => callable.refuses === true).map(({ id }) => id),
+    ).toEqual([
+      'src/store.ts#Archive.write',
+      'src/store.ts#Stream.write',
+      'src/store.ts#Stream.flush',
+    ]);
+    expect(byId(project.callables, 'src/store.ts#Storage.write').name).toBe('write');
+  });
+});
+
+describe('refused-member over a TypeScript project', () => {
+  it('matches a stub that omits parameters to a member of an extended interface', () => {
+    const stub = "write(): void { throw new Error('not supported'); }";
+    const project = factsOfFiles({
+      'src/store.ts': [
+        'export interface Writer { write(value: string): void }',
+        'export interface Storage extends Writer { read(): string }',
+        `export class Archive implements Storage { read() { return 'a'; } ${stub} }`,
+        `export class Snapshot implements Storage { read() { return 's'; } ${stub} }`,
+      ].join('\n'),
+    });
+    const findings = sharedFactFindings(project, {
+      language: 'typescript',
+      analyzerName: 'structure',
+      rules: ['refused-member'],
+    });
+    expect(findings.map(({ message }) => message)).toEqual([
+      expect.stringContaining('implementations of Writer only refuse `write`'),
+    ]);
+  });
+});
+
+describe('refused-member over a TypeScript project', () => {
+  it('matches a stub that omits parameters to a member of an extended interface', () => {
+    const stub = "write(): void { throw new Error('not supported'); }";
+    const project = factsOfFiles({
+      'src/store.ts': [
+        'export interface Writer { write(value: string): void }',
+        'export interface Storage extends Writer { read(): string }',
+        `export class Archive implements Storage { read() { return 'a'; } ${stub} }`,
+        `export class Snapshot implements Storage { read() { return 's'; } ${stub} }`,
+      ].join('\n'),
+    });
+    const findings = sharedFactFindings(project, {
+      language: 'typescript',
+      analyzerName: 'structure',
+      rules: ['refused-member'],
+    });
+    expect(findings.map(({ message }) => message)).toEqual([
+      expect.stringContaining('implementations of Writer only refuse `write`'),
     ]);
   });
 });
