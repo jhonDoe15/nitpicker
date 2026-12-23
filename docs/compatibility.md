@@ -96,8 +96,11 @@ and fails when a tool cannot start without a replacement.
 ## Java build tools
 
 The Java and Kotlin presets need Gradle 7.5 or newer and Maven 3.6.3 or newer. CI builds with the versions in
-the table. Gradle 7.5, 7.6, 8.0, 8.5 and 9.2, and Maven 3.6.3 and 3.8, were run by hand on the
-small Java sample projects when this floor was set (#4899). A `gradlew` or `mvnw` without the executable bit is run through `sh`; on Linux and macOS
+the table. The `floors` job of the `platforms` workflow also compares the findings of two oldest
+versions: the Gradle sample on Gradle 7.5.1 against 8.14.3, both on JDK 17, and the TypeScript sample
+with the packed package on Node.js 22.14.0 against the checkout on Node.js 24. Gradle 7.6, 8.0, 8.5 and
+9.2, and Maven 3.6.3 and 3.8, were run by hand on the small Java sample projects when the floor was
+set (#4899). A `gradlew` or `mvnw` without the executable bit is run through `sh`; on Linux and macOS
 one with Windows line endings cannot start, and nitpicker says so.
 
 ## Package managers
@@ -108,8 +111,8 @@ nitpicker. Yarn 2 to 4.17 need the step in
 
 ## Runtimes
 
-nitpicker is a Node.js tool. It needs Node.js 22.14 or newer, and CI uses Node.js 24. The analyzers
-nitpicker starts run on the runtime that started the CLI (`process.execPath`). A project on
+nitpicker is a Node.js tool. It needs Node.js 22.14 or newer, and CI uses Node.js 24, plus 22.14.0 in the `floors`
+job. The analyzers nitpicker starts run on the runtime that started the CLI (`process.execPath`). A project on
 TypeScript 7 needs Node.js 22.19 or newer.
 
 ### Deno

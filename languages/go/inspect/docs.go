@@ -14,7 +14,10 @@ type DocComment struct {
 	Qualifier string   `json:"qualifier,omitempty"`
 	Lines     []string `json:"lines"`
 	Detailed  bool     `json:"detailed,omitempty"`
+	Kind      string   `json:"kind,omitempty"`
 }
+
+const docTypeKind = "type"
 
 const deprecatedPrefix = "Deprecated:"
 
@@ -22,6 +25,7 @@ type docTarget struct {
 	group     *ast.CommentGroup
 	name      string
 	qualifier string
+	kind      string
 }
 
 func plainText(spans []comment.Text) string {
@@ -138,9 +142,10 @@ func specTargets(declaration *ast.GenDecl) []docTarget {
 		var doc *ast.CommentGroup
 		var name string
 		var members []docTarget
+		var kind string
 		switch typed := spec.(type) {
 		case *ast.TypeSpec:
-			doc, name, members = typed.Doc, typed.Name.Name, memberTargets(typed)
+			doc, name, members, kind = typed.Doc, typed.Name.Name, memberTargets(typed), docTypeKind
 		case *ast.ValueSpec:
 			doc, name = typed.Doc, declaredNames(typed.Names)
 		default:
@@ -150,7 +155,7 @@ func specTargets(declaration *ast.GenDecl) []docTarget {
 			doc = declaration.Doc
 		}
 		if doc != nil && name != "_" && name != "" {
-			targets = append(targets, docTarget{group: doc, name: name})
+			targets = append(targets, docTarget{group: doc, name: name, kind: kind})
 		}
 		targets = append(targets, members...)
 	}
@@ -191,6 +196,7 @@ func fileDocComments(fileSet *token.FileSet, file parsedFile) []DocComment {
 		comments = append(comments, DocComment{
 			File: file.path, Line: fileSet.Position(target.group.Pos()).Line, Name: target.name,
 			Qualifier: target.qualifier, Lines: doc.lines, Detailed: doc.detailed,
+			Kind: target.kind,
 		})
 	}
 	return comments

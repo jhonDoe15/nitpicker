@@ -36,6 +36,13 @@ export const RESTRICTION_ON: Readonly<Record<string, string>> = {
     'an `#[allow]` must carry `reason = "..."` so the next reader knows why the lint is wrong here',
 };
 
+export const RUSTC_ON: Readonly<Record<string, string>> = {
+  unreachable_pub:
+    'nothing outside the library can reach this item, so write `pub(crate)` or `pub(super)` and `pub` keeps meaning public API',
+};
+
+export const LIBRARY_ONLY: readonly string[] = ['unreachable_pub'];
+
 export const OUTSIDE_TESTS: readonly string[] = ['unwrap_used', 'expect_used'];
 
 export const OUTSIDE_ENTRY_POINTS: readonly string[] = ['print_stdout', 'print_stderr'];
@@ -49,6 +56,7 @@ export function clippyLintFlags(): string[] {
     ...CLIPPY_GROUPS.flatMap((group) => ['-W', flagName(group)]),
     ...Object.keys(PEDANTIC_OFF).flatMap((lint) => ['-A', flagName(lint)]),
     ...Object.keys(RESTRICTION_ON).flatMap((lint) => ['-W', flagName(lint)]),
+    ...Object.keys(RUSTC_ON).flatMap((lint) => ['--force-warn', lint]),
   ];
 }
 

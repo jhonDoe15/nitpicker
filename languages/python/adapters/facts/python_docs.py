@@ -100,6 +100,7 @@ def doc_comments(tree):
                     "qualifier": ".".join(scope),
                     "lines": prose,
                     "detailed": has_content(other),
+                    **({"kind": "type"} if isinstance(node, ast.ClassDef) else {}),
                 }
             )
     return sorted(found, key=lambda entry: entry["line"])

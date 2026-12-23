@@ -329,6 +329,7 @@
   "pmd/UnnecessaryConversionTemporary": ["simplification"],
   "pmd/UnnecessaryVarargsArrayCreation": ["simplification"],
   "pmd/UnorderedQuery": ["bug", "persistence"],
+  "pmd/ConfiguredRegexDelimiter": ["bug"],
   "pmd/UnquotedRegexValue": ["bug", "security"],
   "pmd/UnsafeStopFlag": ["bug", "async"],
   "pmd/UnsynchronizedSharedCollection": ["bug", "async"],
