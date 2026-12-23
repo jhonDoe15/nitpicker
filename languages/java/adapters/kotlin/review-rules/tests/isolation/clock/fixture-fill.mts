@@ -68,13 +68,8 @@ function lambdaBody(scanned: TestScanned, body: Span): Span | undefined {
 }
 
 function unwrapped(scanned: TestScanned, body: Span): Span {
-  let inner = body;
-  let next = lambdaBody(scanned, inner);
-  while (next !== undefined) {
-    inner = next;
-    next = lambdaBody(scanned, inner);
-  }
-  return inner;
+  const inner = lambdaBody(scanned, body) ?? body;
+  return lambdaBody(scanned, inner) ?? inner;
 }
 
 function sourceOf(scanned: TestScanned, { start, end }: Span): string {

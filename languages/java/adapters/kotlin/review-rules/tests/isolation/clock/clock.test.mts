@@ -199,9 +199,10 @@ class FakedTest {
     ]);
   });
 
-  it('allows a read that only fills a fixture, an argument or a property read back', () => {
-    const text = `${HEAD}class FillTest {
-    @Test
+  it.each([
+    [
+      'a plain test body',
+      `    @Test
     fun fills() {
         val stamp = Instant.now()
         val order = Order(
@@ -218,16 +219,19 @@ class FakedTest {
         assertThat(repository.find().due).isEqualTo(due)
         assertEquals("open", repository.status())
     }
-
-    @Test
+`,
+    ],
+    [
+      'a wrapped test body',
+      `    @Test
     fun wrapped() = runTest {
         service.create(Instant.now())
         assertEquals("open", service.status())
     }
-}
-`;
-
-    expect(reads(text)).toEqual([]);
+`,
+    ],
+  ])('allows a read that only fills a fixture, an argument or a property: %s', (_name, body) => {
+    expect(reads(`${HEAD}class FillTest {\n${body}}\n`)).toEqual([]);
   });
 
   it('reports a read an assertion compares, directly or through a local or a wrapper', () => {
