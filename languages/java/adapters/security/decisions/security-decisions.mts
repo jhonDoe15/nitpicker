@@ -1,4 +1,4 @@
-import { numberOr, textOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
 import { javaRelease } from '../../../builds/rulesets/pmd-rulesets.mts';
 import { compilerOf } from '../../../builds/typed/lint-plan.mts';
 import { keepResults } from '../../jpa/jpa-source-filters.mts';
@@ -27,6 +27,11 @@ type Sources = {
   readonly noSecurityManager: boolean;
 };
 
+/** Maven names the javac arguments `compilerArgs`, Gradle names them `args`. */
+function withArguments(compiler: unknown): unknown {
+  return { args: fieldOf(compiler, 'compilerArgs') ?? [], ...fieldsOf(compiler) };
+}
+
 function sourcesOf({ projectRoot, sourceRoots, compiler }: DecisionOptions): Sources {
   const read = sourceTextReader(projectRoot);
   const views = new Map<string, SourceView | undefined>();
@@ -40,7 +45,8 @@ function sourcesOf({ projectRoot, sourceRoots, compiler }: DecisionOptions): Sou
     },
     isEnum: projectEnums(projectRoot, sourceRoots),
     noSecurityManager:
-      compiler !== undefined && javaRelease(compilerOf(compiler)) >= WITHOUT_SECURITY_MANAGER,
+      compiler !== undefined &&
+      javaRelease(compilerOf(withArguments(compiler))) >= WITHOUT_SECURITY_MANAGER,
   };
 }
 
@@ -61,7 +67,7 @@ function kept(result: SarifResult, sources: Sources): boolean {
   }
   const line = numberOr(Reflect.get(region, 'startLine'), 0);
   return rule === 'IMPROPER_UNICODE'
-    ? !foldsNoDecision(view, file, line)
+    ? !foldsNoDecision({ view, isEnum: sources.isEnum }, file, line)
     : !fillsFromConfiguration(view, line, sources.isEnum);
 }
 

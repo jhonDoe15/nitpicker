@@ -1,53 +1,69 @@
 import path from 'node:path';
 import { statementRange } from '../log-forging/evidence/input-evidence.mts';
 import { declarationHolding, type SourceView } from '../log-forging/evidence/method-headers.mts';
+import { declaredTypes } from '../types/declared-types.mts';
 
 const FOLD =
   /\.\s*(equalsIgnoreCase|compareToIgnoreCase|regionMatches|toLowerCase|toUpperCase)\s*\(\s*([^()]*(?:\([^()]*\))?)/gu;
 const RECEIVER = /("(?:[^"\\]|\\.)*"|(?:[\w$]+(?:\(\))?\s*\.\s*)*[\w$]+(?:\(\))?)\s*$/u;
-const CONSTANT = /^(?:"(?:[^"\\]|\\.)*"|(?:[\w$]+\.)*[A-Z][A-Z0-9_]+|[\w$.]+\.name\(\))$/u;
+const FORMAT = new RegExp(
+  '^"(?:(?:application|text|image|audio|video|multipart)/[\\w.+-]+|\\.\\w+|' +
+    'csv|tsv|json|xml|ya?ml|pdf|html?|txt|text|png|jpe?g|gif|svg|zip|gzip|https?|ftp|asc|desc|true|false|' +
+    'yes|no|on|off|utf-?8|ascii)"$',
+  'iu',
+);
+const NAME_OF = /^(?:this\.)?([\w$]+)(\.[A-Z][A-Z0-9_]*)?\.name\(\)$/u;
 const NEUTRAL_LOCALE = /^Locale\.(?:ROOT|ENGLISH|US)$/u;
 const WORD = /[A-Z]?[a-z]+|[A-Z]+(?![a-z])/gu;
-const DECIDING = new Set(
-  [
-    'access account admin allow allowed auth authenticate authentication authorities authority authorization',
-    'authorize block blocked credential credentials deny denied forbid forbidden grant granted host login',
-    'origin owner password path permission permissions permit prefix principal privilege role roles scope',
-    'secret secure security session tenant token uri url user username',
-  ]
-    .join(' ')
-    .split(' '),
-);
+const DECIDING =
+  /^(?:access|account|admin|allow|authenticat|authori|black|block|credential|den[iy]|forbid|grant|ip$|key|login|origin|owner|pass|path|permi|prefix|principal|privileg|role|root|scope|secret|secur|session|signature|super|tenant|token|uri|url|user|white|host)/u;
+
+export type Folding = { readonly view: SourceView; readonly isEnum: (name: string) => boolean };
+type Site = Folding & { readonly offset: number };
 
 function namesDecision(text: string): boolean {
-  return (text.match(WORD) ?? []).some((word) => DECIDING.has(word.toLowerCase()));
+  const words = text.replaceAll(/\bLocale\.[A-Z]+/gu, '').match(WORD) ?? [];
+  return words.some((word) => DECIDING.test(word.toLowerCase()));
 }
 
-function constantFold(method: string, receiver: string, argument: string): boolean {
-  if (method === 'equalsIgnoreCase' || method === 'compareToIgnoreCase') {
-    return CONSTANT.test(receiver) || CONSTANT.test(argument);
+/** Whether the value is the name of a constant of one of the project's enums. */
+function enumName({ view, isEnum, offset }: Site, value: string): boolean {
+  const [, holder, constant] = NAME_OF.exec(value) ?? [];
+  if (holder === undefined) {
+    return false;
   }
-  const enumerated =
-    receiver.endsWith('.name()') || receiver.match(WORD)?.includes('enum') === true;
-  return method.startsWith('to') && NEUTRAL_LOCALE.test(argument) && enumerated;
+  if (constant !== undefined) {
+    return isEnum(holder);
+  }
+  const types = declaredTypes(view, holder, offset);
+  return types.length > 0 && types.every(({ type }) => isEnum(type));
 }
 
-function foldsOnlyConstants(statement: string): boolean {
+function constantFold(site: Site, method: string, receiver: string, argument: string): boolean {
+  if (method === 'equalsIgnoreCase' || method === 'compareToIgnoreCase') {
+    return [receiver, argument].some((value) => FORMAT.test(value) || enumName(site, value));
+  }
+  return method.startsWith('to') && NEUTRAL_LOCALE.test(argument) && enumName(site, receiver);
+}
+
+function foldsOnlyConstants(site: Site, statement: string): boolean {
   const folds = [...statement.matchAll(FOLD)];
   return (
     folds.length > 0 &&
     folds.every((fold) => {
       const receiver = RECEIVER.exec(statement.slice(0, fold.index))?.[1] ?? '';
-      return constantFold(String(fold[1]), receiver.replaceAll(/\s/gu, ''), String(fold[2]).trim());
+      const plain = receiver.replaceAll(/\s/gu, '');
+      return constantFold(site, String(fold[1]), plain, String(fold[2]).trim());
     })
   );
 }
 
 /**
- * Whether the case folding of the statement at a line compares only constants, enum names and the like, in a
+ * Whether every case folding of the statement at a line compares a format or protocol name, or an enum name, in a
  * method and class that name nothing an allow or deny decision is made on.
  */
-export function foldsNoDecision(view: SourceView, file: string, line: number): boolean {
+export function foldsNoDecision(folding: Folding, file: string, line: number): boolean {
+  const { view } = folding;
   if (view.starts[line - 1] === undefined) {
     return false;
   }
@@ -61,5 +77,6 @@ export function foldsNoDecision(view: SourceView, file: string, line: number): b
     declaration.bodyEnd,
   );
   const named = `${path.basename(file, '.java')} ${header}`;
-  return !namesDecision(named) && foldsOnlyConstants(view.source.slice(start, end));
+  const site = { ...folding, offset: start };
+  return !namesDecision(named) && foldsOnlyConstants(site, view.source.slice(start, end));
 }

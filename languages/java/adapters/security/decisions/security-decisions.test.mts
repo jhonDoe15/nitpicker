@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import type { SarifLog } from '../../jpa/jpa-types.mts';
 import { withoutIdleSecurity } from './security-decisions.mts';
@@ -15,21 +16,37 @@ class Exports {
     return format.equalsIgnoreCase("csv"); // idle
   }
 
-  String key(Mode enumValue) {
-    return enumValue.name().toLowerCase(Locale.ROOT); // idle
+  String label(Mode shown) {
+    return shown.name().toLowerCase(Locale.ROOT); // idle
+  }
+
+  boolean mime(String type) {
+    return "application/json".equalsIgnoreCase(type); // idle
   }
 
   boolean either(String format, String other) {
     return format.equalsIgnoreCase(other); // kept
   }
 
-  boolean admin(String role) {
-    return role.equalsIgnoreCase("admin"); // kept
+  boolean named(String who) {
+    return who.equalsIgnoreCase("SUPERVISOR"); // kept
+  }
+
+  boolean constant(String sent) {
+    return sent.equalsIgnoreCase(EXPECTED); // kept
+  }
+
+  boolean record(Row row) {
+    return ok.contains(row.name().toLowerCase(Locale.ROOT)); // kept
+  }
+
+  boolean isAuthorized(String kind) {
+    return kind.equalsIgnoreCase("csv"); // kept
   }
 
   boolean report(String header) {
     var allowed = lookup();
-    return header.equalsIgnoreCase("x-report"); // kept
+    return header.equalsIgnoreCase("json"); // kept
   }
 
   void start(Settings config, Registry registry) {
@@ -47,6 +64,12 @@ class Exports {
     }
     if (poolSize == null) {
       poolSize = registry.next("pool"); // shared
+    }
+    if (poolSize == null) {
+      poolSize = config.getOrCreateId("pool"); // shared
+    }
+    if (poolSize == null) {
+      poolSize = Registry.parseAndRegister("pool"); // shared
     }
   }
 
@@ -85,12 +108,9 @@ function keptLines(rule: string, lines: readonly number[], compiler?: unknown): 
     sourceRoots: ['src/main/java'],
     compiler,
   });
-  return (log.runs?.[0]?.results ?? []).map((result) => {
-    const region = result.locations?.[0]?.physicalLocation?.region;
-    return typeof region === 'object' && region !== null
-      ? Reflect.get(region, 'startLine')
-      : undefined;
-  });
+  return (log.runs?.[0]?.results ?? []).map((result) =>
+    fieldOf(result.locations?.[0]?.physicalLocation?.region, 'startLine'),
+  );
 }
 
 describe('withoutIdleSecurity', () => {
@@ -111,6 +131,7 @@ describe('withoutIdleSecurity', () => {
     [{ source: '21', target: '21' }, []],
     [{ release: '11' }, [9]],
     [{ target: '1.8' }, [9]],
+    [{ source: '8', compilerArgs: ['--release', '21'] }, []],
     [undefined, [9]],
   ])('advises a security manager for %j only below Java 17', (compiler, kept) => {
     expect(keptLines('DP_DO_INSIDE_DO_PRIVILEGED', [9], compiler)).toEqual(kept);
