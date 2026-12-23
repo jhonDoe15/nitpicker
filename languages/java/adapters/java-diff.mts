@@ -96,12 +96,12 @@ export function collectJavaReport(
   ];
   const preset = options.policy?.preset ?? 'java';
   const readSource = sourceTextReader(projectRoot);
-  const columns: unknown = withJavaColumns(findings, {
+  const columns = withJavaColumns(findings, {
     projectRoot,
     policy: options.policy,
     readSource,
   });
-  const report: unknown = parseAnalyzerReportKeepingValid({ findings: columns }, preset);
+  const report = parseAnalyzerReportKeepingValid({ findings: columns }, preset);
   const parsed = findingsOf(fieldOf(report, 'findings'));
   const policed = callUntyped(
     applyFindingPolicy,
@@ -161,7 +161,7 @@ function collectBothSnapshots({
           policy: { ...policy, snapshot, policyRoot, ...extra },
         });
       }
-      const compared: unknown = withTemporaryWorktree(
+      const compared = withTemporaryWorktree(
         repositoryRoot,
         { commitSha: comparison.mergeBaseSha, warn },
         (baseWorktree: string): ComparedSnapshots => {
@@ -234,7 +234,7 @@ export function runJavaDiff({
   initScript,
   policy,
 }: JavaDiffRequest): EnforcedOutcome {
-  const resolved: unknown = resolveComparison(repositoryRoot, String(requestedBaseRef));
+  const resolved = resolveComparison(repositoryRoot, String(requestedBaseRef));
   const comparison = {
     ...fieldsOf(resolved),
     mergeBaseSha: textOf(fieldOf(resolved, 'mergeBaseSha')),

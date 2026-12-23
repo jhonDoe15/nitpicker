@@ -379,6 +379,24 @@ fn redundant_field_initializer_skips_builder_defaults() {
     assert_eq!(lines("builder-defaults", "RedundantFieldInitializer"), ["Options.java:12", "Options.java:16"]);
 }
 
+#[test]
+fn varargs_array_holding_only_null_is_kept() {
+    assert_eq!(lines("varargs-null", "UnnecessaryVarargsArrayCreation"), ["Calls.java:6", "Calls.java:7", "Calls.java:8"]);
+}
+
+#[test]
+fn guard_log_statement_allows_getter_chains_but_not_rendering() {
+    let expected = [13, 14, 15, 16, 17, 18, 19, 20, 21].map(|line| format!("Guards.java:{line}"));
+    let mut expected = expected.to_vec();
+    expected.sort();
+    assert_eq!(lines("guard-getters", "GuardLogStatement"), expected);
+}
+
+#[test]
+fn close_resource_accepts_springs_close_helpers_only_in_a_finally() {
+    assert_eq!(lines("close-spring-helper", "CloseResource"), ["Helpers.java:17", "Own.java:8"]);
+}
+
 /// A comparison with `this` and the `==` shortcut before a value test of the same two variables are deliberate
 /// identity comparisons (#4279). The same shortcut behind any other condition is still reported.
 #[test]

@@ -6,6 +6,7 @@ import {
   type OccurrenceCounter,
   occurrenceCounter,
 } from '../../../../../shared/rules/finding-parts.mts';
+import { byText } from '../../../../../shared/text-order/by-text.mts';
 import { lineOf, lineText, scanKotlinSource } from './kotlin-source.mts';
 import { kotlinDeclarations } from './security/sql-values.mts';
 import { generatedFile } from './rules/markers.mts';
@@ -57,7 +58,7 @@ function kotlinFiles(projectRoot: string, sourceRoots: string[]): SourceFile[] {
       }));
   });
   const byFile = new Map(files.map((entry): [string, SourceFile] => [entry.file, entry]));
-  return [...byFile.values()].toSorted((left, right) => (left.file < right.file ? -1 : 1));
+  return [...byFile.values()].toSorted((left, right) => byText(left.file, right.file));
 }
 
 function finding(

@@ -12,6 +12,7 @@ pub mod reuse;
 pub mod design_facts;
 pub mod module;
 pub mod structure;
+pub mod calls;
 pub(crate) mod spotbugs;
 pub(crate) mod selection;
 mod facts;
@@ -34,6 +35,7 @@ mod thread_locals;
 mod typed_rules;
 pub(crate) mod types;
 mod visibility;
+mod wiring;
 
 use crate::engine::source::SourceFile;
 use crate::engine::{FileFacts, FileRule, Language, Options, Project};
@@ -56,6 +58,7 @@ impl Java {
         rules.extend(pmd_sample::rules());
         rules.extend(typed_rules::rules());
         rules.push(Box::new(thread_locals::ThreadLocalNeverRemoved::default()));
+        rules.push(Box::new(wiring::BypassedCollaborator));
         rules.push(Box::new(errorprone::ErrorProne));
         rules.push(Box::new(errorprone::call_audit::CallAudit));
         rules.push(Box::new(spotbugs::SpotBugs::default()));

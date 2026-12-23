@@ -883,11 +883,13 @@ Known difference: Error Prone and PMD report both in any source they read; the m
 
 ## Known differences from Error Prone
 
-The maintainers decided in #3900 to harden checks against false positives even where the result then differs
-from Error Prone. Each difference below has a fixture and a still-reported twin in
-`engine/tests/errorprone_false_positives.rs`, except `FutureReturnValueIgnored` and `InterruptedExceptionSwallowed`,
-whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tested in
-`engine/tests/errorprone_concurrency_false_positives.rs`.
+The maintainers decided in #3900 to harden checks against false positives even where the result then differs from Error
+Prone. Each difference below has a fixture and a still-reported twin in `engine/tests/errorprone_false_positives.rs`,
+except `FutureReturnValueIgnored` and `InterruptedExceptionSwallowed`, whose fixtures are in
+`engine/tests/fixtures/errorprone-concurrency` and are tested in
+`engine/tests/errorprone_concurrency_false_positives.rs`. Those of #4929, #4639, #4208, #4199, #4179 and #4110 are
+tested in `engine/tests/errorprone_time_string_false_positives.rs`. The last bullet, on sources that do not compile, has
+no fixture.
 
 - `JavaTimeDefaultTimeZone` (#4065): in test code, `ZonedDateTime.now()` and `OffsetDateTime.now()` are not
   reported when the value is only stored: it is the whole argument of a Lombok builder setter or of a record
@@ -895,19 +897,25 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   constructor body is not read), the test file never reads the property by a call without arguments, a field access
   or a method reference, and the method names no `ZoneId`, `ZoneOffset`, `UTC`, `Instant`, `Clock`, `atZone` or
   `atOffset`. These two types keep the instant, but code under test that takes a date or a clock time out of the
-  stored value is not seen. Still reported: `LocalDate`, `LocalDateTime` and every other type, derived values
-  (`now().plusDays(1)`), locals, a class with logic of its own, and the same shape in main code.
-- `DefaultCharset` (#4202): `getBytes()` on a string literal or a compile-time constant whose value is 7-bit ASCII
-  is not reported, wherever the call sits, for example as the argument of `ByteString.copyFrom(...)` or
+  stored value is not seen. Still reported: every other type, derived values
+  (`now().plusDays(1)`), locals, a class with logic of its own, and the same shape in main code (`LocalDate` and
+  `LocalDateTime`: see #4929).
+- `JavaTimeDefaultTimeZone` (#4929): `LocalDate.now()` and `LocalDateTime.now()` are not reported in the stored shape
+  above when, on top of its conditions, the object is kept in a local whose every other mention calls an accessor of
+  another property, so that the object is not handed to other code. Constructor and accessor bodies are not read, so
+  one that compares the date with a zoned value is not seen. An object that is passed on, compared or returned stays
+  reported.
+- `DefaultCharset` (#4202): `getBytes()` on a string literal or a compile-time constant whose value is 7-bit ASCII is
+  not reported (#4639: nor on a `final` local, a cast to `String` or a concatenation with a `float` or `double`
+  constant), wherever the call sits, for example as the argument of `ByteString.copyFrom(...)` or
   `new ByteArrayInputStream(...)`. A constant is a literal, a `final` field whose initializer is one (a `+`
   concatenation of constants, or a conditional on a constant `boolean`, counts too), read by its simple or qualified
-  name, and a text block is a literal. `new String(...)` is skipped too when its first argument is such a
-  `getBytes()`, as in `new String("plain".getBytes())`. Still reported: `getBytes()` on a variable, on a non-final
-  field, on a non-constant expression, on a literal with a non-ASCII character (`"caf\u00e9"`, `"\377"`), and on a
-  `final` local initialized with a literal, which the engine does not fold. Also still reported: `new String(bytes)`
-  on bytes that come from elsewhere, and readers, writers and `Scanner` or `PrintWriter` wrappers, which are
-  unchanged. The skip assumes an ASCII-compatible default charset: under an EBCDIC default, such as IBM-1047 on z/OS,
-  the same literal encodes to other bytes, and the skip hides that difference.
+  name, and a text block is a literal. `new String(...)` is skipped too when its first argument is such a `getBytes()`,
+  as in `new String("plain".getBytes())`. Still reported: `getBytes()` on a variable, on a non-final field, on a
+  non-constant expression and on a literal with a non-ASCII character (`"caf\u00e9"`, `"\377"`). Also still reported:
+  `new String(bytes)` on bytes that come from elsewhere, and readers, writers and `Scanner` or `PrintWriter` wrappers,
+  which are unchanged. The skip assumes an ASCII-compatible default charset: under an EBCDIC default, such as IBM-1047
+  on z/OS, the same literal encodes to other bytes, and the skip hides that difference.
 - `FutureReturnValueIgnored` (#4063): a dropped future is not reported when the call submits a task to an executor
   (`submit` or `schedule...` on an `ExecutorService` or `ScheduledExecutorService`) whose body
   (a lambda, or an anonymous class whose every method does the same) is one `try` without `finally`, with a catch of
@@ -1073,6 +1081,23 @@ true`). A method whose name is `with` followed by an upper-case letter or `_` is
   method reference, passed to `MockedStatic.when` or `MockedStatic.verify` (or `InOrder.verify` with a
   `MockedStatic.Verification`) is not reported, matching Mockito's `when`/`verify`. Ignored calls in other statements
   or in multi-statement lambdas stay reported.
+- `DefaultLocale` (#4208): `DateTimeFormatter.ofPattern` is not reported for a constant pattern whose fields all print
+  digits or an offset, and a format string is not reported when its only conversions besides the ones Error Prone
+  allows are `%x` and `%X`. Still reported: text fields (`MMM`, `EEE`, `a`, `G`, `z`), week fields (`Y`, `w`, `e`),
+  a pattern that is no constant, a formatter handed straight to `localizedBy` or `withLocale`, `%d`, `%f`, `%e` and
+  `%S`.
+- `PreferJavaTimeOverload` and `JavaDurationGetSecondsToToSeconds` (#4199): not reported when the project compiles for
+  a release that lacks the suggested method: `Thread.sleep(Duration)` before 19, `TimeUnit.convert(Duration)` before
+  11 and `Duration.toSeconds()` before 9. The level is `--release`, else `--source`.
+- `NullAway` (#4179): `get(true)` and `get(false)` on a map from `Collectors.partitioningBy` with a predicate alone, in
+  place or through a local that is not reassigned, are not `@Nullable`. What an `Optional.filter` lambda proves about
+  its value also holds in the `map`, `flatMap` or `ifPresent` lambda right after it, as NullAway already does for
+  streams.
+- `IdentifierName` (#4110): no new name is suggested or applied when it would start with a digit (`_3Widgets`). The
+  finding stays.
+- Sources that do not compile (#4421): Error Prone runs no check on such a compile and the run says it was skipped.
+  When the engine runs every check that can report there, it still reports on the sources and writes no such note.
+  This needs a source that changed between the build's own compile and nitpicker's.
 
 ## Checks spared in annotated classes
 

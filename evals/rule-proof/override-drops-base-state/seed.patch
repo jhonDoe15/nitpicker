@@ -1,0 +1,10 @@
+--- a/spring-context/src/main/java/org/springframework/context/support/GenericApplicationContext.java
++++ b/spring-context/src/main/java/org/springframework/context/support/GenericApplicationContext.java
+@@ -172,7 +172,6 @@
+ 
+ 	@Override
+ 	public void setApplicationStartup(ApplicationStartup applicationStartup) {
+-		super.setApplicationStartup(applicationStartup);
+ 		this.beanFactory.setApplicationStartup(applicationStartup);
+ 	}
+ 

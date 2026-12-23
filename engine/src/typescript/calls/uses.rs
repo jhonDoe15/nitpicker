@@ -105,8 +105,12 @@ impl Walk {
                     site.kind(site.semantic.nodes().parent_id(site.semantic.nodes().parent_id(parent))),
                     AstKind::ExportDeclaration(_)
                 );
+                let disposed = matches!(
+                    site.kind(site.semantic.nodes().parent_id(parent)),
+                    AstKind::VariableDeclaration(it) if it.kind.is_using()
+                );
                 match &declarator.id {
-                    _ if exported => self.uses.push(Use::Opaque),
+                    _ if exported || disposed => self.uses.push(Use::Opaque),
                     BindingPattern::BindingIdentifier(id) => self.binding(site, id.symbol_id.get()),
                     BindingPattern::ObjectPattern(pattern) if pattern.rest.is_none() => {
                         for property in &pattern.properties {

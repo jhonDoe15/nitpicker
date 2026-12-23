@@ -112,10 +112,6 @@ function planned(request: CrossRequest): Attempt<{ plan: ShapedPlan }> {
   return analysis.declined === undefined ? shapedPlan(pair, analysis.plan, '') : analysis;
 }
 
-function claim(claimed: Set<string>, name: string): void {
-  claimed.add(name);
-}
-
 export function crossExtraction(request: CrossRequest): Attempt<Extracted> {
   const { methods, names } = request;
   const shaped = planned(request);
@@ -129,8 +125,8 @@ export function crossExtraction(request: CrossRequest): Attempt<Extracted> {
     return { declined: problem };
   }
   const { holes, typeHoles, name } = plan;
-  claim(request.claimed, name);
   return {
+    name,
     edits: bodyEdits({ request, plan, shape, names }),
     member: helperText({
       method: methods[0],

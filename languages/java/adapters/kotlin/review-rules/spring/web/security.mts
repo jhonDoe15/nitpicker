@@ -177,7 +177,9 @@ function statelessChain(view: SpringView, invocation: InvocationFact): boolean {
   );
   const resourceServer =
     calls.some(({ name }) => name === 'oauth2ResourceServer') &&
-    calls.some(({ name }) => ['jwt', 'opaqueToken'].includes(name)) &&
+    calls.some(({ name }) =>
+      ['jwt', 'opaqueToken', 'authenticationManagerResolver'].includes(name),
+    ) &&
     calls.filter(({ name }) => LOGINS.has(name)).every((login) => disabledIn(view, login));
   return stateless || noContext || resourceServer;
 }

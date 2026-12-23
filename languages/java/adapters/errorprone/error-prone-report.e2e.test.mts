@@ -129,7 +129,10 @@ describe.runIf(enabled)(
           '-Xep:NullAway:OFF',
         ].join(' '),
       );
-      expect(CHECKS.defaultOff.length).toBeGreaterThan(0);
+      expect(CHECKS.defaultOff).not.toStrictEqual([]);
+      expect(CHECKS.defaultOff.filter((check) => flags.includes(`-Xep:${check}:`))).toStrictEqual(
+        [],
+      );
     });
 
     it('turns the Immutable check off when its annotation is out of reach, before the project flags', () => {

@@ -1,5 +1,6 @@
 import { group } from '../spring-types.mts';
 
+const PUT_IF_ABSENT = 'putIfAbsent';
 const SPRING = 'org.springframework';
 const CAFFEINE = 'com.github.benmanes.caffeine.cache';
 const GUAVA = 'com.google.common.cache';
@@ -33,7 +34,7 @@ export const LOCAL_CACHES = group([
 ]);
 export const SPRING_CACHE_WRITES = group([
   'put',
-  'putIfAbsent',
+  PUT_IF_ABSENT,
   'evict',
   'evictIfPresent',
   'clear',
@@ -43,7 +44,7 @@ export const LOCAL_CACHE_WRITES = group(['put', 'putAll', 'invalidate', 'invalid
 export const VIEW_WRITES = group([
   'put',
   'putAll',
-  'putIfAbsent',
+  PUT_IF_ABSENT,
   'remove',
   'replace',
   'compute',
@@ -56,7 +57,7 @@ export const VIEW_WRITES = group([
 ]);
 export const MEMO_WRITES = group([
   'put',
-  'putIfAbsent',
+  PUT_IF_ABSENT,
   'computeIfAbsent',
   'compute',
   'merge',

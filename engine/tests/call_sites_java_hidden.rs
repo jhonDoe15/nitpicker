@@ -1,0 +1,101 @@
+use serde_json::{Value, json};
+use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static RUNS: AtomicUsize = AtomicUsize::new(0);
+
+fn facts(source: &str, other: Option<&[u8]>) -> Value {
+    let run = RUNS.fetch_add(1, Ordering::Relaxed);
+    let work = std::env::temp_dir().join(format!("nitpicker-engine-call-hidden-java-{}-{run}", std::process::id()));
+    std::fs::create_dir_all(&work).expect("folder");
+    std::fs::write(work.join("A.java"), source).expect("source");
+    std::fs::write(work.join("files.txt"), "A.java").expect("list");
+    let out = work.join("calls.json");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
+    command.args(["call-sites", "--language", "java", "--out"]).arg(&out);
+    command.arg("--project").arg(&work).arg("--files").arg(work.join("files.txt"));
+    if let Some(bytes) = other {
+        std::fs::write(work.join("names.properties"), bytes).expect("other");
+        std::fs::write(work.join("other.txt"), "names.properties").expect("list");
+        command.arg("--other").arg(work.join("other.txt"));
+    }
+    assert!(command.status().expect("engine runs").success());
+    let facts = serde_json::from_str(&std::fs::read_to_string(&out).expect("output")).expect("json");
+    std::fs::remove_dir_all(&work).expect("clean up");
+    facts
+}
+
+fn function<'v>(facts: &'v Value, name: &str) -> &'v Value {
+    let found = facts["functions"].as_array().expect("functions").iter().find(|found| found["name"] == name);
+    found.unwrap_or_else(|| panic!("no function {name}: {facts:#}"))
+}
+
+fn each(facts: &Value, name: &str, key: &str) -> Vec<Value> {
+    let calls = function(facts, name)["calls"].as_array().expect("calls");
+    calls.iter().map(|call| call[key].clone()).collect()
+}
+
+#[test]
+fn a_record_pattern_calls_the_accessor() {
+    let source = "class A {\n\
+                  record P(int x) { public int x() { return x; } }\n\
+                  int f(Object o) { if (o instanceof P(var a)) return a; return new P(1).x(); }\n}\n";
+    let facts = facts(source, None);
+    assert_ne!(function(&facts, "A.P.x")["incomplete"], Value::Null);
+}
+
+#[test]
+fn a_switch_arm_and_a_lambda_keep_or_drop_the_result_as_java_does() {
+    let source = "class A {\n\
+                  private boolean one() { return true; }\n\
+                  boolean f(int k) { return switch (k) { case 0 -> one(); default -> false; }; }\n\
+                  void g() { Runnable r = () -> one(); java.util.function.BooleanSupplier s = () -> one(); }\n}\n";
+    let uses = each(&facts(source, None), "A.one", "uses");
+    assert_eq!(uses, [json!([{ "kind": "returned" }]), json!([]), json!([{ "kind": "returned" }])]);
+}
+
+#[test]
+fn only_real_constants_are_constants() {
+    let source = "class A {\n\
+                  enum C { RED, BLUE; static C current = RED; C next; }\n\
+                  static final String K = \"outer\";\n\
+                  private static void take(Object value) {}\n\
+                  void f(C RED, C in, Object o) {\n\
+                    take(RED); take(C.current); take(in.next); take(C.BLUE);\n\
+                    if (o instanceof String K) take(K);\n\
+                  }\n}\n";
+    let args = each(&facts(source, None), "A.take", "args");
+    let opaque = json!([{ "kind": "opaque" }]);
+    assert_eq!(args[..3], [opaque.clone(), opaque.clone(), opaque.clone()]);
+    assert_eq!(args[3], json!([{ "kind": "constant", "value": "C.BLUE" }]));
+    assert_eq!(args[4], opaque);
+}
+
+#[test]
+fn handlers_are_read_where_java_applies_them() {
+    let source = "class A {\n\
+                  private static AutoCloseable open() { return null; }\n\
+                  private static int one() { return 1; }\n\
+                  void a() throws Exception { try (AutoCloseable r = open()) {} catch (Exception e) {} }\n\
+                  void b() { try { one(); } finally { return; } }\n\
+                  int c(boolean x) { try { if (x) one(); } catch (RuntimeException e) {} return 0; }\n\
+                  void d() { try { new Object() { int f = one(); }; } catch (RuntimeException e) {} }\n}\n";
+    let facts = facts(source, None);
+    let handled =
+        |only: bool, other: bool| json!({ "only": only, "substitute": null, "rethrows": false, "other": other });
+    assert_eq!(each(&facts, "A.open", "catch"), [handled(false, false)]);
+    assert_eq!(each(&facts, "A.one", "catch"), [handled(true, true), handled(false, false), handled(true, false)]);
+}
+
+#[test]
+fn a_future_has_no_catch_and_other_files_need_not_be_utf8() {
+    let source = "import java.util.concurrent.CompletableFuture;\n\
+                  class A {\n\
+                  private static java.util.concurrent.CompletableFuture<String> later() { return null; }\n\
+                  private static void named() {}\n\
+                  void f() { try { later(); } catch (RuntimeException e) {} }\n}\n";
+    let facts = facts(source, Some(b"caf\xe9=named\n"));
+    assert_eq!(function(&facts, "A.later")["asynchronous"], true);
+    assert_eq!(each(&facts, "A.later", "catch"), [Value::Null]);
+    assert_eq!(function(&facts, "A.named")["incomplete"], "named in another file");
+}
