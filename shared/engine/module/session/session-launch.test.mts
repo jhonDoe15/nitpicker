@@ -13,37 +13,9 @@ import { useTempProjects } from '../../../test-support/temp-projects.mts';
 import type { EngineLaunch } from '../../engine-run.mts';
 import { openBuildSessions, stopSessions } from './build-sessions.mts';
 import { SESSIONS_VARIABLE, serving, sessionLaunch, waitUntil } from './session-launch.mts';
+import { EXECUTABLE_MODE, fakeSessionEngine } from './test-support/fake-session-engine.mts';
 
 const projectWith = useTempProjects('nitpicker-session-launch-');
-const EXECUTABLE_MODE = 0o755;
-const SESSION_ENGINE = [
-  "const fs = require('node:fs');",
-  "const path = require('node:path');",
-  'const [log, ...args] = process.argv.slice(2);',
-  "fs.appendFileSync(log, args.join(' ') + '\\n');",
-  "if (args.includes('session')) {",
-  "  const inbox = args[args.indexOf('--inbox') + 1];",
-  "  fs.writeFileSync(path.join(inbox, 'alive'), String(Date.now()));",
-  "  fs.writeFileSync(path.join(inbox, 'session.json'), JSON.stringify({ pid: process.pid }));",
-  '  const wait = setInterval(() => {',
-  "    fs.writeFileSync(path.join(inbox, 'alive'), String(Date.now()));",
-  "    if (fs.existsSync(path.join(inbox, 'finish'))) {",
-  "      fs.rmSync(path.join(inbox, 'session.json'));",
-  '      clearInterval(wait);',
-  '    }',
-  '  }, 20);',
-  '}',
-].join('\n');
-
-function engineIn(root: string): { binary: string; log: string } {
-  const script = path.join(root, 'engine.cjs');
-  const log = path.join(root, 'engine.log');
-  writeFileSync(script, SESSION_ENGINE);
-  const binary = path.join(root, `engine`);
-  writeFileSync(binary, `#!/bin/sh\nexec "${process.execPath}" "${script}" "${log}" "$@"\n`);
-  chmodSync(binary, EXECUTABLE_MODE);
-  return { binary, log };
-}
 
 function recording(): { launch: EngineLaunch; calls: string[][] } {
   const calls: string[][] = [];
@@ -79,7 +51,7 @@ describe('sessionLaunch', () => {
 
   it('starts one session per settings and hands the request to it', () => {
     const root = projectWith({ keep: '' });
-    const { binary, log } = engineIn(root);
+    const { binary, log } = fakeSessionEngine(root);
     const sessions = openBuildSessions({});
     opened.push(sessions?.directory ?? '');
     const { launch, calls } = recording();
@@ -148,7 +120,7 @@ describe('sessionLaunch', () => {
 
   it('does not start a session in a folder that already exists', () => {
     const root = projectWith({ keep: '' });
-    const { binary, log } = engineIn(root);
+    const { binary, log } = fakeSessionEngine(root);
     const sessions = openBuildSessions({});
     const directory = sessions?.directory ?? '';
     opened.push(directory);
@@ -188,7 +160,7 @@ describe('serving and waiting', () => {
 describe('build sessions', () => {
   it('tells every session to finish and removes the folder', () => {
     const root = projectWith({ keep: '' });
-    const { binary } = engineIn(root);
+    const { binary } = fakeSessionEngine(root);
     const variables: NodeJS.ProcessEnv = {};
     const sessions = openBuildSessions(variables);
     expect(variables[SESSIONS_VARIABLE]).toBe(sessions?.directory);

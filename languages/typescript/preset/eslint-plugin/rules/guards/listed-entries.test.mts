@@ -59,6 +59,9 @@ tester.run('no-unsafe-path-join with directory listings', noUnsafePathJoin, {
       ),
     },
     {
+      code: `import fs from "node:fs/promises"; import path from "node:path"; export async function f(dir) { const names = await fs.readdir(dir); await Promise.all(names.map(async (name) => fs.readFile(path.join(dir, name)))); }`,
+    },
+    {
       code: `import { readdir, readFile } from "node:fs/promises"; import path from "node:path"; export async function f(dir) { for (const name of await readdir(dir)) { await readFile(path.join(dir, name)); } }`,
     },
     {

@@ -31,10 +31,13 @@ function references(value: unknown): unknown[] {
 
 export function unpinnedActions(text: string): unknown[] {
   const parsed: unknown = parse(text);
-  return references(parsed).filter(
-    (reference) =>
-      typeof reference !== 'string' ||
-      (!reference.startsWith('./') && !pinned.some((pattern) => pattern.test(reference))),
+  return references(parsed).filter((reference) => !isAccepted(reference, pinned));
+}
+
+function isAccepted(reference: unknown, pinned: readonly RegExp[]): boolean {
+  return (
+    typeof reference === 'string' &&
+    (reference.startsWith('./') || pinned.some((pattern) => pattern.test(reference)))
   );
 }
 

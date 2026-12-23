@@ -33,7 +33,7 @@ fn program(main: &str) -> Program {
 #[test]
 fn a_site_reads_each_summary_once() {
     let program = program("walks");
-    let summaries = Summaries::pruning();
+    let summaries = Summaries::pruning(Box::new(super::by_kind));
     summaries.compute(&program);
     assert!(summaries.longest.get() <= 9, "{}", summaries.longest.get());
 }

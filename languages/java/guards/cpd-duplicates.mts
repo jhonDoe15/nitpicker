@@ -9,6 +9,7 @@ import {
   type XmlElement,
 } from '../../../shared/ingest/report-records.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import { javaCloneNoise } from './clones/java-clones.mts';
 import { isAccessorOnly, isDataTable } from './cpd/boilerplate.mts';
 import { LITERAL_OR_COMMENT } from '../ingest/source-text.mts';
 import {
@@ -192,7 +193,10 @@ function jscpdRange(side: Pick<Side, 'file' | 'line'>, lines: number | undefined
 }
 
 function cloneList(xml: string, projectRoot: string): Clone[] {
-  return distinctClones(cpdClones(xml, projectRoot)).filter((clone) => !isBoilerplate(clone));
+  const isNoise = javaCloneNoise(projectRoot);
+  return distinctClones(cpdClones(xml, projectRoot)).filter(
+    (clone) => !(isBoilerplate(clone) || isNoise(clone)),
+  );
 }
 
 function readCpdRanges(reportRoot: string, projectRoot: string): CoveredRanges[] {
