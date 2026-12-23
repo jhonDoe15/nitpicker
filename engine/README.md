@@ -1722,6 +1722,9 @@ fixture and a still-reported twin for each.
   `tests/redos_false_positives.rs` holds the cases.
 - `OS_OPEN_STREAM` (#4280): a stream handed to `super(...)` or `this(...)` belongs to that constructor. One that
   neither keeps nor closes it is missed; PMD's `UnclosedInlineResource` draws the same line (#4083).
+- `VA_FORMAT_STRING_USES_NEWLINE` (#4255): not reported when the formatted string is handed to `Files.writeString`,
+  `Files.write` or a `Writer` that is not a `PrintWriter`, `StringWriter` or `CharArrayWriter`, directly, joined with
+  `+` or through `getBytes`: generated files need `\n` on every platform. Held in a variable first, it is reported.
 - `CT_CONSTRUCTOR_THROW` (#3880): a class whose declared constructors are all private, and that has no Lombok
   annotation writing one, is not reported unless a class or anonymous class of the same file extends it: nothing
   else can subclass it to catch the half-built object.

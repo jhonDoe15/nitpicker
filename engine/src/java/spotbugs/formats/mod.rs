@@ -12,6 +12,7 @@
 //! - no other such call runs between the array and the call, as one inside its arguments does.
 mod fields;
 pub(super) mod locals;
+mod sinks;
 
 use super::{Context, place, returns};
 use crate::engine::source::{ancestor, named_children, walk};
@@ -118,7 +119,7 @@ pub fn formats(context: &Context) {
     walk(context.file.tree.root_node(), |node| {
         let Some((shown, count)) = format_method(context, node) else { return };
         let Some((format, rest)) = parts(context, node, count) else { return };
-        if nested_format(context, &rest) {
+        if nested_format(context, &rest) || (super::hardened() && sinks::into_file(context, node)) {
             return;
         }
         let Some(text) = locals::value(context, &mut flows, format).filter(|text| text.contains('\n')) else { return };

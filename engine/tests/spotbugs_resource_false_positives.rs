@@ -106,3 +106,24 @@ fn lombok_cleanup_and_synchronized_are_read_as_they_compile() {
     assert_eq!(lines("DLS_DEAD_LOCAL_STORE", LOMBOK, &["--lombok"]), [7]);
     assert_eq!(lines("UC_USELESS_VOID_METHOD", LOMBOK, &["--lombok"]), [8]);
 }
+
+const NEWLINES: &str = "package e;
+import java.io.*;
+import java.nio.file.*;
+class T {
+  void generated(Writer out, String name) throws IOException { out.write(String.format(\"export %s;\\n\", name)); }
+  void written(Path path, String v) throws IOException { Files.writeString(path, String.format(\"a=%s\\n\", v)); }
+  void bytes(Path path, String v) throws IOException { Files.write(path, String.format(\"a=%s\\n\", v).getBytes()); }
+  void console(String v) { System.out.print(String.format(\"a=%s\\n\", v)); }
+  void response(PrintWriter out, String v) { out.write(String.format(\"a=%s\\n\", v)); }
+  String kept(String v) { return String.format(\"a=%s\\n\", v); }
+  void printed(String v) { System.out.printf(\"a=%s\\n\", v); }
+  void wrapped(String v) throws IOException { Writer w = new OutputStreamWriter(System.out); w.write(String.format(\"a=%s\\n\", v)); }
+  void home(String v) throws IOException { new FileWriter(System.getProperty(\"user.home\")).write(String.format(\"a=%s\\n\", v)); }
+}
+";
+
+#[test]
+fn a_newline_written_to_a_file_is_not_reported() {
+    assert_eq!(lines("VA_FORMAT_STRING_USES_NEWLINE", NEWLINES, &[]), [8, 9, 10, 11, 12]);
+}
