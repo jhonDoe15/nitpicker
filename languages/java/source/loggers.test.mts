@@ -175,3 +175,25 @@ describe('one notion of a log call for the handler rules', () => {
     expect(/\$call\/@MethodName = '(\w+)'/u.exec(SWALLOWED_INTERRUPT)?.[1]).toBe('printStackTrace');
   });
 });
+
+describe('a log call the source does not finish', () => {
+  it.each([
+    ['an argument list that is never closed', 'log.error("boom"'],
+    ['a lambda block that is never closed', 'log.error {'],
+  ])('is not reported for %s', (_case, code) => {
+    expect(logCalls(code)).toEqual([]);
+  });
+
+  it('ends the text at the arguments when the lambda after them is never closed', () => {
+    const [call] = logCalls('log.atError("x") { message =');
+
+    expect(call).toMatchObject({ text: 'log.atError("x")', lambda: undefined });
+  });
+
+  it('does not treat a level-less `log` block as a failure', () => {
+    const [call] = logCalls('logger.log { "started" }');
+
+    expect(call).toMatchObject({ args: [] });
+    expect(isFailureCall({ level: 'log', args: [] })).toBe(false);
+  });
+});

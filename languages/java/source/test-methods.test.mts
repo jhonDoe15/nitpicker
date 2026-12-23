@@ -133,3 +133,13 @@ describe('definedFunctions', () => {
     ]);
   });
 });
+
+describe('testMethods on source it cannot read a method from', () => {
+  it.each([
+    ['a parameter list that is never closed', '@Test void adds(', 'java'],
+    ['a body that is never closed', '@Test void adds() {', 'java'],
+    ['an annotated Kotlin class rather than a function', '@Test\nclass AccountTest()', 'kotlin'],
+  ])('returns nothing for %s', (_case, text, language) => {
+    expect(testMethods(text, language)).toEqual([]);
+  });
+});
