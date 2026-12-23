@@ -8,8 +8,8 @@ const COMMENTS = /("(?:[^"\\]|\\.)*")|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//gu;
 const BOXED = new Set('String Integer Long Short Byte Boolean Character Float Double'.split(' '));
 const LITERAL = String.raw`(?:"(?:[^"\\]|\\.)*"|-?\d[\w.]*|true|false|[A-Z][\w$]*(?:\.[A-Z][A-Z0-9_]*)+)`;
 const LITERALS = new RegExp(String.raw`^${LITERAL}(?:\s*,\s*${LITERAL})*$`, 'u');
-const CONVERSION =
-  /^(?:Integer|Long|Short|Byte|Boolean|Float|Double|Character|[A-Z]\w*)\.(?:valueOf|parse\w+|getInteger|getLong|getBoolean)\((.+)\)$/su;
+const CONVERSION = /^([A-Z]\w*)\.(valueOf|parse[A-Z]\w*|getInteger|getLong|getBoolean)\((.+)\)$/su;
+const READERS = /^get(?:String|Int|Integer|Long|Boolean|Property|RequiredProperty)?$/u;
 const SYSTEM = /^System\.(?:getProperty|getenv)\((.+)\)$/su;
 const GETTER = /^([\w$]+)\.(get\w*)\((.+)\)$/su;
 const RESOLVERS = new Set([
@@ -30,16 +30,21 @@ function readsConfiguration(block: Block, value: string): boolean {
   if (new RegExp(`^${LITERAL}$`, 'u').test(value)) {
     return true;
   }
-  const inner = CONVERSION.exec(value)?.[1];
-  if (inner !== undefined) {
-    return readsConfiguration(block, inner.trim());
+  const [, owner, conversion, inner] = CONVERSION.exec(value) ?? [];
+  if (owner !== undefined) {
+    const converts = BOXED.has(owner) || (conversion === 'valueOf' && block.isEnum(owner));
+    return converts && readsConfiguration(block, String(inner).trim());
   }
   const system = SYSTEM.exec(value)?.[1];
   if (system !== undefined) {
     return LITERALS.test(system.trim());
   }
   const [, receiver, method, keys] = GETTER.exec(value) ?? [];
-  if (receiver === undefined || !LITERALS.test(String(keys).trim())) {
+  if (
+    receiver === undefined ||
+    !READERS.test(String(method)) ||
+    !LITERALS.test(String(keys).trim())
+  ) {
     return false;
   }
   const types = declaredTypes(block.view, receiver, block.offset);
