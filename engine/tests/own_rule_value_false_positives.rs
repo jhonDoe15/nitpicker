@@ -80,3 +80,8 @@ fn a_configured_delimiter_is_a_hint_and_other_values_stay_reported() {
 fn a_filtered_or_mapped_presence_check_guards_the_optional() {
     assert_reports_marked("OptionalGet", "Guards.java", "// reported");
 }
+
+#[test]
+fn a_rejected_input_answered_beside_a_logging_catch_needs_no_trace() {
+    assert_reports_marked("CatchLogWithoutException", "Catches.java", "// reported");
+}
