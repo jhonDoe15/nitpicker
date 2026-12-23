@@ -8,6 +8,7 @@
 //! no root and no Spring rows; the jMolecules and contract rows do not need Spring
 //! (`expected/spring-arch-no-spring.json` is ArchRules' output for that run).
 //! `KNOWN_DIFFERENCES` are rows only the engine reports, because of an ArchRules defect the engine does not copy.
+//! `KNOWN_OMISSIONS` are ArchRules rows the engine leaves out because they are false positives.
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -37,6 +38,9 @@ const PORTED: [&str; 18] = [
 /// `Flow` first, so `Class.forName("Flow")` loads the rule class and ArchRules misses the list.
 const KNOWN_DIFFERENCES: [(&str, &str, &str); 1] =
     [("spring-request-state", "ShadowedHolder", "flow:add:RequestContextHolder.getRequestAttributes()")];
+
+/// `OuterHolder` only nests a `@SpringBootTest` class without tests, which is a fixture and not a test.
+const KNOWN_OMISSIONS: [(&str, &str); 1] = [("spring-test-placement", "shop.tests.OuterHolder")];
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures")
@@ -71,13 +75,16 @@ fn ported_rows_equal_archunits() {
     let found = engine(true);
     assert_eq!(found["root"], expected["root"]);
     assert_eq!(found["root"], "shop");
-    let (found, expected) = (ported(&found), ported(&expected));
+    let (found, mut expected) = (ported(&found), ported(&expected));
     // Every ported rule is exercised, so an empty comparison cannot pass.
     for rule in PORTED {
         assert!(expected.iter().any(|row| row["rule"] == rule), "no expected row for {rule}");
     }
     let known = |row: &Value| KNOWN_DIFFERENCES.iter().any(|(rule, class, detail)| row["rule"] == *rule && row["className"] == *class && row["detail"] == *detail);
     assert!(!expected.iter().any(known));
+    let omitted = |row: &Value| KNOWN_OMISSIONS.iter().any(|(rule, class)| row["rule"] == *rule && row["className"] == *class);
+    assert_eq!(expected.iter().filter(|row| omitted(row)).count(), KNOWN_OMISSIONS.len());
+    expected.retain(|row| !omitted(row));
     assert_eq!(found.iter().filter(|row| known(row)).count(), KNOWN_DIFFERENCES.len());
     let found: Vec<Value> = found.into_iter().filter(|row| !known(row)).collect();
     assert_eq!(found, expected);

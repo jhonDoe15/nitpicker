@@ -17,6 +17,7 @@ import {
   summaryMetrics,
 } from './finding-parts.mts';
 import { exceptionRoute } from '../exceptions/rule-names.mts';
+import { insideLongFunction } from './size/nested-lines.mts';
 import type { Finding } from '../values/findings.mts';
 import { fieldOf, fieldsOf, listOf, numberOr, textOf } from '../values/readers.mts';
 
@@ -142,13 +143,15 @@ function addEntries(
 ): void {
   const nextOccurrence = occurrenceCounter();
   const nextViolation = occurrenceCounter();
-  for (const item of entries) {
-    const entry: Entry = fieldsOf(item);
+  const read: readonly Entry[] = entries.map((item) => fieldsOf(item));
+  const isInsideLong = insideLongFunction(read, FUNCTION_STRUCTURE_LIMITS.lines.limit);
+  for (const entry of read) {
     const occurrence = nextOccurrence(`${textOf(entry.file)}\0${textOf(entry.name)}`);
     if (kind === 'function') {
       addLimitViolations(findings, {
         analyzerName,
         entry,
+        linesReportedOutside: isInsideLong(entry),
         numbering: { occurrence, nextViolation },
         messageOptions,
       });
@@ -241,6 +244,7 @@ type LimitViolations = {
   readonly entry: Entry;
   readonly numbering: { readonly occurrence: number; readonly nextViolation: OccurrenceCounter };
   readonly messageOptions: MessageOptions;
+  readonly linesReportedOutside: boolean;
 };
 
 const FIXED_BY_API = 'parameters';
@@ -251,7 +255,13 @@ function signatureFixedByApi(entry: Entry): boolean {
 
 function addLimitViolations(
   findings: Finding[],
-  { analyzerName, entry, numbering, messageOptions: { hints } }: LimitViolations,
+  {
+    analyzerName,
+    entry,
+    numbering,
+    messageOptions: { hints },
+    linesReportedOutside,
+  }: LimitViolations,
 ): void {
   const sourceHash = textOf(
     entry.sourceHash ?? hash(`${textOf(entry.file)}:${textOf(entry.start)}:${textOf(entry.end)}`),
@@ -261,6 +271,7 @@ function addLimitViolations(
     if (
       typeof metricValue !== 'number' ||
       metricValue <= limit ||
+      (metricName === 'lines' && linesReportedOutside) ||
       (metricName === FIXED_BY_API && signatureFixedByApi(entry))
     ) {
       continue;

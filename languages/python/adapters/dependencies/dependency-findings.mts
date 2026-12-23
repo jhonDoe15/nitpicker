@@ -30,6 +30,7 @@ import {
 } from './typed/scan-types.mts';
 import { writeLines } from '../../../../shared/filesystem.mts';
 import { addToGroup } from '../../../../shared/lists/lists.mts';
+import { floorOf } from '../../../../shared/support/versions.mts';
 
 const DEPENDENCIES_TOOL = 'dependencies';
 const DEPENDENCY_RULES = {
@@ -40,7 +41,7 @@ const DEPENDENCY_RULES = {
 const DEPENDENCIES_REPORT = 'dependencies.json';
 const SCAN_REQUEST = 'distribution-scan-request.json';
 const SCAN_SCRIPT = path.join(fileURLToPath(new URL('.', import.meta.url)), 'distribution-scan.py');
-const MINIMUM_PYTHON = [3, 10];
+const MINIMUM_PYTHON = floorOf('python').split('.').map(Number);
 const LOADED_BY_NAME = new Set(
   [
     'psycopg2',
