@@ -17,6 +17,11 @@ const IMPORTS = [
   'org.springframework.stereotype.Service',
 ].map((path) => ({ path, all: false }));
 
+const SCHEDULING = [
+  'org.springframework.scheduling.annotation.Scheduled',
+  'org.springframework.scheduling.annotation.Async',
+].map((path) => ({ path, all: false }));
+
 function annotation(name: string, ...texts: string[]): Loose {
   return { name, type: name, arguments: texts.map((text) => ({ text })) };
 }
@@ -136,5 +141,103 @@ describe('SpringProxySelfCall in Kotlin with overloads of one arity', () => {
     ['id', 'Boolean', 'String'],
   ])('reports %s when the annotated overload can take it', (argument, plain, annotated) => {
     expect(reported(argument, plain, annotated)).toEqual([11]);
+  });
+});
+
+describe('SpringProxySelfCall in Kotlin with named arguments', () => {
+  it('keeps every overload that takes the call, whatever order the names come in', () => {
+    const lines = linesOf('SpringProxySelfCall', {
+      classes: [klass('Ledger', { annotations: [annotation('Service')] })],
+      functions: [
+        fn('caller', { owner: 'Ledger', line: 10 }),
+        fn('index', {
+          owner: 'Ledger',
+          line: 20,
+          parameters: [parameter('id', 'String'), parameter('force', 'Boolean')],
+          annotationEntries: [annotation('Transactional')],
+        }),
+        fn('index', {
+          owner: 'Ledger',
+          line: 30,
+          parameters: [parameter('x', 'Int'), parameter('y', 'Int')],
+        }),
+      ],
+      scopes: [
+        { id: 0, k: 'class', name: 'Ledger', qualified: 'Ledger' },
+        { id: 1, parent: 0, k: 'fun', name: 'caller', line: 10 },
+      ],
+      invocations: [
+        {
+          line: 11,
+          scope: 1,
+          name: 'index',
+          arguments: [
+            { name: 'force', text: 'true' },
+            { name: 'id', text: '"a"' },
+          ],
+          statement: true,
+        },
+      ],
+    });
+
+    expect(lines).toEqual([11]);
+  });
+});
+
+describe('SpringScheduledFixedDelay in Kotlin', () => {
+  function reported(entries: string[], classEntries: string[] = []): number[] {
+    return linesOf('SpringScheduledFixedDelay', {
+      imports: [...IMPORTS, ...SCHEDULING],
+      classes: [klass('Ledger', { annotations: classEntries.map((name) => annotation(name)) })],
+      functions: [
+        fn('tick', {
+          owner: 'Ledger',
+          line: 5,
+          annotationEntries: [
+            { name: 'Scheduled', type: 'Scheduled', arguments: [{ name: 'fixedRate', text: '1' }] },
+            ...entries.map((name) => annotation(name)),
+          ],
+        }),
+      ],
+    });
+  }
+
+  it('skips a fixed rate task of a pooled scheduler', () => {
+    expect(reported([])).toEqual([]);
+  });
+
+  it('reports one that is async itself or through its class', () => {
+    expect(reported(['Async'])).toEqual([5]);
+    expect(reported([], ['Async'])).toEqual([5]);
+  });
+});
+
+describe('SpringCsrfDisabled in Kotlin', () => {
+  function reported(manager: string): number[] {
+    const call = (name: string, line: number, after: string[] = []) => ({
+      line,
+      scope: 1,
+      name,
+      arguments: [],
+      after,
+      statement: true,
+    });
+    return linesOf('SpringCsrfDisabled', {
+      functions: [fn('chain', { owner: 'Ledger', line: 3 })],
+      scopes: [
+        { id: 0, k: 'class', name: 'Ledger', qualified: 'Ledger' },
+        { id: 1, parent: 0, k: 'fun', name: 'chain', line: 3 },
+      ],
+      invocations: [
+        call('csrf', 4, ['disable']),
+        call('oauth2ResourceServer', 5),
+        call(manager, 6),
+      ],
+    });
+  }
+
+  it('takes an authentication manager resolver as bearer token authentication', () => {
+    expect(reported('authenticationManagerResolver')).toEqual([]);
+    expect(reported('bearerTokenResolver')).toEqual([4]);
   });
 });

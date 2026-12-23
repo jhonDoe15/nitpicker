@@ -124,7 +124,12 @@ function argumentType(
 }
 
 function accepts(argument: string | undefined, parameter: string | undefined): boolean {
-  if (argument === undefined || parameter === undefined || !CLOSED_TYPES.has(parameter)) {
+  if (
+    argument === undefined ||
+    parameter === undefined ||
+    !CLOSED_TYPES.has(argument) ||
+    !CLOSED_TYPES.has(parameter)
+  ) {
     return true;
   }
   return (
@@ -139,8 +144,11 @@ export function overloads(
   invocation: InvocationFact,
   named: FunctionFact[],
 ): FunctionFact[] {
+  const fitting = named.filter((fn) => acceptsArguments(fn, invocation.arguments.length));
+  if (fitting.length < 2 || invocation.arguments.some(({ name }) => name !== undefined)) {
+    return fitting;
+  }
   const types = invocation.arguments.map(({ text }) => argumentType(view, invocation, text));
-  const fitting = named.filter((fn) => acceptsArguments(fn, types.length));
   const exact = fitting.filter(
     (fn) =>
       fn.parameters.length === types.length &&

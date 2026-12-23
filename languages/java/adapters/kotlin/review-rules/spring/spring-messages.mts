@@ -61,7 +61,7 @@ const ALLOWED: Record<string, string> = {
   [springRules.SPRING_ASYNC_EXECUTOR]:
     'Name a bounded executor bean, @Async("executorName"), and return CompletableFuture when the caller needs the outcome. A function that returns Unit never hands its failure to the caller: it goes to the AsyncUncaughtExceptionHandler, which logs it by default.',
   [springRules.SPRING_SCHEDULED_FIXED_DELAY]:
-    'Use fixedDelay, so a slow run never overlaps the next one. A fixedRate task overlaps when it is @Async or the scheduler starts each run on its own thread.',
+    'Use fixedDelay and drop @Async, so the next run waits for the last one. Runs of this fixedRate task can overlap, and an @Async method returns before its work ends.',
   [springRules.SPRING_COMPOSED_MAPPING]:
     'Use @GetMapping, @PostMapping, @PutMapping, @PatchMapping or @DeleteMapping on functions, one per HTTP verb. A function-level @RequestMapping without a single method accepts every verb it lists, or all of them, so a state-changing handler also answers GET. @RequestMapping belongs only on the class, for the path prefix.',
   [springRules.SPRING_REST_CONTROLLER]:
@@ -83,7 +83,7 @@ const ALLOWED: Record<string, string> = {
   [springRules.SPRING_PERMIT_ALL_ANY_REQUEST]:
     'Name the public paths in requestMatchers(...).permitAll() (authorize("/public/**", permitAll) in the Kotlin DSL), or pathMatchers(...).permitAll() on WebFlux, and end with anyRequest().authenticated() (authorize(anyRequest, authenticated)), or anyExchange().authenticated(), so a new endpoint is protected by default.',
   [springRules.SPRING_CSRF_DISABLED]:
-    'Keep CSRF protection on for session-based security. Turn it off only for a stateless API, in the same filter chain: SessionCreationPolicy.STATELESS or a NullSecurityContextRepository on servlet security, NoOpServerSecurityContextRepository on WebFlux, or oauth2ResourceServer with jwt or opaqueToken and every login form disabled.',
+    'Keep CSRF protection on for session-based security. Turn it off only for a stateless API, in the same filter chain: SessionCreationPolicy.STATELESS or a NullSecurityContextRepository on servlet security, NoOpServerSecurityContextRepository on WebFlux, or oauth2ResourceServer with jwt, opaqueToken or authenticationManagerResolver and every login form disabled.',
   [springRules.SPRING_OUTBOUND_URL]:
     'Keep the host of an outgoing request fixed: a base URL from a @ConfigurationProperties class, with the changing parts as URI template variables, such as client.get().uri("/rates/{currency}", currency). A URL built from a function parameter, also through a string template such as "https://$host/rates", can reach any host.',
   [springRules.SPRING_OPEN_REDIRECT]:

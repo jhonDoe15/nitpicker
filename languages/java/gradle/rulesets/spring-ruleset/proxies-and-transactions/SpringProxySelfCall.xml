@@ -98,7 +98,8 @@ let $proxyNames := (
     },
     $parameterType := function($method, $position) {
       let $type := $method/FormalParameters/FormalParameter[$position]/*[self::PrimitiveType or self::ClassType or self::ArrayType]
-      return if ($type/self::ArrayType) then 'array' else string(($type/@Kind, $type/@SimpleName)[1])
+      return if ($type/self::ArrayType or $method/FormalParameters/FormalParameter[$position]/VariableId/ArrayDimensions)
+        then 'array' else string(($type/@Kind, $type/@SimpleName)[1])
     },
     $numbers := ('byte', 'short', 'char', 'int', 'long', 'float', 'double',
       'Byte', 'Short', 'Character', 'Integer', 'Long', 'Float', 'Double'),

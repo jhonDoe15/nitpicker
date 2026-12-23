@@ -113,3 +113,21 @@ describe('springRuleset for a project whose scheduler runs tasks concurrently', 
     expect(rulesetFor({ [name]: text })).toBeUndefined();
   });
 });
+
+describe('the scheduler scan', () => {
+  it.each([
+    [
+      'src/main/resources/application.yml',
+      'spring.threads.virtual.enabled: ${VIRTUAL:true}\n',
+      true,
+    ],
+    ['src/main/java/shop/Jobs.java', '// no SimpleAsyncTaskScheduler here\nclass Jobs {}\n', false],
+  ])('reads %s', (name, text, concurrent) => {
+    const root = mkdtempSync(path.join(tmpdir(), 'proxy-ruleset-'));
+    roots.push(root);
+    mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+    writeFileSync(path.join(root, name), text);
+
+    expect(writeSpringRuleset(root, root) !== undefined).toBe(concurrent);
+  });
+});

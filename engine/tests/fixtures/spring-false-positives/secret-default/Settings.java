@@ -33,6 +33,11 @@ class Settings {
         environment.getProperty("client.use-credentials", "false");
     }
 
+    @Value("${api.secret:changeme}") // reported
+    int setSecret(String secret) {
+        return 0;
+    }
+
     record Bound(@DefaultValue("false") boolean useCredentials, @DefaultValue("x1y2") String apiKey) {} // reported
 
     @ConfigurationProperties("client")

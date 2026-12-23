@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { blankComments } from '../../review-rules/java-sources.mts';
+import { placeholderDefault } from '../spring-secrets.mts';
 import { parseProperties, parseYaml, relaxKey } from '../spring-config-parser.mts';
 import { projectFilesUnder } from '../typed/shared-views.mts';
 
@@ -14,7 +16,8 @@ function virtualThreads(file: string, extension: string): boolean {
   return parse(readFileSync(file, 'utf8')).some((document) =>
     document.entries.some(
       (entry) =>
-        relaxKey(entry.key) === relaxKey(VIRTUAL_THREADS) && entry.value.toLowerCase() === 'true',
+        relaxKey(entry.key) === relaxKey(VIRTUAL_THREADS) &&
+        placeholderDefault(entry.value).toLowerCase() === 'true',
     ),
   );
 }
@@ -28,7 +31,9 @@ function startsEachRunOnItsOwnThread(projectRoot: string, file: string): boolean
   if (extension !== undefined) {
     return virtualThreads(file, extension);
   }
-  return SOURCE.test(relative) && PER_TASK_SCHEDULER.test(readFileSync(file, 'utf8'));
+  return (
+    SOURCE.test(relative) && PER_TASK_SCHEDULER.test(blankComments(readFileSync(file, 'utf8')))
+  );
 }
 
 export function schedulesConcurrently(projectRoot: string): boolean {

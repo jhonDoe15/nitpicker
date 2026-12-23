@@ -43,7 +43,7 @@ class Locator(private val context: ApplicationContext, @Lazy private val other: 
 @Configuration
 @ComponentScan("shop")
 @Profile("dev")
-class AppConfig { @org.springframework.context.annotation.Bean fun registry(): Registry = Registry() }
+class AppConfig { @org.springframework.context.annotation.Bean fun registry(): Any = Any() }
 
 @SpringBootApplication(scanBasePackages = ["shop"])
 class App

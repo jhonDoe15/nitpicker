@@ -418,8 +418,8 @@ let $words := function($segment) {
   string-length($value) > 0 and not(matches($value, '^[#$]')) and not(lower-case($value) = ('true', 'false'))
 },
     $flag := function($declaration) {
-  exists($declaration/PrimitiveType)
-  or exists($declaration/ClassType[@SimpleName = ('Boolean', 'Byte', 'Short', 'Integer', 'Long', 'Float', 'Double')])
+  exists($declaration[not(self::MethodDeclaration)]
+    /(PrimitiveType | ClassType[@SimpleName = ('Boolean', 'Byte', 'Short', 'Integer', 'Long', 'Float', 'Double')]))
 }
 return
 //Annotation[pmd-java:typeIs('org.springframework.beans.factory.annotation.Value')]
@@ -1422,7 +1422,8 @@ let $proxyNames := (
     },
     $parameterType := function($method, $position) {
       let $type := $method/FormalParameters/FormalParameter[$position]/*[self::PrimitiveType or self::ClassType or self::ArrayType]
-      return if ($type/self::ArrayType) then 'array' else string(($type/@Kind, $type/@SimpleName)[1])
+      return if ($type/self::ArrayType or $method/FormalParameters/FormalParameter[$position]/VariableId/ArrayDimensions)
+        then 'array' else string(($type/@Kind, $type/@SimpleName)[1])
     },
     $numbers := ('byte', 'short', 'char', 'int', 'long', 'float', 'double',
       'Byte', 'Short', 'Character', 'Integer', 'Long', 'Float', 'Double'),
@@ -1469,7 +1470,7 @@ return (
     </properties>
   </rule>
   <rule name="SpringScheduledFixedDelay" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Use fixedDelay, so a slow run never overlaps the next one. A fixedRate task overlaps when it is @Async or the scheduler starts each run on its own thread.">
+        message="Use fixedDelay and drop @Async, so the next run waits for the last one. Runs of this fixedRate task can overlap, and an @Async method returns before its work ends.">
     <priority>3</priority>
     <properties>
       <property name="projectConcurrentSchedules" type="String" value="false"
@@ -1477,7 +1478,7 @@ return (
       <property name="xpath"><value><![CDATA[
 //Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Scheduled')]
   [$projectConcurrentSchedules = 'true'
-    or ../Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]
+    or ancestor::MethodDeclaration[1]/ModifierList/Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]
     or ancestor::ClassDeclaration[1]/ModifierList/Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]]
   /AnnotationMemberList/MemberValuePair[@Name = ('fixedRate', 'fixedRateString')]
 ]]></value></property>

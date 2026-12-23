@@ -6,11 +6,15 @@ import org.springframework.security.web.server.SecurityWebFilterChain;
 
 class Chains {
     SecurityWebFilterChain jwt(ServerHttpSecurity http) {
-        return http.csrf(ServerHttpSecurity.CsrfSpec::disable).oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults())).build();
+        return http.csrf(ServerHttpSecurity.CsrfSpec::disable)
+            .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
+            .build();
     }
 
     SecurityWebFilterChain resolver(ServerHttpSecurity http, Resolver resolver) {
-        return http.csrf(ServerHttpSecurity.CsrfSpec::disable).oauth2ResourceServer(o -> o.authenticationManagerResolver(resolver)).build();
+        return http.csrf(ServerHttpSecurity.CsrfSpec::disable)
+            .oauth2ResourceServer(o -> o.authenticationManagerResolver(resolver))
+            .build();
     }
 
     SecurityWebFilterChain split(ServerHttpSecurity http) {
@@ -22,6 +26,9 @@ class Chains {
     }
 
     SecurityWebFilterChain login(ServerHttpSecurity http) {
-        return http.csrf(ServerHttpSecurity.CsrfSpec::disable).oauth2Login(Customizer.withDefaults()).oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults())).build(); // reported
+        return http.csrf(ServerHttpSecurity.CsrfSpec::disable) // reported
+            .oauth2Login(Customizer.withDefaults())
+            .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
+            .build();
     }
 }

@@ -118,6 +118,7 @@ export function readSpringConfigFindings(
           projectRoot,
           sourceRoots,
           classpath: options.springClasspath ?? [],
+          jpaModules: options.jpaModules,
           documents: withProfileKinds(
             read,
             readTestProfiles(baselineRoot ?? projectRoot, testSourceRoots),
@@ -131,13 +132,22 @@ function documentFindings({
   projectRoot,
   sourceRoots,
   classpath,
+  jpaModules,
   documents,
   occurrences,
 }: DocumentContext): SpringFinding[] {
+  const served =
+    jpaModules === undefined
+      ? documents
+      : documents.filter(({ path }) =>
+          jpaModules.resourceRoots.some((root) => path.startsWith(`${root}/`)),
+        );
+  const jpa =
+    jpaModules === undefined
+      ? usesJpa(projectRoot, sourceRoots, classpath)
+      : usesJpa(projectRoot, jpaModules.sourceRoots);
   return [
-    ...(usesJpa(projectRoot, sourceRoots, classpath)
-      ? openInViewFindings(documents, occurrences)
-      : []),
+    ...(jpa ? openInViewFindings(served, occurrences) : []),
     ...datasourceTimeoutSites(documents).map(({ document, entry }) =>
       buildFinding({
         rule: DATASOURCE_WITHOUT_TIMEOUT_RULE,

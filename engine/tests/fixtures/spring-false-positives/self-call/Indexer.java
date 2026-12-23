@@ -40,6 +40,16 @@ class Indexer {
     }
 
     @Retryable
+    public void tag(String ids[]) {}
+
+    private void tag(int count) {}
+
+    void runTag() {
+        tag(1);
+        tag(new String[0]); // reported
+    }
+
+    @Retryable
     public void store(long amount) {}
 
     private void store(String text) {}

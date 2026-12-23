@@ -263,7 +263,7 @@ export function readJavaFindings(projectRoot: string, options: Options = {}): Ja
       ...listOf(wide.findings),
       ...listOf(readInlineSuppressionFindings(projectRoot, lintedRoots(manifest))),
       ...listOf(readCommentFindings(projectRoot, lintedRoots(manifest))),
-      ...springFindings(projectRoot, manifest, options),
+      ...springFindings(projectRoot, manifest, options, modules),
     ],
     { preset, javaStyle: options['javaStyle'] },
   );

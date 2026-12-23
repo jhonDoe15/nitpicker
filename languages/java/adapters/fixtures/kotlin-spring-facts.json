@@ -2010,27 +2010,6 @@
       ],
       "functions": [
         {
-          "name": "registry",
-          "line": 46,
-          "owner": "AppConfig",
-          "local": false,
-          "visibility": "public",
-          "modifiers": [],
-          "annotations": ["org.springframework.context.annotation.Bean"],
-          "annotationEntries": [
-            {
-              "name": "org.springframework.context.annotation.Bean",
-              "arguments": [],
-              "type": "org.springframework.context.annotation.Bean"
-            }
-          ],
-          "typeParameters": false,
-          "returnType": "Registry",
-          "parameters": [],
-          "hasBody": true,
-          "emptyBody": false
-        },
-        {
           "name": "remember",
           "line": 30,
           "owner": "FieldInjected",
@@ -2094,6 +2073,29 @@
             "typeArguments": false,
             "arguments": [{ "text": "FieldInjected::class.java", "spread": false, "lambda": false }]
           }
+        },
+        {
+          "name": "registry",
+          "line": 46,
+          "owner": "AppConfig",
+          "local": false,
+          "visibility": "public",
+          "modifiers": [],
+          "annotations": ["Bean"],
+          "annotationEntries": [
+            {
+              "name": "Bean",
+              "arguments": [],
+              "type": "org.springframework.context.annotation.Bean"
+            }
+          ],
+          "typeParameters": false,
+          "returnType": "Any",
+          "parameters": [],
+          "hasBody": true,
+          "emptyBody": false,
+          "expressionBody": true,
+          "forward": { "name": "Any", "typeArguments": false, "arguments": [] }
         },
         {
           "name": "fetch",
@@ -2255,6 +2257,7 @@
           "spread": false,
           "lambda": false
         },
+        { "name": "Any", "positional": 0, "named": [], "spread": false, "lambda": false },
         {
           "name": "create",
           "qualifier": "RestClient",
@@ -2359,75 +2362,96 @@
         {
           "id": 4,
           "k": "class",
-          "name": "Remote",
-          "qualified": "Remote",
+          "name": "AppConfig",
+          "qualified": "AppConfig",
           "visibility": "public",
           "object": false,
-          "annotations": ["Service"],
-          "frameId": 8
+          "annotations": ["Configuration", "ComponentScan", "Profile"],
+          "frameId": 6
         },
         {
           "id": 5,
           "parent": 4,
           "k": "fun",
+          "name": "registry",
+          "topLevel": false,
+          "annotations": ["Bean"],
+          "parameters": [],
+          "frameId": 7,
+          "line": 46
+        },
+        {
+          "id": 6,
+          "k": "class",
+          "name": "Remote",
+          "qualified": "Remote",
+          "visibility": "public",
+          "object": false,
+          "annotations": ["Service"],
+          "frameId": 9
+        },
+        {
+          "id": 7,
+          "parent": 6,
+          "k": "fun",
           "name": "fetch",
           "topLevel": false,
           "annotations": [],
           "parameters": [],
-          "frameId": 9,
+          "frameId": 10,
           "line": 55
         },
         {
-          "id": 6,
-          "parent": 4,
+          "id": 8,
+          "parent": 6,
           "k": "fun",
           "name": "builder",
           "topLevel": false,
           "annotations": [],
           "parameters": [],
-          "frameId": 10,
+          "frameId": 11,
           "line": 60
         },
         {
-          "id": 7,
+          "id": 9,
           "k": "class",
           "name": "Warmup",
           "qualified": "Warmup",
           "visibility": "public",
           "object": false,
           "annotations": ["Service"],
-          "frameId": 11
+          "frameId": 12
         },
         {
-          "id": 8,
-          "parent": 7,
+          "id": 10,
+          "parent": 9,
           "k": "fun",
           "name": "load",
           "topLevel": false,
           "annotations": ["PostConstruct"],
           "parameters": [],
-          "frameId": 12,
+          "frameId": 13,
           "line": 66
         },
         {
-          "id": 9,
+          "id": 11,
           "k": "class",
           "name": "ProdOnly",
           "qualified": "ProdOnly",
           "visibility": "public",
           "object": false,
           "annotations": ["Profile", "Service"],
-          "frameId": 13
+          "frameId": 14
         },
         {
-          "id": 10,
-          "parent": 9,
+          "id": 12,
+          "parent": 11,
           "k": "fun",
           "name": "read",
           "topLevel": false,
           "annotations": [],
           "parameters": [],
-          "frameId": 14,
+          "frameId": 15,
           "line": 74
         }
       ],
@@ -2450,9 +2474,10 @@
           "receiverReads": [{ "name": "context", "member": "getBean" }],
           "returned": true
         },
+        { "line": 46, "scope": 5, "name": "Any", "arguments": [], "returned": true },
         {
           "line": 53,
-          "scope": 4,
+          "scope": 6,
           "name": "create",
           "arguments": [],
           "receiver": "RestClient",
@@ -2461,14 +2486,14 @@
         },
         {
           "line": 56,
-          "scope": 5,
+          "scope": 7,
           "name": "RestTemplate",
           "arguments": [],
           "assignedTo": "template"
         },
         {
           "line": 57,
-          "scope": 5,
+          "scope": 7,
           "name": "getForObject",
           "arguments": [
             {
@@ -2485,7 +2510,7 @@
         },
         {
           "line": 57,
-          "scope": 5,
+          "scope": 7,
           "name": "getProperty",
           "arguments": [{ "text": "\"remote.path\"", "spread": false, "lambda": false }],
           "receiver": "environment",
@@ -2493,7 +2518,7 @@
         },
         {
           "line": 60,
-          "scope": 6,
+          "scope": 8,
           "name": "RestTemplateBuilder",
           "arguments": [],
           "after": ["build"],
@@ -2501,7 +2526,7 @@
         },
         {
           "line": 60,
-          "scope": 6,
+          "scope": 8,
           "name": "build",
           "arguments": [],
           "receiver": "RestTemplateBuilder()",
@@ -2510,7 +2535,7 @@
         },
         {
           "line": 67,
-          "scope": 8,
+          "scope": 10,
           "name": "findAll",
           "arguments": [],
           "receiver": "orders",
@@ -2519,7 +2544,7 @@
         },
         {
           "line": 74,
-          "scope": 10,
+          "scope": 12,
           "name": "getProperty",
           "arguments": [{ "text": "\"shop.mode\"", "spread": false, "lambda": false }],
           "receiver": "System",
@@ -2534,20 +2559,20 @@
         { "line": 40, "scope": 3, "reads": [{ "name": "context", "member": "getBean" }] },
         {
           "line": 57,
-          "scope": 5,
+          "scope": 7,
           "reads": [
             { "name": "template", "member": "getForObject" },
             { "name": "url", "calls": ["getForObject"] },
             { "name": "environment", "member": "getProperty", "calls": ["getForObject"] }
           ]
         },
-        { "line": 74, "scope": 10, "reads": [{ "name": "System", "member": "getProperty" }] }
+        { "line": 74, "scope": 12, "reads": [{ "name": "System", "member": "getProperty" }] }
       ],
       "exceptionUses": [],
       "locals": [
         {
           "name": "template",
-          "scope": 5,
+          "scope": 7,
           "line": 56,
           "initializer": "RestTemplate",
           "origin": { "root": "RestTemplate", "call": "RestTemplate" }
@@ -15237,7 +15262,12 @@
           "hasBody": true,
           "emptyBody": false,
           "expressionBody": true,
-          "returns": "Unit"
+          "forward": {
+            "name": "completedFuture",
+            "qualifier": "java.util.concurrent.CompletableFuture",
+            "typeArguments": false,
+            "arguments": [{ "text": "Unit", "spread": false, "lambda": false }]
+          }
         },
         {
           "name": "statics",
@@ -15350,6 +15380,14 @@
           "named": [],
           "spread": false,
           "lambda": false
+        },
+        {
+          "name": "completedFuture",
+          "qualifier": "java.util.concurrent.CompletableFuture",
+          "positional": 1,
+          "named": [],
+          "spread": false,
+          "lambda": false
         }
       ],
       "references": ["record"],
@@ -15448,7 +15486,7 @@
           "k": "fun",
           "name": "tick",
           "topLevel": false,
-          "annotations": ["Scheduled"],
+          "annotations": ["Async", "Scheduled"],
           "parameters": [],
           "frameId": 10,
           "line": 51
@@ -15567,7 +15605,18 @@
           "receiverReads": [{ "name": "entityManager", "member": "persist" }],
           "statement": true
         },
-        { "line": 40, "scope": 6, "name": "Order", "arguments": [] }
+        { "line": 40, "scope": 6, "name": "Order", "arguments": [] },
+        {
+          "line": 51,
+          "scope": 9,
+          "name": "completedFuture",
+          "arguments": [
+            { "text": "Unit", "spread": false, "lambda": false, "reads": [{ "name": "Unit" }] }
+          ],
+          "receiver": "java.util.concurrent.CompletableFuture",
+          "receiverReads": [{ "name": "java", "member": "util" }],
+          "returned": true
+        }
       ],
       "catches": [
         { "line": 25, "scope": 2, "name": "e", "type": "DataAccessException", "throws": false }
@@ -15585,7 +15634,14 @@
         { "line": 35, "scope": 5, "reads": [{ "name": "Unit" }] },
         { "line": 45, "scope": 7, "reads": [{ "name": "Unit" }] },
         { "line": 48, "scope": 8, "reads": [{ "name": "Unit" }] },
-        { "line": 51, "scope": 9, "reads": [{ "name": "Unit" }] },
+        {
+          "line": 51,
+          "scope": 9,
+          "reads": [
+            { "name": "java", "member": "util" },
+            { "name": "Unit", "calls": ["completedFuture"] }
+          ]
+        },
         { "line": 55, "scope": 11, "reads": [{ "name": "Unit" }] },
         { "line": 71, "scope": 13, "reads": [{ "name": "Unit" }] }
       ],
@@ -57384,7 +57440,7 @@
         "file": "src/main/kotlin/shop/bad/Beans.kt",
         "name": "AppConfig",
         "line": 46,
-        "kind": "data",
+        "kind": "class",
         "exported": true
       },
       {
@@ -59859,6 +59915,17 @@
         "ownFields": ["context"]
       },
       {
+        "id": "src/main/kotlin/shop/bad/Beans.kt#AppConfig.registry",
+        "file": "src/main/kotlin/shop/bad/Beans.kt",
+        "name": "registry",
+        "line": 46,
+        "kind": "method",
+        "owner": "src/main/kotlin/shop/bad/Beans.kt#AppConfig",
+        "exported": true,
+        "entry": true,
+        "returns": "Any"
+      },
+      {
         "id": "src/main/kotlin/shop/bad/Beans.kt#Remote.<init>",
         "file": "src/main/kotlin/shop/bad/Beans.kt",
         "name": "Remote",
@@ -61846,7 +61913,8 @@
         "kind": "method",
         "owner": "src/main/kotlin/shop/bad/Proxies.kt#Billing",
         "exported": true,
-        "entry": true
+        "entry": true,
+        "returns": "java.util.concurrent.CompletableFuture"
       },
       {
         "id": "src/main/kotlin/shop/bad/Proxies.kt#Billing.Companion.statics",
