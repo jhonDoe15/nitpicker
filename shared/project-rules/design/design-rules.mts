@@ -93,6 +93,10 @@ export const DESIGN_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = 
   ]),
 );
 
+export function designRulesOf(language: 'kotlin' | 'python'): string[] {
+  return DESIGN_RULES.filter((rule) => DESIGN_RULE_LANGUAGES[rule]?.[language] === true);
+}
+
 export const DESIGN_RULE_SETTINGS: Readonly<Record<string, readonly string[]>> = {
   [DESIGN_RULE_IDS.protocolContract]: ['protocols'],
 };
