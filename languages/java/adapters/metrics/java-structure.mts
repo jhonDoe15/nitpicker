@@ -21,6 +21,7 @@ import type {
   ProjectManifest,
 } from './java-structure-types.mts';
 import type { SourceCache } from '../../../../shared/ingest/typed/report-types.mts';
+import { isGeneratedSourcePath } from '../generated/generated-sources.mts';
 
 const globMatcher: (glob: string) => { test(file: string): boolean } = untypedGlobMatcher;
 
@@ -85,7 +86,11 @@ function projectCodeFiles(
       kotlin,
     }),
     ...codeFiles(projectRoot, { roots: rootsOf(manifest, 'test', kotlin), kind: 'test', kotlin }),
-  ].filter((entry) => !excluders.some((matcher) => matcher.test(entry.path)));
+  ].filter(
+    (entry) =>
+      !excluders.some((matcher) => matcher.test(entry.path)) &&
+      !isGeneratedSourcePath(projectRoot, entry.path),
+  );
 }
 
 export function readJavaFileLimitFindings(
