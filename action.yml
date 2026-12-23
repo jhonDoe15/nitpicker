@@ -29,7 +29,7 @@ inputs:
     description: >-
       A package to run with `npx` instead of the project's own nitpicker, for example
       `nitpicker@<version>`, the URL of a release tarball or the path of one. A project without a
-      `package.json` (Java, Kotlin or Python) needs it. Empty runs the project's devDependency, so
+      `package.json` (Java, Kotlin, Python or Go) needs it. Empty runs the project's devDependency, so
       the version is the one in its lockfile.
     default: ''
   node-version:

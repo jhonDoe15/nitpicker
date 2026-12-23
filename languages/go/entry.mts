@@ -10,6 +10,7 @@ import { formatterChoiceFiles } from './adapters/formatting/go-formatters.mts';
 import { fixGo } from './fix/go-fix.mts';
 import { GO_ANALYZER_COMMAND } from './catalog/go-config.mts';
 import { runGoCli } from './adapters/go-runner.mts';
+import { describeGoProject } from './init/describe-project.mts';
 
 export const entry: LanguageEntry = {
   analyzers: (config) => analyzersOf(createGoAnalyzers(config.go)),
@@ -20,5 +21,6 @@ export const entry: LanguageEntry = {
       styleFiles: () => formatterChoiceFiles,
     }),
   fix: fixGo,
+  describeProject: describeGoProject,
   commands: { [GO_ANALYZER_COMMAND]: runGoCli },
 };

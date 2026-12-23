@@ -19,7 +19,7 @@ const PAGES: Readonly<Record<PageKey, CounterpartPage>> = {
   },
   spring: { label: 'Spring', path: SPRING_PAGE, tool: 'spring', prefix: 'spring/' },
   python: { label: 'Python', path: 'docs/rules/python-nitpicker.md', tool: 'python-rules' },
-  go: { label: 'Go', path: 'docs/go-preset.md', anchor: 'own-rules' },
+  go: { label: 'Go', path: 'docs/rules/go-nitpicker.md' },
   rust: {
     label: 'Rust',
     path: 'docs/rules/rust-nitpicker.md',
@@ -39,11 +39,11 @@ function spring(rule: string): DocsLink {
   };
 }
 function link(language: PageKey, rule: string): DocsLink {
-  const { label, path, tool = '', anchor } = PAGES[language];
+  const { label, path, tool = '' } = PAGES[language];
   return {
     label: `${label} counterpart \`${rule}\``,
     path,
-    anchor: anchor ?? anchorOf(tool, rule),
+    anchor: anchorOf(tool, rule),
   };
 }
 function entryName(language: PageKey, rule: string): string {
