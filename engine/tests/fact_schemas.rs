@@ -80,6 +80,11 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     let project = "tests/fixtures/code-model";
     engine(&["context", "--language", "java", "--out", path(&context), "--project", project, "--files", path(&context_files)]);
     found.push(("context", false, read(&context)));
+    let calls = folder.join("call-sites.json");
+    let calls_files = folder.join("call-sites-files.txt");
+    std::fs::write(&calls_files, "call-sites/oracle.mts\n").expect("list");
+    engine(&["call-sites", "--out", path(&calls), "--project", "../evals/rule-proof", "--files", path(&calls_files)]);
+    found.push(("call-sites", false, read(&calls)));
     let rust_context = folder.join("rust-context.json");
     let rust_context_files = folder.join("rust-context-files.txt");
     std::fs::write(&rust_context_files, "sample.rs\n").expect("list");

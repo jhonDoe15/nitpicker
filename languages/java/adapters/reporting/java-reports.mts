@@ -48,6 +48,7 @@ import { sequenceGate } from '../jpa/sequence-ids.mts';
 import { withoutSourceBackedSpotbugs } from './null-findings/spotbugs-log.mts';
 import { lazyNullFacts, type NullFacts } from './null-findings/never-returns.mts';
 import { withoutBoundFields } from './null-findings/unwritten-fields.mts';
+import { withoutOutsideAccess } from './field-findings/outside-access.mts';
 import { moduleStartupFacts, withoutStartupOnlyState } from './startup-state/startup-state.mts';
 import type { StartupFacts } from './startup-state/startup-only.mts';
 export { lazyStartupFacts } from './startup-state/startup-only.mts';
@@ -102,7 +103,9 @@ function readModuleFindings(
   const structureSkipped = skipped.has(STRUCTURE_SKIPPED);
   const sources = { projectRoot, sourceRoots: listsOf(context[MANIFEST], SOURCE_ROOTS) };
   function spotbugsFilter(log: unknown): unknown {
-    return withoutSourceBackedSpotbugs(log, sources, nullFacts);
+    const published = fieldOf(context[MANIFEST], 'published') === true;
+    const seen = withoutOutsideAccess(log, { ...sources, published });
+    return withoutSourceBackedSpotbugs(seen, sources, nullFacts);
   }
   const findings = [
     ...findingsFrom(skippedToolFindings, {

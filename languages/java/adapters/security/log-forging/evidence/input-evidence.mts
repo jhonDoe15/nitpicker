@@ -56,7 +56,7 @@ function lastLine(view: SourceView, first: number, index: number): number {
   return ending ?? index + STATEMENT_LINES;
 }
 
-function statementRange(view: SourceView, line: number): [number, number] {
+export function statementRange(view: SourceView, line: number): [number, number] {
   const first = firstLine(view, line - 1);
   const last = lastLine(view, first, line - 1);
   return [startOf(view, first), startOf(view, last + 1)];

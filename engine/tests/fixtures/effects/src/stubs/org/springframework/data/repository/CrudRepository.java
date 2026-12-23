@@ -12,4 +12,8 @@ public interface CrudRepository<T, I> extends Repository<T, I> {
     List<T> findAll();
 
     long count();
+
+    void delete(T entity);
+
+    void deleteAll(Iterable<T> entities);
 }
