@@ -20,6 +20,14 @@ export function minimumNodeVersion(range: string): string | undefined {
   return MINIMUM_RANGE.exec(range.trim())?.groups?.['version'];
 }
 
+export function bunMessage(bunVersion: string | undefined, range: string): string | undefined {
+  if (bunVersion === undefined) {
+    return undefined;
+  }
+  const minimum = minimumNodeVersion(range) ?? range;
+  return `nitpicker does not run on Bun ${bunVersion}. Run it with Node.js ${minimum} or newer (for example npx nitpicker); installing your project's packages with Bun is supported.`;
+}
+
 export function unsupportedNodeMessage(nodeVersion: string, range: string): string | undefined {
   const minimum = minimumNodeVersion(range);
   if (minimum === undefined) {
