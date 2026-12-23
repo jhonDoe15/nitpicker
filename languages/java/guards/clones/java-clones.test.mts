@@ -90,6 +90,58 @@ describe('clone windows that span member boundaries', () => {
   });
 });
 
+function table(name: string, columns: readonly string[]): string {
+  const fields = columns.map(
+    (column) =>
+      `  public final Field ${column.toUpperCase()} = createField(DSL.name("${column}"), TEXT, this);`,
+  );
+  return [`class ${name} {`, ...fields, '}', ''].join('\n');
+}
+
+function constants(names: readonly string[]): string {
+  return ['enum Flag {', ...names.map((name) => `  ${name},`), '  LAST;', '}', ''].join('\n');
+}
+
+const RED = ['ruby', 'rose', 'wine', 'rust', 'brick', 'coral'];
+const BLUE = ['navy', 'sky', 'teal', 'azure', 'cobalt', 'denim'];
+const ROWS: Range = [2, 7];
+
+describe('declaration-only clone windows', () => {
+  it('drops two tables whose rows differ in names', () => {
+    expect(isNoise([table('Red', RED), ROWS], [table('Blue', BLUE), ROWS])).toBe(true);
+  });
+
+  it('keeps two tables that share their rows', () => {
+    expect(isNoise([table('Red', RED), ROWS], [table('Copy', RED), ROWS])).toBe(false);
+  });
+
+  it('drops lists of distinct enum constants', () => {
+    const first = constants(RED.map((name) => name.toUpperCase()));
+    const second = constants(BLUE.map((name) => name.toUpperCase()));
+    expect(isNoise([first, ROWS], [second, ROWS])).toBe(true);
+  });
+
+  it('keeps copy-pasted enum constants', () => {
+    const copied = constants(RED.map((name) => name.toUpperCase()));
+    expect(isNoise([copied, ROWS], [copied, ROWS])).toBe(false);
+  });
+
+  it('drops distinct registrations inside a method', () => {
+    const register = (names: readonly string[]) =>
+      [
+        'class Names {',
+        '  void fill() {',
+        ...names.map((name) => `    codes.put("${name}", "${name.slice(0, 1)}");`),
+        '  }',
+        '}',
+        '',
+      ].join('\n');
+    const rows: Range = [3, 8];
+    expect(isNoise([register(RED), rows], [register(BLUE), rows])).toBe(true);
+    expect(isNoise([register(RED), rows], [register(RED), rows])).toBe(false);
+  });
+});
+
 describe('files that cannot be outlined', () => {
   it('keeps clones of files outside Java', () => {
     const root = trees.tree({ 'A.kt': 'val a = 1\n' });

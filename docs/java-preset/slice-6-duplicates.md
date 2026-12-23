@@ -54,3 +54,6 @@ them. Each needs both copies to have the shape:
 - A clone that crosses a member boundary and has fewer than 5 code lines both in any one member and in the whole
   members it holds: the end of one method with the next Javadoc and header, Javadoc text, or annotations with a type
   header (#4144, #4156). Comments and annotations are not code lines. A clone inside one member is not affected.
+- A clone of declaration rows only (fields, enum constants, `put`, `add` and `register` calls) that share fewer than 5
+  rows once names and literals are compared, or all of them when there are fewer: two generated tables with different
+  columns, or two parts of a long enum (#4148, #4152).

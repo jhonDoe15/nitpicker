@@ -1,4 +1,5 @@
 import type { Member } from './members.mts';
+import { isDistinctRows } from './rows.mts';
 import { codeLineNumbers, MINIMUM_LINES, touched } from './windows.mts';
 import type { OutlinedWindow, Window } from './windows.mts';
 
@@ -27,5 +28,5 @@ function isBelowMemberMinimum(side: OutlinedWindow): boolean {
 }
 
 export function isCloneNoise(first: OutlinedWindow, second: OutlinedWindow): boolean {
-  return [first, second].every(isBelowMemberMinimum);
+  return [first, second].every(isBelowMemberMinimum) || isDistinctRows(first, second);
 }
