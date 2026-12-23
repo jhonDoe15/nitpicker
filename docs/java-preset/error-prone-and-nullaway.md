@@ -1081,6 +1081,11 @@ true`). A method whose name is `with` followed by an upper-case letter or `_` is
   method reference, passed to `MockedStatic.when` or `MockedStatic.verify` (or `InOrder.verify` with a
   `MockedStatic.Verification`) is not reported, matching Mockito's `when`/`verify`. Ignored calls in other statements
   or in multi-statement lambdas stay reported.
+- `DefaultLocale` (#4208): `DateTimeFormatter.ofPattern` is not reported for a constant pattern whose fields all print
+  digits or an offset, and a format string is not reported when its only conversions besides the ones Error Prone
+  allows are `%x` and `%X`. Still reported: text fields (`MMM`, `EEE`, `a`, `G`, `z`), week fields (`Y`, `w`, `e`),
+  a pattern that is no constant, a formatter handed straight to `localizedBy` or `withLocale`, `%d`, `%f`, `%e` and
+  `%S`.
 
 ## Checks spared in annotated classes
 

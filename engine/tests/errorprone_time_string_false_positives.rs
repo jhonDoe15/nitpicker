@@ -117,3 +117,37 @@ class T {
 "#;
     check("DefaultCharset", "T.java", source, &[]);
 }
+
+#[test]
+fn default_locale_skips_numeric_date_patterns_and_hex_formats() {
+    let source = r#"
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+
+class T {
+  static final String STAMP = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX";
+
+  void skipped(byte b, long seed) {
+    DateTimeFormatter.ofPattern(STAMP);
+    DateTimeFormatter.ofPattern("yyyyMMdd 'at' HHmmZ");
+    String.format("%02x", b);
+    String.format("%s-%08X", "a", seed);
+    "%#010x".formatted(seed);
+  }
+
+  void kept(double ratio, String pattern) {
+    DateTimeFormatter.ofPattern("dd MMM yyyy"); // reported
+    DateTimeFormatter.ofPattern("EEE"); // reported
+    DateTimeFormatter.ofPattern("hh:mm a"); // reported
+    DateTimeFormatter.ofPattern("YYYY-ww"); // reported
+    DateTimeFormatter.ofPattern("HH:mm z"); // reported
+    DateTimeFormatter.ofPattern(pattern); // reported
+    DateTimeFormatter.ofPattern("yyyy").localizedBy(Locale.FRANCE); // reported
+    String.format("%d", 5); // reported
+    String.format("%x %.2f", 5, ratio); // reported
+    String.format("%S", "a"); // reported
+  }
+}
+"#;
+    check("DefaultLocale", "T.java", source, &[]);
+}
