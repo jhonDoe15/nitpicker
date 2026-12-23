@@ -55,6 +55,10 @@ const server = http.createServer((request, response) => {
     }
   });
 });
+server.on('connect', (request, socket) => {
+  requests.push({ method: request.method, url: request.url });
+  socket.end('HTTP/1.1 502 Bad Gateway\\r\\n\\r\\n');
+});
 server.listen(0, '127.0.0.1', () => parentPort.postMessage({ port: server.address().port }));
 parentPort.on('message', () => server.close());
 `;

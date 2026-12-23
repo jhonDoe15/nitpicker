@@ -35,7 +35,7 @@ function placeOf(error: unknown): string {
 
 /** One line of advice for a failure caused by a full, read-only or protected disk. */
 export function diskHint(error: unknown): string | undefined {
-  const pending: unknown[] = [error];
+  const pending = new Set([error]);
   for (const current of pending) {
     const text = current instanceof Error ? current.message : String(current);
     const problem = PROBLEMS.find(({ code }) => code.test(text));
@@ -43,8 +43,8 @@ export function diskHint(error: unknown): string | undefined {
       return problem.advice(placeOf(current));
     }
     const cause = current instanceof Error ? current.cause : undefined;
-    if (cause !== undefined && !pending.includes(cause)) {
-      pending.push(cause);
+    if (cause !== undefined) {
+      pending.add(cause);
     }
   }
   return undefined;
