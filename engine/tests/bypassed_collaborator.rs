@@ -27,7 +27,7 @@ fn only_a_class_that_bypasses_what_it_is_handed_is_reported() {
         .collect();
     found.sort();
     let expected: Vec<(String, u64)> = [("Child.java", 11), ("Reported.java", 27), ("Reported.java", 32), ("Reported.java", 36),
-        ("Reported.java", 40), ("Reported.java", 41), ("Reported.java", 45), ("Reported.java", 49)]
+        ("Reported.java", 40), ("Reported.java", 41), ("Reported.java", 45), ("Reported.java", 49), ("Reported.java", 53)]
         .iter()
         .map(|(file, line)| (file.to_string(), *line))
         .collect();

@@ -59,6 +59,17 @@ public class Silent {
         CompletableFuture.runAsync(() -> {});
     }
 
+    void timed() {
+        long created = System.currentTimeMillis();
+        work();
+        finished("load", created);
+        this.finished("again", System.currentTimeMillis());
+    }
+
+    private void finished(String step, long since) {
+        long took = System.currentTimeMillis() - since;
+    }
+
     static long now() {
         return System.currentTimeMillis();
     }

@@ -48,4 +48,13 @@ public class Reported {
     Object parse(String text) throws Exception {
         return new ObjectMapper().readTree(text);
     }
+
+    void touch() {
+        long seen = System.currentTimeMillis();
+        save(seen);
+    }
+
+    private void save(long at) {
+        executor.execute(() -> mapper.valueToTree(at));
+    }
 }

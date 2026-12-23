@@ -1,5 +1,6 @@
 //! A read of the system clock that only measures how long something took, or waits for a deadline, stays: a fixed
 //! test clock would stop either from moving.
+use super::flow;
 use crate::engine::source::{SourceFile, parent, walk};
 use crate::java::types::expr::Receiver;
 use crate::java::types::scope::Resolver;
@@ -8,10 +9,13 @@ use tree_sitter::Node;
 
 const COMBINES: &[&str] = &["-", "<", ">", "<=", ">="];
 
-/// Names of the class's variables and fields that hold a reading of the system clock.
-pub struct Derived(HashSet<String>);
+/// Names of the class's variables, fields and parameters that hold a reading of the system clock.
+pub struct Derived {
+    names: HashSet<String>,
+    passed: Vec<(String, String)>,
+}
 
-fn is_read(file: &SourceFile, resolver: &Resolver, node: Node) -> bool {
+pub fn is_read(file: &SourceFile, resolver: &Resolver, node: Node) -> bool {
     let called = |name: &str| matches!(name, "currentTimeMillis" | "nanoTime");
     node.kind() == "method_invocation"
         && node.child_by_field_name("name").is_some_and(|name| called(file.text_of(name)))
@@ -48,13 +52,28 @@ impl Derived {
                 names.insert(name.to_string());
             }
         });
-        Derived(names)
+        let passed = flow::passed(file, resolver, body, &mut names);
+        Derived { names, passed }
+    }
+
+    fn reached<'d>(&'d self, name: &'d str) -> Vec<&'d str> {
+        let mut reached = vec![name];
+        let mut at = 0;
+        while at < reached.len() {
+            for (from, to) in &self.passed {
+                if from == reached[at] && !reached.contains(&to.as_str()) {
+                    reached.push(to);
+                }
+            }
+            at += 1;
+        }
+        reached
     }
 
     fn holds(&self, file: &SourceFile, node: Node) -> bool {
         let mut found = false;
         walk(node, |part| {
-            found |= part.kind() == "identifier" && self.0.contains(file.text_of(part));
+            found |= part.kind() == "identifier" && self.names.contains(file.text_of(part));
             found |= part.kind() == "method_invocation"
                 && part.child_by_field_name("name").is_some_and(|name| matches!(file.text_of(name), "currentTimeMillis" | "nanoTime"));
         });
@@ -75,6 +94,9 @@ impl Derived {
             if let Some(name) = target(file, up) {
                 return self.compared(file, up, name);
             }
+            if up.kind() == "argument_list" && parent(up).is_some_and(|call| flow::parameters(file, call, at).iter().any(|name| self.compared(file, up, name))) {
+                return true;
+            }
             if matches!(up.kind(), "block" | "method_declaration") {
                 return false;
             }
@@ -89,6 +111,7 @@ impl Derived {
             root = up;
         }
         let mut found = false;
+        let aliases = self.reached(name);
         walk(root, |node| {
             if node.kind() != "binary_expression" || !COMBINES.contains(&operator(file, node)) {
                 return;
@@ -96,7 +119,7 @@ impl Derived {
             let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
             let names = |part: Node| {
                 let mut found = false;
-                walk(part, |inner| found |= inner.kind() == "identifier" && file.text_of(inner) == name);
+                walk(part, |inner| found |= inner.kind() == "identifier" && aliases.contains(&file.text_of(inner)));
                 found
             };
             found |= names(left) && self.holds(file, right) || names(right) && self.holds(file, left);

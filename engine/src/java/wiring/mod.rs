@@ -1,6 +1,7 @@
 //! `BypassedCollaborator` (#5058): a class that is handed a clock, random source, executor, HTTP client or object
 //! mapper and still builds its own or reads the ambient one. The handed-in value and the bypass are both in one
 //! class, so each file answers for itself. Test sources are left out.
+mod flow;
 mod handed;
 mod sites;
 mod time;
