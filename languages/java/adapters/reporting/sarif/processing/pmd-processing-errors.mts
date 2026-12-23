@@ -130,8 +130,9 @@ export function pmdProcessingErrors(
     const cause = shortened(
       withoutRoots(firstLine(messageText(notification)), [...roots, projectRoot]),
     );
-    const identity = `${RULE}:${filePath}:${cause.replaceAll(/\d+/gu, '#')}`;
-    const seen = JSON.stringify([filePath, cause.replaceAll(/\d+/gu, '#')]);
+    const unnumbered = cause.replaceAll(/\d+/gu, '#');
+    const identity = `${RULE}:${filePath}:${unnumbered}`;
+    const seen = JSON.stringify([filePath, unnumbered]);
     if (identities.has(seen)) {
       return [];
     }

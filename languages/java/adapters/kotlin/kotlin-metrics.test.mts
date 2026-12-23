@@ -166,9 +166,7 @@ describe('readKotlinMetrics', () => {
     mkdirSync(path.dirname(report), { recursive: true });
     writeFileSync(report, '{"functions": [');
 
-    expect(() => readKotlinMetrics(root)).toThrow(
-      `Could not read the Kotlin metrics report ${report}`,
-    );
+    expect(() => readKotlinMetrics(root)).toThrow(`Cannot read ${report} as JSON`);
   });
 });
 

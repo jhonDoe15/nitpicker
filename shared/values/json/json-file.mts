@@ -5,6 +5,9 @@ export function jsonFile(file: string, reviver?: Parameters<typeof JSON.parse>[1
   try {
     return JSON.parse(readFileSync(file, 'utf8'), reviver);
   } catch (error) {
-    throw new Error(`Cannot read ${file} as JSON: ${messageOf(error)}`, { cause: error });
+    if (!(error instanceof SyntaxError)) {
+      throw error;
+    }
+    throw new SyntaxError(`Cannot read ${file} as JSON: ${messageOf(error)}`, { cause: error });
   }
 }

@@ -129,6 +129,7 @@ describe.runIf(enabled)(
           '-Xep:NullAway:OFF',
         ].join(' '),
       );
+      expect(CHECKS.defaultOff).not.toStrictEqual([]);
       expect(CHECKS.defaultOff.filter((check) => flags.includes(`-Xep:${check}:`))).toStrictEqual(
         [],
       );

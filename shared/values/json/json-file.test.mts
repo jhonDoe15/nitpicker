@@ -16,5 +16,6 @@ describe('jsonFile', () => {
     writeFileSync(file, '{"modules": [');
 
     expect(() => jsonFile(file)).toThrow(`Cannot read ${file} as JSON: `);
+    expect(() => jsonFile(file)).toThrow(SyntaxError);
   });
 });

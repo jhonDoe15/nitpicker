@@ -31,7 +31,7 @@ describe('coverageFindings', () => {
     };
 
     expect(() => coverageFindings(context, { crapLimit: 9, structureSkipped: false })).toThrow(
-      `Could not read the structure report ${file}`,
+      `Cannot read ${file} as JSON`,
     );
   });
 });

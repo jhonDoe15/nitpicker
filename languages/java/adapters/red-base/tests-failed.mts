@@ -8,6 +8,7 @@ import {
   TROUBLESHOOTING_ANCHORS,
   withTroubleshooting,
 } from '../../../../shared/messages/troubleshooting.mts';
+import { headOf } from '../../../../shared/messages/cut/head-of.mts';
 import { failingTestsText } from '../../builds/test-failures.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import type { TrackedFinding } from '../../../../core/diff/comparison/model/finding-types.mts';
@@ -180,8 +181,7 @@ function cutMessage(message: string, limit = MAX_MESSAGE_LENGTH): string {
   if (message.length <= limit) {
     return message;
   }
-  const end = /[\uD800-\uDBFF]$/u.test(message.slice(0, limit)) ? limit - 1 : limit;
-  return `${message.slice(0, end)}...`;
+  return `${headOf(message, limit)}...`;
 }
 
 function failureMessage(failure: TestsFailure, snapshot: Snapshot): string {
