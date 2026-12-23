@@ -18,7 +18,7 @@ const ROLES_FILE = 'spring-roles.txt';
 export const BINARY_NAME = /^[\p{L}_$][\p{L}\p{N}_$]*(?:\.[\p{L}_$][\p{L}\p{N}_$]*)+$/u;
 
 export function validateSpringOptions(config: unknown): void {
-  const spring: unknown = validateJvmSection(fieldsOf(config), 'spring', SPRING_KEYS);
+  const spring = validateJvmSection(fieldsOf(config), 'spring', SPRING_KEYS);
   if (spring !== undefined) {
     validateRoles(fieldOf(spring, ROLES_KEY));
   }

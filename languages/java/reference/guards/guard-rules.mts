@@ -10,7 +10,7 @@ const JVM = { page: 'java-nitpicker', analyzers: JVM_ANALYZERS, builds: JVM_BUIL
 const GUARDS_DOCS = [{ label: 'Java preset guards', path: 'docs/java-preset/guards.md' }];
 const FORBIDDEN_APIS = new URL('../../gradle/rules/forbidden-apis.txt', import.meta.url);
 const DEFAULT_MESSAGE = /^@defaultMessage ([a-z-]+): (.+)$/gmu;
-const FORBIDDEN_SUMMARIES: Record<string, string> = {
+const FORBIDDEN_SUMMARIES = {
   'legacy-date-time':
     'A call of the legacy date classes: `Date`, `Calendar`, `TimeZone` or `SimpleDateFormat`.',
   'clock-now': 'A `now()` call of a `java.time` class that takes no `Clock`.',
@@ -18,7 +18,7 @@ const FORBIDDEN_SUMMARIES: Record<string, string> = {
   'runtime-exec': 'A `Runtime.exec` call that runs a command string.',
   'java-deserialization': 'A `new ObjectInputStream`, which reads Java-serialized objects.',
   'new-thread': 'A `Thread.start` call, which starts a thread by hand.',
-};
+} satisfies Record<string, string>;
 const FORBIDDEN_WHY =
   "The forbidden-apis check reads the compiled main classes against nitpicker's own signature list: each signature is an API with a safer or more testable replacement, and the check reports every use.";
 const LINT_SUMMARIES = {

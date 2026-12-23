@@ -34,7 +34,7 @@ const IDENTIFIER = /[A-Za-z_$][\w$]*/gu;
 const TEST_AFFIXES = /^Test(?=[A-Z])|(?:Tests?|IT|ITCase|Specs?)$/gu;
 
 function sourcePath(root: string, file: string): string | undefined {
-  const full: unknown = pathInside(root, file);
+  const full = pathInside(root, file);
   return typeof full === 'string' ? full : undefined;
 }
 

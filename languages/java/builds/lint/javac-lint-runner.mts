@@ -132,7 +132,7 @@ function lintSources(plan: LintPlan, request: LintSources): Compiled {
       from: path.relative(plan.root, plan.basedir),
       to: textOf(posix(path.relative(plan.reportRoot, plan.basedir))),
     };
-    const log: unknown =
+    const log =
       result.code === 0 ? lintedWarnings(result.log, context) : relocated(result.log, context);
     return { code: result.code, log: textOf(log) };
   } finally {
