@@ -4,6 +4,8 @@ import { hash } from '../../../shared/rules/finding-parts.mts';
 import { escapeRegExp as escapedText } from '../../../shared/paths/glob.mts';
 import { listOf, textOf } from '../../../shared/values/readers.mts';
 
+const KILLED_STATUS = 'Killed';
+
 type Mutant = {
   readonly status: string;
   readonly className: string;
@@ -35,7 +37,7 @@ const PIT_WAY_OUT =
   'If no input can tell the two apart (a compareTo boundary, a discarded lambda return, a field set to the value it already has, a redundant trim() or sorted()), simplify the code so this mutant disappears.';
 
 const STATUS_NAMES: Readonly<Record<string, string>> = {
-  KILLED: 'Killed',
+  KILLED: KILLED_STATUS,
   SURVIVED: 'Survived',
   NO_COVERAGE: 'NoCoverage',
   TIMED_OUT: 'Timeout',
@@ -87,7 +89,7 @@ function groupMutants(
   for (const mutant of mutants) {
     const status = STATUS_NAMES[mutant.status] ?? 'Unknown';
     const filePath =
-      status === 'Killed' && judge === undefined
+      status === KILLED_STATUS && judge === undefined
         ? undefined
         : resolvePath(mutant.className, mutant.sourceFile);
     if (judge?.(mutant, filePath) !== undefined) {
@@ -95,7 +97,7 @@ function groupMutants(
       continue;
     }
     statusCounts.set(status, (statusCounts.get(status) ?? 0) + 1);
-    if (status !== 'Killed' && typeof filePath === 'string') {
+    if (status !== KILLED_STATUS && typeof filePath === 'string') {
       addToGroup(groups, { mutant, status, filePath });
     }
   }

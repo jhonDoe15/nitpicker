@@ -13,6 +13,8 @@ import type {
 import { executionsWithGoal, textAt } from '../configuration/pom-elements.mts';
 import { escapeXml } from '../../builds/typed/xml-views.mts';
 
+const ARTIFACT_ID = 'artifactId';
+
 const COMPILER = 'maven-compiler-plugin';
 const CENTRAL = 'central';
 const CONFIGURATION = 'configuration';
@@ -27,7 +29,7 @@ type GuardCompiler = CompilerLevel & {
 
 function compilerPlugin(project: XmlElement): XmlElement | undefined {
   return childrenAt(project, 'build', 'plugins', 'plugin').find(
-    (candidate) => textAt(candidate, 'artifactId') === COMPILER,
+    (candidate) => textAt(candidate, ARTIFACT_ID) === COMPILER,
   );
 }
 
@@ -52,14 +54,14 @@ function managedVersion(
 ): string | undefined {
   const declared = childrenAt(project, 'dependencyManagement', 'dependencies', 'dependency').find(
     (dependency) =>
-      textAt(dependency, 'groupId') === groupId && textAt(dependency, 'artifactId') === artifactId,
+      textAt(dependency, 'groupId') === groupId && textAt(dependency, ARTIFACT_ID) === artifactId,
   );
   return declared === undefined ? undefined : textAt(declared, 'version');
 }
 
 function processorCoordinates(project: XmlElement, entry: XmlElement): string {
   const groupId = textAt(entry, 'groupId');
-  const artifactId = textAt(entry, 'artifactId');
+  const artifactId = textAt(entry, ARTIFACT_ID);
   const version = textAt(entry, 'version') ?? managedVersion(project, groupId, artifactId);
   if (version === undefined || version === '' || version.includes(PLACEHOLDER_OPEN)) {
     const found = version === undefined ? 'no <version> and none in dependencyManagement' : version;

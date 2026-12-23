@@ -1,5 +1,7 @@
 import { textOf } from '../../../../shared/values/readers.mts';
 
+const DEFAULT_TIME_ZONE_CHECK = 'JavaTimeDefaultTimeZone';
+
 const SENTENCE_END = /[.?!:]$/u;
 const REMOVE_LINE = 'to remove this line';
 const GUAVA_ONLY = new RegExp(
@@ -43,7 +45,7 @@ const ALLOWED_FORMS = new Map<string, string>([
   ],
   ['CheckReturnValue', 'Use the result, or make the method return void if callers do not need it.'],
   [
-    'JavaTimeDefaultTimeZone',
+    DEFAULT_TIME_ZONE_CHECK,
     'Inject a Clock (or a ZoneId) and pass it, as in LocalDate.now(clock), so the zone is ' +
       'explicit and tests can fix the time.',
   ],
@@ -56,13 +58,13 @@ const SUMMARIES = new Map<string, (summary: string) => string>([
       'settings and on the JDK version (JDK 18 made UTF-8 the default). Pass the charset explicitly.',
   ],
   [
-    'JavaTimeDefaultTimeZone',
+    DEFAULT_TIME_ZONE_CHECK,
     (summary) => summary.replace(/ You must pass an explicit time-zone.*$/u, ''),
   ],
 ]);
 const DROPPED_SUGGESTIONS = new Map<string, (alternative: string) => boolean>([
   ['CheckReturnValue', () => true],
-  ['JavaTimeDefaultTimeZone', () => true],
+  [DEFAULT_TIME_ZONE_CHECK, () => true],
 ]);
 
 function sentence(text: string): string {

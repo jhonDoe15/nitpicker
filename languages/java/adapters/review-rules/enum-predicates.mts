@@ -77,7 +77,11 @@ export function readEnums(projectRoot: string): Enums {
       const body = enumBody(text, match.index + match[0].length);
       const declared = { packageName: packageOf(text), constants: constantsOf(body ?? '') };
       const name = match[1] ?? '';
-      enums.set(name, [...(enums.get(name) ?? []), ...(body === undefined ? [] : [declared])]);
+      const known = enums.get(name) ?? [];
+      enums.set(name, known);
+      if (body !== undefined) {
+        known.push(declared);
+      }
     }
   }
   return enums;

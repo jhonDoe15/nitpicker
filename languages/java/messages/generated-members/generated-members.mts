@@ -147,9 +147,12 @@ function cycleFinding<Finding extends MemberFinding>(finding: Finding, model: Mo
 }
 
 function classAt(source: JavaSource, line: number): JavaClass | undefined {
-  return source.classes
-    .filter((klass) => klass.line <= line && klass.extendsName !== undefined)
-    .toSorted((left, right) => right.line - left.line)[0];
+  const enclosing = source.classes.filter(
+    (klass) => klass.line <= line && klass.extendsName !== undefined,
+  );
+  return enclosing.length === 0
+    ? undefined
+    : enclosing.reduce((best, klass) => (klass.line > best.line ? klass : best));
 }
 
 function superFinding<Finding extends MemberFinding>(finding: Finding, model: Model): Finding[] {

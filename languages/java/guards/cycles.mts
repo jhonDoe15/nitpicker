@@ -36,11 +36,8 @@ function adjacencyOf(
   from: keyof CycleEdge,
   to: keyof CycleEdge,
 ): Map<string, string[]> {
-  const adjacency = new Map<string, string[]>();
-  for (const edge of edges) {
-    adjacency.set(edge[from], [...(adjacency.get(edge[from]) ?? []), edge[to]]);
-  }
-  return adjacency;
+  const bySource = Map.groupBy(edges, (edge) => edge[from]);
+  return new Map([...bySource].map(([source, found]) => [source, found.map((edge) => edge[to])]));
 }
 
 function decrement(degree: Map<string, number>, node: string, queue: string[]): void {

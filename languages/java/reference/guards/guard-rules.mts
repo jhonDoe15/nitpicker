@@ -4,6 +4,8 @@ import { ruleEntry } from '../typed/entry-views.mts';
 import type { RuleEntry } from '../typed/entry-views.mts';
 import { LINT_ADVICE } from '../../guards/javac-lint.mts';
 
+const EXCEPTIONS = 'exceptions';
+
 const JVM = { page: 'java-nitpicker', analyzers: JVM_ANALYZERS, builds: JVM_BUILDS };
 const GUARDS_DOCS = [{ label: 'Java preset guards', path: 'docs/java-preset/guards.md' }];
 const FORBIDDEN_APIS = new URL('../../gradle/rules/forbidden-apis.txt', import.meta.url);
@@ -59,7 +61,7 @@ function forbiddenEntries(): RuleEntry[] {
       summary: summaryOf(FORBIDDEN_SUMMARIES, rule),
       why: FORBIDDEN_WHY,
       allowed,
-      exception: { key: 'exceptions', rule: `forbiddenapis/${rule}` },
+      exception: { key: EXCEPTIONS, rule: `forbiddenapis/${rule}` },
       docs: GUARDS_DOCS,
     }),
   );
@@ -74,7 +76,7 @@ function lintEntries(): RuleEntry[] {
       summary: summaryOf(LINT_SUMMARIES, rule),
       why: LINT_WHY,
       allowed,
-      exception: { key: 'exceptions', rule: `javac/${rule}` },
+      exception: { key: EXCEPTIONS, rule: `javac/${rule}` },
       docs: GUARDS_DOCS,
     }),
   );
@@ -89,7 +91,7 @@ function dependencyEntry(): RuleEntry {
     why: 'A dependency nothing uses widens the class path and the attack surface, and the build still resolves it on every run.',
     allowed:
       'Remove it, or declare it where it is used: testImplementation, runtimeOnly or compileOnly (Maven: test, runtime or provided scope).',
-    exception: { key: 'exceptions', rule: 'dependencies/unused-declared-dependency' },
+    exception: { key: EXCEPTIONS, rule: 'dependencies/unused-declared-dependency' },
     docs: GUARDS_DOCS,
   });
 }

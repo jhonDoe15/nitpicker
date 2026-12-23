@@ -97,11 +97,7 @@ function bindingsIn({ text, code }: SourceText): Binding[] {
 }
 
 function classIndex(sources: readonly UnboundSource[]): Map<string, ClassDeclaration[]> {
-  const classes = new Map<string, ClassDeclaration[]>();
-  for (const declaration of sources.flatMap(classesIn)) {
-    classes.set(declaration.name, [...(classes.get(declaration.name) ?? []), declaration]);
-  }
-  return classes;
+  return Map.groupBy(sources.flatMap(classesIn), (declaration) => declaration.name);
 }
 
 export function propertyClassKeys(sources: readonly UnboundSource[]): ClassKeys {

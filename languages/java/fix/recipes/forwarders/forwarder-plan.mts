@@ -175,7 +175,12 @@ function claim(claims: Claims, touched: ReadonlyMap<string, readonly SpanEdit[]>
     return false;
   }
   for (const [name, planned] of touched) {
-    claims.set(name, [...(claims.get(name) ?? []), ...planned]);
+    const claimed = claims.get(name);
+    if (claimed) {
+      claimed.push(...planned);
+    } else {
+      claims.set(name, [...planned]);
+    }
   }
   return true;
 }

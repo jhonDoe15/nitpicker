@@ -76,11 +76,8 @@ function namesInOrder(testPath: string, text: string): string[] {
 }
 
 function productionIndex(root: string): ProductionIndex {
-  const byName = new Map<string, string[]>();
-  for (const file of textsOf(listedProjectFiles(root, JVM_FILES)).filter(isJvmProductionPath)) {
-    const name = path.posix.basename(file).replace(/\.\w+$/u, '');
-    byName.set(name, [...(byName.get(name) ?? []), file]);
-  }
+  const files = textsOf(listedProjectFiles(root, JVM_FILES)).filter(isJvmProductionPath);
+  const byName = Map.groupBy(files, (file) => path.posix.basename(file).replace(/\.\w+$/u, ''));
   return { root, byName, packages: new Map() };
 }
 

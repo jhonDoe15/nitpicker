@@ -27,32 +27,41 @@ import type {
   ToolSpec,
 } from './declared-types.mts';
 
+const OMIT_VISITORS = 'omitVisitors';
+const EXPERIMENTAL = 'experimental';
+const ONLY_ANALYZE = 'onlyAnalyze';
+const EXCLUDE_FILTER = 'excludeFilter';
+const THRESHOLD = 'threshold';
+const DEFAULT_CHOICE = 'default';
+const EFFORT = 'effort';
+const VISITORS = 'visitors';
+
 const missingProjectConfig: (tool: string, looked: string) => string = untypedMissingProjectConfig;
 
 const MEDIUM = 'medium';
-const EFFORTS = ['min', 'less', 'default', 'more', 'max'];
-const THRESHOLDS = ['high', MEDIUM, 'low', 'experimental'];
+const EFFORTS = ['min', 'less', DEFAULT_CHOICE, 'more', 'max'];
+const THRESHOLDS = ['high', MEDIUM, 'low', EXPERIMENTAL];
 const THRESHOLD_NAMES = new Map([
   ['high', 'high'],
   [MEDIUM, MEDIUM],
-  ['default', MEDIUM],
+  [DEFAULT_CHOICE, MEDIUM],
   ['low', 'low'],
-  ['exp', 'experimental'],
-  ['experimental', 'experimental'],
+  ['exp', EXPERIMENTAL],
+  [EXPERIMENTAL, EXPERIMENTAL],
 ]);
 export const NITPICKER_SPOTBUGS = {
-  effort: 'default',
+  effort: DEFAULT_CHOICE,
   threshold: MEDIUM,
 };
-const DROPPING = ['includeFilter', 'onlyAnalyze', 'visitors', 'omitVisitors', 'baselineFile'];
+const DROPPING = ['includeFilter', ONLY_ANALYZE, VISITORS, OMIT_VISITORS, 'baselineFile'];
 const GRADLE_CONTEXT = /spotbugs/iu;
 const GRADLE_SKIP = /spotbugs\w*test/iu;
 const MAVEN_PLUGIN = new Set(['spotbugs-maven-plugin']);
 const MAVEN_DROPPING = new Map([
   ['includeFilterFile', 'includeFilter'],
-  ['onlyAnalyze', 'onlyAnalyze'],
-  ['visitors', 'visitors'],
-  ['omitVisitors', 'omitVisitors'],
+  [ONLY_ANALYZE, ONLY_ANALYZE],
+  [VISITORS, VISITORS],
+  [OMIT_VISITORS, OMIT_VISITORS],
   ['excludeBugsFile', 'baselineFile'],
 ]);
 
@@ -67,19 +76,19 @@ function conditionalOf(found: FoundSetting): { readonly conditional?: true } {
 
 function gradleDeclaration(found: FoundSetting): Declaration {
   const base = { file: found.file, text: found.text.trim(), ...conditionalOf(found) };
-  if (found.name === 'effort') {
-    return { ...base, setting: 'effort', value: choiceIn(found.value, EFFORTS) };
+  if (found.name === EFFORT) {
+    return { ...base, setting: EFFORT, value: choiceIn(found.value, EFFORTS) };
   }
   if (found.name === 'reportLevel') {
     const named = choiceIn(found.value, [...THRESHOLD_NAMES.keys()]);
     return {
       ...base,
-      setting: 'threshold',
+      setting: THRESHOLD,
       value: named === undefined ? undefined : THRESHOLD_NAMES.get(named),
     };
   }
-  if (found.name === 'excludeFilter') {
-    return { ...base, setting: 'excludeFilter', path: gradlePath(found) };
+  if (found.name === EXCLUDE_FILTER) {
+    return { ...base, setting: EXCLUDE_FILTER, path: gradlePath(found) };
   }
   return { ...base, setting: found.name, value: quotedStrings(found.value).join(',') };
 }
@@ -88,7 +97,7 @@ function gradleDeclarations(scripts: readonly Script[]): Declaration[] {
   return gradleSettings(scripts, {
     context: GRADLE_CONTEXT,
     skip: GRADLE_SKIP,
-    names: ['effort', 'reportLevel', 'excludeFilter', ...DROPPING],
+    names: [EFFORT, 'reportLevel', EXCLUDE_FILTER, ...DROPPING],
   }).map(gradleDeclaration);
 }
 
@@ -102,7 +111,7 @@ function mavenFilters(poms: readonly Pom[], pom: Pom, configuration: XmlElement)
     .map((text) => ({
       file: pom.file,
       text: `<excludeFilterFile>${text.trim()}</excludeFilterFile>`,
-      setting: 'excludeFilter',
+      setting: EXCLUDE_FILTER,
       path: mavenPath(poms, pom, text),
     }));
 }
@@ -113,14 +122,14 @@ function thresholdOf(text: string): string | undefined {
 }
 
 function mavenChoices(poms: readonly Pom[], pom: Pom, configuration: XmlElement): Declaration[] {
-  const effort = mavenTextsOf(configuration, 'effort').map((text) => mavenText(poms, pom, text));
-  const threshold = mavenTextsOf(configuration, 'threshold').map((text) =>
+  const effort = mavenTextsOf(configuration, EFFORT).map((text) => mavenText(poms, pom, text));
+  const threshold = mavenTextsOf(configuration, THRESHOLD).map((text) =>
     mavenText(poms, pom, text),
   );
   return [
-    ...effort.map((text) => ({ setting: 'effort', value: choiceIn(text, EFFORTS), text })),
+    ...effort.map((text) => ({ setting: EFFORT, value: choiceIn(text, EFFORTS), text })),
     ...threshold.map((text) => ({
-      setting: 'threshold',
+      setting: THRESHOLD,
       value: thresholdOf(text),
       text,
     })),
@@ -188,8 +197,8 @@ function notApplied(
     (declaration) =>
       declaration.conditional === true ||
       DROPPING.includes(declaration.setting) ||
-      (declaration.setting === 'effort' && declaration.value !== effort) ||
-      (declaration.setting === 'threshold' && declaration.value !== threshold),
+      (declaration.setting === EFFORT && declaration.value !== effort) ||
+      (declaration.setting === THRESHOLD && declaration.value !== threshold),
   );
 }
 
@@ -219,17 +228,17 @@ export function spotbugsLayers(
   { projectWins }: { projectWins: boolean },
 ): SpotbugsLayers {
   const plain = declarations.filter((declaration) => declaration.conditional !== true);
-  const effort = raised({ declarations: plain, setting: 'effort', order: EFFORTS, projectWins });
+  const effort = raised({ declarations: plain, setting: EFFORT, order: EFFORTS, projectWins });
   const threshold = raised({
     declarations: plain,
-    setting: 'threshold',
+    setting: THRESHOLD,
     order: THRESHOLDS,
     projectWins,
   });
   return {
     effort,
     threshold,
-    filters: plain.filter((declaration) => declaration.setting === 'excludeFilter'),
+    filters: plain.filter((declaration) => declaration.setting === EXCLUDE_FILTER),
     notApplied: notApplied(declarations, { effort, threshold }),
   };
 }
