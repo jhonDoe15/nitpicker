@@ -58,6 +58,19 @@ function settingsOf(directory: string): { readonly found: boolean; readonly incl
   return { found: texts.length > 0, includes: texts.some((text) => /\binclude/u.test(text)) };
 }
 
+export function missesModules(
+  report: ReportModules,
+  failedTools: FailedToolTasks,
+  projectRoot: string,
+): boolean {
+  const root = path.resolve(projectRoot);
+  return (
+    failedTools.stoppedAfterMinutes !== undefined ||
+    report.skipped.length > 0 ||
+    (!settingsOf(root).found && ancestorsOf(root).some((directory) => settingsOf(directory).found))
+  );
+}
+
 /**
  * Whether a Gradle run holds the whole build: one project, none failed or skipped, no settings
  * script that includes another project or build, and none above the folder that could make it

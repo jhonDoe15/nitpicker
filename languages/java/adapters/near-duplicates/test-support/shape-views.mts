@@ -1,5 +1,6 @@
 import type { ShapeNode } from '../jvm-types.mts';
 import type { NearFinding } from './engine-views.mts';
+import { appendAll } from '../../../../../shared/lists/lists.mts';
 
 export function holes(finding: NearFinding): (string | undefined)[][] {
   return finding.parameters.map(({ kind, a, b }) => [kind, a.text ?? a.value, b.text ?? b.value]);
@@ -8,7 +9,7 @@ export function holes(finding: NearFinding): (string | undefined)[][] {
 export function shapeNodesOf(tree: ShapeNode): ShapeNode[] {
   const pending = [tree];
   for (const node of pending) {
-    pending.push(...node.children);
+    appendAll(pending, node.children);
   }
   return pending;
 }

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { textOf } from '../../../../../shared/values/readers.mts';
 import { errorProneChecks, documentedChecks } from './checks-docs.mts';
+import { GRADLE_STEP_TIMEOUT_MS } from '../../test-support/gradle-e2e.mts';
 
 const CHECKS = errorProneChecks();
 
@@ -41,6 +42,7 @@ tasks.register('classpath') {
   const result = spawnSync(gradle, ['--console=plain', '--quiet', 'classpath'], {
     cwd: root,
     encoding: 'utf8',
+    timeout: GRADLE_STEP_TIMEOUT_MS,
   });
   expect(result.stderr).not.toMatch(/FAILURE/u);
   return readFileSync(path.join(root, 'classpath.txt'), 'utf8');
@@ -48,7 +50,10 @@ tasks.register('classpath') {
 
 function jarCheckers(classpath: string): Checker[] {
   const lister = path.join(import.meta.dirname, 'BugCheckers.java');
-  const result = spawnSync('java', ['-cp', classpath, lister], { encoding: 'utf8' });
+  const result = spawnSync('java', ['-cp', classpath, lister], {
+    encoding: 'utf8',
+    timeout: GRADLE_STEP_TIMEOUT_MS,
+  });
   expect(result.status).toBe(0);
   return result.stdout
     .trim()
@@ -68,7 +73,11 @@ function sorted(names: readonly string[]): string[] {
 
 afterAll(() => {
   if (roots.length > 0) {
-    spawnSync(gradle, ['--stop'], { cwd: roots[0], encoding: 'utf8' });
+    spawnSync(gradle, ['--stop'], {
+      cwd: roots[0],
+      encoding: 'utf8',
+      timeout: GRADLE_STEP_TIMEOUT_MS,
+    });
   }
   for (const root of roots) {
     rmSync(root, { recursive: true, force: true });

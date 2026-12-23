@@ -5,6 +5,7 @@ import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/v
 import { readReportWithEngine } from '../../builds/checkstyle/checkstyle-xml.mts';
 import { includedSourceBuilds } from '../../catalog/discovery/included-builds.mts';
 import { markTasksNotRun } from './failed-task-reports.mts';
+import { jsonFile } from '../../../../shared/values/json/json-file.mts';
 
 type Manifest = Readonly<Record<string, unknown>>;
 type ReportModule = Readonly<Record<string, unknown>> & {
@@ -45,11 +46,6 @@ const ROOT_LISTS = [
   'kotlinTestSourceRoots',
 ];
 const MERGED_LISTS = [...ROOT_LISTS, 'springClasspath'];
-
-function readJson(file: string): unknown {
-  const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  return parsed;
-}
 
 function moduleLabel(module: unknown): string {
   const projectPath = textOf(fieldOf(module, 'path'));
@@ -115,7 +111,7 @@ export function withoutExcludedFiles(
 function readModule(reportBase: string, entry: unknown): ReportModule | undefined {
   const key = textOf(fieldOf(entry, 'key'));
   const reportRoot = resolveInside(reportBase, key);
-  const manifestFile: unknown = firstProjectFile(reportBase, [path.join(key, MANIFEST_FILE)]);
+  const manifestFile = firstProjectFile(reportBase, [path.join(key, MANIFEST_FILE)]);
   if (reportRoot === undefined || typeof manifestFile !== 'string') {
     return undefined;
   }
@@ -125,7 +121,7 @@ function readModule(reportBase: string, entry: unknown): ReportModule | undefine
     path: textOf(fieldOf(entry, 'path')),
     dir: textOf(fieldOf(entry, 'dir')),
     reportRoot,
-    manifest: fieldsOf(readJson(path.join(reportBase, manifestFile))),
+    manifest: fieldsOf(jsonFile(path.join(reportBase, manifestFile))),
   };
 }
 
@@ -145,7 +141,7 @@ function includedBuildsHint(projectRoot: string | undefined): string {
 
 function listedModules(reportBase: string, preset: string, projectRoot?: string): unknown[] {
   const listFile = path.join(reportBase, MODULES_FILE);
-  const listed = existsSync(listFile) ? listOf(readJson(listFile)) : [];
+  const listed = existsSync(listFile) ? listOf(jsonFile(listFile)) : [];
   if (listed.length === 0) {
     const plugin = preset === 'kotlin' ? KOTLIN_PLUGINS : 'java';
     throw new Error(
@@ -262,5 +258,5 @@ export function readMainCheckstyle(
 
 export function readNotAffected(reportBase: string): readonly unknown[] {
   const file = path.join(reportBase, NOT_AFFECTED_FILE);
-  return existsSync(file) ? listOf(readJson(file)) : [];
+  return existsSync(file) ? listOf(jsonFile(file)) : [];
 }

@@ -89,9 +89,11 @@ function qualifiedPlan(
   removed: readonly Removed[],
 ): { last: string; outside: Use[]; prefix: string; single: boolean }[] {
   const clash = nestedTypes(root);
-  const topLevel = root.children
-    .filter(({ type }) => type.endsWith('_declaration') && type !== IMPORT_NODE)
-    .map((node) => node.childForFieldName('name')?.text);
+  const topLevel = new Set(
+    root.children
+      .filter(({ type }) => type.endsWith('_declaration') && type !== IMPORT_NODE)
+      .map((node) => node.childForFieldName('name')?.text),
+  );
   return removed.flatMap(({ found: { last } }) => {
     const known = qualifiedTypes(root, last);
     const outside = known.filter((use) => !overlaps(use, edits));
@@ -100,7 +102,7 @@ function qualifiedPlan(
     if (prefixes.size === 0) {
       return [];
     }
-    const taken = clash.has(last) || topLevel.includes(last);
+    const taken = clash.has(last) || topLevel.has(last);
     return [
       { last, outside, prefix: present([...prefixes][0]), single: prefixes.size === 1 && !taken },
     ];

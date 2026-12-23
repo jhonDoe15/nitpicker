@@ -2,6 +2,7 @@ import { GLOBAL_STATE_RULE } from '../../../../../catalog/kotlin/rules/review-ru
 import type { Suite, TestScanned } from '../typed/discovery-types.mts';
 import type { Report } from '../typed/report-types.mts';
 import { chainName, classesOf } from '../discovery/declarations.mts';
+import { putsBackSaved } from './saved-value.mts';
 import { familyOf, stateChanges } from './state-changes.mts';
 import { functionAround, isRestored } from './state-restores.mts';
 
@@ -15,7 +16,7 @@ function symbolAt(scanned: TestScanned, offset: number): string {
 
 export function globalStateReports(scanned: TestScanned, suites: Suite[]): Report[] {
   return stateChanges(scanned)
-    .filter((change) => !isRestored(scanned, change, suites))
+    .filter((change) => !(isRestored(scanned, change, suites) || putsBackSaved(scanned, change)))
     .map((change) => {
       const symbol = symbolAt(scanned, change.offset);
       return {

@@ -62,8 +62,8 @@ export type PmdEnginePlan = {
   readonly suppressMarker: string;
   /**
    * The module's main source folders. When there are any, the same engine call runs
-   * `ThreadLocalNeverRemoved`, an engine rule PMD has no counterpart of, over the main files only;
-   * its rows print as PMD rows.
+   * `MAIN_SOURCE_RULES`, engine rules PMD has no counterpart of, over the main files only; their
+   * rows print as PMD rows.
    */
   readonly mainSources?: readonly string[];
 };
@@ -73,8 +73,8 @@ export const ENGINE_LOG = 'pmd-engine-log.txt';
 const ENGINE_RULES = 'pmd-engine-rules.json';
 const ENGINE_REPORT = 'pmd-engine-report.json';
 const XPATH_RULE_KIND = '_XPath';
-/** Reads every main file of a module before it reports: it runs where the engine reads them all. */
-export const THREAD_LOCAL_RULE = 'ThreadLocalNeverRemoved';
+/** Engine-only rules about main code; one reads every main file of a module before it reports. */
+export const MAIN_SOURCE_RULES = ['ThreadLocalNeverRemoved', 'BypassedCollaborator'];
 
 export function enginePlanOf(
   plan: unknown,
@@ -103,7 +103,7 @@ function engineRuleArguments({ mainSources = [] }: PmdEnginePlan): string[] {
   return mainSources.length === 0
     ? ['--rules', XPATH_RULE_KIND]
     : [
-        ...['--rules', `${XPATH_RULE_KIND},${THREAD_LOCAL_RULE}`],
+        ...['--rules', [XPATH_RULE_KIND, ...MAIN_SOURCE_RULES].join(',')],
         ...['--main-roots', mainSources.join(path.delimiter)],
       ];
 }

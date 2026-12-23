@@ -1,5 +1,10 @@
 import type { IndexedScan, Literal } from '../../typed/scan-shapes.mts';
 
+const COMPARE = 'compare';
+const LITERAL = 'literal';
+const QUOTE = 'quote';
+const START = 'start';
+
 type Frame = {
   kind: string;
   valued: boolean;
@@ -47,30 +52,18 @@ const NOT_THE_VALUE = new Set([
   'contains',
   'matches',
 ]);
-const VALUE_STARTS = new Set(['start', '(', '{', '?:', 'else', '->']);
-const OPEN_ENDED = new Set([
-  'start',
-  '?:',
-  'else',
-  '->',
-  '+',
-  '=',
-  '.',
-  '?.',
-  '&&',
-  '||',
-  'compare',
-]);
+const VALUE_STARTS = new Set([START, '(', '{', '?:', 'else', '->']);
+const OPEN_ENDED = new Set([START, '?:', 'else', '->', '+', '=', '.', '?.', '&&', '||', COMPARE]);
 const CLOSERS = new Set([')', ']', '}']);
 
 function kindOf(text: string): string {
   if (COMPARISONS.has(text)) {
-    return 'compare';
+    return COMPARE;
   }
   if (/^[A-Za-z_]/.test(text)) {
     return KEYWORDS.has(text) ? text : 'name';
   }
-  return text === '"' ? 'quote' : text;
+  return text === '"' ? QUOTE : text;
 }
 
 function followsIf(state: ValueState): boolean {
@@ -90,13 +83,13 @@ function opensValue(state: ValueState): boolean {
 
 function settleChain(state: ValueState, kind: string, text: string): void {
   const { chain } = state;
-  if (chain === undefined || (kind === 'quote' && chain.after === '+')) {
+  if (chain === undefined || (kind === QUOTE && chain.after === '+')) {
     return;
   }
-  const dropped = chain.after === '.' ? NOT_THE_VALUE.has(text) : kind === 'compare';
+  const dropped = chain.after === '.' ? NOT_THE_VALUE.has(text) : kind === COMPARE;
   chain.value.dropped ||= dropped;
-  chain.value.closed ||= chain.after === 'literal' && kind === ')';
-  const continues = chain.after === 'literal' && (kind === '.' || kind === '+');
+  chain.value.closed ||= chain.after === LITERAL && kind === ')';
+  const continues = chain.after === LITERAL && (kind === '.' || kind === '+');
   state.chain = continues ? { ...chain, after: kind } : undefined;
 }
 
@@ -109,7 +102,7 @@ function quote(state: ValueState, index: number): void {
   const top = topOf(state);
   if (state.chain?.after === '+' && !literal.template) {
     state.chain.value.parts.push(literal);
-    state.chain.after = 'literal';
+    state.chain.after = LITERAL;
   } else if (!literal.template && opensValue(state)) {
     const value = {
       parts: [literal],
@@ -118,9 +111,9 @@ function quote(state: ValueState, index: number): void {
       closed: false,
     };
     state.found.push(value);
-    state.chain = { value, after: 'literal' };
+    state.chain = { value, after: LITERAL };
   }
-  state.prev = 'literal';
+  state.prev = LITERAL;
 }
 
 function parenFrame(state: ValueState, top: Frame, bracket: string): Frame {
@@ -203,7 +196,7 @@ function separate(state: ValueState, mark: string, index: number): void {
 function step(state: ValueState, { index, 0: text }: RegExpExecArray): void {
   const kind = kindOf(text);
   settleChain(state, kind, text);
-  if (kind === 'quote') {
+  if (kind === QUOTE) {
     quote(state, index);
   } else if (kind === '(' || kind === '[' || kind === '{') {
     open(state, kind);
@@ -230,7 +223,7 @@ export function valueLiterals(
     code: scanned.code,
     byStart: scanned.index.byStart,
     frames: [ROOT_FRAME],
-    prev: 'start',
+    prev: START,
     found: [],
     skipUntil: 0,
     done: false,
