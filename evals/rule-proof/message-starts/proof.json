@@ -9,7 +9,7 @@
   "rules": [
     "_LeftoverWork"
   ],
-  "expect": "Reports each message send that a listener of the same code consumes. Nothing else. No wrong rows.",
+  "expect": "Reports each message send that a listener of the same code consumes, next to the starts step 1 already reports. No wrong rows.",
   "cases": [
     {
       "name": "jms-mailbox",
@@ -85,6 +85,20 @@
           "lines": [
             28,
             28
+          ]
+        },
+        {
+          "file": "samples/sample-01/src/main/java/com/example/Application.java",
+          "lines": [
+            68,
+            68
+          ]
+        },
+        {
+          "file": "samples/sample-01/src/main/java/com/example/Application.java",
+          "lines": [
+            74,
+            74
           ]
         }
       ],

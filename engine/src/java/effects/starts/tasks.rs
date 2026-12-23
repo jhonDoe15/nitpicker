@@ -1,8 +1,9 @@
 //! The starts the JDK and Spring's task types make.
 use super::Start;
 use super::handles::{self, Calls, Made, listed};
-use crate::java::bytecode::code::opcodes::{GETFIELD, GETSTATIC, INVOKESTATIC, NEW};
+use super::pools::{Pool, Pools, Size};
 use crate::java::bytecode::code::Operand;
+use crate::java::bytecode::code::opcodes::{GETFIELD, GETSTATIC, INVOKESTATIC, NEW};
 use crate::java::bytecode::descriptor::{self, object_name};
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
@@ -117,7 +118,7 @@ fn taken(program: &Program, flow: &Rc<MethodFlow>, at: usize, executor: Option<u
     tasks
 }
 
-pub fn direct(program: &Program, call: &Call) -> Option<Vec<Start>> {
+pub fn direct(program: &Program, pools: &Pools, call: &Call) -> Option<Vec<Start>> {
     let (flow, at, target) = (&call.flow, call.index, &call.target);
     let via = via(program, target)?;
     if !flow.analyzed() {
@@ -125,7 +126,14 @@ pub fn direct(program: &Program, call: &Call) -> Option<Vec<Start>> {
     }
     let (position, value) = runner(flow, at, target);
     let synchronous = handles::holds_made(program, flow, value, Made::Synchronous);
-    if synchronous || program.index.is_subtype(&target.owner, SYNCHRONOUS) {
+    let pool = match value {
+        Some(_) if via == "thread" => Pool { size: Size::Open, ..Pool::default() },
+        Some(value) => pools.of(program, flow, Some(value)),
+        None if via == "thread" => Pool { size: Size::Open, ..Pool::default() },
+        None if target.name.ends_with("Async") => Pool { id: "common".to_string(), size: Size::Unknown },
+        None => Pool::default(),
+    };
+    if synchronous || pool.size == Size::Inline || program.index.is_subtype(&target.owner, SYNCHRONOUS) {
         return Some(Vec::new());
     }
     let executor = match value {
@@ -138,6 +146,6 @@ pub fn direct(program: &Program, call: &Call) -> Option<Vec<Start>> {
     if tasks.is_empty() {
         tasks.push(String::new());
     }
-    let start = |task| Start { returned, waited, ..Start::new(via, executor.clone(), task) };
+    let start = |task| Start { returned, waited, pool: pool.clone(), ..Start::new(via, executor.clone(), task) };
     Some(tasks.into_iter().map(start).collect())
 }
