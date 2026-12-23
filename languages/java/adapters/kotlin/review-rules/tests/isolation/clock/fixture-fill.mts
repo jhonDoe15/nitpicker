@@ -4,8 +4,18 @@ import type { ClockHit } from '../../typed/rule-types.mts';
 import { closeOf, escapeRegExp } from '../../discovery/text-scan.mts';
 import { functionAround } from '../../global-state/state-restores.mts';
 
-const ASSERTING =
-  /(?<![\w.`])(?:\w+\s*\.\s*)*(?:assert\w*|verify\w*|then|should\w*|expect\w*|andExpect\w*|check\w*|isEqualTo\w*|isSameAs|isGreater\w*|isLess\w*|isCloseTo\w*|equals)(?![\w`])|\.\s*(?:assert\w*|verify\w*|then|should\w*|expect\w*|andExpect\w*|check\w*|isEqualTo\w*|isSameAs|isGreater\w*|isLess\w*|isCloseTo\w*|equals)(?![\w`])|[=!]=/u;
+const CHECK_NAMES = [
+  'assert\\w*|verify\\w*|then|should\\w*|expect\\w*|andExpect\\w*|check\\w*',
+  'isEqualTo\\w*|isSameAs|isGreater\\w*|isLess\\w*|isCloseTo\\w*|equals',
+].join('|');
+const ASSERTING = new RegExp(
+  [
+    `(?<![\\w.\`])(?:\\w+\\s*\\.\\s*)*(?:${CHECK_NAMES})(?![\\w\`])`,
+    `\\.\\s*(?:${CHECK_NAMES})(?![\\w\`])`,
+    '[=!]=',
+  ].join('|'),
+  'u',
+);
 const ASSIGNMENT = /^\s*[\w.?!\]\[]+\s*[-+*/]?=(?!=)/u;
 const BINDING = /^\s*(?:val|var)\s+(\w+)/u;
 const WRAPPER = /^\s*(?:return\s+)?\w+(?:\s*\([^{}]*\))?\s*\{/u;
