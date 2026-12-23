@@ -2141,6 +2141,8 @@ remove it. The same rules run on every preset whose column in the
   more implementations only refuse by throwing that it is not supported.
 - `caller-protocol`: three or more callers that repeat the same steps on one class, which could
   own the whole operation.
+- `unused-result` (TypeScript and JavaScript): a function that builds a value none of its callers
+  reads, such as a result with an `error` member that every call drops.
 - `shallow-module` (Java, Rust, TypeScript and JavaScript): a package (in Rust, a module) whose
   exported interface is about as large as the code behind it, because most of its methods and
   functions hand their parameters on unchanged to another layer (a service that repeats its

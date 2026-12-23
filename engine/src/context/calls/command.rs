@@ -1,3 +1,4 @@
+use crate::context::calls::unused;
 use crate::engine::report;
 use crate::typescript::calls::{self, Request};
 use crate::typescript::context::Package;
@@ -45,7 +46,14 @@ pub fn run(args: &[String]) {
         entries: entries.map_or_else(Vec::new, |file| listed(&file)),
     };
     let (facts, hand_backs) = calls::facts(&request);
-    let body = json!({ "language": "typescript", "functions": facts.functions, "library": facts.library });
+    let tests = request.tests.iter().map(String::as_str).collect();
+    let unused = unused::results(&facts.functions, &tests);
+    let body = json!({
+        "language": "typescript",
+        "functions": facts.functions,
+        "library": facts.library,
+        "unusedResults": unused,
+    });
     let output = report::facts(PASS, hand_backs, body);
     crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
 }

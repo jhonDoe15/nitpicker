@@ -1672,6 +1672,7 @@
                     "foreign-state-decision",
                     "shallow-module",
                     "refused-member",
+                    "unused-result",
                     "parallel-modules",
                     "repeated-key-table"
                   ]
@@ -1930,6 +1931,7 @@
                     "foreign-state-decision",
                     "shallow-module",
                     "refused-member",
+                    "unused-result",
                     "parallel-modules",
                     "repeated-key-table"
                   ]
@@ -3750,6 +3752,7 @@
         "foreign-state-decision",
         "shallow-module",
         "refused-member",
+        "unused-result",
         "parallel-modules",
         "structure/parallel-modules",
         "facts/parallel-modules",

@@ -653,6 +653,7 @@ defect, and their thresholds are explicit here.
 | `foreign-state-decision`   | `modules`, `types`, `callables` | 2 or more callables outside a `class` (one with behaviour) branch on the same 2 or more of its fields                                                                                                       |
 | `refused-member`           | `modules`, `types`, `callables` | 2 or more production classes under a project interface answer the same declared member only by refusing it; overridden refusals, object literals, anonymous classes and function-typed members are not seen |
 | `shallow-module`           | `modules`, `depth`              | Java, Rust, TypeScript and JavaScript: the engine's `depth` row of the package says `shallow` ([engine code model](#engine-code-model-enginesrccontext))                                                    |
+| `unused-result`            | `modules`, `unused`             | TypeScript and JavaScript: the engine's `unusedResults` row of a production file ([engine call sites](#engine-call-sites-enginesrccontextcalls))                                                            |
 
 **Protocol contracts.** `protocols` in `nitpicker.config.json` lists the lifecycles a project wants enforced: `[{ "type": "Session", "open": ["begin"], "close": ["commit", "rollback"], "steps": ["write"] }]`. `type` is a `types[].name` (or id); `open` and `close` are required member names, `steps` optional. Calls are grouped by receiver alone, and a contract governs a receiver when its `type` is the owner of one of the receiver's call targets or a transitive `supertypes` entry of that owner, so a lifecycle split across a class hierarchy (an inherited `open`, an overriding `close`, a contract on an interface the class implements) is one lifecycle. A callable that calls an `open` member on a receiver must call a `close` member on the same receiver with `cleanup: true` (in `finally`, `with`, `use`, try-with-resources or a `using` disposal), and must not call a `steps` member on that receiver before its first `open`. Violations are enforceable `protocol-contract` findings at the `open` (or the early step); the sequences `caller-protocol` discovers stay report-only, so the catalog marks each rule with one flag. A contract is a reviewed decision, so the rule never infers a mandatory lifecycle from names. An open is not reported unclosed when the receiver is a field of the caller's owner (`this.<field>`, `self.<field>`: the object owns the lifecycle across its methods) or when the caller returns the contract type or a subtype of it (it hands the opened resource over), so `returns` must be the project type id like a parameter type. Each `type` appears once in `protocols` (config validation).
 
@@ -695,6 +696,13 @@ file that is not a module` or `only tests call it`.
   A member of a value built from the package in the same file (`const api = axios.create(); api.get()`) is listed
   under the package. Type-only imports are not calls, and calls through `require()`
   or `import()` of a package are not listed.
+
+- `unusedResults`: `{ file, line, name, calls, failure }` for a function outside the test files whose callers are
+  all known and all discard a result it builds (`unused-result`). Built means a returned value that is not `this`,
+  `undefined`, a parameter handed back or a new promise, under a written type that is not `void`, `never`, `any`,
+  `unknown` or a type parameter; without a written type, a call that is returned on does not count. `failure` is
+  the member of the value that reports a failure (`error`, `errors`, `failure`, `failed`, `ok`, `success`), else
+  `null`.
 
 Known limits: a module loaded through a path built at run time is not seen, and neither is a call by name from
 configuration. A function that returns a promise without saying so keeps the `catch` of a call that does not await
