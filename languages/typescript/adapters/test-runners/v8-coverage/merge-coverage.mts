@@ -1,5 +1,7 @@
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 
+const START = 'start';
+
 type Start = { readonly line: number; readonly column: number };
 
 export type Coverage = Readonly<Record<string, unknown>>;
@@ -27,19 +29,19 @@ const MAPS: readonly CoverageKind[] = [
     map: 'statementMap',
     counts: 's',
     type: () => 'statement',
-    start: (entry) => startOf(fieldOf(entry, 'start')),
+    start: (entry) => startOf(fieldOf(entry, START)),
   },
   {
     map: 'fnMap',
     counts: 'f',
     type: () => 'function',
-    start: (entry) => startOf(fieldOf(fieldOf(entry, 'loc'), 'start')),
+    start: (entry) => startOf(fieldOf(fieldOf(entry, 'loc'), START)),
   },
   {
     map: 'branchMap',
     counts: 'b',
     type: (entry) => String(fieldOf(entry, 'type')),
-    start: (entry) => startOf(fieldOf(fieldOf(entry, 'loc'), 'start')),
+    start: (entry) => startOf(fieldOf(fieldOf(entry, 'loc'), START)),
   },
 ];
 

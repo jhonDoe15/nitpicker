@@ -46,6 +46,8 @@ import {
   contextRoots,
 } from '../typecheck/context-only/context-only-files.mts';
 
+import { parseJsonc } from '../../../../shared/jsonc/jsonc.mts';
+
 export { contextOnlyFiles } from '../typecheck/context-only/context-only-files.mts';
 export { isReportedDiagnostic } from '../typecheck/reported/diagnostic-filter.mts';
 
@@ -242,7 +244,7 @@ function installTypeScriptConfig(options: StaticCheckOptions): LinkedPolicyFile 
 }
 
 function extendedProjectConfig(configPath: string, projectRoot: string): string | undefined {
-  const config: unknown = JSON.parse(readFileSync(configPath, 'utf8'));
+  const config = parseJsonc(readFileSync(configPath, 'utf8'));
   const extended =
     typeof config === 'object' && config !== null && 'extends' in config
       ? config.extends

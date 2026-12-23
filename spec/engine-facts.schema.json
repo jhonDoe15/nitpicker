@@ -686,6 +686,346 @@
       "additionalProperties": false,
       "description": "`java-design-facts`: the modules (one per listed file, `entry` when a type in it declares `main`) and the types (kind, visibility, fields, supertypes and enum constants) of the Java design rules' facts."
     },
+    "stateValue": {
+      "type": "object",
+      "required": ["class"],
+      "properties": {
+        "class": {
+          "enum": [
+            "true",
+            "false",
+            "null",
+            "literal",
+            "constant",
+            "present",
+            "default",
+            "derived",
+            "call",
+            "changed",
+            "source",
+            "opaque"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "arguments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/stateValue"
+          }
+        },
+        "from": {
+          "type": "object",
+          "required": ["origin", "name"],
+          "properties": {
+            "origin": {
+              "enum": ["field", "name"]
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "how": {
+          "type": "object",
+          "required": ["as"],
+          "properties": {
+            "as": {
+              "enum": ["same", "copy", "member", "length", "empty", "compare"]
+            },
+            "of": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "stateCheck": {
+      "type": "object",
+      "required": ["subject", "operator", "other"],
+      "properties": {
+        "subject": {
+          "$ref": "#/definitions/stateValue"
+        },
+        "operator": {
+          "type": "string"
+        },
+        "other": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/definitions/stateValue"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "state": {
+      "type": "object",
+      "required": ["schemaVersion", "engine", "command", "handBacks", "language", "files"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "engine": {
+          "$ref": "#/definitions/engine"
+        },
+        "command": {
+          "const": "state"
+        },
+        "handBacks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/handBack"
+          }
+        },
+        "language": {
+          "enum": ["java", "rust", "typescript"]
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["file", "owners"],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "owners": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "kind", "line", "extends", "fields", "methods", "writes"],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": ["class", "enum", "record", "struct", "component"]
+                    },
+                    "line": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "extends": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["name", "line", "type", "initial", "open", "shared"],
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "initial": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "$ref": "#/definitions/stateValue"
+                              }
+                            ]
+                          },
+                          "open": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "enum": [
+                                  "visible",
+                                  "annotated",
+                                  "serialized",
+                                  "reflective",
+                                  "unknown-receiver",
+                                  "never-written",
+                                  "borrowed",
+                                  "passed-on",
+                                  "child-module",
+                                  "unrecognised",
+                                  "too-many-paths"
+                                ]
+                              }
+                            ]
+                          },
+                          "shared": {
+                            "type": "boolean"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "methods": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "name",
+                          "line",
+                          "construction",
+                          "deferred",
+                          "parameters",
+                          "always_throws",
+                          "reads",
+                          "calls",
+                          "groups"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "construction": {
+                            "type": "boolean"
+                          },
+                          "deferred": {
+                            "type": "boolean"
+                          },
+                          "parameters": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "always_throws": {
+                            "type": "boolean"
+                          },
+                          "reads": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": ["field", "before_write"],
+                              "properties": {
+                                "field": {
+                                  "type": "string"
+                                },
+                                "before_write": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "calls": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "groups": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": ["leave", "writes"],
+                              "properties": {
+                                "leave": {
+                                  "enum": ["return", "throw", "suspend", "call"]
+                                },
+                                "writes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "writes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "field",
+                          "method",
+                          "line",
+                          "value",
+                          "other_instance",
+                          "checks",
+                          "later_checks"
+                        ],
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "method": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "line": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "value": {
+                            "$ref": "#/definitions/stateValue"
+                          },
+                          "other_instance": {
+                            "type": "boolean"
+                          },
+                          "checks": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/definitions/stateCheck"
+                            }
+                          },
+                          "later_checks": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/definitions/stateCheck"
+                            }
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "`state`: per class, enum, record, struct or React component, its private fields, every write of them and the writes visible when control leaves a method."
+    },
     "helperFinding": {
       "type": "object",
       "required": ["file", "rule", "line", "column", "message"],

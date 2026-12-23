@@ -1,5 +1,5 @@
 import { type SpawnSyncReturns, spawnSync } from 'node:child_process';
-import { readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, openSync, readdirSync, rmSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { trackTemporaryPath, untrackTemporaryPath } from '../typed/tooling.mts';
 
@@ -149,11 +149,22 @@ function writeExclusionFile(projectRoot: string, exclusionLines: readonly string
   }
   const exclusionPath = trackTemporaryPath(path.join(projectRoot, EXCLUSION_FILE_NAME));
   try {
-    writeFileSync(exclusionPath, `${exclusionLines.join('\n')}\n`, { flag: 'wx' });
+    writeLines(exclusionPath, exclusionLines);
     return { path: exclusionPath };
   } catch (error) {
     untrackTemporaryPath(exclusionPath);
     return { failure: error };
+  }
+}
+
+function writeLines(filePath: string, lines: readonly string[]): void {
+  const file = openSync(filePath, 'wx');
+  try {
+    for (const line of lines) {
+      writeSync(file, `${line}\n`);
+    }
+  } finally {
+    closeSync(file);
   }
 }
 
