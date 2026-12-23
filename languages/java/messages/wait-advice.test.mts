@@ -39,6 +39,12 @@ describe('withWaitAdvice', () => {
       manifest: { testAwaitility: true },
     });
 
+    expect(AWAITILITY_ADVICE).toBe(
+      'A fixed wait makes the test slow and flaky. Wait on the condition with Awaitility, which ' +
+        "the project's tests use: await().atMost(Duration.ofSeconds(5)).until(...) with the real " +
+        'condition, not pollDelay(...).until(() -> true); verify(mock, timeout(1000)) for a mock. ' +
+        'A sleep in a mock answer or a thread body is allowed.',
+    );
     expect(advised?.message).toBe(AWAITILITY_ADVICE);
     expect(applyRuleMessages([defined(advised)])[0]?.message).toBe(
       `${defined(advised).message} ${hintFor('pmd/FixedSleepInTest', sleep.path)}`,

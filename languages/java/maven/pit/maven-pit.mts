@@ -138,7 +138,7 @@ function pitRan(options: PitOptions, { pitDir, limit, targets }: PitLimit): bool
       writePitFailure(pitDir, BASE_RETRY_STOPPED);
       return false;
     }
-    const left = Math.min(timeLeftMs(options), limit - (performance.now() - started));
+    const left = Math.min(timeLeftMs(options), limit - Math.floor(performance.now() - started));
     return retriedWithoutFailingTests(options, { pitDir, targets, limit: left }, { error, output });
   }
 }

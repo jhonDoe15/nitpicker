@@ -111,7 +111,7 @@
     {
       "rule": "nitpicker/no-filtered-positional-pairing",
       "paths": ["languages/java/adapters/review-rules/string-calls/html/markup.mts"],
-      "reason": "The filter drops only the format specifiers that take no argument, so the positions still line up with the arguments."
+      "reason": "The filter drops only %% and %n, which take no argument. Format strings with argument indexes are the known gap of issue #5153."
     },
     {
       "rule": "nitpicker/no-internal-module-mocks",
@@ -713,7 +713,7 @@
     {
       "rule": "nitpicker/no-buffered-growing-output",
       "paths": ["languages/java/maven/parallel/concurrent-tools.mts"],
-      "reason": "The supervisor prints one short outcome per task, and the tools write their reports to files."
+      "reason": "The supervisor prints one outcome per task and tools write their reports to files. A failed tool adds its error text, and output past MAX_OUTCOME_BYTES fails the run with an error instead of being cut off."
     },
     {
       "rule": "nitpicker/no-truncating-pair-split",
@@ -734,11 +734,7 @@
       "paths": ["languages/java/maven/maven-command.mts"],
       "reason": "javaCommand locates the toolchain from JAVA_HOME, which is how every Java tool is found."
     },
-    {
-      "rule": "nitpicker/no-growing-process-arguments",
-      "paths": ["languages/java/adapters/test-support/kotlin/kotlin-psi-program.mts"],
-      "reason": "The sources are the handful of PSI program files that ship in this repository."
-    },
+
     {
       "rule": "nitpicker/no-production-console",
       "paths": ["languages/java/maven/security/spotbugs-engine-plan.mts"],
