@@ -14,4 +14,5 @@ export type DoctorProject = {
   readonly projectRoot: string;
   readonly config: NitpickerConfig;
   readonly environment: Environment;
+  readonly analyzers?: ReadonlySet<string> | undefined;
 };

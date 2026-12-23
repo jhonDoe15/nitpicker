@@ -98,6 +98,18 @@ function cacheCheck({ projectRoot, environment }: DoctorProject): DoctorCheck {
   });
 }
 
+export function enabledAnalyzers({
+  config,
+  environment,
+}: DoctorProject): ReadonlySet<string> | undefined {
+  try {
+    const analyzers = applyDisable(presetAnalyzers(config, undefined, environment), config);
+    return new Set(analyzers.map(({ name }) => name));
+  } catch {
+    return undefined;
+  }
+}
+
 function peerCheck({ projectRoot, config, environment }: DoctorProject): DoctorCheck {
   return checked('peer dependencies', '"disable" in the config', () => {
     assertProjectPeers({

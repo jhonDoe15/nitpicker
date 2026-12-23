@@ -6,7 +6,7 @@ import { unknownArgumentError } from '../diff/comparison/cli.mts';
 import { textOf } from '../../shared/values/readers.mts';
 import type { NitpickerConfig, ProjectOverlay } from '../../shared/values/config-types.mts';
 import type { TextOutput } from '../cli-context.mts';
-import { coreChecks } from './core-checks.mts';
+import { coreChecks, enabledAnalyzers } from './core-checks.mts';
 import { checked, ok } from './doctor-checks.mts';
 import type { DoctorCheck, DoctorProject } from './doctor-types.mts';
 
@@ -54,7 +54,8 @@ function report(cli: DoctorCli, projectRoot: string, checks: readonly DoctorChec
   return problems === 0 ? 0 : 2;
 }
 
-function checksOf(project: DoctorProject): readonly DoctorCheck[] {
+function checksOf(found: DoctorProject): readonly DoctorCheck[] {
+  const project = { ...found, analyzers: enabledAnalyzers(found) };
   return [
     ...coreChecks(project),
     ...(languageEntry(project.config.preset)?.doctor?.(project) ?? []),

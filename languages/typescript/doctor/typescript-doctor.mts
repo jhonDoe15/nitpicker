@@ -1,8 +1,6 @@
 import path from 'node:path';
 import { checked, ok, startedTool } from '../../../core/doctor/doctor-checks.mts';
 import type { DoctorCheck, DoctorProject } from '../../../core/doctor/doctor-types.mts';
-import { applyDisable } from '../../../core/configuration/config.mts';
-import { presetAnalyzers } from '../../../core/configuration/preset-analyzers.mts';
 import { jscpdBinary } from '../../../core/tooling/native-binary/jscpd-binary.mts';
 import { probeBinary } from '../../../core/tooling/native-binary/probe.mts';
 import { replacedToolNotices } from '../../../core/tooling/native-binary/replaced-tool-notice.mts';
@@ -81,17 +79,8 @@ function typedLintCheck({ config }: DoctorProject): DoctorCheck {
   return found.status === 'ok' ? { ...startedTool('tsgolint', file, ['--help']), override } : found;
 }
 
-function enabledAnalyzers({ config, environment }: DoctorProject): ReadonlySet<string> | undefined {
-  try {
-    const analyzers = applyDisable(presetAnalyzers(config, undefined, environment), config);
-    return new Set(analyzers.map(({ name }) => name));
-  } catch {
-    return undefined;
-  }
-}
-
 export function typescriptDoctor(project: DoctorProject): readonly DoctorCheck[] {
-  const enabled = enabledAnalyzers(project);
+  const enabled = project.analyzers;
   const used = (
     name: string,
     analyzers: readonly string[],
