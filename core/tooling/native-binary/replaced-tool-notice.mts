@@ -30,6 +30,10 @@ export function noteReplacedTool(tool: string, reason: string, instead: string):
   warnOnce(replacedToolMessage(tool, reason, instead));
 }
 
+export function replacedToolNotices(tool: string): readonly string[] {
+  return [...warnedLines()].filter((line) => line.startsWith(`${tool} (`));
+}
+
 export function noteFailedDownload(build: string, reason: string): void {
   warnOnce(`could not download ${build} (${reason}).`);
 }

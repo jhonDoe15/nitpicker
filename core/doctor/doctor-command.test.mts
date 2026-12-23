@@ -1,6 +1,8 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runCli } from '../cli.mts';
+import { runGit } from '../diff/git/repository/command.mts';
 import { useGitFixtures } from '../diff/git/test-support/git-repository.mts';
 
 const git = useGitFixtures();
@@ -45,6 +47,46 @@ describe('nitpicker doctor', () => {
     expect(lineOf(text, 'variables set')).toContain('NITPICKER_CACHE_AUTH_HEADER');
     expect(text).not.toContain('secret');
     expect(lineOf(text, 'go')).not.toBe('');
+  });
+
+  it('reports a base that does not resolve', async () => {
+    const { exitCode, text } = await doctor(
+      project({ ...GO_PROJECT, 'nitpicker.config.json': '{"preset":"go","base":"origin/nope"}' }),
+    );
+
+    expect(exitCode).toBe(2);
+    expect(lineOf(text, 'base')).toMatch(/^problem .*Cannot resolve base ref "origin\/nope"/u);
+  });
+
+  it.skipIf(process.platform === 'win32')('exits 0 when a run can go ahead', async () => {
+    const root = project({ 'nitpicker.config.json': '{"preset":"python"}', 'pyproject.toml': '' });
+    runGit(root, ['checkout', '--quiet', '-b', 'work']);
+    const bin = path.join(root, 'bin');
+    mkdirSync(bin);
+    for (const tool of ['python3', 'ruff', 'coverage']) {
+      writeFileSync(path.join(bin, tool), '#!/bin/sh\n', { mode: 0o755 });
+    }
+
+    const { exitCode, text } = await doctor(root, {
+      NITPICKER_ENGINE: 'off',
+      PATH: `${bin}${path.delimiter}${process.env['PATH'] ?? ''}`,
+    });
+
+    expect(text).toContain('A run can go ahead.');
+    expect(exitCode).toBe(0);
+  });
+
+  it('refuses the top folder of a monorepo, as other one-project commands do', async () => {
+    const root = project({
+      'nitpicker.config.json': '{"projects":["a","b"]}',
+      'a/package.json': '{"name":"a"}',
+      'b/package.json': '{"name":"b"}',
+    });
+
+    const { exitCode, text } = await doctor(root);
+
+    expect(exitCode).toBe(2);
+    expect(text).toContain('"doctor" works on one project');
   });
 
   it('exits 2 and says which setting is wrong', async () => {

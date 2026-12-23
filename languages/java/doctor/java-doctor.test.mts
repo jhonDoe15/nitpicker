@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
@@ -27,9 +27,24 @@ describe('the Java checks of nitpicker doctor', () => {
     expect(maven).toMatchObject({ name: 'mvn', status: 'problem', override: 'NITPICKER_MAVEN' });
   });
 
-  it('takes the wrapper of the project before the tool on the path', () => {
-    writeFileSync(path.join(root, 'mvnw'), '');
+  it('takes the wrapper of a parent folder before the tool on the path', () => {
+    writeFileSync(path.join(root, 'mvnw'), '#!/bin/sh\n');
+    const module_ = path.join(root, 'module');
+    mkdirSync(module_);
 
-    expect(checks({})[1]).toMatchObject({ status: 'ok', found: "the project's mvnw" });
+    const [, maven] = javaDoctor({
+      projectRoot: module_,
+      config: { preset: 'java', java: { buildTool: 'maven' } },
+      environment: {},
+    });
+
+    expect(maven?.status).toBe('ok');
+    expect(maven?.found).toContain('mvnw');
+  });
+
+  it.skipIf(process.platform === 'win32')('reports a wrapper with Windows line endings', () => {
+    writeFileSync(path.join(root, 'mvnw'), '#!/bin/sh\r\n');
+
+    expect(checks({})[1]?.found).toContain('Windows line endings');
   });
 });

@@ -21,9 +21,10 @@ export function startedTool(
   name: string,
   file: string,
   args: readonly string[] = ['--version'],
+  options: { readonly shell?: boolean } = {},
 ): DoctorCheck {
   return checked(name, undefined, () => {
-    const probe = probeBinary(file, args);
+    const probe = probeBinary(file, args, options);
     return probe.usable
       ? ok(`${file} starts`)
       : { status: 'problem', found: `${file} cannot start: ${probe.reason}` };

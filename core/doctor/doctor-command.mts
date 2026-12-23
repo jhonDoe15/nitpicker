@@ -4,7 +4,7 @@ import { resolveProjectRoot } from '../configuration/project-checks/project-root
 import { languageEntry, withLanguages } from '../languages/language-table.mts';
 import { unknownArgumentError } from '../diff/comparison/cli.mts';
 import { textOf } from '../../shared/values/readers.mts';
-import type { NitpickerConfig } from '../../shared/values/config-types.mts';
+import type { NitpickerConfig, ProjectOverlay } from '../../shared/values/config-types.mts';
 import type { TextOutput } from '../cli-context.mts';
 import { coreChecks } from './core-checks.mts';
 import { checked, ok } from './doctor-checks.mts';
@@ -14,6 +14,7 @@ type DoctorCli = {
   readonly arguments_: readonly string[];
   readonly currentProjectRoot?: string | undefined;
   readonly workingDirectory?: string | undefined;
+  readonly configOverlay?: ProjectOverlay | undefined;
   readonly environment: NodeJS.ProcessEnv;
   readonly stdout: TextOutput;
 };
@@ -23,7 +24,7 @@ const DOCTOR_USAGE = 'nitpicker doctor [--help]';
 const HELP =
   `Usage: ${DOCTOR_USAGE}\n\n` +
   'Checks what a run would find in this project, replace or skip, without running any analyzer.\n' +
-  'It may download a static build of a tool that a run would download too. It exits 0 when a run\n' +
+  'In a monorepo, run it in a project folder. It may download a static build of a tool that a run would download too. It exits 0 when a run\n' +
   'can go ahead, and 2 when a check is a problem.\n';
 
 function rootOf({ currentProjectRoot, workingDirectory }: DoctorCli): string {
@@ -72,7 +73,7 @@ export function runDoctorCommand(cli: DoctorCli): number | Promise<number> {
   const projectRoot = rootOf(cli);
   let config: NitpickerConfig | undefined;
   const configured = checked('config', undefined, () => {
-    config = loadConfig(projectRoot);
+    config = loadConfig(projectRoot, { overlay: cli.configOverlay });
     return ok('read');
   });
   if (config === undefined) {
