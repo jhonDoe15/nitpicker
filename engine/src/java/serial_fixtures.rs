@@ -90,6 +90,11 @@ pub fn covered(ranges: &[(usize, usize, bool)], line: usize) -> bool {
         .is_some_and(|(_, _, fixture)| *fixture)
 }
 
+/// Whether a file sits in a test source set by Gradle's and Maven's layout: `src/test`, `src/testFixtures` or a set
+/// named after its tests, such as `src/integrationTest`.
 pub(crate) fn is_test_source(path: &str) -> bool {
-    path.starts_with("src/test/") || path.contains("/src/test/")
+    let folders: Vec<&str> = path.split('/').collect();
+    folders
+        .windows(2)
+        .any(|pair| pair[0] == "src" && (matches!(pair[1], "test" | "testFixtures") || pair[1].ends_with("Test")))
 }

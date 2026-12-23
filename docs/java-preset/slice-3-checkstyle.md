@@ -102,7 +102,8 @@ differs from the original tool's:
   of a class that extends `TableImpl` or `CustomTable` in a file that names `org.jooq`, the form jOOQ's generator writes,
   in Checkstyle and on the engine (#4100). Static fields, other types, other classes (a table reached through a
   base class of the project's own included) and mixed-case names are still reported.
-- **Serialized test fixtures are not named.** A type declared in a test source (a path under `src/test/`) that a
+- **Serialized test fixtures are not named.** A type declared in a test source (a path under `src/test/`,
+  `src/testFixtures/` or a set named after its tests, such as `src/integrationTest/`) that a
   serializer call takes or returns (`writeValueAsString`, `readValue`, `convertValue`, `toJson` and similar, by the
   type, a `new` of it, a `.class` literal or a variable of it) is a fixture: its member names are the input the test
   checks. The naming checks skip the innermost such type around a finding, so a production type nested in a fixture
