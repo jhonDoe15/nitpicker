@@ -116,3 +116,21 @@ describe('callPath', () => {
     expect(callPath(['Repo.find()'])).toBe('calls `Repo.find()`');
   });
 });
+
+describe('the messages of the base state rule', () => {
+  it('names the field, the override and the inherited reader', () => {
+    const message = EFFECTS_MESSAGES.OverrideDropsBaseState({
+      method: 'PrefixedStore.register',
+      field: 'entries',
+      reader: 'size',
+    });
+
+    expect(message).toBe(
+      [
+        'Keep `entries` of the base class correct: call the `super` method too, or override `size()` so it',
+        'answers from where this override puts the work. `PrefixedStore.register()` moves the work of the method',
+        'it overrides elsewhere, so `entries` misses its update, and the inherited `size()` still reads it.',
+      ].join(' '),
+    );
+  });
+});
