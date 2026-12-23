@@ -18,7 +18,7 @@ type DoctorCli = {
   readonly stdout: TextOutput;
 };
 
-export const DOCTOR_USAGE = 'nitpicker doctor [--help]';
+const DOCTOR_USAGE = 'nitpicker doctor [--help]';
 
 const HELP =
   `Usage: ${DOCTOR_USAGE}\n\n` +

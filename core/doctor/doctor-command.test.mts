@@ -1,30 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
-import { afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { runCli } from '../cli.mts';
+import { useGitFixtures } from '../diff/git/test-support/git-repository.mts';
 
-const roots: string[] = [];
+const git = useGitFixtures();
 
-afterAll(() => {
-  for (const root of roots) rmSync(root, { recursive: true, force: true });
-});
-
-function project(files: Readonly<Record<string, string>>): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-doctor-'));
-  roots.push(root);
-  for (const [name, content] of Object.entries(files)) {
-    writeFileSync(path.join(root, name), content);
-  }
-  const git = (...args: string[]) =>
-    execFileSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@b.invalid', ...args], {
-      cwd: root,
-    });
-  git('init', '-q', '-b', 'main');
-  git('add', '-A');
-  git('commit', '-qm', 'base');
-  git('checkout', '-q', '-b', 'change');
+function project(files: Record<string, string>): string {
+  const { root } = git.createGitRepository(files, { prefix: 'nitpicker-doctor-' });
   return root;
 }
 

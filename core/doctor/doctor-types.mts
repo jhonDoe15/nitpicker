@@ -1,7 +1,7 @@
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
 import type { Environment } from '../../shared/processes/environment.mts';
 
-export type DoctorStatus = 'ok' | 'replaced' | 'skipped' | 'problem';
+type DoctorStatus = 'ok' | 'replaced' | 'skipped' | 'problem';
 
 export type DoctorCheck = {
   readonly name: string;
