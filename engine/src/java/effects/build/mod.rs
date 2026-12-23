@@ -10,6 +10,7 @@
 //! analysis. Any other class (a test fixtures folder, the shaded part of a jar) has no home and is analysed in
 //! the view of the module that depends on it.
 mod order;
+pub mod release;
 
 use super::class_file;
 use super::classes::store::{Entry, Jar, Store};

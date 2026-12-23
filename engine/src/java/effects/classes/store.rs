@@ -8,7 +8,8 @@ use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 type Archive = zip::ZipArchive<std::io::BufReader<std::fs::File>>;
 
@@ -104,12 +105,25 @@ fn cell<K: Hash + Eq, V>(cells: &Cells<K, V>, key: K) -> Arc<OnceLock<V>> {
     cells.lock().expect("no thread panics while it holds the map").entry(key).or_default().clone()
 }
 
+type Classes = Cells<String, Option<Arc<Loaded>>>;
+
+pub struct Opened {
+    classes: Arc<Classes>,
+    again: bool,
+}
+
+pub fn entry_key(entry: &str) -> String {
+    Path::new(entry).components().collect::<PathBuf>().to_string_lossy().into_owned()
+}
+
 #[derive(Default)]
 pub struct Store {
     jars: Cells<PathBuf, Option<Arc<Jar>>>,
     entries: Cells<String, Entry>,
     folders: Cells<PathBuf, Arc<HashSet<String>>>,
-    loaded: Cells<String, Option<Arc<Loaded>>>,
+    loaded: Mutex<HashMap<String, Arc<Classes>>>,
+    forgotten: Mutex<HashSet<String>>,
+    decoded_again: AtomicUsize,
     headers: Cells<String, Option<Arc<ClassFile>>>,
     jdk: OnceLock<Jdk>,
 }
@@ -152,10 +166,45 @@ impl Store {
         cell(&self.folders, folder.to_path_buf()).get_or_init(list).clone()
     }
 
-    /// The class of a class file with its code, read once per `origin`; `None` when ASM cannot read it.
-    pub fn loaded(&self, origin: &str, bytes: impl FnOnce() -> Option<Vec<u8>>) -> Option<Arc<Loaded>> {
-        let read = || ClassFile::read(&bytes()?, Options::default()).ok().map(|class| Arc::new(Loaded::new(class)));
-        cell(&self.loaded, origin.to_string()).get_or_init(read).clone()
+    pub fn opened(&self, entry: &str) -> Opened {
+        let key = entry_key(entry);
+        let again = self.forgotten.lock().expect("no thread panics while it holds the set").contains(&key);
+        Opened { classes: self.classes().entry(key).or_default().clone(), again }
+    }
+
+    /// The class of a class file of an entry with its code, read once per `origin`; `None` when ASM cannot read it.
+    pub fn loaded(
+        &self,
+        entry: &Opened,
+        origin: &str,
+        bytes: impl FnOnce() -> Option<Vec<u8>>,
+    ) -> Option<Arc<Loaded>> {
+        let read = || {
+            if entry.again {
+                self.decoded_again.fetch_add(1, Ordering::Relaxed);
+            }
+            ClassFile::read(&bytes()?, Options::default()).ok().map(|class| Arc::new(Loaded::new(class)))
+        };
+        cell(&entry.classes, origin.to_string()).get_or_init(read).clone()
+    }
+
+    fn classes(&self) -> MutexGuard<'_, HashMap<String, Arc<Classes>>> {
+        self.loaded.lock().expect("no thread panics while it holds the map")
+    }
+
+    pub fn forget(&self, entry: &str) -> usize {
+        let Some(classes) = self.classes().remove(entry) else { return 0 };
+        self.forgotten.lock().expect("no thread panics while it holds the set").insert(entry.to_string());
+        classes.lock().expect("no thread panics while it holds the map").len()
+    }
+
+    pub fn decoded(&self) -> usize {
+        let count = |classes: &Arc<Classes>| classes.lock().expect("no thread panics while it holds the map").len();
+        self.classes().values().map(count).sum()
+    }
+
+    pub fn decoded_again(&self) -> usize {
+        self.decoded_again.load(Ordering::Relaxed)
     }
 
     /// The class of a library class file without its code, as `ClassIndex` reads headers and libraries.
