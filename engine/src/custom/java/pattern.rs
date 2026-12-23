@@ -2,7 +2,7 @@
 //! each file. `$X` takes any one node or name, `$$$X` any run of nodes in a list, and a name used twice must take
 //! the same code both times.
 use crate::java::pmd::tree::{PmdTree, Value};
-use std::rc::Rc;
+use std::sync::Arc;
 
 pub enum Meta {
     One(String),
@@ -25,7 +25,7 @@ pub struct Pat {
 #[derive(Clone)]
 pub struct Bound {
     pub nodes: Vec<u32>,
-    pub text: Option<Rc<str>>,
+    pub text: Option<Arc<str>>,
 }
 
 pub type Env<'p> = Vec<(&'p str, Bound)>;
