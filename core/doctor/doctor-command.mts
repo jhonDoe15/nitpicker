@@ -24,8 +24,8 @@ const DOCTOR_USAGE = 'nitpicker doctor [--help]';
 const HELP =
   `Usage: ${DOCTOR_USAGE}\n\n` +
   'Checks what a run would find in this project, replace or skip, without running any analyzer.\n' +
-  'In a monorepo, run it in a project folder. It may download a static build of a tool that a run would download too. It exits 0 when a run\n' +
-  'can go ahead, and 2 when a check is a problem.\n';
+  'In a monorepo, run it in a project folder. It may download a static build of a tool that a\n' +
+  'run would download too. It exits 0 when a run can go ahead, and 2 when a check is a problem.\n';
 
 function rootOf({ currentProjectRoot, workingDirectory }: DoctorCli): string {
   return currentProjectRoot === undefined
@@ -56,10 +56,9 @@ function report(cli: DoctorCli, projectRoot: string, checks: readonly DoctorChec
 
 function checksOf(found: DoctorProject): readonly DoctorCheck[] {
   const project = { ...found, analyzers: enabledAnalyzers(found) };
-  return [
-    ...coreChecks(project),
-    ...(languageEntry(project.config.preset)?.doctor?.(project) ?? []),
-  ];
+  return [coreChecks(project), languageEntry(project.config.preset)?.doctor?.(project)]
+    .filter((checks) => checks !== undefined)
+    .flat();
 }
 
 export function runDoctorCommand(cli: DoctorCli): number | Promise<number> {
