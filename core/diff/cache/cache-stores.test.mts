@@ -21,6 +21,7 @@ import { linkSentence } from '../../../shared/messages/test-support/link-sentenc
 const cleanups: (() => unknown)[] = [];
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   for (const cleanup of cleanups.splice(0)) {
     await cleanup();
   }
@@ -126,9 +127,6 @@ describe('http store', () => {
 
   it('goes through the proxy the environment names', async () => {
     const proxy = await server();
-    cleanups.push(() => {
-      vi.unstubAllEnvs();
-    });
     for (const name of ['HTTP_PROXY', 'http_proxy']) {
       vi.stubEnv(name, proxy.url);
     }
