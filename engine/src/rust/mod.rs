@@ -34,6 +34,35 @@ impl FileRule for CustomRules {
     }
 }
 
+/// What a Rust run is told beyond its files.
+#[derive(Default)]
+pub struct Settings {
+    pub tests: std::sync::Arc<test_modules::TestModules>,
+}
+
+/// A built-in rule kept off the files that another file declares as a test module.
+struct OutsideTests {
+    rule: Box<dyn FileRule>,
+    tests: std::sync::Arc<test_modules::TestModules>,
+}
+
+impl FileRule for OutsideTests {
+    fn id(&self) -> &'static str {
+        self.rule.id()
+    }
+    fn check(&self, file: &SourceFile, out: &mut Vec<crate::engine::finding::Finding>) {
+        if !self.tests.holds(std::path::Path::new(&file.path)) {
+            self.rule.check(file, out);
+        }
+    }
+    fn selected(&self, only: Option<&[String]>) -> bool {
+        self.rule.selected(only)
+    }
+    fn finish(&self, project: &crate::engine::Project, out: &mut Vec<crate::engine::finding::Finding>) {
+        self.rule.finish(project, out);
+    }
+}
+
 impl Language for Rust {
     fn id(&self) -> &'static str {
         "rust"
@@ -44,9 +73,10 @@ impl Language for Rust {
     fn grammar(&self) -> tree_sitter::Language {
         tree_sitter_rust::LANGUAGE.into()
     }
-    fn rules(&self, _options: &crate::engine::Options) -> Vec<Box<dyn FileRule>> {
+    fn rules(&self, options: &crate::engine::Options) -> Vec<Box<dyn FileRule>> {
+        let tests = options.language::<Settings>().map(|settings| settings.tests.clone()).unwrap_or_default();
         let mut rules: Vec<Box<dyn FileRule>> = vec![Box::new(CustomRules)];
-        rules.extend(rules::all());
+        rules.extend(rules::all().into_iter().map(|rule| Box::new(OutsideTests { rule, tests: tests.clone() }) as Box<dyn FileRule>));
         rules
     }
     fn facts(&self, file: &SourceFile) -> FileFacts {
