@@ -3,21 +3,18 @@
   "comparedWith": "every other engine rule",
   "status": "not-supported",
   "reasons": [
-    "9 findings are not judged",
     "no case shows a problem that today's rules miss"
   ],
   "counts": {
-    "true": 0,
+    "true": 6,
     "false": 0,
     "debatable": 0,
-    "same": 0,
+    "same": 3,
     "unrelated": 0,
     "other": 0,
-    "unjudged": 9
+    "unjudged": 0
   },
-  "missed": [
-    "codec-phonetic-encoders"
-  ],
+  "missed": [],
   "cases": [
     {
       "name": "codec-phonetic-encoders",
@@ -30,7 +27,7 @@
           "file": "src/java/org/apache/commons/codec/language/Caverphone.java",
           "line": 59,
           "message": "When doing a String.toLowerCase()/toUpperCase() call, use a Locale",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "e26b304e04cb",
@@ -38,7 +35,7 @@
           "file": "src/java/org/apache/commons/codec/language/DoubleMetaphone.java",
           "line": 926,
           "message": "When doing a String.toLowerCase()/toUpperCase() call, use a Locale",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "66e689ef559b",
@@ -46,7 +43,7 @@
           "file": "src/java/org/apache/commons/codec/language/Metaphone.java",
           "line": 88,
           "message": "When doing a String.toLowerCase()/toUpperCase() call, use a Locale",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "6ba4d5159afa",
@@ -54,7 +51,7 @@
           "file": "src/java/org/apache/commons/codec/language/Metaphone.java",
           "line": 91,
           "message": "When doing a String.toLowerCase()/toUpperCase() call, use a Locale",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "d66ee3edf289",
@@ -62,7 +59,7 @@
           "file": "src/java/org/apache/commons/codec/language/SoundexUtils.java",
           "line": 53,
           "message": "When doing a String.toLowerCase()/toUpperCase() call, use a Locale",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "608023b7505b",
@@ -70,7 +67,7 @@
           "file": "src/java/org/apache/commons/codec/language/SoundexUtils.java",
           "line": 55,
           "message": "When doing a String.toLowerCase()/toUpperCase() call, use a Locale",
-          "verdict": "unjudged"
+          "verdict": "true"
         }
       ],
       "after": [],
@@ -81,7 +78,7 @@
           "file": "src/java/org/apache/commons/codec/language/DoubleMetaphone.java",
           "line": 926,
           "message": "[StringCaseLocaleUsage] Specify a `Locale` when calling `String#to{Lower,Upper}Case`. (Note: there are multiple suggested fixes; the third may be most appropriate if you're dealing with ASCII Strings.)\n  Did you mean 'return input.toUpperCase(Locale.ROOT);' or 'return input.toUpperCase(Locale.getDefault());' or 'return Ascii.toUpperCase(input);'?",
-          "verdict": "unjudged"
+          "verdict": "same"
         },
         {
           "key": "61f8dea54401",
@@ -89,7 +86,7 @@
           "file": "src/java/org/apache/commons/codec/language/Metaphone.java",
           "line": 88,
           "message": "[StringCaseLocaleUsage] Specify a `Locale` when calling `String#to{Lower,Upper}Case`. (Note: there are multiple suggested fixes; the third may be most appropriate if you're dealing with ASCII Strings.)\n  Did you mean 'return txt.toUpperCase(Locale.ROOT) ;' or 'return txt.toUpperCase(Locale.getDefault()) ;' or 'return Ascii.toUpperCase(txt) ;'?",
-          "verdict": "unjudged"
+          "verdict": "same"
         },
         {
           "key": "a875d0cab5c1",
@@ -97,10 +94,10 @@
           "file": "src/java/org/apache/commons/codec/language/Metaphone.java",
           "line": 91,
           "message": "[StringCaseLocaleUsage] Specify a `Locale` when calling `String#to{Lower,Upper}Case`. (Note: there are multiple suggested fixes; the third may be most appropriate if you're dealing with ASCII Strings.)\n  Did you mean 'char[] inwd = txt.toUpperCase(Locale.ROOT).toCharArray() ;' or 'char[] inwd = txt.toUpperCase(Locale.getDefault()).toCharArray() ;' or 'char[] inwd = Ascii.toUpperCase(txt).toCharArray() ;'?",
-          "verdict": "unjudged"
+          "verdict": "same"
         }
       ],
-      "caught": "no",
+      "caught": "yes",
       "newVsToday": "no",
       "silentAfterFix": "yes",
       "unread": []
