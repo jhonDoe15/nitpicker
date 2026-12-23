@@ -299,8 +299,8 @@ pub fn decide(conditions: &[Term], query: &Term, options: Options) -> Verdict {
 #[cfg_attr(not(test), allow(dead_code))]
 pub fn counterexample(conditions: &[Term], query: &Term, options: Options) -> Option<String> {
     let (encoding, facts, asked) = question(conditions, query, options).ok()?;
-    let (_, model) = satisfiable(&encoding, &facts, &asked, false, EXPLAINING).ok()?;
-    model::explained(&encoding, &facts, &asked, &model?)
+    let (outcome, found) = satisfiable(&encoding, &facts, &asked, false, EXPLAINING).ok()?;
+    model::explained(&encoding, &facts, &asked, &found.or_else(|| model::sampled(outcome, &encoding, &facts, &asked))?)
 }
 
 #[cfg(test)]

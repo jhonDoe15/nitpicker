@@ -4970,15 +4970,19 @@ npx nitpicker aggregate --input-root shards --shard-count 3
   their whole process tree (the TypeScript API servers and linters they start included): a base per
   process, for the type check, the structure checks, the lint pass and the coding standards also a
   program floor when the project or a covering ancestor has a
-  `tsconfig.json` (the structure checks and a type check the run's shared typed server answers reserve
-  no floor; a type check whose config needs the TypeScript 7 rewrite still does), and a part that grows with the source files the program reaches, which are the
+  `tsconfig.json` (when the run's shared typed server holds the program, a type check reserves no floor
+  and the structure checks a smaller one, 1,000 MB, for the design check the engine can hand back to
+  them; a type check whose config has `baseUrl` or an option TypeScript 7 removed, or with
+  `tools.typescript.project` set or `tools.typescript.engine` set to `project`, still reserves the
+  whole floor), and a part that grows with the source files the program reaches, which are the
   project's own, the folders its `tsconfig.json` reaches through path mappings and project
   references, and the installed workspace packages it depends on (only the runtime and peer
   dependencies of those packages). One starts only when its estimate
   fits in the run's budget beside the ones already running: 90% of the memory, lowered to what is
   available when the run starts if other programs hold some of it (another run, an IDE, a dev
   server), and never below half of that 90%. Available memory is read on Linux (inside the container's
-  limit) and Windows; macOS keeps the full budget. One whose estimate is larger than the budget
+  limit) and Windows; macOS keeps the full budget. The Java tool JVMs, their number and their heap
+  shares, are sized from the same part of the memory. One whose estimate is larger than the budget
   runs alone, so a large project runs fewer of them at once instead of running out of memory. When
   `--all` checks several workspace projects at once, they share that one budget. An analyzer whose
   estimate is larger than the shared heap gets a heap of its estimate, up to three quarters of the

@@ -95,6 +95,11 @@ function colorEnvironment(cli: MonorepoCli): NodeJS.ProcessEnv {
   return terminal && !decided ? { ...environment, FORCE_COLOR: '1' } : environment;
 }
 
+function withJobEnvironment(context: RunContext, added: NodeJS.ProcessEnv): RunContext {
+  const { cli } = context;
+  return { ...context, cli: { ...cli, environment: { ...cli.environment, ...added } } };
+}
+
 function jobOf(
   context: RunContext,
   run: SelectedRun,
@@ -205,7 +210,7 @@ async function runRowsInParallel(
   });
   const runHosts = await startRunHosts(context.cli.environment);
   const pool: Pool = {
-    context,
+    context: withJobEnvironment(context, typedServer.environment),
     acquire: (row) => semaphore.acquire(capacity.weightOf(row)),
     ordered: inOrder(),
     resultsRoot,

@@ -57,6 +57,7 @@ pub mod scopes;
 mod writes;
 
 use build::Build;
+use build::release::Held;
 use classes::index::ClassIndex;
 use classes::path::ClassPath;
 use classes::store::{Loaded, Store};
@@ -68,13 +69,13 @@ use report::Report;
 use request::{Module, Request};
 use std::path::Path;
 use std::rc::Rc;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 /// One module's place in the build: what the modules it depends on found out, by position.
 struct View<'a> {
     build: &'a Build,
     at: usize,
-    exported: &'a [OnceLock<Arc<Exported>>],
+    held: &'a Held<'a>,
 }
 
 impl View<'_> {
@@ -82,7 +83,7 @@ impl View<'_> {
     /// read the class from.
     fn home(&self, entry: &str, origin: &str) -> Option<Arc<Exported>> {
         let resource = origin.strip_prefix(entry).unwrap_or(origin).trim_start_matches(['!', '/']);
-        self.exported[self.build.home(self.at, entry, resource)?].get().cloned()
+        self.held.summary(self.build.home(self.at, entry, resource)?)
     }
 }
 
@@ -103,10 +104,14 @@ fn load(store: &Store, source: &str) -> Vec<(String, Option<Arc<Loaded>>)> {
     let path = Path::new(if source.is_empty() { "." } else { source });
     if path.is_file() && path.file_name().is_some_and(|name| name.to_string_lossy().ends_with(".jar")) {
         let Some(jar) = store.jar(path) else { return Vec::new() };
+        let opened = store.opened(source);
         let entries = jar.names.iter().filter(|name| class_file(name));
-        return entries
-            .map(|name| (format!("{source}!{name}"), store.loaded(&format!("{source}!{name}"), || jar.read(name))))
-            .collect();
+        let read = |name: &String| {
+            let origin = format!("{source}!{name}");
+            let loaded = store.loaded(&opened, &origin, || jar.read(name));
+            (origin, loaded)
+        };
+        return entries.map(read).collect();
     }
     if !path.is_dir() {
         return Vec::new();
@@ -114,9 +119,10 @@ fn load(store: &Store, source: &str) -> Vec<(String, Option<Arc<Loaded>>)> {
     let walked = walkdir::WalkDir::new(path).into_iter().filter_map(Result::ok).map(walkdir::DirEntry::into_path);
     let mut files: Vec<_> = walked.filter(|file| class_file(&file.to_string_lossy())).collect();
     files.sort_by(|first, second| first.as_os_str().as_encoded_bytes().cmp(second.as_os_str().as_encoded_bytes()));
+    let opened = store.opened(source);
     let read = |file: &std::path::PathBuf| {
         let origin = file.to_string_lossy().into_owned();
-        let loaded = store.loaded(&origin, || std::fs::read(file).ok());
+        let loaded = store.loaded(&opened, &origin, || std::fs::read(file).ok());
         (origin, loaded)
     };
     files.par_iter().map(read).collect()
@@ -127,9 +133,7 @@ fn index_of(store: &Arc<Store>, module: &Module, view: &View<'_>, report: &mut R
         module.main.iter().chain(&module.classpath).chain(&module.dependency).map(String::as_str).collect();
     let behind: Vec<&str> = view.build.behind(view.at).iter().map(|entry| &**entry).collect();
     let mut index = ClassIndex::new(ClassPath::new(store.clone(), &lookup, &behind));
-    let sources =
-        module.main.iter().map(|source| (source, false)).chain(module.dependency.iter().map(|source| (source, true)));
-    for (source, external) in sources {
+    for (source, external) in module.loads() {
         for (origin, loaded) in load(store, source) {
             match loaded {
                 Some(loaded) if external => index.add_external(loaded, view.home(source, &origin).as_ref()),
@@ -233,16 +237,26 @@ pub fn run(args: &[String]) {
         Some("consumer") => Build::apart(request.modules.len()),
         Some(other) => fail(&format!("--debug effects-view takes consumer, not {other:?}")),
     };
-    let exported: Vec<OnceLock<Arc<Exported>>> = request.modules.iter().map(|_| OnceLock::new()).collect();
+    let held = Held::new(&build, &request.modules);
+    let stats = crate::engine::settings::debug_value("effects-stats");
     build.each(|at| {
         let module = &request.modules[at];
-        let (json, dump, found) = analyse(&store, module, &View { build: &build, at, exported: &exported });
+        let (json, dump, found) = analyse(&store, module, &View { build: &build, at, held: &held });
         write(&module.output, &json);
         if let (Some(path), Some(text)) = (&module.dump, dump) {
             write(path, &text);
         }
         if let Some(found) = found {
-            let _ = exported[at].set(Arc::new(found));
+            held.keep(at, found);
+        }
+        if held.done(&store, at) {
+            crate::release_freed_memory();
+        }
+        if stats.is_some() {
+            held.record(&store, at);
         }
     });
+    if let Some(path) = stats {
+        write(path, &held.stats(&store).to_string());
+    }
 }
