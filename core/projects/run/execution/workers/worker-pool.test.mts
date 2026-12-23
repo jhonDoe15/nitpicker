@@ -72,6 +72,19 @@ describe('project worker pool', () => {
     expect(nextPid).not.toBe(heavyPid);
   });
 
+  it('ends its workers on stop and refuses further jobs', async () => {
+    const workers = pool();
+    const first = await workers.run(launchOf('web'));
+    const [, pid] = first.stdout.split(' in ');
+
+    workers.stop();
+    const refused = await workers.run(launchOf('api'));
+    await workers.close();
+
+    expect(refused).toEqual({ exitCode: 2, stdout: '', stderr: '', error: 'the run was stopped' });
+    expect(() => process.kill(Number(pid), 0)).toThrow('ESRCH');
+  });
+
   it('starts a new worker when an idle one has exited', async () => {
     const workers = pool();
     const left = await workers.run(launchOf('leave'));

@@ -943,8 +943,11 @@ labelled `base` or `head` for the two snapshots (for example
 dependency failed); stdout still carries only the final summary. Only one run can work in a project
 at a time. A second `nitpicker` started meanwhile prints `nitpicker: another run is in progress in
 this project (pid 1234); wait for it to finish.` and exits 2. The lock is a pid file in the
-repository's `.git` directory (`nitpicker-run-*.lock`); a lock whose process is gone is taken over
+repository's `.git` directory (`nitpicker-run-*.lock`); a lock whose process is gone (or whose id another process now has, where `/proc` shows it) is taken over
 automatically. See [another run is in progress](troubleshooting.md#another-run-is-in-progress).
+
+A run also needs a writable checkout and `TMPDIR` with room; see
+[The disk is full or read-only](troubleshooting.md#the-disk-is-full-or-read-only).
 
 ## Command line
 

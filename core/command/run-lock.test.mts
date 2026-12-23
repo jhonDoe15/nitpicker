@@ -33,7 +33,7 @@ describe('run lock', () => {
     const lock = acquireRunLock(lockPath, { pid: 4242, isAlive: () => false });
 
     expect(lock.acquired).toBe(true);
-    expect(readFileSync(lockPath, 'utf8')).toBe('4242\n');
+    expect(readFileSync(lockPath, 'utf8')).toMatch(/^4242\n(?:\S+\n)?$/u);
     release(lock);
     expect(existsSync(lockPath)).toBe(false);
   });
@@ -58,7 +58,7 @@ describe('run lock', () => {
     const lock = acquireRunLock(lockPath, { pid: 4242, isAlive: () => false });
 
     expect(lock.acquired).toBe(true);
-    expect(readFileSync(lockPath, 'utf8')).toBe('4242\n');
+    expect(readFileSync(lockPath, 'utf8')).toMatch(/^4242\n(?:\S+\n)?$/u);
     release(lock);
   });
 
