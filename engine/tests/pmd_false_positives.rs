@@ -358,3 +358,9 @@ fn test_class_without_test_cases_skips_support_classes() {
 fn redundant_field_initializer_skips_builder_defaults() {
     assert_eq!(lines("builder-defaults", "RedundantFieldInitializer"), ["Options.java:12", "Options.java:16"]);
 }
+
+#[test]
+fn varargs_array_holding_only_null_is_kept() {
+    assert_eq!(lines("varargs-null", "UnnecessaryVarargsArrayCreation"), ["Calls.java:6", "Calls.java:7", "Calls.java:8"]);
+}
+

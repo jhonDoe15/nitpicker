@@ -376,6 +376,7 @@ return .[empty(*[1][not(self::ArgumentList or self::ThisExpression)])]
     <exclude name="UnitTestContainsTooManyAsserts"/>
     <exclude name="UnitTestShouldIncludeAssert"/>
     <exclude name="UnitTestShouldUseTestAnnotation"/>
+    <exclude name="UnnecessaryVarargsArrayCreation"/>
     <exclude name="UnusedFormalParameter"/>
     <exclude name="UnusedLocalVariable"/>
     <exclude name="UnusedAssignment"/>
@@ -595,6 +596,16 @@ self::MethodCall[@MethodName = 'next'][parent::DoStatement]
     [@MethodName = ('assertTrue', 'assertFalse', 'assertEquals', 'assertNotEquals')
      or (@MethodName = 'assertThat' and
          (ArgumentList/@Size > 1 or parent::MethodCall[@MethodName = ('isTrue', 'isFalse', 'isEqualTo', 'isNotEqualTo')]))]]
+]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/UnnecessaryVarargsArrayCreation">
+    <properties>
+      <!-- call(null) passes a null array, not an array that holds null, so the rewrite changes behaviour. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+self::ArrayAllocation/ArrayInitializer[count(*) = 1]/NullLiteral
 ]]></value>
       </property>
     </properties>
