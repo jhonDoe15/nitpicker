@@ -80,6 +80,7 @@ fn test_modules_are_read_from_the_tree_past_other_attributes_comments_and_macros
         "cfg_rt!(#[cfg(test)] mod round;);\n",
         "macro_rules! declare { () => { #[cfg(test)] #[macro_use] mod armed; }; }\n",
         "#[cfg(test)] mod inline { mod child; }\n",
+        "mod holder { #[cfg(test)] #[path = \"moved.rs\"] mod relocated; }\n",
         "mod outer { #[cfg(test)] mod deep; mod live; }\n",
         "#[cfg(not(test))] mod production;\n",
         "#[cfg(any(test, unix))] mod either;\n",
@@ -89,7 +90,7 @@ fn test_modules_are_read_from_the_tree_past_other_attributes_comments_and_macros
     std::fs::write(&lib, text).expect("lib");
     let modules = super::test_modules::TestModules::of(&[lib]);
     let _ = std::fs::remove_dir_all(&root);
-    for path in ["fixtures.rs", "support.rs", "commented.rs", "after.rs", "wrapped.rs", "branch.rs", "round.rs", "armed.rs", "inline/child.rs", "outer/deep.rs"] {
+    for path in ["fixtures.rs", "support.rs", "commented.rs", "after.rs", "wrapped.rs", "branch.rs", "round.rs", "armed.rs", "inline/child.rs", "holder/moved.rs", "outer/deep.rs"] {
         assert!(modules.holds(&root.join(path)), "{path}");
     }
     for path in ["outer/live.rs", "other.rs", "production.rs", "either.rs", "in_a_comment.rs", "in_a_string.rs", "deep.rs"] {
