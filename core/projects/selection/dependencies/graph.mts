@@ -5,6 +5,7 @@ import { jvmUnit } from './jvm.mts';
 import { pythonUnit } from './python.mts';
 import { typescriptUnit } from './typescript.mts';
 import type { DependencyUnit } from '../../project-types.mts';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 export type DependencyGraph = ReadonlyMap<string, ReadonlySet<string>> & {
   readonly labels?: ReadonlyMap<string, string>;
@@ -107,7 +108,7 @@ export function dependencyGraph(
   const byName = new Map<string, string[]>();
   for (const [projectPath, unit] of units) {
     for (const name of unit.names) {
-      byName.set(name, [...(byName.get(name) ?? []), projectPath]);
+      addToGroup(byName, name, projectPath);
     }
   }
   const edges = new Map(

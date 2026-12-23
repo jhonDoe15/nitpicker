@@ -1,6 +1,6 @@
 import { MESSAGES, RULE_IDS, messageFields } from '../../policy.mts';
 import { exceptionText } from '../exceptions.mts';
-import { appendAll } from '../../lists/lists.mts';
+import { addToGroup, appendAll } from '../../lists/lists.mts';
 import type { Finding } from '../../values/findings.mts';
 import type { FactImport, FactModule, ImportName } from '../facts/typed/fact-types.mts';
 
@@ -19,6 +19,8 @@ type Modules = ReadonlyMap<string, FactModule>;
 type ReexportIndex = Map<string, { entry: string; name: string }[]>;
 type Step = { file: string; name: string };
 type Found = { entry: string; name: string; folder: string };
+
+const PRODUCTION = 'production';
 
 export function folderOf(file: string): string {
   return file.slice(0, file.lastIndexOf('/') + 1);
@@ -39,9 +41,7 @@ function reexportedNames(
   modules: Modules,
 ): { name: string; publicName: string; record: FactImport }[] {
   const entry = modules.get(record.from);
-  return record.reexport === true &&
-    entry?.role === 'production' &&
-    Array.isArray(entry.publicNames)
+  return record.reexport === true && entry?.role === PRODUCTION && Array.isArray(entry.publicNames)
     ? publicNamesOf(record, entry).map((listed) => ({ ...listed, record }))
     : [];
 }
@@ -50,8 +50,8 @@ function reexportIndex(imports: readonly FactImport[], modules: Modules): Reexpo
   const index: ReexportIndex = new Map();
   const reexported = imports.flatMap((record) => reexportedNames(record, modules));
   for (const { name, publicName, record } of reexported) {
-    const key = `${record.to}\0${name}`;
-    index.set(key, [...(index.get(key) ?? []), { entry: record.from, name: publicName }]);
+    const key = JSON.stringify([record.to, name]);
+    addToGroup(index, key, { entry: record.from, name: publicName });
   }
   return index;
 }
@@ -61,7 +61,7 @@ function entriesOf(index: ReexportIndex, start: Step): { entry: string; name: st
   const pending: Step[] = [start];
   const found: { entry: string; name: string }[] = [];
   for (const step of pending) {
-    const key = `${step.file}\0${step.name}`;
+    const key = JSON.stringify([step.file, step.name]);
     const next = seen.has(key) ? [] : (index.get(key) ?? []);
     seen.add(key);
     appendAll(found, next);
@@ -93,8 +93,8 @@ function outermostEntry(
 function isJudged(record: FactImport, modules: Modules): boolean {
   const importer = modules.get(record.from);
   return (
-    importer?.role === 'production' &&
-    modules.get(record.to)?.role === 'production' &&
+    importer?.role === PRODUCTION &&
+    modules.get(record.to)?.role === PRODUCTION &&
     importer.entry !== true &&
     importer.compositionRoot !== true &&
     ![record.reexport, record.conditional, record.typeOnly, record.local].includes(true)
@@ -112,7 +112,7 @@ function bypassesOf(
   for (const { name } of record.names.filter(({ name: each }) => each !== ANY_NAME)) {
     const found = outermostEntry(entriesOf(index, { file: record.to, name }), record);
     if (found !== undefined) {
-      byEntry.set(found.entry, [...(byEntry.get(found.entry) ?? []), [name, found.name]]);
+      addToGroup(byEntry, found.entry, [name, found.name]);
     }
   }
   return [...byEntry].map(([entry, pairs]) => ({

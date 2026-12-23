@@ -49,7 +49,7 @@ function selectedFixes(planned: unknown, recipe: FixRecipe, run: Run): unknown[]
 
 function planRecipe(recipe: FixRecipe, snapshot: Snapshot, run: Run): PlannedPass {
   const { projectRoot, accepts, inputs = {} } = run.settings;
-  const planned: unknown = recipe.plan({
+  const planned = recipe.plan({
     files: snapshot.files,
     read: snapshot.read,
     projectRoot,

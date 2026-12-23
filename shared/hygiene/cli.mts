@@ -1,6 +1,7 @@
 import { readHeadPolicyFile } from '../head-policy.mts';
 import { TROUBLESHOOTING_ANCHORS, withTroubleshooting } from '../messages/troubleshooting.mts';
 import { describeError } from '../messages/error-chain.mts';
+import { compactJsonLines, writePieces } from '../report-output/pieces/json-pieces.mts';
 import type { CheckArguments, CheckCliInput } from './check-types.mts';
 
 const OPTION_NAMES: Readonly<Record<string, keyof CheckArguments>> = {
@@ -40,7 +41,8 @@ export function runCheckCli({
   try {
     const options = parseCheckArguments(commandArguments, label.toLowerCase());
     const findings = runCheck({ ...options, policy: readHeadPolicyFile(environment) });
-    stdout.write(`${JSON.stringify({ findings })}\n`);
+    writePieces(compactJsonLines({ findings }), (text) => stdout.write(text));
+    stdout.write('\n');
     return 0;
   } catch (error) {
     stderr.write(

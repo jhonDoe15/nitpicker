@@ -44,7 +44,7 @@ export function detect({
   accepts,
   sources,
 }: DetectRequest): DetectedConventions {
-  if (definitions.every(({ id }) => pinned[id] !== undefined)) {
+  if (definitions.every(({ id }) => Object.hasOwn(pinned, id))) {
     return detectConventions({ definitions, pinned, exclude, source: undefined });
   }
   const settings = { pinned, exclude, accepts };

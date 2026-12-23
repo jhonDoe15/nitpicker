@@ -52,7 +52,8 @@ export function isDirectory(directory: string): boolean {
 
 export function isStrictlyInside(parent: string, candidate: string): boolean {
   const relative = path.relative(parent, candidate);
-  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+  const outside = relative === '..' || relative.startsWith(`..${path.sep}`);
+  return relative !== '' && !outside && !path.isAbsolute(relative);
 }
 
 export function readTextIfExists(file: string): string {

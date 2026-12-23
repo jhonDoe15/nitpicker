@@ -36,7 +36,13 @@ describe('the checks every preset gets from nitpicker doctor', () => {
   });
 
   it('says a misnamed config is not read', () => {
-    expect(check('config')).toMatchObject({ status: 'skipped' });
+    expect(check('config')).toEqual({
+      name: 'config',
+      override: '"preset" in nitpicker.config.json',
+      status: 'skipped',
+      found:
+        '.nitpickerrc is not read. Rename it to nitpicker.config.json to use it. Preset typescript is used.',
+    });
   });
 
   it.skipIf(process.platform === 'win32')('starts the engine it is given', () => {
@@ -44,7 +50,9 @@ describe('the checks every preset gets from nitpicker doctor', () => {
     const broken = script('broken-engine', 'exit 3');
 
     expect(check('engine', { NITPICKER_ENGINE: working })?.status).toBe('ok');
-    expect(check('engine', { NITPICKER_ENGINE: broken })?.found).toContain('cannot start');
+    expect(check('engine', { NITPICKER_ENGINE: broken })?.found).toBe(
+      `${broken} cannot start: exited with status 3`,
+    );
   });
 
   it('says when the findings cache is not usable, or only remote', () => {
