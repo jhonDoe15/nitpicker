@@ -53,6 +53,7 @@ type DocComment = {
   readonly qualifier: unknown;
   readonly lines: number;
   readonly detailed: boolean;
+  readonly kind?: 'type';
 };
 
 export type ScannedFile = {

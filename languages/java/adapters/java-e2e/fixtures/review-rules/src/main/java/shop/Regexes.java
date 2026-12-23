@@ -25,6 +25,16 @@ public final class Regexes {
     return line.split(this.delimiter, 2); // violation: UnquotedRegexValue
   }
 
+  public String[] splitConfigured(String line, CsvProperties properties) {
+    return line.split(properties.getDelimiter()); // violation: ConfiguredRegexDelimiter
+  }
+
+  static final class CsvProperties {
+    String getDelimiter() {
+      return ".";
+    }
+  }
+
   public boolean matchesConcat(String line, String prefix) {
     return line.matches(prefix + "\\d+"); // violation: UnquotedRegexValue
   }

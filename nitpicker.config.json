@@ -449,10 +449,22 @@
       "rule": "nitpicker/no-raised-test-timeout",
       "paths": [
         "languages/javascript/preset/clean-project/js-clean.integration.test.mts",
+        "languages/javascript/preset/clean-project/js-clean-full-run.integration.test.mts",
         "languages/typescript/preset/clean-projects/react-project.test.mts",
+        "languages/typescript/preset/clean-projects/full-runs/jest-dom-full-run.integration.test.mts",
+        "languages/typescript/preset/clean-projects/full-runs/strict-clean-full-run.integration.test.mts",
         "languages/typescript/preset/clean-projects/strict-clean.integration.test.mts"
       ],
       "reason": "The tests that keep a raised timeout run real nitpicker analyzers (ESLint, TypeScript, Prettier, coverage and Stryker mutation for the full runs) over a copy of a fixture project. Measured on a four-CPU machine while other test suites were running, they take 14 to 52 seconds each, and the full `--all` runs 36 to 79 seconds, so the 30-second default cannot hold them; the tests in these files that take under about ten seconds (a single analyzer or a single edited line) use the default."
+    },
+    {
+      "rule": "slow-test",
+      "paths": [
+        "languages/javascript/preset/clean-project/js-clean-full-run.integration.test.mts",
+        "languages/typescript/preset/clean-projects/full-runs/jest-dom-full-run.integration.test.mts",
+        "languages/typescript/preset/clean-projects/full-runs/strict-clean-full-run.integration.test.mts"
+      ],
+      "reason": "Each file holds one full `--all` run of a clean fixture project, mutation testing included, which is the thing under test. These runs took 29.7 to 35.6 seconds in CI, around the 30-second limit (#4680), so the gate failed on and off."
     },
     {
       "rule": "javascript-in-typescript-project",
@@ -723,7 +735,8 @@
           "runner-dom-acceptance": {
             "language": "typescript",
             "include": [
-              "languages/typescript/preset/clean-projects/jest-dom-project.integration.test.mts"
+              "languages/typescript/preset/clean-projects/jest-dom-project.integration.test.mts",
+              "languages/typescript/preset/clean-projects/full-runs/jest-dom-full-run.integration.test.mts"
             ],
             "testTimeoutMs": 180000,
             "hookTimeoutMs": 180000,
