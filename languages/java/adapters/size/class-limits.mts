@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { classLimitFindings } from '../../../../shared/rules/size/class-limits.mts';
 import { inModule } from '../../builds/paths/module-path.mts';
+import { forwarderCounts } from './forwarder-counts.mts';
 import { inheritanceDepths } from './inheritance.mts';
 import { callUntyped } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../shared/values/readers.mts';
@@ -17,9 +18,11 @@ export function readClassLimitFindings(reportRoot: string, limits: unknown): unk
   }
   const parsed: unknown = JSON.parse(readFileSync(report, 'utf8'));
   const depths = callUntyped(inheritanceDepths, parsed);
+  const ownMethods = forwarderCounts();
   const classes = listOf(fieldOf(parsed, 'classes')).map((entry) => {
     const inheritanceDepth: unknown = depths instanceof Map ? depths.get(entry) : undefined;
-    return { ...fieldsOf(entry), inheritanceDepth };
+    const methods = ownMethods(entry, fieldOf(limits, 'projectRoot'));
+    return { ...fieldsOf(entry), inheritanceDepth, ...methods };
   });
   return callUntyped(classLimitFindings, classes, {
     analyzerName: 'structure',

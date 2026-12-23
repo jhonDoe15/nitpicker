@@ -15,11 +15,12 @@ pub enum Which {
     Kinds,
     Writes,
     Events,
+    Starts,
 }
 
 #[derive(Debug, Default)]
 pub struct Exported {
-    tables: [Table; 3],
+    tables: [Table; 4],
 }
 
 impl Exported {

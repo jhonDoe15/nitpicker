@@ -87,6 +87,7 @@ export function moduleManifest({
     testAwaitility: hasJar(classpaths.testCompile, AWAITILITY_JAR),
     published: module['published'],
     runsFailsafe: module['runsFailsafe'],
+    compiler: module['compiler'],
   };
 }
 

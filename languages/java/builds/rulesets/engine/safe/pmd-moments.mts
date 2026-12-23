@@ -82,6 +82,9 @@ function writtenOnlyAt(names: readonly string[], test: string): string {
 }
 
 export function pmdMoments(call: string): string {
+  if (call === 'nitpicker:callKind()') {
+    return "''";
+  }
   if (call === 'nitpicker:injected()') {
     return `exists(${INJECTED})`;
   }

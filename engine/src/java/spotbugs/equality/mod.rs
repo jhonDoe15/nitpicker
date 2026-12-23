@@ -1,6 +1,7 @@
 //! Patterns about how a class defines equality: `equals` it inherits without looking at its own fields,
 //! `compareTo` without `equals`, an `equals` that casts its argument unchecked, and one that tests it for an
 //! incompatible type, and `equals` without a `hashCode` of its own.
+mod added;
 mod casts;
 mod equals;
 mod hashcode;

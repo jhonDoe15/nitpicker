@@ -1,11 +1,12 @@
 //! `no-uncoerced-request-input`: number, bigint, boolean and date fields read from the query string, path, headers or
-//! a multipart form as text that the declaration never converts. The plugin rule walks the TypeScript compiler's
+//! a multipart form as text that the declaration never converts, and booleans cast from environment or URL text. The plugin rule walks the TypeScript compiler's
 //! syntax tree without a type checker; `tree` reads that tree off the ESTree view.
 pub mod bindings;
 pub mod calls;
 mod fields;
 pub mod nest;
 pub mod order;
+mod text_sources;
 pub mod tree;
 
 use self::fields::{Finding, Kind};

@@ -9,6 +9,7 @@ import {
   type EngineHooks,
   type EngineLaunch,
 } from '../../../../shared/engine/engine-run.mts';
+import { buildCallLaunch } from '../../../../shared/engine/module/module-launch.mts';
 import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { engineSarif } from './results/spotbugs-engine-sarif.mts';
 import { withoutLombokWrites } from './spotbugs-lombok.mts';
@@ -237,7 +238,7 @@ export function spotbugsOnEngine(
       const collect = startReport(plan, lombok, {
         binary,
         environment,
-        launch: engineLaunch(hooks, 'blocking'),
+        launch: buildCallLaunch(engineLaunch(hooks, 'blocking'), hooks.log),
       });
       if (!reported(plan, { patterns, collect }, hooks.log)) {
         return spotbugsDroppedArguments(plan.reportDir);
@@ -283,7 +284,7 @@ export function startSpotbugsOnEngine(
     const collect = startReport(plan, lombok, {
       binary,
       environment,
-      launch: engineLaunch(hooks, 'detached'),
+      launch: buildCallLaunch(engineLaunch(hooks, 'detached'), hooks.log),
     });
     return {
       arguments: added,

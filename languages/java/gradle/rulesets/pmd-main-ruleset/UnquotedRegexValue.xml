@@ -17,7 +17,28 @@ return (
   | //MethodCall[pmd-java:matchesSig('java.util.regex.Pattern#compile(_*)')
                  or pmd-java:matchesSig('java.util.regex.Pattern#matches(java.lang.String,java.lang.CharSequence)')]
     /ArgumentList/*[1][self::InfixExpression[@Operator = '+']]
-)[let $argument := .
+)[not(parent::ArgumentList/parent::MethodCall[@MethodName = ('split', 'splitWithDelimiters')]
+      and (let $value := .,
+          $configuration := '(Properties|Configuration|Config)$'
+      return exists($value[self::MethodCall[ArgumentList[not(*)]][matches(@MethodName, 'delimiter|separator', 'i')]
+             /*[1][self::VariableAccess or self::FieldAccess]
+             [let $holder := @Name return
+              exists(ancestor::ClassDeclaration[1]/ClassBody/FieldDeclaration
+                       [ClassType[matches(@SimpleName, $configuration)]]/VariableDeclarator/VariableId[@Name = $holder])
+              or exists(ancestor::MethodDeclaration[1]
+                       [empty(ModifierList/Annotation[matches(@SimpleName, 'Mapping$')])]
+                       /FormalParameters/FormalParameter
+                       [empty(ModifierList/Annotation[matches(@SimpleName, '^(Request|PathVariable|ModelAttribute)')])]
+                       [ClassType[matches(@SimpleName, $configuration)]]/VariableId[@Name = $holder])]]
+        | $value[self::VariableAccess or self::FieldAccess]
+             [let $name := @Name return
+              exists(ancestor::ClassDeclaration[1]/ClassBody/FieldDeclaration
+                       [ModifierList/Annotation[@SimpleName = 'Value']]/VariableDeclarator/VariableId[@Name = $name])
+              and empty(ancestor::MethodDeclaration[1]//VariableId[@Name = $name])
+              and empty(ancestor::ClassBody[1]//AssignmentExpression
+                          [*[1][(self::VariableAccess or self::FieldAccess) and @Name = $name]])])
+))]
+ [let $argument := .
   return descendant-or-self::*
     [not(self::InfixExpression[@Operator = '+'])]
     [ancestor::*[not(self::InfixExpression[@Operator = '+'])][1] is $argument/..]

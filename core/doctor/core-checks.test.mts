@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { coreChecks, nodeCheck } from './core-checks.mts';
+import { reportedVersion, versionFound } from './doctor-checks.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-doctor-core-'));
 writeFileSync(path.join(root, '.nitpickerrc'), '{}');
@@ -55,5 +56,23 @@ describe('the checks every preset gets from nitpicker doctor', () => {
     expect(check('findings cache', { NITPICKER_CACHE_URL: 'https://cache.invalid' })?.found).toBe(
       'remote only',
     );
+  });
+});
+
+describe('the versions a tool reports', () => {
+  const command = { args: ['--version'], pattern: /tool (\d+(?:\.\d+)+)/u };
+
+  it.skipIf(process.platform === 'win32')('reads them, and refuses a tool that fails', () => {
+    expect(reportedVersion(script('versioned', 'echo tool 1.2.3'), command)).toBe('1.2.3');
+    expect(reportedVersion(script('silent', 'exit 0'), command)).toBeUndefined();
+    expect(() => reportedVersion(script('failing', 'echo no >&2; exit 1'), command)).toThrow(
+      'cannot start: no',
+    );
+  });
+
+  it('refuses or skips below the floor, as the table says', () => {
+    expect(versionFound('maven', { version: '3.6.0', at: 'mvn' }).status).toBe('problem');
+    expect(versionFound('python', { version: '3.9.1', at: 'python' }).status).toBe('skipped');
+    expect(versionFound('go', { version: undefined, at: 'go' }).status).toBe('ok');
   });
 });

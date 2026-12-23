@@ -35,7 +35,7 @@ pub fn functions(file: &SourceFile) -> Vec<Function> {
     functions_in(file, false)
 }
 
-/// Every function of a file, all of them test code when the file is (see `TestModules`).
+/// Every function of a file, all of them test code when the file is (see `test_modules::TestModules`).
 pub fn functions_in(file: &SourceFile, test_file: bool) -> Vec<Function> {
     let mut found = Vec::new();
     let root = file.tree.root_node();
@@ -49,7 +49,7 @@ fn joined(prefix: &str, name: &str) -> String {
 }
 
 /// Whether the module or file whose items `holder` holds is marked as test code by an inner attribute.
-fn inner_test(file: &SourceFile, holder: Node) -> bool {
+pub(super) fn inner_test(file: &SourceFile, holder: Node) -> bool {
     let inner: Vec<&str> = named_children(holder).into_iter().filter(|item| item.kind() == "inner_attribute_item").map(|item| file.text_of(item)).collect();
     super::is_test(&inner)
 }
@@ -272,38 +272,5 @@ impl<'t> Counter<'t> {
             self.cyclomatic += u32::from(guarded);
             self.children(arm, nesting, control);
         }
-    }
-}
-
-/// The files of modules that a `#[cfg(test)] mod name;` declares in another file (`name.rs` or `name/mod.rs` next
-/// to the declaring module, or the file a `#[path = ".."]` beside it names), and everything below them.
-#[derive(Default)]
-pub struct TestModules(Vec<std::path::PathBuf>);
-
-impl TestModules {
-    pub fn of(paths: &[std::path::PathBuf]) -> TestModules {
-        static DECLARED: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            let path = r#"(?:#\[\s*path\s*=\s*"([^"]+)"\s*\]\s*)?"#;
-            let test = r"#\[\s*cfg\s*\(\s*test\s*\)\s*\]\s*";
-            regex::Regex::new(&format!(r"{path}{test}{path}(?:pub(?:\s*\([^)]*\))?\s+)?mod\s+(?:r#)?(\w+)\s*;")).expect("regex")
-        });
-        let mut found = Vec::new();
-        for path in paths {
-            let Ok(text) = std::fs::read_to_string(path) else { continue };
-            let Some(folder) = path.parent() else { continue };
-            let stem = path.file_stem().and_then(|stem| stem.to_str()).unwrap_or_default();
-            let folder = if matches!(stem, "mod" | "lib" | "main") { folder.to_path_buf() } else { folder.join(stem) };
-            for declared in DECLARED.captures_iter(&text) {
-                match declared.get(1).or_else(|| declared.get(2)) {
-                    Some(written) => found.push(path.parent().unwrap_or(folder.as_path()).join(written.as_str()).with_extension("")),
-                    None => found.push(folder.join(&declared[3])),
-                }
-            }
-        }
-        TestModules(found)
-    }
-
-    pub fn holds(&self, path: &std::path::Path) -> bool {
-        self.0.iter().any(|module| path.with_extension("") == *module || path.starts_with(module))
     }
 }

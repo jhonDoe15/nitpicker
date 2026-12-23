@@ -1,5 +1,6 @@
 import { readReportWithEngine } from '../../builds/checkstyle/checkstyle-xml.mts';
 import { reviewJavadoc } from './checkstyle-javadoc.mts';
+import { reviewStraySemicolon } from './checkstyle/stray-semicolon.mts';
 import { ingestCheckstyle } from '../../ingest/formatting/checkstyle.mts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -135,16 +136,17 @@ export function checkstyleFindings({
     .filter((name) => CHECKSTYLE_SOURCE_SET_REPORT.test(name))
     .sort()
     .map((name) => readReportWithEngine(reportRoot, name));
-  const review = reviewJavadoc((file) =>
-    readFileSync(containedFilePath(projectRoot, file), 'utf8'),
-  );
+  const read = (file: string) => readFileSync(containedFilePath(projectRoot, file), 'utf8');
+  const javadoc = reviewJavadoc(read);
+  const semicolon = reviewStraySemicolon(read);
   return [mainCheckstyle, ...sourceSetReports]
     .filter((checkstyle): checkstyle is string => Boolean(checkstyle))
     .flatMap((checkstyle) =>
       roots.flatMap((root) =>
         ingestCheckstyle(checkstyle, { root })
           .findings.filter((finding) => existsSync(containedFilePath(projectRoot, finding.path)))
-          .flatMap(review),
+          .flatMap(javadoc)
+          .flatMap(semicolon),
       ),
     );
 }
