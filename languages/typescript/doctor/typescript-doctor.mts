@@ -70,7 +70,7 @@ function typedLintCheck({ config }: DoctorProject): DoctorCheck {
   }
   return checked(TSGOLINT, override, () => {
     const file = tsgolintBinary();
-    return whenStarts(file, ok(`${file} starts`), { args: ['--help'], shell: false });
+    return whenStarts(file, ok(`${file} starts`), ['--help']);
   });
 }
 

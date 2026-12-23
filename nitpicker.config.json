@@ -838,7 +838,7 @@
     {
       "rule": "nitpicker/no-module-level-mutable-state",
       "paths": ["core/tooling/temporary-files.mts"],
-      "reason": "Deliberate per-process singleton: the temporary paths to remove and the installed exit and signal handlers belong to the process, and every module that creates a temporary path registers it here."
+      "reason": "Deliberate per-process singleton: the temporary paths to remove and the installed exit and signal handlers belong to the process, and modules that need a path removed on exit or signal register it here."
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
@@ -849,11 +849,6 @@
       "rule": "nitpicker/report-module-load-effects",
       "paths": ["core/tooling/tool-resolution.mts"],
       "reason": "PACKAGE_ROOT is the package's own real folder, a constant that many modules use in their own module-level paths, so it is resolved once when the module loads."
-    },
-    {
-      "rule": "nitpicker/no-shell-string-command",
-      "paths": ["core/tooling/native-binary/probe.mts"],
-      "reason": "Windows batch wrappers such as mvnw.cmd only start through a shell, so the probe starts a tool the way the run will start it; the file is a tool path and wrapper nitpicker chose, not text from analysed code."
     },
     {
       "rule": "nitpicker/no-silent-catch",

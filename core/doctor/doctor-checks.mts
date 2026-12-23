@@ -21,12 +21,12 @@ export function checked(name: string, override: string | undefined, run: () => F
   }
 }
 
-type Launch = { readonly args: readonly string[]; readonly shell: boolean };
-
-const VERSION_LAUNCH: Launch = { args: ['--version'], shell: false };
-
-export function whenStarts(file: string, found: Found, launch = VERSION_LAUNCH): Found {
-  const probe = probeBinary(file, launch.args, launch.shell);
+export function whenStarts(
+  file: string,
+  found: Found,
+  args: readonly string[] = ['--version'],
+): Found {
+  const probe = probeBinary(file, args);
   return probe.usable
     ? found
     : { status: 'problem', found: `${file} cannot start: ${probe.reason}` };
