@@ -115,6 +115,14 @@ describe.skipIf(!pythonE2eEnabled)('doc-comment-content over docstrings', () => 
     expect(finding?.message).toBe(longMessage(11));
   });
 
+  it('gives a class docstring the 20-line type budget', () => {
+    const classDocstring = (count: number) =>
+      `class Render:\n    """${Array.from({ length: count }, (_, at) => `Line ${String(at)}.`).join('\n    ')}\n    """\n`;
+
+    expect(findingsOf(DOC_RULE, { [MODULE]: classDocstring(20) })).toEqual([]);
+    expect(findingsOf(DOC_RULE, { [MODULE]: classDocstring(21) })).toHaveLength(1);
+  });
+
   it.each([
     [
       '10 lines',
