@@ -2,6 +2,7 @@ pub mod facts;
 mod java;
 mod paths;
 mod steps;
+mod typescript;
 
 use crate::engine::report::{self, Reason};
 use crate::engine::finding::Finding;
@@ -14,7 +15,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 const PASS: &str = "state";
-const LANGUAGES: &[&str] = &["java"];
+const LANGUAGES: &[&str] = &["java", "typescript"];
 
 pub struct JavaProbe;
 
@@ -71,6 +72,26 @@ fn read_java(project: &Path, relative: &str) -> Result<FileState, Value> {
     }
 }
 
+fn read_typescript(project: &Path, relative: &str) -> Result<FileState, Value> {
+    let lost = |detail: &str| Err(report::fact_hand_back(relative, Reason::Unparsed, Some(detail)));
+    if !crate::context::command::inside(relative) {
+        return lost("outside the project");
+    }
+    let path = project.join(relative);
+    let Ok(text) = std::fs::read_to_string(&path) else { return lost("cannot read") };
+    let parsed = engine::guard::file(PASS, relative, || {
+        crate::typescript::with_parsed(&path.to_string_lossy(), &text, |file| {
+            let broken = file.panicked || !file.errors.is_empty();
+            (!broken).then(|| typescript::of(file).into_iter().map(paths::owner).collect())
+        })
+    });
+    match parsed {
+        Ok(Some(owners)) => Ok(FileState { file: relative.to_string(), owners }),
+        Ok(None) => lost("syntax error"),
+        Err(reason) => lost(&reason),
+    }
+}
+
 fn usage(reason: &str) -> ! {
     engine::stop::stop(2, &format!("nitpicker-engine {PASS}: {reason}"))
 }
@@ -98,7 +119,8 @@ pub fn run(args: &[String]) {
     let listed = crate::cli::args::read(&list);
     let names: Vec<String> =
         listed.lines().filter(|line| !line.trim().is_empty()).map(|line| line.replace('\\', "/")).collect();
-    let read: Vec<Result<FileState, Value>> = names.par_iter().map(|name| read_java(&project, name)).collect();
+    let reader = if language == "java" { read_java } else { read_typescript };
+    let read: Vec<Result<FileState, Value>> = names.par_iter().map(|name| reader(&project, name)).collect();
     let (mut states, mut hand_backs) = (Vec::new(), Vec::new());
     for result in read {
         match result {

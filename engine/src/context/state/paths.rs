@@ -22,6 +22,12 @@ struct Path {
     written: BTreeSet<String>,
 }
 
+impl Path {
+    fn throwing(&self) -> Path {
+        Path { flow: Flow::Throw, ..self.clone() }
+    }
+}
+
 #[derive(Default)]
 struct Walk {
     writes: Vec<Write>,
@@ -109,8 +115,7 @@ impl Walk {
                     for path in &paths {
                         self.leave(path, Leave::Call);
                     }
-                    let throwing = |path: &Path| Path { flow: Flow::Throw, ..path.clone() };
-                    let thrown: Vec<Path> = paths.iter().map(throwing).collect();
+                    let thrown: Vec<Path> = paths.iter().map(|path| path.throwing()).collect();
                     paths.extend(thrown);
                 }
             }
@@ -119,6 +124,8 @@ impl Walk {
                     self.leave(path, Leave::Suspend);
                     path.segment.clear();
                 }
+                let rejected: Vec<Path> = paths.iter().map(|path| path.throwing()).collect();
+                paths.extend(rejected);
             }
             Step::Assume(checks) => paths.iter_mut().for_each(|path| path.checks.extend(checks.iter().cloned())),
             Step::Branch(then, otherwise) => {
@@ -153,9 +160,12 @@ impl Walk {
     }
 
     fn attempt(&mut self, body: &[Step], handlers: &[Vec<Step>], last: &[Step], paths: Vec<Path>) -> Vec<Path> {
+        let entry = paths.clone();
         let mut out = self.all(body, paths);
         if !handlers.is_empty() {
-            let (thrown, rest): (Vec<Path>, Vec<Path>) = out.into_iter().partition(|path| path.flow == Flow::Throw);
+            let (mut thrown, rest): (Vec<Path>, Vec<Path>) =
+                out.into_iter().partition(|path| path.flow == Flow::Throw);
+            thrown.extend(entry.iter().map(Path::throwing));
             out = rest;
             for handler in handlers {
                 let caught = resume(thrown.clone(), Flow::Throw);
