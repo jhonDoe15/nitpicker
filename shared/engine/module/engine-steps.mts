@@ -1,4 +1,5 @@
 import {
+  engineLaunch,
   runEngineSync,
   startEngine,
   type EngineEnvironment,
@@ -7,6 +8,7 @@ import {
   type EngineRun,
   type EngineStart,
 } from '../engine-run.mts';
+import { buildCallLaunch } from './module-launch.mts';
 import { drawnItems } from '../../traversal.mts';
 
 export type EngineStep = {
@@ -29,7 +31,9 @@ export type StepsOutcome =
   { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: unknown };
 
 function blocking(argumentList: readonly string[], options: Parameters<EngineStart>[1]): EngineRun {
-  return runEngineSync(argumentList, options);
+  return options.timeoutMs === undefined
+    ? buildCallLaunch(engineLaunch({}, 'blocking'))(argumentList, options)()
+    : runEngineSync(argumentList, options);
 }
 
 function resumed<T>(steps: EngineSteps<T>, ran: () => EngineRun): IteratorResult<EngineStep, T> {

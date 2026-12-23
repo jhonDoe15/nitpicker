@@ -1,4 +1,5 @@
 import { textOf } from '../../../../shared/values/readers.mts';
+import { spaces } from '../../ingest/source-text.mts';
 import { matchingClose } from '../../../../shared/source-text/brackets/matching-close.mts';
 
 type TypeBody = { readonly name: string; readonly open: number; readonly span: Span };
@@ -8,10 +9,6 @@ const TYPE_DECLARATION = /\b(?:class|interface|enum|record)\s+([\w$]+)/g;
 const PARAMETER = /([\w.$]+)((?:\s*\[\s*\])*)\s+[\w$]+((?:\s*\[\s*\])*)$/;
 
 export type Span = readonly [number, number];
-
-function spaces(text: string): string {
-  return text.replaceAll(/[^\n]/g, ' ');
-}
 
 export function closing(text: string, open: number, pair = '()'): number {
   return matchingClose(text, open, pair);

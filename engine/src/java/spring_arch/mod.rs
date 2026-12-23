@@ -40,7 +40,7 @@ pub(crate) struct Classes {
     pub main: HashMap<String, CompiledClass>,
     index: TypeIndex,
     main_dirs: Vec<PathBuf>,
-    library: RefCell<HashMap<String, Option<&'static CompiledClass>>>,
+    library: RefCell<HashMap<String, Option<Box<CompiledClass>>>>,
 }
 
 impl Classes {

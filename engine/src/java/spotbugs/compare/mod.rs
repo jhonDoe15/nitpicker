@@ -21,7 +21,7 @@ mod values;
 
 use super::{Context, names, place};
 use crate::engine::source::parent;
-use crate::java::types::model::Type;
+use crate::java::types::model::{ClassInfo, Type, flag};
 use crate::java::types::scope::enclosing_types;
 use std::collections::{HashMap, HashSet};
 use crate::engine::source::named_children;
@@ -136,12 +136,28 @@ pub fn ref_comparisons(context: &Context) {
 
 const NO_CHECKS: &[String] = &[];
 
+/// javac refuses `==` between an interface and an enum or final class that does not implement it, so a source that
+/// compares the two was compiled against another version of one of them than the run's class path holds (#4223).
+fn skewed(context: &Context, node: Node) -> bool {
+    let declared = |side: &str| {
+        let kind = context.resolver.type_of(node.child_by_field_name(side)?)?;
+        context.resolver.index.get(&kind.erased().name())
+    };
+    let (Some(left), Some(right)) = (declared("left"), declared("right")) else { return false };
+    let refused = |one: &ClassInfo, other: &ClassInfo| one.is_interface && !other.is_interface && other.flags & (flag::FINAL | flag::ENUM) != 0;
+    refused(left, right) || refused(right, left)
+}
+
 /// Hardened mode departs from SpotBugs (#4076, #4082): a `Boolean` or boxed comparison that Error Prone's checks leave
 /// alone (`equality_skipped`: value-safe boxes, the fast path before a value test, the null branch) is not reported
 /// either, so the finding does not come back under SpotBugs' name. `--spotbugs-exact` keeps SpotBugs' answer.
 fn value_safe(context: &Context, found: &mut Vec<(Node, Vec<Note>, values::Hit)>) {
     let boxes = |hit: &values::Hit| matches!(hit, values::Hit::Boolean | values::Hit::Boxed(_));
-    if !crate::java::spotbugs::hardened() || !found.iter().any(|(_, _, hit)| boxes(hit)) {
+    if !crate::java::spotbugs::hardened() {
+        return;
+    }
+    found.retain(|(node, _, hit)| !(matches!(hit, values::Hit::Unrelated(..)) && skewed(context, *node)));
+    if !found.iter().any(|(_, _, hit)| boxes(hit)) {
         return;
     }
     let checks = crate::java::errorprone::Context::of(context.resolver, context.project, context.file, Some(NO_CHECKS));
