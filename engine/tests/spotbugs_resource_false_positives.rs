@@ -127,3 +127,23 @@ class T {
 fn a_newline_written_to_a_file_is_not_reported() {
     assert_eq!(lines("VA_FORMAT_STRING_USES_NEWLINE", NEWLINES, &[]), [8, 9, 10, 11, 12]);
 }
+
+const PATTERNS: &str = "package e;
+class T {
+  record Pair(String left, String right) {}
+  void checked(Object o) {
+    if (o instanceof Pair(var left, var right) && left != null) { System.out.println(left); }
+  }
+  int switched(Object o) {
+    return switch (o) { case Pair(var left, var right) -> left.length(); default -> 0; };
+  }
+  void overwritten(Object o) {
+    if (o instanceof Pair(var left, var right)) { System.out.println(left); left = right; }
+  }
+}
+";
+
+#[test]
+fn a_record_pattern_binding_is_not_a_dead_store() {
+    assert_eq!(lines("DLS_DEAD_LOCAL_STORE", PATTERNS, &[]), [11]);
+}

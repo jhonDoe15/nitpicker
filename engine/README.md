@@ -1725,6 +1725,8 @@ fixture and a still-reported twin for each.
 - `VA_FORMAT_STRING_USES_NEWLINE` (#4255): not reported when the formatted string is handed to `Files.writeString`,
   `Files.write` or a `Writer` that is not a `PrintWriter`, `StringWriter` or `CharArrayWriter`, directly, joined with
   `+` or through `getBytes`: generated files need `\n` on every platform. Held in a variable first, it is reported.
+- `DLS_DEAD_LOCAL_STORE` (#4190): a binding of a record pattern nothing reads is not reported; the pattern has to
+  name every component. A later store into the binding that nothing reads still is.
 - `CT_CONSTRUCTOR_THROW` (#3880): a class whose declared constructors are all private, and that has no Lombok
   annotation writing one, is not reported unless a class or anonymous class of the same file extends it: nothing
   else can subclass it to catch the half-built object.
