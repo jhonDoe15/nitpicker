@@ -142,6 +142,36 @@ describe('declaration-only clone windows', () => {
   });
 });
 
+function forwarding(body: (name: string) => string): string {
+  const methods = ['delete', 'get', 'put'].flatMap((name) => [
+    '  @Override',
+    `  public Map<String, Integer> ${name}(Request<String, Integer> request) throws XError {`,
+    `    ${body(name)}`,
+    '  }',
+  ]);
+  const header = ['abstract class Decorator implements Client {', '  protected Client inner;'];
+  return [...header, ...methods, '}', ''].join('\n');
+}
+
+describe('forwarding decorator windows', () => {
+  const methods: Range = [1, 14];
+
+  it('drops windows of pure forwarders', () => {
+    const source = forwarding((name) => `return inner.${name}(request);`);
+    expect(isNoise([source, methods])).toBe(true);
+  });
+
+  it('keeps a forwarder that calls a different delegate method', () => {
+    const source = forwarding(() => 'return inner.get(request);');
+    expect(isNoise([source, methods])).toBe(false);
+  });
+
+  it('keeps methods that add logic around the delegate call', () => {
+    const source = forwarding((name) => `audit(); return inner.${name}(request);`);
+    expect(isNoise([source, methods])).toBe(false);
+  });
+});
+
 describe('files that cannot be outlined', () => {
   it('keeps clones of files outside Java', () => {
     const root = trees.tree({ 'A.kt': 'val a = 1\n' });

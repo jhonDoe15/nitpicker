@@ -57,3 +57,5 @@ them. Each needs both copies to have the shape:
 - A clone of declaration rows only (fields, enum constants, `put`, `add` and `register` calls) that share fewer than 5
   rows once names and literals are compared, or all of them when there are fewer: two generated tables with different
   columns, or two parts of a long enum (#4148, #4152).
+- A clone that touches only pure forwarding methods: `@Override` methods whose whole body calls the method of the same
+  name on another object with the same arguments in the same order (#4169).
