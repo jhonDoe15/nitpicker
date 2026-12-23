@@ -44,6 +44,7 @@ import {
   FLAG,
   LOOKED,
 } from './errorprone-words.mts';
+import { splitAtFirst } from '../../../../../../shared/values/text/cut.mts';
 
 const DROPPED = 'dropped';
 const missingProjectConfig: (tool: string, looked: string) => string = untypedMissingProjectConfig;
@@ -189,8 +190,8 @@ function checkFlag(
 }
 
 function optionFlag(flag: string, checks: ErrorproneChecks): FlagOutcome {
-  const [key = '', value] = flag.slice('-XepOpt:'.length).split('=');
-  const [check, option = ''] = key.split(':');
+  const [key, value] = splitAtFirst(flag.slice('-XepOpt:'.length), '=');
+  const [check, option = ''] = splitAtFirst(key, ':');
   if (MEASURED_OPTIONS.has(key) || check !== 'NullAway') {
     return MEASURED_OPTIONS.has(key) ? DROPPED : flag;
   }

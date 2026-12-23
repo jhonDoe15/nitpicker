@@ -110,6 +110,16 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-filtered-positional-pairing",
+      "paths": ["languages/java/adapters/review-rules/string-calls/html/markup.mts"],
+      "reason": "The filter drops only %% and %n, which take no argument. Format strings with argument indexes are the known gap of issue #5153."
+    },
+    {
+      "rule": "nitpicker/no-internal-module-mocks",
+      "paths": ["languages/java/builds/reuse-ahead/frozen-listing.test.mts"],
+      "reason": "The review process module runs on import and takes no parameters, so its computation cannot be injected."
+    },
+    {
       "rule": "nitpicker/no-silent-catch",
       "paths": ["languages/typescript/adapters/lint-engine/compatibility/incompatible-package.mts"],
       "reason": "A stack frame whose URL has a stray % is kept as written: it only names a file in a report."
@@ -725,6 +735,51 @@
       "reason": "dependency-cruiser's CLI passes null for a missing webpack env and arguments, and a project's webpack config function receives those values as they are."
     },
     {
+      "rule": "nitpicker/no-buffered-growing-output",
+      "paths": ["languages/java/builds/host/client/host-client.mts"],
+      "reason": "The output is the one reply of the build host to one request, capped at MAX_REPLY_BYTES."
+    },
+    {
+      "rule": "nitpicker/no-buffered-growing-output",
+      "paths": ["languages/java/fix/project/project-lines.mts"],
+      "reason": "A git grep over the files a fix names, and a result past the buffer only means the fix is not offered."
+    },
+    {
+      "rule": "nitpicker/no-buffered-growing-output",
+      "paths": ["languages/java/maven/parallel/concurrent-tools.mts"],
+      "reason": "The supervisor prints one outcome per task and tools write their reports to files. A failed tool adds its error text, and output past MAX_OUTCOME_BYTES fails the run with an error instead of being cut off."
+    },
+    {
+      "rule": "nitpicker/no-truncating-pair-split",
+      "paths": [
+        "languages/java/maven/guards/maven-dependencies.mts",
+        "languages/java/maven/quick/maven-build-arguments.mts",
+        "languages/java/maven/reactor/failed-modules.mts"
+      ],
+      "reason": "Maven groupId and artifactId cannot contain a colon."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/java/adapters/test-support/gradle-e2e.mts"],
+      "reason": "Test support that runs git with the test process environment plus a fixed identity."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/java/maven/maven-command.mts"],
+      "reason": "javaCommand locates the toolchain from JAVA_HOME, which is how every Java tool is found."
+    },
+
+    {
+      "rule": "nitpicker/no-production-console",
+      "paths": ["languages/java/maven/security/spotbugs-engine-plan.mts"],
+      "reason": "The engine run writes its progress to the analyzer process's own stderr."
+    },
+    {
+      "rule": "no-template-curly-in-string",
+      "paths": ["languages/java/reference/spring-config-messages.mts"],
+      "reason": "The string is a Spring property placeholder, which Spring fills."
+    },
+    {
       "rule": "nitpicker/no-real-time-random-or-network",
       "paths": ["languages/java/adapters/gradle-wrapper/gradle-process.test.mts"],
       "reason": "Times the deadline of a real child process, which fake timers cannot drive."
@@ -946,6 +1001,12 @@
             "hookTimeoutMs": 300000,
             "testDeclarationCeilingMs": 300000,
             "hookDeclarationCeilingMs": 300000
+          },
+          "java-gradle-state-e2e": {
+            "language": "java",
+            "include": ["languages/java/adapters/state/untracked-tasks.gradle.e2e.test.mts"],
+            "testTimeoutMs": 400000,
+            "testDeclarationCeilingMs": 400000
           },
           "kotlin-review-e2e": {
             "language": "kotlin",
