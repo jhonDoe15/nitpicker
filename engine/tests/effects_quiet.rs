@@ -253,3 +253,14 @@ fn a_loader_only_a_memoizing_supplier_runs_is_not_a_remote_call_under_lock() {
         assert!(reported("RemoteCallUnderLock", &format!("Loaders.{class}.load")), "{class}: {:?}", rows());
     }
 }
+
+fn check(rule: &str, class: &str, quiet: &[&str], loud: &[&str]) {
+    for method in quiet {
+        assert!(!reported(rule, &format!("{class}.{method}")), "{method}: {:?}", rows());
+    }
+    for method in loud {
+        assert!(reported(rule, &format!("{class}.{method}")), "{method}: {:?}", rows());
+    }
+}
+
+/// A call that leaves its loop whenever it succeeds (returned from a fallback loop, or followed by a `break`) runs
