@@ -111,6 +111,7 @@ diagnostics for workspace members.
 | Files in a folder                   | nitpicker                                           | `structure/folder-files-limit`                                          |
 | Function size and shape             | nitpicker engine (`rust-structure`)                 | `structure/function-lines-limit` and the other `function-*-limit` rules |
 | Near-duplicate functions            | nitpicker engine (`rust-reuse`)                     | `structure/near-duplicate`                                              |
+| Copied regexes (report-only)        | nitpicker engine (`stated-values`)                  | `structure/repeated-format`                                             |
 | Shallow modules (report-only)       | nitpicker engine (`rust`)                           | `structure/shallow-module`                                              |
 | Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                                             |
 | Tests                               | cargo-nextest or `cargo test`, under cargo-llvm-cov | `tests/tests-failed`, `tests/no-tests-ran`                              |
