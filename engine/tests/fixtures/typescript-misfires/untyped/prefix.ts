@@ -1,0 +1,12 @@
+const roots = sourceRoots.map((root) => (root === '.' ? '' : `${root}/`));
+export const outside = files.filter((file) => !roots.some((root) => file.startsWith(root)));
+const listed = [`${base}/`, 'src/'];
+export const inside = listed.some((root) => file.startsWith(root));
+const plainRoots = sourceRoots.map((root) => root);
+export const loose = plainRoots.some((root) => filePath.startsWith(root));
+const mixed = [`${base}/`, base];
+export const partly = mixed.some((root) => filePath.startsWith(root));
+const grown = ['src/'];
+grown.push(base);
+export const pushed = grown.some((root) => filePath.startsWith(root));
+export const given = sourceRoots.some((root) => filePath.startsWith(root));
