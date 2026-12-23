@@ -964,6 +964,7 @@ nitpicker cache publish [--analyzer <name>]...
           [--shard-count <n> --shard-index <i>] [--help]
 nitpicker changelog [<version>]
 nitpicker base [--base <ref>]
+nitpicker doctor [--help]
 nitpicker projects [--base <ref>] [--all] [--project <path>]... [--json] [--help]
 nitpicker show [--all] [--rule <substring>]... [--path <path>] [--details] [--output <dir>]
 nitpicker explain <tool/rule>...
@@ -1108,6 +1109,12 @@ The other commands:
   `--preset=<name>`) lists another preset in full, `--tool` keeps one tool, `--label` keeps the
   rules with these [labels](#labels), and `--fixable` keeps the rules `--fix` fixes (marked
   `automatic`) or fixes with `--fix --rule` (see [Fix recipes](#fix-recipes)).
+- `nitpicker doctor`: check, without running any analyzer, what a run in this folder would find,
+  replace or skip: the config, base, engine, findings cache, peer dependencies and the tools of the
+  preset. Each line reads `ok`, `replaced`, `skipped` or `problem`, and a line that a setting can
+  change names it; variables are listed by name only. It exits 2 when there is a problem. In a
+  monorepo, run it in a project folder. A project's Maven or Gradle wrapper is found, not started.
+  It may download a static build of a tool that a run would download too.
 - `nitpicker base [--base <ref>]`: print the base a comparison would use, picked as listed under
   [What it compares](#what-it-compares), so a CI script can fetch it before the run.
 - `nitpicker projects`: list the projects of a [monorepo](#monorepos) and the ones a run would

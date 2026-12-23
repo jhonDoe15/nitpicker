@@ -5,8 +5,9 @@ cannot start, a base that cannot be analyzed. Each entry gives the symptom, the 
 A message whose fix takes more than it says ends with a link to its entry; one that already says what
 to do has no link, and its entry is here to find by the message's text. The link follows the version
 you run: an installed package links to this page at its release tag (`blob/v<version>`), and a
-checkout of the repository links to `main`. Findings about your code are explained in
-[Usage](usage.md) and the preset guides instead.
+checkout of the repository links to `main`. `nitpicker doctor` shows before a run which tools are
+found, replaced or missing. Findings about your code are explained in [Usage](usage.md) and the
+preset guides instead.
 
 - [Reading a failed run](#reading-a-failed-run)
 - [Arguments, configuration and project](#arguments-configuration-and-project)
@@ -53,6 +54,7 @@ checkout and `base` is the merge base.
 
 **Symptom.** `nitpicker failed: Unknown argument: --foo`, `--base requires a value`,
 `--fix --all rewrites the whole project, so it needs the rule to fix`, `--all cannot be combined with --base`,
+`NITPICKER_ENGINE is "...", which is not a file`, `The temporary folder "..." is not a folder`,
 `--shard-count and --shard-index must be provided together`,
 `NITPICKER_MAX_PARALLEL must be a positive integer`, `Unknown cache command`, and similar. Exit code 2.
 
@@ -67,6 +69,8 @@ Nothing was analyzed.
 - `--shard-count` cannot exceed the number of independent analyzer groups, and `--shard-index` must be
   a whole number from 0 to `--shard-count` minus 1.
 - `NITPICKER_MAX_PARALLEL` is a positive whole number.
+- `NITPICKER_ENGINE` is the path of an engine binary, `off`, or unset.
+- `TMPDIR` (`TEMP` on Windows), when set, is a folder that exists.
 
 ### Invalid configuration
 
@@ -74,6 +78,9 @@ Nothing was analyzed.
 `nitpicker.config.json:` such as `unknown threshold "x"`, `"thresholds.crapLimit" must be a positive
 number`, `analyzers entry "x" clashes with another analyzer name`, or `"base" cannot be ...`.
 Exit code 2.
+
+A config under a name that is not read, such as `nitpicker.config.jsonc` or `.nitpickerrc`, is
+reported as `<name> is not read`: rename it to `nitpicker.config.json`, which is plain JSON.
 
 **Cause.** The config file is read before anything runs, and any unknown key, wrong type or value, or
 key that the chosen preset does not support is an error. A key is never ignored silently.
@@ -327,6 +334,16 @@ versions connect directly.
   that `NITPICKER_CACHE_AUTH_HEADER` is a whole header line such as `Authorization: Bearer <token>`.
   `NITPICKER_CACHE_TIMEOUT_MS` raises the 5 second request limit for a slow store.
 
+### The cache folder cannot be written
+
+**Symptom.** `the findings cache folder <folder> cannot be written (...), so results are not saved in it`.
+
+**Cause.** The cache folder, by default `node_modules/.cache/nitpicker`, is read-only, belongs to
+another user, or has a file in its path. The run is complete and its findings are unaffected, but the
+next run analyzes again.
+
+**Fix.** Set `NITPICKER_CACHE_DIR` to a folder the run can write, or fix the folder's permissions.
+
 ### Cache publish fails
 
 **Symptom.** `nitpicker cache publish requires NITPICKER_CACHE_URL`, or the command prints
@@ -574,6 +591,9 @@ the base cannot share your `node_modules` and gets its own frozen install, with 
 match its `package.json` on the base, the registry is unreachable or needs credentials, the install ran
 out of its 4 minute budget (`timed out after 4 minutes`), or it printed more output than nitpicker
 keeps. Nothing from your checkout is installed on the base.
+
+`the base has no lockfile (...)` means the base commit does not carry the lockfile of its package
+manager: commit it to the base branch.
 
 **Fix.** Read the package manager's message after the colon. A lockfile mismatch or an unknown version
 is a problem of the base commit; registry, proxy and credential settings are those of your environment

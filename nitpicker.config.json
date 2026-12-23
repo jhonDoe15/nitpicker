@@ -14,6 +14,7 @@
       "languages/java/maven/parallel/tool-supervisor.mts",
       "languages/java/maven/parallel/calls/tool-calls-worker.mts",
       "languages/java/builds/host/client/host-connect-main.mts",
+      "languages/typescript/adapters/mutation-checker/watch/watch-delays-main.mts",
       "languages/java/builds/host/gradle/host-job.mts",
       "languages/java/builds/host/calls/node-calls.mts",
       "scripts/test-shards/repository-timeouts.mts",

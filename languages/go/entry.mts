@@ -11,8 +11,10 @@ import { fixGo } from './fix/go-fix.mts';
 import { GO_ANALYZER_COMMAND } from './catalog/go-config.mts';
 import { runGoCli } from './adapters/go-runner.mts';
 import { describeGoProject } from './init/describe-project.mts';
+import { goDoctor } from './doctor/go-doctor.mts';
 
 export const entry: LanguageEntry = {
+  doctor: goDoctor,
   analyzers: (config) => analyzersOf(createGoAnalyzers(config.go)),
   configureAnalyzer: (analyzer, config) =>
     configuredRunnerAnalyzer(analyzer, config, {
