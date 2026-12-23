@@ -191,7 +191,10 @@ fn classes_and_summaries_are_dropped_after_their_last_reader() {
         modules.iter().map(|module| module[key].as_u64().expect("count")).collect()
     };
     assert_eq!(held("summaries"), vec![1, 1, 0]);
-    let decoded = held("classes");
-    assert!(decoded[0] > 0 && decoded[1] > 0 && decoded[2] == 0, "{decoded:?}");
+    let count = |module: &str| {
+        let files = walkdir::WalkDir::new(classes(module)).into_iter().filter_map(Result::ok);
+        files.filter(|file| file.path().extension().is_some_and(|kind| kind == "class")).count() as u64
+    };
+    assert_eq!(held("classes"), vec![count("homes/store"), count("homes/helper"), 0]);
     assert_eq!(stats["decodedAgain"], json!(0));
 }

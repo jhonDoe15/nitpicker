@@ -104,10 +104,11 @@ fn load(store: &Store, source: &str) -> Vec<(String, Option<Arc<Loaded>>)> {
     let path = Path::new(if source.is_empty() { "." } else { source });
     if path.is_file() && path.file_name().is_some_and(|name| name.to_string_lossy().ends_with(".jar")) {
         let Some(jar) = store.jar(path) else { return Vec::new() };
+        let opened = store.opened(source);
         let entries = jar.names.iter().filter(|name| class_file(name));
         let read = |name: &String| {
             let origin = format!("{source}!{name}");
-            let loaded = store.loaded(source, &origin, || jar.read(name));
+            let loaded = store.loaded(&opened, &origin, || jar.read(name));
             (origin, loaded)
         };
         return entries.map(read).collect();
@@ -118,9 +119,10 @@ fn load(store: &Store, source: &str) -> Vec<(String, Option<Arc<Loaded>>)> {
     let walked = walkdir::WalkDir::new(path).into_iter().filter_map(Result::ok).map(walkdir::DirEntry::into_path);
     let mut files: Vec<_> = walked.filter(|file| class_file(&file.to_string_lossy())).collect();
     files.sort_by(|first, second| first.as_os_str().as_encoded_bytes().cmp(second.as_os_str().as_encoded_bytes()));
+    let opened = store.opened(source);
     let read = |file: &std::path::PathBuf| {
         let origin = file.to_string_lossy().into_owned();
-        let loaded = store.loaded(source, &origin, || std::fs::read(file).ok());
+        let loaded = store.loaded(&opened, &origin, || std::fs::read(file).ok());
         (origin, loaded)
     };
     files.par_iter().map(read).collect()
@@ -131,9 +133,7 @@ fn index_of(store: &Arc<Store>, module: &Module, view: &View<'_>, report: &mut R
         module.main.iter().chain(&module.classpath).chain(&module.dependency).map(String::as_str).collect();
     let behind: Vec<&str> = view.build.behind(view.at).iter().map(|entry| &**entry).collect();
     let mut index = ClassIndex::new(ClassPath::new(store.clone(), &lookup, &behind));
-    let sources =
-        module.main.iter().map(|source| (source, false)).chain(module.dependency.iter().map(|source| (source, true)));
-    for (source, external) in sources {
+    for (source, external) in module.loads() {
         for (origin, loaded) in load(store, source) {
             match loaded {
                 Some(loaded) if external => index.add_external(loaded, view.home(source, &origin).as_ref()),
@@ -238,6 +238,7 @@ pub fn run(args: &[String]) {
         Some(other) => fail(&format!("--debug effects-view takes consumer, not {other:?}")),
     };
     let held = Held::new(&build, &request.modules);
+    let stats = crate::engine::settings::debug_value("effects-stats");
     build.each(|at| {
         let module = &request.modules[at];
         let (json, dump, found) = analyse(&store, module, &View { build: &build, at, held: &held });
@@ -251,8 +252,11 @@ pub fn run(args: &[String]) {
         if held.done(&store, at) {
             crate::release_freed_memory();
         }
+        if stats.is_some() {
+            held.record(&store, at);
+        }
     });
-    if let Some(path) = crate::engine::settings::debug_value("effects-stats") {
+    if let Some(path) = stats {
         write(path, &held.stats(&store).to_string());
     }
 }

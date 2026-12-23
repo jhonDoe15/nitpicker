@@ -107,6 +107,15 @@ fn cell<K: Hash + Eq, V>(cells: &Cells<K, V>, key: K) -> Arc<OnceLock<V>> {
 
 type Classes = Cells<String, Option<Arc<Loaded>>>;
 
+pub struct Opened {
+    classes: Arc<Classes>,
+    again: bool,
+}
+
+pub fn entry_key(entry: &str) -> String {
+    Path::new(entry).components().collect::<PathBuf>().to_string_lossy().into_owned()
+}
+
 #[derive(Default)]
 pub struct Store {
     jars: Cells<PathBuf, Option<Arc<Jar>>>,
@@ -157,21 +166,26 @@ impl Store {
         cell(&self.folders, folder.to_path_buf()).get_or_init(list).clone()
     }
 
+    pub fn opened(&self, entry: &str) -> Opened {
+        let key = entry_key(entry);
+        let again = self.forgotten.lock().expect("no thread panics while it holds the set").contains(&key);
+        Opened { classes: self.classes().entry(key).or_default().clone(), again }
+    }
+
     /// The class of a class file of an entry with its code, read once per `origin`; `None` when ASM cannot read it.
     pub fn loaded(
         &self,
-        entry: &str,
+        entry: &Opened,
         origin: &str,
         bytes: impl FnOnce() -> Option<Vec<u8>>,
     ) -> Option<Arc<Loaded>> {
-        let classes = self.classes().entry(entry.to_string()).or_default().clone();
         let read = || {
-            if self.forgotten.lock().expect("no thread panics while it holds the set").contains(entry) {
+            if entry.again {
                 self.decoded_again.fetch_add(1, Ordering::Relaxed);
             }
             ClassFile::read(&bytes()?, Options::default()).ok().map(|class| Arc::new(Loaded::new(class)))
         };
-        cell(&classes, origin.to_string()).get_or_init(read).clone()
+        cell(&entry.classes, origin.to_string()).get_or_init(read).clone()
     }
 
     fn classes(&self) -> MutexGuard<'_, HashMap<String, Arc<Classes>>> {

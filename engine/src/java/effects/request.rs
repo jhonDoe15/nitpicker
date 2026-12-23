@@ -51,6 +51,11 @@ impl Module {
         module
     }
 
+    pub fn loads(&self) -> impl Iterator<Item = (&str, bool)> {
+        let main = self.main.iter().map(|source| (source.as_str(), false));
+        main.chain(self.dependency.iter().map(|source| (source.as_str(), true)))
+    }
+
     /// A whole-number option; zero when it is absent or no number.
     pub fn number(&self, key: &str) -> i64 {
         self.options.get(key).and_then(|value| trim(value).parse().ok()).unwrap_or(0)
