@@ -31,6 +31,31 @@ class Cache {
     res = null;
   }
 
+  private Object shared;
+
+  void locked() {
+    synchronized (lock) {
+      viaLocked();
+      shared = null;
+    }
+  }
+
+  public void unlocked() {
+    viaUnlocked();
+  }
+
+  private void viaLocked() {
+    sharedHelper();
+  }
+
+  private void viaUnlocked() {
+    sharedHelper();
+  }
+
+  private void sharedHelper() {
+    shared = new Object();
+  }
+
   void close() {
     synchronized (lock) {
       res = null;

@@ -29,6 +29,6 @@ fn only_nested_classes_that_hold_tests_are_reported() {
         .map(|row| row["className"].as_str().expect("class"))
         .collect();
     reported.sort_unstable();
-    let expected = ["InheritedTestHolder", "NestedGroupHolder", "StaticTestHolder"].map(|name| format!("shop.tests.nested.{name}"));
+    let expected = ["InheritedTestHolder", "InterfaceTestHolder", "NestedGroupHolder", "OuterGroupHolder", "StaticTestHolder"].map(|name| format!("shop.tests.nested.{name}"));
     assert_eq!(reported, expected);
 }

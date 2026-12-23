@@ -1,5 +1,5 @@
   <rule name="InconsistentFieldLocking" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This write of a field holds no lock, while another write of the same field in the class holds one: a thread that writes here races with the locked writer, so an update is lost or another thread sees a stale value. Hold the lock the locked write holds for every write of the field (synchronized on the same monitor, or lock() and unlock() of the same Lock), or make the field an atomic or concurrent type (AtomicLong, LongAdder, ConcurrentHashMap). Constructors, initializers, a single write of a volatile field, a write in a lambda and a method the class calls while it holds a lock are not reported.">
+        message="This write of a field holds no lock, while another write of the same field in the class holds one: a thread that writes here races with the locked writer, so an update is lost or another thread sees a stale value. Hold the lock the locked write holds for every write of the field (synchronized on the same monitor, or lock() and unlock() of the same Lock), or make the field an atomic or concurrent type (AtomicLong, LongAdder, ConcurrentHashMap). Constructors, initializers, a single write of a volatile field, a write in a lambda, a method the class calls while it holds a lock, and a private method reached only through such calls are not reported.">
     <priority>2</priority>
     <properties>
       <property name="xpath">
@@ -78,25 +78,32 @@ let $unitOf := function($n) {
           [self::VariableAccess[empty($memberOf($w)//VariableId[@Name = $name])]
             or self::FieldAccess[*[1][self::ThisExpression]]][@Name = $name])
     },
-    $calledLocked := function($m, $t, $seen, $self) as xs:boolean {
-      some $c in $t//MethodCall[@MethodName = $m/@Name][*[1][self::ArgumentList or self::ThisExpression]]
-        [$typeOf(.) is $t]
-      satisfies (exists($held($c))
-        or (exists($m[pmd-java:modifiers() = 'private'])
-          and (some $caller in $unitOf($c)[self::MethodDeclaration]
-               satisfies (empty($caller intersect $seen)
-                 and $self($caller, $t, ($seen, $caller), $self)))))
+    $callsIn := function($t) {
+      $t//MethodCall[*[1][self::ArgumentList or self::ThisExpression]][$typeOf(.) is $t]
+    },
+    $alwaysLocked := function($set, $methods, $calls, $open, $self) {
+      let $more := $methods[empty(. intersect $set)]
+            [let $name := @Name
+             return exists($calls[@MethodName = $name])
+               and (every $c in $open[@MethodName = $name]
+                    satisfies exists($unitOf($c)[self::MethodDeclaration] intersect $set))]
+      return if (empty($more)) then $set else $self(($set | $more), $methods, $calls, $open, $self)
     }
 return (//(ClassDeclaration | EnumDeclaration | RecordDeclaration | AnonymousClassDeclaration) ! (
   let $t := .,
       $all := $writes($t),
       $locked := for $w in $all[exists($held(.)[. != '?'])] return $fieldOf($w)
   return if (empty($locked)) then () else
-    let $volatile := $fields($t)[pmd-java:modifiers() = 'volatile']/VariableDeclarator/VariableId/@Name
-    return $all[let $name := $fieldOf(.)
+    let $volatile := $fields($t)[pmd-java:modifiers() = 'volatile']/VariableDeclarator/VariableId/@Name,
+        $calls := $callsIn($t),
+        $open := $calls[empty($held(.))],
+        $methods := $t/*/MethodDeclaration[not(@Name = $t//MethodReference/@MethodName)],
+        $inside := $alwaysLocked((), $methods, $calls, $open, $alwaysLocked)
+    return $all[let $name := $fieldOf(.), $unit := $unitOf(.)
       return exists($name) and $name = $locked and empty($held(.))
         and not($name = $volatile and $single(., $name))
-        and not($calledLocked($unitOf(.), $t, $unitOf(.), $calledLocked))]
+        and not(some $c in $calls[@MethodName = $unit/@Name] satisfies exists($held($c)))
+        and not($unit[pmd-java:modifiers() = 'private'] intersect $inside)]
 )) | ()
 ]]></value>
       </property>

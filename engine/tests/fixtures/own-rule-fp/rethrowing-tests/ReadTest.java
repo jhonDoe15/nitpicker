@@ -31,6 +31,15 @@ class ReadTest {
     }
   }
 
+  @Test
+  void skips() {
+    try {
+      read();
+    } catch (IOException e) {
+      throw new TestAbortedException("flaky", e);
+    }
+  }
+
   void read() throws IOException {}
 
   void read2() {}

@@ -99,6 +99,17 @@ public class MoneyCodec {
     expect(summary([adapter, codec], [])).toEqual([
       `${ROUND_TRIP_RULE} src/main/java/shop/MoneyCodec.java:4 MoneyCodec.unmarshal`,
     ]);
+    const named = {
+      file: 'src/main/java/shop/RateCodec.java',
+      kotlin: false,
+      text: `package shop;
+@Converter public class RateCodec<T extends Converter> extends Base<Converter> {
+  public String marshal(Rate rate) { return ""; }
+  public Rate unmarshal(String text) { return null; }
+}
+`,
+    };
+    expect(summary([named], [])).toHaveLength(1);
   });
 
   it('names both halves, the allowed form and the exception route', () => {

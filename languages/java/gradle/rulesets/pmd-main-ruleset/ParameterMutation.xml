@@ -43,7 +43,7 @@ return (
     and not(some $kind in $shared satisfies pmd-java:typeIs($kind))
     and not($method/ModifierList/Annotation[@SimpleName = ('RequestMapping', 'GetMapping', 'PostMapping',
                                                           'PutMapping', 'DeleteMapping', 'PatchMapping',
-                                                          'ModelAttribute')]
+                                                          'ModelAttribute', 'ExceptionHandler')]
             and $method/FormalParameters/FormalParameter[not(ModifierList/Annotation)]
                   [ClassType[@SimpleName = ('Map', 'ModelMap')]]/VariableId[@Name = $name])
     and not($method//AssignmentExpression[@Operator = '=']

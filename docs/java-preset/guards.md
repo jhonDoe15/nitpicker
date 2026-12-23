@@ -344,7 +344,7 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   `expectHeader`, `expectNext*`, `expectComplete`, `expectError*`; a call of a project helper such as
   `shouldRetry(x)` or `verifySignature(x)` is not read as an assertion,
   `TryCatchInTest` (use `assertThrows`; a `try` inside a lambda or an anonymous class is fine, and
-  so is one whose every `catch` only rethrows),
+  so is one whose every `catch` only rethrows, unless it throws a test-skipping exception such as `TestAbortedException`),
   `TautologicalAssertion` (`assertThat(true)`, `assertTrue(true)`,
   `assertEquals(1, 1)`; `assertEquals(a, a)` is a reflexivity test and is fine),
   `AlwaysFailingAssertion` (`assertTrue(false)`, `assertFalse(true)`: use `fail`), `MockedValueType` (a `String`, number,

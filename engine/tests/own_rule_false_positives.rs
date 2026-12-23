@@ -387,20 +387,20 @@ fn a_handler_filling_the_model_it_is_given_is_not_reported() {
 
 #[test]
 fn a_jvm_key_held_in_a_constant_is_not_a_configuration_read() {
-    assert_eq!(lines_of("ConfigurationReadOutsideCompositionRoot", "jvm-key-constant"), [10]);
+    assert_eq!(lines_of("ConfigurationReadOutsideCompositionRoot", "jvm-key-constant"), [10, 15, 22, 27]);
 }
 
 #[test]
 fn a_private_helper_reached_only_under_the_lock_is_not_reported() {
-    assert_eq!(lines_of("InconsistentFieldLocking", "transitive-locks"), [31]);
+    assert_eq!(lines_of("InconsistentFieldLocking", "transitive-locks"), [31, 56]);
 }
 
 #[test]
 fn a_wait_on_a_future_checked_as_done_is_not_reported() {
-    assert_eq!(lines_of("UnboundedWait", "done-futures"), [27, 34, 43, 45, 50, 58]);
+    assert_eq!(lines_of("UnboundedWait", "done-futures"), [27, 34, 43, 45, 50, 58, 65, 72, 83]);
 }
 
 #[test]
 fn a_test_catch_that_only_rethrows_is_not_reported() {
-    assert_eq!(lines_of("TryCatchInTest", "rethrowing-tests"), [17, 25]);
+    assert_eq!(lines_of("TryCatchInTest", "rethrowing-tests"), [17, 25, 36]);
 }

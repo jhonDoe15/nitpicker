@@ -4223,7 +4223,7 @@ return (
     and not(some $kind in $shared satisfies pmd-java:typeIs($kind))
     and not($method/ModifierList/Annotation[@SimpleName = ('RequestMapping', 'GetMapping', 'PostMapping',
                                                           'PutMapping', 'DeleteMapping', 'PatchMapping',
-                                                          'ModelAttribute')]
+                                                          'ModelAttribute', 'ExceptionHandler')]
             and $method/FormalParameters/FormalParameter[not(ModifierList/Annotation)]
                   [ClassType[@SimpleName = ('Map', 'ModelMap')]]/VariableId[@Name = $name])
     and not($method//AssignmentExpression[@Operator = '=']
@@ -6121,6 +6121,8 @@ let $timeouts := ('orTimeout', 'completeOnTimeout'),
              satisfies (every $later in $stages[. << $limit] satisfies $later/@MethodName = $sends) },
     $scope := function($e) { $e/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1] },
     $reassigned := function($e, $name) { exists($scope($e)//AssignmentExpression/*[1][self::VariableAccess][@Name = $name]) },
+    $operands := function($e, $operator, $self) {
+      if ($e[self::InfixExpression][@Operator = $operator]) then $e/* ! $self(., $operator, $self) else $e },
     $reaches := function($statement, $call) {
       some $block in $call/ancestor::Block satisfies $block is $statement/parent::Block }
 return //MethodCall[ArgumentList[@Size = 0]
@@ -6148,16 +6150,19 @@ return //MethodCall[ArgumentList[@Size = 0]
      [*[2]/descendant-or-self::MethodCall[@MethodName = 'invokeAll']]))]
   [not($bounded(*[1]))]
   [let $call := ., $name := *[1][self::VariableAccess]/@Name,
-       $checks := ('isDone', 'isCompletedExceptionally', 'isCancelled')
+       $checks := ('isDone', 'isCompletedExceptionally', 'isCancelled'),
+       $holds := function($condition) {
+         exists($operands($condition, '&&', $operands)[self::MethodCall][@MethodName = $checks]
+           [*[1][self::VariableAccess][@Name = $name]]) },
+       $guards := function($guarded) { some $node in $guarded/descendant-or-self::* satisfies $node is $call }
    return not(exists($name) and not($reassigned(., $name))
-     and (exists(ancestor::IfStatement[some $node in *[2]/descendant-or-self::* satisfies $node is $call]
-                 /*[1]/descendant-or-self::MethodCall[@MethodName = $checks][*[1][self::VariableAccess][@Name = $name]]
-                 [not(ancestor::UnaryExpression)][not(ancestor::InfixExpression[@Operator = '||'])])
+     and (exists(ancestor::*[self::IfStatement or self::ConditionalExpression][$holds(*[1])][$guards(*[2])])
+       or exists(ancestor::InfixExpression[@Operator = '&&'][$holds(*[1])][$guards(*[2])])
        or exists(ancestor::*[parent::Block]/preceding-sibling::IfStatement
-                 [*[1][self::UnaryExpression[@Operator = '!']]
+                 [$operands(*[1], '||', $operands)/self::UnaryExpression[@Operator = '!']
                     /MethodCall[@MethodName = 'isDone'][*[1][self::VariableAccess][@Name = $name]]]
-                 [*[2]/descendant-or-self::*[self::ReturnStatement or self::ThrowStatement]
-                    [parent::IfStatement or parent::Block/parent::IfStatement]])))]
+                 [*[2]/(self::Block/* | self::*)[self::ReturnStatement or self::ThrowStatement
+                    or self::ContinueStatement or self::BreakStatement]])))]
   [let $call := ., $name := *[1][self::VariableAccess]/@Name,
        $declared := $scope(.)//VariableDeclarator[VariableId/@Name = $name]
    return not(exists($name) and count($declared) = 1 and not($reassigned(., $name))
@@ -6951,8 +6956,13 @@ return
 )
 [not((let $key := ArgumentList/*[1]
       return ($key[self::StringLiteral],
-              //FieldDeclaration[pmd-java:modifiers() = 'final']/VariableDeclarator
-                [VariableId/@Name = $key[self::VariableAccess]/@Name]/StringLiteral))
+              $key[self::VariableAccess]
+                [empty(ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer
+                   or self::LambdaExpression]//VariableId[@Name = $key/@Name][not(ancestor::FieldDeclaration)])]
+                /ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody or self::InterfaceBody]
+                  [FieldDeclaration/VariableDeclarator/VariableId/@Name = $key/@Name][1]
+                /FieldDeclaration[pmd-java:modifiers() = 'final']/VariableDeclarator
+                  [VariableId/@Name = $key/@Name]/StringLiteral))
      [matches(@ConstValue, '^(java|user|os|file|line|path|javax|jdk|sun|com\.sun|http|https|ftp)\.|^socks')])]
 [empty($mainMethods)]
 [not(ancestor::*/ModifierList/Annotation[

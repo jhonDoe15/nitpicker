@@ -23,6 +23,27 @@ class NestedGroupHolder {
   class Group {}
 }
 
+class InterfaceTestHolder {
+  interface Contract {
+    @Test
+    default void loads() {}
+  }
+
+  @SpringBootTest
+  static class Child implements Contract {}
+}
+
+class OuterGroupHolder {
+  @SpringBootTest
+  static class Suite {
+    @Nested
+    class Group {
+      @Test
+      void loads() {}
+    }
+  }
+}
+
 class InheritedTestHolder {
   static class Base {
     @Test
