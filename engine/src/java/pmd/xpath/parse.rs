@@ -1,5 +1,6 @@
 //! Parser for the XPath 3.1 expressions of PMD rules.
-use std::rc::Rc;
+use super::value::{Literals, Own};
+use std::sync::Arc;
 
 #[derive(Debug, Clone, PartialEq)]
 enum Tok {
@@ -33,7 +34,7 @@ pub enum Test {
     Any,
     /// `*`: an element, or any attribute on the attribute axis.
     Wild,
-    Named(Rc<str>),
+    Named(Own<str>),
     /// `text()` and the like: nothing in a PMD tree.
     Nothing,
 }
@@ -72,45 +73,45 @@ pub enum Sets {
     Except,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Key {
-    Name(Rc<str>),
+    Name(Own<str>),
     Whole(i64),
     All,
     Computed(Box<Expr>),
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Lambda {
     pub parameters: Vec<u32>,
     pub body: Expr,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Expr {
     Sequence(Vec<Expr>),
     /// A sequence of literals, built once.
-    Fixed(super::value::Seq),
+    Fixed(Literals),
     Whole(i64),
     Real(f64),
-    Text(Rc<str>),
+    Text(Own<str>),
     Variable(u32),
     Context,
     Root,
     Path(Box<Expr>, Box<Expr>),
     Step(Axis, Test, Vec<Expr>),
     Filter(Box<Expr>, Box<Expr>),
-    Call(Rc<str>, Vec<Expr>),
+    Call(Own<str>, Vec<Expr>),
     Dynamic(Box<Expr>, Vec<Expr>),
-    Inline(Rc<Lambda>),
-    Reference(Rc<str>, usize),
+    Inline(Own<Lambda>),
+    Reference(Own<str>, usize),
     Map(Vec<(Expr, Expr)>),
     Array(Vec<Expr>),
     Lookup(Box<Expr>, Key),
     OwnLookup(Key),
     For(u32, Box<Expr>, Box<Expr>),
     /// The flag is on when the value is worked out on first use instead of at the declaration.
-    Let(u32, std::rc::Rc<Expr>, Box<Expr>, bool),
+    Let(u32, Own<Expr>, Box<Expr>, bool),
     Quantified(bool, u32, Box<Expr>, Box<Expr>),
     If(Box<Expr>, Box<Expr>, Box<Expr>),
     Or(Box<Expr>, Box<Expr>),
@@ -505,12 +506,12 @@ impl Parser {
             all.push(self.single()?);
         }
         let literal = |part: &Expr| match part {
-            Expr::Text(text) => Some(super::value::Item::Text(text.clone())),
+            Expr::Text(text) => Some(super::value::Item::Text(text.0.clone())),
             Expr::Whole(whole) => Some(super::value::Item::Whole(*whole)),
             _ => None,
         };
         match all.iter().map(literal).collect::<Option<Vec<_>>>() {
-            Some(items) => Ok(Expr::Fixed(super::value::Seq::from(items))),
+            Some(items) => Ok(Expr::Fixed(Literals(super::value::Seq::from(items)))),
             None => Ok(Expr::Sequence(all)),
         }
     }
@@ -549,7 +550,7 @@ impl Parser {
                 let mut reads = (0, false);
                 count_reads(&body, name, false, &mut reads);
                 let later = later || (!each && reads.0 <= 1 && !reads.1);
-                body = if each { Expr::For(name, boxed(value), boxed(body)) } else { Expr::Let(name, std::rc::Rc::new(value), boxed(body), later) };
+                body = if each { Expr::For(name, boxed(value), boxed(body)) } else { Expr::Let(name, Own(Arc::new(value)), boxed(body), later) };
             }
             return Ok(body);
         }
@@ -805,7 +806,7 @@ impl Parser {
                 _ => Test::Nothing,
             });
         }
-        Ok(if name == "*:*" { Test::Wild } else { Test::Named(Rc::from(name.as_str())) })
+        Ok(if name == "*:*" { Test::Wild } else { Test::Named(Own(Arc::from(name.as_str()))) })
     }
 
     fn step(&mut self) -> Parsed {
@@ -877,7 +878,7 @@ impl Parser {
         match self.peek().clone() {
             Tok::Name(name) => {
                 self.at += 1;
-                Ok(Key::Name(Rc::from(name.as_str())))
+                Ok(Key::Name(Own(Arc::from(name.as_str()))))
             }
             Tok::Int(whole) => {
                 self.at += 1;
@@ -924,7 +925,7 @@ impl Parser {
             }
             Tok::Text(text) => {
                 self.at += 1;
-                Ok(Expr::Text(Rc::from(text.as_str())))
+                Ok(Expr::Text(Own(Arc::from(text.as_str()))))
             }
             Tok::Sym("$") => Ok(Expr::Variable(self.variable()?)),
             Tok::Sym("(") => {
@@ -981,7 +982,7 @@ impl Parser {
                     self.expect("{")?;
                     let body = if self.sym("}") { Expr::Sequence(Vec::new()) } else { self.expr()? };
                     self.expect("}")?;
-                    return Ok(Expr::Inline(Rc::new(Lambda { parameters, body })));
+                    return Ok(Expr::Inline(Own(Arc::new(Lambda { parameters, body }))));
                 }
                 if name == "map" && self.take("{") {
                     let mut entries = Vec::new();
@@ -1001,15 +1002,15 @@ impl Parser {
                 if name == "array" && self.take("{") {
                     let inner = if self.sym("}") { Expr::Sequence(Vec::new()) } else { self.expr()? };
                     self.expect("}")?;
-                    return Ok(Expr::Call(Rc::from("array:of"), vec![inner]));
+                    return Ok(Expr::Call(Own(Arc::from("array:of")), vec![inner]));
                 }
                 if self.take("#") {
                     let Tok::Int(arity) = self.peek().clone() else { return Err("expected an arity".to_string()) };
                     self.at += 1;
-                    return Ok(Expr::Reference(Rc::from(name.trim_start_matches("fn:")), arity as usize));
+                    return Ok(Expr::Reference(Own(Arc::from(name.trim_start_matches("fn:"))), arity as usize));
                 }
                 let arguments = self.arguments()?;
-                Ok(Expr::Call(Rc::from(name.trim_start_matches("fn:")), arguments))
+                Ok(Expr::Call(Own(Arc::from(name.trim_start_matches("fn:"))), arguments))
             }
             other => Err(format!("unexpected {other:?} at token {}", self.at)),
         }

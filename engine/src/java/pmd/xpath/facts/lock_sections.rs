@@ -268,7 +268,7 @@ impl<'a, 't> Machine<'a, 't> {
     }
 
     /// The field an `if` with no `else` tests for `null` (`f == null`), with `then` as its block when given.
-    fn null_check(&self, statement: u32, then: u32) -> Option<std::rc::Rc<str>> {
+    fn null_check(&self, statement: u32, then: u32) -> Option<std::sync::Arc<str>> {
         let kids = &self.tree.nodes[statement as usize].children;
         if self.name(statement) != "IfStatement" || kids.len() != 2 || (then != ROOT && kids[1] != then) {
             return None;
