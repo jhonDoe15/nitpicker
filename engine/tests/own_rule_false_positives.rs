@@ -383,3 +383,9 @@ fn a_close_that_reaches_an_overridden_stop_hook_is_not_reported() {
         ["ExternalWorker.java:13", "Plain.java:14", "Plain.java:8", "Workers.java:26", "Workers.java:32"]
     );
 }
+
+#[test]
+fn modifying_is_not_asked_of_derived_deletes() {
+    assert_eq!(lines_of("SpringDataModifyingQuery", "modifying-derived"), [14, 18]);
+}
+

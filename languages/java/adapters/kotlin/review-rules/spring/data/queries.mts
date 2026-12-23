@@ -1,6 +1,6 @@
 import { annotationIn, argumentOf, isTrue } from '../spring-names.mts';
 import { entriesOf, report, symbolOf } from '../spring-scopes.mts';
-import { ENTITY_MANAGER } from '../spring-types.mts';
+import { ENTITY_MANAGER, JDBC } from '../spring-types.mts';
 import {
   FLUSHES,
   INHERITED_METHODS,
@@ -21,6 +21,21 @@ import type {
 } from '../typed/spring-shapes.mts';
 
 const QUERIES = new Set([...JPA_QUERY, ...NATIVE_QUERY]);
+const DERIVED_DELETE = /^(?:delete|remove)(?:\p{Lu}\w*?)?By/u;
+const IMMEDIATE = new Map([
+  ['saveAndFlush', 'saveNow'],
+  ['saveAllAndFlush', 'saveAllNow'],
+  ['flush', 'flushNow'],
+]);
+const JDBC_READS = new Set([
+  'query',
+  'queryForObject',
+  'queryForList',
+  'queryForMap',
+  'queryForStream',
+  'queryForRowSet',
+  'sql',
+]);
 const POSITIONAL = /\?\d/u;
 const STRINGS = /"""[\s\S]*?"""|"(?:[^"\\]|\\.)*"/gu;
 const JOINED = /\+|\.plus\(/u;
@@ -144,6 +159,11 @@ function queryAnnotations(view: SpringView): Reported[] {
       [
         'SpringDataModifyingQuery',
         modifying !== undefined &&
+          !(
+            query === undefined &&
+            DERIVED_DELETE.test(fn.name) &&
+            !INHERITED_METHODS.has(fn.name)
+          ) &&
           !(
             isTrue(argumentOf(modifying, 'clearAutomatically')) &&
             isTrue(argumentOf(modifying, 'flushAutomatically'))

@@ -2023,7 +2023,7 @@
  {
   "name": "SpringDataModifyingQuery",
   "file": "spring-ruleset.xml",
-  "xpath": "\n//Annotation[pmd-java:typeIs('org.springframework.data.jpa.repository.Modifying')]\n  [not(AnnotationMemberList/MemberValuePair[@Name = 'clearAutomatically']/BooleanLiteral[@True = true()])\n   or not(AnnotationMemberList/MemberValuePair[@Name = 'flushAutomatically']/BooleanLiteral[@True = true()])]\n",
+  "xpath": "\n//Annotation[pmd-java:typeIs('org.springframework.data.jpa.repository.Modifying')]\n  [not(AnnotationMemberList/MemberValuePair[@Name = 'clearAutomatically']/BooleanLiteral[@True = true()])\n   or not(AnnotationMemberList/MemberValuePair[@Name = 'flushAutomatically']/BooleanLiteral[@True = true()])]\n  [not(parent::ModifierList/parent::MethodDeclaration\n    [matches(@Name, '^(delete|remove)(\\p{Lu}\\w*?)?By')]\n    [not(@Name = ('deleteById', 'deleteAllById', 'deleteAllByIdInBatch'))]\n    [not(ModifierList/Annotation[pmd-java:typeIs('org.springframework.data.jpa.repository.Query')\n      or pmd-java:typeIs('org.springframework.data.jpa.repository.NativeQuery')])])]\n",
   "message": "Write @Modifying(clearAutomatically = true, flushAutomatically = true), so pending changes are flushed first and no stale entities stay in the persistence context.",
   "suppress": "",
   "properties": {}
