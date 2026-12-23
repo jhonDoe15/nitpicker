@@ -193,3 +193,22 @@ describe('the state a condition of a fixture project decides on', () => {
     ]);
   });
 });
+
+describe('the members of a fixture project that only refuse', () => {
+  it('marks a body that only throws that it is not supported', () => {
+    const project = factsOfFiles({
+      'src/store.ts': [
+        'export interface Storage { write(value: string): void; flush(): void; close(): void }',
+        'export class Archive implements Storage {',
+        "  write(): void { throw new Error('write is not supported'); }",
+        "  flush(): void { throw new Error('disk is full'); }",
+        '  close(): void {}',
+        '}',
+      ].join('\n'),
+    });
+    expect(
+      project.callables.filter((callable) => callable.refuses === true).map(({ id }) => id),
+    ).toEqual(['src/store.ts#Archive.write']);
+    expect(byId(project.callables, 'src/store.ts#Storage.write').name).toBe('write');
+  });
+});
