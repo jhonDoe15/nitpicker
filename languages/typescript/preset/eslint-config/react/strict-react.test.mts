@@ -89,7 +89,7 @@ describe('null in a React project', () => {
     'export const ref = useRef<number | null>(null);',
   ])('allows %s only with the React scope on', (code) => {
     expect(nullMessages(reactConfig, code)).toEqual([]);
-    expect(nullMessages(strictSyntaxConfig(), code).length).toBeGreaterThan(0);
+    expect(nullMessages(strictSyntaxConfig(), code)).toHaveLength(code.split('null').length - 1);
   });
 
   it.each([
@@ -101,7 +101,7 @@ describe('null in a React project', () => {
     'export const ref = useRef<number>(undefined) ?? null;',
     'export const ref = notUseRef(null);',
   ])('still bans %s', (code) => {
-    expect(nullMessages(reactConfig, code).length).toBeGreaterThan(0);
+    expect(nullMessages(reactConfig, code)).toHaveLength(1);
   });
 
   it('names the allowed React form in the message', () => {
@@ -167,7 +167,7 @@ describe('the preset config', () => {
     expect(
       sourceRestrictedSyntax(config).every((selector) => !selector.includes('Component')),
     ).toBe(true);
-    expect(sourceRestrictedSyntax(config)).not.toHaveLength(0);
+    expect(sourceRestrictedSyntax(config)).toHaveLength(4);
   });
 
   it('turns the React scope on when package.json lists react', async () => {

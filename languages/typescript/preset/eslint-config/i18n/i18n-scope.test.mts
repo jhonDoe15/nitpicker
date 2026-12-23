@@ -222,7 +222,7 @@ describe('the i18n scope config', () => {
     const repositoryRoot = path.resolve(import.meta.dirname, '../../../../..');
 
     const files = [...sources, 'languages/typescript/preset/eslint-config/scope-support.mjs'];
-    expect(sources).not.toHaveLength(0);
+    expect(sources).toHaveLength(5);
     expect(files.filter((file) => !POLICY_FILES.includes(file))).toEqual([]);
     expect(
       files.filter(
