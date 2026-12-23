@@ -1,5 +1,5 @@
 mod members;
-mod module;
+pub(crate) mod module;
 mod shapes;
 mod surface;
 
