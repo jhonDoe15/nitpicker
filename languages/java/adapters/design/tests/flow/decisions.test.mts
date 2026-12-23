@@ -249,7 +249,7 @@ const CALLABLES_1 = [
       {
         type: ref('rules/Account.java', 'Account'),
         fields: ['premium', 'kind', 'level', 'region', 'tier'],
-        decided: ['premium', 'kind', 'region', 'tier'],
+        decided: ['kind', 'region', 'tier'],
         line: 66,
       },
     ],
@@ -295,5 +295,22 @@ describe('design facts: decisions made on a field or a parameter', () => {
 
   it.each(CALLABLES_1)('records equality chains, switches and groups: $id', (expected) => {
     expect(facts.callables.find(({ id }) => id === expected.id)).toEqual(expected);
+  });
+});
+
+describe('design facts: what counts as state a condition decides on', () => {
+  it('counts fields and their getters, not query methods or static fields', () => {
+    const run = fixtureFacts('stored-state').callables.find(
+      ({ id }) => id === ref('rules/Runner.java', 'Runner.run'),
+    );
+
+    expect(run?.['reads']).toEqual([
+      {
+        type: ref('rules/Job.java', 'Job'),
+        fields: ['active', 'size', 'status', 'tries', 'LIMIT'],
+        decided: ['status', 'tries'],
+        line: 5,
+      },
+    ]);
   });
 });

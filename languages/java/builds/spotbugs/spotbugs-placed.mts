@@ -196,7 +196,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   },
   NP_BOOLEAN_RETURN_NULL: {
     text: 'Method with Boolean return type returns explicit null',
-    levels: { 1: WARNING, 2: WARNING },
+    levels: { 1: WARNING, 2: WARNING, 3: NOTE },
   },
   NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT: {
     text: 'equals() method does not check for null argument',
