@@ -1,0 +1,61 @@
+use std::path::Path;
+use std::process::Command;
+
+fn reported_lines(rule: &str, file: &str) -> Vec<u64> {
+    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let out = std::env::temp_dir().join(format!(
+        "nitpicker-value-fp-{rule}-{}.json",
+        std::process::id()
+    ));
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(["--format", "legacy"])
+        .arg(tests.join("fixtures/own-rule-fp/java-values"))
+        .args(["--rules", "_XPath", "--out"])
+        .arg(&out)
+        .arg("--xpath-rules")
+        .arg(tests.join("rules/all.json"))
+        .arg("--xpath-only")
+        .arg(rule)
+        .status()
+        .expect("engine runs");
+    assert!(status.success());
+    let text = std::fs::read_to_string(&out).expect("report");
+    let report: serde_json::Value = serde_json::from_str(&text).expect("json");
+    let _ = std::fs::remove_file(&out);
+    let mut lines: Vec<u64> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter(|finding| finding["file"].as_str().expect("file").ends_with(file))
+        .map(|finding| finding["line"].as_u64().expect("line"))
+        .collect();
+    lines.sort_unstable();
+    lines
+}
+
+fn marked_lines(file: &str, marker: &str) -> Vec<u64> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/own-rule-fp/java-values/p")
+        .join(file);
+    let source = std::fs::read_to_string(path).expect("fixture");
+    let lines: Vec<u64> = (1..)
+        .zip(source.lines())
+        .filter(|(_, line)| line.ends_with(marker))
+        .map(|(number, _)| number)
+        .collect();
+    assert!(!lines.is_empty());
+    lines
+}
+
+fn assert_reports_marked(rule: &str, file: &str, marker: &str) {
+    assert_eq!(
+        reported_lines(rule, file),
+        marked_lines(file, marker),
+        "{rule}"
+    );
+}
+
+#[test]
+fn enum_bounded_collections_are_not_unbounded() {
+    assert_reports_marked("UnboundedCollectionField", "Registry.java", "// reported");
+}

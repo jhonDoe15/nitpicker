@@ -5551,6 +5551,14 @@ return //ClassDeclaration[ModifierList/Annotation[pmd-java:typeIs('org.springfra
   /ClassBody/FieldDeclaration[@Static = false()]
   [ClassType[pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Collection')]]
   [not(ClassType[pmd-java:typeIs('java.util.WeakHashMap')])]
+  [not(let $field := VariableDeclarator/VariableId/@Name return
+       (ClassType[(pmd-java:typeIs('java.util.Map') and TypeArguments/*[1][pmd-java:typeIs('java.lang.Enum')]
+                    and TypeArguments/*[2][not(pmd-java:typeIs('java.util.Collection') or pmd-java:typeIs('java.util.Map'))])
+                  or (pmd-java:typeIs('java.util.Set') and TypeArguments/*[1][pmd-java:typeIs('java.lang.Enum')])]
+        or VariableDeclarator/MethodCall[pmd-java:matchesSig('java.util.EnumSet#_(_*)')])
+       and empty(ancestor::ClassBody[1]//MethodCall[@MethodName = $adding]/*[1]
+         /descendant-or-self::MethodCall[@MethodName = ('get', 'getOrDefault', 'computeIfAbsent', 'compute', 'merge')]
+         [*[1][(self::VariableAccess or self::FieldAccess) and @Name = $field]]))]
   [not(pmd-java:modifiers() = 'final'
        and ancestor::ClassDeclaration[1]/ModifierList/Annotation[some $t in $springBean satisfies pmd-java:typeIs($t)]
        and VariableDeclarator/ConstructorCall/ClassType[some $t in $plain satisfies pmd-java:typeIsExactly($t)])]
