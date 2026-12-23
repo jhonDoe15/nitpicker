@@ -7,11 +7,13 @@ import { MUTANTS_DIRECTORY } from '../python-mutation-data.mts';
 import { mutmutEnvironment } from './python-mutation-runner.mts';
 import type { IngestedFinding } from '../../../ingest/typed/ingest-types.mts';
 import type { ToolContext } from '../../typed/context/tool-context-types.mts';
+import { floorOf } from '../../../../../shared/support/versions.mts';
 
 type Version = readonly [number, number];
 
 const MUTMUT_TOOL = 'mutmut';
-const MINIMUM_PYTHON: Version = [3, 10];
+const [floorMajor = 0, floorMinor = 0] = floorOf('python').split('.').map(Number);
+const MINIMUM_PYTHON: Version = [floorMajor, floorMinor];
 const PYTHON_VERSION_PROBE = ['python', '-c', 'import sys; print("%d.%d" % sys.version_info[:2])'];
 const VERSION = /^(\d+)\.(\d+)$/mu;
 const STATS_FAILURE = /failed to collect stats\. runner returned (\d+)/u;

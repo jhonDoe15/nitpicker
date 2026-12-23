@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { floorOf } from '../../../shared/support/versions.mts';
 import {
   configError,
   validateProjectRelativePath,
@@ -173,4 +174,4 @@ function validateChoice(value: unknown, name: string, choices: readonly string[]
   }
 }
 
-export const MINIMUM_PYTHON = '3.10';
+export const MINIMUM_PYTHON = floorOf('python');

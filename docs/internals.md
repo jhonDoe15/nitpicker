@@ -611,6 +611,8 @@ resolved: an unresolved call is not listed in `calls`, it makes the uses it touc
   - `returnsField`: the name of a field of the owner that a `return` (or an expression body)
     returns itself, not a copy; leave it out when every return is a copy, a new value or another
     expression.
+  - `refuses` (default false): the body is one `throw` that says the member is not supported. Java
+    and TypeScript write it; the other producers leave it out.
   - `decisions` (default `[]`): every branch on one subject compared with constants: a `switch`,
     `when` or `match` over it, or an `if`/`else if` chain (or `&&`/`||` condition) of equality tests
     (`===`, `==`, `equals`, `is`, `in` with a literal tuple or set of constants) on it.
@@ -638,22 +640,68 @@ surface it is about, and says which smaller contract would remove it. Findings a
 (`descriptive`) unless the table says otherwise: these are review signals, not proofs of a design
 defect, and their thresholds are explicit here.
 
-| Rule                       | Lists it reads                  | Fires when                                                                                                                                                                                        |
-| -------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mutable-state-escape`     | `modules`, `types`, `callables` | enforceable: a caller in another module mutates the value an exported member returned, and that value is a private mutable field of the member's owner                                            |
-| `context-threading`        | `modules`, `types`, `callables` | a parameter of a type with 5 or more fields is passed whole through at least two callables, one in another module, and all of them together read at most a third of its fields (at least 2)       |
-| `caller-protocol`          | `modules`, `types`, `callables` | the same ordered steps (3 or more members) on one value of a project class are repeated by 3 or more callables in 2 or more modules outside the class's module                                    |
-| `protocol-contract`        | `modules`, `types`, `callables` | enforceable: a call breaks a `protocols` contract (an `open` member without a `close` member on every exit, or a listed step before `open`)                                                       |
-| `forwarding-chain`         | `modules`, `types`, `callables` | two or more forwarding hops in a row, each into another module, pass the same parameters in order with the same parameter and return types                                                        |
-| `disjoint-consumer-groups` | `modules`, `types`, `callables` | the exported members of one owner used from other modules split into 2 or more groups of 2 or more members that no caller module uses together and that share no field or helper inside the owner |
-| `data-clump`               | `modules`, `types`, `callables` | 3 or more typed parameters (same names and types) appear together in 3 or more exported callables in 2 or more modules                                                                            |
-| `repeated-policy-decision` | `modules`, `types`, `callables` | two decisions in different modules over the same subject group its constants the same way, with at least one arm covering 2 or more constants                                                     |
-| `foreign-state-decision`   | `modules`, `types`, `callables` | 2 or more callables outside a `class` (one with behaviour) branch on the same 2 or more of its fields                                                                                             |
-| `shallow-module`           | `modules`, `depth`              | Java, Rust, TypeScript and JavaScript: the engine's `depth` row of the package says `shallow` ([engine code model](#engine-code-model-enginesrccontext))                                          |
+| Rule                       | Lists it reads                  | Fires when                                                                                                                                                                                                  |
+| -------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mutable-state-escape`     | `modules`, `types`, `callables` | enforceable: a caller in another module mutates the value an exported member returned, and that value is a private mutable field of the member's owner                                                      |
+| `context-threading`        | `modules`, `types`, `callables` | a parameter of a type with 5 or more fields is passed whole through at least two callables, one in another module, and all of them together read at most a third of its fields (at least 2)                 |
+| `caller-protocol`          | `modules`, `types`, `callables` | the same ordered steps (3 or more members) on one value of a project class are repeated by 3 or more callables in 2 or more modules outside the class's module                                              |
+| `protocol-contract`        | `modules`, `types`, `callables` | enforceable: a call breaks a `protocols` contract (an `open` member without a `close` member on every exit, or a listed step before `open`)                                                                 |
+| `forwarding-chain`         | `modules`, `types`, `callables` | two or more forwarding hops in a row, each into another module, pass the same parameters in order with the same parameter and return types                                                                  |
+| `disjoint-consumer-groups` | `modules`, `types`, `callables` | the exported members of one owner used from other modules split into 2 or more groups of 2 or more members that no caller module uses together and that share no field or helper inside the owner           |
+| `data-clump`               | `modules`, `types`, `callables` | 3 or more typed parameters (same names and types) appear together in 3 or more exported callables in 2 or more modules                                                                                      |
+| `repeated-policy-decision` | `modules`, `types`, `callables` | two decisions in different modules over the same subject group its constants the same way, with at least one arm covering 2 or more constants                                                               |
+| `foreign-state-decision`   | `modules`, `types`, `callables` | 2 or more callables outside a `class` (one with behaviour) branch on the same 2 or more of its fields                                                                                                       |
+| `refused-member`           | `modules`, `types`, `callables` | 2 or more production classes under a project interface answer the same declared member only by refusing it; overridden refusals, object literals, anonymous classes and function-typed members are not seen |
+| `shallow-module`           | `modules`, `depth`              | Java, Rust, TypeScript and JavaScript: the engine's `depth` row of the package says `shallow` ([engine code model](#engine-code-model-enginesrccontext))                                                    |
 
 **Protocol contracts.** `protocols` in `nitpicker.config.json` lists the lifecycles a project wants enforced: `[{ "type": "Session", "open": ["begin"], "close": ["commit", "rollback"], "steps": ["write"] }]`. `type` is a `types[].name` (or id); `open` and `close` are required member names, `steps` optional. Calls are grouped by receiver alone, and a contract governs a receiver when its `type` is the owner of one of the receiver's call targets or a transitive `supertypes` entry of that owner, so a lifecycle split across a class hierarchy (an inherited `open`, an overriding `close`, a contract on an interface the class implements) is one lifecycle. A callable that calls an `open` member on a receiver must call a `close` member on the same receiver with `cleanup: true` (in `finally`, `with`, `use`, try-with-resources or a `using` disposal), and must not call a `steps` member on that receiver before its first `open`. Violations are enforceable `protocol-contract` findings at the `open` (or the early step); the sequences `caller-protocol` discovers stay report-only, so the catalog marks each rule with one flag. A contract is a reviewed decision, so the rule never infers a mandatory lifecycle from names. An open is not reported unclosed when the receiver is a field of the caller's owner (`this.<field>`, `self.<field>`: the object owns the lifecycle across its methods) or when the caller returns the contract type or a subtype of it (it hands the opened resource over), so `returns` must be the project type id like a parameter type. Each `type` appears once in `protocols` (config validation).
 
 **Finding locations.** A finding that spans several modules is placed on its subject, so adding a caller in another file never moves an existing note: `caller-protocol` on the called class, `repeated-policy-decision` on the enum or the field's owner, `foreign-state-decision` on the class whose fields are read. `data-clump` has no subject and stays on the first site by path; its identity is the parameter set.
+
+## Engine call sites (`engine/src/context/calls/`)
+
+What every caller does around each call, for rules that judge an interface from all of its callers.
+`nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--packages <file>] [--tests <list>]
+[--entries <list>]` reads TypeScript and JavaScript (Java and Rust follow, #4998). `--files` must list every source file
+of the project: a caller in a file that is not listed cannot be seen. `--packages` is the file the code model takes,
+`--tests` lists the test files and `--entries` the files whose exports a framework or a tool calls by name. The output
+is the engine header with `handBacks`, then `language`, `functions` and `library`.
+
+- `functions`: function declarations and functions held by a variable. Methods of classes and objects are not listed.
+  Each is `{ file, line, name, exported, params, returnType, asynchronous, incomplete, calls }`. `params` holds
+  `{ name, optional, rest }`. `returnType` is `null` without an annotation, else `{ text, named, shared }`: `named`
+  for a type referred to by name, `shared` when that name is imported, exported or used more than this once.
+  `asynchronous` is an `async` function or one annotated `Promise`.
+- `incomplete`: `null` when every caller is in `calls`. Otherwise the first reason found, and a consumer must report
+  nothing: `used as a value`, `used as a type`, `reassigned`, `declared more than once`, `published`, `called by a
+framework or tool`, `declared in a namespace`, `its module is used as a whole` (a namespace passed around,
+  `require`, `import x = require()`, `import()`, `typeof import()`, `requireActual`, `importActual`,
+  `import.meta.glob`), `imported by a path that does not resolve` (also a bare name that is no built-in, installed or
+  declared package), `named by a file that was not read`, `declared in a
+file that is not a module` or `only tests call it`.
+- A call is `{ file, line, caller, test, args, uses, catch, awaited }`.
+  - `args`: `constant` (`value` as written, a named constant or enum member resolved, across files too), `derived`
+    (`from` the argument at that position, through `path`), `spread` or `opaque`. An omitted argument has no entry.
+    Every argument after a spread is `opaque`.
+  - `uses`: what happens to the result. Empty means discarded. `returned`, `field` (`name`), `method` (`name`,
+    `constants`), `default` (`operator`, `value`), `check` (`against`, `null` for a truth test), `passed` (`into`
+    which function, its `file` when it is a project function imported by name or by default or declared in the same
+    file, `position`, `others`) or `opaque`. A result kept in a constant lists what each use of the constant does. A consumer that does not
+    understand one entry must treat the result as unknown.
+  - `catch`: the `.catch()` on the result, else the `try` around the call: `only` (the block holds just this
+    statement), `substitute` (the constant, `[]` or `{}` it gives instead), `rethrows` and `other` (it does anything
+    else, gives something unknown, or a `finally` returns). `null` for an asynchronous function that is not awaited.
+- `library`: calls into installed or built-in packages, `{ package, member, constructs }` and the fields of a call.
+  A member of a value built from the package in the same file (`const api = axios.create(); api.get()`) is listed
+  under the package. Type-only imports are not calls, and calls through `require()`
+  or `import()` of a package are not listed.
+
+Known limits: a module loaded through a path built at run time is not seen, and neither is a call by name from
+configuration. A function that returns a promise without saying so keeps the `catch` of a call that does not await
+it; `awaited` tells them apart. Pass such files with `--entries`.
+
+`evals/rule-proof/call-sites/oracle.mts <project> <files> <facts>` checks the answers against the TypeScript compiler:
+every reference the compiler resolves to a function with a complete caller list must be one of its calls.
 
 ## Engine code model (`engine/src/context/`)
 

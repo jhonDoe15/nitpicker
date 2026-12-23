@@ -12,6 +12,7 @@ import { designFindingFactory } from './design-finding.mts';
 import { designIndex } from './design-index.mts';
 import { contextThreadingFindings } from './state/context-threading.mts';
 import { mutableStateEscapeFindings } from './state/mutable-state-escape.mts';
+import { refusedMemberFindings } from './surface/refused-member.mts';
 import { dataClumpFindings } from './surface/data-clump.mts';
 import { disjointConsumerGroupFindings } from './surface/disjoint-consumer-groups.mts';
 import { shallowModuleFindings } from './surface/shallow-module.mts';
@@ -33,6 +34,7 @@ const RULES: Readonly<Record<string, DesignRule>> = {
   [DESIGN_RULE_IDS.dataClump]: dataClumpFindings,
   [DESIGN_RULE_IDS.repeatedPolicyDecision]: repeatedPolicyDecisionFindings,
   [DESIGN_RULE_IDS.foreignStateDecision]: foreignStateDecisionFindings,
+  [DESIGN_RULE_IDS.refusedMember]: refusedMemberFindings,
 };
 
 export const DESIGN_EVALUATORS: Readonly<Record<string, FactEvaluator>> = {

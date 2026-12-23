@@ -10,7 +10,7 @@ One npm package (`nitpicker`) serves every language; the package root is the rep
   tool helpers every language shares (`core/tooling/`: jscpd, the git base diff, the runner
   arguments, the tree-sitter grammars and the runner-language kit in `runner-language/`, which
   hands the config to a language's runner analyzers).
-- `shared/`: language-neutral policy and custom rules (`rules/`), the finding policy that applies
+- `shared/`: language-neutral policy and custom rules (`rules/`), the table of oldest supported versions (`support/`), the finding policy that applies
   `exclude`, exceptions and the legacy inventory (`findings/`) and the report readers every
   language shares (`ingest/`: SARIF, format checks, lizard CRAP, structure reports). It imports
   neither `core/` nor `languages/`.

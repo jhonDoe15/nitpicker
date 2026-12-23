@@ -17,13 +17,16 @@ impl Classes {
         if let Some(found) = self.main.get(name) {
             return Some(found);
         }
-        if let Some(loaded) = self.library.borrow().get(name) {
-            return *loaded;
-        }
+        let loaded = self.library.borrow().get(name).map(|class| class.as_deref().map(std::ptr::from_ref));
+        let class = loaded.unwrap_or_else(|| self.load(name));
+        // SAFETY: a loaded class is boxed, never replaced or removed, and so lives and stays put as long as `self`.
+        class.map(|class| unsafe { &*class })
+    }
+
+    fn load(&self, name: &str) -> Option<*const CompiledClass> {
         let read = self.index.class_bytes(&name.replace('$', ".")).and_then(|bytes| compiled::parse(&bytes)).filter(|(read, _)| read == name);
-        let leaked: Option<&'static CompiledClass> = read.map(|(_, class)| &*Box::leak(Box::new(class)));
-        self.library.borrow_mut().insert(name.to_string(), leaked);
-        leaked
+        let mut library = self.library.borrow_mut();
+        library.entry(name.to_string()).or_insert_with(|| read.map(|(_, class)| Box::new(class))).as_deref().map(std::ptr::from_ref)
     }
 
     pub fn annotated(&self, name: &str, annotation: &str) -> bool {
