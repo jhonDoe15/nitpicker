@@ -47,3 +47,10 @@ differs from the original tool's. jscpd and PMD CPD report a copied license head
 lines below it as a clone. nitpicker drops a Java or Kotlin clone made only of comments (including a comment the
 clone starts or ends inside), `package` and `import` lines, and the CPD guard counts `package` and `import`
 lines as boilerplate. A clone that reaches into a method body is still reported.
+
+nitpicker also drops these clones of `.java` files, from jscpd and from CPD alike, where the original tool reports
+them. Each needs both copies to have the shape:
+
+- A clone that crosses a member boundary and has fewer than 5 code lines both in any one member and in the whole
+  members it holds: the end of one method with the next Javadoc and header, Javadoc text, or annotations with a type
+  header (#4144, #4156). Comments and annotations are not code lines. A clone inside one member is not affected.
