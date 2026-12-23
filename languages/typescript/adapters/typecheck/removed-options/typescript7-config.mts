@@ -4,7 +4,9 @@ import path from 'node:path';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import {
+  baseUrlOf,
   optionOverrides,
+  removedOptions,
   type Typescript7Overrides,
 } from '../../../typescript-api/typescript7-options.mts';
 import { fieldsOf, parseJson } from '../../../../../shared/values/readers.mts';
@@ -38,6 +40,17 @@ export function typescript7Overrides(
 ): Typescript7Overrides | undefined {
   const options = parsedOptions(configPath, ts);
   return options === undefined ? undefined : optionOverrides(options);
+}
+
+export function changedByTypescript7(
+  configPath: string,
+  ts: typeof TypeScript = typescriptApi(),
+): boolean {
+  const options = parsedOptions(configPath, ts);
+  return (
+    options !== undefined &&
+    (removedOptions(options).length > 0 || baseUrlOf(options) !== undefined)
+  );
 }
 
 export async function withTypescript7Options<T>(
