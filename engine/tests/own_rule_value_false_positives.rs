@@ -85,3 +85,8 @@ fn a_filtered_or_mapped_presence_check_guards_the_optional() {
 fn a_rejected_input_answered_beside_a_logging_catch_needs_no_trace() {
     assert_reports_marked("CatchLogWithoutException", "Catches.java", "// reported");
 }
+
+#[test]
+fn a_superclass_release_of_its_own_field_does_not_release_a_shadowing_one() {
+    assert_reports_marked("TimerNotStoppedOnClose", "Timers.java", "// reported");
+}
