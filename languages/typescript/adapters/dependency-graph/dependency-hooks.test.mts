@@ -4,11 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { resolveDependencyHook } from './dependency-hooks.mts';
-import { installDependencies } from './package-managers/install.mts';
+import { installDependencies } from './dependency-install/install.mts';
 import {
   installFakeManagers,
   installOnlyEnv,
-} from './package-managers/test-support/fake-managers.mts';
+} from './dependency-install/test-support/fake-package-binaries.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
 import { linkSentence } from '../test-support/link-sentence.mts';
 import { explainedError } from './typed/outside-views.mts';
@@ -31,7 +31,7 @@ function repositoryWith(files: Record<string, string>): string {
 }
 
 function useFakeManagers() {
-  const binDirectory = installFakeManagers(temporaryRoot('fake-managers-'));
+  const binDirectory = installFakeManagers(temporaryRoot('fake-package-binaries-'));
   vi.stubEnv('PATH', `${binDirectory}${path.delimiter}${process.env['PATH'] ?? ''}`);
 }
 
@@ -288,8 +288,10 @@ describe('dependency hook install', () => {
     const installed = installDependencies({ name: 'npm', root: projectRoot }, 'linux');
 
     expect(installed.ok).toBe(false);
-    expect(installed.detail).toContain(
-      'the base has no lockfile (package-lock.json or npm-shrinkwrap.json)',
+    expect(installed.detail).toBe(
+      'the base has no lockfile (package-lock.json or npm-shrinkwrap.json), and the base is ' +
+        'installed from its lockfile only. Commit the lockfile to the base branch, or compare ' +
+        'with a base that has one.',
     );
   });
 

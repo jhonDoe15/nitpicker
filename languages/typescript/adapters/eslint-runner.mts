@@ -19,9 +19,9 @@ import {
 } from './eslint/policy.mts';
 import type { LinkedPolicyFile } from './typed/tooling.mts';
 import { validatedContainedFile } from './eslint/paths.mts';
-import { detectPackageManager } from './dependency-graph/package-managers/detect.mts';
+import { detectPackageManager } from './dependency-graph/dependency-install/detect.mts';
 import { installedDependencies } from './dependency-graph/installed-dependencies.mts';
-import { missingDependenciesMessage } from './dependency-graph/package-managers/install.mts';
+import { missingDependenciesMessage } from './dependency-graph/dependency-install/install.mts';
 import { runLintEngine } from './lint-engine/lint-engine.mts';
 import { engineTrace } from '../../../shared/engine/engine-rows.mts';
 import { normalizeEslintResults } from './eslint/normalize.mts';
@@ -109,7 +109,7 @@ export async function runEslint(options: EslintOptions): Promise<EslintFinding[]
 }
 
 function prepareEslint(options: EslintOptions, state: EslintState): LinkedPolicyFile[] {
-  const installed: unknown = installedDependencies(options.liveProjectRoot);
+  const installed = installedDependencies(options.liveProjectRoot);
   if (typeof installed !== 'string') {
     const packageManager = detectPackageManager(options.liveProjectRoot);
     throw new Error(
