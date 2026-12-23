@@ -96,3 +96,7 @@ URLSearchParams()`), or a `server`, `client` or `shared` field of `createEnv` fr
   Other fields pass there, since a number schema fails at start-up instead of reading a wrong value,
   and a parsed `FormData` passes, since an unchecked box is absent and a checked one is `"on"`. A schema
   imported from another file is not followed to these sources.
+  Next.js, Nuxt, Vite, React and other browser apps get the boolean-cast part alone, in production files,
+  with no server framework needed: the rule runs with `{ castsOnly: true }` and reports no other input
+  ([#5100](https://github.com/jhonDoe15/nitpicker/issues/5100)). In a package with both a server framework
+  and a browser framework, component files (`.tsx`, `.jsx`) get that part and the other files the whole rule.

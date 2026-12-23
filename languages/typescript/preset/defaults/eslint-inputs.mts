@@ -46,6 +46,8 @@ import {
 import {
   isServerProject as untypedIsServerProject,
   serverScopeConfigFor as untypedServerScopeConfigFor,
+  booleanCastScopeConfigFor,
+  usesBrowserAppTool,
 } from '../eslint-config/server/server-scope.mts';
 import { serverRuleIds as untypedServerRuleIds } from '../eslint-config/server/server-rules.mts';
 import { isNestProject as untypedIsNestProject } from '../eslint-config/nest/nest-project.mts';
@@ -224,6 +226,8 @@ export function serverScopeConfigFor(
 ): Entry[] {
   return entriesOf(Reflect.apply(untypedServerScopeConfigFor, undefined, [layout, options]));
 }
+
+export { booleanCastScopeConfigFor, usesBrowserAppTool };
 
 export function nestScopeConfigFor(files: readonly string[]): Entry[] {
   return entriesOf(untypedNestScopeConfigFor([...files]));
