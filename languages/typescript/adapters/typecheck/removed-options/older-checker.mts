@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { fieldsOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, parseJson } from '../../../../../shared/values/readers.mts';
 import {
   drivesApi,
   errorCode,
@@ -11,6 +11,7 @@ import {
 import { typescriptApi } from '../../typed/typescript-program.mts';
 
 const EVERY_DEPRECATION = '6.0';
+const UNSET_IN_EXTENDING_CONFIG = fieldOf(parseJson('{"value":null}'), 'value');
 const REMOVED_IN_5_5 = [
   'charset',
   'importsNotUsedAsValues',
@@ -62,7 +63,7 @@ function olderOptions(tsconfigPath: string, config: object): Readonly<Record<str
     ([name]) => options[name] === undefined,
   );
   return {
-    ...Object.fromEntries(unset.map((name) => [name, null])),
+    ...Object.fromEntries(unset.map((name) => [name, UNSET_IN_EXTENDING_CONFIG])),
     ...Object.fromEntries(defaulted),
     ignoreDeprecations: EVERY_DEPRECATION,
   };

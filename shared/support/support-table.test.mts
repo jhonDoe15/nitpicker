@@ -19,7 +19,7 @@ const manifest = JSON.parse(text('package.json')) as {
 
 function lowestOfPeer(name: string): string {
   const range = manifest.peerDependencies[name] ?? '';
-  return (/\d+(?:\.\d+)*/u.exec(range)?.[0] ?? '').replace(/(?:\.0)+$/u, '');
+  return (/\d+(?:\.\d+)*/u.exec(range)?.[0] ?? '').replace(/(?<=^\d+\.\d+)(?:\.0)+$/u, '');
 }
 
 describe('the table of supported versions', () => {
@@ -33,7 +33,7 @@ describe('the table of supported versions', () => {
   it('matches the floors package.json declares', () => {
     expect(manifest.engines.node).toBe(`>=${floorOf('node')}`);
     for (const name of ['typescript', 'vitest', 'jest', 'mocha'] as const) {
-      expect(versionDifference(lowestOfPeer(name), floorOf(name))).toBe(0);
+      expect(lowestOfPeer(name)).toBe(floorOf(name));
     }
   });
 

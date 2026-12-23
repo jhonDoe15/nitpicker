@@ -30,6 +30,7 @@ const tsconfig = {
     target: 'ES2022',
     module: 'ESNext',
     moduleResolution: 'node',
+    lib: ['ES2022'],
     strict: true,
     skipLibCheck: true,
     types: ['node', 'vitest/globals'],

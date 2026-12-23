@@ -252,6 +252,10 @@ describe('redirecting a process to the bundled API', () => {
 });
 
 describe('the resolve hook for TypeScript 7 projects', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   const resolve = apiResolution(bundledRoot);
   function toNative(): Resolved {
     return { url: pathToFileURL(nativeMain).href };
@@ -320,8 +324,6 @@ describe('the resolve hook for TypeScript 7 projects', () => {
     vi.stubEnv(KEEP_PROJECT_TYPESCRIPT, '1');
 
     expect(resolve('typescript', dependency, () => old)).toBe(old);
-
-    vi.unstubAllEnvs();
   });
 
   it('counts every package nitpicker installs that reads TypeScript as one of its loaders', () => {

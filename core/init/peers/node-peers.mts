@@ -13,7 +13,7 @@ import {
   typescriptRequirement,
 } from './peer-pins.mts';
 import type { FoundVersion, VitestPeerTable } from './peer-pins.mts';
-import { isSupported, rangeOn, supportedRange, versionParts } from './peer-support.mts';
+import { isSupported, rangeOn, supportedRange } from './peer-support.mts';
 import type { PeerVersions } from './peer-support.mts';
 import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
